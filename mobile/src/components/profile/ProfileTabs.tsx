@@ -1,6 +1,7 @@
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useMemo, useState } from "react";
 import { router } from "expo-router";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { nineHolePairs } from "@/lib/platform/playerRounds";
 import { scoreMark } from "@/lib/platform/roundBoard";

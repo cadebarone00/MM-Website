@@ -74,6 +74,11 @@ interface FeatureSeed {
 
 const seeds: FeatureSeed[] = [
   {
+    id: "app-feedback", name: "App feedback and private inbox", scopeRevision: 1,
+    scope: "Signed-in users submit bounded text to a private database table through the app API; platform admins can read a limited inbox. No media, new vendors, payments or advertising. Retention, privacy, moderation, security, minors, provider rules and professional review remain review_required. Review: docs/app-feedback-review.md.",
+    attentionCategories: ["privacy", "personal-data", "user-accounts", "retention", "account-deletion", "ugc", "security", "minors", "platform-rules", "legal-review"],
+  },
+  {
     id: "play-active-board", name: "Play active round board", scopeRevision: 1,
     scope: "Play course search slide-up hands selection to existing round setup; the board resumes one current shared round or local unfinished round and displays existing round invitations. Existing authorization, storage and scoring remain; trip, tournament and league rounds are not aggregated. No new provider, payments or public sharing. Privacy, local storage, retention, course rights, provider rules and professional review remain review_required. Review: docs/play-active-board-review.md.",
     attentionCategories: ["privacy", "personal-data", "user-accounts", "security", "retention", "account-deletion", "ugc", "third-party-golf-content", "intellectual-property", "organizer-responsibility", "minors", "platform-rules", "legal-review"],

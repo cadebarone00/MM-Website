@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { loadWebsiteGolf } from "@/lib/website/playerGolf";
-import { WebsiteAccountActions } from "@/components/website/WebsiteAccountActions";
 import { WebsiteStats, WebsiteUnfinished } from "@/components/website/WebsiteGolfPages";
 import { INSIGHTS_RANGES, type InsightsRange } from "@/lib/insights/stats";
 
@@ -14,8 +13,8 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   const sample = params.sample === "1";
   const golf = await loadWebsiteGolf(sample);
   if (golf === "signed-out") redirect("/login/email?next=%2Fdashboard%2Fstats");
-  if (golf === "unfinished") return <WebsiteUnfinished active="Stats" accountActions={<WebsiteAccountActions signedIn />} />;
+  if (golf === "unfinished") return <WebsiteUnfinished active="stats" />;
   const range = INSIGHTS_RANGES.some(([id]) => id === params.range) ? params.range as InsightsRange : "all";
-  return <WebsiteStats golf={golf} accountActions={<WebsiteAccountActions signedIn />} sampleQuery={sample ? "?sample=1" : ""}
+  return <WebsiteStats golf={golf} sampleQuery={sample ? "?sample=1" : ""}
     filter={{ range, only18: params.only18 === "1", today: new Date().toISOString().slice(0, 10) }} />;
 }

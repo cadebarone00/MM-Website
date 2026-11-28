@@ -1,6 +1,7 @@
-﻿import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { SlideUp } from "~/components/SlideUp.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
@@ -22,6 +23,7 @@ import { shownUsername } from "@/lib/platform/playerUsername";
 import { teamPoints } from "@/lib/platform/teamPoints";
 import { skinsCount } from "@/lib/platform/tripSkins";
 import { Avatar } from "~/components/Avatar.tsx";
+import { TripPlayerProfile } from "./TripPlayerProfile.tsx";
 import { TripGames, type TripGamesContext } from "./TripGames.tsx";
 import { TripMatchDetail } from "./TripMatchDetail.tsx";
 import { TripPredict } from "./TripPredict.tsx";
@@ -55,6 +57,24 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const toggle = () => setCollapsed((value) => { storeCollapsed(!value); return !value; });
+  const fold = (value: boolean) => { storeCollapsed(value); setCollapsed(value); };
+  // The handle can be tapped or grabbed: pull it down to open your golf day, push it up to fold it away (owner 2026-11-27).
+  const [dragging, setDragging] = useState(false); // the page holds still while the handle is held
+  const [drag] = useState(() => {
+    const finish = (dx: number, dy: number) => {
+      setDragging(false);
+      if (dy > 16) fold(false);
+      else if (dy < -16) fold(true);
+      else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) toggle();
+    };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => setDragging(true),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: (_e, g) => finish(g.dx, g.dy),
+      onPanResponderTerminate: (_e, g) => finish(g.dx, g.dy),
+    });
+  });
   const noComp = !structure.individual && !structure.team;
   const teamOnly = structure.team && !structure.individual;
   const both = structure.individual && structure.team;
@@ -90,10 +110,10 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
     ? { ...source, round: standingsRound, format: schedule[`round${standingsRound}Format`] ?? source.format, formatDef: undefined } : source;
 
   return (
-    <ScrollView onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll}>
+    <ScrollView scrollEnabled={!dragging} onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll}>
       <View style={styles.tray}>
         <LinearGradient pointerEvents="none" colors={["transparent", "rgba(201,168,110,0.08)"]} style={StyleSheet.absoluteFill} />
-        <DayBoard match={source} schedule={schedule} structure={structure} viewerName={viewerName} collapsed={collapsed} />
+        <DayBoard match={source} schedule={schedule} structure={structure} viewerName={viewerName} collapsed={collapsed} tripId={games?.tripId} />
         <View style={styles.pill} accessibilityRole="tablist" accessibilityLabel="Golf sections">
           {pillTabs.map(({ id, label }) => {
             const on = id === "Overview" || id === "Competition" ? boardActive : id === area;
@@ -103,9 +123,10 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
           })}
         </View>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={collapsed ? "Expand golf overview" : "Collapse golf overview"} accessibilityState={{ expanded: !collapsed }} onPress={toggle} hitSlop={12} style={styles.handle}>
+      <View {...drag.panHandlers} accessible accessibilityRole="button" accessibilityLabel={collapsed ? "Expand golf overview" : "Collapse golf overview"}
+        accessibilityHint="Tap, or drag down to open and up to fold" accessibilityState={{ expanded: !collapsed }} onAccessibilityTap={toggle} hitSlop={14} style={styles.handle}>
         <View style={styles.handleBar} />
-      </Pressable>
+      </View>
       {notice && <View style={styles.notice} accessibilityRole="summary"><Text style={styles.noticeText}>{notice}</Text></View>}
 
       {both && boardActive && <View style={styles.switch} accessibilityRole="radiogroup" accessibilityLabel="Leaderboard type">
@@ -140,7 +161,8 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
 }
 
 /** Your golf day: you (name, @username, TOT · POS · points earned), the round's date, then each round's tee time @ course and match. */
-function DayBoard({ match, schedule, structure, viewerName, collapsed }: { match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; collapsed: boolean }) {
+function DayBoard({ match, schedule, structure, viewerName, collapsed, tripId }: { match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; collapsed: boolean; tripId?: string }) {
+  const [profileOpen, setProfileOpen] = useState(false);
   if (collapsed) return null;
   const rounds = golfDayRounds(match, schedule);
   const summary = golfDaySummary(match, viewerName, structure);
@@ -148,16 +170,17 @@ function DayBoard({ match, schedule, structure, viewerName, collapsed }: { match
   return (
     <View style={styles.day} accessibilityLabel="Your golf day">
       {(viewerName || summary) && <View style={styles.profile}>
-        {viewerName && <View style={styles.identity}>
+        {viewerName && <Pressable accessibilityRole="button" accessibilityLabel="Open your trip profile" disabled={!tripId} onPress={() => setProfileOpen(true)} style={styles.identity}>
           <Avatar name={viewerName} photoUrl={me?.avatarUrl} size={36} />
           <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.name} numberOfLines={1}>{viewerName}</Text><Text style={styles.username} numberOfLines={1}>{shownUsername(viewerName, me?.username)}</Text></View>
-        </View>}
+        </Pressable>}
         {summary && <View style={styles.summary} accessibilityLabel="Your trip standings">
           <Stat label="TOT" value={summary.total} />
-          <Stat label="POS" value={summary.position.split("/")[0].trim().replace(/^T(?=\d)/, "")} />
+          {structure.individual && <Stat label="POS" value={summary.position.split("/")[0].trim()} />}
           {structure.team && <Stat label="Pts Ern" value={summary.points == null ? "—" : String(summary.points)} />}
         </View>}
       </View>}
+      {profileOpen && viewerName && tripId && <TripPlayerProfile name={viewerName} photo={me?.avatarUrl} tripId={tripId} total={summary?.total} position={structure.individual ? summary?.position : undefined} onClose={() => setProfileOpen(false)} />}
       <Text style={styles.date}>{golfDayDateLabel(match.roundDate)}</Text>
       {rounds.length ? rounds.map((round) => {
         const { player, ownSide } = golfDayAssignment(round, viewerName);
@@ -241,7 +264,7 @@ function PlayerCard({ name, avatarUrl, username, round, course, position, total,
     })}
   </View>;
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <SlideUp onClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.maroon900 }} edges={["bottom"]}>
         <View style={[styles.navRow, { marginTop: 14, justifyContent: "flex-end" }]}><SheetClose onPress={onClose} /></View>
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 16 }}>
@@ -257,7 +280,7 @@ function PlayerCard({ name, avatarUrl, username, round, course, position, total,
           </View>
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </SlideUp>
   );
 }
 const scoreColor = (kind: ReturnType<typeof parColor>) => kind === "under" ? { color: colors.errorOnMaroon } : kind === "even" ? { color: colors.goldBright } : null;
@@ -402,7 +425,7 @@ function Empty({ text }: { text: string }) {
 const styles = StyleSheet.create({
   scroll: { paddingBottom: 48 },
   section: { marginTop: 14 },
-  day: { marginTop: 6, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: colors.boardTop },
+  day: { marginTop: 6, paddingVertical: 8 }, // your golf day sits straight on the tray, no box of its own (owner 2026-11-27)
   profile: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 },
   identity: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 },
   name: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
@@ -469,7 +492,9 @@ const styles = StyleSheet.create({
   cardPar: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
   cardScore: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream, minHeight: 20 },
   matchResult: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
-  tray: { paddingTop: 6, paddingBottom: 12, paddingHorizontal: gutter, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, borderWidth: 1, borderTopWidth: 0, borderColor: "rgba(201,168,110,0.45)", overflow: "hidden" },
+  // 1pt wider than the screen on each side, so the straight side lines sit just off screen: only the bottom line and its
+  // curves up into the screen edges show (owner 2026-11-27).
+  tray: { marginHorizontal: -1, paddingTop: 6, paddingBottom: 12, paddingHorizontal: gutter + 1, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, borderWidth: 1, borderTopWidth: 0, borderColor: "rgba(201,168,110,0.45)", overflow: "hidden" },
   teamTop: { flexDirection: "row", alignItems: "flex-start", paddingTop: 8, paddingHorizontal: 14, paddingBottom: 6 },
   toWinBox: { width: 80, alignItems: "center", marginTop: 4 },
   toWinLabel: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.1, color: colors.tripLabel },

@@ -1,6 +1,7 @@
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { gameDef, type GameId } from "@/lib/platform/roundGames";
 import { GAME_GROUPS, playersLabel } from "@/lib/platform/roundSetupForm";

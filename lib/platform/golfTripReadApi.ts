@@ -2,6 +2,7 @@ import "server-only";
 import { getCurrentProfileForRequest, tripProfileId } from "@/lib/profile/currentProfile";
 import { getGolfTripForProfile, getUserGolfTripsForProfile } from "./golfTripsServer";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
+import { readTripCardOdds } from "./tripCardOddsServer";
 import type { GolfTripSummary } from "./golfTripCreate";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
@@ -20,7 +21,9 @@ export async function golfTripListResponse(request: Request): Promise<Response> 
     if (!tripProfileId(current)) return failure(403, "profile_required", "Set up your profile first.");
     const result = await getUserGolfTripsForProfile(current);
     if (result.status !== "ok") return failure(503, "unavailable", "Trips are temporarily unavailable.");
-    return Response.json({ ok: true, trips: result.trips.map(summary) }, { headers });
+    // Live Predict odds per trip, from my side (only trips I'm on; Predict-on team trips only; {} before the SQL is run).
+    const cardOdds = await readTripCardOdds(tripProfileId(current)!, result.trips.map((t) => t.id));
+    return Response.json({ ok: true, trips: result.trips.map(summary), cardOdds }, { headers });
   } catch {
     return failure(503, "unavailable", "Trips are temporarily unavailable.");
   }

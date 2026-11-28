@@ -4,7 +4,7 @@ import { getMyPreferences, saveMyPreference } from "@/lib/profile/preferencesSer
 
 /**
  * Settings → Notifications / Golf preferences: PUT one change ({ notification, channel, on } | { distance } |
- * { usualTees } | { scoreEntry } | { colorScheme }) for the signed-in golfer (supabase/profile_preferences.sql). Who it is always comes from
+ * { usualTees } | { scoreEntry } | { colorScheme } | { golf }) for the signed-in golfer (supabase/profile_preferences.sql). Who it is always comes from
  * the session. Website cookie or app Bearer token; private, never cached.
  */
 export async function PUT(request: Request) {

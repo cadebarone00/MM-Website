@@ -23,11 +23,11 @@ import { FadeLine, GoldBox } from "./GoldBox.tsx";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive }: {
+export function TripHome({ view, invite, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout }: {
   view: TripHomeView; invite: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null> };
   onOpenItinerary: () => void; onOpenFlights: () => void; onSettings: () => void; onRoom: (which: "draft" | "selection" | "robin") => void;
   /** Balata Live → View: the trip's live board in the app (the Golf tab), not the website. */
-  onOpenLive: () => void;
+  onOpenLive: () => void; onCompetitionLayout?: (y: number) => void;
 }) {
   return (
     <View>
@@ -44,9 +44,7 @@ export function TripHome({ view, invite, onOpenItinerary, onOpenFlights, onSetti
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.isOrganizer} onSettings={onSettings} onRoom={onRoom} />}
       <Roster players={view.roster.players} teams={view.roster.teams} allotted={view.roster.allotted}
         invite={view.roster.showInvite ? <InviteBox state={invite.state} fresh={invite.fresh} /> : null} />
-      <Section title="Competition">
-        {view.competition ? <CompetitionCard summary={view.competition} /> : <Text style={styles.muted}>{view.competitionNote}</Text>}
-      </Section>
+
     </View>
   );
 }
@@ -327,7 +325,7 @@ function Roster({ players, teams, allotted, invite }: { players: HomeRosterPlaye
 
 // ——— Competition ———
 
-function CompetitionCard({ summary }: { summary: HomeCompetitionSummary }) {
+export function CompetitionCard({ summary }: { summary: HomeCompetitionSummary }) {
   const facts: [string, string][] = [
     ["Type", summary.type],
     ...(summary.teamFormat ? [["Team format", summary.teamFormat], [summary.teamFormat === "2 Teams" ? "Your team" : "Teammates", summary.yourTeam || "Not on a team yet"]] as [string, string][] : []),
@@ -374,10 +372,10 @@ function Section({ title, right, children }: { title: string; right?: React.Reac
 }
 
 const styles = StyleSheet.create({
-  head: { paddingHorizontal: gutter, paddingTop: 8 },
+  head: { paddingHorizontal: gutter, paddingTop: 23 },
   label: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 31, color: colors.cream },
   destination: {},
-  dates: { marginTop: 8, fontFamily: fonts.semibold, fontSize: 15, color: colors.avatarGold },
+  dates: { marginTop: 4, fontFamily: fonts.semibold, fontSize: 15, color: colors.avatarGold },
   boardWrap: { paddingHorizontal: gutter, marginTop: 23 },
   boardTop: { height: BOARD_TOP, justifyContent: "center", overflow: "hidden" },
   divider: { marginHorizontal: 14 },

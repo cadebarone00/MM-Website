@@ -1,0 +1,42 @@
+/* [project]/lib/fonts/barlowcondensed_f12b07af.module.css [app-client] (css) */
+@font-face {
+  font-family: barlowCondensed;
+  src: url("../media/BarlowSemiCondensed_Regular.p.1hvj046w_q3mp.ttf") format("truetype");
+  font-display: swap;
+  font-weight: 400;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: barlowCondensed;
+  src: url("../media/BarlowSemiCondensed_Medium.p.2o_dvmog1hq9x.ttf") format("truetype");
+  font-display: swap;
+  font-weight: 500;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: barlowCondensed;
+  src: url("../media/BarlowSemiCondensed_SemiBold.p.2872vo5rrom3q.ttf") format("truetype");
+  font-display: swap;
+  font-weight: 600;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: barlowCondensed;
+  src: url("../media/BarlowSemiCondensed_Bold.p.0y0mbomn849q8.ttf") format("truetype");
+  font-display: swap;
+  font-weight: 700;
+  font-style: normal;
+}
+
+.barlowcondensed_f12b07af-module__JiW7zG__className {
+  font-family: barlowCondensed, Barlow Semi Condensed Fallback;
+}
+
+.barlowcondensed_f12b07af-module__JiW7zG__variable {
+  --font-barlow-condensed: "barlowCondensed", Barlow Semi Condensed Fallback;
+}
+
+/*# sourceMappingURL=lib_fonts_barlowcondensed_f12b07af_module_css_1igg3k2._.single.css.map*/

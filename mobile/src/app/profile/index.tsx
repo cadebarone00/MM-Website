@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ProfileChecklist } from "~/components/profile/ProfileChecklist.tsx";
 import { ProfileHero, type ProfileTab } from "~/components/profile/ProfileHero.tsx";
 import { OverviewTab, RoundsTab, StatsTab } from "~/components/profile/ProfileTabs.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
@@ -21,8 +22,8 @@ export default function Profile() {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [requests, setRequests] = useState(0);
   // Someone's Compare button lands here with ?compare=<username>: open my Stats with them picked.
-  const { compare } = useLocalSearchParams<{ compare?: string }>();
-  const [tab, setTab] = useState<ProfileTab>(compare ? "stats" : "overview");
+  const { compare, tab: requestedTab } = useLocalSearchParams<{ compare?: string; tab?: string }>();
+  const [tab, setTab] = useState<ProfileTab>(compare || requestedTab === "stats" ? "stats" : requestedTab === "rounds" ? "rounds" : "overview");
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchProfile = useCallback(async () => {
@@ -52,12 +53,11 @@ export default function Profile() {
   return (
     <View style={styles.page}>
       <SafeAreaView edges={["top"]} style={styles.top} />
-      <View style={styles.backBar}>{back}</View>
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
-        <ProfileHero profile={load.profile} friends={load.friends} requests={requests} tab={tab} onTab={setTab}
+        <ProfileHero profile={load.profile} friends={load.friends} requests={requests} onBack={() => router.canGoBack() ? router.back() : router.replace("/")} tab={tab} onTab={setTab}
           onFriends={() => router.push({ pathname: "/profile/search", params: { tab: "friends" } })} />
         <View style={styles.body}>
-          {tab === "overview" && <OverviewTab profile={load.profile} />}
+          {tab === "overview" && <><ProfileChecklist profile={load.profile} friends={load.friends} /><OverviewTab profile={load.profile} /></>}
           {tab === "rounds" && <RoundsTab profile={load.profile} />}
           {tab === "stats" && <StatsTab profile={load.profile} compareWith={compare ?? null} />}
         </View>
@@ -70,7 +70,6 @@ export default function Profile() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.cream },
   top: { backgroundColor: colors.maroon900 },
-  backBar: { backgroundColor: colors.maroon900, paddingHorizontal: gutter },
   back: { width: 44, height: 44, justifyContent: "center" },
   backText: { color: colors.cream, fontSize: 36 },
   plain: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter },

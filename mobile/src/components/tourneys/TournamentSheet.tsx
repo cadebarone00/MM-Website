@@ -1,18 +1,27 @@
-﻿import { useCallback, useEffect, useRef, useState } from "react";
+import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { router } from "expo-router";
-import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { SymbolView } from "expo-symbols";
+import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { CodeTournament, CodeTournamentLookup } from "@/lib/platform/codeTournaments";
 import { TournamentSettings } from "~/components/tourneys/TournamentSettings.tsx";
 import { TournamentScoring } from "~/components/tourneys/TournamentScoring.tsx";
 import { TournamentDetail } from "~/components/tourneys/TournamentDetail.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
+import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import { apiJson } from "~/lib/api.ts";
+import { useAuth } from "~/lib/auth.tsx";
 import { shownJoinCode, typedJoinCode } from "~/lib/play.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, spectralCapCenter } from "~/lib/theme.ts";
 
 type Screen = { kind: "code" } | { kind: "lookup"; tournament: CodeTournamentLookup } | { kind: "detail"; tournament: CodeTournament };
 export function TournamentSheet({ visible, onClose, selectedId }: { visible: boolean; onClose: () => void; selectedId: string | null }) {
+  const { session } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [screen, setScreen] = useState<Screen>({ kind: "code" });
+  const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), visible && screen.kind === "detail" && !menuOpen);
   const [code, setCode] = useState("");
   const [handicap, setHandicap] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,9 +72,15 @@ export function TournamentSheet({ visible, onClose, selectedId }: { visible: boo
     else setError(reply.ok ? "Couldn't open the tournament." : reply.error);
   }
   function close() { requestVersion.current++; setBusy(false); setScreen({ kind: "code" }); setCode(""); setHandicap(""); setError(""); onClose(); }
-  return <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
-    <View style={styles.page}><View style={styles.header}><Text style={styles.title}>{screen.kind === "code" ? "Join a Tournament" : screen.tournament.name}</Text><SheetClose onPress={close} /></View>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+  return <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={screen.kind === "detail" ? () => {} /* inside a tourney: out only through ☰ → Exit (owner 2026-11-26); iPhone can't swipe this sheet away */ : close}>
+    <View style={styles.page} {...menuSwipe}><View style={styles.header}>
+      {screen.kind === "detail" && <Pressable accessibilityRole="button" accessibilityLabel="Open Menu" onPress={() => setMenuOpen(true)} style={styles.icon}><SymbolView name="line.3.horizontal" size={20} tintColor={colors.cream} /></Pressable>}
+      <Text numberOfLines={1} style={styles.title}>{screen.kind === "code" ? "Join a Tournament" : screen.tournament.name}</Text>
+      {screen.kind === "detail" && session?.user.id === screen.tournament.organizer && <Pressable accessibilityRole="button" accessibilityLabel="Tournament Settings" onPress={() => scroll.current?.scrollToEnd({ animated: true })} style={styles.icon}><SymbolView name="gearshape" size={22} tintColor={colors.cream} /></Pressable>}
+      {screen.kind !== "detail" && <SheetClose onPress={close} />}
+    </View>
+      <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit Tournament", onPress: () => { setMenuOpen(false); close(); } }} />
+      <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {busy && <Text style={styles.text}>Loading…</Text>}
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         {screen.kind === "code" && !selectedId && <><Text style={styles.text}>Enter the code from your organizer.</Text><TextInput accessibilityLabel="Tournament code" value={shownJoinCode(code)} onChangeText={v => { setCode(typedJoinCode(v)); setError(""); }} autoCapitalize="characters" autoCorrect={false} maxLength={7} placeholder="Join code" style={styles.input} /><Button label="Find tournament" disabled={busy} onPress={() => void lookup()} /></>}
@@ -84,7 +99,8 @@ function Button({ label, onPress, disabled }: { label: string; onPress: () => vo
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900, padding: gutter },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
-  title: { flex: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  icon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  title: { flex: 1, fontFamily: fonts.bold, fontSize: 24, color: colors.cream, ...spectralCapCenter(24) },
   content: { paddingVertical: 20, gap: 16 }, text: { fontFamily: fonts.regular, fontSize: 16, color: colors.cream },
   subheading: { fontFamily: fonts.bold, fontSize: 18, color: colors.avatarGold },
   error: { fontFamily: fonts.regular, fontSize: 15, color: colors.cream },

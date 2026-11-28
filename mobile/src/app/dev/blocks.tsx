@@ -1,22 +1,35 @@
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { router } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar } from "~/components/Avatar.tsx";
 import { Button } from "~/components/Button.tsx";
 import { Card } from "~/components/Card.tsx";
 import { CodeCard } from "~/components/CodeCard.tsx";
 import { DateField } from "~/components/DateField.tsx";
+import { LoadingScreen } from "~/components/LoadingScreen.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
+import { RoundRecapView } from "~/components/RoundRecap.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
 import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
 import { StateSlot, type SlotState } from "~/components/StateSlot.tsx";
 import { useTabBadges } from "~/lib/tabBadges.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { NotificationTester } from "~/components/dev/NotificationTester.tsx";
+import { TripCard } from "~/components/trips/TripCard.tsx";
+import { TRIP_CARD_SAMPLES } from "~/components/trips/tripCardSamples.ts";
+
+type GallerySection = "All" | "Screens" | "Components" | "States" | "Notifications";
+const GalleryContext = createContext<GallerySection>("All");
+const screenSections = new Set(["Loading screen", "Full-screen notifications", "Slide-up (85%)"]);
+const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
 export default function BuildingBlocks() {
+  const [category, setCategory] = useState<GallerySection>("All");
+  const [showLoading, setShowLoading] = useState(false);
+  const [showRecap, setShowRecap] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stats, setStats] = useState(true);
   const [handicap, setHandicap] = useState(false);
@@ -31,7 +44,29 @@ export default function BuildingBlocks() {
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.gutter}><PageHeader title="Building blocks" back /></View>
+      <Modal visible={showLoading} animationType="fade" onRequestClose={() => setShowLoading(false)}><View style={styles.loadingPreview}><LoadingScreen /><Pressable accessibilityRole="button" accessibilityLabel="Close loading screen" onPress={() => setShowLoading(false)} style={styles.previewClose}><Text style={styles.previewCloseText}>×</Text></Pressable></View></Modal>
+      <RoundRecapView round={showRecap ? { course: { name: "Eagle Pointe Golf Club", place: "", ref: null }, total: 78, holesPlayed: 18 } : null} onContinue={() => setShowRecap(false)} onViewRounds={() => setShowRecap(false)} />
+      <View style={styles.filters}>
+        {(["All", "Screens", "Components", "States", "Notifications"] as const).map((item) => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: category === item }} onPress={() => setCategory(item)} style={[styles.filter, category === item && styles.filterActive]}><Text style={[styles.filterText, category === item && styles.filterTextActive]}>{item}</Text></Pressable>)}
+      </View>
+      <GalleryContext.Provider value={category}>
       <ScrollView contentContainerStyle={styles.content}>
+        {/* Every notification type: tap to send yourself a test (owner request 2026-11-27). */}
+        {category === "Notifications" && <NotificationTester />}
+        <Section title="Loading screen">
+          <Button label="Open loading screen" variant="dark" onPress={() => setShowLoading(true)} />
+        </Section>
+        <Section title="Full-screen notifications">
+          <Button label="Open round recap" variant="dark" onPress={() => setShowRecap(true)} />
+        </Section>
+        <Section title="Trip cards (My Trips)">
+          <View style={[styles.darkBackground, { paddingHorizontal: gutter }]}>
+            {TRIP_CARD_SAMPLES.map((sample) => <View key={sample.label}>
+              <Text style={[styles.bodyOnDark, { fontSize: 12, opacity: 0.6, marginTop: 8 }]}>{sample.label}</Text>
+              <TripCard trip={sample.trip} phase={sample.phase} odds={sample.odds} onPress={() => {}} />
+            </View>)}
+          </View>
+        </Section>
         <Section title="Dark Mode Background">
           <View style={styles.darkBackground}><Text style={styles.bodyOnDark}>Dark Mode Background</Text></View>
         </Section>
@@ -123,11 +158,15 @@ export default function BuildingBlocks() {
           <Text style={styles.body}>Play tab badge: {play}. Go back to the tabs to see it.</Text>
         </Section>
       </ScrollView>
+      </GalleryContext.Provider>
     </SafeAreaView>
   );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const selected = useContext(GalleryContext);
+  const category = screenSections.has(title) ? "Screens" : stateSections.has(title) ? "States" : "Components";
+  if (selected !== "All" && selected !== category) return null;
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -138,8 +177,16 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.cream },
+  loadingPreview: { flex: 1 },
+  previewClose: { position: "absolute", top: 55, right: 16, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  previewCloseText: { color: colors.cream, fontSize: 32 },
   darkBackground: { backgroundColor: colors.darkBackground, borderRadius: 16, padding: gutter, minHeight: 80, justifyContent: "center" },
   gutter: { paddingHorizontal: gutter },
+  filters: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: gutter, paddingBottom: 16, gap: 8 },
+  filter: { flexGrow: 1, minHeight: 40, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: 999, borderWidth: 1, borderColor: colors.line },
+  filterActive: { backgroundColor: colors.maroon900, borderColor: colors.maroon900 },
+  filterText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
+  filterTextActive: { color: colors.cream },
   content: { paddingHorizontal: gutter, paddingBottom: 48, gap: 28 },
   section: { gap: 10 },
   sectionTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.ink },

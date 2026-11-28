@@ -309,7 +309,7 @@ function Intro({ title, body, primary, onPrimary, secondary, onSecondary, dots }
 }) {
   return (
     <SafeAreaView style={styles.intro} edges={["top", "bottom"]}>
-      <View style={styles.introArt}><Text style={styles.introMark}>M</Text></View>
+      <View style={styles.introArt}><BalataLogo light /></View>
       <View style={styles.introCopy}>
         <Text style={styles.introTitle}>{title}</Text>
         <Text style={styles.introBody}>{body}</Text>
@@ -327,7 +327,7 @@ function Intro({ title, body, primary, onPrimary, secondary, onSecondary, dots }
 function Ready({ onInvite }: { onInvite: () => void }) {
   return (
     <SafeAreaView style={styles.intro} edges={["top", "bottom"]}>
-      <View style={styles.introArt}><Text style={[styles.introMark, styles.readyMark]}>M</Text></View>
+      <View style={styles.introArt}><BalataLogo light /></View>
       <View style={styles.introCopy}><Text style={styles.introTitle}>Your trip is ready</Text></View>
       <View style={styles.introActions}><Button label="Invite your crew" onPress={onInvite} /></View>
     </SafeAreaView>

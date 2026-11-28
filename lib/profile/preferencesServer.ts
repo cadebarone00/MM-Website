@@ -9,7 +9,9 @@ import { DEFAULT_PREFERENCES, preferencesFromRow, type NotificationChannel, type
  */
 export async function getMyPreferences(profileId: ProfileId): Promise<Preferences | null> {
   const read = (columns: string) => createSupabaseServiceRoleClient().from("profile_preferences").select(columns).eq("profile_id", profileId).maybeSingle();
-  let { data, error } = await read("notifications, distance_unit, usual_tees, score_entry, color_scheme");
+  let { data, error } = await read("notifications, distance_unit, usual_tees, score_entry, color_scheme, golf_presets");
+  // golf_presets (supabase/golf_presets.sql, 2026-11-28) not added yet: Golf Settings uses the defaults.
+  if (error?.code === "42703") ({ data, error } = await read("notifications, distance_unit, usual_tees, score_entry, color_scheme"));
   // color_scheme (2026-11-23) not added yet: everything else still works, the scheme is The Maroon.
   if (error?.code === "42703") ({ data, error } = await read("notifications, distance_unit, usual_tees, score_entry"));
   if (error) return null;
@@ -20,6 +22,8 @@ export type PreferenceWrite = { status: "ok"; preferences: Preferences } | { sta
 export async function saveMyPreference(profileId: ProfileId, change: PreferenceChange): Promise<PreferenceWrite> {
   const { data, error } = await createSupabaseServiceRoleClient().rpc("set_my_preference", { p_profile: profileId, p_change: change });
   if (!error) return { status: "ok", preferences: preferencesFromRow(data) };
+  // Golf Settings before supabase/golf_presets.sql is run: the older function doesn't know { golf } yet.
+  if (error.code === "22023" && "golf" in change && error.message === "Nothing to save.") return { status: "unavailable" };
   if (error.code === "22023") return { status: "invalid", error: error.message };
   if (error.code === "PGRST202" || error.code === "42883" || error.code === "42P01") return { status: "unavailable" };
   console.error("set_my_preference failed:", error.message);

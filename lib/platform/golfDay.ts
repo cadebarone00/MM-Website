@@ -19,7 +19,7 @@ export function golfDayDateLabel(value?: string | null): string {
 
 /** Current cumulative standings and earned team-match points; no new scoring engine. */
 export function golfDaySummary(match: GolfMatchPreview | undefined, viewerName: string | null | undefined, structure: CompetitionStructure, spectator = false) {
-  if (!structure.individual || spectator) return null;
+  if ((!structure.individual && !structure.team) || spectator) return null;
   const same = (name: string) => !!viewerName?.trim() && name.trim().toLowerCase() === viewerName.trim().toLowerCase();
   const net = match?.scoring === "Net";
   const ranked = match ? rankLeaderboard(match.leaderboard, { net, stableford: resolveGolfFormat(match.formatDef?.key ?? match.format).scoringMethod === "stableford" }) : [];
@@ -37,7 +37,7 @@ export function golfDaySummary(match: GolfMatchPreview | undefined, viewerName: 
       points = (points ?? 0) + (teamPoints({ ...match, matches: [pairing] })?.points[side] ?? 0);
     }
   }
-  return { total, position: player && player.position !== "—" ? `${player.position} / ${ranked.length}` : "—", points: structure.team ? points : undefined };
+  return { total, position: structure.individual && player && player.position !== "—" ? `${player.position} / ${ranked.length}` : "—", points: structure.team ? points : undefined };
 }
 
 export function golfDayMatchNames(match: GolfMatchPreview, viewerName?: string | null, spectator = false): string {

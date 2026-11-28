@@ -1,3 +1,45 @@
+## Profile getting-started checklist — 2026-11-28
+
+**Side:** App
+
+Show a checklist above the signed-in Profile Overview content: add a profile picture, import rounds or link a handicap, play a first round, and add a friend. Derive completion from existing account photo, saved non-history rounds, and accepted mutual friends; unavailable source data never completes a step. Photo, Play and friend search open their existing app paths. Individual round import and external handicap linking are unavailable and cannot be completed yet. No checklist data is stored; the checklist is also shown to existing accounts. Review: docs/profile-checklist-review.md, review_required. Phone verification outstanding.
+
+## Trip Golf personal summary and profile — 2026-11-27
+
+**Side:** App
+
+Golf overview shows TOT for individual or team competition, POS for individual competition, and PTS ERN for team competition; no competition shows no standings. The signed-in player opens a trip profile from the identity row, using the authenticated account profile and saved rounds filtered to this trip. Show available scorecards, account handicap and averages, and trip round stats; missing or unavailable data stays empty. This does not include pending or removed trip cards, live group snapshots or the reference screen's ranking metrics. Review: docs/trip-personal-profile-review.md, review_required; phone verification outstanding.
+
+## Trip menu competition and highlights — 2026-11-27
+
+**Side:** App
+
+Golf Schedule, Comp Info and Highlights are trip areas with Back and right-swipe return. Move the existing Competition summary from Home into Comp Info. Highlights lists the member-authorized existing trip golf momentum feed, up to its latest 50 non-withdrawn events, with loading, empty and error states. It is not a full push notification history. No new persistence or push behavior. Review: docs/trip-menu-areas-review.md, review_required; phone verification outstanding.
+
+## Trip menu golf schedule — 2026-11-27
+
+**Side:** App
+
+The live trip menu opens a read-only Golf Schedule with one box per saved round: date, course, competition format when configured, tee times and saved player groupings. Display unassigned states; show confirmed match-selection results but not drafts. Uses member-authorized trip setup and accepted-member order; no new writes. Live scoring groups and assignments not present in setup are not included. Review: docs/trip-golf-schedule-review.md, review_required. Phone verification outstanding.
+
+## In-app round recap — 2026-11-27
+
+**Side:** App
+
+On Play, show a dismissible full-screen recap of the latest non-imported saved round played yesterday in the device local calendar. Display course, score and holes, with a link to Profile Rounds; record dismissal per account on the device. No immediate post-submit screen or push notification. This first version requires an available profile response and opening Play on the next calendar day; it does not queue missed recaps or synchronize dismissal across devices. Phone verification and review in docs/in-app-round-recap-review.md remain outstanding.
+
+## App feedback — 2026-11-26
+
+**Side:** App + Server
+
+The menu Feedback pill opens a form for signed-in users. Feedback is stored privately and visible to platform admins in the app inbox. No attachments; existing accounts authorize the feature. SQL and server deployment, phone verification, and review in docs/app-feedback-review.md remain outstanding.
+
+## Balata Live native directory — 2026-11-26
+
+**Side:** App + Server
+
+Use the existing public directory loader and database through an app API route. Provide search and Live, Upcoming and Past sections in Expo, retaining loading, empty and error states. Both header and Golf Trips entries stay in the app. Event-board navigation remains unfinished; release requires the server route deployed, a real-phone check, and the open compliance review in docs/balata-live-expo-review.md.
+
 # The Maroon Website — Project Spec
 
 ## What the app does
@@ -7646,6 +7688,53 @@ Signed-in players can paste a first-party tournament page link or path and open 
 - [ ] **Push at start:** the 5-minute Supabase Cron timer sends the lock-screen push once, when an announcement with the checkbox starts, to every phone with notifications on.
 - Claude's calls: audience is everyone for v1 (groups later); buttons open https links or app screens via the same mapping as notification taps; times are typed in the admin's own time zone and stored as exact moments.
 
+## Feature: My Trips cards, Sleeper style, with Predict odds (owner request 2026-11-28) — APPROVED 2026-11-28 (Predict-on trips only; live-fast plan below). Steps 1, 2, bridge + card screen BUILT 2026-11-28, uncommitted; golf_trip_card_odds.sql RUN in prod 2026-11-28; awaiting phone check + commit/deploy
+
+**Side:** App + Server. Golf Trips only (Leagues / Tourneys keep their lists; this is a Golf Trips feature).
+
+**What it does / who uses it.** On the Golf Trips tab, each trip in My Trips becomes a card laid out like the leagues list in Sleeper (owner screenshot): same spacing, the team names, and a win-chance line. Anyone on a trip sees it.
+
+### The card (one fixed size per state, no shifting)
+```
+[icon]  Myrtle Beach '26                         LIVE · DAY 2
+        Myrtle Beach, SC · 8 players · Ryder Cup
+        Team Maroon (2-1)                (1-2) Team Cream
+        5.5  ━━━━━━━━━━━━━━░░░░░  61%                  3.5
+        Next match · Dunes Club · Sat 8:10
+        You + Jake  58% ━━━━━━━━━░░░░  Tom + Ben
+```
+- **Row 1:** trip name + status pill on the right (Planning · Draft · Live · Final · Champion).
+- **Row 2:** destination · players · format.
+- **Team row** (once teams exist): my team on the left, the other team on the right, each with their match record and points. The line between them = **my team's chance to win the trip**.
+- **Next match** (once matches are set): course, day, tee time, the two sides, and the line = **my side's chance to win that match**.
+- **No teams (individual trip):** my place ("3rd / 12") and my chance to win.
+- **Before teams / matches exist:** just rows 1–2 + pill (like Sleeper's PRE-DRAFT rows).
+- **Predict switched off by the organizer:** the card still shows teams, records and the next match, but **no % lines**.
+- **No odds yet** (owner 2026-11-28): the % line is still there, **greyed out at 50%**, never hidden: before teams / pairings exist, before the odds are first worked out, or before the SQL is run. Same size either way (fixed layout). It turns maroon and slides to the real number when odds arrive.
+
+### Making the odds quick — live, like a betting app (just for fun, no money)
+Odds move on every score, so the math has to be near instant:
+1. **Exact math, not pretend rounds.** Each hole left: each player's chance of each score (their Predict profile, tilted for the course, handicap strokes for net) → each side's chance to win / halve / lose the hole (best ball for pairs). Then add up every way the match can finish, hole by hole. Team win % = every way the remaining matches can split the points. Thousandths of a second, same answer every time. (Nassau: front, back and overall worked out together.)
+2. **Gets faster as play goes on.** Played holes are real scores; finished matches are certain.
+3. **Once per score, not once per viewer.** The server works out the odds once when a score lands, saves them, and pushes them to every phone (Supabase live updates). Scores entered together are grouped into one update a second or two later.
+4. **Slow part done once.** Player profiles (read from history) are built once per round and saved; live updates reuse them.
+5. **Last number shows instantly**, the line slides to the new value. No loading flash.
+- Honest catch: each match is worked out on its own (no "whole group having a bad day" link). About a point or two; fine for fun. The full pretend-rounds engine stays for the other Predict bets (birdies, putts, props), updated less often.
+- Individual trips (no teams): chance to win the stroke-play total, same exact approach — follows after step 1.
+
+### Checklist
+- [x] **Step 1 — Rules** `lib/platform/tripCardOdds.ts` (pure, tested): exact match odds (live holes locked in, net strokes, best ball, Nassau), team winner from the matches, "which match is my next one"; checked against the Predict tab's numbers. BUILT: 6 tests pass (within 2 points of Predict before and mid-round); 8-player 3-round trip = 36 ms vs 4.5 s for the Predict engine.
+- [x] **Step 2 (built 2026-11-28, uncommitted):** `supabase/golf_trip_card_odds.sql` (NOT run), `lib/platform/tripCard.ts` + `tripCardOddsServer.ts`, refresh after each score save + each app trip load (Next `after`, fingerprint skip), trips list returns `cardOdds` per trip from my side. **Blocker fixed (owner: "build the bridge"):** `lib/platform/predictFromSaved.ts` builds Predict's setup from the real saved trip: teams (`submittedTeams`), Match Selection pairings (`teeMatches` via tripRoundMatches, same reading as Highlights), points / Nassau / net per round, every played round's real holes (each golfer's own entries), players' **public** profile rounds only (privacy-safe, shared odds). Refresh: every score save = straight away; trip open = at most once a minute. Predict off = saved as "off" (card shows no lines); no teams / matches yet = nothing saved (card shows greyed 50%). 18 tests pass, type check clean. Not yet: the Predict tab itself still uses the old empty match data (wire it to the bridge next); scores entered together aren't grouped yet (each save re-works; fine at this speed).
+- [x] **Database** `supabase/golf_trip_card_odds.sql` (RUN in prod by Cade 2026-11-28): table `golf_trip_card_odds` (trip id, fingerprint, team chances, next-match chances, saved player profiles, worked out at). Service role only.
+- [ ] **Live push**: re-work + save on each score (grouped a second or two), phones get it through Supabase live updates.
+- [ ] **Server**: the My Trips list (`list_my_golf_trips` → `GolfTripSummary`) gains the card data: format, team names + records + points, my team, next match, and saved odds (only when Predict is on). Re-runs and saves odds only for trips whose fingerprint changed.
+- [x] **App** `mobile/src/components/trips/TripCard.tsx` used by `mobile/src/app/(tabs)/golf-trips.tsx` (list re-read every 15 s while on screen): status pill (Live / Planning / Final / Champion), where · players · format, team names + match record + points banked, team-win line, next match (round · course · format, both sides) + its line; greyed 50% with no odds; no lines with Predict off. BUILT; mobile type check clean; not phone-checked.
+- [x] **States gallery:** all 5 card states in the app's Profile → Building blocks → "Trip cards (My Trips)" (`tripCardSamples.ts`).
+- [ ] **Simulator**: each card state as a Conditional in /dev (planning, teams set, live with next match, individual, Predict off, final / champion).
+- [ ] **Tests**: odds match the Predict tab's numbers closely; Predict off → no odds sent; unchanged trip → no re-run; missing SQL → cards still show, just no %.
+
+**Done =** My Trips shows the new cards on the phone, odds appear only on Predict-on trips, the list opens without lag, and all tests pass.
+
 ## Feature: Our domains show the real website, not the app in a browser (owner request 2026-11-28) — APPROVED + BUILT 2026-11-28 (not deployed)
 **Side:** Website
 
@@ -7671,6 +7760,65 @@ Visiting `/` shows the website (signed in and out); every page in list 2 lands o
 ### Open items (later, owner's call)
 - Invite links (`/golf-trips/join/…`) should eventually open the app itself (app links with EAS); until then they keep their web page.
 - The website still says "The Maroon"; the Balata rename of the website is separate.
+
+## Feature: Player dashboard with a Supabase-style side menu (owner request 2026-11-28) — AWAITING APPROVAL
+**Side:** Website
+
+**What the owner wants:** the signed-in player dashboard (`/dashboard`) looks like Supabase's dashboard: a menu down the left side that can be opened wide or tucked in, used to get into each area of the dashboard.
+
+**Today:** the dashboard pages (Overview, Stats, History) use the marketing website's frame (top tabs + footer). Golf trips and Tournaments are sections inside History (`/dashboard/history#trips`, `#tournaments`).
+
+### The look
+1. **Dashboard frame** (its own, not the marketing frame), Balata colors: dark maroon side menu and top bar, cream text, gold for the picked item and icons; the page area on the right.
+2. **Top bar** (thin, full width): logo (goes to the website home) · your name + avatar on the right with Sign Out · **Get the app** button.
+3. **Left menu**, icon + word per row, grouped with thin lines between groups (like Supabase):
+   - **Overview** (today's dashboard cards)
+   - **Stats** · **Round history** · **Golf trips** · **Tournaments**
+   - — **Get the app** · **Back to website**
+   The picked area is highlighted (gold, soft fill), like Supabase's "Project Overview".
+4. **Open wide or tucked in:** a button at the bottom of the menu switches between **wide** (icons + words, about 240px) and **tucked** (icons only, about 60px). Tucked, hovering an icon shows its name in a small label (like Supabase's "Go to Project Overview" tip). The choice is remembered on that computer.
+5. **Phones / small windows:** the menu hides; a ☰ in the top bar slides it in from the left over the page, tap outside or pick an area to close.
+
+### Areas (pages)
+- `/dashboard` Overview, `/dashboard/stats` Stats, `/dashboard/history` Round history: same content as now, in the new frame.
+- **New:** `/dashboard/trips` Golf trips and `/dashboard/tournaments` Tournaments: the Trips and Tournaments sections that are inside History today, each on its own page (History keeps just rounds). Overview's cards link to these.
+- Same data and same "signed out → Sign In" / "account not finished" behavior as now. Look-only: nothing here changes data. Full functionality stays app only ("Get the app").
+
+### Done =
+All five areas open from the menu with the right one highlighted; wide / tucked works and is remembered; tucked shows hover names; phone drawer works; website tests + type check pass; checked in the browser at desktop and phone widths.
+
+## Feature: Round setup as one settings page + Golf Settings presets (owner request 2026-11-28) — APPROVED + BUILT 2026-11-28 (uncommitted; supabase/golf_presets.sql RUN in prod 2026-11-28 by owner; not phone-checked). Owner didn't answer the 2 questions: kept 4 stats, start hole 1 or 10
+**Side:** App + Server
+
+**What the owner wants:** after tapping Play, round setup is **one scrolling settings page** (not 4 onboarding-style screens). And a new **Golf Settings** in the ☰ menu where you save your usual choices, so every new round starts already filled in.
+
+**Today:** `mobile/src/app/rounds/new.tsx` is a 4-page wizard (Your round · Who's playing? · The game · Ready to tee off?). Stats are one switch ("Putts, fairways, greens"). There is no starting hole. App Settings has a small "Golf preferences" card (distance, usual tees, simple/full score entry) that nothing reads yet.
+
+### 1. Round setup = one settings page
+One screen, sections stacked top to bottom (settings-row look, like App Settings), a fixed **Start round** button at the bottom:
+1. **Course**: the picked course + Change (search). Same scorecard loading / "Build the scorecard as I play" as now.
+2. **Tees**: pick a tee (rating/slope shown). Hand-added course → rating + slope boxes.
+3. **Holes**: 18 or 9. Picking 9 shows **Front 9 / Back 9**.
+4. **Starting hole**: 1 or 10 for 18 holes (shotgun-style start); scoring opens on that hole and goes around (10→18, then 1→9). For 9 holes it follows Front/Back.
+5. **Competition**: Players (add friends / guests), Game (none or a game + its options: teams, $ amounts, presses, handicaps/net + allowance), Side games (greenies, longest drive, closest to the pin), Count toward handicap, Date.
+6. **Stats**: one switch per stat the round tracks: **Putts · Fairways · Greens in regulation · Penalties**. All off = strokes only.
+Nothing about how rounds are scored changes (same shared rules in `lib/platform/roundSetupForm.ts`). The "unfinished round" and "rejoin your round with friends" notes stay at the top.
+
+### 2. Golf Settings (new ☰ menu item, under App Settings)
+Your presets, used to fill in every new round (you can still change anything on the round itself):
+- **Usual tees** (moved here from App Settings), **Holes** (18 / Front 9 / Back 9), **Starting hole** (1 / 10)
+- **Competition**: usual game (or none), use handicaps (net) + allowance, side games on/off, count toward handicap
+- **Stats**: the same 4 switches
+- **Distance** (yards / meters) and the score-entry choice move here too, so App Settings no longer has a Golf card (nothing in two places).
+Saved to your account, so they follow you to any phone.
+
+### Server / database
+- `lib/profile/preferences.ts` gets a `golf` group (the presets above) with safe defaults (18 holes, start hole 1, all 4 stats on, no game) + checking of what's saved.
+- **New SQL file** `supabase/golf_presets.sql`: adds one `golf_presets` column to `profile_preferences` and lets `set_my_preference` save it. **Owner runs it in Supabase.** Until it's run, Golf Settings shows "coming soon" and rounds use the defaults.
+- Round setup gains `startHole` and per-stat switches (`statsTracked`); older rounds without them work exactly as today (start on 1, all stats when stats on).
+
+### Done =
+Play → one settings page with all 6 sections; Start round works for solo and with friends; starting on 10 scores 10→9; turned-off stats don't show on the scoring screen; Golf Settings saves and the next round opens with those presets; app + website tests and type checks pass; checked in the /dev simulator. Phone check by owner.
 
 ## Plan: Marketing website + player stats dashboard — what's left (owner request 2026-11-28) — AWAITING APPROVAL
 **Side:** Website
@@ -7745,4 +7893,10 @@ Each item: website tests and type check pass, checked in the browser at desktop 
 **Side:** App
 
 Show saved rounds, 18-hole average and the available handicap on Play, with a circular control that resumes an active round or starts course search. Link directly to Profile Stats and place invites and join by code above Feed. Achievements remain unavailable until an achievement data source exists.
+
+# App navigation swipe
+
+**Side:** App
+
+On iOS, a rightward swipe returns from stack pages. The four main tab roots retain the left-edge menu swipe. Open trip and league overlays retain their own close behavior. Android uses system Back.
 

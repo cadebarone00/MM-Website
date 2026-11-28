@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { JOIN_CODE_HINT, shownJoinCode, typedJoinCode } from "~/lib/play.ts";
 import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
+import { GoldBox } from "~/components/trips/GoldBox.tsx";
 
 const TITLE = { round: "Join a Round", trip: "Join a Trip", league: "Join a League" } as const;
 const SCREEN = { round: "/rounds/join", trip: "/trips/join", league: "/leagues/join" } as const;
@@ -20,7 +21,7 @@ export function JoinCodeCard({ kind = "round", onJoin }: { kind?: "round" | "tri
   }
 
   return (
-    <View style={styles.card}>
+    <GoldBox style={styles.card}>
       <Text style={styles.title}>{TITLE[kind]}</Text>
       <Text style={styles.hint}>Enter the code you were sent.</Text>
       <View style={styles.row}>
@@ -44,12 +45,12 @@ export function JoinCodeCard({ kind = "round", onJoin }: { kind?: "round" | "tri
       </View>
       {/* Fixed-height line for the error so the card doesn't grow. */}
       <Text style={styles.error} accessibilityLiveRegion="polite">{error ?? " "}</Text>
-    </View>
+    </GoldBox>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 16, borderWidth: 1, borderColor: colors.boardBorderSoft, borderRadius: 16, backgroundColor: colors.inviteFill, gap: 6 },
+  card: { padding: 16, gap: 6 },
   title: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   hint: { fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk },
   row: { flexDirection: "row", gap: 8, marginTop: 6 },

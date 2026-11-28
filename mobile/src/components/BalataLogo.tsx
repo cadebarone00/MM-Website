@@ -9,5 +9,5 @@ export function BalataLogo({ light = false, style }: { light?: boolean; style?: 
 
 const styles = StyleSheet.create({
   logo: { width: 280, height: 94 },
-  light: { tintColor: "#fbf8f1" },
+  light: { tintColor: "#ffffff" },
 });

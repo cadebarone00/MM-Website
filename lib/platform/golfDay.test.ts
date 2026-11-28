@@ -55,7 +55,7 @@ test("personal summary follows competition visibility and cumulative totals, wit
   assert.equal(both?.position, "1 / 1");
   assert.equal(both?.points, 2);
   assert.equal(golfDaySummary(match, viewer, { individual: true, team: false })?.points, undefined);
-  assert.equal(golfDaySummary(match, viewer, { individual: false, team: true }), null);
+  assert.equal(golfDaySummary(match, viewer, { individual: false, team: true })?.total, both?.total);
   assert.equal(golfDaySummary(match, viewer, { individual: false, team: false }), null);
   assert.equal(golfDaySummary(match, viewer, { individual: true, team: true }, true), null);
   assert.equal(golfDaySummary(match, "Unknown", { individual: true, team: true })?.total, "\u2014");

@@ -1,5 +1,6 @@
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
-import { Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";

@@ -13,12 +13,12 @@ export type ProfileTab = "overview" | "rounds" | "stats";
 const TABS: { key: ProfileTab; label: string }[] = [{ key: "overview", label: "Overview" }, { key: "rounds", label: "Rounds" }, { key: "stats", label: "Stats" }];
 
 /**
- * A profile's maroon top (website ProfileView): mine = pencil · search (+ friend-request badge) · gear, photo, name,
+ * A profile's maroon top (website ProfileView): mine = back · search (+ friend-request badge) · pencil, photo, name,
  * @username, Friends · Rounds · Handicap; someone else's = Back, @username, Rounds · Friends · Handicap, then `actions`
  * (Add friend / Compare). Bio and up to 4 socials under it, then the tabs (greyed out on a Private profile).
  */
-export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFriends, actions }: {
-  profile: ProfileModel; friends: number | null; requests?: number; tab: ProfileTab; onTab: (tab: ProfileTab) => void; onFriends?: () => void; actions?: ReactNode;
+export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFriends, actions, onBack }: {
+  profile: ProfileModel; friends: number | null; requests?: number; tab: ProfileTab; onTab: (tab: ProfileTab) => void; onFriends?: () => void; actions?: ReactNode; onBack?: () => void;
 }) {
   const { identity, isOwner } = profile;
   const isPrivate = profile.access === "private";
@@ -40,10 +40,11 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
       <View style={styles.iconRow}>
         {isOwner ? (
           <>
-            {identity.canEditBio ? <Icon name="pencil" label="Edit profile" onPress={() => router.push("/profile/edit")} /> : <View style={styles.icon} />}
+            {onBack && <Icon name="chevron.left" label="Back" onPress={onBack} />}
             <View style={styles.flex} />
             <Icon name="magnifyingglass" label="Search golfers" onPress={() => router.push("/profile/search")} badge={requests} />
-            <Icon name="gearshape" label="Settings" onPress={() => router.push("/settings")} />
+            {identity.canEditBio && <Icon name="pencil" label="Edit profile" onPress={() => router.push("/profile/edit")} />}
+
           </>
         ) : (
           <>
@@ -103,7 +104,7 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
   );
 }
 
-function Icon({ name, label, onPress, badge = 0 }: { name: "pencil" | "magnifyingglass" | "gearshape" | "chevron.left"; label: string; onPress: () => void; badge?: number }) {
+function Icon({ name, label, onPress, badge = 0 }: { name: "pencil" | "magnifyingglass" | "chevron.left"; label: string; onPress: () => void; badge?: number }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} friend requests` : label} onPress={onPress} style={styles.icon}>
       <SymbolView name={name} size={name === "chevron.left" ? 24 : 23} tintColor={colors.cream} />

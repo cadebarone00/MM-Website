@@ -1,9 +1,10 @@
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { RoundsVisibility } from "@/lib/platform/playerRoundsPrivacy";
 import { BIO_MAX, GENDERS, genderLabel, limitBio, NAME_MAX, nameProblem, USERNAME_RULE, usernameProblem, type ProfileEditInput } from "@/lib/profile/profileEdit";

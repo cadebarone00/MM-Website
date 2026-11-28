@@ -63,3 +63,17 @@ test("anything else is refused and nothing changes; closed accounts lose their p
   await db.query("update profiles set deleted_at = now() where id = $1", [me]);
   assert.equal((await db.query("select 1 from profile_preferences where profile_id = $1", [me])).rows.length, 0);
 });
+
+// --- Database: supabase/golf_presets.sql (Golf Settings, 2026-11-28) ----------------------------------------------
+
+test("golf presets: run twice, save as one object, keep the other settings, and refuse anything that isn't an object", async () => {
+  const db = await setup();
+  for (let run = 0; run < 2; run++) await db.exec(sqlFile("golf_presets.sql"));
+  const me = await golfer(db, "samuel");
+  assert.deepEqual(preferencesFromRow(await change(db, me, { distance: "meters" })).golf.holes, "18", "no presets saved yet = the defaults");
+  const saved = preferencesFromRow(await change(db, me, { golf: { holes: "back", startHole: 1, gameId: "skins", stats: { putts: true, fairways: false, greens: true, penalties: false } } }));
+  assert.deepEqual([saved.golf.holes, saved.golf.gameId, saved.golf.stats.fairways, saved.distance], ["back", "skins", false, "meters"]);
+  const after = preferencesFromRow(await change(db, me, { usualTees: "Blue" }));
+  assert.equal(after.golf.gameId, "skins", "another change keeps the presets");
+  for (const golf of ["18", 5, [1, 2], null]) await assert.rejects(change(db, me, { golf }), /golf settings/, JSON.stringify(golf));
+});

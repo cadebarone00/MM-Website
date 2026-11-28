@@ -1,0 +1,97 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { BarChart3, Flag, Globe, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plane, Smartphone, Trophy, X, type LucideIcon } from "lucide-react";
+import { signOutWebsite } from "@/lib/website/signOut";
+import site from "@/components/marketing/MarketingWebsite.module.css";
+import styles from "./DashboardShell.module.css";
+
+/**
+ * The player dashboard's own frame, Supabase-style (project_specs.md "Player dashboard with a Supabase-style side menu",
+ * owner 2026-11-28): a thin top bar, and a left menu that opens wide (icons + words) or tucks in (icons only, names on
+ * hover). The choice is remembered on this computer. On phones the menu hides behind ☰ and slides in from the left.
+ */
+export type DashboardArea = "overview" | "stats" | "history" | "trips" | "tournaments";
+
+type Item = { area?: DashboardArea; label: string; icon: LucideIcon; href: string };
+const GROUPS = (q: string): Item[][] => [
+  [{ area: "overview", label: "Overview", icon: LayoutDashboard, href: `/dashboard${q}` }],
+  [
+    { area: "stats", label: "Stats", icon: BarChart3, href: `/dashboard/stats${q}` },
+    { area: "history", label: "Round history", icon: Flag, href: `/dashboard/history${q}` },
+    { area: "trips", label: "Golf trips", icon: Plane, href: `/dashboard/trips${q}` },
+    { area: "tournaments", label: "Tournaments", icon: Trophy, href: `/dashboard/tournaments${q}` },
+  ],
+  [
+    { label: "Get the app", icon: Smartphone, href: "/#download" },
+    { label: "Back to website", icon: Globe, href: "/" },
+  ],
+];
+const TUCKED_KEY = "dashboardMenuTucked";
+// Wide or tucked, remembered on this computer (browser storage). If storage is blocked the menu simply starts wide.
+const readTucked = () => { try { return window.localStorage.getItem(TUCKED_KEY) === "1"; } catch { return false; } };
+const listeners = new Set<() => void>();
+const subscribeTucked = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+const writeTucked = (value: boolean) => { try { window.localStorage.setItem(TUCKED_KEY, value ? "1" : "0"); } catch { /* this visit only */ } listeners.forEach((l) => l()); };
+
+export function DashboardShell({ active, displayName, sampleQuery = "", children }: { active: DashboardArea | null; displayName: string | null; sampleQuery?: string; children: ReactNode }) {
+  const stored = useSyncExternalStore(subscribeTucked, readTucked, () => false);
+  const [override, setOverride] = useState<boolean | null>(null); // used only if storage is blocked
+  const tucked = override ?? stored;
+  const [drawer, setDrawer] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  const toggle = () => { const next = !tucked; setOverride(next); writeTucked(next); };
+  useEffect(() => {
+    if (!drawer) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setDrawer(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [drawer]);
+  async function signOut() {
+    setSigningOut(true); setSignOutFailed(false);
+    try { window.location.replace(await signOutWebsite()); }
+    catch { setSignOutFailed(true); setSigningOut(false); }
+  }
+  const initials = (displayName ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+
+  return <div className={`${site.website} ${styles.frame}`} data-tucked={tucked || undefined} data-drawer={drawer || undefined}>
+    <a className={site.skip} href="#main">Skip to content</a>
+    <header className={styles.top}>
+      <button type="button" className={styles.menuButton} aria-label="Open menu" aria-expanded={drawer} aria-controls="dashboard-menu" onClick={() => setDrawer(true)}><Menu size={20} aria-hidden /></button>
+      <Link href="/" className={styles.logo} aria-label="The Maroon website home">The Maroon</Link>
+      <span className={styles.topDivider} aria-hidden>/</span>
+      <span className={styles.topTitle}>Player Dashboard</span>
+      <span className={styles.topEnd}>
+        <Link className={styles.getApp} href="/#download"><Smartphone size={15} aria-hidden /> Get the app</Link>
+        {displayName && <span className={styles.me}><span className={styles.avatar} aria-hidden>{initials}</span><span className={styles.meName}>{displayName}</span></span>}
+        <button type="button" className={styles.signOut} onClick={() => void signOut()} disabled={signingOut} title="Sign out">
+          <LogOut size={16} aria-hidden /><span className={styles.signOutText}>{signingOut ? "Signing out…" : "Sign out"}</span>
+        </button>
+      </span>
+    </header>
+    {signOutFailed && <p className={styles.alert} role="alert">Could not sign out. Try again.</p>}
+    <div className={styles.body}>
+      {drawer && <button type="button" className={styles.backdrop} aria-label="Close menu" onClick={() => setDrawer(false)} />}
+      <nav id="dashboard-menu" className={styles.menu} aria-label="Dashboard">
+        <button type="button" className={styles.closeDrawer} aria-label="Close menu" onClick={() => setDrawer(false)}><X size={20} aria-hidden /></button>
+        <div className={styles.groups}>
+          {GROUPS(sampleQuery).map((group, i) => <ul key={i} className={styles.group}>
+            {group.map(({ area, label, icon: Icon, href }) => <li key={label}>
+              <Link href={href} className={styles.item} aria-current={area && area === active ? "page" : undefined} onClick={() => setDrawer(false)} aria-label={tucked ? label : undefined}>
+                <Icon size={18} strokeWidth={1.6} aria-hidden /><span className={styles.label}>{label}</span>
+                <span className={styles.tip} aria-hidden>{label}</span>
+              </Link>
+            </li>)}
+          </ul>)}
+        </div>
+        <button type="button" className={styles.tuck} onClick={toggle} aria-label={tucked ? "Open the menu wide" : "Tuck the menu in"} aria-pressed={tucked}>
+          {tucked ? <PanelLeftOpen size={18} strokeWidth={1.6} aria-hidden /> : <PanelLeftClose size={18} strokeWidth={1.6} aria-hidden />}
+          <span className={styles.label}>Tuck menu in</span>
+        </button>
+      </nav>
+      <main id="main" className={styles.main}>{children}</main>
+    </div>
+  </div>;
+}

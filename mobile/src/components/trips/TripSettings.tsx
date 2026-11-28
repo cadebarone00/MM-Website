@@ -15,10 +15,12 @@ import { GENERAL_CARDS, ORGANIZER_SECTIONS } from "@/lib/platform/tripSettingsSe
 import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { Competition, GeneralEditor, GolfSchedule, Games, MatchSelection, Skins } from "./TripSetupEditors.tsx";
+import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { TripTimeZone } from "./TripTimeZone.tsx";
 import { apiRaw, shareUrl } from "~/lib/api.ts";
 import { useTripSetup } from "~/lib/useTripSetup.ts";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
+import { SettingsRow, SettingsSection } from "~/components/settings/SettingsParts.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
 type Member = SavedGolfTrip["members"][number];
@@ -55,26 +57,26 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, onClose,
       else setPage({ later: name });
     };
     if (name === "Watch the Golf Trips tour") return null;
-    return <Pressable key={name} accessibilityRole="button" onPress={open} style={styles.card}><Text style={styles.cardText}>{name.replace("Competition", "Comp")}</Text></Pressable>;
+    return <SettingsRow key={name} label={name} danger={name === "Delete Trip"} onPress={open} />;
   };
+  // Same look as the app's other settings (titled sections of rows). Organizers pick a section with the tabs up top
+  // (Overview holds General too); everyone else just sees the General rows, no tabs (owner 2026-11-27).
+  const [section, setSection] = useState<(typeof ORGANIZER_SECTIONS)[number]["title"]>("Overview");
+  const shown = ORGANIZER_SECTIONS.find((group) => group.title === section) ?? ORGANIZER_SECTIONS[0];
 
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <FullScreenPage style={styles.page}>
-        <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel={page === "home" ? "Close settings" : "Back to settings"} onPress={page === "home" ? onClose : back} style={styles.back}><Text style={styles.backText}>‹</Text></Pressable>
-          <Text style={styles.title} accessibilityRole="header">{title}</Text>
-          <View style={styles.back} />
-        </View>
+        <TripAreaHeader title={title} backLabel={page === "home" ? "Back to trip" : "Back to settings"} onBack={page === "home" ? onClose : back} />
+        {page === "home" && organizer && <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Settings sections">
+          {ORGANIZER_SECTIONS.map(({ title: name }) => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: section === name }} onPress={() => setSection(name)}
+            style={[styles.tab, section === name && styles.tabOn]}><Text style={[styles.tabText, section === name && styles.tabTextOn]}>{name}</Text></Pressable>)}
+        </View>}
         {setup.status && <Text style={[styles.status, setup.status.failed && styles.bad]} accessibilityLiveRegion="polite">{setup.status.text}</Text>}
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 14, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
-            <Text style={styles.heading}>General</Text>
-            <View style={styles.grid}>{GENERAL_CARDS.map(card)}</View>
-            {organizer && ORGANIZER_SECTIONS.map((group) => <View key={group.title} style={{ gap: 10 }}>
-              <Text style={styles.heading}>{group.title}</Text>
-              <View style={styles.grid}>{group.cards.map(card)}</View>
-            </View>)}
+            {(!organizer || section === "Overview") && <SettingsSection title="General">{GENERAL_CARDS.map(card)}</SettingsSection>}
+            {organizer && <SettingsSection title={shown.title}>{shown.cards.map(card)}</SettingsSection>}
           </>}
           {page === "General Settings" && (organizer ? <GeneralEditor {...editorProps} draft={draft} onChanged={onChanged} /> : <General trip={trip} draft={draft} values={setup.values} />)}
           {page === "General Settings" && organizer && <TripTimeZone tripId={trip.trip.id} />}
@@ -334,6 +336,12 @@ const styles = StyleSheet.create({
   status: { paddingHorizontal: gutter, fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk, textAlign: "center" },
   bad: { color: colors.errorOnMaroon },
   heading: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
+  // Organizer tabs: the Golf tab's Board · Games · Stats · Predict look (gold outlined pill on the picked one).
+  tabs: { flexDirection: "row", paddingHorizontal: gutter, marginTop: 4, marginBottom: 2 },
+  tab: { flex: 1, height: 34, marginHorizontal: 2, borderRadius: radius.control, borderWidth: 1.5, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
+  tabOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.08)" },
+  tabText: { fontFamily: fonts.capsBold, fontSize: 15, color: "rgba(251,248,241,0.6)" },
+  tabTextOn: { color: colors.avatarGold },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   card: { width: "48%", flexGrow: 1, minHeight: 84, padding: 14, justifyContent: "flex-end", borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },

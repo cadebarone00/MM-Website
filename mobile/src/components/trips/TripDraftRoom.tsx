@@ -1,3 +1,4 @@
+import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { useMemo, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { teamDraftSize, teamLetter } from "@/lib/platform/teamDraft";
@@ -44,11 +45,7 @@ export function TripDraftRoom({ tripId, when, target, onClose, onSettings }: { t
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <FullScreenPage style={styles.page}>
-        <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.back}><Text style={styles.backText}>‹</Text></Pressable>
-          <Text style={styles.title} accessibilityRole="header">Team Draft Room</Text>
-          <View style={styles.corner}>{!room.started && !done && whenParts.map((p) => <Text key={p} style={styles.cornerText}>{p}</Text>)}</View>
-        </View>
+        <TripAreaHeader title="Team Draft Room" onBack={onClose} right={<View style={styles.corner}>{!room.started && !done && whenParts.map((p) => <Text key={p} style={styles.cornerText}>{p}</Text>)}</View>} />
 
         <View style={styles.controls} accessibilityLabel="Team draft controls">
           {done && room.organizer && !room.completed

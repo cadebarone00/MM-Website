@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BarChart3, CalendarDays, Flag, Trophy } from "lucide-react";
-import { PageIntro, SectionHeading, WebsiteShell } from "@/components/marketing/WebsiteShell";
+import { PageIntro, SectionHeading } from "@/components/marketing/WebsiteShell";
+import { DashboardShell, type DashboardArea } from "./DashboardShell";
 import { INSIGHTS_RANGES, SCORE_KIND_LABEL, insights, type InsightsFilter, type ScoreKind } from "@/lib/insights/stats";
 import type { WebsiteGolf } from "@/lib/website/playerGolf";
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
@@ -10,7 +11,8 @@ import styles from "./Insights.module.css";
 
 /**
  * The website's signed-in pages (project_specs.md "Connected dashboard", "Stats tab, the full breakdown"): the
- * dashboard (every part Connected, with a way in), Stats and History. Look-only: nothing here changes anything.
+ * dashboard (every part Connected, with a way in), Stats, Round history, Golf trips and Tournaments, inside the dashboard's
+ * own frame with the side menu (DashboardShell). Look-only: nothing here changes anything.
  */
 const signed = (n: number | null, digits = 1) => n === null ? "–" : `${n > 0 ? "+" : ""}${n.toFixed(digits)}`;
 const num = (n: number | null, digits = 1) => n === null ? "–" : n.toFixed(digits);
@@ -20,17 +22,17 @@ const toPar = (r: ProfileHistoryRound) => r.holes.reduce((a, h) => a + h.strokes
 const toParText = (n: number) => n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
 
 /** Dashboard: one card per part, each Connected (or not, saying why) with an Open button. */
-export function WebsiteDashboard({ golf, accountActions, sampleQuery }: { golf: WebsiteGolf; accountActions: ReactNode; sampleQuery: string }) {
+export function WebsiteDashboard({ golf, sampleQuery }: { golf: WebsiteGolf; sampleQuery: string }) {
   const rounds = golf.rounds.connected ? golf.rounds.value : [];
   const s = golf.rounds.connected ? insights(rounds, { range: "all", only18: false, today: new Date().toISOString().slice(0, 10) }) : null;
   const trips = golf.trips.connected ? golf.trips.value.current.length + golf.trips.value.past.length : 0;
   const cards = [
     { icon: BarChart3, title: "Stats", part: golf.rounds, detail: s?.overview.handicapIndex != null ? `Handicap ${s.overview.handicapIndex.toFixed(1)} · ${rounds.length} rounds` : `${rounds.length} rounds`, href: `/dashboard/stats${sampleQuery}` },
     { icon: Flag, title: "Round history", part: golf.rounds, detail: `${rounds.length} saved round${rounds.length === 1 ? "" : "s"}`, href: `/dashboard/history${sampleQuery}` },
-    { icon: CalendarDays, title: "Golf trips", part: golf.trips, detail: `${trips} trip${trips === 1 ? "" : "s"}`, href: `/dashboard/history${sampleQuery}#trips` },
-    { icon: Trophy, title: "Tournaments", part: golf.tournaments, detail: `${golf.tournaments.connected ? golf.tournaments.value.length : 0} tournament${golf.tournaments.connected && golf.tournaments.value.length === 1 ? "" : "s"}`, href: `/dashboard/history${sampleQuery}#tournaments` },
+    { icon: CalendarDays, title: "Golf trips", part: golf.trips, detail: `${trips} trip${trips === 1 ? "" : "s"}`, href: `/dashboard/trips${sampleQuery}` },
+    { icon: Trophy, title: "Tournaments", part: golf.tournaments, detail: `${golf.tournaments.connected ? golf.tournaments.value.length : 0} tournament${golf.tournaments.connected && golf.tournaments.value.length === 1 ? "" : "s"}`, href: `/dashboard/tournaments${sampleQuery}` },
   ];
-  return <WebsiteShell active="" accountActions={accountActions}>
+  return <DashboardShell active="overview" displayName={golf.displayName} sampleQuery={sampleQuery}>
     <PageIntro label="YOUR PLAYER DASHBOARD" title={<>Welcome back,<br /><em>{golf.displayName}.</em></>} copy="Everything you've played in The Maroon, connected to your account." />
     <section className={site.section}>
       <SectionHeading label="YOUR GOLF, IN ONE PLACE" title="Connected to your account" />
@@ -40,16 +42,16 @@ export function WebsiteDashboard({ golf, accountActions, sampleQuery }: { golf: 
         {part.connected && <Link className={styles.open} href={href}>Open {title.toLowerCase()} →</Link>}
       </article>)}</div>
     </section>
-  </WebsiteShell>;
+  </DashboardShell>;
 }
 
 /** Stats: the full breakdown, with the range filter. */
-export function WebsiteStats({ golf, accountActions, filter, sampleQuery }: { golf: WebsiteGolf; accountActions: ReactNode; filter: InsightsFilter; sampleQuery: string }) {
+export function WebsiteStats({ golf, filter, sampleQuery }: { golf: WebsiteGolf; filter: InsightsFilter; sampleQuery: string }) {
   const rounds = golf.rounds.connected ? golf.rounds.value : [];
   const s = insights(rounds, filter);
   const link = (part: Partial<InsightsFilter>) => { const next = { ...filter, ...part }; const q = new URLSearchParams(sampleQuery.replace(/^\?/, "")); q.set("range", next.range); if (next.only18) q.set("only18", "1"); else q.delete("only18"); return `/dashboard/stats?${q}`; };
   const statsNote = (n: number) => n ? `From ${n} round${n === 1 ? "" : "s"} with stats tracked.` : "Turn on Track stats in the app to see these.";
-  return <WebsiteShell active="Stats" accountActions={accountActions}>
+  return <DashboardShell active="stats" displayName={golf.displayName} sampleQuery={sampleQuery}>
     <PageIntro label="YOUR STATS" title={<>Every round,<br /><em>broken down.</em></>} copy={`${golf.displayName} · ${s.rounds} round${s.rounds === 1 ? "" : "s"} in this view`} />
     <div className={styles.filters}>
       <nav aria-label="Rounds to include" className={styles.segment}>{INSIGHTS_RANGES.map(([id, label]) => <Link key={id} href={link({ range: id })} aria-current={filter.range === id ? "true" : undefined}>{label}</Link>)}</nav>
@@ -107,14 +109,14 @@ export function WebsiteStats({ golf, accountActions, filter, sampleQuery }: { go
           ["Holes-in-one", String(s.records.holesInOne.length), s.records.holesInOne[0] ? `Hole ${s.records.holesInOne[0].hole}, ${s.records.holesInOne[0].course} · ${day(s.records.holesInOne[0].date)}` : undefined]]} />
       </Section>
     </>}
-  </WebsiteShell>;
+  </DashboardShell>;
 }
 
-/** History: every saved round (open one for the card), then trips and tournaments. */
-export function WebsiteHistory({ golf, accountActions }: { golf: WebsiteGolf; accountActions: ReactNode }) {
+/** Round history: every saved round, newest first (open one for the card). */
+export function WebsiteHistory({ golf, sampleQuery }: { golf: WebsiteGolf; sampleQuery: string }) {
   const rounds = golf.rounds.connected ? [...golf.rounds.value].sort((a, b) => b.datePlayed.localeCompare(a.datePlayed)) : [];
-  return <WebsiteShell active="History" accountActions={accountActions}>
-    <PageIntro label="YOUR HISTORY" title={<>Every round.<br /><em>Every trip.</em></>} copy="Look back at everything you've played. Open a round to see the scorecard." />
+  return <DashboardShell active="history" displayName={golf.displayName} sampleQuery={sampleQuery}>
+    <PageIntro label="YOUR HISTORY" title={<>Every round,<br /><em>card by card.</em></>} copy="Look back at every round you've played. Open one to see the scorecard." />
     <section className={site.section} id="rounds">
       <SectionHeading label={`${rounds.length} SAVED ROUNDS`} title="Rounds" />
       {!golf.rounds.connected ? <p className={styles.empty}>We couldn&apos;t load your rounds right now.</p> : rounds.length === 0 ? <p className={styles.empty}>No rounds yet. Play a round in the app and it shows up here.</p>
@@ -123,6 +125,13 @@ export function WebsiteHistory({ golf, accountActions }: { golf: WebsiteGolf; ac
           <Scorecard round={r} />
         </details>)}</div>}
     </section>
+  </DashboardShell>;
+}
+
+/** Golf trips: coming up first, then played. */
+export function WebsiteTrips({ golf, sampleQuery }: { golf: WebsiteGolf; sampleQuery: string }) {
+  return <DashboardShell active="trips" displayName={golf.displayName} sampleQuery={sampleQuery}>
+    <PageIntro label="YOUR GOLF TRIPS" title={<>Every trip,<br /><em>in one place.</em></>} copy="The trips you're on and the ones you've played. Open the app to plan, score and chat." />
     <section className={site.how} id="trips">
       <SectionHeading label="GOLF TRIPS" title="Trips" />
       {!golf.trips.connected ? <p className={styles.empty}>We couldn&apos;t load your trips right now.</p> : <div className={styles.cardGrid}>
@@ -132,19 +141,26 @@ export function WebsiteHistory({ golf, accountActions }: { golf: WebsiteGolf; ac
         {golf.trips.value.current.length + golf.trips.value.past.length === 0 && <p className={styles.empty}>No trips yet.</p>}
       </div>}
     </section>
+  </DashboardShell>;
+}
+
+/** Tournaments: every tournament you've played, with your team. */
+export function WebsiteTournaments({ golf, sampleQuery }: { golf: WebsiteGolf; sampleQuery: string }) {
+  return <DashboardShell active="tournaments" displayName={golf.displayName} sampleQuery={sampleQuery}>
+    <PageIntro label="YOUR TOURNAMENTS" title={<>Every tournament,<br /><em>every team.</em></>} copy="The tournaments you've played, where, and who you played for." />
     <section className={site.section} id="tournaments">
       <SectionHeading label="TOURNAMENTS" title="Tournaments" />
       {!golf.tournaments.connected ? <p className={styles.empty}>We couldn&apos;t load your tournaments right now.</p> : golf.tournaments.value.length === 0 ? <p className={styles.empty}>No tournaments yet.</p>
         : <Table head={["Tournament", "Year", "Where", "Team"]} rows={golf.tournaments.value.map((t) => [t.name, String(t.year), t.destination ?? "–", t.team ? `${t.team.name}${t.isCaptain ? " (captain)" : ""}` : "–"])} />}
     </section>
-  </WebsiteShell>;
+  </DashboardShell>;
 }
 
 /** Signed in, but the account isn't set up yet: that happens in the app. */
-export function WebsiteUnfinished({ accountActions, active }: { accountActions: ReactNode; active: string }) {
-  return <WebsiteShell active={active} accountActions={accountActions}>
+export function WebsiteUnfinished({ active }: { active: DashboardArea }) {
+  return <DashboardShell active={active} displayName={null}>
     <PageIntro label="ALMOST THERE" title={<>Finish setting up<br /><em>in the app.</em></>} copy="Your account is signed in, but its setup isn't finished. Open The Maroon app to finish, then your stats and history show up here." />
-  </WebsiteShell>;
+  </DashboardShell>;
 }
 
 type Tile = [string, string, string?];

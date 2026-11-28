@@ -1,17 +1,23 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { router } from "expo-router";
 import { BalataLogo } from "~/components/BalataLogo.tsx";
 import { PlayMenu } from "~/components/play/PlayMenu.tsx";
-import { colors, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter } from "~/lib/theme.ts";
 
-export function AppHeader() {
-  const [menuOpen, setMenuOpen] = useState(false);
+export function AppHeader({ menuOpen: controlledOpen, onMenuChange }: { menuOpen?: boolean; onMenuChange?: (open: boolean) => void } = {}) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const menuOpen = controlledOpen ?? localOpen;
+  const setMenuOpen = onMenuChange ?? setLocalOpen;
   return <>
     <View style={styles.brand}>
       <Pressable accessibilityRole="button" accessibilityLabel="Open Menu" accessibilityState={{ expanded: menuOpen }} onPress={() => setMenuOpen(true)} style={styles.menuButton}>
         <View style={styles.menuLine} /><View style={styles.menuLine} /><View style={styles.menuLine} />
       </Pressable>
       <BalataLogo light style={styles.logo} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Open Balata Live" onPress={() => router.push("/live")} style={styles.live}>
+        <Text style={styles.liveText}>Balata Live</Text>
+      </Pressable>
     </View>
     <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} />
   </>;
@@ -19,7 +25,9 @@ export function AppHeader() {
 
 const styles = StyleSheet.create({
   brand: { flexDirection: "row", alignItems: "center", backgroundColor: colors.darkBackground, paddingHorizontal: gutter, minHeight: 64 },
-  menuButton: { width: 44, height: 44, justifyContent: "center", gap: 4 },
-  menuLine: { width: 22, height: 2, backgroundColor: colors.cream, borderRadius: 1 },
-  logo: { width: 135, height: 45, marginLeft: -16, transform: [{ translateY: -1.5 }] },
+  menuButton: { width: 44, height: 44, justifyContent: "center", gap: 3 },
+  menuLine: { width: 20, height: 2, backgroundColor: colors.cream, borderRadius: 1 },
+  logo: { width: 135, height: 45, marginLeft: -24, transform: [{ translateY: -1.5 }] },
+  live: { marginLeft: "auto", minHeight: 36, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.cream },
+  liveText: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 14 },
 });

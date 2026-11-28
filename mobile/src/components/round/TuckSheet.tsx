@@ -18,7 +18,7 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
 }) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const openTop = insets.top + 8;
+  const openTop = Math.max(height * 0.15, insets.top);
   const closedTop = height - TUCKED_HEIGHT - insets.bottom;
   const travel = Math.max(1, closedTop - openTop);
   const y = useRef(new Animated.Value(open ? 0 : travel)).current;

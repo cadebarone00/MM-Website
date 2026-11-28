@@ -1,5 +1,6 @@
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import type { CodeRoundSetup } from "@/lib/platform/codeTournaments";
 import type { ScoringCourse } from "@/lib/platform/personalRound";

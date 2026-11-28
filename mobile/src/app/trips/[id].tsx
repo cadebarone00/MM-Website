@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { AccessibilityInfo, Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { localNow } from "@/lib/platform/golfTripItinerary";
@@ -15,6 +15,8 @@ import { TripHome } from "~/components/trips/TripHome.tsx";
 import { TripDraftRoom } from "~/components/trips/TripDraftRoom.tsx";
 import { ImportedTrip } from "~/components/trips/ImportedTrip.tsx";
 import { TripFlights } from "~/components/trips/TripFlights.tsx";
+import { TripCompetitionInfo, TripHighlights } from "~/components/trips/TripMenuAreas.tsx";
+import { TripGolfSchedule } from "~/components/trips/TripGolfSchedule.tsx";
 import { TripGolf } from "~/components/trips/TripGolf.tsx";
 import { TripItinerary } from "~/components/trips/TripItinerary.tsx";
 import { InvitePeople, TripTravelForm } from "~/components/trips/TripTravelForm.tsx";
@@ -30,12 +32,13 @@ import { SymbolView } from "expo-symbols";
 import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { TripScrollContext, useTripCollapse } from "~/lib/tripScroll.ts";
-import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap, spectralCapCenter } from "~/lib/theme.ts";
 import { useInviteLink, useTripMomentum, useTripPage } from "~/lib/tripPage.ts";
 import { useTripPlans } from "~/lib/useTripPlans.ts";
 
 type Tab = (typeof GOLF_TRIP_TABS)[number];
-const HEADER_HEIGHT = 60;
+// Just the 44pt buttons: the tab words then sit about 10pt under the menu / trip name / icons (owner 2026-11-26).
+const HEADER_HEIGHT = 44;
 
 
 /**
@@ -60,12 +63,16 @@ export default function TripScreen() {
   const [invitingPlan, setInvitingPlan] = useState<string | null>(null);
   // "Now" is read once, when Home opens (website rule), so plans don't jump while you look at them.
   const [now] = useState(() => localNow(new Date()));
-  const view = useMemo(() => live ? tripHomeView(live, now, momentum) : null, [live, now, momentum]);
+  const view = useMemo(() => live ? tripHomeView(live, now, momentum.events) : null, [live, now, momentum.events]);
   const title = view?.tripName ?? (state.kind === "imported" ? state.name : name || "Golf trip");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settings = () => setSettingsOpen(true);
   // The ☰ app menu replaces the back arrow; Exit trip lives inside it (owner 2026-11-26).
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scoringOpen, setScoringOpen] = useState(false);
+  const [menuArea, setMenuArea] = useState<"schedule" | "competition" | "highlights" | null>(null);
+  const returnToMenu = () => { setMenuArea(null); setMenuOpen(true); };
+  const canSwipeBack = !scoringOpen && !menuOpen && !menuArea && !sheet && !room && !settingsOpen && !flightsOpen && !addingPlace && !invitingPlan;
   // Scroll down on any tab: the top row tucks away and the tabs shrink a little under the Dynamic Island; scroll up: back.
   const collapse = useTripCollapse();
   const { expand } = collapse;
@@ -78,23 +85,28 @@ export default function TripScreen() {
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
+      <Stack.Screen options={{ gestureEnabled: canSwipeBack, fullScreenGestureEnabled: canSwipeBack }} />
       <View style={styles.gutter}>
         {live ? (
           <Animated.View style={[styles.header, { height: headerHeight, opacity: headerOpacity }]}>
-            <View style={styles.headerSide}>
               <Pressable accessibilityRole="button" accessibilityLabel="Open Menu" accessibilityState={{ expanded: menuOpen }} onPress={() => setMenuOpen(true)} style={styles.headerIcon}>
                 <View style={styles.menuLine} /><View style={styles.menuLine} /><View style={styles.menuLine} />
               </Pressable>
+            <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>
+            <View style={styles.headerSide}>
               <HeaderIcon icon="newspaper" label="Trip feed" onPress={() => setSheet("feed")} />
               <HeaderIcon icon="message" label="Trip chat" onPress={() => setSheet("chat")} />
+              <HeaderIcon icon="gearshape" label="Trip settings" onPress={settings} />
             </View>
-            <Text style={styles.headerTitle} numberOfLines={2} accessibilityRole="header">{title}</Text>
-            <View style={[styles.headerSide, { justifyContent: "flex-end" }]}><HeaderIcon icon="gearshape" label="Trip settings" onPress={settings} /></View>
           </Animated.View>
         ) : <PageHeader title={title} back onBack={() => router.back()} tone="dark" />}
       </View>
       {live && <TabBar tab={tab} onChange={setTab} progress={collapse.progress} />}
-      <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit trip", onPress: () => { setMenuOpen(false); router.back(); } }} />
+      <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} tripShortcuts={view ? [
+        { label: "Golf Schedule", icon: "calendar-outline", onPress: () => { setMenuOpen(false); setMenuArea("schedule"); } },
+        ...(view.competitive ? [{ label: "Comp Info", icon: "trophy-outline" as const, onPress: () => { setMenuOpen(false); setMenuArea("competition"); } }] : []),
+        { label: "Highlights", icon: "sparkles-outline", onPress: () => { setMenuOpen(false); setMenuArea("highlights"); } },
+      ] : undefined} exit={{ label: "Exit Trip", onPress: () => { setMenuOpen(false); router.back(); } }} />
       {state.kind === "loading" && <StateSlot state={{ kind: "loading" }} height={240} tone="dark" />}
       {state.kind === "not-found" && <Problem text="Trip not found. It may have been deleted, or you're not on it." action="Back to Golf Trips" onPress={() => router.back()} />}
       {state.kind === "signed-out" && <Problem text="You're signed out. Sign in again to see this trip." action="Sign in" onPress={() => router.replace("/start/log-in")} />}
@@ -122,6 +134,9 @@ export default function TripScreen() {
       ))}
       </TripScrollContext.Provider>
       {live && view && <>
+        {menuArea === "schedule" && <TripGolfSchedule values={live.setupSnapshot.values} basis={live.setupSnapshot.basis} names={live.savedTrip.members.filter((member) => member.invitationStatus === "accepted").map((member) => member.displayName)} competitive={view.competitive} available={live.setupSnapshot.available} onClose={returnToMenu} />}
+        {menuArea === "competition" && <TripCompetitionInfo summary={view.competition} note={view.competitionNote} onClose={returnToMenu} />}
+        {menuArea === "highlights" && <TripHighlights events={momentum.events} status={momentum.status} onClose={returnToMenu} />}
         <TripFeed open={sheet === "feed"} onClose={() => setSheet(null)} />
         <TripChat open={sheet === "chat"} onClose={() => setSheet(null)} tripName={view.tripName}
           members={view.roster.players.map((p) => p.name).filter((n) => n !== live.savedTrip.members.find((m) => m.profileId === live.viewer.profileId)?.displayName)} />
@@ -152,7 +167,7 @@ export default function TripScreen() {
           onClose={() => { setRoom(null); void reload(true); }} />}
         {/* Player & Attest (part 2d slice 3): today's round, for a seated member only; the sheet tucks into the bottom. */}
         {live.scoring && live.scoring.profileId === live.viewer.profileId && (tab === "Home" || tab === "Golf") &&
-          <TripScoringSheet key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} />}
+          <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} />}
       </>}
     </SafeAreaView>
   );
@@ -166,7 +181,10 @@ function HeaderIcon({ icon, label, onPress }: { icon: "newspaper" | "message" | 
  * under it, a faint line edge to edge under all four. A tap gives a small bump (none with Reduce Motion). */
 function TabBar({ tab, onChange, progress }: { tab: Tab; onChange: (tab: Tab) => void; progress: Animated.Value }) {
   // Tucked: a little shorter (44 → 36) with slightly smaller words (15 → 13).
-  const height = progress.interpolate({ inputRange: [0, 1], outputRange: [44, 36] });
+  // Words at the top of each tab, 13pt above the gold line (10pt when tucked); 6pt of room above the row (about 16pt under
+  // the menu / trip name, owner 2026-11-26; and under the island when tucked).
+  const height = progress.interpolate({ inputRange: [0, 1], outputRange: [31, 26] });
+  const room = 6;
   const fontSize = progress.interpolate({ inputRange: [0, 1], outputRange: [15, 13] });
   const [bump] = useState(() => new Animated.Value(1));
   const [bumped, setBumped] = useState<Tab | null>(null);
@@ -178,7 +196,7 @@ function TabBar({ tab, onChange, progress }: { tab: Tab; onChange: (tab: Tab) =>
     Animated.sequence([Animated.timing(bump, { toValue: 1.05, duration: 110, useNativeDriver: true }), Animated.timing(bump, { toValue: 1, duration: 110, useNativeDriver: true })]).start();
   };
   return (
-    <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Trip sections">
+    <Animated.View style={[styles.tabs, { marginTop: room }]} accessibilityRole="tablist" accessibilityLabel="Trip sections">
       {GOLF_TRIP_TABS.map((name) => (
         <Animated.View key={name} style={{ flex: 1, transform: [{ scale: bumped === name ? bump : 1 }] }}>
           <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === name }} onPress={() => void press(name)} hitSlop={{ top: 4, bottom: 4 }}>
@@ -189,7 +207,7 @@ function TabBar({ tab, onChange, progress }: { tab: Tab; onChange: (tab: Tab) =>
           </Pressable>
         </Animated.View>
       ))}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -210,13 +228,13 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: 48 },
   header: { height: HEADER_HEIGHT, flexDirection: "row", alignItems: "center", overflow: "hidden" },
   headerSide: { width: minTap * 3, flexDirection: "row", alignItems: "center" },
-  headerIcon: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center", gap: 5 },
-  menuLine: { width: 22, height: 2, borderRadius: 1, backgroundColor: colors.white },
-  headerTitle: { flex: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 22, lineHeight: 25, letterSpacing: -0.4, color: colors.white },
+  headerIcon: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center", gap: 4 },
+  menuLine: { width: 20, height: 2, borderRadius: 1, backgroundColor: colors.white },
+  headerTitle: { flex: 1, textAlign: "left", fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.4, color: colors.white, ...spectralCapCenter(24) },
   // The faint line runs edge to edge; the gold line of the chosen tab sits right on top of it.
-  tabs: { flexDirection: "row", marginTop: 4, paddingHorizontal: gutter, borderBottomWidth: 2, borderBottomColor: "rgba(251,248,241,0.18)" },
-  tab: { alignItems: "center", justifyContent: "center", marginBottom: -2 },
-  tabText: { fontFamily: fonts.capsBold, fontSize: 15, letterSpacing: 0.3, color: "rgba(255,255,255,0.55)" },
+  tabs: { flexDirection: "row", paddingHorizontal: gutter, borderBottomWidth: 2, borderBottomColor: "rgba(251,248,241,0.18)" },
+  tab: { alignItems: "center", justifyContent: "flex-start", marginBottom: -2 },
+  tabText: { fontFamily: fonts.capsBold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: "rgba(255,255,255,0.55)" },
   tabTextOn: { color: colors.cream, textShadowColor: "rgba(251,248,241,0.55)", textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
   tabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   tabLineOn: { backgroundColor: colors.avatarGold },

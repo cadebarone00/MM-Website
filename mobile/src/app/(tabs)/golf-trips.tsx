@@ -1,66 +1,69 @@
+import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { splitGolfTrips, tripDateRange, type GolfTripSummary } from "@/lib/platform/golfTripCreate";
+import { splitGolfTrips, type GolfTripSummary } from "@/lib/platform/golfTripCreate";
+import type { TripCardOdds } from "@/lib/platform/tripCard";
+import { TripCard, type TripPhase } from "~/components/trips/TripCard.tsx";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
 import { AppHeader } from "~/components/AppHeader.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
-import { apiJson, shareUrl } from "~/lib/api.ts";
+import { apiJson } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
-type Load = { status: "loading" } | { status: "ok"; trips: GolfTripSummary[] } | { status: "signed-out" } | { status: "error" };
+type Load = { status: "loading" } | { status: "ok"; trips: GolfTripSummary[]; odds: Record<string, TripCardOdds> } | { status: "signed-out" } | { status: "error" };
 
 /**
- * Golf Trips (website GolfTripsView; project_specs.md "Expo app Step 2", part 2a): Create · Join, Balata Live,
+ * Golf Trips (website GolfTripsView; project_specs.md "Expo app Step 2", part 2a): Create · Join,
  * then Upcoming and Past Trips (split by today in Chicago time with the shared splitGolfTrips). Pull down to refresh.
  */
 export default function GolfTrips() {
   useLightStatusBar();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), !menuOpen);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [refreshing, setRefreshing] = useState(false);
   const [joining, setJoining] = useState(false);
 
   const fetchTrips = useCallback(async () => {
-    const reply = await apiJson<{ trips?: GolfTripSummary[] }>("/api/golf-trips");
-    if (reply.ok && Array.isArray(reply.body.trips)) setLoad({ status: "ok", trips: reply.body.trips });
+    const reply = await apiJson<{ trips?: GolfTripSummary[]; cardOdds?: Record<string, TripCardOdds> }>("/api/golf-trips");
+    if (reply.ok && Array.isArray(reply.body.trips)) setLoad({ status: "ok", trips: reply.body.trips, odds: reply.body.cardOdds ?? {} });
     else setLoad(!reply.ok && (reply.code === "unauthorized" || reply.code === "signed_out") ? { status: "signed-out" } : { status: "error" });
   }, []);
-  useFocusEffect(useCallback(() => { void fetchTrips(); }, [fetchTrips]));
+  // Live odds (saved on the server after every score): re-read every 15 s while this tab is on screen and the app is open.
+  useFocusEffect(useCallback(() => {
+    void fetchTrips();
+    const timer = setInterval(() => { if (AppState.currentState === "active") void fetchTrips(); }, 15_000);
+    return () => clearInterval(timer);
+  }, [fetchTrips]));
   const refresh = async () => { setRefreshing(true); await fetchTrips(); setRefreshing(false); };
 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
   const { upcoming, past } = load.status === "ok" ? splitGolfTrips(load.trips, today) : { upcoming: [], past: [] };
+  const liveTrips = upcoming.filter(trip => trip.startDate <= today);
+  const upcomingTrips = upcoming.filter(trip => trip.startDate > today);
 
   return (
-    <SafeAreaView style={styles.page} edges={["top"]}>
-      <AppHeader />
+    <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
+      <AppHeader menuOpen={menuOpen} onMenuChange={setMenuOpen} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
-        <Text style={styles.title} accessibilityRole="header">Golf Trips</Text>
         <View style={styles.actions}>
           <Action icon="plus" label="Create" onPress={() => router.push("/trips/new")} />
           <Action icon="link" label="Join" onPress={() => setJoining(true)} />
         </View>
 
-        <Pressable accessibilityRole="link" accessibilityLabel="Balata Live. Check out other trips happening now" onPress={() => { Linking.openURL(shareUrl("/golf-trips/live")).catch(() => {}); }}
-          style={({ pressed }) => [styles.live, pressed && styles.pressed]}>
-          <View style={styles.liveText}>
-            <Text style={styles.liveTitle}>Balata Live</Text>
-            <Text style={styles.liveDescription}>Check out other trips happening now</Text>
-          </View>
-          <SymbolView name="chevron.right" size={18} tintColor={colors.avatarGold} />
-        </Pressable>
-
         {load.status === "ok" ? (
           <>
-            <Section heading="UPCOMING" trips={upcoming} icon="airplane"
-              empty={<Row icon="airplane" name="No upcoming trip yet" value="Start +" onPress={() => router.push("/trips/new")} />} />
-            <Section heading="PAST TRIPS" trips={past} icon="flag"
+            <Section heading="Live Trips" trips={liveTrips} phase="live" odds={load.odds} empty="No live trips found." />
+            <Section heading="Upcoming Trips" trips={upcomingTrips} phase="upcoming" odds={load.odds} empty="No upcoming trips found." />
+            <Section heading="Past Trips" trips={past} phase="past" odds={load.odds} empty="No past trips found."
               action={<Pressable accessibilityRole="button" onPress={() => router.push("/trips/import")} hitSlop={8}><Text style={styles.headingAction}>Import past trip</Text></Pressable>}
-              empty={<Row icon="flag" name="No past trips yet" />} />
+            />
           </>
         ) : (
           <View>
@@ -93,20 +96,13 @@ function Action({ icon, label, onPress }: { icon: SymbolViewProps["name"]; label
   );
 }
 
-/** A small caps heading, then a white card of trip rows (or one empty row). */
-function Section({ heading, trips, icon, empty, action }: { heading: string; trips: GolfTripSummary[]; icon: SymbolViewProps["name"]; empty: React.ReactNode; action?: React.ReactNode }) {
+/** A heading, then a Sleeper-style card per trip (or one empty line). */
+function Section({ heading, trips, phase, odds, empty, action }: { heading: string; trips: GolfTripSummary[]; phase: TripPhase; odds: Record<string, TripCardOdds>; empty: string; action?: React.ReactNode }) {
   return (
-    <View>
-      <View style={styles.headingRow}><Text style={styles.heading}>{heading}</Text>{action}</View>
-      <View style={styles.card}>
-        {trips.length ? trips.map((trip, i) => (
-          <View key={trip.id} style={i > 0 && styles.divider}>
-            <Row icon={icon} name={trip.name} meta={[trip.destination, playerCount(trip), trip.role === "organizer" ? "Organizer" : "Member"].filter(Boolean).join(" · ")}
-              value={tripDateRange(trip.startDate, trip.endDate).replace(/, \d{4}$/, "")} arrow
-              onPress={() => router.push({ pathname: "/trips/[id]", params: { id: trip.id, name: trip.name } })} />
-          </View>
-        )) : empty}
-      </View>
+    <View style={styles.group}>
+      <View style={styles.headingRow}><Text style={styles.subheading}>{heading}</Text>{action}</View>
+      {trips.length ? trips.map(trip => <TripCard key={trip.id} trip={trip} phase={phase} odds={odds[trip.id]}
+        onPress={() => router.push({ pathname: "/trips/[id]", params: { id: trip.id, name: trip.name } })} />) : <Text style={styles.emptyText}>{empty}</Text>}
     </View>
   );
 }
@@ -125,11 +121,6 @@ function Row({ icon, name, meta, value, arrow = false, onPress }: { icon: Symbol
   );
 }
 
-function playerCount(trip: GolfTripSummary): string {
-  const count = trip.expectedTravelerCount ?? trip.memberCount;
-  return `${count} ${count === 1 ? "player" : "players"}`;
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.darkBackground },
   content: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 48, gap: 12 },
@@ -142,17 +133,21 @@ const styles = StyleSheet.create({
   liveText: { flex: 1, gap: 7 },
   liveTitle: { fontFamily: fonts.semibold, fontSize: 25, color: colors.avatarGold },
   liveDescription: { fontFamily: fonts.regular, fontSize: 14, color: colors.cream },
-  headingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 20, marginBottom: 8, paddingHorizontal: 4 },
+  headingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: "rgba(251,248,241,0.8)" },
   headingAction: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
+  group: { gap: 8, marginTop: 12 },
+  subheading: { fontFamily: fonts.bold, color: colors.avatarGold, fontSize: 17 },
+  tripRow: { minHeight: 64, justifyContent: "center", paddingVertical: 10 },
+  emptyText: { color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
   card: { borderRadius: 20, backgroundColor: colors.white, overflow: "hidden" },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   row: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingLeft: 16, paddingRight: 14 },
   rowPressed: { backgroundColor: "#faf7f2" },
   iconBox: { width: 34, height: 34, borderRadius: 9, borderWidth: 1.5, borderColor: "rgba(36,0,1,0.25)", alignItems: "center", justifyContent: "center" },
   rowText: { flex: 1, minWidth: 0, gap: 1 },
-  rowName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.maroon900 },
-  rowMeta: { fontFamily: fonts.regular, fontSize: 13, color: colors.inkMuted },
+  rowName: { fontFamily: fonts.bold, fontSize: 19, color: colors.cream },
+  rowMeta: { fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted, marginTop: 3 },
   rowValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.maroon700 },
   sheet: { flex: 1, padding: gutter, gap: 16, backgroundColor: colors.maroon900 },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

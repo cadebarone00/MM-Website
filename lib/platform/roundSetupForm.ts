@@ -1,4 +1,5 @@
-import { holeRange, type HolesChoice, type PersonalRoundSetup, type RoundGuest, type RoundPlayer, type ScoringCourse } from "./personalRound.ts";
+import { ALL_STATS, holeRange, NO_STATS, STAT_TYPES, type HolesChoice, type PersonalRoundSetup, type RoundGuest, type RoundPlayer, type ScoringCourse, type TrackedStats } from "./personalRound.ts";
+import type { GolfPresets } from "../profile/preferences.ts";
 import { gameDef, stakeUnit, type GameConfig, type GameId } from "./roundGames.ts";
 import type { SideGames } from "./sideGames.ts";
 
@@ -63,6 +64,10 @@ export interface RoundSetupForm {
   teams: number[];
   rating: string;
   slope: string;
+  /** 18 holes only: 1 or 10 (the app's setup page). Missing = 1. */
+  startHole?: 1 | 10;
+  /** Which stats to track (the app's Stats switches). Missing = all four while stats is on (the website). */
+  statsTracked?: TrackedStats;
 }
 
 /** A fresh setup (today's date): stats on, counts toward handicap, carryovers and doubles on. */
@@ -73,6 +78,27 @@ export function emptyRoundSetupForm(datePlayed: string): RoundSetupForm {
     autoPress: false, doubles: true, greenies: { on: false, value: "" }, longest: { on: false, value: "", holes: null },
     closest: { on: false, value: "", holes: null }, teams: [], rating: "", slope: "",
   };
+}
+
+/**
+ * A fresh setup filled in from my Golf Settings presets (the app). The usual tee is matched once the course loads
+ * (usualTeeIndex); players, $ amounts and hole picks always start empty.
+ */
+export function roundSetupFormFromPresets(datePlayed: string, golf: GolfPresets): RoundSetupForm {
+  const base = emptyRoundSetupForm(datePlayed);
+  const anyStat = STAT_TYPES.some(({ id }) => golf.stats[id]);
+  return {
+    ...base, holes: golf.holes, startHole: golf.startHole, stats: anyStat, statsTracked: anyStat ? { ...golf.stats } : { ...NO_STATS },
+    countForHandicap: golf.countForHandicap, gameId: golf.gameId, net: golf.net, allowance: golf.allowance,
+    greenies: { ...base.greenies, on: golf.greenies }, longest: { ...base.longest, on: golf.longest }, closest: { ...base.closest, on: golf.closest },
+  };
+}
+
+/** The course tee that matches my usual tee colour ("Blue" -> "Blue Tees"), else the first. */
+export function usualTeeIndex(tees: { name: string }[], usualTees: string): number {
+  if (!usualTees) return 0;
+  const at = tees.findIndex((t) => t.name.toLowerCase().split(/[^a-z]+/).includes(usualTees.toLowerCase()));
+  return at < 0 ? 0 : at;
 }
 
 /** What the setup pages show and send, worked out from the form. */
@@ -110,8 +136,12 @@ export function buildRoundSetup(form: RoundSetupForm) {
     ...(form.longest.on && longestHoles.length ? { longestDrive: { value: dollars(form.longest.value), holes: longestHoles } } : {}),
     ...(form.closest.on && closestHoles.length ? { closestPin: { value: dollars(form.closest.value), holes: closestHoles } } : {}),
   };
-  const setup: PersonalRoundSetup | null = course ? { course, tee: chosenTee, holes, stats: form.stats, countForHandicap: form.countForHandicap && !teamFormat, datePlayed: form.datePlayed, players,
-    myHandicap: handicapValue(form.myHandicap), game, ...(guests.length ? { guests } : {}), ...(form.stats ? { playerStats: true } : {}),
+  const tracked = form.stats ? form.statsTracked ?? ALL_STATS : NO_STATS;
+  const statsOn = STAT_TYPES.some(({ id }) => tracked[id]);
+  const allStats = STAT_TYPES.every(({ id }) => tracked[id]);
+  const setup: PersonalRoundSetup | null = course ? { course, tee: chosenTee, holes, stats: statsOn, countForHandicap: form.countForHandicap && !teamFormat, datePlayed: form.datePlayed, players,
+    myHandicap: handicapValue(form.myHandicap), game, ...(guests.length ? { guests } : {}), ...(statsOn ? { playerStats: true } : {}),
+    ...(statsOn && !allStats ? { statsTracked: { ...tracked } } : {}), ...(holes === "18" && form.startHole === 10 ? { startHole: 10 as const } : {}),
     ...(Object.keys(sideGames).length ? { sideGames } : {}) } : null;
   const canNext = (page: SetupPage) => page === "round" ? Boolean(course) : page === "game" ? fits : true;
   return { setup, game, def, size, fits, names, teamOf, teamFormat, chosenTee, rated, handicapNote, longestHoles, closestHoles, canNext };
@@ -123,7 +153,7 @@ export function reviewLines(form: RoundSetupForm, built: ReturnType<typeof build
   if (!setup) return [];
   const lines = [
     { label: "Course", value: `${setup.course.name}${chosenTee ? ` · ${chosenTee.name}` : ""}` },
-    { label: "Round", value: [holesChoiceLabel(form.holes), new Date(`${form.datePlayed}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }), form.stats ? "Stats on" : null, setup.countForHandicap ? "Counts" : "Practice"].filter(Boolean).join(" · ") },
+    { label: "Round", value: [holesChoiceLabel(form.holes), new Date(`${form.datePlayed}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }), setup.stats ? "Stats on" : null, setup.startHole === 10 ? "Start on 10" : null, setup.countForHandicap ? "Counts" : "Practice"].filter(Boolean).join(" · ") },
     { label: "Players", value: names.join(", ") },
     { label: "Game", value: def ? [def.name, game?.stake ? `${money(game.stake).slice(1)} per ${stakeUnit(def.id)}` : null, game?.nassauStakes ? `$${game.nassauStakes.join(" / $")}` : null,
       game?.autoPress ? "presses" : null, game?.birdiesDouble ? "birdies ×2" : null, game?.eaglesTriple ? "eagles ×3" : null, game?.carryovers === false ? "no carryovers" : null, game?.doubles ? "doubles" : null,

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import * as Haptics from "expo-haptics";
 import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { playOrder, trackedStats, type TrackedStats } from "@/lib/platform/personalRound";
 import type { HolePenalties, ShotResult } from "@/lib/platform/playerRounds";
 import type { GameConfig, HoleInput } from "@/lib/platform/roundGames";
 import { cardNines, nineTotal } from "@/lib/platform/roundBoard";
@@ -21,33 +22,34 @@ const label = (name: string) => (name.trim().split(/\s+/)[0] || name).toUpperCas
  * The scorekeeper's scoring sheet, tucked into the bottom of the round screen (website GolfTripScoring as Play uses it).
  * Scoring view: Thru · Hole + Par · To Par, hole chips, a 2-across grid of score cards (label, − number +), Putts
  * 0–4+, FWY / GIR dials with PEN, the hole's game taps, Next hole. Card view: everyone's nines and Submit & Save.
+ * Only the stats the round tracks show (round setup's Stats switches); a round started on 10 plays 10→18, then 1→9.
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice }: {
-  open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean;
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole }: {
+  open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
   inputs: HoleInput[]; onPick: (hole: number, next: HoleInput) => void; onParChange?: (hole: number, par: number) => void;
-  onSubmit: () => void; submitting: boolean; locked: boolean; referencePar?: boolean; canSubmit?: boolean; cardNotice?: ReactNode;
+  onSubmit: () => void; submitting: boolean; locked: boolean; referencePar?: boolean; canSubmit?: boolean; cardNotice?: ReactNode; startHole?: number;
 }) {
   const me = people.find((p) => p.key === meKey);
-  const firstOpen = useMemo(() => {
-    for (let h = range[0]; h < range[1]; h++) if (me?.strokes[h] == null) return h;
-    return range[1] - 1;
-  }, [me, range]);
+  const on = trackedStats(stats);
+  const anyStat = on.putts || on.fairways || on.greens || on.penalties;
+  const order = useMemo(() => playOrder(range, startHole), [range, startHole]);
+  const firstOpen = useMemo(() => order.find((h) => me?.strokes[h] == null) ?? order[order.length - 1], [me, order]);
   const [hole, setHole] = useState(firstOpen);
   const [view, setView] = useState<"scoring" | "card">("scoring");
-  const holes = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i);
+  const holes = order;
   const { thru, toPar } = thruAndToPar(me?.strokes ?? [], par, range);
-  const go = (next: number) => { if (next >= range[0] && next < range[1]) { pick(); setHole(next); } };
-  const goRef = useRef(go);
-  goRef.current = go;
-  const holeRef = useRef(hole);
-  holeRef.current = hole;
+  const go = (next: number) => { if (order.includes(next)) { pick(); setHole(next); } };
+  /** The hole before / after this one in playing order. */
+  const step = (from: number, by: 1 | -1) => order[order.indexOf(from) + by];
+  const goRef = useRef((by: 1 | -1) => { void by; });
+  goRef.current = (by) => { const next = step(hole, by); if (next !== undefined) go(next); };
   // A clear sideways swipe on the score cards: left = next hole, right = previous (website swipeHoles).
   const swipe = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 24 && Math.abs(g.dy) < 40,
-    onPanResponderRelease: (_, g) => { if (Math.abs(g.dx) > 60 && Math.abs(g.dy) < 40) goRef.current(holeRef.current + (g.dx < 0 ? 1 : -1)); },
+    onPanResponderRelease: (_, g) => { if (Math.abs(g.dx) > 60 && Math.abs(g.dy) < 40) goRef.current(g.dx < 0 ? 1 : -1); },
   })).current;
 
   const done = cardDone({ range, par, ...myStats, stats }) && (!referencePar || people.every(person => Array.from({ length: range[1] - range[0] }, (_, index) => person.strokes[range[0] + index]).every(stroke => stroke !== null && stroke !== undefined)));
@@ -63,7 +65,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     { text: "Keep Editing", style: "cancel" },
     { text: "Submit Score", onPress: onSubmit },
   ]);
-  const lastHole = hole >= range[1] - 1;
+  const lastHole = order[order.length - 1] === hole;
   const holePar = par[hole];
   const pen = myStats.penalties[hole] ?? { fairway: false, green: false };
 
@@ -107,9 +109,9 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
             ))}
           </View>
 
-          {stats && (
+          {anyStat && (
             <>
-              <View style={styles.puttsWrap}>
+              {on.putts && <View style={styles.puttsWrap}>
                 <Text style={styles.smallCaps}>PUTTS</Text>
                 <View style={styles.putts}>
                   {PUTT_CHOICES.map((value) => (
@@ -119,10 +121,10 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
                     </Pressable>
                   ))}
                 </View>
-              </View>
-              <View style={styles.compassRow}>
-                <Compass label="FWY" value={myStats.fairways[hole]} disabled={locked || holePar === 3} onChange={(fairway) => setStat({ fairway })} />
-                <View style={styles.penColumn}>
+              </View>}
+              {(on.fairways || on.greens || on.penalties) && <View style={styles.compassRow}>
+                {on.fairways ? <Compass label="FWY" value={myStats.fairways[hole]} disabled={locked || holePar === 3} onChange={(fairway) => setStat({ fairway })} /> : <View style={styles.compassGap} />}
+                {on.penalties ? <View style={styles.penColumn}>
                   <Text style={styles.smallCaps}>PEN</Text>
                   <View style={styles.penButtons}>
                     {(["fairway", "green"] as const).map((key) => (
@@ -133,19 +135,19 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
                       </Pressable>
                     ))}
                   </View>
-                </View>
-                <Compass label="GIR" value={myStats.greens[hole]} disabled={locked} onChange={(green) => setStat({ green })} />
-              </View>
-              {!holeStatsDone({ hole, par, ...myStats, stats }) && <Text style={styles.hint}>Putts, GIR{holePar === 3 ? "" : " and FWY"} are needed on every hole to submit.</Text>}
+                </View> : <View style={styles.penColumn} />}
+                {on.greens ? <Compass label="GIR" value={myStats.greens[hole]} disabled={locked} onChange={(green) => setStat({ green })} /> : <View style={styles.compassGap} />}
+              </View>}
+              {!holeStatsDone({ hole, par, ...myStats, stats }) && <Text style={styles.hint}>{neededText(on, holePar)} needed on every hole to submit.</Text>}
             </>
           )}
 
           <HoleGame game={game} gameFits={gameFits} sideGames={sideGames} hole={hole} range={range} par={par} names={people.map((p) => p.name)} input={inputs[hole] ?? {}}
             onChange={(next) => onPick(hole, next)} locked={locked} />
 
-          <Pressable accessibilityRole="button" disabled={locked} onPress={() => { tap(); onFinish(hole); if (lastHole) setView("card"); else setHole(hole + 1); }}
+          <Pressable accessibilityRole="button" disabled={locked} onPress={() => { tap(); onFinish(hole); if (lastHole) setView("card"); else setHole(step(hole, 1)); }}
             style={({ pressed }) => [styles.next, locked && styles.off, pressed && styles.pressed]}>
-            <Text style={styles.nextText}>{nextHoleLabel(hole, range)}</Text>
+            <Text style={styles.nextText}>{nextHoleLabel(hole, range, order)}</Text>
           </Pressable>
         </ScrollView>
       ) : (
@@ -172,6 +174,13 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
       )}
     </TuckSheet>
   );
+}
+
+/** "Putts, GIR and FWY are" for the hint, from the stats this round tracks (no FWY on a par 3; penalties are never required). */
+function neededText(on: TrackedStats, holePar: number): string {
+  const parts = [on.putts && "Putts", on.greens && "GIR", on.fairways && holePar !== 3 && "FWY"].filter(Boolean) as string[];
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] ?? "Stats";
+  return `${list} ${parts.length > 1 ? "are" : "is"}`;
 }
 
 function Stat({ label: text, value }: { label: string; value: string }) {
@@ -268,6 +277,7 @@ const styles = StyleSheet.create({
   puttTextOn: { color: colors.sheetTop },
   compassRow: { flexDirection: "row", justifyContent: "center", alignItems: "flex-start", gap: 2 },
   compass: { width: DIAL, alignItems: "center", gap: 6 },
+  compassGap: { width: DIAL },
   dial: { width: DIAL, height: DIAL },
   dialButton: { position: "absolute", width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLine, backgroundColor: "rgba(255,255,255,0.22)" },
   dialCenter: { position: "absolute", width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLine, backgroundColor: "rgba(255,255,255,0.22)" },

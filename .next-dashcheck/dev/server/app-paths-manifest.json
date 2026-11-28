@@ -1,0 +1,6 @@
+{
+  "/api/account/preferences/route": "app/api/account/preferences/route.js",
+  "/dashboard/page": "app/dashboard/page.js",
+  "/dashboard/stats/page": "app/dashboard/stats/page.js",
+  "/manifest.webmanifest/route": "app/manifest.webmanifest/route.js"
+}

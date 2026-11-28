@@ -1,0 +1,161 @@
+import { buildPlayerModel, forCourse, OUTCOMES, type PlayerModel } from "./predictModel";
+import { courseHandicap, strokesReceived } from "./roundGames";
+import type { TripSetup } from "./predictBets";
+
+/**
+ * My Trips cards → live odds, worked out EXACTLY instead of with pretend rounds (project_specs.md "My Trips cards").
+ * Same player profiles as Predict (predictModel.ts: their real history, tilted for the course), same match rules as
+ * priceTrip (best ball, net strokes on the hardest holes, Nassau = front + back + overall), so the numbers line up with
+ * the Predict tab — but each match is added up hole by hole over every possible lead, which takes thousandths of a
+ * second, so it can re-run on every score. Holes already scored count as real. Each match is treated on its own.
+ */
+
+/** Chances from one side's view: [win, halve, lose]. */
+export type Chances = [number, number, number];
+export interface MatchOdds {
+  chances: Chances; /** Already decided (or every hole played): the chances are certain. */ done: boolean;
+  /** Points the left side is expected to get (exact once done) out of `worth` (points × 3 for an 18-hole Nassau). */
+  leftPoints: number; worth: number;
+}
+export interface CardOdds {
+  /** [team 0 wins, tie, team 1 wins]; null when the trip has no team matches. */
+  team: Chances | null;
+  /** Per round, per match (same order as setup.rounds[r].matches), from the LEFT side's view. */
+  matches: MatchOdds[][];
+}
+export interface NextMatch { round: number; index: number; side: "left" | "right"; /** [mine wins, halve, theirs wins]. */ chances: Chances }
+
+type Dist = Map<number, number>; // value → chance
+const clampPar = (par: number) => Math.min(5, Math.max(3, par)) as 3 | 4 | 5;
+
+/** One player's chance of each net score on a hole (a real score = certain). */
+function holeDist(model: PlayerModel, par: number, real: number | null | undefined, stroke: number): Dist {
+  if (real !== null && real !== undefined) return new Map([[real - stroke, 1]]);
+  const d = new Map<number, number>();
+  model.byPar[clampPar(par)].forEach((p, k) => d.set(par + OUTCOMES[k] - stroke, p));
+  return d;
+}
+
+/** Best ball: chance of each lowest score across the side's players. */
+function bestOf(dists: Dist[]): Dist {
+  if (dists.length === 1) return dists[0];
+  const values = [...new Set(dists.flatMap((d) => [...d.keys()]))].sort((a, b) => a - b);
+  const out = new Map<number, number>();
+  let prev = 0;
+  const below = dists.map(() => 0); // P(score <= x) per player
+  for (const x of values) {
+    dists.forEach((d, i) => { below[i] += d.get(x) ?? 0; });
+    const atMost = 1 - below.reduce((a, b) => a * (1 - b), 1);
+    if (atMost - prev > 0) out.set(x, atMost - prev);
+    prev = atMost;
+  }
+  return out;
+}
+
+/** Left side's [win, halve, lose] on one hole (lower wins). */
+function holeChances(left: Dist, right: Dist): Chances {
+  let w = 0, h = 0, l = 0;
+  for (const [a, pa] of left) for (const [b, pb] of right) { if (a < b) w += pa * pb; else if (a > b) l += pa * pb; else h += pa * pb; }
+  return [w, h, l];
+}
+
+const add = (d: Dist, k: number, p: number) => d.set(k, (d.get(k) ?? 0) + p);
+const result = (lead: number) => (lead > 0 ? 1 : lead < 0 ? 0 : 0.5);
+const key = (points: number) => Math.round(points * 1000);
+
+/**
+ * One match: the chance of each final [front lead, back lead] (back only used for Nassau on 18 holes), read into
+ * the overall [win, halve, lose] and the left side's points.
+ */
+function matchOdds(holes: Chances[], nassau: boolean, points: number): { odds: MatchOdds; leftPoints: Dist } {
+  const split = nassau && holes.length === 18 ? 9 : holes.length;
+  let states = new Map<string, number>([["0,0", 1]]);
+  holes.forEach(([w, h, l], i) => {
+    const next = new Map<string, number>();
+    for (const [state, p] of states) {
+      const [front, back] = state.split(",").map(Number);
+      const move = (d: number, q: number) => {
+        if (q <= 0) return;
+        const k = i < split ? `${front + d},${back}` : `${front},${back + d}`;
+        next.set(k, (next.get(k) ?? 0) + p * q);
+      };
+      move(1, w); move(0, h); move(-1, l);
+    }
+    states = next;
+  });
+  const chances: Chances = [0, 0, 0];
+  const leftPoints: Dist = new Map();
+  for (const [state, p] of states) {
+    const [front, back] = state.split(",").map(Number);
+    const total = front + back;
+    chances[total > 0 ? 0 : total < 0 ? 2 : 1] += p;
+    const won = split < holes.length ? result(front) + result(back) + result(total) : result(total);
+    add(leftPoints, key(points * won), p);
+  }
+  const done = Math.max(...chances) > 1 - 1e-9;
+  const worth = points * (split < holes.length ? 3 : 1);
+  const expected = [...leftPoints].reduce((a, [k, p]) => a + (k / 1000) * p, 0);
+  return { odds: { chances, done, leftPoints: expected, worth }, leftPoints };
+}
+
+/** Every card number for a trip: each match's odds and the team winner. Profiles are built once per call. */
+export function cardOdds(setup: TripSetup, models: PlayerModel[] = buildCardModels(setup)): CardOdds {
+  const { players, rounds } = setup;
+  const index = new Map(players.map((p, i) => [p.id, i]));
+  let team0: Dist = new Map([[0, 1]]);
+  let totalPoints = 0, anyMatch = false;
+
+  const matches = rounds.map((round, r) => {
+    const course = round.course;
+    const range: [number, number] = [0, course.par.length];
+    const tuned = models.map((m) => forCourse(m, course));
+    const received = models.map((m) => strokesReceived(courseHandicap(m.handicapIndex ?? 18, course, range), course, range));
+    return round.matches.map((match) => {
+      const side = (ids: string[]) => ids.map((id) => index.get(id)).filter((i): i is number => i !== undefined);
+      const left = side(match.left), right = side(match.right);
+      if (!left.length || !right.length) return { chances: [0, 1, 0] as Chances, done: false, leftPoints: 0, worth: 0 };
+      const sideDist = (ps: number[], h: number) => bestOf(ps.map((p) => holeDist(tuned[p], course.par[h], setup.live?.holes?.[players[p].id]?.[r]?.[h], match.net ? received[p][h] : 0)));
+      const holes = course.par.map((_, h) => holeChances(sideDist(left, h), sideDist(right, h)));
+      const { odds, leftPoints } = matchOdds(holes, match.nassau, match.points);
+      if (setup.teamEvent) {
+        anyMatch = true;
+        const leftIsTeam0 = (players[left[0]].team ?? 0) === 0;
+        const segments = match.nassau && course.par.length === 18 ? 3 : 1;
+        const worth = match.points * segments;
+        totalPoints += worth;
+        // Convolve: team 0's points so far + this match's points for team 0.
+        const next: Dist = new Map();
+        for (const [a, pa] of team0) for (const [b, pb] of leftPoints) add(next, a + (leftIsTeam0 ? b : key(worth) - b), pa * pb);
+        team0 = next;
+      }
+      return odds;
+    });
+  });
+
+  let team: Chances | null = null;
+  if (anyMatch) {
+    team = [0, 0, 0];
+    const half = key(totalPoints) / 2;
+    for (const [pts, p] of team0) team[pts > half ? 0 : pts < half ? 2 : 1] += p;
+  }
+  return { team, matches };
+}
+
+/** Player profiles from history (the slow part): build once, reuse for every live update of the round. */
+export function buildCardModels(setup: TripSetup): PlayerModel[] {
+  return setup.players.map((p) => buildPlayerModel(p.id, p.name, p.rounds, p.handicapIndex));
+}
+
+/** My next match: the first one I'm in, from the current round on, that isn't decided yet. Null = none left. */
+export function nextMatchFor(setup: TripSetup, odds: CardOdds, playerId: string): NextMatch | null {
+  for (let r = Math.max(0, setup.currentRound ?? 0); r < setup.rounds.length; r++) {
+    for (const [i, match] of setup.rounds[r].matches.entries()) {
+      const side = match.left.includes(playerId) ? "left" : match.right.includes(playerId) ? "right" : null;
+      const o = odds.matches[r]?.[i];
+      if (!side || !o || o.done) continue;
+      const [w, h, l] = o.chances;
+      return { round: r, index: i, side, chances: side === "left" ? [w, h, l] : [l, h, w] };
+    }
+  }
+  return null;
+}

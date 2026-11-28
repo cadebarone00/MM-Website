@@ -43,7 +43,11 @@
     ".next-sim/types/**/*.ts",
     ".next-sim/dev/types/**/*.ts",
     ".next-sim-alt/types/**/*.ts",
-    ".next-sim-alt/dev/types/**/*.ts"
+    ".next-sim-alt/dev/types/**/*.ts",
+    ".next-domaincheck/types/**/*.ts",
+    ".next-domaincheck/dev/types/**/*.ts",
+    ".next-dashcheck/types/**/*.ts",
+    ".next-dashcheck/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

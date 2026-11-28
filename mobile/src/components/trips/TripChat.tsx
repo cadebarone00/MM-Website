@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { FullScreenPage } from "~/components/FullScreenPage.tsx";
+import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { SymbolView } from "expo-symbols";
 import { Avatar } from "~/components/Avatar.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
+
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
 type Message = { id: number; text: string; createdAt: number };
@@ -14,7 +15,7 @@ const TRIP = "trip";
  * The trip header's Chat (website GolfTripChat): Trip Chat pinned, direct chats with group members, search. Memory only,
  * like the website: no delivery or storage, gone when the trip page closes (project_specs.md Golf Trips part 2c).
  */
-export function TripChat({ open, onClose, tripName, members }: { open: boolean; onClose: () => void; tripName: string; members: string[] }) {
+export function TripChat({ open, onClose, members }: { open: boolean; onClose: () => void; tripName: string; members: string[] }) {
   const [threads, setThreads] = useState<Thread[]>([{ id: TRIP, name: "Trip Chat", messages: [] }]);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -40,13 +41,9 @@ export function TripChat({ open, onClose, tripName, members }: { open: boolean; 
   const inbox = [threads[0], ...threads.slice(1).filter((t) => t.messages.length > 0).sort((a, b) => b.messages.at(-1)!.createdAt - a.messages.at(-1)!.createdAt)];
 
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
-      <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <View style={styles.header}>
-          <View style={{ width: minTap }}>{active && <Pressable accessibilityRole="button" accessibilityLabel="Back to chats" onPress={() => setSelected(null)} style={styles.icon}><SymbolView name="chevron.left" size={20} tintColor={colors.cream} /></Pressable>}</View>
-          <Text style={styles.trip} numberOfLines={1}>{tripName}</Text>
-          <SheetClose onPress={close} />
-        </View>
+    <Modal visible={open} animationType="slide" presentationStyle="fullScreen" onRequestClose={close}>
+      <FullScreenPage style={styles.page}>
+        <TripAreaHeader title="Chat" backLabel={active ? "Back to chats" : "Back to trip"} onBack={active ? () => setSelected(null) : close} />
         <View style={styles.chatHeading}>
           {active && (active.id === TRIP ? <View style={styles.group}><SymbolView name="person.3.fill" size={18} tintColor={colors.avatarGold} /></View> : <Avatar name={active.name} size={42} />)}
           <Text style={styles.chatName} accessibilityRole="header">{active?.name ?? "Chats"}</Text>
@@ -91,7 +88,7 @@ export function TripChat({ open, onClose, tripName, members }: { open: boolean; 
             </View>}
           </ScrollView>
         )}
-      </SafeAreaView>
+      </FullScreenPage>
     </Modal>
   );
 }

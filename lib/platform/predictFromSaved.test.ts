@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { tripSetupFromSaved, type SavedTripPredictInput } from "./predictFromSaved";
+import { tripCardFromSaved, cardForViewer } from "./tripCard";
+import type { TripRoundScoring } from "./tripScoring";
+
+const member = (id: string, name: string, role = "member", status = "accepted") => ({ id: `m-${id}`, profileId: id, displayName: name, email: null, role, invitationStatus: status });
+const savedTrip = {
+  trip: { id: "t1", name: "Myrtle", start_date: "2027-04-22", end_date: "2027-04-23" },
+  members: [member("pA", "Ace", "organizer"), member("pB", "Bo"), member("pX", "Xan", "member", "invited"), member("pC", "Cy"), member("pD", "Di")],
+  rounds: [{ roundNumber: 1, dayNumber: 1, playDate: "2027-04-22", courseName: "Dunes" }, { roundNumber: 2, dayNumber: 2, playDate: "2027-04-23", courseName: "Pines" }],
+} as never;
+const comp = (format: string, extra = {}) => ({ players: 4, pointsPerMatch: 1, matchType: "Match Play", nassau: false, scoring: "Gross", format, ...extra });
+// Places (join order): 0 Ace, 1 Bo, 2 Xan (invited: empty place), 3 Cy, 4 Di.
+const values = {
+  dayCount: 2, teamNames: ["Maroon", "Gold"], submittedTeams: [[0, 1], [3, 4]],
+  compFormats: { "0-0": comp("Singles"), "1-0": comp("Fourball", { pointsPerMatch: 2, nassau: true, scoring: "Net" }) },
+  teeMatches: { "0-0": { 0: { a: [0], b: [3] }, 1: { a: [1], b: [4] } }, "1-0": { 0: { a: [0, 1], b: [3, 4] } } },
+};
+const setupSnapshot = { values, revision: 1, available: true, basis: { startDate: "2027-04-22", endDate: "2027-04-23", rounds: (savedTrip as { rounds: unknown[] }).rounds } } as never;
+const entry = (who: string, hole: number, strokes: number, by = who) => ({ scoredProfileId: who, enteredByProfileId: by, hole, strokes, putts: null, fairway: null, green: null, penaltyFairway: false, penaltyGreen: false, clientUpdatedAt: "", version: 1 });
+const input = (scoring: Record<number, TripRoundScoring> = {}, extra: Record<string, unknown> = {}): SavedTripPredictInput =>
+  ({ savedTrip, setupSnapshot: { ...(setupSnapshot as object), values: { ...values, ...extra } } as never, scoring });
+
+test("teams, matches, points, Nassau and net come from the saved trip", () => {
+  const setup = tripSetupFromSaved(input())!;
+  assert.deepEqual(setup.teamNames, ["Maroon", "Gold"]);
+  assert.deepEqual(setup.players.map((p) => [p.id, p.team]), [["pA", 0], ["pB", 0], ["pC", 1], ["pD", 1]], "the invited golfer isn't a player");
+  assert.deepEqual(setup.rounds[0].matches, [{ left: ["pA"], right: ["pC"], points: 1, nassau: false, net: false }, { left: ["pB"], right: ["pD"], points: 1, nassau: false, net: false }]);
+  assert.deepEqual(setup.rounds[1].matches, [{ left: ["pA", "pB"], right: ["pC", "pD"], points: 2, nassau: true, net: true }]);
+  assert.equal(setup.currentRound, 0);
+});
+
+test("real scores: each golfer's own entries, in the right round; current round follows play", () => {
+  const scoring = { 1: { roundId: "r1", roundNumber: 1, groups: [], entries: [entry("pA", 1, 4), entry("pC", 1, 6), entry("pC", 2, 3, "pA")] } } as Record<number, TripRoundScoring>;
+  const setup = tripSetupFromSaved(input(scoring))!;
+  assert.equal(setup.live!.holes!.pA[0][0], 4);
+  assert.equal(setup.live!.holes!.pC[0][0], 6);
+  assert.equal(setup.live!.holes!.pC[0][1], null, "an attester's entry isn't the golfer's own score");
+  assert.equal(setup.currentRound, 0);
+});
+
+test("no two teams or no matches yet → no setup; Predict off → no card", () => {
+  assert.equal(tripSetupFromSaved(input({}, { submittedTeams: undefined })), null);
+  assert.equal(tripSetupFromSaved(input({}, { teeMatches: {} })), null);
+  assert.equal(tripCardFromSaved(input({}, { predictSettings: { on: false, off: [] } })), null);
+});
+
+test("the saved card: team odds add up, matches named, my next match from my side", () => {
+  const built = tripCardFromSaved(input())!;
+  const [a, tie, b] = built.card.team;
+  assert.ok(Math.abs(a + tie + b - 1) < 1e-9);
+  assert.deepEqual(built.card.matches.map((m) => [m.round, m.course, m.left, m.right]),
+    [[1, "Dunes", ["Ace"], ["Cy"]], [1, "Dunes", ["Bo"], ["Di"]], [2, "Pines", ["Ace", "Bo"], ["Cy", "Di"]]]);
+  const cy = cardForViewer(built.card, "pC");
+  assert.equal(cy.myTeam, 1);
+  assert.deepEqual(cy.next?.mine, ["Cy"]);
+  assert.deepEqual(cy.next?.theirs, ["Ace"]);
+  assert.equal(cy.next?.format, "Singles");
+  assert.deepEqual(built.card.matches.map((m) => m.worth), [1, 1, 6], "18-hole Nassau = 3 × 2 points");
+  assert.deepEqual(cy.points, [0, 0], "nothing finished yet");
+});

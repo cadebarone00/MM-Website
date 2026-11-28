@@ -1,7 +1,9 @@
+import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { leagueSection, type MyLeague } from "@/lib/platform/leagues";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
@@ -14,7 +16,7 @@ import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 type Load = { status: "loading" } | { status: "ok"; leagues: MyLeague[] } | { status: "error"; message: string };
-const SECTIONS = [["Live", "LIVE"], ["Upcoming", "UPCOMING"], ["Past", "PAST"]] as const;
+const SECTIONS = [["Live", "Live Leagues"], ["Upcoming", "Upcoming Leagues"], ["Past", "Past Leagues"]] as const;
 
 /**
  * Leagues (website LeaguesHome; project_specs.md "Expo app Step 5", part 5a): Create · Join with a code, then my leagues
@@ -22,6 +24,8 @@ const SECTIONS = [["Live", "LIVE"], ["Upcoming", "UPCOMING"], ["Past", "PAST"]] 
  */
 export default function Leagues() {
   useLightStatusBar();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), !menuOpen);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [refreshing, setRefreshing] = useState(false);
   const [joining, setJoining] = useState(false);
@@ -36,10 +40,9 @@ export default function Leagues() {
   const today = new Date().toLocaleDateString("en-CA");
 
   return (
-    <SafeAreaView style={styles.page} edges={["top"]}>
-      <AppHeader />
+    <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
+      <AppHeader menuOpen={menuOpen} onMenuChange={setMenuOpen} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
-        <Text style={styles.title} accessibilityRole="header">Leagues</Text>
         <View style={styles.actions}>
           <Action icon="plus" label="Create" onPress={() => router.push("/leagues/new")} />
           <Action icon="link" label="Join" onPress={() => setJoining(true)} />
@@ -66,17 +69,15 @@ export default function Leagues() {
           if (!rows.length) return null;
           return (
             <View key={section}>
-              <Text style={[styles.heading, styles.headingSpace]}>{heading}</Text>
-              <View style={styles.card}>
-                {rows.map((l, i) => (
+              <Text style={[styles.sectionTitle, styles.headingSpace]}>{heading}</Text>
+              <View>
+                {rows.map((l) => (
                   <Pressable key={l.id} accessibilityRole="button" onPress={() => router.push({ pathname: "/leagues/[id]", params: { id: l.id } })}
-                    style={({ pressed }) => [styles.row, i > 0 && styles.divider, pressed && styles.rowPressed]}>
-                    <View style={styles.iconBox}><SymbolView name={section === "Past" ? "flag" : "person.3"} size={16} tintColor={colors.maroon900} /></View>
+                    style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
                     <View style={styles.rowText}>
                       <Text style={styles.rowName} numberOfLines={1}>{l.name}</Text>
                       <Text style={styles.rowMeta} numberOfLines={1}>{`${l.course} · ${dayLabel(l.date)} · ${playersText(l.playerCount)}`}</Text>
                     </View>
-                    <SymbolView name="chevron.right" size={14} tintColor={colors.inkMuted} />
                   </Pressable>
                 ))}
               </View>
@@ -113,17 +114,18 @@ const styles = StyleSheet.create({
   actionText: { fontFamily: fonts.bold, fontSize: 17, color: colors.avatarGold },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.wizardMuted },
+  sectionTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.avatarGold },
   headingSpace: { marginTop: 20, marginBottom: 8, paddingHorizontal: 4 },
   card: { borderRadius: 20, backgroundColor: colors.white, overflow: "hidden" },
   empty: { alignItems: "center", gap: 8, padding: 20 },
   emptyText: { textAlign: "center", fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.inkMuted },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  row: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingLeft: 16, paddingRight: 14 },
+  row: { minHeight: 64, flexDirection: "row", alignItems: "center", paddingVertical: 10 },
   rowPressed: { backgroundColor: colors.paper },
   iconBox: { width: 34, height: 34, borderRadius: 9, borderWidth: 1.5, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
   rowText: { flex: 1, minWidth: 0, gap: 1 },
-  rowName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.maroon900 },
-  rowMeta: { fontFamily: fonts.regular, fontSize: 13, color: colors.inkMuted },
+  rowName: { fontFamily: fonts.bold, fontSize: 19, color: colors.cream },
+  rowMeta: { fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted, marginTop: 3 },
   sheet: { flex: 1, padding: gutter, gap: 16, backgroundColor: colors.maroon900 },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },

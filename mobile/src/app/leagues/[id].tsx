@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
-import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { cardOf, groupOrder, type League, type LeagueGroup } from "@/lib/platform/leagues";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import { LeagueSettings } from "~/components/leagues/LeagueSettings.tsx";
+import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import { GroupGameView, groupGame, LeaderboardView, PairsView, SkinsView, TeeTimesView } from "~/components/leagues/LeagueViews.tsx";
 import { ScoringSheet } from "~/components/round/ScoringSheet.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
@@ -14,7 +15,7 @@ import { apiJson } from "~/lib/api.ts";
 import { postLeague, useLeague, type Act } from "~/lib/useLeague.ts";
 import { emptyStats } from "~/lib/useRoundScoring.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap, radius, spectralCapCenter } from "~/lib/theme.ts";
 
 type Section = "Leaderboard" | "Skins" | "Pairs" | "Group" | "Tee Times";
 
@@ -28,6 +29,9 @@ export default function LeagueScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { league, meId, problem, setProblem, load, act } = useLeague(id);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [scoringOpen, setScoringOpen] = useState(false);
+  const canSwipeBack = !menuOpen && !settingsOpen && !scoringOpen;
   const [section, setSection] = useState<Section>("Leaderboard");
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
@@ -35,7 +39,9 @@ export default function LeagueScreen() {
   if (!league || meId === null) {
     return (
       <SafeAreaView style={styles.page} edges={["top"]}>
-        <TopBar />
+        <Stack.Screen options={{ gestureEnabled: canSwipeBack, fullScreenGestureEnabled: canSwipeBack }} />
+        <TopBar title="League" onMenu={() => setMenuOpen(true)} />
+        <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit League", onPress: () => { setMenuOpen(false); router.back(); } }} />
         <View style={styles.gutter}><StateSlot height={240} tone="dark" state={problem ? { kind: "error", message: problem, onRetry: () => void load() } : { kind: "loading" }} /></View>
       </SafeAreaView>
     );
@@ -51,9 +57,10 @@ export default function LeagueScreen() {
 
   return (
     <View style={styles.page}>
-      <SafeAreaView edges={["top"]}><TopBar onSettings={isOrganizer ? () => setSettingsOpen(true) : undefined} /></SafeAreaView>
+      <Stack.Screen options={{ gestureEnabled: canSwipeBack, fullScreenGestureEnabled: canSwipeBack }} />
+      <SafeAreaView edges={["top"]}><TopBar title={league.name} onMenu={() => setMenuOpen(true)} onSettings={isOrganizer ? () => setSettingsOpen(true) : undefined} /></SafeAreaView>
+      <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit League", onPress: () => { setMenuOpen(false); router.back(); } }} />
       <ScrollView contentContainerStyle={[styles.content, scorer && styles.roomForSheet]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
-        <Text style={styles.name} accessibilityRole="header">{league.name}</Text>
         <Text style={styles.course}>{`${league.course.name}${live ? "" : " · Ended"}`}</Text>
         {problem && <Text style={styles.problem} accessibilityRole="alert">{problem}</Text>}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
@@ -73,7 +80,7 @@ export default function LeagueScreen() {
           <Text style={styles.keeps}>{`${league.players.find((p) => p.profileId === myGroup.scorer)?.name ?? "Your scorer"} keeps your group's card.`}</Text>
         )}
       </ScrollView>
-      {scorer && <GroupScoring key={scorer.number} league={league} group={scorer} act={act} />}
+      {scorer && <GroupScoring onVisibilityChange={setScoringOpen} key={scorer.number} league={league} group={scorer} act={act} />}
       {isOrganizer && (
         <LeagueSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} league={league} problem={problem} onSettings={settings} act={act}
           onLive={async (next) => {
@@ -100,12 +107,13 @@ export default function LeagueScreen() {
   );
 }
 
-function TopBar({ onSettings }: { onSettings?: () => void }) {
+function TopBar({ title, onMenu, onSettings }: { title: string; onMenu: () => void; onSettings?: () => void }) {
   return (
     <View style={styles.topBar}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back to Leagues" onPress={() => router.back()} style={styles.icon}>
-        <SymbolView name="chevron.left" size={22} tintColor={colors.cream} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Open Menu" onPress={onMenu} style={styles.icon}>
+        <SymbolView name="line.3.horizontal" size={20} tintColor={colors.cream} />
       </Pressable>
+      <Text style={styles.eventTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>
       {onSettings && (
         <Pressable accessibilityRole="button" accessibilityLabel="League settings" onPress={onSettings} style={styles.icon}>
           <SymbolView name="gearshape" size={22} tintColor={colors.cream} />
@@ -119,8 +127,9 @@ function TopBar({ onSettings }: { onSettings?: () => void }) {
  * The scorer keeps the whole group's card (website GroupScoring): everyone in the group in the Play scoring sheet, the
  * group game's taps per hole, then Submit on the Card (the group's scores lock).
  */
-function GroupScoring({ league, group, act }: { league: League; group: LeagueGroup; act: Act }) {
+function GroupScoring({ league, group, act, onVisibilityChange }: { league: League; group: LeagueGroup; act: Act; onVisibilityChange: (open: boolean) => void }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => { onVisibilityChange(open); return () => onVisibilityChange(false); }, [open, onVisibilityChange]);
   const [submitting, setSubmitting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [stats, setStats] = useState(emptyStats);
@@ -151,6 +160,7 @@ function GroupScoring({ league, group, act }: { league: League; group: LeagueGro
 }
 
 const styles = StyleSheet.create({
+  eventTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 24, color: colors.cream, ...spectralCapCenter(24) },
   page: { flex: 1, backgroundColor: colors.maroon900 },
   gutter: { paddingHorizontal: gutter },
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter - 8, minHeight: minTap },

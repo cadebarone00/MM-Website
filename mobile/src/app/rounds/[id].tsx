@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { holeRange, type PersonalRoundSetup } from "@/lib/platform/personalRound";
+import { holeRange, playOrder, roundStats, type PersonalRoundSetup } from "@/lib/platform/personalRound";
 import type { PlayerRound, ShotResult } from "@/lib/platform/playerRounds";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import { orderPeople, picksByHole, roundGameView, roundPeople, type BoardPerson } from "@/lib/platform/roundBoard";
@@ -42,7 +42,7 @@ export default function RoundScreen() {
 
 /** Submit & Save (website submitCard): my card, and the server saves every joined player's too. */
 async function submitRound(setup: PersonalRoundSetup, strokes: (number | null)[], stats: MyStats, startedAt: string): Promise<{ ok: true; saved: Saved } | { ok: false; message: string }> {
-  const card = submitCard({ par: setup.course.par, holes: setup.holes, strokes, ...stats, stats: setup.stats });
+  const card = submitCard({ par: setup.course.par, holes: setup.holes, strokes, ...stats, stats: roundStats(setup) });
   const reply = await apiJson<{ round?: PlayerRound; members?: Saved["members"] }>("/api/rounds/personal", { method: "POST", body: { setup, card, startedAt }, messages: SUBMIT_ERRORS });
   if (reply.ok && reply.body.round) return { ok: true, saved: { round: reply.body.round, members: reply.body.members ?? [] } };
   return { ok: false, message: !reply.ok && reply.code === null ? "No connection. Your scores are kept; try again when you're back online." : !reply.ok && reply.code === "not_installed" ? reply.error : "Couldn't save the round. Your scores are kept; try again." };
@@ -130,7 +130,7 @@ function SharedRoundScreen({ id }: { id: string }) {
         inputs={scoring.inputs} gameFits={view.gameFits} onAction={hostAction} onExit={exit} />
       {isHost && !ended && !saved && (
         <>
-          <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey={state.me} par={view.par} range={range} stats={setup.stats}
+          <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey={state.me} par={view.par} range={range} stats={roundStats(setup)} startHole={setup.startHole}
             myStats={myStats} onMyStats={changeStats} onStrokes={scoring.setStrokes} onFinish={(hole) => scoring.finishHole(hole, view.par, others)}
             holeAlert={(h) => setup.game?.id === "wolf" && view.gameFits && scoring.inputs[h]?.wolfPartner === undefined && people.every((p) => p.strokes[h] != null)}
             game={setup.game ?? null} gameFits={view.gameFits} sideGames={setup.sideGames} inputs={scoring.inputs} onPick={scoring.setPick}
@@ -192,7 +192,7 @@ function PhoneRoundScreen() {
             <Button label="Delete this round" variant="secondaryOnDark" style={styles.gap} onPress={() => { void savePhoneRound(null).then(() => router.navigate("/")); }} />
           </>
         )} />
-      <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey="me" par={round.setup.course.par} range={holeRange(round.setup.holes)} stats={round.setup.stats}
+      <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey="me" par={round.setup.course.par} range={holeRange(round.setup.holes)} stats={roundStats(round.setup)} startHole={round.setup.startHole}
         myStats={myStats} onMyStats={(next) => { setMyStats(next); void saveMyStats("phone", next); }} onStrokes={setStroke}
         onFinish={(hole) => { if (strokes[hole] == null) setStroke("me", hole, round.setup.course.par[hole]); }} holeAlert={() => false}
         game={null} gameFits sideGames={undefined} inputs={Array.from({ length: 18 }, () => ({}))} onPick={() => {}}
@@ -245,7 +245,10 @@ function SavedPanel({ saved }: { saved: Saved }) {
 function FriendStats({ round, me, send }: { round: SharedRound; me: string; send: (key: string, value: unknown, body: object) => Promise<void> }) {
   const range = holeRange(round.setup.holes);
   const par = round.setup.course.par;
-  const [hole, setHole] = useState(range[0]);
+  const order = playOrder(range, round.setup.startHole);
+  const on = roundStats(round.setup);
+  const [hole, setHole] = useState(order[0]);
+  const at = order.indexOf(hole);
   const [mine, setMine] = useState<Record<number, { putts: number | null; fairway: ShotResult | null; green: ShotResult | null }>>({});
   const saved = round.holes.find((h) => h.profileId === me && h.hole === hole + 1);
   const stats = mine[hole] ?? { putts: saved?.putts ?? null, fairway: saved?.fairway ?? null, green: saved?.green ?? null };
@@ -268,18 +271,18 @@ function FriendStats({ round, me, send }: { round: SharedRound; me: string; send
     <Card tone="dark">
       <Text style={styles.cardTitle}>My stats</Text>
       <View style={styles.statHole}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous hole" disabled={hole <= range[0]} onPress={() => setHole(hole - 1)} style={styles.arrow}><SymbolView name="chevron.left" size={16} tintColor={colors.cream} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous hole" disabled={at <= 0} onPress={() => setHole(order[at - 1])} style={styles.arrow}><SymbolView name="chevron.left" size={16} tintColor={colors.cream} /></Pressable>
         <Text style={styles.statHoleText}>Hole {hole + 1} · Par {par[hole]}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next hole" disabled={hole >= range[1] - 1} onPress={() => setHole(hole + 1)} style={styles.arrow}><SymbolView name="chevron.right" size={16} tintColor={colors.cream} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next hole" disabled={at >= order.length - 1} onPress={() => setHole(order[at + 1])} style={styles.arrow}><SymbolView name="chevron.right" size={16} tintColor={colors.cream} /></Pressable>
       </View>
-      <View style={styles.statLine}>
+      {on.putts && <View style={styles.statLine}>
         <Text style={styles.statLabel}>Putts</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Fewer putts" disabled={(stats.putts ?? 0) <= 0} onPress={() => set({ putts: Math.max(0, (stats.putts ?? 0) - 1) })} style={styles.statChip}><Text style={styles.statChipText}>−</Text></Pressable>
         <Text style={styles.statValue}>{stats.putts ?? "–"}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="More putts" disabled={(stats.putts ?? 0) >= 10} onPress={() => set({ putts: Math.min(10, (stats.putts ?? 0) + 1) })} style={styles.statChip}><Text style={styles.statChipText}>+</Text></Pressable>
-      </View>
-      {par[hole] > 3 && choose("Fairway", stats.fairway, [["left", "Left"], ["center", "Hit"], ["right", "Right"]], "fairway")}
-      {choose("Green", stats.green, [["center", "Hit"], ["up", "Long"], ["down", "Short"], ["left", "Left"], ["right", "Right"]], "green")}
+      </View>}
+      {on.fairways && par[hole] > 3 && choose("Fairway", stats.fairway, [["left", "Left"], ["center", "Hit"], ["right", "Right"]], "fairway")}
+      {on.greens && choose("Green", stats.green, [["center", "Hit"], ["up", "Long"], ["down", "Short"], ["left", "Left"], ["right", "Right"]], "green")}
     </Card>
   );
 }

@@ -1,6 +1,7 @@
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useState, type ReactNode } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { TeeTiming } from "@/lib/platform/codeTournaments";
 import { drawPairs, makeTeeTimes, PAIR_FORMATS, PAIR_RULES, SEGMENT_OPTIONS, ungrouped, type League, type LeagueScoring, type PairFormat, type PairRule, type PairSegments } from "@/lib/platform/leagues";

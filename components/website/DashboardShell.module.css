@@ -1,0 +1,65 @@
+/* Player dashboard frame (Supabase-style, owner 2026-11-28): thin top bar, a left menu that opens wide or tucks in,
+   the page on the right. Balata colors: dark maroon menu + bar, cream words, gold for the picked area and icons. */
+.frame{--menu-wide:240px;--menu-tucked:60px;--bar:56px;--ink:#fbf8f1;--muted:color-mix(in srgb,#fbf8f1 70%,transparent);--gold:#dcc495;--line:color-mix(in srgb,#dcc495 22%,transparent);--menu-bg:#240001;
+  display:grid;grid-template-rows:var(--bar) auto 1fr;height:100dvh;overflow:hidden}
+
+/* Top bar */
+.top{display:flex;align-items:center;gap:12px;padding:0 16px;background:#1d0b11;color:var(--ink);border-bottom:1px solid var(--line);min-width:0}
+.top .logo{font:600 20px/1 var(--font-spectral),Georgia,serif;color:var(--ink);text-decoration:none;letter-spacing:.01em;white-space:nowrap}
+.logo:focus-visible,.menuButton:focus-visible,.getApp:focus-visible,.signOut:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:6px}
+.topDivider{color:color-mix(in srgb,#fbf8f1 30%,transparent)}
+.topTitle{font:600 14px/1 var(--font-barlow),Arial,sans-serif;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topEnd{margin-left:auto;display:flex;align-items:center;gap:10px;min-width:0}
+.top .getApp{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid color-mix(in srgb,#dcc495 60%,transparent);border-radius:999px;color:var(--gold);text-decoration:none;font:700 13px/1 var(--font-barlow),Arial,sans-serif;white-space:nowrap}
+.getApp:hover{background:color-mix(in srgb,#dcc495 12%,transparent)}
+.me{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.avatar{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;border:1px solid color-mix(in srgb,#dcc495 50%,transparent);background:color-mix(in srgb,#dcc495 12%,transparent);color:var(--gold);font:700 12px/1 var(--font-barlow),Arial,sans-serif}
+.meName{font:600 14px/1 var(--font-barlow),Arial,sans-serif;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.signOut{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:600 13px/1 var(--font-barlow),Arial,sans-serif;cursor:pointer}
+.signOut:hover{background:color-mix(in srgb,#fbf8f1 8%,transparent);color:var(--ink)}
+.signOut:disabled{opacity:.6;cursor:default}
+.menuButton{display:none;place-items:center;width:40px;height:40px;margin-left:-8px;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
+.alert{margin:0;padding:8px 16px;background:#5a1414;color:var(--ink);font:600 13px/1.3 var(--font-barlow),Arial,sans-serif}
+
+/* Menu + page */
+.body{display:grid;grid-template-columns:var(--menu-wide) minmax(0,1fr);min-height:0;transition:grid-template-columns .2s ease}
+.frame[data-tucked] .body{grid-template-columns:var(--menu-tucked) minmax(0,1fr)}
+.menu{display:flex;flex-direction:column;min-height:0;padding:10px 8px;background:var(--menu-bg);border-right:1px solid var(--line);overflow-y:auto;overflow-x:hidden}
+.groups{flex:1}
+.group{margin:0;padding:6px 0;list-style:none;border-bottom:1px solid var(--line)}
+.group:last-child{border-bottom:0}
+.menu .item,.menu .tuck{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:0 12px;box-sizing:border-box;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);text-decoration:none;font:600 14px/1 var(--font-barlow),Arial,sans-serif;white-space:nowrap;cursor:pointer}
+.item svg,.tuck svg{flex:none;color:var(--gold)}
+.menu .item:hover,.menu .tuck:hover{background:color-mix(in srgb,#fbf8f1 7%,transparent);color:var(--ink)}
+.menu .item[aria-current=page]{border-color:color-mix(in srgb,#dcc495 45%,transparent);background:color-mix(in srgb,#dcc495 12%,transparent);color:var(--gold)}
+.item:focus-visible,.tuck:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.label{overflow:hidden;text-overflow:ellipsis}
+.tuck{margin-top:8px}
+.closeDrawer{display:none}
+
+/* Tucked: icons only; hovering (or focusing) an icon shows its name in a small label beside it. */
+.tip{display:none}
+.frame[data-tucked] .label{display:none}
+.frame[data-tucked] .item,.frame[data-tucked] .tuck{justify-content:center;padding:0}
+.frame[data-tucked] .tip{position:fixed;display:block;left:calc(var(--menu-tucked) + 6px);transform:translateY(0);padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fbf8f1;color:#240001;font:600 13px/1 var(--font-barlow),Arial,sans-serif;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none;opacity:0;visibility:hidden;z-index:30}
+.frame[data-tucked] .item:hover .tip,.frame[data-tucked] .item:focus-visible .tip{opacity:1;visibility:visible}
+
+.main{min-width:0;overflow-y:auto;background:var(--paper,#faf7ef)}
+
+/* Phones / small windows: the menu hides; ☰ slides it in from the left over the page. */
+@media (max-width:767px){
+  .menuButton{display:grid}
+  .topTitle,.topDivider,.meName,.signOutText{display:none}
+  .getApp{padding:0 10px}
+  .body,.frame[data-tucked] .body{grid-template-columns:minmax(0,1fr)}
+  .menu{position:fixed;top:0;bottom:0;left:0;z-index:40;width:min(280px,85vw);padding-top:52px;transform:translateX(-100%);transition:transform .22s ease;box-shadow:12px 0 32px rgba(0,0,0,.35)}
+  .frame[data-drawer] .menu{transform:none}
+  .backdrop{position:fixed;inset:0;z-index:35;border:0;padding:0;background:rgba(20,4,6,.55)}
+  .closeDrawer{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
+  .tuck{display:none}
+  /* The drawer always shows words, even if the desktop menu was tucked. */
+  .frame[data-tucked] .label{display:inline}
+  .frame[data-tucked] .item{justify-content:flex-start;padding:0 12px}
+  .frame[data-tucked] .tip{display:none}
+}
+@media (prefers-reduced-motion:reduce){.body,.menu{transition:none}}

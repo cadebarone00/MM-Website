@@ -57,6 +57,36 @@ export interface PersonalRoundSetup {
   playerOrder?: string[];
   /** Side games, each with the $ its winner collects from every other player (lib/platform/sideGames.ts). */
   sideGames?: SideGames;
+  /** 18 holes only: start on hole 10 and go around (10→18, then 1→9). Missing = hole 1 (older rounds). */
+  startHole?: 1 | 10;
+  /** With stats on: which ones this round asks for. Missing = all four (older rounds). */
+  statsTracked?: TrackedStats;
+}
+
+/** The stats a round can track, one switch each (round setup + Golf Settings). */
+export const STAT_TYPES = [
+  { id: "putts", label: "Putts" }, { id: "fairways", label: "Fairways" }, { id: "greens", label: "Greens in regulation" }, { id: "penalties", label: "Penalties" },
+] as const;
+export type StatType = (typeof STAT_TYPES)[number]["id"];
+export type TrackedStats = Record<StatType, boolean>;
+export const ALL_STATS: TrackedStats = { putts: true, fairways: true, greens: true, penalties: true };
+export const NO_STATS: TrackedStats = { putts: false, fairways: false, greens: false, penalties: false };
+
+/** A stats switch as the scoring rules read it: true = all four, false = none, or the round's own picks. */
+export function trackedStats(stats: boolean | TrackedStats): TrackedStats {
+  return stats === true ? ALL_STATS : stats === false ? NO_STATS : stats;
+}
+
+/** The stats a round tracks (Track stats off = none; on with no picks saved = all four, like older rounds). */
+export function roundStats(setup: Pick<PersonalRoundSetup, "stats" | "statsTracked">): TrackedStats {
+  return setup.stats ? setup.statsTracked ?? ALL_STATS : NO_STATS;
+}
+
+/** Hole indexes in the order they're played: 18 holes from 10 = 10→18 then 1→9; anything else in number order. */
+export function playOrder(range: [number, number], startHole: number | undefined): number[] {
+  const holes = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i);
+  if (startHole !== 10 || range[0] !== 0 || range[1] !== 18) return holes;
+  return [...holes.slice(9), ...holes.slice(0, 9)];
 }
 
 /** Hole indexes (0-based, end exclusive) for the holes choice. */
@@ -81,11 +111,12 @@ export function scoringCourse(ref: string, course: GolfCourse): ScoringCourse | 
 export function personalRound(profileId: string, setup: PersonalRoundSetup, card: ScoredCard, startedAt: string): PlayerRound {
   const [start, end] = holeRange(setup.holes);
   const slice = <T,>(values: T[]) => values.slice(start, end);
+  const tracked = roundStats(setup);
   const holes = holesFromCard({
-    strokes: slice(card.strokes), putts: setup.stats ? slice(card.putts) : slice(card.putts).map(() => null),
-    fairways: setup.stats ? slice(card.fairways) : slice(card.fairways).map(() => null),
-    greens: setup.stats ? slice(card.greens) : slice(card.greens).map(() => null),
-    ...(setup.stats && card.penalties ? { penalties: slice(card.penalties) } : {}),
+    strokes: slice(card.strokes), putts: tracked.putts ? slice(card.putts) : slice(card.putts).map(() => null),
+    fairways: tracked.fairways ? slice(card.fairways) : slice(card.fairways).map(() => null),
+    greens: tracked.greens ? slice(card.greens) : slice(card.greens).map(() => null),
+    ...(tracked.penalties && card.penalties ? { penalties: slice(card.penalties) } : {}),
   }, slice(setup.course.par)).map((hole, i) => ({ ...hole, number: start + i + 1 }));
   const round = buildPlayerRound({
     id: playerRoundId("personal", profileId, startedAt),

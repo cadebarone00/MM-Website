@@ -1,24 +1,19 @@
 import { useCallback, useState } from "react";
-import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import { RoundInvites } from "./RoundInvites.tsx";
-import { apiJson } from "~/lib/api.ts";
+import { roundStats } from "@/lib/profile/roundStats";
+import { apiGet, apiJson } from "~/lib/api.ts";
+import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
 import { readPhoneRound } from "~/lib/roundStore.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 type Active = { id: string; name: string; place: string };
 type Look = { status: "loading" } | { status: "active"; round: Active } | { status: "none" } | { status: "error" };
 
-/**
- * Play home's "Your active board" (website PlayActiveBoard): a live round with friends → Round in progress (tap opens it);
- * none → "Ready for your next round?" + Search for a course; then Round invites and On The Range.
- * A round kept only on this phone (rounds with friends not set up in the database) shows here too, as on the website.
- */
 export function ActiveBoard() {
   const [look, setLook] = useState<Look>({ status: "loading" });
-
+  const [profile, setProfile] = useState<ProfileModel | null>(null);
   const load = useCallback(async (live: () => boolean) => {
     const [mine, phone] = await Promise.all([apiJson<{ id?: string | null }>("/api/rounds/shared"), readPhoneRound()]);
     if (!live()) return;
@@ -32,92 +27,68 @@ export function ActiveBoard() {
     const round = detail.body.round;
     setLook(round.status === "live" ? { status: "active", round: { id, name: round.setup.course.name, place: round.setup.course.place ?? "" } } : { status: "none" });
   }, []);
-
   useFocusEffect(useCallback(() => {
     let live = true;
+    setLook({ status: "loading" });
     void load(() => live);
+    void apiGet<MyProfileReply>("/api/app/profile").then(reply => {
+      if (live) setProfile(reply.ok && reply.data.page?.status === "ok" ? reply.data.page.profile : null);
+    });
     return () => { live = false; };
   }, [load]));
 
+  const rounds = profile?.rounds.status === "ok" ? profile.rounds.value : null;
+  let average: number | null = null;
+  try { average = rounds ? roundStats(rounds)?.average18 ?? null : null; } catch { average = null; }
+  const handicap = profile?.modernStats?.handicapIndex;
+  const disabled = look.status === "loading" || look.status === "error";
+  const play = () => {
+    if (look.status === "active") router.push({ pathname: "/rounds/[id]", params: { id: look.round.id } });
+    else if (look.status === "none") router.push({ pathname: "/courses/search", params: { for: "play" } });
+  };
   return (
-    <LinearGradient colors={[colors.boardTop, colors.boardBottom]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.board}>
-      {/* Fixed-height top so the board doesn't change size between loading, a round and no round. */}
-      <View style={styles.top}>
-        <View style={styles.heading}>
-          <View>
-            <Text style={styles.caps}>YOUR ACTIVE BOARD</Text>
-            <Text style={styles.title}>Play</Text>
+    <View style={styles.board}>
+      <View style={styles.summary}>
+        {[["Rounds", rounds === null ? "—" : String(rounds.length)], ["AVG Score", average === null ? "—" : average.toFixed(1)], ["Achievements", "—"]].map(([label, value]) => (
+          <View key={label} style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>
+        ))}
+      </View>
+      <View style={styles.playRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel={look.status === "active" ? `Continue your round at ${look.round.name}` : "Play a round"} accessibilityState={{ disabled }} disabled={disabled} onPress={play} style={({ pressed }) => [styles.circle, (pressed || disabled) && styles.dim]}>
+          <View style={styles.innerCircle}>
+            <Text style={styles.playLabel}>{look.status === "active" ? "CONTINUE" : "PLAY"}</Text>
+            <Text style={styles.handicap}>{handicap == null ? "—" : handicap.toFixed(1)}</Text>
+            <Text style={styles.handicapLabel}>HANDICAP</Text>
           </View>
-          <View style={styles.mark}><Text style={styles.markText}>M</Text></View>
-        </View>
-        {look.status === "loading" && (
-          <View style={styles.messageRow}><ActivityIndicator color={colors.boardGold} /><Text style={styles.message}>Looking for your round…</Text></View>
-        )}
-        {look.status === "active" && (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Round in progress at ${look.round.name}. Open it`}
-            onPress={() => router.push({ pathname: "/rounds/[id]", params: { id: look.round.id } })} style={({ pressed }) => [styles.paper, styles.activeRound, pressed && styles.pressed]}>
-            <View style={styles.activeText}>
-              <Text style={styles.paperCaps}>ROUND IN PROGRESS</Text>
-              <Text style={styles.activeName} numberOfLines={1}>{look.round.name}</Text>
-              <Text style={styles.activePlace} numberOfLines={1}>{look.round.place || "Continue your round"}</Text>
-            </View>
-            <SymbolView name="arrow.right" size={18} tintColor={colors.paperInk} />
-          </Pressable>
-        )}
-        {look.status === "error" && (
-          <Text style={styles.message}>
-            Couldn&apos;t load your active round.{" "}
-            <Text style={styles.link} accessibilityRole="button" onPress={() => { setLook({ status: "loading" }); void load(() => true); }}>Try again</Text>
-          </Text>
-        )}
-        {look.status === "none" && (
-          <>
-            <Text style={styles.message}>Ready for your next round?</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Search for a course" onPress={() => router.push({ pathname: "/courses/search", params: { for: "play" } })}
-              style={({ pressed }) => [styles.paper, styles.search, pressed && styles.pressed]}>
-              <SymbolView name="magnifyingglass" size={17} tintColor={colors.paperInkSoft} />
-              <Text style={styles.searchText}>Search for a course</Text>
-              <SymbolView name="arrow.right" size={17} tintColor={colors.paperInkSoft} />
-            </Pressable>
-          </>
-        )}
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="View profile stats" onPress={() => router.push({ pathname: "/profile", params: { tab: "stats" } })} style={({ pressed }) => [styles.statsButton, pressed && styles.dim]}>
+          <SymbolView name="chart.bar" size={22} tintColor={colors.homeCream} />
+          <Text style={styles.statsButtonText}>Stats</Text>
+        </Pressable>
       </View>
-      <View style={styles.lower}>
-        <View style={styles.lowerHeading}>
-          <Text style={styles.caps}>ROUND INVITES</Text>
-          <Pressable accessibilityRole="button" onPress={() => router.push("/range")} style={styles.rangeButton} hitSlop={8}>
-            <Text style={styles.rangeText}>On The Range</Text>
-            <SymbolView name="arrow.right" size={13} tintColor={colors.homeCream} />
-          </Pressable>
-        </View>
-        <RoundInvites />
-      </View>
-    </LinearGradient>
+      {look.status === "loading" && <View style={styles.messageRow}><ActivityIndicator color={colors.boardGold} /><Text style={styles.message}>Looking for your round…</Text></View>}
+      {look.status === "active" && <Text style={styles.message}>Round in progress · {look.round.name}{look.round.place ? ` · ${look.round.place}` : ""}</Text>}
+      {look.status === "error" && <Text style={styles.message}>Couldn&apos;t load your active round. <Text style={styles.link} accessibilityRole="button" onPress={() => { setLook({ status: "loading" }); void load(() => true); }}>Try again</Text></Text>}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  board: { marginHorizontal: gutter, marginBottom: 8, borderWidth: 1, borderColor: colors.boardBorder, borderRadius: 20, overflow: "hidden" },
-  top: { height: 195, padding: 20 },
-  heading: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  caps: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.4, color: colors.boardGold },
-  title: { marginTop: 5, fontFamily: fonts.semibold, fontSize: 28, color: colors.cream },
-  mark: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.boardBorderSoft, alignItems: "center", justifyContent: "center" },
-  markText: { fontFamily: fonts.semibold, fontSize: 18, color: colors.cream },
-  messageRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 20 },
-  message: { marginTop: 20, marginBottom: 12, fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk },
+  board: { marginHorizontal: gutter, marginBottom: 18, gap: 18 },
+  summary: { flexDirection: "row", paddingVertical: 12 },
+  stat: { flex: 1, alignItems: "center", gap: 4 },
+  statValue: { fontFamily: fonts.bold, fontSize: 25, color: colors.cream },
+  statLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.boardGold },
+  playRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 18 },
+  circle: { width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: colors.boardGold, padding: 7 },
+  innerCircle: { flex: 1, borderRadius: 90, borderWidth: 1, borderColor: colors.boardGold, alignItems: "center", justifyContent: "center", gap: 5 },
+  playLabel: { fontFamily: fonts.capsSemibold, fontSize: 13, letterSpacing: 2, color: colors.cream },
+  handicap: { fontFamily: fonts.bold, fontSize: 44, color: colors.cream },
+  handicapLabel: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.3, color: colors.boardGold },
+  statsButton: { width: 68, height: 68, borderRadius: 34, borderWidth: 1, borderColor: colors.boardGold, alignItems: "center", justifyContent: "center", gap: 5 },
+  statsButtonText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.homeCream },
+  dim: { opacity: 0.6 },
+  messageRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 },
+  message: { fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk, textAlign: "center" },
   link: { color: colors.boardLink, textDecorationLine: "underline" },
-  paper: { borderWidth: 1, borderColor: colors.paperBorder, borderRadius: 10, backgroundColor: colors.paper },
-  pressed: { opacity: 0.85 },
-  activeRound: { marginTop: 17, minHeight: 80, paddingVertical: 14, paddingHorizontal: 15, flexDirection: "row", alignItems: "center", gap: 12 },
-  activeText: { flex: 1, minWidth: 0, gap: 3 },
-  paperCaps: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 1, color: colors.paperInkSoft },
-  activeName: { fontFamily: fonts.bold, fontSize: 18, color: colors.paperInk },
-  activePlace: { fontFamily: fonts.regular, fontSize: 14, color: colors.paperInkSoft },
-  search: { minHeight: 50, paddingHorizontal: 15, flexDirection: "row", alignItems: "center", gap: 12 },
-  searchText: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.paperInkSoft },
-  lower: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20, gap: 12, borderTopWidth: 1, borderTopColor: colors.boardBorderSoft },
-  lowerHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  rangeButton: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
-  rangeText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.homeCream },
 });

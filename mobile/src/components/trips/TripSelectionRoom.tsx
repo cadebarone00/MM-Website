@@ -1,3 +1,4 @@
+import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { teeTimeLabel } from "@/lib/platform/codeTournaments";
@@ -102,11 +103,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, onClose, onSet
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <FullScreenPage style={styles.page}>
-        <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.back}><Text style={styles.backText}>‹</Text></Pressable>
-          <Text style={styles.title} accessibilityRole="header">Selection Room</Text>
-          <View style={styles.corner}>{!data?.started && whenParts.map((p) => <Text key={p} style={styles.cornerText}>{p}</Text>)}</View>
-        </View>
+        <TripAreaHeader title="Selection Room" onBack={onClose} right={<View style={styles.corner}>{!data?.started && whenParts.map((p) => <Text key={p} style={styles.cornerText}>{p}</Text>)}</View>} />
 
         <View style={styles.controls} accessibilityLabel="Selection controls">
           {data?.confirmed ? <Pressable accessibilityRole="button" onPress={() => onGoToMatches(data.round.number)} style={styles.confirm}><Text style={styles.confirmText}>Go To Matches</Text></Pressable>

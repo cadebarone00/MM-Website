@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { loadTripFlightsData, loadTripPageData, loadTripSettingsData } from "@/lib/platform/tripPageData";
+import { refreshTripCardOddsAfter } from "@/lib/platform/tripCardOddsServer";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
 
@@ -18,6 +19,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
       : await loadTripPageData(tripId, Number(url.searchParams.get("round")) || undefined);
     if (data.status === "signed-out") return NextResponse.json({ ok: false, error: "Sign in to see this trip." }, { status: 401, headers });
     if (data.status === "not-found") return NextResponse.json({ ok: false, error: "Trip not found." }, { status: 404, headers });
+    // My Trips card odds: re-checked after the reply, at most once a minute (score saves re-work them straight away).
+    if (view === "page" && data.status === "live") refreshTripCardOddsAfter(tripId, false);
     return NextResponse.json({ ok: true, data }, { headers });
   } catch (error) {
     console.error("App trip data failed:", error instanceof Error ? error.message : error);

@@ -27,10 +27,12 @@ export function useTripPage(tripId: string) {
 }
 
 /** Momentum highlights for the Big Board, refreshed every 10 seconds and when the app comes back (website: useTripMomentum). */
-export function useTripMomentum(tripId: string | null): MomentumEvent[] {
+export function useTripMomentum(tripId: string | null): { events: MomentumEvent[]; status: "loading" | "ready" | "error" } {
   const [events, setEvents] = useState<MomentumEvent[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   useEffect(() => {
     if (!tripId) return;
+    setEvents([]); setStatus("loading");
     let stopped = false, pending = false;
     const refresh = async () => {
       if (pending || AppState.currentState !== "active") return;
@@ -46,7 +48,7 @@ export function useTripMomentum(tripId: string | null): MomentumEvent[] {
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") void refresh(); });
     return () => { stopped = true; clearInterval(timer); sub.remove(); };
   }, [tripId]);
-  return events;
+  return { events, status };
 }
 
 export function useInviteLink(tripId: string | null) {

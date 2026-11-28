@@ -1,7 +1,8 @@
 /** Balata's colors and fonts (same values as the website's globals.css). Use these, never hard-coded colors. */
 export const colors = {
-  darkBackground: "#1d0b11",
-  maroon900: "#240001",
+  // Shared dark page background matches the Help screen (owner 2026-11-27).
+  darkBackground: "#2c0407",
+  maroon900: "#2c0407",
   maroon700: "#500001",
   cream: "#fbf8f1",
   card: "#ffffff",
@@ -34,7 +35,7 @@ export const colors = {
   white: "#ffffff",
   money: { up: "#2e7d4f", down: "#a3261c" },
   // Play home (website components/platform/MobileHome.module.css).
-  maroon950: "#1d0b11",
+  maroon950: "#2c0407",
   homeCream: "#f4efe6",
   boardBorder: "#b99c6b",
   boardBorderSoft: "rgba(185,156,107,0.53)",
@@ -42,7 +43,7 @@ export const colors = {
   boardInk: "#e5d4c7",
   boardLink: "#f2d497",
   boardTop: "#42131c",
-  boardBottom: "#23070d",
+  boardBottom: "#2a0b12",
   paper: "#fff9ef",
   paperBorder: "rgba(213,183,127,0.5)",
   paperInk: "#35141a",
@@ -109,3 +110,10 @@ export const fonts = {
 
 /** Everything sits 16px from the phone's edges (same rule as the website's --page-gutter). */
 export const gutter = 16;
+
+/**
+ * Nudge for a one-line Spectral Bold title in a row with `alignItems: "center"` so its capital letters sit exactly on the
+ * row's middle (e.g. level with the ☰ menu). Spectral's line box is 1.059em above the baseline and 0.463em below, with
+ * capitals 0.66em tall, so the capitals' middle sits 0.032em above the box's middle. Use with no lineHeight set.
+ */
+export const spectralCapCenter = (fontSize: number) => ({ transform: [{ translateY: Math.round(fontSize * 0.032 * 10) / 10 }] });

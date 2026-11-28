@@ -3,7 +3,8 @@ import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, St
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import { SymbolView } from "expo-symbols";
-import { SheetClose } from "~/components/SheetClose.tsx";
+import { FullScreenPage } from "~/components/FullScreenPage.tsx";
+import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
 type Photo = { uri: string; name: string };
@@ -43,8 +44,8 @@ export function TripFeed({ open, onClose }: { open: boolean; onClose: () => void
 
   return (
     <Modal visible={open} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={styles.page}>
-        <View style={styles.header}><Text style={styles.title} accessibilityRole="header">Feed</Text><SheetClose onPress={onClose} /></View>
+      <FullScreenPage style={styles.page}>
+        <TripAreaHeader title="Feed" onBack={onClose} />
         <ScrollView contentContainerStyle={styles.body}>
           <View style={styles.actions}>
             <Action icon="camera" label="Upload pictures" onPress={() => void pick()} />
@@ -61,7 +62,7 @@ export function TripFeed({ open, onClose }: { open: boolean; onClose: () => void
             ))}
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </FullScreenPage>
       <Modal visible={composing} transparent animationType="fade" onRequestClose={discard}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.backdrop}>
           <View style={styles.dialog}>
@@ -93,6 +94,7 @@ function Action({ icon, label, onPress }: { icon: "camera" | "square.and.pencil"
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, minHeight: 52 },
+  feedHeader: { minHeight: 44 },
   title: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
   body: { padding: gutter, gap: 16 },
   actions: { flexDirection: "row", gap: 10 },

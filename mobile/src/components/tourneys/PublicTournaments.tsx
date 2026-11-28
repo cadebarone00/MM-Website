@@ -1,6 +1,7 @@
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
-import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { publicSection, type CodeTournament, type PublicCodeTournament } from "@/lib/platform/codeTournaments";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { TournamentDetail } from "~/components/tourneys/TournamentDetail.tsx";
@@ -63,7 +64,7 @@ const styles = StyleSheet.create({
   content: { gap: 10 }, heading: { marginTop: 18, paddingHorizontal: 4, fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.cream },
   input: { backgroundColor: colors.white, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, color: colors.maroon900, fontSize: 16 },
   group: { gap: 8, marginTop: 12 }, subheading: { fontFamily: fonts.bold, color: colors.avatarGold, fontSize: 17 },
-  row: { padding: 14, backgroundColor: colors.white, borderRadius: 12 }, name: { fontFamily: fonts.semibold, color: colors.maroon900, fontSize: 16 }, meta: { fontFamily: fonts.regular, color: colors.inkMuted, marginTop: 4 },
+  row: { minHeight: 64, justifyContent: "center", paddingVertical: 10 }, name: { fontFamily: fonts.bold, color: colors.cream, fontSize: 19 }, meta: { fontFamily: fonts.regular, color: colors.wizardMuted, fontSize: 14, marginTop: 3 },
   text: { color: colors.cream, fontFamily: fonts.regular, fontSize: 15 }, link: { color: colors.avatarGold, fontFamily: fonts.bold, fontSize: 15 },
   sheet: { flex: 1, padding: gutter, backgroundColor: colors.maroon900 }, header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, title: { flex: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.cream }, sheetContent: { paddingVertical: 20, gap: 12 },
 });

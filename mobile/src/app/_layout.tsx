@@ -26,7 +26,7 @@ function Screens() {
     // Play content is loaded once per signed-in person (a new sign-in starts fresh).
     <PlayDataProvider key={`${session?.user.id ?? "signed-out"}:${playing}`}>
       <StatusBar style={playing ? "dark" : "light"} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream } }}>
+      <Stack screenOptions={{ headerShown: false, gestureEnabled: true, fullScreenGestureEnabled: true, contentStyle: { backgroundColor: colors.cream } }}>
         <Stack.Protected guard={playing}>
           <Stack.Screen name="(tabs)" />
           {/* Play (project_specs.md "Expo app Step 0 + Step 1", part 1a). */}
@@ -36,6 +36,7 @@ function Screens() {
           <Stack.Screen name="courses/search" options={{ animation: "fade_from_bottom" }} />
           <Stack.Screen name="courses/[ref]" />
           <Stack.Screen name="range" />
+          <Stack.Screen name="live" />
           <Stack.Screen name="range/trip" options={sheetOptions} />
           <Stack.Screen name="range/post/[id]" />
           {/* Profile (project_specs.md "Expo app Step 3 — Profile"). */}

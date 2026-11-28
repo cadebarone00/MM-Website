@@ -1,6 +1,7 @@
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SheetClose } from "./SheetClose.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
@@ -11,18 +12,18 @@ export type SelectOption<T extends string> = { value: T; label: string; detail?:
  * A pick-one field: shows the chosen option, tapping opens the native iOS page sheet with the list (check on the pick).
  * tone="dark" = the setup pages' boxed field on maroon.
  */
-export function SelectField<T extends string>({ label, value, options, onChange, placeholder = "Choose", tone = "light" }: {
-  label: string; value: T | null; options: SelectOption<T>[]; onChange: (value: T) => void; placeholder?: string; tone?: "light" | "dark";
+export function SelectField<T extends string>({ label, value, options, onChange, placeholder = "Choose", tone = "light", row = false }: {
+  label: string; value: T | null; options: SelectOption<T>[]; onChange: (value: T) => void; placeholder?: string; tone?: "light" | "dark"; row?: boolean;
 }) {
   const dark = tone === "dark";
   const [open, setOpen] = useState(false);
   const chosen = options.find((option) => option.value === value);
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${chosen?.label ?? placeholder}`} onPress={() => setOpen(true)} style={[styles.field, dark && styles.darkField]}>
-        <Text style={[styles.label, dark && styles.darkLabel]}>{label}</Text>
-        <View style={styles.valueRow}>
-          <Text style={[styles.value, dark && styles.darkValue, !chosen && styles.placeholder]} numberOfLines={1}>{chosen?.label ?? placeholder}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${chosen?.label ?? placeholder}`} onPress={() => setOpen(true)} style={[styles.field, dark && styles.darkField, row && styles.plainRow]}>
+        <Text style={[styles.label, dark && styles.darkLabel, row && styles.rowLabel]}>{label}</Text>
+        <View style={[styles.valueRow, row && styles.rowValue]}>
+          <Text style={[styles.value, dark && styles.darkValue, row && styles.plainValue, !chosen && styles.placeholder]} numberOfLines={1}>{chosen?.label ?? placeholder}</Text>
           <SymbolView name="chevron.up.chevron.down" size={13} tintColor={dark ? colors.wizardMuted : colors.inkMuted} />
         </View>
       </Pressable>
@@ -52,11 +53,15 @@ export function SelectField<T extends string>({ label, value, options, onChange,
 
 const styles = StyleSheet.create({
   field: { minHeight: 56, borderRadius: radius.control, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 14, paddingVertical: 8, justifyContent: "center" },
+  plainRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 0, backgroundColor: "transparent", paddingHorizontal: 0 },
+  rowLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  rowValue: { flex: 1, justifyContent: "flex-end", marginLeft: 12 },
   darkField: { borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
   label: { fontFamily: fonts.regular, fontSize: 13, color: colors.inkMuted },
   darkLabel: { fontSize: 12, color: colors.wizardMuted },
   darkValue: { color: colors.cream },
   valueRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  plainValue: { flex: 0, fontFamily: fonts.regular, fontSize: 16, color: colors.wizardMuted },
   value: { flex: 1, fontFamily: fonts.semibold, fontSize: 17, color: colors.ink },
   placeholder: { color: colors.tabInactive, fontFamily: fonts.regular },
   sheet: { flex: 1, backgroundColor: colors.maroon900 },

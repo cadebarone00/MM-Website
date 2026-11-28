@@ -1,4 +1,4 @@
-import { holeRange, type HolesChoice } from "./personalRound.ts";
+import { holeRange, trackedStats, type HolesChoice, type TrackedStats } from "./personalRound.ts";
 import { wolfFor, type HoleInput } from "./roundGames.ts";
 import type { HolePenalties, ScoredCard, ShotResult } from "./playerRounds.ts";
 
@@ -79,15 +79,16 @@ export function withDaytonaLeft(input: HoleInput, players: number, who: number):
 /** The scorekeeper's own card as it's saved (Submit & Save): untouched holes count as par; stats (and penalty taps) only when tracked. */
 export function submitCard({ par, holes, strokes, putts, fairways, greens, penalties, stats }: {
   par: number[]; holes: HolesChoice; strokes: (number | null)[]; putts: (number | null)[]; fairways: (ShotResult | null)[]; greens: (ShotResult | null)[];
-  penalties?: (HolePenalties | null)[]; stats: boolean;
+  penalties?: (HolePenalties | null)[]; stats: boolean | TrackedStats;
 }): ScoredCard {
   const [start, end] = holeRange(holes);
+  const on = trackedStats(stats);
   return {
     strokes: par.map((p, i) => i >= start && i < end ? strokes[i] ?? p : p),
-    putts: par.map((_, i) => stats ? putts[i] ?? null : null),
-    fairways: par.map((_, i) => stats ? fairways[i] ?? null : null),
-    greens: par.map((_, i) => stats ? greens[i] ?? null : null),
-    ...(stats && penalties ? { penalties: par.map((_, i) => penalties[i] ?? { fairway: false, green: false }) } : {}),
+    putts: par.map((_, i) => on.putts ? putts[i] ?? null : null),
+    fairways: par.map((_, i) => on.fairways ? fairways[i] ?? null : null),
+    greens: par.map((_, i) => on.greens ? greens[i] ?? null : null),
+    ...(on.penalties && penalties ? { penalties: par.map((_, i) => penalties[i] ?? { fairway: false, green: false }) } : {}),
   };
 }
 
@@ -105,25 +106,25 @@ export function thruAndToPar(strokes: (number | null)[], par: number[], range: [
   return { thru, toPar: thru ? toPar : null };
 }
 
-/** Next hole's label: "Next hole", or "Scorecard" on the last hole played. */
-export const nextHoleLabel = (hole: number, range: [number, number]) => hole >= range[1] - 1 ? "Scorecard" : "Next hole";
+/** Next hole's label: "Next hole", or "Scorecard" on the last hole played (in playing order when one is given). */
+export const nextHoleLabel = (hole: number, range: [number, number], order?: number[]) => (order ? order.at(-1) === hole : hole >= range[1] - 1) ? "Scorecard" : "Next hole";
 
 /** The par a hole cycles to when tapped on a course added by hand: 3 → 4 → 5 → 6 → 3. */
 export const nextPar = (par: number) => par >= 6 ? 3 : par + 1;
 
 /**
  * Is a hole's own card done (website GolfTripScoring holeFilled, Play): strokes always count (untouched = par); with
- * Track stats on, putts and green are needed, and fairway too except on par 3s.
+ * Track stats on, putts and green are needed, and fairway too except on par 3s (only the stats the round tracks).
  */
 export function holeStatsDone({ hole, par, putts, fairways, greens, stats }: {
-  hole: number; par: number[]; putts: (number | null)[]; fairways: (ShotResult | null)[]; greens: (ShotResult | null)[]; stats: boolean;
+  hole: number; par: number[]; putts: (number | null)[]; fairways: (ShotResult | null)[]; greens: (ShotResult | null)[]; stats: boolean | TrackedStats;
 }): boolean {
-  if (!stats) return true;
-  return putts[hole] != null && greens[hole] != null && (par[hole] === 3 || fairways[hole] != null);
+  const on = trackedStats(stats);
+  return (!on.putts || putts[hole] != null) && (!on.greens || greens[hole] != null) && (!on.fairways || par[hole] === 3 || fairways[hole] != null);
 }
 
 /** Submit & Save lights up once every hole played is done (see holeStatsDone). */
-export function cardDone(args: { range: [number, number]; par: number[]; putts: (number | null)[]; fairways: (ShotResult | null)[]; greens: (ShotResult | null)[]; stats: boolean }): boolean {
+export function cardDone(args: { range: [number, number]; par: number[]; putts: (number | null)[]; fairways: (ShotResult | null)[]; greens: (ShotResult | null)[]; stats: boolean | TrackedStats }): boolean {
   for (let hole = args.range[0]; hole < args.range[1]; hole++) if (!holeStatsDone({ ...args, hole })) return false;
   return true;
 }
