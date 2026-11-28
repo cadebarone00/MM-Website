@@ -6,6 +6,8 @@ Open **app-workflow.html** for the interactive version. Select a workflow box to
 
 ## What changed
 
+**2026-11-28 - Event swipe opens menu (implemented locally; deployment not verified).** A recent navigation change allowed iOS swipes to leave trip and league pages. Live and imported trips and league pages now block stack swipe-back and Android system Back, and a rightward swipe starting at the left edge opens the event menu; Exit Trip or Exit League returns to the list. Member tournaments retain their existing left-edge menu swipe and Exit Tournament action. Trip subareas and overlays retain their own close actions; loading or error trip pages retain their Back action. Updated section 22 and the flowchart annotation; phone verification remains outstanding.
+
 **2026-11-28 - Swipe back between app pages (implemented locally; deployment not verified).** Trip and league screens previously blocked swipe-back and opened the menu from the left edge. On iOS, stack pages now support a rightward swipe to return, including trips and leagues; the four main tabs retain their left-edge swipe to open the menu. Trip and league stack gestures are disabled while their menu, scoring or other tracked panels are open, so those panels retain their own close behavior. Android continues to use its system Back gesture or button; full-screen stack swipe is iOS-only. Updated section 22 and the flowchart annotation; phone verification remains outstanding.
 
 **2026-11-28 - Play home summary (implemented locally; deployment not verified).** Play previously showed Start, Import and Scout or an active-round board, followed by invites and a Feed heading. It now shows saved round count, 18-hole average and an achievements placeholder above a circular Play control containing the profile handicap. Play resumes an active round or opens course search; Stats opens Profile Stats. Invites and join by code appear above Feed, with On The Range still accessible. Achievements have no data source and display a dash; Feed remains a placeholder. Updated section 22 and the flowchart annotation; phone verification and docs/play-home-summary-review.md remain outstanding.
@@ -981,7 +983,7 @@ V1, V2, marketing and Player Dashboard inherit the same locally hosted brand fam
 ## Whole-app flowchart
 
 ```mermaid
-    %% On iOS a rightward swipe returns from stack pages; the four main tabs open their menu from the left edge. Trip and league overlays retain their own close behavior.
+    %% On iOS a rightward swipe returns from ordinary stack pages; main tabs and event pages open their menu from the left edge. Event exit is through the menu and overlays retain their own close behavior.
     %% Expo Play shows profile round statistics and handicap, continues or starts a round, links to Profile Stats, and places invites before the placeholder Feed.
 flowchart TD
     %% Expo Profile has no Settings gear; account and app settings are accessed through their existing menu sections.
@@ -1615,7 +1617,7 @@ The separate test-season controls operate on a designated database season. This 
 
 ## 22. Legacy integrations and unfinished pages
 
-**Expo navigation gestures:** iOS stack pages support a rightward swipe to return to the preceding page. Play, Golf Trips, Tourneys and Leagues tab roots instead open their account menu with a rightward swipe starting at the left edge. The trip and league screens disable their stack gesture while their tracked menus, scoring or panels are open. Android uses system Back; the native full-screen stack gesture is iOS-only. Real-device gesture interaction remains to be checked.
+**Expo navigation gestures:** iOS ordinary stack pages support a rightward swipe to return to the preceding page. Play, Golf Trips, Tourneys and Leagues tab roots open their account menu with a rightward swipe starting at the left edge. Live and imported trips, leagues and member tournament detail also open their menu from the left edge; their Exit action leaves the event. Stack swipe-back and Android system Back are blocked in live and imported trips and leagues, while event overlays retain their own close actions. Trip loading and error pages keep their Back action. Real-device gesture interaction remains to be checked.
 
 **Expo Play home:** The summary reads the signed-in profile's saved rounds, 18-hole scoring average and available handicap. Achievements currently show a dash because no achievement source is connected. The circular Play button continues an active shared or phone round, or opens course search when there is no active round; a lookup failure offers retry. Stats opens Profile's Stats tab. Round invites and join by code precede the Feed heading, which remains a placeholder. On The Range remains linked from Play.
 

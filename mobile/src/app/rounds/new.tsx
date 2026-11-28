@@ -11,7 +11,7 @@ import {
   buildRoundSetup, emptyRoundSetupForm, firstName, handicapValue, playersLabel, roundSetupFormFromPresets, SETUP_PAGES,
   stakeText, startErrorMessage, usualTeeIndex, type RoundSetupForm,
 } from "@/lib/platform/roundSetupForm";
-import type { Preferences } from "@/lib/profile/preferences";
+import { golfPresetsFrom, type Preferences } from "@/lib/profile/preferences";
 import { DateField } from "~/components/DateField.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
@@ -59,7 +59,7 @@ export default function NewRound() {
       usualTees.current = prefs.usualTees;
       if (touched.current) return;
       setForm((current) => {
-        const preset = roundSetupFormFromPresets(current.datePlayed, prefs.golf);
+        const preset = roundSetupFormFromPresets(current.datePlayed, golfPresetsFrom(prefs.golf));
         return { ...preset, course: current.course, tee: current.course && !current.course.custom ? usualTeeIndex(current.course.tees, prefs.usualTees) : current.tee };
       });
     });

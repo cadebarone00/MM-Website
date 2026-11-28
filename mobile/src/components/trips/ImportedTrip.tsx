@@ -9,12 +9,12 @@ import { TripGolf } from "./TripGolf.tsx";
  * the final team score and champion on top, then the same Golf tab a live trip has — leaderboard, matches, scorecards and
  * stats — read only. Nothing to score, plan or book: the trip is over. Results are worked out on the server.
  */
-export function ImportedTrip({ data, onBack }: { data: ImportedTripData; onBack: () => void }) {
+export function ImportedTrip({ data, onMenu }: { data: ImportedTripData; onMenu: () => void }) {
   const { savedTrip, view } = data;
   return (
     <View style={{ flex: 1 }}>
       <View style={styles.bar}>
-        <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}><Text style={styles.link}>‹ Golf Trips</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Open Menu" onPress={onMenu} style={styles.back}><Text style={styles.link}>☰ Menu</Text></Pressable>
         <Text style={styles.badge}>Past trip</Text>
         <View style={styles.back} />
       </View>

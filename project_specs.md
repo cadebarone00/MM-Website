@@ -7898,5 +7898,5 @@ Show saved rounds, 18-hole average and the available handicap on Play, with a ci
 
 **Side:** App
 
-On iOS, a rightward swipe returns from stack pages. The four main tab roots retain the left-edge menu swipe. Open trip and league overlays retain their own close behavior. Android uses system Back.
+On iOS, a rightward swipe returns from ordinary stack pages. The four main tab roots and trip, league and member tournament pages use a left-edge swipe to open the menu. Exit Trip, Exit League and Exit Tournament leave those events. Event overlays retain their own close behavior.
 

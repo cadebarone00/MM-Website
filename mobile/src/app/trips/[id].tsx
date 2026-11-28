@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { AccessibilityInfo, Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { localNow } from "@/lib/platform/golfTripItinerary";
@@ -29,6 +30,7 @@ import { TripChat } from "~/components/trips/TripChat.tsx";
 import { RatePlaces, TripTips } from "~/components/trips/TripExtras.tsx";
 import { TripFeed } from "~/components/trips/TripFeed.tsx";
 import { SymbolView } from "expo-symbols";
+import { NoSwipeBack } from "~/components/NoSwipeBack.tsx";
 import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { TripScrollContext, useTripCollapse } from "~/lib/tripScroll.ts";
@@ -72,7 +74,7 @@ export default function TripScreen() {
   const [scoringOpen, setScoringOpen] = useState(false);
   const [menuArea, setMenuArea] = useState<"schedule" | "competition" | "highlights" | null>(null);
   const returnToMenu = () => { setMenuArea(null); setMenuOpen(true); };
-  const canSwipeBack = !scoringOpen && !menuOpen && !menuArea && !sheet && !room && !settingsOpen && !flightsOpen && !addingPlace && !invitingPlan;
+  const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), (Boolean(live) || state.kind === "imported") && !scoringOpen && !menuOpen && !menuArea && !sheet && !room && !settingsOpen && !flightsOpen && !addingPlace && !invitingPlan);
   // Scroll down on any tab: the top row tucks away and the tabs shrink a little under the Dynamic Island; scroll up: back.
   const collapse = useTripCollapse();
   const { expand } = collapse;
@@ -81,11 +83,15 @@ export default function TripScreen() {
   const headerOpacity = collapse.progress.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: "clamp" });
 
   // Part 2g slice 3: an imported past trip shows its results, read only.
-  if (state.kind === "imported") return <SafeAreaView style={styles.page} edges={["top"]}><ImportedTrip data={state.data} onBack={() => router.back()} /></SafeAreaView>;
+  if (state.kind === "imported") return <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
+    <NoSwipeBack />
+    <ImportedTrip data={state.data} onMenu={() => setMenuOpen(true)} />
+    <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit Trip", onPress: () => { setMenuOpen(false); router.back(); } }} />
+  </SafeAreaView>;
 
   return (
-    <SafeAreaView style={styles.page} edges={["top"]}>
-      <Stack.Screen options={{ gestureEnabled: canSwipeBack, fullScreenGestureEnabled: canSwipeBack }} />
+    <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
+      {live && <NoSwipeBack />}
       <View style={styles.gutter}>
         {live ? (
           <Animated.View style={[styles.header, { height: headerHeight, opacity: headerOpacity }]}>

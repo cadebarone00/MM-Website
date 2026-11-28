@@ -1,6 +1,6 @@
 import { View, StyleSheet } from "react-native";
 import { STAT_TYPES } from "@/lib/platform/personalRound";
-import { ALLOWANCES, DISTANCE_UNITS, SCORE_ENTRIES, TEE_CHOICES, type GolfPresets, type PreferenceChange, type Preferences } from "@/lib/profile/preferences";
+import { ALLOWANCES, DISTANCE_UNITS, golfPresetsFrom, SCORE_ENTRIES, TEE_CHOICES, type GolfPresets, type PreferenceChange, type Preferences } from "@/lib/profile/preferences";
 import { PillToggle } from "~/components/PillToggle.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
@@ -16,7 +16,8 @@ const HOLES = [{ value: "18", label: "18 holes" }, { value: "front", label: "Fro
  */
 export function GolfSettings({ prefs, error, change }: { prefs: Preferences | null; error: string | null; change: (next: PreferenceChange) => void }) {
   if (!prefs) return <SettingsSection title="Golf Settings"><SettingsNote>Golf Settings are coming soon.</SettingsNote></SettingsSection>;
-  const golf = prefs.golf;
+  // An older server sends no golf presets yet: read them safely (missing = the defaults).
+  const golf = golfPresetsFrom(prefs.golf);
   const setGolf = (part: Partial<GolfPresets>) => change({ golf: { ...golf, ...part } });
   return (
     <>

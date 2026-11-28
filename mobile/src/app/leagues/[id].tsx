@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { SymbolView } from "expo-symbols";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { cardOf, groupOrder, type League, type LeagueGroup } from "@/lib/platform/leagues";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import { LeagueSettings } from "~/components/leagues/LeagueSettings.tsx";
+import { NoSwipeBack } from "~/components/NoSwipeBack.tsx";
 import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import { GroupGameView, groupGame, LeaderboardView, PairsView, SkinsView, TeeTimesView } from "~/components/leagues/LeagueViews.tsx";
 import { ScoringSheet } from "~/components/round/ScoringSheet.tsx";
@@ -31,15 +33,15 @@ export default function LeagueScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scoringOpen, setScoringOpen] = useState(false);
-  const canSwipeBack = !menuOpen && !settingsOpen && !scoringOpen;
+  const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), !menuOpen && !settingsOpen && !scoringOpen);
   const [section, setSection] = useState<Section>("Leaderboard");
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
 
   if (!league || meId === null) {
     return (
-      <SafeAreaView style={styles.page} edges={["top"]}>
-        <Stack.Screen options={{ gestureEnabled: canSwipeBack, fullScreenGestureEnabled: canSwipeBack }} />
+      <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
+        <NoSwipeBack />
         <TopBar title="League" onMenu={() => setMenuOpen(true)} />
         <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit League", onPress: () => { setMenuOpen(false); router.back(); } }} />
         <View style={styles.gutter}><StateSlot height={240} tone="dark" state={problem ? { kind: "error", message: problem, onRetry: () => void load() } : { kind: "loading" }} /></View>
@@ -56,8 +58,8 @@ export default function LeagueScreen() {
   const scorer = live && myGroup?.scorer === meId ? myGroup : null;
 
   return (
-    <View style={styles.page}>
-      <Stack.Screen options={{ gestureEnabled: canSwipeBack, fullScreenGestureEnabled: canSwipeBack }} />
+    <View style={styles.page} {...menuSwipe}>
+      <NoSwipeBack />
       <SafeAreaView edges={["top"]}><TopBar title={league.name} onMenu={() => setMenuOpen(true)} onSettings={isOrganizer ? () => setSettingsOpen(true) : undefined} /></SafeAreaView>
       <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit League", onPress: () => { setMenuOpen(false); router.back(); } }} />
       <ScrollView contentContainerStyle={[styles.content, scorer && styles.roomForSheet]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
