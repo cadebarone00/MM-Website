@@ -1,6 +1,7 @@
 import { NativeTabs } from "expo-router/native-tabs";
 import { badgeText, useTabBadges } from "~/lib/tabBadges.tsx";
 import { colors } from "~/lib/theme.ts";
+import { AnnouncementGate } from "~/components/AnnouncementGate.tsx";
 import { NotificationNudge } from "~/components/NotificationNudge.tsx";
 
 /**
@@ -32,6 +33,8 @@ export default function TabsLayout() {
       </NativeTabs.Trigger>
     </NativeTabs>
     {/* "You're missing the action": asks to turn notifications on when they're off (owner request 2026-11-28). */}
+    {/* Scheduled announcements first (holidays, sales, new features), then the notifications ask; one at a time. */}
+    <AnnouncementGate active />
     <NotificationNudge active />
     </>
   );

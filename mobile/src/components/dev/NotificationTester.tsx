@@ -4,6 +4,7 @@ import { apiJson } from "~/lib/api.ts";
 import { pushState, turnOnPush, type PushState } from "~/lib/push.ts";
 import { colors, fonts, radius } from "~/lib/theme.ts";
 import { NotificationNudge } from "~/components/NotificationNudge.tsx";
+import { AnnouncementGate } from "~/components/AnnouncementGate.tsx";
 
 type Item = { id: string; label: string; note: string | null; versions: number };
 type Group = { title: string; items: Item[] };
@@ -21,6 +22,7 @@ export function NotificationTester() {
   const [sent, setSent] = useState<{ id: string; text: string } | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [nudge, setNudge] = useState(false);
+  const [announcement, setAnnouncement] = useState(false);
 
   const load = useCallback(async () => {
     setState(await pushState().catch(() => "off" as const));
@@ -43,6 +45,8 @@ export function NotificationTester() {
     <View style={styles.wrap}>
       <Pressable accessibilityRole="button" onPress={() => setNudge(true)} style={styles.preview}><Text style={styles.previewText}>Preview the full-screen "turn notifications on" ask</Text></Pressable>
       {nudge && <NotificationNudge active preview onClose={() => setNudge(false)} />}
+      <Pressable accessibilityRole="button" onPress={() => setAnnouncement(true)} style={styles.preview}><Text style={styles.previewText}>Preview an announcement (create real ones at /admin/announcements)</Text></Pressable>
+      {announcement && <AnnouncementGate active onClose={() => setAnnouncement(false)} preview={{ id: "preview", eyebrow: "HAPPY HOLIDAYS", title: "Merry Christmas! 🎄", body: "From all of us at Balata, have a great holiday. See you on the course.", icon: "gift.fill", imageUrl: null, buttons: [{ label: "Start a trip", action: "screen", target: "/golf-trips" }, { label: "Got it", action: "close", target: null }] }} />}
       <Text style={styles.intro}>Tap a type to send yourself a test, with one of its wordings at random. Lock the phone to see it like a real one.</Text>
       {state && state !== "on" && (
         <Pressable accessibilityRole="button" onPress={() => void turnOnPush(true).then((a) => setState(a.state))} style={styles.warn}>

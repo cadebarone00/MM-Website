@@ -98,6 +98,22 @@ export async function sendTestPush(profileId: string, words?: { title: string; b
   }
 }
 
+/**
+ * Announcements with the push checkbox (project_specs.md "Feature: Announcements"): one message to every phone with
+ * notifications on, in pages of 1,000 phones. `kind` groups it on the phone. Returns how many phones got it.
+ */
+export async function sendPushToEveryone(words: { title: string; body: string }, link: string, kind: string): Promise<number> {
+  let sent = 0;
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db().from("push_devices").select("token").order("token").range(from, from + 999);
+    if (error || !data?.length) break;
+    const content: PushContent = { ...words, link, kind };
+    sent += (await deliver((data as { token: string }[]).map((d) => expoMessage(d.token, content)))).sent;
+    if (data.length < 1000) break;
+  }
+  return sent;
+}
+
 /** Remember this phone for me (it moves to me if someone else used it before). */
 export async function savePushDevice(profileId: string, token: string, platform: "ios" | "android"): Promise<"ok" | "not_installed" | "failed"> {
   const { error } = await db().from("push_devices").upsert({ token, profile_id: profileId, platform, last_seen_at: new Date().toISOString() });

@@ -7630,3 +7630,18 @@ Signed-in players can paste a first-party tournament page link or path and open 
 - Scroll back up (or reach the top / pull to refresh): the top row slides back down and the tabs return to full size. Switching tabs brings it back too.
 - Small jitters (under 6 points) and the bounce at the bottom of a list are ignored. Reduce Motion: it snaps instead of sliding.
 - Built in `mobile/src/lib/tripScroll.ts` (one shared scroll listener each tab's main list uses) + `mobile/src/app/trips/[id].tsx`.
+
+## Feature: Announcements — scheduled full-screen messages in the house style (owner request 2026-11-28) — FAST MODE
+
+**Side:** App + Website (admin) + Server. Owner choices: create them on a **website admin page** (A); a **"also send a lock-screen push"** checkbox per announcement.
+
+**What it does / who uses it.** Platform admins (Cade) create announcements: a holiday message, a sale or promotion, a new feature. Players see each one as a full-screen message in Balata's style when they open the app during its window. Once each, unless it's set to come back after X days.
+
+### Checklist
+- [ ] **House style building block:** `mobile/src/components/FullScreenMoment.tsx`: maroon fade, art (icon in gold rings, or an image), gold eyebrow, big title, body, up to 3 buttons (first = outlined primary, then plain, then a small underlined "no"). "You're missing the action" moves onto it. (Round recap is another agent's untracked file: moves onto it when they commit.)
+- [ ] **Database** `supabase/app_announcements.sql` (Cade runs): `app_announcements` (eyebrow, title, body, icon, image URL, buttons, starts / ends, audience = everyone, repeat after N days or once, push checkbox + push words, pushed_at, archived) + `app_announcement_views` (who saw which, when). Service role only.
+- [ ] **Rules** `lib/announcements/announcements.ts` (pure, tested): checking what an admin typed (lengths, dates, button actions: close · open a link · open an app screen), which ones are showing now, and whether someone should see one again.
+- [ ] **App** `GET /api/app/announcements` (what I should see now), `POST /api/app/announcements/seen` (mark it seen). The app checks when the tabs open and shows one at a time, newest first. Never on top of another full-screen message.
+- [ ] **Admin** `/admin/announcements` (platform admins only, website): list (scheduled / showing / ended), create / edit / archive, a **live phone preview** in the house style, and the push checkbox with its own title and body. Routes `/api/admin/announcements` (platform admin, checked on the server).
+- [ ] **Push at start:** the 5-minute Supabase Cron timer sends the lock-screen push once, when an announcement with the checkbox starts, to every phone with notifications on.
+- Claude's calls: audience is everyone for v1 (groups later); buttons open https links or app screens via the same mapping as notification taps; times are typed in the admin's own time zone and stored as exact moments.
