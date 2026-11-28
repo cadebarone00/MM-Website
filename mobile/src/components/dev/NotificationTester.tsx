@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { apiJson } from "~/lib/api.ts";
 import { pushState, turnOnPush, type PushState } from "~/lib/push.ts";
 import { colors, fonts, radius } from "~/lib/theme.ts";
+import { NotificationNudge } from "~/components/NotificationNudge.tsx";
 
 type Item = { id: string; label: string; note: string | null; versions: number };
 type Group = { title: string; items: Item[] };
@@ -19,6 +20,7 @@ export function NotificationTester() {
   const [busy, setBusy] = useState<string | null>(null);
   const [sent, setSent] = useState<{ id: string; text: string } | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [nudge, setNudge] = useState(false);
 
   const load = useCallback(async () => {
     setState(await pushState().catch(() => "off" as const));
@@ -39,6 +41,8 @@ export function NotificationTester() {
 
   return (
     <View style={styles.wrap}>
+      <Pressable accessibilityRole="button" onPress={() => setNudge(true)} style={styles.preview}><Text style={styles.previewText}>Preview the full-screen "turn notifications on" ask</Text></Pressable>
+      {nudge && <NotificationNudge active preview onClose={() => setNudge(false)} />}
       <Text style={styles.intro}>Tap a type to send yourself a test, with one of its wordings at random. Lock the phone to see it like a real one.</Text>
       {state && state !== "on" && (
         <Pressable accessibilityRole="button" onPress={() => void turnOnPush(true).then((a) => setState(a.state))} style={styles.warn}>
@@ -72,6 +76,8 @@ export function NotificationTester() {
 
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
+  preview: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: colors.maroon900 },
+  previewText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   intro: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   warn: { padding: 12, borderRadius: radius.control, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.gold },
   warnText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.maroon700 },

@@ -8,6 +8,8 @@ import { PillToggle } from "~/components/PillToggle.tsx";
 import { apiJson, apiRaw } from "~/lib/api.ts";
 import { NETWORK_ERROR } from "~/lib/apiReply.ts";
 import { useAuth } from "~/lib/auth.tsx";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { afterChoice, NUDGE_KEY } from "~/lib/notificationNudge.ts";
 import { turnOnPush } from "~/lib/push.ts";
 
 /**
@@ -44,6 +46,8 @@ export default function LastStep() {
     if (done.body?.ok !== true || done.body.activated !== true) return fail(finishProblem(done.body?.code, done.body?.error, done.body?.missing));
     // Notifications on: the phone asks "Allow notifications?" now (a no or a phone that can't is fine; Settings can turn it on later).
     if (notifications) await turnOnPush(true);
+    // Sign-up was the first ask: the full-screen "turn notifications on" waits 7 days (lib/notificationNudge.ts).
+    try { await AsyncStorage.setItem(NUDGE_KEY, JSON.stringify(afterChoice(notifications ? "on" : "later", Date.now()))); } catch { /* asks on next open instead */ }
     router.replace("/onboarding/created");
   }
 

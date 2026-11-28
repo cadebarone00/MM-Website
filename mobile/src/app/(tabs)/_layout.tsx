@@ -1,6 +1,7 @@
 import { NativeTabs } from "expo-router/native-tabs";
 import { badgeText, useTabBadges } from "~/lib/tabBadges.tsx";
 import { colors } from "~/lib/theme.ts";
+import { NotificationNudge } from "~/components/NotificationNudge.tsx";
 
 /**
  * Apple's real iOS tab bar (owner picked B, 2026-11-24): Play · Golf Trips · Profile · Tourneys · Leagues, maroon when
@@ -10,6 +11,7 @@ export default function TabsLayout() {
   const { play } = useTabBadges();
   const playBadge = badgeText(play);
   return (
+    <>
     <NativeTabs tintColor={colors.maroon700}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon sf={{ default: "flag", selected: "flag.fill" }} md="flag" />
@@ -29,5 +31,8 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Leagues</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
+    {/* "You're missing the action": asks to turn notifications on when they're off (owner request 2026-11-28). */}
+    <NotificationNudge active />
+    </>
   );
 }

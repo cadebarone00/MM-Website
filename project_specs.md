@@ -7555,6 +7555,10 @@ Uncertain settings or deletion responses and unsuccessful post-save reads requir
 - [ ] **Individual leaderboard** (`lib/highlights/detect/leaderboardMoments.ts`, tested, incl. end to end): running score to par over every attested hole of every round with confirmed pars, in the order scores came in. HL-031 new solo leader, HL-032 ties the lead, HL-033 breakaway (3+), HL-034 shakeup (3+ within a shot), HL-035 big climb (5+ places from the round's start), HL-036 lead change on the final round's 18th (instead of HL-031), HL-038 playoff (tie when the final round is done), HL-039 champion. Sheet checker: 30 → 22 "no detector" warnings.
 - The live sender loads every round once and shares it between team + leaderboard highlights.
 - Claude's calls: stroke play individual competitions only; rounds without confirmed pars don't count; HL-037 (record) waits for past records.
+### 6i — "You're missing the action" full-screen ask (owner request 2026-11-28, like Kalshi's) — BUILT, committed, not phone-checked
+- [ ] A full-screen ask to turn phone notifications on (same look as the round recap): **Turn on notifications** (or **Open Settings** when they're off in iPhone Settings), **Not now** (again in 7 days), **No thanks, I don't want them** (never again).
+- [ ] When: the first time the app opens with notifications not on (existing users who were never asked); 7 days after "Not now"; 7 days after turning them off in Settings; never on launch (4 s after the tabs open) and never during sign-up (sign-up's Last step counts as the first ask). Remembered on the phone (`lib/notificationNudge.ts`, tested). Preview: Building blocks → Notifications.
+- `supabase/profile_preferences.sql` handed to Cade to run (notification switches + golf preferences + colour scheme).
 
 **2026-11-25 Expo platform tournament overview**
 **Side:** App

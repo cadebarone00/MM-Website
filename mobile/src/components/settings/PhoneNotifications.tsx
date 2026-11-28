@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Linking } from "react-native";
 import { apiJson } from "~/lib/api.ts";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { afterTurnedOff, NUDGE_KEY, readNudge } from "~/lib/notificationNudge.ts";
 import { pushState, turnOffPush, turnOnPush, type PushState } from "~/lib/push.ts";
 import { SettingsError, SettingsNote, SettingsRow } from "./SettingsParts.tsx";
 
@@ -30,7 +32,12 @@ export function PhoneNotifications() {
     if (!state || busy) return;
     setBusy(true); setError(null); setNote(null);
     if (state === "denied") { void Linking.openSettings(); setBusy(false); return; }
-    if (state === "on") { await turnOffPush(); setState("off"); setBusy(false); return; }
+    if (state === "on") {
+      await turnOffPush(); setState("off"); setBusy(false);
+      // The full-screen "You're missing the action" asks again in 7 days (unless they said never).
+      try { await AsyncStorage.setItem(NUDGE_KEY, JSON.stringify(afterTurnedOff(readNudge(await AsyncStorage.getItem(NUDGE_KEY)), Date.now()))); } catch { /* nothing to remember */ }
+      return;
+    }
     const answer = await turnOnPush(true);
     setState(answer.state);
     if (answer.message) setError(answer.message);
