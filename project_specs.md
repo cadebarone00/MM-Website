@@ -7761,7 +7761,7 @@ Visiting `/` shows the website (signed in and out); every page in list 2 lands o
 - Invite links (`/golf-trips/join/…`) should eventually open the app itself (app links with EAS); until then they keep their web page.
 - The website still says "The Maroon"; the Balata rename of the website is separate.
 
-## Feature: Player dashboard with a Supabase-style side menu (owner request 2026-11-28) — AWAITING APPROVAL
+## Feature: Player dashboard with a Supabase-style side menu (owner request 2026-11-28) — APPROVED + BUILT 2026-11-28 (browser-checked desktop + phone width with sample data; not deployed)
 **Side:** Website
 
 **What the owner wants:** the signed-in player dashboard (`/dashboard`) looks like Supabase's dashboard: a menu down the left side that can be opened wide or tucked in, used to get into each area of the dashboard.

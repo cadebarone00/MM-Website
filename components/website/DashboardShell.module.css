@@ -35,7 +35,7 @@
 .item:focus-visible,.tuck:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .label{overflow:hidden;text-overflow:ellipsis}
 .tuck{margin-top:8px}
-.closeDrawer{display:none}
+.closeDrawer,.backdrop{display:none}
 
 /* Tucked: icons only; hovering (or focusing) an icon shows its name in a small label beside it. */
 .tip{display:none}
@@ -54,9 +54,9 @@
   .body,.frame[data-tucked] .body{grid-template-columns:minmax(0,1fr)}
   .menu{position:fixed;top:0;bottom:0;left:0;z-index:40;width:min(280px,85vw);padding-top:52px;transform:translateX(-100%);transition:transform .22s ease;box-shadow:12px 0 32px rgba(0,0,0,.35)}
   .frame[data-drawer] .menu{transform:none}
-  .backdrop{position:fixed;inset:0;z-index:35;border:0;padding:0;background:rgba(20,4,6,.55)}
+  .backdrop{display:block;position:fixed;inset:0;z-index:35;border:0;padding:0;background:rgba(20,4,6,.55)}
   .closeDrawer{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
-  .tuck{display:none}
+  .menu .tuck{display:none}
   /* The drawer always shows words, even if the desktop menu was tucked. */
   .frame[data-tucked] .label{display:inline}
   .frame[data-tucked] .item{justify-content:flex-start;padding:0 12px}
