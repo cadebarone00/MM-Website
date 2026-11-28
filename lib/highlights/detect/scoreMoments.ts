@@ -5,6 +5,7 @@ import type { MatchFormat } from "../engine/evaluate.ts";
 import type { MatchSetup } from "./matchMoments.ts";
 import type { TeamDetectionInput } from "./teamMoments.ts";
 import type { LeaderboardInput } from "./leaderboardMoments.ts";
+import type { TripMomentsInput } from "./tripMoments.ts";
 
 /**
  * H5B — the first automatic golf detectors, in TypeScript (spec: "Highlights Engine", decision 1: gradual move from SQL).
@@ -35,6 +36,8 @@ export interface DetectionInput {
   team?: TeamDetectionInput;
   /** The trip's individual leaderboard (every round), for the leaderboard detectors (leaderboardMoments.ts). */
   leaderboard?: LeaderboardInput;
+  /** Every round of the trip, for the trip-wide detectors (tripMoments.ts): streaks, bogey-free, milestones, firsts. */
+  trip?: TripMomentsInput;
 }
 
 /** The order a group plays its holes: start → 18, then 1 → start − 1. */

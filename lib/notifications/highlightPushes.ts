@@ -15,6 +15,7 @@ import { tripSchedule } from "@/lib/platform/tripScheduleView";
 import { matchOutcomes } from "@/lib/highlights/detect/matchMoments";
 import type { TeamDetectionInput, TeamRound } from "@/lib/highlights/detect/teamMoments";
 import type { LeaderboardInput, LeaderboardRound } from "@/lib/highlights/detect/leaderboardMoments";
+import type { TripMomentsInput } from "@/lib/highlights/detect/tripMoments";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { sendPush } from "./pushServer.ts";
 
@@ -94,17 +95,22 @@ async function sendHighlights(tripId: string, scoring: TripRoundScoring, profile
   const usableSetup = saved?.settings && saved.basis?.startDate && Array.isArray(saved.basis.rounds) && validSetup(saved.settings) ? saved : null;
   const team = setup.team === "2 Teams" && usableSetup
     ? await teamInput(tripId, usableSetup.settings!, usableSetup.basis as never, placeIds, loadRound, names) : undefined;
-  // The individual leaderboard (stroke play only): every round with confirmed pars.
+  // Every round of the trip (with its confirmed pars): the trip-wide highlights always, the leaderboard for stroke play.
   let leaderboard: LeaderboardInput | undefined;
-  if (comp.individual === "Stroke Play" && usableSetup) {
+  let trip: TripMomentsInput | undefined;
+  if (usableSetup) {
     const slots = tripSchedule(usableSetup.settings!, usableSetup.basis as never).slots;
     const rounds: LeaderboardRound[] = [];
     for (const slot of slots) { const r = await loadRound(slot.number); if (r) rounds.push({ roundNumber: slot.number, scoring: r, pars: detectionSetup(r).pars }); }
-    if (rounds.length) leaderboard = { tripId, rounds, finalRound: Math.max(...slots.map((x) => x.number)), names };
+    const finalRound = Math.max(scoring.roundNumber, ...slots.map((x) => x.number));
+    if (rounds.length) {
+      trip = { tripId, rounds, finalRound, names };
+      if (comp.individual === "Stroke Play") leaderboard = { tripId, rounds, finalRound, names };
+    }
   }
 
   const { pars, startHoles } = detectionSetup(scoring);
-  const report = runShadow({ detection: { tripId, scoring, pars, course: null, startHoles, matches, team, leaderboard }, config: active.config, configVersion: active.version, competition: competitionProfile(setup), members });
+  const report = runShadow({ detection: { tripId, scoring, pars, course: null, startHoles, matches, team, leaderboard, trip }, config: active.config, configVersion: active.version, competition: competitionProfile(setup), members });
   const now = Date.now();
   let sent = 0;
   for (const moment of report.moments) {

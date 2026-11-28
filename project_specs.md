@@ -7671,3 +7671,78 @@ Visiting `/` shows the website (signed in and out); every page in list 2 lands o
 ### Open items (later, owner's call)
 - Invite links (`/golf-trips/join/…`) should eventually open the app itself (app links with EAS); until then they keep their web page.
 - The website still says "The Maroon"; the Balata rename of the website is separate.
+
+## Plan: Marketing website + player stats dashboard — what's left (owner request 2026-11-28) — AWAITING APPROVAL
+**Side:** Website
+
+**Already built (by another agent, 2026-11-28):** `/` is the marketing site (Home, Features, Games, Tutorials, Help). Old app pages in a browser now go to it. `/dashboard` has Overview, Stats and History. Stats covers overview, scoring, driving, greens, putting, trends, courses, round types and records, with Last 10 / Last 20 / This year / All time filters. A separate spec, "Player dashboard with a Supabase-style side menu", is waiting for approval. This plan covers only what neither has.
+
+### Marketing site
+1. **Name.** The site still says "The Maroon", but the app is Balata. Rename the website text, page titles and logo to Balata. *(Owner call: when.)*
+2. **Download buttons.** iOS and Android say "Coming soon" today. When the App Store / Google Play listings exist, they become the official store badges, and phones go straight to their own store. Until then, offer a "Get notified" email sign-up. *(Owner call: keep "Coming soon" or add the email sign-up.)*
+3. **Open a link in the app.** On a phone with the app installed, invite links (trips, tournaments, leagues) open the app. Without the app, they show a page with the trip name and the download buttons. Needs EAS app links, the same open item as in "Our domains" above.
+4. **Missing pages for the App Store:** Terms of Service and Privacy Policy (checklist #49), plus a real Support / contact section. Apple requires a privacy link before release.
+5. **Fill the placeholders:** "Our story" and "Support" say "coming soon". The owner writes the story, and Claude formats it.
+6. **Going public** is a separate step: turn off the Vercel login, add search titles and descriptions, and a share image.
+
+### Player stats dashboard: new "advanced" stats (bigger-screen extras the app doesn't have)
+7. **Head to head:** pick a friend and see you against them on the rounds you both played (same course and day): wins, average gap, and who's better at what. `lib/profile/compareMetrics.ts` already has the metrics. *(Friends' stats only if their profile is Public.)*
+8. **Handicap detail:** the 8 of the last 20 rounds that count, highlighted; low index; how far each round is from counting.
+9. **Course deep-dive:** click a course to see each hole's average, best and worst, and your scoring mix there.
+10. **Trip recaps:** each past golf trip as a read-only page with the final leaderboard, matches, team result and that trip's highlights (from the Highlights engine).
+11. **Export:** download my rounds as a CSV file.
+12. **Admins:** an "Admin" link in the dashboard menu for `platform_role = 'admin'` accounts, which goes to `/admin`.
+
+### Rules
+- Read-only: nothing on the website changes golf data. Every action button says "Open in the app".
+- Same data for the app and the website. New numbers are pure TypeScript in `lib/` (tested), so the app can show them later too.
+- Fixed layout in every state: no shifting while loading or when empty.
+
+### Suggested order (one commit each)
+Admin link (12) → Terms + Privacy pages (4, the owner supplies or approves the wording) → Balata rename (1) → Handicap detail (8) → Head to head (7) → Course deep-dive (9) → Trip recaps (10) → CSV export (11) → store badges + app links (2, 3) once the apps are listed.
+
+### Done =
+Each item: website tests and type check pass, checked in the browser at desktop and phone widths, signed in and signed out.
+
+## Feature: The rest of the golf highlights (owner request 2026-11-28) — BUILT 2026-11-28
+**Side:** Server
+
+**What:** 17 more of the sheet's highlights now go out live after a trip score saves. The detector is `lib/highlights/detect/tripMoments.ts`. It reads every round of the trip, with each round's confirmed pars.
+- **Individual:**
+  - HL-005: 4 bogeys or worse in a row
+  - HL-006: 9 pars in a row
+  - HL-007: bogey-free front or back nine
+  - HL-008: bogey-free round
+  - HL-010: bounce-back birdie after a double bogey or worse
+- **Milestones:**
+  - HL-040: trip begins
+  - HL-041: first card submitted
+  - HL-043: final round begins
+  - HL-044: final group on its last hole
+  - HL-045: trip finished
+- **Fun:**
+  - HL-046 / HL-047: first birdie / eagle of the trip
+  - HL-048: a birdie streak of 3+ ends
+  - HL-049: 3+ in one group birdie the same hole
+  - HL-051: 18 pars in a row
+  - HL-052: most birdies in the round
+  - HL-053: 3+ from different groups birdie the same hole
+
+**Claude's calls:**
+- **HL-041** is the first card *submitted*, and HL-040 is the first score.
+- **HL-044** fires when every player in the highest-numbered group has their 17th hole attested.
+- **HL-045** fires when every card of the final round is submitted.
+- **HL-052** needs a single leader with 2 or more birdies, once the round is done.
+- **Front and back nine** go by hole number (1–9 and 10–18).
+- **All-par rounds:** an all-par round sends both HL-008 and HL-051, as the sheet's note says.
+- **No pars:** rounds without confirmed pars only get milestones.
+
+**Not built:**
+- HL-042 (round complete): already sent as the "Round N is final" push.
+- HL-009 (personal best) and HL-050 (biggest comeback): these need stored history.
+# Play home summary
+
+**Side:** App
+
+Show saved rounds, 18-hole average and the available handicap on Play, with a circular control that resumes an active round or starts course search. Link directly to Profile Stats and place invites and join by code above Feed. Achievements remain unavailable until an achievement data source exists.
+

@@ -84,11 +84,11 @@ test("Draft rows only warn about copy; Disabled rows are skipped", () => {
 test("warns about an Approved conditional under a non-Approved rule, a rule with no detector, and an empty rule", () => {
   const { report } = load((config) => {
     rule(config, "HL-002").conditionals[0].status = "Approved";
-    rule(config, "HL-046").status = "Approved"; // still has no detector (HL-031 got one 2026-11-27)
+    const noCode = rule(config, "HL-046"); noCode.id = "HL-050"; for (const c of noCode.conditionals) { c.id = c.id.replace("HL-046", "HL-050"); for (const v of c.variations) v.id = v.id.replace("HL-046", "HL-050"); } noCode.status = "Approved"; // HL-050 has no detector yet (HL-046 got one 2026-11-28)
     rule(config, "HL-040").conditionals = [];
   });
   assert.equal(report.ok, true);
-  assert.deepEqual(list(report.warnings), ["parent-not-approved:HL-002-C01", "no-conditionals:HL-040", "no-detector:HL-046"]);
+  assert.deepEqual(list(report.warnings), ["parent-not-approved:HL-002-C01", "no-conditionals:HL-040", "no-detector:HL-050"]);
 });
 
 test("two live rows with the same tier are an error; Disabled ones don't count", () => {
@@ -118,7 +118,7 @@ test("{players} is accepted on a live rule", () => {
     hl.conditionals[0].variations[0].body = "{players} birdie hole {hole}.";
   });
   assert.deepEqual(report.errors, []);
-  assert.deepEqual(list(report.warnings), ["no-detector:HL-046"]);
+  assert.deepEqual(list(report.warnings), [], "HL-046 has a detector (2026-11-28)");
 });
 
 test("warns (never errors) when long names could push copy past the 80 / 180 phone limits", () => {

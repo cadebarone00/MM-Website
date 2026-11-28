@@ -48,6 +48,14 @@ export const DETECTOR_CATALOG: readonly DetectorCapability[] = [
     ["HL-031", "New solo leader"], ["HL-032", "Ties the lead"], ["HL-033", "Breakaway"], ["HL-034", "Leaderboard shakeup"],
     ["HL-035", "Big climb"], ["HL-036", "Lead change on 18"], ["HL-038", "Playoff needed"], ["HL-039", "Individual champion"],
   ] as const).map(([ruleId, name]): DetectorCapability => ({ ruleId, name, tiers: { kind: "none" }, variables: ["Player", "Players", "Count", "Hole", "Round"] })),
+  // 2026-11-28: trip-wide (lib/highlights/detect/tripMoments.ts). HL-009 / HL-050 wait for stored history; HL-042 = the "Round N is final" push.
+  ...([
+    ["HL-005", "4 bogeys or worse in a row"], ["HL-006", "9 pars in a row"], ["HL-007", "Bogey-free nine"], ["HL-008", "Bogey-free round"],
+    ["HL-010", "Bounce-back birdie"], ["HL-040", "Trip begins"], ["HL-041", "First card submitted"], ["HL-043", "Final round begins"],
+    ["HL-044", "Final group on 18"], ["HL-045", "Trip finished"], ["HL-046", "First birdie of the trip"], ["HL-047", "First eagle of the trip"],
+    ["HL-048", "Birdie streak ends"], ["HL-049", "Shared birdies, same group"], ["HL-051", "18 pars in a row"], ["HL-052", "Most birdies in the round"],
+    ["HL-053", "Shared birdies, different groups"],
+  ] as const).map(([ruleId, name]): DetectorCapability => ({ ruleId, name, tiers: { kind: "none" }, variables: ["Player", "Players", "Player 1", "Player 2", "Player 3", "Count", "Hole", "Round", "Score"] })),
 ];
 
 export function detectorFor(ruleId: string): DetectorCapability | null {
