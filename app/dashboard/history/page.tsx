@@ -4,7 +4,7 @@ import { WebsiteHistory, WebsiteUnfinished } from "@/components/website/WebsiteG
 
 export const viewport = { width: "device-width", initialScale: 1, maximumScale: 5, userScalable: true };
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Round history | The Maroon", robots: { index: false, follow: false } };
+export const metadata = { title: "History | The Maroon", robots: { index: false, follow: false } };
 
 /** Dashboard → Round history: every saved round with its card, read-only. */
 export default async function Page({ searchParams }: { searchParams: Promise<{ sample?: string }> }) {

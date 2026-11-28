@@ -63,3 +63,6 @@
   .frame[data-tucked] .tip{display:none}
 }
 @media (prefers-reduced-motion:reduce){.body,.menu{transition:none}}
+/* The Balata logo in the top bar, drawn in cream (owner 2026-11-28). */
+.top .logo{display:flex;align-items:center}
+.logoMark{display:block;width:96px;aspect-ratio:720/251;background-color:var(--ink);-webkit-mask:url(/brand/balata.png) left center/contain no-repeat;mask:url(/brand/balata.png) left center/contain no-repeat}

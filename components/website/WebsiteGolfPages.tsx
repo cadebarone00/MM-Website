@@ -28,7 +28,7 @@ export function WebsiteDashboard({ golf, sampleQuery }: { golf: WebsiteGolf; sam
   const trips = golf.trips.connected ? golf.trips.value.current.length + golf.trips.value.past.length : 0;
   const cards = [
     { icon: BarChart3, title: "Stats", part: golf.rounds, detail: s?.overview.handicapIndex != null ? `Handicap ${s.overview.handicapIndex.toFixed(1)} · ${rounds.length} rounds` : `${rounds.length} rounds`, href: `/dashboard/stats${sampleQuery}` },
-    { icon: Flag, title: "Round history", part: golf.rounds, detail: `${rounds.length} saved round${rounds.length === 1 ? "" : "s"}`, href: `/dashboard/history${sampleQuery}` },
+    { icon: Flag, title: "History", part: golf.rounds, detail: `${rounds.length} saved round${rounds.length === 1 ? "" : "s"}`, href: `/dashboard/history${sampleQuery}` },
     { icon: CalendarDays, title: "Golf trips", part: golf.trips, detail: `${trips} trip${trips === 1 ? "" : "s"}`, href: `/dashboard/trips${sampleQuery}` },
     { icon: Trophy, title: "Tournaments", part: golf.tournaments, detail: `${golf.tournaments.connected ? golf.tournaments.value.length : 0} tournament${golf.tournaments.connected && golf.tournaments.value.length === 1 ? "" : "s"}`, href: `/dashboard/tournaments${sampleQuery}` },
   ];

@@ -19,7 +19,7 @@ const GROUPS = (q: string): Item[][] => [
   [{ area: "overview", label: "Overview", icon: LayoutDashboard, href: `/dashboard${q}` }],
   [
     { area: "stats", label: "Stats", icon: BarChart3, href: `/dashboard/stats${q}` },
-    { area: "history", label: "Round history", icon: Flag, href: `/dashboard/history${q}` },
+    { area: "history", label: "History", icon: Flag, href: `/dashboard/history${q}` },
     { area: "trips", label: "Golf trips", icon: Plane, href: `/dashboard/trips${q}` },
     { area: "tournaments", label: "Tournaments", icon: Trophy, href: `/dashboard/tournaments${q}` },
   ],
@@ -60,7 +60,7 @@ export function DashboardShell({ active, displayName, sampleQuery = "", children
     <a className={site.skip} href="#main">Skip to content</a>
     <header className={styles.top}>
       <button type="button" className={styles.menuButton} aria-label="Open menu" aria-expanded={drawer} aria-controls="dashboard-menu" onClick={() => setDrawer(true)}><Menu size={20} aria-hidden /></button>
-      <Link href="/" className={styles.logo} aria-label="The Maroon website home">The Maroon</Link>
+      <Link href="/" className={styles.logo} aria-label="Balata website home"><span className={styles.logoMark} role="img" aria-label="Balata" /></Link>
       <span className={styles.topDivider} aria-hidden>/</span>
       <span className={styles.topTitle}>Player Dashboard</span>
       <span className={styles.topEnd}>

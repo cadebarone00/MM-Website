@@ -23,11 +23,11 @@ export function WebsiteShell({ active, accountActions, children }: { active: str
     <footer className={styles.footer}>
       <div className={styles.footerTop}><WebsiteBrand href="/website" /><p>Golf is better together.</p></div>
       <nav className={styles.footerLinks} aria-label="Footer destinations">
-        <div><h2>The Maroon</h2><a href="/website#our-story">About The Maroon</a><Link href="/website/features">Features</Link><a href="/website#how-it-works">How It Works</a></div>
-        <div><h2>Your game</h2><a href="/dashboard">Stats &amp; History</a><Link href="/tap-in">The Maroon Live</Link><a href="/website#download">iOS &amp; Android</a></div>
+        <div><h2>Balata</h2><a href="/website#our-story">About Balata</a><Link href="/website/features">Features</Link><a href="/website#how-it-works">How It Works</a></div>
+        <div><h2>Your game</h2><a href="/dashboard">Player Dashboard</a><Link href="/tap-in">Balata Live</Link><a href="/website#download">iOS &amp; Android</a></div>
         <div><h2>Learn</h2><Link href="/website/tutorials">Tutorials</Link><Link href="/website/games">Game rules</Link><Link href="/website/help">Help &amp; FAQ</Link></div>
       </nav>
-      <div className={styles.footerBottom}><span>&copy; {new Date().getFullYear()} The Maroon</span><a href="#top">BACK TO TOP &uarr;</a></div>
+      <div className={styles.footerBottom}><span>&copy; {new Date().getFullYear()} Balata</span><a href="#top">BACK TO TOP &uarr;</a></div>
     </footer>
   </div>;
 }
@@ -44,5 +44,5 @@ export function SectionHeading({ label, title, copy }: { label: string; title: s
 
 /** The app is where things happen: the closing call on every tab. */
 export function GetTheApp({ copy = "Everything here happens in the app." }: { copy?: string }) {
-  return <section className={styles.download}><p className={styles.eyebrow}>READY FOR THE FIRST TEE?</p><h2>{copy}<br /><em>Get The Maroon.</em></h2><p>Coming to iOS and Android.</p><p><a className={`${styles.navDownload} ${styles.cta}`} href="/website#download">Download <ArrowUpRight size={15} aria-hidden="true" /></a></p></section>;
+  return <section className={styles.download}><p className={styles.eyebrow}>READY FOR THE FIRST TEE?</p><h2>{copy}<br /><em>Get Balata.</em></h2><p>Coming to iOS and Android.</p><p><a className={`${styles.navDownload} ${styles.cta}`} href="/website#download">Download <ArrowUpRight size={15} aria-hidden="true" /></a></p></section>;
 }

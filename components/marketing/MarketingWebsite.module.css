@@ -219,3 +219,6 @@
 .cta{display:inline-flex;margin-top:24px}
 @media(max-width:1000px){.featureRow{grid-template-columns:60px minmax(0,1fr);gap:20px}.featureRow .checkList{grid-column:2}}
 @media(max-width:760px){.pageIntro{padding:56px 6% 48px}.tabs{gap:6px 16px;width:100%}.tutorialGrid{grid-template-columns:1fr}.tutorial{padding:24px 18px}.featureRow{grid-template-columns:1fr;gap:12px}.featureRow .checkList{grid-column:1}.faq summary{font-size:18px}}
+/* The Balata logo (WebsiteBrand): the logo's shape filled with the spot's text color, so it's cream on the dark header and footer. */
+.balataLogo{display:block;width:150px;aspect-ratio:720/251;background-color:currentColor;-webkit-mask:url(/brand/balata.png) left center/contain no-repeat;mask:url(/brand/balata.png) left center/contain no-repeat}
+@media (max-width:640px){.balataLogo{width:124px}}
