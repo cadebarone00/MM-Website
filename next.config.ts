@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { appPageRedirects } from "./lib/website/appPageRedirects";
 
 // Development only (`next dev`): the MAIN workspace's /dev simulator at this one local address may show this workspace's
 // pages (the real sign-in screens, on maroon-auth-dev) in its phone. Builds for production keep X-Frame-Options SAMEORIGIN.
@@ -23,6 +24,11 @@ const appConfig: NextConfig = {
 const nextConfig: NextConfig = appBuild ? appConfig : {
   distDir: process.env.NEXT_BUILD_OUTPUT || ".next",
   serverExternalPackages: ["lightningcss", "@tailwindcss/oxide"],
+  // Our domains show the real website: old app pages go to the website home (lib/website/appPageRedirects.ts). Live site
+  // only; `next dev` keeps them so the /dev simulator's phone frames still work.
+  async redirects() {
+    return process.env.NODE_ENV === "production" ? appPageRedirects() : [];
+  },
   async headers() {
     return [
       {

@@ -1,11 +1,4 @@
-import { redirect } from "next/navigation";
-import { PlatformHome } from "@/components/platform/PlatformHome";
-import { skipSignInWall } from "@/lib/dev/signInWall";
-import { loadPlayData } from "@/lib/content/playData";
-export const metadata = { title: "The Maroon", description: "The digital home for competitive golf trips." };
-
-export default async function Home() {
-  const { signedIn, ribbon } = await loadPlayData();
-  if (!signedIn && !skipSignInWall()) redirect("/new-user");
-  return <PlatformHome signedIn={signedIn} ribbon={ribbon} />;
-}
+// Our domains show the real website (project_specs.md "Our domains show the real website", owner 2026-11-28): the home
+// page is the marketing website, the same page as /website. Signed in, its top-right shows My Dashboard + Sign Out.
+// The old Play screen lives in the iPhone / Android app (the Capacitor build still uses page.app.tsx).
+export { default, metadata, viewport } from "./website/page";

@@ -7645,3 +7645,29 @@ Signed-in players can paste a first-party tournament page link or path and open 
 - [ ] **Admin** `/admin/announcements` (platform admins only, website): list (scheduled / showing / ended), create / edit / archive, a **live phone preview** in the house style, and the push checkbox with its own title and body. Routes `/api/admin/announcements` (platform admin, checked on the server).
 - [ ] **Push at start:** the 5-minute Supabase Cron timer sends the lock-screen push once, when an announcement with the checkbox starts, to every phone with notifications on.
 - Claude's calls: audience is everyone for v1 (groups later); buttons open https links or app screens via the same mapping as notification taps; times are typed in the admin's own time zone and stored as exact moments.
+
+## Feature: Our domains show the real website, not the app in a browser (owner request 2026-11-28) — APPROVED + BUILT 2026-11-28 (not deployed)
+**Side:** Website
+
+**What the owner wants:** the player pages belong to the iPhone / Android app. In a browser (phone or desktop), our domains show the **website**: the marketing site plus the signed-in **My Dashboard**, matching the app. The site stays private behind the Vercel login for now (owner 2026-11-28); turning that off is a separate step later.
+
+**Today:** `/` shows the app's Play screen (signed-out people are sent to `/new-user`). The real website lives at `/website` (+ Features, Games, Tutorials, Help). My Dashboard is `/dashboard` (+ History, Stats). The Expo app only calls `/api`; the TestFlight app has its screens built in, so neither needs these pages.
+
+### Changes
+1. **`/` = the website** (what `/website` shows now) for everyone. Signed in, its top-right shows **My Dashboard** + Sign Out (already built); signed out, **Sign In**. `/website` keeps working (same page).
+2. **Old app pages in a browser go to the website home** (a permanent redirect to `/`): `/play`, `/golf-trips` (list, trip pages, new, import, live), `/profile`, `/rounds`, `/leagues` (list, league pages, new), `/tournaments` (list, tournament pages, live, new), `/settings`, `/new-user`, `/fantasy`, `/pickems`, `/wagers`, `/my-team`, `/join-team`, `/players`, `/teams`, `/leaderboard`, `/history`, `/vault`. The website's 2 links to `/profile` change to My Dashboard.
+3. **Keep working exactly as now** (the links people get sent, sign-in, and the desktop companion):
+   - Website + dashboard: `/website/*`, `/dashboard/*`, `/contact`, `/sponsorship`, `/merchandise`, `/videos`, `/the-maroon`, `/schedule`
+   - Sign-in and accounts: `/login*`, `/signup`, `/start`, `/onboarding`, `/forgot-password`, `/reset-password`, `/auth/*`, `/account*`
+   - Links people are sent: trip invites `/golf-trips/join*` + `/golf-trips/invite*`, `/tournaments/join` + `/invite` + `/code` + `/request-access`, `/leagues/join`, Balata Live `/tap-in`, `/t/*`, `/watch`, `/watch-live`, `/broadcast`
+   - Organizer / admin tools: `/admin`, `/portal`, `/tournaments/studio`, `/tournaments/create`, `/tournaments/mine`
+   - Behind the scenes: `/api/*` (the app's server), `/dev*` (dev only)
+4. Nothing is deleted; the old pages' code stays (app-first rule 11). One redirect list in one place (`next.config` redirects), so it's easy to change.
+5. Built: `lib/website/appPageRedirects.ts` (+ test against Next's own path matcher), wired in `next.config.ts` for production only (`next dev` keeps the old pages for the /dev simulator's phone frames). My call: **temporary** redirects (307), not permanent, because browsers remember permanent ones and a later change wouldn't reach people. `app/page.tsx` re-exports `/website`.
+
+### Done =
+Visiting `/` shows the website (signed in and out); every page in list 2 lands on the website; every page in list 3 still opens; website tests + type check pass; the Expo app still loads its data.
+
+### Open items (later, owner's call)
+- Invite links (`/golf-trips/join/…`) should eventually open the app itself (app links with EAS); until then they keep their web page.
+- The website still says "The Maroon"; the Balata rename of the website is separate.
