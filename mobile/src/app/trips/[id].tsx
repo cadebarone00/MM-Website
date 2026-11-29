@@ -9,6 +9,13 @@ import { tripDates } from "@/lib/platform/golfTripDraft";
 import type { Place } from "@/lib/platform/venuePlaces";
 import type { RoundRobinResults } from "@/lib/platform/roundRobin";
 import { tripHomeView } from "@/lib/platform/tripHome";
+import { tripGameRecaps, tripMatchRecap } from "@/lib/platform/roundRecap";
+import { resolveGolfFormat } from "@/lib/platform/formats";
+import type { TripGame } from "@/lib/platform/tripGames";
+import { savedTripGamesFromJson, tripGameFromSaved } from "@/lib/platform/tripGamesRows";
+import { apiRaw } from "~/lib/api.ts";
+import { RoundRecapFor } from "~/components/RoundRecap.tsx";
+import { recapIds } from "~/lib/roundRecap.ts";
 import { Card } from "~/components/Card.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
@@ -88,6 +95,26 @@ export default function TripScreen() {
   const myGroupStarted = !myGroup || groupStarted(myGroup);
   const [menuArea, setMenuArea] = useState<"schedule" | "competition" | "highlights" | null>(null);
   const returnToMenu = () => { setMenuArea(null); setMenuOpen(true); };
+  // After-round recap: my card went in → the trip reloads (so my match has my last holes), then the recap opens with
+  // my match result and, with Predict on, the chance-to-win graph. Worked out once per recap (the graph is heavy).
+  const [recapRound, setRecapRound] = useState<string | null>(null);
+  const [recapGames, setRecapGames] = useState<TripGame[]>([]);
+  const recapExtra = useMemo(() => {
+    if (!recapRound || !view?.viewerName) return undefined;
+    const found = tripMatchRecap(view.match, view.viewerName, view.predict.on);
+    return { match: found?.outcome ?? null, curve: found?.curve ?? null,
+      games: tripGameRecaps(view.match, recapGames, view.viewerName),
+      // The round's real format (the saved card always says "Stroke play"): e.g. "Alternate Shot", "Four-Ball".
+      format: resolveGolfFormat(view.match.formatDef?.key ?? view.match.format).label };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recapRound, recapGames]);
+  const cardSubmitted = async (tripRoundId: string) => {
+    // The games are read before the recap opens, so the GAME page is there from the start (no games = no page).
+    const [, games] = await Promise.all([reload(), apiRaw<{ ok?: boolean; games?: unknown }>(`/api/golf-trips/${id}/games`).catch(() => null)]);
+    const list = games && games.status === 200 && games.body?.ok ? savedTripGamesFromJson(games.body.games) : null;
+    setRecapGames(list ? list.map(tripGameFromSaved) : []);
+    setRecapRound(recapIds.trip(id, tripRoundId));
+  };
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), (Boolean(live) || state.kind === "imported") && !scoringOpen && !menuOpen && !menuArea && !sheet && !room && !settingsOpen && !flightsOpen && !addingPlace && !invitingPlan);
   // Scroll down on any tab: the top row tucks away and the tabs shrink a little under the Dynamic Island; scroll up: back.
   const collapse = useTripCollapse();
@@ -188,10 +215,11 @@ export default function TripScreen() {
         {/* Player & Attest (part 2d slice 3): today's round, for a seated member only; the sheet tucks into the bottom. */}
         {/* Start round: the only way in. Until my group starts, a Start round bar sits where the scorecard goes. */}
         {live.scoring && live.scoring.profileId === live.viewer.profileId && (tab === "Home" || tab === "Golf") && (myGroupStarted
-          ? <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}:${scorecardNow}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={scorecardNow} />
+          ? <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}:${scorecardNow}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={scorecardNow} onSubmitted={(roundId) => void cardSubmitted(roundId)} />
           : startView && <StartRoundBar label={`Round ${startView.round} · ${startView.teeClock ? `Tee time ${startView.teeClock}` : startView.groupLabel}`} onPress={() => setStartOpen(true)} />)}
         {startOpen && startView && <TripStartRound view={startView} tripId={id} onClose={() => setStartOpen(false)} onRefresh={() => reload()}
           onOpenScorecard={() => { setStartOpen(false); setScorecardNow(true); }} />}
+        <RoundRecapFor roundId={recapRound} extra={recapExtra} onClose={() => setRecapRound(null)} />
       </>}
     </SafeAreaView>
   );

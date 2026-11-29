@@ -23,22 +23,25 @@ export function useLeagueDrafts(leagueId: string, accountId: string | null, onSy
   const workRef = useRef<Promise<void>>(Promise.resolve());
   const onSyncedRef = useRef(onSynced); onSyncedRef.current = onSynced;
   const aliveRef = useRef(false);
-  const setDraftView = useCallback((engine: Engine) => { if (aliveRef.current) setDrafts(engine.list()); }, []);
+  const readyRef = useRef(false);
+  const draftWorkRef = useRef(0);
+  const setDraftView = useCallback((engine: Engine) => { if (aliveRef.current && engineRef.current === engine) setDrafts(engine.list()); }, []);
 
   useEffect(() => {
     aliveRef.current = true;
+    readyRef.current = false; draftWorkRef.current = 0;
     setReady(false); setDrafts([]); setProblem(null); versionsRef.current = null; engineRef.current = null;
     if (!accountId) return () => { aliveRef.current = false; };
     const account = accountId;
     const scope = { accountId: account, mode: "league" as const, eventId: leagueId, roundId: "1" };
     const path = `/api/app/leagues/${encodeURIComponent(leagueId)}/score-operations`;
-    const engine = durableScoreDrafts<LeagueScoreValue>({ scope, store: deviceScoreDraftStore(AsyncStorage, isLeagueScoreValue), actor,
+    const engine: Engine = durableScoreDrafts<LeagueScoreValue>({ scope, store: deviceScoreDraftStore(AsyncStorage, isLeagueScoreValue), actor,
       send: async draft => {
         const reply = await apiJson<{ result?: { status?: unknown; version?: unknown; strokes?: unknown } }>(path, { method: "POST", expectedAccount: account,
           body: { ...draft.value, baseVersion: draft.baseVersion, operationId: draft.id } });
         if (!reply.ok && reply.code === "refused") return { id: draft.id, status: "rejected" };
         const result = leagueOperationResult(draft, reply);
-        if (result && (result.status === "applied" || result.status === "duplicate") && result.serverVersion !== undefined) {
+        if (engineRef.current === engine && result && (result.status === "applied" || result.status === "duplicate") && result.serverVersion !== undefined) {
           versionsRef.current?.set(draft.key, { ...draft.value, version: result.serverVersion });
         }
         return result;
@@ -57,12 +60,12 @@ export function useLeagueDrafts(leagueId: string, accountId: string | null, onSy
           await AsyncStorage.setItem(scopeVersionKey(account, leagueId), JSON.stringify(reply.body.versions));
         }
         if (!aliveRef.current || engineRef.current !== engine) return;
-        setDraftView(engine); setReady(Boolean(versionsRef.current));
+        setDraftView(engine); readyRef.current = Boolean(versionsRef.current); setReady(readyRef.current);
         if (!versionsRef.current) setProblem("Connect to load score versions before editing.");
       } catch { if (aliveRef.current && engineRef.current === engine) setProblem("Could not load saved scoring drafts. Check device storage and try again."); }
     };
     void run();
-    return () => { aliveRef.current = false; if (engineRef.current === engine) engineRef.current = null; };
+    return () => { aliveRef.current = false; if (engineRef.current === engine) { readyRef.current = false; engineRef.current = null; } };
   }, [leagueId, accountId, setDraftView]);
 
   const sync = useCallback(() => {
@@ -88,17 +91,24 @@ export function useLeagueDrafts(leagueId: string, accountId: string | null, onSy
     const engine = engineRef.current, versions = versionsRef.current;
     if (!engine || !versions || !ready || !isLeagueScoreValue(value)) { setProblem("Connect to load score versions before editing."); return false; }
     const key = leagueScoreKey(value);
+    draftWorkRef.current++;
     try {
       await engine.edit({ id: Crypto.randomUUID(), key, baseVersion: versions.get(key)?.version ?? 0, value, status: "pending" });
+      if (engineRef.current !== engine) return false;
       setDraftView(engine); setProblem(null); sync(); return true;
-    } catch { setProblem("Could not save this score on your device, or this hole has an unresolved conflict."); return false; }
+    } catch { if (engineRef.current === engine) setProblem("Could not save this score on your device, or this hole has an unresolved conflict."); return false; }
+    finally { if (engineRef.current === engine) draftWorkRef.current--; }
   }, [ready, setDraftView, sync]);
 
   const resolve = useCallback(async (key: string, choice: "saved" | "mine") => {
     const engine = engineRef.current; if (!engine) return;
-    try { await engine.resolve(key, choice, choice === "mine" ? Crypto.randomUUID() : undefined); setDraftView(engine); setProblem(null); onSyncedRef.current(); if (choice === "mine") sync(); }
-    catch { setProblem("Could not resolve this saved score. Try again."); }
+    try {
+      const prior = engine.list().find(draft => draft.key === key);
+      if (prior?.status === "conflict" && prior.serverValue && prior.serverVersion !== undefined) versionsRef.current?.set(key, { ...prior.serverValue, version: prior.serverVersion });
+      await engine.resolve(key, choice, choice === "mine" ? Crypto.randomUUID() : undefined); if (engineRef.current !== engine) return; setDraftView(engine); setProblem(null); onSyncedRef.current(); if (choice === "mine") sync(); }
+    catch { if (engineRef.current === engine) setProblem("Could not resolve this saved score. Try again."); }
   }, [setDraftView, sync]);
 
-  return { drafts, ready, busy, problem, edit, sync, resolve, blocked: !ready || busy || drafts.length > 0 || Boolean(problem) };
+  const isBlocked = useCallback(() => !readyRef.current || draftWorkRef.current > 0 || !engineRef.current || engineRef.current.blocked(), []);
+  return { drafts, ready, busy, problem, edit, sync, resolve, isBlocked, blocked: !ready || busy || drafts.length > 0 || Boolean(problem) };
 }

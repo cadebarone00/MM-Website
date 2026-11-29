@@ -8,12 +8,15 @@ import type { PlayerRound, ShotResult } from "@/lib/platform/playerRounds";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import { orderPeople, picksByHole, roundGameView, roundPeople, type BoardPerson } from "@/lib/platform/roundBoard";
 import { submitCard } from "@/lib/platform/roundScoring";
+import { gameMatchOutcome, gameRecap, playGameRecap, playMatchRecap } from "@/lib/platform/roundRecap";
 import { firstName, holesChoiceLabel, playersLabel } from "@/lib/platform/roundSetupForm";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { Button } from "~/components/Button.tsx";
 import { Card } from "~/components/Card.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { Leaderboard } from "~/components/round/Leaderboard.tsx";
+import { RoundRecapFor, type RecapExtra } from "~/components/RoundRecap.tsx";
+import { recapIds } from "~/lib/roundRecap.ts";
 import { RoundSettings } from "~/components/round/RoundSettings.tsx";
 import { ScoringSheet } from "~/components/round/ScoringSheet.tsx";
 import { TUCKED_HEIGHT } from "~/components/round/TuckSheet.tsx";
@@ -60,6 +63,12 @@ function SharedRoundScreen({ id }: { id: string }) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [actionProblem, setActionProblem] = useState<string | null>(null);
+  // After-round recap: the scorekeeper's from the submit (with the match as it stood); everyone else's when the round ends.
+  const [recap, setRecap] = useState<{ saved: PlayerRound; extra: RecapExtra } | null>(null);
+  const endedForMe = state.status === "ready" && state.round.status === "ended" && state.round.host !== state.me;
+  const othersExtra = useMemo<RecapExtra | undefined>(() => (endedForMe && state.status === "ready" ? { match: playMatchRecap(state.round, state.me), games: [playGameRecap(state.round, state.me)].filter((g) => g !== null) } : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [endedForMe]);
   useEffect(() => { readMyStats(id).then(setMyStats); }, [id]);
   const changeStats = useCallback((next: MyStats) => { setMyStats(next); void saveMyStats(id, next); }, [id]);
 
@@ -77,6 +86,7 @@ function SharedRoundScreen({ id }: { id: string }) {
 
   const { setup } = state.round;
   const isHost = state.round.host === state.me;
+  const meKey = state.me;
   const ended = state.round.status === "ended";
   const people = orderPeople(roundPeople(state.round, state.me, scoring.strokesOf, scoring.guestRow), setup.playerOrder);
   const view = roundGameView(setup, people, scoring.inputs);
@@ -93,6 +103,10 @@ function SharedRoundScreen({ id }: { id: string }) {
     void saveMyStats(id, null);
     setSheetOpen(false);
     setSaved(result.saved);
+    const me = people.findIndex((p) => p.key === meKey);
+    const strokes = people.map((p) => p.strokes);
+    const game = view.gameFits && setup.game ? gameRecap(setup.game, view.gamePlayers, view.gameCourse, view.range, strokes, scoring.inputs, me) : null;
+    setRecap({ saved: result.saved.round, extra: { match: view.gameFits ? gameMatchOutcome(setup.game, view.gamePlayers, view.gameCourse, view.range, strokes, me) : null, games: game ? [game] : [] } });
   }
   /** A Round settings change (remove, invite, setup, delete, leave). Leave works without the drop-out SQL (leaves this phone). */
   async function hostAction(body: { action: string } & Record<string, unknown>): Promise<boolean> {
@@ -137,6 +151,8 @@ function SharedRoundScreen({ id }: { id: string }) {
             onParChange={changePar} onSubmit={() => void submit()} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem} cardNotice={scoring.hasPending ? <Text style={styles.note}>Waiting for score changes to be confirmed.</Text> : undefined} />
         </>
       )}
+      {recap ? <RoundRecapFor roundId={null} saved={recap.saved} extra={recap.extra} />
+        : <RoundRecapFor roundId={endedForMe ? recapIds.personal(state.me, id) : null} extra={othersExtra} onlyIfUnseen />}
     </>
   );
 }
@@ -153,6 +169,7 @@ function PhoneRoundScreen() {
   useEffect(() => { readPhoneRound().then(value => { roundRef.current = value; setRound(value); }); readMyStats("phone").then(setMyStats); }, []);
   const strokes = useMemo(() => round?.strokes ?? Array.from({ length: 18 }, () => null as number | null), [round]);
   const people = useMemo<BoardPerson[]>(() => round ? [{ key: "me", name: "You", handicap: round.setup.myHandicap ?? null, strokes }] : [], [round, strokes]);
+  const recap = saved ? <RoundRecapFor roundId={null} saved={saved.round} /> : null;
 
   if (round === undefined) return <Shell><ActivityIndicator color={colors.goldBright} /></Shell>;
   if (!round && !saved) {
@@ -165,7 +182,7 @@ function PhoneRoundScreen() {
       </Shell>
     );
   }
-  if (!round) return <Shell><ScrollView contentContainerStyle={styles.content}>{saved && <SavedPanel saved={saved} />}</ScrollView></Shell>;
+  if (!round) return <Shell><ScrollView contentContainerStyle={styles.content}>{saved && <SavedPanel saved={saved} />}</ScrollView>{recap}</Shell>;
 
   const update = (next: PhoneRound) => { roundRef.current = next; setRound(next); void savePhoneRound(next).then(() => setSaveError(null)).catch(() => setSaveError("Could not save the latest score on this device. Check device storage and try again.")); };
   const setStroke = (_key: string, hole: number, value: number) => {
