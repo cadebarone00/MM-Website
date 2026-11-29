@@ -3,7 +3,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
-import { MatchCard } from "~/components/trips/TripGolf.tsx";
+import { MatchCard, TeamSummary } from "~/components/trips/TripGolf.tsx";
+import { BigBoard } from "~/components/trips/TripHome.tsx";
+import { golfTabSample, type GolfSampleState } from "~/lib/golfTabSamples.ts";
+import { SAMPLE_HIGHLIGHTS, SAMPLE_LEADER_SCORE, SAMPLE_SPLIT_SCORE, SAMPLE_TEAM_SCORE } from "@/lib/dev/homeSections";
+import type { BigBoardScore } from "@/lib/platform/bigBoard";
+import type { HomeSlide } from "@/lib/platform/tripHome";
 import { teamPaint } from "~/components/trips/teamPaint.ts";
 import type { GolfMatchSide } from "@/lib/platform/golfTripPreviewFixture";
 import { colors, fonts, gutter, lift, radius } from "~/lib/theme.ts";
@@ -23,9 +28,9 @@ type Status = { kind: "final"; text: string } | { kind: "thru"; holes: number } 
 type Sample = { label: string; status: Status; leader: "left" | "right" | null; scores: [string, string]; winPct: number; stats: boolean; single?: boolean };
 
 const PRE: Sample[] = [
-  { label: "Tee time set", status: { kind: "tee", time: "09:00" }, leader: null, scores: ["", ""], winPct: 54, stats: false },
-  { label: "Tee time set, one name each side", status: { kind: "tee", time: "13:20" }, leader: null, scores: ["", ""], winPct: 50, stats: false, single: true },
-  { label: "No tee time yet", status: { kind: "tee", time: "" }, leader: null, scores: ["", ""], winPct: 50, stats: false },
+  { label: "Tee time set", status: { kind: "tee", time: "09:00" }, leader: null, scores: ["", ""], winPct: 54, stats: true },
+  { label: "Tee time set, one name each side", status: { kind: "tee", time: "13:20" }, leader: null, scores: ["", ""], winPct: 50, stats: true, single: true },
+  { label: "No tee time yet", status: { kind: "tee", time: "" }, leader: null, scores: ["", ""], winPct: 50, stats: true },
 ];
 const DURING: Sample[] = [
   { label: "Left side leading", status: { kind: "thru", holes: 12 }, leader: "left", scores: ["2 UP", ""], winPct: 78, stats: true },
@@ -40,6 +45,15 @@ const POST: Sample[] = [
   { label: "Halved", status: { kind: "final", text: "AS" }, leader: null, scores: ["AS", "AS"], winPct: 50, stats: true },
 ];
 
+// Big Board (trip Home): what's on top, and two upcoming plans underneath.
+const BOARD_TOPS: [string, BigBoardScore | null, boolean][] = [["Team scores", SAMPLE_TEAM_SCORE, false], ["Split", SAMPLE_SPLIT_SCORE, false],
+  ["Leader", SAMPLE_LEADER_SCORE, false], ["Highlights", null, true], ["Countdown", null, false]];
+const SLIDES: HomeSlide[] = [
+  { key: "tee", title: "Troon North · Monument", ariaLabel: "Tee time", kind: "Tee time", icon: "teeTime", status: "NEXT", live: false, when: "Thu · 9:00 AM", detail: "Best Ball · Round 1", opens: "itinerary" },
+  { key: "dinner", title: "Mastro's City Hall", ariaLabel: "Dinner", kind: "Dinner", icon: "dining", status: "UPCOMING", live: false, when: "Thu · 7:30 PM", detail: "8 going", opens: "itinerary" },
+];
+const STANDINGS: [GolfSampleState, string][] = [["scheduled", "Pre-trip (level)"], ["live", "Live round"], ["complete", "Trip over"]];
+
 const statSide = (name: string, fwy: string, gir: string, putts: string, score: string): GolfMatchSide =>
   ({ name, winPct: 50, fairwayPct: fwy, greenPct: gir, putts, score });
 const STATS: [GolfMatchSide, GolfMatchSide] = [statSide("Team A", "64%", "50%", "21", "+2"), statSide("Team B", "57%", "42%", "23", "+5")];
@@ -50,6 +64,9 @@ export default function DepthSamples() {
   const [predict, setPredict] = useState(true);
   const [stats, setStats] = useState(true);
   const paint = teamPaint({ teamColors: TEAM_COLORS[pick][1] });
+  const [boardTop, setBoardTop] = useState(0);
+  const [standings, setStandings] = useState<GolfSampleState>("live");
+  const team = golfTabSample({ competition: "team", players: 8, state: standings, seed: 1, predict, stats, teamColors: TEAM_COLORS[pick][1] });
 
   const card = (s: Sample, i: number) => (
     <View key={s.label}>
@@ -66,11 +83,24 @@ export default function DepthSamples() {
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.header}><PageHeader title="Box depth" back tone="dark" /></View>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.version}>Sample v8 · centered middle</Text>
+        <Text style={styles.version}>Sample v16 · big board lead glow</Text>
         <Choice items={[[true, "Lifted (new)"], [false, "Flat (today)"]]} value={lifted} onChange={setLifted} />
         <Choice items={TEAM_COLORS.map(([name], i) => [i, name] as [number, string])} value={pick} onChange={setPick} />
         <Choice items={[[true, "Predict on"], [false, "Predict off"]]} value={predict} onChange={setPredict} />
         <Choice items={[[true, "Player Stats on"], [false, "Player Stats off"]]} value={stats} onChange={setStats} />
+
+        <Heading text="Outlined boxes" />
+        <Label text="Big Board · trip Home" />
+        <Choice items={BOARD_TOPS.map(([name], i) => [i, name] as [number, string])} value={boardTop} onChange={setBoardTop} />
+        <View style={styles.cardRow}>
+          <BigBoard score={BOARD_TOPS[boardTop][1]} highlights={BOARD_TOPS[boardTop][2] ? SAMPLE_HIGHLIGHTS : []}
+            mom={{ plans: [], rounds: [], afterRound: 0 }} slides={SLIDES} paint={paint} onOpen={() => {}} />
+        </View>
+        <Label text="Team standings · Golf tab" />
+        <Choice items={STANDINGS} value={standings} onChange={setStandings} />
+        <View style={styles.cardRow}>
+          <TeamSummary match={team.match} predictOn={predict} showStats={stats} paint={paint} />
+        </View>
 
         <Heading text="Match boxes · Pre round" />
         {PRE.map(card)}

@@ -10,6 +10,7 @@ import { WINNER_METHODS, checkDraft, emptyDraft, formatsFor, importSummary, isMa
 import { apiRaw } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { GoldBox } from "~/components/trips/GoldBox.tsx";
 
 type Step = DraftStep | "review";
 const STEP_LABELS: Record<Step, string> = { kind: "Kind", basics: "Basics", rounds: "Rounds", players: "Players", matches: "Matches", scores: "Scores", review: "Review" };
@@ -100,7 +101,7 @@ export default function ImportTrip() {
           </>}
 
           {step === "rounds" && kind && <>
-            {draft.rounds.map((r, i) => <View key={r.number} style={styles.card}>
+            {draft.rounds.map((r, i) => <GoldBox key={r.number} style={styles.card}>
               <View style={styles.cardHead}><Text style={styles.cardTitle}>Round {r.number}</Text>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Remove round ${r.number}`} onPress={() => update((d) => { d.rounds.splice(i, 1); d.matches = d.matches.filter((m) => m.round !== r.number); d.scores = d.scores.filter((s) => s.round !== r.number); })}><Text style={styles.bad}>Remove</Text></Pressable></View>
               <Text style={styles.label}>Date</Text>
@@ -111,19 +112,19 @@ export default function ImportTrip() {
               {kind !== "team" && <Field label="Par" value={r.par === null ? "" : String(r.par)} placeholder="72" number onChange={(v) => update((d) => { d.rounds[i].par = numberOrNull(v); })} />}
               {kind !== "team" && r.format && ownBall(r.format) && <HolePars label={`Round ${r.number}`} pars={r.holePars ?? null}
                 onChange={(pars) => update((d) => { d.rounds[i].holePars = pars; const known = pars.filter((x): x is number => x !== null); if (known.length === 18) d.rounds[i].par = known.reduce((a, b) => a + b, 0); })} />}
-            </View>)}
+            </GoldBox>)}
             <Pressable accessibilityRole="button" onPress={() => update((d) => { const n = Math.max(0, ...d.rounds.map((x) => x.number)) + 1; const last = d.rounds.at(-1); d.rounds.push({ number: n, date: null, course: last?.course ?? "", format: last?.format ?? null, par: last?.par ?? null }); })} style={styles.add}><Text style={styles.addText}>+ Add round</Text></Pressable>
           </>}
 
           {step === "players" && <>
             {team && [0, 1].map((t) => <Field key={t} label={`Team ${t + 1} name`} value={draft.teamNames[t]} placeholder={t ? "Palms" : "Pines"} onChange={(v) => update((d) => { d.teamNames[t] = v; })} />)}
-            {draft.players.map((p, i) => <View key={p.id} style={styles.card}>
+            {draft.players.map((p, i) => <GoldBox key={p.id} style={styles.card}>
               <View style={styles.cardHead}><Text style={styles.cardTitle}>Player {i + 1}</Text>
                 <Pressable accessibilityRole="button" onPress={() => update((d) => { d.players.splice(i, 1); d.matches.forEach((m) => { m.sides = [m.sides[0].filter((x) => x !== p.id), m.sides[1].filter((x) => x !== p.id)]; }); d.scores = d.scores.filter((s) => s.player !== p.id); })}><Text style={styles.bad}>Remove</Text></Pressable></View>
               <Field label="Name" value={p.name} placeholder={`Player ${i + 1}`} onChange={(v) => update((d) => { d.players[i].name = v; })} />
               <Field label="Handicap (optional; +2 for a plus)" value={p.handicap === null ? "" : String(p.handicap)} placeholder="HCP" onChange={(v) => update((d) => { d.players[i].handicap = numberOrNull(v.replace(/^\+/, "-")); })} />
               {team && <Chips items={[[0, draft.teamNames[0].trim() || "Team 1"], [1, draft.teamNames[1].trim() || "Team 2"]]} value={p.team ?? -1} onChange={(t) => update((d) => { d.players[i].team = t as 0 | 1; })} />}
-            </View>)}
+            </GoldBox>)}
             <Pressable accessibilityRole="button" onPress={() => update((d) => { d.players.push({ id: newId(), name: "", handicap: null, team: null }); })} style={styles.add}><Text style={styles.addText}>+ Add player</Text></Pressable>
           </>}
 
@@ -131,7 +132,7 @@ export default function ImportTrip() {
             const per = playersPerSide(r.format as PastFormat);
             const side = (s: 0 | 1) => named.filter((p) => !team || p.team === s);
             const label = (s: 0 | 1) => team ? draft.teamNames[s].trim() || `Team ${s + 1}` : `Player ${s + 1}`;
-            return <View key={r.number} style={styles.card}>
+            return <GoldBox key={r.number} style={styles.card}>
               <Text style={styles.cardTitle}>Round {r.number} · {FORMAT_LABEL[r.format as PastFormat]}</Text>
               {draft.matches.map((m, i) => m.round !== r.number ? null : <View key={m.id} style={styles.match}>
                 {([0, 1] as const).map((s) => <View key={s} style={{ gap: 6 }}>
@@ -145,7 +146,7 @@ export default function ImportTrip() {
                 <Pressable accessibilityRole="button" onPress={() => update((d) => { d.matches.splice(i, 1); })}><Text style={styles.bad}>Remove match</Text></Pressable>
               </View>)}
               <Pressable accessibilityRole="button" onPress={() => update((d) => { d.matches.push({ id: newId(), round: r.number, sides: [[], []], winner: null }); })} style={styles.add}><Text style={styles.addText}>+ Add match</Text></Pressable>
-            </View>;
+            </GoldBox>;
           })}
 
           {step === "scores" && kind && <>
@@ -159,13 +160,13 @@ export default function ImportTrip() {
             {checked.problems.map((p, i) => <Pressable key={i} accessibilityRole="button" onPress={() => { setTried((t) => ({ ...t, [p.step]: true })); go(p.step); }} style={styles.problem}>
               <Text style={styles.problemText}>{p.message}</Text><Text style={styles.link}>Fix</Text></Pressable>)}
           </> : summary && <>
-            <View style={styles.card}>
+            <GoldBox style={styles.card}>
               <Text style={styles.cardTitle}>{summary.name}</Text><Text style={styles.muted}>{summary.place}</Text>
               <Fact label="Players" value={String(summary.players.length)} /><Fact label="Rounds" value={String(summary.roundCount)} />
               {summary.teams && <Fact label={`${summary.teams.names[0]} – ${summary.teams.names[1]}`} value={`${summary.teams.points[0]} – ${summary.teams.points[1]}`} />}
               {summary.teams && <Fact label="Team winner" value={summary.teams.winner ?? "No matches"} />}
               {summary.champion && <Fact label={`Champion (${summary.champion.method.toLowerCase()})`} value={summary.champion.name ?? "Tied"} />}
-            </View>
+            </GoldBox>
             <Text style={styles.label}>Which player is you?</Text>
             <Chips items={[["", "I didn't play"], ...named.map((p) => [p.id, p.name] as [string, string])]} value={me} onChange={setMe} />
             <Text style={styles.muted}>Everyone else is added without an account. Send each of them an invite link from the trip's Settings → Players so it shows up for them too.</Text>
@@ -193,7 +194,7 @@ function ScoreRound({ round, format, par, players, draft, update }: { round: num
     change(s);
     if (s.total === null && !(s.holes ?? []).some((h) => h !== null)) d.scores = d.scores.filter((x) => x !== s);
   });
-  return <View style={styles.card}>
+  return <GoldBox style={styles.card}>
     <Text style={styles.cardTitle}>Round {round} · {format}{par ? ` · Par ${par}` : ""}</Text>
     {players.map((p) => {
       const s = score(p.id);
@@ -214,7 +215,7 @@ function ScoreRound({ round, format, par, players, draft, update }: { round: num
         </View>}
       </View>;
     })}
-  </View>;
+  </GoldBox>;
 }
 
 function HolePars({ label, pars, onChange }: { label: string; pars: (number | null)[] | null; onChange: (p: (number | null)[]) => void }) {

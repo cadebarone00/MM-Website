@@ -12,6 +12,7 @@ import type { useTripPlans } from "~/lib/useTripPlans.ts";
 import { useTripScroll } from "~/lib/tripScroll.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { AddChoices, InvitePeople, TripTravelForm } from "./TripTravelForm.tsx";
+import { GoldBox } from "./GoldBox.tsx";
 
 type Plans = ReturnType<typeof useTripPlans>;
 type Rsvp = "in" | "out";
@@ -55,7 +56,7 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
         <Pressable accessibilityRole="button" accessibilityLabel="Previous day" disabled={index === 0} onPress={() => setPicked(index - 1)} style={styles.step}><SymbolView name="chevron.left" size={20} weight="semibold" tintColor={colors.cream} style={index === 0 ? styles.hidden : undefined} /></Pressable>
         <View style={{ alignItems: "center" }}><Text style={styles.weekday}>{itineraryWeekday(day.day)}</Text><Text style={styles.date}>{itineraryLongDate(day.day)}</Text></View>
         <Pressable accessibilityRole="button" accessibilityLabel="Next day" disabled={index >= days.length - 1} onPress={() => setPicked(index + 1)} style={styles.step}><SymbolView name="chevron.right" size={20} weight="semibold" tintColor={colors.cream} style={index >= days.length - 1 ? styles.hidden : undefined} /></Pressable>
-      </View> : <View style={styles.card}><Text style={styles.cardTitle}>Itinerary</Text><Text style={styles.muted}>Nothing on the itinerary yet</Text></View>}
+      </View> : <GoldBox style={styles.card}><Text style={styles.cardTitle}>Itinerary</Text><Text style={styles.muted}>Nothing on the itinerary yet</Text></GoldBox>}
 
       <View style={styles.addRow}>
         {status && <Text style={[styles.muted, { flex: 1 }, status.failed && styles.bad]} accessibilityLiveRegion="polite">{status.text}</Text>}

@@ -7,6 +7,7 @@ import { roundRobinSchedule, roundRobinStandings, type RoundRobinOutcome, type R
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiRaw } from "~/lib/api.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { GoldBox } from "./GoldBox.tsx";
 
 /**
  * Round robin in the app (website TripRoundRobin, project_specs.md Golf Trips part 2e): the standings (W / L / T, winning
@@ -60,7 +61,7 @@ export function TripRoundRobin({ tripId, sides, roster, courses, initial, canEdi
           <Text style={styles.note}>Standings use winning percentage; a tie counts as half a win. Equal percentages share a rank.{canEdit ? " Tap a result to record it." : " The organizer records results."}</Text>
           {results && results.roster !== roster && <Text style={styles.note}>The lineup or round selection changed. Previous results do not apply to this schedule.</Text>}
           {message && <Text style={styles.error} accessibilityRole="alert">{message}</Text>}
-          {schedule.map((rotation, index) => <View key={index} style={styles.rotation} accessibilityLabel={`Round robin rotation ${index + 1}`}>
+          {schedule.map((rotation, index) => <GoldBox key={index} style={styles.rotation} accessibilityLabel={`Round robin rotation ${index + 1}`}>
             <Text style={styles.rotationTitle}>Rotation {index + 1}{courses[index] ? ` / ${courses[index]}` : ""}</Text>
             {rotation.matches.map((match) => {
               const home = names.get(match.home) ?? "", away = names.get(match.away) ?? "", now = outcomes[match.id];
@@ -75,7 +76,7 @@ export function TripRoundRobin({ tripId, sides, roster, courses, initial, canEdi
               </View>;
             })}
             {rotation.bye && <Text style={styles.note}>Bye: {names.get(rotation.bye)}</Text>}
-          </View>)}
+          </GoldBox>)}
           <Text style={styles.note}>{schedule.length} rotations needed. Rotations without a course can be scheduled in Golf Schedule.</Text>
         </ScrollView>
       </SafeAreaView>

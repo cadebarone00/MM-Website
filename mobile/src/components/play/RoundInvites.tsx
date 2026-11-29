@@ -5,6 +5,7 @@ import { apiJson } from "~/lib/api.ts";
 import { inviteLine, type InviteSummary } from "~/lib/play.ts";
 import { useTabBadges } from "~/lib/tabBadges.tsx";
 import { colors, fonts, minTap } from "~/lib/theme.ts";
+import { GoldBox } from "~/components/trips/GoldBox.tsx";
 
 /**
  * Play home: invites to friends' rounds ("Cam invited you to play Eagle Pointe · Skins"), as on the website. Join opens
@@ -43,7 +44,7 @@ export function RoundInvites() {
       {invites.map((invite) => {
         const line = inviteLine(invite);
         return (
-          <View key={invite.roundId} style={styles.invite}>
+          <GoldBox key={invite.roundId} style={styles.invite}>
             <Text style={styles.text}>
               <Text style={styles.bold}>{line.host}</Text> invited you to play <Text style={styles.bold}>{line.course}</Text>{line.game ? ` · ${line.game}` : ""}
             </Text>
@@ -55,7 +56,7 @@ export function RoundInvites() {
                 <Text style={styles.buttonText}>Decline</Text>
               </Pressable>
             </View>
-          </View>
+          </GoldBox>
         );
       })}
       {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}

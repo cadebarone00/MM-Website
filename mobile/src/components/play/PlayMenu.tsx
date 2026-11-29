@@ -9,6 +9,7 @@ import { apiGet } from "~/lib/api.ts";
 import { supabase } from "~/lib/supabase.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 import Settings, { type SettingsArea } from "~/components/settings/SettingsScreen.tsx";
+import { GoldBox } from "~/components/trips/GoldBox.tsx";
 
 type Identity = { displayName: string; username: string; avatarSrc: string | null };
 type Reply = { page?: { status: string; profile?: { identity: Identity } } };
@@ -67,10 +68,12 @@ export function PlayMenu({ visible, onClose, exit, tripShortcuts }: { visible: b
           <Animated.View style={[styles.drawer, { width: drawerWidth, transform: [{ translateX: drawerProgress.interpolate({ inputRange: [0, 1], outputRange: [-drawerWidth, 0] }) }] }]}>
             <SafeAreaView style={styles.page}>
               <ScrollView contentContainerStyle={styles.content}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Open Your Profile" onPress={() => open("/profile")} style={styles.identity}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Open Your Profile" onPress={() => open("/profile")}>
+                  <GoldBox style={styles.identity}>
                   <Avatar name={identity?.displayName ?? "You"} photoUrl={identity?.avatarSrc ?? null} size={54} />
                   <View style={styles.identityText}><Text style={styles.username} numberOfLines={1}>{identity?.displayName || identity?.username || "Your Profile"}</Text>{!!identity?.username && <Text style={styles.handle} numberOfLines={1}>@{identity.username}</Text>}</View>
                   <Ionicons name="chevron-forward" size={20} color={colors.gold} />
+                  </GoldBox>
                 </Pressable>
                 {!!tripShortcuts?.length && <View style={styles.shortcuts}>{tripShortcuts.map((shortcut) => <Pressable key={shortcut.label} accessibilityRole="button" accessibilityLabel={shortcut.label} onPress={shortcut.onPress} style={({ pressed }) => [styles.shortcut, pressed && { opacity: 0.6 }]}><Ionicons name={shortcut.icon} size={26} color={colors.avatarGold} /><Text style={styles.shortcutText} numberOfLines={1}>{shortcut.label}</Text></Pressable>)}</View>}
                 <Text style={styles.heading}>Menu</Text>

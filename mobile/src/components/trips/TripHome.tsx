@@ -14,17 +14,20 @@ import type { HomeSlide, TripHomeView } from "@/lib/platform/tripHome";
 import type { MomentumEvent } from "@/lib/platform/tripPush";
 import { Avatar } from "~/components/Avatar.tsx";
 import { shareUrl } from "~/lib/api.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
 import type { InviteLinkState } from "~/lib/tripPage.ts";
 import { TripHomeDrafts } from "./TripHomeDrafts.tsx";
 import { FadeLine, GoldBox } from "./GoldBox.tsx";
+import { teamPaint, type TeamPaint } from "./teamPaint.ts";
 
 /**
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout }: {
-  view: TripHomeView; invite: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null> };
+export function TripHome({ view, invite, setup, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout }: {
+  view: TripHomeView;
+  /** The trip's saved settings: its team colors light the leading team's corner on the Big Board. */
+  setup?: Record<string, unknown>; invite: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null> };
   onOpenItinerary: () => void; onOpenFlights: () => void; onSettings: () => void; onRoom: (which: "draft" | "selection" | "robin") => void;
   /** Balata Live → View: the trip's live board in the app (the Golf tab), not the website. */
   onOpenLive: () => void; onCompetitionLayout?: (y: number) => void;
@@ -38,7 +41,7 @@ export function TripHome({ view, invite, onOpenItinerary, onOpenFlights, onSetti
         {view.destination && <Text style={[styles.label, styles.destination]} numberOfLines={1}>{shortPlace(view.destination)}</Text>}
         {!!view.dateRange && <Text style={styles.dates}>{view.dateRange}</Text>}
       </View>
-      <BigBoard score={view.score} highlights={view.highlights} mom={view.mom} slides={view.slides}
+      <BigBoard score={view.score} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)}
         onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} />
       <LiveCard path={view.livePath} tripName={view.tripName} onView={onOpenLive} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.isOrganizer} onSettings={onSettings} onRoom={onRoom} />}
@@ -54,12 +57,15 @@ export function TripHome({ view, invite, onOpenItinerary, onOpenFlights, onSetti
 const BOARD_TOP = 92;
 const BOARD_BOTTOM = 110;
 
-/** One gold-outlined box: scores (or Momentum / the Mom section) on top, upcoming plans one at a time below. Same height always. */
-function BigBoard({ score, highlights, mom, slides, onOpen }: {
+/** One outlined lifted box (GoldBox): scores (or Momentum / the Mom section) on top, upcoming plans one at a time below. Same height always. */
+export function BigBoard({ score, highlights, mom, slides, paint, onOpen }: {
   score: BigBoardScore | null; highlights: MomentumEvent[]; mom: TripHomeView["mom"]; slides: HomeSlide[]; onOpen: (slide: HomeSlide) => void;
+  /** Team colors: the leading team's top corner glows in its color (like Team standings on the Golf tab). */
+  paint?: [TeamPaint, TeamPaint];
 }) {
   const { width } = useWindowDimensions();
-  const pageWidth = width - gutter * 2 - 2;
+  // The box's inside: the screen less the side gutters and the thin gold line on each side.
+  const pageWidth = width - gutter * 2 - lift.goldWidth * 2;
   const track = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const listKey = slides.map((s) => s.key).join("|");
   const [shown, setShown] = useState({ listKey, index: 0 });
@@ -74,7 +80,7 @@ function BigBoard({ score, highlights, mom, slides, onOpen }: {
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setShown({ listKey, index: Math.round(e.nativeEvent.contentOffset.x / pageWidth) });
   return (
     <View style={styles.boardWrap}>
-      <GoldBox accessibilityLabel="Big Board">
+      <GoldBox accessibilityLabel="Big Board" glow={boardGlow(score, paint)}>
         <View style={styles.boardTop}>{score ? <ScoreTop score={score} highlights={highlights} /> : highlights.length ? <Highlights events={highlights} /> : <MomSection {...mom} />}</View>
         <FadeLine style={styles.divider} />
         <View style={styles.boardBottom}>
@@ -111,6 +117,12 @@ function BigBoard({ score, highlights, mom, slides, onOpen }: {
       </View>
     </View>
   );
+}
+
+/** The leading team's corner glow, or none (no team score yet, or level). */
+function boardGlow(score: BigBoardScore | null, paint?: [TeamPaint, TeamPaint]) {
+  if (!paint || !score || score.kind === "individual" || score.left.points === score.right.points) return null;
+  return score.left.points > score.right.points ? { color: paint[0].glow, corner: "left" as const } : { color: paint[1].glow, corner: "right" as const };
 }
 
 // Outline icons, like TestFlight (the live round keeps a filled flag).
@@ -170,10 +182,18 @@ function ScoreTop({ score, highlights }: { score: BigBoardScore; highlights: Mom
   return (
     <View style={styles.center}>
       {score.kind === "team" ? (
-        <View style={styles.teams}>
-          <View style={styles.team}><Text style={styles.teamName} numberOfLines={1}>{score.left.name}</Text><Text style={styles.points}>{halves(score.left.points)}</Text></View>
-          <View style={styles.toWin}><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWinValue}>{halves(score.toWin)}</Text></View>
-          <View style={styles.team}><Text style={styles.teamName} numberOfLines={1}>{score.right.name}</Text><Text style={styles.points}>{halves(score.right.points)}</Text></View>
+        // Same spacing as the Golf tab's team standings: names level with the middle of TO WIN, points underneath.
+        <View>
+          <View style={styles.teams}>
+            <Text style={[styles.teamName, styles.teamCell]} numberOfLines={1}>{score.left.name}</Text>
+            <View style={styles.toWin}><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWinValue}>{halves(score.toWin)}</Text></View>
+            <Text style={[styles.teamName, styles.teamCell]} numberOfLines={1}>{score.right.name}</Text>
+          </View>
+          <View style={styles.teams}>
+            <Text style={[styles.points, styles.teamCell]}>{halves(score.left.points)}</Text>
+            <View style={styles.toWin} />
+            <Text style={[styles.points, styles.teamCell]}>{halves(score.right.points)}</Text>
+          </View>
         </View>
       ) : (
         <View style={styles.leader}>
@@ -239,7 +259,7 @@ function LiveCard({ path, tripName, onView }: { path: string | null; tripName: s
     catch { setNote("Couldn't copy. Open Balata Live link and copy its address."); }
   };
   return (
-    <View style={styles.liveCard} accessibilityLabel="Balata Live invite">
+    <GoldBox style={styles.liveCard} accessibilityLabel="Balata Live invite">
       <View style={styles.liveTop}>
         <Text style={styles.liveTitle}>Balata Live</Text>
         {/* View stays in the app: the live leaderboard, matches and stats are the Golf tab. Copy / Share send the web link for people without the app. */}
@@ -255,7 +275,7 @@ function LiveCard({ path, tripName, onView }: { path: string | null; tripName: s
           onPress={() => { if (url) Share.share({ message: `Follow ${tripName} on Balata Live: ${url}` }).catch(() => setNote("Couldn't share. Use Copy link.")); }} />
       </View>
       {!!note && <Text style={styles.srNote} accessibilityLiveRegion="polite">{note}</Text>}
-    </View>
+    </GoldBox>
   );
 }
 
@@ -404,12 +424,12 @@ const styles = StyleSheet.create({
   unitLabel: { fontFamily: fonts.capsBold, fontSize: 13, letterSpacing: 1.5, color: colors.avatarGold, textTransform: "uppercase" },
   scoreLine: { marginTop: 6, fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk, textAlign: "center" },
   teams: { flexDirection: "row", alignItems: "center", gap: 10 },
-  team: { flex: 1, alignItems: "center" },
   teamName: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.boardInk },
   points: { fontFamily: fonts.bold, fontSize: 30, color: colors.cream, fontVariant: ["tabular-nums"] },
-  toWin: { alignItems: "center" },
+  toWin: { width: 64, alignItems: "center" },
+  teamCell: { flex: 1, textAlign: "center" },
   toWinLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
-  toWinValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.goldBright },
+  toWinValue: { marginTop: -2, fontFamily: fonts.bold, fontSize: 18, color: colors.goldBright },
   toWinSmall: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
   leader: { alignItems: "center" },
   leaderName: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },

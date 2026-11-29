@@ -10,7 +10,7 @@ export type LiftGlow = { color: string; corner: "left" | "right" };
  * Always: a tight + a wide dark shadow under it, and a face a touch lighter at the top than the bottom.
  * - outline "gold" (default): a thin gold line all the way round.
  * - outline "none": no line; a faint lit hairline along the top keeps the edge.
- * - glow (the leader): no gold line; instead the leader's top corner is outlined in its team color (solid at the corner,
+ * - glow (the leader): the leader's top corner is outlined (on top of the gold line, if any; match cards use outline "none") in its team color (solid at the corner,
  *   fading out near the bottom of the side and most of the way along the top, like Kalshi) and a soft glow spreads from that corner.
  * Put height / margins in `style`; padding and layout in `contentStyle`.
  */
@@ -22,7 +22,7 @@ export function LiftedBox({ children, outline = "gold", glow, topStop, style, co
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const onLayout = (e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
-  const gold = !glow && outline === "gold";
+  const gold = outline === "gold";
 
   return (
     <View style={[styles.shell, lift.wideShadow, style]}>

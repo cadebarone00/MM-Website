@@ -12,6 +12,7 @@ import { TRIP_GAMES } from "@/lib/platform/tripGames";
 import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
 import { apiRaw } from "~/lib/api.ts";
 import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
+import { GoldBox } from "./GoldBox.tsx";
 
 type Write = (field: string, value: unknown) => void;
 type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis; trip: SavedGolfTrip; readOnly: boolean };
@@ -292,7 +293,7 @@ export function GeneralEditor({ values, write, basis, trip, draft, readOnly, onC
 }
 
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
-  return <View style={styles.box} accessibilityLabel={title}><Text style={styles.boxTitle}>{title}</Text>{children}</View>;
+  return <GoldBox style={styles.box} accessibilityLabel={title}><Text style={styles.boxTitle}>{title}</Text>{children}</GoldBox>;
 }
 function Toggle({ label, note, value, onChange, disabled = false }: { label: string; note?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return <View style={[styles.toggle, disabled && styles.dim]}><View style={{ flex: 1 }}><Text style={styles.value}>{label}</Text>{note && <Text style={styles.muted}>{note}</Text>}</View>
