@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Text } from "react-native";
 import { DynamicIsland, LockScreen, type IslandMode } from "~/components/dev/LiveActivityPreview.tsx";
 import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
 import { TripGolf } from "~/components/trips/TripGolf.tsx";
 import { golfTabLiveActivity } from "~/lib/golfTabLiveActivity.ts";
+import { endLiveActivities, liveActivityBuilt, liveActivitySupported, startLiveActivity, updateLiveActivity } from "~/lib/liveActivity.ts";
+import { colors, fonts } from "~/lib/theme.ts";
 import { golfTabSample, type GolfSampleCompetition, type GolfSampleState } from "~/lib/golfTabSamples.ts";
 
 /**
@@ -28,6 +31,9 @@ export default function GolfTabSimulator() {
   const [colorsPick, setColorsPick] = useState(0);
   const [seed, setSeed] = useState(1);
   const [island, setIsland] = useState<IslandMode>("compact");
+  // The phone's REAL Live Activity (Swift, Mac / EAS builds only): started from here, it follows every pick above.
+  const [realId, setRealId] = useState<string | null>(null);
+  const [realNote, setRealNote] = useState<string | null>(null);
   const sample = useMemo(() => golfTabSample({ competition, players, state, seed, predict, stats, teamColors: COLORS[colorsPick][1] }),
     [competition, players, state, seed, predict, stats, colorsPick]);
   // A new trip (or a new state) starts the Golf tab fresh, the way opening a trip would.
@@ -36,6 +42,20 @@ export default function GolfTabSimulator() {
   const overlay = !live || island === "off" ? null : island === "lock"
     ? <LockScreen activity={live.activity} nowLocal={live.nowLocal} onClose={() => setIsland("compact")} />
     : <DynamicIsland activity={live.activity} nowLocal={live.nowLocal} mode={island} onPress={() => setIsland(island === "compact" ? "expanded" : "compact")} />;
+  useEffect(() => {
+    if (realId && live) updateLiveActivity(realId, live.activity, live.nowLocal).catch((error: Error) => { setRealId(null); setRealNote(error.message); });
+  }, [realId, live]);
+  const startReal = async () => {
+    if (!live) return setRealNote("No round to show for these picks.");
+    if (!liveActivitySupported()) return setRealNote("This iPhone can't show it: needs iOS 17.2+ and Live Activities on in Settings → Balata.");
+    try {
+      await endLiveActivities();
+      setRealId(await startLiveActivity(live.activity, live.nowLocal));
+      setIsland("off");
+      setRealNote("Started. Lock the phone or go home to see it.");
+    } catch (error) { setRealNote(error instanceof Error ? error.message : "Couldn't start it."); }
+  };
+  const endReal = async () => { await endLiveActivities(); setRealId(null); setRealNote("Ended."); };
 
   return (
     <SimulatorShell title="Golf tab simulator" overlay={overlay} controls={<>
@@ -46,6 +66,10 @@ export default function GolfTabSimulator() {
       <SimRow label="Player Stats" items={[[true, "On"], [false, "Off"]]} value={stats} onChange={setStats} />
       <SimRow label="Team colors" items={COLORS.map(([name], i) => [i, name] as [number, string])} value={colorsPick} onChange={setColorsPick} />
       <SimRow label="Live Activity" items={ISLAND} value={island} onChange={setIsland} />
+      {liveActivityBuilt ? <>
+        <SimButton label={realId ? "End the real one on my phone" : "Start the real one on my phone"} onPress={() => void (realId ? endReal() : startReal())} />
+        {realNote && <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: colors.cream }}>{realNote}</Text>}
+      </> : <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: "rgba(251,248,241,0.6)" }}>Real Live Activity: needs a Mac build (not Expo Go).</Text>}
       <SimButton label={`New random trip (#${seed})`} onPress={() => setSeed((s) => s + 1)} />
     </>}>
       <TripGolf key={key} match={sample.match} schedule={sample.schedule} structure={sample.structure} viewerName={sample.viewerName}

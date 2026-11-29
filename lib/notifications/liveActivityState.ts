@@ -1,0 +1,97 @@
+import { formatPoints, formatToPar, liveLeaderboard, liveTeamText, opponentLabel, pillStatus, resultTone, thruLabel } from "./format.ts";
+import type { LiveRoundActivity } from "./types.ts";
+
+/**
+ * The real iPhone Live Activity's data (spec "Live Activity in Swift"): what the app (and later the server, by push)
+ * hands to Apple, in the exact shape the Swift `RoundActivityAttributes` decodes
+ * (mobile/targets/widgets/RoundActivityAttributes.swift + its copy in mobile/modules/live-activity/ios/).
+ * TypeScript decides every word and color here, from the tested rules in format.ts; Swift only draws it. That keeps
+ * one set of rules for the drawing in the simulator, the real phone, and the server.
+ * Keep the field names in step with the Swift file (liveActivityState.test.ts checks them).
+ */
+
+/** Text colors the Swift side knows: white, white at 85% / 65% (dim / faint), gold, red (under par), gray (a loss). */
+export type LiveTone = "white" | "dim" | "faint" | "gold" | "red" | "gray";
+/** A run of text: bold or not, in one color. A line is a few of these side by side. */
+export type LiveSeg = { t: string; b: boolean; c: LiveTone };
+
+/** Fixed for the whole round (Apple: ActivityAttributes). */
+export type LiveActivityAttributes = { tripName: string; round: number };
+
+/** Changes as the round goes (Apple: ContentState). */
+export type LiveActivityState = {
+  step: LiveRoundActivity["state"];
+  /** Team competition: my team first; `color` is the team's text color, already bright enough for the dark card. */
+  teams: { mine: LiveTeam; other: LiveTeam } | null;
+  /** Up to 3 leaderboard rows (liveLeaderboard rule). Empty = no individual competition. */
+  board: { pos: string; name: string; score: string; c: LiveTone; me: boolean }[];
+  /** No teams: the trip's name heads the card. Null when teams show. */
+  header: string | null;
+  /** Island, left of the camera, when there are no teams: my leaderboard spot ("T2"); null = the logo. */
+  islandRank: string | null;
+  /** Island, right of the camera: my status for this step. */
+  islandRight: LiveSeg[];
+  /** The card's bottom pill, left and right. */
+  pillLeft: LiveSeg[];
+  pillRight: LiveSeg[];
+  /** The tiny circle (another app's Live Activity is also running): about 3 characters. */
+  tiny: LiveSeg;
+};
+export type LiveTeam = { name: string; points: string; color: string };
+
+const seg = (t: string, b = false, c: LiveTone = b ? "white" : "dim"): LiveSeg => ({ t, b, c });
+const parTone = (toPar: number): LiveTone => (toPar < 0 ? "red" : toPar === 0 ? "gold" : "white");
+const resultColor = (result: string): LiveTone => { const tone = resultTone(result); return tone === "win" ? "gold" : tone === "loss" ? "gray" : "white"; };
+const arrow = (status: string): string | null => {
+  const text = status.trim().toUpperCase();
+  if (text === "AS") return "AS";
+  const found = /^(\d+)\s*(UP|DN|DOWN)$/.exec(text);
+  return found ? `${found[1]}${found[2] === "UP" ? "▲" : "▼"}` : null;
+};
+
+/** `nowLocal`: the trip-local clock "YYYY-MM-DDTHH:mm" (for the tee-time countdown). */
+export function liveActivityState(activity: LiveRoundActivity, nowLocal: string): LiveActivityState {
+  const status = pillStatus(activity, nowLocal);
+  const board = liveLeaderboard(activity.leaderboard ?? []).rows;
+  const opponent = activity.match ? opponentLabel(activity.match.opponents) : "";
+  const vs = opponent ? [seg(` vs ${opponent}`)] : [];
+  const score = seg(formatToPar(activity.toPar), true, parTone(activity.toPar));
+  const thru = thruLabel(activity);
+  const mark = activity.match ? arrow(activity.match.status) : null;
+
+  let pillLeft: LiveSeg[];
+  let pillRight: LiveSeg[];
+  let islandRight: LiveSeg[];
+  if (status.kind === "countdown") {
+    pillLeft = [seg("Tee "), seg(status.clock, true), ...(opponent ? vs : [seg(` · ${activity.course}`)])];
+    pillRight = [seg(status.minutes, true)];
+    islandRight = [seg(status.minutes, true), seg(` ${status.clock}`, false, "faint")];
+  } else if (status.kind === "live") {
+    pillLeft = activity.match ? [...(mark ? [seg(mark, true, "gold")] : []), ...vs] : [seg(`Round ${activity.round} · ${activity.course}`)];
+    pillRight = [score, seg(` · ${thru === "F" ? "Final" : thru}`)];
+    islandRight = [seg(status.toPar, true, parTone(activity.toPar)), ...(mark ? [seg(` ${mark}`, true, "gold")] : []), seg(` ${thru === "F" ? "F" : status.thru}`, false, "faint")];
+  } else if (status.kind === "next") {
+    pillLeft = activity.result ? [seg(activity.result, true, resultColor(activity.result)), ...vs] : [seg(`Round ${activity.round} · `), score];
+    pillRight = [seg(status.clock, true), ...(activity.nextCourse ? [seg(` · ${activity.nextCourse}`)] : [])];
+    islandRight = [seg("Next ", false, "faint"), seg(status.clock, true)];
+  } else {
+    pillLeft = [seg(status.result, true, resultColor(status.result)), ...vs];
+    pillRight = [seg("Final")];
+    islandRight = [seg(status.result, true, resultColor(status.result))];
+  }
+
+  const team = (side: NonNullable<LiveRoundActivity["teams"]>["mine"]): LiveTeam => ({ name: side.name, points: formatPoints(side.points), color: liveTeamText(side.onDark) });
+  return {
+    step: activity.state,
+    teams: activity.teams ? { mine: team(activity.teams.mine), other: team(activity.teams.other) } : null,
+    board: board.map((row) => ({ pos: row.position, name: row.name, score: formatToPar(row.toPar), c: parTone(row.toPar), me: row.me })),
+    header: activity.teams ? null : activity.groupName,
+    islandRank: activity.teams ? null : activity.leaderboard?.find((row) => row.me)?.position ?? null,
+    islandRight, pillLeft, pillRight,
+    tiny: seg(status.tiny, true, status.kind === "result" ? resultColor(status.result) : "gold"),
+  };
+}
+
+export function liveActivityAttributes(activity: LiveRoundActivity): LiveActivityAttributes {
+  return { tripName: activity.groupName, round: activity.round };
+}
