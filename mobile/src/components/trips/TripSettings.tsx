@@ -16,6 +16,7 @@ import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { Competition, GeneralEditor, GolfSchedule, Games, MatchSelection, Skins } from "./TripSetupEditors.tsx";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
+import { TripAttesterSettings } from "./TripAttesterSettings.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { TripTimeZone } from "./TripTimeZone.tsx";
 import { apiRaw, shareUrl } from "~/lib/api.ts";
@@ -93,7 +94,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
           {page === "Players" && <Players trip={trip} viewer={viewer} onChanged={onChanged} onLeft={onLeft} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Maroon app still sends reminders." />}
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats === true ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
-          {page === "Player Scoring" && <PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />}
+          {page === "Player Scoring" && <><PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />{organizer && <TripAttesterSettings tripId={trip.trip.id} profileId={viewer.profileId} rounds={trip.rounds} scoring={scoring ?? null} onChanged={onChanged} />}</>}
           {page === "Predict" && <PredictSettings values={setup.values} write={setup.write} teamEvent={Boolean((setup.values.localCompetitionType as { team?: string | null } | undefined)?.team)} />}
           {page === "History" && <History values={setup.values} write={setup.write} readOnly={!organizer} />}
           {page === "Delete Trip" && <DeleteTrip tripId={trip.trip.id} name={trip.trip.name} onDeleted={onLeft} />}

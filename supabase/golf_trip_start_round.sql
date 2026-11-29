@@ -7,6 +7,8 @@
 -- * save_trip_scoring_groups (same as golf_trip_scoring_fix_groups.sql) no longer regroups once any group has started.
 --
 -- Run after golf_trip_scoring_fix_groups.sql and golf_trip_scoring_offline.sql. Safe to run more than once.
+-- save_trip_scoring_groups is IDENTICAL in golf_trip_group_initialization.sql and golf_trip_start_round.sql (waits for
+-- in-flight score writes AND stays frozen once a group has started), so the two files can run in either order.
 
 begin;
 
@@ -32,6 +34,10 @@ begin
   -- Serialize: two phones opening scoring at once save the groups once.
   select * into v_round from golf_trip_rounds where golf_trip_id = p_trip and round_number = p_round_number for update;
   if v_round.id is null then raise exception 'Round not found.' using errcode = 'P0002'; end if;
+
+  -- Score writes lock their group. Wait for them before checking whether groups may change,
+  -- so replacing groups cannot cascade-delete a score that committed while we waited.
+  perform 1 from scoring_groups where golf_trip_round_id = v_round.id order by id for update;
 
   -- Frozen once any group has started (Start round) or has a score: a regroup would lose the start.
   if exists (select 1 from scoring_groups where golf_trip_round_id = v_round.id and (assignments_locked_at is not null or started_at is not null)) then

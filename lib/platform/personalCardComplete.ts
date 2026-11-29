@@ -12,7 +12,7 @@ export function personalCardComplete(setup: PersonalRoundSetup, card: ScoredCard
     const score = card.strokes[hole];
     const par = setup.course.par[hole];
     if (!Number.isInteger(par) || par < 3 || par > 6 || !Number.isInteger(score) || score < 1 || score > 20) return false;
-    if (required.putts && (!Number.isInteger(card.putts[hole]) || card.putts[hole]! < 0 || card.putts[hole]! > 10)) return false;
+    if (required.putts && (!Number.isInteger(card.putts[hole]) || card.putts[hole]! < 0 || card.putts[hole]! > 10 || card.putts[hole]! > score)) return false;
     if (required.greens && !shots.has(card.greens[hole] ?? "")) return false;
     if (required.fairways && par !== 3 && !shots.has(card.fairways[hole] ?? "")) return false;
   }

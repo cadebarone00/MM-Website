@@ -47,34 +47,43 @@ export function useLeagueDrafts(leagueId: string, accountId: string | null, onSy
         return result;
       } });
     engineRef.current = engine;
+    const refreshVersions = async () => {
+      const reply = await apiJson<{ versions?: unknown }>(path, { expectedAccount: account });
+      if (!reply.ok) return false;
+      const parsed = leagueVersionsFrom(reply.body.versions);
+      if (!parsed) throw new Error("Invalid league score versions");
+      await AsyncStorage.setItem(scopeVersionKey(account, leagueId), JSON.stringify(reply.body.versions));
+      if (!aliveRef.current || engineRef.current !== engine || await actor() !== account) return false;
+      versionsRef.current = parsed; readyRef.current = true; setReady(true); setProblem(null);
+      return true;
+    };
     const run = async () => {
       try {
         await engine.load();
         const raw = await AsyncStorage.getItem(scopeVersionKey(account, leagueId));
-        if (raw) versionsRef.current = leagueVersionsFrom(JSON.parse(raw));
-        const reply = await apiJson<{ versions?: unknown }>(path, { expectedAccount: account });
-        if (reply.ok) {
-          const parsed = leagueVersionsFrom(reply.body.versions);
-          if (!parsed) throw new Error("Invalid league score versions");
-          versionsRef.current = parsed;
-          await AsyncStorage.setItem(scopeVersionKey(account, leagueId), JSON.stringify(reply.body.versions));
-        }
-        if (!aliveRef.current || engineRef.current !== engine) return;
-        setDraftView(engine); readyRef.current = Boolean(versionsRef.current); setReady(readyRef.current);
-        if (!versionsRef.current) setProblem("Connect to load score versions before editing.");
+        let cached: ReturnType<typeof leagueVersionsFrom> = null;
+        try { if (raw) cached = leagueVersionsFrom(JSON.parse(raw)); } catch { /* a bad cache can be refreshed */ }
+        if (!aliveRef.current || engineRef.current !== engine || await actor() !== account) return;
+        versionsRef.current = cached;
+        setDraftView(engine); readyRef.current = Boolean(cached); setReady(readyRef.current);
+        if (!cached) setProblem("Connect to load score versions before editing.");
+        await refreshVersions();
       } catch { if (aliveRef.current && engineRef.current === engine) setProblem("Could not load saved scoring drafts. Check device storage and try again."); }
     };
     void run();
-    return () => { aliveRef.current = false; if (engineRef.current === engine) { readyRef.current = false; engineRef.current = null; } };
+    const reconnect = setInterval(() => {
+      if (AppState.currentState === "active" && !readyRef.current) void refreshVersions().catch(() => {});
+    }, 5000);
+    return () => { clearInterval(reconnect); aliveRef.current = false; if (engineRef.current === engine) { readyRef.current = false; engineRef.current = null; } };
   }, [leagueId, accountId, setDraftView]);
 
   const sync = useCallback(() => {
     const engine = engineRef.current;
     if (!engine || !accountId) return;
     workRef.current = workRef.current.then(async () => {
-      if (!aliveRef.current || engineRef.current !== engine) return;
+      if (!aliveRef.current || engineRef.current !== engine || engine.list().length === 0) return;
       setBusy(true);
-      try { const count = engine.list().length; await engine.sync(); setDraftView(engine); if (count > engine.list().length) onSyncedRef.current(); }
+      try { const count = engine.list().length; await engine.sync(); setDraftView(engine); if (aliveRef.current && engineRef.current === engine) setProblem(null); if (count > engine.list().length && engineRef.current === engine) onSyncedRef.current(); }
       catch { if (aliveRef.current && engineRef.current === engine) setProblem("Could not synchronize saved scores. Your drafts remain on this device."); }
       finally { if (aliveRef.current && engineRef.current === engine) setBusy(false); }
     }).catch(() => {});

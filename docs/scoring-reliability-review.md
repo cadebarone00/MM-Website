@@ -14,3 +14,12 @@ Engineering action: complete the owner-approved scoring model and migration/back
 
 
 League score-operation foundation: the local migration stores operation IDs, actor, player, hole, score, base and result version for idempotency. Retention, account deletion and historical audit needs remain review_required; confirm cascade behavior and retention policy before deployment. The new app endpoint requires a verified session and delegates membership/scorer checks to the database. Production concurrency and authorization testing remain outstanding.
+
+
+League stroke drafts now use account- and league-scoped device storage locally. Cross-account isolation, loss and recovery, local retention and deletion, server idempotency and conflict handling need real-device and database review before release. Game picks remain memory-only; no production deployment is verified.
+
+Trip assignment foundation: the local organizer-only operation changes group member identity references and therefore processes personal data. It serializes assignment changes against scoring, checks trip and group scope, and refuses changes after play begins. The app control and hosted authorization, concurrency, retention and legal review remain outstanding; status review_required. No new vendor, payment, sponsorship or user-generated media is added by this operation.
+
+Trip organizer assignment controls: the app sends player and attester IDs to the existing organizer-only assignment endpoint for the currently opened round. It does not add a vendor, payment, advertising or media collection; membership privacy, minors, retention, legal and real-phone review remain review_required.
+
+Trip pre-round setup: the organizer can initialize a selected round from the accepted roster before its date. This creates group and assignment identity records earlier than the former day-of flow; authorized access, roster changes, personal data retention, minors and notice remain review_required. The initialization is explicit and preserves existing groups, but group editing and live concurrency verification remain outstanding.

@@ -84,11 +84,15 @@ export default function LeagueScreen() {
           : tab === "Group" && myGroup ? <GroupGameView league={league} group={myGroup} meId={meId} editable={live && !myGroup.submitted}
             onGame={(game) => void act({ action: "game", group: myGroup.number, game, inputs: [] })} />
           : <TeeTimesView league={league} meId={meId} isOrganizer={isOrganizer} />}
+        {!scorer && scoreDrafts.drafts.length > 0 && <View>
+          <Text style={styles.sheetNote}>Saved score drafts for this league remain on this device.</Text>
+          <LeagueDraftNotices league={league} drafts={scoreDrafts.drafts} resolveDraft={scoreDrafts.resolve} />
+        </View>}
         {live && myGroup && myGroup.scorer !== meId && (
           <Text style={styles.keeps}>{`${league.players.find((p) => p.profileId === myGroup.scorer)?.name ?? "Your scorer"} keeps your group's card.`}</Text>
         )}
       </ScrollView>
-      {scorer && <GroupScoring onVisibilityChange={setScoringOpen} key={scorer.number} league={league} group={scorer} act={act} scoreBlocked={scoreBlocked} scoreProblem={problem} drafts={scoreDrafts.drafts} resolveDraft={scoreDrafts.resolve} />}
+      {scorer && <GroupScoring onVisibilityChange={setScoringOpen} key={scorer.number} league={league} group={scorer} act={act} scoreBlocked={scoreBlocked} scoreReady={scoreDrafts.ready} scoreProblem={problem} drafts={scoreDrafts.drafts} resolveDraft={scoreDrafts.resolve} />}
       {/* After-round recap: once my group's card is in, for the scorer and everyone in the group (once per phone). */}
       <RoundRecapFor roundId={myGroup?.submitted ? recapIds.league(league.id) : null} extra={myGroup?.submitted ? { match: leagueMatchRecap(league, meId), games: [leagueGameRecap(league, meId)].filter((g) => g !== null), format: league.scoring === "Net" ? "Net stroke play" : "Stroke play" } : undefined} onlyIfUnseen />
       {isOrganizer && (
@@ -137,7 +141,14 @@ function TopBar({ title, onMenu, onSettings }: { title: string; onMenu: () => vo
  * The scorer keeps the whole group's card (website GroupScoring): everyone in the group in the Play scoring sheet, the
  * group game's taps per hole, then Submit on the Card (the group's scores lock).
  */
-function GroupScoring({ league, group, act, scoreBlocked, scoreProblem, drafts, resolveDraft, onVisibilityChange }: { league: League; group: LeagueGroup; act: Act; scoreBlocked: boolean; scoreProblem: string | null; drafts: ScoreDraft<LeagueScoreValue>[]; resolveDraft: (key: string, choice: "saved" | "mine") => Promise<void>; onVisibilityChange: (open: boolean) => void }) {
+function LeagueDraftNotices({ league, drafts, resolveDraft }: { league: League; drafts: ScoreDraft<LeagueScoreValue>[]; resolveDraft: (key: string, choice: "saved" | "mine") => Promise<void> }) {
+  return <View>
+    {drafts.filter(draft => draft.status !== "pending").map(draft => <View key={draft.key}><Text style={styles.sheetProblem}>{draft.status === "conflict" ? `${league.players.find(player => player.profileId === draft.value.player)?.name ?? "Player"}, hole ${draft.value.hole}: your score ${draft.value.strokes ?? "empty"}; saved score ${draft.serverValue?.strokes ?? "empty"}.` : `${league.players.find(player => player.profileId === draft.value.player)?.name ?? "Player"}, hole ${draft.value.hole}: this draft could not be applied.`}</Text><Button label="Use saved score" onPress={() => void resolveDraft(draft.key, "saved")} />{draft.status === "conflict" && <Button label="Keep my score" onPress={() => void resolveDraft(draft.key, "mine")} />}</View>)}
+    {drafts.some(draft => draft.status === "pending") && <Text style={styles.sheetNote}>Scores saved on this device are waiting to sync.</Text>}
+  </View>;
+}
+
+function GroupScoring({ league, group, act, scoreBlocked, scoreReady, scoreProblem, drafts, resolveDraft, onVisibilityChange }: { league: League; group: LeagueGroup; act: Act; scoreBlocked: boolean; scoreReady: boolean; scoreProblem: string | null; drafts: ScoreDraft<LeagueScoreValue>[]; resolveDraft: (key: string, choice: "saved" | "mine") => Promise<void>; onVisibilityChange: (open: boolean) => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { onVisibilityChange(open); return () => onVisibilityChange(false); }, [open, onVisibilityChange]);
   const [submitting, setSubmitting] = useState(false);
@@ -164,11 +175,10 @@ function GroupScoring({ league, group, act, scoreBlocked, scoreProblem, drafts, 
     <ScoringSheet open={open} onOpenChange={setOpen} people={people} meKey={group.scorer} par={league.course.par} range={[0, 18]} stats={false}
       myStats={stats} onMyStats={setStats} onStrokes={(key, hole, strokes) => void act({ action: "strokes", player: key, hole: hole + 1, strokes })}
       onFinish={() => {}} holeAlert={() => false} game={game?.config ?? null} gameFits={!!game} sideGames={undefined} inputs={inputs} onPick={setPick}
-      onSubmit={() => void submit()} submitting={submitting} locked={Boolean(group.submitted)} canSubmit={!scoreBlocked} referencePar
+      onSubmit={() => void submit()} submitting={submitting} locked={Boolean(group.submitted) || !scoreReady} canSubmit={!scoreBlocked} referencePar
       cardNotice={<View>
         {(problem || (scoreBlocked && scoreProblem)) && <Text style={styles.sheetProblem}>{problem ?? scoreProblem}</Text>}
-        {drafts.filter(draft => draft.status !== "pending").map(draft => <View key={draft.key}><Text style={styles.sheetProblem}>{draft.status === "conflict" ? `${league.players.find(player => player.profileId === draft.value.player)?.name ?? "Player"}, hole ${draft.value.hole}: your score ${draft.value.strokes ?? "empty"}; saved score ${draft.serverValue?.strokes ?? "empty"}.` : `${league.players.find(player => player.profileId === draft.value.player)?.name ?? "Player"}, hole ${draft.value.hole}: this draft could not be applied.`}</Text><Button label="Use saved score" onPress={() => void resolveDraft(draft.key, "saved")} />{draft.status === "conflict" && <Button label="Keep my score" onPress={() => void resolveDraft(draft.key, "mine")} />}</View>)}
-        {drafts.some(draft => draft.status === "pending") && <Text style={styles.sheetNote}>Scores saved on this device are waiting to sync.</Text>}
+        <LeagueDraftNotices league={league} drafts={drafts} resolveDraft={resolveDraft} />
         {group.submitted && <Text style={styles.sheetNote}>Card in. The group&apos;s scores are locked.</Text>}
       </View>} />
   );

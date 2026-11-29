@@ -19,7 +19,7 @@ const HOLES = Array.from({ length: 18 }, (_, i) => i + 1);
 export type SubmissionCheck =
   | { ok: true; alreadySubmitted?: true }
   | { ok: false; reason: "not-yours" | "no-attester" }
-  | { ok: false; reason: "incomplete" | "mismatch" | "unattested"; holes: number[] };
+  | { ok: false; reason: "incomplete" | "inconsistent" | "mismatch" | "unattested"; holes: number[] };
 
 /** `correctionHoles`: the holes of my approved correction while my card is reopened (their old attestation was cleared). */
 export function submissionCheck(scoring: TripRoundScoring, actorId: string, golferId: string, correctionHoles: number[] = []): SubmissionCheck {
@@ -33,6 +33,8 @@ export function submissionCheck(scoring: TripRoundScoring, actorId: string, golf
   const par3 = (h: number) => scoring.pars?.pars?.[h - 1] === 3;
   const incomplete = HOLES.filter((h) => { const e = row(golferId, h); return !e || e.strokes === null || e.putts === null || (e.fairway === null && !par3(h)) || e.green === null; });
   if (incomplete.length) return { ok: false, reason: "incomplete", holes: incomplete };
+  const inconsistent = HOLES.filter((h) => { const e = row(golferId, h); return e !== undefined && e.putts !== null && e.strokes !== null && e.putts > e.strokes; });
+  if (inconsistent.length) return { ok: false, reason: "inconsistent", holes: inconsistent };
   const unattested = correctionHoles.filter((h) => (row(me.attesterProfileId as string, h)?.strokes ?? null) === null);
   if (unattested.length) return { ok: false, reason: "unattested", holes: unattested };
   const mismatch = HOLES.filter((h) => row(me.attesterProfileId as string, h)?.strokes !== row(golferId, h)?.strokes);
@@ -52,7 +54,7 @@ export const submitBodyFrom = (groupId: string, golferProfileId: string, version
 
 export type SubmitResult =
   | { status: "submitted" | "already-submitted"; submittedAt: string; scoring: TripRoundScoring | null }
-  | { status: "rejected"; reason: "incomplete" | "mismatch" | "unattested" | "stale" | "no-attester"; holes: number[]; scoring: TripRoundScoring | null };
+  | { status: "rejected"; reason: "incomplete" | "inconsistent" | "mismatch" | "unattested" | "stale" | "no-attester"; holes: number[]; scoring: TripRoundScoring | null };
 
 /** submit_trip_scorecard's answer, checked; null for anything unexpected. */
 export function submitResultFromJson(value: unknown): SubmitResult | null {
@@ -60,7 +62,7 @@ export function submitResultFromJson(value: unknown): SubmitResult | null {
   const v = value as Record<string, unknown>;
   const scoring = v.scoring === null || v.scoring === undefined ? null : tripScoringFromJson(v.scoring);
   if ((v.status === "submitted" || v.status === "already-submitted") && typeof v.submittedAt === "string") return { status: v.status, submittedAt: v.submittedAt, scoring };
-  if (v.status === "rejected" && ["incomplete", "mismatch", "unattested", "stale", "no-attester"].includes(String(v.reason)) && Array.isArray(v.holes) && v.holes.every((h) => Number.isInteger(h)))
+  if (v.status === "rejected" && ["incomplete", "inconsistent", "mismatch", "unattested", "stale", "no-attester"].includes(String(v.reason)) && Array.isArray(v.holes) && v.holes.every((h) => Number.isInteger(h)))
     return { status: "rejected", reason: v.reason as "incomplete", holes: v.holes as number[], scoring };
   return null;
 }
@@ -68,6 +70,7 @@ export function submitResultFromJson(value: unknown): SubmitResult | null {
 /** A refusal in plain words for the Card. */
 export function submitRefusal(result: Extract<SubmitResult, { status: "rejected" }>): string {
   if (result.reason === "incomplete") return `Finish hole ${result.holes.join(", ")} before submitting.`;
+  if (result.reason === "inconsistent") return `Putts exceed total strokes on hole ${result.holes.join(", ")}. Check the score and putts.`;
   if (result.reason === "mismatch") return `Your attester's score doesn't match yours on hole ${result.holes.join(", ")}.`;
   if (result.reason === "unattested") return `Your attester hasn't re-attested hole ${result.holes.join(", ")} for this correction yet. They need to enter ${result.holes.length === 1 ? "it" : "them"} again before you can resubmit.`;
   if (result.reason === "stale") return "Scores changed while you were submitting. Check the card and submit again.";

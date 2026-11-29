@@ -5,11 +5,12 @@ import { COMPARE_DEFAULT, COMPARE_METRICS } from "@/lib/profile/compareMetrics";
 import type { RoundStats } from "@/lib/profile/roundStats";
 import { apiJson } from "~/lib/api.ts";
 import { colors, fonts, radius } from "~/lib/theme.ts";
+import { GoldBox } from "~/components/trips/GoldBox.tsx";
 
 type Person = { username: string; name: string; friend?: boolean };
 type Loaded = { status: "idle" | "loading" } | { status: "ok"; person: Person; stats: RoundStats | null } | { status: "private" | "not_found" | "error"; person?: Person };
-const ME = "#9e2a44";
-const THEM = "#c07d1a";
+const ME = colors.avatarGold;
+const THEM = "#e89a9a";
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 /**
@@ -54,11 +55,11 @@ export function Compare({ mine, initial }: { mine: RoundStats; initial?: string 
   const them = loaded.status === "ok" ? loaded : null;
   const list = text.length >= 2 ? found : people;
   return (
-    <View style={styles.card}>
+    <GoldBox outline="none" style={styles.card}>
       <Text style={styles.heading}>COMPARE</Text>
       <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} style={styles.picker}>
-        <SymbolView name="magnifyingglass" size={15} tintColor={colors.inkMuted} />
-        {open ? <TextInput value={query} onChangeText={setQuery} autoFocus placeholder="Search players" placeholderTextColor={colors.inkMuted} style={styles.input} autoCapitalize="none" />
+        <SymbolView name="magnifyingglass" size={15} tintColor={colors.searchFaint} />
+        {open ? <TextInput value={query} onChangeText={setQuery} autoFocus placeholder="Search players" placeholderTextColor={colors.searchFaint} style={styles.input} autoCapitalize="none" />
           : <Text style={styles.pickerText}>{them ? `You vs ${firstName(them.person.name)}` : "Compare with a friend"}</Text>}
       </Pressable>
       {open && (
@@ -79,7 +80,7 @@ export function Compare({ mine, initial }: { mine: RoundStats; initial?: string 
           </Pressable>
         ))}
       </View>
-      {loaded.status === "loading" && <ActivityIndicator color={colors.maroon700} />}
+      {loaded.status === "loading" && <ActivityIndicator color={colors.goldBright} />}
       {(loaded.status === "private" || loaded.status === "not_found" || loaded.status === "error") && (
         <Text style={styles.note}>{loaded.status === "private" ? `${loaded.person?.name ?? "Their"} profile is private.` : loaded.status === "not_found" ? "That player wasn't found." : "Couldn't load their stats. Try again."}</Text>
       )}
@@ -93,7 +94,7 @@ export function Compare({ mine, initial }: { mine: RoundStats; initial?: string 
           </View>
         );
       })}
-    </View>
+    </GoldBox>
   );
 }
 
@@ -108,25 +109,25 @@ function Bar({ color, who, value }: { color: string; who: string; value: number 
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 10, padding: 16, borderRadius: radius.card, borderWidth: 1, borderColor: "rgba(36,0,1,0.12)", backgroundColor: colors.white },
-  heading: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.4, color: colors.maroon700 },
-  picker: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.cream },
-  pickerText: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
-  input: { flex: 1, minHeight: 40, fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
+  card: { gap: 10, padding: 16 },
+  heading: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.4, color: colors.avatarGold },
+  picker: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: colors.searchField },
+  pickerText: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  input: { flex: 1, minHeight: 40, fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
   people: { gap: 2 },
-  person: { paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  personName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
-  note: { fontFamily: fonts.regular, fontSize: 13, color: colors.inkMuted },
+  person: { paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(251,248,241,0.12)" },
+  personName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  note: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.65)" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: colors.line },
-  chipOn: { backgroundColor: colors.maroon700, borderColor: colors.maroon700 },
-  chipText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.ink },
-  chipTextOn: { color: colors.cream },
+  chip: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: "rgba(220,196,149,0.45)" },
+  chipOn: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
+  chipText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.cream },
+  chipTextOn: { color: colors.maroon900 },
   metric: { gap: 4 },
-  metricLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
+  metricLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   barRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  barWho: { width: 56, fontFamily: fonts.regular, fontSize: 12, color: colors.inkMuted },
-  track: { flex: 1, height: 10, borderRadius: 5, overflow: "hidden", backgroundColor: "rgba(36,0,1,0.08)" },
+  barWho: { width: 56, fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.7)" },
+  track: { flex: 1, height: 10, borderRadius: 5, overflow: "hidden", backgroundColor: "rgba(251,248,241,0.12)" },
   fill: { height: "100%", borderRadius: 5 },
-  barValue: { width: 44, textAlign: "right", fontFamily: fonts.bold, fontSize: 13, color: colors.ink },
+  barValue: { width: 44, textAlign: "right", fontFamily: fonts.bold, fontSize: 13, color: colors.cream },
 });

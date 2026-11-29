@@ -5,12 +5,14 @@ import { BalataLogo } from "~/components/BalataLogo.tsx";
 import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
-export function AppHeader({ menuOpen: controlledOpen, onMenuChange }: { menuOpen?: boolean; onMenuChange?: (open: boolean) => void } = {}) {
+export function AppHeader({ menuOpen: controlledOpen, onMenuChange, onBox = false }: { menuOpen?: boolean; onMenuChange?: (open: boolean) => void;
+  /** Inside a lifted box (Play's top board): no fill of its own, so the box's maroon runs up behind it. */
+  onBox?: boolean } = {}) {
   const [localOpen, setLocalOpen] = useState(false);
   const menuOpen = controlledOpen ?? localOpen;
   const setMenuOpen = onMenuChange ?? setLocalOpen;
   return <>
-    <View style={styles.brand}>
+    <View style={[styles.brand, onBox && styles.onBox]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Open Menu" accessibilityState={{ expanded: menuOpen }} onPress={() => setMenuOpen(true)} style={styles.menuButton}>
         <View style={styles.menuLine} /><View style={styles.menuLine} /><View style={styles.menuLine} />
       </Pressable>
@@ -25,6 +27,7 @@ export function AppHeader({ menuOpen: controlledOpen, onMenuChange }: { menuOpen
 
 const styles = StyleSheet.create({
   brand: { flexDirection: "row", alignItems: "center", backgroundColor: colors.darkBackground, paddingHorizontal: gutter, minHeight: 64 },
+  onBox: { backgroundColor: "transparent" },
   menuButton: { width: 44, height: 44, justifyContent: "center", gap: 3 },
   menuLine: { width: 20, height: 2, backgroundColor: colors.cream, borderRadius: 1 },
   logo: { width: 135, height: 45, marginLeft: -24, transform: [{ translateY: -1.5 }] },

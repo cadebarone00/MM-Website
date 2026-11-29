@@ -9,7 +9,7 @@ import { cardDone, holeStatsDone, nextHoleLabel, nextPar, PUTT_CHOICES, puttLabe
 import type { SideGames } from "@/lib/platform/sideGames";
 import { HoleGame } from "./HoleGame.tsx";
 import { TuckSheet } from "./TuckSheet.tsx";
-import { allScoresEntered } from "~/lib/scoringCompleteness.ts";
+import { allScoresEntered, inconsistentPuttHoles } from "~/lib/scoringCompleteness.ts";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
 import { colors, fonts, radius } from "~/lib/theme.ts";
 
@@ -53,7 +53,8 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     onPanResponderRelease: (_, g) => { if (Math.abs(g.dx) > 60 && Math.abs(g.dy) < 40) goRef.current(g.dx < 0 ? 1 : -1); },
   })).current;
 
-  const done = cardDone({ range, par, ...myStats, stats }) && allScoresEntered(people, range);
+  const inconsistent = on.putts ? inconsistentPuttHoles(me?.strokes ?? [], myStats.putts, range) : [];
+  const done = cardDone({ range, par, ...myStats, stats }) && allScoresEntered(people, range) && inconsistent.length === 0;
   const setStat = (part: { putts?: number | null; fairway?: ShotResult | null; green?: ShotResult | null; penalty?: keyof HolePenalties }) => {
     const next: MyStats = { putts: [...myStats.putts], fairways: [...myStats.fairways], greens: [...myStats.greens], penalties: [...myStats.penalties] };
     if ("putts" in part) next.putts[hole] = part.putts ?? null;
@@ -166,7 +167,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
             </ScrollView>
           ))}
           {cardNotice}
-          <Text style={styles.hint}>{done ? "Every score and required stat is entered." : "Enter every score and required stat before submitting."}</Text>
+          <Text style={styles.hint}>{inconsistent.length ? `Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.` : done ? "Every score and required stat is entered." : "Enter every score and required stat before submitting."}</Text>
           <Pressable accessibilityRole="button" disabled={!done || !canSubmit || submitting || locked} onPress={confirmSubmit}
             style={({ pressed }) => [styles.next, (!done || !canSubmit || submitting || locked) && styles.off, pressed && styles.pressed]}>
             <Text style={styles.nextText}>{submitting ? "Submitting…" : "Submit & Save"}</Text>

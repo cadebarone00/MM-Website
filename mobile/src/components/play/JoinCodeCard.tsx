@@ -9,7 +9,10 @@ const TITLE = { round: "Join a Round", trip: "Join a Trip", league: "Join a Leag
 const SCREEN = { round: "/rounds/join", trip: "/trips/join", league: "/leagues/join" } as const;
 
 /** The "Join a Round" / "Join a Trip" card (website JoinCodeCard): a 6-character code, any case, dash optional → that kind's Join screen. */
-export function JoinCodeCard({ kind = "round", onJoin, style, compact = false }: { kind?: "round" | "trip" | "league"; onJoin?: () => void; style?: StyleProp<ViewStyle>; compact?: boolean }) {
+export function JoinCodeCard({ kind = "round", onJoin, style, compact = false, flat = false }: { kind?: "round" | "trip" | "league"; onJoin?: () => void; style?: StyleProp<ViewStyle>; compact?: boolean;
+  /** Already inside a lifted box (Play's Invites section): no box of its own. */
+  flat?: boolean }) {
+  const Box = flat ? View : GoldBox;
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -21,7 +24,7 @@ export function JoinCodeCard({ kind = "round", onJoin, style, compact = false }:
   }
 
   return (
-    <GoldBox style={[styles.card, style]}>
+    <Box style={[styles.card, style]}>
       <Text style={styles.title}>{TITLE[kind]}</Text>
       {!compact && <Text style={styles.hint}>Enter the code you were sent.</Text>}
       <View style={styles.row}>
@@ -45,7 +48,7 @@ export function JoinCodeCard({ kind = "round", onJoin, style, compact = false }:
       </View>
       {/* Fixed-height line for the error so the card doesn't grow. */}
       {(!compact || error) && <Text style={styles.error} accessibilityLiveRegion="polite">{error ?? " "}</Text>}
-    </GoldBox>
+    </Box>
   );
 }
 

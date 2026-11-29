@@ -128,17 +128,18 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
             </Pressable>;
           })}
         </View>
-      </View>
-      <View {...drag.panHandlers} accessible accessibilityRole="button" accessibilityLabel={collapsed ? "Expand golf overview" : "Collapse golf overview"}
-        accessibilityHint="Tap, or drag down to open and up to fold" accessibilityState={{ expanded: !collapsed }} onAccessibilityTap={toggle} hitSlop={14} style={styles.handle}>
-        <View style={styles.handleBar} />
+        {/* The pull bar, inside the tray at the bottom middle (owner 2026-11-29: no lip under it): tap, or drag down to open / up to fold. */}
+        <View {...drag.panHandlers} accessible accessibilityRole="button" accessibilityLabel={collapsed ? "Expand golf overview" : "Collapse golf overview"}
+          accessibilityHint="Tap, or drag down to open and up to fold" accessibilityState={{ expanded: !collapsed }} onAccessibilityTap={toggle} hitSlop={{ top: 6, bottom: 14, left: 40, right: 40 }} style={styles.handle}>
+          <View style={styles.handleBar} />
+        </View>
       </View>
       {notice && <View style={styles.notice} accessibilityRole="summary"><Text style={styles.noticeText}>{notice}</Text></View>}
 
-      {/* TestFlight look: Team / Indi as two words, the chosen one gold with a soft glow (same as the round pills). */}
+      {/* Team / Indi: two even pills reaching the 16px gutter (owner 2026-11-29), the chosen one gold like the Board / Predict pills. */}
       {both && boardActive && <View style={styles.boardTabs} accessibilityRole="radiogroup" accessibilityLabel="Leaderboard type">
-        {(["Competition", "Overview"] as const).map((id) => <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: active === id }} onPress={() => setBoard(id)} style={styles.boardTab}>
-          <Text style={[styles.roundText, active === id && styles.roundTextOn]}>{id === "Competition" ? "Team" : "Indi"}</Text></Pressable>)}
+        {(["Competition", "Overview"] as const).map((id) => <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: active === id }} onPress={() => setBoard(id)} style={[styles.boardTab, active === id && styles.pillTabOn]}>
+          <Text style={[styles.pillText, active === id && styles.pillTextOn]}>{id === "Competition" ? "Team" : "Indi"}</Text></Pressable>)}
       </View>}
 
       {active === "Competition" && structure.team && <TeamSummary match={match} predictOn={predictOn} showStats={playerStats} paint={paint} />}
@@ -522,7 +523,7 @@ const styles = StyleSheet.create({
   pillTabOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.08)" },
   pillText: { fontFamily: fonts.capsBold, fontSize: 15, color: "rgba(251,248,241,0.6)" },
   pillTextOn: { color: colors.avatarGold },
-  handle: { alignSelf: "center", width: 44, height: 18, marginTop: -1, borderBottomLeftRadius: 10, borderBottomRightRadius: 10, borderWidth: 1, borderTopWidth: 0, borderColor: "rgba(201,168,110,0.45)", backgroundColor: colors.maroon900, alignItems: "center", justifyContent: "center" },
+  handle: { position: "absolute", bottom: 0, left: "50%", marginLeft: -30, width: 60, height: 18, alignItems: "center", justifyContent: "center" },
   handleBar: { width: 16, height: 2, borderRadius: 1, backgroundColor: "rgba(251,248,241,0.6)" },
   switch: { flexDirection: "row", marginHorizontal: gutter, marginTop: 10, padding: 3, borderRadius: 999, borderWidth: 1, borderColor: colors.avatarRing },
   switchTab: { flex: 1, height: 30, borderRadius: 999, alignItems: "center", justifyContent: "center" },
@@ -609,8 +610,8 @@ const styles = StyleSheet.create({
   pillSwitchOn: { backgroundColor: colors.cream },
   pillSwitchText: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.6, color: "rgba(255,255,255,0.7)" },
   pillSwitchTextOn: { color: colors.maroon900 },
-  boardTabs: { flexDirection: "row", justifyContent: "space-around", marginHorizontal: gutter, marginTop: 8 },
-  boardTab: { flex: 1, minHeight: minTap, alignItems: "center", justifyContent: "center" },
+  boardTabs: { flexDirection: "row", gap: 8, marginHorizontal: gutter, marginTop: 12 },
+  boardTab: { flex: 1, height: 34, borderRadius: radius.control, borderWidth: 1.5, borderColor: "rgba(220,196,149,0.25)", alignItems: "center", justifyContent: "center" },
   cardCell: { flex: 1, alignItems: "center", gap: 2 },
   cardHole: { fontFamily: fonts.capsSemibold, fontSize: 10, color: colors.boardGold },
   cardPar: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
@@ -618,7 +619,7 @@ const styles = StyleSheet.create({
   matchResult: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
   // 1pt wider than the screen on each side, so the straight side lines sit just off screen: only the bottom line and its
   // curves up into the screen edges show (owner 2026-11-27).
-  tray: { marginHorizontal: -1, paddingTop: 6, paddingBottom: 12, paddingHorizontal: gutter + 1, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, borderWidth: 1, borderTopWidth: 0, borderColor: "rgba(201,168,110,0.45)", overflow: "hidden" },
+  tray: { marginHorizontal: -1, paddingTop: 6, paddingBottom: 20, paddingHorizontal: gutter + 1, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, borderWidth: 1, borderTopWidth: 0, borderColor: "rgba(201,168,110,0.45)", overflow: "hidden" },
   // Team names centered on the TO WIN block; the scores sit in their own row underneath.
   teamTop: { flexDirection: "row", alignItems: "center", paddingTop: 10, paddingHorizontal: 14 },
   teamScores: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingBottom: 4 },

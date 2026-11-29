@@ -22,6 +22,11 @@ test("only the golfer submits their own card", () => {
   assert.deepEqual(submissionCheck(scoring(full()), "stranger", ME), { ok: false, reason: "not-yours" });
 });
 
+test("putts cannot exceed strokes on submission", () => {
+  const entries = full().map(e => e.enteredByProfileId === ME && e.hole === 1 ? { ...e, putts: 5 } : e);
+  assert.deepEqual(submissionCheck(scoring(entries), ME, ME), { ok: false, reason: "inconsistent", holes: [1] });
+});
+
 test("incomplete: a missing score or stat on any hole names the holes", () => {
   const entries = full()
     .filter((e) => !(e.enteredByProfileId === ME && e.hole === 18))

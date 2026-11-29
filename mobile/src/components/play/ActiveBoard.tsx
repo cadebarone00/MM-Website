@@ -6,7 +6,8 @@ import { roundStats } from "@/lib/profile/roundStats";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
 import { readPhoneRound } from "~/lib/roundStore.ts";
-import { colors, fonts, sectionShadow } from "~/lib/theme.ts";
+import { GoldBox } from "~/components/trips/GoldBox.tsx";
+import { colors, fonts } from "~/lib/theme.ts";
 
 type Active = { id: string; name: string; place: string };
 type Look = { status: "loading" } | { status: "active"; round: Active } | { status: "none" } | { status: "error" };
@@ -48,35 +49,34 @@ export function ActiveBoard({ header }: { header: ReactNode }) {
   };
   return (
     <View style={styles.board}>
-      <View style={styles.snapshot}>{header}<View style={styles.summary}>
-        {[["Rounds", rounds === null ? "â€”" : String(rounds.length)], ["AVG Score", average === null ? "â€”" : average.toFixed(1)], ["Achievements", "â€”"]].map(([label, value]) => (
+      <GoldBox flushTop topGlow={false} outline="none">{header}<View style={styles.summary}>
+        {/* Achievements comes later (owner 2026-11-29); Rounds holds its spot until then. */}
+        {[["AVG Score", average === null ? "N/A" : average.toFixed(1)], ["Rounds", rounds === null ? "N/A" : String(rounds.length)]].map(([label, value]) => (
           <View key={label} style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>
         ))}
-      </View></View>
-      <View style={styles.playCard}><View style={styles.playContent}>
+      </View></GoldBox>
+      <GoldBox outline="none"><View style={styles.playContent}>
         <View style={styles.statsRow}><Pressable accessibilityRole="button" accessibilityLabel="View profile stats" onPress={() => router.push({ pathname: "/profile", params: { tab: "stats" } })} style={({ pressed }) => [styles.statsButton, pressed && styles.dim]}><SymbolView name="chart.bar" size={14} tintColor={colors.homeCream} /><Text style={styles.statsButtonText}>Stats</Text></Pressable></View>
       <View style={styles.playRow}>
         <Pressable accessibilityRole="button" accessibilityLabel={look.status === "active" ? `Continue your round at ${look.round.name}` : "Play a round"} accessibilityState={{ disabled }} disabled={disabled} onPress={play} style={({ pressed }) => [styles.circle, (pressed || disabled) && styles.dim]}>
           <View style={styles.innerCircle}>
             <Text style={styles.playLabel}>{look.status === "active" ? "CONTINUE" : "PLAY"}</Text>
-            <Text style={styles.handicap}>{handicap == null ? "â€”" : handicap.toFixed(1)}</Text>
+            <Text style={styles.handicap}>{handicap == null ? "N/A" : handicap.toFixed(1)}</Text>
             <Text style={styles.handicapLabel}>HANDICAP</Text>
           </View>
         </Pressable>
 
       </View>
-      {look.status === "loading" && <View style={styles.messageRow}><ActivityIndicator color={colors.boardGold} /><Text style={styles.message}>Looking for your roundâ€¦</Text></View>}
-      {look.status === "active" && <Text style={styles.message}>Round in progress Â· {look.round.name}{look.round.place ? ` Â· ${look.round.place}` : ""}</Text>}
+      {look.status === "loading" && <View style={styles.messageRow}><ActivityIndicator color={colors.boardGold} /><Text style={styles.message}>Looking for your round…</Text></View>}
+      {look.status === "active" && <Text style={styles.message}>Round in progress · {look.round.name}{look.round.place ? ` · ${look.round.place}` : ""}</Text>}
       {look.status === "error" && <Text style={styles.message}>Couldn&apos;t load your active round. <Text style={styles.link} accessibilityRole="button" onPress={() => { setLook({ status: "loading" }); void load(() => true); }}>Try again</Text></Text>}
-      </View></View>
+      </View></GoldBox>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   board: { marginBottom: 8, gap: 8 },
-  snapshot: { backgroundColor: colors.darkBackground, borderRadius: 8, ...sectionShadow },
-  playCard: { backgroundColor: colors.darkBackground, borderRadius: 8, ...sectionShadow },
   summary: { flexDirection: "row", paddingVertical: 16 },
   playContent: { paddingHorizontal: 18, paddingBottom: 20, gap: 14 },
   statsRow: { alignItems: "flex-end", paddingTop: 10 },

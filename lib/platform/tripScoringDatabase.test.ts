@@ -709,6 +709,46 @@ test("History: leaving the trip or deleting it keeps the golfer's round, once; e
   assert.deepEqual(mine.map((r) => r.profileId), [t.jake], "a golfer's history is only their own");
 });
 
+
+test("opening a trip round preserves existing groups before scoring", async () => {
+  const db = await scoringDatabase(["golf_trip_group_initialization.sql"]);
+  await db.exec(sqlFile("golf_trip_group_initialization.sql"));
+  const { trip, cade, jake, mike, stranger } = await tripWithPlayers(db);
+  const ensure = (who: string, groups: unknown) => call<Scoring>(db, "ensure_trip_scoring_groups", who, trip, 1, groups);
+  await refused(ensure(stranger, [pair(cade, jake)]), /Trip not found/);
+  const original = await ensure(cade, [pair(cade, jake)]);
+  const alternative = [{ players: [{ profileId: cade, attesterProfileId: mike, side: null }, { profileId: mike, attesterProfileId: jake, side: null }, { profileId: jake, attesterProfileId: cade, side: null }] }];
+  const read = await ensure(jake, alternative);
+  assert.equal(read.groups[0].id, original.groups[0].id);
+  assert.deepEqual(read.groups[0].players.map(p => p.profileId), [cade, jake]);
+  await ops(db, cade, original.groups[0].id, cade, [op(1, 5)]);
+  const after = await startScoring(db, cade, trip, alternative);
+  assert.equal(after.groups[0].id, original.groups[0].id);
+  assert.equal(after.entries.find(e => e.scoredProfileId === cade)?.strokes, 5);
+  await db.close();
+});
+
+
+test("only the organizer may change complete in-group attesters before the round starts", async () => {
+  const db = await scoringDatabase(["golf_trip_group_initialization.sql", "golf_trip_attester_assignments.sql"]);
+  await db.exec(sqlFile("golf_trip_attester_assignments.sql"));
+  const { trip, cade, jake, mike, stranger } = await tripWithPlayers(db);
+  const group = (await startScoring(db, cade, trip, [{ players: [
+    { profileId: cade, attesterProfileId: jake, side: null }, { profileId: jake, attesterProfileId: mike, side: null }, { profileId: mike, attesterProfileId: cade, side: null }
+  ] }])).groups[0].id;
+  const assigned = [{ playerId: cade, attesterId: mike }, { playerId: jake, attesterId: cade }, { playerId: mike, attesterId: jake }];
+  const assign = (actor: string, list: unknown) => call<Scoring>(db, "set_trip_group_attesters", actor, trip, 1, group, list);
+  await refused(assign(jake, assigned), /Only the organizer/);
+  await refused(assign(cade, [{ playerId: cade, attesterId: cade }, ...assigned.slice(1)]), /different in-group attester/);
+  await refused(assign(cade, [{ playerId: cade, attesterId: stranger }, ...assigned.slice(1)]), /different in-group attester/);
+  await refused(assign(cade, assigned.slice(0, 2)), /every player/);
+  const saved = await assign(cade, assigned);
+  assert.deepEqual(saved.groups[0].players.map(p => p.attesterProfileId), [mike, cade, jake]);
+  await ops(db, cade, group, cade, [op(1, 5)]);
+  await refused(assign(cade, assigned), /after scoring starts/);
+  await db.close();
+});
+
 // Start round (supabase/golf_trip_start_round.sql, spec "Start round: a group starts its round, and that locks it").
 test("Start round: no scores until the group starts; a player in it or the organizer starts it, once", async () => {
   const db = await scoringDatabase(["golf_trip_start_round.sql"]);

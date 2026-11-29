@@ -32,12 +32,15 @@ export async function loadLiveTripScoring(trip: SavedGolfTrip, today = new Date(
   const tees = await teeGroupsFor(trip, round.roundNumber);
   let groups: ReturnType<typeof tripGroupsPayload>;
   try { groups = tripGroupsPayload(trip.members, tees.map((t) => t.players)); } catch { return { status: "none" }; }
-  const { data, error } = await createSupabaseServiceRoleClient().rpc("save_trip_scoring_groups",
-    { p_profile: current.profile.profileId, p_trip: trip.trip.id, p_round_number: round.roundNumber, p_groups: groups });
+  const client = createSupabaseServiceRoleClient();
+  const args = { p_profile: current.profile.profileId, p_trip: trip.trip.id, p_round_number: round.roundNumber, p_groups: groups };
+  let { data, error } = await client.rpc("ensure_trip_scoring_groups", args);
+  // Until supabase/golf_trip_group_initialization.sql is run in Supabase, ensure_ doesn't exist yet: use the old save.
+  if (error && (error.code === "PGRST202" || error.code === "42883")) ({ data, error } = await client.rpc("save_trip_scoring_groups", args));
   const parsed = error ? null : await withGroupStarts(tripScoringFromJson(data));
   const scoring = parsed && withTeeTimes(parsed, tees);
   if (!scoring) {
-    console.error("save_trip_scoring_groups failed:", error?.message ?? "unexpected answer");
+    console.error("ensure_trip_scoring_groups failed:", error?.message ?? "unexpected answer");
     return { status: "unavailable" };
   }
   return { status: "ok", tripId: trip.trip.id, profileId: current.profile.profileId, scoring };

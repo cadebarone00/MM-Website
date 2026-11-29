@@ -7,3 +7,10 @@ export function allScoresEntered(people: { strokes: (number | null)[] }[], range
     return true;
   });
 }
+
+/** Holes where recorded putts exceed the golfer's total strokes. */
+export function inconsistentPuttHoles(strokes: (number | null)[], putts: (number | null)[], range: [number, number]): number[] {
+  const holes: number[] = [];
+  for (let i = range[0]; i < range[1]; i++) if (strokes[i] != null && putts[i] != null && putts[i]! > strokes[i]!) holes.push(i + 1);
+  return holes;
+}

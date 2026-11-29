@@ -12,10 +12,14 @@ export type LiftGlow = { color: string; corner: "left" | "right" };
  * - outline "none": no line; a faint lit hairline along the top keeps the edge.
  * - glow (the leader): the leader's top corner is outlined (on top of the gold line, if any; match cards use outline "none") in its team color (solid at the corner,
  *   fading out near the bottom of the side and most of the way along the top, like Kalshi) and a soft glow spreads from that corner.
+ * - flushTop: a section that runs up behind the clock (Play's top board, a profile's head): square top corners, no top line, and a
+ *   soft white glow from the top of the screen. Give it paddingTop = the safe-area top so its content sits below the clock.
  * Put height / margins in `style`; padding and layout in `contentStyle`.
  */
-export function LiftedBox({ children, outline = "gold", glow, topStop, style, contentStyle }: {
-  children?: ReactNode; outline?: "gold" | "none"; glow?: LiftGlow | null;
+export function LiftedBox({ children, outline = "gold", glow, topStop, flushTop = false, topGlow = flushTop, style, contentStyle }: {
+  children?: ReactNode; outline?: "gold" | "none"; glow?: LiftGlow | null; flushTop?: boolean;
+  /** A flush-top box's white glow from the top of the screen. Off = one flat lit-top color right to the top edge (Play home, owner 2026-11-29: no line under the clock). */
+  topGlow?: boolean;
   /** The leader's top line has faded out this many points before the box's middle (e.g. where a centered title starts). */
   topStop?: number;
   style?: StyleProp<ViewStyle>; contentStyle?: StyleProp<ViewStyle>;
@@ -25,17 +29,24 @@ export function LiftedBox({ children, outline = "gold", glow, topStop, style, co
   const gold = outline === "gold";
 
   return (
-    <View style={[styles.shell, lift.wideShadow, style]}>
-      <View style={[styles.layer, lift.tightShadow]}>
-        <View style={[styles.face, gold && styles.goldLine]} onLayout={onLayout}>
+    <View style={[styles.shell, lift.wideShadow, flushTop && styles.square, style]}>
+      <View style={[styles.layer, lift.tightShadow, flushTop && styles.square]}>
+        <View style={[styles.face, gold && styles.goldLine, flushTop && styles.square, flushTop && gold && styles.noTopLine]} onLayout={onLayout}>
           <LinearGradient pointerEvents="none" colors={[lift.shineTop, lift.shineBottom]} style={StyleSheet.absoluteFill} />
-          <LinearGradient pointerEvents="none" colors={[lift.innerHighlight, "transparent"]} end={{ x: 0.5, y: 0.4 }} style={StyleSheet.absoluteFill} />
-          {!gold && !glow && <LinearGradient pointerEvents="none" colors={["transparent", lift.topHairline, "transparent"]}
+          {!(flushTop && !topGlow) && <LinearGradient pointerEvents="none" colors={[lift.innerHighlight, "transparent"]} end={{ x: 0.5, y: 0.4 }} style={StyleSheet.absoluteFill} />}
+          {flushTop && topGlow && <LinearGradient pointerEvents="none" colors={[lift.screenGlow, "transparent"]} end={{ x: 0.5, y: 0.7 }} style={StyleSheet.absoluteFill} />}
+          {!gold && !glow && !flushTop && <LinearGradient pointerEvents="none" colors={["transparent", lift.topHairline, "transparent"]}
             start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.topHairline} />}
           {glow && size.width > 0 && <CornerGlow glow={glow} width={size.width} height={size.height} topStop={topStop} />}
           <View style={[styles.content, contentStyle]}>{children}</View>
         </View>
       </View>
+      {/* Pulled down past the top: the box's lit top color keeps going up, so no line shows above it.
+          Drawn last so it covers the shadows' edge, and it overlaps the box's top by 1pt (same color there). */}
+      {flushTop && <View pointerEvents="none" style={styles.above}>
+        {topGlow && <View style={[StyleSheet.absoluteFill, { backgroundColor: lift.innerHighlight }]} />}
+        {topGlow && <View style={[StyleSheet.absoluteFill, { backgroundColor: lift.screenGlow }]} />}
+      </View>}
     </View>
   );
 }
@@ -75,6 +86,9 @@ const styles = StyleSheet.create({
   layer: { flexGrow: 1, borderRadius: radius.card, backgroundColor: lift.shineBottom },
   face: { flexGrow: 1, borderRadius: radius.card, overflow: "hidden" },
   goldLine: { borderWidth: lift.goldWidth, borderColor: lift.goldLine },
+  square: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  above: { position: "absolute", left: 0, right: 0, top: -2000, height: 2001, backgroundColor: lift.shineTop },
+  noTopLine: { borderTopWidth: 0 },
   topHairline: { position: "absolute", top: 0, left: radius.card, right: radius.card, height: StyleSheet.hairlineWidth },
   arc: { position: "absolute", top: 0 },
   line: { position: "absolute" },

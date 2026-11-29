@@ -25,3 +25,16 @@ test("League draft survives offline restart, surfaces a conflict, and retries ag
   await reopened.resolve(leagueScoreKey(value), "mine", "two"); await reopened.sync();
   assert.equal(reopened.blocked(), false); assert.equal(submitted, 3);
 });
+test("newer offline edits preserve the original version and do not erase a server conflict", async () => {
+  const values = new Map<string, string>();
+  const store = deviceScoreDraftStore({ getItem: async key => values.get(key) ?? null, setItem: async (key, data) => { values.set(key, data); } }, isLeagueScoreValue);
+  const engine = durableScoreDrafts<LeagueScoreValue>({ scope, store, actor: async () => account, send: async draft => leagueOperationResult(draft, { ok: true, body: { result: { status: "conflict", version: 1, strokes: 4 } } }) });
+  await engine.load();
+  await engine.edit({ id: "one", key: leagueScoreKey(value), baseVersion: 0, value, status: "pending" });
+  await engine.edit({ id: "two", key: leagueScoreKey(value), baseVersion: 5, value: { ...value, strokes: 6 }, status: "pending" });
+  assert.equal(engine.list()[0].baseVersion, 0);
+  await engine.sync();
+  assert.equal(engine.list()[0].status, "conflict");
+  assert.equal(engine.list()[0].value.strokes, 6);
+  assert.equal(engine.list()[0].serverValue?.strokes, 4);
+});
