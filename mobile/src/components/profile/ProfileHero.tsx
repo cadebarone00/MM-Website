@@ -39,7 +39,7 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
   );
 
   return (
-    <GoldBox flushTop outline="none" style={[styles.hero, { paddingTop: topInset }]}>
+    <GoldBox flushTop topGlow={false} outline="none" style={[styles.hero, { paddingTop: topInset }]}>
       <View style={styles.iconRow}>
         {isOwner ? (
           <>

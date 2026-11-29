@@ -3,7 +3,7 @@ import { getCurrentProfileForRequest } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
 import { tripGroupsPayload, tripScoringFromJson } from "@/lib/platform/tripScoring";
-import { getTripRoundScoring } from "@/lib/platform/tripScoringServer";
+import { getTripRoundScoring, teeGroupsFor } from "@/lib/platform/tripScoringServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
@@ -26,7 +26,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     if (!trip.viewer.isOrganizer) return fail("Only the organizer can set up attesters.", 403);
     if (!trip.trip.rounds.some(round => round.roundNumber === body.round)) return fail("Round not found.", 404);
     let groups: ReturnType<typeof tripGroupsPayload>;
-    try { groups = tripGroupsPayload(trip.trip.members); } catch { return fail("At least two accepted players are needed to set up attesters.", 409); }
+    const tees = await teeGroupsFor(trip.trip, body.round as number, true);
+    try { groups = tripGroupsPayload(trip.trip.members, tees.map(tee => tee.players)); } catch { return fail("At least two accepted players are needed to set up attesters.", 409); }
     const { data, error } = await createSupabaseServiceRoleClient().rpc("ensure_trip_scoring_groups", { p_profile: current.profile.profileId,
       p_trip: tripId, p_round_number: body.round, p_groups: groups });
     if (error) return fail("Couldn't load the round's assignments. Try again.", 503);

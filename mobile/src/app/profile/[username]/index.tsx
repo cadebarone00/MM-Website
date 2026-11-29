@@ -11,7 +11,7 @@ import { apiGet } from "~/lib/api.ts";
 import type { Relation } from "~/lib/friends.ts";
 import type { ProfileModel } from "~/lib/profileTypes.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
 
 type Reply = { status: "not-found" } | { status: "self" } | { status: "ok"; profile: ProfileModel; friends: number | null; friendship?: { profileId: string; relation: Relation; tripMate: boolean } };
 type Load = { status: "loading" } | { status: "error"; message: string } | Reply;
@@ -25,7 +25,8 @@ export default function UserProfile() {
   const { username } = useLocalSearchParams<{ username: string }>();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [tab, setTab] = useState<ProfileTab>("overview");
-  const insets = useSafeAreaInsets();
+  // Same top as Play home (owner 2026-11-29): a fixed strip under the clock in the head's flat top color, 10pt higher than the safe area.
+  const top = Math.max(0, useSafeAreaInsets().top - 10);
 
   useFocusEffect(useCallback(() => {
     let live = true;
@@ -63,9 +64,9 @@ export default function UserProfile() {
   ) : undefined;
 
   return (
-    <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <ProfileHero topInset={insets.top} profile={profile} friends={friends} tab={tab} onTab={setTab} actions={actions}
+    <View style={[styles.page, { paddingTop: top }]}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <ProfileHero profile={profile} friends={friends} tab={tab} onTab={setTab} actions={actions}
           onFriends={isPrivate ? undefined : () => router.push({ pathname: "/profile/[username]/friends", params: { username: profile.identity.username } })} />
         <View style={styles.body}>
           {isPrivate ? (
@@ -84,7 +85,8 @@ export default function UserProfile() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.darkBackground },
+  page: { flex: 1, backgroundColor: lift.shineTop },
+  scroll: { backgroundColor: colors.darkBackground },
   plain: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -8 },
   content: { paddingBottom: 48 },

@@ -116,12 +116,15 @@ export async function getTripRoundScoring(profileId: string, tripId: string, rou
 }
 
 /** The organizer's tee time groups for a round (Start round): scoring groups follow them. None set / setup missing = []. */
-async function teeGroupsFor(trip: SavedGolfTrip, roundNumber: number): Promise<{ at: string | null; players: string[] }[]> {
+export async function teeGroupsFor(trip: SavedGolfTrip, roundNumber: number, requireSetup = false): Promise<{ at: string | null; players: string[] }[]> {
   const [setup, members] = await Promise.all([
     loadSavedTripSetup(trip),
     createSupabaseServiceRoleClient().from("golf_trip_members").select("profile_id, invitation_status, role").eq("golf_trip_id", trip.trip.id).order("created_at"),
   ]);
-  if (!setup.available || members.error) return [];
+  if (!setup.available || members.error) {
+    if (requireSetup) throw new Error("Could not load trip tee groups");
+    return [];
+  }
   return roundTeeGroups(setup.values as Record<string, unknown>, setup.basis, tripPlaceIds(members.data ?? []), roundNumber);
 }
 

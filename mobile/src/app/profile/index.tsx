@@ -11,7 +11,7 @@ import { useAuth } from "~/lib/auth.tsx";
 import { setDeveloper, useBuildingBlocks } from "~/lib/devAccess.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
 
 type Load = { status: "loading" } | { status: "ok"; profile: ProfileModel; friends: number | null } | { status: "setup"; name: string } | { status: "error"; message: string };
 
@@ -29,7 +29,8 @@ export default function Profile() {
   const [refreshing, setRefreshing] = useState(false);
   const userId = useAuth().session?.user.id;
   const buildingBlocks = useBuildingBlocks(userId);
-  const insets = useSafeAreaInsets();
+  // Same top as Play home (owner 2026-11-29): a fixed strip under the clock in the head's flat top color, 10pt higher than the safe area.
+  const top = Math.max(0, useSafeAreaInsets().top - 10);
 
   const fetchProfile = useCallback(async () => {
     const [reply, friendReqs] = await Promise.all([apiGet<MyProfileReply>("/api/app/profile"), apiJson<{ count?: number }>("/api/profile/friends")]);
@@ -57,9 +58,9 @@ export default function Profile() {
   }
 
   return (
-    <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
-        <ProfileHero topInset={insets.top} profile={load.profile} friends={load.friends} requests={requests} onBack={() => router.canGoBack() ? router.back() : router.replace("/")} tab={tab} onTab={setTab}
+    <View style={[styles.page, { paddingTop: top }]}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
+        <ProfileHero profile={load.profile} friends={load.friends} requests={requests} onBack={() => router.canGoBack() ? router.back() : router.replace("/")} tab={tab} onTab={setTab}
           onFriends={() => router.push({ pathname: "/profile/search", params: { tab: "friends" } })} />
         <View style={styles.body}>
           {tab === "overview" && <><ProfileChecklist profile={load.profile} friends={load.friends} /><OverviewTab profile={load.profile} /></>}
@@ -73,7 +74,8 @@ export default function Profile() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.darkBackground },
+  page: { flex: 1, backgroundColor: lift.shineTop },
+  scroll: { backgroundColor: colors.darkBackground },
   back: { width: 44, height: 44, justifyContent: "center" },
   backText: { color: colors.cream, fontSize: 36 },
   plain: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter },
