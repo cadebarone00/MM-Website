@@ -24,8 +24,10 @@ const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : 
  *   - Corrections (slice 4): after submitting I can ask to correct holes; once the organizer approves, only those holes
  *     of my card reopen, my attester enters them again (made for that request) and I resubmit. Locked holes never change.
  */
-export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void }) {
-  const [sheetOpen, setSheetOpen] = useState(false);
+export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+  /** Start round → Open scorecard: the sheet opens straight away. */
+  openAtStart?: boolean }) {
+  const [sheetOpen, setSheetOpen] = useState(openAtStart);
   useEffect(() => { onVisibilityChange?.(sheetOpen); return () => onVisibilityChange?.(false); }, [sheetOpen, onVisibilityChange]);
   const [busy, setBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);

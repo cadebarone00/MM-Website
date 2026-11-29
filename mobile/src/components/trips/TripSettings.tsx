@@ -15,6 +15,7 @@ import { GENERAL_CARDS, ORGANIZER_SECTIONS } from "@/lib/platform/tripSettingsSe
 import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { Competition, GeneralEditor, GolfSchedule, Games, MatchSelection, Skins } from "./TripSetupEditors.tsx";
+import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { TripTimeZone } from "./TripTimeZone.tsx";
 import { apiRaw, shareUrl } from "~/lib/api.ts";
@@ -39,8 +40,10 @@ const setOf = (value: unknown): string[] => Array.isArray(value) ? value.filter(
  * trip's corrections), Predict, Delete Trip. Golf Schedule, Games, competitions, Skins, Match Selection and History come in
  * slices 2-3. Organizer-only changes; players see read only.
  */
-export function TripSettings({ trip, draft, viewer, setupValues, basis, onClose, onChanged, onLeft }: {
+export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft }: {
   trip: SavedGolfTrip; draft: GolfTripDraft; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; setupValues: Record<string, unknown>; basis: SetupBasis;
+  /** Today's round's scoring groups (Start round: who has started, the organizer's Start group). */
+  scoring?: TripRoundScoring | null;
   onClose: () => void; onChanged: () => void; onLeft: () => void;
 }) {
   const [page, setPage] = useState<Page>("home");
@@ -48,7 +51,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, onClose,
   const back = () => setPage("home");
   const title = typeof page === "string" ? (page === "home" ? "Trip Settings" : page) : page.later;
   const organizer = viewer.isOrganizer;
-  const editorProps = { values: setup.values, write: setup.write, basis, trip, readOnly: !organizer };
+  const editorProps = { values: setup.values, write: setup.write, basis, trip, readOnly: !organizer, scoring, onReload: onChanged };
 
   const card = (name: string) => {
     const open = () => {

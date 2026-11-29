@@ -26,6 +26,10 @@ import { TripVenue } from "~/components/trips/TripVenue.tsx";
 import { TripRoundRobin } from "~/components/trips/TripRoundRobin.tsx";
 import { TripSelectionRoom } from "~/components/trips/TripSelectionRoom.tsx";
 import { TripScoringSheet, tripScoringNote } from "~/components/trips/TripScoringSheet.tsx";
+import { StartRoundBar, TripStartRound } from "~/components/trips/TripStartRound.tsx";
+import { startRoundView } from "@/lib/platform/startRoundView";
+import { groupStarted } from "@/lib/platform/tripScoring";
+import { onStartPrompt } from "~/lib/liveActivityNudge.ts";
 import { TripChat } from "~/components/trips/TripChat.tsx";
 import { RatePlaces, TripTips } from "~/components/trips/TripExtras.tsx";
 import { TripFeed } from "~/components/trips/TripFeed.tsx";
@@ -49,7 +53,7 @@ const HEADER_HEIGHT = 44;
  */
 export default function TripScreen() {
   useLightStatusBar();
-  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  const { id, name, start } = useLocalSearchParams<{ id: string; name?: string; start?: string }>();
   const { state, refreshing, reload } = useTripPage(id);
   const live = state.kind === "live" ? state.data : null;
   const momentum = useTripMomentum(live ? id : null);
@@ -72,6 +76,16 @@ export default function TripScreen() {
   // The ☰ app menu replaces the back arrow; Exit trip lives inside it (owner 2026-11-26).
   const [menuOpen, setMenuOpen] = useState(false);
   const [scoringOpen, setScoringOpen] = useState(false);
+  // Start round (spec "Start round"): the screen, opened from the bar, a notification (?start=1) or the 5-minute prompt.
+  const [startOpen, setStartOpen] = useState(start === "1");
+  const [scorecardNow, setScorecardNow] = useState(false);
+  useEffect(() => onStartPrompt((tripId) => { if (tripId !== id) return false; setStartOpen(true); return true; }), [id]);
+  const seated = live?.scoring && live.scoring.profileId === live.viewer.profileId ? live.scoring.scoring : null;
+  const startView = useMemo(() => seated && view ? startRoundView({ scoring: seated, meId: live!.viewer.profileId, tripId: id, tripName: view.tripName,
+    course: live!.savedTrip.rounds.find((r) => r.roundNumber === seated.roundNumber)?.courseName ?? null, match: view.match, structure: view.structure,
+    setup: live!.setupSnapshot.values as Record<string, unknown>, me: view.viewerName }) : null, [seated, view, live, id]);
+  const myGroup = seated?.groups.find((g) => g.players.some((p) => p.profileId === live!.viewer.profileId)) ?? null;
+  const myGroupStarted = !myGroup || groupStarted(myGroup);
   const [menuArea, setMenuArea] = useState<"schedule" | "competition" | "highlights" | null>(null);
   const returnToMenu = () => { setMenuArea(null); setMenuOpen(true); };
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), (Boolean(live) || state.kind === "imported") && !scoringOpen && !menuOpen && !menuArea && !sheet && !room && !settingsOpen && !flightsOpen && !addingPlace && !invitingPlan);
@@ -149,7 +163,7 @@ export default function TripScreen() {
         <TripTips profileId={live.viewer.profileId} isOrganizer={live.viewer.isOrganizer} />
         <RatePlaces tripId={id} visits={view.rateVisits} />
         {settingsOpen && <TripSettings trip={live.savedTrip} draft={view.draft} viewer={{ profileId: live.viewer.profileId, memberId: live.savedTrip.members.find((m) => m.profileId === live.viewer.profileId)?.id ?? "", isOrganizer: live.viewer.isOrganizer }}
-          setupValues={live.setupSnapshot.values as Record<string, unknown>} basis={live.setupSnapshot.basis} onChanged={() => void reload(true)}
+          setupValues={live.setupSnapshot.values as Record<string, unknown>} basis={live.setupSnapshot.basis} scoring={live.scoring?.scoring ?? null} onChanged={() => void reload(true)}
           onClose={() => { setSettingsOpen(false); void reload(true); }} onLeft={() => { setSettingsOpen(false); router.replace("/(tabs)/golf-trips"); }} />}
         {flightsOpen && <TripFlights tripId={id} onClose={() => setFlightsOpen(false)} />}
         {addingPlace && <TripTravelForm kind="other" initial={{ name: addingPlace.place.name, place: addingPlace.place.address, placeId: addingPlace.place.id }} onClose={() => setAddingPlace(null)}
@@ -172,8 +186,12 @@ export default function TripScreen() {
           initial={live.setupSnapshot.values.roundRobinResults as RoundRobinResults | undefined}
           onClose={() => { setRoom(null); void reload(true); }} />}
         {/* Player & Attest (part 2d slice 3): today's round, for a seated member only; the sheet tucks into the bottom. */}
-        {live.scoring && live.scoring.profileId === live.viewer.profileId && (tab === "Home" || tab === "Golf") &&
-          <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} />}
+        {/* Start round: the only way in. Until my group starts, a Start round bar sits where the scorecard goes. */}
+        {live.scoring && live.scoring.profileId === live.viewer.profileId && (tab === "Home" || tab === "Golf") && (myGroupStarted
+          ? <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}:${scorecardNow}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={scorecardNow} />
+          : startView && <StartRoundBar label={`Round ${startView.round} · ${startView.teeClock ? `Tee time ${startView.teeClock}` : startView.groupLabel}`} onPress={() => setStartOpen(true)} />)}
+        {startOpen && startView && <TripStartRound view={startView} tripId={id} onClose={() => setStartOpen(false)} onRefresh={() => reload()}
+          onOpenScorecard={() => { setStartOpen(false); setScorecardNow(true); }} />}
       </>}
     </SafeAreaView>
   );

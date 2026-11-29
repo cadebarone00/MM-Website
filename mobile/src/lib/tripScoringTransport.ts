@@ -1,5 +1,6 @@
 import { opResultsFromJson } from "@/lib/platform/tripScoring";
 import type { SendBatch, SendResult } from "@/lib/platform/scoringSync";
+import { nudgeMyLiveActivity } from "./liveActivityNudge.ts";
 
 type Reply = { status: number; body: unknown };
 type Request = (path: string, init: { method: "POST"; body: unknown }) => Promise<Reply>;
@@ -23,6 +24,7 @@ export function tripScoringTransport(tripId: string, profileId: string, request:
     if (reply.status < 200 || reply.status >= 300 || body?.ok !== true) return { ok: false, reason: "error" };
     const parsed = opResultsFromJson(reply.body);
     if (!parsed || parsed.results.length !== batch.ops.length || new Set(parsed.results.map(result => result.opId)).size !== batch.ops.length || parsed.results.some(result => !batch.ops.some(op => op.opId === result.opId))) return { ok: false, reason: "error" };
+    nudgeMyLiveActivity(); // the island shows the new score (Live Activity S3)
     return { ok: true, results: parsed.results, scoring: parsed.scoring } satisfies SendResult;
   };
 }

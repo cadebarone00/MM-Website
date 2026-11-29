@@ -1,0 +1,43 @@
+import { NextResponse } from "next/server";
+import { getCurrentProfileForRequest } from "@/lib/profile/currentProfile";
+import { isGolfTripId } from "@/lib/platform/golfTripCreate";
+import { scoringFailure, startTripGroup, startTripRoundAll } from "@/lib/platform/tripScoringServer";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Start round (project_specs.md "Start round: a group starts its round, and that locks it"):
+ * `{ groupId }` — a player in that group, or the organizer, starts it for the whole group (a second tap changes nothing);
+ * `{ roundNumber, all: true }` — the organizer starts every group of that round.
+ * The database (supabase/golf_trip_start_round.sql) checks who may; scores are refused until a group has started.
+ */
+export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+  try {
+    const current = await getCurrentProfileForRequest(request);
+    if (current.status === "signed-out") return NextResponse.json({ ok: false, error: "Log in to start your round." }, { status: 401 });
+    if (current.status !== "ok") return NextResponse.json({ ok: false, error: "Finish setting up your profile first." }, { status: 409 });
+    const { tripId } = await params;
+    if (!isGolfTripId(tripId)) return NextResponse.json({ ok: false, error: "Trip not found." }, { status: 404 });
+    let body: Record<string, unknown>;
+    try { body = await request.json(); } catch { return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 }); }
+    const me = current.profile.profileId;
+
+    if (body?.all === true) {
+      const round = body.roundNumber;
+      if (typeof round !== "number" || !Number.isInteger(round) || round < 1 || round > 62) return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
+      const { data, error } = await startTripRoundAll(me, tripId, round);
+      if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
+      return NextResponse.json({ ok: true, started: data as number });
+    }
+
+    const groupId = body?.groupId;
+    if (typeof groupId !== "string" || !UUID.test(groupId)) return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
+    const { data, error } = await startTripGroup(me, tripId, groupId);
+    if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
+    const started = data as { startedAt: string; startedBy: string };
+    return NextResponse.json({ ok: true, startedAt: started.startedAt, startedBy: started.startedBy });
+  } catch (error) {
+    console.error("Start round failed:", error instanceof Error ? error.message : error);
+    return NextResponse.json({ ok: false, error: "Couldn't start the round. Try again." }, { status: 503 });
+  }
+}

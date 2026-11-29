@@ -1,4 +1,5 @@
 import { cardVersion, submissionCheck, submitBodyFrom, submitRefusal, submitResultFromJson } from "@/lib/platform/tripSubmission";
+import { nudgeMyLiveActivity } from "./liveActivityNudge.ts";
 import { myScoringSeat, type TripRoundScoring } from "@/lib/platform/tripScoring";
 
 type Engine = { sync(): Promise<void>; status(): "pending" | "conflict" | "synced"; ops(): { status: string }[] };
@@ -27,6 +28,7 @@ export async function submitTripCard(input: { engine: Engine; tripId: string; pr
     const result = submitResultFromJson(response.body);
     if (!result) return { ok: false, message: "Couldn't confirm submission. Refresh your card and try again." };
     if (result.status === "rejected") return { ok: false, message: submitRefusal(result) };
+    nudgeMyLiveActivity(); // the island moves on once the whole group is in (Live Activity S3)
     return { ok: true, message: "Your card was submitted." };
   } catch { return { ok: false, message: "Couldn't submit your card. Try again when you're online." }; }
 }

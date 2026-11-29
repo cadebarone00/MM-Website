@@ -1,7 +1,7 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { validSetup } from "@/lib/platform/savedTripSetup";
-import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueTeeTimes, isTimeZone, localNow } from "./reminders.ts";
+import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, tripPlaceIds } from "./reminders.ts";
 import { sendPush } from "./pushServer.ts";
 import { sendMoments } from "./tripPushes.ts";
 import { sendAnnouncementPushes } from "@/lib/announcements/announcementsServer";
@@ -23,6 +23,20 @@ type MemberRow = { golf_trip_id: string; profile_id: string | null; invitation_s
 async function claim(key: string): Promise<boolean> {
   const { error } = await db().from("push_reminders_sent").insert({ key });
   return !error;
+}
+
+/** Players in a group of this round that has already started; null when Start round isn't installed. */
+async function startedPlayers(tripId: string, roundNumber: number): Promise<Set<string> | null> {
+  const round = await db().from("golf_trip_rounds").select("id").eq("golf_trip_id", tripId).eq("round_number", roundNumber).maybeSingle();
+  if (round.error) return null;
+  if (!round.data) return new Set();
+  const groups = await db().from("scoring_groups").select("id").eq("golf_trip_round_id", (round.data as { id: string }).id).not("started_at", "is", null);
+  if (groups.error) return null;
+  const ids = ((groups.data ?? []) as { id: string }[]).map((g) => g.id);
+  if (!ids.length) return new Set();
+  const players = await db().from("scoring_group_players").select("profile_id").in("group_id", ids);
+  if (players.error) return null;
+  return new Set(((players.data ?? []) as { profile_id: string }[]).map((p) => p.profile_id));
 }
 
 export async function runReminders(now = new Date()): Promise<ReminderRun> {
@@ -48,12 +62,21 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
     const nowLocal = localNow(isTimeZone(trip.time_zone) ? trip.time_zone : DEFAULT_TRIP_TIME_ZONE, now);
     const tripMembers = memberRows.filter((m) => m.golf_trip_id === trip.id);
     // Player numbers in the setup are places in this list (join order); only joined people get notifications.
-    const placeIds = tripMembers.map((m) => (m.role === "organizer" || m.invitation_status === "accepted" ? m.profile_id : null));
+    const placeIds = tripPlaceIds(tripMembers);
     const everyone = placeIds.filter((id): id is string => !!id);
 
     for (const tee of dueTeeTimes(trip.id, values, setup.basis as never, placeIds, nowLocal)) {
       if (!await claim(tee.key)) continue;
       const result = await sendPush({ to: tee.players, kind: "teeTime", values: { Round: tee.round, Course: tee.course, Time: tee.time, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+      if (result.status === "ok") sent += result.sent;
+    }
+    // Start round: "Tee time in 5 minutes" to the players of a group that hasn't started (spec "Start round").
+    for (const due of dueStartPrompts(trip.id, values, setup.basis as never, placeIds, nowLocal)) {
+      const started = await startedPlayers(trip.id, due.round);
+      if (!started) break; // golf_trip_start_round.sql not run yet: no Start round, no prompt
+      const players = due.players.filter((id) => !started.has(id));
+      if (!players.length || !await claim(due.key)) continue;
+      const result = await sendPush({ to: players, kind: "startRound", values: { Round: due.round, Course: due.course, Time: due.time, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
       if (result.status === "ok") sent += result.sent;
     }
     const draft = dueDraft(trip.id, values, nowLocal);
