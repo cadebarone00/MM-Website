@@ -11,6 +11,9 @@ import { NoSwipeBack } from "~/components/NoSwipeBack.tsx";
 import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import { GroupGameView, groupGame, LeaderboardView, PairsView, SkinsView, TeeTimesView } from "~/components/leagues/LeagueViews.tsx";
 import { ScoringSheet } from "~/components/round/ScoringSheet.tsx";
+import { RoundRecapFor } from "~/components/RoundRecap.tsx";
+import { leagueGameRecap, leagueMatchRecap } from "@/lib/platform/roundRecap";
+import { recapIds } from "~/lib/roundRecap.ts";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { firstName } from "~/lib/leaguesUi.ts";
 import { apiJson } from "~/lib/api.ts";
@@ -83,6 +86,8 @@ export default function LeagueScreen() {
         )}
       </ScrollView>
       {scorer && <GroupScoring onVisibilityChange={setScoringOpen} key={scorer.number} league={league} group={scorer} act={act} scoreBlocked={scoreBlocked} scoreProblem={problem} />}
+      {/* After-round recap: once my group's card is in, for the scorer and everyone in the group (once per phone). */}
+      <RoundRecapFor roundId={myGroup?.submitted ? recapIds.league(league.id) : null} extra={myGroup?.submitted ? { match: leagueMatchRecap(league, meId), games: [leagueGameRecap(league, meId)].filter((g) => g !== null), format: league.scoring === "Net" ? "Net stroke play" : "Stroke play" } : undefined} onlyIfUnseen />
       {isOrganizer && (
         <LeagueSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} league={league} problem={problem} onSettings={settings} act={act}
           onLive={async (next) => {

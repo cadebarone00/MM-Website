@@ -24,7 +24,8 @@ const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : 
  *   - Corrections (slice 4): after submitting I can ask to correct holes; once the organizer approves, only those holes
  *     of my card reopen, my attester enters them again (made for that request) and I resubmit. Locked holes never change.
  */
-export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void }) {
+export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, onSubmitted }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+  /** After-round recap: the card went in (project_specs.md "After-round recap"). */ onSubmitted?: (roundId: string) => void }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   useEffect(() => { onVisibilityChange?.(sheetOpen); return () => onVisibilityChange?.(false); }, [sheetOpen, onVisibilityChange]);
   const [busy, setBusy] = useState(false);
@@ -71,6 +72,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     setSubmitting(false);
     setMessage(result.message);
     if (!result.ok) Alert.alert("Not submitted", result.message);
+    else { setSheetOpen(false); onSubmitted?.(score.scoring.roundId); }
   };
 
   const cardNotice = <View style={styles.notice}>

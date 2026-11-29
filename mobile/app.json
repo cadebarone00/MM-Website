@@ -48,7 +48,8 @@
           "color": "#500001"
         }
       ],
-      "@bacons/apple-targets"
+      "@bacons/apple-targets",
+      "expo-sharing"
     ],
     "scheme": "themaroon",
     "backgroundColor": "#fbf8f1",
