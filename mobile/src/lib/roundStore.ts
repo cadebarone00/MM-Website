@@ -1,12 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
+import { serializedWrites } from "./serializedWrites.ts";
 import { builtParsFor } from "./setupHelpers.ts";
 
 /**
  * What this phone remembers about rounds (website PlayRound's localStorage keys, same names):
  * - the round kept only on this phone (when rounds with friends aren't set up in the database yet), and
  * - scorecards built by hand at a course, so the next round there starts with those pars.
- * Failures are quiet: the worst case is the phone forgets.
+ * Score writes are serialized and failures are surfaced to callers.
  */
 const ROUND_KEY = "maroonPersonalRound";
 const BUILT_KEY = "maroonBuiltCourses";
@@ -23,12 +24,10 @@ export async function readPhoneRound(): Promise<PhoneRound | null> {
   }
 }
 
-export async function savePhoneRound(round: PhoneRound | null): Promise<void> {
-  try {
-    if (round) await AsyncStorage.setItem(ROUND_KEY, JSON.stringify(round));
-    else await AsyncStorage.removeItem(ROUND_KEY);
-  } catch { /* the round just isn't remembered */ }
-}
+export const savePhoneRound = serializedWrites<PhoneRound | null>(async (round) => {
+  if (round) await AsyncStorage.setItem(ROUND_KEY, JSON.stringify(round));
+  else await AsyncStorage.removeItem(ROUND_KEY);
+});
 
 export async function builtPars(ref: string): Promise<number[] | undefined> {
   try { return builtParsFor(await AsyncStorage.getItem(BUILT_KEY), ref); } catch { return undefined; }

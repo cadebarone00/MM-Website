@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+﻿import { useCallback, useState, type ReactNode } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
@@ -6,12 +6,12 @@ import { roundStats } from "@/lib/profile/roundStats";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
 import { readPhoneRound } from "~/lib/roundStore.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, sectionShadow } from "~/lib/theme.ts";
 
 type Active = { id: string; name: string; place: string };
 type Look = { status: "loading" } | { status: "active"; round: Active } | { status: "none" } | { status: "error" };
 
-export function ActiveBoard() {
+export function ActiveBoard({ header }: { header: ReactNode }) {
   const [look, setLook] = useState<Look>({ status: "loading" });
   const [profile, setProfile] = useState<ProfileModel | null>(null);
   const load = useCallback(async (live: () => boolean) => {
@@ -48,34 +48,38 @@ export function ActiveBoard() {
   };
   return (
     <View style={styles.board}>
-      <View style={styles.summary}>
-        {[["Rounds", rounds === null ? "—" : String(rounds.length)], ["AVG Score", average === null ? "—" : average.toFixed(1)], ["Achievements", "—"]].map(([label, value]) => (
+      <View style={styles.snapshot}>{header}<View style={styles.summary}>
+        {[["Rounds", rounds === null ? "â€”" : String(rounds.length)], ["AVG Score", average === null ? "â€”" : average.toFixed(1)], ["Achievements", "â€”"]].map(([label, value]) => (
           <View key={label} style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>
         ))}
-      </View>
+      </View></View>
+      <View style={styles.playCard}><View style={styles.playContent}>
+        <View style={styles.statsRow}><Pressable accessibilityRole="button" accessibilityLabel="View profile stats" onPress={() => router.push({ pathname: "/profile", params: { tab: "stats" } })} style={({ pressed }) => [styles.statsButton, pressed && styles.dim]}><SymbolView name="chart.bar" size={14} tintColor={colors.homeCream} /><Text style={styles.statsButtonText}>Stats</Text></Pressable></View>
       <View style={styles.playRow}>
         <Pressable accessibilityRole="button" accessibilityLabel={look.status === "active" ? `Continue your round at ${look.round.name}` : "Play a round"} accessibilityState={{ disabled }} disabled={disabled} onPress={play} style={({ pressed }) => [styles.circle, (pressed || disabled) && styles.dim]}>
           <View style={styles.innerCircle}>
             <Text style={styles.playLabel}>{look.status === "active" ? "CONTINUE" : "PLAY"}</Text>
-            <Text style={styles.handicap}>{handicap == null ? "—" : handicap.toFixed(1)}</Text>
+            <Text style={styles.handicap}>{handicap == null ? "â€”" : handicap.toFixed(1)}</Text>
             <Text style={styles.handicapLabel}>HANDICAP</Text>
           </View>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="View profile stats" onPress={() => router.push({ pathname: "/profile", params: { tab: "stats" } })} style={({ pressed }) => [styles.statsButton, pressed && styles.dim]}>
-          <SymbolView name="chart.bar" size={22} tintColor={colors.homeCream} />
-          <Text style={styles.statsButtonText}>Stats</Text>
-        </Pressable>
+
       </View>
-      {look.status === "loading" && <View style={styles.messageRow}><ActivityIndicator color={colors.boardGold} /><Text style={styles.message}>Looking for your round…</Text></View>}
-      {look.status === "active" && <Text style={styles.message}>Round in progress · {look.round.name}{look.round.place ? ` · ${look.round.place}` : ""}</Text>}
+      {look.status === "loading" && <View style={styles.messageRow}><ActivityIndicator color={colors.boardGold} /><Text style={styles.message}>Looking for your roundâ€¦</Text></View>}
+      {look.status === "active" && <Text style={styles.message}>Round in progress Â· {look.round.name}{look.round.place ? ` Â· ${look.round.place}` : ""}</Text>}
       {look.status === "error" && <Text style={styles.message}>Couldn&apos;t load your active round. <Text style={styles.link} accessibilityRole="button" onPress={() => { setLook({ status: "loading" }); void load(() => true); }}>Try again</Text></Text>}
+      </View></View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  board: { marginHorizontal: gutter, marginBottom: 18, gap: 18 },
-  summary: { flexDirection: "row", paddingVertical: 12 },
+  board: { marginBottom: 8, gap: 8 },
+  snapshot: { backgroundColor: colors.darkBackground, borderRadius: 8, ...sectionShadow },
+  playCard: { backgroundColor: colors.darkBackground, borderRadius: 8, ...sectionShadow },
+  summary: { flexDirection: "row", paddingVertical: 16 },
+  playContent: { paddingHorizontal: 18, paddingBottom: 20, gap: 14 },
+  statsRow: { alignItems: "flex-end", paddingTop: 10 },
   stat: { flex: 1, alignItems: "center", gap: 4 },
   statValue: { fontFamily: fonts.bold, fontSize: 25, color: colors.cream },
   statLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.boardGold },
@@ -85,10 +89,11 @@ const styles = StyleSheet.create({
   playLabel: { fontFamily: fonts.capsSemibold, fontSize: 13, letterSpacing: 2, color: colors.cream },
   handicap: { fontFamily: fonts.bold, fontSize: 44, color: colors.cream },
   handicapLabel: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.3, color: colors.boardGold },
-  statsButton: { width: 68, height: 68, borderRadius: 34, borderWidth: 1, borderColor: colors.boardGold, alignItems: "center", justifyContent: "center", gap: 5 },
+  statsButton: { flexDirection: "row", borderRadius: 20, borderWidth: 1, borderColor: colors.boardGold, alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 4, marginTop: 4 },
   statsButtonText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.homeCream },
   dim: { opacity: 0.6 },
   messageRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 },
   message: { fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk, textAlign: "center" },
   link: { color: colors.boardLink, textDecorationLine: "underline" },
 });
+

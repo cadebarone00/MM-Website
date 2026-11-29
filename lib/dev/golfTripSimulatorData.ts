@@ -1,15 +1,16 @@
 import { scenarioHoleDetails } from "./scenarioTripStats";
 import { withHoleStandings } from "@/lib/platform/matchCenter";
 import { isTripScenario, normalizeTripScenario, scenarioClock, scenarioDay, SCENARIO_START } from "./tripScenario";
-import type { ComponentProps } from "react";
-import type { GolfTripHome } from "@/components/platform/GolfTripHome";
 import type { GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { GOLF_MATCH_PREVIEW, GOLF_MATCH_PREVIEWS, GOLF_TRIP_MOCK_DRAFT, matchWinPct, normalizeCompetitor, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { getPlayerDisplayName } from "@/lib/data/players";
-import { flightSummary } from "@/lib/platform/golfTripFlights";
+import { flightSummary, type FlightSummary } from "@/lib/platform/golfTripFlights";
+import type { TripTravel } from "@/lib/platform/tripTravel";
 import type { SimulatorConfig } from "./simulator";
 
-export type SimulatorTripData = Pick<ComponentProps<typeof GolfTripHome>, "preview" | "previewMatch" | "flights" | "travel">;
+/** The trip data GolfTripHome takes (same shape as its preview / previewMatch / flights / travel props), spelled out here so
+ *  this file doesn't pull the website page into the Expo app's type check. */
+export type SimulatorTripData = { preview?: GolfTripDraft; previewMatch?: GolfMatchPreview; flights?: { summary: FlightSummary; href: string | null }; travel?: TripTravel };
 
 /** Official trip statistics come only from its own saved cards, never sample history. */
 export function simulatorUsesSampleTripStats(config: SimulatorConfig, hasSavedStats: boolean): boolean {

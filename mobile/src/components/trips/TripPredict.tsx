@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as SecureStore from "expo-secure-store";
+import { SymbolView } from "expo-symbols";
 import { BET_CATEGORIES, betDef, type BetCategory, type Market, type PlayerLine } from "@/lib/platform/predictBets";
 import { buyPrice, parseBook, STARTING_COINS, type Book, type Trade } from "@/lib/platform/predictBook";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
@@ -22,6 +23,9 @@ import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
  * the same coins and picks; before the account table is installed it stays on this phone.
  */
 
+/** Website GolfTripPredict colors: tan accent, green "up" / yes, red "down" / no. */
+const TAN = "#dcc495", UP = "#7fd39a", DOWN = "#ff9a9a";
+const white = (alpha: number) => `rgba(255,255,255,${alpha})`;
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 const coins = (n: number) => Math.round(n).toLocaleString();
 
@@ -66,14 +70,15 @@ function usePredictWallet(tripId: string | null, request: WalletRequest | null, 
   return { ...state, busy, trade };
 }
 
-export function TripPredict({ tripId, match, structure, off }: { tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[] }) {
+export function TripPredict({ tripId, match, structure, off, sample = false }: { tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[]; sample?: boolean }) {
   const ready = useMarkets(match, structure);
   const loading = ready === null;
   const markets = useMemo(() => ready ?? [], [ready]);
   const shown = markets.filter((m) => !off.includes(m.bet));
   const pools = useMemo(() => new Map(markets.flatMap(poolsFor).map((p) => [p.key, p])), [markets]);
   const device = useMemo(() => deviceFor(tripId), [tripId]);
-  const request = useMemo<WalletRequest>(() => (method, body) => apiRaw<unknown>(`/api/golf-trips/${tripId}/predict-book`, { method, body }), [tripId]);
+  // A sample trip (Building blocks) has no server wallet: its coins stay on this phone.
+  const request = useMemo<WalletRequest | null>(() => sample ? null : (method, body) => apiRaw<unknown>(`/api/golf-trips/${tripId}/predict-book`, { method, body }), [tripId, sample]);
   const wallet = usePredictWallet(tripId, request, device);
   const book = wallet.book;
   const [tab, setTab] = useState<BetCategory>("Winners");
@@ -89,22 +94,28 @@ export function TripPredict({ tripId, match, structure, off }: { tripId: string;
 
   return (
     <View style={{ gap: 14 }}>
+      {/* TestFlight look: Wallet straight on the page, coins top right, In play and Profit/Loss on one line under it. */}
       <View style={styles.wallet} accessibilityLabel="Wallet">
         <View style={styles.walletTop}>
           <Text style={styles.walletTitle}>Wallet</Text>
-          <Text style={styles.walletCoins} accessibilityLabel={`${coins(book.balance)} Maroon Coins`}>{wallet.mode === "loading" ? "…" : `${coins(book.balance)} coins`}</Text>
+          <View style={styles.walletCoinsRow} accessibilityLabel={`${coins(book.balance)} Maroon Coins`}>
+            <SymbolView name="c.circle" size={20} tintColor={TAN} />
+            <Text style={styles.walletCoins}>{wallet.mode === "loading" ? "…" : coins(book.balance)}</Text>
+          </View>
         </View>
         <Text style={styles.note}>Maroon Coins · play only, no cash value</Text>
         <View style={styles.walletStats}>
-          <View><Text style={styles.label}>In play</Text><Text style={styles.value}>{loading ? "…" : coins(invested)}</Text></View>
-          <View><Text style={styles.label}>Profit/Loss</Text><Text style={[styles.value, { color: profit >= 0 ? colors.goldBright : colors.errorOnMaroon }]}>{loading ? "…" : `${profit >= 0 ? "+" : ""}${coins(profit)}`}</Text></View>
+          <View style={styles.walletStat}><Text style={styles.label}>In play</Text><Text style={styles.value}>{loading ? "…" : coins(invested)}</Text></View>
+          <View style={styles.walletStat}><Text style={styles.label}>Profit/Loss</Text><Text style={[styles.value, { color: profit >= 0 ? UP : DOWN }]}>{loading ? "…" : `${profit >= 0 ? "+" : ""}${coins(profit)}`}</Text></View>
         </View>
       </View>
       {wallet.error && <Text style={styles.error} accessibilityRole="alert">{wallet.error}</Text>}
 
+      {/* Same underline tabs as the trip page's tabs; the faint line runs edge to edge. */}
       <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Bet categories">
-        {BET_CATEGORIES.map((c) => <Pressable key={c} accessibilityRole="tab" accessibilityState={{ selected: tab === c }} onPress={() => setTab(c)} style={[styles.tab, tab === c && styles.tabOn]}>
+        {BET_CATEGORIES.map((c) => <Pressable key={c} accessibilityRole="tab" accessibilityState={{ selected: tab === c }} onPress={() => setTab(c)} style={styles.tab}>
           <Text style={[styles.tabText, tab === c && styles.tabTextOn]}>{c}</Text>
+          <View style={[styles.tabLine, tab === c && styles.tabLineOn]} />
         </Pressable>)}
       </View>
 
@@ -156,17 +167,19 @@ function MarketCard({ market, spread, pools, onPick }: { market: Market; spread?
       <Text style={styles.price}>{pct(price)}</Text>
     </Pressable>;
   };
+  // Yes (green) / No (red) side by side, label then price (website .pair .yes / .no).
   const pair = (pool: Pool, labels: [string, string]) => <View style={styles.pair}>
-    {[0, 1].map((i) => <Pressable key={i} accessibilityRole="button" onPress={() => onPick(pool, i)} style={[styles.pairButton, i === 1 && styles.pairNo]}>
-      <Text style={styles.pairLabel} numberOfLines={1}>{labels[i]}</Text><Text style={styles.price}>{pool.chances[i] < 0.01 ? "<1%" : pool.chances[i] > 0.99 ? ">99%" : pct(pool.chances[i])}</Text>
+    {[0, 1].map((i) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${labels[i]} ${pct(pool.chances[i])}`} onPress={() => onPick(pool, i)} style={[styles.pairButton, i === 1 ? styles.no : styles.yes]}>
+      <Text style={[styles.pairLabel, { color: i === 1 ? "#ffd0d0" : "#bff0cd" }]} numberOfLines={1}>{labels[i]}</Text>
+      <Text style={[styles.pairPrice, { color: i === 1 ? "#ffd0d0" : "#bff0cd" }]}>{pool.chances[i] < 0.01 ? "<1%" : pool.chances[i] > 0.99 ? ">99%" : pct(pool.chances[i])}</Text>
     </Pressable>)}
   </View>;
   const lineRows = (rows: PlayerLine[], keyOf: (r: PlayerLine) => string) => rows.map((r) => {
     const pool = pools.get(keyOf(r))!;
     return <View key={r.id} style={styles.lineRow}>
       <View style={{ flex: 1 }}><Text style={styles.outcomeName} numberOfLines={1}>{r.name}</Text><Text style={styles.small}>{r.count > 0 ? `${r.count} so far · ` : ""}O/U {r.line}</Text></View>
-      <Pressable accessibilityRole="button" onPress={() => onPick(pool, 0)} style={styles.chip}><Text style={styles.chipText}>Over {pct(pool.chances[0])}</Text></Pressable>
-      <Pressable accessibilityRole="button" onPress={() => onPick(pool, 1)} style={[styles.chip, styles.pairNo]}><Text style={styles.chipText}>Under {pct(pool.chances[1])}</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => onPick(pool, 0)} style={[styles.lineChip, styles.yes]}><Text style={[styles.chipText, { color: "#bff0cd" }]}>Over {pct(pool.chances[0])}</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => onPick(pool, 1)} style={[styles.lineChip, styles.no]}><Text style={[styles.chipText, { color: "#ffd0d0" }]}>Under {pct(pool.chances[1])}</Text></Pressable>
     </View>;
   });
   const switcher = <T extends string>(items: [T, string][], value: T, set: (v: T) => void, label: string) => <View style={styles.switch} accessibilityRole="tablist" accessibilityLabel={label}>
@@ -182,7 +195,8 @@ function MarketCard({ market, spread, pools, onPick }: { market: Market; spread?
     const index = Math.min(spreadIndex, spreadLines.length - 1), line = spreadLines[index];
     const pool = pools.get(`${spreadMarket.bet}:${line.spread}`)!;
     return <>
-      <Stepper label="Spread" value={pool.outcomes[0]} index={index} count={spreadLines.length} onChange={setSpreadIndex} />
+      <View style={styles.spreadHead}><Text style={styles.spreadLabel}>Spread</Text><View style={styles.spreadPill}><Text style={styles.spreadPillText}>{pool.outcomes[0]}</Text></View></View>
+      <Wheel label="Spread" labels={spreadLines.map((l) => l.spread > 0 ? `+${l.spread}` : String(l.spread))} index={index} onChange={setSpreadIndex} />
       {pair(pool, [pool.outcomes[0], pool.outcomes[1]])}
     </>;
   })() : null;
@@ -233,7 +247,24 @@ function MarketCard({ market, spread, pools, onPick }: { market: Market; spread?
   </View>;
 }
 
-/** < value > to step through a ladder's lines or a spread's alternates (the website's wheel). */
+/**
+ * The spread wheel (TestFlight look): a dark strip showing the chosen line boxed in gold in the middle, two lines either
+ * side fading out. Tap a line to pick it.
+ */
+function Wheel({ label, labels, index, onChange }: { label: string; labels: string[]; index: number; onChange: (i: number) => void }) {
+  return <View style={styles.wheel} accessibilityRole="adjustable" accessibilityLabel={`${label} ${labels[index]}`}
+    accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+    onAccessibilityAction={(e) => onChange(Math.max(0, Math.min(labels.length - 1, index + (e.nativeEvent.actionName === "increment" ? 1 : -1))))}>
+    {[-2, -1, 0, 1, 2].map((offset) => {
+      const i = index + offset, text = labels[i];
+      return <Pressable key={offset} disabled={text === undefined || offset === 0} onPress={() => onChange(i)} style={[styles.wheelSlot, offset === 0 && styles.wheelOn]} importantForAccessibility="no">
+        <Text style={[styles.wheelText, { opacity: offset === 0 ? 1 : Math.abs(offset) === 1 ? 0.6 : 0.3 }, offset === 0 && styles.wheelTextOn]}>{text ?? ""}</Text>
+      </Pressable>;
+    })}
+  </View>;
+}
+
+/** < value > to step through a ladder's lines (the website's wheel). */
 function Stepper({ label, value, index, count, onChange }: { label: string; value: string; index: number; count: number; onChange: (i: number) => void }) {
   return <View style={styles.stepper} accessibilityLabel={`${label} ${value}`}>
     <Pressable accessibilityRole="button" accessibilityLabel={`Previous ${label.toLowerCase()}`} disabled={index <= 0} onPress={() => onChange(index - 1)} style={styles.stepButton}><Text style={[styles.stepArrow, index <= 0 && { opacity: 0.3 }]}>‹</Text></Pressable>
@@ -277,34 +308,52 @@ function TradeSheet({ pool, outcome, balance, busy, error, onBuy, onClose }: { p
 }
 
 const styles = StyleSheet.create({
-  wallet: { marginHorizontal: gutter, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: colors.boardTop, gap: 6 },
+  // TestFlight look (website GolfTripPredict.module.css, compact pass): Spectral titles, Barlow for everything else.
+  wallet: { marginHorizontal: gutter, gap: 6 },
   walletTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  walletTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  walletCoins: { fontFamily: fonts.bold, fontSize: 18, color: colors.goldBright },
-  walletStats: { flexDirection: "row", gap: 28, marginTop: 4 },
-  label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
-  value: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
-  note: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
+  walletTitle: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 30, color: colors.cream },
+  walletCoinsRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  walletCoins: { fontFamily: fonts.bold, fontSize: 22, color: TAN, fontVariant: ["tabular-nums"] },
+  walletStats: { flexDirection: "row", gap: 22 },
+  walletStat: { flexDirection: "row", alignItems: "baseline", gap: 7 },
+  label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.9, color: "rgba(220,196,149,0.85)", textTransform: "uppercase" },
+  value: { fontFamily: fonts.capsBold, fontSize: 16, color: colors.white, fontVariant: ["tabular-nums"] },
+  note: { fontFamily: fonts.capsSemibold, fontSize: 12, color: white(0.6) },
   error: { marginHorizontal: gutter, fontFamily: fonts.semibold, fontSize: 13, color: colors.errorOnMaroon },
-  empty: { marginHorizontal: gutter, fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk, textAlign: "center", paddingVertical: 12 },
-  tabs: { flexDirection: "row", marginHorizontal: gutter, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorderSoft, padding: 3 },
-  tab: { flex: 1, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
-  tabOn: { backgroundColor: colors.goldBright },
-  tabText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk },
-  tabTextOn: { color: colors.maroon900 },
-  card: { marginHorizontal: gutter, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom, gap: 4 },
-  cardTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
-  small: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.boardInk },
-  subhead: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase", marginTop: 4 },
-  outcome: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: minTap },
-  outcomeName: { flexShrink: 1, width: 120, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  bar: { flex: 1, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.08)", overflow: "hidden" },
-  barFill: { height: 6, backgroundColor: colors.goldBright },
-  price: { minWidth: 44, textAlign: "right", fontFamily: fonts.bold, fontSize: 15, color: colors.cream, fontVariant: ["tabular-nums"] },
+  empty: { marginHorizontal: gutter, fontFamily: fonts.capsSemibold, fontSize: 14, color: "rgba(220,196,149,0.8)", textAlign: "center", paddingVertical: 12 },
+  tabs: { flexDirection: "row", paddingHorizontal: gutter, borderBottomWidth: 2, borderBottomColor: "rgba(251,248,241,0.18)" },
+  tab: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", marginBottom: -2 },
+  tabOn: { backgroundColor: TAN, borderColor: TAN },
+  tabText: { fontFamily: fonts.capsBold, fontSize: 15, letterSpacing: 0.3, color: "rgba(255,255,255,0.55)" },
+  tabTextOn: { color: colors.cream, textShadowColor: "rgba(251,248,241,0.55)", textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
+  tabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
+  tabLineOn: { backgroundColor: colors.avatarGold },
+  card: { marginHorizontal: gutter, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: white(0.12), backgroundColor: white(0.05), gap: 6 },
+  cardTitle: { fontFamily: fonts.semibold, fontSize: 19, color: colors.cream },
+  small: { fontFamily: fonts.capsSemibold, fontSize: 12, lineHeight: 17, color: white(0.6) },
+  subhead: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.1, color: "rgba(220,196,149,0.85)", textTransform: "uppercase", marginTop: 6 },
+  outcome: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 40, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: white(0.1), backgroundColor: white(0.03) },
+  outcomeName: { flex: 1, fontFamily: fonts.capsBold, fontSize: 13, color: colors.white },
+  bar: { width: "30%", height: 6, borderRadius: 999, backgroundColor: white(0.1), overflow: "hidden" },
+  barFill: { height: 6, borderRadius: 999, backgroundColor: TAN },
+  price: { minWidth: 44, textAlign: "right", fontFamily: fonts.capsBold, fontSize: 15, color: colors.white, fontVariant: ["tabular-nums"] },
   pair: { flexDirection: "row", gap: 8 },
-  pairButton: { flex: 1, minHeight: minTap, padding: 10, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", gap: 2 },
-  pairNo: { borderColor: colors.boardBorderSoft },
-  pairLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk, textAlign: "center" },
+  pairButton: { flex: 1, flexDirection: "row", minHeight: minTap, padding: 5, borderRadius: 10, borderWidth: 1, borderColor: white(0.2), alignItems: "center", justifyContent: "center", gap: 8 },
+  pairNo: { borderColor: white(0.12) },
+  yes: { borderColor: "rgba(127,211,154,0.5)", backgroundColor: "rgba(127,211,154,0.12)" },
+  no: { borderColor: "rgba(255,154,154,0.45)", backgroundColor: "rgba(255,154,154,0.1)" },
+  pairLabel: { flexShrink: 1, fontFamily: fonts.capsBold, fontSize: 12, color: colors.cream, textAlign: "center" },
+  pairPrice: { fontFamily: fonts.capsBold, fontSize: 16, fontVariant: ["tabular-nums"] },
+  lineChip: { minHeight: 36, paddingHorizontal: 9, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  spreadHead: { flexDirection: "row", alignItems: "center", gap: 10 },
+  spreadLabel: { fontFamily: fonts.capsSemibold, fontSize: 14, color: white(0.75) },
+  spreadPill: { paddingVertical: 3, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: "rgba(220,196,149,0.45)", backgroundColor: "rgba(220,196,149,0.18)" },
+  spreadPillText: { fontFamily: fonts.capsBold, fontSize: 14, color: "#f3e3c0" },
+  wheel: { flexDirection: "row", alignItems: "center", padding: 6, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.25)" },
+  wheelSlot: { flex: 1, minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: 10 },
+  wheelOn: { borderWidth: 1.5, borderColor: "rgba(220,196,149,0.7)", backgroundColor: "rgba(220,196,149,0.12)" },
+  wheelText: { fontFamily: fonts.capsBold, fontSize: 15, color: colors.white, fontVariant: ["tabular-nums"] },
+  wheelTextOn: { fontSize: 18 },
   lineRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: minTap },
   chip: { minHeight: 36, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },

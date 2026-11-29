@@ -1,0 +1,18 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { personalCardComplete } from "./personalCardComplete.ts";
+import type { PersonalRoundSetup } from "./personalRound.ts";
+import type { ScoredCard } from "./playerRounds.ts";
+
+const setup = { holes: "18", stats: true, course: { par: Array(18).fill(4) } } as PersonalRoundSetup;
+const card: ScoredCard = { strokes: Array(18).fill(4), putts: Array(18).fill(2), fairways: Array(18).fill("center"), greens: Array(18).fill("center") };
+test("Play submissions require complete played scores and enabled stats", () => {
+  assert.equal(personalCardComplete(setup, card), true);
+  assert.equal(personalCardComplete(setup, { ...card, strokes: card.strokes.slice(0, 17) }), false);
+  assert.equal(personalCardComplete(setup, { ...card, putts: card.putts.slice(0, 17) }), false);
+  assert.equal(personalCardComplete(setup, { ...card, greens: card.greens.map((v, i) => i === 3 ? null : v) }), false);
+  assert.equal(personalCardComplete({ ...setup, holes: "front" }, { ...card, strokes: card.strokes.slice(0, 9), putts: card.putts.slice(0, 9), fairways: card.fairways.slice(0, 9), greens: card.greens.slice(0, 9) }), true);
+  assert.equal(personalCardComplete({ ...setup, stats: false }, { ...card, putts: [], fairways: [], greens: [] }), true);
+  const par3 = { ...setup, course: { ...setup.course, par: setup.course.par.map((v, i) => i === 0 ? 3 : v) } };
+  assert.equal(personalCardComplete(par3, { ...card, fairways: card.fairways.map((v, i) => i === 0 ? null : v) }), true);
+});

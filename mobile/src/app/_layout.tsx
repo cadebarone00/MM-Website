@@ -62,6 +62,8 @@ function Screens() {
           <Stack.Protected guard={__DEV__}>
             <Stack.Screen name="dev/blocks" />
             <Stack.Screen name="dev/sheet" options={sheetOptions} />
+            <Stack.Screen name="dev/golf" />
+            <Stack.Screen name="dev/depth" />
           </Stack.Protected>
         </Stack.Protected>
         {/* Sign up + onboarding (project_specs.md "Expo app Step 4"). */}

@@ -91,6 +91,36 @@ export const colors = {
   sheetBackdrop: "rgba(20,4,6,0.55)",
 } as const;
 
+/** Subtle elevation for the full-width Play and Profile sections. */
+export const sectionShadow = { shadowColor: "#240001", shadowOpacity: 0.18, shadowRadius: 5, shadowOffset: { width: 0, height: 3 }, elevation: 3 } as const;
+
+/**
+ * Lifted box (project_specs.md "Lifted boxes + corner glow"): a lighter maroon box on the deep maroon page.
+ * Shine = lighter top → darker bottom; topLight = the thin lit edge along the top; shadows = tight + wide, plus a faint warm glow.
+ */
+export const lift = {
+  // A little lighter than darkBackground (owner 2026-11-29) so the boxes can sit close to it and still read.
+  page: "#3a0b11",
+  shineTop: "#4a131b",
+  shineBottom: "#3d0d14",
+  innerHighlight: "rgba(255,240,215,0.06)",
+  topHairline: "rgba(255,236,205,0.16)",
+  // Kalshi-thin outlines: gold all the way round on plain boxes; the leader's corner in its team color.
+  goldLine: "rgba(220,196,149,0.7)",
+  goldWidth: 0.75,
+  cornerWidth: 1,
+  // The leader's corner line: three-quarters of the way down the side, and 40% of the way along the top.
+  cornerDown: 0.75,
+  cornerAcross: 0.4,
+  // How far the leader's glow reaches from its top corner (share of the box's width / height).
+  glowAcross: 0.75,
+  glowDown: 1,
+  glowStrong: "d9",
+  glowSoft: "55",
+  wideShadow: { shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
+  tightShadow: { shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 2.5, shadowOffset: { width: 0, height: 2 } },
+} as const;
+
 /** Rounded corners used everywhere. */
 export const radius = { card: 16, control: 12, close: 10, pill: 999 } as const;
 

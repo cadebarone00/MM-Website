@@ -68,12 +68,12 @@ export default function Profile() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.cream },
+  page: { flex: 1, backgroundColor: colors.rangePage },
   top: { backgroundColor: colors.maroon900 },
   back: { width: 44, height: 44, justifyContent: "center" },
   backText: { color: colors.cream, fontSize: 36 },
   plain: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter },
   content: { paddingBottom: 48 },
-  body: { paddingHorizontal: gutter, paddingTop: 16 },
+  body: { paddingTop: 8 },
   dev: { marginTop: 24, textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.maroon700, textDecorationLine: "underline" },
 });

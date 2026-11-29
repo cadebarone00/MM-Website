@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
 import { JOIN_CODE_HINT, shownJoinCode, typedJoinCode } from "~/lib/play.ts";
 import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
@@ -9,7 +9,7 @@ const TITLE = { round: "Join a Round", trip: "Join a Trip", league: "Join a Leag
 const SCREEN = { round: "/rounds/join", trip: "/trips/join", league: "/leagues/join" } as const;
 
 /** The "Join a Round" / "Join a Trip" card (website JoinCodeCard): a 6-character code, any case, dash optional → that kind's Join screen. */
-export function JoinCodeCard({ kind = "round", onJoin }: { kind?: "round" | "trip" | "league"; onJoin?: () => void }) {
+export function JoinCodeCard({ kind = "round", onJoin, style, compact = false }: { kind?: "round" | "trip" | "league"; onJoin?: () => void; style?: StyleProp<ViewStyle>; compact?: boolean }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -21,9 +21,9 @@ export function JoinCodeCard({ kind = "round", onJoin }: { kind?: "round" | "tri
   }
 
   return (
-    <GoldBox style={styles.card}>
+    <GoldBox style={[styles.card, style]}>
       <Text style={styles.title}>{TITLE[kind]}</Text>
-      <Text style={styles.hint}>Enter the code you were sent.</Text>
+      {!compact && <Text style={styles.hint}>Enter the code you were sent.</Text>}
       <View style={styles.row}>
         <TextInput
           value={shownJoinCode(code)}
@@ -44,7 +44,7 @@ export function JoinCodeCard({ kind = "round", onJoin }: { kind?: "round" | "tri
         </Pressable>
       </View>
       {/* Fixed-height line for the error so the card doesn't grow. */}
-      <Text style={styles.error} accessibilityLiveRegion="polite">{error ?? " "}</Text>
+      {(!compact || error) && <Text style={styles.error} accessibilityLiveRegion="polite">{error ?? " "}</Text>}
     </GoldBox>
   );
 }

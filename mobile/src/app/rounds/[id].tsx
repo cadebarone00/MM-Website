@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { holeRange, playOrder, roundStats, type PersonalRoundSetup } from "@/lib/platform/personalRound";
 import type { PlayerRound, ShotResult } from "@/lib/platform/playerRounds";
@@ -131,10 +131,10 @@ function SharedRoundScreen({ id }: { id: string }) {
       {isHost && !ended && !saved && (
         <>
           <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey={state.me} par={view.par} range={range} stats={roundStats(setup)} startHole={setup.startHole}
-            myStats={myStats} onMyStats={changeStats} onStrokes={scoring.setStrokes} onFinish={(hole) => scoring.finishHole(hole, view.par, others)}
+            myStats={myStats} onMyStats={changeStats} onStrokes={scoring.setStrokes} onFinish={() => {}}
             holeAlert={(h) => setup.game?.id === "wolf" && view.gameFits && scoring.inputs[h]?.wolfPartner === undefined && people.every((p) => p.strokes[h] != null)}
             game={setup.game ?? null} gameFits={view.gameFits} sideGames={setup.sideGames} inputs={scoring.inputs} onPick={scoring.setPick}
-            onParChange={changePar} onSubmit={() => void submit()} submitting={submitting} locked={ended} />
+            onParChange={changePar} onSubmit={() => void submit()} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem} cardNotice={scoring.hasPending ? <Text style={styles.note}>Waiting for score changes to be confirmed.</Text> : undefined} />
         </>
       )}
     </>
@@ -144,12 +144,13 @@ function SharedRoundScreen({ id }: { id: string }) {
 /** The round kept only on this phone (rounds with friends not set up in the database): just me, scored on the phone. */
 function PhoneRoundScreen() {
   const [round, setRound] = useState<PhoneRound | null | undefined>(undefined);
+  const roundRef = useRef<PhoneRound | null>(null);
   const [myStats, setMyStats] = useState<MyStats>(emptyStats);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  useEffect(() => { readPhoneRound().then(setRound); readMyStats("phone").then(setMyStats); }, []);
+  useEffect(() => { readPhoneRound().then(value => { roundRef.current = value; setRound(value); }); readMyStats("phone").then(setMyStats); }, []);
   const strokes = useMemo(() => round?.strokes ?? Array.from({ length: 18 }, () => null as number | null), [round]);
   const people = useMemo<BoardPerson[]>(() => round ? [{ key: "me", name: "You", handicap: round.setup.myHandicap ?? null, strokes }] : [], [round, strokes]);
 
@@ -166,8 +167,13 @@ function PhoneRoundScreen() {
   }
   if (!round) return <Shell><ScrollView contentContainerStyle={styles.content}>{saved && <SavedPanel saved={saved} />}</ScrollView></Shell>;
 
-  const update = (next: PhoneRound) => { setRound(next); void savePhoneRound(next); };
-  const setStroke = (_key: string, hole: number, value: number) => update({ ...round, strokes: strokes.map((s, h) => h === hole ? value : s) });
+  const update = (next: PhoneRound) => { roundRef.current = next; setRound(next); void savePhoneRound(next).then(() => setSaveError(null)).catch(() => setSaveError("Could not save the latest score on this device. Check device storage and try again.")); };
+  const setStroke = (_key: string, hole: number, value: number) => {
+    const current = roundRef.current;
+    if (!current) return;
+    const currentStrokes = current.strokes ?? Array.from({ length: 18 }, () => null);
+    update({ ...current, strokes: currentStrokes.map((score, h) => h === hole ? value : score) });
+  };
   async function submit() {
     if (!round) return;
     setSubmitting(true);
@@ -176,9 +182,10 @@ function PhoneRoundScreen() {
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
     void saveMyStats("phone", null);
-    void savePhoneRound(null);
+    void savePhoneRound(null).catch(() => Alert.alert("Round saved", "Your round is saved to your profile, but this device could not clear its local copy."));
     setSheetOpen(false);
     setSaved(result.saved);
+    roundRef.current = null;
     setRound(null);
   }
 
@@ -189,12 +196,12 @@ function PhoneRoundScreen() {
           <>
             {saveError && <Text style={styles.error} accessibilityRole="alert">{saveError}</Text>}
             <Text style={styles.note}>{submitting ? "Saving your round…" : "Pull up Scoring to enter each hole. Submit & Save is on the Card once every hole is in."}</Text>
-            <Button label="Delete this round" variant="secondaryOnDark" style={styles.gap} onPress={() => { void savePhoneRound(null).then(() => router.navigate("/")); }} />
+            <Button label="Delete this round" variant="secondaryOnDark" style={styles.gap} onPress={() => { void savePhoneRound(null).then(() => router.navigate("/")).catch(() => setSaveError("Could not delete the round from this device. Try again.")); }} />
           </>
         )} />
       <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey="me" par={round.setup.course.par} range={holeRange(round.setup.holes)} stats={roundStats(round.setup)} startHole={round.setup.startHole}
         myStats={myStats} onMyStats={(next) => { setMyStats(next); void saveMyStats("phone", next); }} onStrokes={setStroke}
-        onFinish={(hole) => { if (strokes[hole] == null) setStroke("me", hole, round.setup.course.par[hole]); }} holeAlert={() => false}
+        onFinish={() => {}} holeAlert={() => false}
         game={null} gameFits sideGames={undefined} inputs={Array.from({ length: 18 }, () => ({}))} onPick={() => {}}
         onParChange={round.setup.course.custom ? (hole, value) => {
           const next = { ...round, setup: { ...round.setup, course: { ...round.setup.course, par: round.setup.course.par.map((p, h) => h === hole ? value : p) } } };
@@ -234,7 +241,7 @@ function SavedPanel({ saved }: { saved: Saved }) {
       <Text style={styles.savedTotal}>{saved.round.total}</Text>
       <Text style={styles.savedText}>Round saved. {saved.round.countsForHandicap ? "It counts toward your handicap." : `Not counted: ${saved.round.notCountedReason}.`}</Text>
       {yes.length > 0 && <Text style={styles.savedText}>Also saved to {yes.join(", ")}&apos;s {yes.length === 1 ? "profile" : "profiles"}.</Text>}
-      {no.length > 0 && <Text style={styles.error}>Not saved for {no.join(", ")}: not every hole was scored for them.</Text>}
+      {no.length > 0 && <Text style={styles.error}>Not saved for {no.join(", ")}: their card was incomplete or could not be saved.</Text>}
       <Button label="See my rounds" onPress={() => router.navigate("/profile")} style={styles.gap} />
       <Button label="Back to Play" variant="secondaryOnDark" onPress={() => router.navigate("/")} style={styles.smallGap} />
     </Card>

@@ -9,8 +9,8 @@ import { roundStats } from "@/lib/profile/roundStats";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { Compare } from "./Compare.tsx";
 import type { ProfileHistoryRound, ProfileModel, ProfileTrip } from "~/lib/profileTypes.ts";
-import { NAMED_SOURCES, profileDay, ROUND_LETTER, roundsLabel, roundToPar, sheetDifferential, underScore } from "~/lib/profileUi.ts";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { profileDay, ROUND_LETTER, roundsLabel, roundToPar, roundOrigin, sheetDifferential, underScore } from "~/lib/profileUi.ts";
+import { colors, fonts, gutter, radius, sectionShadow } from "~/lib/theme.ts";
 
 /** A trip's link on a profile ("/golf-trips/<id>" or "?id=") → the app's trip screen. */
 function tripIdFrom(href: string): string | null {
@@ -84,7 +84,7 @@ export function RoundsTab({ profile }: { profile: ProfileModel }) {
                 {letter && <View style={styles.letter} accessibilityLabel={`From ${letter.name}`}><Text style={styles.letterText}>{letter.letter}</Text></View>}
                 <Text style={styles.rowTitle} numberOfLines={1}>{round.course.name}</Text>
               </View>
-              <Text style={styles.rowSub}>{profileDay(round.datePlayed)}{NAMED_SOURCES.has(round.source) && round.sourceLabel ? ` · ${round.sourceLabel}` : ""}</Text>
+              <Text style={styles.rowSub}>{[profileDay(round.datePlayed), roundOrigin(round)].filter(Boolean).join(" · ")}</Text>
             </View>
             <View style={styles.score}>
               <Text style={styles.scoreText}>{round.total}</Text>
@@ -106,7 +106,7 @@ function RoundSheet({ round, name, pair, onClose }: { round: ProfileHistoryRound
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.sheet} edges={["bottom"]}>
         <View style={styles.sheetTop}>
-          <View style={styles.flex}><Text style={styles.sheetTitle}>{name}</Text><Text style={styles.rowSub}>{round.course.name} · {profileDay(round.datePlayed)}</Text></View>
+          <View style={styles.flex}><Text style={styles.sheetTitle}>{name}</Text><Text style={styles.rowSub}>{[round.course.name, round.course.place, profileDay(round.datePlayed)].filter(Boolean).join(" · ")}</Text><Text style={styles.rowSub}>{roundOrigin(round)}</Text></View>
           <SheetClose onPress={onClose} />
         </View>
         <ScrollView contentContainerStyle={styles.sheetBody}>
@@ -227,7 +227,7 @@ function Meter({ label, value, note }: { label: string; value: number; note: str
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  darkSection: { backgroundColor: colors.maroon900, borderRadius: radius.card, paddingHorizontal: gutter, paddingVertical: 18 },
+  darkSection: { ...sectionShadow, backgroundColor: colors.maroon900, borderRadius: 8, paddingHorizontal: gutter, paddingVertical: 18 },
   heading: { fontFamily: fonts.capsSemibold, fontSize: 13, letterSpacing: 1, color: colors.avatarGold },
   headingGap: { marginTop: 28 },
   muted: { marginTop: 8, fontFamily: fonts.regular, fontSize: 15, color: "rgba(251,248,241,0.7)" },

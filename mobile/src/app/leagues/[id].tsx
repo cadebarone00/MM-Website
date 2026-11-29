@@ -29,7 +29,7 @@ type Section = "Leaderboard" | "Skins" | "Pairs" | "Group" | "Tee Times";
 export default function LeagueScreen() {
   useLightStatusBar();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { league, meId, problem, setProblem, load, act } = useLeague(id);
+  const { league, meId, problem, setProblem, load, act, scoreBlocked } = useLeague(id);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scoringOpen, setScoringOpen] = useState(false);
@@ -82,7 +82,7 @@ export default function LeagueScreen() {
           <Text style={styles.keeps}>{`${league.players.find((p) => p.profileId === myGroup.scorer)?.name ?? "Your scorer"} keeps your group's card.`}</Text>
         )}
       </ScrollView>
-      {scorer && <GroupScoring onVisibilityChange={setScoringOpen} key={scorer.number} league={league} group={scorer} act={act} />}
+      {scorer && <GroupScoring onVisibilityChange={setScoringOpen} key={scorer.number} league={league} group={scorer} act={act} scoreBlocked={scoreBlocked} scoreProblem={problem} />}
       {isOrganizer && (
         <LeagueSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} league={league} problem={problem} onSettings={settings} act={act}
           onLive={async (next) => {
@@ -129,7 +129,7 @@ function TopBar({ title, onMenu, onSettings }: { title: string; onMenu: () => vo
  * The scorer keeps the whole group's card (website GroupScoring): everyone in the group in the Play scoring sheet, the
  * group game's taps per hole, then Submit on the Card (the group's scores lock).
  */
-function GroupScoring({ league, group, act, onVisibilityChange }: { league: League; group: LeagueGroup; act: Act; onVisibilityChange: (open: boolean) => void }) {
+function GroupScoring({ league, group, act, scoreBlocked, scoreProblem, onVisibilityChange }: { league: League; group: LeagueGroup; act: Act; scoreBlocked: boolean; scoreProblem: string | null; onVisibilityChange: (open: boolean) => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { onVisibilityChange(open); return () => onVisibilityChange(false); }, [open, onVisibilityChange]);
   const [submitting, setSubmitting] = useState(false);
@@ -156,8 +156,8 @@ function GroupScoring({ league, group, act, onVisibilityChange }: { league: Leag
     <ScoringSheet open={open} onOpenChange={setOpen} people={people} meKey={group.scorer} par={league.course.par} range={[0, 18]} stats={false}
       myStats={stats} onMyStats={setStats} onStrokes={(key, hole, strokes) => void act({ action: "strokes", player: key, hole: hole + 1, strokes })}
       onFinish={() => {}} holeAlert={() => false} game={game?.config ?? null} gameFits={!!game} sideGames={undefined} inputs={inputs} onPick={setPick}
-      onSubmit={() => void submit()} submitting={submitting} locked={Boolean(group.submitted)} referencePar
-      cardNotice={problem ? <Text style={styles.sheetProblem}>{problem}</Text> : group.submitted ? <Text style={styles.sheetNote}>Card in. The group&apos;s scores are locked.</Text> : undefined} />
+      onSubmit={() => void submit()} submitting={submitting} locked={Boolean(group.submitted)} canSubmit={!scoreBlocked} referencePar
+      cardNotice={problem || (scoreBlocked && scoreProblem) ? <Text style={styles.sheetProblem}>{problem ?? scoreProblem}</Text> : group.submitted ? <Text style={styles.sheetNote}>Card in. The group&apos;s scores are locked.</Text> : undefined} />
   );
 }
 

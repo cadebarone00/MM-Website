@@ -1,3 +1,33 @@
+## Lifted boxes + corner glow (Kalshi-style depth) — 2026-11-29
+
+**Side:** App
+
+**What and who:** Make the app's flat boxes look slightly lifted, like Kalshi's cards, for every player. On Golf, the leading side's box gets a glow coming from its top corner, with the top edge lit in the leader's color. Visual only: no data, server or database changes.
+
+**Colors (owner, 2026-11-29):** no white backgrounds. The page is our deep maroon (`maroon-900` family). The boxes ("middle areas") are a **lighter maroon** that sits on top of it, so the depth comes from light vs dark, not white vs grey.
+
+**The look (5 layers, taken from the Kalshi screenshot, adapted for dark maroon):**
+1. **Lift (shadow):** shadows still work on a dark page as long as they're darker than the page. Two stacked near-black shadows: one tight under the box (about 2px down, small blur) and one wide and soft (about 10px down, big blur, low opacity). This replaces the single flat `sectionShadow`.
+2. **Top light:** a thin warm gold-white line along the top edge of each box, fading down the sides, so it looks lit from above. On dark boxes this is the biggest "3D" cue.
+3. **Surface shine:** each box goes lighter maroon at the top and darker maroon at the bottom (gradient), so it looks rounded instead of flat.
+4. **Soft outer glow:** a very faint warm glow around the box's top half, which separates it from the dark page.
+5. **Lead corner glow (leader only):** a 1.5px edge in the leader's team color, strongest at the top corner and fading to nothing along the top and down the side, plus the existing soft color wash (`glowOf`) inside that corner. Bottom and far edges get no colored line. No leader yet (before tee-off, or tied) = no glow.
+
+**Decisions (defaults the owner can change):** the lead glow uses the team's color from `teamPaint.ts` (fallback gold / rose, same as today); boxes that aren't leading get layers 1–4 only, with no colored edge; start with the Golf tab only.
+
+**Owner revision (2026-11-29, after first phone look):** page maroon a little lighter (`lift.page` #3a0b11, sample only until Step 2/3) and boxes kept close to it. All outlines Kalshi-thin. Plain boxes = thin gold outline all the way round. Leading match box = no gold line; team-color outline on the leader's corner only (three-quarters down the side and 40% along the top, fading out; revised same day), with a stronger glow coming out of that top corner (not down the side). No leader = no outline at all, depth from shadow + shine + a faint top hairline.
+
+**How:** One shared box in `mobile/src/components/` (e.g. `LiftedBox`) that takes an optional `glow` (color + which corner: left/right). Built with `expo-linear-gradient` (already installed). Tokens (shadow layers, top-light colors) go in `mobile/src/lib/theme.ts`. Box sizes don't change (fixed-layout rule).
+
+**Steps (one at a time, owner checks each on the phone):**
+1. Build `LiftedBox` plus a sample screen in the app `/dev` area showing: plain box, a box with a tall list inside, left-leading match card, right-leading match card, no-leader match card.
+2. After owner OK: use it on the Golf tab's match cards (`TripGolf.tsx` MatchCard) and the Golf boards.
+3. Later, owner decides: roll out to Play, Profile and the other boxes.
+
+**Done looks like (Step 1):** the `/dev` sample shows all 5 boxes on a deep maroon page; the lighter maroon boxes clearly look lifted (shadow + top light + shine); the leading corner's edge glows in the team color and fades along the top and side; mobile type check and tests pass; the app runs on the phone/simulator with no errors.
+
+**Not included:** the website, Android-specific shadow tuning beyond `elevation`, animated glows.
+
 ## Profile getting-started checklist — 2026-11-28
 
 **Side:** App
@@ -7900,3 +7930,59 @@ Show saved rounds, 18-hole average and the available handicap on Play, with a ci
 
 On iOS, a rightward swipe returns from ordinary stack pages. The four main tab roots and trip, league and member tournament pages use a left-edge swipe to open the menu. Exit Trip, Exit League and Exit Tournament leave those events. Event overlays retain their own close behavior.
 
+
+### Scoring reliability and player attestation — 2026-11-29
+
+**Side:** App + Server
+
+Owner direction: Play participants score their own cards; invitations group players without granting one host control over everyone. Attestation can be enabled before play, with automatic assignments and organizer adjustments before play. Incomplete or mismatched cards cannot submit; pending, matched and mismatched states must be truthful. Score changes survive disconnects and restart, and official Trip, League and Tourney cards must save to each player's Profile with event, type, format and available detailed stats. Trip, League and Tourney collection of putting, fairway and green data should follow Trip scoring. Verified submission and profile publication must succeed together. Existing historical rounds and scoring must be preserved.
+
+Implementation status: the local `scoring_profile_atomic.sql` migration makes existing League and Tourney profile publication failures roll back their submission, after its prerequisite migrations are installed. It is not deployed. Play and League scoring sheets require entered scores for all displayed players; Next hole no longer fills untouched Play scores with par, and tapping a score explicitly records par. Shared Play blocks submission while score changes are in flight or awaiting refresh confirmation. The Play server also rejects missing scores and enabled required stats; this is an interim safeguard, not a durable queue or server-authoritative shared-round verification. Device-only Play round writes are serialized and storage errors are reported, but local stats storage and shared offline queues remain unfinished. Profile rounds now display their stored type, event name and format, plus course location in the scorecard header; fixing missing or inaccurate stored metadata remains outstanding. Shared assignment functions now validate automatic and manual one-to-one pairings, but are not yet connected to round setup or persistence. Independent Play scoring, optional pre-round attestation and assignments across modes, durable queues beyond Trips, detailed League/Tourney stats, correct format metadata, reconciliation of already submitted rounds, end-to-end tests and device/deployment verification remain outstanding. Do not treat this checklist as complete.
+
+## Feature: Simulators tab + Live Activity in the Golf tab simulator, and the plan for the real one in Swift (owner request 2026-11-29)
+
+**Side:** App (drawing now) · App + Server (the real Swift Live Activity, later)
+
+### Part 1 — Simulators tab + drawn Live Activity — BUILT 2026-11-29, uncommitted, not phone-checked
+- [ ] Building blocks has a **Simulators** tab. The Golf tab simulator moved there from Screens.
+- [ ] Every simulator uses one frame, `mobile/src/components/dev/SimulatorShell.tsx`. The screen fills the phone and looks like the real one. A small **SIM** pill top right drops the controls down (tap ✕ or outside to tuck them away), and **Exit simulator** is in the controls. New simulators: a /dev screen wrapped in `SimulatorShell` + a Section listed in `simulatorSections` in `blocks.tsx`.
+- [ ] Golf tab simulator → controls → **Live Activity**: Island · Expanded · Tiny circle · Lock screen · Off. It's a **drawing** in React Native (`mobile/src/components/dev/LiveActivityPreview.tsx`), placed over the phone's real camera cutout. Tap the island to open or close the expanded view; tap the lock screen to close it.
+- [ ] It follows the simulator's picks. Competition Team / Indi / Both / None sets the sections. Trip state sets the step: Pre-trip and Between rounds → popped up (13 min to tee), Live round → live, Round over → over (next tee) or final on the last round, Trip over → final. Team colors and the random trip carry through. The viewer is the sample's first golfer.
+- Data: `mobile/src/lib/golfTabLiveActivity.ts` (tested) turns the sample trip into the existing `LiveRoundActivity`. The look rules are the website's tested ones (`lib/notifications/format.ts`: `pillStatus`, `liveLeaderboard`, `liveTeamText` …), so the drawing matches `/dev` → Notifications → Live Activity.
+- Not real: no Apple Live Activity starts, and nothing shows on the actual lock screen. That's Part 2.
+
+### Part 2 — the real Live Activity in Swift — APPROVED 2026-11-29, WAITING FOR THE MAC (nothing built)
+
+**What it is:** Apple's real Live Activity for a trip round: the lock screen card + Dynamic Island, same look and rules as the drawing ("Live Activity — rules and the Both competition type", 2026-10-17). One per round. It pops up 60 min before tee, goes live when the organizer starts the round, is over when the group has all submitted, and goes away 60 min later or when the next round's pops up. iPhone only. Android Live Updates is a separate later step.
+
+**How (tech):**
+1. **Widget extension inside the Expo app.** Add the `@bacons/apple-targets` config plugin. The Swift lives in the repo at `mobile/targets/widgets/` (SwiftUI). EAS builds it in the cloud on Apple's tools, so **no Mac is needed to build**. A Mac only makes it faster to see changes (Xcode previews). `app.json` gets `NSSupportsLiveActivities = true`. The home screen widget (already spec'd, handoff pack in `docs/native/widget-handoff/`) goes in the same extension later.
+2. **One shared Swift data shape** (`ActivityAttributes`), in a shared folder compiled into both the app and the widget. The fixed part never changes during the round: trip id/name, round, holes. The changing part (`ContentState`) holds teams + points + colors, the 3 leaderboard rows, my score / thru / match / opponent, state (pre/live/over/final), tee time, result, next course. The TypeScript side is `liveActivityContent()` in `lib/notifications/format.ts`. It grows to this full shape, stays the one source, and a test checks the Swift file's field list matches it (like the widget handoff drift test).
+3. **SwiftUI views** copy the drawing: lock screen card, compact island (left: team points / my spot / logo; right: status), expanded island, tiny circle. Colors and sizes come from one design file (`lib/notifications/widgetDesign.ts` → handoff JSON). Spectral + Barlow are bundled into the extension. Course names shrink to 85% then "…" (`minimumScaleFactor(0.85)`).
+4. **A small native bridge** (Expo Modules API, local module `mobile/modules/live-activity/`). It gives the app `start`, `update`, `end`, `isEnabled`, and the push tokens Apple hands out.
+5. **Server updates through Apple's push (APNs) directly.** Expo's push service doesn't send Live Activity updates, so our server talks to Apple with an APNs key (`.p8`), push type `liveactivity`, topic `site.themaroon.app.push-type.liveactivity`. New table `live_activity_tokens` (who, phone, the "start" token, each running activity's update token, the round), with new SQL to run.
+6. **When it moves:**
+   - **Pops up:** the existing 5-minute reminder timer (`/api/internal/push-reminders`) sends a "push-to-start" 60 min before tee (iPhone iOS 17.2+). If the app is open, it starts it itself.
+   - **Live:** the organizer starts the round.
+   - **Updates:** each trip score save sends an update to the group's phones. Big moments go at high priority, the rest at normal priority to stay inside Apple's limit.
+   - **Over:** when the group all submits.
+   - **Gone:** an end date 60 min later, or when the next round's pops up.
+
+**Steps (one at a time, phone check after each, TestFlight builds batched):**
+- **S1:** extension + a still card (sample data) started by a button in Building blocks → Notifications. Proves the build works.
+- **S2:** the bridge. The Golf tab simulator's **Live Activity** control gets "Start on my phone", so the real island shows the simulator's picks and updates when they change.
+- **S3:** real trip rounds start it from the app (open app, round about to start or live) and update it while the app is open.
+- **S4:** server push (tokens table + APNs), so it updates with the app closed, plus push-to-start at 60 min.
+- **S5:** the home screen widget in the same extension (from the handoff pack).
+
+**Cade's steps (no code):**
+- Apple Developer → Keys → make an APNs key, download the `.p8`, and put its Key ID, Team ID and the key into Vercel env vars.
+- Run the S4 SQL.
+- Install new TestFlight builds. A Live Activity can't run in Expo Go, so every native step needs a new build.
+
+**Cade's answers (2026-11-29):**
+- A. **Wait for the Mac.** Start S1 when Cade says the Mac is here (same as the Swift widget).
+- B. **Only newer iPhones: iOS 17.2+.** Push-to-start is always available; no "open the app first" fallback is needed. Older iPhones just don't get it.
+- C. **Every player, driven by their own golf.** The Live Activity belongs to the player's golf: their round, their tee time, their group / match. It pops up 60 min before *their* tee time and follows *their* round. A player with no round that day gets nothing that day, because there's no golf to show.
+
+**Done =** on a TestFlight build, a real trip round shows the Live Activity on the lock screen and island. It pops up, goes live, updates with the app closed, and ends on the rules above, looking like the simulator drawing.

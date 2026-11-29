@@ -1,0 +1,228 @@
+import { useEffect, useMemo, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { parLabel } from "@/lib/platform/golfTab";
+import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
+import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
+import { nonIndividualRound } from "@/lib/platform/nonIndividualRound";
+import { PLAYER_STAT_DEFS, playerStats } from "@/lib/platform/tripInsights";
+import { roundStats } from "@/lib/profile/roundStats";
+import { Avatar } from "~/components/Avatar.tsx";
+import { SheetClose } from "~/components/SheetClose.tsx";
+import { SlideUp } from "~/components/SlideUp.tsx";
+import { apiGet } from "~/lib/api.ts";
+import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
+import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { value as statValue, type TripStatsView } from "./TripStats.tsx";
+
+/**
+ * A player's public trip profile, opened from a name on the Golf tab's leaderboard (website PlayerPublicTripProfile,
+ * TestFlight look): photo + name with Handicap · Sc. Avg. · Career Low from their profile rounds; a pill per round with
+ * that round's front / back scorecard (or, for a team-ball round, who they played with and against); the round and
+ * overall snapshot; and, with Player Stats on, this trip's numbers with where they rank and their own game numbers.
+ */
+type Numbers = ReturnType<typeof roundStats>;
+type Snapshot = { position: string; total: string; roundScore: string; thru: string };
+const cream = (alpha: number) => `rgba(251,248,241,${alpha})`;
+const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
+
+/** Their profile numbers from the server (someone else's public profile, or mine). Nothing on sample trips (no username). */
+function useProfileNumbers(username: string | null | undefined, sample: boolean) {
+  const [numbers, setNumbers] = useState<{ handicap: number | null; stats: Numbers } | null>(null);
+  useEffect(() => {
+    if (!username || sample) return;
+    let live = true;
+    const fromProfile = (profile: ProfileModel) => {
+      const rounds = profile.rounds.status === "ok" ? profile.rounds.value : [];
+      const stats = rounds.length ? roundStats(rounds) : null;
+      if (live) setNumbers({ handicap: profile.modernStats?.handicapIndex ?? stats?.handicapIndex ?? null, stats });
+    };
+    void apiGet<{ status: string; profile?: ProfileModel }>(`/api/app/profile?view=user&username=${encodeURIComponent(username)}`).then(async (reply) => {
+      if (!reply.ok) return;
+      if (reply.data.status === "ok" && reply.data.profile) fromProfile(reply.data.profile);
+      else if (reply.data.status === "self") {
+        const mine = await apiGet<MyProfileReply>("/api/app/profile");
+        if (mine.ok && mine.data.page?.status === "ok") fromProfile(mine.data.page.profile);
+      }
+    });
+    return () => { live = false; };
+  }, [username, sample]);
+  return numbers;
+}
+
+export function TripPlayerCard({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, onClose }: {
+  match: GolfMatchPreview; name: string; avatarUrl?: string | null; username?: string | null; net: boolean; stableford: boolean;
+  holes: (number | null)[]; snapshot: Snapshot; tripStats?: TripStatsView; showStats: boolean; sample: boolean; onClose: () => void;
+}) {
+  const round = match.round;
+  const [selected, setSelected] = useState(round);
+  const numbers = useProfileNumbers(username, sample);
+  const teamRound = nonIndividualRound(match, selected, name);
+  const past = match.roundStandings?.find((item) => item.round === selected && (item.standingsRound ?? item.round) === selected);
+  const pastRow = past ? rankLeaderboard(past.leaderboard, { net, stableford }).find((row) => row.golfer.name === name) : undefined;
+  const available = selected === round || !!pastRow;
+  const shown: Snapshot = selected !== round && pastRow
+    ? { position: pastRow.position, total: parLabel(net ? pastRow.netTotal : pastRow.total), roundScore: parLabel(net ? pastRow.netToday : pastRow.today), thru: pastRow.thru } : snapshot;
+  const top: [string, string][] = [["Handicap", numbers?.handicap == null ? "—" : String(numbers.handicap)],
+    ["Sc. Avg.", numbers?.stats?.average18 == null ? "—" : String(numbers.stats.average18)], ["Career Low", numbers?.stats?.best18 ? String(numbers.stats.best18.total) : "—"]];
+  const roundCount = Math.max(match.roundCount, round);
+
+  return (
+    <SlideUp onClose={onClose}>
+      <SafeAreaView style={styles.page} edges={["bottom"]}>
+        <View style={styles.header}>
+          <Avatar name={name} photoUrl={avatarUrl} size={88} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.name} numberOfLines={1}>{name}</Text>
+            <View style={styles.topStats} accessibilityLabel="Player numbers">
+              {top.map(([label, value]) => <View key={label} style={{ alignItems: "center", gap: 3 }}><Text style={styles.topValue}>{value}</Text><Text style={styles.topLabel}>{label}</Text></View>)}
+            </View>
+          </View>
+          <View style={styles.close}><SheetClose onPress={onClose} /></View>
+        </View>
+        <ScrollView contentContainerStyle={{ paddingBottom: 28 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roundTabs} accessibilityRole="tablist" accessibilityLabel="Player rounds">
+            {Array.from({ length: roundCount }, (_, i) => i + 1).map((n) => <Pressable key={n} accessibilityRole="tab" accessibilityState={{ selected: selected === n }} onPress={() => setSelected(n)}
+              style={[styles.roundTab, selected === n && styles.roundTabOn]}><Text style={[styles.roundTabText, selected === n && styles.roundTabTextOn]}>Round {n}</Text></Pressable>)}
+          </ScrollView>
+          <View style={styles.scorecardBox}>
+            {teamRound ? <View accessibilityLabel="Team round summary" style={{ gap: 8 }}>
+              <Text style={styles.empty}>No Individual data due to {teamRound.format}</Text>
+              <View style={styles.teamRow}><Text style={styles.snapLabel}>Partner</Text><Text style={styles.teamValue}>{teamRound.partners.join(" & ") || "Not assigned"}</Text></View>
+              <View style={styles.teamRow}><Text style={styles.snapLabel}>Competitors</Text><Text style={styles.teamValue}>{teamRound.competitors.join(" & ") || "Not assigned"}</Text></View>
+              <Text style={styles.teamResult}>{teamRound.result}</Text>
+            </View> : <>
+              <Scorecard par={selected === round ? match.par : past?.par ?? match.par} holes={selected === round ? holes : pastRow?.holes ?? Array<null>(18).fill(null)} />
+              {!available && <Text style={styles.empty}>Scores for this round are not available.</Text>}
+            </>}
+          </View>
+          <View style={styles.snapshot} accessibilityLabel="Round snapshot">
+            <SnapshotColumn title={`Round ${selected}`} cells={[["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru || "—" : "—"]]} />
+            <View style={styles.snapDivider} />
+            <SnapshotColumn title="Overall" cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />
+          </View>
+          {showStats && <TripNumbers name={name} stats={tripStats} />}
+          {showStats && <View style={styles.section} accessibilityLabel="Fairways, greens and putts">
+            <Text style={styles.sectionTitle}>Their game</Text>
+            <View style={styles.gameGrid}>
+              {([["Fairways", numbers?.stats?.driving ? `${numbers.stats.driving.fairwayPct}%` : null], ["Greens", numbers?.stats?.approach ? `${numbers.stats.approach.girPct}%` : null],
+                ["Putts / round", numbers?.stats?.putting ? numbers.stats.putting.perRound.toFixed(1) : null], ["3-putts", numbers?.stats?.putting ? `${numbers.stats.putting.threePuttPct}%` : null]] as const)
+                .map(([label, value]) => <View key={label} style={styles.gameCell}><Text style={styles.cellLabel}>{label}</Text><Text style={styles.cellValue}>{value ?? "—"}</Text></View>)}
+            </View>
+            <Text style={styles.note}>From their rounds on Balata.</Text>
+          </View>}
+        </ScrollView>
+      </SafeAreaView>
+    </SlideUp>
+  );
+}
+
+/** Front nine over back nine, 11 columns each so they line up (OUT, then IN + TOT); birdies circled, bogeys boxed. */
+function Scorecard({ par, holes }: { par: number[]; holes: (number | null)[] }) {
+  const sum = (values: (number | null | undefined)[]) => { const played = values.filter((v): v is number => typeof v === "number"); return played.length ? played.reduce((a, b) => a + b, 0) : null; };
+  type Column = { label: string; par: number | null; score: number | null; total?: boolean };
+  const nine = (start: number): Column[] => Array.from({ length: 9 }, (_, i) => ({ label: String(start + i + 1), par: par[start + i] ?? null, score: holes[start + i] ?? null }));
+  const rows: Column[][] = [
+    [...nine(0), { label: "OUT", par: sum(par.slice(0, 9)), score: sum(holes.slice(0, 9)), total: true }, { label: "", par: null, score: null, total: true }],
+    [...nine(9), { label: "IN", par: sum(par.slice(9, 18)), score: sum(holes.slice(9, 18)), total: true }, { label: "TOT", par: sum(par), score: sum(holes), total: true }],
+  ];
+  return <View style={{ gap: 12 }} accessibilityLabel="Scorecard">
+    {rows.map((columns, n) => <View key={n} accessibilityLabel={n ? "Back nine" : "Front nine"}>
+      {(["label", "par", "score"] as const).map((key) => <View key={key} style={styles.scRow}>
+        <Text style={styles.scHead}>{key === "label" ? "Hole" : key === "par" ? "Par" : "Score"}</Text>
+        {columns.map((c, i) => {
+          const value = c[key];
+          const text = value === null || value === "" ? "" : String(value);
+          const mark = key === "score" && !c.total && c.score !== null && c.par !== null ? c.score - c.par : 0;
+          return <View key={i} style={[styles.scCell, c.total && styles.scTotal]}>
+            {mark ? <View style={[styles.mark, { borderRadius: mark < 0 ? 999 : 3 }, Math.abs(mark) >= 2 && styles.markDouble]}><Text style={styles.scText}>{text}</Text></View>
+              : <Text style={[styles.scText, key === "label" && { color: colors.avatarGold, fontSize: 11 }, key === "par" && { color: cream(0.6) }, c.total && { fontFamily: fonts.bold }]}>{text}</Text>}
+          </View>;
+        })}
+      </View>)}
+    </View>)}
+  </View>;
+}
+
+function SnapshotColumn({ title, cells }: { title: string; cells: [string, string][] }) {
+  return <View style={{ flex: 1, minWidth: 0 }} accessibilityLabel={`${title} snapshot`}>
+    <Text style={styles.snapTitle}>{title}</Text>
+    <View style={styles.snapPill}>{cells.map(([label, value]) => <View key={label} style={{ flex: 1, alignItems: "center" }}><Text style={styles.snapLabel}>{label}</Text><Text style={styles.snapValue}>{value}</Text></View>)}</View>
+  </View>;
+}
+
+/** "This trip": their row of the Stats tab, then every Individual stat with their place on the trip (ties share a place). */
+function TripNumbers({ name, stats }: { name: string; stats?: TripStatsView }) {
+  const leaders = useMemo(() => {
+    if (!stats?.rounds?.length) return [];
+    const names = new Map(stats.players.map((p) => [p.profileId, p.name]));
+    return playerStats(stats.rounds, (id) => names.get(id) ?? id);
+  }, [stats]);
+  const me = stats?.players.find((p) => p.name === name);
+  const one = (n: number | null | undefined) => n == null ? null : n.toFixed(1);
+  const pct = (n: number | null | undefined) => n == null ? null : `${n}%`;
+  return <View style={styles.section} accessibilityLabel="This trip's stats">
+    <Text style={styles.sectionTitle}>This trip</Text>
+    <View style={styles.tripTop}>
+      {([["Rounds", me ? String(me.rounds) : null], ["Avg", one(me?.scoringAvg)], ["Putts", one(me?.puttsAvg)], ["FWY", pct(me?.fairwayPct)], ["GIR", pct(me?.greenPct)]] as const)
+        .map(([label, shown]) => <View key={label} style={styles.tripTopCell}><Text style={styles.cellLabel}>{label}</Text><Text style={styles.cellValue}>{shown ?? "—"}</Text></View>)}
+    </View>
+    {PLAYER_STAT_DEFS.map((def) => {
+      const ranking = leaders.find((s) => s.id === def.id)?.ranking ?? [];
+      const mine = ranking.find((r) => r.name === name);
+      const place = mine ? 1 + ranking.filter((r) => def.higher ? r.value > mine.value : r.value < mine.value).length : null;
+      return <View key={def.id} style={styles.statRow}>
+        <Text style={styles.statName} numberOfLines={1}>{def.label}</Text>
+        <Text style={styles.statMine}>{mine ? statValue(def.unit, mine.value) : "—"}</Text>
+        <Text style={styles.statPlace}>{place ? `${ordinal(place)} of ${ranking.length}` : ""}</Text>
+      </View>;
+    })}
+    <Text style={styles.note}>{stats?.trip ? "From this trip's submitted rounds." : "Shows once rounds are submitted."}</Text>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.maroon900 },
+  header: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 16, borderBottomWidth: 2, borderBottomColor: cream(0.18) },
+  name: { paddingRight: 36, fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
+  topStats: { flexDirection: "row", gap: 22, marginTop: 8 },
+  topValue: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 22, color: colors.cream },
+  topLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.avatarGold },
+  close: { position: "absolute", top: 10, right: 10 },
+  roundTabs: { gap: 10, paddingHorizontal: gutter, paddingVertical: 12 },
+  roundTab: { minHeight: 32, paddingHorizontal: 15, borderRadius: 999, borderWidth: 1, borderColor: "rgba(220,196,149,0.55)", justifyContent: "center" },
+  roundTabOn: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
+  roundTabText: { fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
+  roundTabTextOn: { color: colors.maroon900 },
+  scorecardBox: { marginHorizontal: gutter, marginBottom: 6, paddingVertical: 16, borderTopWidth: 2, borderBottomWidth: 2, borderColor: cream(0.18) },
+  scRow: { flexDirection: "row", alignItems: "center", minHeight: 26 },
+  scHead: { width: 44, fontFamily: fonts.semibold, fontSize: 12, color: colors.white },
+  scCell: { flex: 1, alignItems: "center", justifyContent: "center", minWidth: 0 },
+  scTotal: { flex: 1.3 },
+  scText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.white, fontVariant: ["tabular-nums"] },
+  mark: { minWidth: 20, height: 20, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: cream(0.75) },
+  markDouble: { borderWidth: 2.5 },
+  empty: { marginTop: 4, fontFamily: fonts.capsSemibold, fontSize: 13, color: cream(0.65) },
+  teamRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
+  teamValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  teamResult: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
+  snapshot: { flexDirection: "row", gap: 10, marginHorizontal: gutter, marginTop: 12, marginBottom: 24 },
+  snapDivider: { width: 1, marginTop: 28, marginBottom: 8, backgroundColor: cream(0.18) },
+  snapTitle: { marginBottom: 6, fontFamily: fonts.capsBold, fontSize: 12, color: colors.avatarGold },
+  snapPill: { flexDirection: "row", gap: 8, paddingVertical: 12, paddingHorizontal: 8, borderRadius: 24, borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
+  snapLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.avatarGold },
+  snapValue: { marginTop: 6, fontFamily: fonts.bold, fontSize: 22, lineHeight: 26, color: colors.cream },
+  section: { marginHorizontal: gutter, marginBottom: 24 },
+  sectionTitle: { marginBottom: 8, fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
+  tripTop: { flexDirection: "row", gap: 6 },
+  tripTopCell: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 10, paddingHorizontal: 2, borderRadius: 14, borderWidth: 1, borderColor: cream(0.18) },
+  cellLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: cream(0.65) },
+  cellValue: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 20, color: colors.cream },
+  statRow: { flexDirection: "row", alignItems: "baseline", gap: 8, paddingVertical: 9, paddingHorizontal: 2, borderBottomWidth: 1, borderBottomColor: cream(0.12) },
+  statName: { flex: 1, fontFamily: fonts.capsSemibold, fontSize: 13, color: colors.cream },
+  statMine: { width: 64, textAlign: "right", fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
+  statPlace: { width: 64, textAlign: "right", fontFamily: fonts.capsSemibold, fontSize: 11, color: cream(0.6) },
+  gameGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  gameCell: { width: "48%", flexGrow: 1, alignItems: "center", gap: 4, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: cream(0.18) },
+  note: { marginTop: 8, fontFamily: fonts.capsSemibold, fontSize: 12, color: cream(0.55) },
+});

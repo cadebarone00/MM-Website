@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { personalRound, type PersonalRoundSetup } from "@/lib/platform/personalRound";
+import { PlayerRoundSaveError, playerRoundSaveCode } from "@/lib/platform/playerRoundSaveError";
+import { personalCardComplete } from "@/lib/platform/personalCardComplete";
 import { saveMyPlayerRound } from "@/lib/platform/playerRoundsServer";
 import type { PlayerRound, ScoredCard } from "@/lib/platform/playerRounds";
 import { getSharedRound, updateSharedRound } from "@/lib/platform/sharedRoundsServer";
@@ -20,6 +22,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json() as { setup: PersonalRoundSetup; card: ScoredCard; startedAt: string };
     if (typeof body?.startedAt !== "string" || !body.setup?.course?.par || !Array.isArray(body.card?.strokes)) throw new Error("Missing round data.");
+    if (!personalCardComplete(body.setup, body.card)) throw new Error("Enter every score and required stat before submitting.");
     round = personalRound(user.id, body.setup, body.card, body.startedAt);
     startedAt = body.startedAt;
   } catch (error) {
@@ -33,7 +36,7 @@ export async function POST(request: Request) {
     const message = error instanceof Error ? error.message : String(error);
     console.error("Personal round save failed:", message);
     // Until supabase/player_rounds.sql is run, the save function doesn't exist yet.
-    const notInstalled = /save_player_round|function|does not exist|schema cache/i.test(message);
+    const notInstalled = error instanceof PlayerRoundSaveError && playerRoundSaveCode(error.databaseCode) === "not_installed";
     return NextResponse.json({ ok: false, code: notInstalled ? "not_installed" : "failed" }, { status: notInstalled ? 503 : 500 });
   }
 }

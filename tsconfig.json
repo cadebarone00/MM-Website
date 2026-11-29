@@ -47,7 +47,11 @@
     ".next-domaincheck/types/**/*.ts",
     ".next-domaincheck/dev/types/**/*.ts",
     ".next-dashcheck/types/**/*.ts",
-    ".next-dashcheck/dev/types/**/*.ts"
+    ".next-dashcheck/dev/types/**/*.ts",
+    ".next-chromecheck/types/**/*.ts",
+    ".next-chromecheck/dev/types/**/*.ts",
+    ".next-logocheck/types/**/*.ts",
+    ".next-logocheck/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
