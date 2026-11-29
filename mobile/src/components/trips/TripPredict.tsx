@@ -15,6 +15,7 @@ import { loadingWallet, openWallet, walletTrade, type DeviceWallet, type WalletR
 import { apiRaw } from "~/lib/api.ts";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { GoldBox } from "./GoldBox.tsx";
 
 /**
  * Golf → Predict in the app (website GolfTripPredict, project_specs.md Golf Trips part 2d slice 2 + "Predict follows the
@@ -123,7 +124,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
       {loading && <Text style={styles.empty} accessibilityRole="text">Working out the odds…</Text>}
       {!loading && !inTab.length && <Text style={styles.empty}>No {tab.toLowerCase()} bets are on for this trip.</Text>}
 
-      {open.length > 0 && <View style={styles.card} accessibilityLabel="My positions">
+      {open.length > 0 && <GoldBox style={styles.card} accessibilityLabel="My positions">
         <Text style={styles.cardTitle}>My positions</Text>
         {open.map((p) => <View key={p.index} style={styles.position}>
           <View style={{ flex: 1 }}>
@@ -139,7 +140,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
             <Text style={styles.sellText}>Sell</Text>
           </Pressable>
         </View>)}
-      </View>}
+      </GoldBox>}
 
       {trade && <TradeSheet pool={trade.pool} outcome={trade.outcome} balance={book.balance} busy={wallet.busy} error={wallet.error}
         onBuy={async (spend) => { if (await wallet.trade({ kind: "buy", key: trade.pool.key, outcome: trade.outcome, chance: trade.pool.chances[trade.outcome], spend })) setTrade(null); }}
@@ -240,11 +241,11 @@ function MarketCard({ market, spread, pools, onPick }: { market: Market; spread?
   </>;
   else body = pair(pools.get(market.bet)!, ["Yes", "No"]);
 
-  return <View style={styles.card} accessibilityLabel={def.title}>
+  return <GoldBox style={styles.card} accessibilityLabel={def.title}>
     <Text style={styles.cardTitle}>{spreadBody && market.kind === "outcomes" ? `${def.title} & spread` : def.title}</Text>
     <Text style={styles.small}>{def.blurb}</Text>
     <View style={{ gap: 8, marginTop: 6 }}>{body}</View>
-  </View>;
+  </GoldBox>;
 }
 
 /**

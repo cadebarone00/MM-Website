@@ -9,6 +9,7 @@ import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { useAppMatchSelection } from "~/lib/useAppMatchSelection.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { GoldBox } from "./GoldBox.tsx";
 
 const clock = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
@@ -129,14 +130,14 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, onClose, onSet
 
         <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 300, gap: 10 }} accessibilityLabel="Match selection board">
           <View style={styles.vsHead}><Text style={styles.teamName}>{label(0)}{round?.type === "Ranks" && data?.locked[0] ? " · locked ✓" : ""}</Text><Text style={[styles.teamName, { textAlign: "right" }]}>{label(1)}{round?.type === "Ranks" && data?.locked[1] ? " · locked ✓" : ""}</Text></View>
-          {round && Array.from({ length: round.matches }, (_, match) => <View key={match} style={[styles.vsRow, data?.turn?.match === match && styles.vsTurn]}>
+          {round && Array.from({ length: round.matches }, (_, match) => <GoldBox key={match} style={styles.vsRow} glow={data?.turn?.match === match ? { color: colors.goldBright, corner: "left" } : null}>
             <View style={styles.vsMatchHead}><Text style={styles.vsLabel}>{round.type === "Ranks" ? "Rank" : "Match"} {match + 1}</Text><Text style={styles.small}>{teeFor(match)}</Text></View>
             <View style={styles.vsLine}>
               <View style={styles.vsSide}>{Array.from({ length: round.perSide }, (_, slot) => box(match, 0, slot))}</View>
               <Text style={styles.vs}>VS</Text>
               <View style={styles.vsSide}>{Array.from({ length: round.perSide }, (_, slot) => box(match, 1, slot))}</View>
             </View>
-          </View>)}
+          </GoldBox>)}
           {active && round?.type === "Response" && data?.turn && viewer && mayActFor(viewer, data.turn.team) &&
             <Pressable accessibilityRole="button" disabled={live.busy || group.length < round.perSide} onPress={() => { setTarget(null); setExpanded(false); void live.act({ action: "submit" }); }}
               style={[styles.confirm, { alignSelf: "center" }, (live.busy || group.length < round.perSide) && styles.dim]}><Text style={styles.confirmText}>{round.perSide === 1 ? "Submit single" : "Submit pairing"}</Text></Pressable>}
@@ -171,13 +172,13 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, onClose, onSet
 
         {profile && <Modal visible transparent animationType="fade" onRequestClose={() => setProfile(null)}>
           <Pressable style={styles.overlay} onPress={() => setProfile(null)}>
-            <View style={styles.profile}>
+            <GoldBox style={styles.profile}>
               <View style={{ alignSelf: "flex-end" }}><SheetClose onPress={() => setProfile(null)} /></View>
               <Avatar name={profile.name} photoUrl={profile.avatarUrl} size={64} />
               <Text style={styles.teamName}>{profile.name}</Text>
               {profile.username && <Text style={styles.small}>@{profile.username}</Text>}
               <Text style={styles.small}>HCP {profile.handicap ?? "—"}</Text>
-            </View>
+            </GoldBox>
           </Pressable>
         </Modal>}
       </FullScreenPage>
@@ -209,7 +210,6 @@ const styles = StyleSheet.create({
   vsHead: { flexDirection: "row", justifyContent: "space-between" },
   teamName: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   vsRow: { padding: 10, gap: 6, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
-  vsTurn: { borderColor: colors.goldBright },
   vsMatchHead: { alignItems: "center" },
   vsLabel: { fontFamily: fonts.bold, fontSize: 13, color: colors.boardGold },
   vsLine: { flexDirection: "row", alignItems: "center", gap: 8 },

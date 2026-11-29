@@ -14,6 +14,7 @@ import { PillToggle } from "~/components/PillToggle.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { SymbolView } from "expo-symbols";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { GoldBox } from "./GoldBox.tsx";
 
 /**
  * Golf → Games in the app (website GolfTripGames, project_specs.md Golf Trips part 2d slice 2): games with the people in
@@ -126,7 +127,7 @@ function GameCard({ game, match, onInput, onRemove, settled }: { game: TripGame;
   const thru = holesThru(strokes, holes);
   const names = game.players.map(firstName);
   const picks = !settled && (vegas || (def.holeInput && def.holeInput !== "snake"));
-  return <View style={styles.card} accessibilityLabel={def.name}>
+  return <GoldBox style={styles.card} accessibilityLabel={def.name}>
     <View style={styles.cardHead}>
       <View style={{ flex: 1 }}>
         <Text style={styles.cardTitle}>{def.name}</Text>
@@ -150,7 +151,7 @@ function GameCard({ game, match, onInput, onRemove, settled }: { game: TripGame;
       </View>}
       {result && <Standings result={result} />}
     </>}
-  </View>;
+  </GoldBox>;
 }
 
 function Standings({ result }: { result: GameResult }) {
@@ -169,7 +170,7 @@ function PreRound({ game, onTeams, onStart, onRemove }: { game: TripGame; onTeam
   const def = gameDef(game.config.id);
   const teams = game.config.teams ?? game.players.map((_, i) => i < game.players.length / 2 ? 0 : 1);
   const ok = teams.includes(0) && teams.includes(1);
-  return <View style={styles.card} accessibilityLabel={`${def.name} setup`}>
+  return <GoldBox style={styles.card} accessibilityLabel={`${def.name} setup`}>
     <View style={styles.cardHead}>
       <View style={{ flex: 1 }}>
         <Text style={styles.cardTitle}>{def.name}</Text>
@@ -181,7 +182,7 @@ function PreRound({ game, onTeams, onStart, onRemove }: { game: TripGame; onTeam
     <TeamPicks names={game.players} teams={teams} onChange={onTeams} />
     {!ok && <Text style={styles.small}>Put at least one player on each team.</Text>}
     <Pressable accessibilityRole="button" disabled={!ok} onPress={onStart} style={[styles.primary, !ok && styles.dim]}><Text style={styles.primaryText}>Start game</Text></Pressable>
-  </View>;
+  </GoldBox>;
 }
 
 /** Teams by arrows: ← left team, → right team, one row per player. */

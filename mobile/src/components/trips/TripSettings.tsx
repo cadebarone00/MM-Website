@@ -23,6 +23,7 @@ import { useTripSetup } from "~/lib/useTripSetup.ts";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SettingsRow, SettingsSection } from "~/components/settings/SettingsParts.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { GoldBox } from "./GoldBox.tsx";
 
 type Member = SavedGolfTrip["members"][number];
 const EDITORS = ["Golf Schedule", "Games", "Individual Competition", "Team Competition", "Skins", "Match Selection"] as const;
@@ -317,7 +318,7 @@ function DeleteTrip({ tripId, name, onDeleted }: { tripId: string; name: string;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <View style={styles.section} accessibilityLabel={title}><Text style={styles.sectionTitle}>{title}</Text>{children}</View>;
+  return <GoldBox style={styles.section} accessibilityLabel={title}><Text style={styles.sectionTitle}>{title}</Text>{children}</GoldBox>;
 }
 function Row({ label, value }: { label: string; value: string }) {
   return <View style={styles.kv}><Text style={styles.muted}>{label}</Text><Text style={styles.kvValue}>{value}</Text></View>;
