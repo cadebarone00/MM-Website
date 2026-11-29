@@ -37,6 +37,6 @@ test("the Swift files decode every field this sends (both copies the same)", () 
   const bridge = readFileSync(new URL("../../mobile/modules/live-activity/ios/RoundActivityAttributes.swift", import.meta.url), "utf8");
   assert.equal(bridge, widget, "the two RoundActivityAttributes.swift copies must be identical");
   const state = liveActivityState(SAMPLE_TEAM_STEPS.live, SAMPLE_LOCAL_NOW);
-  const fields = [...Object.keys(state), ...Object.keys(state.teams!.mine), ...Object.keys(state.board[0]), ...Object.keys(state.tiny), "tripName", "round"];
+  const fields = [...Object.keys(state), ...Object.keys(state.teams!.mine), ...Object.keys(state.board[0]), ...Object.keys(state.tiny), "tripName", "round", "tripId"];
   for (const field of new Set(fields)) assert.match(widget, new RegExp(`\\b(let|var) ${field}\\b`), `Swift is missing ${field}`);
 });

@@ -75,7 +75,7 @@ export async function loadMyLiveRound(now = new Date()): Promise<MyLiveRoundLoad
 }
 
 /** supabase/golf_trip_start_round.sql has been run (scoring_groups.started_at exists). */
-async function startRoundInstalled(): Promise<boolean> {
+export async function startRoundInstalled(): Promise<boolean> {
   const { error } = await db().from("scoring_groups").select("started_at").limit(1);
   return !error;
 }

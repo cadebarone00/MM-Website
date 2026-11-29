@@ -3,7 +3,7 @@ import { AppState } from "react-native";
 import { router } from "expo-router";
 import type { MyLiveRound, StartPrompt } from "@/lib/notifications/myLiveRound";
 import { apiJson } from "./api.ts";
-import { endLiveActivities, liveActivityBuilt, liveActivitySupported, startLiveActivity, updateLiveActivity } from "./liveActivity.ts";
+import { endLiveActivities, listLiveActivities, liveActivityBuilt, liveActivitySupported, onIslandToken, startLiveActivity, updateLiveActivity, type IslandToken } from "./liveActivity.ts";
 import { onLiveActivityNudge, showStartPrompt, simulatorOwnsIsland } from "./liveActivityNudge.ts";
 import { CHECK_EVERY_MS, islandStep, type IslandShowing } from "./myLiveActivityRules.ts";
 
@@ -14,6 +14,8 @@ import { CHECK_EVERY_MS, islandStep, type IslandShowing } from "./myLiveActivity
  * The island part does nothing in Expo Go, on Android, on older iPhones, or while the Golf tab simulator is using it.
  * Start round (spec "Start round"): the same answer says when my group's Start round screen is due (5 minutes before our
  * tee time, until we start); it opens once per round on any phone.
+ * S4 (spec "Live Activity S4"): Apple's push addresses go to the server, so it keeps the island up to date (and pops it
+ * up) with the app closed. A Live Activity the server started is adopted here, not started twice.
  */
 let showing: IslandShowing = null;
 let dismissed: string | null = null;
@@ -41,8 +43,14 @@ async function check(): Promise<void> {
     const step = islandStep(showing, found, dismissed);
     if (step === "end") { await endLiveActivities(); showing = null; }
     if (step === "start" && found) {
-      await endLiveActivities(); // one at a time (also clears one left from before the app was closed)
-      showing = { key: found.key, id: await startLiveActivity(found.activity, found.nowLocal) };
+      const pushed = listLiveActivities().find((a) => `${a.tripId}:${a.round}` === found.key);
+      if (pushed) {
+        showing = { key: found.key, id: pushed.id }; // the server already put it up (S4): keep that one
+        try { await updateLiveActivity(pushed.id, found.activity, found.nowLocal); } catch { showing = null; }
+      } else {
+        await endLiveActivities(); // one at a time (also clears one left from before the app was closed)
+        showing = { key: found.key, id: await startLiveActivity(found.activity, found.nowLocal) };
+      }
     }
     if (step === "update" && found && showing) {
       try { await updateLiveActivity(showing.id, found.activity, found.nowLocal); }
@@ -56,6 +64,25 @@ async function check(): Promise<void> {
   }
 }
 
+/** S4: the push addresses this phone gave the server while signed in (forgotten at sign-out). */
+const sentTokens = new Set<string>();
+
+async function sendToken(token: IslandToken): Promise<void> {
+  if (!/^[0-9a-f]{16,400}$/.test(token.token)) return;
+  const body = token.kind === "start" ? { kind: "start", token: token.token, bundleId: token.bundleId }
+    : token.tripId ? { kind: "update", token: token.token, bundleId: token.bundleId, tripId: token.tripId, round: token.round } : null;
+  if (!body) return;
+  const reply = await apiJson("/api/app/live-activity/tokens", { method: "POST", body }).catch(() => null);
+  if (reply?.ok) sentTokens.add(token.token);
+}
+
+/** Before signing out: the server stops sending this phone the old account's Live Activities. Never throws. */
+export async function forgetIslandTokens(): Promise<void> {
+  if (!sentTokens.size) return;
+  await apiJson("/api/app/live-activity/tokens", { method: "DELETE", body: { tokens: [...sentTokens] } }).catch(() => undefined);
+  sentTokens.clear();
+}
+
 /** Run once, at the top of the app, while someone is signed in and playing. */
 export function useMyLiveActivity(playing: boolean): void {
   useEffect(() => {
@@ -64,8 +91,9 @@ export function useMyLiveActivity(playing: boolean): void {
     const timer = setInterval(() => { if (AppState.currentState === "active") void check(); }, CHECK_EVERY_MS);
     const appState = AppState.addEventListener("change", (s) => { if (s === "active") void check(); });
     const nudge = onLiveActivityNudge(() => void check());
+    const tokens = liveActivityBuilt && liveActivitySupported() ? onIslandToken((t) => void sendToken(t)) : () => undefined;
     return () => {
-      clearInterval(timer); appState.remove(); nudge();
+      clearInterval(timer); appState.remove(); nudge(); tokens();
       // Signed out: their round leaves the lock screen too.
       if (showing) { showing = null; void endLiveActivities(); }
     };

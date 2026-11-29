@@ -18,6 +18,7 @@ import { apiGet, apiJson, shareUrl } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
 import { answeredOffer, type OrganizerOffer } from "~/lib/settingsUi.ts";
 import { turnOffPush } from "~/lib/push.ts";
+import { forgetIslandTokens } from "~/lib/myLiveActivity.ts";
 import { supabase } from "~/lib/supabase.ts";
 import { loadSeenStore, seenStore } from "~/lib/tripDraft.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
@@ -27,7 +28,7 @@ type SettingsData = { signedIn: boolean; email: string | null; preferences: Pref
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ok"; data: SettingsData };
 
 /** Sign out: this phone stops getting that person's notifications first. */
-const signOut = async () => { await turnOffPush(); await supabase.auth.signOut(); };
+const signOut = async () => { await turnOffPush(); await forgetIslandTokens(); await supabase.auth.signOut(); };
 const openSite = (path: string) => { void Linking.openURL(shareUrl(path)); };
 
 /**
@@ -50,7 +51,7 @@ export default function Settings({ onBack, area = "all", onLeave }: { onBack?: (
   async function logOut() {
     setLoggingOut(true); setLogOutError(null);
     try {
-      await turnOffPush();
+      await turnOffPush(); await forgetIslandTokens();
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
       onLeave?.(); // close the menu this page slid in from

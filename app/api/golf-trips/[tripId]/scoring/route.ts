@@ -5,6 +5,7 @@ import { holeEntriesFromBody, holeOpsFromBody } from "@/lib/platform/tripScoring
 import { checkTripScoringWriteScope, getTripRoundScoring, saveTripHoleOps, saveTripHoleScores } from "@/lib/platform/tripScoringServer";
 import { pushHighlights } from "@/lib/notifications/highlightPushes";
 import { pushMoments } from "@/lib/notifications/tripPushes";
+import { pushIslands } from "@/lib/notifications/islandPushServer";
 import { refreshTripCardOddsAfter } from "@/lib/platform/tripCardOddsServer";
 
 /**
@@ -42,7 +43,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
         if (saved.status >= 500) console.error("save_hole_score_ops failed:", saved.error);
         return NextResponse.json({ ok: false, error: saved.error, ...("reason" in saved && saved.reason ? { reason: saved.reason } : {}) }, { status: saved.status });
       }
-      pushHighlights(tripId, saved.scoring, current.profile.profileId); pushMoments(tripId); // big moments: the Highlights engine + early match wins (Step 6d/6e; never waits)
+      pushHighlights(tripId, saved.scoring, current.profile.profileId); pushMoments(tripId); pushIslands(tripId); // Live Activities (S4) + big moments: the Highlights engine + early match wins (Step 6d/6e; never waits)
       refreshTripCardOddsAfter(tripId, true); // My Trips card odds, once per score (after the reply)
       return NextResponse.json({ ok: true, results: saved.results, scoring: saved.scoring });
     }
@@ -58,7 +59,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       if (saved.status >= 500) console.error("save_hole_scores failed:", saved.error);
       return NextResponse.json({ ok: false, error: saved.error }, { status: saved.status });
     }
-    pushHighlights(tripId, saved.scoring, current.profile.profileId); pushMoments(tripId); // big moments: the Highlights engine + early match wins (Step 6d/6e; never waits)
+    pushHighlights(tripId, saved.scoring, current.profile.profileId); pushMoments(tripId); pushIslands(tripId); // Live Activities (S4) + big moments: the Highlights engine + early match wins (Step 6d/6e; never waits)
       refreshTripCardOddsAfter(tripId, true); // My Trips card odds, once per score (after the reply)
     return NextResponse.json({ ok: true, scoring: saved.scoring });
   } catch {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentProfileForRequest } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { scoringFailure, startTripGroup, startTripRoundAll } from "@/lib/platform/tripScoringServer";
+import { pushIslands } from "@/lib/notifications/islandPushServer";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -27,6 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       if (typeof round !== "number" || !Number.isInteger(round) || round < 1 || round > 62) return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
       const { data, error } = await startTripRoundAll(me, tripId, round);
       if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
+      pushIslands(tripId); // the island goes live on the group's phones, even closed (S4)
       return NextResponse.json({ ok: true, started: data as number });
     }
 
@@ -35,6 +37,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     const { data, error } = await startTripGroup(me, tripId, groupId);
     if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
     const started = data as { startedAt: string; startedBy: string };
+    pushIslands(tripId); // the island goes live on the group's phones, even closed (S4)
     return NextResponse.json({ ok: true, startedAt: started.startedAt, startedBy: started.startedBy });
   } catch (error) {
     console.error("Start round failed:", error instanceof Error ? error.message : error);

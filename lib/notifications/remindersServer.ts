@@ -1,10 +1,12 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { validSetup } from "@/lib/platform/savedTripSetup";
-import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, tripPlaceIds } from "./reminders.ts";
+import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
 import { sendPush } from "./pushServer.ts";
 import { sendMoments } from "./tripPushes.ts";
 import { sendAnnouncementPushes } from "@/lib/announcements/announcementsServer";
+import { forgetOldIslandTokens, sendTripIslands } from "./islandPushServer.ts";
+import { apnsReady } from "./apnsServer.ts";
 
 /**
  * The 5-minute timer's work (project_specs.md "Expo app Step 6", part 6c): for every trip that isn't over, what's due
@@ -55,6 +57,7 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
   const memberRows = (members.data ?? []) as MemberRow[];
 
   let sent = 0;
+  const golfToday: string[] = [];
   for (const trip of rows) {
     const setup = setupOf.get(trip.id);
     if (!setup || !validSetup(setup.settings) || !setup.basis?.startDate || !Array.isArray(setup.basis.rounds)) continue;
@@ -64,6 +67,7 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
     // Player numbers in the setup are places in this list (join order); only joined people get notifications.
     const placeIds = tripPlaceIds(tripMembers);
     const everyone = placeIds.filter((id): id is string => !!id);
+    if (myTripRounds(values, setup.basis as never, placeIds, "").some((r) => r.date === nowLocal.slice(0, 10))) golfToday.push(trip.id);
 
     for (const tee of dueTeeTimes(trip.id, values, setup.basis as never, placeIds, nowLocal)) {
       if (!await claim(tee.key)) continue;
@@ -84,6 +88,11 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
       const result = await sendPush({ to: everyone, kind: "draftStarting", values: { Trip: trip.name, Time: draft.time, "Trip ID": trip.id }, groupId: trip.id });
       if (result.status === "ok") sent += result.sent;
     }
+  }
+  // Live Activities (S4): pop-ups 60 min before tee, rounds that went over, anything a save missed.
+  if (apnsReady()) {
+    for (const tripId of golfToday) sent += await sendTripIslands(tripId, now).catch(() => 0);
+    await forgetOldIslandTokens(now).catch(() => undefined);
   }
   // Backup for big moments: any the score-save step missed (each moment is still sent only once).
   sent += await sendMoments().catch(() => 0);

@@ -16,7 +16,7 @@ export type LiveTone = "white" | "dim" | "faint" | "gold" | "red" | "gray";
 export type LiveSeg = { t: string; b: boolean; c: LiveTone };
 
 /** Fixed for the whole round (Apple: ActivityAttributes). */
-export type LiveActivityAttributes = { tripName: string; round: number };
+export type LiveActivityAttributes = { tripName: string; round: number; tripId: string };
 
 /** Changes as the round goes (Apple: ContentState). */
 export type LiveActivityState = {
@@ -93,5 +93,5 @@ export function liveActivityState(activity: LiveRoundActivity, nowLocal: string)
 }
 
 export function liveActivityAttributes(activity: LiveRoundActivity): LiveActivityAttributes {
-  return { tripName: activity.groupName, round: activity.round };
+  return { tripName: activity.groupName, round: activity.round, tripId: activity.groupId };
 }

@@ -8208,3 +8208,49 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 - **Already like this before (not changed):** the trip page picks "today's round" by the UTC date, so late in the evening (US time) it can show the next day's round; the island check and the Start prompt use the trip's own clock.
 
 **Done =** at 5 minutes before a tee time the players in it get the Start round screen (or the notification), one tap starts it for the whole group and locks that group's settings, the organizer can start any group and unlock anything, scoring only opens through Start round, and the island goes live on Start.
+
+## Live Activity S4: the island updates with the app closed (owner request 2026-11-29) — APPROVED 2026-11-29
+
+**Side:** App (Swift bridge) + Server (Apple push). Builds on S3 + Start round (both on main).
+
+**What it does:** Your round's Live Activity keeps up even when Balata is closed and the phone is in your pocket.
+- **Pops up by itself** 60 min before *your* tee time (Apple's "push-to-start", iOS 17.2+), with no need to open the app.
+- **Goes live** the moment your group taps Start round, and shows up then too if it wasn't there yet.
+- **Updates** when anyone on the trip saves a score that changes what your island shows (your match, team points, the leaderboard).
+- **Over** when your group has all submitted; **gone** 60 min later, or when your next round's pops up.
+- With the app open, S3 still works as it does now; both paths use the same rule (`loadMyLiveRound`), so they never disagree.
+
+**How (tech):**
+1. **Swift bridge** (`mobile/modules/live-activity`): `start` asks Apple for a push token (`pushType: .token`). The bridge hands the app two kinds of tokens as they arrive: the phone's **start token** (`pushToStartTokenUpdates`, one per phone) and each running activity's **update token** (`pushTokenUpdates`). It also reports activities that start by push (so the app adopts them instead of starting a second one).
+2. **The app** sends the tokens to `POST /api/app/live-activity/tokens` (signed-in player only), with the round they belong to and whether it's the dev app or TestFlight.
+3. **New table `live_activity_tokens`** (new SQL `supabase/live_activity_push.sql`, Cade runs it): who, token, kind (start / update), the trip + round for update tokens, sandbox or production, last seen. Server-only, like `push_devices`. Removed when an account is closed, and when Apple says a token is no longer good.
+4. **Server talks to Apple directly** (`lib/notifications/apnsLiveActivity.ts`). Expo's push service can't do Live Activities. Push type `liveactivity`, topic `<bundle id>.push-type.liveactivity` (`site.themaroon.app`, dev app `site.themaroon.app.dev`). Sandbox for the dev app, production for TestFlight / App Store. Signed with an APNs key (`.p8`) from Cade's Apple Developer account. The words and colors sent are the same ready-to-draw data the app sends today (`liveActivityState`).
+5. **When the server sends:**
+   - **Score saved / card submitted** (`/scoring`, `/scoring/submit`, phone and website): after the save is answered, everyone on that trip round with an update token gets their own fresh island. Normal priority (Apple's limit is generous for these).
+   - **Group starts** (`/scoring/start`, one group or all): that group goes live, high priority; players whose island isn't there yet get a push-to-start.
+   - **The 5-minute timer** (`/api/internal/push-reminders`, already running): push-to-start for players whose 60-min window just opened; end (gone in 60 min) for rounds that are over.
+   - Nothing is sent when what the island shows hasn't changed.
+6. **Off switch:** without the SQL or the Apple key set, nothing is sent and everything works like S3.
+
+**Claude's calls (change any):**
+1. Score updates go to the **whole trip round**, not just the group, because team points and the leaderboard on everyone's island move with every group's scores.
+2. **Swiping it away** on the lock screen means "not today": it doesn't push-to-start again for that round.
+3. Tests: the pure parts (who gets what, the Apple message, Apple's answers) get unit tests; the table gets a database test; the Apple sending is checked on the phone.
+
+**Cade's steps (no code):**
+1. Apple Developer → **Certificates, IDs & Profiles → Keys → +**. Name it "Balata Live Activity", tick **Apple Push Notifications service (APNs)**, Continue → Register → **Download** the `.p8` (Apple only lets you download it once) and note the **Key ID**.
+2. Give the key to the server: Vercel → project → Settings → Environment Variables: `APNS_KEY_ID`, `APNS_TEAM_ID` = `65KG99L3KN`, `APNS_KEY` = the whole `.p8` text. Same three in `.env.local` on the Mac for testing.
+3. Run `supabase/live_activity_push.sql` in Supabase.
+4. A new Mac build for testing, then a new TestFlight build.
+
+**Done =** on the Mac-built dev app with the app fully closed: the island pops up by itself 60 min before a test tee time, goes live when the other phone taps Start round, updates within a few seconds of a score saved on another phone, shows over when the group submits, and goes away later; and with the SQL or key missing, nothing breaks.
+
+**As built (2026-11-29, not phone-checked yet):**
+- [x] Swift bridge: `start` takes pushes (`pushType: .token`); event `onToken` (start token, each activity's update token, with bundle id, trip and round); `list` (activities showing, so the app adopts one the server started). `RoundActivityAttributes` gains `tripId` (optional; both copies).
+- [x] App (`myLiveActivity.ts`): sends tokens to `POST /api/app/live-activity/tokens`; adopts a pushed activity instead of starting a second; Settings → Log out forgets them (`DELETE`).
+- [x] `supabase/live_activity_push.sql` (table + closed-account cleanup) with a database test.
+- [x] `lib/notifications/apnsLiveActivity.ts` (messages, sign-in token, Apple's answers; tested), `apnsServer.ts` (HTTP/2 to Apple), `islandPushPlan.ts` (who gets what; tested), `islandPushServer.ts` (loads the trip, sends, remembers the last picture).
+- [x] Sent after a score save, a card submit, Start round (one group or all), and by the 5-minute timer for trips with golf today (pop-ups, ends); update tokens unseen for 3 days are forgotten.
+- [ ] Phone check (Mac dev build + sandbox key).
+- **To watch on the phone:** an island the server pops up with the app closed only gets its own update address once iOS wakes the app for it. If that doesn't happen in the background, it updates from the next time the app opens.
+

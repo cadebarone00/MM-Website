@@ -11,6 +11,8 @@ struct RoundActivityAttributes: ActivityAttributes {
   /// Fixed for the whole round.
   let tripName: String
   let round: Int
+  /// Which trip (S4: the server's updates find the round by it). Optional so older activities still decode.
+  let tripId: String?
 
   /// Changes as the round goes.
   struct ContentState: Codable, Hashable {
