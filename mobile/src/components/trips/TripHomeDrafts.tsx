@@ -27,12 +27,12 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onRo
       {match && <Block title="Match Selection">
         {match.noRounds && <Status text="Add match-play rounds to set up match selection." action={isOrganizer ? "Set up rounds" : undefined} onPress={onSettings} />}
         {match.robin && (match.robin.ready
-          ? <View style={styles.card}>
+          ? <GoldBox style={styles.card}>
               <Text style={styles.heading}>Round robin</Text>
               {match.robin.sides.map((side) => <Text key={side.name} style={styles.line}>{side.name}</Text>)}
               <Text style={styles.muted}>{match.robin.courses.join(" · ")}</Text>
               <Room label={isOrganizer ? "Enter results" : "View results"} onPress={() => onRoom("robin")} />
-            </View>
+            </GoldBox>
           : <Status text={match.robin.message} action={isOrganizer ? "Set up players" : undefined} onPress={onSettings} />)}
         {match.next && <DraftStrip heading={`Round ${match.next.round} @ ${match.next.course}`} format={match.next.format} countdown={match.next.countdown}
           selected={match.next.selected} blocked={match.next.blocked} canSchedule={isOrganizer} onSettings={onSettings} room="Selection Room" onRoom={() => onRoom("selection")} />}
@@ -79,7 +79,7 @@ function DraftStrip({ heading, format, countdown, selected = false, blocked = nu
   const parts = reached ? { days: 0, hours: 0, minutes: 0, seconds: 0 } : countdown.scheduled && countdown.target ? countdownParts(countdown.target, now) : null;
   const units = [["Days", parts?.days], ["Hrs", parts?.hours], ["Mins", parts?.minutes], ["Secs", parts?.seconds]] as const;
   return (
-    <View style={styles.card}>
+    <GoldBox style={styles.card}>
       {heading && <Text style={styles.heading}>{heading}</Text>}
       {heading && !!format && <Text style={styles.muted}>{format}</Text>}
       {!countdown.scheduled && canSchedule
@@ -98,7 +98,7 @@ function DraftStrip({ heading, format, countdown, selected = false, blocked = nu
         <Room label="Mock Draft" onPress={() => {}} disabled />
         <Room label={room} onPress={onRoom} disabled={!!blocked} />
       </View>
-    </View>
+    </GoldBox>
   );
 }
 

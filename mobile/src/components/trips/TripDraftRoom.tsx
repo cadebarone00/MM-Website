@@ -9,6 +9,7 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import { useAppTeamDraft } from "~/lib/useAppTeamDraft.ts";
 import { clockText, useDraftClock } from "~/lib/useDraftClock.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { GoldBox } from "./GoldBox.tsx";
 
 /** The stats row under each player (website statCells); saved trips have none yet, so "—" like the website. */
 const STAT_LABELS = ["HCP", "AVG", "ADJ", "PPG", "FWY%", "GIR%", "BPR"];
@@ -65,7 +66,7 @@ export function TripDraftRoom({ tripId, when, target, onClose, onSettings }: { t
 
         <ScrollView contentContainerStyle={styles.grid} accessibilityLabel="Team draft board">
           {!data && <Text style={styles.status}>{draft.message || "Loading the draft…"}</Text>}
-          {board?.teams.map((team, index) => <View key={index} style={[styles.team, picking && turn === index && styles.onClock]} accessibilityLabel={label(index)}>
+          {board?.teams.map((team, index) => <GoldBox key={index} style={styles.team} glow={picking && turn === index ? { color: colors.goldBright, corner: "left" } : null} accessibilityLabel={label(index)}>
             <View style={styles.teamHead}><Text style={styles.teamName}>{label(index)}</Text>{size ? <Text style={styles.small}>{team.length} / {size}</Text> : null}</View>
             {Array.from({ length: spots }, (_, spot) => {
               const member = team[spot] ? members.get(team[spot]) : null;
@@ -76,7 +77,7 @@ export function TripDraftRoom({ tripId, when, target, onClose, onSettings }: { t
                   : <Text style={styles.empty}>{spot === 0 && size ? "Captain spot" : "Open spot"}</Text>}
               </View>;
             })}
-          </View>)}
+          </GoldBox>)}
         </ScrollView>
 
         {/* The Players pull-up: rests low with the list showing; tap its bar to raise it. */}
@@ -105,7 +106,7 @@ export function TripDraftRoom({ tripId, when, target, onClose, onSettings }: { t
 
         {shown && <Modal visible transparent animationType="fade" onRequestClose={() => setProfile(null)}>
           <Pressable style={styles.overlay} onPress={() => setProfile(null)}>
-            <View style={styles.profile} onStartShouldSetResponder={() => true}>
+            <GoldBox style={styles.profile} onStartShouldSetResponder={() => true}>
               <View style={{ alignSelf: "flex-end" }}><SheetClose onPress={() => setProfile(null)} /></View>
               <Avatar name={shown.name} photoUrl={shown.avatarUrl} size={64} />
               <Text style={styles.teamName}>{shown.name}</Text>
@@ -113,7 +114,7 @@ export function TripDraftRoom({ tripId, when, target, onClose, onSettings }: { t
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14, justifyContent: "center" }}>
                 {STAT_LABELS.map((s) => <View key={s} style={{ alignItems: "center" }}><Text style={styles.statLabel}>{s}</Text><Text style={styles.statValue}>—</Text></View>)}
               </View>
-            </View>
+            </GoldBox>
           </Pressable>
         </Modal>}
       </FullScreenPage>
@@ -139,7 +140,6 @@ const styles = StyleSheet.create({
   confirmText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, paddingHorizontal: gutter, paddingBottom: 280 },
   team: { width: "48%", flexGrow: 1, padding: 10, gap: 6, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
-  onClock: { borderColor: colors.goldBright },
   teamHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   teamName: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   small: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },

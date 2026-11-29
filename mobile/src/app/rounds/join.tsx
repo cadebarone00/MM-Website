@@ -9,6 +9,7 @@ import { apiJson } from "~/lib/api.ts";
 import { gameName, holesLabel, typedJoinCode } from "~/lib/play.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
+import { GoldBox } from "~/components/trips/GoldBox.tsx";
 
 /** What the server says a code opens (server type RoundLookup in lib/platform/joinCodesServer). */
 type RoundLookup = { roundId: string; hostName: string; course: string | null; holes: string | null; game: string | null; status: "live" | "ended"; playerCount: number; member: boolean };
@@ -54,7 +55,7 @@ export default function JoinRound() {
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
       <View style={styles.gutter}><PageHeader title={`Join a round${code.length === 6 ? ` · ${formatCode(code)}` : ""}`} back tone="dark" /></View>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.panel}>
+        <GoldBox style={styles.panel}>
           {look.status === "loading" && <View style={styles.center}><ActivityIndicator color={colors.goldBright} /><Text style={styles.note}>Looking up the code…</Text></View>}
           {look.status === "missing" && (
             <>
@@ -83,7 +84,7 @@ export default function JoinRound() {
                 )}
             </>
           )}
-        </View>
+        </GoldBox>
       </ScrollView>
     </SafeAreaView>
   );

@@ -30,12 +30,16 @@ Who: the owner and Cam (@Cam, camlatto@hotmail.com) need Building blocks (Profil
 
 **Sample uses the real match card (2026-11-29):** `/dev/depth` now shows the Golf tab's real `MatchCard` (exported from `TripGolf.tsx`, new optional `lifted` prop, default off so the Golf tab is unchanged) in every state: pre round (tee time / no tee time), during (left leads, right leads, all square, started with no holes), post round (left won, right won, halved), with Predict / Player Stats / team color switches.
 
+**Two box standards (owner, 2026-11-29):** (1) **Outlined box** = the team standings look: lifted + thin gold outline (+ the leader's corner glow where there's a leader). `GoldBox` is now this box, so the Big Board, draft cards, golf schedule, join code and dark `Card`s all use it. (2) **No-outline box** = the match card look: lifted, no outline (`LiftedBox outline="none"`). Every box in the app should be one of these two. **Big Board lead glow (2026-11-29):** the real trip Home Big Board now lights the leading team's top corner in its team color (trip settings' team colors via `teamPaint`, passed into `TripHome` as `setup`); no glow before scores, when level, or on individual-only trips.
+
+**App-wide rollout (2026-11-29, owner "input the depth to the boxes app wide"):** every content box on the maroon pages now uses `GoldBox` (outlined lifted box): trip Flights, Games, Itinerary, Home drafts, Round robin, Draft room (team on the clock = gold corner glow instead of a brighter border), Match selection (the match whose turn it is = gold corner glow), Settings and setup sections, Stats, Predict, Feed posts, imported-trip result, trip import, join round, round invites, Play menu profile card, league settings groups, Balata Live list, Live invite card. `GoldBox` now takes normal view props and puts margins/size on the box and padding/layout inside. Not changed: buttons, inputs, pills, round icons, photos, the cream scoring sheet, and white cards on cream pages (owner to decide).
+
 **How:** One shared box in `mobile/src/components/` (e.g. `LiftedBox`) that takes an optional `glow` (color + which corner: left/right). Built with `expo-linear-gradient` (already installed). Tokens (shadow layers, top-light colors) go in `mobile/src/lib/theme.ts`. Box sizes don't change (fixed-layout rule).
 
 **Steps (one at a time, owner checks each on the phone):**
-1. Build `LiftedBox` plus a sample screen in the app `/dev` area showing: plain box, a box with a tall list inside, left-leading match card, right-leading match card, no-leader match card.
-2. After owner OK: use it on the Golf tab's match cards (`TripGolf.tsx` MatchCard) and the Golf boards.
-3. Later, owner decides: roll out to Play, Profile and the other boxes.
+1. (BUILT 2026-11-29) Build `LiftedBox` plus a sample screen in the app `/dev` area showing: plain box, a box with a tall list inside, left-leading match card, right-leading match card, no-leader match card.
+2. Owner said go 2026-11-29: Golf tab match cards now lifted (MatchCard `lifted` defaults on). Golf boards done 2026-11-29: Team standings box (leading team's corner outline + glow, level = no outline), Tee Sheet and empty-state boxes (thin gold outline). App-wide page maroon lightened to #3a0b11 (`darkBackground` / `maroon900` / `maroon950`), owner 2026-11-29.
+3. Owner 2026-11-29: this is the universal box style for the whole app. Big Board (trip Home, `BigBoard` exported from TripHome.tsx) and Team standings (`TeamSummary` exported from TripGolf.tsx) added to /dev/depth as they are today, to restyle there next; then roll out to Play, Profile and every other box.
 
 **Done looks like (Step 1):** the `/dev` sample shows all 5 boxes on a deep maroon page; the lighter maroon boxes clearly look lifted (shadow + top light + shine); the leading corner's edge glows in the team color and fades along the top and side; mobile type check and tests pass; the app runs on the phone/simulator with no errors.
 
@@ -7964,7 +7968,15 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 - Data: `mobile/src/lib/golfTabLiveActivity.ts` (tested) turns the sample trip into the existing `LiveRoundActivity`. The look rules are the website's tested ones (`lib/notifications/format.ts`: `pillStatus`, `liveLeaderboard`, `liveTeamText` …), so the drawing matches `/dev` → Notifications → Live Activity.
 - Not real: no Apple Live Activity starts, and nothing shows on the actual lock screen. That's Part 2.
 
-### Part 2 — the real Live Activity in Swift — APPROVED 2026-11-29, WAITING FOR THE MAC (nothing built)
+### Part 2 — the real Live Activity in Swift — APPROVED 2026-11-29. S1 + S2 code WRITTEN 2026-11-29 on Windows (borrowed Mac available), NOT yet built on the Mac or phone-checked
+
+**S1 + S2 as written (2026-11-29):**
+- [ ] `mobile/targets/widgets/` (apple-targets widget extension "BalataWidgets", bundle id `<app>.widgets`, iOS 17.2): `RoundLiveActivity.swift` (lock screen card + island compact / expanded / tiny), `index.swift`, `RoundActivityAttributes.swift`.
+- [ ] `mobile/modules/live-activity/` (local Expo module "LiveActivity"): `isSupported`, `start`, `update`, `endAll`; its own identical copy of `RoundActivityAttributes.swift`.
+- [ ] `lib/notifications/liveActivityState.ts` (tested): **change from the plan above** — the data sent to Apple is ready to draw (every word, bold and color decided in TypeScript from format.ts), so Swift has no golf rules. The test checks that both Swift copies are identical and decode every field.
+- [ ] `mobile/src/lib/liveActivity.ts` + Golf tab simulator → SIM → **Start the real one on my phone** / **End**. While it runs, every simulator pick updates the real island. Expo Go shows "needs a Mac build".
+- [ ] `app.json`: `NSSupportsLiveActivities`, the `@bacons/apple-targets` plugin. **Still needed: `ios.appleTeamId`** (Cade's Apple Team ID).
+- Fonts: system serif stands in for Spectral until fonts are bundled into the extension. No logo image yet (a flag symbol).
 
 **What it is:** Apple's real Live Activity for a trip round: the lock screen card + Dynamic Island, same look and rules as the drawing ("Live Activity — rules and the Both competition type", 2026-10-17). One per round. It pops up 60 min before tee, goes live when the organizer starts the round, is over when the group has all submitted, and goes away 60 min later or when the next round's pops up. iPhone only. Android Live Updates is a separate later step.
 

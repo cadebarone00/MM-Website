@@ -7,6 +7,7 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiRaw } from "~/lib/api.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { Field, WhenField } from "./TripTravelForm.tsx";
+import { GoldBox } from "./GoldBox.tsx";
 
 type Load = { status: "loading" } | { status: "off" } | { status: "error"; message: string } | { status: "ok" };
 
@@ -45,9 +46,9 @@ export function TripFlights({ tripId, onClose }: { tripId: string; onClose: () =
           onSaved={(flight) => { setFlights((list) => [...list.filter((f) => f.id !== flight.id), flight]); setEditing(null); }} />
           : <ScrollView contentContainerStyle={{ padding: gutter, gap: 14 }}>
             {load.status === "loading" && <Text style={styles.note}>Loading your flights…</Text>}
-            {load.status === "off" && <View style={styles.card}><Text style={styles.cardTitle}>Flights</Text><Text style={styles.muted}>Saving flights isn't switched on yet.</Text></View>}
+            {load.status === "off" && <GoldBox style={styles.card}><Text style={styles.cardTitle}>Flights</Text><Text style={styles.muted}>Saving flights isn't switched on yet.</Text></GoldBox>}
             {load.status === "error" && <Text style={styles.error}>{load.message}</Text>}
-            {load.status === "ok" && FLIGHT_DIRECTIONS.map(({ value, label }) => <View key={value} style={styles.card} accessibilityLabel={label}>
+            {load.status === "ok" && FLIGHT_DIRECTIONS.map(({ value, label }) => <GoldBox key={value} style={styles.card} accessibilityLabel={label}>
               <Text style={styles.cardTitle}>{label}</Text>
               {groups[value].length === 0 && <Text style={styles.muted}>{value === "arrival" ? "Add the flights that get you there" : "Add the flights that bring you home"}</Text>}
               {groups[value].map((f) => <View key={f.id} style={styles.flight} accessibilityLabel={`${f.flightNumber} ${f.departureAirport} to ${f.arrivalAirport}`}>
@@ -64,7 +65,7 @@ export function TripFlights({ tripId, onClose }: { tripId: string; onClose: () =
                 </View>
               </View>)}
               <Pressable accessibilityRole="button" onPress={() => setEditing({ flight: null, direction: value })} style={styles.add}><Text style={styles.addText}>+ Add flight</Text></Pressable>
-            </View>)}
+            </GoldBox>)}
           </ScrollView>}
       </SafeAreaView>
     </Modal>

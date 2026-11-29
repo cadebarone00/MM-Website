@@ -4,6 +4,7 @@ import type { ScoreEdit } from "@/lib/platform/playerRounds";
 import { courseInsights, playerStats, type HoleStat, type PlayerStat, type StretchStat, type TripRound } from "@/lib/platform/tripInsights";
 import type { TripStatsRow, TripStatsTotals } from "@/lib/platform/tripStats";
 import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { GoldBox } from "./GoldBox.tsx";
 
 /**
  * Golf → Stats in the app (website GolfTripStats, project_specs.md Golf Trips part 2d slice 2): the trip's stats from
@@ -75,7 +76,7 @@ export function TripStats({ stats, changes = [], spectator = false }: { stats: T
 }
 
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
-  return <View style={styles.box}><Text style={styles.title}>{title}</Text>{children}</View>;
+  return <GoldBox style={styles.box}><Text style={styles.title}>{title}</Text>{children}</GoldBox>;
 }
 
 function CourseView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: string) => string }) {

@@ -1,8 +1,9 @@
 /** Balata's colors and fonts (same values as the website's globals.css). Use these, never hard-coded colors. */
 export const colors = {
-  // Shared dark page background matches the Help screen (owner 2026-11-27).
-  darkBackground: "#2c0407",
-  maroon900: "#2c0407",
+  // Shared dark page background. Lightened from #2c0407 app-wide (owner 2026-11-29) so it's easier to see and the
+  // lifted boxes (`lift`) sit close to it.
+  darkBackground: "#3a0b11",
+  maroon900: "#3a0b11",
   maroon700: "#500001",
   cream: "#fbf8f1",
   card: "#ffffff",
@@ -35,7 +36,7 @@ export const colors = {
   white: "#ffffff",
   money: { up: "#2e7d4f", down: "#a3261c" },
   // Play home (website components/platform/MobileHome.module.css).
-  maroon950: "#2c0407",
+  maroon950: "#3a0b11",
   homeCream: "#f4efe6",
   boardBorder: "#b99c6b",
   boardBorderSoft: "rgba(185,156,107,0.53)",
@@ -99,7 +100,7 @@ export const sectionShadow = { shadowColor: "#240001", shadowOpacity: 0.18, shad
  * Shine = lighter top → darker bottom; topLight = the thin lit edge along the top; shadows = tight + wide, plus a faint warm glow.
  */
 export const lift = {
-  // A little lighter than darkBackground (owner 2026-11-29) so the boxes can sit close to it and still read.
+  // The app's page maroon (same as colors.darkBackground).
   page: "#3a0b11",
   shineTop: "#4a131b",
   shineBottom: "#3d0d14",

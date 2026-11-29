@@ -3,6 +3,7 @@ import { savedTripAsDraft } from "@/lib/platform/golfTripCreate";
 import type { ImportedTripData } from "~/lib/tripPageRules.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { TripGolf } from "./TripGolf.tsx";
+import { GoldBox } from "./GoldBox.tsx";
 
 /**
  * An imported past trip in the app (website ImportedGolfTripHome, project_specs.md Golf Trips part 2g slice 3): "Past trip",
@@ -19,10 +20,10 @@ export function ImportedTrip({ data, onMenu }: { data: ImportedTripData; onMenu:
         <View style={styles.back} />
       </View>
       <Text style={styles.title} accessibilityRole="header">{savedTrip.trip.name}</Text>
-      {view && (view.headline.team || view.headline.champion) && <View style={styles.result}>
+      {view && (view.headline.team || view.headline.champion) && <GoldBox style={styles.result}>
         {view.headline.team && <Text style={styles.resultText}>👥 {view.headline.team}</Text>}
         {view.headline.champion && <Text style={styles.resultText}>🏆 Champion: {view.headline.champion}</Text>}
-      </View>}
+      </GoldBox>}
       {view ? <TripGolf match={view.previewMatch} schedule={{ ...savedTripAsDraft(savedTrip), ...view.roundFormats }}
         structure={{ individual: !!view.competitionType.individual, team: !!view.competitionType.team }} viewerName={null} roundLive={false}
         playerStats={false} predict={{ on: false, off: [] }} games={null} spectator tripStats={view.tripStats ?? undefined} />
