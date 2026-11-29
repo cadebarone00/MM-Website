@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { AppState } from "react-native";
 import { applyLeagueChange, type League, type LeagueChange } from "@/lib/platform/leagues";
 import { apiJson } from "./api.ts";
+import { useLeagueDrafts } from "./useLeagueDrafts.ts";
 import { leagueSaveTracker } from "./leagueSaveTracker.ts";
 import { changeKey } from "./leaguesUi.ts";
 
@@ -47,6 +48,9 @@ export function useLeague(id: string) {
     setProblem(r.ok ? "Couldn't load the league. Trying again…" : r.error);
   }, [id]);
 
+  const scoreDrafts = useLeagueDrafts(id, meId, () => { void load(); });
+  const shownLeague = useMemo(() => league && scoreDrafts.drafts.reduce((current, draft) => applyLeagueChange(current, { action: "strokes", ...draft.value }), league), [league, scoreDrafts.drafts]);
+
   useFocusEffect(useCallback(() => {
     void load();
     const timer = setInterval(() => { if (AppState.currentState === "active") void load(); }, POLL_MS);
@@ -54,8 +58,9 @@ export function useLeague(id: string) {
   }, [load]));
 
   const act: Act = useCallback((change) => {
-    if (change.action === "submit" && tracker.current.blocked()) return Promise.resolve({ ok: false, message: tracker.current.message() ?? "Resolve score changes before submitting." });
-    const scoreEdit = change.action === "strokes" || change.action === "game";
+    if (change.action === "submit" && (tracker.current.blocked() || scoreDrafts.blocked || scoreDrafts.isBlocked())) return Promise.resolve({ ok: false, message: tracker.current.message() ?? scoreDrafts.problem ?? "Sync or resolve saved scores before submitting." });
+    if (change.action === "strokes") return scoreDrafts.edit({ player: change.player, hole: change.hole, strokes: change.strokes }).then(ok => ({ ok, ...(ok ? {} : { message: "Could not store this score. Check the scoring message." }) }));
+    const scoreEdit = change.action === "game";
     const tracked = scoreEdit ? tracker.current.start(changeKey(change)) : null;
     if (tracked !== null) setScoreBlocked(true);
     setLeague((current) => current && applyLeagueChange(current, change));
@@ -72,7 +77,7 @@ export function useLeague(id: string) {
       void load();
       return reply;
     });
-  }, [id, load]);
+  }, [id, load, scoreDrafts]);
 
-  return { league, meId, problem, setProblem, load, act, scoreBlocked };
+  return { league: shownLeague, meId, problem: problem ?? scoreDrafts.problem, setProblem, load, act, scoreBlocked: scoreBlocked || scoreDrafts.blocked, scoreDrafts };
 }
