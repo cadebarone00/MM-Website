@@ -9,7 +9,7 @@ import { RoundRecap } from "~/components/RoundRecap.tsx";
 import { AppHeader } from "~/components/AppHeader.tsx";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 
 /**
@@ -21,12 +21,13 @@ export default function PlayHome() {
   useLightStatusBar();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), !menuOpen);
-  const insets = useSafeAreaInsets();
+  // The top part sits 10pt closer to the clock than the safe area (owner 2026-11-29).
+  const top = Math.max(0, useSafeAreaInsets().top - 10);
   return (
-    <View style={styles.page} {...menuSwipe}>
+    <View style={[styles.page, { paddingTop: top }]} {...menuSwipe}>
       <RoundRecap />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-        <ActiveBoard topInset={insets.top} header={<AppHeader onBox menuOpen={menuOpen} onMenuChange={setMenuOpen} />} />
+        <ActiveBoard header={<AppHeader onBox menuOpen={menuOpen} onMenuChange={setMenuOpen} />} />
         <GoldBox outline="none" style={styles.join}>
           <Text style={styles.feedTitle}>Invites</Text>
           <View style={styles.invites}><RoundInvites /></View>
@@ -40,8 +41,8 @@ export default function PlayHome() {
 }
 
 const styles = StyleSheet.create({
-  // Maroon page (owner 2026-11-29); the top board runs up behind the clock (no strip, no line).
-  page: { flex: 1, backgroundColor: colors.darkBackground },
+  // Maroon page (owner 2026-11-29). The strip under the clock is the top board's flat top color (the board has no white glow here), so no line.
+  page: { flex: 1, backgroundColor: lift.shineTop },
   scroll: { backgroundColor: colors.darkBackground },
   content: { paddingBottom: 32, backgroundColor: colors.darkBackground },
   rangeTap: { marginTop: 8 },

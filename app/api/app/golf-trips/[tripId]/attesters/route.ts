@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentProfileForRequest } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { tripScoringFromJson } from "@/lib/platform/tripScoring";
+import { getTripRoundScoring } from "@/lib/platform/tripScoringServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,6 +33,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       return error("Couldn't save assignments. Try again.", 503);
     }
     const scoring = tripScoringFromJson(data);
-    return scoring ? NextResponse.json({ ok: true, scoring }, { headers }) : error("Couldn't save assignments. Refresh the round.", 503);
+    if (!scoring) return error("Could not confirm assignments. Refresh the round.", 503);
+    const refreshed = await getTripRoundScoring(current.profile.profileId, tripId, scoring.roundNumber);
+    return refreshed && refreshed !== "failed" ? NextResponse.json({ ok: true, scoring: refreshed }, { headers }) : error("Could not confirm assignments. Refresh the round.", 503);
   } catch { return error("Couldn't save assignments. Try again.", 503); }
 }

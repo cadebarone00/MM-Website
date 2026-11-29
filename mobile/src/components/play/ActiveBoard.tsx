@@ -12,7 +12,7 @@ import { colors, fonts } from "~/lib/theme.ts";
 type Active = { id: string; name: string; place: string };
 type Look = { status: "loading" } | { status: "active"; round: Active } | { status: "none" } | { status: "error" };
 
-export function ActiveBoard({ header, topInset = 0 }: { header: ReactNode; /** The clock's height: the top board runs up behind it. */ topInset?: number }) {
+export function ActiveBoard({ header }: { header: ReactNode }) {
   const [look, setLook] = useState<Look>({ status: "loading" });
   const [profile, setProfile] = useState<ProfileModel | null>(null);
   const load = useCallback(async (live: () => boolean) => {
@@ -49,7 +49,7 @@ export function ActiveBoard({ header, topInset = 0 }: { header: ReactNode; /** T
   };
   return (
     <View style={styles.board}>
-      <GoldBox flushTop outline="none" style={{ paddingTop: topInset }}>{header}<View style={styles.summary}>
+      <GoldBox flushTop topGlow={false} outline="none">{header}<View style={styles.summary}>
         {/* Achievements comes later (owner 2026-11-29); Rounds holds its spot until then. */}
         {[["AVG Score", average === null ? "N/A" : average.toFixed(1)], ["Rounds", rounds === null ? "N/A" : String(rounds.length)]].map(([label, value]) => (
           <View key={label} style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>

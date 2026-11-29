@@ -13,7 +13,7 @@ begin
   perform 1 from scoring_groups where golf_trip_round_id = v_round.id order by id for update;
   select * into v_group from scoring_groups where id = p_group and golf_trip_round_id = v_round.id and golf_trip_id = p_trip;
   if v_group.id is null then raise exception 'Group not found.' using errcode = 'P0002'; end if;
-  if exists (select 1 from scoring_groups where golf_trip_round_id = v_round.id and assignments_locked_at is not null)
+  if exists (select 1 from scoring_groups where golf_trip_round_id = v_round.id and (assignments_locked_at is not null or started_at is not null))
     or exists (select 1 from hole_score_entries e join scoring_groups g on g.id = e.group_id where g.golf_trip_round_id = v_round.id) then
     raise exception 'Attesters cannot change after scoring starts.' using errcode = '22023';
   end if;

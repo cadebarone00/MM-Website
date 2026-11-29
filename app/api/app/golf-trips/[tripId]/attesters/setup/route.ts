@@ -3,6 +3,7 @@ import { getCurrentProfileForRequest } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
 import { tripGroupsPayload, tripScoringFromJson } from "@/lib/platform/tripScoring";
+import { getTripRoundScoring } from "@/lib/platform/tripScoringServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
@@ -31,6 +32,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     if (error) return fail("Couldn't load the round's assignments. Try again.", 503);
     const scoring = tripScoringFromJson(data);
     if (!scoring || scoring.roundNumber !== body.round) return fail("Couldn't confirm the round's assignments. Try again.", 503);
-    return NextResponse.json({ ok: true, scoring }, { headers });
+    const refreshed = await getTripRoundScoring(current.profile.profileId, tripId, scoring.roundNumber);
+    if (!refreshed || refreshed === "failed") return fail("Could not confirm the round. Refresh and try again.", 503);
+    return NextResponse.json({ ok: true, scoring: refreshed }, { headers });
   } catch { return fail("Couldn't load the round's assignments. Try again.", 503); }
 }
