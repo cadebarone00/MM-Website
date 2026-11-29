@@ -107,11 +107,13 @@ export const lift = {
   topHairline: "rgba(255,236,205,0.16)",
   // Kalshi-thin outlines: gold all the way round on plain boxes; the leader's corner in its team color.
   goldLine: "rgba(220,196,149,0.7)",
-  goldWidth: 0.75,
+  goldWidth: 0.5,
   cornerWidth: 1,
-  // The leader's corner line: three-quarters of the way down the side, and 40% of the way along the top.
-  cornerDown: 0.75,
-  cornerAcross: 0.4,
+  // The leader's corner line (Kalshi): solid for the first part, then fading out near the bottom of the side and most of
+  // the way along the top.
+  cornerDown: 1,
+  cornerAcross: 0.85,
+  cornerSolid: 0.45,
   // How far the leader's glow reaches from its top corner (share of the box's width / height).
   glowAcross: 0.75,
   glowDown: 1,

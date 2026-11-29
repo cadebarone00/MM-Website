@@ -7,6 +7,8 @@ import { ProfileHero, type ProfileTab } from "~/components/profile/ProfileHero.t
 import { OverviewTab, RoundsTab, StatsTab } from "~/components/profile/ProfileTabs.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
+import { useAuth } from "~/lib/auth.tsx";
+import { setDeveloper, useBuildingBlocks } from "~/lib/devAccess.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
@@ -25,16 +27,19 @@ export default function Profile() {
   const { compare, tab: requestedTab } = useLocalSearchParams<{ compare?: string; tab?: string }>();
   const [tab, setTab] = useState<ProfileTab>(compare || requestedTab === "stats" ? "stats" : requestedTab === "rounds" ? "rounds" : "overview");
   const [refreshing, setRefreshing] = useState(false);
+  const userId = useAuth().session?.user.id;
+  const buildingBlocks = useBuildingBlocks(userId);
 
   const fetchProfile = useCallback(async () => {
     const [reply, friendReqs] = await Promise.all([apiGet<MyProfileReply>("/api/app/profile"), apiJson<{ count?: number }>("/api/profile/friends")]);
     if (friendReqs.ok) setRequests(Number(friendReqs.body.count) || 0);
     if (!reply.ok) { setLoad({ status: "error", message: reply.error }); return; }
+    setDeveloper(userId, reply.data?.developer === true);
     const page = reply.data?.page;
     if (page?.status === "ok") setLoad({ status: "ok", profile: page.profile, friends: reply.data.friends ?? null });
     else if (page?.status === "no-profile") setLoad({ status: "setup", name: page.displayName });
     else setLoad({ status: "error", message: "You're signed out. Sign in again." });
-  }, []);
+  }, [userId]);
   useFocusEffect(useCallback(() => { void fetchProfile(); }, [fetchProfile]));
   const refresh = async () => { setRefreshing(true); await fetchProfile(); setRefreshing(false); };
   const back = <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.back}><Text style={styles.backText}>‹</Text></Pressable>;
@@ -61,7 +66,7 @@ export default function Profile() {
           {tab === "rounds" && <RoundsTab profile={load.profile} />}
           {tab === "stats" && <StatsTab profile={load.profile} compareWith={compare ?? null} />}
         </View>
-        {__DEV__ && <Text style={styles.dev} onPress={() => router.push("/dev/blocks")}>Building blocks (dev)</Text>}
+        {buildingBlocks && <Text style={styles.dev} onPress={() => router.push("/dev/blocks")}>Building blocks (dev)</Text>}
       </ScrollView>
     </View>
   );

@@ -1,38 +1,90 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { PageHeader } from "~/components/PageHeader.tsx";
-import { LiftedBox, type LiftGlow } from "~/components/LiftedBox.tsx";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
+import { MatchCard } from "~/components/trips/TripGolf.tsx";
+import { teamPaint } from "~/components/trips/teamPaint.ts";
+import type { GolfMatchSide } from "@/lib/platform/golfTripPreviewFixture";
 import { colors, fonts, gutter, lift, radius } from "~/lib/theme.ts";
 
 /**
- * Dev only (Profile → Building blocks → Box depth): sample lifted boxes on the deep maroon page, so the Kalshi-style depth
+ * Dev only (Profile → Building blocks → Box depth): sample lifted boxes on the maroon page, so the Kalshi-style depth
  * can be checked on the phone before any real screen changes (project_specs.md "Lifted boxes + corner glow", Step 1).
+ * Match boxes are the Golf tab's real match card (TripGolf MatchCard) in each state: pre round, during, post round.
  * Plain boxes: thin gold outline all round. Leader: team-color corner outline + corner glow. No leader: no outline, depth only.
- * "Flat (today)" shows the current flat card for comparison.
+ * "Flat (today)" shows the current look for comparison.
  */
-const TEAM_COLORS: [string, [string, string]][] = [["Gold / Rose", ["#dcc495", "#e89a9a"]], ["Navy / Red", ["#8fb4ff", "#ff8a80"]], ["Green / Gold", ["#7fd39a", "#edcf91"]]];
-const PLAYERS = [["Cade B.", "Cam L."], ["Jack M.", "Ryan T."]];
+const TEAM_COLORS: [string, [string | null, string | null]][] = [["Default", [null, null]], ["Maroon / White", ["maroon", "white"]], ["Navy / Red", ["navy", "red"]], ["Green / Gold", ["green", "gold"]]];
+const LEFT = ["Cade Barone", "Cam Latto"];
+const RIGHT = ["Jack Miller", "Ryan Torres"];
+
+type Status = { kind: "final"; text: string } | { kind: "thru"; holes: number } | { kind: "tee"; time: string };
+type Sample = { label: string; status: Status; leader: "left" | "right" | null; scores: [string, string]; winPct: number; stats: boolean; single?: boolean };
+
+const PRE: Sample[] = [
+  { label: "Tee time set", status: { kind: "tee", time: "09:00" }, leader: null, scores: ["", ""], winPct: 54, stats: false },
+  { label: "Tee time set, one name each side", status: { kind: "tee", time: "13:20" }, leader: null, scores: ["", ""], winPct: 50, stats: false, single: true },
+  { label: "No tee time yet", status: { kind: "tee", time: "" }, leader: null, scores: ["", ""], winPct: 50, stats: false },
+];
+const DURING: Sample[] = [
+  { label: "Left side leading", status: { kind: "thru", holes: 12 }, leader: "left", scores: ["2 UP", ""], winPct: 78, stats: true },
+  { label: "Right side leading", status: { kind: "thru", holes: 9 }, leader: "right", scores: ["", "1 UP"], winPct: 38, stats: true },
+  { label: "One name each side, right leading", status: { kind: "thru", holes: 14 }, leader: "right", scores: ["", "3 UP"], winPct: 22, stats: true, single: true },
+  { label: "All square", status: { kind: "thru", holes: 6 }, leader: null, scores: ["AS", "AS"], winPct: 50, stats: true },
+  { label: "Round started, no holes yet", status: { kind: "thru", holes: 0 }, leader: null, scores: ["", ""], winPct: 52, stats: true },
+];
+const POST: Sample[] = [
+  { label: "Left side won", status: { kind: "final", text: "3&2" }, leader: "left", scores: ["3&2", ""], winPct: 100, stats: true },
+  { label: "Right side won on 18", status: { kind: "final", text: "1 UP" }, leader: "right", scores: ["", "1 UP"], winPct: 0, stats: true },
+  { label: "Halved", status: { kind: "final", text: "AS" }, leader: null, scores: ["AS", "AS"], winPct: 50, stats: true },
+];
+
+const statSide = (name: string, fwy: string, gir: string, putts: string, score: string): GolfMatchSide =>
+  ({ name, winPct: 50, fairwayPct: fwy, greenPct: gir, putts, score });
+const STATS: [GolfMatchSide, GolfMatchSide] = [statSide("Team A", "64%", "50%", "21", "+2"), statSide("Team B", "57%", "42%", "23", "+5")];
 
 export default function DepthSamples() {
   const [lifted, setLifted] = useState(true);
   const [pick, setPick] = useState(0);
-  const [left, right] = TEAM_COLORS[pick][1];
+  const [predict, setPredict] = useState(true);
+  const [stats, setStats] = useState(true);
+  const paint = teamPaint({ teamColors: TEAM_COLORS[pick][1] });
+
+  const card = (s: Sample, i: number) => (
+    <View key={s.label}>
+      <Label text={s.label} />
+      <View style={styles.cardRow}>
+        <MatchCard lifted={lifted} number={i + 1} status={s.status} leader={s.leader} paint={paint} onPress={() => {}}
+          left={{ names: s.single ? LEFT.slice(0, 1) : LEFT, score: s.scores[0] }} right={{ names: s.single ? RIGHT.slice(0, 1) : RIGHT, score: s.scores[1] }}
+          winPct={predict ? s.winPct : null} stats={stats && s.stats ? STATS : null} />
+      </View>
+    </View>
+  );
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.header}><PageHeader title="Box depth" back tone="dark" /></View>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.version}>Sample v5 · longer outline</Text>
+        <Text style={styles.version}>Sample v8 · centered middle</Text>
         <Choice items={[[true, "Lifted (new)"], [false, "Flat (today)"]]} value={lifted} onChange={setLifted} />
         <Choice items={TEAM_COLORS.map(([name], i) => [i, name] as [number, string])} value={pick} onChange={setPick} />
+        <Choice items={[[true, "Predict on"], [false, "Predict off"]]} value={predict} onChange={setPredict} />
+        <Choice items={[[true, "Player Stats on"], [false, "Player Stats off"]]} value={stats} onChange={setStats} />
 
+        <Heading text="Match boxes · Pre round" />
+        {PRE.map(card)}
+        <Heading text="Match boxes · During round" />
+        {DURING.map(card)}
+        <Heading text="Match boxes · Post round" />
+        {POST.map(card)}
+
+        <Heading text="Other boxes" />
         <Label text="Plain box" />
-        <Box lifted={lifted} style={{ height: 96 }}>
+        <Box lifted={lifted} height={96}>
           <Text style={styles.title}>Pebble Beach Trip</Text>
           <Text style={styles.muted}>Mar 12 – 15 · 8 players</Text>
         </Box>
-
         <Label text="Box with a list" />
         <Box lifted={lifted}>
           {[["1", "Cade B.", "-4"], ["2", "Jack M.", "-2"], ["3", "Cam L.", "E"], ["4", "Ryan T.", "+3"]].map(([pos, name, score]) => (
@@ -43,44 +95,18 @@ export default function DepthSamples() {
             </View>
           ))}
         </Box>
-
-        <Label text="Match card: left side leading" />
-        <Match lifted={lifted} glow={{ color: left, corner: "left" }} status="THRU 12" score="2 UP" />
-        <Label text="Match card: right side leading" />
-        <Match lifted={lifted} glow={{ color: right, corner: "right" }} status="THRU 9" score="1 UP" />
-        <Label text="Match card: no leader yet" />
-        <Match lifted={lifted} glow={null} status="9:40" score="" />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function Box({ lifted, glow, outline, style, children }: { lifted: boolean; glow?: LiftGlow | null; outline?: "gold" | "none"; style?: object; children: React.ReactNode }) {
-  if (lifted) return <LiftedBox glow={glow} outline={outline} style={style} contentStyle={styles.boxContent}>{children}</LiftedBox>;
-  return <View style={[styles.flat, style, styles.boxContent]}>{children}</View>;
+function Box({ lifted, height, children }: { lifted: boolean; height?: number; children: ReactNode }) {
+  if (lifted) return <LiftedBox style={height ? { height } : undefined} contentStyle={styles.boxContent}>{children}</LiftedBox>;
+  return <View style={[styles.flat, height ? { height } : null, styles.boxContent]}>{children}</View>;
 }
 
-function Match({ lifted, glow, status, score }: { lifted: boolean; glow: LiftGlow | null; status: string; score: string }) {
-  const [thru, holes] = status.startsWith("THRU") ? ["THRU", status.slice(5)] : ["", status];
-  return (
-    <Box lifted={lifted} glow={glow} outline="none" style={{ height: 104 }}>
-      <Text style={styles.matchNumber}>MATCH 1</Text>
-      <View style={styles.matchRow}>
-        <View style={{ flex: 1 }}>
-          {PLAYERS[0].map((n) => <Text key={n} style={styles.name}>{n}</Text>)}
-          {glow?.corner === "left" && <Text style={[styles.lead, { color: glow.color }]}>{score}</Text>}
-        </View>
-        <View style={styles.middle}>
-          {thru ? <Text style={styles.thru}>{thru}</Text> : null}
-          <Text style={styles.status}>{holes}</Text>
-        </View>
-        <View style={{ flex: 1, alignItems: "flex-end" }}>
-          {PLAYERS[1].map((n) => <Text key={n} style={styles.name}>{n}</Text>)}
-          {glow?.corner === "right" && <Text style={[styles.lead, { color: glow.color }]}>{score}</Text>}
-        </View>
-      </View>
-    </Box>
-  );
+function Heading({ text }: { text: string }) {
+  return <Text style={styles.heading}>{text}</Text>;
 }
 
 function Label({ text }: { text: string }) {
@@ -104,8 +130,11 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: lift.page },
   header: { paddingHorizontal: gutter },
   scroll: { paddingHorizontal: gutter, paddingBottom: 48, gap: 10 },
+  // The real match card brings its own 16px side margins.
+  cardRow: { marginHorizontal: -gutter, marginTop: 6 },
   version: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.tripGold, textTransform: "uppercase" },
-  label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 1, color: colors.tripLabel, marginTop: 14, textTransform: "uppercase" },
+  heading: { fontFamily: fonts.bold, fontSize: 20, color: colors.tripInk, marginTop: 22 },
+  label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 1, color: colors.tripLabel, marginTop: 8, textTransform: "uppercase" },
   flat: { borderRadius: radius.card, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: "#2d0a09", overflow: "hidden" },
   boxContent: { padding: gutter, justifyContent: "center" },
   title: { fontFamily: fonts.bold, fontSize: 20, color: colors.tripInk },
@@ -114,12 +143,6 @@ const styles = StyleSheet.create({
   pos: { width: 28, fontFamily: fonts.bold, fontSize: 16, color: colors.tripGold },
   name: { fontFamily: fonts.semibold, fontSize: 16, color: colors.tripInk },
   score: { fontFamily: fonts.bold, fontSize: 16, color: colors.tripInk },
-  matchNumber: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 1.2, color: colors.tripLabel, textAlign: "center", marginBottom: 4 },
-  matchRow: { flexDirection: "row", alignItems: "center" },
-  middle: { width: 70, alignItems: "center" },
-  thru: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1, color: colors.tripLabel },
-  status: { fontFamily: fonts.bold, fontSize: 18, color: colors.tripInk },
-  lead: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, marginTop: 2 },
   choices: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   choice: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.tripPillLine },
   choiceOn: { backgroundColor: colors.tripGold, borderColor: colors.tripGold },

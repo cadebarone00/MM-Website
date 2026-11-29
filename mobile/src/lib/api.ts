@@ -14,8 +14,9 @@ export const shareUrl = (path: string) => absoluteUrl(apiUrl, path);
 export const assetUrl = (path: string) => absoluteUrl(apiUrl, path);
 
 /** The signed-in person's login token, refreshed by Supabase when needed. */
-async function token(): Promise<string | null> {
+async function token(expectedAccount?: string): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
+  if (expectedAccount && data.session?.user.id !== expectedAccount) return null;
   return data.session?.access_token ?? null;
 }
 
@@ -55,8 +56,8 @@ export async function apiGet<T>(path: string): Promise<ApiResult<T>> {
  * /api/courses/*, as the signed-in person. `messages` turns a reply code into what the screen should say. Never throws;
  * an aborted call (a newer search replaced it) comes back as `{ ok: false, code: "aborted" }`.
  */
-export async function apiJson<T>(path: string, init: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal; messages?: Partial<Record<string, string>> } = {}): Promise<JsonResult<T>> {
-  const auth = await token();
+export async function apiJson<T>(path: string, init: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal; messages?: Partial<Record<string, string>>; expectedAccount?: string } = {}): Promise<JsonResult<T>> {
+  const auth = await token(init.expectedAccount);
   if (!auth) return { ok: false, error: SIGNED_OUT, code: "signed_out" };
   try {
     const { status, text } = await send(path, init, auth, init.signal);

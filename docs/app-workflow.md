@@ -6,6 +6,8 @@ Open **app-workflow.html** for the interactive version. Select a workflow box to
 
 ## What changed
 
+**2026-11-29 - League score synchronization server foundation (implemented locally; not deployed).** League scoring previously had no versioned retry operation. A new app endpoint and additive database migration provide account-checked score versions, idempotent operation IDs, stale-write conflicts and group locking during submission. Existing League screens do not call the new endpoint yet, so offline recovery is not available. The migration must be installed after leagues.sql; deployment, concurrency under real PostgreSQL, and phone verification remain outstanding. Updated section 22 and flowchart annotation; review_required: docs/scoring-reliability-review.md.
+
 **2026-11-29 - Play save error classification (implemented locally; deployment not verified).** A Play profile save failure was previously reported as a missing database setup whenever the error included the function name, even for unrelated failures. The endpoint now uses the database error code to distinguish a missing save function from other save failures. This does not change shared-round partial-save behavior. Updated section 22 and the flowchart annotation; deployment and phone verification remain outstanding.
 
 **2026-11-29 - League pending score safeguards (implemented locally; deployment not verified).** League previously could hide a failed score after a later successful request or refresh. The app now retains that entry's failure until it is successfully re-entered, shows the problem in the scoring sheet and blocks group submission while score or game edits are pending or failed. Pending edits still live only in memory; offline recovery and independent attestation remain outstanding. Updated section 22 and the flowchart annotation; phone verification remains outstanding.
@@ -1083,7 +1085,7 @@ flowchart TD
     %% The in-progress Expo trip Home shows saved competition and draft details; later screens remain pending.
     %% Expo trip Home also derives teams, competition and upcoming plans from saved trip data; remaining Home features are pending.
   %% Play profile identity opens Overview; HDP, AVG and ADJ open profile Stats.
-  %% Play save failures distinguish a missing database function from other errors; League offline recovery remains outstanding.
+  %% League has a local versioned score endpoint and migration; mobile offline integration remains outstanding.
   %% Play round settings include invite code and playing order; side-game picks and live round cancellation retain their own paths.
   %% Profile, Settings, Edit profile, Search and friends align controls to one shared safe-area starting line.
   %% Pull-to-refresh cancels on sideways, multitouch or cancelled gestures.
@@ -1658,6 +1660,8 @@ The separate test-season controls operate on a designated database season. This 
 **Expo navigation gestures:** iOS ordinary stack pages support a rightward swipe to return to the preceding page. Play, Golf Trips, Tourneys and Leagues tab roots open their account menu with a rightward swipe starting at the left edge. Live and imported trips, leagues and member tournament detail also open their menu from the left edge; their Exit action leaves the event. Stack swipe-back and Android system Back are blocked in live and imported trips and leagues, while event overlays retain their own close actions. Trip loading and error pages keep their Back action. Real-device gesture interaction remains to be checked.
 
 **Profile round details:** Round rows and scorecard headers display the stored source type, event name when available and format; scorecard headers also show available course location. Missing or incorrect stored metadata is not reconstructed.
+
+**League score synchronization foundation:** The local app endpoint and `supabase/league_score_operations.sql` support member-authorized version reads and scorer-authorized, idempotent score operations with stale-write conflicts. The migration and endpoint are not deployed, the phone does not use them yet, and real PostgreSQL concurrency remains unverified.
 
 **League score safeguards:** Pending or failed score and game edits block group submission; a failed entry remains flagged until successfully re-entered. These edits remain memory-only and are not yet a durable offline queue.
 

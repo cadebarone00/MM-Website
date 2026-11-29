@@ -13,7 +13,7 @@ import { courseOverviewName } from "@/lib/platform/courseShortName";
 import { resolveGolfFormat } from "@/lib/platform/formats";
 import { golfDayAssignment, golfDayDateLabel, golfDayMatchNames, golfDayRounds, golfDaySummary } from "@/lib/platform/golfDay";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
-import { pairingStatus, playerPoints, parColor, parLabel, roundDay, sideScore, teeSheet } from "@/lib/platform/golfTab";
+import { pairingStatus, playerPoints, parColor, parLabel, roundDay, sideScore, teeSheet, teeTimeLabel } from "@/lib/platform/golfTab";
 import { plannedRounds, type GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { golfSections, type CompetitionStructure, type GolfTripSection } from "@/lib/platform/golfTripNavigation";
 import { matchScoring, matchWinPct, normalizeCompetitor, type GolfMatchPreview, type GolfMatchSide } from "@/lib/platform/golfTripPreviewFixture";
@@ -23,6 +23,7 @@ import { shownUsername } from "@/lib/platform/playerUsername";
 import { teamPoints } from "@/lib/platform/teamPoints";
 import { skinsCount } from "@/lib/platform/tripSkins";
 import { Avatar } from "~/components/Avatar.tsx";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { TripPlayerProfile } from "./TripPlayerProfile.tsx";
 import { TripPlayerCard } from "./TripPlayerCard.tsx";
 import { TripGames, type TripGamesContext } from "./TripGames.tsx";
@@ -398,33 +399,59 @@ function Matches({ full, match, roundStarted, showStats, predictOn, paint, setup
 }
 
 type MatchCardSide = { names: string[]; fallback?: string; score: string };
+/** About half the width of the centered "MATCH n" title: the leader's top line has faded out by its first letter. */
+const MATCH_TITLE_HALF = 26;
 
 /**
  * One match box (TestFlight look, website GolfMatchup compact): MATCH n on top; each side's player(s) against its edge
  * with the match score toward the middle; tee time / THRU n / F in the middle; the leader's top corner glowing in its
  * team color; then the win % bar (Predict on) and FWY GREEN PUTTS SCORE (Player Stats on).
  */
-function MatchCard({ number, status, leader, paint, left, right, winPct, stats, onPress }: {
+export function MatchCard({ number, status, leader, paint, left, right, winPct, stats, onPress, lifted = false }: {
   number: number; status: ReturnType<typeof pairingStatus>; leader: "left" | "right" | null; paint: [TeamPaint, TeamPaint];
   left: MatchCardSide; right: MatchCardSide; winPct: number | null; stats: [GolfMatchSide | undefined, GolfMatchSide | undefined] | null; onPress: () => void;
+  /** The new lifted look being tried in /dev/depth (project_specs.md "Lifted boxes + corner glow"); the Golf tab stays flat for now. */
+  lifted?: boolean;
 }) {
+  const body = <MatchCardBody number={number} status={status} leader={leader} paint={paint} left={left} right={right} winPct={winPct} stats={stats} />;
+  if (lifted) return (
+    <Pressable style={styles.matchCardLifted} accessibilityRole="button" accessibilityLabel={`Open match ${number}`} onPress={onPress}>
+      <LiftedBox outline="none" topStop={MATCH_TITLE_HALF} glow={leader ? { color: paint[leader === "left" ? 0 : 1].glow, corner: leader } : null} contentStyle={styles.matchCardInside}>{body}</LiftedBox>
+    </Pressable>
+  );
   return (
     <Pressable style={styles.matchCard} accessibilityRole="button" accessibilityLabel={`Open match ${number}`} onPress={onPress}>
       {leader && <LinearGradient pointerEvents="none" colors={[glowOf(paint[leader === "left" ? 0 : 1].glow), "transparent"]}
         start={{ x: leader === "left" ? 0 : 1, y: 0 }} end={{ x: leader === "left" ? 0.55 : 0.45, y: 0.85 }} style={StyleSheet.absoluteFill} />}
+      {body}
+    </Pressable>
+  );
+}
+
+function MatchCardBody({ number, status, leader, paint, left, right, winPct, stats }: {
+  number: number; status: ReturnType<typeof pairingStatus>; leader: "left" | "right" | null; paint: [TeamPaint, TeamPaint];
+  left: MatchCardSide; right: MatchCardSide; winPct: number | null; stats: [GolfMatchSide | undefined, GolfMatchSide | undefined] | null;
+}) {
+  return (
+    <>
       <Text style={styles.matchNumber}>MATCH {number}</Text>
       <View style={styles.matchRow}>
         <MatchCardHalf side={left} align="left" leading={leader === "left"} />
+        {/* The middle value (holes / tee time / F) sits on the row's center line, level with the match score and the
+            middle of the names; its small label (THRU / TEE TIME) floats just above it. */}
         <View style={styles.matchMiddle}>
           {status.kind === "final" ? <Text style={styles.matchStatus} accessibilityLabel={`Final ${status.text}`}>F</Text>
-            : status.kind === "thru" ? <><Text style={styles.matchThru}>THRU</Text><Text style={styles.matchStatus}>{status.holes || " "}</Text></>
-            : <Text style={styles.matchStatus} accessibilityLabel={`Tees off ${status.time || "time not set"}`}>{status.time || "—"}</Text>}
+            : status.kind === "thru" ? <View><Text style={[styles.matchThru, styles.matchAbove]}>THRU</Text><Text style={styles.matchStatus}>{status.holes || " "}</Text></View>
+            : <View accessibilityLabel={`Tees off ${teeTimeLabel(status.time) || "time not set"}`}>
+                <Text style={[styles.matchThru, styles.matchAbove]} numberOfLines={1}>TEE TIME</Text>
+                <Text style={styles.matchStatus} numberOfLines={1} adjustsFontSizeToFit>{teeTimeLabel(status.time) || "TBD"}</Text>
+              </View>}
         </View>
         <MatchCardHalf side={right} align="right" leading={leader === "right"} />
       </View>
       {winPct !== null && <WinBar left={winPct} right={100 - winPct} paint={paint} compact />}
       {stats && <View style={styles.matchStats}><RoundStats side={stats[0]} align="left" /><RoundStats side={stats[1]} align="right" /></View>}
-    </Pressable>
+    </>
   );
 }
 
@@ -519,6 +546,8 @@ const styles = StyleSheet.create({
   toWin: { fontFamily: fonts.bold, fontSize: 16, color: colors.tripGold },
   // Match box (website .matchBoardRow .boardBox): gold edge, 16 radius, maroon a touch lighter than the page.
   matchCard: { marginHorizontal: gutter, paddingTop: 8, paddingBottom: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: "#2d0a09", overflow: "hidden" },
+  matchCardLifted: { marginHorizontal: gutter },
+  matchCardInside: { paddingTop: 8, paddingBottom: 10 },
   matchNumber: { alignSelf: "center", fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: colors.tripGold },
   matchRow: { flexDirection: "row", alignItems: "center", minHeight: 45, paddingHorizontal: 10 },
   matchHalf: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },
@@ -526,7 +555,8 @@ const styles = StyleSheet.create({
   matchName: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 17, color: colors.white },
   matchScore: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
   onGlow: { color: colors.cream, textShadowColor: "rgba(36,0,1,0.8)", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
-  matchMiddle: { width: 48, alignItems: "center", justifyContent: "center" },
+  matchMiddle: { width: 64, alignItems: "center", justifyContent: "center" },
+  matchAbove: { position: "absolute", bottom: "100%", left: -12, right: -12, marginBottom: 1, textAlign: "center" },
   matchThru: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1, color: colors.white },
   matchStatus: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
   winCompact: { paddingTop: 2, paddingBottom: 6, gap: 3, borderBottomWidth: 0 },

@@ -10,12 +10,15 @@ export type LiftGlow = { color: string; corner: "left" | "right" };
  * Always: a tight + a wide dark shadow under it, and a face a touch lighter at the top than the bottom.
  * - outline "gold" (default): a thin gold line all the way round.
  * - outline "none": no line; a faint lit hairline along the top keeps the edge.
- * - glow (the leader): no gold line; instead the leader's top corner is outlined in its team color (three-quarters of the way
- *   down the side and 40% along the top, fading out) and a soft glow spreads from that corner.
+ * - glow (the leader): no gold line; instead the leader's top corner is outlined in its team color (solid at the corner,
+ *   fading out near the bottom of the side and most of the way along the top, like Kalshi) and a soft glow spreads from that corner.
  * Put height / margins in `style`; padding and layout in `contentStyle`.
  */
-export function LiftedBox({ children, outline = "gold", glow, style, contentStyle }: {
-  children?: ReactNode; outline?: "gold" | "none"; glow?: LiftGlow | null; style?: StyleProp<ViewStyle>; contentStyle?: StyleProp<ViewStyle>;
+export function LiftedBox({ children, outline = "gold", glow, topStop, style, contentStyle }: {
+  children?: ReactNode; outline?: "gold" | "none"; glow?: LiftGlow | null;
+  /** The leader's top line has faded out this many points before the box's middle (e.g. where a centered title starts). */
+  topStop?: number;
+  style?: StyleProp<ViewStyle>; contentStyle?: StyleProp<ViewStyle>;
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const onLayout = (e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
@@ -29,7 +32,7 @@ export function LiftedBox({ children, outline = "gold", glow, style, contentStyl
           <LinearGradient pointerEvents="none" colors={[lift.innerHighlight, "transparent"]} end={{ x: 0.5, y: 0.4 }} style={StyleSheet.absoluteFill} />
           {!gold && !glow && <LinearGradient pointerEvents="none" colors={["transparent", lift.topHairline, "transparent"]}
             start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.topHairline} />}
-          {glow && size.width > 0 && <CornerGlow glow={glow} width={size.width} height={size.height} />}
+          {glow && size.width > 0 && <CornerGlow glow={glow} width={size.width} height={size.height} topStop={topStop} />}
           <View style={[styles.content, contentStyle]}>{children}</View>
         </View>
       </View>
@@ -38,7 +41,7 @@ export function LiftedBox({ children, outline = "gold", glow, style, contentStyl
 }
 
 /** The leader's corner: a soft glow coming out of the top corner, and its team-color outline (arc + two fading lines). */
-function CornerGlow({ glow, width, height }: { glow: LiftGlow; width: number; height: number }) {
+function CornerGlow({ glow, width, height, topStop }: { glow: LiftGlow; width: number; height: number; topStop?: number }) {
   const left = glow.corner === "left";
   const r = radius.card;
   const w = lift.cornerWidth;
@@ -47,8 +50,10 @@ function CornerGlow({ glow, width, height }: { glow: LiftGlow; width: number; he
   const a = width * lift.glowAcross, b = height * lift.glowDown;
   const l2 = 1 / (1 / (a * a) + 1 / (b * b));
   const dx = l2 / a / width, dy = l2 / b / height;
-  const down = Math.max(0, height * lift.cornerDown - r);
-  const across = Math.max(0, width * lift.cornerAcross - r);
+  // The lines stop before the far corners' curves; they've faded out by then.
+  const down = Math.max(0, Math.min(height * lift.cornerDown, height - r) - r);
+  const across = Math.max(0, Math.min(topStop === undefined ? width * lift.cornerAcross : width / 2 - topStop, width - r) - r);
+  const fade = { colors: [glow.color, glow.color, "transparent"] as const, locations: [0, lift.cornerSolid, 1] as const };
   const side = left ? { left: 0 } : { right: 0 };
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -56,9 +61,9 @@ function CornerGlow({ glow, width, height }: { glow: LiftGlow; width: number; he
         start={{ x: left ? 0 : 1, y: 0 }} end={{ x: left ? dx : 1 - dx, y: dy }} style={StyleSheet.absoluteFill} />
       <View style={[styles.arc, side, { width: r, height: r, borderTopWidth: w, borderColor: glow.color },
         left ? { borderLeftWidth: w, borderTopLeftRadius: r } : { borderRightWidth: w, borderTopRightRadius: r }]} />
-      <LinearGradient colors={[glow.color, "transparent"]} start={{ x: left ? 0 : 1, y: 0.5 }} end={{ x: left ? 1 : 0, y: 0.5 }}
+      <LinearGradient {...fade} start={{ x: left ? 0 : 1, y: 0.5 }} end={{ x: left ? 1 : 0, y: 0.5 }}
         style={[styles.line, left ? { left: r } : { right: r }, { top: 0, width: across, height: w }]} />
-      <LinearGradient colors={[glow.color, "transparent"]}
+      <LinearGradient {...fade}
         style={[styles.line, side, { top: r, width: w, height: down }]} />
     </View>
   );
