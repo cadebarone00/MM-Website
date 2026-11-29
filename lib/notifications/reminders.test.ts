@@ -39,3 +39,12 @@ test("the draft 15 minutes out", () => {
   assert.equal(dueDraft("t1", { ...values, teamSelection: "Random" }, "2027-04-21T18:45"), null, "no draft");
   assert.equal(dueDraft("t1", { draftDate: "2027-04-21" }, "2027-04-21T18:45"), null, "no time");
 });
+
+test("Start round: 'Tee time in 5 minutes' goes to the group 0–5 minutes before, never after", async () => {
+  const { dueStartPrompts } = await import("./reminders.ts");
+  const values = { dayCount: 3, teeTimes: { "0-0": ["08:30"] }, teePlayers: { "0-0": { 0: [0, 1] } } };
+  assert.deepEqual(dueStartPrompts("t1", values, basis, members, "2027-04-22T08:25").map((d) => [d.key, d.players]), [["start:t1:0-0:0:2027-04-22T08:30", ["p0", "p1"]]]);
+  assert.deepEqual(dueStartPrompts("t1", values, basis, members, "2027-04-22T08:24"), [], "6 minutes out");
+  assert.deepEqual(dueStartPrompts("t1", values, basis, members, "2027-04-22T08:30"), [], "tee time now");
+  assert.equal(dueTeeTimes("t1", values, basis, members, "2027-04-22T08:00")[0].key, "tee:t1:0-0:0:2027-04-22T08:30", "30-minute reminder unchanged");
+});

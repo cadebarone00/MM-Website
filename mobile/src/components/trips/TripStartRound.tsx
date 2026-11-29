@@ -1,0 +1,167 @@
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import type { StartRoundView } from "@/lib/platform/startRoundView";
+import { SheetClose } from "~/components/SheetClose.tsx";
+import { apiRaw } from "~/lib/api.ts";
+import { nudgeMyLiveActivity } from "~/lib/liveActivityNudge.ts";
+import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+
+/**
+ * Start round (project_specs.md "Start round", design claude.ai/artifact/UbAs6YhpdpzjrJPPEteBNP, screens 1 + 2): the only
+ * way into a trip round's scoring. Shows the round, my group and who I score; one player's Start starts it for the whole
+ * group. While it's open and not started it checks every 5 seconds, so a teammate's Start shows here too.
+ */
+const CHECK_MS = 5000;
+
+export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScorecard }: {
+  view: StartRoundView; tripId: string; onClose: () => void; onRefresh: () => Promise<void> | void; onOpenScorecard: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const started = view.started;
+
+  useEffect(() => {
+    if (started) return;
+    const timer = setInterval(() => void onRefresh(), CHECK_MS);
+    return () => clearInterval(timer);
+  }, [started, onRefresh]);
+
+  const start = async () => {
+    setBusy(true); setProblem(null);
+    const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/start`, { method: "POST", body: { groupId: view.groupId } });
+    if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) {
+      nudgeMyLiveActivity(); // the island goes live
+      await onRefresh();
+    } else {
+      setProblem(reply.status === 0 ? "Couldn't reach Balata. Check your connection." : reply.body?.error || "Couldn't start the round. Try again.");
+    }
+    setBusy(false);
+  };
+
+  const startedClock = started ? new Date(started.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+  const me = view.players.find((p) => p.me);
+
+  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
+      <View style={styles.top}>
+        <SheetClose onPress={onClose} />
+        <Text style={styles.kicker} numberOfLines={1}>{view.tripName.toUpperCase()} · ROUND {view.round}</Text>
+        <View style={{ width: 36 }} />
+      </View>
+      <ScrollView contentContainerStyle={styles.body}>
+        {started ? <View style={styles.hero}>
+          <View style={styles.check}><Text style={styles.checkMark}>✓</Text></View>
+          <Text style={styles.title} accessibilityRole="header">Your round has started</Text>
+          <Text style={styles.sub}>Started by <Text style={styles.strong}>{started.by}</Text> at {startedClock}</Text>
+        </View> : <View style={styles.hero}>
+          <Text style={styles.label}>{view.teeClock ? "YOUR TEE TIME" : "YOUR ROUND"}</Text>
+          <Text style={styles.clock}>{view.teeClock ?? "Ready"}</Text>
+          <Text style={styles.sub}>{view.groupLabel}</Text>
+        </View>}
+
+        <View style={styles.card}>
+          <Text style={styles.course}>{view.course}</Text>
+          <View style={styles.grid}>
+            {view.format && <Fact label="FORMAT" value={view.format} />}
+            <Fact label="SCORING" value={view.scoring === "Both" ? "Gross & Net" : view.scoring} />
+            <Fact label="START" value={`Hole ${view.startHole}`} />
+            {view.alsoOn.length > 0 && <Fact label="ALSO ON" value={view.alsoOn.join(" · ")} />}
+          </View>
+          {view.match && <>
+            <View style={styles.rule} />
+            <View style={styles.matchRow}>
+              <Text style={styles.text}><Text style={styles.dim}>Your match </Text><Text style={styles.strong}>vs {view.match.opponents}</Text></Text>
+              {view.match.team && <Text style={styles.team}>{view.match.team.toUpperCase()}</Text>}
+            </View>
+          </>}
+        </View>
+
+        <Text style={styles.label}>YOUR GROUP</Text>
+        <View style={styles.players}>
+          {view.players.map((p) => <View key={p.name} style={styles.player}>
+            <View style={[styles.avatar, p.me && styles.avatarMe]}><Text style={styles.initials}>{p.initials}</Text></View>
+            <Text style={[styles.playerName, p.me && styles.strong]} numberOfLines={1}>{p.name}</Text>
+          </View>)}
+        </View>
+
+        <View style={styles.keep}>
+          <Text style={styles.text}>You're scoring: <Text style={styles.strong}>{me ? "you" : ""}{view.attestee ? ` + ${view.attestee}` : ""}</Text></Text>
+          {view.attester && <Text style={styles.text}><Text style={styles.strong}>{view.attester}</Text> checks your card</Text>}
+        </View>
+        {started && <Text style={styles.note}>Your group's tee time and players are locked. Only the organizer can change them now.</Text>}
+      </ScrollView>
+
+      <View style={styles.foot}>
+        {problem && <Text style={styles.problem}>{problem}</Text>}
+        {started
+          ? <Pressable accessibilityRole="button" style={styles.button} onPress={onOpenScorecard}><Text style={styles.buttonText}>Open scorecard</Text></Pressable>
+          : <>
+            <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy} style={[styles.button, busy && styles.busy]} onPress={() => void start()}>
+              {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.buttonText}>Start round</Text>}
+            </Pressable>
+            <Text style={styles.note}>Starts it for your whole group and locks the group's tee time.</Text>
+            <Pressable accessibilityRole="button" style={styles.later} onPress={onClose}><Text style={styles.laterText}>Not yet</Text></Pressable>
+          </>}
+      </View>
+    </SafeAreaView>
+  </Modal>;
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return <View style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>;
+}
+
+/** Where the scorecard sheet sits until my group starts: one bar that opens the Start round screen. */
+export function StartRoundBar({ label, onPress }: { label: string; onPress: () => void }) {
+  return <View style={styles.barWrap} pointerEvents="box-none">
+    <Pressable accessibilityRole="button" style={styles.bar} onPress={onPress}>
+      <Text style={styles.buttonText}>Start round</Text>
+      <Text style={styles.barSub}>{label}</Text>
+    </Pressable>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.darkBackground },
+  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 8 },
+  kicker: { flex: 1, textAlign: "center", fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.4, color: colors.tripLabel, marginHorizontal: 8 },
+  body: { paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 24, gap: 16 },
+  hero: { alignItems: "center", gap: 6 },
+  label: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.4, color: colors.tripLabel },
+  clock: { fontFamily: fonts.bold, fontSize: 56, lineHeight: 62, color: colors.tripGold },
+  title: { fontFamily: fonts.bold, fontSize: 30, color: colors.tripInk, textAlign: "center" },
+  sub: { fontFamily: fonts.semibold, fontSize: 16, color: colors.tripMuted },
+  check: { width: 64, height: 64, borderRadius: 32, borderWidth: 1.5, borderColor: colors.tripGold, backgroundColor: "rgba(201,168,110,0.18)", alignItems: "center", justifyContent: "center" },
+  checkMark: { fontFamily: fonts.bold, fontSize: 30, color: colors.tripGold },
+  card: { borderWidth: 1, borderColor: colors.tripBorder, borderRadius: radius.card, backgroundColor: colors.tripFill, padding: 16, gap: 12 },
+  course: { fontFamily: fonts.semibold, fontSize: 22, color: colors.tripInk },
+  grid: { flexDirection: "row", flexWrap: "wrap", rowGap: 10 },
+  fact: { width: "50%", gap: 2 },
+  factLabel: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.2, color: colors.tripLabel },
+  factValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.tripInk },
+  rule: { height: 1, backgroundColor: colors.tripLineFaint },
+  matchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  team: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.tripGold },
+  text: { fontFamily: fonts.regular, fontSize: 16, color: colors.tripInk },
+  dim: { color: colors.tripMuted },
+  strong: { fontFamily: fonts.bold, color: colors.tripInk },
+  players: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  player: { width: "23%", alignItems: "center", gap: 6 },
+  avatar: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.avatarRing, backgroundColor: colors.avatarFill, alignItems: "center", justifyContent: "center" },
+  avatarMe: { borderWidth: 2, borderColor: colors.tripGold },
+  initials: { fontFamily: fonts.bold, fontSize: 17, color: colors.avatarGold },
+  playerName: { fontFamily: fonts.regular, fontSize: 13, color: colors.tripMuted },
+  keep: { borderRadius: 14, backgroundColor: colors.boardTop, padding: 14, gap: 8 },
+  note: { fontFamily: fonts.regular, fontSize: 14, color: colors.tripMuted, textAlign: "center" },
+  foot: { paddingHorizontal: gutter, paddingBottom: 8, gap: 10 },
+  problem: { fontFamily: fonts.semibold, fontSize: 15, color: colors.errorOnMaroon, textAlign: "center" },
+  button: { minHeight: 58, borderRadius: radius.card, backgroundColor: colors.tripGold, alignItems: "center", justifyContent: "center" },
+  busy: { opacity: 0.7 },
+  buttonText: { fontFamily: fonts.bold, fontSize: 21, color: colors.maroon900 },
+  later: { minHeight: minTap, alignItems: "center", justifyContent: "center" },
+  laterText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.tripLabel },
+  barWrap: { position: "absolute", left: gutter, right: gutter, bottom: 24 },
+  bar: { minHeight: 64, borderRadius: radius.card, backgroundColor: colors.tripGold, alignItems: "center", justifyContent: "center", paddingVertical: 8 },
+  barSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.maroon700 },
+});

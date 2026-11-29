@@ -51,7 +51,9 @@
     ".next-chromecheck/types/**/*.ts",
     ".next-chromecheck/dev/types/**/*.ts",
     ".next-logocheck/types/**/*.ts",
-    ".next-logocheck/dev/types/**/*.ts"
+    ".next-logocheck/dev/types/**/*.ts",
+    ".next-iphone-preview/types/**/*.ts",
+    ".next-iphone-preview/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

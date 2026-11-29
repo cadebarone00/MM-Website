@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from "~/lib/auth.tsx";
 import { useBuildingBlocks } from "~/lib/devAccess.ts";
 import { PlayDataProvider } from "~/lib/playData.tsx";
 import { usePush } from "~/lib/push.ts";
+import { useMyLiveActivity } from "~/lib/myLiveActivity.ts";
 import { TabBadgesProvider } from "~/lib/tabBadges.tsx";
 import { colors } from "~/lib/theme.ts";
 
@@ -20,6 +21,8 @@ function Screens() {
   const playing = !!session && step === "play";
   // Phone notifications: keep this phone signed up and open the right screen on a tap (project_specs.md "Expo app Step 6").
   usePush(playing);
+  // My trip round on the lock screen + Dynamic Island while the app is open (project_specs.md "Live Activity in Swift" S3).
+  useMyLiveActivity(playing);
   const buildingBlocks = useBuildingBlocks(session?.user.id);
   if (loading) {
     return <LoadingScreen />;

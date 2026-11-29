@@ -15,7 +15,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface TripScoringPlayer { profileId: string; displayName: string; playOrder: number; side: "left" | "right" | null; attesterProfileId: string | null; submittedAt: string | null }
 /** startHole: the hole the group tees off on (shotgun; golf_trip_round_pars.sql). Absent on databases without it = hole 1. */
-export interface TripScoringGroup { id: string; groupNumber: number; lockedAt: string | null; startHole?: number; players: TripScoringPlayer[] }
+export interface TripScoringGroup { id: string; groupNumber: number; lockedAt: string | null; startHole?: number; players: TripScoringPlayer[];
+  /** Start round (supabase/golf_trip_start_round.sql): when and by whom the group was started; null = not yet. Absent on a
+   *  database without that file = the old way, treated as started (groupStarted). */
+  startedAt?: string | null; startedBy?: string | null;
+  /** Which of the organizer's tee times this group is (0 = the first) and its time "YYYY-MM-DDTHH:mm"; null = none. */
+  teeIndex?: number | null; teeAt?: string | null }
+/** Has this group pressed Start round (or the organizer started it)? A database without Start round counts as started. */
+export const groupStarted = (group: Pick<TripScoringGroup, "startedAt">) => group.startedAt !== null;
 export interface HoleScoreEntry {
   scoredProfileId: string; enteredByProfileId: string; hole: number; strokes: number | null; putts: number | null;
   fairway: ShotResult | null; green: ShotResult | null; penaltyFairway: boolean; penaltyGreen: boolean; clientUpdatedAt: string; version: number;
@@ -26,14 +33,38 @@ export interface TripRoundScoring { roundId: string; roundNumber: number; pars?:
 export interface HoleEntryInput { hole: number; strokes: number | null; putts?: number | null; fairway?: ShotResult | null; green?: ShotResult | null; penaltyFairway?: boolean; penaltyGreen?: boolean }
 
 /**
- * The trip round's playing groups: accepted members with an account, in member order (organizer first), in fours
- * (a lone leftover joins the group before it), each with attesters from the saved order. A trip round always needs
- * an attester, so fewer than 2 players can't be scored.
+ * The trip round's playing groups: accepted members with an account, each with attesters from the saved order. A trip
+ * round always needs an attester, so fewer than 2 players can't be scored. `teeGroups` (Start round, 2026-11-29): the
+ * organizer's tee time groups for this round (profile ids); see groupsFromTees.
  */
-export function tripGroupsPayload(members: SavedGolfTrip["members"]) {
+export function tripGroupsPayload(members: SavedGolfTrip["members"], teeGroups: string[][] = []) {
   const ids = members.filter((m) => m.profileId && m.invitationStatus === "accepted").map((m) => m.profileId as string);
   if (ids.length < 2) throw new Error("A trip round needs at least 2 players to score.");
-  return groupTripPlayers(ids).map((group) => ({ players: assignAttesters(group.map((profileId) => ({ profileId }))).map((p) => ({ ...p, side: null })) }));
+  return groupsFromTees(ids, teeGroups).map((group) => ({ players: assignAttesters(group.map((profileId) => ({ profileId }))).map((p) => ({ ...p, side: null })) }));
+}
+
+/**
+ * Scoring groups = the tee time groups, in tee time order, so "my group" is the people I tee off with. Players placed in
+ * no tee time follow in member order, in fours. No tee time groups at all: member order (organizer first), in fours.
+ * A lone player can't be attested, so they join the group before (the first group's lone player joins the next).
+ */
+export function groupsFromTees(ids: string[], teeGroups: string[][]): string[][] {
+  const seen = new Set<string>();
+  const groups: string[][] = [];
+  for (const tee of teeGroups) {
+    const group = tee.filter((id) => ids.includes(id) && !seen.has(id));
+    group.forEach((id) => seen.add(id));
+    if (group.length) groups.push(group);
+  }
+  if (!groups.length) return groupTripPlayers(ids);
+  const rest = ids.filter((id) => !seen.has(id));
+  if (rest.length) groups.push(...groupTripPlayers(rest));
+  for (let i = groups.length - 1; i >= 0 && groups.length > 1; i--) {
+    if (groups[i].length !== 1) continue;
+    const [lone] = groups.splice(i, 1);
+    groups[Math.max(0, i - 1)].push(...lone);
+  }
+  return groups;
 }
 
 /** The round being played today: the first trip round dated today (two rounds on one day: the earlier one). */
@@ -67,7 +98,13 @@ export function tripScoringFromJson(value: unknown): TripRoundScoring | null {
     const players = g.players.map(playerFrom);
     if (players.some((p) => p === null)) return null;
     if (g.startHole !== undefined && !intIn(g.startHole, 1, HOLES)) return null;
-    groups.push({ id: g.id as string, groupNumber: g.groupNumber as number, lockedAt: g.lockedAt as string | null, ...(g.startHole !== undefined ? { startHole: g.startHole as number } : {}), players: players as TripScoringPlayer[] });
+    if (g.startedAt !== undefined && !(g.startedAt === null || str(g.startedAt))) return null;
+    if (g.startedBy !== undefined && !(g.startedBy === null || str(g.startedBy))) return null;
+    if (g.teeIndex !== undefined && !(g.teeIndex === null || intIn(g.teeIndex, 0, 63))) return null;
+    if (g.teeAt !== undefined && !(g.teeAt === null || str(g.teeAt))) return null;
+    groups.push({ id: g.id as string, groupNumber: g.groupNumber as number, lockedAt: g.lockedAt as string | null, ...(g.startHole !== undefined ? { startHole: g.startHole as number } : {}), players: players as TripScoringPlayer[],
+      ...(g.startedAt !== undefined ? { startedAt: g.startedAt as string | null, startedBy: (g.startedBy ?? null) as string | null } : {}),
+      ...(g.teeIndex !== undefined ? { teeIndex: g.teeIndex as number | null, teeAt: (g.teeAt ?? null) as string | null } : {}) });
   }
   const entries = value.entries.map(entryFrom);
   if (entries.some((e) => e === null)) return null;
@@ -243,4 +280,13 @@ export function tripCardCheck(seat: NonNullable<ReturnType<typeof myScoringSeat>
   const status = seat.submitted ? "Submitted" : sync.conflict ? "Conflict" : sync.pending ? "Saved locally · Pending sync" : !sync.connected ? "Waiting for connection"
     : ready ? "Verified" : "Synced";
   return { mine, theirs, verified, ready, status };
+}
+
+/** Each scoring group's tee time: the tee time group its first player is in (groupsFromTees keeps them together). */
+export function withTeeTimes(scoring: TripRoundScoring, tees: { at: string | null; players: string[] }[]): TripRoundScoring {
+  return { ...scoring, groups: scoring.groups.map((g) => {
+    const first = [...g.players].sort((a, b) => a.playOrder - b.playOrder)[0]?.profileId;
+    const index = tees.findIndex((t) => !!first && t.players.includes(first));
+    return { ...g, teeIndex: index >= 0 ? index : null, teeAt: index >= 0 ? tees[index].at : null };
+  }) };
 }

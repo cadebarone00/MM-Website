@@ -16,10 +16,10 @@ export const setupDecode = (_key: string, value: unknown) => value && typeof val
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 export const datePlus = (date: string, days: number) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 const dayDifference = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
-const fields = new Set("pastTrips scoringFieldsOff playerTotal localCompetitionType lockedComp teamChoiceSaved typePlayers teamNames teamColors teamPicks teamTotalChoice unevenTeams unevenSizes teamTie teamSelection draftDate draftTime draftType draftMethod draftCaptains matchSelectionResults completedMatchDrafts submittedTeams gameSettings dayCount roundsPerDay arrivalShift pickedCourses yardageCorrections roundTees compRounds skinsOn skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections matchPerRound allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames golfOnArrival golfOnDeparture playerStats inAppScoring predictSettings gameRounds skinsScoring".split(" "));
+const fields = new Set("pastTrips scoringFieldsOff playerTotal localCompetitionType lockedComp teamChoiceSaved typePlayers teamNames teamColors teamPicks teamTotalChoice unevenTeams unevenSizes teamTie teamSelection draftDate draftTime draftType draftMethod draftCaptains matchSelectionResults completedMatchDrafts submittedTeams gameSettings dayCount roundsPerDay arrivalShift pickedCourses yardageCorrections roundTees compRounds skinsOn skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections matchPerRound allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames golfOnArrival golfOnDeparture playerStats inAppScoring predictSettings gameRounds skinsScoring unlockedRounds".split(" "));
 const bools = new Set("teamChoiceSaved unevenTeams skinsOn matchPerRound golfOnArrival golfOnDeparture playerStats inAppScoring".split(" "));
 const arrays = new Set("completedMatchDrafts pastTrips teamNames teamColors unevenSizes".split(" "));
-const records = new Set("matchSelectionResults draftCaptains scoringFieldsOff typePlayers teamPicks lockedComp roundsPerDay pickedCourses yardageCorrections roundTees compRounds skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames gameSettings predictSettings gameRounds".split(" "));
+const records = new Set("matchSelectionResults draftCaptains scoringFieldsOff typePlayers teamPicks lockedComp roundsPerDay pickedCourses yardageCorrections roundTees compRounds skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames gameSettings predictSettings gameRounds unlockedRounds".split(" "));
 const enums: Record<string, readonly unknown[]> = {
   skinsScoring: ["Gross", "Net"], teamTie: ["Retain", "Teams Tie", "Playoff"], teamSelection: [null, "Manual", "Draft", "Random"], draftType: ["Snake", "Straight"], draftMethod: ["Captain's Picks", "Duck Race"],
 };
@@ -48,6 +48,8 @@ const nestedChecks: Record<string, (value: unknown) => boolean> = {
   courseShortNames: value => object(value) && Object.keys(value).length <= 64 && Object.keys(value).every(name => name.length <= 200) && Object.values(value).every(item => text(item, COURSE_SHORT_NAME_MAX) && item.trim() !== ""),
   compRounds: value => mapOf(value, item => typeof item === "boolean"),
   skinsRounds: value => mapOf(value, item => typeof item === "boolean"),
+  // Start round: rounds the organizer unlocked after a group started ("Unlock to edit"); true until "Lock again".
+  unlockedRounds: value => mapOf(value, item => typeof item === "boolean"),
   skinsPlayers: value => mapOf(value, item => setOf(item, player => int(player, 0, 63))),
   compFormats: value => mapOf(value, roundFormat),
   matchSelections: value => mapOf(value, matchChoice), allRoundsMatch: matchChoice,

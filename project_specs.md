@@ -8097,3 +8097,114 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 - C. **Every player, driven by their own golf.** The Live Activity belongs to the player's golf: their round, their tee time, their group / match. It pops up 60 min before *their* tee time and follows *their* round. A player with no round that day gets nothing that day, because there's no golf to show.
 
 **Done =** on a TestFlight build, a real trip round shows the Live Activity on the lock screen and island. It pops up, goes live, updates with the app closed, and ends on the rules above, looking like the simulator drawing.
+
+#### S3 — real trip rounds start the island (app open) — APPROVED 2026-11-29 (phone check: option A, server on the Mac)
+
+**Side:** App + Server
+
+**What it does:** When you open Balata on a golf day, your own trip round shows on the lock screen and Dynamic Island, with no simulator. It follows your round while the app is open. Same rules as the plan: it pops up 60 min before *your* tee time, goes live when the organizer starts the round, shows "over" when your group has all submitted, then goes away 60 min later or when your next round's pops up. **With the app closed it stops updating until S4** (server push). It also only pops up if you open the app inside those 60 minutes.
+
+**How (tech):**
+1. **One rule, in `lib/`:** `lib/notifications/myLiveRound.ts` (pure, tested). From one trip's data + who I am + the trip-local clock, it returns the one `LiveRoundActivity` to show right now, or nothing. It reuses the rules we already have: tee times and groups (`lib/notifications/reminders.ts` / trip schedule), "round live" (`lib/platform/tripHome.ts`), scores / match / teams / leaderboard (the trip Home Big Board data). S4's server push will call this same function, so the phone and the push always agree.
+2. **One server route:** `GET /api/app/live-activity` (Bearer login, like the other `/api/app/*` routes). It checks my trips that are on today and replies `{ activity, tripId }`, or `{ activity: null }`. If two of my trips have a round the same day, the one with the soonest tee time wins (Claude's call).
+3. **The app:** `mobile/src/lib/useMyLiveActivity.ts`, run once while signed in. It asks the route when the app opens, when it comes back to the front, every 30 seconds while it's open, and right after this phone saves a score. Then it starts, updates or ends the island through the S2 bridge (`mobile/src/lib/liveActivity.ts`). Only one at a time: a new round's replaces the old one.
+4. **The simulator still works:** "Start the real one on my phone" takes over the island while you use it. The real round comes back after you tap **End**.
+
+**Cade's answers (2026-11-29):** Real trips have no organizer "Start round" button (a trip round opens for scoring on its date; `tripRoundState.ts` Start / End is only used by the dev simulator). So:
+- **Goes live** at my group's tee time, or earlier if anyone in my group saves a score.
+- **No tee time set for my group:** no countdown. It appears live once someone in my group saves a score.
+- Claude's calls: "today" is the trip's own time zone. Over = everyone in my group has submitted, and it goes away 60 min after the last submit. A later round the same day replaces an earlier one.
+
+**Data:** No new tables, no new SQL. It reads what trips already store.
+
+**Third-party services:** None new (Apple's Live Activity through the bridge built in S2).
+
+**Pages / flows:** No new screens. iPhone only, iOS 17.2+. Android, Expo Go, and iPhones with Live Activities off just skip it.
+
+**Testing:** Unit tests for `myLiveRound` with sample trips (no round today / 70 min before / 50 min before / live / match play / teams / group submitted / 60 min after / last round final). Then a phone check on the dev app. No new phone build is needed (JavaScript only). Cade makes a test trip with a tee time about 45 minutes away, opens the app, and sees it pop up. The organizer starts the round and it goes live. Entering scores updates it. Everyone submits and it shows over.
+
+**Question for Cade:** The dev app talks to the live server (www.themaroon.site), and the new route isn't there until it's deployed. For the phone check, either (A) run the server on this Mac and point the dev app at it (recommended: nothing goes live until it's checked), or (B) deploy a Vercel preview of the branch.
+
+**S3 as built (2026-11-29, tests pass, NOT yet phone-checked):**
+- [ ] `lib/notifications/myLiveRound.ts` (+ test, 11 cases): the rule above; `pickLiveRound` (two trips: live → pre → over, then soonest tee time).
+- [ ] `lib/notifications/liveActivityFromMatch.ts`: trip scores → the Live Activity, now shared by the Golf tab simulator and real rounds (the simulator's 5 tests unchanged and passing).
+- [ ] `lib/notifications/reminders.ts`: `myTripRounds` (my group's tee time from the organizer's setup, same rule as the 30-minute reminder) + `tripPlaceIds`; `dueTeeTimes` unchanged.
+- [ ] `lib/platform/tripHome.ts`: `tripGolfView` split out of `tripHomeView` (no change to Home). `teamPaint` moved to `lib/platform/teamPaint.ts` (the old app file points to it).
+- [ ] `lib/notifications/myLiveRoundServer.ts` + `GET /api/app/live-activity` (`{ ok, data }`, active players only in `accessPolicy.ts`). Only trips with one of my rounds today load scores.
+- [ ] App: `mobile/src/lib/myLiveActivity.ts` (`useMyLiveActivity` in the root layout), `myLiveActivityRules.ts` (+ test), `liveActivityNudge.ts` (score save / submit → check now; simulator → leave the island alone until End). A round swiped away on the lock screen isn't started again.
+
+**Done =** on the dev app, with the app open, a real trip round pops up 60 min before my tee time, goes live when the organizer starts, updates when scores are saved, shows over when the group submits, and goes away on the rules above. Tests pass and the app-first check passes.
+
+## Start round: a group starts its round, and that locks it (owner request 2026-11-29) — APPROVED 2026-11-29 (design: claude.ai/artifact/UbAs6YhpdpzjrJPPEteBNP)
+
+**Side:** App + Server
+
+**What it does (Cade's words, 2026-11-29):** 5 minutes before a group's tee time, every player in that tee time gets a **Start round** screen (10:44 tee time → 10:39). When **one** player in the group presses Start, the round starts for **everyone in that group**, and that group's round locks. The organizer can also start any group manually from their phone (or all of them at once), and it begins for everyone in it and locks. The organizer can always unlock and change things (tee times, scorecards). This replaces today's rule, where a round locks as soon as its date arrives.
+
+**Cade's answers (2026-11-29):**
+- A. **One tap starts and locks it.** The other players don't have to press anything. The organizer can always unlock and fix things, so that's enough.
+- B. **Each group on its own.** Group 1 starting locks group 1's things. The same happens for every group when it starts.
+- C. **The Start round screen is the only way into scoring.** It shows all the round information and who you're scoring for. No other path opens the scorecard for a round that hasn't started.
+- D. **Phone notification when the app is closed:** "Tee time in 5 minutes. Start your round." Tapping it opens the Start round screen.
+- E. **Design the screen first** (mock-up for Cade's approval before building).
+
+**How it works:**
+1. **Groups come from tee times.** A scoring group is the players in one tee time (the organizer's tee times and who's placed in each; the same rule as the 30-minute reminder). Today scoring groups are just members in join order, in fours, which can put players from different tee times together. Trips with no tee times set keep the old join-order fours. Who keeps whose score (attesters) is worked out inside each group, same as now.
+2. **The Start round screen** (app, full screen; design to approve first) shows:
+   - round, course, tee time, the group's players;
+   - **"You're scoring: you + Jordan"** and **"Jordan checks your card"**;
+   - the format and what's on (team match / opponent, skins, games);
+   - one big **Start round** button.
+3. **When it appears:**
+   - By itself, 5 min before my group's tee time, if the app is open.
+   - By notification when it's closed.
+   - Any time that day from the trip's Golf tab ("Start round" replaces the scoring button until my group has started). That's also how a group with no tee time starts.
+4. **Pressing Start** (one player is enough) saves "group started" on the server (time + who). Everyone else in the group sees it within seconds: the screen changes to **"Started by Cade · Open scorecard"**, and the Golf tab button becomes **Scorecard**.
+5. **The organizer's controls:** Trip Settings → a round → each group shows **Not started / Started 10:41 by Cade**, with **Start this group** (and **Start all groups**). The organizer starts it the same way a player does.
+6. **What locks, and when:**
+   - **When a group starts:** that group's tee time and players can't be changed.
+   - **When the round's first group starts:** the round's course, format, competition and skins can't be changed (they're shared by every group in it).
+   - **The organizer's override:** locked rows show **Unlock to edit**, with a warning first. The round stays unlocked until the organizer taps **Lock again** (Claude's call).
+   - Scorecard changes keep using the existing corrections.
+7. **The island** (Live Activity, S3) follows this: pre → **live the moment my group starts** (instead of "at the tee time or first score").
+8. **The notification:** the existing 5-minute timer sends "Tee time in 5 minutes" to each group that hasn't started yet (a new 0–5 minute window, once per group). Because the timer runs every 5 minutes, it arrives 0–5 minutes before the tee time.
+
+**Data:** New SQL to run (Cade runs it in Supabase):
+- `scoring_groups` gets `started_at` + `started_by`.
+- New function `start_trip_group` (a player in the group, or the organizer; idempotent: a second tap does nothing).
+- `save_trip_scoring_groups` builds groups from tee times.
+- Scores can only be saved for a started group.
+- The unlock is saved in the trip's setup (`unlockedRounds`).
+
+**Also fixes:** the S3 island check (`/api/app/live-activity`) only **reads** today's scoring. It never creates scoring groups by itself (it does today, which blocks changing the trip's dates).
+
+**Not in this step:** a Start button on the lock screen card itself (more Swift; a later step).
+
+**Testing:**
+- Unit tests: tee-time groups, when the prompt is due, the lock rules, the island step.
+- A database test for `start_trip_group` (only a group player or the organizer; scores refused before start).
+- Phone check with 2 players: the prompt at T−5, one tap starts both phones, the settings show locked, and the organizer can unlock / start a group.
+
+**As built (2026-11-29, tests pass, NOT yet phone-checked; `supabase/golf_trip_start_round.sql` NOT yet run):**
+- [ ] SQL `supabase/golf_trip_start_round.sql`: `started_at` / `started_by` (groups with scores backfilled as started), `start_trip_group`, `start_trip_round_all`, a trigger that refuses a trip group's scores until it starts, and `save_trip_scoring_groups` frozen once any group starts. 3 real-database tests in `lib/platform/tripScoringDatabase.test.ts`.
+- [ ] Server:
+  - `lib/platform/tripScoring.ts`: `groupsFromTees` (scoring groups = tee times), `withTeeTimes`, `groupStarted`.
+  - `lib/platform/tripScoringServer.ts`: groups from tee times, each group's start + tee time, `readLiveTripScoring` (read only), start calls.
+  - `POST /api/golf-trips/<id>/scoring/start`.
+  - `lib/platform/roundLocks.ts` (+ test).
+  - `lib/platform/startRoundView.ts` (+ test).
+  - `unlockedRounds` setting.
+  - "Start your round" notification (`startRound` in the catalog; the timer sends it 0–5 min before, skipping started groups).
+- [ ] App:
+  - `mobile/src/components/trips/TripStartRound.tsx`: the screen (checks every 5 s, so a teammate's Start shows) + the Start round bar where the scorecard sits until my group starts.
+  - The trip page opens it from the bar, `?start=1` (notification tap: `/golf-trips/<id>/start`) or the 5-minute prompt (`useMyLiveActivity`, any phone, once per round).
+  - Trip Settings → Golf Schedule: the new locks, Groups today (Started / Start group / Start all groups), Unlock to edit (warning) / Lock again. Competition, Skins and Match Selection use the same lock.
+- [ ] Island: live once my group starts (`startRound`); the check only reads scores now.
+- **Claude's calls:**
+  1. Once a round's first group starts, its groups are frozen (moving a player to another group after that isn't possible; scorecards still change through corrections).
+  2. Moving the trip's dates still locks once a round's day has come (the server refuses it once scoring exists).
+  3. Who's in a tee time follows the 30-minute reminder's rule (placed players + their matches).
+  4. Before the SQL is run, everything works the old way (groups count as started).
+- **Already like this before (not changed):** the trip page picks "today's round" by the UTC date, so late in the evening (US time) it can show the next day's round; the island check and the Start prompt use the trip's own clock.
+
+**Done =** at 5 minutes before a tee time the players in it get the Start round screen (or the notification), one tap starts it for the whole group and locks that group's settings, the organizer can start any group and unlock anything, scoring only opens through Start round, and the island goes live on Start.

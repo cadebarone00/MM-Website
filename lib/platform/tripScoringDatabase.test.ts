@@ -748,3 +748,49 @@ test("only the organizer may change complete in-group attesters before the round
   await refused(assign(cade, assigned), /after scoring starts/);
   await db.close();
 });
+
+// Start round (supabase/golf_trip_start_round.sql, spec "Start round: a group starts its round, and that locks it").
+test("Start round: no scores until the group starts; a player in it or the organizer starts it, once", async () => {
+  const db = await scoringDatabase(["golf_trip_start_round.sql"]);
+  await db.exec(sqlFile("golf_trip_start_round.sql")); // safe to run twice
+  const { trip, cade, jake, mike, stranger } = await tripWithPlayers(db);
+  const saved = await startScoring(db, jake, trip, [pair(jake, mike)]);
+  const group = saved.groups[0].id;
+
+  await refused(ops(db, jake, group, jake, [op(1, 4)]), /Start the round first/);
+  await refused(call(db, "start_trip_group", stranger, trip, group), /Only a player in this group or the organizer/);
+
+  const first = await call<{ startedAt: string; startedBy: string }>(db, "start_trip_group", mike, trip, group);
+  assert.equal(first.startedBy, mike);
+  const again = await call<{ startedAt: string; startedBy: string }>(db, "start_trip_group", jake, trip, group);
+  assert.deepEqual(again, first, "a second tap changes nothing");
+  assert.equal((await ops(db, jake, group, jake, [op(1, 4)])).results[0].status, "applied");
+
+  // The organizer (not in this group) can start a group too.
+  const other = await call<{ startedBy: string }>(db, "start_trip_group", cade, trip, group);
+  assert.equal(other.startedBy, mike);
+});
+
+test("Start round: groups are frozen once one starts; the organizer can start them all", async () => {
+  const db = await scoringDatabase(["golf_trip_start_round.sql"]);
+  const { trip, cade, jake, mike } = await tripWithPlayers(db);
+  const saved = await startScoring(db, cade, trip, [pair(jake, mike)]);
+  await refused(call(db, "start_trip_round_all", jake, trip, 1), /Only the organizer/);
+  assert.equal(await call(db, "start_trip_round_all", cade, trip, 1), 1);
+  assert.equal(await call(db, "start_trip_round_all", cade, trip, 1), 0, "already started");
+  // A different grouping after the start is ignored: the started group stays.
+  const after = await startScoring(db, cade, trip, [pair(cade, jake)]);
+  assert.equal(after.groups.length, 1);
+  assert.equal(after.groups[0].id, saved.groups[0].id);
+});
+
+test("Start round: groups that already had scores count as started", async () => {
+  const db = await scoringDatabase();
+  const { trip, jake, mike } = await tripWithPlayers(db);
+  const group = (await startScoring(db, jake, trip, [pair(jake, mike)])).groups[0].id;
+  await ops(db, jake, group, jake, [op(1, 4)]);
+  await db.exec(sqlFile("golf_trip_start_round.sql"));
+  const row = (await db.query<{ started_at: string | null }>("select started_at from scoring_groups where id = $1", [group])).rows[0];
+  assert.ok(row.started_at);
+  assert.equal((await ops(db, mike, group, mike, [op(1, 5)])).results[0].status, "applied");
+});

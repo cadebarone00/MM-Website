@@ -19,3 +19,9 @@ test("notification links open the matching app screen", () => {
 test("anything else opens Play", () => {
   for (const link of ["https://evil.example", "//evil.example", "", null, 7, "/nowhere", "/"]) assert.deepEqual(pushRoute(link), { pathname: "/" });
 });
+
+test("the Start round notification opens the trip with its Start round screen", () => {
+  const id = "3f1c2b4a-1d2e-4f50-9a6b-7c8d9e0f1a2b";
+  assert.deepEqual(pushRoute(`/golf-trips/${id}/start`), { pathname: "/trips/[id]", params: { id, start: "1" } });
+  assert.deepEqual(pushRoute(`/golf-trips/${id}`), { pathname: "/trips/[id]", params: { id } });
+});

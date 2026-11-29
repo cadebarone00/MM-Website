@@ -4,7 +4,7 @@
  * matching app screen, anything unknown opens Play.
  */
 export type PushRoute =
-  | { pathname: "/trips/[id]"; params: { id: string } }
+  | { pathname: "/trips/[id]"; params: { id: string; start?: "1" } }
   | { pathname: "/trips/invite"; params: { token: string } }
   | { pathname: "/leagues/[id]"; params: { id: string } }
   | { pathname: "/profile/search"; params: { tab: "search" | "friends" } }
@@ -18,6 +18,8 @@ export function pushRoute(link: unknown): PushRoute {
   const parts = path.split("/").filter(Boolean);
   // A trip invite opens its Accept / Decline screen (/golf-trips/invite/<token>, website golfTripInvitePath).
   if (parts[0] === "golf-trips" && parts[1] === "invite") return parts[2] && /^[A-Za-z0-9_-]{8,200}$/.test(parts[2]) ? { pathname: "/trips/invite", params: { token: parts[2] } } : { pathname: "/golf-trips" };
+  // Start round notification (spec "Start round"): the trip, with its Start round screen open.
+  if (parts[0] === "golf-trips" && parts[2] === "start" && parts[1] && ID.test(parts[1])) return { pathname: "/trips/[id]", params: { id: parts[1], start: "1" } };
   if (parts[0] === "golf-trips") return parts[1] && ID.test(parts[1]) ? { pathname: "/trips/[id]", params: { id: parts[1] } } : { pathname: "/golf-trips" };
   if (parts[0] === "leagues") return parts[1] && ID.test(parts[1]) && parts[1] !== "join" && parts[1] !== "new" ? { pathname: "/leagues/[id]", params: { id: parts[1] } } : { pathname: "/leagues" };
   if (parts[0] === "profile") return parts[1] === "friends" || parts[1] === "search" ? { pathname: "/profile/search", params: { tab: "search" } } : { pathname: "/profile" };

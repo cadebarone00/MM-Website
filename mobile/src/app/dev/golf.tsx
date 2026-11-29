@@ -5,6 +5,7 @@ import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShe
 import { TripGolf } from "~/components/trips/TripGolf.tsx";
 import { golfTabLiveActivity } from "~/lib/golfTabLiveActivity.ts";
 import { endLiveActivities, liveActivityBuilt, liveActivitySupported, startLiveActivity, updateLiveActivity } from "~/lib/liveActivity.ts";
+import { setSimulatorOwnsIsland } from "~/lib/liveActivityNudge.ts";
 import { colors, fonts } from "~/lib/theme.ts";
 import { golfTabSample, type GolfSampleCompetition, type GolfSampleState } from "~/lib/golfTabSamples.ts";
 
@@ -49,13 +50,14 @@ export default function GolfTabSimulator() {
     if (!live) return setRealNote("No round to show for these picks.");
     if (!liveActivitySupported()) return setRealNote("This iPhone can't show it: needs iOS 17.2+ and Live Activities on in Settings → Balata.");
     try {
+      setSimulatorOwnsIsland(true); // the real trip round waits until End
       await endLiveActivities();
       setRealId(await startLiveActivity(live.activity, live.nowLocal));
       setIsland("off");
       setRealNote("Started. Lock the phone or go home to see it.");
-    } catch (error) { setRealNote(error instanceof Error ? error.message : "Couldn't start it."); }
+    } catch (error) { setSimulatorOwnsIsland(false); setRealNote(error instanceof Error ? error.message : "Couldn't start it."); }
   };
-  const endReal = async () => { await endLiveActivities(); setRealId(null); setRealNote("Ended."); };
+  const endReal = async () => { await endLiveActivities(); setRealId(null); setRealNote("Ended."); setSimulatorOwnsIsland(false); };
 
   return (
     <SimulatorShell title="Golf tab simulator" overlay={overlay} controls={<>

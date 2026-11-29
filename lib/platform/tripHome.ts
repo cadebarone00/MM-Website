@@ -122,23 +122,33 @@ export function predictSettingsFrom(setup: Record<string, unknown>): { on: boole
   return { on: value?.on !== false, off: Array.isArray(value?.off) ? value!.off.filter((id): id is string => typeof id === "string") : [] };
 }
 
-/** Everything on Home, from the trip page data. `now` = "YYYY-MM-DDTHH:mm" (device local, read once when Home opens). */
-export function tripHomeView(data: TripHomeData, now: string, momentum: MomentumEvent[]): TripHomeView {
-  const { savedTrip, viewer } = data;
-  const draft = savedTripAsDraft(savedTrip);
-  const setup = data.setupSnapshot.values as Record<string, unknown>;
-  const live = data.scoring?.scoring ?? null;
+/**
+ * The Golf tab's scores and matches, which competitions the trip has, and my leaderboard name. Part of Home, and used
+ * on its own by the server for the Live Activity (lib/notifications/myLiveRoundServer.ts, spec "Live Activity in Swift" S3).
+ */
+export function tripGolfView(savedTrip: SavedGolfTrip, setup: Record<string, unknown>, live: TripRoundScoring | null, viewerId: string) {
   const accepted = savedTrip.members.filter((m) => m.profileId && m.invitationStatus === "accepted");
   const tripRoundNumbers = savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: r.dayNumber }));
   const match = { ...savedTripPresentation(savedTrip, live), roundScoring: roundScoringFrom(tripRoundNumbers, setup.compFormats as Record<string, RoundCompSettings> | undefined,
     setup.compRounds as Record<string, boolean> | undefined, Number(setup.playerTotal) || accepted.length),
     skins: skinsRoundsFrom(tripRoundNumbers, setup, accepted.map((m) => m.displayName)) };
   const types = setup.localCompetitionType as { individual: string | null; team: string | null } | undefined;
-  const competitive = draft.includesTournament === "yes";
+  const competitive = savedTrip.trip.includes_tournament === "yes";
   const scoringMethod = match.formatDef?.scoringMethod;
   const structure = !competitive ? { individual: false, team: false }
     : types ? { individual: Boolean(types.individual), team: Boolean(types.team) }
     : scoringMethod === "match_play" ? { individual: false, team: true } : scoringMethod ? { individual: true, team: false } : { individual: true, team: true };
+  const viewerName = accepted.find((m) => m.profileId === viewerId)?.displayName ?? null;
+  return { accepted, match, types, competitive, structure, viewerName };
+}
+
+/** Everything on Home, from the trip page data. `now` = "YYYY-MM-DDTHH:mm" (device local, read once when Home opens). */
+export function tripHomeView(data: TripHomeData, now: string, momentum: MomentumEvent[]): TripHomeView {
+  const { savedTrip, viewer } = data;
+  const draft = savedTripAsDraft(savedTrip);
+  const setup = data.setupSnapshot.values as Record<string, unknown>;
+  const live = data.scoring?.scoring ?? null;
+  const { accepted, match, types, competitive, structure, viewerName } = tripGolfView(savedTrip, setup, live, viewer.profileId);
   const competitionTypes = structure.individual || structure.team
     ? { individual: types?.individual ?? (structure.individual ? "Stroke Play" : null), team: types?.team ?? (structure.team ? "2 Teams" : null) } : null;
 
@@ -155,7 +165,6 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   const rounds: MomRound[] = plannedRounds(draft).map((round) => ({ number: round.number, date: round.date, course: draft[`round${round.number}Course`] || "Course TBD",
     format: draft[`round${round.number}Format`] || (round.number === match.round ? match.formatDef?.label : undefined) }));
 
-  const viewerName = accepted.find((m) => m.profileId === viewer.profileId)?.displayName ?? null;
   const score = competitive ? bigBoardScore(match, roundLive || afterRound > 0, !!(competitionTypes?.individual && competitionTypes?.team), viewerName) : null;
 
   // Players: everyone who's joined (the Golf leaderboard's players); teams once they're set.

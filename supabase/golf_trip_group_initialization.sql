@@ -1,4 +1,6 @@
--- Apply after golf_trip_scoring_fix_groups.sql; reapply after replacing save_trip_scoring_groups.
+-- Apply after golf_trip_scoring_fix_groups.sql.
+-- save_trip_scoring_groups is IDENTICAL in golf_trip_group_initialization.sql and golf_trip_start_round.sql (waits for
+-- in-flight score writes AND stays frozen once a group has started), so the two files can run in either order.
 -- supabase/golf_trip_scoring_fix_groups.sql
 -- Fix for golf_trip_scoring.sql (already applied): save_trip_scoring_groups refused EVERY group with "Every player must
 -- be on this trip." Its membership check named the unnested profile id "id", which golf_trip_members' own id column
@@ -9,6 +11,10 @@
 -- Run after golf_trip_scoring.sql. Safe to run more than once.
 
 begin;
+
+-- Start round's columns (also added by golf_trip_start_round.sql), so the shared function below can read started_at.
+alter table public.scoring_groups add column if not exists started_at timestamptz;
+alter table public.scoring_groups add column if not exists started_by uuid references public.profiles(id);
 
 create or replace function public.save_trip_scoring_groups(p_profile uuid, p_trip uuid, p_round_number integer, p_groups jsonb)
 returns jsonb
@@ -33,7 +39,8 @@ begin
   -- so replacing groups cannot cascade-delete a score that committed while we waited.
   perform 1 from scoring_groups where golf_trip_round_id = v_round.id order by id for update;
 
-  if exists (select 1 from scoring_groups where golf_trip_round_id = v_round.id and assignments_locked_at is not null) then
+  -- Frozen once any group has started (Start round) or has a score: a regroup would lose the start.
+  if exists (select 1 from scoring_groups where golf_trip_round_id = v_round.id and (assignments_locked_at is not null or started_at is not null)) then
     return get_trip_round_scoring(p_profile, p_trip, p_round_number);
   end if;
 

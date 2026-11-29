@@ -3,7 +3,9 @@ import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import type { SavedGolfTrip } from "./golfTripCreate.ts";
 import { submitResultFromJson } from "./tripSubmission.ts";
 import { correctionsFromJson, tripCorrectionListFromJson, type TripCorrectionList, type TripCorrections } from "./tripCorrections.ts";
-import { liveTripRound, opResultsFromJson, tripGroupsPayload, tripScoringFromJson, type HoleEntryInput, type HoleOpInput, type TripRoundScoring } from "./tripScoring.ts";
+import { liveTripRound, opResultsFromJson, tripGroupsPayload, tripScoringFromJson, withTeeTimes, type HoleEntryInput, type HoleOpInput, type TripRoundScoring } from "./tripScoring.ts";
+import { loadSavedTripSetup } from "./savedTripSetupServer";
+import { roundTeeGroups, tripPlaceIds } from "@/lib/notifications/reminders";
 
 /**
  * Server-side saved-trip scoring (supabase/golf_trip_scoring.sql). The golfer typing is always the signed-in profile,
@@ -27,11 +29,16 @@ export async function loadLiveTripScoring(trip: SavedGolfTrip, today = new Date(
   if (current.status !== "ok") return { status: "none" };
   const round = liveTripRound(trip.rounds, today);
   if (!round) return { status: "none" };
+  const tees = await teeGroupsFor(trip, round.roundNumber);
   let groups: ReturnType<typeof tripGroupsPayload>;
-  try { groups = tripGroupsPayload(trip.members); } catch { return { status: "none" }; }
-  const { data, error } = await createSupabaseServiceRoleClient().rpc("ensure_trip_scoring_groups",
-    { p_profile: current.profile.profileId, p_trip: trip.trip.id, p_round_number: round.roundNumber, p_groups: groups });
-  const scoring = error ? null : tripScoringFromJson(data);
+  try { groups = tripGroupsPayload(trip.members, tees.map((t) => t.players)); } catch { return { status: "none" }; }
+  const client = createSupabaseServiceRoleClient();
+  const args = { p_profile: current.profile.profileId, p_trip: trip.trip.id, p_round_number: round.roundNumber, p_groups: groups };
+  let { data, error } = await client.rpc("ensure_trip_scoring_groups", args);
+  // Until supabase/golf_trip_group_initialization.sql is run in Supabase, ensure_ doesn't exist yet: use the old save.
+  if (error && (error.code === "PGRST202" || error.code === "42883")) ({ data, error } = await client.rpc("save_trip_scoring_groups", args));
+  const parsed = error ? null : await withGroupStarts(tripScoringFromJson(data));
+  const scoring = parsed && withTeeTimes(parsed, tees);
   if (!scoring) {
     console.error("ensure_trip_scoring_groups failed:", error?.message ?? "unexpected answer");
     return { status: "unavailable" };
@@ -105,7 +112,44 @@ export async function saveTripHoleScores(profileId: string, groupId: string, sco
 export async function getTripRoundScoring(profileId: string, tripId: string, roundNumber: number): Promise<TripRoundScoring | null | "failed"> {
   const { data, error } = await createSupabaseServiceRoleClient().rpc("get_trip_round_scoring", { p_profile: profileId, p_trip: tripId, p_round_number: roundNumber });
   if (error) { console.error("get_trip_round_scoring failed:", error.message); return "failed"; }
-  return data === null ? null : tripScoringFromJson(data) ?? "failed";
+  return data === null ? null : await withGroupStarts(tripScoringFromJson(data)) ?? "failed";
+}
+
+/** The organizer's tee time groups for a round (Start round): scoring groups follow them. None set / setup missing = []. */
+async function teeGroupsFor(trip: SavedGolfTrip, roundNumber: number): Promise<{ at: string | null; players: string[] }[]> {
+  const [setup, members] = await Promise.all([
+    loadSavedTripSetup(trip),
+    createSupabaseServiceRoleClient().from("golf_trip_members").select("profile_id, invitation_status, role").eq("golf_trip_id", trip.trip.id).order("created_at"),
+  ]);
+  if (!setup.available || members.error) return [];
+  return roundTeeGroups(setup.values as Record<string, unknown>, setup.basis, tripPlaceIds(members.data ?? []), roundNumber);
+}
+
+/** Each group's Start round time + who (supabase/golf_trip_start_round.sql). Not installed yet: left out (= started). */
+async function withGroupStarts(scoring: TripRoundScoring | null): Promise<TripRoundScoring | null> {
+  if (!scoring || !scoring.groups.length) return scoring;
+  const { data, error } = await createSupabaseServiceRoleClient().from("scoring_groups").select("id, started_at, started_by").in("id", scoring.groups.map((g) => g.id));
+  if (error) return scoring;
+  const rows = new Map(((data ?? []) as { id: string; started_at: string | null; started_by: string | null }[]).map((r) => [r.id, r]));
+  return { ...scoring, groups: scoring.groups.map((g) => ({ ...g, startedAt: rows.get(g.id)?.started_at ?? null, startedBy: rows.get(g.id)?.started_by ?? null })) };
+}
+
+/** Today's round, read only (never creates groups): the Live Activity check. Null = no round today or no groups yet. */
+export async function readLiveTripScoring(trip: SavedGolfTrip, profileId: string, today: string): Promise<TripRoundScoring | null> {
+  const round = liveTripRound(trip.rounds, today);
+  if (!round) return null;
+  const scoring = await getTripRoundScoring(profileId, trip.trip.id, round.roundNumber);
+  return scoring === "failed" || !scoring || !scoring.groups.length ? null : scoring;
+}
+
+/** Start round for one group: a player in it or the organizer. The groups are saved first (from tee times). */
+export async function startTripGroup(profileId: string, tripId: string, groupId: string) {
+  return createSupabaseServiceRoleClient().rpc("start_trip_group", { p_profile: profileId, p_trip: tripId, p_group: groupId });
+}
+
+/** Start round for every group in a round: the organizer only. */
+export async function startTripRoundAll(profileId: string, tripId: string, roundNumber: number) {
+  return createSupabaseServiceRoleClient().rpc("start_trip_round_all", { p_profile: profileId, p_trip: tripId, p_round_number: roundNumber });
 }
 
 /**

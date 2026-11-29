@@ -10,19 +10,27 @@ import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { teamDraftTeamCount, teamLetter } from "@/lib/platform/teamDraft";
 import { TRIP_GAMES } from "@/lib/platform/tripGames";
 import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
+import { roundLocks } from "@/lib/platform/roundLocks";
+import { groupStarted, type TripRoundScoring } from "@/lib/platform/tripScoring";
+import { teeClock } from "@/lib/notifications/format";
 import { apiRaw } from "~/lib/api.ts";
 import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
 
 type Write = (field: string, value: unknown) => void;
-type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis; trip: SavedGolfTrip; readOnly: boolean };
+type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis; trip: SavedGolfTrip; readOnly: boolean;
+  /** Today's round's scoring groups (Start round: who has started); null = no round today. */
+  scoring?: TripRoundScoring | null;
+  /** Reload the trip after the organizer starts a group. */
+  onReload?: () => void };
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const timeLabel = (t: string) => { const [h, m] = t.split(":").map(Number); return Number.isFinite(h) ? `${h % 12 || 12}:${pad(m)} ${h < 12 ? "AM" : "PM"}` : t; };
 const setNums = (value: unknown, fallback: number[]): number[] => value && typeof value === "object" && Array.isArray((value as { $set?: unknown }).$set) ? (value as { $set: number[] }).$set : fallback;
-/** A round is locked once its day has come (the website locks it once play starts; the server refuses unsafe changes too). */
-const playedOrToday = (slot: ScheduleSlot) => slot.date <= todayIso();
+/** Start round (spec "Start round"): what's locked for a round now (roundLocks: a group starting locks it, not the date). */
+const locksOf = (slot: ScheduleSlot, values: Record<string, unknown>, scoring: TripRoundScoring | null | undefined) =>
+  roundLocks(slot, todayIso(), scoring ?? null, values.unlockedRounds as Record<string, boolean> | undefined);
 
 /**
  * Trip Settings → the setup editors in the app (project_specs.md Golf Trips part 2g slice 2): Golf Schedule, Games,
@@ -30,7 +38,7 @@ const playedOrToday = (slot: ScheduleSlot) => slot.date <= todayIso();
  * useTripSetup (latest settings + revision; the server checks each setting with the website's own rules), keyed exactly
  * like the website (rounds by "golfDay-slot", players by their place in the trip's accepted list).
  */
-export function GolfSchedule({ values, write, basis, readOnly }: Props) {
+export function GolfSchedule({ values, write, basis, trip, readOnly, scoring, onReload }: Props) {
   const view = tripSchedule(values, basis);
   const [editing, setEditing] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -49,10 +57,12 @@ export function GolfSchedule({ values, write, basis, readOnly }: Props) {
     </Box>
     {view.days.length === 0 && <Text style={styles.muted}>No golf days yet. Set the trip dates first.</Text>}
     {view.days.map((day) => <Box key={day.index} title={`Golf Day ${day.index + 1} · ${isoDay(day.date)}`}>
-      <Stepper label="Rounds" value={day.count} min={0} max={2} disabled={readOnly || day.slots.some(playedOrToday) || day.date <= todayIso()}
+      <Stepper label="Rounds" value={day.count} min={0} max={2} disabled={readOnly || day.slots.some((slot) => locksOf(slot, values, scoring).round) || day.date < todayIso()}
         onChange={(n) => write("roundsPerDay", { ...counts, [day.index]: n })} />
       {day.slots.map((slot) => {
-        const locked = readOnly || playedOrToday(slot);
+        const locks = locksOf(slot, values, scoring);
+        const locked = readOnly || locks.round;
+        const today = scoring && slot.date === todayIso() && scoring.roundNumber === slot.number ? scoring : null;
         return <View key={slot.key} style={styles.item}>
           <Text style={styles.itemTitle}>Round {slot.number}</Text>
           {editing === slot.key ? <View style={{ gap: 8 }}>
@@ -67,16 +77,59 @@ export function GolfSchedule({ values, write, basis, readOnly }: Props) {
           </Pressable>}
           <Text style={styles.label}>Tee times</Text>
           {slot.teeTimes.map((t, i) => <View key={i} style={styles.row}>
-            <TimeField label={`Group ${i + 1}`} value={t} disabled={locked} onChange={(v) => setTimes(slot, slot.teeTimes.map((x, j) => j === i ? v : x))} />
-            {!locked && <Small label="Remove" onPress={() => setTimes(slot, slot.teeTimes.filter((_, j) => j !== i))} />}
+            <TimeField label={`Group ${i + 1}`} value={t} disabled={readOnly || locks.tee(i)} onChange={(v) => setTimes(slot, slot.teeTimes.map((x, j) => j === i ? v : x))} />
+            {!locked && !locks.tee(i) && <Small label="Remove" onPress={() => setTimes(slot, slot.teeTimes.filter((_, j) => j !== i))} />}
           </View>)}
           {!locked && slot.teeTimes.length < 16 && <Small label="+ Add tee time" onPress={() => setTimes(slot, [...slot.teeTimes, slot.teeTimes.at(-1) ? bump(slot.teeTimes.at(-1)!) : "08:00"])} />}
-          {locked && !readOnly && <Text style={styles.muted}>This round's day has come, so its schedule is locked.</Text>}
+          {locks.reason && <Text style={styles.muted}>{locks.reason}</Text>}
+          {!readOnly && locks.lockable && <RoundUnlock unlocked={locks.unlocked} round={slot.number}
+            onChange={(open) => write("unlockedRounds", { ...(values.unlockedRounds as object ?? {}), [slot.key]: open })} />}
+          {today && <StartGroups tripId={trip.trip.id} scoring={today} organizer={!readOnly} onStarted={onReload} />}
         </View>;
       })}
     </Box>)}
   </>;
 }
+/** "Unlock to edit" (with a warning first) / "Lock again": the organizer's override for a started or played round. */
+function RoundUnlock({ unlocked, round, onChange }: { unlocked: boolean; round: number; onChange: (open: boolean) => void }) {
+  if (unlocked) return <Small label="Lock again" onPress={() => onChange(false)} />;
+  return <Small label="Unlock to edit" onPress={() => Alert.alert(`Unlock Round ${round}?`,
+    "A group has already started (or it's been played). Changing the course, format or skins now can change scores and results that are already in. The round stays unlocked until you tap Lock again.",
+    [{ text: "Cancel", style: "cancel" }, { text: "Unlock round", style: "destructive", onPress: () => onChange(true) }])} />;
+}
+
+/** Today's groups: Started (when, by whom) or Not started; the organizer can start one, or all of them. */
+function StartGroups({ tripId, scoring, organizer, onStarted }: { tripId: string; scoring: TripRoundScoring; organizer: boolean; onStarted?: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const names = (id: string | null | undefined) => scoring.groups.flatMap((g) => g.players).find((p) => p.profileId === id)?.displayName ?? "the organizer";
+  const start = async (body: Record<string, unknown>, key: string) => {
+    setBusy(key);
+    const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/start`, { method: "POST", body });
+    setBusy(null);
+    if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) onStarted?.();
+    else Alert.alert("Couldn't start it", reply.body?.error || "Try again.");
+  };
+  const groups = [...scoring.groups].sort((a, b) => (a.teeIndex ?? a.groupNumber) - (b.teeIndex ?? b.groupNumber));
+  const anyLeft = groups.some((g) => !groupStarted(g));
+  return <View style={{ gap: 8 }}>
+    <Text style={styles.label}>Groups today</Text>
+    {groups.map((g) => {
+      const started = groupStarted(g);
+      const at = g.startedAt ? new Date(g.startedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+      return <View key={g.id} style={[styles.row, { justifyContent: "space-between" }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.value}>Group {(g.teeIndex ?? g.groupNumber - 1) + 1}{g.teeAt ? ` · ${teeClock(g.teeAt)}` : ""}</Text>
+          <Text style={styles.muted} numberOfLines={2}>{g.players.map((p) => p.displayName).join(", ")}</Text>
+        </View>
+        {started ? <Text style={styles.muted}>{g.startedAt ? `Started ${at} by ${names(g.startedBy)}` : "Started"}</Text>
+          : organizer ? <Small label={busy === g.id ? "Starting…" : "Start group"} onPress={() => { if (!busy) void start({ groupId: g.id }, g.id); }} />
+          : <Text style={styles.muted}>Not started</Text>}
+      </View>;
+    })}
+    {organizer && anyLeft && groups.length > 1 && <Small label={busy === "all" ? "Starting…" : "Start all groups"} onPress={() => { if (!busy) void start({ roundNumber: scoring.roundNumber, all: true }, "all"); }} />}
+  </View>;
+}
+
 const bump = (t: string) => { const [h, m] = t.split(":").map(Number); const total = Math.min(23 * 60 + 50, h * 60 + m + 10); return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`; };
 
 export function Games({ values, write, basis, readOnly }: Props) {
@@ -98,7 +151,7 @@ export function Games({ values, write, basis, readOnly }: Props) {
   </>;
 }
 
-export function Competition({ values, write, basis, trip, readOnly, kind }: Props & { kind: "individual" | "team" }) {
+export function Competition({ values, write, basis, trip, readOnly, scoring, kind }: Props & { kind: "individual" | "team" }) {
   const view = tripSchedule(values, basis);
   const types = (values.localCompetitionType as { individual: string | null; team: string | null } | undefined) ?? { individual: null, team: null };
   const players = acceptedMembers(trip.members);
@@ -116,7 +169,7 @@ export function Competition({ values, write, basis, trip, readOnly, kind }: Prop
     {current && <Box title="Competition rounds">
       {view.slots.length === 0 && <Text style={styles.muted}>Add rounds in Golf Schedule first.</Text>}
       {view.slots.map((slot) => {
-        const on = compRounds[slot.key] ?? true, locked = readOnly || playedOrToday(slot);
+        const on = compRounds[slot.key] ?? true, locked = readOnly || locksOf(slot, values, scoring).round;
         const fmt = formats[slot.key] ?? defaultRoundComp(total);
         return <View key={slot.key} style={styles.item}>
           <Toggle label={`Round ${slot.number} · ${slot.course}`} note={isoDay(slot.date)} value={on} disabled={locked}
@@ -193,7 +246,7 @@ function Teams({ values, write, trip, readOnly, teamType }: { values: Record<str
   </>;
 }
 
-export function Skins({ values, write, basis, trip, readOnly }: Props) {
+export function Skins({ values, write, basis, trip, readOnly, scoring }: Props) {
   const view = tripSchedule(values, basis);
   const on = values.skinsOn === true;
   const rounds = (values.skinsRounds as Record<string, boolean> | undefined) ?? {};
@@ -209,7 +262,7 @@ export function Skins({ values, write, basis, trip, readOnly }: Props) {
     </Box>
     {on && <Box title="Rounds">
       {view.slots.map((slot) => {
-        const roundOn = rounds[slot.key] ?? true, locked = readOnly || playedOrToday(slot);
+        const roundOn = rounds[slot.key] ?? true, locked = readOnly || locksOf(slot, values, scoring).round;
         const inSkins = setNums(playersBy[slot.key], all);
         return <View key={slot.key} style={styles.item}>
           <Toggle label={`Round ${slot.number} · ${slot.course}`} note={roundOn ? `${inSkins.length} players` : "Off"} value={roundOn} disabled={locked} onChange={(v) => write("skinsRounds", { ...rounds, [slot.key]: v })} />
@@ -224,7 +277,7 @@ export function Skins({ values, write, basis, trip, readOnly }: Props) {
 
 type Choice = { method: string | null; draftType: string | null; date: string; time: string; rankMinutes?: number; putForwardMinutes?: number; responseMinutes?: number };
 const NO_CHOICE: Choice = { method: null, draftType: null, date: "", time: "" };
-export function MatchSelection({ values, write, basis, readOnly }: Props) {
+export function MatchSelection({ values, write, basis, readOnly, scoring }: Props) {
   const view = tripSchedule(values, basis);
   const perRound = values.matchPerRound === true;
   const all = (values.allRoundsMatch as Choice | undefined) ?? NO_CHOICE;
@@ -247,7 +300,7 @@ export function MatchSelection({ values, write, basis, readOnly }: Props) {
       {!perRound && editor(all, (c) => write("allRoundsMatch", c), readOnly)}
     </Box>
     {perRound && view.slots.filter((s) => compRounds[s.key] ?? true).map((slot) => <Box key={slot.key} title={`Round ${slot.number} · ${slot.course}`}>
-      {editor(each[slot.key] ?? NO_CHOICE, (c) => write("matchSelections", { ...each, [slot.key]: c }), readOnly || playedOrToday(slot))}
+      {editor(each[slot.key] ?? NO_CHOICE, (c) => write("matchSelections", { ...each, [slot.key]: c }), readOnly || locksOf(slot, values, scoring).round)}
     </Box>)}
   </>;
 }
@@ -267,7 +320,8 @@ export function GeneralEditor({ values, write, basis, trip, draft, readOnly, onC
     if (r.status === 200 && r.body?.ok) { setMessage("Saved"); onChanged(); } else setMessage(r.status === 0 ? "You're offline. Not saved." : r.body?.error ?? "Couldn't save the trip details.");
   };
   const shift = (days: number) => write("arrivalShift", Number(values.arrivalShift ?? 0) + days);
-  const anyPlayed = view.slots.some(playedOrToday);
+  // Moving the trip's dates stays locked once a round's day has come (the server refuses it once scoring groups exist).
+  const anyPlayed = view.slots.some((slot) => slot.date <= todayIso());
   return <>
     <Box title="Trip">
       <Text style={styles.label}>Name</Text>

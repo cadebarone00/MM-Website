@@ -68,6 +68,11 @@ export const NOTIFICATION_CATALOG = [
     { title: "Almost go time ⛳", body: "You tee off at {Time} at {Course}." },
     { title: "Head to the first tee", body: "Round {Round} starts at {Time}. Good luck!" },
   ] },
+  { kind: "startRound", name: "Start your round", switch: "scoresPosted", icon: "timer", audience: "Players in a tee time that hasn't started", trigger: "5 minutes before my group's tee time (spec \"Start round\")", link: `${TRIP}/start`, surfaces: ["phone"], approved: true, wording: [
+    { title: "Tee time in 5 minutes", body: "Start your round · Round {Round} · {Course} · {Time}" },
+    { title: "Time to start your round", body: "Tap to start Round {Round} at {Course}. You tee off at {Time}." },
+    { title: "On the tee at {Time}", body: "One tap starts the round for your whole group." },
+  ] },
   { kind: "opponentSubmitted", name: "Opponent submitted", switch: "scoresPosted", icon: "clipboardCheck", audience: "Players in the same match or group", trigger: "Someone in my match submits their card before me", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
     { title: "{Player} submitted Round {Round}", body: "Check their card against yours before you submit." },
     { title: "{Player}'s card is in", body: "Compare scores, then submit yours." },

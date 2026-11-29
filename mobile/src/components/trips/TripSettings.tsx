@@ -44,14 +44,16 @@ const setOf = (value: unknown): string[] => Array.isArray(value) ? value.filter(
  */
 export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft }: {
   trip: SavedGolfTrip; draft: GolfTripDraft; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; setupValues: Record<string, unknown>; basis: SetupBasis;
-  scoring: TripRoundScoring | null; onClose: () => void; onChanged: () => void; onLeft: () => void;
+  /** Today's round's scoring groups (Start round: who has started, the organizer's Start group). */
+  scoring?: TripRoundScoring | null;
+  onClose: () => void; onChanged: () => void; onLeft: () => void;
 }) {
   const [page, setPage] = useState<Page>("home");
   const setup = useTripSetup(trip.trip.id, setupValues);
   const back = () => setPage("home");
   const title = typeof page === "string" ? (page === "home" ? "Trip Settings" : page) : page.later;
   const organizer = viewer.isOrganizer;
-  const editorProps = { values: setup.values, write: setup.write, basis, trip, readOnly: !organizer };
+  const editorProps = { values: setup.values, write: setup.write, basis, trip, readOnly: !organizer, scoring, onReload: onChanged };
 
   const card = (name: string) => {
     const open = () => {
@@ -92,7 +94,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
           {page === "Players" && <Players trip={trip} viewer={viewer} onChanged={onChanged} onLeft={onLeft} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Maroon app still sends reminders." />}
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats === true ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
-          {page === "Player Scoring" && <><PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />{organizer && <TripAttesterSettings tripId={trip.trip.id} profileId={viewer.profileId} rounds={trip.rounds} scoring={scoring} onChanged={onChanged} />}</>}
+          {page === "Player Scoring" && <><PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />{organizer && <TripAttesterSettings tripId={trip.trip.id} profileId={viewer.profileId} rounds={trip.rounds} scoring={scoring ?? null} onChanged={onChanged} />}</>}
           {page === "Predict" && <PredictSettings values={setup.values} write={setup.write} teamEvent={Boolean((setup.values.localCompetitionType as { team?: string | null } | undefined)?.team)} />}
           {page === "History" && <History values={setup.values} write={setup.write} readOnly={!organizer} />}
           {page === "Delete Trip" && <DeleteTrip tripId={trip.trip.id} name={trip.trip.name} onDeleted={onLeft} />}

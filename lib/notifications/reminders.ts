@@ -11,6 +11,8 @@ import { minutesUntil, teeClock } from "./format.ts";
 export const DEFAULT_TRIP_TIME_ZONE = "America/Chicago";
 /** Tee time: sent when it's 20–35 minutes away ("Tee time in 30 minutes"); the timer runs every 5 minutes. */
 export const TEE_WINDOW: [number, number] = [20, 35];
+/** Start round (spec "Start round"): sent 0–5 minutes before a group's tee time, to a group that hasn't started. */
+export const START_WINDOW: [number, number] = [0, 5];
 /** Draft: sent when it's 8–20 minutes away ("The draft starts in 15 minutes"). */
 export const DRAFT_WINDOW: [number, number] = [8, 20];
 
@@ -39,25 +41,65 @@ export type TeeReminder = { key: string; players: string[]; round: number; cours
  * setup editors use); a place with no account (null) is skipped.
  */
 export function dueTeeTimes(tripId: string, values: Record<string, unknown>, basis: SetupBasis, memberIds: (string | null)[], nowLocal: string): TeeReminder[] {
-  const teePlayers = values.teePlayers as Record<string, Record<string, number[]>> | undefined;
-  const teeMatches = values.teeMatches as Record<string, Record<string, { a: number[]; b: number[] }>> | undefined;
-  const formats = values.compFormats as Record<string, RoundCompSettings> | undefined;
+  return dueTeeGroups("tee", TEE_WINDOW, tripId, values, basis, memberIds, nowLocal);
+}
+
+/** "Start your round" notifications due now (START_WINDOW); the timer then drops players whose group already started. */
+export function dueStartPrompts(tripId: string, values: Record<string, unknown>, basis: SetupBasis, memberIds: (string | null)[], nowLocal: string): TeeReminder[] {
+  return dueTeeGroups("start", START_WINDOW, tripId, values, basis, memberIds, nowLocal);
+}
+
+function dueTeeGroups(prefix: string, window: [number, number], tripId: string, values: Record<string, unknown>, basis: SetupBasis, memberIds: (string | null)[], nowLocal: string): TeeReminder[] {
   const out: TeeReminder[] = [];
   for (const slot of tripSchedule(values, basis).slots) {
-    const perGroup = matchesPerTeeTime((formats?.[slot.key] ?? defaultRoundComp(0)).format);
     slot.teeTimes.forEach((time, group) => {
       if (!time) return;
       const at = `${slot.date}T${time}`;
-      if (!inWindow(at, nowLocal, TEE_WINDOW)) return;
-      const places = new Set<number>(teePlayers?.[slot.key]?.[group] ?? []);
-      for (const [match, sides] of Object.entries(teeMatches?.[slot.key] ?? {})) {
-        if (Math.floor(Number(match) / perGroup) === group) [...(sides?.a ?? []), ...(sides?.b ?? [])].forEach((p) => places.add(p));
-      }
-      const players = [...places].flatMap((p) => (Number.isInteger(p) && memberIds[p] ? [memberIds[p] as string] : []));
-      if (players.length) out.push({ key: `tee:${tripId}:${slot.key}:${group}:${at}`, players: [...new Set(players)], round: slot.number, course: slot.course, time: teeClock(at) });
+      if (!inWindow(at, nowLocal, window)) return;
+      const players = teeGroupPlayers(values, slot.key, group, memberIds);
+      if (players.length) out.push({ key: `${prefix}:${tripId}:${slot.key}:${group}:${at}`, players, round: slot.number, course: slot.course, time: teeClock(at) });
     });
   }
   return out;
+}
+
+/** The accounts in one tee time group (see dueTeeTimes): its placed players plus the players of the matches it holds. */
+function teeGroupPlayers(values: Record<string, unknown>, slotKey: string, group: number, memberIds: (string | null)[]): string[] {
+  const teePlayers = values.teePlayers as Record<string, Record<string, number[]>> | undefined;
+  const teeMatches = values.teeMatches as Record<string, Record<string, { a: number[]; b: number[] }>> | undefined;
+  const formats = values.compFormats as Record<string, RoundCompSettings> | undefined;
+  const perGroup = matchesPerTeeTime((formats?.[slotKey] ?? defaultRoundComp(0)).format);
+  const places = new Set<number>(teePlayers?.[slotKey]?.[group] ?? []);
+  for (const [match, sides] of Object.entries(teeMatches?.[slotKey] ?? {})) {
+    if (Math.floor(Number(match) / perGroup) === group) [...(sides?.a ?? []), ...(sides?.b ?? [])].forEach((p) => places.add(p));
+  }
+  return [...new Set([...places].flatMap((p) => (Number.isInteger(p) && memberIds[p] ? [memberIds[p] as string] : [])))];
+}
+
+/** One round's tee time groups, in tee time order (Start round): each slot's time ("YYYY-MM-DDTHH:mm", null = no time yet)
+ *  and its players' profile ids. Empty when the round isn't on the schedule. */
+export function roundTeeGroups(values: Record<string, unknown>, basis: SetupBasis, memberIds: (string | null)[], roundNumber: number): { at: string | null; players: string[] }[] {
+  const slot = tripSchedule(values, basis).slots.find((s) => s.number === roundNumber);
+  if (!slot) return [];
+  const placed = values.teePlayers as Record<string, Record<string, number[]>> | undefined;
+  const count = Math.max(slot.teeTimes.length, ...Object.keys(placed?.[slot.key] ?? {}).map((g) => Number(g) + 1).filter(Number.isInteger));
+  return Array.from({ length: count }, (_, group) => ({ at: slot.teeTimes[group] ? `${slot.date}T${slot.teeTimes[group]}` : null, players: teeGroupPlayers(values, slot.key, group, memberIds) }));
+}
+
+/** One trip round for one player (Live Activity S3): when it is, where, and my group's tee time (null = not set / not placed). */
+export type MyTripRound = { number: number; date: string; course: string; teeAt: string | null };
+
+/** Every round on the trip's schedule, with `profileId`'s own tee time from the group they're in. */
+export function myTripRounds(values: Record<string, unknown>, basis: SetupBasis, memberIds: (string | null)[], profileId: string): MyTripRound[] {
+  return tripSchedule(values, basis).slots.map((slot) => {
+    const group = slot.teeTimes.findIndex((time, index) => !!time && teeGroupPlayers(values, slot.key, index, memberIds).includes(profileId));
+    return { number: slot.number, date: slot.date, course: slot.course, teeAt: group >= 0 ? `${slot.date}T${slot.teeTimes[group]}` : null };
+  });
+}
+
+/** The trip's members as setup player places (join order); only the organizer and accepted members have an account there. */
+export function tripPlaceIds(members: { profile_id: string | null; invitation_status: string; role: string }[]): (string | null)[] {
+  return members.map((m) => (m.role === "organizer" || m.invitation_status === "accepted" ? m.profile_id : null));
 }
 
 /** The draft, when one is scheduled (`draftDate` + `draftTime`) and it's due now. */
