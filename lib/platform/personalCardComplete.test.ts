@@ -8,6 +8,7 @@ const setup = { holes: "18", stats: true, course: { par: Array(18).fill(4) } } a
 const card: ScoredCard = { strokes: Array(18).fill(4), putts: Array(18).fill(2), fairways: Array(18).fill("center"), greens: Array(18).fill("center") };
 test("Play submissions require complete played scores and enabled stats", () => {
   assert.equal(personalCardComplete(setup, card), true);
+  assert.equal(personalCardComplete(setup, { ...card, putts: card.putts.map((v, i) => i === 0 ? 5 : v) }), false);
   assert.equal(personalCardComplete(setup, { ...card, strokes: card.strokes.slice(0, 17) }), false);
   assert.equal(personalCardComplete(setup, { ...card, putts: card.putts.slice(0, 17) }), false);
   assert.equal(personalCardComplete(setup, { ...card, greens: card.greens.map((v, i) => i === 3 ? null : v) }), false);

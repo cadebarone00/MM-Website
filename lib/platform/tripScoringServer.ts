@@ -29,11 +29,11 @@ export async function loadLiveTripScoring(trip: SavedGolfTrip, today = new Date(
   if (!round) return { status: "none" };
   let groups: ReturnType<typeof tripGroupsPayload>;
   try { groups = tripGroupsPayload(trip.members); } catch { return { status: "none" }; }
-  const { data, error } = await createSupabaseServiceRoleClient().rpc("save_trip_scoring_groups",
+  const { data, error } = await createSupabaseServiceRoleClient().rpc("ensure_trip_scoring_groups",
     { p_profile: current.profile.profileId, p_trip: trip.trip.id, p_round_number: round.roundNumber, p_groups: groups });
   const scoring = error ? null : tripScoringFromJson(data);
   if (!scoring) {
-    console.error("save_trip_scoring_groups failed:", error?.message ?? "unexpected answer");
+    console.error("ensure_trip_scoring_groups failed:", error?.message ?? "unexpected answer");
     return { status: "unavailable" };
   }
   return { status: "ok", tripId: trip.trip.id, profileId: current.profile.profileId, scoring };

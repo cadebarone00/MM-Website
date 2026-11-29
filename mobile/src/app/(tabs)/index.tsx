@@ -2,13 +2,14 @@ import { useState } from "react";
 import { router } from "expo-router";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActiveBoard } from "~/components/play/ActiveBoard.tsx";
 import { RoundInvites } from "~/components/play/RoundInvites.tsx";
 import { RoundRecap } from "~/components/RoundRecap.tsx";
 import { AppHeader } from "~/components/AppHeader.tsx";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
-import { colors, fonts, gutter, sectionShadow } from "~/lib/theme.ts";
+import { GoldBox } from "~/components/trips/GoldBox.tsx";
+import { colors, fonts, gutter } from "~/lib/theme.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 
 /**
@@ -20,33 +21,36 @@ export default function PlayHome() {
   useLightStatusBar();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), !menuOpen);
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
+    <View style={styles.page} {...menuSwipe}>
       <RoundRecap />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-        <ActiveBoard header={<AppHeader menuOpen={menuOpen} onMenuChange={setMenuOpen} />} />
-        <View style={styles.join}>
+        <ActiveBoard topInset={insets.top} header={<AppHeader onBox menuOpen={menuOpen} onMenuChange={setMenuOpen} />} />
+        <GoldBox outline="none" style={styles.join}>
           <Text style={styles.feedTitle}>Invites</Text>
           <View style={styles.invites}><RoundInvites /></View>
-          <JoinCodeCard compact style={styles.joinCode} />
-        </View>
-        <Pressable accessibilityRole="button" onPress={() => router.push("/range")} style={styles.rangeCard}><Text style={styles.feedTitle}>On The Range</Text><Text style={styles.range}>Explore ?</Text></Pressable>
-        <View style={styles.feedCard}><View style={styles.feed}><Text style={styles.feedTitle}>Feed</Text></View></View>
+          <JoinCodeCard compact flat style={styles.joinCode} />
+        </GoldBox>
+        <Pressable accessibilityRole="button" onPress={() => router.push("/range")} style={styles.rangeTap}><GoldBox outline="none" style={styles.rangeCard}><Text style={styles.feedTitle}>On The Range</Text><Text style={styles.range}>Explore ?</Text></GoldBox></Pressable>
+        <GoldBox outline="none" style={styles.feedCard}><View style={styles.feed}><Text style={styles.feedTitle}>Feed</Text></View></GoldBox>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Maroon page (owner 2026-11-29); the top board runs up behind the clock (no strip, no line).
   page: { flex: 1, backgroundColor: colors.darkBackground },
   scroll: { backgroundColor: colors.darkBackground },
-  content: { paddingBottom: 32, backgroundColor: colors.rangePage },
-  rangeCard: { ...sectionShadow, marginTop: 8, paddingHorizontal: 20, paddingVertical: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: colors.darkBackground, borderRadius: 8 },
-  feedCard: { ...sectionShadow, marginTop: 8, backgroundColor: colors.darkBackground, borderRadius: 8 },
+  content: { paddingBottom: 32, backgroundColor: colors.darkBackground },
+  rangeTap: { marginTop: 8 },
+  rangeCard: { paddingHorizontal: 20, paddingVertical: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  feedCard: { marginTop: 8 },
   feed: { paddingHorizontal: 20, paddingVertical: 20, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   range: { fontFamily: fonts.semibold, fontSize: 14, color: colors.homeCream },
   invites: { paddingVertical: 2 },
-  joinCode: { borderWidth: 0, borderRadius: 8, backgroundColor: colors.darkBackground, padding: 0, gap: 2 },
+  joinCode: { padding: 0, gap: 2 },
   feedTitle: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
-  join: { ...sectionShadow, paddingHorizontal: gutter, paddingVertical: 12, backgroundColor: colors.darkBackground, borderRadius: 8, gap: 6 },
+  join: { paddingHorizontal: gutter, paddingVertical: 12, gap: 6 },
 });

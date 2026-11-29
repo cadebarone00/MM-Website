@@ -143,6 +143,8 @@ test("par 3s need no fairway to submit (golf_trip_par3_fairway.sql); a par 4 sti
     const { db, trip, cade, jake, mike } = await setup();
     await db.exec(sqlFile("golf_trip_par3_fairway.sql"));
     await db.exec(sqlFile("golf_trip_par3_fairway.sql")); // safe to run again
+    await db.exec(sqlFile("golf_trip_score_consistency.sql"));
+    await db.exec(sqlFile("golf_trip_score_consistency.sql"));
     assert.equal(await confirm(db, cade, trip, PARS), true);
     const group = tripScoringFromJson(await call(db, "save_trip_scoring_groups", cade, trip, 1, groups(cade, jake, mike)))!.groups[0].id;
     const holes = (fairwayOnPar3: boolean, missingOn?: number) => Array.from({ length: 18 }, (_, i) => ({ hole: i + 1, strokes: 4, putts: 2, green: "center", penaltyFairway: false, penaltyGreen: false,

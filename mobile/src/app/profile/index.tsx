@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ProfileChecklist } from "~/components/profile/ProfileChecklist.tsx";
 import { ProfileHero, type ProfileTab } from "~/components/profile/ProfileHero.tsx";
 import { OverviewTab, RoundsTab, StatsTab } from "~/components/profile/ProfileTabs.tsx";
@@ -29,6 +29,7 @@ export default function Profile() {
   const [refreshing, setRefreshing] = useState(false);
   const userId = useAuth().session?.user.id;
   const buildingBlocks = useBuildingBlocks(userId);
+  const insets = useSafeAreaInsets();
 
   const fetchProfile = useCallback(async () => {
     const [reply, friendReqs] = await Promise.all([apiGet<MyProfileReply>("/api/app/profile"), apiJson<{ count?: number }>("/api/profile/friends")]);
@@ -57,9 +58,8 @@ export default function Profile() {
 
   return (
     <View style={styles.page}>
-      <SafeAreaView edges={["top"]} style={styles.top} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
-        <ProfileHero profile={load.profile} friends={load.friends} requests={requests} onBack={() => router.canGoBack() ? router.back() : router.replace("/")} tab={tab} onTab={setTab}
+        <ProfileHero topInset={insets.top} profile={load.profile} friends={load.friends} requests={requests} onBack={() => router.canGoBack() ? router.back() : router.replace("/")} tab={tab} onTab={setTab}
           onFriends={() => router.push({ pathname: "/profile/search", params: { tab: "friends" } })} />
         <View style={styles.body}>
           {tab === "overview" && <><ProfileChecklist profile={load.profile} friends={load.friends} /><OverviewTab profile={load.profile} /></>}
@@ -73,12 +73,11 @@ export default function Profile() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.rangePage },
-  top: { backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.darkBackground },
   back: { width: 44, height: 44, justifyContent: "center" },
   backText: { color: colors.cream, fontSize: 36 },
   plain: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter },
   content: { paddingBottom: 48 },
   body: { paddingTop: 8 },
-  dev: { marginTop: 24, textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.maroon700, textDecorationLine: "underline" },
+  dev: { marginTop: 24, textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold, textDecorationLine: "underline" },
 });

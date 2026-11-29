@@ -7,7 +7,8 @@ import { socialDisplay, socialLabel } from "@/lib/profile/profileSocials";
 import { Avatar } from "~/components/Avatar.tsx";
 import { assetUrl } from "~/lib/api.ts";
 import type { ProfileModel } from "~/lib/profileTypes.ts";
-import { colors, fonts, minTap, sectionShadow } from "~/lib/theme.ts";
+import { GoldBox } from "~/components/trips/GoldBox.tsx";
+import { colors, fonts, minTap } from "~/lib/theme.ts";
 
 export type ProfileTab = "overview" | "rounds" | "stats";
 const TABS: { key: ProfileTab; label: string }[] = [{ key: "overview", label: "Overview" }, { key: "rounds", label: "Rounds" }, { key: "stats", label: "Stats" }];
@@ -17,8 +18,10 @@ const TABS: { key: ProfileTab; label: string }[] = [{ key: "overview", label: "O
  * @username, Friends · Rounds · Handicap; someone else's = Back, @username, Rounds · Friends · Handicap, then `actions`
  * (Add friend / Compare). Bio and up to 4 socials under it, then the tabs (greyed out on a Private profile).
  */
-export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFriends, actions, onBack }: {
+export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFriends, actions, onBack, topInset = 0 }: {
   profile: ProfileModel; friends: number | null; requests?: number; tab: ProfileTab; onTab: (tab: ProfileTab) => void; onFriends?: () => void; actions?: ReactNode; onBack?: () => void;
+  /** The clock's height: the head runs up behind it. */
+  topInset?: number;
 }) {
   const { identity, isOwner } = profile;
   const isPrivate = profile.access === "private";
@@ -36,7 +39,7 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
   );
 
   return (
-    <View style={styles.hero}>
+    <GoldBox flushTop outline="none" style={[styles.hero, { paddingTop: topInset }]}>
       <View style={styles.iconRow}>
         {isOwner ? (
           <>
@@ -100,7 +103,7 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
           </Pressable>
         ))}
       </View>
-    </View>
+    </GoldBox>
   );
 }
 
@@ -115,7 +118,7 @@ function Icon({ name, label, onPress, badge = 0 }: { name: "pencil" | "magnifyin
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  hero: { ...sectionShadow, backgroundColor: colors.maroon900, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, paddingHorizontal: 20, paddingBottom: 4 },
+  hero: { paddingHorizontal: 20, paddingBottom: 4 },
   iconRow: { flexDirection: "row", alignItems: "center", height: minTap + 8, marginHorizontal: -8 },
   icon: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
   badge: { position: "absolute", top: 4, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: "center", justifyContent: "center", backgroundColor: "#d64545" },

@@ -7,10 +7,11 @@ import { nineHolePairs } from "@/lib/platform/playerRounds";
 import { scoreMark } from "@/lib/platform/roundBoard";
 import { roundStats } from "@/lib/profile/roundStats";
 import { SheetClose } from "~/components/SheetClose.tsx";
+import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { Compare } from "./Compare.tsx";
 import type { ProfileHistoryRound, ProfileModel, ProfileTrip } from "~/lib/profileTypes.ts";
 import { profileDay, ROUND_LETTER, roundsLabel, roundToPar, roundOrigin, sheetDifferential, underScore } from "~/lib/profileUi.ts";
-import { colors, fonts, gutter, radius, sectionShadow } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 /** A trip's link on a profile ("/golf-trips/<id>" or "?id=") → the app's trip screen. */
 function tripIdFrom(href: string): string | null {
@@ -24,7 +25,7 @@ export function OverviewTab({ profile }: { profile: ProfileModel }) {
   const legacy = teamHistory.filter((e) => e.source === "legacy");
   const allTrips: { trip: ProfileTrip; past: boolean }[] = trips.status === "ok" ? [...trips.value.current.map((trip) => ({ trip, past: false })), ...trips.value.past.map((trip) => ({ trip, past: true }))] : [];
   return (
-    <View style={styles.darkSection}>
+    <GoldBox outline="none" style={styles.darkSection}>
       {tournaments.status !== "hidden" && (
         <>
           <Text style={styles.heading}>TOURNAMENTS</Text>
@@ -62,7 +63,7 @@ export function OverviewTab({ profile }: { profile: ProfileModel }) {
             })}
         </>
       )}
-    </View>
+    </GoldBox>
   );
 }
 
@@ -71,9 +72,9 @@ export function RoundsTab({ profile }: { profile: ProfileModel }) {
   const [open, setOpen] = useState<ProfileHistoryRound | null>(null);
   const rounds = profile.rounds.status === "ok" ? profile.rounds.value : [];
   const pairs = useMemo(() => nineHolePairs(rounds), [rounds]);
-  if (profile.rounds.status === "unavailable") return <View style={styles.darkSection}><Text style={styles.muted}>Rounds can&apos;t be loaded right now.</Text></View>;
+  if (profile.rounds.status === "unavailable") return <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>Rounds can&apos;t be loaded right now.</Text></GoldBox>;
   return (
-    <View style={styles.darkSection}>
+    <GoldBox outline="none" style={styles.darkSection}>
       <Text style={styles.heading}>GOLF ROUNDS</Text>
       {rounds.length === 0 ? <Text style={styles.muted}>Rounds you finish will show here.</Text> : rounds.map((round) => {
         const letter = ROUND_LETTER[round.source];
@@ -94,7 +95,7 @@ export function RoundsTab({ profile }: { profile: ProfileModel }) {
         );
       })}
       {open && <RoundSheet round={open} name={profile.identity.displayName} pair={pairs.get(open.id)} onClose={() => setOpen(null)} />}
-    </View>
+    </GoldBox>
   );
 }
 
@@ -167,18 +168,18 @@ function Snap({ title, items }: { title: string; items: [string, string][] }) {
 export function StatsTab({ profile, compareWith = null }: { profile: ProfileModel; compareWith?: string | null }) {
   const rounds = profile.rounds.status === "ok" ? profile.rounds.value : [];
   const stats = useMemo(() => { try { return roundStats(rounds); } catch { return null; } }, [rounds]);
-  if (!stats) return <View style={styles.darkSection}><Text style={styles.muted}>{profile.isOwner ? "Stats will show here once you finish rounds." : "No stats to show yet."}</Text></View>;
+  if (!stats) return <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>{profile.isOwner ? "Stats will show here once you finish rounds." : "No stats to show yet."}</Text></GoldBox>;
   const holeStats = stats.putting || stats.driving || stats.approach || stats.scrambling;
   return (
     <View style={styles.stats}>
-      <View style={styles.darkSection}>
+      <GoldBox outline="none" style={styles.darkSection}>
         <StatRow items={[["Handicap", stats.handicapIndex === null ? "—" : stats.handicapIndex.toFixed(1)], ["Scoring Avg.", stats.average18 === null ? "—" : stats.average18.toFixed(1)], ["Low Score", stats.best18 ? String(stats.best18.total) : "—"]]} />
         <View style={styles.divider} />
         <StatRow items={([3, 4, 5] as const).map((par) => { const p = stats.byPar.find((e) => e.par === par); return [`Par ${par}s`, p ? p.average.toFixed(2) : "—"] as [string, string]; })} />
-      </View>
+      </GoldBox>
       {profile.isOwner && <Compare mine={stats} initial={compareWith} />}
       {holeStats && (
-        <View style={styles.whiteCard}>
+        <GoldBox outline="none" style={styles.whiteCard}>
           <Text style={styles.cardHeading}>TEE TO GREEN</Text>
           {stats.driving && <Meter label="Fairways hit" value={stats.driving.fairwayPct} note={`${stats.driving.missLeftPct !== null ? `Misses left ${stats.driving.missLeftPct}% · right ${stats.driving.missRightPct}% · ` : ""}${stats.driving.holes} drives`} />}
           {stats.approach && <Meter label="Greens in regulation" value={stats.approach.girPct} note={`${stats.approach.holes} holes`} />}
@@ -190,10 +191,10 @@ export function StatsTab({ profile, compareWith = null }: { profile: ProfileMode
               ))}
             </View>
           )}
-        </View>
+        </GoldBox>
       )}
       {stats.courses.length > 0 && (
-        <View style={styles.whiteCard}>
+        <GoldBox outline="none" style={styles.whiteCard}>
           <Text style={styles.cardHeading}>MOST PLAYED</Text>
           {stats.courses.map((c) => (
             <View key={c.name} style={styles.courseRow}>
@@ -201,7 +202,7 @@ export function StatsTab({ profile, compareWith = null }: { profile: ProfileMode
               <Text style={styles.courseSub}>{roundsLabel(c.rounds)}{c.best !== null ? ` · best ${c.best}` : ""}</Text>
             </View>
           ))}
-        </View>
+        </GoldBox>
       )}
     </View>
   );
@@ -227,7 +228,7 @@ function Meter({ label, value, note }: { label: string; value: number; note: str
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  darkSection: { ...sectionShadow, backgroundColor: colors.maroon900, borderRadius: 8, paddingHorizontal: gutter, paddingVertical: 18 },
+  darkSection: { paddingHorizontal: gutter, paddingVertical: 18 },
   heading: { fontFamily: fonts.capsSemibold, fontSize: 13, letterSpacing: 1, color: colors.avatarGold },
   headingGap: { marginTop: 28 },
   muted: { marginTop: 8, fontFamily: fonts.regular, fontSize: 15, color: "rgba(251,248,241,0.7)" },
@@ -272,20 +273,20 @@ const styles = StyleSheet.create({
   statItem: { flex: 1, alignItems: "center", gap: 4 },
   statLabel: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.7)" },
   statValue: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  whiteCard: { gap: 12, padding: gutter, borderRadius: radius.card, borderWidth: 1, borderColor: "rgba(36,0,1,0.12)", backgroundColor: colors.white },
-  cardHeading: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.4, color: colors.maroon700 },
+  whiteCard: { gap: 12, padding: gutter },
+  cardHeading: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.4, color: colors.avatarGold },
   meter: { gap: 4 },
   meterHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
-  meterLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
-  meterValue: { fontFamily: fonts.bold, fontSize: 20, color: colors.ink },
-  meterTrack: { height: 10, borderRadius: 5, overflow: "hidden", backgroundColor: "rgba(36,0,1,0.08)" },
-  meterFill: { height: "100%", borderRadius: 5, backgroundColor: colors.maroon700 },
-  meterNote: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(36,0,1,0.55)" },
-  putting: { flexDirection: "row", paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(36,0,1,0.1)" },
+  meterLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  meterValue: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
+  meterTrack: { height: 10, borderRadius: 5, overflow: "hidden", backgroundColor: "rgba(251,248,241,0.12)" },
+  meterFill: { height: "100%", borderRadius: 5, backgroundColor: colors.avatarGold },
+  meterNote: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.6)" },
+  putting: { flexDirection: "row", paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.12)" },
   puttItem: { flex: 1, alignItems: "center" },
-  puttLabel: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(36,0,1,0.6)" },
-  puttValue: { fontFamily: fonts.bold, fontSize: 20, color: colors.ink },
-  courseRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(36,0,1,0.1)" },
-  courseName: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
-  courseSub: { fontFamily: fonts.regular, fontSize: 14, color: "rgba(36,0,1,0.65)" },
+  puttLabel: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.7)" },
+  puttValue: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
+  courseRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.12)" },
+  courseName: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  courseSub: { fontFamily: fonts.regular, fontSize: 14, color: "rgba(251,248,241,0.7)" },
 });

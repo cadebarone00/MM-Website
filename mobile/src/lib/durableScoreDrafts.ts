@@ -17,7 +17,7 @@ export function durableScoreDrafts<T>(options: { scope: ScoreDraftScope; store: 
   const save = async (next: ScoreDraft<T>[]) => { try { await options.store.write(options.scope, next); drafts = next; } catch (error) { storageFailed = true; throw error; } };
   return {
     load: () => run(async () => { loaded = false; if (await options.actor() !== options.scope.accountId) throw new Error("Wrong account"); try { drafts = await options.store.read(options.scope); loaded = true; } catch (error) { storageFailed = true; throw error; } }),
-    edit: (draft: ScoreDraft<T>) => run(async () => { requireReady(); if (await options.actor() !== options.scope.accountId) throw new Error("Wrong account"); const previous = drafts.find(item => item.key === draft.key); if (!draft.id || !draft.key || draft.status !== "pending" || !Number.isInteger(draft.baseVersion) || draft.baseVersion < 0 || drafts.some(item => item.id === draft.id) || (previous && previous.status !== "pending")) throw new Error("Invalid or unresolved draft"); await save([...drafts.filter(item => item.key !== draft.key), { ...draft, baseVersion: previous?.baseVersion ?? draft.baseVersion }]); }),
+    edit: (draft: ScoreDraft<T>) => run(async () => { requireReady(); if (await options.actor() !== options.scope.accountId) throw new Error("Wrong account"); const previous = drafts.find(item => item.key === draft.key); if (!draft.id || !draft.key || draft.status !== "pending" || !Number.isSafeInteger(draft.baseVersion) || draft.baseVersion < 0 || drafts.some(item => item.id === draft.id) || (previous && previous.status !== "pending")) throw new Error("Invalid or unresolved draft"); await save([...drafts.filter(item => item.key !== draft.key), { ...draft, baseVersion: previous?.baseVersion ?? draft.baseVersion }]); }),
     sync: () => run(async () => {
       requireReady();
       if (await options.actor() !== options.scope.accountId) throw new Error("Wrong account");
@@ -30,7 +30,7 @@ export function durableScoreDrafts<T>(options: { scope: ScoreDraftScope; store: 
         if (result.status === "applied" || result.status === "duplicate") await save(drafts.filter(item => item.id !== draft.id));
         else if (result.status === "rejected") await save(drafts.map(item => item.id === draft.id ? { ...item, status: "rejected" } : item));
         else {
-          if (!Number.isInteger(result.serverVersion) || result.serverVersion! < 0 || result.serverValue === undefined) break;
+          if (!Number.isSafeInteger(result.serverVersion) || result.serverVersion! < 0 || result.serverValue === undefined) break;
           await save(drafts.map(item => item.id === draft.id ? { ...item, status: "conflict", serverVersion: result.serverVersion, serverValue: result.serverValue } : item));
         }
       }

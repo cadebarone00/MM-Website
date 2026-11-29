@@ -15,8 +15,8 @@ export function deviceScoreDraftStore<T>(device: DeviceStore, validValue: (value
       const ids = new Set<string>(), keys = new Set<string>();
       for (const entry of envelope.drafts) {
         const item = entry as Partial<ScoreDraft<T>> | null;
-        if (!item || typeof item.id !== "string" || !item.id || ids.has(item.id) || typeof item.key !== "string" || !item.key || keys.has(item.key) || !Number.isInteger(item.baseVersion) || item.baseVersion! < 0 || !validValue(item.value) || !["pending", "conflict", "rejected"].includes(item.status ?? "")) throw new Error("Invalid saved score draft");
-        if (item.status === "conflict" && (!Number.isInteger(item.serverVersion) || item.serverVersion! < 0 || !validValue(item.serverValue))) throw new Error("Invalid saved score conflict");
+        if (!item || typeof item.id !== "string" || !item.id || ids.has(item.id) || typeof item.key !== "string" || !item.key || keys.has(item.key) || !Number.isSafeInteger(item.baseVersion) || item.baseVersion! < 0 || !validValue(item.value) || !["pending", "conflict", "rejected"].includes(item.status ?? "")) throw new Error("Invalid saved score draft");
+        if (item.status === "conflict" && (!Number.isSafeInteger(item.serverVersion) || item.serverVersion! < 0 || !validValue(item.serverValue))) throw new Error("Invalid saved score conflict");
         ids.add(item.id); keys.add(item.key);
       }
       return envelope.drafts as ScoreDraft<T>[];

@@ -105,6 +105,8 @@ export const lift = {
   shineTop: "#4a131b",
   shineBottom: "#3d0d14",
   innerHighlight: "rgba(255,240,215,0.06)",
+  // A box that runs up behind the clock: soft white light from the top of the screen, fading down into the box.
+  screenGlow: "rgba(255,244,228,0.16)",
   topHairline: "rgba(255,236,205,0.16)",
   // Kalshi-thin outlines: gold all the way round on plain boxes; the leader's corner in its team color.
   goldLine: "rgba(220,196,149,0.7)",

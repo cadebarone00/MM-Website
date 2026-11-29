@@ -10,11 +10,15 @@ import { LiftedBox, type LiftGlow } from "~/components/LiftedBox.tsx";
  * LiftedBox with outline "none".
  * Size and spacing in `style` (margins, height, flex) go on the box; everything else (padding, gap, layout) goes inside it.
  */
-export function GoldBox({ style, children, glow, ...rest }: ViewProps & { style?: StyleProp<ViewStyle>; children?: React.ReactNode; glow?: LiftGlow | null }) {
+export function GoldBox({ style, children, glow, flushTop, outline = "gold", ...rest }: ViewProps & { style?: StyleProp<ViewStyle>; children?: React.ReactNode; glow?: LiftGlow | null;
+  /** "none" = the match card look (full-width sections on Play and Profile). */
+  outline?: "gold" | "none";
+  /** Runs up into the top of the screen: square top corners, no top line. */
+  flushTop?: boolean }) {
   const { outer, inner } = splitBoxStyle(StyleSheet.flatten(style) ?? {});
   return (
     <View {...rest} style={outer}>
-      <LiftedBox glow={glow} style={styles.fill} contentStyle={inner}>{children}</LiftedBox>
+      <LiftedBox glow={glow} flushTop={flushTop} outline={outline} style={styles.fill} contentStyle={inner}>{children}</LiftedBox>
     </View>
   );
 }

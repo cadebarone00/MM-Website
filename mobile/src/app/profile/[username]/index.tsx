@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { FriendToggle } from "~/components/profile/FriendButtons.tsx";
 import { ProfileHero, type ProfileTab } from "~/components/profile/ProfileHero.tsx";
 import { OverviewTab, RoundsTab, StatsTab } from "~/components/profile/ProfileTabs.tsx";
@@ -25,6 +25,7 @@ export default function UserProfile() {
   const { username } = useLocalSearchParams<{ username: string }>();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [tab, setTab] = useState<ProfileTab>("overview");
+  const insets = useSafeAreaInsets();
 
   useFocusEffect(useCallback(() => {
     let live = true;
@@ -63,13 +64,12 @@ export default function UserProfile() {
 
   return (
     <View style={styles.page}>
-      <SafeAreaView edges={["top"]} style={styles.top} />
       <ScrollView contentContainerStyle={styles.content}>
-        <ProfileHero profile={profile} friends={friends} tab={tab} onTab={setTab} actions={actions}
+        <ProfileHero topInset={insets.top} profile={profile} friends={friends} tab={tab} onTab={setTab} actions={actions}
           onFriends={isPrivate ? undefined : () => router.push({ pathname: "/profile/[username]/friends", params: { username: profile.identity.username } })} />
         <View style={styles.body}>
           {isPrivate ? (
-            <View style={styles.private}><SymbolView name="lock.fill" size={26} tintColor={colors.maroon700} /><Text style={styles.privateText}>Private Profile</Text></View>
+            <View style={styles.private}><SymbolView name="lock.fill" size={26} tintColor={colors.avatarGold} /><Text style={styles.privateText}>Private Profile</Text></View>
           ) : (
             <>
               {tab === "overview" && <OverviewTab profile={profile} />}
@@ -84,8 +84,7 @@ export default function UserProfile() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.rangePage },
-  top: { backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.darkBackground },
   plain: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -8 },
   content: { paddingBottom: 48 },
@@ -93,5 +92,5 @@ const styles = StyleSheet.create({
   compare: { flex: 1, minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
   compareText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   private: { alignItems: "center", gap: 8, paddingVertical: 40 },
-  privateText: { fontFamily: fonts.bold, fontSize: 20, color: colors.maroon900 },
+  privateText: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
 });
