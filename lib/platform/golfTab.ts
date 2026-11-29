@@ -27,6 +27,21 @@ export function teeMinutes(time: string): number {
   return (Number(found[1]) % 12 + (found[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(found[2]);
 }
 
+/**
+ * A tee time as one short line, "9:00 AM": takes "9:00 AM" / "9:00am", 24-hour "14:05" (saved trip setup) or an ISO
+ * date-time "2026-10-16T14:24". Anything it can't read comes back trimmed, unchanged; empty stays empty.
+ */
+export function teeTimeLabel(time: string): string {
+  const text = time.trim();
+  const found = /(?:^|T)(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)?/i.exec(text);
+  if (!found) return text;
+  const hour = Number(found[1]), minute = found[2];
+  if (hour > 23 || Number(minute) > 59) return text;
+  const meridiem = found[3]?.toUpperCase() ?? (hour >= 12 ? "PM" : "AM");
+  const shown = hour % 12 || 12;
+  return `${shown}:${minute} ${meridiem}`;
+}
+
 /** The tee sheet: each tee time (earliest first, "Tee time TBD" last) with its players; players sitting out are left off. */
 export function teeSheet(match: GolfMatchPreview, sittingOut?: ReadonlySet<string>): [string, GolfMatchGolfer[]][] {
   const groups = new Map<string, GolfMatchGolfer[]>();

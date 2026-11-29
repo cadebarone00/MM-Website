@@ -15,6 +15,13 @@ export const ROUND_LETTER: Partial<Record<ProfileHistoryRound["source"], { lette
 /** Rounds that show their trip / league / tourney name next to the date. */
 export const NAMED_SOURCES = new Set<ProfileHistoryRound["source"]>(["trip", "league", "tourney", "tournament"]);
 
+/** Describe only the event and format actually stored on a profile round. */
+export function roundOrigin(round: Pick<ProfileHistoryRound, "source" | "sourceLabel" | "format">): string {
+  const kind = ROUND_LETTER[round.source]?.name ?? (round.source === "history" ? "Past round" : "Imported round");
+  const event = NAMED_SOURCES.has(round.source) ? round.sourceLabel?.trim() : null;
+  return [kind, event || null, round.format?.trim() || null].filter(Boolean).join(" · ");
+}
+
 type Pair = { differential: number } | "waiting" | undefined;
 
 /** What's under a round's score: its differential, a 9+9 pair's, "Waiting for 9", or "Not counted". */

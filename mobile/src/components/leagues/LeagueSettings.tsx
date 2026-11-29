@@ -16,6 +16,7 @@ import { cleanGroups, movePlayer, timeDate, timeText } from "~/lib/leaguesUi.ts"
 import { dayDate, dayText } from "~/lib/setupHelpers.ts";
 import type { Act, LeagueReply } from "~/lib/useLeague.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { GoldBox } from "~/components/trips/GoldBox.tsx";
 
 type Settings = Partial<Pick<League, "scoring" | "skins" | "pairs">>;
 type DraftGroup = { time: string; hole: number; scorer: string; players: string[] };
@@ -163,19 +164,19 @@ function TeeTimesEditor({ league, onGroups }: { league: League; onGroups: (group
       <Button label={groups.length ? "Re-make tee times" : "Make tee times"} variant="secondaryOnDark" disabled={!league.players.length} onPress={() => void make()} />
       {!league.players.length && <WizardNote>Tee times can be made once players have joined.</WizardNote>}
       {loose.length > 0 && groups.length > 0 && (
-        <View style={styles.group}>
+        <GoldBox style={styles.group}>
           <Text style={styles.groupTitle}>Not in a group</Text>
           {loose.map((p) => <View key={p.profileId} style={styles.player}><Text style={styles.playerName}>{p.name}</Text>{moveTo(p.profileId, null)}</View>)}
-        </View>
+        </GoldBox>
       )}
       {groups.map((g, i) => (
-        <View key={i} style={styles.group}>
+        <GoldBox key={i} style={styles.group}>
           <Text style={styles.groupTitle}>{`Group ${i + 1}${league.groups[i]?.submitted ? " · Card in" : ""}`}</Text>
           <TimeField label="Time" value={g.time} onChange={(time) => edit(i, { time })} />
           <SelectField tone="dark" label="Hole" value={String(g.hole)} options={Array.from({ length: 18 }, (_, h) => ({ value: String(h + 1), label: String(h + 1) }))} onChange={(v) => edit(i, { hole: Number(v) })} />
           <SelectField tone="dark" label="Scorer" value={g.scorer} options={g.players.map((id) => ({ value: id, label: nameOf(id) }))} onChange={(scorer) => edit(i, { scorer })} />
           {g.players.map((id) => <View key={id} style={styles.player}><Text style={styles.playerName}>{nameOf(id)}</Text>{moveTo(id, i)}</View>)}
-        </View>
+        </GoldBox>
       ))}
     </Section>
   );

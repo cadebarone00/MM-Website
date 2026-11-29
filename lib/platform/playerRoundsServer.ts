@@ -1,3 +1,4 @@
+import { PlayerRoundSaveError } from "./playerRoundSaveError";
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import type { ProfileId } from "@/lib/profile/profileIdentity";
@@ -44,7 +45,7 @@ export async function getProfileRounds(ownerId: ProfileId): Promise<ProfileHisto
 /** Saves once; a second save of the same round returns the one already saved. Throws if the database refuses it. */
 export async function saveMyPlayerRound(profileId: ProfileId, round: PlayerRound, sourceLabel: string | null): Promise<{ saved: boolean; round: PlayerRound }> {
   const { data, error } = await createSupabaseServiceRoleClient().rpc("save_player_round", { p_profile: profileId, p_round: playerRoundPayload(round, sourceLabel) });
-  if (error) throw new Error(`save_player_round failed: ${error.message}`);
+  if (error) throw new PlayerRoundSaveError(`save_player_round failed: ${error.message}`, error.code);
   const [stored] = playerRoundsFromJson([(data as { round?: unknown } | null)?.round]);
   if (!stored) throw new Error("save_player_round returned no round.");
   return { saved: Boolean((data as { saved?: boolean }).saved), round: stored };

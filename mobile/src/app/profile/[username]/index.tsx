@@ -84,12 +84,12 @@ export default function UserProfile() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.cream },
+  page: { flex: 1, backgroundColor: colors.rangePage },
   top: { backgroundColor: colors.maroon900 },
   plain: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -8 },
   content: { paddingBottom: 48 },
-  body: { paddingHorizontal: gutter, paddingTop: 16 },
+  body: { paddingTop: 8 },
   compare: { flex: 1, minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
   compareText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   private: { alignItems: "center", gap: 8, paddingVertical: 40 },

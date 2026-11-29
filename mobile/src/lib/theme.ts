@@ -1,8 +1,9 @@
 /** Balata's colors and fonts (same values as the website's globals.css). Use these, never hard-coded colors. */
 export const colors = {
-  // Shared dark page background matches the Help screen (owner 2026-11-27).
-  darkBackground: "#2c0407",
-  maroon900: "#2c0407",
+  // Shared dark page background. Lightened from #2c0407 app-wide (owner 2026-11-29) so it's easier to see and the
+  // lifted boxes (`lift`) sit close to it.
+  darkBackground: "#3a0b11",
+  maroon900: "#3a0b11",
   maroon700: "#500001",
   cream: "#fbf8f1",
   card: "#ffffff",
@@ -35,7 +36,7 @@ export const colors = {
   white: "#ffffff",
   money: { up: "#2e7d4f", down: "#a3261c" },
   // Play home (website components/platform/MobileHome.module.css).
-  maroon950: "#2c0407",
+  maroon950: "#3a0b11",
   homeCream: "#f4efe6",
   boardBorder: "#b99c6b",
   boardBorderSoft: "rgba(185,156,107,0.53)",
@@ -89,6 +90,38 @@ export const colors = {
   sheetGlass: "rgba(255,255,255,0.28)",
   sheetGrabber: "rgba(122,79,41,0.5)",
   sheetBackdrop: "rgba(20,4,6,0.55)",
+} as const;
+
+/** Subtle elevation for the full-width Play and Profile sections. */
+export const sectionShadow = { shadowColor: "#240001", shadowOpacity: 0.18, shadowRadius: 5, shadowOffset: { width: 0, height: 3 }, elevation: 3 } as const;
+
+/**
+ * Lifted box (project_specs.md "Lifted boxes + corner glow"): a lighter maroon box on the deep maroon page.
+ * Shine = lighter top → darker bottom; topLight = the thin lit edge along the top; shadows = tight + wide, plus a faint warm glow.
+ */
+export const lift = {
+  // The app's page maroon (same as colors.darkBackground).
+  page: "#3a0b11",
+  shineTop: "#4a131b",
+  shineBottom: "#3d0d14",
+  innerHighlight: "rgba(255,240,215,0.06)",
+  topHairline: "rgba(255,236,205,0.16)",
+  // Kalshi-thin outlines: gold all the way round on plain boxes; the leader's corner in its team color.
+  goldLine: "rgba(220,196,149,0.7)",
+  goldWidth: 0.5,
+  cornerWidth: 1,
+  // The leader's corner line (Kalshi): solid for the first part, then fading out near the bottom of the side and most of
+  // the way along the top.
+  cornerDown: 1,
+  cornerAcross: 0.85,
+  cornerSolid: 0.45,
+  // How far the leader's glow reaches from its top corner (share of the box's width / height).
+  glowAcross: 0.75,
+  glowDown: 1,
+  glowStrong: "d9",
+  glowSoft: "55",
+  wideShadow: { shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
+  tightShadow: { shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 2.5, shadowOffset: { width: 0, height: 2 } },
 } as const;
 
 /** Rounded corners used everywhere. */

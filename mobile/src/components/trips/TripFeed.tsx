@@ -6,6 +6,7 @@ import { SymbolView } from "expo-symbols";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { GoldBox } from "./GoldBox.tsx";
 
 type Photo = { uri: string; name: string };
 type Post = { id: number; text: string; photos: Photo[] };
@@ -53,12 +54,12 @@ export function TripFeed({ open, onClose }: { open: boolean; onClose: () => void
           </View>
           <View accessibilityLiveRegion="polite" style={{ gap: 12 }}>
             {posts.map((p) => (
-              <View key={p.id} style={styles.post}>
+              <GoldBox key={p.id} style={styles.post}>
                 <Text style={styles.author}>You</Text>
                 {!!p.text && <Text style={styles.postText}>{p.text}</Text>}
                 {p.photos.length > 0 && <View style={styles.photos}>{p.photos.map((ph) => <Image key={ph.uri} source={{ uri: ph.uri }} style={styles.photo} accessibilityLabel={ph.name} />)}</View>}
                 <Pressable accessibilityRole="button" onPress={() => setPosts((list) => list.filter((x) => x.id !== p.id))} style={styles.delete}><Text style={styles.deleteText}>Delete post</Text></Pressable>
-              </View>
+              </GoldBox>
             ))}
           </View>
         </ScrollView>

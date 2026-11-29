@@ -9,6 +9,7 @@ import { cardDone, holeStatsDone, nextHoleLabel, nextPar, PUTT_CHOICES, puttLabe
 import type { SideGames } from "@/lib/platform/sideGames";
 import { HoleGame } from "./HoleGame.tsx";
 import { TuckSheet } from "./TuckSheet.tsx";
+import { allScoresEntered } from "~/lib/scoringCompleteness.ts";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
 import { colors, fonts, radius } from "~/lib/theme.ts";
 
@@ -52,7 +53,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     onPanResponderRelease: (_, g) => { if (Math.abs(g.dx) > 60 && Math.abs(g.dy) < 40) goRef.current(g.dx < 0 ? 1 : -1); },
   })).current;
 
-  const done = cardDone({ range, par, ...myStats, stats }) && (!referencePar || people.every(person => Array.from({ length: range[1] - range[0] }, (_, index) => person.strokes[range[0] + index]).every(stroke => stroke !== null && stroke !== undefined)));
+  const done = cardDone({ range, par, ...myStats, stats }) && allScoresEntered(people, range);
   const setStat = (part: { putts?: number | null; fairway?: ShotResult | null; green?: ShotResult | null; penalty?: keyof HolePenalties }) => {
     const next: MyStats = { putts: [...myStats.putts], fairways: [...myStats.fairways], greens: [...myStats.greens], penalties: [...myStats.penalties] };
     if ("putts" in part) next.putts[hole] = part.putts ?? null;
@@ -105,7 +106,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
           <View {...swipe.panHandlers} style={[styles.scoreSplit, people.length === 1 && styles.scoreSplitOne]}>
             {people.map((person) => (
               <ScoreCard key={person.key} label={person.key === meKey ? "MY SCORE" : label(person.name)} strokes={person.strokes[hole]} par={holePar} disabled={locked} referencePar={referencePar}
-                step={(delta) => onStrokes(person.key, hole, stepStrokes(person.strokes[hole], holePar, delta))} />
+                setPar={() => onStrokes(person.key, hole, holePar)} step={(delta) => onStrokes(person.key, hole, stepStrokes(person.strokes[hole], holePar, delta))} />
             ))}
           </View>
 
@@ -158,14 +159,14 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
                 <CardRow head={i === 0 && range[0] === 0 ? "Out" : "In"} cells={nine.map((h) => String(h + 1))} total="Tot" faint />
                 <CardRow head="Par" cells={nine.map((h) => String(par[h]))} total={String(nine.reduce((t, h) => t + par[h], 0))} faint />
                 {people.map((p) => (
-                  <CardRow key={p.key} head={p.key === meKey ? "You" : p.name} cells={nine.map((h) => referencePar ? String(p.strokes[h] ?? "") : String(p.strokes[h] ?? par[h]))}
-                    total={String(nineTotal(nine, referencePar ? p.strokes : p.strokes.map((s, h) => s ?? par[h])) ?? "")} />
+                  <CardRow key={p.key} head={p.key === meKey ? "You" : p.name} cells={nine.map((h) => String(p.strokes[h] ?? ""))}
+                    total={String(nineTotal(nine, p.strokes) ?? "")} />
                 ))}
               </View>
             </ScrollView>
           ))}
           {cardNotice}
-          <Text style={styles.hint}>{referencePar ? "Enter both scores and the required stats on every hole." : done ? "Untouched holes count as par." : "Fill in your stats on every hole to submit."}</Text>
+          <Text style={styles.hint}>{done ? "Every score and required stat is entered." : "Enter every score and required stat before submitting."}</Text>
           <Pressable accessibilityRole="button" disabled={!done || !canSubmit || submitting || locked} onPress={confirmSubmit}
             style={({ pressed }) => [styles.next, (!done || !canSubmit || submitting || locked) && styles.off, pressed && styles.pressed]}>
             <Text style={styles.nextText}>{submitting ? "Submitting…" : "Submit & Save"}</Text>
@@ -187,8 +188,8 @@ function Stat({ label: text, value }: { label: string; value: string }) {
   return <View style={styles.stat}><Text style={styles.statLabel}>{text}</Text><Text style={styles.statValue}>{value}</Text></View>;
 }
 
-/** One player's score (website ScoreCard): label on top, − number +, untouched = par. */
-function ScoreCard({ label: text, strokes, par, step, disabled, referencePar }: { label: string; strokes: number | null; par: number; step: (delta: number) => void; disabled: boolean; referencePar: boolean }) {
+/** Tap the score to record par; untouched holes remain empty. */
+function ScoreCard({ label: text, strokes, par, step, setPar, disabled }: { label: string; strokes: number | null; par: number; step: (delta: number) => void; setPar: () => void; disabled: boolean; referencePar: boolean }) {
   return (
     <View style={styles.scoreCard}>
       <Text style={styles.scoreLabel} numberOfLines={1}>{text}</Text>
@@ -196,7 +197,7 @@ function ScoreCard({ label: text, strokes, par, step, disabled, referencePar }: 
         <Pressable accessibilityRole="button" accessibilityLabel={`One less stroke for ${text}`} disabled={disabled} onPress={() => { tap(); step(-1); }} style={[styles.stepButton, disabled && styles.off]}>
           <Text style={styles.stepText}>−</Text>
         </Pressable>
-        <Text style={styles.strokes} accessibilityLiveRegion="polite">{strokes ?? (referencePar ? "—" : par)}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Set par ${par} for ${text}`} disabled={disabled} onPress={() => { tap(); setPar(); }}><Text style={styles.strokes} accessibilityLiveRegion="polite">{strokes ?? "-"}</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`One more stroke for ${text}`} disabled={disabled} onPress={() => { tap(); step(1); }} style={[styles.stepButton, disabled && styles.off]}>
           <Text style={styles.stepText}>+</Text>
         </Pressable>

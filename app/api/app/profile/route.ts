@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { isAppDeveloper } from "@/lib/app/appDevelopers";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadContentTeam, loadDeleteAccount, loadEditProfile, loadFindGolfers, loadFriends, loadMyProfileScreen, loadPublicProfile, loadSettings, loadUserFriends } from "@/lib/profile/profileScreensData";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
@@ -18,7 +20,10 @@ export async function GET(request: Request) {
       : view === "user-friends" ? await loadUserFriends(url.searchParams.get("username") ?? "")
       : view === "delete" ? await loadDeleteAccount() : view === "content-team" ? await loadContentTeam()
       : await loadMyProfileScreen();
-    return NextResponse.json({ ok: true, data }, { headers });
+    if (view !== "profile") return NextResponse.json({ ok: true, data }, { headers });
+    // My profile also says whether this login is a developer (shows Building blocks in the app).
+    const { data: { user } } = await (await createSupabaseServerClient(request)).auth.getUser();
+    return NextResponse.json({ ok: true, data: { ...data, developer: isAppDeveloper(user?.email) } }, { headers });
   } catch (error) {
     console.error("App profile data failed:", error instanceof Error ? error.message : error);
     return NextResponse.json({ ok: false, error: "Couldn't load your profile. Try again." }, { status: 503, headers });

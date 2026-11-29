@@ -13,19 +13,22 @@ import { courseOverviewName } from "@/lib/platform/courseShortName";
 import { resolveGolfFormat } from "@/lib/platform/formats";
 import { golfDayAssignment, golfDayDateLabel, golfDayMatchNames, golfDayRounds, golfDaySummary } from "@/lib/platform/golfDay";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
-import { pairingStatus, playerPoints, parColor, parLabel, roundDay, sideScore, teeSheet } from "@/lib/platform/golfTab";
+import { holesDone, pairingStatus, playerPoints, parColor, parLabel, roundDay, sideScore, teeSheet, teeTimeLabel } from "@/lib/platform/golfTab";
 import { plannedRounds, type GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { golfSections, type CompetitionStructure, type GolfTripSection } from "@/lib/platform/golfTripNavigation";
-import { matchScoring, normalizeCompetitor, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
+import { matchScoring, matchWinPct, normalizeCompetitor, type GolfMatchPreview, type GolfMatchSide } from "@/lib/platform/golfTripPreviewFixture";
 import { standingsFormat as describeStandingsFormat } from "@/lib/platform/historicalTripStandings";
 import { withHoleStandings } from "@/lib/platform/matchCenter";
 import { shownUsername } from "@/lib/platform/playerUsername";
 import { teamPoints } from "@/lib/platform/teamPoints";
 import { skinsCount } from "@/lib/platform/tripSkins";
 import { Avatar } from "~/components/Avatar.tsx";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { TripPlayerProfile } from "./TripPlayerProfile.tsx";
+import { TripPlayerCard } from "./TripPlayerCard.tsx";
 import { TripGames, type TripGamesContext } from "./TripGames.tsx";
 import { TripMatchDetail } from "./TripMatchDetail.tsx";
+import { glowOf, teamPaint, type TeamPaint } from "./teamPaint.ts";
 import { TripPredict } from "./TripPredict.tsx";
 import { TripStats, type TripStatsView } from "./TripStats.tsx";
 import { useTripScroll } from "~/lib/tripScroll.ts";
@@ -43,7 +46,7 @@ type Slot = GolfTripSection | "Predict";
  * Everything is worked out by the website's shared lib/ code. Match details, player and team cards: slice 1b; Games,
  * Stats and Predict (Predict's wallet on the account): slice 2.
  */
-export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup }: {
+export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, sample = false }: {
   match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; roundLive: boolean;
   playerStats: boolean; predict: { on: boolean; off: string[] }; games: TripGamesContext | null;
   /** Why today's scoring sheet isn't open yet (no confirmed pars, no attestee), or null. */
@@ -52,8 +55,11 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   spectator?: boolean; tripStats?: TripStatsView;
   /** The trip's saved settings: a round with no matches shows its Match Draft (or "No Match Draft has been set"). */
   setup?: Record<string, unknown>;
+  /** Building blocks → Golf tab simulator: a made-up trip, so Predict keeps its coins on this phone instead of the server. */
+  sample?: boolean;
 }) {
   const predictOn = predict.on && !spectator && !!games;
+  const paint = useMemo(() => teamPaint(setup), [setup]);
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const toggle = () => setCollapsed((value) => { storeCollapsed(!value); return !value; });
@@ -113,7 +119,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
     <ScrollView scrollEnabled={!dragging} onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll}>
       <View style={styles.tray}>
         <LinearGradient pointerEvents="none" colors={["transparent", "rgba(201,168,110,0.08)"]} style={StyleSheet.absoluteFill} />
-        <DayBoard match={source} schedule={schedule} structure={structure} viewerName={viewerName} collapsed={collapsed} tripId={games?.tripId} />
+        <DayBoard match={source} schedule={schedule} structure={structure} viewerName={viewerName} collapsed={collapsed} tripId={games?.tripId} spectator={spectator} />
         <View style={styles.pill} accessibilityRole="tablist" accessibilityLabel="Golf sections">
           {pillTabs.map(({ id, label }) => {
             const on = id === "Overview" || id === "Competition" ? boardActive : id === area;
@@ -129,12 +135,13 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       </View>
       {notice && <View style={styles.notice} accessibilityRole="summary"><Text style={styles.noticeText}>{notice}</Text></View>}
 
-      {both && boardActive && <View style={styles.switch} accessibilityRole="radiogroup" accessibilityLabel="Leaderboard type">
-        {(["Competition", "Overview"] as const).map((id) => <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: active === id }} onPress={() => setBoard(id)} style={[styles.switchTab, active === id && styles.switchOn]}>
-          <Text style={[styles.switchText, active === id && styles.switchTextOn]}>{id === "Competition" ? "Team" : "Indi"}</Text></Pressable>)}
+      {/* TestFlight look: Team / Indi as two words, the chosen one gold with a soft glow (same as the round pills). */}
+      {both && boardActive && <View style={styles.boardTabs} accessibilityRole="radiogroup" accessibilityLabel="Leaderboard type">
+        {(["Competition", "Overview"] as const).map((id) => <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: active === id }} onPress={() => setBoard(id)} style={styles.boardTab}>
+          <Text style={[styles.roundText, active === id && styles.roundTextOn]}>{id === "Competition" ? "Team" : "Indi"}</Text></Pressable>)}
       </View>}
 
-      {active === "Competition" && structure.team && <TeamSummary match={match} predictOn={predictOn} showStats={playerStats} />}
+      {active === "Competition" && structure.team && <TeamSummary match={match} predictOn={predictOn} showStats={playerStats} paint={paint} />}
       {active === "Competition" && rounds.length > 0 && <View style={styles.rounds}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter }} accessibilityRole="tablist" accessibilityLabel="Rounds">
           {rounds.map((r) => <Pressable key={r.number} accessibilityRole="tab" accessibilityState={{ selected: r.number === match.round }} onPress={() => setChosenRound(r.number)}
@@ -149,24 +156,26 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
         <Text style={styles.noticeText}>{standingsLabel} being played in Round {source.round}</Text>
       </View>}
 
-      {active === "Overview" && (teamOnly ? <TeeSheet match={match} /> : <Leaderboard match={leaderboardMatch} byToday={noComp} />)}
-      {active === "Competition" && <Matches full={source} match={match} roundStarted={roundLive && match.round === source.round} showStats={playerStats} setup={setup} />}
+      {/* No competition and scores aren't kept in the app (Settings → In-app scoring off): nothing under the board (website). */}
+      {active === "Overview" && (teamOnly ? <TeeSheet match={match} /> : noComp && setup?.inAppScoring === false ? null : <Leaderboard match={leaderboardMatch} byToday={noComp} tripStats={tripStats} showStats={playerStats} sample={sample} />)}
+      {active === "Competition" && <Matches full={source} match={match} roundStarted={roundLive && match.round === source.round} showStats={playerStats} predictOn={predictOn} paint={paint} setup={setup} />}
       {active === "Games" && games && <View style={styles.section}><TripGames match={source} saved={games}
         rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined }))} /></View>}
       {/* Live trips have no recorded-round stats yet (same as the website); imported trips bring theirs in part 2g. */}
       {active === "Stats" && <View style={styles.section}><TripStats stats={tripStats} spectator={spectator} /></View>}
-      {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} match={source} structure={structure} off={predict.off} /></View>}
+      {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} match={source} structure={structure} off={predict.off} sample={sample} /></View>}
     </ScrollView>
   );
 }
 
 /** Your golf day: you (name, @username, TOT · POS · points earned), the round's date, then each round's tee time @ course and match. */
-function DayBoard({ match, schedule, structure, viewerName, collapsed, tripId }: { match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; collapsed: boolean; tripId?: string }) {
+function DayBoard({ match, schedule, structure, viewerName, collapsed, tripId, spectator }: { match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; collapsed: boolean; tripId?: string; spectator: boolean }) {
   const [profileOpen, setProfileOpen] = useState(false);
   if (collapsed) return null;
   const rounds = golfDayRounds(match, schedule);
-  const summary = golfDaySummary(match, viewerName, structure);
-  const me = golfDayAssignment(match, viewerName).player;
+  // An imported past trip (read only): nobody's own day, so no standings line and "See tee sheet" instead of a tee time (website GolfDayBoard).
+  const summary = golfDaySummary(match, viewerName, structure, spectator);
+  const me = golfDayAssignment(match, viewerName, spectator).player;
   return (
     <View style={styles.day} accessibilityLabel="Your golf day">
       {(viewerName || summary) && <View style={styles.profile}>
@@ -183,12 +192,12 @@ function DayBoard({ match, schedule, structure, viewerName, collapsed, tripId }:
       {profileOpen && viewerName && tripId && <TripPlayerProfile name={viewerName} photo={me?.avatarUrl} tripId={tripId} total={summary?.total} position={structure.individual ? summary?.position : undefined} onClose={() => setProfileOpen(false)} />}
       <Text style={styles.date}>{golfDayDateLabel(match.roundDate)}</Text>
       {rounds.length ? rounds.map((round) => {
-        const { player, ownSide } = golfDayAssignment(round, viewerName);
+        const { player, ownSide } = golfDayAssignment(round, viewerName, spectator);
         const course = courseOverviewName(player?.course || ownSide?.course || round.course || "Course not set", round.course);
         const format = round.format || "Format not set";
         const matchup = golfDayMatchNames(round, viewerName);
         return <View key={round.round} accessibilityLabel={`Round ${round.round} overview`} style={{ marginTop: 6 }}>
-          <Text style={styles.dayCourse}>{player?.teeTime || ownSide?.teeTime || "TBD"} @ {course}</Text>
+          <Text style={styles.dayCourse}>{spectator ? "See tee sheet" : player?.teeTime || ownSide?.teeTime || "TBD"} @ {course}</Text>
           <Text style={styles.dayMatch}>{matchup === "No match assigned" ? `${format} · ${matchup}` : matchup}</Text>
         </View>;
       }) : <Text style={styles.muted}>Round not set</Text>}
@@ -201,7 +210,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /** Individual leaderboard: POS · player · (HCP when net) · TOT / PTS · (SKINS) · THRU · TDY, best first; Gross / Net when both count. */
-function Leaderboard({ match, byToday }: { match: GolfMatchPreview; byToday: boolean }) {
+function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: GolfMatchPreview; byToday: boolean; tripStats?: TripStatsView; showStats: boolean; sample: boolean }) {
   const [net, setNet] = useState(false);
   const stableford = resolveGolfFormat(match.formatDef?.key ?? match.format).scoringMethod === "stableford";
   const scoring = matchScoring(match);
@@ -211,147 +220,159 @@ function Leaderboard({ match, byToday }: { match: GolfMatchPreview; byToday: boo
   const [picked, setPicked] = useState<string | null>(null);
   const card = rows.find((r) => r.golfer.name === picked);
   if (!rows.length) return <Empty text="Your leaderboard and round scores will show here" />;
+  // TestFlight look (website GolfTripLeaderboard, no player dividers): straight on the page, gold places, Spectral names,
+  // one line under the column labels; under par red, E gold. Gross / Net sits over the score columns.
+  const scoreCols = 3 + (skins ? 1 : 0);
   return (
-    <View style={styles.board}>
-      {scoring === "Both" && <View style={[styles.switch, { marginHorizontal: 0, alignSelf: "flex-end", width: 160 }]} accessibilityRole="radiogroup" accessibilityLabel="Scoring">
-        {[false, true].map((value) => <Pressable key={String(value)} accessibilityRole="radio" accessibilityState={{ checked: net === value }} onPress={() => setNet(value)} style={[styles.switchTab, net === value && styles.switchOn]}>
-          <Text style={[styles.switchText, net === value && styles.switchTextOn]}>{value ? "Net" : "Gross"}</Text></Pressable>)}
+    <View style={styles.leaderboard}>
+      {scoring !== "Gross" && <View style={[styles.lbScoring, { width: scoreCols * 34 + (scoreCols - 1) * 8 + 24 }]}>
+        {scoring === "Net" ? <Text style={styles.netLabel}>NET SCORING</Text> : <GrossNetSlider net={net} onNet={setNet} />}
       </View>}
-      {scoring === "Net" && <Text style={[styles.colLabel, { textAlign: "right" }]}>NET SCORING</Text>}
-      <View style={[styles.row, styles.headRow]} accessibilityElementsHidden>
-        <Text style={[styles.colLabel, styles.pos]}>POS</Text><Text style={[styles.colLabel, { flex: 1 }]}>PLAYER</Text>
-        {showNet && <Text style={[styles.colLabel, styles.num]}>HCP</Text>}
-        <Text style={[styles.colLabel, styles.num]}>{stableford ? "PTS" : "TOT"}</Text>
-        {skins && <Text style={[styles.colLabel, styles.num]}>SKINS</Text>}
-        <Text style={[styles.colLabel, styles.num]}>THRU</Text><Text style={[styles.colLabel, styles.num]}>TDY</Text>
+      <View style={styles.lbHead} accessibilityElementsHidden>
+        <Text style={[styles.lbCol, styles.lbPos]}>POS</Text><Text style={[styles.lbCol, { flex: 1, textAlign: "left", paddingLeft: 38 }]}>PLAYER</Text>
+        {showNet && <Text style={[styles.lbCol, styles.lbHcp]}>HCP</Text>}
+        <Text style={[styles.lbCol, styles.lbNum]}>{stableford ? "PTS" : "TOT"}</Text>
+        {skins && <Text style={[styles.lbCol, styles.lbSkins]}>SKINS</Text>}
+        <Text style={[styles.lbCol, styles.lbNum]}>THRU</Text><Text style={[styles.lbCol, styles.lbNum]}>TDY</Text>
       </View>
       {rows.map(({ position, golfer, total, thru, today, netTotal, netToday, pointsTotal, pointsToday }) => {
         const tot = stableford ? (pointsTotal !== undefined ? `${pointsTotal}` : total) : parLabel(showNet ? netTotal : total);
         const tdy = stableford ? (pointsToday !== undefined ? `${pointsToday}` : today) : parLabel(showNet ? netToday : today);
-        return <View key={golfer.name} style={styles.row}>
-          <Text style={[styles.rank, styles.pos]}>{position}</Text>
+        return <View key={golfer.name} style={styles.lbRow}>
+          <Text style={[styles.lbRank, styles.lbPos]}>{position}</Text>
           <Pressable style={styles.player} accessibilityRole="button" accessibilityLabel={`${golfer.name} public trip profile`} onPress={() => setPicked(golfer.name)}>
-            <Avatar name={golfer.name} photoUrl={golfer.avatarUrl} size={28} />
-            <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.playerName} numberOfLines={1}>{golfer.name}</Text><Text style={styles.username} numberOfLines={1}>{shownUsername(golfer.name, golfer.username)}</Text></View>
+            <Avatar name={golfer.name} photoUrl={golfer.avatarUrl} size={30} />
+            <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.lbName} numberOfLines={1}>{golfer.name}</Text><Text style={styles.lbUser} numberOfLines={1}>{shownUsername(golfer.name, golfer.username)}</Text></View>
           </Pressable>
-          {showNet && <Text style={styles.num2} accessibilityLabel={`Handicap ${golfer.hcp}`}>{golfer.hcp}</Text>}
-          <Text style={[styles.num2, scoreColor(stableford ? undefined : parColor(tot))]} accessibilityLabel={`Total ${tot}`}>{tot}</Text>
-          {skins && <Text style={styles.num2}>{skins.has(golfer.name) ? skins.get(golfer.name) : "—"}</Text>}
-          <Text style={styles.num2} accessibilityLabel={`Thru ${thru}`}>{thru}</Text>
-          <Text style={[styles.num2, scoreColor(stableford ? undefined : parColor(tdy))]} accessibilityLabel={`Today ${tdy}`}>{tdy}</Text>
+          {showNet && <Text style={[styles.lbValue, styles.lbHcp]} accessibilityLabel={`Handicap ${golfer.hcp}`}>{golfer.hcp}</Text>}
+          <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tot))]} accessibilityLabel={`Total ${tot}`}>{tot}</Text>
+          {skins && <Text style={[styles.lbValue, styles.lbSkins]}>{skins.has(golfer.name) ? skins.get(golfer.name) : "—"}</Text>}
+          <Text style={[styles.lbValue, styles.lbNum]} accessibilityLabel={`Thru ${thru}`}>{thru}</Text>
+          <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tdy))]} accessibilityLabel={`Today ${tdy}`}>{tdy}</Text>
         </View>;
       })}
-      {card && <PlayerCard name={card.golfer.name} avatarUrl={card.golfer.avatarUrl} username={card.golfer.username} round={match.round} course={match.course}
-        position={card.position} total={stableford ? card.pointsTotal !== undefined ? `${card.pointsTotal} PTS` : card.total : parLabel(showNet ? card.netTotal : card.total)}
-        thru={card.thru} par={match.par} holes={card.holes} onClose={() => setPicked(null)} />}
+      {card && <TripPlayerCard key={match.round + card.golfer.name} match={match} name={card.golfer.name} avatarUrl={card.golfer.avatarUrl} username={card.golfer.username}
+        net={showNet} stableford={stableford} holes={card.holes} tripStats={tripStats} showStats={showStats} sample={sample}
+        snapshot={{ position: card.position, total: stableford && card.pointsTotal !== undefined ? `${card.pointsTotal} PTS` : parLabel(showNet ? card.netTotal : card.total),
+          roundScore: parLabel(showNet ? card.netToday : card.today), thru: card.thru }} onClose={() => setPicked(null)} />}
     </View>
   );
 }
 
-/** A player's public trip profile (website PlayerPublicTripProfile, core): who, where they stand, and this round's card. */
-function PlayerCard({ name, avatarUrl, username, round, course, position, total, thru, par, holes, onClose }: {
-  name: string; avatarUrl?: string | null; username?: string | null; round: number; course: string; position: string; total: string; thru: string;
-  par: number[]; holes: (number | null)[]; onClose: () => void;
-}) {
-  const nine = (from: number) => <View style={{ flexDirection: "row" }}>
-    {par.slice(from, from + 9).map((p, i) => {
-      const strokes = holes[from + i];
-      const diff = strokes == null ? null : strokes - p;
-      return <View key={i} style={styles.cardCell}>
-        <Text style={styles.cardHole}>{from + i + 1}</Text><Text style={styles.cardPar}>{p}</Text>
-        <Text style={[styles.cardScore, diff !== null && diff < 0 && { color: colors.errorOnMaroon }, diff === 0 && { color: colors.goldBright }]}>{strokes ?? ""}</Text>
-      </View>;
-    })}
+/** Gross / Net on the leaderboard (website slidingSelector): gold-edged track, the chosen half outlined in gold. */
+function GrossNetSlider({ net, onNet }: { net: boolean; onNet: (net: boolean) => void }) {
+  return <View style={styles.slider} accessibilityRole="radiogroup" accessibilityLabel="Scoring">
+    {[false, true].map((value) => <Pressable key={String(value)} accessibilityRole="radio" accessibilityState={{ checked: net === value }} onPress={() => onNet(value)}
+      style={[styles.sliderTab, net === value && styles.sliderTabOn]}><Text style={[styles.sliderText, net === value && styles.sliderTextOn]}>{value ? "Net" : "Gross"}</Text></Pressable>)}
   </View>;
-  return (
-    <SlideUp onClose={onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.maroon900 }} edges={["bottom"]}>
-        <View style={[styles.navRow, { marginTop: 14, justifyContent: "flex-end" }]}><SheetClose onPress={onClose} /></View>
-        <ScrollView contentContainerStyle={{ padding: gutter, gap: 16 }}>
-          <View style={{ alignItems: "center", gap: 6 }}>
-            <Avatar name={name} photoUrl={avatarUrl} size={72} />
-            <Text style={styles.cardTitle}>{name}</Text><Text style={styles.username}>{shownUsername(name, username)}</Text>
-          </View>
-          <View style={[styles.summary, { justifyContent: "center", gap: 24 }]}><Stat label="POS" value={position} /><Stat label="TOT" value={total} /><Stat label="THRU" value={thru || "—"} /></View>
-          <View style={styles.board}>
-            <Text style={styles.cardTitle}>Round {round}</Text><Text style={styles.muted}>{course}</Text>
-            {par.length ? <><View style={{ marginTop: 10 }}>{nine(0)}</View>{par.length > 9 && <View style={{ marginTop: 8 }}>{nine(9)}</View>}</>
-              : <Text style={styles.muted}>No scorecard for this round yet.</Text>}
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    </SlideUp>
-  );
 }
-const scoreColor = (kind: ReturnType<typeof parColor>) => kind === "under" ? { color: colors.errorOnMaroon } : kind === "even" ? { color: colors.goldBright } : null;
+
+/** Gross / Net above the matches (website ScoringSwitch): a small pill, the chosen side filled cream. */
+function GrossNetPill({ net, onNet }: { net: boolean; onNet: (net: boolean) => void }) {
+  return <View style={styles.pillSwitch} accessibilityRole="radiogroup" accessibilityLabel="Scoring">
+    {[false, true].map((value) => <Pressable key={String(value)} accessibilityRole="radio" accessibilityState={{ checked: net === value }} onPress={() => onNet(value)}
+      style={[styles.pillSwitchTab, net === value && styles.pillSwitchOn]}><Text style={[styles.pillSwitchText, net === value && styles.pillSwitchTextOn]}>{value ? "NET" : "GROSS"}</Text></Pressable>)}
+  </View>;
+}
+
+/** Website leaderboard colors: under par red, E in our gold. */
+const scoreColor = (kind: ReturnType<typeof parColor>) => kind === "under" ? { color: "#ef4444" } : kind === "even" ? { color: colors.avatarGold } : null;
 
 /** Team only: the tee sheet — each tee time, its players with handicaps. */
 function TeeSheet({ match }: { match: GolfMatchPreview }) {
   const times = teeSheet(match);
   return (
-    <View style={styles.board}>
+    <LiftedBox style={styles.boardLifted} contentStyle={styles.boardInside}>
       <Text style={styles.cardTitle}>Tee Sheet</Text>
       <Text style={styles.muted}>{match.course} • {match.roundDate ? roundDay(match.roundDate) : "Date TBD"} • Round {match.round}</Text>
       {times.length ? times.map(([time, golfers]) => <View key={time} style={styles.teeRow}>
         <Text style={styles.teeTime}>{time}</Text>
         <View style={{ flex: 1 }}>{golfers.map((g) => <View key={g.name} style={styles.teePlayer}><Text style={styles.playerName}>{g.name}</Text><Text style={styles.username}>HCP {g.hcp}</Text></View>)}</View>
       </View>) : <Text style={styles.muted}>No one is playing this round yet.</Text>}
-    </View>
+    </LiftedBox>
   );
 }
 
 /** The two teams, their points (from the organizer's round settings) and TO WIN between them. */
-function TeamSummary({ match, predictOn, showStats }: { match: GolfMatchPreview; predictOn: boolean; showStats: boolean }) {
+export function TeamSummary({ match, predictOn, showStats, paint }: { match: GolfMatchPreview; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint] }) {
   const [left, right] = match.sides;
   const team = teamPoints(match);
   // Tapping the box drops down every player's match points, best first.
   const [open, setOpen] = useState(false);
   const ranking = open ? playerPoints(withHoleStandings(match)) : [];
-  const labels = ["PPG", "FWY", "GIR"];
+  const leader = !team || team.points[0] === team.points[1] ? null : team.points[0] > team.points[1] ? "left" : "right";
+  // PPG · FWY · GIR (Player Stats on): empty until a hole has been played, then each team's numbers (blank where there are none yet).
+  const started = match.matches.some((m) => [m.left, m.right].some((c) => c && normalizeCompetitor(c).golfers.some((g) => holesDone(g.thru) > 0)));
+  const teamStats = (side: GolfMatchSide): [string, string | undefined][] => [["PPG", undefined], ["FWY", started ? side.fairwayPct : undefined], ["GIR", started ? side.greenPct : undefined]];
+  const score = (i: 0 | 1) => team ? halves(team.points[i]) : match.sides[i].score || "—";
   return (
     <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel="Points by player">
-    {/* TestFlight look: gold outline, team colors glowing from the top corners, TO WIN between the names, big scores. */}
-    <View style={styles.teamBox} accessibilityLabel="Tournament standings">
-      <LinearGradient pointerEvents="none" colors={["rgba(220,196,149,0.42)", "transparent"]} start={{ x: 0, y: 0 }} end={{ x: 0.55, y: 0.75 }} style={StyleSheet.absoluteFill} />
-      <LinearGradient pointerEvents="none" colors={["rgba(232,154,154,0.5)", "transparent"]} start={{ x: 1, y: 0 }} end={{ x: 0.45, y: 0.75 }} style={StyleSheet.absoluteFill} />
-      <View style={styles.teamTop}>
-        <View style={styles.teamSide}><Text style={styles.teamName} numberOfLines={2}>{left.name}</Text><Text style={styles.teamScore}>{team ? halves(team.points[0]) : left.score || "—"}</Text></View>
+    {/* Lifted box (project_specs.md "Lifted boxes + corner glow"): thin gold outline, the leading team's corner outlined and
+        glowing in its color; team names level with the middle of TO WIN, big scores under them. */}
+    <LiftedBox glow={leader ? { color: paint[leader === "left" ? 0 : 1].glow, corner: leader } : null} style={styles.teamBoxLifted}>
+      <View style={styles.teamTop} accessibilityLabel="Tournament standings">
+        <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{left.name}</Text>
         <View style={styles.toWinBox} accessibilityLabel="Points to win"><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWin}>{team ? halves(team.available / 2 + 0.5) : "—"}</Text></View>
-        <View style={styles.teamSide}><Text style={styles.teamName} numberOfLines={2}>{right.name}</Text><Text style={styles.teamScore}>{team ? halves(team.points[1]) : right.score || "—"}</Text></View>
+        <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{right.name}</Text>
+      </View>
+      <View style={styles.teamScores}>
+        <Text style={[styles.teamScore, styles.teamSide]}>{score(0)}</Text>
+        <View style={styles.toWinGap} />
+        <Text style={[styles.teamScore, styles.teamSide]}>{score(1)}</Text>
       </View>
       {open && <View style={styles.pointsOpen}>
         {(["left", "right"] as const).map((side) => <View key={side} style={{ flex: 1 }} accessibilityLabel={`${side === "left" ? left.name : right.name} points by player`}>
           {ranking.filter((r) => r.side === side).map((r) => <View key={r.name} style={styles.teePlayer}><Text style={styles.playerName} numberOfLines={1}>{r.name}</Text><Text style={styles.statValue}>{halves(r.points)}</Text></View>)}
         </View>)}
       </View>}
-      {predictOn && <WinBar left={left.winPct ?? 50} right={right.winPct ?? 50} />}
+      {predictOn && <WinBar left={left.winPct ?? 50} right={right.winPct ?? 50} paint={paint} />}
       {showStats && <View style={styles.teamStats}>
-        {(["left", "right"] as const).map((side) => <View key={side} style={[styles.teamStatsSide, side === "left" && styles.teamStatsLeft]}>
-          {(side === "right" ? [...labels].reverse() : labels).map((label) => <Text key={label} style={styles.teamStatLabel}>{label}</Text>)}
-        </View>)}
+        {(["left", "right"] as const).map((side) => {
+          const stats = teamStats(side === "left" ? left : right);
+          return <View key={side} style={[styles.teamStatsSide, side === "left" && styles.teamStatsLeft]} accessibilityLabel={`${side === "left" ? left.name : right.name} team stats`}>
+            {(side === "right" ? [...stats].reverse() : stats).map(([label, value]) => <View key={label} style={styles.roundStat}>
+              <Text style={styles.teamStatLabel}>{label}</Text>
+              <Text style={styles.roundStatValue}>{/^(?:[-—?]|\?%)$/.test(value?.trim() ?? "") ? "" : value ?? ""}</Text>
+            </View>)}
+          </View>;
+        })}
       </View>}
-    </View>
+    </LiftedBox>
     </Pressable>
   );
 }
 
 /** Win chance (Predict on): the leader's % and a thin bar filling out from the middle (website WinBar). */
-function WinBar({ left, right }: { left: number; right: number }) {
+function WinBar({ left, right, paint, compact = false }: { left: number; right: number; paint: [TeamPaint, TeamPaint]; compact?: boolean }) {
   const fill = (pct: number) => `${Math.min(Math.max((pct - 50) * 2, 0), 100)}%` as const;
   const leader = left > right ? "left" : right > left ? "right" : null;
   return (
-    <View style={styles.win} accessibilityRole="image" accessibilityLabel={`Win probability ${left}% to ${right}%`}>
-      <Text style={[styles.winPct, leader === "left" && { color: colors.avatarGold }, leader === "right" && { color: "#e89a9a" }]}>{leader === "left" ? "‹ " : ""}{leader === "right" ? right : left}%{leader === "right" ? " ›" : ""}</Text>
-      <View style={styles.winBar}>
-        <View style={{ flex: 1, alignItems: "flex-end" }}><View style={{ width: fill(left), height: "100%", backgroundColor: colors.avatarGold }} /></View>
-        <View style={{ flex: 1 }}><View style={{ width: fill(right), height: "100%", backgroundColor: "#e89a9a" }} /></View>
+    <View style={[styles.win, compact && styles.winCompact]} accessibilityRole="image" accessibilityLabel={`Win probability ${left}% to ${right}%`}>
+      <Text style={[styles.winPct, compact && { fontSize: 11 }, leader === "left" && { color: paint[0].onDark }, leader === "right" && { color: paint[1].onDark }]}>{leader === "left" ? "‹ " : ""}{leader === "right" ? right : left}%{leader === "right" ? " ›" : ""}</Text>
+      <View style={[styles.winBar, compact && { height: 4 }]}>
+        <View style={{ flex: 1, alignItems: "flex-end" }}><View style={{ width: fill(left), height: "100%", backgroundColor: paint[0].onDark }} /></View>
+        <View style={{ flex: 1 }}><View style={{ width: fill(right), height: "100%", backgroundColor: paint[1].onDark }} /></View>
       </View>
     </View>
   );
 }
 
+/** One side's round stats under a match (website RoundStats): FWY GREEN PUTTS SCORE, mirrored on the right. */
+function RoundStats({ side, align }: { side?: GolfMatchSide; align: "left" | "right" }) {
+  const stats: [string, string | undefined][] = [["FWY", side?.fairwayPct], ["GREEN", side?.greenPct], ["PUTTS", side?.putts], ["SCORE", side?.score]];
+  return (
+    <View style={[styles.roundStats, align === "left" && styles.roundStatsLeft]} accessibilityLabel={`${side?.name ?? "Side"} round stats`}>
+      {(align === "right" ? [...stats].reverse() : stats).map(([label, value]) => <View key={label} style={styles.roundStat}>
+        <Text style={styles.roundStatLabel}>{label}</Text>
+        {/* A dash or "?" means no number yet: the slot stays, empty. */}
+        <Text style={styles.roundStatValue}>{/^(?:[-—?]|\?%)$/.test(value?.trim() ?? "") ? "" : value ?? ""}</Text>
+      </View>)}
+    </View>
+  );
+}
+
 /** The round's matches: Match n, each side and its score, the status (tee time / THRU / final) in the middle. */
-function Matches({ full, match, roundStarted, showStats, setup }: { full: GolfMatchPreview; match: GolfMatchPreview; roundStarted: boolean; showStats: boolean; setup?: Record<string, unknown> }) {
+function Matches({ full, match, roundStarted, showStats, predictOn, paint, setup }: { full: GolfMatchPreview; match: GolfMatchPreview; roundStarted: boolean; showStats: boolean; predictOn: boolean; paint: [TeamPaint, TeamPaint]; setup?: Record<string, unknown> }) {
   const [net, setNet] = useState(false);
   const [opened, setOpened] = useState<number | null>(null);
   const scoring = matchScoring(match);
@@ -367,37 +388,96 @@ function Matches({ full, match, roundStarted, showStats, setup }: { full: GolfMa
   if (!pairings.length) return setup ? <MatchDraftLine setup={setup} round={match.round} /> : <Empty text="Your matchups will show here" />;
   return (
     <View style={{ gap: 10, marginTop: 12 }}>
-      {scoring === "Both" && <View style={[styles.switch, { alignSelf: "flex-end", width: 160 }]} accessibilityRole="radiogroup" accessibilityLabel="Scoring">
-        {[false, true].map((value) => <Pressable key={String(value)} accessibilityRole="radio" accessibilityState={{ checked: net === value }} onPress={() => setNet(value)} style={[styles.switchTab, net === value && styles.switchOn]}>
-          <Text style={[styles.switchText, net === value && styles.switchTextOn]}>{value ? "Net" : "Gross"}</Text></Pressable>)}
-      </View>}
+      {scoring === "Both" && <View style={styles.matchScoring}><GrossNetPill net={net} onNet={setNet} /></View>}
+      {scoring === "Net" && <View style={styles.matchScoring}><Text style={[styles.netLabel, { fontSize: 9 }]}>NET SCORING</Text></View>}
       {pairings.map((pairing, i) => {
         const left = normalizeCompetitor(pairing.left);
         const right = pairing.right ? normalizeCompetitor(pairing.right) : undefined;
         const standing = (showNet ? pairing.net : pairing.gross) ?? null;
         const status = pairingStatus(left, right, standing, pairing.result, roundStarted);
+        // Before it starts there's no leader, so no glow.
         const shown = status.kind === "tee" ? null : standing;
-        const middle = status.kind === "final" ? "FINAL" : status.kind === "thru" ? `THRU ${status.holes}` : status.time || "TBD";
-        const lead = (side: "left" | "right") => shown?.leader === side;
-        return <Pressable key={i} style={styles.matchCard} accessibilityRole="button" accessibilityLabel={`Open match ${offset + i + 1}`} onPress={() => setOpened(i)}>
-          <MatchSide names={left.golfers.map((g) => g.name)} team={left.name} score={sideScore(status, shown, "left")} leading={lead("left")} />
-          <View style={styles.matchMiddle}><Text style={styles.matchNumber}>Match {offset + i + 1}</Text><Text style={styles.matchStatus}>{middle}</Text>
-            {status.kind === "final" && <Text style={styles.matchResult}>{status.text}</Text>}</View>
-          <MatchSide names={right?.golfers.map((g) => g.name) ?? ["—"]} team={right?.name} score={sideScore(status, shown, "right")} leading={lead("right")} align="right" />
-        </Pressable>;
+        const leader = shown?.leader === "left" || shown?.leader === "right" ? shown.leader : null;
+        // Win chance (website GolfMatchup): the match's own numbers when it has them (gross), else from its standing.
+        const holes = status.kind === "thru" ? status.holes : status.kind === "final" ? 18 : 0;
+        const leftPct = !showNet && pairing.sides ? pairing.sides[0].winPct : matchWinPct(standing, holes, status.kind === "final");
+        return <MatchCard key={i} number={offset + i + 1} status={status} leader={leader} paint={paint} onPress={() => setOpened(i)}
+          left={{ names: left.golfers.map((g) => g.name), fallback: left.name, score: sideScore(status, shown, "left") }}
+          right={{ names: right?.golfers.map((g) => g.name) ?? [], fallback: right?.name ?? "—", score: sideScore(status, shown, "right") }}
+          winPct={predictOn ? leftPct : null} stats={showStats ? pairing.sides ?? [undefined, undefined] : null} />;
       })}
       {opened !== null && original[opened] && <TripMatchDetail match={full} pairing={original[opened]} number={offset + opened + 1} round={match.round}
-        net={showNet} teamNames={teamNames} showStats={showStats} onClose={() => setOpened(null)} />}
+        net={showNet} teamNames={teamNames} showStats={showStats} paint={paint} onClose={() => setOpened(null)} />}
     </View>
   );
 }
 
-function MatchSide({ names, team, score, leading, align = "left" }: { names: string[]; team?: string; score: string; leading: boolean; align?: "left" | "right" }) {
+type MatchCardSide = { names: string[]; fallback?: string; score: string };
+/** About half the width of the centered "MATCH n" title: the leader's top line has faded out by its first letter. */
+const MATCH_TITLE_HALF = 26;
+
+/**
+ * One match box (TestFlight look, website GolfMatchup compact): MATCH n on top; each side's player(s) against its edge
+ * with the match score toward the middle; tee time / THRU n / F in the middle; the leader's top corner glowing in its
+ * team color; then the win % bar (Predict on) and FWY GREEN PUTTS SCORE (Player Stats on).
+ */
+export function MatchCard({ number, status, leader, paint, left, right, winPct, stats, onPress, lifted = true }: {
+  number: number; status: ReturnType<typeof pairingStatus>; leader: "left" | "right" | null; paint: [TeamPaint, TeamPaint];
+  left: MatchCardSide; right: MatchCardSide; winPct: number | null; stats: [GolfMatchSide | undefined, GolfMatchSide | undefined] | null; onPress: () => void;
+  /** Lifted look (project_specs.md "Lifted boxes + corner glow", owner approved 2026-11-29). false = the old flat box, kept for /dev/depth's comparison. */
+  lifted?: boolean;
+}) {
+  const body = <MatchCardBody number={number} status={status} leader={leader} paint={paint} left={left} right={right} winPct={winPct} stats={stats} />;
+  if (lifted) return (
+    <Pressable style={styles.matchCardLifted} accessibilityRole="button" accessibilityLabel={`Open match ${number}`} onPress={onPress}>
+      <LiftedBox outline="none" topStop={MATCH_TITLE_HALF} glow={leader ? { color: paint[leader === "left" ? 0 : 1].glow, corner: leader } : null} contentStyle={styles.matchCardInside}>{body}</LiftedBox>
+    </Pressable>
+  );
   return (
-    <View style={[styles.matchSide, align === "right" && { alignItems: "flex-end" }, leading && styles.matchLead]}>
-      {!!team && <Text style={styles.matchTeam} numberOfLines={1}>{team}</Text>}
-      {names.map((n) => <Text key={n} style={[styles.playerName, align === "right" && { textAlign: "right" }]} numberOfLines={1}>{n}</Text>)}
-      {!!score && <Text style={styles.sideScore}>{score}</Text>}
+    <Pressable style={styles.matchCard} accessibilityRole="button" accessibilityLabel={`Open match ${number}`} onPress={onPress}>
+      {leader && <LinearGradient pointerEvents="none" colors={[glowOf(paint[leader === "left" ? 0 : 1].glow), "transparent"]}
+        start={{ x: leader === "left" ? 0 : 1, y: 0 }} end={{ x: leader === "left" ? 0.55 : 0.45, y: 0.85 }} style={StyleSheet.absoluteFill} />}
+      {body}
+    </Pressable>
+  );
+}
+
+function MatchCardBody({ number, status, leader, paint, left, right, winPct, stats }: {
+  number: number; status: ReturnType<typeof pairingStatus>; leader: "left" | "right" | null; paint: [TeamPaint, TeamPaint];
+  left: MatchCardSide; right: MatchCardSide; winPct: number | null; stats: [GolfMatchSide | undefined, GolfMatchSide | undefined] | null;
+}) {
+  return (
+    <>
+      <Text style={styles.matchNumber}>MATCH {number}</Text>
+      <View style={styles.matchRow}>
+        <MatchCardHalf side={left} align="left" leading={leader === "left"} />
+        {/* The middle value (holes / tee time / F) sits on the row's center line, level with the match score and the
+            middle of the names; its small label (THRU / TEE TIME) floats just above it. */}
+        <View style={styles.matchMiddle}>
+          {status.kind === "final" ? <Text style={styles.matchStatus} accessibilityLabel={`Final ${status.text}`}>F</Text>
+            : status.kind === "thru" ? <View><Text style={[styles.matchThru, styles.matchAbove]}>THRU</Text><Text style={styles.matchStatus}>{status.holes || " "}</Text></View>
+            : <View accessibilityLabel={`Tees off ${teeTimeLabel(status.time) || "time not set"}`}>
+                <Text style={[styles.matchThru, styles.matchAbove]} numberOfLines={1}>TEE TIME</Text>
+                <Text style={styles.matchStatus} numberOfLines={1} adjustsFontSizeToFit>{teeTimeLabel(status.time) || "TBD"}</Text>
+              </View>}
+        </View>
+        <MatchCardHalf side={right} align="right" leading={leader === "right"} />
+      </View>
+      {winPct !== null && <WinBar left={winPct} right={100 - winPct} paint={paint} compact />}
+      {/* Player Stats on: the labels always show; before the match tees off they're empty. */}
+      {stats && <View style={styles.matchStats}><RoundStats side={status.kind === "tee" ? undefined : stats[0]} align="left" /><RoundStats side={status.kind === "tee" ? undefined : stats[1]} align="right" /></View>}
+    </>
+  );
+}
+
+function MatchCardHalf({ side, align, leading }: { side: MatchCardSide; align: "left" | "right"; leading: boolean }) {
+  const names = side.names.length ? side.names : [side.fallback ?? "TBD"];
+  return (
+    <View style={[styles.matchHalf, align === "right" && { flexDirection: "row-reverse" }]}>
+      <View style={[styles.matchNames, align === "right" && { alignItems: "flex-end" }]}>
+        {names.map((n) => <Text key={n} style={[styles.matchName, align === "right" && { textAlign: "right" }, leading && styles.onGlow]} numberOfLines={names.length > 1 ? 1 : 2}>{n}</Text>)}
+      </View>
+      <Text style={[styles.matchScore, leading && styles.onGlow]}>{side.score}</Text>
     </View>
   );
 }
@@ -419,7 +499,7 @@ function MatchDraftLine({ setup, round }: { setup: Record<string, unknown>; roun
 }
 
 function Empty({ text }: { text: string }) {
-  return <View style={[styles.board, { alignItems: "center", paddingVertical: 28 }]}><Text style={styles.muted}>{text}</Text></View>;
+  return <LiftedBox style={styles.boardLifted} contentStyle={[styles.boardInside, { alignItems: "center", paddingVertical: 28 }]}><Text style={styles.muted}>{text}</Text></LiftedBox>;
 }
 
 const styles = StyleSheet.create({
@@ -459,7 +539,6 @@ const styles = StyleSheet.create({
   notice: { marginHorizontal: gutter, marginTop: 12, padding: 12, borderRadius: radius.control, backgroundColor: colors.inviteFill, borderWidth: 1, borderColor: colors.avatarRing },
   noticeTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   noticeText: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
-  board: { marginHorizontal: gutter, marginTop: 12, padding: 12, borderRadius: radius.card, borderWidth: 1, borderColor: colors.avatarRing, backgroundColor: colors.boardBottom },
   row: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   headRow: { borderTopWidth: 0, paddingVertical: 4 },
   colLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
@@ -474,19 +553,64 @@ const styles = StyleSheet.create({
   teeRow: { flexDirection: "row", gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   teeTime: { width: 84, fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold },
   teePlayer: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2 },
-  teamBox: { marginHorizontal: gutter, marginTop: 12, borderRadius: radius.card, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: colors.maroon900, overflow: "hidden" },
-  teamSide: { flex: 1, alignItems: "center" },
+  teamBoxLifted: { marginHorizontal: gutter, marginTop: 12 },
+  boardLifted: { marginHorizontal: gutter, marginTop: 12 },
+  boardInside: { padding: 12 },
+  teamSide: { flex: 1, textAlign: "center" },
   teamName: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 21, color: colors.cream, textAlign: "center", textShadowColor: "rgba(0,0,0,0.35)", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
-  teamScore: { marginTop: 17, fontFamily: fonts.bold, fontSize: 28, color: colors.cream, fontVariant: ["tabular-nums"] },
-  toWin: { fontFamily: fonts.bold, fontSize: 16, color: colors.tripGold },
-  matchCard: { marginHorizontal: gutter, flexDirection: "row", alignItems: "stretch", borderRadius: radius.card, borderWidth: 1, borderColor: colors.avatarRing, backgroundColor: colors.boardBottom, overflow: "hidden" },
-  matchSide: { flex: 1, padding: 10, gap: 2, minWidth: 0 },
-  matchLead: { backgroundColor: "rgba(201,168,110,0.14)" },
-  matchTeam: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
-  sideScore: { marginTop: 4, fontFamily: fonts.bold, fontSize: 15, color: colors.goldBright },
-  matchMiddle: { width: 84, alignItems: "center", justifyContent: "center", paddingVertical: 10, borderLeftWidth: 1, borderRightWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
-  matchNumber: { fontFamily: fonts.semibold, fontSize: 12, color: colors.boardLink },
-  matchStatus: { marginTop: 2, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.6, color: colors.cream },
+  teamScore: { fontFamily: fonts.bold, fontSize: 32, color: colors.cream, fontVariant: ["tabular-nums"] },
+  toWin: { marginTop: -2, fontFamily: fonts.bold, fontSize: 16, color: colors.tripGold },
+  // Match box (website .matchBoardRow .boardBox): gold edge, 16 radius, maroon a touch lighter than the page.
+  matchCard: { marginHorizontal: gutter, paddingTop: 5, paddingBottom: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: "#2d0a09", overflow: "hidden" },
+  matchCardLifted: { marginHorizontal: gutter },
+  matchCardInside: { paddingTop: 5, paddingBottom: 10 },
+  matchNumber: { alignSelf: "center", fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: colors.tripGold },
+  matchRow: { flexDirection: "row", alignItems: "center", minHeight: 41, paddingHorizontal: 10 },
+  matchHalf: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },
+  // Nudged down 2px: with their tight lineHeight the names sat a touch above the match score / middle value.
+  matchNames: { flex: 1, minWidth: 0, gap: 1, transform: [{ translateY: 2 }] },
+  matchName: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 17, color: colors.white },
+  matchScore: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
+  onGlow: { color: colors.cream, textShadowColor: "rgba(36,0,1,0.8)", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  matchMiddle: { width: 64, alignItems: "center", justifyContent: "center" },
+  matchAbove: { position: "absolute", bottom: "100%", left: -12, right: -12, marginBottom: 1, textAlign: "center" },
+  matchThru: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1, color: colors.white },
+  matchStatus: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
+  winCompact: { paddingTop: 0, paddingBottom: 6, gap: 3, borderBottomWidth: 0 },
+  matchStats: { flexDirection: "row", marginHorizontal: 14, marginTop: 1 },
+  roundStats: { flex: 1, flexDirection: "row", justifyContent: "space-around" },
+  roundStatsLeft: { paddingRight: 8, marginRight: 8, borderRightWidth: 1, borderRightColor: "rgba(201,168,110,0.5)" },
+  // Label and number as tight as a pair of names on the match box (their gap 1).
+  roundStat: { alignItems: "center", gap: 1, minWidth: 0 },
+  roundStatLabel: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1.1, color: colors.tripLabel },
+  roundStatValue: { fontFamily: fonts.bold, fontSize: 14, minHeight: 17, color: colors.tripInk },
+  leaderboard: { marginHorizontal: gutter, marginTop: 12, paddingBottom: 5 },
+  lbScoring: { alignSelf: "flex-end", alignItems: "center", marginBottom: 6 },
+  netLabel: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.avatarGold },
+  lbHead: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.3)" },
+  lbCol: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: "rgba(255,255,255,0.6)", textAlign: "center" },
+  lbPos: { width: 30, textAlign: "center" },
+  lbNum: { width: 34, textAlign: "center" },
+  lbHcp: { width: 28, textAlign: "center" },
+  lbSkins: { width: 42, textAlign: "center" },
+  lbRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 14 },
+  lbRank: { fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold },
+  lbName: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 19, color: colors.white },
+  lbUser: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(255,255,255,0.6)" },
+  lbValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, fontVariant: ["tabular-nums"] },
+  slider: { flexDirection: "row", width: 132, padding: 2, borderRadius: 12, borderWidth: 1, borderColor: "rgba(201,168,110,0.6)", backgroundColor: colors.maroon900 },
+  sliderTab: { flex: 1, minHeight: 26, borderRadius: 9, borderWidth: 1, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
+  sliderTabOn: { borderColor: "rgba(220,196,149,0.8)", backgroundColor: "rgba(220,196,149,0.1)" },
+  sliderText: { fontFamily: fonts.capsBold, fontSize: 11, color: "rgba(251,248,241,0.6)" },
+  sliderTextOn: { color: colors.cream },
+  matchScoring: { marginHorizontal: gutter, alignItems: "flex-start" },
+  pillSwitch: { flexDirection: "row", padding: 1, borderRadius: 999, borderWidth: 1, borderColor: "rgba(255,255,255,0.2)" },
+  pillSwitchTab: { minHeight: 26, paddingHorizontal: 12, borderRadius: 999, justifyContent: "center" },
+  pillSwitchOn: { backgroundColor: colors.cream },
+  pillSwitchText: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.6, color: "rgba(255,255,255,0.7)" },
+  pillSwitchTextOn: { color: colors.maroon900 },
+  boardTabs: { flexDirection: "row", justifyContent: "space-around", marginHorizontal: gutter, marginTop: 8 },
+  boardTab: { flex: 1, minHeight: minTap, alignItems: "center", justifyContent: "center" },
   cardCell: { flex: 1, alignItems: "center", gap: 2 },
   cardHole: { fontFamily: fonts.capsSemibold, fontSize: 10, color: colors.boardGold },
   cardPar: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
@@ -495,14 +619,17 @@ const styles = StyleSheet.create({
   // 1pt wider than the screen on each side, so the straight side lines sit just off screen: only the bottom line and its
   // curves up into the screen edges show (owner 2026-11-27).
   tray: { marginHorizontal: -1, paddingTop: 6, paddingBottom: 12, paddingHorizontal: gutter + 1, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, borderWidth: 1, borderTopWidth: 0, borderColor: "rgba(201,168,110,0.45)", overflow: "hidden" },
-  teamTop: { flexDirection: "row", alignItems: "flex-start", paddingTop: 8, paddingHorizontal: 14, paddingBottom: 6 },
-  toWinBox: { width: 80, alignItems: "center", marginTop: 4 },
+  // Team names centered on the TO WIN block; the scores sit in their own row underneath.
+  teamTop: { flexDirection: "row", alignItems: "center", paddingTop: 10, paddingHorizontal: 14 },
+  teamScores: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingBottom: 4 },
+  toWinGap: { width: 80 },
+  toWinBox: { width: 80, alignItems: "center" },
   toWinLabel: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.1, color: colors.tripLabel },
   pointsOpen: { flexDirection: "row", gap: 12, paddingHorizontal: 14, paddingBottom: 8 },
   win: { alignItems: "center", gap: 6, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "rgba(201,168,110,0.35)", marginHorizontal: 14 },
   winPct: { fontFamily: fonts.bold, fontSize: 13, color: colors.white },
   winBar: { width: "100%", height: 5, borderRadius: 5, flexDirection: "row", overflow: "hidden", backgroundColor: "rgba(255,255,255,0.12)" },
-  teamStats: { flexDirection: "row", paddingVertical: 14, paddingHorizontal: 14 },
+  teamStats: { flexDirection: "row", paddingTop: 4, paddingBottom: 12, paddingHorizontal: 14 },
   teamStatsSide: { flex: 1, flexDirection: "row", justifyContent: "space-around" },
   teamStatsLeft: { borderRightWidth: 1, borderRightColor: "rgba(201,168,110,0.35)" },
   teamStatLabel: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.4, color: "rgba(255,255,255,0.6)" },

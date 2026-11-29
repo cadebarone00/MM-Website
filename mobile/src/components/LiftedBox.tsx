@@ -1,0 +1,82 @@
+import { useState, type ReactNode } from "react";
+import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { lift, radius } from "~/lib/theme.ts";
+
+export type LiftGlow = { color: string; corner: "left" | "right" };
+
+/**
+ * A box lifted just off the maroon page (Kalshi-style depth, project_specs.md "Lifted boxes + corner glow").
+ * Always: a tight + a wide dark shadow under it, and a face a touch lighter at the top than the bottom.
+ * - outline "gold" (default): a thin gold line all the way round.
+ * - outline "none": no line; a faint lit hairline along the top keeps the edge.
+ * - glow (the leader): the leader's top corner is outlined (on top of the gold line, if any; match cards use outline "none") in its team color (solid at the corner,
+ *   fading out near the bottom of the side and most of the way along the top, like Kalshi) and a soft glow spreads from that corner.
+ * Put height / margins in `style`; padding and layout in `contentStyle`.
+ */
+export function LiftedBox({ children, outline = "gold", glow, topStop, style, contentStyle }: {
+  children?: ReactNode; outline?: "gold" | "none"; glow?: LiftGlow | null;
+  /** The leader's top line has faded out this many points before the box's middle (e.g. where a centered title starts). */
+  topStop?: number;
+  style?: StyleProp<ViewStyle>; contentStyle?: StyleProp<ViewStyle>;
+}) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const onLayout = (e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
+  const gold = outline === "gold";
+
+  return (
+    <View style={[styles.shell, lift.wideShadow, style]}>
+      <View style={[styles.layer, lift.tightShadow]}>
+        <View style={[styles.face, gold && styles.goldLine]} onLayout={onLayout}>
+          <LinearGradient pointerEvents="none" colors={[lift.shineTop, lift.shineBottom]} style={StyleSheet.absoluteFill} />
+          <LinearGradient pointerEvents="none" colors={[lift.innerHighlight, "transparent"]} end={{ x: 0.5, y: 0.4 }} style={StyleSheet.absoluteFill} />
+          {!gold && !glow && <LinearGradient pointerEvents="none" colors={["transparent", lift.topHairline, "transparent"]}
+            start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.topHairline} />}
+          {glow && size.width > 0 && <CornerGlow glow={glow} width={size.width} height={size.height} topStop={topStop} />}
+          <View style={[styles.content, contentStyle]}>{children}</View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** The leader's corner: a soft glow coming out of the top corner, and its team-color outline (arc + two fading lines). */
+function CornerGlow({ glow, width, height, topStop }: { glow: LiftGlow; width: number; height: number; topStop?: number }) {
+  const left = glow.corner === "left";
+  const r = radius.card;
+  const w = lift.cornerWidth;
+  // A straight gradient whose fade lines cut the corner off: it reaches glowAcross of the width along the top and
+  // glowDown of the height down the side, so it reads as light from the corner, not a wash down the side.
+  const a = width * lift.glowAcross, b = height * lift.glowDown;
+  const l2 = 1 / (1 / (a * a) + 1 / (b * b));
+  const dx = l2 / a / width, dy = l2 / b / height;
+  // The lines stop before the far corners' curves; they've faded out by then.
+  const down = Math.max(0, Math.min(height * lift.cornerDown, height - r) - r);
+  const across = Math.max(0, Math.min(topStop === undefined ? width * lift.cornerAcross : width / 2 - topStop, width - r) - r);
+  const fade = { colors: [glow.color, glow.color, "transparent"] as const, locations: [0, lift.cornerSolid, 1] as const };
+  const side = left ? { left: 0 } : { right: 0 };
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <LinearGradient colors={[`${glow.color}${lift.glowStrong}`, `${glow.color}${lift.glowSoft}`, "transparent"]} locations={[0, 0.45, 1]}
+        start={{ x: left ? 0 : 1, y: 0 }} end={{ x: left ? dx : 1 - dx, y: dy }} style={StyleSheet.absoluteFill} />
+      <View style={[styles.arc, side, { width: r, height: r, borderTopWidth: w, borderColor: glow.color },
+        left ? { borderLeftWidth: w, borderTopLeftRadius: r } : { borderRightWidth: w, borderTopRightRadius: r }]} />
+      <LinearGradient {...fade} start={{ x: left ? 0 : 1, y: 0.5 }} end={{ x: left ? 1 : 0, y: 0.5 }}
+        style={[styles.line, left ? { left: r } : { right: r }, { top: 0, width: across, height: w }]} />
+      <LinearGradient {...fade}
+        style={[styles.line, side, { top: r, width: w, height: down }]} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // Shadows only draw outside a view that doesn't clip, so the two shadow views stay unclipped and the face clips.
+  shell: { borderRadius: radius.card, backgroundColor: lift.shineBottom },
+  layer: { flexGrow: 1, borderRadius: radius.card, backgroundColor: lift.shineBottom },
+  face: { flexGrow: 1, borderRadius: radius.card, overflow: "hidden" },
+  goldLine: { borderWidth: lift.goldWidth, borderColor: lift.goldLine },
+  topHairline: { position: "absolute", top: 0, left: radius.card, right: radius.card, height: StyleSheet.hairlineWidth },
+  arc: { position: "absolute", top: 0 },
+  line: { position: "absolute" },
+  content: { flexGrow: 1 },
+});

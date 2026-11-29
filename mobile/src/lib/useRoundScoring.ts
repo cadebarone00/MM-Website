@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import type { HolePenalties, ShotResult } from "@/lib/platform/playerRounds";
 import { guestStrokes, playerStrokes } from "@/lib/platform/sharedRoundCards";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
-import { finishHoleSends } from "@/lib/platform/roundScoring";
 import { picksByHole } from "@/lib/platform/roundBoard";
 import { apiJson } from "./api.ts";
+import { scoreEditConfirmed } from "./scoreConfirmation.ts";
 
 /** The scorekeeper's own stats, kept on this phone until Submit & Save (website: the scoring sheet's card). */
 export type MyStats = { putts: (number | null)[]; fairways: (ShotResult | null)[]; greens: (ShotResult | null)[]; penalties: (HolePenalties | null)[] };
@@ -31,6 +31,12 @@ export const saveMyStats = (roundId: string, stats: MyStats | null) =>
 export function useRoundScoring(id: string, round: SharedRound | null, me: string | null) {
   const [pending, setPending] = useState<Record<string, unknown>>({});
   const [problem, setProblem] = useState<string | null>(null);
+  const [inFlight, setInFlight] = useState(0);
+  const sequence = useRef(0);
+  const latestByKey = useRef<Record<string, number>>({});
+  const acknowledgedByKey = useRef<Record<string, number>>({});
+  const failedByKey = useRef<Record<string, string>>({});
+  const sendTail = useRef<Promise<void>>(Promise.resolve());
 
   // A refresh that has a pending change confirms it.
   useEffect(() => {
@@ -42,20 +48,30 @@ export function useRoundScoring(id: string, round: SharedRound | null, me: strin
         const [kind, who, hole] = key.split(":");
         const server = kind === "p" ? playerStrokes(round, who)[Number(hole)]
           : kind === "g" ? guestStrokes(round, who)[Number(hole)]
-          : JSON.stringify(picksByHole(round.picks)[Number(who)]);
-        if (server === (kind === "pick" ? JSON.stringify(value) : value)) { delete next[key]; changed = true; }
+          : picksByHole(round.picks)[Number(who)];
+        if (scoreEditConfirmed(latestByKey.current[key], acknowledgedByKey.current[key], value, server)) { delete next[key]; changed = true; }
       }
       return changed ? next : all;
     });
   }, [round]);
 
   const send = useCallback(async (key: string, value: unknown, body: object) => {
+    const operation = ++sequence.current;
+    latestByKey.current[key] = operation;
+    setInFlight((count) => count + 1);
     setPending((all) => ({ ...all, [key]: value }));
-    const reply = await apiJson(`/api/rounds/shared/${encodeURIComponent(id)}`, { method: "POST", body });
+    const request = sendTail.current.then(() => apiJson(`/api/rounds/shared/${encodeURIComponent(id)}`, { method: "POST", body }));
+    sendTail.current = request.then(() => {}, () => {});
+    const reply = await request.catch(() => ({ ok: false as const, code: null, error: "No connection." }));
+    setInFlight((count) => count - 1);
     if (!reply.ok) {
-      setPending((all) => { const next = { ...all }; delete next[key]; return next; });
-      setProblem(reply.code === null ? "A change didn't send. Try again when you're back online." : reply.error || "That didn't work. Try again.");
-    } else setProblem(null);
+      setPending((all) => { if (latestByKey.current[key] !== operation) return all; const next = { ...all }; delete next[key]; return next; });
+      failedByKey.current[key] = reply.code === null ? "A change didn't send. Re-enter it when you're back online." : reply.error || "That didn't work. Re-enter it.";
+    } else {
+      acknowledgedByKey.current[key] = operation;
+      delete failedByKey.current[key];
+    }
+    setProblem(Object.values(failedByKey.current)[0] ?? null);
   }, [id]);
 
   const strokesOf = useCallback((profileId: string) => {
@@ -82,14 +98,6 @@ export function useRoundScoring(id: string, round: SharedRound | null, me: strin
   /** A hole's game taps (Wolf partner, Double bet, side-game winners…). */
   const setPick = useCallback((hole: number, pick: HoleInput) => void send(`pick:${hole}`, pick, { action: "pick", hole: hole + 1, pick }), [send]);
 
-  /** Next hole: everyone's score for this hole goes to the round (shared rule: finishHoleSends). */
-  const finishHole = useCallback((hole: number, par: number[], others: string[]) => {
-    if (!me) return;
-    const plan = finishHoleSends({ hole, par, myBox: strokesOf(me)[hole], myInRound: round ? playerStrokes(round, me)[hole] : null,
-      others: others.map((key) => ({ key, inRound: isGuest(key) ? guestRow(key)[hole] : strokesOf(key)[hole] })) });
-    if (plan.mine != null) setStrokes(me, hole, plan.mine);
-    for (const o of plan.others) setStrokes(o.key, hole, o.strokes);
-  }, [me, round, strokesOf, guestRow, isGuest, setStrokes]);
 
-  return { strokesOf, guestRow, inputs, setStrokes, setPick, finishHole, problem, setProblem, sendStats: send };
+  return { strokesOf, guestRow, inputs, setStrokes, setPick, problem, setProblem, sendStats: send, hasPending: inFlight > 0 || Object.keys(pending).length > 0 };
 }

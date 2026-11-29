@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ScoreEdit } from "@/lib/platform/playerRounds";
 import { courseInsights, playerStats, type HoleStat, type PlayerStat, type StretchStat, type TripRound } from "@/lib/platform/tripInsights";
 import type { TripStatsRow, TripStatsTotals } from "@/lib/platform/tripStats";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { GoldBox } from "./GoldBox.tsx";
 
 /**
  * Golf → Stats in the app (website GolfTripStats, project_specs.md Golf Trips part 2d slice 2): the trip's stats from
@@ -15,11 +16,14 @@ export type TripStatsView = { players: (TripStatsRow & { name: string })[]; trip
 export type ScoreChangeLine = { name: string; edit: ScoreEdit };
 
 const toPar = (n: number, decimals = 2) => { const v = Number(n.toFixed(decimals)); return v === 0 ? "E" : v > 0 ? `+${v}` : String(v); };
-const value = (unit: PlayerStat["unit"], n: number) => unit === "pct" ? `${n}%` : unit === "toPar" ? toPar(n, Math.abs(n) >= 3 ? 1 : 2) : n.toFixed(1);
+export const value = (unit: PlayerStat["unit"], n: number) => unit === "pct" ? `${n}%` : unit === "toPar" ? toPar(n, Math.abs(n) >= 3 ? 1 : 2) : n.toFixed(1);
 const shortCourse = (name: string) => name.split(/\s+/).slice(0, 2).join(" ");
 const first = (name: string) => name.split(/\s+/)[0];
 const holeLine = (h: HoleStat) => `${shortCourse(h.course)} #${h.hole}`;
 const stretchLine = (s: StretchStat) => `${shortCourse(s.course)} #${s.from}–${s.to}`;
+/** Website stat tones: green = easy / best, red = hard / worst. Text is cream at 60–75% like the website. */
+const EASY = "#8fd0a5", HARD = "#e08a8a";
+const ink = (alpha: number) => `rgba(251,248,241,${alpha})`;
 const one = (n: number | null) => n === null ? "—" : n.toFixed(1);
 const show = (n: number | null, suffix = "") => n === null ? "—" : `${n}${suffix}`;
 
@@ -72,7 +76,7 @@ export function TripStats({ stats, changes = [], spectator = false }: { stats: T
 }
 
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
-  return <View style={styles.box}><Text style={styles.title}>{title}</Text>{children}</View>;
+  return <GoldBox style={styles.box}><Text style={styles.title}>{title}</Text>{children}</GoldBox>;
 }
 
 function CourseView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: string) => string }) {
@@ -87,26 +91,30 @@ function CourseView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: stri
     ...(c.bestRound ? [{ label: "Best round", main: `${c.bestRound.total} (${toPar(c.bestRound.toPar, 0)})`, sub: `${first(c.bestRound.name)} · ${shortCourse(c.bestRound.course)}`, hard: false }] : []),
     ...(c.worstRound ? [{ label: "Toughest round", main: `${c.worstRound.total} (${toPar(c.worstRound.toPar, 0)})`, sub: `${first(c.worstRound.name)} · ${shortCourse(c.worstRound.course)}`, hard: true }] : []),
   ];
-  const t = c.totals, mix = [["Eagles+", t.eagles, colors.goldBright], ["Birdies", t.birdies, "#e8a33d"], ["Pars", t.pars, colors.boardInk], ["Bogeys", t.bogeys, colors.maroon500], ["Doubles+", t.doubles, colors.errorOnMaroon]] as const;
+  // Every hole's colors (website GolfTripStats.module.css .mix).
+  const t = c.totals, mix = [["Eagles+", t.eagles, "#e7c76a"], ["Birdies", t.birdies, "#8fd0a5"], ["Pars", t.pars, "rgba(251,248,241,0.55)"], ["Bogeys", t.bogeys, "#e0a17a"], ["Doubles+", t.doubles, "#d0606a"]] as const;
   const totalHoles = mix.reduce((a, [, n]) => a + n, 0);
-  return <View style={{ gap: 10 }}>
+  return <View>
     {c.courses.length > 0 && <>
-      <Text style={styles.heading}>Courses · hardest first</Text>
-      {c.courses.map((course, i) => <View key={course.course} style={styles.ranked}><Text style={styles.rank}>{i + 1}</Text><Text style={styles.rankName} numberOfLines={1}>{course.course}</Text><Text style={styles.rankValue}>{toPar(course.avgToPar, 1)}</Text></View>)}
+      <Text style={[styles.heading, { marginTop: 0 }]}>Courses · hardest first</Text>
+      <View style={{ gap: 2 }}>
+        {c.courses.map((course, i) => <View key={course.course} style={[styles.ranked, i % 2 === 0 && styles.stripe]}><Text style={styles.rank}>{i + 1}</Text><Text style={styles.rankName} numberOfLines={1}>{course.course}</Text><Text style={styles.rankValue}>{toPar(course.avgToPar, 1)}</Text></View>)}
+      </View>
     </>}
+    {/* Standout tiles: a red edge for the hard ones, green for the easy ones. */}
     <View style={styles.tiles}>
-      {tiles.map((tile) => <View key={tile.label} style={styles.tile}>
-        <Text style={styles.label}>{tile.label}</Text>
-        <Text style={[styles.tileMain, { color: tile.hard ? colors.errorOnMaroon : colors.goldBright }]}>{tile.main}</Text>
-        <Text style={styles.muted} numberOfLines={1}>{tile.sub}</Text>
+      {tiles.map((tile) => <View key={tile.label} style={[styles.tile, { borderLeftColor: tile.hard ? HARD : EASY }]}>
+        <Text style={styles.tileLabel}>{tile.label}</Text>
+        <Text style={styles.tileMain}>{tile.main}</Text>
+        <Text style={styles.tileSub} numberOfLines={1}>{tile.sub}</Text>
       </View>)}
     </View>
     <Text style={styles.heading}>By par</Text>
-    <View style={{ flexDirection: "row" }}>{c.byPar.map((p) => <View key={p.par} style={{ flex: 1, alignItems: "center" }}><Text style={styles.label}>Par {p.par}s</Text><Text style={styles.rankValue}>{p.avgToPar === null ? "—" : toPar(p.avgToPar)}</Text></View>)}</View>
+    <View style={styles.parRow}>{c.byPar.map((p) => <View key={p.par} style={styles.parTile}><Text style={styles.parLabel}>Par {p.par}s</Text><Text style={styles.parValue}>{p.avgToPar === null ? "—" : toPar(p.avgToPar)}</Text></View>)}</View>
     {totalHoles > 0 && <>
       <Text style={styles.heading}>Every hole</Text>
-      <View style={styles.mix} accessibilityLabel={mix.map(([l, n]) => `${l} ${n}`).join(", ")}>{mix.map(([l, n, color]) => n > 0 && <View key={l} style={{ flexGrow: n, backgroundColor: color }} />)}</View>
-      <View style={styles.legend}>{mix.map(([l, n, color]) => <View key={l} style={styles.legendItem}><View style={[styles.dot, { backgroundColor: color }]} /><Text style={styles.muted}>{l} <Text style={{ fontFamily: fonts.bold, color: colors.cream }}>{n}</Text></Text></View>)}</View>
+      <View style={styles.mix} accessibilityLabel={mix.map(([l, n]) => `${l} ${n}`).join(", ")}>{mix.map(([l, n, color]) => n > 0 && <View key={l} style={{ flexGrow: n, minWidth: 3, backgroundColor: color }} />)}</View>
+      <View style={styles.legend}>{mix.map(([l, n, color]) => <View key={l} style={styles.legendItem}><View style={[styles.dot, { backgroundColor: color }]} /><Text style={styles.legendText}>{l} <Text style={styles.legendNum}>{n}</Text></Text></View>)}</View>
     </>}
   </View>;
 }
@@ -115,51 +123,69 @@ function IndividualView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: 
   const list = playerStats(rounds, nameOf);
   const [open, setOpen] = useState<string | null>(null);
   if (!list.length) return <Text style={styles.muted}>Individual stats show once players have a few holes recorded.</Text>;
-  return <View style={{ gap: 6 }}>
+  return <View style={{ gap: 4 }}>
     {list.map((s) => {
       const best = s.ranking[0], worst = s.ranking.at(-1)!, expanded = open === s.id;
       return <View key={s.id} style={styles.leader}>
+        {/* Website .leaderHead: the stat, then best (green edge) and worst (red edge) pills. */}
         <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setOpen(expanded ? null : s.id)} style={styles.leaderHead}>
-          <Text style={[styles.rankName, { flex: 1 }]}>{s.label}</Text>
-          {!expanded && <Text style={[styles.muted, { color: colors.goldBright }]}>{first(best.name)} {value(s.unit, best.value)}</Text>}
-          {!expanded && s.ranking.length > 1 && <Text style={[styles.muted, { color: colors.errorOnMaroon }]}>{first(worst.name)} {value(s.unit, worst.value)}</Text>}
+          <Text style={[styles.leaderLabel, { flex: 1.1 }]} numberOfLines={1}>{s.label}</Text>
+          {!expanded && <BestWorst name={first(best.name)} shown={value(s.unit, best.value)} edge={EASY} />}
+          {!expanded && (s.ranking.length > 1 ? <BestWorst name={first(worst.name)} shown={value(s.unit, worst.value)} edge={HARD} /> : <View style={{ flex: 1 }} />)}
         </Pressable>
-        {expanded && s.ranking.map((r, i) => <View key={r.name} style={styles.ranked}>
+        {expanded && <View style={{ gap: 2, marginTop: 6 }}>{s.ranking.map((r, i) => <View key={r.name} style={[styles.ranked, i % 2 === 0 && styles.stripe]}>
           <Text style={styles.rank}>{i > 0 && s.ranking[i - 1].value === r.value ? "" : i + 1}</Text><Text style={styles.rankName}>{r.name}</Text><Text style={styles.rankValue}>{value(s.unit, r.value)}</Text>
-        </View>)}
+        </View>)}</View>}
       </View>;
     })}
   </View>;
 }
 
+function BestWorst({ name, shown, edge }: { name: string; shown: string; edge: string }) {
+  return <View style={[styles.bw, { borderLeftColor: edge }]}><Text style={styles.bwName} numberOfLines={1}>{name}</Text><Text style={styles.bwValue}>{shown}</Text></View>;
+}
+
 const styles = StyleSheet.create({
-  box: { marginHorizontal: gutter, padding: 14, gap: 10, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
-  title: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
+  // TestFlight look (website GolfTripStats.module.css, compact pass): Spectral title, Barlow everywhere else.
+  box: { marginHorizontal: gutter, padding: 16, gap: 10, borderRadius: 20, borderWidth: 1, borderColor: "rgba(201,168,110,0.3)", backgroundColor: "#2d0a0c" },
+  title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
-  heading: { marginTop: 6, fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
-  label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
-  switch: { flexDirection: "row", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorderSoft, padding: 3 },
-  switchItem: { flex: 1, minHeight: 34, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
-  switchText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk },
-  on: { backgroundColor: colors.goldBright },
-  onText: { color: colors.maroon900 },
-  ranked: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32 },
-  rank: { width: 20, fontFamily: fonts.bold, fontSize: 13, color: colors.boardGold },
-  rankName: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  rankValue: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream, fontVariant: ["tabular-nums"] },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  tile: { width: "48%", flexGrow: 1, padding: 10, gap: 2, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
-  tileMain: { fontFamily: fonts.bold, fontSize: 20 },
-  mix: { flexDirection: "row", height: 12, borderRadius: 6, overflow: "hidden" },
-  legend: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  leader: { borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
-  leaderHead: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: minTap },
+  heading: { marginTop: 14, marginBottom: 6, fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: ink(0.6), textTransform: "uppercase" },
+  switch: { flexDirection: "row", gap: 4, borderRadius: 12, padding: 3, backgroundColor: "rgba(255,255,255,0.06)" },
+  switchItem: { flex: 1, minHeight: 30, alignItems: "center", justifyContent: "center", borderRadius: 9 },
+  switchText: { fontFamily: fonts.capsBold, fontSize: 12, color: ink(0.75) },
+  on: { backgroundColor: "#dcc495" },
+  onText: { color: "#2a0d16" },
+  ranked: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28, paddingHorizontal: 6, borderRadius: 8 },
+  stripe: { backgroundColor: "rgba(255,255,255,0.04)" },
+  rank: { width: 20, textAlign: "right", fontFamily: fonts.capsSemibold, fontSize: 13, color: ink(0.5) },
+  rankName: { flex: 1, fontFamily: fonts.capsSemibold, fontSize: 13, color: colors.cream },
+  rankValue: { fontFamily: fonts.capsBold, fontSize: 13, color: "#dcc495", fontVariant: ["tabular-nums"] },
+  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
+  tile: { width: "48%", flexGrow: 1, paddingVertical: 7, paddingHorizontal: 9, gap: 1, borderRadius: 10, borderLeftWidth: 3, backgroundColor: "rgba(255,255,255,0.05)" },
+  tileLabel: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 0.55, color: ink(0.6), textTransform: "uppercase" },
+  tileMain: { fontFamily: fonts.capsBold, fontSize: 16, lineHeight: 18, color: colors.cream },
+  tileSub: { fontFamily: fonts.capsSemibold, fontSize: 11, color: ink(0.7) },
+  parRow: { flexDirection: "row", gap: 6 },
+  parTile: { flex: 1, alignItems: "center", gap: 2, padding: 6, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.05)" },
+  parLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: ink(0.6) },
+  parValue: { fontFamily: fonts.capsBold, fontSize: 15, color: colors.cream },
+  mix: { flexDirection: "row", gap: 2, height: 14, borderRadius: 7, overflow: "hidden" },
+  legend: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 6, marginTop: 8 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
+  dot: { width: 9, height: 9, borderRadius: 2 },
+  legendText: { fontFamily: fonts.capsSemibold, fontSize: 12, color: ink(0.75) },
+  legendNum: { fontFamily: fonts.capsBold, color: colors.cream },
+  leader: { paddingVertical: 6, paddingHorizontal: 8, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.05)" },
+  leaderHead: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: minTap },
+  leaderLabel: { fontFamily: fonts.capsBold, fontSize: 13, color: colors.cream },
+  bw: { flex: 1, flexDirection: "row", justifyContent: "space-between", gap: 4, minWidth: 0, paddingVertical: 2, paddingHorizontal: 6, borderRadius: 6, borderLeftWidth: 2, backgroundColor: "rgba(0,0,0,0.18)" },
+  bwName: { flexShrink: 1, fontFamily: fonts.capsSemibold, fontSize: 12, color: colors.cream },
+  bwValue: { fontFamily: fonts.capsBold, fontSize: 12, color: "#dcc495" },
   tr: { flexDirection: "row", alignItems: "center", minHeight: 36, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
-  th: { flex: 2, fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
-  td: { flex: 1, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.cream, fontVariant: ["tabular-nums"] },
-  headCell: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.boardGold, textTransform: "uppercase" },
+  th: { flex: 2, fontFamily: fonts.capsSemibold, fontSize: 13, color: colors.cream },
+  td: { flex: 1, textAlign: "center", fontFamily: fonts.capsSemibold, fontSize: 13, color: colors.cream, fontVariant: ["tabular-nums"] },
+  headCell: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.6, color: ink(0.6), textTransform: "uppercase" },
   totalRow: { borderTopColor: colors.boardBorderSoft },
   roundRow: { minHeight: 30 },
   roundName: { paddingLeft: 10, fontFamily: fonts.regular, color: colors.boardInk },

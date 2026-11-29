@@ -147,7 +147,7 @@ export default function TripScreen() {
       <TripScrollContext.Provider value={collapse.onScroll}>
       {view && (tab === "Home" ? (
         <ScrollView contentContainerStyle={styles.scroll} onScroll={collapse.onScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload(true)} tintColor={colors.goldBright} />}>
-          <TripHome view={view} invite={invite}
+          <TripHome view={view} invite={invite} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined}
             onOpenItinerary={() => setTab("Itinerary")}
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings}
             onRoom={setRoom} onOpenLive={() => setTab("Golf")} />

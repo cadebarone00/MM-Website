@@ -20,9 +20,10 @@ import { NotificationTester } from "~/components/dev/NotificationTester.tsx";
 import { TripCard } from "~/components/trips/TripCard.tsx";
 import { TRIP_CARD_SAMPLES } from "~/components/trips/tripCardSamples.ts";
 
-type GallerySection = "All" | "Screens" | "Components" | "States" | "Notifications";
+type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["Loading screen", "Full-screen notifications", "Slide-up (85%)"]);
+const simulatorSections = new Set(["Golf tab simulator"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -49,7 +50,7 @@ export default function BuildingBlocks() {
         extra={showRecap === "match" ? RECAP_MATCH : showRecap === "league" ? RECAP_LEAGUE_EXTRA : RECAP_PLAY_EXTRA}
         onContinue={() => setShowRecap(null)} onViewRounds={() => setShowRecap(null)} />
       <View style={styles.filters}>
-        {(["All", "Screens", "Components", "States", "Notifications"] as const).map((item) => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: category === item }} onPress={() => setCategory(item)} style={[styles.filter, category === item && styles.filterActive]}><Text style={[styles.filterText, category === item && styles.filterTextActive]}>{item}</Text></Pressable>)}
+        {(["All", "Screens", "Components", "States", "Simulators", "Notifications"] as const).map((item) => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: category === item }} onPress={() => setCategory(item)} style={[styles.filter, category === item && styles.filterActive]}><Text style={[styles.filterText, category === item && styles.filterTextActive]}>{item}</Text></Pressable>)}
       </View>
       <GalleryContext.Provider value={category}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -62,6 +63,13 @@ export default function BuildingBlocks() {
           <Button label="Open round recap" variant="dark" onPress={() => setShowRecap("stroke")} />
           <Button label="Open round recap (trip match)" variant="dark" onPress={() => setShowRecap("match")} />
           <Button label="Open round recap (league)" variant="dark" onPress={() => setShowRecap("league")} />
+        </Section>
+        <Section title="Golf tab simulator">
+          <Text style={styles.body}>The real Golf tab on a sample trip. Tap SIM (top right) for the controls.</Text>
+          <Button label="Open Golf tab simulator" variant="dark" onPress={() => router.push("/dev/golf")} />
+        </Section>
+        <Section title="Box depth (lifted boxes + lead glow)">
+          <Button label="Open box depth samples" variant="dark" onPress={() => router.push("/dev/depth")} />
         </Section>
         <Section title="Trip cards (My Trips)">
           <View style={[styles.darkBackground, { paddingHorizontal: gutter }]}>
@@ -169,7 +177,7 @@ export default function BuildingBlocks() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const selected = useContext(GalleryContext);
-  const category = screenSections.has(title) ? "Screens" : stateSections.has(title) ? "States" : "Components";
+  const category = screenSections.has(title) ? "Screens" : simulatorSections.has(title) ? "Simulators" : stateSections.has(title) ? "States" : "Components";
   if (selected !== "All" && selected !== category) return null;
   return (
     <View style={styles.section}>

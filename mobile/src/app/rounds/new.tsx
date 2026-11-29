@@ -142,7 +142,7 @@ export default function NewRound() {
         <WizardNote>{unfinished.setup.course.name} · started {new Date(unfinished.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</WizardNote>
         <Pressable accessibilityRole="button" style={styles.textButton} onPress={() => Alert.alert("Start a new round?", "The unfinished round will be deleted.", [
           { text: "Cancel", style: "cancel" },
-          { text: "Start new", style: "destructive", onPress: () => { void savePhoneRound(null); setUnfinished(null); } },
+          { text: "Start new", style: "destructive", onPress: () => { void savePhoneRound(null).then(() => setUnfinished(null)).catch(() => Alert.alert("Could not delete the round", "Check device storage and try again.")); } },
         ])}>
           <Text style={styles.textButtonText}>Start a new round</Text>
         </Pressable>

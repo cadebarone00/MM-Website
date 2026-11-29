@@ -1,0 +1,167 @@
+import { Image, Pressable, StyleSheet, Text, View, type TextStyle } from "react-native";
+import { formatPoints, formatToPar, liveLeaderboard, LIVE_CARD_BACKGROUND, liveTeamText, matchMark, opponentLabel, pillStatus, resultTone, thruLabel } from "@/lib/notifications/format";
+import type { LiveRoundActivity } from "@/lib/notifications/types";
+import { fonts } from "~/lib/theme.ts";
+
+/**
+ * Dev only: a DRAWING of the round's Live Activity — the Dynamic Island (compact, expanded, tiny circle) and the lock
+ * screen card — the same look as the website's /dev → Notifications → Live Activity previews, in React Native, so the
+ * Golf tab simulator can show it over the real screen. The real one is Swift (ActivityKit); see the spec
+ * "Live Activity in Swift" in project_specs.md. Rules: lib/notifications/format.ts.
+ */
+const GOLD = "#dcc495";
+const ICON = require("../../../assets/icon.png");
+const parColor = (toPar: number) => (toPar < 0 ? "#ef4444" : toPar === 0 ? GOLD : "#ffffff");
+const toneColor = (result: string) => { const tone = resultTone(result); return tone === "win" ? GOLD : tone === "loss" ? "#9a9a9a" : "#ffffff"; };
+
+export type IslandMode = "off" | "compact" | "expanded" | "tiny" | "lock";
+
+/** The island over the phone's real camera cutout. Tap the compact pill to open it (like a long-press on the phone). */
+export function DynamicIsland({ activity, nowLocal, mode, onPress }: { activity: LiveRoundActivity; nowLocal: string; mode: "compact" | "expanded" | "tiny"; onPress: () => void }) {
+  if (mode === "tiny") return <Pressable accessibilityLabel="Dynamic Island, tiny circle" onPress={onPress} style={styles.tinyRow}>
+    <View style={styles.tinyCamera} /><TinyCircle activity={activity} nowLocal={nowLocal} />
+  </Pressable>;
+  if (mode === "expanded") return <Pressable accessibilityLabel="Dynamic Island, expanded" onPress={onPress} style={styles.expanded}>
+    <ActivityBody activity={activity} nowLocal={nowLocal} island />
+  </Pressable>;
+  return <Pressable accessibilityLabel="Dynamic Island, compact" onPress={onPress} style={styles.compact}><CompactInside activity={activity} nowLocal={nowLocal} /></Pressable>;
+}
+
+/** Left of the camera: team points (my team first), else my spot, else the logo. Right: my status for this step. */
+function CompactInside({ activity, nowLocal }: { activity: LiveRoundActivity; nowLocal: string }) {
+  const status = pillStatus(activity, nowLocal);
+  const mine = activity.leaderboard?.find((row) => row.me);
+  return <>
+    <View style={styles.compactSide}>
+      {activity.teams ? <>
+        <Text style={[styles.compactPoints, { color: liveTeamText(activity.teams.mine.onDark) }]}>{formatPoints(activity.teams.mine.points)}</Text>
+        <Text style={[styles.compactPoints, { color: liveTeamText(activity.teams.other.onDark) }]}>{formatPoints(activity.teams.other.points)}</Text>
+      </> : mine ? <View style={[styles.rank, styles.rankIsland]}><Text style={[styles.rankText, { color: "#fff" }]}>{mine.position}</Text></View>
+        : <Image source={ICON} style={styles.logo} />}
+    </View>
+    <View style={styles.compactSide}>
+      {status.kind === "countdown" && <><Text style={styles.compactBig}>{status.minutes}</Text><Text style={styles.compactSmall}>{status.clock}</Text></>}
+      {status.kind === "live" && <><Text style={[styles.compactBig, { color: parColor(activity.toPar) }]}>{status.toPar}</Text>{status.mark && <Arrow mark={status.mark} style={styles.compactBig} />}<Text style={styles.compactSmall}>{thruLabel(activity) === "F" ? "F" : status.thru}</Text></>}
+      {status.kind === "next" && <><Text style={styles.compactSmall}>Next</Text><Text style={styles.compactBig}>{status.clock}</Text></>}
+      {status.kind === "result" && <Text style={[styles.compactBig, { color: toneColor(status.result) }]}>{status.result}</Text>}
+    </View>
+  </>;
+}
+
+/** When another app's Live Activity is also running: about 3 characters in a circle. */
+function TinyCircle({ activity, nowLocal }: { activity: LiveRoundActivity; nowLocal: string }) {
+  const status = pillStatus(activity, nowLocal);
+  return <View style={styles.tiny}><Text style={[styles.tinyText, status.kind === "result" && { color: toneColor(status.result) }]} numberOfLines={1} adjustsFontSizeToFit>{status.tiny}</Text></View>;
+}
+
+/** A locked iPhone: date, clock and the Live Activity card. Tap anywhere to unlock (close). */
+export function LockScreen({ activity, nowLocal, onClose }: { activity: LiveRoundActivity; nowLocal: string; onClose: () => void }) {
+  const date = new Date(`${nowLocal}:00Z`);
+  const clock = `${date.getUTCHours() % 12 || 12}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
+  const day = date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+  return <Pressable accessibilityLabel="Locked iPhone preview. Tap to close." onPress={onClose} style={styles.lock}>
+    <Text style={styles.lockIcon}>🔒</Text>
+    <Text style={styles.lockDate}>{day}</Text>
+    <Text style={styles.lockClock}>{clock}</Text>
+    <View style={styles.lockCard}><ActivityBody activity={activity} nowLocal={nowLocal} /></View>
+    <Text style={styles.lockHint}>Tap to close</Text>
+  </Pressable>;
+}
+
+/** The card: teams (Both, Team) · 3-row leaderboard (Both, Individual) · my status pill (always). */
+function ActivityBody({ activity, nowLocal, island = false }: { activity: LiveRoundActivity; nowLocal: string; island?: boolean }) {
+  const board = liveLeaderboard(activity.leaderboard ?? []);
+  const header = !activity.teams;
+  return <View style={island ? undefined : styles.card}>
+    {header && <View style={styles.roundLine}><Image source={ICON} style={styles.roundIcon} /><Text style={styles.roundName} numberOfLines={1}>{activity.groupName}</Text></View>}
+    {activity.teams && <View style={styles.teams}>
+      {[activity.teams.mine, activity.teams.other].map((team, index) => <View key={index} style={[styles.team, index === 1 && styles.teamRight, !board.rows.length && styles.teamBig]}>
+        <Text style={[styles.teamName, { color: liveTeamText(team.onDark) }, !board.rows.length && { fontSize: 15 }]} numberOfLines={1}>{team.name}</Text>
+        <Text style={[styles.teamPoints, { color: liveTeamText(team.onDark) }, !board.rows.length && { fontSize: 26 }]}>{formatPoints(team.points)}</Text>
+      </View>)}
+      <View style={styles.teamDivider} />
+    </View>}
+    {board.rows.length > 0 && <View style={styles.board}>
+      {board.rows.map((row) => <View key={row.name} style={styles.boardRow}>
+        <View style={[styles.rank, row.me && styles.rankMe]}><Text style={[styles.rankText, row.me && { color: "#fff" }]}>{row.position}</Text></View>
+        <Text style={styles.boardName} numberOfLines={1}>{row.name}</Text>
+        <Text style={[styles.boardScore, { color: parColor(row.toPar) }]}>{formatToPar(row.toPar)}</Text>
+      </View>)}
+    </View>}
+    <StatusPill activity={activity} nowLocal={nowLocal} />
+  </View>;
+}
+
+/** My round, by step: popped up → tee time + opponent; live → match, score, thru; over → result + next tee; final → result. */
+function StatusPill({ activity, nowLocal }: { activity: LiveRoundActivity; nowLocal: string }) {
+  const status = pillStatus(activity, nowLocal);
+  const opponent = activity.match ? opponentLabel(activity.match.opponents) : "";
+  const vs = opponent ? ` vs ${opponent}` : "";
+  const score = <Text style={[styles.pillBold, { color: parColor(activity.toPar) }]}>{formatToPar(activity.toPar)}</Text>;
+  let left: React.ReactNode = null;
+  let right: React.ReactNode = null;
+  if (status.kind === "countdown") {
+    left = <>Tee <Text style={styles.pillBold}>{status.clock}</Text>{opponent ? vs : ` · ${activity.course}`}</>;
+    right = <Text style={styles.pillBold}>{status.minutes}</Text>;
+  } else if (status.kind === "live") {
+    left = activity.match ? <>{status.mark && <Arrow mark={status.mark} style={styles.pillBold} />}{vs}</> : `Round ${activity.round} · ${activity.course}`;
+    right = <>{score} · {thruLabel(activity) === "F" ? "Final" : thruLabel(activity)}</>;
+  } else if (status.kind === "next") {
+    left = activity.result ? <><Text style={[styles.pillBold, { color: toneColor(activity.result) }]}>{activity.result}</Text>{vs}</> : <>Round {activity.round} · {score}</>;
+    right = <><Text style={styles.pillBold}>{status.clock}</Text>{activity.nextCourse ? ` · ${activity.nextCourse}` : ""}</>;
+  } else {
+    left = <><Text style={[styles.pillBold, { color: toneColor(status.result) }]}>{status.result}</Text>{vs}</>;
+    right = "Final";
+  }
+  return <View style={styles.pill}>
+    <Text style={[styles.pillText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{left}</Text>
+    <Text style={[styles.pillText, { flexShrink: 1, textAlign: "right" }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{right}</Text>
+  </View>;
+}
+
+/** "3▲" = 3 up, "2▼" = 2 down, "AS" = all square; gold. */
+function Arrow({ mark, style }: { mark: NonNullable<ReturnType<typeof matchMark>>; style: TextStyle }) {
+  return <Text style={[style, { color: GOLD }]}>{mark.direction === "even" ? "AS" : `${mark.holes}${mark.direction === "up" ? "▲" : "▼"}`}</Text>;
+}
+
+const styles = StyleSheet.create({
+  compact: { position: "absolute", top: 11, alignSelf: "center", width: 300, height: 37, borderRadius: 20, backgroundColor: "#000", flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, zIndex: 20 },
+  compactSide: { flexDirection: "row", alignItems: "center", gap: 7 },
+  compactPoints: { fontFamily: fonts.capsBold, fontSize: 16 },
+  compactBig: { fontFamily: fonts.capsBold, fontSize: 15, color: "#fff" },
+  compactSmall: { fontFamily: fonts.capsSemibold, fontSize: 13, color: "rgba(255,255,255,0.65)" },
+  logo: { width: 22, height: 22, borderRadius: 6 },
+  tinyRow: { position: "absolute", top: 11, alignSelf: "center", flexDirection: "row", gap: 8, zIndex: 20 },
+  tinyCamera: { width: 126, height: 37, borderRadius: 20, backgroundColor: "#000" },
+  tiny: { width: 37, height: 37, borderRadius: 19, backgroundColor: "#000", alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
+  tinyText: { fontFamily: fonts.capsBold, fontSize: 12, color: GOLD },
+  expanded: { position: "absolute", top: 11, left: 10, right: 10, maxWidth: 372, alignSelf: "center", paddingTop: 50, paddingHorizontal: 16, paddingBottom: 16, borderRadius: 44, backgroundColor: "#000", zIndex: 20 },
+  lock: { ...StyleSheet.absoluteFill, zIndex: 30, backgroundColor: "#2b0a12", alignItems: "center", paddingTop: 70, paddingHorizontal: 12 },
+  lockIcon: { fontSize: 16, color: "#fff" },
+  lockDate: { marginTop: 6, fontSize: 19, fontWeight: "600", color: "rgba(255,255,255,0.9)" },
+  lockClock: { fontSize: 88, fontWeight: "700", color: "rgba(255,255,255,0.95)", lineHeight: 96 },
+  lockCard: { alignSelf: "stretch", marginTop: 24 },
+  lockHint: { position: "absolute", bottom: 40, fontSize: 13, color: "rgba(255,255,255,0.5)" },
+  card: { maxHeight: 160, padding: 10, borderRadius: 22, backgroundColor: LIVE_CARD_BACKGROUND, overflow: "hidden" },
+  roundLine: { flexDirection: "row", alignItems: "center", gap: 8, height: 30 },
+  roundIcon: { width: 24, height: 24, borderRadius: 6 },
+  roundName: { fontFamily: fonts.bold, fontSize: 15, color: "#fff", flexShrink: 1 },
+  teams: { flexDirection: "row", gap: 6 },
+  team: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, height: 30, paddingLeft: 2, paddingRight: 10 },
+  teamRight: { flexDirection: "row-reverse", paddingLeft: 10, paddingRight: 2 },
+  teamBig: { height: 50 },
+  teamName: { fontFamily: fonts.bold, fontSize: 13, flexShrink: 1 },
+  teamPoints: { fontFamily: fonts.bold, fontSize: 19 },
+  teamDivider: { position: "absolute", left: "50%", top: 6, bottom: 6, borderLeftWidth: 1, borderLeftColor: "rgba(220,196,149,0.3)" },
+  board: { marginTop: 3, gap: 2 },
+  boardRow: { flexDirection: "row", alignItems: "center", gap: 8, height: 20 },
+  rank: { width: 19, height: 15, borderRadius: 4, backgroundColor: "#fbf8f1", alignItems: "center", justifyContent: "center" },
+  rankMe: { backgroundColor: "#000", borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
+  rankIsland: { width: 22, height: 19, backgroundColor: "#000", borderWidth: 1, borderColor: "rgba(220,196,149,0.75)" },
+  rankText: { fontFamily: fonts.bold, fontSize: 10, color: "#4a0f1c" },
+  boardName: { flex: 1, fontFamily: fonts.bold, fontSize: 12, color: "#fff" },
+  boardScore: { fontFamily: fonts.capsBold, fontSize: 13 },
+  pill: { marginTop: 6, height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: "#000", borderWidth: 1, borderColor: "rgba(220,196,149,0.45)", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  pillText: { fontFamily: fonts.capsSemibold, fontSize: 14, color: "rgba(255,255,255,0.85)" },
+  pillBold: { fontFamily: fonts.capsBold, color: "#fff" },
+});

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { holesDone, pairingStatus, parColor, parLabel, roundDay, sideScore, teeMinutes, teeSheet } from "./golfTab";
+import { holesDone, pairingStatus, parColor, parLabel, roundDay, sideScore, teeMinutes, teeSheet, teeTimeLabel } from "./golfTab";
 
 test("to-par labels and colors", () => {
   assert.equal(parLabel("3"), "+3");
@@ -50,4 +50,16 @@ test("points by player: finished match = 1 to each winner, ½ each when halved, 
     { left: { golfers: [g("Al")] }, right: { golfers: [g("Cy")] }, gross: { leader: null, up: 0 }, net: null, result: "AS" },
   ] } as never;
   assert.deepEqual(playerPoints(match).map((r) => [r.name, r.points]), [["Al", 1.5], ["Bo", 1], ["Cy", 0.5], ["Di", 0]]);
+});
+
+test("tee time label is one line like 9:00 AM", () => {
+  assert.equal(teeTimeLabel("9:00 AM"), "9:00 AM");
+  assert.equal(teeTimeLabel("9:00am"), "9:00 AM");
+  assert.equal(teeTimeLabel("09:40"), "9:40 AM");
+  assert.equal(teeTimeLabel("14:05"), "2:05 PM");
+  assert.equal(teeTimeLabel("12:10"), "12:10 PM");
+  assert.equal(teeTimeLabel("00:30"), "12:30 AM");
+  assert.equal(teeTimeLabel("2026-10-16T14:24"), "2:24 PM");
+  assert.equal(teeTimeLabel(""), "");
+  assert.equal(teeTimeLabel("TBD"), "TBD");
 });

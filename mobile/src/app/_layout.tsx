@@ -5,6 +5,7 @@ import { Barlow_600SemiBold, Barlow_700Bold } from "@expo-google-fonts/barlow";
 import { LoadingScreen } from "~/components/LoadingScreen.tsx";
 import { sheetOptions } from "~/components/SheetClose.tsx";
 import { AuthProvider, useAuth } from "~/lib/auth.tsx";
+import { useBuildingBlocks } from "~/lib/devAccess.ts";
 import { PlayDataProvider } from "~/lib/playData.tsx";
 import { usePush } from "~/lib/push.ts";
 import { TabBadgesProvider } from "~/lib/tabBadges.tsx";
@@ -19,6 +20,7 @@ function Screens() {
   const playing = !!session && step === "play";
   // Phone notifications: keep this phone signed up and open the right screen on a tap (project_specs.md "Expo app Step 6").
   usePush(playing);
+  const buildingBlocks = useBuildingBlocks(session?.user.id);
   if (loading) {
     return <LoadingScreen />;
   }
@@ -58,10 +60,12 @@ function Screens() {
           <Stack.Screen name="leagues/new" />
           <Stack.Screen name="leagues/join" />
           <Stack.Screen name="leagues/[id]" />
-          {/* Dev only: the Building blocks gallery (Profile → Building blocks) and its sample slide-up. */}
-          <Stack.Protected guard={__DEV__}>
+          {/* Dev build or a developer account: the Building blocks gallery (Profile → Building blocks) and its sample slide-up. */}
+          <Stack.Protected guard={buildingBlocks}>
             <Stack.Screen name="dev/blocks" />
             <Stack.Screen name="dev/sheet" options={sheetOptions} />
+            <Stack.Screen name="dev/golf" />
+            <Stack.Screen name="dev/depth" />
           </Stack.Protected>
         </Stack.Protected>
         {/* Sign up + onboarding (project_specs.md "Expo app Step 4"). */}

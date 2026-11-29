@@ -7,7 +7,7 @@ import { socialDisplay, socialLabel } from "@/lib/profile/profileSocials";
 import { Avatar } from "~/components/Avatar.tsx";
 import { assetUrl } from "~/lib/api.ts";
 import type { ProfileModel } from "~/lib/profileTypes.ts";
-import { colors, fonts, minTap } from "~/lib/theme.ts";
+import { colors, fonts, minTap, sectionShadow } from "~/lib/theme.ts";
 
 export type ProfileTab = "overview" | "rounds" | "stats";
 const TABS: { key: ProfileTab; label: string }[] = [{ key: "overview", label: "Overview" }, { key: "rounds", label: "Rounds" }, { key: "stats", label: "Stats" }];
@@ -115,7 +115,7 @@ function Icon({ name, label, onPress, badge = 0 }: { name: "pencil" | "magnifyin
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  hero: { backgroundColor: colors.maroon900, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, paddingHorizontal: 20, paddingBottom: 4 },
+  hero: { ...sectionShadow, backgroundColor: colors.maroon900, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, paddingHorizontal: 20, paddingBottom: 4 },
   iconRow: { flexDirection: "row", alignItems: "center", height: minTap + 8, marginHorizontal: -8 },
   icon: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
   badge: { position: "absolute", top: 4, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: "center", justifyContent: "center", backgroundColor: "#d64545" },

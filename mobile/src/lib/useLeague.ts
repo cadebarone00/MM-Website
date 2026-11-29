@@ -3,6 +3,7 @@ import { useFocusEffect } from "expo-router";
 import { AppState } from "react-native";
 import { applyLeagueChange, type League, type LeagueChange } from "@/lib/platform/leagues";
 import { apiJson } from "./api.ts";
+import { leagueSaveTracker } from "./leagueSaveTracker.ts";
 import { changeKey } from "./leaguesUi.ts";
 
 /** How often the open league checks for everyone else's scores (website POLL_MS). */
@@ -32,13 +33,15 @@ export function useLeague(id: string) {
   const [problem, setProblem] = useState<string | null>(null);
   const pending = useRef(new Map<string, LeagueChange>());
   const sending = useRef<Promise<unknown>>(Promise.resolve());
+  const tracker = useRef(leagueSaveTracker());
+  const [scoreBlocked, setScoreBlocked] = useState(false);
 
   const load = useCallback(async () => {
     const r = await apiJson<{ league?: League; me?: string }>(`/api/leagues/${encodeURIComponent(id)}`, { messages: MESSAGES });
     if (r.ok && r.body.league && r.body.me) {
       setLeague([...pending.current.values()].reduce(applyLeagueChange, r.body.league));
       setMeId(r.body.me);
-      setProblem(null);
+      setProblem(tracker.current.message());
       return;
     }
     setProblem(r.ok ? "Couldn't load the league. Trying again…" : r.error);
@@ -51,17 +54,25 @@ export function useLeague(id: string) {
   }, [load]));
 
   const act: Act = useCallback((change) => {
+    if (change.action === "submit" && tracker.current.blocked()) return Promise.resolve({ ok: false, message: tracker.current.message() ?? "Resolve score changes before submitting." });
+    const scoreEdit = change.action === "strokes" || change.action === "game";
+    const tracked = scoreEdit ? tracker.current.start(changeKey(change)) : null;
+    if (tracked !== null) setScoreBlocked(true);
     setLeague((current) => current && applyLeagueChange(current, change));
     const key = changeKey(change);
     pending.current.set(key, change);
-    const result = (sending.current = sending.current.then(() => postLeague(id, change))) as Promise<LeagueReply>;
+    const result = (sending.current = sending.current.then(() => postLeague(id, change)).catch(() => ({ ok: false, message: "A change did not save. Re-enter it when connected." }))) as Promise<LeagueReply>;
     return result.then((reply) => {
       if (pending.current.get(key) === change) pending.current.delete(key);
-      setProblem(reply.ok ? null : reply.message ?? "A change didn't save. Try again.");
+      if (tracked !== null) {
+        tracker.current.finish(tracked, reply.ok ? null : reply.message ?? "A score change did not save. Re-enter it.");
+        setScoreBlocked(tracker.current.blocked());
+      }
+      setProblem(tracker.current.message() ?? (reply.ok ? null : reply.message ?? "A change didn't save. Try again."));
       void load();
       return reply;
     });
   }, [id, load]);
 
-  return { league, meId, problem, setProblem, load, act };
+  return { league, meId, problem, setProblem, load, act, scoreBlocked };
 }

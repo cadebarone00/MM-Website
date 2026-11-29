@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nineHolePairs } from "@/lib/platform/playerRounds";
-import { profileDay, roundToPar, roundsLabel, sheetDifferential, underScore, ROUND_LETTER } from "./profileUi.ts";
+import { profileDay, roundToPar, roundOrigin, roundsLabel, sheetDifferential, underScore, ROUND_LETTER } from "./profileUi.ts";
 
 test("dates never slip a day", () => {
   assert.equal(profileDay("2026-11-24"), "Nov 24, 2026");
@@ -31,4 +31,11 @@ test("to par, labels and letters", () => {
 
 test("the shared 9-hole pairing runs in the app", () => {
   assert.equal(nineHolePairs([]).size, 0);
+});
+
+test("profile rounds show saved event type, name and format", () => {
+  assert.equal(roundOrigin({ source: "trip", sourceLabel: "Pinehurst", format: "Stroke play" }), "Golf trip · Pinehurst · Stroke play");
+  assert.equal(roundOrigin({ source: "league", sourceLabel: "Thursday League", format: "Stroke play" }), "League · Thursday League · Stroke play");
+  assert.equal(roundOrigin({ source: "tourney", sourceLabel: "Club Championship", format: "Stroke play" }), "Tourney · Club Championship · Stroke play");
+  assert.equal(roundOrigin({ source: "personal", format: "Skins" }), "Play · Skins");
 });

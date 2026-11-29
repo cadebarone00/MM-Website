@@ -5,11 +5,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActiveBoard } from "~/components/play/ActiveBoard.tsx";
 import { RoundInvites } from "~/components/play/RoundInvites.tsx";
-import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { RoundRecap } from "~/components/RoundRecap.tsx";
 import { AppHeader } from "~/components/AppHeader.tsx";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, sectionShadow } from "~/lib/theme.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 
 /**
@@ -24,15 +23,15 @@ export default function PlayHome() {
   return (
     <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
       <RoundRecap />
-      <AppHeader menuOpen={menuOpen} onMenuChange={setMenuOpen} />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-        <ActiveBoard />
+        <ActiveBoard header={<AppHeader menuOpen={menuOpen} onMenuChange={setMenuOpen} />} />
         <View style={styles.join}>
           <Text style={styles.feedTitle}>Invites</Text>
-          <GoldBox><View style={styles.invites}><RoundInvites /></View></GoldBox>
-          <JoinCodeCard />
+          <View style={styles.invites}><RoundInvites /></View>
+          <JoinCodeCard compact style={styles.joinCode} />
         </View>
-        <View style={styles.feed}><Text style={styles.feedTitle}>Feed</Text><Pressable accessibilityRole="button" onPress={() => router.push("/range")}><Text style={styles.range}>On The Range →</Text></Pressable></View>
+        <Pressable accessibilityRole="button" onPress={() => router.push("/range")} style={styles.rangeCard}><Text style={styles.feedTitle}>On The Range</Text><Text style={styles.range}>Explore ?</Text></Pressable>
+        <View style={styles.feedCard}><View style={styles.feed}><Text style={styles.feedTitle}>Feed</Text></View></View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -41,10 +40,13 @@ export default function PlayHome() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.darkBackground },
   scroll: { backgroundColor: colors.darkBackground },
-  content: { paddingTop: 12, paddingBottom: 32 }, // a little room under the top bar now the profile snapshot is gone
-  feed: { paddingHorizontal: gutter, paddingVertical: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  content: { paddingBottom: 32, backgroundColor: colors.rangePage },
+  rangeCard: { ...sectionShadow, marginTop: 8, paddingHorizontal: 20, paddingVertical: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: colors.darkBackground, borderRadius: 8 },
+  feedCard: { ...sectionShadow, marginTop: 8, backgroundColor: colors.darkBackground, borderRadius: 8 },
+  feed: { paddingHorizontal: 20, paddingVertical: 20, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   range: { fontFamily: fonts.semibold, fontSize: 14, color: colors.homeCream },
-  invites: { padding: 20 },
+  invites: { paddingVertical: 2 },
+  joinCode: { borderWidth: 0, borderRadius: 8, backgroundColor: colors.darkBackground, padding: 0, gap: 2 },
   feedTitle: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
-  join: { paddingHorizontal: gutter, marginTop: 4, gap: 12 },
+  join: { ...sectionShadow, paddingHorizontal: gutter, paddingVertical: 12, backgroundColor: colors.darkBackground, borderRadius: 8, gap: 6 },
 });
