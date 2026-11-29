@@ -10,7 +10,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "site.themaroon.app",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSSupportsLiveActivities": true
       }
     },
     "android": {
@@ -46,7 +47,8 @@
         {
           "color": "#500001"
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "scheme": "themaroon",
     "backgroundColor": "#fbf8f1",

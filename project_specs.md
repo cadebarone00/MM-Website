@@ -7964,7 +7964,15 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 - Data: `mobile/src/lib/golfTabLiveActivity.ts` (tested) turns the sample trip into the existing `LiveRoundActivity`. The look rules are the website's tested ones (`lib/notifications/format.ts`: `pillStatus`, `liveLeaderboard`, `liveTeamText` …), so the drawing matches `/dev` → Notifications → Live Activity.
 - Not real: no Apple Live Activity starts, and nothing shows on the actual lock screen. That's Part 2.
 
-### Part 2 — the real Live Activity in Swift — APPROVED 2026-11-29, WAITING FOR THE MAC (nothing built)
+### Part 2 — the real Live Activity in Swift — APPROVED 2026-11-29. S1 + S2 code WRITTEN 2026-11-29 on Windows (borrowed Mac available), NOT yet built on the Mac or phone-checked
+
+**S1 + S2 as written (2026-11-29):**
+- [ ] `mobile/targets/widgets/` (apple-targets widget extension "BalataWidgets", bundle id `<app>.widgets`, iOS 17.2): `RoundLiveActivity.swift` (lock screen card + island compact / expanded / tiny), `index.swift`, `RoundActivityAttributes.swift`.
+- [ ] `mobile/modules/live-activity/` (local Expo module "LiveActivity"): `isSupported`, `start`, `update`, `endAll`; its own identical copy of `RoundActivityAttributes.swift`.
+- [ ] `lib/notifications/liveActivityState.ts` (tested): **change from the plan above** — the data sent to Apple is ready to draw (every word, bold and color decided in TypeScript from format.ts), so Swift has no golf rules. The test checks that both Swift copies are identical and decode every field.
+- [ ] `mobile/src/lib/liveActivity.ts` + Golf tab simulator → SIM → **Start the real one on my phone** / **End**. While it runs, every simulator pick updates the real island. Expo Go shows "needs a Mac build".
+- [ ] `app.json`: `NSSupportsLiveActivities`, the `@bacons/apple-targets` plugin. **Still needed: `ios.appleTeamId`** (Cade's Apple Team ID).
+- Fonts: system serif stands in for Spectral until fonts are bundled into the extension. No logo image yet (a flag symbol).
 
 **What it is:** Apple's real Live Activity for a trip round: the lock screen card + Dynamic Island, same look and rules as the drawing ("Live Activity — rules and the Both competition type", 2026-10-17). One per round. It pops up 60 min before tee, goes live when the organizer starts the round, is over when the group has all submitted, and goes away 60 min later or when the next round's pops up. iPhone only. Android Live Updates is a separate later step.
 

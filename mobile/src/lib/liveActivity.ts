@@ -1,0 +1,39 @@
+import { requireOptionalNativeModule } from "expo";
+import { Platform } from "react-native";
+import { liveActivityAttributes, liveActivityState } from "@/lib/notifications/liveActivityState";
+import type { LiveRoundActivity } from "@/lib/notifications/types";
+
+/**
+ * The phone's REAL Live Activity (lock screen + Dynamic Island), through the Swift bridge in
+ * mobile/modules/live-activity (spec "Live Activity in Swift"). Missing in Expo Go, on Android and in the website build:
+ * then `available` is false and every call does nothing.
+ */
+type Native = {
+  isSupported(): boolean;
+  start(attributes: string, state: string): Promise<string>;
+  update(id: string, state: string): Promise<void>;
+  endAll(): Promise<void>;
+};
+const native = Platform.OS === "ios" ? requireOptionalNativeModule<Native>("LiveActivity") : null;
+
+/** The bridge is in this build (a Mac / EAS build, not Expo Go). */
+export const liveActivityBuilt = native !== null;
+
+/** This iPhone can show one now: the bridge is built in, iOS 17.2+, and Live Activities are on in Settings. */
+export function liveActivitySupported(): boolean {
+  try { return native?.isSupported() ?? false; } catch { return false; }
+}
+
+/** Starts the round's Live Activity; the id to update it with. */
+export async function startLiveActivity(activity: LiveRoundActivity, nowLocal: string): Promise<string> {
+  if (!native) throw new Error("Live Activities aren't in this build of the app.");
+  return native.start(JSON.stringify(liveActivityAttributes(activity)), JSON.stringify(liveActivityState(activity, nowLocal)));
+}
+
+export async function updateLiveActivity(id: string, activity: LiveRoundActivity, nowLocal: string): Promise<void> {
+  await native?.update(id, JSON.stringify(liveActivityState(activity, nowLocal)));
+}
+
+export async function endLiveActivities(): Promise<void> {
+  await native?.endAll();
+}
