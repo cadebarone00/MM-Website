@@ -99,7 +99,7 @@ function PlayerCard({ strokes, par, range, pnl, doubled }: { strokes: (number | 
 }
 
 /** circle = birdie, double circle = eagle or better, square = bogey, double square = double bogey or worse, par plain. */
-function ScoreMark({ value, par }: { value: number; par: number }) {
+export function ScoreMark({ value, par }: { value: number; par: number }) {
   const mark = scoreMark(value - par);
   const round = mark === "birdie" || mark === "eagle";
   const double = mark === "eagle" || mark === "double";

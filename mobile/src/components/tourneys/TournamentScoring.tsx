@@ -1,4 +1,6 @@
 ﻿import { useState } from "react";
+import { RoundRecapFor } from "~/components/RoundRecap.tsx";
+import { recapIds } from "~/lib/roundRecap.ts";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { attestAgrees, attestCard, attestPairs, cardFor, currentRound, cutFrom, submitted, type CodeTournament } from "@/lib/platform/codeTournaments";
 import { apiJson } from "~/lib/api.ts";
@@ -14,6 +16,8 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
   const [draftScope, setDraftScope] = useState<string | null>(null);
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [mode, setMode] = useState<"own" | "attest">("own"); const [busy, setBusy] = useState(false); const [message, setMessage] = useState("");
+  // After-round recap (project_specs.md "After-round recap"): opens once my card is submitted.
+  const [recapRound, setRecapRound] = useState<string | null>(null);
   if (!me || tournament.status !== "live" || !tournament.players.some(p => p.profileId === me) || !tournament.rounds.length) return null;
   const round = currentRound(tournament, me, new Date().toLocaleDateString("en-CA"));
   const setup = tournament.rounds.find(r => r.number === round); if (!setup) return null;
@@ -29,8 +33,8 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
   const count = setup.setup.course.par.length; const shownHole = Math.min(hole, count);
   const scope = tournamentEntryScope(tournament.id, round, shownHole, mode, mode === "own" ? me : target);
   const saved = mode === "own" ? own[shownHole - 1] : attested[shownHole - 1];
-  async function send(action: object) {
-    if (needsRefresh || busy) return;
+  async function send(action: object): Promise<boolean> {
+    if (needsRefresh || busy) return false;
     setBusy(true); setMessage("");
     const outcome = await saveTournamentScore(async () => {
       const reply = await apiJson<Record<string, unknown>>(`/api/app/code-tournaments/${encodeURIComponent(tournament.id)}`, { method: "POST", body: action });
@@ -38,6 +42,7 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
     }, reload);
     if (outcome.saved) setValue("");
     setNeedsRefresh(outcome.needsRefresh); setMessage(outcome.message); setBusy(false);
+    return outcome.saved;
   }
   async function refreshScores() {
     setBusy(true);
@@ -53,7 +58,7 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
     if (mode === "attest" && !target) return;
     void send(mode === "own" ? { action: "strokes", round, hole: shownHole, strokes: n } : { action: "attest", round, hole: shownHole, player: target, strokes: n });
   }
-  return <View style={styles.panel}><Text style={styles.heading}>Score · Round {round}</Text>
+  return <View style={styles.panel}><RoundRecapFor roundId={recapRound} onClose={() => setRecapRound(null)} /><Text style={styles.heading}>Score · Round {round}</Text>
     <View style={styles.row}><Button label="My card" disabled={busy} onPress={() => { setMode("own"); setValue(""); setMessage(""); }} />{target && <Button label={`Attest ${targetName ?? "player"}`} disabled={busy} onPress={() => { setMode("attest"); setValue(""); setMessage(""); }} />}</View>
     <View style={styles.row}><Button label="Previous" disabled={busy || shownHole <= 1} onPress={() => { setHole(shownHole - 1); setValue(""); setMessage(""); }} /><Text style={styles.text}>Hole {shownHole} · Par {setup.setup.course.par[shownHole - 1]}</Text><Button label="Next" disabled={busy || shownHole >= count} onPress={() => { setHole(shownHole + 1); setValue(""); setMessage(""); }} /></View>
     <Text style={styles.text}>Saved score: {saved ?? "—"}</Text>
@@ -71,7 +76,7 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
     })}</View>
     {needsRefresh && <Button label="Refresh scores" disabled={busy} onPress={() => void refreshScores()} />}
     {mode === "own" && locked ? <Text style={styles.text}>Your card has been submitted.</Text> : <><TextInput accessibilityLabel="Strokes" value={value} onChangeText={text => { setValue(text); setDraftScope(scope); }} keyboardType="number-pad" placeholder="Strokes" style={styles.input} /><View style={styles.row}><Button label="Save score" disabled={busy || needsRefresh || (mode === "attest" && !target)} onPress={save} /><Button label="Clear score" disabled={busy || needsRefresh || saved == null || (mode === "attest" && !target)} onPress={() => void send(mode === "own" ? { action: "strokes", round, hole: shownHole, strokes: null } : { action: "attest", round, hole: shownHole, player: target, strokes: null })} /></View></>}
-    {mode === "own" && !locked && <><Text style={styles.text}>{attestAgrees(tournament, me, round) ? "Attestation matches." : "Your attester's scores don't match yours yet."}</Text><Button label="Submit my card" disabled={busy || needsRefresh || own.some(s => s == null) || !attestAgrees(tournament, me, round)} onPress={() => void send({ action: "submit", round })} /></>}
+    {mode === "own" && !locked && <><Text style={styles.text}>{attestAgrees(tournament, me, round) ? "Attestation matches." : "Your attester's scores don't match yours yet."}</Text><Button label="Submit my card" disabled={busy || needsRefresh || own.some(s => s == null) || !attestAgrees(tournament, me, round)} onPress={() => void send({ action: "submit", round }).then((ok) => { if (ok) setRecapRound(recapIds.tourney(tournament.id, round)); })} /></>}
     {message ? <Text accessibilityRole="alert" style={styles.text}>{message}</Text> : null}
   </View>;
 }

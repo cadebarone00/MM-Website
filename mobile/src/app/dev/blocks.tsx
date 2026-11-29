@@ -9,7 +9,7 @@ import { CodeCard } from "~/components/CodeCard.tsx";
 import { DateField } from "~/components/DateField.tsx";
 import { LoadingScreen } from "~/components/LoadingScreen.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
-import { RoundRecapView } from "~/components/RoundRecap.tsx";
+import { RoundRecapView, type RecapExtra, type RecapRound } from "~/components/RoundRecap.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
 import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
@@ -29,7 +29,7 @@ const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 export default function BuildingBlocks() {
   const [category, setCategory] = useState<GallerySection>("All");
   const [showLoading, setShowLoading] = useState(false);
-  const [showRecap, setShowRecap] = useState(false);
+  const [showRecap, setShowRecap] = useState<"stroke" | "match" | "league" | null>(null);
   const [busy, setBusy] = useState(false);
   const [stats, setStats] = useState(true);
   const [handicap, setHandicap] = useState(false);
@@ -45,7 +45,9 @@ export default function BuildingBlocks() {
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.gutter}><PageHeader title="Building blocks" back /></View>
       <Modal visible={showLoading} animationType="fade" onRequestClose={() => setShowLoading(false)}><View style={styles.loadingPreview}><LoadingScreen /><Pressable accessibilityRole="button" accessibilityLabel="Close loading screen" onPress={() => setShowLoading(false)} style={styles.previewClose}><Text style={styles.previewCloseText}>×</Text></Pressable></View></Modal>
-      <RoundRecapView round={showRecap ? { course: { name: "Eagle Pointe Golf Club", place: "", ref: null }, total: 78, holesPlayed: 18 } : null} onContinue={() => setShowRecap(false)} onViewRounds={() => setShowRecap(false)} />
+      <RoundRecapView round={showRecap ? (showRecap === "match" ? RECAP_TRIP : showRecap === "league" ? RECAP_LEAGUE : RECAP_PLAY) : null}
+        extra={showRecap === "match" ? RECAP_MATCH : showRecap === "league" ? RECAP_LEAGUE_EXTRA : RECAP_PLAY_EXTRA}
+        onContinue={() => setShowRecap(null)} onViewRounds={() => setShowRecap(null)} />
       <View style={styles.filters}>
         {(["All", "Screens", "Components", "States", "Notifications"] as const).map((item) => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: category === item }} onPress={() => setCategory(item)} style={[styles.filter, category === item && styles.filterActive]}><Text style={[styles.filterText, category === item && styles.filterTextActive]}>{item}</Text></Pressable>)}
       </View>
@@ -57,7 +59,9 @@ export default function BuildingBlocks() {
           <Button label="Open loading screen" variant="dark" onPress={() => setShowLoading(true)} />
         </Section>
         <Section title="Full-screen notifications">
-          <Button label="Open round recap" variant="dark" onPress={() => setShowRecap(true)} />
+          <Button label="Open round recap" variant="dark" onPress={() => setShowRecap("stroke")} />
+          <Button label="Open round recap (trip match)" variant="dark" onPress={() => setShowRecap("match")} />
+          <Button label="Open round recap (league)" variant="dark" onPress={() => setShowRecap("league")} />
         </Section>
         <Section title="Trip cards (My Trips)">
           <View style={[styles.darkBackground, { paddingHorizontal: gutter }]}>
@@ -197,3 +201,30 @@ const styles = StyleSheet.create({
   bodyOnDark: { fontFamily: fonts.regular, fontSize: 16, color: colors.onMaroon },
   searchPage: { backgroundColor: colors.maroon900, borderRadius: 16, padding: gutter },
 });
+
+/** Pretend rounds for the after-round recap samples (project_specs.md "After-round recap"). */
+const RECAP_PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
+const RECAP_STROKES = [4, 6, 2, 5, 4, 6, 3, 5, 4, 5, 4, 3, 4, 4, 5, 4, 4, 6];
+const recapHoles = (stats: boolean): RecapRound["holes"] => RECAP_PAR.map((par, i) => ({
+  number: i + 1, par, strokes: RECAP_STROKES[i],
+  putts: stats ? (RECAP_STROKES[i] <= par ? 2 : 1 + (i % 2)) : null,
+  fairway: stats && par !== 3 ? (i % 3 === 0 ? "left" : "center") : null,
+  green: stats ? (RECAP_STROKES[i] - par <= 0 ? "center" : "right") : null,
+  penalties: stats && i === 5 ? { fairway: true, green: false } : undefined,
+}));
+const RECAP_PLAY: RecapRound = { id: "sample-play", source: "personal", datePlayed: "2026-11-28", format: "Skins", course: { name: "Eagle Pointe Golf Club", place: "", ref: null },
+  holes: recapHoles(true), total: RECAP_STROKES.reduce((a, b) => a + b, 0) };
+const RECAP_TRIP: RecapRound = { ...RECAP_PLAY, id: "sample-trip", source: "trip", sourceLabel: "Scottsdale 2027", course: { name: "TPC Scottsdale (Stadium)", place: "", ref: null }, holes: recapHoles(true) };
+/** Play sample: a $5 skins game in the group (the GAME page). */
+const RECAP_PLAY_EXTRA: RecapExtra = { games: [{ name: "Skins", holesWon: 3, pnl: 25, bestHole: { hole: 9, amount: 15 }, standing: "4 skins" }] };
+const RECAP_LEAGUE: RecapRound = { ...RECAP_PLAY, id: "sample-league", source: "league", sourceLabel: "Tuesday Night League", course: { name: "Eagle Pointe Golf Club", place: "", ref: null }, holes: recapHoles(false) };
+const RECAP_LEAGUE_EXTRA: RecapExtra = {
+  format: "Net stroke play",
+  games: [{ name: "Stableford", holesWon: 4, pnl: -10, bestHole: { hole: 3, amount: 10 }, standing: "34 pts" }],
+};
+const RECAP_MATCH: RecapExtra = {
+  games: [{ name: "Wolf", holesWon: 6, pnl: 12, bestHole: { hole: 15, amount: 8 }, standing: "+6" }],
+  format: "Alternate Shot",
+  match: { result: "won", label: "Won 3&2", holes: [1, 1, 1, 0, -1, 0, 0, 1, 0, 0, 0, 0, -1, 0, 1, 0], firstHole: 1 },
+  curve: { points: [0.48, 0.55, 0.62, 0.5, 0.58, 0.47, 0.52, 0.6, 0.66, 0.61, 0.7, 0.74, 0.81, 0.78, 0.88, 0.93, 1], final: { me: 1, halved: 0, them: 0 }, mine: "Maroon", theirs: "White" },
+};

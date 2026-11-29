@@ -43,7 +43,8 @@
         {
           "color": "#500001"
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "scheme": "themaroon",
     "backgroundColor": "#fbf8f1",

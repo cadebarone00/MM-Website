@@ -1,3 +1,69 @@
+## After-round recap: Golf Trip + League standings (owner request 2026-11-29) — APPROVED 2026-11-29 — BUILT 2026-11-29, phone check outstanding
+
+**Built:** `lib/platform/recapStandings.ts` (+ tests); the STANDINGS page in `mobile/src/components/RoundRecap.tsx`; wired into the trip page and league page; Building blocks has a trip and a league sample.
+
+**Added (owner 2026-11-29): GAME page, all modes with a group game** (Play's round game, the league group game, every trip game I'm in that round; Tourney has none). Shows the game's name and where it left you ("4 skins", "+6"), **Holes won** (holes that made you money; without money, holes where you had the outright low score, net when the game is net), **P&L** and **Best hole** (the hole that paid you most), the last two only when the game had money. Shared code: `gameRecap` / `playGameRecap` / `leagueGameRecap` / `tripGameRecaps` in `lib/platform/roundRecap.ts`. Slider order: Chance to win → Game → Scoring → Stats → To par → By par → Highlights.
+
+**Changed (owner 2026-11-29): Standings page removed** (the recap stays about this round / match; `recapStandings.ts` deleted). **Chance to win moved into the slider** as its first page (Golf Trip match play with Predict on), instead of a section under the slider.
+
+**Side:** App (uses the trip / league data the app already loads; no server or SQL changes). Separate from the day recap (an hour after the last group, planned later).
+
+**What it is.** Trip and League recaps stay exactly like the approved Play / Tourney recap (score, to par, match result, scorecard, stats slider, share). They get **one extra slider page, first in the row: STANDINGS**, showing where the round left you. Play and Tourney don't change.
+
+**Golf Trip: Standings page** (each line only when the trip has it)
+- [ ] **Your place** on the trip's individual leaderboard: e.g. "T3 of 12 · +4" (same ranking as the Golf tab).
+- [ ] **Team score:** e.g. "Maroon 7½ · White 4½ · 10 to win" (same numbers as the Big Board), plus what your match added: "Your match: +1 Maroon" (or +½).
+- [ ] **Skins** won today (when the organizer has skins on that round): e.g. "2 skins (4, 12)".
+
+**League: Standings page**
+- [ ] **Your place** on the league leaderboard (the league's Gross / Net setting): e.g. "2nd of 16 · −1".
+- [ ] **Skins** (when league skins are on): e.g. "1 skin (hole 7)", or "No skins".
+- [ ] **Pairs** (when pairs are on): your pair's place, e.g. "You & Sam: 1st of 8".
+- [ ] **Group game** result for games that aren't match play (match play already shows next to the score): e.g. "Stableford: 1st (38 pts)".
+
+**"So far"**: other groups may still be playing, so if anyone hasn't finished the page says **"So far · 3 groups still on the course"**, and the places can still change. Final results are for the day recap.
+
+**Not in this:** the day recap; updating the page live while it's open; Predict / wager money.
+
+**Done when:** a trip recap and a league recap each open with a Standings page on a real phone in Expo Go; every line matches what the trip's Golf tab / the league page shows; Play and Tourney recaps are unchanged; Building blocks gets a trip and a league sample with standings; app type check + tests pass.
+
+## After-round recap (owner request 2026-11-29) — APPROVED 2026-11-29 — BUILT 2026-11-29, phone check outstanding
+
+**Side:** App (no new server route after all: the app already gets every saved round's holes from `/api/app/profile`, and the match data from the round / league / trip it already loads; no new tables, no SQL to run).
+
+**Built:** shared rules `lib/platform/roundRecap.ts` (+ tests): summary and stats, match result ("Won 3&2"), Play / League / trip match helpers, trip win curve. App: `mobile/src/components/RoundRecap.tsx` (the screen, `RoundRecapFor`, and the Play tab catch-up), `mobile/src/lib/roundRecap.ts` (seen list, ids). Hooked into the Play round screen, the phone-only round, the league page, the trip page (`TripScoringSheet` → `onSubmitted`) and Tourney scoring. Building blocks has a stroke-play sample and a trip match sample.
+
+**What it is.** A full-screen recap that opens as soon as a round is finished, for all four ways of playing: **Play, Golf Trip, League, Tourney**. It replaces the current "yesterday" recap (In-app round recap, 2026-11-27), which gets removed. The **day recap** (trip + league, an hour after the last group finishes) is a separate piece, planned later once the owner says what it shows.
+
+**When it opens and for whom**
+- The person who submits sees it **straight after a successful submit**.
+- In Play and Leagues (one scorekeeper submits the whole group's card), everyone else in the group sees it **right away if they're on the round screen**, or else **the next time they open the app**.
+- Golf Trip and Tourney: each player submits their own card, so each player sees their own recap after submitting.
+- It shows **once per round per account on this phone**. Rounds older than 3 days, and imported or past-history rounds, never pop up.
+- Buttons: **View your rounds** (Profile → Rounds) and **Continue** (closes it).
+
+**What's on it (top to bottom)**
+- [ ] **Header:** course name, date, and where it was played (e.g. "Golf Trip · Round 2", "League", "Tourney", "Play").
+- [ ] **Total score**, big. **To par** smaller, underneath and to the right (e.g. +6, E, −2).
+- [ ] **Match result** (only if any kind of match play: a Play Match Play / Nassau game, a trip match, a league group match game), underneath and to the **left**, opposite the to-par: **green** for a win (e.g. "Won 3&2"), **red** for a loss ("Lost 2 down"), plain cream for "Halved".
+- [ ] **Scorecard:** front 9 and back 9 (or the nine played), Hole / Par / Score rows, with **circles** for birdie, double circle for eagle or better, **boxes** for bogey, double box for double bogey or worse. Reuses the same marks already used on the Play leaderboard card.
+- [ ] **Stats slider** (owner 2026-11-29, replaces the stacked stats): swipe between pages with dots under them: (1) Scoring: eagles / birdies / pars / bogeys / doubles counts; (2) Stats: FIR / GIR / Putts, only for rounds that recorded stats; (3) To par by hole: a line of the running score to par after each hole (over par above the E line), holes 1 and 18 marked; (4) By par: par 3 / 4 / 5 averages; (5) Highlights: up to 3 from a pool of ~25 rules in `lib/platform/roundRecap.ts` `highlightCandidates` (aces, eagles, birdies, under / even par, broke 70–110, birdie runs, bogey-free round or nine, par streaks, bounce-backs, first / last hole, strong finish, comebacks, better nine, pars, par 3s / par 5s, and with stats: no three-putts, one-putts, low putts, holed out, fairways, greens, scrambling, no penalties; and for any match (trip match, league / Play match game, owner 2026-11-29): won the match / won handily (4&3 or bigger) / won a tight one (1 up), halved, took it to the last hole, won N straight holes, never trailed, came back from N down, won N holes, closed it out with a birdie). The most impressive always shows; the other two are a weighted pick seeded by the round id, so the same round always shows the same three and rounds vary (page hidden when there are none). "Vs your average" waits for round history on the recap.
+- [ ] *(earlier version)* **Stats under the scorecard:**
+  - always: eagles / birdies / pars / bogeys / doubles+ counts, plus front 9 and back 9 totals;
+  - if the round recorded stats (Play with stats on, Golf Trips): putts (total and per hole), fairways hit (par 3s not counted), greens in regulation, penalties.
+- Achievements: tried as placeholders, then taken out (owner 2026-11-29). They come back when the real achievements and icons exist.
+- [ ] **Chance to win graph:** **Golf Trip only**, only when the trip's **Predict** switch is on and the player was in a match. The same hole-by-hole graph as the trip's match screen (same model as Predict), with the final percentages.
+
+**How it gets its data**
+- The saved round from Profile → Rounds (scores, pars, stats, already saved for all four kinds), plus the match result and, for trips with Predict on, the win curve, worked out with the shared code (`roundRecap`, `roundGames`, `matchCenter`), never inside the screen.
+- "Already seen" is kept on the phone, per account, the same way the old recap did it.
+
+- [ ] **Share round** (owner 2026-11-29): a button that takes a picture of the recap (with the Balata logo) and opens the phone's share menu, so it can go by text or to Instagram / Snapchat etc., with a one-line caption ("Your buddy just shot 78 at Eagle Pointe Golf Club."). Uses `react-native-view-shot` + `expo-sharing` (both work in Expo Go).
+
+**Not in this (my calls):** the day recap; a push notification for it; recaps for rounds finished on another phone syncing as "seen".
+
+**Done when:** each of the four kinds shows the recap after submit on a real phone in Expo Go; group members in Play/League get it too; match result colors and the trip win graph show only when they should; the old "yesterday" recap is gone; the dev Building blocks "Open round recap" button shows a sample of the new screen (stroke-play sample and match-play sample); `npm test` and `npx tsc --noEmit` pass in `mobile/` and the website tests pass.
+
 ## Profile getting-started checklist — 2026-11-28
 
 **Side:** App
@@ -22,7 +88,7 @@ Golf Schedule, Comp Info and Highlights are trip areas with Back and right-swipe
 
 The live trip menu opens a read-only Golf Schedule with one box per saved round: date, course, competition format when configured, tee times and saved player groupings. Display unassigned states; show confirmed match-selection results but not drafts. Uses member-authorized trip setup and accepted-member order; no new writes. Live scoring groups and assignments not present in setup are not included. Review: docs/trip-golf-schedule-review.md, review_required. Phone verification outstanding.
 
-## In-app round recap — 2026-11-27
+## In-app round recap — 2026-11-27 — REPLACED 2026-11-29 by "After-round recap"
 
 **Side:** App
 
@@ -7317,6 +7383,26 @@ Most of the rules are already shared (`tripBuilderSteps.ts`: step order, skipped
 **Slice 3 — Imported trips:** the imported past trip page (results, leaderboard, stats) and Import past trip / History.
 
 **Done when (slice 1):** each section above works on the phone and matches the website; a setting changed on the phone shows on the website; players can't change organizer settings; app tests, type checks, iPhone build and website tests pass.
+
+### Balata Live stays in the app (owner request 2026-11-25) — AWAITING APPROVAL
+**Side:** App. No new tables, SQL or server routes (the app uses the website's existing `/api/live` and `/api/watch/<code>` with the app login). The website is unchanged: on the website, Balata Live keeps opening the website's pages.
+
+**What changes and why.** In the app, two places still send people to the website:
+- Golf Trips tab → **Balata Live** ("Check out other trips happening now") opens the website's directory.
+- Watching a trip / tournament / league you aren't on (from the directory) only exists on the website.
+(A trip's own Home → Balata Live → View already stays in the app: it opens that trip's Golf tab.)
+
+**What gets built in the app**
+- [ ] **Balata Live directory** (from the Golf Trips tab): search, then Live / Upcoming / Past sections, each event with its kind (trip, tournament, league), name, dates, course or place and player count — the same list as the website (`/api/live`, shared `liveDirectory` rules).
+- [ ] **Watching an event** (tap a row), read only, refreshing on its own:
+  - a **trip** → the same Golf tab read-only view as imported trips (leaderboard, matches, stats), built from `/api/watch/<code>` with the shared trip rules;
+  - a **tournament** → the app's existing spectator tournament view (`TournamentDetail` with `spectator`);
+  - a **league** → stays on the website for now (the app has no read-only league view yet) — opens in the phone's browser, said plainly.
+- [ ] Share / Copy on Balata Live keep sending the web link (people without the app need it).
+
+**Not in this (my calls):** the website's scrolling "TV mode"; opening a Balata Live link someone texts you straight into the app (needs "universal links" set up in a proper app build — can come later); a league watch view.
+
+**Done when:** from the app, Balata Live → any trip or tournament opens inside the app; the website behaves exactly as before; app tests, type checks and the iPhone build pass.
 
 ### Predict follows the account (owner request 2026-11-25) — APPROVED 2026-11-25 — BUILT 2026-11-25 (2d slice 2): shared maths `lib/platform/predictBook.ts`, loader `predictWalletClient.ts`, server `predictBookServer.ts`, route `/api/golf-trips/<id>/predict-book`, table `supabase/golf_trip_predict_books.sql` (owner runs it; until then Predict stays on the device). Organizer switches were already saved in the trip's settings on the website.
 
