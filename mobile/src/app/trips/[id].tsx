@@ -25,6 +25,7 @@ import { ImportedTrip } from "~/components/trips/ImportedTrip.tsx";
 import { TripFlights } from "~/components/trips/TripFlights.tsx";
 import { TripCompetitionInfo, TripHighlights } from "~/components/trips/TripMenuAreas.tsx";
 import { TripGolfSchedule } from "~/components/trips/TripGolfSchedule.tsx";
+import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
 import { TripGolf } from "~/components/trips/TripGolf.tsx";
 import { TripItinerary } from "~/components/trips/TripItinerary.tsx";
 import { InvitePeople, TripTravelForm } from "~/components/trips/TripTravelForm.tsx";
@@ -154,6 +155,8 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
                 <View style={styles.menuLine} /><View style={styles.menuLine} /><View style={styles.menuLine} />
               </Pressable>
             <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>
+            {/* Trip simulator only: its SIM pill sits here, in the header row (nothing in the real app). */}
+            <SimPillSlot />
             <View style={styles.headerSide}>
               <HeaderIcon icon="newspaper" label="Trip feed" onPress={() => setSheet("feed")} />
               <HeaderIcon icon="message" label="Trip chat" onPress={() => setSheet("chat")} />
