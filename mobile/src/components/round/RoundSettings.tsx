@@ -11,7 +11,7 @@ import { changedGame, firstName, MAX_ROUND_PLAYERS } from "@/lib/platform/roundS
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { CodeCard } from "~/components/CodeCard.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
-import { AddGuest, InvitePlayer } from "~/components/setup/PlayersEditor.tsx";
+import { AddPlayer } from "~/components/setup/PlayersEditor.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { newGuestId } from "~/lib/setupHelpers.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
@@ -23,11 +23,13 @@ type HostAction = (body: { action: string } & Record<string, unknown>) => Promis
  * (remove), Add players · Change game (scorekeeper), the Wolf / playing order before the first hole, the invite code,
  * and the way out — the scorekeeper's Cancel round (Save & exit / Delete round), a friend's Leave round.
  */
-export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, inputs, gameFits, onAction, onExit }: {
+export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, inputs, gameFits, onAction, onExit, problem }: {
   open: boolean; onClose: () => void; round: SharedRound; me: string; inviteCode: string | null; ordered: BoardPerson[]; inputs: HoleInput[];
   gameFits: boolean; onAction: HostAction;
   /** Leave the round screen; `clear` = forget this phone's copy (Delete / Leave), not on Save & exit. */
   onExit: (clear: boolean) => void;
+  /** Why the last change didn't work (e.g. Delete round failed). Shown in this sheet, since the round page is behind it. */
+  problem?: string | null;
 }) {
   const [menu, setMenu] = useState<null | "players" | "game">(null);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -83,8 +85,8 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
               </View>
               {menu === "players" && (room ? (
                 <View style={styles.form}>
-                  <InvitePlayer taken={active.map((p) => p.profileId)} onInvite={(player) => { if (player.profileId) void onAction({ action: "invite", profileId: player.profileId }); setMenu(null); }} />
-                  <AddGuest onAdd={(name) => { void setSetup({ ...setup, guests: [...guests, { id: newGuestId(), name, handicap: null }] }); setMenu(null); }} />
+                  <AddPlayer taken={active.map((p) => p.profileId)} onInvite={(player) => { if (player.profileId) void onAction({ action: "invite", profileId: player.profileId }); setMenu(null); }}
+                    onGuest={(name) => { void setSetup({ ...setup, guests: [...guests, { id: newGuestId(), name, handicap: null }] }); setMenu(null); }} />
                 </View>
               ) : <Text style={styles.note}>A round has up to 5 players, guests included.</Text>)}
               {menu === "game" && (
@@ -125,6 +127,7 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
               <View style={styles.cancelBox}>
                 <Text style={styles.note}>Save &amp; exit keeps every score, so you can finish later from Play. Delete round erases the round.</Text>
                 <Wide label="Save & exit" onPress={() => { onClose(); onExit(false); }} />
+                {problem && <Text style={styles.problem} accessibilityRole="alert">{problem}</Text>}
                 <Wide label="Delete round" danger onPress={() => confirm("Delete this round?", "Every score in it is erased for everyone in it, guests too. This can't be undone.", () => void deleteRound(), "Delete")} />
                 <Pressable accessibilityRole="button" onPress={() => setCancelOpen(false)} style={styles.textButton}><Text style={styles.textButtonText}>Keep playing</Text></Pressable>
               </View>
@@ -213,6 +216,7 @@ const styles = StyleSheet.create({
   arrow: { width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: colors.wizardLine },
   off: { opacity: 0.35 },
   note: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.wizardMuted },
+  problem: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: colors.errorOnMaroon },
   cancelBox: { gap: 10, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine },
   wide: { minHeight: 50, alignItems: "center", justifyContent: "center", borderRadius: radius.control, borderWidth: 1, borderColor: colors.gold },
   wideText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.goldBright },

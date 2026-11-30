@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { apiJson } from "~/lib/api.ts";
 import { inviteLine, type InviteSummary } from "~/lib/play.ts";
+import { firstName } from "@/lib/platform/roundSetupForm";
 import { useTabBadges } from "~/lib/tabBadges.tsx";
 import { colors, fonts, minTap } from "~/lib/theme.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
@@ -11,6 +12,17 @@ import { GoldBox } from "~/components/trips/GoldBox.tsx";
  * Play home: invites to friends' rounds ("Cam invited you to play Eagle Pointe · Skins"), as on the website. Join opens
  * the round; Decline drops it. Also keeps the Play tab's red badge equal to the number waiting. Refreshes when Play is shown.
  */
+const BUSY = /already in a round/;
+
+/** "My round ›": Play setup shows the open round (go to it, or delete / leave it). */
+export function MyRound() {
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push("/rounds/new")} style={styles.myRound}>
+      <Text style={styles.myRoundText}>My round ›</Text>
+    </Pressable>
+  );
+}
+
 export function RoundInvites() {
   const [invites, setInvites] = useState<InviteSummary[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -33,6 +45,8 @@ export function RoundInvites() {
     const reply = await apiJson(`/api/rounds/shared/${encodeURIComponent(roundId)}`, { method: "POST", body: { action: join ? "join" : "decline" } });
     setBusy(null);
     const rest = invites.filter((invite) => invite.roundId !== roundId);
+    // Already in a live round (one open round at a time): say so and keep the invite.
+    if (!reply.ok && BUSY.test(reply.error)) { setError(reply.error); return; }
     if (!reply.ok) { setError("That invite is no longer open."); show(rest); return; }
     show(rest);
     if (join) router.push({ pathname: "/rounds/[id]", params: { id: roundId } });
@@ -46,7 +60,8 @@ export function RoundInvites() {
         return (
           <GoldBox key={invite.roundId} style={styles.invite}>
             <Text style={styles.text}>
-              <Text style={styles.bold}>{line.host}</Text> invited you to play <Text style={styles.bold}>{line.course}</Text>{line.game ? ` · ${line.game}` : ""}
+              {/* Short on purpose (owner 2026-11-29): "Cade has invited you to play a round". */}
+              <Text style={styles.bold}>{firstName(line.host)}</Text> has invited you to play a round
             </Text>
             <View style={styles.buttons}>
               <Pressable accessibilityRole="button" disabled={busy === invite.roundId} onPress={() => answer(invite.roundId, true)} style={[styles.button, styles.join]}>
@@ -60,6 +75,7 @@ export function RoundInvites() {
         );
       })}
       {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
+      {error && BUSY.test(error) && <MyRound />}
     </View>
   );
 }
@@ -75,5 +91,7 @@ const styles = StyleSheet.create({
   join: { backgroundColor: colors.homeCream, borderColor: colors.homeCream },
   buttonText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.homeCream },
   joinText: { color: colors.maroon950 },
+  myRound: { minHeight: minTap, justifyContent: "center" },
+  myRoundText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   error: { fontFamily: fonts.regular, fontSize: 14, color: colors.errorOnMaroon },
 });

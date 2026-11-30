@@ -63,10 +63,10 @@ export function WizardField({ label, value, onChange, placeholder, keyboard = "d
 }
 
 /** Pick one of a few (website .wizChoices): equal buttons in a row, gold when chosen. */
-export function WizardChoices<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
+export function WizardChoices<T extends string | number>({ label, value, options, onChange, hideLabel = false }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void; /** Screen readers still hear the label. */ hideLabel?: boolean }) {
   return (
     <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+      {!hideLabel && <Text style={styles.fieldLabel}>{label}</Text>}
       <View style={styles.choiceRow}>
         {options.map(([option, text]) => (
           <Pressable key={String(option)} accessibilityRole="radio" accessibilityState={{ checked: value === option }}

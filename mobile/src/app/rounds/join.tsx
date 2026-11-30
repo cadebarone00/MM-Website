@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MyRound } from "~/components/play/RoundInvites.tsx";
 import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -79,6 +80,7 @@ export default function JoinRound() {
                   <>
                     <Text style={styles.blurb}>You&apos;ll see the live scorecard and standings, and the host keeps score.</Text>
                     {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
+                    {error && /already in a round/.test(error) && <MyRound />}
                     <Button label="Join round" loading={busy} onPress={join} />
                   </>
                 )}

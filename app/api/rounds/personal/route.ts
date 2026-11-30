@@ -5,14 +5,15 @@ import { PlayerRoundSaveError, playerRoundSaveCode } from "@/lib/platform/player
 import { personalCardComplete } from "@/lib/platform/personalCardComplete";
 import { saveMyPlayerRound } from "@/lib/platform/playerRoundsServer";
 import type { PlayerRound, ScoredCard } from "@/lib/platform/playerRounds";
-import { getSharedRound, updateSharedRound } from "@/lib/platform/sharedRoundsServer";
-import { memberCard, memberSetup } from "@/lib/platform/sharedRoundCards";
+import { submitSharedCard } from "@/lib/platform/sharedRoundsServer";
+import { loadSharedRound, saveMembersRounds } from "@/lib/platform/sharedRoundSave";
 
 /**
  * Play a round → Submit & Save: saves the signed-in player's own card (player_rounds, source "personal"). In a shared
  * round `startedAt` is the round's id, so each card saves once. The host keeps score there (owner request 2026-11-21):
  * the host's submit also saves every joined player's round from the scores in the round (the host attests, like a
- * League group card), then ends the round. Guests are never saved.
+ * League group card), then ends the round. Guests are never saved. In an Everyone round (setup.scoring "everyone",
+ * owner 2026-11-30) each player submits only their own card; the round ends with the last card or the host's Finish round.
  */
 export async function POST(request: Request) {
   const { data: { user } } = await (await createSupabaseServerClient()).auth.getUser();
@@ -30,6 +31,12 @@ export async function POST(request: Request) {
   }
   try {
     const saved = await saveMyPlayerRound(user.id, round, null);
+    const shared = await loadSharedRound(user.id, startedAt);
+    if (shared?.setup.scoring === "everyone") {
+      const marked = await submitSharedCard(user.id, startedAt);
+      if (!marked.ok) console.error("Marking a shared round card submitted failed:", marked.code);
+      return NextResponse.json({ ok: true, round: saved.round, members: [], ended: marked.ok && marked.value });
+    }
     const members = await saveMembersRounds(user.id, startedAt);
     return NextResponse.json({ ok: true, round: saved.round, members });
   } catch (error) {
@@ -39,28 +46,4 @@ export async function POST(request: Request) {
     const notInstalled = error instanceof PlayerRoundSaveError && playerRoundSaveCode(error.databaseCode) === "not_installed";
     return NextResponse.json({ ok: false, code: notInstalled ? "not_installed" : "failed" }, { status: notInstalled ? 503 : 500 });
   }
-}
-
-type MemberSave = { name: string; saved: boolean };
-
-/** When I'm the host of shared round `id`: save each joined player's round (never throws; a player not saved is listed). */
-async function saveMembersRounds(me: string, id: string): Promise<MemberSave[]> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return [];
-  const loaded = await getSharedRound(me, id);
-  if (!loaded.ok || !loaded.value || loaded.value.host !== me || loaded.value.guestHoles === undefined) return [];
-  const shared = loaded.value;
-  const members = shared.players.filter((p) => p.status === "joined" && p.profileId !== me);
-  const results = await Promise.all(members.map(async (member): Promise<MemberSave> => {
-    const card = memberCard(shared, member.profileId);
-    if (!card) return { name: member.name, saved: false };
-    try {
-      await saveMyPlayerRound(member.profileId, personalRound(member.profileId, memberSetup(shared.setup), card, id), null);
-      return { name: member.name, saved: true };
-    } catch (error) {
-      console.error("Saving a player's shared round failed:", error instanceof Error ? error.message : error);
-      return { name: member.name, saved: false };
-    }
-  }));
-  if (shared.status === "live") await updateSharedRound(me, id, null, true);
-  return results;
 }

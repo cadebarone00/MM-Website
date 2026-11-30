@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { sharedRoundInviteCode } from "@/lib/platform/joinCodesServer";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import * as rounds from "@/lib/platform/sharedRoundsServer";
+import { loadSharedRound, saveMembersRounds } from "@/lib/platform/sharedRoundSave";
 import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import type { ShotResult } from "@/lib/platform/playerRounds";
@@ -28,7 +29,7 @@ type Action =
   | { action: "pick"; hole: number; pick: HoleInput }
   | { action: "invite" | "remove"; profileId: string }
   | { action: "setup"; setup: PersonalRoundSetup }
-  | { action: "end" | "join" | "decline" | "delete" | "leave" };
+  | { action: "end" | "finish" | "join" | "decline" | "delete" | "leave" };
 
 /** POST one change: strokes (host) / a guest's strokes (host) / my own stats, a game pick, join / decline an invite, or
  *  (host) invite / remove / change setup / end / delete (Cancel round → Delete round), or leave (a player drops out).
@@ -58,6 +59,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     case "remove": result = await rounds.removeFromSharedRound(user.id, id, body.profileId); break;
     case "setup": if (body.setup?.course?.par) result = await rounds.updateSharedRound(user.id, id, body.setup, false); break;
     case "end": result = await rounds.updateSharedRound(user.id, id, null, true); break;
+    // Everyone round, host: Finish round saves the cards nobody submitted (complete ones) and ends it.
+    case "finish": {
+      const shared = await loadSharedRound(user.id, id);
+      if (!shared || shared.host !== user.id) { result = { ok: false, code: "refused", message: "Only the host can finish the round." }; break; }
+      await saveMembersRounds(user.id, id);
+      result = { ok: true, value: null };
+      break;
+    }
     case "delete": result = await rounds.deleteSharedRound(user.id, id); break;
     case "leave": result = await rounds.leaveSharedRound(user.id, id); break;
     case "join": case "decline": result = await rounds.answerRoundInvite(user.id, id, body.action === "join"); break;

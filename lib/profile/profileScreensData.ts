@@ -52,6 +52,8 @@ export async function loadEditProfile(): Promise<EditProfileData> {
 export interface SettingsData {
   signedIn: boolean;
   email: string | null;
+  /** My display name (the app's Play setup shows it instead of "You"). */
+  name?: string | null;
   preferences: Preferences | null;
   contentAdmin: boolean;
   offers: OrganizerOfferItem[];
@@ -66,7 +68,7 @@ export async function loadSettings(): Promise<SettingsData> {
     ok ? myOrganizerOffers(ok.profileId) : [],
   ]);
   return {
-    signedIn: Boolean(user), email: user?.email ?? null, preferences,
+    signedIn: Boolean(user), email: user?.email ?? null, name: ok?.displayName ?? null, preferences,
     contentAdmin: isRibbonSampleEnabled() || (viewer ? canPublish(viewer) : false),
     offers: offers.filter((offer) => !offer.declined),
   };
