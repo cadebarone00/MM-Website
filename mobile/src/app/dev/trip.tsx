@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Text } from "react-native";
 import { DynamicIsland, LockScreen, type IslandMode } from "~/components/dev/LiveActivityPreview.tsx";
 import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
-import { TripGolf } from "~/components/trips/TripGolf.tsx";
+import { TripPage } from "~/app/trips/[id].tsx";
+import { SAMPLE_TRIP_ID, sampleTripPage } from "@/lib/dev/sampleTripPage";
+import { startMockTrip, stopMockTrip } from "~/lib/mockTripServer.ts";
 import { golfTabLiveActivity } from "~/lib/golfTabLiveActivity.ts";
 import { endLiveActivities, liveActivityBuilt, liveActivitySupported, startLiveActivity, updateLiveActivity } from "~/lib/liveActivity.ts";
 import { setSimulatorOwnsIsland } from "~/lib/liveActivityNudge.ts";
@@ -10,12 +12,11 @@ import { colors, fonts } from "~/lib/theme.ts";
 import { golfTabSample, type GolfSampleCompetition, type GolfSampleState } from "~/lib/golfTabSamples.ts";
 
 /**
- * Dev only (Profile → Building blocks → Simulators → Golf tab): the trip's real Golf tab on a made-up trip, with switches for
- * every conditional — Team / Indi / Both / None, how many players, where the trip is (pre-trip → trip over), Predict and
- * Player Stats on or off, the team colors — so each state can be checked on the phone without a real trip.
- * The switches live behind the small SIM button top right, so the rest of the screen looks like the real one.
- * Live Activity: a DRAWING of the round's Dynamic Island (tap it: compact ↔ expanded) and lock screen card, from the same
- * sample trip. The real one is Swift; spec "Live Activity in Swift" in project_specs.md.
+ * Dev only (Profile → Building blocks → Simulators → Trip simulator, project_specs.md "Trip simulator", 2026-11-30): the
+ * REAL trip page (every tab, ☰ Golf Schedule, Trip Settings, Start round…) on a random made-up trip, served by a pretend
+ * server inside the app, so nothing touches real trips. SIM (top right) picks: competition, players, where the trip is,
+ * View as organizer / player, Predict, Player Stats, team colors, the drawn island, and a new random trip.
+ * The drawn island comes from the Golf tab sample (same picks), not the trip page's data.
  */
 const COMPETITIONS: [GolfSampleCompetition, string][] = [["team", "Team"], ["indi", "Indi"], ["both", "Both"], ["none", "None"]];
 const PLAYERS = [4, 8, 12, 16, 24, 32];
@@ -23,7 +24,7 @@ const STATES: [GolfSampleState, string][] = [["scheduled", "Pre-trip"], ["live",
 const ISLAND: [IslandMode, string][] = [["compact", "Island"], ["expanded", "Expanded"], ["tiny", "Tiny circle"], ["lock", "Lock screen"], ["off", "Off"]];
 const COLORS: [string, [string | null, string | null]][] = [["Maroon / White", ["maroon", "white"]], ["Default", [null, null]], ["Navy / Red", ["navy", "red"]], ["Green / Gold", ["green", "gold"]]];
 
-export default function GolfTabSimulator() {
+export default function TripSimulator() {
   const [competition, setCompetition] = useState<GolfSampleCompetition>("both");
   const [players, setPlayers] = useState(12);
   const [state, setState] = useState<GolfSampleState>("live");
@@ -31,14 +32,21 @@ export default function GolfTabSimulator() {
   const [stats, setStats] = useState(true);
   const [colorsPick, setColorsPick] = useState(0);
   const [seed, setSeed] = useState(1);
-  const [island, setIsland] = useState<IslandMode>("compact");
+  const [island, setIsland] = useState<IslandMode>("off");
+  const [viewAs, setViewAs] = useState<"organizer" | "player">("organizer");
   // The phone's REAL Live Activity (Swift, Mac / EAS builds only): started from here, it follows every pick above.
   const [realId, setRealId] = useState<string | null>(null);
   const [realNote, setRealNote] = useState<string | null>(null);
   const sample = useMemo(() => golfTabSample({ competition, players, state, seed, predict, stats, teamColors: COLORS[colorsPick][1] }),
     [competition, players, state, seed, predict, stats, colorsPick]);
-  // A new trip (or a new state) starts the Golf tab fresh, the way opening a trip would.
-  const key = `${competition}:${players}:${state}:${seed}:${predict}:${stats}`;
+  // The whole made-up trip, served by the pretend server inside the app (lib/mockTripServer.ts) to the REAL trip page.
+  // Any pick = a fresh trip (changes made in the simulator are only kept until then).
+  const key = `${competition}:${players}:${state}:${seed}:${predict}:${stats}:${colorsPick}:${viewAs}`;
+  useMemo(() => {
+    startMockTrip(sampleTripPage({ competition, players, state, seed, predict, stats, teamColors: COLORS[colorsPick][1], viewAs,
+      today: new Date().toLocaleDateString("en-CA"), now: new Date().toISOString() }));
+  }, [competition, players, state, seed, predict, stats, colorsPick, viewAs]);
+  useEffect(() => () => stopMockTrip(), []);
   const live = useMemo(() => golfTabLiveActivity(sample, competition, state), [sample, competition, state]);
   const overlay = !live || island === "off" ? null : island === "lock"
     ? <LockScreen activity={live.activity} nowLocal={live.nowLocal} onClose={() => setIsland("compact")} />
@@ -60,23 +68,22 @@ export default function GolfTabSimulator() {
   const endReal = async () => { await endLiveActivities(); setRealId(null); setRealNote("Ended."); setSimulatorOwnsIsland(false); };
 
   return (
-    <SimulatorShell title="Golf tab simulator" overlay={overlay} controls={<>
+    <SimulatorShell title="Trip simulator" overlay={overlay} controls={<>
       <SimRow label="Competition" items={COMPETITIONS} value={competition} onChange={setCompetition} />
       <SimRow label="Players" items={PLAYERS.map((n) => [n, String(n)] as [number, string])} value={players} onChange={setPlayers} />
       <SimRow label="Trip" items={STATES} value={state} onChange={setState} />
+      <SimRow label="View as" items={[["organizer", "Organizer"], ["player", "Player"]]} value={viewAs} onChange={setViewAs} />
       <SimRow label="Predict" items={[[true, "On"], [false, "Off"]]} value={predict} onChange={setPredict} />
       <SimRow label="Player Stats" items={[[true, "On"], [false, "Off"]]} value={stats} onChange={setStats} />
       <SimRow label="Team colors" items={COLORS.map(([name], i) => [i, name] as [number, string])} value={colorsPick} onChange={setColorsPick} />
-      <SimRow label="Live Activity" items={ISLAND} value={island} onChange={setIsland} />
+      <SimRow label="Island (drawing)" items={ISLAND} value={island} onChange={setIsland} />
       {liveActivityBuilt ? <>
         <SimButton label={realId ? "End the real one on my phone" : "Start the real one on my phone"} onPress={() => void (realId ? endReal() : startReal())} />
         {realNote && <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: colors.cream }}>{realNote}</Text>}
       </> : <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: "rgba(251,248,241,0.6)" }}>Real Live Activity: needs a Mac build (not Expo Go).</Text>}
       <SimButton label={`New random trip (#${seed})`} onPress={() => setSeed((s) => s + 1)} />
     </>}>
-      <TripGolf key={key} match={sample.match} schedule={sample.schedule} structure={sample.structure} viewerName={sample.viewerName}
-        roundLive={sample.roundLive} playerStats={stats} predict={{ on: predict, off: [] }} games={sample.games}
-        tripStats={sample.tripStats} setup={sample.setup} sample />
+      <TripPage key={key} id={SAMPLE_TRIP_ID} />
     </SimulatorShell>
   );
 }

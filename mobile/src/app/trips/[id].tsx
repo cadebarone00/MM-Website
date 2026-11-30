@@ -59,8 +59,13 @@ const HEADER_HEIGHT = 44;
  * the Home tab. Data from /api/app/golf-trips/<id>, the same loader the website's trip page uses.
  */
 export default function TripScreen() {
+  const { id, name, start, round } = useLocalSearchParams<{ id: string; name?: string; start?: string; round?: string }>();
+  return <TripPage id={id} name={name} start={start} round={round} />;
+}
+
+/** The trip page itself; also shown by Building blocks → Simulators → Trip simulator on its made-up trip. */
+export function TripPage({ id, name, start, round: fromIsland }: { id: string; name?: string; start?: string; round?: string }) {
   useLightStatusBar();
-  const { id, name, start, round: fromIsland } = useLocalSearchParams<{ id: string; name?: string; start?: string; round?: string }>();
   const { state, refreshing, reload } = useTripPage(id);
   const live = state.kind === "live" ? state.data : null;
   const momentum = useTripMomentum(live ? id : null);
