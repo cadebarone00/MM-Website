@@ -1,0 +1,510 @@
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import { SymbolView } from "expo-symbols";
+import { ActivityIndicator, Alert, Modal as NativeModal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { roundDay } from "@/lib/platform/golfTab";
+import { defaultRoundComp, type RoundCompSettings } from "@/lib/platform/roundCompetition";
+import { roundLocks } from "@/lib/platform/roundLocks";
+import { FORMAT_NAMES, type SetupBasis } from "@/lib/platform/savedTripSetup";
+import { addRoundSlot, daysWithRoom, moveRoundSlot, removeRoundSlot } from "@/lib/platform/tripRoundSlots";
+import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
+import type { TripRoundScoring } from "@/lib/platform/tripScoring";
+import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
+import { WizardNote } from "~/components/setup/Wizard.tsx";
+import { SheetClose } from "~/components/SheetClose.tsx";
+import { apiJson, apiRaw } from "~/lib/api.ts";
+import { COURSE_DEBOUNCE_MS, courseLine, coursePlace, courseSearchError, isRecentCourse, RECENT_COURSES_KEY, type CourseResult } from "~/lib/courses.ts";
+import { useRecents } from "~/lib/useRecents.ts";
+import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+
+/**
+ * Golf Schedule → ＋ Add Round, or tap a round's box (project_specs.md "Golf Schedule — Add Round + a round screen",
+ * 2026-11-29). Organizer only. Play's setup look: date, course (search), tees, the scorecard's 18 pars (check, edit or
+ * type), starting hole, tee times, format and skins, then Save round. One save writes every setting of the round
+ * (useTripSetup.writeMany), then the pars are confirmed (round-pars), so the round is ready to start. Delete round for a
+ * round that hasn't started. A started round is locked (organizer can unlock in Trip Settings).
+ */
+type WriteMany = (patch: Record<string, unknown>) => Promise<boolean>;
+type Course = { ref: string | null; name: string; place: string; par: number | null };
+type Search = { status: "idle" } | { status: "loading" } | { status: "done"; courses: CourseResult[]; attribution: string } | { status: "error"; message: string };
+type Preview = { teeSets?: { name: string; totalYards?: number }[]; scorecard?: { number: number; par: number; yards?: Record<string, number> }[] };
+const blankPars = (): (number | null)[] => Array(18).fill(null);
+const pad = (n: number) => String(n).padStart(2, "0");
+const timeLabel = (t: string) => { const [h, m] = t.split(":").map(Number); return Number.isFinite(h) ? `${h % 12 || 12}:${pad(m)} ${h < 12 ? "AM" : "PM"}` : t; };
+const bump = (t: string) => { const [h, m] = t.split(":").map(Number); const total = (h * 60 + m + 10) % (24 * 60); return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`; };
+
+export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved }: {
+  tripId: string; slot: ScheduleSlot | null; values: Record<string, unknown>; basis: SetupBasis; writeMany: WriteMany;
+  competitive: boolean; players: number; scoring: TripRoundScoring | null; onClose: () => void; onSaved: () => void;
+}) {
+  const key = slot?.key ?? null;
+  const picked = key ? (values.pickedCourses as Record<string, { ref?: string; name?: string; place?: string; par?: number | null; settings?: { tees?: string } }> | undefined)?.[key] : undefined;
+  const today = new Date().toLocaleDateString("en-CA");
+  const locks = slot ? roundLocks(slot, today, scoring, values.unlockedRounds as Record<string, boolean> | undefined) : null;
+  const locked = !!locks?.round;
+  const room = daysWithRoom(values, basis);
+  const days = tripSchedule(values, basis).days.filter((d) => d.index === slot?.day || room.some((r) => r.index === d.index));
+
+  const [day, setDay] = useState<number | null>(slot?.day ?? room[0]?.index ?? null);
+  const [course, setCourse] = useState<Course | null>(slot && slot.course !== "Course TBD" ? { ref: picked?.ref ?? null, name: slot.course, place: picked?.place ?? "", par: picked?.par ?? null } : null);
+  const [tees, setTees] = useState<string[] | null>(null);
+  const [teeInfo, setTeeInfo] = useState<Record<string, { yards?: number; rating?: number | null; slope?: number | null }>>({});
+  const [tee, setTee] = useState<string | null>((key && (values.roundTees as Record<string, { tee?: string | null }> | undefined)?.[key]?.tee) ?? picked?.settings?.tees ?? null);
+  const [card, setCard] = useState<Record<string, number[]>>({}); // tee → pars from the scorecard
+  const [yards, setYards] = useState<Record<string, (number | null)[]>>({}); // tee → each hole's yards
+  const [pars, setPars] = useState<(number | null)[]>(blankPars());
+  const [source, setSource] = useState<"course" | "manual">("course");
+  const [parsSaved, setParsSaved] = useState(false); // the round already has confirmed pars, unchanged
+  const [editPars, setEditPars] = useState(false);
+  const [startHole, setStartHole] = useState<1 | 10>(key && (values.roundStartHoles as Record<string, number> | undefined)?.[key] === 10 ? 10 : 1);
+  const [teeTimes, setTeeTimes] = useState<string[]>(slot?.teeTimes ?? []);
+  const comp = key ? (values.compFormats as Record<string, RoundCompSettings> | undefined)?.[key] : undefined;
+  const [format, setFormat] = useState<string>(comp?.format ?? "Singles");
+  const [skins, setSkins] = useState<boolean>(!!(key && (values.skinsRounds as Record<string, boolean> | undefined)?.[key]));
+  const [searching, setSearching] = useState(!slot);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  // An existing round: its confirmed pars (if any) and its course's tees.
+  useEffect(() => {
+    if (!slot) return;
+    void apiRaw<{ snapshot?: { pars?: number[] } | null }>(`/api/golf-trips/${encodeURIComponent(tripId)}/round-pars?round=${slot.number}`).then((r) => {
+      const saved = r.body?.snapshot?.pars;
+      if (saved?.length === 18) { setPars(saved); setParsSaved(true); }
+    });
+    if (picked?.ref) void loadCourse(picked.ref, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** A course's tees + scorecard pars. `fresh` = just picked: use its pars (else keep the round's saved ones). */
+  async function loadCourse(ref: string, fresh: boolean) {
+    setTees(null);
+    const [reply, scoringCourse] = await Promise.all([
+      apiJson<{ course?: Preview }>(`/api/courses/${encodeURIComponent(ref)}`),
+      apiJson<{ course?: { tees?: { name: string; rating: number | null; slope: number | null }[] } }>(`/api/rounds/course/${encodeURIComponent(ref)}`),
+    ]);
+    const preview = reply.ok ? reply.body.course : undefined;
+    const info: Record<string, { yards?: number; rating?: number | null; slope?: number | null }> = {};
+    for (const t of preview?.teeSets ?? []) info[t.name] = { yards: t.totalYards };
+    for (const t of scoringCourse.ok ? scoringCourse.body.course?.tees ?? [] : []) info[t.name] = { ...info[t.name], rating: t.rating, slope: t.slope };
+    setTeeInfo(info);
+    const names = (preview?.teeSets ?? []).map((t) => t.name).filter(Boolean);
+    const scorecard = [...(preview?.scorecard ?? [])].sort((a, b) => a.number - b.number).map((h) => h.par);
+    setTees(names);
+    const byTee: Record<string, number[]> = {};
+    if (scorecard.length === 18) for (const name of names.length ? names : [""]) byTee[name] = scorecard;
+    setCard(byTee);
+    const holes = [...(preview?.scorecard ?? [])].sort((a, b) => a.number - b.number) as { yards?: Record<string, number> }[];
+    setYards(Object.fromEntries(names.map((name) => [name, holes.map((h) => h.yards?.[name] ?? null)])));
+    if (fresh) {
+      const first = names[0] ?? null;
+      setTee(first);
+      if (scorecard.length === 18) { setPars(scorecard); setSource("course"); setEditPars(false); }
+      else { setPars(blankPars()); setSource("manual"); setEditPars(true); }
+      setParsSaved(false);
+    }
+    if (!reply.ok) setProblem("Couldn't load this course's scorecard. You can enter the pars by hand.");
+  }
+
+  const pick = (c: CourseResult) => {
+    setCourse({ ref: c.ref, name: c.name, place: coursePlace(c), par: c.par });
+    setSearching(false); setProblem(null);
+    void loadCourse(c.ref, true);
+  };
+  const byHand = (name: string) => {
+    setCourse({ ref: null, name, place: "", par: null });
+    setSearching(false); setTees([]); setTee(null); setPars(blankPars()); setSource("manual"); setEditPars(true); setParsSaved(false);
+  };
+  const setPar = (i: number, text: string) => {
+    const n = Number(text.replace(/\D/g, "").slice(-1));
+    setPars((p) => p.map((v, j) => (j === i ? (n >= 3 && n <= 6 ? n : null) : v)));
+    setSource("manual"); setParsSaved(false);
+  };
+
+  const parsComplete = pars.every((p) => p !== null && p >= 3 && p <= 6);
+  const canSave = !locked && day !== null && !!course?.name.trim() && parsComplete && !busy;
+
+  async function save() {
+    if (!canSave || day === null || !course) return;
+    setBusy("Saving the round…"); setProblem(null);
+    // 1. Where the round goes: a new slot, the same one, or a new day (settings carried).
+    let target = key;
+    let patch: Record<string, unknown> = {};
+    if (!key) {
+      const added = addRoundSlot(values, basis, day);
+      if (!added) { setBusy(null); setProblem("That day already has 2 rounds. Pick another day."); return; }
+      target = added.key; patch = added.patch;
+    } else if (day !== slot!.day) {
+      const moved = moveRoundSlot(values, basis, key, day);
+      if (!moved) { setBusy(null); setProblem("That day already has 2 rounds. Pick another day."); return; }
+      target = moved.key; patch = moved.patch;
+    }
+    const merged = { ...values, ...patch };
+    const field = (name: string) => ({ ...((merged[name] as object) ?? {}) });
+    patch.pickedCourses = { ...field("pickedCourses"), [target!]: course.ref ? { ref: course.ref, name: course.name.trim(), place: course.place, par: course.par, ...(tee ? { settings: { tees: tee } } : {}) } : { name: course.name.trim() } };
+    patch.roundTees = { ...field("roundTees"), [target!]: { tee, perHole: false, holeTees: {} } };
+    patch.teeTimes = { ...field("teeTimes"), [target!]: teeTimes };
+    patch.roundStartHoles = { ...field("roundStartHoles"), [target!]: startHole };
+    if (competitive) patch.compFormats = { ...field("compFormats"), [target!]: { ...(comp ?? defaultRoundComp(players)), format } };
+    patch.skinsRounds = { ...field("skinsRounds"), [target!]: skins };
+    if (skins && values.skinsOn !== true) patch.skinsOn = true;
+    if (!(await writeMany(patch))) { setBusy(null); setProblem("Couldn't save the round. Check your connection and try again."); return; }
+
+    // 2. Its pars (the round must be saved first: the server checks course pars against the saved course + tees).
+    if (!parsSaved) {
+      setBusy("Saving the pars…");
+      const number = tripSchedule({ ...values, ...patch }, basis).slots.find((s) => s.key === target)?.number;
+      const confirm = (from: "course" | "manual") => apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/round-pars`,
+        { method: "POST", body: { action: "confirm", round: number, source: from, pars } });
+      let reply = await confirm(course.ref ? source : "manual");
+      if (reply.status === 409 && source === "course") reply = await confirm("manual"); // scorecard didn't match exactly: keep these pars as typed
+      if (reply.status !== 200) { setBusy(null); setProblem(`The round saved, but its pars didn't: ${reply.body?.error ?? "try again"}.`); return; }
+    }
+    setBusy(null);
+    onSaved();
+  }
+
+  function remove() {
+    if (!key) return;
+    Alert.alert(`Delete Round ${slot!.number}?`, `${slot!.course} on ${roundDay(slot!.date)} comes off the schedule, with its tee times and settings.`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete round", style: "destructive", onPress: async () => {
+        setBusy("Deleting…");
+        const ok = await writeMany(removeRoundSlot(values, basis, key));
+        setBusy(null);
+        if (ok) onSaved(); else setProblem("Couldn't delete the round. A round that has opened for scoring can't be deleted.");
+      } },
+    ]);
+  }
+
+  const [sheet, setSheet] = useState<"date" | "tees" | "holes" | "scorecard" | null>(null);
+  const [teeTimesOpen, setTeeTimesOpen] = useState(false);
+  const dateText = day === null ? "Pick a date" : roundDay(days.find((d) => d.index === day)?.date ?? "");
+  const parTotal = pars.reduce<number>((t, p) => t + (p ?? 0), 0);
+  const info = tee ? teeInfo[tee] : undefined;
+  const teeLine = [parTotal ? `Par ${parTotal}` : null, info?.yards ? `${info.yards} yds` : null, info?.rating != null ? info.rating.toFixed(1) : null, info?.slope != null ? String(info.slope) : null].filter(Boolean).join(" / ");
+
+  // Layout (owner 2026-11-30): rows for date, course, tees, holes + starting hole, scorecard; then Tee times (opens),
+  // Format (a slider with a see-through pill in the middle), Skins (on / off); one big Save round button.
+  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <SafeAreaView style={styles.page} edges={["top"]}>
+      <View style={styles.top}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={searching && (slot || course) ? () => setSearching(false) : onClose} style={styles.back}>
+          <SymbolView name="chevron.left" size={20} weight="semibold" tintColor={colors.gold} />
+        </Pressable>
+        <Text style={styles.heading} accessibilityRole="header">{slot ? `ROUND ${slot.number} SETUP` : "ROUND SETUP"}</Text>
+      </View>
+      {searching ? <CourseSearch onPick={pick} onByHand={byHand} onCancel={() => slot || course ? setSearching(false) : onClose()} /> : <>
+        <ScrollView style={styles.flex} contentContainerStyle={styles.scroll}>
+          {locked && <Text style={styles.lockText}>{locks?.reason ?? "This round has started, so it's locked."} Unlock it in Trip Settings → Golf Schedule to change it.</Text>}
+
+          <Row icon="calendar" onPress={locked ? undefined : () => setSheet("date")} title={dateText} placeholder={day === null} />
+          <Row icon="flag" onPress={locked ? undefined : () => setSearching(true)} title={course?.name ?? "Search for a course"} placeholder={!course} />
+          {course?.ref && <Row icon="square" iconColor={teeColor(tee)} onPress={locked || !tees?.length ? undefined : () => setSheet("tees")}
+            title={tees === null ? "Loading tees…" : tee ?? (tees.length ? "Pick tees" : "No tees listed")} subtitle={teeLine || undefined} placeholder={!tee} />}
+          <Row icon="flag.checkered" onPress={locked ? undefined : () => setSheet("holes")} title={`18 Holes  |  Starting Hole ${startHole}`} />
+          {course && <Row icon="tablecells" onPress={() => setSheet("scorecard")} title="Scorecard"
+            subtitle={parsSaved ? `Pars confirmed · Par ${parTotal}` : parsComplete ? `Check it before saving · Par ${parTotal}` : "Enter the pars"} accent={!parsComplete} />}
+
+          <View style={styles.sections}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: teeTimesOpen }} onPress={() => setTeeTimesOpen((o) => !o)} style={styles.sectionRow}>
+              <Text style={styles.sectionTitle}>TEE TIMES</Text>
+              <SymbolView name={teeTimesOpen ? "chevron.down" : "chevron.right"} size={14} weight="semibold" tintColor={colors.gold} />
+              <View style={styles.flex} />
+              {!teeTimesOpen && <Text style={styles.sectionDetail}>{teeTimes.length}</Text>}
+            </Pressable>
+            {teeTimesOpen && <View style={styles.teeList}>
+              {teeTimes.map((t, i) => {
+                const fixed = locked || !!locks?.tee(i);
+                return <View key={i} style={styles.teeRow}>
+                  {fixed ? <Text style={styles.teeValue}>{timeLabel(t)}</Text>
+                    : <DateTimePicker value={new Date(2000, 0, 1, Number(t.split(":")[0]) || 8, Number(t.split(":")[1]) || 0)} mode="time" display="compact" minuteInterval={5}
+                      onChange={(e: DateTimePickerEvent, d?: Date) => { if (e.type === "set" && d) setTeeTimes((list) => list.map((x, j) => (j === i ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : x))); }}
+                      themeVariant="dark" accentColor={colors.gold} accessibilityLabel={`Tee time ${i + 1}`} />}
+                  <Text style={styles.teeLabel}>Group {i + 1}</Text>
+                  {!fixed && <Pressable accessibilityRole="button" accessibilityLabel={`Remove tee time ${i + 1}`} onPress={() => setTeeTimes((list) => list.filter((_, j) => j !== i))} style={styles.remove}>
+                    <SymbolView name="xmark" size={14} tintColor={colors.wizardMuted} /></Pressable>}
+                </View>;
+              })}
+              {!locked && teeTimes.length < 16 && <Pressable accessibilityRole="button" onPress={() => setTeeTimes((list) => [...list, list.at(-1) ? bump(list.at(-1)!) : "08:00"])} style={styles.add}>
+                <Text style={styles.link}>＋ Add tee time</Text></Pressable>}
+              <WizardNote>Each tee time is one group.</WizardNote>
+            </View>}
+
+            {competitive && <>
+              <Text style={[styles.sectionTitle, styles.sectionLabel]}>FORMAT</Text>
+              <FormatSlider options={FORMAT_NAMES} value={format} onChange={setFormat} disabled={locked} />
+            </>}
+
+            <View style={styles.sectionRow}>
+              <Text style={styles.sectionTitle}>SKINS</Text>
+              <View style={styles.flex} />
+              <Switch value={skins} onValueChange={setSkins} disabled={locked} trackColor={{ true: colors.gold, false: "rgba(251,248,241,0.2)" }} accessibilityLabel="Skins this round" />
+            </View>
+
+            {slot && !locked && !locks?.lockable && <Pressable accessibilityRole="button" onPress={remove} style={styles.sectionRow}><Text style={styles.deleteText}>DELETE ROUND</Text></Pressable>}
+          </View>
+        </ScrollView>
+        <View style={styles.foot}>
+          {problem && <Text style={styles.problem}>{problem}</Text>}
+          {!locked && !parsComplete && course && <Text style={styles.hint}>Enter all 18 pars on the scorecard to save.</Text>}
+        </View>
+        {!locked && <Pressable accessibilityRole="button" accessibilityState={{ disabled: !canSave, busy: !!busy }} disabled={!canSave} onPress={() => void save()} style={[styles.save, !canSave && styles.dim]}>
+          <SafeAreaView edges={["bottom"]} style={styles.saveInner}>
+            {busy ? <View style={styles.loading}><ActivityIndicator color={colors.maroon900} /><Text style={styles.saveText}>{busy}</Text></View> : <Text style={styles.saveText}>Save round</Text>}
+          </SafeAreaView>
+        </Pressable>}
+      </>}
+
+      {sheet === "date" && <PickSheet title="Date" onClose={() => setSheet(null)}
+        options={days.map((d) => ({ key: String(d.index), label: roundDay(d.date), on: day === d.index }))}
+        empty="Every golf day already has 2 rounds. Add golf days in Trip Settings first." onPick={(k) => { setDay(Number(k)); setSheet(null); }} />}
+      {sheet === "tees" && <PickSheet title="Tees" onClose={() => setSheet(null)}
+        options={(tees ?? []).map((name) => { const t = teeInfo[name]; return { key: name, label: name, on: tee === name, detail: [t?.yards ? `${t.yards} yds` : null, t?.rating != null ? t.rating.toFixed(1) : null, t?.slope != null ? String(t.slope) : null].filter(Boolean).join(" / ") || undefined, swatch: teeColor(name) }; })}
+        onPick={(name) => { setTee(name); if (card[name] && source === "course") { setPars(card[name]); setParsSaved(false); } setSheet(null); }} />}
+      {sheet === "holes" && <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSheet(null)}>
+        <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Holes</Text><SheetClose onPress={() => setSheet(null)} /></View>
+        <ScrollView contentContainerStyle={styles.sheetBody}>
+          <Text style={styles.sheetLabel}>HOW MANY HOLES</Text>
+          <Pressable accessibilityRole="radio" accessibilityState={{ checked: true }} style={[styles.option, styles.optionOn]}>
+            <View style={styles.rowText}><Text style={styles.rowTitle}>18 holes</Text></View>
+            <SymbolView name="checkmark" size={16} weight="semibold" tintColor={colors.gold} />
+          </Pressable>
+          <View accessibilityRole="radio" accessibilityState={{ disabled: true }} style={[styles.option, styles.dim]}>
+            <View style={styles.rowText}><Text style={styles.rowTitle}>9 holes</Text><Text style={styles.rowSub}>Coming soon (front or back nine)</Text></View>
+          </View>
+          <Text style={styles.sheetLabel}>STARTING HOLE</Text>
+          {([1, 10] as const).map((h) => <Pressable key={h} accessibilityRole="radio" accessibilityState={{ checked: startHole === h }} onPress={() => setStartHole(h)} style={({ pressed }) => [styles.option, startHole === h && styles.optionOn, pressed && styles.pressed]}>
+            <View style={styles.rowText}><Text style={styles.rowTitle}>Hole {h}</Text>{h === 10 && <Text style={styles.rowSub}>Play 10 through 18, then 1 through 9</Text>}</View>
+            {startHole === h && <SymbolView name="checkmark" size={16} weight="semibold" tintColor={colors.gold} />}
+          </Pressable>)}
+        </ScrollView>
+      </Modal>}
+      {sheet === "scorecard" && course && <ScorecardSheet course={course.name} tee={tee} pars={pars} yards={tee ? yards[tee] ?? null : null} confirmed={parsSaved}
+        editing={editPars && !locked} canEdit={!locked} onEdit={() => setEditPars(true)} onPar={setPar} onClose={() => setSheet(null)} />}
+    </SafeAreaView>
+  </Modal>;
+}
+
+/** Tee names → the color of that tee box (the square next to the tees); unknown = outline only. */
+function teeColor(name: string | null): string | null {
+  const n = (name ?? "").toLowerCase();
+  const table: [string, string][] = [["black", "#111111"], ["blue", "#2f6fd6"], ["white", "#ffffff"], ["red", "#d33b3b"], ["gold", "#d9b44a"], ["yellow", "#e8cf3a"], ["green", "#3c9a5f"], ["silver", "#b9bec4"], ["gray", "#8d939a"], ["grey", "#8d939a"], ["orange", "#e88a2e"], ["purple", "#7d4fc4"], ["copper", "#b87333"], ["tan", "#c8a97e"]];
+  return table.find(([word]) => n.includes(word))?.[1] ?? null;
+}
+
+/** A list row: icon, title (+ subtitle); tappable when it has onPress. */
+function Row({ icon, iconColor, title, subtitle, onPress, placeholder, accent }: {
+  icon: "calendar" | "flag" | "square" | "flag.checkered" | "tablecells"; iconColor?: string | null; title: string; subtitle?: string; onPress?: () => void; placeholder?: boolean; accent?: boolean;
+}) {
+  return <Pressable accessibilityRole={onPress ? "button" : "text"} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+    <View style={styles.rowIcon}>
+      {icon === "square" ? <View style={[styles.swatch, iconColor ? { backgroundColor: iconColor } : null]} />
+        : <SymbolView name={icon} size={22} tintColor={colors.gold} />}
+    </View>
+    <View style={styles.rowText}>
+      <Text style={[styles.rowTitle, placeholder && styles.rowTitleAccent]} numberOfLines={2}>{title}</Text>
+      {subtitle ? <Text style={[styles.rowSub, accent && styles.rowTitleAccent]}>{subtitle}</Text> : null}
+    </View>
+  </Pressable>;
+}
+
+/**
+ * The format picker: slide sideways; the format in the see-through pill in the middle is the one picked. Tap a format to
+ * slide it in. Snaps to one format at a time.
+ */
+const FORMAT_WIDTH = 132;
+function FormatSlider({ options, value, onChange, disabled }: { options: readonly string[]; value: string; onChange: (v: string) => void; disabled: boolean }) {
+  const { width } = useWindowDimensions();
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const side = (width - FORMAT_WIDTH) / 2;
+  const index = Math.max(0, options.indexOf(value));
+  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const i = Math.min(options.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / FORMAT_WIDTH)));
+    if (options[i] !== value) onChange(options[i]);
+  };
+  return <View style={styles.slider} pointerEvents={disabled ? "none" : "auto"} accessibilityRole="adjustable" accessibilityLabel={`Format: ${value}`}
+    accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+    onAccessibilityAction={(e) => { const next = options[Math.min(options.length - 1, Math.max(0, index + (e.nativeEvent.actionName === "increment" ? 1 : -1)))]; onChange(next); ref.current?.scrollTo({ x: options.indexOf(next) * FORMAT_WIDTH, animated: true }); }}>
+    <View pointerEvents="none" style={[styles.sliderPill, { left: side }]} />
+    <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} snapToInterval={FORMAT_WIDTH} decelerationRate="fast"
+      contentContainerStyle={{ paddingHorizontal: side }} contentOffset={{ x: index * FORMAT_WIDTH, y: 0 }} onMomentumScrollEnd={settle} onScrollEndDrag={(e) => { if (!e.nativeEvent.velocity?.x) settle(e); }}>
+      {options.map((name, i) => <Pressable key={name} onPress={() => { onChange(name); ref.current?.scrollTo({ x: i * FORMAT_WIDTH, animated: true }); }} style={styles.sliderItem}>
+        <Text style={[styles.sliderText, name === value && styles.sliderTextOn]} numberOfLines={1}>{name}</Text>
+      </Pressable>)}
+    </ScrollView>
+  </View>;
+}
+
+/**
+ * The scorecard check: a short pull-up (about 30% of the screen) with the round's card as it will look on profiles:
+ * Hole, Yds (the chosen tees) and Par, front 9 + OUT, back 9 + IN, TOT. Edit pars turns the Par row into boxes.
+ */
+function ScorecardSheet({ course, tee, pars, yards, confirmed, editing, canEdit, onEdit, onPar, onClose }: {
+  course: string; tee: string | null; pars: (number | null)[]; yards: (number | null)[] | null; confirmed: boolean; editing: boolean; canEdit: boolean;
+  onEdit: () => void; onPar: (i: number, text: string) => void; onClose: () => void;
+}) {
+  const { height } = useWindowDimensions();
+  const sum = (list: (number | null)[], from: number, to: number) => { const part = list.slice(from, to); return part.every((v) => v !== null) ? part.reduce<number>((t, v) => t + (v ?? 0), 0) : null; };
+  const hasYards = !!yards && yards.some((y) => y !== null);
+  const cells = (list: (number | null)[] | null, from: number, label: string, total: number | null, editRow = false) => <View style={styles.cardLine}>
+    <Text style={styles.cardHead}>{label}</Text>
+    {Array.from({ length: 9 }, (_, k) => from + k).map((i) => editRow
+      ? <TextInput key={i} value={pars[i] === null ? "" : String(pars[i])} onChangeText={(t) => onPar(i, t)} keyboardType="number-pad" maxLength={1} style={[styles.cardCell, styles.cardInput]} accessibilityLabel={`Hole ${i + 1} par`} />
+      : <Text key={i} style={styles.cardCell}>{list?.[i] ?? "–"}</Text>)}
+    <Text style={[styles.cardCell, styles.cardTotal]}>{total ?? "–"}</Text>
+  </View>;
+  const nine = (from: number, total: string) => <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.card}>
+    <View>
+      <View style={styles.cardLine}><Text style={styles.cardHead}>Hole</Text>{Array.from({ length: 9 }, (_, k) => <Text key={k} style={[styles.cardCell, styles.cardFaint]}>{from + k + 1}</Text>)}<Text style={[styles.cardCell, styles.cardFaint, styles.cardTotal]}>{total}</Text></View>
+      {hasYards && cells(yards, from, "Yds", sum(yards!, from, from + 9))}
+      {cells(pars, from, "Par", sum(pars, from, from + 9), editing)}
+    </View>
+  </ScrollView>;
+  return <NativeModal visible transparent animationType="slide" onRequestClose={onClose}>
+    <View style={styles.overlay}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
+      <View style={[styles.shortSheet, { minHeight: height * 0.3, maxHeight: height * (editing ? 0.6 : 0.45) }]}>
+        <View style={styles.grabber} />
+        <View style={styles.shortTop}>
+          <View style={styles.rowText}>
+            <Text style={styles.sheetTitle}>Scorecard</Text>
+            <Text style={styles.rowSub} numberOfLines={1}>{[course, tee ? `${tee} tees` : null].filter(Boolean).join(" · ")}</Text>
+          </View>
+          {canEdit && !editing && <Pressable accessibilityRole="button" onPress={onEdit}><Text style={styles.link}>Edit pars</Text></Pressable>}
+          <SheetClose onPress={onClose} />
+        </View>
+        <ScrollView contentContainerStyle={styles.shortBody} keyboardShouldPersistTaps="handled">
+          {nine(0, "OUT")}
+          {nine(9, "IN")}
+          <Text style={styles.muted}>Total par {sum(pars, 0, 18) ?? "—"}{hasYards ? ` · ${sum(yards!, 0, 18) ?? "—"} yds` : ""}{confirmed ? " · Confirmed" : ""}</Text>
+        </ScrollView>
+      </View>
+    </View>
+  </NativeModal>;
+}
+
+/** An 85% slide-up with one choice per row (date, tees). */
+function PickSheet({ title, options, onPick, onClose, empty, note }: {
+  title: string; options: { key: string; label: string; on: boolean; detail?: string; swatch?: string | null }[]; onPick: (key: string) => void; onClose: () => void; empty?: string; note?: string;
+}) {
+  return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <View style={styles.sheetTop}><Text style={styles.sheetTitle}>{title}</Text><SheetClose onPress={onClose} /></View>
+    <ScrollView contentContainerStyle={styles.sheetBody}>
+      {note && <WizardNote>{note}</WizardNote>}
+      {!options.length && empty && <WizardNote>{empty}</WizardNote>}
+      {options.map((o) => <Pressable key={o.key} accessibilityRole="radio" accessibilityState={{ checked: o.on }} onPress={() => onPick(o.key)} style={({ pressed }) => [styles.option, o.on && styles.optionOn, pressed && styles.pressed]}>
+        {o.swatch !== undefined && <View style={[styles.swatch, o.swatch ? { backgroundColor: o.swatch } : null]} />}
+        <View style={styles.rowText}>
+          <Text style={styles.rowTitle}>{o.label}</Text>
+          {o.detail ? <Text style={styles.rowSub}>{o.detail}</Text> : null}
+        </View>
+        {o.on && <SymbolView name="checkmark" size={16} weight="semibold" tintColor={colors.gold} />}
+      </Pressable>)}
+    </ScrollView>
+  </Modal>;
+}
+
+/** Course search (standard search look): recents before typing, results after 2 letters, or enter a course by hand. */
+function CourseSearch({ onPick, onByHand, onCancel }: { onPick: (c: CourseResult) => void; onByHand: (name: string) => void; onCancel: () => void }) {
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState<Search>({ status: "idle" });
+  const { recents, remember } = useRecents(RECENT_COURSES_KEY, isRecentCourse);
+  const words = query.trim();
+  useEffect(() => {
+    if (words.length < 2) { setSearch({ status: "idle" }); return; }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setSearch({ status: "loading" });
+      const reply = await apiJson<{ courses?: CourseResult[]; attribution?: string }>(`/api/courses/search?q=${encodeURIComponent(words)}`, { signal: controller.signal });
+      if (!reply.ok && reply.code === "aborted") return;
+      if (!reply.ok || !Array.isArray(reply.body.courses)) { setSearch({ status: "error", message: reply.ok ? courseSearchError(null) : reply.code ? courseSearchError(reply.code) : "Couldn't reach course search. Check your connection." }); return; }
+      setSearch({ status: "done", courses: reply.body.courses, attribution: reply.body.attribution ?? "" });
+    }, COURSE_DEBOUNCE_MS);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [words]);
+  const choose = (c: CourseResult) => { remember({ id: c.ref, ref: c.ref, name: c.name, city: c.city, state: c.state, par: c.par }); onPick(c); };
+  return <>
+    <View style={styles.gutter}><SearchBar value={query} onChange={setQuery} onBack={onCancel} placeholder="Course, club, or city" autoFocus maxLength={100} /></View>
+    <ScrollView contentContainerStyle={styles.searchList} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      {words.length >= 2 ? (search.status === "loading" ? <SearchNote>Searching…</SearchNote>
+        : search.status === "error" ? <SearchProblem>{search.message}</SearchProblem>
+        : search.status === "done" && !search.courses.length ? <SearchNote>{`No results for “${words}”. Try the club name or the city.`}</SearchNote>
+        : search.status === "done" ? <>
+          {search.courses.map((c) => <SearchRow key={c.ref} title={c.name} subtitle={courseLine(c)} icon="flag" onPress={() => choose(c)} />)}
+          {search.attribution ? <Text style={styles.credit}>{search.attribution}</Text> : null}
+        </> : null)
+        : recents.length ? <>{recents.map((c) => <SearchRow key={c.id} title={c.name} subtitle={courseLine(c)} icon="flag" onPress={() => choose(c)} />)}</>
+        : <SearchNote>Search for the round's course by name, club or city.</SearchNote>}
+      {words.length >= 2 && search.status !== "loading" && <SearchRow title={`Enter “${words}” by hand`} subtitle="Type its 18 pars from the scorecard" icon="plus" onPress={() => onByHand(words)} />}
+    </ScrollView>
+  </>;
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.maroon900 },
+  top: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: gutter, minHeight: 64 },
+  back: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.wizardFill },
+  heading: { flex: 1, fontFamily: fonts.bold, fontSize: 21, letterSpacing: 0.5, color: colors.cream },
+  flex: { flex: 1 },
+  gutter: { paddingHorizontal: gutter },
+  scroll: { paddingBottom: 32 },
+  searchList: { paddingHorizontal: gutter, paddingBottom: 140 },
+  credit: { marginTop: 14, fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.searchFaint },
+  lockText: { marginHorizontal: gutter, marginBottom: 10, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.gold, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  row: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 72, paddingHorizontal: gutter, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(220,196,149,0.25)", backgroundColor: colors.wizardFill },
+  rowIcon: { width: 30, alignItems: "center" },
+  rowText: { flex: 1, minWidth: 0, gap: 3 },
+  rowTitle: { fontFamily: fonts.semibold, fontSize: 18, color: colors.cream },
+  rowTitleAccent: { color: colors.gold },
+  rowSub: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
+  swatch: { width: 24, height: 24, borderRadius: 5, borderWidth: 2, borderColor: colors.cream },
+  pressed: { opacity: 0.7 },
+  sections: { paddingTop: 12, gap: 4 },
+  sectionRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: gutter },
+  sectionTitle: { fontFamily: fonts.capsBold, fontSize: 16, letterSpacing: 1, color: colors.wizardMuted },
+  sectionLabel: { paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 8 },
+  sectionDetail: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
+  teeList: { gap: 4, paddingHorizontal: gutter, paddingBottom: 12, alignItems: "flex-start" },
+  teeRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: minTap },
+  teeLabel: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
+  teeValue: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream, minWidth: 90 },
+  remove: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  add: { minHeight: minTap, justifyContent: "center" },
+  link: { fontFamily: fonts.semibold, fontSize: 15, color: colors.gold },
+  slider: { height: 52, justifyContent: "center" },
+  sliderPill: { position: "absolute", width: FORMAT_WIDTH, height: 44, borderRadius: 999, backgroundColor: "rgba(220,196,149,0.18)", borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
+  sliderItem: { width: FORMAT_WIDTH, height: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  sliderText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.wizardMuted },
+  sliderTextOn: { color: colors.cream, fontFamily: fonts.bold },
+  deleteText: { fontFamily: fonts.capsBold, fontSize: 16, letterSpacing: 1, color: "#ff9b9b" },
+  loading: { flexDirection: "row", alignItems: "center", gap: 10 },
+  foot: { paddingHorizontal: gutter, gap: 4 },
+  save: { backgroundColor: colors.gold },
+  saveInner: { minHeight: 64, alignItems: "center", justifyContent: "center" },
+  saveText: { fontFamily: fonts.semibold, fontSize: 19, color: colors.maroon900 },
+  dim: { opacity: 0.5 },
+  hint: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted, paddingBottom: 6 },
+  problem: { fontFamily: fonts.semibold, fontSize: 14, color: "#ff9b9b", textAlign: "center", paddingBottom: 6 },
+  sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: gutter },
+  sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  sheetBody: { paddingHorizontal: gutter, paddingBottom: 40, gap: 10 },
+  sheetLabel: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.wizardMuted, marginTop: 8 },
+  option: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 60, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: colors.wizardFill },
+  optionOn: { borderWidth: 1, borderColor: colors.gold },
+  overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: colors.sheetBackdrop },
+  shortSheet: { backgroundColor: colors.maroon900, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 24 },
+  grabber: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: colors.wizardMuted, marginTop: 8 },
+  shortTop: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 10 },
+  shortBody: { paddingHorizontal: gutter, gap: 10 },
+  card: { borderRadius: radius.control, backgroundColor: colors.wizardFill, paddingVertical: 6 },
+  cardLine: { flexDirection: "row", alignItems: "center", height: 30 },
+  cardHead: { width: 44, paddingLeft: 10, fontFamily: fonts.capsSemibold, fontSize: 12, color: colors.wizardMuted },
+  cardCell: { width: 30, textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  cardInput: { height: 26, borderRadius: 6, backgroundColor: "rgba(0,0,0,0.25)", padding: 0 },
+  cardFaint: { color: colors.wizardMuted, fontSize: 13 },
+  cardTotal: { width: 44, fontFamily: fonts.bold },
+  muted: { fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted },
+});

@@ -35,7 +35,7 @@ export interface HoleScoreEntry {
   fairway: ShotResult | null; green: ShotResult | null; penaltyFairway: boolean; penaltyGreen: boolean; clientUpdatedAt: string; version: number;
 }
 /** pars: the round's confirmed par snapshot (golf_trip_round_pars.sql); null = none confirmed; absent = not installed. */
-export interface TripRoundScoring { roundId: string; roundNumber: number; pars?: TripRoundPars | null; groups: TripScoringGroup[]; entries: HoleScoreEntry[] }
+export interface TripRoundScoring { roundId: string; roundNumber: number; attestationRequired?: boolean; pars?: TripRoundPars | null; groups: TripScoringGroup[]; entries: HoleScoreEntry[] }
 /** One hole as the sheet sends it. An attester's entry is strokes only. */
 export interface HoleEntryInput { hole: number; strokes: number | null; putts?: number | null; fairway?: ShotResult | null; green?: ShotResult | null; penaltyFairway?: boolean; penaltyGreen?: boolean }
 
@@ -99,6 +99,7 @@ function entryFrom(value: unknown): HoleScoreEntry | null {
 /** get_trip_round_scoring's answer, checked; null for anything unexpected. */
 export function tripScoringFromJson(value: unknown): TripRoundScoring | null {
   if (!isObject(value) || !str(value.roundId) || !intIn(value.roundNumber, 1, 62) || !Array.isArray(value.groups) || !Array.isArray(value.entries)) return null;
+  if (value.attestationRequired !== undefined && typeof value.attestationRequired !== "boolean") return null;
   const groups: TripScoringGroup[] = [];
   for (const g of value.groups) {
     if (!isObject(g) || !str(g.id) || !intIn(g.groupNumber, 1, 50) || !(g.lockedAt === null || str(g.lockedAt)) || !Array.isArray(g.players)) return null;
@@ -115,7 +116,7 @@ export function tripScoringFromJson(value: unknown): TripRoundScoring | null {
   }
   const entries = value.entries.map(entryFrom);
   if (entries.some((e) => e === null)) return null;
-  return { roundId: value.roundId as string, roundNumber: value.roundNumber as number, ...("pars" in value ? { pars: tripRoundParsFromJson(value.pars) } : {}), groups, entries: entries as HoleScoreEntry[] };
+  return { roundId: value.roundId as string, roundNumber: value.roundNumber as number, ...(value.attestationRequired !== undefined ? { attestationRequired: value.attestationRequired as boolean } : {}), ...("pars" in value ? { pars: tripRoundParsFromJson(value.pars) } : {}), groups, entries: entries as HoleScoreEntry[] };
 }
 
 const blank = <T,>(fill: T) => Array.from({ length: HOLES }, () => fill);
@@ -279,13 +280,13 @@ function compareColumn(mine: (number | null)[], theirs: (number | null)[]) {
  * "Verified" only once everything of mine is synced, the phone is connected and my attester agrees on every hole.
  */
 export function tripCardCheck(seat: NonNullable<ReturnType<typeof myScoringSeat>>, card: { holes: (number | null)[]; opponentHoles: (number | null)[] },
-  sync: { connected: boolean; pending: boolean; conflict: boolean; complete: boolean }) {
+  sync: { connected: boolean; pending: boolean; conflict: boolean; complete: boolean }, attestationRequired = true) {
   const mine = compareColumn(card.holes, seat.attestedForMe);
   const theirs = compareColumn(card.opponentHoles, seat.attesteeOwn);
   const verified = sync.connected && !sync.pending && !sync.conflict;
-  const ready = !seat.submitted && verified && sync.complete && card.holes.every((h) => h !== null) && mine.mismatch.length === 0 && seat.attestedForMe.every((h, i) => h === card.holes[i]);
+  const ready = !seat.submitted && verified && sync.complete && card.holes.every((h) => h !== null) && (!attestationRequired || (mine.mismatch.length === 0 && seat.attestedForMe.every((h, i) => h === card.holes[i])));
   const status = seat.submitted ? "Submitted" : sync.conflict ? "Conflict" : sync.pending ? "Saved locally · Pending sync" : !sync.connected ? "Waiting for connection"
-    : ready ? "Verified" : "Synced";
+    : ready ? (attestationRequired ? "Verified" : "Ready") : "Synced";
   return { mine, theirs, verified, ready, status };
 }
 

@@ -7,14 +7,16 @@ import { LinearGradient } from "expo-linear-gradient";
 import { PLACES_CREDIT } from "@/lib/platform/placeAreas";
 import { distanceLabel, distanceMiles, mapsLink, PLACE_CATEGORIES, placeBadge, rankPlaces, type Place, type PlaceCategory } from "@/lib/platform/venuePlaces";
 import { SheetClose } from "~/components/SheetClose.tsx";
+import { Avatar } from "~/components/Avatar.tsx";
 import { apiRaw } from "~/lib/api.ts";
 import { useTripScroll } from "~/lib/tripScroll.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
 
 type Center = { latitude: number; longitude: number };
 type Live = { status: "loading" } | { status: "no-destination" } | { status: "off" } | { status: "error" } | { status: "ok"; places: (Place & { savedByMe?: boolean })[]; pending: PlaceCategory[] };
 const ICONS: Record<PlaceCategory, "fork.knife" | "mug" | "flag" | "cup.and.saucer" | "ticket"> = { food: "fork.knife", bars: "mug", golf: "flag", coffee: "cup.and.saucer", todo: "ticket" };
 const DEFAULT_FILTERS = { location: "", miles: "", minimum: "", savedOnly: false, sort: "recommended" as "recommended" | "nearest" | "rating" };
+const LIKER = 24; // liker avatar size
 const toggle = (list: string[], id: string) => list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 const centerOf = (places: Place[]): Center | null => places.length ? { latitude: places.reduce((s, p) => s + p.latitude, 0) / places.length, longitude: places.reduce((s, p) => s + p.longitude, 0) / places.length } : null;
 
@@ -24,12 +26,17 @@ const centerOf = (places: Place[]): Center | null => places.length ? { latitude:
  * for the group), badge, Maroon Rating, Add to itinerary and Open in Maps (Apple Maps on iPhone). Same ranking and maths as
  * the website (lib/platform/venuePlaces.ts).
  */
-export function TripVenue({ tripId, destination, center, onAddToItinerary }: {
+export function TripVenue({ tripId, destination, center, onAddToItinerary, members = [], meId }: {
   tripId: string; destination: string; center: Center | null; onAddToItinerary?: (place: Place, done: () => void) => void;
+  /** The trip's accepted members, to show who liked each place (avatars under the heart). */
+  members?: VenueLiker[]; meId?: string;
 }) {
   const [live, setLive] = useState<Live>({ status: "loading" });
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
   const [saved, setSaved] = useState<string[]>([]);
+  // Who hearted each place (profile ids, earliest first). null = the server doesn't send it yet (venue_place_savers.sql
+  // not run): the card keeps the old "Your group saved this" line.
+  const [savers, setSavers] = useState<Record<string, string[]> | null>(null);
   const [added, setAdded] = useState<string[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [category, setCategory] = useState<PlaceCategory | null>(null);
@@ -44,6 +51,17 @@ export function TripVenue({ tripId, destination, center, onAddToItinerary }: {
     if (reply.body.status === "no-destination") return setLive({ status: "no-destination" });
     setLive({ status: "ok", places: reply.body.places ?? [], pending: reply.body.pending ?? [] });
     setSaved((reply.body.places ?? []).filter((p) => p.savedByMe).map((p) => p.id));
+    const list = reply.body.places ?? [];
+    setSavers(list.some((p) => Array.isArray(p.savedBy)) ? Object.fromEntries(list.map((p) => [p.id, p.savedBy ?? []])) : null);
+  };
+  // My own heart adds / removes me from the place's likers straight away (and undoes it if saving fails).
+  const setMine = (placeId: string, on: boolean) => {
+    if (!meId) return;
+    setSavers((map) => {
+      if (!map) return map;
+      const rest = (map[placeId] ?? []).filter((id) => id !== meId);
+      return { ...map, [placeId]: on ? [...rest, meId] : rest };
+    });
   };
   useEffect(() => { void load(); }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps -- loads once per trip
 
@@ -51,8 +69,9 @@ export function TripVenue({ tripId, destination, center, onAddToItinerary }: {
   const save = (place: Place) => {
     const on = !saved.includes(place.id);
     setSaved((list) => toggle(list, place.id));
+    setMine(place.id, on);
     void apiRaw<{ ok?: boolean }>(`/api/golf-trips/${encodeURIComponent(tripId)}/places/${place.id}`, { method: "PUT", body: { saved: on } })
-      .then((r) => { if (r.status !== 200) setSaved((list) => on ? list.filter((id) => id !== place.id) : [...list, place.id]); });
+      .then((r) => { if (r.status !== 200) { setSaved((list) => on ? list.filter((id) => id !== place.id) : [...list, place.id]); setMine(place.id, !on); } });
   };
   const add = (place: Place) => onAddToItinerary?.(place, () => {
     setAdded((list) => list.includes(place.id) ? list : [...list, place.id]);
@@ -79,40 +98,9 @@ export function TripVenue({ tripId, destination, center, onAddToItinerary }: {
     : live.status === "loading" ? <Message title="Loading places…" text="" />
     : shown.length === 0 ? (everythingPending && !term && !active ? <Message title="Finding places" text="We're gathering spots near your trip. They'll be here within a day." />
       : <Message title="No places found" text={active ? "Try a wider distance or reset your filters." : "Try another name."} />)
-    : shown.map((p) => {
-      const isSaved = saved.includes(p.id), isAdded = added.includes(p.id);
-      const badge = placeBadge(p);
-      const rating = (p.ratingCount ?? 0) > 0 && Number.isFinite(p.ratingAverage) ? Math.round(Math.max(0, Math.min(5, p.ratingAverage! / 2)) * 10) / 10 : null;
-      return <View key={p.id} style={styles.card} accessibilityLabel={p.name}>
-        <View style={styles.picture}>
-          <LinearGradient pointerEvents="none" colors={["#7a2a3e", "#4a1525", "#2b0a14"]} locations={[0, 0.6, 1]} start={{ x: 0.3, y: 0 }} end={{ x: 0.7, y: 1 }} style={StyleSheet.absoluteFill} />
-          <SymbolView name={ICONS[p.category]} size={40} tintColor="rgba(251,248,241,0.55)" />
-          <Text style={styles.distance}>{distanceLabel(distanceMiles(origin, p))}</Text>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: isSaved }} accessibilityLabel={isSaved ? `Unsave ${p.name}` : `Save ${p.name}`} onPress={() => save(p)} hitSlop={4} style={styles.heart}>
-            <SymbolView name={isSaved ? "heart.fill" : "heart"} size={18} tintColor="#7a2a3e" />
-          </Pressable>
-        </View>
-        <View style={styles.details}>
-          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <Text style={styles.name}>{p.name}</Text>
-            {p.address && <View style={styles.lineRow}><SymbolView name="mappin.and.ellipse" size={14} tintColor="rgba(251,248,241,0.7)" /><Text style={[styles.line, { flex: 1 }]}>{p.address}</Text></View>}
-            {p.detail && <Text style={styles.line}>{p.detail}</Text>}
-            {badge && badge !== "Ranked highly by Maroon users" && <Text style={styles.badge}>{badge}</Text>}
-          </View>
-          <View style={styles.rating} accessibilityLabel={rating === null ? "Balata Rating: not yet rated" : `Balata Rating: ${rating.toFixed(1)} out of 5 stars`}>
-            <Text style={styles.ratingLabel}>Balata Rating</Text>
-            <View style={styles.stars}>{[0, 1, 2, 3, 4].map((i) => <SymbolView key={i} name={(rating ?? 0) - i >= 0.5 ? "star.fill" : "star"} size={15} tintColor={(rating ?? 0) - i >= 0.5 ? colors.avatarGold : "rgba(220,196,149,0.45)"} />)}</View>
-            <Text style={styles.ratingValue}>{rating === null ? "?" : rating.toFixed(1)}</Text>
-          </View>
-        </View>
-        <View style={styles.actions}>
-          {onAddToItinerary && <Pressable accessibilityRole="button" accessibilityState={{ selected: isAdded }} onPress={() => add(p)} style={({ pressed }) => [styles.addButton, isAdded && styles.added, pressed && { opacity: 0.8 }]}>
-            <SymbolView name={isAdded ? "checkmark" : "plus"} size={15} weight="semibold" tintColor={colors.avatarGold} /><Text style={styles.addText}>{isAdded ? "Added" : "Add to itinerary"}</Text></Pressable>}
-          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(mapsLink(p, Platform.OS === "ios"))} style={({ pressed }) => [styles.mapsButton, pressed && { opacity: 0.8 }]}>
-            <SymbolView name="location" size={15} tintColor={colors.avatarGold} /><Text style={styles.mapsText}>Open in Maps</Text></Pressable>
-        </View>
-      </View>;
-    });
+    : shown.map((p) => <VenuePlaceCard key={p.id} place={p} origin={origin} saved={saved.includes(p.id)} added={added.includes(p.id)}
+      likers={savers ? (savers[p.id] ?? []).map((id) => members.find((m) => m.profileId === id)).filter((m): m is VenueLiker => !!m) : null}
+      onSave={() => save(p)} onAdd={onAddToItinerary ? () => add(p) : undefined} />);
 
   return (
     <ScrollView onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: 48, gap: 12 }} keyboardShouldPersistTaps="handled"
@@ -138,6 +126,113 @@ export function TripVenue({ tripId, destination, center, onAddToItinerary }: {
       {filtering && <Filters places={places} placeName={placeName} filters={filters} category={category} onClose={() => setFiltering(false)}
         onApply={(f, c) => { setFilters(f); setCategory(c); setFiltering(false); }} />}
     </ScrollView>
+  );
+}
+
+/**
+ * One place on the Venue tab (picture, heart, name/address/detail, badge, Balata Rating box, Add to itinerary + Open in Maps).
+ * Also shown in Building blocks → "Venue place card" with conditionals, so keep it free of loading/saving logic.
+ * `likers`: group members who liked it, shown as avatars under the heart (replaces "Your group saved this");
+ * null = not known yet, so the old line stays.
+ */
+export function VenuePlaceCard({ place: p, origin, saved, added, likers = null, onSave, onAdd }: {
+  place: Place; origin: Center; saved: boolean; added: boolean; likers?: VenueLiker[] | null; onSave: () => void; onAdd?: () => void;
+}) {
+  const [reviewsOpen, setReviewsOpen] = useState(false);
+  const badge = placeBadge(likers ? { ...p, savedByGroup: false } : p);
+  const rating = (p.ratingCount ?? 0) > 0 && Number.isFinite(p.ratingAverage) ? Math.round(Math.max(0, Math.min(5, p.ratingAverage! / 2)) * 10) / 10 : null;
+  return <View style={styles.card} accessibilityLabel={p.name}>
+    {reviewsOpen && <ReviewsSheet place={p} rating={rating} onClose={() => setReviewsOpen(false)} />}
+    {/* Rounded like our boxes (radius.card) with a little depth: a soft shadow + the lifted boxes' tight shadow under it.
+        Shadows only draw outside views that don't clip, so the two shadow views wrap the clipping picture. */}
+    <View style={[styles.pictureShell, styles.pictureShadow]}><View style={[styles.pictureShell, lift.tightShadow]}>
+    <View style={styles.picture}>
+      <LinearGradient pointerEvents="none" colors={["#7a2a3e", "#4a1525", "#2b0a14"]} locations={[0, 0.6, 1]} start={{ x: 0.3, y: 0 }} end={{ x: 0.7, y: 1 }} style={StyleSheet.absoluteFill} />
+      <SymbolView name={ICONS[p.category]} size={40} tintColor="rgba(251,248,241,0.55)" />
+      <Text style={styles.distance}>{distanceLabel(distanceMiles(origin, p))}</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ selected: saved }} accessibilityLabel={saved ? `Unsave ${p.name}` : `Save ${p.name}`} onPress={onSave} hitSlop={4} style={styles.heart}>
+        <SymbolView name={saved ? "heart.fill" : "heart"} size={18} tintColor="#7a2a3e" />
+      </Pressable>
+      {likers && likers.length > 0 && <LikedBy likers={likers} />}
+    </View>
+    </View></View>
+    <View style={styles.details}>
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Text style={styles.name}>{p.name}</Text>
+        {p.address && <View style={styles.lineRow}><SymbolView name="mappin.and.ellipse" size={14} tintColor="rgba(251,248,241,0.7)" /><Text style={[styles.line, { flex: 1 }]}>{p.address}</Text></View>}
+        {p.detail && <Text style={styles.line}>{p.detail}</Text>}
+        {badge && badge !== "Ranked highly by Maroon users" && <Text style={styles.badge}>{badge}</Text>}
+      </View>
+      <Pressable accessibilityRole="button" accessibilityHint="Opens reviews" onPress={() => setReviewsOpen(true)} style={({ pressed }) => [styles.rating, pressed && { opacity: 0.8 }]}
+        accessibilityLabel={rating === null ? "Balata Rating: not yet rated" : `Balata Rating: ${rating.toFixed(1)} out of 5 stars`}>
+        <Text style={styles.ratingLabel}>Balata Rating</Text>
+        <Stars rating={rating} size={15} />
+        <Text style={[styles.ratingValue, rating === null && styles.noReviews]}>{rating === null ? "No Reviews" : rating.toFixed(1)}</Text>
+      </Pressable>
+    </View>
+    <View style={styles.actions}>
+      {onAdd && <Pressable accessibilityRole="button" accessibilityState={{ selected: added }} onPress={onAdd} style={({ pressed }) => [styles.addButton, added && styles.added, pressed && { opacity: 0.8 }]}>
+        <SymbolView name={added ? "checkmark" : "plus"} size={15} weight="semibold" tintColor={colors.avatarGold} /><Text style={styles.addText}>{added ? "Added" : "Add to itinerary"}</Text></Pressable>}
+      <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(mapsLink(p, Platform.OS === "ios"))} style={({ pressed }) => [styles.mapsButton, pressed && { opacity: 0.8 }]}>
+        <SymbolView name="location" size={15} tintColor={colors.avatarGold} /><Text style={styles.mapsText}>Open in Maps</Text></Pressable>
+    </View>
+  </View>;
+}
+
+export type VenueLiker = { profileId: string; name: string; photoUrl?: string | null };
+
+/** Under the heart: up to 3 overlapping avatars of the people in the group who liked it, then "+N" for the rest. */
+function LikedBy({ likers }: { likers: VenueLiker[] }) {
+  const shown = likers.slice(0, 3), extra = likers.length - shown.length;
+  const names = likers.map((l) => l.name);
+  const label = names.length <= 3 ? names.join(", ") : `${names.slice(0, 3).join(", ")} and ${extra} more`;
+  return <View style={styles.likers} accessible accessibilityLabel={`Liked by ${label}`}>
+    {shown.map((l, i) => <View key={l.profileId} style={[styles.likerRing, i > 0 && styles.likerOverlap, { zIndex: shown.length - i }]}>
+      <Avatar name={l.name} photoUrl={l.photoUrl} size={LIKER} />
+    </View>)}
+    {extra > 0 && <View style={[styles.likerRing, styles.likerOverlap, styles.likerMore]}><Text style={styles.likerMoreText}>+{extra}</Text></View>}
+  </View>;
+}
+
+function Stars({ rating, size }: { rating: number | null; size: number }) {
+  return <View style={styles.stars}>{[0, 1, 2, 3, 4].map((i) => <SymbolView key={i} name={(rating ?? 0) - i >= 0.5 ? "star.fill" : "star"} size={size}
+    tintColor={(rating ?? 0) - i >= 0.5 ? colors.avatarGold : "rgba(220,196,149,0.45)"} />)}</View>;
+}
+
+/**
+ * The 50% slide-up from a place's Balata Rating box: "Leave a review" at the top, the place's reviews under it.
+ * Leave a review isn't built yet (owner 2026-11-30: next step), and we only store star ratings so far, so the list shows
+ * the overall rating and count.
+ */
+function ReviewsSheet({ place, rating, onClose }: { place: Place; rating: number | null; onClose: () => void }) {
+  const count = place.ratingCount ?? 0;
+  return (
+    <Modal visible animationType="slide" presentationStyle="pageSheet" heightRatio={0.5} onRequestClose={onClose}>
+      <View style={styles.page}>
+        <View style={styles.sheetTop}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.sheetTitle} numberOfLines={1}>Reviews</Text>
+            <Text style={styles.line} numberOfLines={1}>{place.name}</Text>
+          </View>
+          <SheetClose onPress={onClose} />
+        </View>
+        <ScrollView contentContainerStyle={{ padding: gutter, gap: 16 }}>
+          <Pressable accessibilityRole="button" onPress={() => {}} style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.8 }]}>
+            <SymbolView name="square.and.pencil" size={15} weight="semibold" tintColor={colors.avatarGold} /><Text style={styles.addText}>Leave a review</Text>
+          </Pressable>
+          <Text style={styles.label}>Reviews</Text>
+          {rating === null
+            ? <Text style={styles.line}>No reviews yet. Be the first to leave one.</Text>
+            : <View style={styles.reviewSummary}>
+              <Text style={styles.reviewAverage}>{rating.toFixed(1)}</Text>
+              <View style={{ gap: 4 }}>
+                <Stars rating={rating} size={18} />
+                <Text style={styles.line}>{count} {count === 1 ? "review" : "reviews"}</Text>
+              </View>
+            </View>}
+        </ScrollView>
+      </View>
+    </Modal>
   );
 }
 
@@ -188,15 +283,18 @@ const styles = StyleSheet.create({
   circle: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center" },
   circleOn: { borderWidth: 3 },
   categoryLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, lineHeight: 13, color: "rgba(251,248,241,0.85)", textAlign: "center" },
-  card: { paddingHorizontal: gutter, paddingVertical: 14, borderTopWidth: 2, borderTopColor: "rgba(251,248,241,0.18)" },
-  picture: { height: 90, borderRadius: 14, overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  distance: { position: "absolute", left: 10, bottom: 10, paddingVertical: 5, paddingHorizontal: 10, borderRadius: radius.pill, overflow: "hidden", backgroundColor: "rgba(251,248,241,0.92)", fontFamily: fonts.capsBold, fontSize: 12, color: colors.maroon900 },
-  heart: { position: "absolute", right: 10, top: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(251,248,241,0.92)", alignItems: "center", justifyContent: "center" },
+  // The picture runs edge to edge and starts each card, so it separates one place from the next (no divider lines).
+  card: { paddingBottom: 26 },
+  picture: { height: 90, borderRadius: radius.card, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  pictureShell: { borderRadius: radius.card, backgroundColor: "#2b0a14" },
+  pictureShadow: { shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 5 }, elevation: 6 },
+  distance: { position: "absolute", left: gutter, bottom: 10, paddingVertical: 5, paddingHorizontal: 10, borderRadius: radius.pill, overflow: "hidden", backgroundColor: "rgba(251,248,241,0.92)", fontFamily: fonts.capsBold, fontSize: 12, color: colors.maroon900 },
+  heart: { position: "absolute", right: gutter, top: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(251,248,241,0.92)", alignItems: "center", justifyContent: "center" },
   name: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   line: { fontFamily: fonts.capsSemibold, fontSize: 13, lineHeight: 17, color: "rgba(251,248,241,0.7)" },
   badge: { marginTop: 2, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.3, color: colors.avatarGold },
   stars: { flexDirection: "row", gap: 2 },
-  actions: { flexDirection: "row", gap: 8, marginTop: 5 },
+  actions: { flexDirection: "row", gap: 8, marginTop: 7, paddingHorizontal: gutter },
   addButton: { flex: 1, minHeight: 42, flexDirection: "row", gap: 6, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(220,196,149,0.5)", backgroundColor: colors.maroon900, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 },
   added: { opacity: 0.75 },
   addText: { fontFamily: fonts.capsBold, fontSize: 14, color: colors.avatarGold },
@@ -219,9 +317,18 @@ const styles = StyleSheet.create({
   searchBar: { flex: 1, minHeight: 46, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14, paddingRight: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(201,168,110,0.35)", backgroundColor: colors.tripFillStrong },
   searchPlace: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: 120, paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.avatarGold },
   searchPlaceText: { flexShrink: 1, fontFamily: fonts.capsBold, fontSize: 12, color: colors.maroon900 },
-  details: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingTop: 8 },
+  details: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingTop: 8, paddingHorizontal: gutter },
   lineRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  rating: { alignItems: "flex-end", gap: 3, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: "rgba(220,196,149,0.35)", backgroundColor: colors.maroon900 },
+  rating: { alignItems: "flex-end", gap: 3, paddingTop: 2 },
+  // Under the heart (heart: top 10, 36 tall). Each avatar sits in a thin ring of the picture's maroon so the overlaps read.
+  likers: { position: "absolute", right: gutter, top: 52, flexDirection: "row" },
+  likerRing: { borderRadius: (LIKER + 3) / 2, borderWidth: 1.5, borderColor: "#4a1525" },
+  likerOverlap: { marginLeft: -9 },
+  likerMore: { width: LIKER + 3, height: LIKER + 3, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(251,248,241,0.92)" },
+  likerMoreText: { fontFamily: fonts.capsBold, fontSize: 11, color: colors.maroon900 },
   ratingLabel: { fontFamily: fonts.capsBold, fontSize: 11, color: colors.avatarGold },
   ratingValue: { fontFamily: fonts.capsBold, fontSize: 14, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
+  reviewSummary: { flexDirection: "row", alignItems: "center", gap: 14 },
+  reviewAverage: { fontFamily: fonts.bold, fontSize: 40, color: colors.cream, fontVariant: ["tabular-nums"] },
+  noReviews: { fontSize: 9 }, // 2px smaller than the "Balata Rating" label (11)
 });

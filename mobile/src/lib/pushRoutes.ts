@@ -4,7 +4,7 @@
  * matching app screen, anything unknown opens Play.
  */
 export type PushRoute =
-  | { pathname: "/trips/[id]"; params: { id: string; start?: "1" } }
+  | { pathname: "/trips/[id]"; params: { id: string; start?: "1"; round?: "1" } }
   | { pathname: "/trips/invite"; params: { token: string } }
   | { pathname: "/leagues/[id]"; params: { id: string } }
   | { pathname: "/profile/search"; params: { tab: "search" | "friends" } }
@@ -20,9 +20,22 @@ export function pushRoute(link: unknown): PushRoute {
   if (parts[0] === "golf-trips" && parts[1] === "invite") return parts[2] && /^[A-Za-z0-9_-]{8,200}$/.test(parts[2]) ? { pathname: "/trips/invite", params: { token: parts[2] } } : { pathname: "/golf-trips" };
   // Start round notification (spec "Start round"): the trip, with its Start round screen open.
   if (parts[0] === "golf-trips" && parts[2] === "start" && parts[1] && ID.test(parts[1])) return { pathname: "/trips/[id]", params: { id: parts[1], start: "1" } };
+  // A tapped Live Activity (spec "Live Activity S4b"): the trip, opened to my round (scorecard, or Start round).
+  if (parts[0] === "golf-trips" && parts[2] === "round" && parts[1] && ID.test(parts[1])) return { pathname: "/trips/[id]", params: { id: parts[1], round: "1" } };
   if (parts[0] === "golf-trips") return parts[1] && ID.test(parts[1]) ? { pathname: "/trips/[id]", params: { id: parts[1] } } : { pathname: "/golf-trips" };
   if (parts[0] === "leagues") return parts[1] && ID.test(parts[1]) && parts[1] !== "join" && parts[1] !== "new" ? { pathname: "/leagues/[id]", params: { id: parts[1] } } : { pathname: "/leagues" };
   if (parts[0] === "profile") return parts[1] === "friends" || parts[1] === "search" ? { pathname: "/profile/search", params: { tab: "search" } } : { pathname: "/profile" };
   if (parts[0] === "tournaments" || parts[0] === "tourneys") return { pathname: "/tourneys" };
   return { pathname: "/" };
+}
+
+/**
+ * A link from outside the app (a tapped Live Activity: themaroon://golf-trips/<id>/round) → the app screen's path, for
+ * mobile/src/app/+native-intent.tsx. Only the Live Activity link is changed; every other link is left as it came.
+ */
+export function islandLinkPath(path: string): string {
+  const match = /^(?:[a-z][a-z0-9+.-]*:\/\/)?\/?(golf-trips\/[^/?#]+\/round)\/?$/i.exec(path);
+  if (!match) return path;
+  const route = pushRoute(`/${match[1]}`);
+  return route.pathname === "/trips/[id]" && "round" in route.params && route.params.round ? `/trips/${route.params.id}?round=1` : path;
 }

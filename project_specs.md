@@ -60,6 +60,31 @@
 **Not in this:** ending old rounds automatically after a few days; Golf Trip / League / Tourney rounds.
 
 **Done when:** with a round open, Play won't start or join a second one (app and server); deleting or leaving lets you start a new one; app type check + tests and the new database tests pass.
+## Website dashboard menu regroup + profile drop-down (owner request 2026-11-30) — BUILT 2026-11-30 (uncommitted)
+
+**Side:** Website
+
+Left menu: Overview | Stats, History | Golf trips, Tournaments, Leagues | Back to website (pinned to the bottom). "Get the app" stays only in the top bar. Tuck control (revised 2026-11-30): at the very bottom, "Keep menu open" / "Tuck menu in"; when tucked (icons only), hovering the menu, or tabbing into it with the keyboard, slides it open over the page without moving the page. Top right: no Sign out button; the profile name opens a drop-down with Account settings and Sign out. Signing out goes to the website home (`/`). New read-only pages: `/dashboard/leagues` (the app's own Leagues list, list_my_leagues) and `/dashboard/account` (name, username, email; changes happen in the app). Also fixed: the menu now fills the full height on short pages.
+
+## Website trip dashboard: open your app trips on the website (owner request 2026-11-29) — APPROVED 2026-11-29 — Step 1 BUILT 2026-11-29 (uncommitted); real signed-in trip not yet checked by owner
+
+**Side:** Website (+ Server reads that already exist; no new database tables)
+
+**What it does.** On the website, sign in → Dashboard → **Golf trips** already lists your trips, but the cards can't be clicked. Make each card open that trip at **`/dashboard/trips/<trip id>`**: a big-screen dashboard view of the same trip you have in the app, styled like the **Balata Live desktop event page** (`/tap-in/<code>` on a wide screen: dark maroon top bar with trip name + place + dates, Board area, Stats panel on the right). Later rounds add everything else from the app trip, one piece at a time.
+
+**Owner decision to record.** `docs/architecture/app-first.md` says trips are "app only; the website never rebuilds it". The owner now wants every part of the app trip on the website as a dashboard. Once approved, that doc line gets updated: the website shows trips as a desktop dashboard; logic still comes from the shared `lib/` + server code (same results as the app).
+
+**Step 1 (this round) — read only:**
+1. Trip cards on `/dashboard/trips` become links to `/dashboard/trips/<id>` (only trips you are on).
+2. New page `/dashboard/trips/[tripId]` inside the dashboard shell (left menu stays, "Golf trips" highlighted, Back to trips link).
+3. Top bar like Balata Live: trip name, destination, dates, player count, your role (Organizer / Player).
+4. Tabs matching the app's trip tabs: **Home · Golf · Venue · Itinerary**. Step 1 fills **Home** (members list with gold-ring avatars, golf schedule summary) and **Golf** (the trip leaderboard board, same data as Balata Live). Venue + Itinerary show "Coming next — use the app for now".
+5. Data comes from the existing server loader `getGolfTripForProfile` (same one the app's trip uses), so it's the same trip, same people, same scores.
+6. States: signed out → login then back here; not on this trip / trip deleted → "Trip not found" + back link; account unfinished → existing "finish in the app"; load error → "We couldn't load this trip"; local `?sample=1` shows a made-up trip.
+
+**Later rounds (each its own spec):** Golf Schedule, Comp Info, Highlights, Draft, Flights, Itinerary, Venue, Feed, Settings — then organizer editing ("easier to manage") using the same server routes the app uses.
+
+**Done looks like:** signed in on desktop, Golf trips → click a trip → its dashboard opens with Home + Golf showing real data; every state above works; `npm run build` / type check pass and `scripts/check-app-first.mjs` passes (`/dashboard` is an allowed folder); checked in the browser at desktop and phone width (16px gutter, no sideways scroll).
 
 ## After-round recap: Golf Trip + League standings (owner request 2026-11-29) — APPROVED 2026-11-29 — BUILT 2026-11-29, phone check outstanding
 
@@ -8317,3 +8342,131 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 - [ ] Phone check (Mac dev build + sandbox key).
 - **To watch on the phone:** an island the server pops up with the app closed only gets its own update address once iOS wakes the app for it. If that doesn't happen in the background, it updates from the next time the app opens.
 
+
+## Live Activity S4b: tapping the island opens my round (owner request 2026-11-29) — APPROVED 2026-11-29
+
+**Side:** App (Swift widget + app link handling).
+
+**What it does:** Tapping the round's Live Activity (lock screen card, the island, or the expanded island) opens Balata straight to that round, not the app's front page:
+- **My group has started:** the trip page with my scorecard already open.
+- **Not started yet** (pre, countdown): the trip page with the Start round screen.
+- **Over / final:** the trip page (Golf tab), where the after-round recap lives.
+
+**How (tech):**
+1. Swift (`mobile/targets/widgets/RoundLiveActivity.swift`): `widgetURL(themaroon://golf-trips/<tripId>/round)` on the lock screen card and the island (from `tripId` in the activity's fixed data).
+2. App: `/golf-trips/<id>/round` goes through the same link rules as notification taps (`mobile/src/lib/pushRoutes.ts`, tested) → the trip page with `round=1`. The trip page then opens the scorecard if my group has started, otherwise the Start round screen (when I'm in a group today), otherwise just the page. Links from outside the app are turned into app screens in `mobile/src/app/+native-intent.tsx` (expo-router's hook for this).
+3. Old activities without a `tripId` just open the app, as now.
+
+**Claude's call:** one link for every part of the Live Activity (Apple only allows one tap target on the compact island anyway).
+
+**Cade's steps:** none beyond a new Mac build for testing (Swift change), then the next TestFlight.
+
+**Done =** on the phone, tapping the lock screen card or the island opens that trip round: scorecard if started, Start round screen if not; the link rule has tests; nothing else changes.
+
+**As built (2026-11-29):**
+- [x] Swift: `widgetURL` on the lock screen card and the island → `themaroon://golf-trips/<tripId>/round` (the dev app uses its own link name `site.themaroon.app.dev://`, so it never opens the TestFlight app instead).
+- [x] `pushRoutes.ts`: `/golf-trips/<id>/round` → trip page `round=1`; `islandLinkPath()` for `+native-intent.tsx` (only that link is changed). Tested.
+- [x] Trip page: with `round=1`, once loaded: scorecard if my group started, else the Start round screen.
+- [ ] Phone check: tap on a real trip round's island.
+
+
+## Swift / iPhone to-do list (written 2026-11-29, after S1–S4b) — NOT STARTED, each needs its own spec + approval
+
+**Side:** App (Swift) unless noted. Where things stand: the Live Activity works on the Mac-built dev app (S1–S3, Start round, S4 push, S4b tap-to-open), all on main. The list below is what's still left, most useful first.
+
+**Unfinished checks for what's already built (no new code, just testing):**
+1. **Turn on the 5-minute timer (Cade, no code):** Supabase → Integrations → Cron → job `push-reminders`, every 5 min (`*/5 * * * *`), HTTP GET `https://www.themaroon.site/api/internal/push-reminders`, header `Authorization: Bearer <CRON_SECRET from Vercel>`. Until then: no island pop-up 60 min before tee, no "Tee time in 30 minutes", no 5-minute Start round notification. (Found 2026-11-29: `push_reminders_sent` had never been written.)
+2. **Phone-check the score update with the app closed:** save a score, then check `live_activity_tokens.last_state` is set (Apple accepted) and the lock-screen card changed.
+3. **Phone-check the background wake** (`input-push-token`, iOS 18+): an island the server pops up with the app closed should send its update address without the app being opened. Seen 2026-11-29 before this fix: the address only came when the app was opened.
+4. **Phone-check tap-to-open (S4b)** on a real trip round: scorecard if started, Start round screen if not.
+5. **First TestFlight build with the widget:** EAS will ask to set up signing for the widget extension (say yes); then install and repeat 2–4 on TestFlight (production Apple server).
+6. **Tell testers:** iPhone Settings → Apps → Balata → **Live Activities on**, or nothing shows (found 2026-11-29).
+
+**New things to build:**
+1. **Cancel round / end my round** (owner request 2026-11-29, paused): ends the Live Activity. Open questions for Cade: A. undo an accidental start (back to countdown, scores kept), B. organizer calls the round off (islands gone for everyone, scoring closed), C. one player ends their own round. And who can do each.
+2. **S5: home screen widget** (WidgetKit, same extension, handoff pack in `docs/native/widget-handoff/`): next tee time, team standings or the trip leaderboard.
+3. **Lock screen card buttons** (App Intents, iOS 17+): quick links like "Open scorecard" / "Leaderboard" on the card. No score entry there.
+4. **Our fonts and logo in the extension:** Spectral + Barlow bundled into the widget (it uses the system serif now), and the Balata logo instead of the flag symbol.
+5. **Apple Watch app:** see the hole, my match, enter scores from the wrist. Big; a separate app target.
+6. **Android Live Updates:** the same lock-screen card for Android phones (separate step, not Swift).
+
+**Also found 2026-11-29 (website, not Swift):** the website listed a trip with a round today as "coming up" in the evening (US time) and wouldn't open it; probably the website picking "today" by the UTC date. Needs its own look.
+
+## Feature: Pick a trip round's course with course search, in the Golf Schedule (owner request 2026-11-29) — APPROVED 2026-11-29 (pars: show them + one tap; Trip Settings uses the same picker). BUILT 2026-11-29, not phone-checked: `mobile/src/components/trips/TripCoursePicker.tsx`, used by `TripGolfSchedule.tsx` (Edit course / Pick a course, organizer, locked once a group starts) and Trip Settings → Golf (`TripSetupEditors.tsx`); `useTripSetup` write now returns whether it saved
+
+**Side:** App (the server parts already exist)
+
+**Why:** a round can't start until its 18 pars are set (rule added 2026-11-29). Today the app only lets the organizer type a course *name* (Trip Settings → Golf), with no lookup and no pars, so app-only organizers can never get a round ready.
+
+**What it does (organizer only; everyone else sees the schedule as now):**
+1. ☰ → **Golf Schedule**: each round card gets **Edit course** (or **Pick a course** when none is set). Locked rounds (a group has started) show it disabled with the existing lock note, unless the organizer unlocked the round.
+2. Tapping it opens **course search**, in the standard search look: recent courses, results after 2 letters (GolfCourseAPI, same as Play).
+3. Pick a course → pick **tees** (the course's tee sets) → the **18 pars** from that scorecard show → **Use these pars** saves the course and confirms the pars in one go. The round is now ready to start.
+4. **Course not found / no scorecard:** "Enter pars by hand", 18 boxes (3–6), saved as hand-entered pars, plus the typed course name.
+5. Changing a course later clears its confirmed pars (as today), so the organizer confirms the new ones in the same flow.
+6. Trip Settings → Golf's course box opens the **same** picker, so there's one way to set a course.
+
+**How (tech):** a shared app component `TripCoursePicker` (course search, tees, pars). It writes `pickedCourses[slot]` = `{ ref, name, place, par, settings: { tees } }` + `roundTees` through the existing trip setup save. Then it reads `GET /api/golf-trips/<id>/round-pars?round=N` (the course's pars for those tees) and saves with `POST … { action: "confirm", source: "course" | "manual", pars }`. No new SQL, no new server routes.
+
+**Done =** as organizer on the app, Golf Schedule → a round → pick a course + tees → Use these pars → the Start round button becomes available for that round; hand-entered pars work too; non-organizers can't edit; locked rounds stay locked.
+
+## Feature: Golf Schedule — Add Round + a round screen (owner request 2026-11-29) — APPROVED + BUILT 2026-11-29, not phone-checked; `supabase/golf_trip_setup_round_edits.sql` NOT yet run (replaces the "Edit course" button above)
+
+**As built:** `mobile/src/components/trips/TripRoundScreen.tsx` (the round screen + course search), `TripGolfSchedule.tsx` (＋ Add Round pill, tappable boxes), Trip Settings → Golf opens the same screen; `useTripSetup.writeMany`; `lib/platform/tripRoundSlots.ts` (+ test: add / delete / change date); `roundStartHoles` setting (validator + applied to the round's groups in `tripScoringServer.ts`); `supabase/golf_trip_setup_round_edits.sql` (+ real-database test `lib/platform/tripSetupRoundEdits.test.ts`). `TripCoursePicker.tsx` removed. Phase 2 (9-hole rounds) not started.
+
+**Side:** App + Server (one SQL file)
+
+**What it does (organizer only; everyone else sees the schedule as now):**
+1. ☰ **Golf Schedule** gets a **＋ Add Round** pill on the right of the "Golf Schedule" title.
+2. It opens a **round screen** in Play's setup look, with these sections:
+   - **Date:** the trip's days that have room (2 rounds a day at most).
+   - **Course:** search.
+   - **Tees.**
+   - **Pars:** the scorecard's 18 pars to check; edit or type them by hand if the course isn't found.
+   - **Starting hole:** Hole 1 or Hole 10.
+   - **Tee times:** each one is a group; add or remove.
+   - **Format:** the round's competition format, when the trip has a competition.
+   - **Skins:** on or off for this round.
+   Then **Save round**.
+3. Each round is a **box** on the schedule (date, course, tees, tee times, format). Tapping a box opens the same screen filled in, to change anything. The "Course TBD" rounds made from the trip's dates stay as boxes too (owner answer).
+4. **Delete round** at the bottom of the round screen. It asks first, and is refused once the round has started or has scores.
+5. **Locks** stay as today: once a group starts, that round's course / format / skins are locked until the organizer unlocks it (Trip Settings), and its tee time and players for that group stay locked.
+
+**The database fix (why "pick a course" didn't save):** `save_golf_trip_setup` refuses **any** change to the trip's rounds once **any** round has scoring groups (`supabase/golf_trip_setup.sql`). So after the first round opens, no course, round or date can change anywhere on the trip. New SQL `supabase/golf_trip_setup_round_edits.sql` (Cade runs it):
+- only rounds that **have** scoring groups keep their round number, day and date (and can't be deleted);
+- every other round can be added, changed or removed;
+- a round with groups but no scores can still change its course (its pars are cleared, as today).
+
+**How (tech):**
+- New app screen `TripRoundScreen` (reuses `TripCoursePicker`'s search / tees / pars parts).
+- One save writes all of the round's settings at once:
+  - a new `useTripSetup.writeMany`;
+  - round slot = `roundsPerDay`;
+  - existing keys `pickedCourses`, `roundTees`, `teeTimes`, `compFormats`, `skinsRounds`;
+  - **new key `roundStartHoles`** (server validator + applied to the round's scoring groups when they're created);
+  - pars confirmed with the existing `round-pars` route.
+- Delete moves the day's later round down a slot, with every per-round setting moving with it (one pure, tested function).
+- `TripCoursePicker`'s Edit course buttons are removed from the Golf Schedule. Trip Settings → Golf's course row opens the round screen.
+
+**Phase 2 (separate spec, owner asked for it): 9-hole rounds** (front or back nine). Trip scoring, pars, the leaderboard, stats, matches and the island all assume 18 holes today, so it's its own step.
+
+**Done =** organizer: Add Round → pick date, course, tees, check pars, start hole, tee times, format, skins → Save round → a box appears; tap it → change it → saved; Delete round works on an unstarted round and is refused on a started one; courses can be set on future rounds after an earlier round has started (with the SQL run); non-organizers see the same read-only schedule.
+
+## Feature: Trip simulator — the whole trip page on a made-up trip (owner request 2026-11-30) — APPROVED + BUILT 2026-11-30, not phone-checked
+
+**Side:** App (dev only; nothing ships to players)
+
+**What it does:** Building blocks → Simulators → **Trip simulator** replaces the Golf tab simulator. It opens the **real trip page** (Home · Golf · Venue · Itinerary, the ☰ menu with Golf Schedule / Comp Info / Highlights, Trip Settings, Start round, scoring) on a random made-up trip, so anything on a trip can be tested without a real one. The **SIM** pill (top right) keeps the controls:
+- the Golf tab simulator's switches: competition, players, trip state, Predict, Player Stats, team colors, the Live Activity drawing, New random trip;
+- **View as:** Organizer / Player, to see both sides (Golf Schedule editing vs read-only).
+
+**How (tech):**
+- A **pretend server inside the app** (`mobile/src/lib/mockTripServer.ts`). While the simulator is open, the app's calls for that trip are answered from memory instead of the website: the trip page data, trip settings (read + save), round pars, scoring, members, plans, places, flights, feed / momentum.
+- The made-up trip comes from the same generator the website's /dev simulator and the Golf tab simulator use (`lib/dev/golfTripSimulatorData.ts`, `golfTabSample`), turned into the trip page's data shape.
+- **Changes stay in memory:** Add Round, round settings, tee times, Start round… work and show up, but nothing is saved to the real database. New random trip (or leaving) starts fresh.
+- Course search goes to the real course search (read only), so picking real courses works.
+- A call the pretend server doesn't know yet answers "Not in the simulator yet", never the real server, so the simulator can't touch real trips.
+
+**Done =** Simulators → Trip simulator opens a random trip; every tab works; ☰ Golf Schedule → Add Round → save → the round shows up; switching View as → Player shows it read only; New random trip resets; no request for the sample trip reaches the real server.
+
+**As built:** `lib/dev/sampleTripPage.ts` (+ test: the setup passes the server's own check; the real `tripHomeView` shows the live round), `mobile/src/lib/mockTripServer.ts` (trip page, settings read / save, round pars, Start round, momentum, places; anything else for the sample trip = "Not in the simulator yet"), `lib/api.ts` asks it first, `app/trips/[id].tsx` exports `TripPage`, `app/dev/trip.tsx` replaces `app/dev/golf.tsx`. Not pretend yet: entering scores, feed / chat, flights, members, invites.

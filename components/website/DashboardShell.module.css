@@ -18,11 +18,23 @@
 .signOut{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:600 13px/1 var(--font-barlow),Arial,sans-serif;cursor:pointer}
 .signOut:hover{background:color-mix(in srgb,#fbf8f1 8%,transparent);color:var(--ink)}
 .signOut:disabled{opacity:.6;cursor:default}
+/* Profile button + drop-down (Account settings, Sign out), owner 2026-11-30. */
+.profile{position:relative;display:inline-flex}
+.top .me{height:36px;padding:0 8px 0 3px;border:1px solid transparent;border-radius:999px;background:transparent;cursor:pointer;color:var(--ink)}
+.top .me:hover,.top .me[aria-expanded=true]{background:color-mix(in srgb,#fbf8f1 8%,transparent);border-color:var(--line)}
+.top .me:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.chevron{color:var(--muted);flex:none}
+.profileMenu{position:absolute;top:calc(100% + 6px);right:0;z-index:50;display:flex;flex-direction:column;min-width:200px;padding:6px;border:1px solid var(--line);border-radius:10px;background:#1d0b11;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.profileItem{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:0 10px;box-sizing:border-box;border:0;border-radius:8px;background:transparent;color:var(--ink);text-decoration:none;font:600 14px/1 var(--font-barlow),Arial,sans-serif;text-align:left;cursor:pointer}
+.profileItem svg{color:var(--gold);flex:none}
+.profileItem:hover{background:color-mix(in srgb,#fbf8f1 8%,transparent)}
+.profileItem:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.profileItem:disabled{opacity:.6;cursor:default}
 .menuButton{display:none;place-items:center;width:40px;height:40px;margin-left:-8px;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
 .alert{margin:0;padding:8px 16px;background:#5a1414;color:var(--ink);font:600 13px/1.3 var(--font-barlow),Arial,sans-serif}
 
 /* Menu + page */
-.body{display:grid;grid-template-columns:var(--menu-wide) minmax(0,1fr);min-height:0;transition:grid-template-columns .2s ease}
+.body{grid-row:3;display:grid;grid-template-columns:var(--menu-wide) minmax(0,1fr);min-height:0;transition:grid-template-columns .2s ease}
 .frame[data-tucked] .body{grid-template-columns:var(--menu-tucked) minmax(0,1fr)}
 .menu{display:flex;flex-direction:column;min-height:0;padding:10px 8px;background:var(--menu-bg);border-right:1px solid var(--line);overflow-y:auto;overflow-x:hidden}
 .groups{flex:1}
@@ -34,7 +46,18 @@
 .menu .item[aria-current=page]{border-color:color-mix(in srgb,#dcc495 45%,transparent);background:color-mix(in srgb,#dcc495 12%,transparent);color:var(--gold)}
 .item:focus-visible,.tuck:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .label{overflow:hidden;text-overflow:ellipsis}
-.tuck{margin-top:8px}
+.menu .bottom{border-top:1px solid var(--line);border-bottom:0}
+/* Keep open / tuck control at the very bottom; when tucked, hovering (or tabbing into) the menu opens it over the page
+   for a moment without moving the page (owner 2026-11-30). */
+.menu .tuck{margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 8px 8px}
+@media (min-width:768px){
+  .menu{position:relative;z-index:20;width:100%;box-sizing:border-box;transition:width .18s ease,box-shadow .18s ease}
+  .frame[data-tucked] .menu{width:var(--menu-tucked)}
+  .frame[data-tucked] .menu:hover,.frame[data-tucked] .menu:has(:focus-visible){width:var(--menu-wide);box-shadow:12px 0 32px rgba(0,0,0,.35);transition-delay:.08s}
+  .frame[data-tucked] .menu:is(:hover,:has(:focus-visible)) .label{display:inline}
+  .frame[data-tucked] .menu:is(:hover,:has(:focus-visible)) :is(.item,.tuck){justify-content:flex-start;padding:0 12px}
+  .frame[data-tucked] .menu:is(:hover,:has(:focus-visible)) .tip{display:none}
+}
 .closeDrawer,.backdrop{display:none}
 
 /* Tucked: icons only; hovering (or focusing) an icon shows its name in a small label beside it. */

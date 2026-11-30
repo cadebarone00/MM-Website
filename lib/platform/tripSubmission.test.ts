@@ -90,6 +90,9 @@ test("card check: my score must match my attester's before submit; my attestee's
   const seat = { submitted: false, attestedForMe: Array(18).fill(4), attesteeOwn: blank() } as never;
   const card = { holes: Array(18).fill(4), opponentHoles: [5, ...Array(17).fill(null)] };
   const ok = { connected: true, pending: false, conflict: false, complete: true };
+  const solo = tripCardCheck({ ...(seat as object), attestedForMe: blank() } as never, card, ok, false);
+  assert.deepEqual([solo.ready, solo.status], [true, "Ready"]);
+  assert.equal(tripCardCheck(seat, card, { ...ok, pending: true }, false).ready, false);
   const all = tripCardCheck(seat, card, ok);
   assert.deepEqual([all.ready, all.status, all.theirs.waiting], [true, "Verified", [1]]);
   const off = tripCardCheck({ ...(seat as object), attestedForMe: [5, ...Array(17).fill(4)] } as never, card, ok);
@@ -98,4 +101,14 @@ test("card check: my score must match my attester's before submit; my attestee's
   assert.equal(tripCardCheck(seat, card, { ...ok, connected: false }).ready, false);
   assert.equal(tripCardCheck(seat, card, { ...ok, conflict: true }).status, "Conflict");
   assert.equal(tripCardCheck({ ...(seat as object), submitted: true } as never, card, ok).status, "Submitted");
+});
+
+
+test("attestation disabled needs only a complete own card and its versions", () => {
+  const entries = full().filter(e => e.enteredByProfileId === ME);
+  const independent = { ...scoring(entries), attestationRequired: false };
+  assert.deepEqual(submissionCheck(independent, ME, ME), { ok: true });
+  assert.equal(cardVersion(independent, ME), entries.reduce((sum, entry) => sum + entry.version, 0));
+  assert.equal(submissionCheck({ ...independent, entries: entries.slice(1) }, ME, ME).ok, false);
+  assert.equal(submissionCheck({ ...independent, attestationRequired: true }, ME, ME).ok, false);
 });

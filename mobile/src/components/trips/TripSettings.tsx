@@ -53,7 +53,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   const back = () => setPage("home");
   const title = typeof page === "string" ? (page === "home" ? "Trip Settings" : page) : page.later;
   const organizer = viewer.isOrganizer;
-  const editorProps = { values: setup.values, write: setup.write, basis, trip, readOnly: !organizer, scoring, onReload: onChanged };
+  const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, basis, trip, readOnly: !organizer, scoring, onReload: onChanged };
 
   const card = (name: string) => {
     const open = () => {

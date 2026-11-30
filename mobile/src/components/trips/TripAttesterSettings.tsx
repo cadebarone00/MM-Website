@@ -26,7 +26,7 @@ export function TripAttesterSettings({ tripId, profileId, rounds, scoring: initi
   const locked = scoring ? startUnknown || scoring.groups.some(group => group.lockedAt !== null || group.startedAt != null) || scoring.entries.length > 0 : false;
   return <View style={styles.list}>
     <Text style={styles.heading}>Attester assignments</Text>
-    <Text style={styles.note}>Choose a round to set its assignments before play. The first setup uses the players who have accepted the trip; later changes to the roster are not automatically added to these groups.</Text>
+    <Text style={styles.note}>Choose a round to set its assignments before play. The first setup uses accepted players and tee times. Review group changes to update the round if either changes.</Text>
     <View style={styles.choices}>{rounds.map(round => <Pressable key={round.roundNumber} accessibilityRole="button" disabled={busy} accessibilityState={{ selected: scoring?.roundNumber === round.roundNumber, disabled: busy }}
       onPress={() => void openRound(round.roundNumber)} style={[styles.choice, scoring?.roundNumber === round.roundNumber && styles.selected]}>
       <Text style={styles.choiceText}>{`Round ${round.roundNumber}${round.playDate ? ` - ${round.playDate}` : ""}`}</Text>
@@ -35,10 +35,82 @@ export function TripAttesterSettings({ tripId, profileId, rounds, scoring: initi
     {busy && <Text style={styles.note}>Loading assignments...</Text>}
     {!!message && <Text style={styles.note} accessibilityRole="alert">{message}</Text>}
     {startUnknown && <Text style={styles.note}>Could not confirm whether this round has started. Reload assignments before editing.</Text>}
-    {scoring && <><Text style={styles.note}>Everyone records one other player's score. Assignments lock when anyone starts scoring.</Text>
-      {scoring.groups.map(group => <GroupAssignments key={`${group.id}:${group.players.map(p => p.attesterProfileId).join(",")}`} tripId={tripId} profileId={profileId} round={scoring.roundNumber} group={group} locked={locked} startUnknown={startUnknown} onSaved={saved => { setScoring(current => current?.roundId === saved.roundId ? saved : current); onChanged(); }} />)}
+    {scoring && <><AttestationSetting key={scoring.roundId} tripId={tripId} profileId={profileId} scoring={scoring} locked={locked} onSaved={saved => { setScoring(current => current?.roundId === saved.roundId ? saved : current); onChanged(); }} />
+      <Text style={styles.note}>{scoring.attestationRequired === false ? "Each player keeps their own score." : "Everyone records one other player's score. Assignments lock when anyone starts scoring."}</Text>
+      <RegroupReview key={scoring.roundId} tripId={tripId} profileId={profileId} scoring={scoring} locked={locked} onSaved={saved => { setScoring(current => current?.roundId === saved.roundId ? saved : current); onChanged(); }} />
+      {scoring.attestationRequired !== false && scoring.groups.map(group => <GroupAssignments key={`${group.id}:${group.players.map(p => p.attesterProfileId).join(",")}`} tripId={tripId} profileId={profileId} round={scoring.roundNumber} group={group} locked={locked} startUnknown={startUnknown} onSaved={saved => { setScoring(current => current?.roundId === saved.roundId ? saved : current); onChanged(); }} />)}
     </>}
   </View>;
+}
+
+function AttestationSetting({ tripId, profileId, scoring, locked, onSaved }: { tripId: string; profileId: string; scoring: TripRoundScoring; locked: boolean; onSaved: (value: TripRoundScoring) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const setRequired = async (required: boolean) => {
+    if (busy || locked || scoring.attestationRequired === undefined || required === scoring.attestationRequired) return;
+    setBusy(true); setMessage("");
+    const result = await apiJson<{ scoring?: unknown }>(`/api/app/golf-trips/${encodeURIComponent(tripId)}/attesters/setting`, { method: "POST", expectedAccount: profileId,
+      body: { expectedProfileId: profileId, round: scoring.roundNumber, required } });
+    setBusy(false);
+    if (!result.ok) { setMessage(result.error || "Couldn't change attestation. Try again."); return; }
+    const saved = tripScoringFromJson(result.body.scoring);
+    if (!saved || saved.roundId !== scoring.roundId || saved.attestationRequired !== required) { setMessage("Could not confirm the setting. Reload the round."); return; }
+    setMessage("Attestation setting saved."); onSaved(saved);
+  };
+  const unavailable = scoring.attestationRequired === undefined;
+  return <GoldBox style={styles.box}>
+    <Text style={styles.heading}>Attestation</Text>
+    <Text style={styles.note}>Choose before play. With attestation on, another player checks each score; with it off, each player submits their own card.</Text>
+    <View style={styles.choices}>{[true, false].map(required => <Pressable key={String(required)} accessibilityRole="button" disabled={locked || busy || unavailable}
+      accessibilityState={{ selected: scoring.attestationRequired === required, disabled: locked || busy || unavailable }}
+      onPress={() => void setRequired(required)} style={[styles.choice, scoring.attestationRequired === required && styles.selected, (locked || busy || unavailable) && styles.disabled]}>
+      <Text style={styles.choiceText}>{required ? "On" : "Off"}</Text></Pressable>)}</View>
+    {unavailable && <Text style={styles.note}>The attestation setting is not available for this round yet.</Text>}
+    {!!message && <Text style={styles.note} accessibilityRole="alert">{message}</Text>}
+  </GoldBox>;
+}
+
+type RegroupPreview = { version: string; groups: { preserved: boolean; startHole: number; players: { name: string; attester: string }[] }[]; removed: { number: number; startHole: number }[] };
+function readRegroupPreview(value: unknown): RegroupPreview | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as RegroupPreview;
+  if (typeof v.version !== "string" || !/^[0-9a-f]{64}$/.test(v.version) || !Array.isArray(v.groups) || !Array.isArray(v.removed)) return null;
+  if (!v.groups.every(g => g && typeof g.preserved === "boolean" && Number.isInteger(g.startHole) && Array.isArray(g.players) && g.players.every(p => p && typeof p.name === "string" && typeof p.attester === "string"))) return null;
+  if (!v.removed.every(g => g && Number.isInteger(g.number) && Number.isInteger(g.startHole))) return null;
+  return v;
+}
+function RegroupReview({ tripId, profileId, scoring, locked, onSaved }: { tripId: string; profileId: string; scoring: TripRoundScoring; locked: boolean; onSaved: (scoring: TripRoundScoring) => void }) {
+  const [preview, setPreview] = useState<RegroupPreview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const run = async (action: "preview" | "apply") => {
+    if (busy || locked || (action === "apply" && !preview)) return;
+    setBusy(true); setMessage("");
+    const result = await apiJson<{ preview?: unknown; scoring?: unknown }>(`/api/app/golf-trips/${encodeURIComponent(tripId)}/attesters/regroup`, { method: "POST", expectedAccount: profileId,
+      body: { expectedProfileId: profileId, round: scoring.roundNumber, action, ...(action === "apply" ? { version: preview?.version } : {}) } });
+    setBusy(false);
+    if (!result.ok) { setPreview(null); setMessage(result.error || "Couldn't update groups. Try again."); return; }
+    if (action === "preview") {
+      const next = readRegroupPreview(result.body.preview);
+      if (!next) { setMessage("Couldn't confirm the group plan. Try again."); return; }
+      setPreview(next); return;
+    }
+    const saved = tripScoringFromJson(result.body.scoring);
+    if (!saved || saved.roundId !== scoring.roundId) { setPreview(null); setMessage("Groups may have changed. Reload the round to confirm."); return; }
+    setPreview(null); setMessage("Groups updated."); onSaved(saved);
+  };
+  return <GoldBox style={styles.box}>
+    <Text style={styles.heading}>Update groups</Text>
+    <Text style={styles.note}>Review the current accepted players and tee times. Unchanged groups keep their assignments and starting holes.</Text>
+    <Pressable accessibilityRole="button" disabled={locked || busy} onPress={() => void run("preview")} style={[styles.button, (locked || busy) && styles.disabled]}><Text style={styles.label}>{busy ? "Loading..." : "Review group changes"}</Text></Pressable>
+    {preview && <View style={styles.list}>
+      {preview.groups.map((group, index) => <View key={index} style={styles.player}><Text style={styles.label}>{`Proposed group ${index + 1} - ${group.preserved ? "kept" : "new"}`}</Text>
+        {group.players.map((player, i) => <Text key={i} style={styles.note}>{`${player.name} - scorer: ${player.attester}`}</Text>)}</View>)}
+      {preview.removed.length > 0 && <Text style={styles.note}>{`Replaced groups: ${preview.removed.map(g => `${g.number} (starting hole ${g.startHole})`).join(", ")}. New groups start on hole 1.`}</Text>}
+      <Pressable accessibilityRole="button" disabled={locked || busy} onPress={() => void run("apply")} style={[styles.button, (locked || busy) && styles.disabled]}><Text style={styles.label}>{busy ? "Saving..." : "Apply group changes"}</Text></Pressable>
+    </View>}
+    {!!message && <Text style={styles.note} accessibilityRole="alert">{message}</Text>}
+  </GoldBox>;
 }
 
 function GroupAssignments({ tripId, profileId, round, group, locked, startUnknown, onSaved }: { tripId: string; profileId: string; round: number; group: TripScoringGroup; locked: boolean; startUnknown: boolean; onSaved: (scoring: TripRoundScoring) => void }) {

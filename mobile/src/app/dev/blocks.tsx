@@ -19,11 +19,14 @@ import { colors, fonts, gutter } from "~/lib/theme.ts";
 import { NotificationTester } from "~/components/dev/NotificationTester.tsx";
 import { TripCard } from "~/components/trips/TripCard.tsx";
 import { TRIP_CARD_SAMPLES } from "~/components/trips/tripCardSamples.ts";
+import { VenuePlaceCard } from "~/components/trips/TripVenue.tsx";
+import { ScheduleRoundBox, TeeSheet, type ScheduleRound } from "~/components/trips/TripGolfSchedule.tsx";
+import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["Loading screen", "Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Golf tab simulator"]);
+const simulatorSections = new Set(["Trip simulator"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -64,9 +67,9 @@ export default function BuildingBlocks() {
           <Button label="Open round recap (trip match)" variant="dark" onPress={() => setShowRecap("match")} />
           <Button label="Open round recap (league)" variant="dark" onPress={() => setShowRecap("league")} />
         </Section>
-        <Section title="Golf tab simulator">
-          <Text style={styles.body}>The real Golf tab on a sample trip. Tap SIM (top right) for the controls.</Text>
-          <Button label="Open Golf tab simulator" variant="dark" onPress={() => router.push("/dev/golf")} />
+        <Section title="Trip simulator">
+          <Text style={styles.body}>The real trip page on a made-up trip: every tab, Golf Schedule, Trip Settings, Start round. Changes are pretend. Tap SIM (top right) for the controls.</Text>
+          <Button label="Open Trip simulator" variant="dark" onPress={() => router.push("/dev/trip")} />
         </Section>
         <Section title="Box depth (lifted boxes + lead glow)">
           <Button label="Open box depth samples" variant="dark" onPress={() => router.push("/dev/depth")} />
@@ -78,6 +81,12 @@ export default function BuildingBlocks() {
               <TripCard trip={sample.trip} phase={sample.phase} odds={sample.odds} onPress={() => {}} />
             </View>)}
           </View>
+        </Section>
+        <Section title="Golf Schedule round box">
+          <GolfScheduleBoxSample />
+        </Section>
+        <Section title="Venue place card">
+          <VenueCardSample />
         </Section>
         <Section title="Dark Mode Background">
           <View style={styles.darkBackground}><Text style={styles.bodyOnDark}>Dark Mode Background</Text></View>
@@ -175,6 +184,57 @@ export default function BuildingBlocks() {
   );
 }
 
+/**
+ * The real Venue tab place card (TripVenue's VenuePlaceCard) with conditionals: how many reviews, how many stars, category,
+ * heart, itinerary button and a long name — so every look of the box can be checked on the phone.
+ */
+const LIKER_SAMPLES = ["Cam Smith", "Uncle Rob", "Jake Miller", "Tyler Brooks", "Matt Reyes", "Sam Ortiz"].map((name, i) => ({ profileId: `sample-${i}`, name }));
+
+function VenueCardSample() {
+  const [reviews, setReviews] = useState<0 | 1 | 12 | 240>(12);
+  const [stars, setStars] = useState(4.5);
+  const [category, setCategory] = useState<PlaceCategory>("food");
+  const [saved, setSaved] = useState(false);
+  const [added, setAdded] = useState(false);
+  const [canAdd, setCanAdd] = useState(true);
+  const [long, setLong] = useState(false);
+  const [tripAdds, setTripAdds] = useState(0);
+  const [others, setOthers] = useState(2);
+  // Who liked it: the rest of the group, plus me when my heart is on.
+  const likers = [...LIKER_SAMPLES.slice(0, others), ...(saved ? [{ profileId: "me", name: "Cade Barone" }] : [])];
+  const place: Place = {
+    id: "sample-place", category, latitude: 33.5, longitude: -111.93, tripAdds, savedByGroup: likers.length > 0,
+    name: long ? "The Original Old Town Scottsdale Steakhouse & Whiskey Bar" : "Mastro's Steakhouse",
+    address: long ? "8852 East Pinnacle Peak Road, Suite 101, Scottsdale, AZ 85255" : "8852 E Pinnacle Peak Rd, Scottsdale",
+    detail: "Steakhouse · $$$", ratingCount: reviews, ratingAverage: reviews ? stars * 2 : undefined,
+  };
+  const chips = <T extends string | number | boolean>(label: string, items: [T, string][], value: T, set: (v: T) => void, disabled = false) => (
+    <View style={[styles.condRow, disabled && { opacity: 0.35 }]}>
+      <Text style={styles.condLabel}>{label}</Text>
+      <View style={styles.row}>
+        {items.map(([v, text]) => <Pressable key={String(v)} disabled={disabled} accessibilityRole="radio" accessibilityState={{ checked: value === v }} onPress={() => set(v)}
+          style={[styles.condChip, value === v && styles.filterActive]}><Text style={[styles.condText, value === v && styles.filterTextActive]}>{text}</Text></Pressable>)}
+      </View>
+    </View>
+  );
+  return <>
+    <Text style={styles.condHeading}>Conditionals</Text>
+    {chips("Reviews", [[0, "None"], [1, "1"], [12, "12"], [240, "240"]], reviews, setReviews)}
+    {chips("Stars", [[1, "1"], [2, "2"], [2.5, "2.5"], [3, "3"], [3.5, "3.5"], [4, "4"], [4.5, "4.5"], [5, "5"]], stars, setStars, reviews === 0)}
+    {chips("Category", [["food", "Food"], ["bars", "Bars"], ["golf", "Golf"], ["coffee", "Coffee"], ["todo", "To do"]], category, setCategory)}
+    {chips("My heart", [[false, "Off"], [true, "On"]], saved, setSaved)}
+    {chips("Others in the group who liked it", [[0, "None"], [1, "1"], [2, "2"], [3, "3"], [6, "6"]], others, setOthers)}
+    {chips("Added by other trips", [[0, "None"], [1, "1 trip"], [7, "7 trips"]], tripAdds, setTripAdds)}
+    {chips("Add to itinerary", [[true, "Shown"], [false, "Hidden"]], canAdd, setCanAdd)}
+    {chips("Itinerary button", [[false, "Add"], [true, "Added"]], added, setAdded, !canAdd)}
+    {chips("Name + address", [[false, "Short"], [true, "Long"]], long, setLong)}
+    <View style={[styles.darkBackground, { paddingHorizontal: 0, paddingVertical: 0, marginHorizontal: -gutter, borderRadius: 0 }]}>
+      <VenuePlaceCard place={place} origin={{ latitude: 33.49, longitude: -111.92 }} saved={saved} added={added} likers={likers}
+        onSave={() => setSaved(!saved)} onAdd={canAdd ? () => setAdded(!added) : undefined} />
+    </View>
+  </>;
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const selected = useContext(GalleryContext);
   const category = screenSections.has(title) ? "Screens" : simulatorSections.has(title) ? "Simulators" : stateSections.has(title) ? "States" : "Components";
@@ -208,6 +268,11 @@ const styles = StyleSheet.create({
   body: { fontFamily: fonts.regular, fontSize: 16, color: colors.ink },
   bodyOnDark: { fontFamily: fonts.regular, fontSize: 16, color: colors.onMaroon },
   searchPage: { backgroundColor: colors.maroon900, borderRadius: 16, padding: gutter },
+  condHeading: { fontFamily: fonts.bold, fontSize: 14, color: colors.ink, opacity: 0.7, textTransform: "uppercase", letterSpacing: 0.6 },
+  condRow: { gap: 6 },
+  condLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
+  condChip: { minHeight: 34, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: 999, borderWidth: 1, borderColor: colors.line },
+  condText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
 });
 
 /** Pretend rounds for the after-round recap samples (project_specs.md "After-round recap"). */
@@ -236,3 +301,22 @@ const RECAP_MATCH: RecapExtra = {
   match: { result: "won", label: "Won 3&2", holes: [1, 1, 1, 0, -1, 0, 0, 1, 0, 0, 0, 0, -1, 0, 1, 0], firstHole: 1 },
   curve: { points: [0.48, 0.55, 0.62, 0.5, 0.58, 0.47, 0.52, 0.6, 0.66, 0.61, 0.7, 0.74, 0.81, 0.78, 0.88, 0.93, 1], final: { me: 1, halved: 0, them: 0 }, mine: "Maroon", theirs: "White" },
 };
+
+/** ☰ Golf Schedule's round box in its states (the real ScheduleRoundBox); Tee sheet opens the real 85% slide-up. */
+const SCHEDULE_ROUNDS: { label: string; competitive: boolean; round: ScheduleRound }[] = [
+  { label: "Competition round, tee times set", competitive: true, round: { key: "0-0", day: 0, slot: 0, number: 1, date: "2027-04-22", course: "Pinehurst No. 2", picked: true, teeTimes: ["08:10", "08:20"], format: "Fourball",
+    groups: [{ time: "08:10", players: ["Cade Barone", "Cam Latto", "Jake Parker", "Mike Chen"] }, { time: "08:20", players: ["Collin Ross", "Pete Peabody", "Alex Rivera", "Luke Sherrell"] }] } },
+  { label: "Competition round, no format yet", competitive: true, round: { key: "1-0", day: 1, slot: 0, number: 2, date: "2027-04-23", course: "Pine Needles", picked: true, teeTimes: [], format: undefined, groups: [] } },
+  { label: "No competition, course not picked", competitive: false, round: { key: "2-0", day: 2, slot: 0, number: 3, date: "2027-04-24", course: "Course TBD", picked: false, teeTimes: [], format: undefined, groups: [] } },
+];
+
+function GolfScheduleBoxSample() {
+  const [open, setOpen] = useState<ScheduleRound | null>(null);
+  return <View style={{ backgroundColor: colors.maroon900, borderRadius: 16, padding: gutter, gap: 12 }}>
+    {SCHEDULE_ROUNDS.map((sample) => <View key={sample.label} style={{ gap: 6 }}>
+      <Text style={[styles.bodyOnDark, { fontSize: 12, opacity: 0.6 }]}>{sample.label}</Text>
+      <ScheduleRoundBox round={sample.round} competitive={sample.competitive} onTeeSheet={() => setOpen(sample.round)} />
+    </View>)}
+    {open && <TeeSheet round={open} onClose={() => setOpen(null)} />}
+  </View>;
+}

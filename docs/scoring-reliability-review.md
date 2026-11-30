@@ -25,3 +25,17 @@ Trip organizer assignment controls: the app sends player and attester IDs to the
 Trip pre-round setup: the organizer can initialize a selected round from the accepted roster before its date. This creates group and assignment identity records earlier than the former day-of flow; authorized access, roster changes, personal data retention, minors and notice remain review_required. The initialization is explicit and preserves existing groups, but group editing and live concurrency verification remain outstanding.
 
 Trip regrouping foundation: organizer-only database changes process group membership and assignment identifiers. The operation checks a reviewed snapshot, current accepted roster and round lock before replacing changed groups. Organizer review, device and hosted concurrency tests, retention, notice and legal review remain review_required. No new vendor, payment or user-generated media is introduced.
+
+Trip regroup review: the organizer sees player names, scorer assignments and replaced groups before applying. The app endpoint rechecks identity, organizer role, current group snapshot and plan; the database enforces roster and start locks. Hosted concurrency, device verification, data retention, minors, notice and legal review remain review_required.
+
+Trip attestation setting foundation: the local setting records whether verification is required per event round. Organizer authorization and start locks are tested locally; the setting is not yet connected to scoring or corrections and must not be treated as an available feature. Device behavior, hosted concurrency, retention, minors and legal review remain review_required.
+
+Optional Trip attestation submission foundation: server checks mode-specific authorization, completeness, versions and atomic Profile publication; local database tests cover disabled/enabled cards and a correction. App integration, organizer correction handling without an attester, device recovery, hosted concurrency, retention and professional review remain review_required.
+
+Trip optional attestation app integration: the organizer chooses the mode before start and the app submits only the current golfer's version when off. Existing participant identity and golf statistics remain personal data; solo groups, organizer correction handling without an attester, offline changes, hosted authorization and concurrency, retention, minors, notice and professional legal review remain review_required.
+
+Tournament score-lock foundation: the local migration serializes score and card changes and freezes tee-sheet changes when scoring begins. Attestation assignment and match must still be validated in the submit transaction; production concurrency, retention, minors, organizer permissions and legal review remain review_required.
+
+Tournament atomic submission: the API computes the assigned attester from the tournament snapshot, and the local database operation locks the tournament and its rounds, verifies the snapshot, and checks saved scores before submitting. Tests use PGlite and do not prove real PostgreSQL concurrency, hosted permissions, privacy, retention, minors, or legal review; status review_required.
+
+Tournament checked attestation writes: the API derives the assigned player from a tournament snapshot and the local database operation locks the tournament and rounds, rejects changed data and writes the entry. Pre-round assignment controls, frozen player field, real PostgreSQL concurrency, hosted permissions, privacy, retention and legal review remain review_required.

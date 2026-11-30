@@ -32,6 +32,7 @@ test("update, start and end messages", () => {
   assert.equal(start["attributes-type"], "RoundActivityAttributes");
   assert.deepEqual(Object.keys(start.attributes as object).sort(), ["round", "tripId", "tripName"]);
   assert.deepEqual(start.alert, { title: "Trip", body: "Round 2 has started" });
+  assert.equal(start["input-push-token"], 1, "the app is woken to send the new activity's update address");
   const later = islandPayload({ event: "end", state, dismissAt: new Date(now.getTime() + 3_600_000) }, now).aps;
   assert.equal(later["dismissal-date"], 1_808_492_400 + 3600);
   assert.equal(islandPayload({ event: "end", state, dismissAt: new Date(0) }, now).aps["dismissal-date"], 1_808_492_400, "never in the past");

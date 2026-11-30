@@ -7,5 +7,5 @@ export async function signOutWebsite(request: typeof fetch = fetch): Promise<str
   }
   const response = await request("/api/auth/signout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(endpoint ? { endpoint } : {}) });
   if (!response.ok || !(await response.json()).ok) throw new Error("Could not sign out");
-  return "/login/email?next=%2Fdashboard";
+  return "/";
 }

@@ -67,7 +67,7 @@ function Screens() {
           <Stack.Protected guard={buildingBlocks}>
             <Stack.Screen name="dev/blocks" />
             <Stack.Screen name="dev/sheet" options={sheetOptions} />
-            <Stack.Screen name="dev/golf" />
+            <Stack.Screen name="dev/trip" />
             <Stack.Screen name="dev/depth" />
           </Stack.Protected>
         </Stack.Protected>

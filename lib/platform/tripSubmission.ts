@@ -27,7 +27,7 @@ export function submissionCheck(scoring: TripRoundScoring, actorId: string, golf
   const me = scoring.groups.flatMap((g) => g.players).find((p) => p.profileId === golferId);
   if (!me) return { ok: false, reason: "not-yours" };
   if (me.submittedAt) return { ok: true, alreadySubmitted: true };
-  if (!me.attesterProfileId) return { ok: false, reason: "no-attester" };
+  if (scoring.attestationRequired !== false && !me.attesterProfileId) return { ok: false, reason: "no-attester" };
   const row = (by: string, hole: number) => scoring.entries.find((e) => e.scoredProfileId === golferId && e.enteredByProfileId === by && e.hole === hole);
   // No fairway on a par 3 (the round's confirmed pars say which holes are); with no pars, every hole asks for one.
   const par3 = (h: number) => scoring.pars?.pars?.[h - 1] === 3;
@@ -35,6 +35,7 @@ export function submissionCheck(scoring: TripRoundScoring, actorId: string, golf
   if (incomplete.length) return { ok: false, reason: "incomplete", holes: incomplete };
   const inconsistent = HOLES.filter((h) => { const e = row(golferId, h); return e !== undefined && e.putts !== null && e.strokes !== null && e.putts > e.strokes; });
   if (inconsistent.length) return { ok: false, reason: "inconsistent", holes: inconsistent };
+  if (scoring.attestationRequired === false) return { ok: true };
   const unattested = correctionHoles.filter((h) => (row(me.attesterProfileId as string, h)?.strokes ?? null) === null);
   if (unattested.length) return { ok: false, reason: "unattested", holes: unattested };
   const mismatch = HOLES.filter((h) => row(me.attesterProfileId as string, h)?.strokes !== row(golferId, h)?.strokes);
@@ -45,7 +46,7 @@ export function submissionCheck(scoring: TripRoundScoring, actorId: string, golf
 /** The card's version: the sum of my own rows' and my attester's rows' versions (any change to either moves it). */
 export function cardVersion(scoring: TripRoundScoring, golferId: string): number {
   const attester = scoring.groups.flatMap((g) => g.players).find((p) => p.profileId === golferId)?.attesterProfileId;
-  return scoring.entries.filter((e) => e.scoredProfileId === golferId && (e.enteredByProfileId === golferId || e.enteredByProfileId === attester))
+  return scoring.entries.filter((e) => e.scoredProfileId === golferId && (e.enteredByProfileId === golferId || (scoring.attestationRequired !== false && e.enteredByProfileId === attester)))
     .reduce((sum, e) => sum + e.version, 0);
 }
 

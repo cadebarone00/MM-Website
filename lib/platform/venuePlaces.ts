@@ -17,6 +17,8 @@ export type Place = {
   address?: string; detail?: string;
   /** Our own layer: how many trips added it to an itinerary, whether my group saved it, and after-visit ratings (1-10). */
   tripAdds: number; savedByGroup?: boolean; ratingAverage?: number; ratingCount?: number;
+  /** Profile ids of the group members who hearted it, earliest first (venue_place_savers.sql; missing = not installed yet). */
+  savedBy?: string[];
 };
 
 /** Phase 4 (after-visit ratings): an average of 8+ from at least 5 Maroon users = "Ranked highly by Maroon users". */

@@ -21,3 +21,12 @@ test("pending, rejected, offline, or mismatched entries never submit", async () 
   assert.equal((await submitTripCard({ engine, tripId: "t", profileId: "a", refresh: async () => mismatch, request })).ok, false);
   assert.equal(calls, 0);
 });
+
+
+test("independent Trip submission sends only the golfer's card version", async () => {
+  let body: unknown;
+  const independent = { ...scoring, attestationRequired: false, entries: scoring.entries.filter(entry => entry.enteredByProfileId === "a") };
+  const result = await submitTripCard({ engine, tripId: "trip", profileId: "a", refresh: async () => independent, request: async (_path, init) => { body = init.body; return { status: 200, body: { ok: true, status: "submitted", submittedAt: "2026-11-30", scoring: null } }; } });
+  assert.equal(result.ok, true);
+  assert.deepEqual(body, { groupId: "g", golferProfileId: "a", expectedProfileId: "a", cardVersion: 18 });
+});

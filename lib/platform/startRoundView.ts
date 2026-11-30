@@ -45,7 +45,7 @@ export function startRoundView(input: { scoring: TripRoundScoring; meId: string;
     alsoOn: input.match.skins?.some((s) => s.round === round) ? ["Skins"] : [],
     match: activity?.match && activity.match.opponents.length ? { opponents: activity.match.opponents.join(" & "), team: activity.teams?.mine.name ?? null } : null,
     players: players.map((p) => ({ name: p.profileId === meId ? "You" : p.displayName, initials: initials(p.displayName), me: p.profileId === meId })),
-    attestee: nameOf(players.find((p) => p.attesterProfileId === meId)?.profileId ?? null), attester: nameOf(mine.attesterProfileId),
+    attestee: scoring.attestationRequired === false ? null : nameOf(players.find((p) => p.attesterProfileId === meId)?.profileId ?? null), attester: scoring.attestationRequired === false ? null : nameOf(mine.attesterProfileId),
     ready: parsReady(scoring),
     started: groupStarted(group) && group.startedAt ? { by: group.startedBy === meId ? "you" : nameOf(group.startedBy ?? null) ?? "the organizer", at: group.startedAt } : null,
   };

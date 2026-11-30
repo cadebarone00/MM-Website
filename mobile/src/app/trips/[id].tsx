@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { AccessibilityInfo, Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -59,8 +59,13 @@ const HEADER_HEIGHT = 44;
  * the Home tab. Data from /api/app/golf-trips/<id>, the same loader the website's trip page uses.
  */
 export default function TripScreen() {
+  const { id, name, start, round } = useLocalSearchParams<{ id: string; name?: string; start?: string; round?: string }>();
+  return <TripPage id={id} name={name} start={start} round={round} />;
+}
+
+/** The trip page itself; also shown by Building blocks → Simulators → Trip simulator on its made-up trip. */
+export function TripPage({ id, name, start, round: fromIsland }: { id: string; name?: string; start?: string; round?: string }) {
   useLightStatusBar();
-  const { id, name, start } = useLocalSearchParams<{ id: string; name?: string; start?: string }>();
   const { state, refreshing, reload } = useTripPage(id);
   const live = state.kind === "live" ? state.data : null;
   const momentum = useTripMomentum(live ? id : null);
@@ -93,6 +98,15 @@ export default function TripScreen() {
     setup: live!.setupSnapshot.values as Record<string, unknown>, me: view.viewerName }) : null, [seated, view, live, id]);
   const myGroup = seated?.groups.find((g) => g.players.some((p) => p.profileId === live!.viewer.profileId)) ?? null;
   const myGroupStarted = !myGroup || groupStarted(myGroup);
+  // A tapped Live Activity (?round=1, spec "Live Activity S4b"): once the round has loaded, my scorecard if my group has
+  // started, otherwise the Start round screen; once per tap.
+  const islandHandled = useRef<string | null>(null);
+  useEffect(() => {
+    if (fromIsland !== "1" || !seated || islandHandled.current === seated.roundId) return;
+    islandHandled.current = seated.roundId;
+    if (myGroup && groupStarted(myGroup)) setScorecardNow(true);
+    else if (startView) setStartOpen(true);
+  }, [fromIsland, seated, myGroup, startView]);
   const [menuArea, setMenuArea] = useState<"schedule" | "competition" | "highlights" | null>(null);
   const returnToMenu = () => { setMenuArea(null); setMenuOpen(true); };
   // After-round recap: my card went in → the trip reloads (so my match has my last holes), then the recap opens with
@@ -174,14 +188,16 @@ export default function TripScreen() {
         <TripVenue tripId={id} destination={view.draft.destination ?? ""}
           center={Number.isFinite(Number(view.draft.destinationLatitude)) && Number.isFinite(Number(view.draft.destinationLongitude)) && view.draft.destinationLatitude && view.draft.destinationLongitude
             ? { latitude: Number(view.draft.destinationLatitude), longitude: Number(view.draft.destinationLongitude) } : null}
-          onAddToItinerary={plans.available ? (place, done) => setAddingPlace({ place, done }) : undefined} />
+          onAddToItinerary={plans.available ? (place, done) => setAddingPlace({ place, done }) : undefined}
+          meId={live?.viewer.profileId}
+          members={(live?.savedTrip.members ?? []).flatMap((m) => m.profileId && m.invitationStatus === "accepted" ? [{ profileId: m.profileId, name: m.displayName, photoUrl: m.avatarUrl }] : [])} />
       ) : (
         <TripItinerary tripId={id} plans={plans} rounds={view.rounds} tripDays={tripDates(view.draft.startDate, view.draft.endDate)}
           activeRound={view.roundLive ? view.match.round : undefined} refreshing={refreshing} onRefresh={() => void reload(true)} />
       ))}
       </TripScrollContext.Provider>
       {live && view && <>
-        {menuArea === "schedule" && <TripGolfSchedule values={live.setupSnapshot.values} basis={live.setupSnapshot.basis} names={live.savedTrip.members.filter((member) => member.invitationStatus === "accepted").map((member) => member.displayName)} competitive={view.competitive} available={live.setupSnapshot.available} onClose={returnToMenu} />}
+        {menuArea === "schedule" && <TripGolfSchedule tripId={id} organizer={live.viewer.isOrganizer} scoring={live.scoring?.scoring ?? null} onChanged={() => void reload(true)} values={live.setupSnapshot.values} basis={live.setupSnapshot.basis} names={live.savedTrip.members.filter((member) => member.invitationStatus === "accepted").map((member) => member.displayName)} competitive={view.competitive} available={live.setupSnapshot.available} onClose={returnToMenu} />}
         {menuArea === "competition" && <TripCompetitionInfo summary={view.competition} note={view.competitionNote} onClose={returnToMenu} />}
         {menuArea === "highlights" && <TripHighlights events={momentum.events} status={momentum.status} onClose={returnToMenu} />}
         <TripFeed open={sheet === "feed"} onClose={() => setSheet(null)} />
