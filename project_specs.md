@@ -8254,3 +8254,20 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 - [ ] Phone check (Mac dev build + sandbox key).
 - **To watch on the phone:** an island the server pops up with the app closed only gets its own update address once iOS wakes the app for it. If that doesn't happen in the background, it updates from the next time the app opens.
 
+## Feature: Pick a trip round's course with course search, in the Golf Schedule (owner request 2026-11-29) — APPROVED 2026-11-29 (pars: show them + one tap; Trip Settings uses the same picker). BUILT 2026-11-29, not phone-checked: `mobile/src/components/trips/TripCoursePicker.tsx`, used by `TripGolfSchedule.tsx` (Edit course / Pick a course, organizer, locked once a group starts) and Trip Settings → Golf (`TripSetupEditors.tsx`); `useTripSetup` write now returns whether it saved
+
+**Side:** App (the server parts already exist)
+
+**Why:** a round can't start until its 18 pars are set (rule added 2026-11-29). Today the app only lets the organizer type a course *name* (Trip Settings → Golf), with no lookup and no pars, so app-only organizers can never get a round ready.
+
+**What it does (organizer only; everyone else sees the schedule as now):**
+1. ☰ → **Golf Schedule**: each round card gets **Edit course** (or **Pick a course** when none is set). Locked rounds (a group has started) show it disabled with the existing lock note, unless the organizer unlocked the round.
+2. Tapping it opens **course search**, in the standard search look: recent courses, results after 2 letters (GolfCourseAPI, same as Play).
+3. Pick a course → pick **tees** (the course's tee sets) → the **18 pars** from that scorecard show → **Use these pars** saves the course and confirms the pars in one go. The round is now ready to start.
+4. **Course not found / no scorecard:** "Enter pars by hand", 18 boxes (3–6), saved as hand-entered pars, plus the typed course name.
+5. Changing a course later clears its confirmed pars (as today), so the organizer confirms the new ones in the same flow.
+6. Trip Settings → Golf's course box opens the **same** picker, so there's one way to set a course.
+
+**How (tech):** a shared app component `TripCoursePicker` (course search, tees, pars). It writes `pickedCourses[slot]` = `{ ref, name, place, par, settings: { tees } }` + `roundTees` through the existing trip setup save. Then it reads `GET /api/golf-trips/<id>/round-pars?round=N` (the course's pars for those tees) and saves with `POST … { action: "confirm", source: "course" | "manual", pars }`. No new SQL, no new server routes.
+
+**Done =** as organizer on the app, Golf Schedule → a round → pick a course + tees → Use these pars → the Start round button becomes available for that round; hand-entered pars work too; non-organizers can't edit; locked rounds stay locked.

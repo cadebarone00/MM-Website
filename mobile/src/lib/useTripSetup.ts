@@ -20,8 +20,10 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>) {
     return () => { live = false; };
   }, [path]);
 
-  const write = useCallback((field: string, value: unknown) => {
+  /** Saves one setting. The promise says whether it saved (the course picker waits for it before reading the course's pars). */
+  const write = useCallback((field: string, value: unknown): Promise<boolean> => {
     setValues((v) => ({ ...v, [field]: value }));
+    let saved = false;
     queue.current = queue.current.then(async () => {
       setStatus({ text: "Saving…", failed: false });
       const latest = await apiRaw<{ values?: Record<string, unknown>; revision?: number; error?: string }>(path);
@@ -29,10 +31,11 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>) {
         setStatus({ text: latest.status === 0 ? "You're offline. That setting wasn't saved." : latest.body?.error ?? "Couldn't load the trip's settings.", failed: true }); return;
       }
       const reply = await apiRaw<{ ok?: boolean; error?: string }>(path, { method: "PUT", body: { values: { ...latest.body.values, [field]: value }, revision: latest.body.revision, writeId: Crypto.randomUUID() } });
-      if (reply.status === 200 && reply.body?.ok) { setValues({ ...latest.body.values, [field]: value }); setStatus({ text: "Saved", failed: false }); return; }
+      if (reply.status === 200 && reply.body?.ok) { saved = true; setValues({ ...latest.body.values, [field]: value }); setStatus({ text: "Saved", failed: false }); return; }
       setValues(latest.body.values);
       setStatus({ text: reply.status === 409 ? "Settings changed on another device. Showing the latest — try again." : reply.status === 403 ? "Only the organizer can change trip settings." : reply.body?.error ?? "Couldn't save that setting.", failed: true });
     });
+    return queue.current.then(() => saved);
   }, [path]);
 
   return { values, write, status };
