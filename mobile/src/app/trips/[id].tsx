@@ -183,7 +183,9 @@ export default function TripScreen() {
         <TripVenue tripId={id} destination={view.draft.destination ?? ""}
           center={Number.isFinite(Number(view.draft.destinationLatitude)) && Number.isFinite(Number(view.draft.destinationLongitude)) && view.draft.destinationLatitude && view.draft.destinationLongitude
             ? { latitude: Number(view.draft.destinationLatitude), longitude: Number(view.draft.destinationLongitude) } : null}
-          onAddToItinerary={plans.available ? (place, done) => setAddingPlace({ place, done }) : undefined} />
+          onAddToItinerary={plans.available ? (place, done) => setAddingPlace({ place, done }) : undefined}
+          meId={live?.viewer.profileId}
+          members={(live?.savedTrip.members ?? []).flatMap((m) => m.profileId && m.invitationStatus === "accepted" ? [{ profileId: m.profileId, name: m.displayName, photoUrl: m.avatarUrl }] : [])} />
       ) : (
         <TripItinerary tripId={id} plans={plans} rounds={view.rounds} tripDays={tripDates(view.draft.startDate, view.draft.endDate)}
           activeRound={view.roundLive ? view.match.round : undefined} refreshing={refreshing} onRefresh={() => void reload(true)} />

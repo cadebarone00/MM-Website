@@ -7,6 +7,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { PLACES_CREDIT } from "@/lib/platform/placeAreas";
 import { distanceLabel, distanceMiles, mapsLink, PLACE_CATEGORIES, placeBadge, rankPlaces, type Place, type PlaceCategory } from "@/lib/platform/venuePlaces";
 import { SheetClose } from "~/components/SheetClose.tsx";
+import { Avatar } from "~/components/Avatar.tsx";
 import { apiRaw } from "~/lib/api.ts";
 import { useTripScroll } from "~/lib/tripScroll.ts";
 import { colors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
@@ -15,6 +16,7 @@ type Center = { latitude: number; longitude: number };
 type Live = { status: "loading" } | { status: "no-destination" } | { status: "off" } | { status: "error" } | { status: "ok"; places: (Place & { savedByMe?: boolean })[]; pending: PlaceCategory[] };
 const ICONS: Record<PlaceCategory, "fork.knife" | "mug" | "flag" | "cup.and.saucer" | "ticket"> = { food: "fork.knife", bars: "mug", golf: "flag", coffee: "cup.and.saucer", todo: "ticket" };
 const DEFAULT_FILTERS = { location: "", miles: "", minimum: "", savedOnly: false, sort: "recommended" as "recommended" | "nearest" | "rating" };
+const LIKER = 24; // liker avatar size
 const toggle = (list: string[], id: string) => list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 const centerOf = (places: Place[]): Center | null => places.length ? { latitude: places.reduce((s, p) => s + p.latitude, 0) / places.length, longitude: places.reduce((s, p) => s + p.longitude, 0) / places.length } : null;
 
@@ -24,12 +26,17 @@ const centerOf = (places: Place[]): Center | null => places.length ? { latitude:
  * for the group), badge, Maroon Rating, Add to itinerary and Open in Maps (Apple Maps on iPhone). Same ranking and maths as
  * the website (lib/platform/venuePlaces.ts).
  */
-export function TripVenue({ tripId, destination, center, onAddToItinerary }: {
+export function TripVenue({ tripId, destination, center, onAddToItinerary, members = [], meId }: {
   tripId: string; destination: string; center: Center | null; onAddToItinerary?: (place: Place, done: () => void) => void;
+  /** The trip's accepted members, to show who liked each place (avatars under the heart). */
+  members?: VenueLiker[]; meId?: string;
 }) {
   const [live, setLive] = useState<Live>({ status: "loading" });
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
   const [saved, setSaved] = useState<string[]>([]);
+  // Who hearted each place (profile ids, earliest first). null = the server doesn't send it yet (venue_place_savers.sql
+  // not run): the card keeps the old "Your group saved this" line.
+  const [savers, setSavers] = useState<Record<string, string[]> | null>(null);
   const [added, setAdded] = useState<string[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [category, setCategory] = useState<PlaceCategory | null>(null);
@@ -44,6 +51,17 @@ export function TripVenue({ tripId, destination, center, onAddToItinerary }: {
     if (reply.body.status === "no-destination") return setLive({ status: "no-destination" });
     setLive({ status: "ok", places: reply.body.places ?? [], pending: reply.body.pending ?? [] });
     setSaved((reply.body.places ?? []).filter((p) => p.savedByMe).map((p) => p.id));
+    const list = reply.body.places ?? [];
+    setSavers(list.some((p) => Array.isArray(p.savedBy)) ? Object.fromEntries(list.map((p) => [p.id, p.savedBy ?? []])) : null);
+  };
+  // My own heart adds / removes me from the place's likers straight away (and undoes it if saving fails).
+  const setMine = (placeId: string, on: boolean) => {
+    if (!meId) return;
+    setSavers((map) => {
+      if (!map) return map;
+      const rest = (map[placeId] ?? []).filter((id) => id !== meId);
+      return { ...map, [placeId]: on ? [...rest, meId] : rest };
+    });
   };
   useEffect(() => { void load(); }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps -- loads once per trip
 
@@ -51,8 +69,9 @@ export function TripVenue({ tripId, destination, center, onAddToItinerary }: {
   const save = (place: Place) => {
     const on = !saved.includes(place.id);
     setSaved((list) => toggle(list, place.id));
+    setMine(place.id, on);
     void apiRaw<{ ok?: boolean }>(`/api/golf-trips/${encodeURIComponent(tripId)}/places/${place.id}`, { method: "PUT", body: { saved: on } })
-      .then((r) => { if (r.status !== 200) setSaved((list) => on ? list.filter((id) => id !== place.id) : [...list, place.id]); });
+      .then((r) => { if (r.status !== 200) { setSaved((list) => on ? list.filter((id) => id !== place.id) : [...list, place.id]); setMine(place.id, !on); } });
   };
   const add = (place: Place) => onAddToItinerary?.(place, () => {
     setAdded((list) => list.includes(place.id) ? list : [...list, place.id]);
@@ -80,6 +99,7 @@ export function TripVenue({ tripId, destination, center, onAddToItinerary }: {
     : shown.length === 0 ? (everythingPending && !term && !active ? <Message title="Finding places" text="We're gathering spots near your trip. They'll be here within a day." />
       : <Message title="No places found" text={active ? "Try a wider distance or reset your filters." : "Try another name."} />)
     : shown.map((p) => <VenuePlaceCard key={p.id} place={p} origin={origin} saved={saved.includes(p.id)} added={added.includes(p.id)}
+      likers={savers ? (savers[p.id] ?? []).map((id) => members.find((m) => m.profileId === id)).filter((m): m is VenueLiker => !!m) : null}
       onSave={() => save(p)} onAdd={onAddToItinerary ? () => add(p) : undefined} />);
 
   return (
@@ -112,12 +132,14 @@ export function TripVenue({ tripId, destination, center, onAddToItinerary }: {
 /**
  * One place on the Venue tab (picture, heart, name/address/detail, badge, Balata Rating box, Add to itinerary + Open in Maps).
  * Also shown in Building blocks → "Venue place card" with conditionals, so keep it free of loading/saving logic.
+ * `likers`: group members who liked it, shown as avatars under the heart (replaces "Your group saved this");
+ * null = not known yet, so the old line stays.
  */
-export function VenuePlaceCard({ place: p, origin, saved, added, onSave, onAdd }: {
-  place: Place; origin: Center; saved: boolean; added: boolean; onSave: () => void; onAdd?: () => void;
+export function VenuePlaceCard({ place: p, origin, saved, added, likers = null, onSave, onAdd }: {
+  place: Place; origin: Center; saved: boolean; added: boolean; likers?: VenueLiker[] | null; onSave: () => void; onAdd?: () => void;
 }) {
   const [reviewsOpen, setReviewsOpen] = useState(false);
-  const badge = placeBadge(p);
+  const badge = placeBadge(likers ? { ...p, savedByGroup: false } : p);
   const rating = (p.ratingCount ?? 0) > 0 && Number.isFinite(p.ratingAverage) ? Math.round(Math.max(0, Math.min(5, p.ratingAverage! / 2)) * 10) / 10 : null;
   return <View style={styles.card} accessibilityLabel={p.name}>
     {reviewsOpen && <ReviewsSheet place={p} rating={rating} onClose={() => setReviewsOpen(false)} />}
@@ -131,6 +153,7 @@ export function VenuePlaceCard({ place: p, origin, saved, added, onSave, onAdd }
       <Pressable accessibilityRole="button" accessibilityState={{ selected: saved }} accessibilityLabel={saved ? `Unsave ${p.name}` : `Save ${p.name}`} onPress={onSave} hitSlop={4} style={styles.heart}>
         <SymbolView name={saved ? "heart.fill" : "heart"} size={18} tintColor="#7a2a3e" />
       </Pressable>
+      {likers && likers.length > 0 && <LikedBy likers={likers} />}
     </View>
     </View></View>
     <View style={styles.details}>
@@ -153,6 +176,21 @@ export function VenuePlaceCard({ place: p, origin, saved, added, onSave, onAdd }
       <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(mapsLink(p, Platform.OS === "ios"))} style={({ pressed }) => [styles.mapsButton, pressed && { opacity: 0.8 }]}>
         <SymbolView name="location" size={15} tintColor={colors.avatarGold} /><Text style={styles.mapsText}>Open in Maps</Text></Pressable>
     </View>
+  </View>;
+}
+
+export type VenueLiker = { profileId: string; name: string; photoUrl?: string | null };
+
+/** Under the heart: up to 3 overlapping avatars of the people in the group who liked it, then "+N" for the rest. */
+function LikedBy({ likers }: { likers: VenueLiker[] }) {
+  const shown = likers.slice(0, 3), extra = likers.length - shown.length;
+  const names = likers.map((l) => l.name);
+  const label = names.length <= 3 ? names.join(", ") : `${names.slice(0, 3).join(", ")} and ${extra} more`;
+  return <View style={styles.likers} accessible accessibilityLabel={`Liked by ${label}`}>
+    {shown.map((l, i) => <View key={l.profileId} style={[styles.likerRing, i > 0 && styles.likerOverlap, { zIndex: shown.length - i }]}>
+      <Avatar name={l.name} photoUrl={l.photoUrl} size={LIKER} />
+    </View>)}
+    {extra > 0 && <View style={[styles.likerRing, styles.likerOverlap, styles.likerMore]}><Text style={styles.likerMoreText}>+{extra}</Text></View>}
   </View>;
 }
 
@@ -281,7 +319,13 @@ const styles = StyleSheet.create({
   searchPlaceText: { flexShrink: 1, fontFamily: fonts.capsBold, fontSize: 12, color: colors.maroon900 },
   details: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingTop: 8, paddingHorizontal: gutter },
   lineRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  rating: { alignItems: "flex-end", gap: 3, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: "rgba(220,196,149,0.35)", backgroundColor: colors.maroon900 },
+  rating: { alignItems: "flex-end", gap: 3, paddingTop: 2 },
+  // Under the heart (heart: top 10, 36 tall). Each avatar sits in a thin ring of the picture's maroon so the overlaps read.
+  likers: { position: "absolute", right: gutter, top: 52, flexDirection: "row" },
+  likerRing: { borderRadius: (LIKER + 3) / 2, borderWidth: 1.5, borderColor: "#4a1525" },
+  likerOverlap: { marginLeft: -9 },
+  likerMore: { width: LIKER + 3, height: LIKER + 3, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(251,248,241,0.92)" },
+  likerMoreText: { fontFamily: fonts.capsBold, fontSize: 11, color: colors.maroon900 },
   ratingLabel: { fontFamily: fonts.capsBold, fontSize: 11, color: colors.avatarGold },
   ratingValue: { fontFamily: fonts.capsBold, fontSize: 14, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   reviewSummary: { flexDirection: "row", alignItems: "center", gap: 14 },
