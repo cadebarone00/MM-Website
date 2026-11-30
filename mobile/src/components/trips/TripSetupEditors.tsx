@@ -16,14 +16,16 @@ import { teeClock } from "@/lib/notifications/format";
 import { apiRaw } from "~/lib/api.ts";
 import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
-import { TripCoursePicker } from "./TripCoursePicker.tsx";
+import { TripRoundScreen } from "./TripRoundScreen.tsx";
 
 type Write = (field: string, value: unknown) => Promise<boolean> | void;
 type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis; trip: SavedGolfTrip; readOnly: boolean;
   /** Today's round's scoring groups (Start round: who has started); null = no round today. */
   scoring?: TripRoundScoring | null;
   /** Reload the trip after the organizer starts a group. */
-  onReload?: () => void };
+  onReload?: () => void;
+  /** Several settings in one save (the round screen). */
+  writeMany?: (patch: Record<string, unknown>) => Promise<boolean> };
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -39,10 +41,12 @@ const locksOf = (slot: ScheduleSlot, values: Record<string, unknown>, scoring: T
  * useTripSetup (latest settings + revision; the server checks each setting with the website's own rules), keyed exactly
  * like the website (rounds by "golfDay-slot", players by their place in the trip's accepted list).
  */
-export function GolfSchedule({ values, write, basis, trip, readOnly, scoring, onReload }: Props) {
+export function GolfSchedule({ values, write, writeMany, basis, trip, readOnly, scoring, onReload }: Props) {
   const view = tripSchedule(values, basis);
-  // Course search + pars (spec "Pick a trip round's course with course search"): the same picker as ☰ Golf Schedule.
+  // A round's course, tees, pars and the rest: the same round screen as ☰ Golf Schedule (spec "Golf Schedule — Add Round").
   const [picking, setPicking] = useState<ScheduleSlot | null>(null);
+  const lct = values.localCompetitionType as { individual?: unknown; team?: unknown } | undefined;
+  const competitive = !!(lct && (lct.individual || lct.team));
   const counts = (values.roundsPerDay as Record<string, number> | undefined) ?? Object.fromEntries(view.days.map((d) => [d.index, d.count]));
   const setTimes = (slot: ScheduleSlot, times: string[]) => write("teeTimes", { ...(values.teeTimes as object ?? {}), [slot.key]: times });
   return <>
@@ -51,8 +55,8 @@ export function GolfSchedule({ values, write, basis, trip, readOnly, scoring, on
       <Toggle label="Golf on departure day" value={view.golfOnDeparture} disabled={readOnly} onChange={(v) => write("golfOnDeparture", v)} />
     </Box>
     {view.days.length === 0 && <Text style={styles.muted}>No golf days yet. Set the trip dates first.</Text>}
-    {picking && <TripCoursePicker tripId={trip.trip.id} roundNumber={picking.number} slotKey={picking.key} roundLabel={`Round ${picking.number} · ${isoDay(picking.date)}`}
-      current={picking.course} values={values} write={write} onClose={() => setPicking(null)} onDone={() => { setPicking(null); onReload?.(); }} />}
+    {picking && writeMany && <TripRoundScreen tripId={trip.trip.id} slot={picking} values={values} basis={basis} writeMany={writeMany} competitive={competitive}
+      players={acceptedMembers(trip.members).length} scoring={scoring ?? null} onClose={() => setPicking(null)} onSaved={() => { setPicking(null); onReload?.(); }} />}
     {view.days.map((day) => <Box key={day.index} title={`Golf Day ${day.index + 1} · ${isoDay(day.date)}`}>
       <Stepper label="Rounds" value={day.count} min={0} max={2} disabled={readOnly || day.slots.some((slot) => locksOf(slot, values, scoring).round) || day.date < todayIso()}
         onChange={(n) => write("roundsPerDay", { ...counts, [day.index]: n })} />
@@ -62,7 +66,7 @@ export function GolfSchedule({ values, write, basis, trip, readOnly, scoring, on
         const today = scoring && slot.date === todayIso() && scoring.roundNumber === slot.number ? scoring : null;
         return <View key={slot.key} style={styles.item}>
           <Text style={styles.itemTitle}>Round {slot.number}</Text>
-          <Pressable accessibilityRole="button" accessibilityHint="Search for this round's course and set its pars" disabled={locked} onPress={() => setPicking(slot)}>
+          <Pressable accessibilityRole="button" accessibilityHint="Change this round's course, tees, pars and more" disabled={locked || !writeMany} onPress={() => setPicking(slot)}>
             <Text style={[styles.value, locked && styles.dim]}>{slot.course}</Text>
             {!locked && <Text style={styles.muted}>{slot.course === "Course TBD" ? "Tap to pick the course" : "Tap to change the course"}</Text>}
           </Pressable>

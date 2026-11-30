@@ -5,7 +5,7 @@ import { colors } from "~/lib/theme.ts";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 
 /** Full-screen trip area: swipe right to return without enabling swipe-to-exit on the trip itself. */
-export function TripAreaScreen({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function TripAreaScreen({ title, onClose, children, right }: { title: string; onClose: () => void; children: ReactNode; right?: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const x = useRef(new Animated.Value(0)).current;
@@ -27,7 +27,7 @@ export function TripAreaScreen({ title, onClose, children }: { title: string; on
     return () => subscription.remove();
   }, []);
   return <Animated.View accessibilityViewIsModal {...pan.panHandlers} style={[styles.page, { paddingTop: insets.top, transform: [{ translateX: x }] }]}>
-    <TripAreaHeader title={title} onBack={onClose} />
+    <TripAreaHeader title={title} onBack={onClose} right={right} />
     {children}
   </Animated.View>;
 }

@@ -15,14 +15,15 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>) {
   const path = `/api/golf-trips/${encodeURIComponent(tripId)}/setup`;
   // Opening Settings reads the latest saved settings (in their saved format) straight away.
   useEffect(() => {
+    if (!tripId) return; // read only (not the organizer): nothing to load or save
     let live = true;
     void apiRaw<{ values?: Record<string, unknown> }>(path).then((r) => { if (live && r.status === 200 && r.body?.values) setValues(r.body.values); });
     return () => { live = false; };
   }, [path]);
 
-  /** Saves one setting. The promise says whether it saved (the course picker waits for it before reading the course's pars). */
-  const write = useCallback((field: string, value: unknown): Promise<boolean> => {
-    setValues((v) => ({ ...v, [field]: value }));
+  /** Saves several settings in ONE save (e.g. a whole round: Golf Schedule → Save round). The promise says whether it saved. */
+  const writeMany = useCallback((patch: Record<string, unknown>): Promise<boolean> => {
+    setValues((v) => ({ ...v, ...patch }));
     let saved = false;
     queue.current = queue.current.then(async () => {
       setStatus({ text: "Saving…", failed: false });
@@ -30,13 +31,17 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>) {
       if (latest.status !== 200 || !latest.body?.values || !Number.isInteger(latest.body.revision)) {
         setStatus({ text: latest.status === 0 ? "You're offline. That setting wasn't saved." : latest.body?.error ?? "Couldn't load the trip's settings.", failed: true }); return;
       }
-      const reply = await apiRaw<{ ok?: boolean; error?: string }>(path, { method: "PUT", body: { values: { ...latest.body.values, [field]: value }, revision: latest.body.revision, writeId: Crypto.randomUUID() } });
-      if (reply.status === 200 && reply.body?.ok) { saved = true; setValues({ ...latest.body.values, [field]: value }); setStatus({ text: "Saved", failed: false }); return; }
+      const next = { ...latest.body.values, ...patch };
+      const reply = await apiRaw<{ ok?: boolean; error?: string }>(path, { method: "PUT", body: { values: next, revision: latest.body.revision, writeId: Crypto.randomUUID() } });
+      if (reply.status === 200 && reply.body?.ok) { saved = true; setValues(next); setStatus({ text: "Saved", failed: false }); return; }
       setValues(latest.body.values);
-      setStatus({ text: reply.status === 409 ? "Settings changed on another device. Showing the latest — try again." : reply.status === 403 ? "Only the organizer can change trip settings." : reply.body?.error ?? "Couldn't save that setting.", failed: true });
+      setStatus({ text: reply.status === 409 ? "Settings changed on another device. Showing the latest — try again." : reply.status === 403 ? reply.body?.error ?? "Only the organizer can change trip settings." : reply.body?.error ?? "Couldn't save that setting.", failed: true });
     });
     return queue.current.then(() => saved);
   }, [path]);
 
-  return { values, write, status };
+  /** Saves one setting. The promise says whether it saved. */
+  const write = useCallback((field: string, value: unknown): Promise<boolean> => writeMany({ [field]: value }), [writeMany]);
+
+  return { values, write, writeMany, status };
 }

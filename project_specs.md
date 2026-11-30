@@ -8291,3 +8291,45 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 **How (tech):** a shared app component `TripCoursePicker` (course search, tees, pars). It writes `pickedCourses[slot]` = `{ ref, name, place, par, settings: { tees } }` + `roundTees` through the existing trip setup save. Then it reads `GET /api/golf-trips/<id>/round-pars?round=N` (the course's pars for those tees) and saves with `POST … { action: "confirm", source: "course" | "manual", pars }`. No new SQL, no new server routes.
 
 **Done =** as organizer on the app, Golf Schedule → a round → pick a course + tees → Use these pars → the Start round button becomes available for that round; hand-entered pars work too; non-organizers can't edit; locked rounds stay locked.
+
+## Feature: Golf Schedule — Add Round + a round screen (owner request 2026-11-29) — APPROVED + BUILT 2026-11-29, not phone-checked; `supabase/golf_trip_setup_round_edits.sql` NOT yet run (replaces the "Edit course" button above)
+
+**As built:** `mobile/src/components/trips/TripRoundScreen.tsx` (the round screen + course search), `TripGolfSchedule.tsx` (＋ Add Round pill, tappable boxes), Trip Settings → Golf opens the same screen; `useTripSetup.writeMany`; `lib/platform/tripRoundSlots.ts` (+ test: add / delete / change date); `roundStartHoles` setting (validator + applied to the round's groups in `tripScoringServer.ts`); `supabase/golf_trip_setup_round_edits.sql` (+ real-database test `lib/platform/tripSetupRoundEdits.test.ts`). `TripCoursePicker.tsx` removed. Phase 2 (9-hole rounds) not started.
+
+**Side:** App + Server (one SQL file)
+
+**What it does (organizer only; everyone else sees the schedule as now):**
+1. ☰ **Golf Schedule** gets a **＋ Add Round** pill on the right of the "Golf Schedule" title.
+2. It opens a **round screen** in Play's setup look, with these sections:
+   - **Date:** the trip's days that have room (2 rounds a day at most).
+   - **Course:** search.
+   - **Tees.**
+   - **Pars:** the scorecard's 18 pars to check; edit or type them by hand if the course isn't found.
+   - **Starting hole:** Hole 1 or Hole 10.
+   - **Tee times:** each one is a group; add or remove.
+   - **Format:** the round's competition format, when the trip has a competition.
+   - **Skins:** on or off for this round.
+   Then **Save round**.
+3. Each round is a **box** on the schedule (date, course, tees, tee times, format). Tapping a box opens the same screen filled in, to change anything. The "Course TBD" rounds made from the trip's dates stay as boxes too (owner answer).
+4. **Delete round** at the bottom of the round screen. It asks first, and is refused once the round has started or has scores.
+5. **Locks** stay as today: once a group starts, that round's course / format / skins are locked until the organizer unlocks it (Trip Settings), and its tee time and players for that group stay locked.
+
+**The database fix (why "pick a course" didn't save):** `save_golf_trip_setup` refuses **any** change to the trip's rounds once **any** round has scoring groups (`supabase/golf_trip_setup.sql`). So after the first round opens, no course, round or date can change anywhere on the trip. New SQL `supabase/golf_trip_setup_round_edits.sql` (Cade runs it):
+- only rounds that **have** scoring groups keep their round number, day and date (and can't be deleted);
+- every other round can be added, changed or removed;
+- a round with groups but no scores can still change its course (its pars are cleared, as today).
+
+**How (tech):**
+- New app screen `TripRoundScreen` (reuses `TripCoursePicker`'s search / tees / pars parts).
+- One save writes all of the round's settings at once:
+  - a new `useTripSetup.writeMany`;
+  - round slot = `roundsPerDay`;
+  - existing keys `pickedCourses`, `roundTees`, `teeTimes`, `compFormats`, `skinsRounds`;
+  - **new key `roundStartHoles`** (server validator + applied to the round's scoring groups when they're created);
+  - pars confirmed with the existing `round-pars` route.
+- Delete moves the day's later round down a slot, with every per-round setting moving with it (one pure, tested function).
+- `TripCoursePicker`'s Edit course buttons are removed from the Golf Schedule. Trip Settings → Golf's course row opens the round screen.
+
+**Phase 2 (separate spec, owner asked for it): 9-hole rounds** (front or back nine). Trip scoring, pars, the leaderboard, stats, matches and the island all assume 18 holes today, so it's its own step.
+
+**Done =** organizer: Add Round → pick date, course, tees, check pars, start hole, tee times, format, skins → Save round → a box appears; tap it → change it → saved; Delete round works on an unstarted round and is refused on a started one; courses can be set on future rounds after an earlier round has started (with the SQL run); non-organizers see the same read-only schedule.
