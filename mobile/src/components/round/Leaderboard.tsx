@@ -12,14 +12,34 @@ import { colors, fonts } from "~/lib/theme.ts";
  * SKINS for Skins, $ when there's money. Tap a name for that player's scorecard (nines, Par, Score marks, $ per hole).
  * Positions, totals and money come from the shared lib/platform/roundBoard.ts.
  */
-export function Leaderboard({ rows, par, range, result, holeMoney, extraMoney, doubled }: {
+export function Leaderboard({ rows: playerRows, par, range, result, holeMoney: playerHoleMoney, extraMoney: playerExtra, doubled, photoOf, teamRows, teamOnly = false }: {
   rows: { name: string; strokes: (number | null)[] }[]; par: number[]; range: [number, number]; result: GameResult | null;
   holeMoney: (number | null)[][] | null; extraMoney: number[] | null; doubled: boolean[];
+  /** A player's profile photo by their name on the board (guests: none, so their initials show). */
+  photoOf?: (name: string) => string | null | undefined;
+  /** Team games (owner 2026-11-30): a row per team. `teamOnly` (team formats) = no individual board; else an Individual | Team switch. */
+  teamRows?: { name: string; strokes: (number | null)[] }[] | null; teamOnly?: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [tab, setTab] = useState<"team" | "individual">("team");
+  const showTeams = Boolean(teamRows) && (teamOnly || tab === "team");
+  const rows = showTeams ? teamRows! : playerRows;
+  // Per-player $ rows don't fit team rows; the team's $ comes from the game's standings.
+  const holeMoney = showTeams ? null : playerHoleMoney;
+  const extraMoney = showTeams ? null : playerExtra;
   const board = leaderboardLines({ rows, par, range, result, holeMoney, extraMoney });
   return (
     <View style={styles.board} accessibilityLabel="Leaderboard">
+      {teamRows && !teamOnly && (
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {(["individual", "team"] as const).map((t) => (
+            <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => { Haptics.selectionAsync().catch(() => {}); setTab(t); setOpen(null); }}
+              style={[styles.tab, tab === t && styles.tabOn]}>
+              <Text style={[styles.tabText, tab === t && styles.tabTextOn]}>{t === "team" ? "Team" : "Individual"}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
       <Text style={styles.head}>{board.head}</Text>
       <View style={styles.headings}>
         <Text style={[styles.colLabel, styles.pos]}>POS</Text>
@@ -35,7 +55,7 @@ export function Leaderboard({ rows, par, range, result, holeMoney, extraMoney, d
             <Pressable accessibilityRole="button" accessibilityLabel={`${line.name} scorecard`} accessibilityState={{ expanded: open === line.name }}
               onPress={() => { Haptics.selectionAsync().catch(() => {}); setOpen(open === line.name ? null : line.name); }} style={styles.player}>
               <View style={styles.who}>
-                <Avatar name={line.name} size={28} />
+                <Avatar name={line.name} photoUrl={showTeams ? null : photoOf?.(line.name)} size={28} />
                 <Text style={styles.name} numberOfLines={1}>{line.name}</Text>
               </View>
             </Pressable>
@@ -110,6 +130,11 @@ export function ScoreMark({ value, par }: { value: number; par: number }) {
 }
 
 const styles = StyleSheet.create({
+  tabs: { flexDirection: "row", alignSelf: "center", padding: 3, marginBottom: 8, borderRadius: 999, borderWidth: 1, borderColor: "rgba(201,168,110,0.45)" },
+  tab: { paddingHorizontal: 18, paddingVertical: 6, borderRadius: 999 },
+  tabOn: { backgroundColor: colors.gold },
+  tabText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.homeCream },
+  tabTextOn: { color: colors.maroon900 },
   board: { gap: 6 },
   head: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk },
   headings: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 6 },

@@ -120,3 +120,43 @@ test("net: course handicap strokes go to the hardest holes first", () => {
   const net = scoreGame({ id: "stroke", net: true, birdiesDouble: false }, [{ name: "Cam", handicap: 18 }, { name: "Cade", handicap: 0 }], rated, ALL, card(2, [], 1));
   assert.equal(net.standings[0].label, "Cam");
 });
+
+test("net games: a player on other tees gets strokes from their own tee's rating / slope", () => {
+  const course = { par: Array(18).fill(4), strokeIndex: Array.from({ length: 18 }, (_, i) => i + 1), rating: 74, slope: 140 };
+  const card = Array(18).fill(5);
+  const players = [{ name: "A", handicap: 10 }, { name: "B", handicap: 10, tee: { rating: 68, slope: 113 } }];
+  // Same index: A (74 / 140) gets 14 strokes, B (68 / 113) gets 6, so on equal gross A wins more holes net.
+  assert.equal(courseHandicap(10, course, [0, 18]), 14);
+  assert.equal(courseHandicap(10, { ...course, ...players[1].tee }, [0, 18]), 6);
+  const result = scoreGame({ id: "skins", net: true } as never, players, course, [0, 18], [card, card], []);
+  const sort = (label: string) => result.standings.find((s) => s.label === label)!;
+  assert.ok(sort("A").rank > sort("B").rank, JSON.stringify(result.standings));
+});
+
+test("team money: Total and Nassau for team games, per player; ties push; team names", () => {
+  const course = { par: Array(18).fill(4), rating: null, slope: null };
+  const four = ["Cam", "Jake", "Sam", "Rob"].map((name) => ({ name, handicap: null }));
+  const row = (front: number, back: number) => [...Array(9).fill(front), ...Array(9).fill(back)];
+  // Best ball: team 1 (Cam, Jake) 4s on the front, 5s on the back; team 2 (Sam, Rob) 5s front, 4s back. Total ties.
+  const strokes = [row(4, 5), row(4, 5), row(5, 4), row(5, 4)];
+  const teams = [0, 0, 1, 1];
+  const total = scoreGame({ id: "bestball", net: false, birdiesDouble: false, teams, teamBet: { kind: "total", amount: 20 } }, four, course, [0, 18], strokes);
+  assert.deepEqual(total.playerMoney, [0, 0, 0, 0], "18 holes tied: push");
+  const nassau = scoreGame({ id: "bestball", net: false, birdiesDouble: false, teams, teamNames: ["Maroon", ""], teamBet: { kind: "nassau", front: 10, back: 5, overall: 20 } }, four, course, [0, 18], strokes);
+  assert.deepEqual(nassau.playerMoney, [5, 5, -5, -5], "front +10, back −5, overall push");
+  assert.ok(nassau.standings.some((s) => s.label === "Maroon" && s.money === 5));
+  assert.ok(nassau.standings.some((s) => s.label === "Sam & Rob" && s.money === -5));
+});
+
+test("team money: match play counts holes won; uneven teams split what the losers pay", () => {
+  const course = { par: Array(18).fill(4), rating: null, slope: null };
+  const four = ["A", "B", "C", "D"].map((name) => ({ name, handicap: null }));
+  // Team 1 wins hole 1 only, everything else halved.
+  const strokes = [[3, ...Array(17).fill(4)], Array(18).fill(4), Array(18).fill(4), Array(18).fill(4)];
+  const match = scoreGame({ id: "match", net: false, birdiesDouble: false, teams: [0, 0, 1, 1], teamBet: { kind: "total", amount: 10 } }, four, course, [0, 18], strokes);
+  assert.deepEqual(match.playerMoney, [10, 10, -10, -10]);
+  const three = ["A", "B", "C"].map((name) => ({ name, handicap: null }));
+  const scramble = scoreGame({ id: "scramble", net: false, birdiesDouble: false, teams: [0, 1, 1], teamBet: { kind: "total", amount: 10 } }, three, course, [0, 18],
+    [Array(18).fill(4), Array(18).fill(5), Array(18).fill(5)]);
+  assert.deepEqual(scramble.playerMoney, [20, -10, -10], "1 v 2: the two losers pay 10 each to the one winner");
+});

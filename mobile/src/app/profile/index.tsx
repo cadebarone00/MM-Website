@@ -13,7 +13,7 @@ import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
 
-type Load = { status: "loading" } | { status: "ok"; profile: ProfileModel; friends: number | null } | { status: "setup"; name: string } | { status: "error"; message: string };
+type Load = { status: "loading" } | { status: "ok"; profile: ProfileModel; friends: number | null; gameMoney: NonNullable<MyProfileReply["gameMoney"]> } | { status: "setup"; name: string } | { status: "error"; message: string };
 
 /**
  * My profile (website ProfileView; project_specs.md "Expo app Step 3 — Profile", part 3a): the maroon top, then
@@ -38,7 +38,7 @@ export default function Profile() {
     if (!reply.ok) { setLoad({ status: "error", message: reply.error }); return; }
     setDeveloper(userId, reply.data?.developer === true);
     const page = reply.data?.page;
-    if (page?.status === "ok") setLoad({ status: "ok", profile: page.profile, friends: reply.data.friends ?? null });
+    if (page?.status === "ok") setLoad({ status: "ok", profile: page.profile, friends: reply.data.friends ?? null, gameMoney: reply.data.gameMoney ?? [] });
     else if (page?.status === "no-profile") setLoad({ status: "setup", name: page.displayName });
     else setLoad({ status: "error", message: "You're signed out. Sign in again." });
   }, [userId]);
@@ -65,7 +65,7 @@ export default function Profile() {
         <View style={styles.body}>
           {tab === "overview" && <><ProfileChecklist profile={load.profile} friends={load.friends} /><OverviewTab profile={load.profile} /></>}
           {tab === "rounds" && <RoundsTab profile={load.profile} />}
-          {tab === "stats" && <StatsTab profile={load.profile} compareWith={compare ?? null} />}
+          {tab === "stats" && <StatsTab profile={load.profile} compareWith={compare ?? null} gameMoney={load.gameMoney} />}
         </View>
         {buildingBlocks && <Text style={styles.dev} onPress={() => router.push("/dev/blocks")}>Building blocks (dev)</Text>}
       </ScrollView>

@@ -5,7 +5,7 @@ import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueStartPrompts, dueTeeTimes, isTimeZ
 import { sendPush } from "./pushServer.ts";
 import { sendMoments } from "./tripPushes.ts";
 import { sendAnnouncementPushes } from "@/lib/announcements/announcementsServer";
-import { forgetOldIslandTokens, sendTripIslands } from "./islandPushServer.ts";
+import { forgetOldIslandTokens, sendTripIslands, tripsWithOpenIslands } from "./islandPushServer.ts";
 import { apnsReady } from "./apnsServer.ts";
 
 /**
@@ -91,7 +91,9 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
   }
   // Live Activities (S4): pop-ups 60 min before tee, rounds that went over, anything a save missed.
   if (apnsReady()) {
-    for (const tripId of golfToday) sent += await sendTripIslands(tripId, now).catch(() => 0);
+    // Also any trip still showing one (a deleted round, a round left unsubmitted): it ends when there's nothing to show.
+    const open = await tripsWithOpenIslands().catch(() => [] as string[]);
+    for (const tripId of new Set([...golfToday, ...open])) sent += await sendTripIslands(tripId, now).catch(() => 0);
     await forgetOldIslandTokens(now).catch(() => undefined);
   }
   // Backup for big moments: any the score-save step missed (each moment is still sent only once).

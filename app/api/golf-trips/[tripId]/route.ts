@@ -3,6 +3,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { golfTripDetailResponse } from "@/lib/platform/golfTripReadApi";
+import { endIslands, openTripIslands } from "@/lib/notifications/islandPushServer";
 
 export async function GET(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   return golfTripDetailResponse(request, (await params).tripId);
@@ -21,6 +22,8 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const { tripId } = await params;
   if (!isGolfTripId(tripId)) return NextResponse.json({ ok: false, error: "Trip not found." }, { status: 404 });
 
+  // Live Activities on players' lock screens: read them first (deleting the trip deletes their addresses), end them after.
+  const islands = await openTripIslands(tripId).catch(() => []);
   const { data, error } = await createSupabaseServiceRoleClient().rpc("delete_golf_trip", { p_profile: current.profile.profileId, p_trip: tripId });
   if (error) {
     // Function not installed yet (the delete step of supabase/golf_trips.sql not run in this database).
@@ -31,6 +34,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     return NextResponse.json({ ok: false, error: "We couldn't delete this trip. Try again." }, { status: 500 });
   }
   if (data !== true) return NextResponse.json({ ok: false, error: "This trip couldn't be found, or you're not its organizer." }, { status: 404 });
+  await endIslands(islands);
 
   return NextResponse.json({ ok: true, url: "/golf-trips" });
 }

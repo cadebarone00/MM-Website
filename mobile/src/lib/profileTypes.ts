@@ -22,6 +22,8 @@ export type ProfileModel = {
 };
 
 /** What GET /api/app/profile (view=profile) sends: the page and my Friends count. */
-export type MyProfileReply = { page?: { status: "ok"; profile: ProfileModel } | { status: "no-profile"; displayName: string } | { status: "signed-out" }; friends?: number | null; developer?: boolean };
+export type MyProfileReply = { page?: { status: "ok"; profile: ProfileModel } | { status: "no-profile"; displayName: string } | { status: "signed-out" }; friends?: number | null; developer?: boolean;
+  /** My game $ by round (Profile → Stats P&L, owner only). */
+  gameMoney?: { roundKey: string; datePlayed: string; game: string; money: number }[] };
 
 export type { ProfileHistoryRound };

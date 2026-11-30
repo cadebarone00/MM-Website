@@ -9,6 +9,8 @@ import { roundStats } from "@/lib/profile/roundStats";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { Compare } from "./Compare.tsx";
+import { TrendCard } from "./TrendCard.tsx";
+import type { TrendMoney } from "@/lib/profile/roundTrend";
 import type { ProfileHistoryRound, ProfileModel, ProfileTrip } from "~/lib/profileTypes.ts";
 import { profileDay, ROUND_LETTER, roundsLabel, roundToPar, roundOrigin, sheetDifferential, underScore } from "~/lib/profileUi.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
@@ -165,7 +167,7 @@ function Snap({ title, items }: { title: string; items: [string, string][] }) {
 }
 
 /** Profile → Stats (website ProfileStats, numbers from the shared roundStats). Mine also gets Compare (`compareWith` = start with them). */
-export function StatsTab({ profile, compareWith = null }: { profile: ProfileModel; compareWith?: string | null }) {
+export function StatsTab({ profile, compareWith = null, gameMoney = null }: { profile: ProfileModel; compareWith?: string | null; gameMoney?: TrendMoney[] | null }) {
   const rounds = profile.rounds.status === "ok" ? profile.rounds.value : [];
   const stats = useMemo(() => { try { return roundStats(rounds); } catch { return null; } }, [rounds]);
   if (!stats) return <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>{profile.isOwner ? "Stats will show here once you finish rounds." : "No stats to show yet."}</Text></GoldBox>;
@@ -177,6 +179,8 @@ export function StatsTab({ profile, compareWith = null }: { profile: ProfileMode
         <View style={styles.divider} />
         <StatRow items={([3, 4, 5] as const).map((par) => { const p = stats.byPar.find((e) => e.par === par); return [`Par ${par}s`, p ? p.average.toFixed(2) : "—"] as [string, string]; })} />
       </GoldBox>
+      {/* Trends (owner 2026-11-30): a line per stat over the last 5 / 10 / 20 / all rounds; P&L only on my own profile. */}
+      <TrendCard rounds={rounds} gameMoney={profile.isOwner && gameMoney?.length ? gameMoney : null} />
       {profile.isOwner && <Compare mine={stats} initial={compareWith} />}
       {holeStats && (
         <GoldBox outline="none" style={styles.whiteCard}>

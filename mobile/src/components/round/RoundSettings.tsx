@@ -4,10 +4,12 @@ import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
+import { holeRange, type PersonalRoundSetup } from "@/lib/platform/personalRound";
 import { movedOrder, orderLocked, orderMatters, shuffledOrder, type BoardPerson } from "@/lib/platform/roundBoard";
-import type { HoleInput } from "@/lib/platform/roundGames";
-import { changedGame, firstName, MAX_ROUND_PLAYERS } from "@/lib/platform/roundSetupForm";
+import { gameDef, stakeUnit, type GameId, type HoleInput } from "@/lib/platform/roundGames";
+import { changedGame, changedGameWithStakes, currentStakes, EMPTY_TEAM_BET, firstName, MAX_ROUND_PLAYERS, teamBetForm, type TeamBetForm } from "@/lib/platform/roundSetupForm";
+import { TeamSettings } from "~/components/setup/TeamSettings.tsx";
+import { WizardField } from "~/components/setup/Wizard.tsx";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { CodeCard } from "~/components/CodeCard.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
@@ -33,6 +35,20 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
 }) {
   const [menu, setMenu] = useState<null | "players" | "game">(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [pending, setPending] = useState<GameId | null>(null);
+  const [stake, setStake] = useState("");
+  const [nassau, setNassau] = useState<[string, string, string]>(["", "", ""]);
+  const [teams, setTeams] = useState<number[]>([]);
+  const [teamNames, setTeamNames] = useState<[string, string]>(["", ""]);
+  const [teamBet, setTeamBet] = useState<TeamBetForm>(EMPTY_TEAM_BET);
+  /** Start editing a game in Change game: its money boxes, and for team games the current teams, names and team money. */
+  const startEditing = (gameId: GameId) => {
+    const now = currentStakes(setup);
+    setPending(gameId); setStake(now.stake); setNassau(now.nassau);
+    setTeams(setup.game?.teams?.length === ordered.length ? setup.game.teams : ordered.map((_, i) => (i < ordered.length / 2 ? 0 : 1)));
+    setTeamNames(setup.game?.teamNames ?? ["", ""]);
+    setTeamBet(teamBetForm(setup.game));
+  };
   const { setup } = round;
   const isHost = round.host === me;
   const ended = round.status === "ended";
@@ -45,6 +61,24 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
   const setOrder = (keys: string[]) => void setSetup({ ...setup, playerOrder: keys });
   const confirm = (title: string, message: string, then: () => void, destructive = "Remove") =>
     Alert.alert(title, message, [{ text: "Cancel", style: "cancel" }, { text: destructive, style: "destructive", onPress: then }]);
+
+  /** Save the new game; once holes are played, ask whether it starts on the next hole or counts from the start of the round (owner 2026-11-30). */
+  function saveGame() {
+    if (!pending) return;
+    const game = pending;
+    const team = gameDef(game).teams ? { teams, teamNames, bet: teamBet } : undefined;
+    const save = (startAt?: number) => { void setSetup(changedGameWithStakes(setup, game, stake, nassau, startAt, team)); setPending(null); setMenu(null); };
+    const [first, last] = holeRange(setup.holes);
+    let next = first;
+    while (next < last && ordered.every((p) => p.strokes[next] != null)) next++;
+    // Nothing played yet, no old game, or a round that started on 10 (holes aren't in number order): from the start.
+    if (next === first || next === last || !setup.game || setup.startHole === 10) { save(); return; }
+    Alert.alert("Start the new game when?", undefined, [
+      { text: `Hole ${next + 1}`, onPress: () => save(next) },
+      { text: "From the start", onPress: () => save() },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  }
 
   async function deleteRound() {
     if (await onAction({ action: "delete" })) onExit(true);
@@ -81,7 +115,12 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
             <>
               <View style={styles.hostMenu}>
                 <MenuButton label="Add players" on={menu === "players"} onPress={() => setMenu(menu === "players" ? null : "players")} />
-                <MenuButton label="Change game" on={menu === "game"} onPress={() => setMenu(menu === "game" ? null : "game")} />
+                <MenuButton label="Change game" on={menu === "game"} onPress={() => {
+                  const opening = menu !== "game";
+                  setPending(null); setMenu(opening ? "game" : null);
+                  // A team game opens straight to its teams, names and money (owner 2026-11-30: change teams mid-round).
+                  if (opening && setup.game && gameDef(setup.game.id).teams) startEditing(setup.game.id);
+                }} />
               </View>
               {menu === "players" && (room ? (
                 <View style={styles.form}>
@@ -90,7 +129,29 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
                 </View>
               ) : <Text style={styles.note}>A round has up to 5 players, guests included.</Text>)}
               {menu === "game" && (
-                <GamePicker gameId={setup.game?.id ?? ""} onPick={(gameId) => { void setSetup(changedGame(setup, gameId)); setMenu(null); }} />
+                <GamePicker playerCount={ordered.length} gameId={pending ?? setup.game?.id ?? ""} onPick={(gameId) => {
+                  if (!gameId) { void setSetup(changedGame(setup, "")); setMenu(null); return; }
+                  startEditing(gameId);
+                }} />
+              )}
+              {/* After picking a new game: its money (owner 2026-11-30), then Save. Blank = no money. */}
+              {menu === "game" && pending && (
+                <View style={styles.form}>
+                  {gameDef(pending).teams ? (
+                    <TeamSettings names={ordered.map((p) => p.name)} teams={teams} onTeams={setTeams} teamNames={teamNames} onTeamNames={setTeamNames}
+                      bet={teamBet} onBet={setTeamBet} nine={holeRange(setup.holes)[1] - holeRange(setup.holes)[0] === 9} />
+                  ) : pending === "nassau" ? (
+                    <View style={styles.stakes}>
+                      {(["Front", "Back", "Overall"] as const).map((label, i) => (
+                        <View key={label} style={styles.flex}>
+                          <WizardField label={`${label} $`} value={nassau[i]} keyboard="decimal-pad" placeholder="0"
+                            onChange={(text) => setNassau(nassau.map((v, j) => (j === i ? text : v)) as [string, string, string])} />
+                        </View>
+                      ))}
+                    </View>
+                  ) : <WizardField label={`$ per ${stakeUnit(pending)}`} value={stake} onChange={setStake} keyboard="decimal-pad" placeholder="0" />}
+                  <Wide label="Save game" onPress={saveGame} />
+                </View>
               )}
             </>
           )}
@@ -208,6 +269,8 @@ const styles = StyleSheet.create({
   menuText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   menuTextOn: { color: colors.maroon900 },
   form: { gap: 10 },
+  stakes: { flexDirection: "row", gap: 8 },
+  flex: { flex: 1 },
   orderBox: { gap: 8, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine },
   orderHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   orderRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 40 },

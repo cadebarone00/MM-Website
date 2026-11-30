@@ -45,10 +45,12 @@ test("a game that needs more players blocks Next on the Game page", () => {
   assert.equal(built.canNext("game"), false);
 });
 
-test("Nassau stakes and presses; net with a 90% allowance", () => {
-  const built = buildRoundSetup(form({ gameId: "nassau", nassau: ["5", "5", "10"], autoPress: true, net: true, allowance: 90, players: [{ name: "Cam", profileId: "p2", handicap: 12 }] }));
-  assert.deepEqual(built.game?.nassauStakes, [5, 5, 10]);
-  assert.equal(built.game?.autoPress, true);
+test("Nassau (a team game) uses the team money and names; net with a 90% allowance", () => {
+  const built = buildRoundSetup(form({ gameId: "nassau", teamBet: { kind: "nassau", front: "5", back: "5", overall: "10", total: "" }, teamNames: [" Maroon ", ""],
+    net: true, allowance: 90, players: [{ name: "Cam", profileId: "p2", handicap: 12 }] }));
+  assert.deepEqual(built.game?.teamBet, { kind: "nassau", front: 5, back: 5, overall: 10 });
+  assert.deepEqual(built.game?.teamNames, ["Maroon", ""]);
+  assert.equal(built.game?.nassauStakes, undefined, "the old Nassau boxes are replaced by the team money");
   assert.equal(built.game?.net, true);
   assert.equal(built.game?.allowance, 90);
   assert.deepEqual(built.game?.teams, [0, 1]);
@@ -105,4 +107,29 @@ test("Change game keeps net / birdies double only where the new game allows them
   assert.deepEqual(changedGame(setup, "stableford").game, { id: "stableford", net: true, birdiesDouble: true });
   assert.deepEqual(changedGame(setup, "scramble").game, { id: "scramble", net: false, birdiesDouble: false });
   assert.equal(changedGame(setup, "").game, null);
+});
+
+
+test("change game mid-round keeps stakes: $ per unit, Nassau's three, blank = no money", async () => {
+  const { changedGameWithStakes, currentStakes } = await import("./roundSetupForm.ts");
+  const setup = { game: { id: "skins", net: true, birdiesDouble: false, stake: 5 } } as unknown as Parameters<typeof changedGameWithStakes>[0];
+  assert.deepEqual(currentStakes(setup), { stake: "5", nassau: ["", "", ""] });
+  assert.equal(changedGameWithStakes(setup, "stroke", "2", ["", "", ""]).game?.stake, 2);
+  assert.equal(changedGameWithStakes(setup, "stroke", "", ["", "", ""]).game?.stake, undefined);
+  const bet = { kind: "nassau" as const, front: "10", back: "10", overall: "20", total: "" };
+  const nassau = changedGameWithStakes(setup, "nassau", "", ["", "", ""], undefined, { teams: [0, 1], teamNames: ["Maroon", "Gold"], bet });
+  assert.deepEqual(nassau.game?.teamBet, { kind: "nassau", front: 10, back: 10, overall: 20 }, "team games take the team money");
+  assert.deepEqual(nassau.game?.teamNames, ["Maroon", "Gold"]);
+  assert.equal(changedGameWithStakes(setup, "stroke", "2", ["", "", ""]).game?.net, true, "net carries over");
+});
+
+test("change game from the next hole: the old game keeps the holes before; from hole 1 replaces it", async () => {
+  const { changedGameWithStakes } = await import("./roundSetupForm.ts");
+  const setup = { holes: "18", game: { id: "skins", net: false, birdiesDouble: false, stake: 5 } } as unknown as Parameters<typeof changedGameWithStakes>[0];
+  const next = changedGameWithStakes(setup, "stroke", "2", ["", "", ""], 6);
+  assert.deepEqual(next.gameSegments, [{ game: setup.game, from: 0, to: 6 }]);
+  assert.equal(next.game?.id, "stroke");
+  const again = changedGameWithStakes(next, "skins", "10", ["", "", ""], 12);
+  assert.deepEqual(again.gameSegments?.map((s) => [s.game.id, s.from, s.to]), [["skins", 0, 6], ["stroke", 6, 12]]);
+  assert.equal(changedGameWithStakes(again, "skins", "1", ["", "", ""]).gameSegments, undefined, "from hole 1: earlier games are gone");
 });

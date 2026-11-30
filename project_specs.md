@@ -1,3 +1,57 @@
+## Stats trend graph + game P&L (owner 2026-11-30) — APPROVED 2026-11-30 — BUILT 2026-11-30 (SQL `supabase/round_game_money.sql` not yet run; needs deploy; phone check outstanding)
+
+**Side:** App + Server + SQL.
+
+- [x] Profile → Stats → TRENDS card: Last 5 / 10 / 20 / All; one stat at a time as a line (Score to par, Fairways %, GIR %, Putts, Scrambling %, Par 3s / 4s / 5s, P&L); tap a dot for the round (`lib/profile/roundTrend.ts` + tests).
+- [x] Game P&L: when a Play round ends (scorekeeper submit, last card, Finish round) the server saves each player's final $ (game + side games + earlier games) in `round_game_money` (`roundMoneyByPlayer` + tests). Only the owner gets theirs (`/api/app/profile` gameMoney); the card shows the range's P&L total and a running-total line.
+- Not in this: Golf Trip / League game money; rounds before this.
+
+## Live Activity ends on a deleted trip / round (owner 2026-11-30) — APPROVED 2026-11-30 — BUILT 2026-11-30 (needs deploy; TestFlight check outstanding)
+
+**Side:** Server (no SQL).
+
+- [x] Deleting a trip: its Live Activities are read first and sent "end" right after the delete (the delete removes their addresses).
+- [x] The 5-minute timer also checks trips with a Live Activity still up (not only golf today), so a deleted round or a round nobody submitted (once it's past) ends instead of hanging on.
+- Submitting still ends it as before (over / final, gone 60 min later).
+
+## Team games: names, team money, team leaderboard (owner 2026-11-30) — APPROVED 2026-11-30 — BUILT 2026-11-30 (phone check outstanding)
+
+**Side:** App + shared logic (no SQL: saved in the round setup). Covers every 2-team game: Match Play, Nassau, Best Ball, Vegas, Scramble, Shamble, Alternate Shot, Chapman.
+
+- [x] Leaderboard: team formats (can't count for handicap) show only teams; the others get an Individual | Team switch (Team first).
+- [x] Setup (`TeamSettings`): Team 1 / Team 2 names above the team selector (blank = "Cam & Jake"), the original team selector look, then team money: No money / Nassau (front, back, overall $) / Total (18 or 9 holes $).
+- [x] Money (`GameConfig.teamBet`): each 9 / the 18 to the team that won more holes (Match, Nassau), lower team score (Best Ball + team formats) or more Vegas points; ties push; per player, uneven teams split what the losers pay. Replaces the old stake / Nassau boxes in the app (the website's setup keeps its old boxes until it gets team money).
+- [x] Mid-round: Change game on a team game opens straight to the teams, names and money; "Start the new game when?" still applies.
+- Not in this: more than 2 teams; automatic presses with team money.
+
+## Change game mid-round: stakes + start when (owner 2026-11-30) — APPROVED 2026-11-30 — BUILT 2026-11-30 (phone check outstanding)
+
+**Side:** App + shared logic (no SQL: saved in the round setup). Minimal wording.
+
+- [x] Round settings → Change game → pick a game → money box ($ per skin / point / stroke / match; Nassau front / back / overall), starting with the current game's money → Save game.
+- [x] After hole 1, Save game asks "Start the new game when?" → **Hole N** (the old game keeps the holes before, `setup.gameSegments`) or **From the start** (replaces it for the whole round).
+- [x] The board adds earlier games' $ into the leaderboard $ and per-hole $. Standings show the current game from its start hole.
+- Rounds that started on hole 10: always from the start of the round.
+
+## Tees per player (owner 2026-11-30) — APPROVED 2026-11-30 — BUILT 2026-11-30 (phone check outstanding)
+
+**Side:** App + shared logic (no SQL: tees ride in the round setup). Minimal wording.
+
+- [x] No top Tees picker (a built scorecard still asks for its rating / slope). Every row in Who's playing, the creator's too, has a tee chip ("Blue ▾"); everyone starts on the creator's tee.
+- [x] Tap a chip: the course's tees, name, yards, rating / slope spaced apart (no dots). Pick one.
+- [x] Each player's saved round uses their own tee (rating / slope for handicap). Net games give strokes from each player's own tee.
+- Not in this: changing tees after the round starts; players added mid-round play the creator's tee.
+
+## My stats: each player can turn stats off (owner 2026-11-30) — APPROVED 2026-11-30 — BUILT 2026-11-30 (phone check outstanding)
+
+**Side:** App. Minimal wording.
+
+- [x] Changed (owner 2026-11-30): **no Stats section in Play setup.** Every Play round allows stats; each player decides with My stats (on by default, all stats).
+- [ ] Each player's scoring sheet has a small **My stats** switch. Off = their sheet asks for strokes only, and their saved round is strokes only. Only their card changes. Kept on that phone per round.
+- [x] Also on a round kept only on this phone.
+
+**Done when:** a player with My stats off can submit strokes only; type check + tests pass.
+
 ## Scoring: scorekeeper or everyone (owner 2026-11-30) — APPROVED 2026-11-30 (+ Finish round) — BUILT 2026-11-30 (SQL `supabase/shared_round_own_scores.sql` not yet run; server needs deploy; phone check outstanding)
 
 **Built:** SQL (own strokes in Everyone rounds, `submitted_at`, `submit_shared_round_card`, locked submitted cards, submitted players free for a new round) + 3 database tests; `lib/platform/sharedRoundSave.ts` (host save skips submitted players); `/api/rounds/personal` Everyone branch; `finish` action; setup toggle; round screen own sheet / Waiting on / Finish round. Finish round only saves complete cards.

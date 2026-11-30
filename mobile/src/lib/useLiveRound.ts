@@ -9,7 +9,7 @@ export const POLL_MS = 4000;
 
 export type LiveRound =
   | { status: "loading" }
-  | { status: "ready"; round: SharedRound; me: string; inviteCode: string | null; problem: string | null }
+  | { status: "ready"; round: SharedRound; me: string; inviteCode: string | null; problem: string | null; photos: Record<string, string> }
   | { status: "gone" }
   | { status: "error"; message: string };
 
@@ -24,9 +24,9 @@ export function useLiveRound(id: string) {
   last.current = state;
 
   const load = useCallback(async () => {
-    const reply = await apiJson<{ round?: SharedRound; me?: string; inviteCode?: string | null }>(`/api/rounds/shared/${encodeURIComponent(id)}`);
+    const reply = await apiJson<{ round?: SharedRound; me?: string; inviteCode?: string | null; photos?: Record<string, string> }>(`/api/rounds/shared/${encodeURIComponent(id)}`);
     if (reply.ok && reply.body.round && reply.body.me) {
-      setState({ status: "ready", round: reply.body.round, me: reply.body.me, inviteCode: reply.body.inviteCode ?? null, problem: null });
+      setState({ status: "ready", round: reply.body.round, me: reply.body.me, inviteCode: reply.body.inviteCode ?? null, problem: null, photos: reply.body.photos ?? {} });
       return;
     }
     if (!reply.ok && reply.code === "not_in_round") { setState({ status: "gone" }); return; }

@@ -77,6 +77,14 @@ export interface GameConfig {
   autoPress?: boolean;
   /** Mid-round doubles: the scorekeeper can double a hole (HoleInput.doubled) in points games and Skins. */
   doubles?: boolean;
+  /** Team games: names for team 1 and team 2 (blank = the players' names, "Cam & Jake"). Owner 2026-11-30. */
+  teamNames?: [string, string];
+  /**
+   * Team games' money (owner 2026-11-30), per player: Nassau = front / back / overall, Total = the whole round. Each 9 / the
+   * 18 goes to the team that won more holes (Match Play, Nassau), had the lower team score (Best Ball and the team formats)
+   * or more Vegas points; a tie pushes. Wins over `stake` / `nassauStakes` for team games.
+   */
+  teamBet?: { kind: "nassau"; front: number; back: number; overall: number } | { kind: "total"; amount: number };
 }
 
 /** What a game's stake is counted in, for the setup screen ("$ per skin"). */
@@ -107,7 +115,11 @@ export interface HoleInput {
   closestPin?: number;
 }
 
-export interface GamePlayer { name: string; /** Handicap index, for net games. */ handicap: number | null }
+export interface GamePlayer {
+  name: string; /** Handicap index, for net games. */ handicap: number | null;
+  /** The player's own tee rating / slope when it differs from the round's (net strokes use it). */
+  tee?: { rating: number | null; slope: number | null } | null;
+}
 export interface GameCourse { par: number[]; strokeIndex?: (number | null)[]; rating: number | null; slope: number | null }
 
 export interface GameStanding {
@@ -169,12 +181,15 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
   strokes: (number | null)[][], inputs: HoleInput[] = []): GameResult {
   const def = gameDef(config.id);
   const n = players.length;
-  const received = players.map((p) => config.net && p.handicap != null ? strokesReceived(courseHandicap(p.handicap, course, range, config.allowance ?? 100), course, range) : new Array<number>(course.par.length).fill(0));
+  const received = players.map((p) => config.net && p.handicap != null ? strokesReceived(courseHandicap(p.handicap, p.tee?.rating != null && p.tee.slope != null ? { ...course, rating: p.tee.rating, slope: p.tee.slope } : course, range, config.allowance ?? 100), course, range) : new Array<number>(course.par.length).fill(0));
   const holes = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i).filter((h) => strokes.every((row) => row[h] != null));
   const score = (p: number, h: number) => (strokes[p][h] as number) - received[p][h];
   const teams = config.teams ?? players.map((_, i) => (i < n / 2 ? 0 : 1));
   const side = (t: number) => players.map((_, i) => i).filter((i) => teams[i] === t);
-  const sideName = (members: number[]) => members.map((i) => players[i].name).join(" & ");
+  const sideName = (members: number[]) => {
+    const named = members.length ? config.teamNames?.[teams[members[0]] ?? 0]?.trim() : "";
+    return named || members.map((i) => players[i].name).join(" & ");
+  };
   const best = (members: number[], h: number) => lowest(members.map((p) => score(p, h)));
   // A hole's multiplier: eagles triple / birdies double for the winning score, times 2 when the hole was doubled mid-round.
   const birdie = (value: number, h: number) => (config.eaglesTriple && value <= course.par[h] - 2 ? 3 : config.birdiesDouble && value <= course.par[h] - 1 ? 2 : 1)
@@ -199,7 +214,18 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
     return { title, note, standings: withMoney(order.map((i) => ({ label: players[i].name, value: signed(points[i]), rank: points[i] })), money, order), ...(money ? { playerMoney: money } : {}) };
   };
   const thru = holes.length ? ` · thru ${holes.at(-1)! + 1}` : "";
+  // Vegas on one hole: the winning side and the points (owner rule: a birdie flips the other team's number).
+  const vegasHole = (a: number[], b: number[], h: number): { winners: number[]; losers: number[]; points: number } | null => {
+    const number = (members: number[], flipped: boolean) => { const [lo, hi] = members.map((p) => score(p, h)).sort((x, y) => x - y); return flipped ? hi * 10 + lo : lo * 10 + hi; };
+    const birdied = (members: number[]) => best(members, h) <= course.par[h] - 1;
+    const ba = birdied(a), bb = birdied(b);
+    const x = number(a, bb && !ba), y = number(b, ba && !bb);
+    if (x === y) return null;
+    const winners = x < y ? a : b;
+    return { winners, losers: x < y ? b : a, points: Math.abs(x - y) * birdie(best(winners, h), h) };
+  };
 
+  const base = ((): GameResult => {
   switch (config.id) {
     case "stroke": {
       const totals = players.map((_, p) => holes.reduce((sum, h) => sum + score(p, h), 0));
@@ -294,17 +320,9 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
     case "vegas": {
       const [a, b] = [side(0), side(1)];
       // Low score first (4 and 5 = 45); flipped puts the high score first (54).
-      const number = (members: number[], h: number, flipped = false) => { const [lo, hi] = members.map((p) => score(p, h)).sort((x, y) => x - y); return flipped ? hi * 10 + lo : lo * 10 + hi; };
-      const birdied = (members: number[], h: number) => best(members, h) <= course.par[h] - 1;
-      for (const h of holes) {
-        // A birdie flips the other team's number (owner rule 2026-10-17); if both teams birdie, neither flips.
-        // "Birdies double points" then doubles the difference, as before.
-        const ba = birdied(a, h), bb = birdied(b, h);
-        const x = number(a, h, bb && !ba), y = number(b, h, ba && !bb);
-        if (x === y) continue;
-        const winners = x < y ? a : b;
-        pay(winners, x < y ? b : a, Math.abs(x - y) * birdie(best(winners, h), h));
-      }
+      // A birdie flips the other team's number (owner rule 2026-10-17); if both teams birdie, neither flips.
+      // "Birdies double points" then doubles the difference, as before.
+      for (const h of holes) { const won = vegasHole(a, b, h); if (won) pay(won.winners, won.losers, won.points); }
       return pointStandings(`${def.name}${thru}`);
     }
     case "daytona": {
@@ -355,6 +373,47 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
       if (holder !== null && holes.length === range[1] - range[0]) pay(players.map((_, i) => i).filter((i) => i !== holder), [holder], 1);
       return { ...pointStandings(`${def.name}${thru}`), note: holder === null ? "Nobody has the snake yet" : `${players[holder].name} has the snake` };
     }
+  }
+  })();
+  return withTeamBet(base);
+
+  /** Team money (config.teamBet) replaces the game's own $ for team games; each team gets a row with its $. */
+  function withTeamBet(result: GameResult): GameResult {
+    const bet = config.teamBet;
+    if (!bet || !def.teams) return result;
+    const [a, b] = n === 2 ? [[0], [1]] : [side(0), side(1)];
+    if (!a.length || !b.length) return result;
+    // Team 1's edge over [from, to): + = team 1 ahead.
+    const edge = (from: number, to: number) => {
+      const inSeg = holes.filter((h) => h >= from && h < to);
+      if (config.id === "match" || config.id === "nassau") return inSeg.reduce((up, h) => up + Math.sign(best(b, h) - best(a, h)), 0);
+      if (config.id === "vegas") return inSeg.reduce((sum, h) => { const won = vegasHole(a, b, h); return won ? sum + (won.winners === a ? won.points : -won.points) : sum; }, 0);
+      return inSeg.reduce((sum, h) => sum + best(b, h) - best(a, h), 0);
+    };
+    const full = range[1] - range[0] === 18;
+    const bets: [number, number, number][] = bet.kind === "total" || !full ? [[range[0], range[1], bet.kind === "total" ? bet.amount : bet.front]]
+      : [[0, 9, bet.front], [9, 18, bet.back], [0, 18, bet.overall]];
+    const money = new Array<number>(n).fill(0);
+    for (const [from, to, amount] of bets) {
+      const e = edge(from, to);
+      if (!amount || e === 0) continue;
+      const [win, lose] = e > 0 ? [a, b] : [b, a];
+      // Per player: each loser pays the amount; the winners split it (even teams = the amount each).
+      const each = (amount * lose.length) / win.length;
+      win.forEach((w) => { money[w] += each; });
+      lose.forEach((l) => { money[l] -= amount; });
+    }
+    const rounded = money.map((m) => Math.round(m * 100) / 100);
+    const names = [sideName(a), sideName(b)];
+    const teamRow = (i: 0 | 1) => ({ label: names[i], value: "", rank: rounded[(i === 0 ? a : b)[0]], money: rounded[(i === 0 ? a : b)[0]] });
+    const standings = result.standings.map((s) => {
+      const t = names.indexOf(s.label);
+      const p = players.findIndex((x) => x.name === s.label);
+      const { money: _old, ...rest } = s;
+      return t >= 0 ? { ...rest, money: rounded[(t === 0 ? a : b)[0]] } : p >= 0 && n !== 2 ? { ...rest, money: rounded[p] } : rest;
+    });
+    for (const i of [0, 1] as const) if (!standings.some((s) => s.label === names[i])) standings.push(teamRow(i));
+    return { ...result, standings, playerMoney: rounded };
   }
 }
 

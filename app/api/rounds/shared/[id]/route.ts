@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { sharedRoundInviteCode } from "@/lib/platform/joinCodesServer";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import * as rounds from "@/lib/platform/sharedRoundsServer";
+import { profilePhotos } from "@/lib/profile/profilePhoto";
 import { loadSharedRound, saveMembersRounds } from "@/lib/platform/sharedRoundSave";
 import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
 import type { HoleInput } from "@/lib/platform/roundGames";
@@ -19,7 +20,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!result.value) return NextResponse.json({ ok: false, code: "not_in_round" }, { status: 404 });
   // The round's invite code, to share (none until supabase/join_codes.sql is run).
   const code = await sharedRoundInviteCode(user.id, (await params).id);
-  return NextResponse.json({ ok: true, round: result.value, me: user.id, inviteCode: code.ok ? code.value : null }, { headers: { "Cache-Control": "no-store" } });
+  // Each player's profile photo for the leaderboard circles (owner 2026-11-30); guests have none.
+  const photos = await profilePhotos(result.value.players.map((p) => p.profileId));
+  return NextResponse.json({ ok: true, round: result.value, me: user.id, inviteCode: code.ok ? code.value : null, photos }, { headers: { "Cache-Control": "no-store" } });
 }
 
 type Action =

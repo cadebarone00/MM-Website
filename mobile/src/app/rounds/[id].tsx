@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -9,7 +10,7 @@ import type { HoleInput } from "@/lib/platform/roundGames";
 import { orderPeople, picksByHole, roundGameView, roundPeople, type BoardPerson } from "@/lib/platform/roundBoard";
 import { submitCard } from "@/lib/platform/roundScoring";
 import { gameMatchOutcome, gameRecap, playGameRecap, playMatchRecap } from "@/lib/platform/roundRecap";
-import { firstName, holesChoiceLabel, playersLabel } from "@/lib/platform/roundSetupForm";
+import { firstName, holesChoiceLabel } from "@/lib/platform/roundSetupForm";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { Button } from "~/components/Button.tsx";
 import { Card } from "~/components/Card.tsx";
@@ -18,9 +19,9 @@ import { Leaderboard } from "~/components/round/Leaderboard.tsx";
 import { RoundRecapFor, type RecapExtra } from "~/components/RoundRecap.tsx";
 import { recapIds } from "~/lib/roundRecap.ts";
 import { RoundSettings } from "~/components/round/RoundSettings.tsx";
-import { ScoringSheet } from "~/components/round/ScoringSheet.tsx";
+import { PLAY_PEEK, ScoringSheet } from "~/components/round/ScoringSheet.tsx";
 import { TUCKED_HEIGHT } from "~/components/round/TuckSheet.tsx";
-import { apiJson } from "~/lib/api.ts";
+import { apiGet, apiJson } from "~/lib/api.ts";
 import { readPhoneRound, saveBuiltPars, savePhoneRound, type PhoneRound } from "~/lib/roundStore.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
@@ -37,6 +38,13 @@ const SUBMIT_ERRORS: Partial<Record<string, string>> = {
  * the live leaderboard with money, tap-a-name scorecards, and — for the scorekeeper — the Scoring sheet and Submit &
  * Save. A round with friends refreshes every few seconds; id "phone" = the round kept only on this phone.
  */
+/** "C. Latto": first initial, last name (one name stays as it is); undefined when there's no name. */
+function initialLast(name?: string | null): string | undefined {
+  const parts = name?.trim().split(/\s+/).filter(Boolean) ?? [];
+  if (!parts.length) return undefined;
+  return parts.length > 1 ? `${parts[0][0]}. ${parts[parts.length - 1]}` : parts[0];
+}
+
 export default function RoundScreen() {
   useLightStatusBar();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -70,6 +78,13 @@ function SharedRoundScreen({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [endedForMe]);
   useEffect(() => { readMyStats(id).then(setMyStats); }, [id]);
+  // My stats off (owner 2026-11-30): my own card is strokes only, whatever the round tracks. Kept on this phone.
+  const [statsOff, setStatsOff] = useState(false);
+  useEffect(() => { AsyncStorage.getItem(`balata-my-stats-off:${id}`).then((v) => setStatsOff(v === "1")).catch(() => {}); }, [id]);
+  const changeStatsOff = useCallback((off: boolean) => {
+    setStatsOff(off);
+    (off ? AsyncStorage.setItem(`balata-my-stats-off:${id}`, "1") : AsyncStorage.removeItem(`balata-my-stats-off:${id}`)).catch(() => {});
+  }, [id]);
   const changeStats = useCallback((next: MyStats) => { setMyStats(next); void saveMyStats(id, next); }, [id]);
 
   if (state.status === "loading") return <Shell><View style={styles.center}><ActivityIndicator color={colors.goldBright} /><Text style={styles.note}>Loading the round…</Text></View></Shell>;
@@ -88,7 +103,10 @@ function SharedRoundScreen({ id }: { id: string }) {
   const isHost = state.round.host === state.me;
   const meKey = state.me;
   const ended = state.round.status === "ended";
-  const people = orderPeople(roundPeople(state.round, state.me, scoring.strokesOf, scoring.guestRow), setup.playerOrder);
+  // My name instead of "You" on the leaderboard (owner 2026-11-30): first initial, last name ("C. Latto").
+  const myFirst = initialLast(state.round.players.find((p) => p.profileId === state.me)?.name) ?? "You";
+  const people = orderPeople(roundPeople(state.round, state.me, scoring.strokesOf, scoring.guestRow), setup.playerOrder)
+    .map((p) => (p.key === state.me ? { ...p, name: myFirst } : p));
   const view = roundGameView(setup, people, scoring.inputs);
   const range = holeRange(setup.holes);
   const hostName = firstName(state.round.players.find((p) => p.profileId === state.round.host)?.name ?? "The host");
@@ -109,7 +127,9 @@ function SharedRoundScreen({ id }: { id: string }) {
   async function submit() {
     setSubmitting(true);
     setSaveError(null);
-    const result = await submitRound(setup, scoring.strokesOf(state.status === "ready" ? state.me : ""), myStats, id);
+    // My own tee on my card (tees per player); the host's is setup.tee.
+    const mine = isHost ? setup : { ...setup, tee: setup.players?.find((p) => p.profileId === meKey)?.tee ?? setup.tee };
+    const result = await submitRound(statsOff ? { ...mine, stats: false, playerStats: undefined, statsTracked: undefined } : mine, scoring.strokesOf(state.status === "ready" ? state.me : ""), myStats, id);
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
     void saveMyStats(id, null);
@@ -136,7 +156,7 @@ function SharedRoundScreen({ id }: { id: string }) {
 
   return (
     <>
-      <RoundBody setup={setup} people={people} inputs={scoring.inputs} subtitle="" ended={ended}
+      <RoundBody setup={setup} people={people} inputs={scoring.inputs} subtitle="" ended={ended} photos={state.photos}
         problem={actionProblem ?? scoring.problem ?? state.problem} onSettings={() => setSettingsOpen(true)}
         footer={everyone && (saved || iSubmitted) ? (
             <>
@@ -163,7 +183,9 @@ function SharedRoundScreen({ id }: { id: string }) {
         inputs={scoring.inputs} gameFits={view.gameFits} onAction={hostAction} onExit={exit} problem={actionProblem} />
       {canScore && (
         <>
-          <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} mustScore={everyone ? [state.me, ...guestKeys] : undefined} meKey={state.me} par={view.par} range={range} stats={roundStats(setup)} startHole={setup.startHole}
+          <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} mustScore={everyone ? [state.me, ...guestKeys] : undefined} meKey={state.me} par={view.par} range={range} stats={statsOff ? false : roundStats(setup)} startHole={setup.startHole}
+            myStatsSwitch={setup.stats ? { on: !statsOff, onChange: (on) => changeStatsOff(!on) } : undefined}
+            myName={state.round.players.find((p) => p.profileId === state.me)?.name} parDefault
             myStats={myStats} onMyStats={changeStats} onStrokes={scoring.setStrokes} onFinish={() => {}}
             holeAlert={(h) => isHost && setup.game?.id === "wolf" && view.gameFits && scoring.inputs[h]?.wolfPartner === undefined && people.every((p) => p.strokes[h] != null)}
             game={isHost ? setup.game ?? null : null} gameFits={isHost && view.gameFits} sideGames={isHost ? setup.sideGames : undefined} inputs={scoring.inputs} onPick={scoring.setPick}
@@ -186,8 +208,16 @@ function PhoneRoundScreen() {
   const [saved, setSaved] = useState<Saved | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   useEffect(() => { readPhoneRound().then(value => { roundRef.current = value; setRound(value); }); readMyStats("phone").then(setMyStats); }, []);
+  const [myName, setMyName] = useState<string | undefined>(undefined);
+  useEffect(() => { apiGet<{ name?: string | null }>("/api/app/profile?view=settings").then((r) => { if (r.ok && r.data.name) setMyName(r.data.name); }); }, []);
+  const [statsOff, setStatsOff] = useState(false);
+  useEffect(() => { AsyncStorage.getItem("balata-my-stats-off:phone").then((v) => setStatsOff(v === "1")).catch(() => {}); }, []);
+  const changeStatsOff = (off: boolean) => {
+    setStatsOff(off);
+    (off ? AsyncStorage.setItem("balata-my-stats-off:phone", "1") : AsyncStorage.removeItem("balata-my-stats-off:phone")).catch(() => {});
+  };
   const strokes = useMemo(() => round?.strokes ?? Array.from({ length: 18 }, () => null as number | null), [round]);
-  const people = useMemo<BoardPerson[]>(() => round ? [{ key: "me", name: "You", handicap: round.setup.myHandicap ?? null, strokes }] : [], [round, strokes]);
+  const people = useMemo<BoardPerson[]>(() => round ? [{ key: "me", name: initialLast(myName) ?? "You", handicap: round.setup.myHandicap ?? null, strokes }] : [], [round, strokes, myName]);
   const recap = saved ? <RoundRecapFor roundId={null} saved={saved.round} /> : null;
 
   if (round === undefined) return <Shell><ActivityIndicator color={colors.goldBright} /></Shell>;
@@ -214,7 +244,7 @@ function PhoneRoundScreen() {
     if (!round) return;
     setSubmitting(true);
     setSaveError(null);
-    const result = await submitRound(round.setup, strokes, myStats, round.startedAt);
+    const result = await submitRound(statsOff ? { ...round.setup, stats: false, playerStats: undefined, statsTracked: undefined } : round.setup, strokes, myStats, round.startedAt);
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
     void saveMyStats("phone", null);
@@ -235,7 +265,8 @@ function PhoneRoundScreen() {
             <Button label="Delete this round" variant="secondaryOnDark" style={styles.gap} onPress={() => { void savePhoneRound(null).then(() => router.navigate("/")).catch(() => setSaveError("Could not delete the round from this device. Try again.")); }} />
           </>
         )} />
-      <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey="me" par={round.setup.course.par} range={holeRange(round.setup.holes)} stats={roundStats(round.setup)} startHole={round.setup.startHole}
+      <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey="me" par={round.setup.course.par} range={holeRange(round.setup.holes)} stats={statsOff ? false : roundStats(round.setup)} startHole={round.setup.startHole}
+        myStatsSwitch={round.setup.stats ? { on: !statsOff, onChange: (on) => changeStatsOff(!on) } : undefined} myName={myName} parDefault
         myStats={myStats} onMyStats={(next) => { setMyStats(next); void saveMyStats("phone", next); }} onStrokes={setStroke}
         onFinish={() => {}} holeAlert={() => false}
         game={null} gameFits sideGames={undefined} inputs={Array.from({ length: 18 }, () => ({}))} onPick={() => {}}
@@ -250,9 +281,12 @@ function PhoneRoundScreen() {
 }
 
 /** The round screen's body: course header, the leaderboard, and a footer. */
-function RoundBody({ setup, people, inputs, subtitle, ended, problem, footer, onSettings }: {
+function RoundBody({ setup, people, inputs, subtitle, ended, problem, footer, onSettings, photos = {} }: {
   setup: PersonalRoundSetup; people: BoardPerson[]; inputs: HoleInput[]; subtitle: string; ended: boolean; problem: string | null; footer: ReactNode; onSettings?: () => void;
+  /** Profile photos by profile id (people's keys); guests have none. */
+  photos?: Record<string, string>;
 }) {
+  const photoOf = (name: string) => photos[people.find((p) => p.name === name)?.key ?? ""];
   const view = roundGameView(setup, people, inputs);
   return (
     <Shell subtitle={subtitle} onSettings={onSettings}>
@@ -260,8 +294,7 @@ function RoundBody({ setup, people, inputs, subtitle, ended, problem, footer, on
         <Text style={styles.title}>{setup.course.name}</Text>
         <Text style={styles.place}>{[setup.tee?.name, holesChoiceLabel(setup.holes), view.def?.name, ended ? "Round ended" : null].filter(Boolean).join(" · ")}</Text>
         {problem && <Text style={styles.problem} accessibilityRole="alert">{problem}</Text>}
-        <Leaderboard rows={view.rows} par={view.par} range={holeRange(setup.holes)} result={view.result} holeMoney={view.holeMoney} extraMoney={view.extraMoney} doubled={view.doubled} />
-        {view.def && !view.gameFits && <Text style={styles.warn}>{view.def.name} needs {playersLabel(view.def.players)}; there are {view.gamePlayers.length} in the round, so it isn&apos;t scored right now.</Text>}
+        <Leaderboard photoOf={photoOf} teamRows={view.teamRows} teamOnly={view.teamOnly} rows={view.rows} par={view.par} range={holeRange(setup.holes)} result={view.result} holeMoney={view.holeMoney} extraMoney={view.extraMoney} doubled={view.doubled} />
         <View style={styles.footer}>{footer}</View>
       </ScrollView>
     </Shell>
@@ -344,9 +377,9 @@ const styles = StyleSheet.create({
   gutter: { paddingHorizontal: gutter },
   body: { flex: 1, paddingHorizontal: gutter },
   // Room at the bottom so the tucked Scoring sheet never covers the last line.
-  content: { paddingBottom: TUCKED_HEIGHT + 56, gap: 6 },
+  content: { paddingBottom: TUCKED_HEIGHT + PLAY_PEEK + 56, gap: 6 },
   center: { alignItems: "center", gap: 10, paddingTop: 40 },
-  title: { fontFamily: fonts.regular, fontSize: 34, lineHeight: 38, letterSpacing: -0.8, color: colors.homeCream },
+  title: { paddingTop: 6, fontFamily: fonts.regular, fontSize: 34, lineHeight: 44, letterSpacing: -0.8, color: colors.homeCream },
   place: { marginTop: 4, marginBottom: 14, fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
   note: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.boardInk },
   warn: { marginTop: 8, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.boardLink },
