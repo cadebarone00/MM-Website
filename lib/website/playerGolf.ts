@@ -14,6 +14,8 @@ import { sampleInsightsRounds } from "@/lib/dev/sampleInsightsRounds";
 export type Part<T> = { connected: true; value: T } | { connected: false };
 export interface WebsiteGolf {
   displayName: string;
+  /** Profile photo (null = initials). */
+  avatarUrl: string | null;
   rounds: Part<ProfileHistoryRound[]>;
   trips: Part<{ current: ProfileTrip[]; past: ProfileTrip[] }>;
   tournaments: Part<ProfileTournamentEdition[]>;
@@ -29,8 +31,8 @@ export async function loadWebsiteGolf(sample = false): Promise<WebsiteGolf | "si
   if (current.status !== "ok") return "unfinished";
   const me = current.profile.profileId;
   const [model, trips] = await Promise.all([loadProfileReadModel(me, me), appTrips(current)]);
-  if (!model) return { displayName: current.profile.displayName, rounds: { connected: false }, trips, tournaments: { connected: false } };
-  return { displayName: current.profile.displayName, rounds: part(model.rounds), trips, tournaments: part(model.tournaments) };
+  if (!model) return { displayName: current.profile.displayName, avatarUrl: null, rounds: { connected: false }, trips, tournaments: { connected: false } };
+  return { displayName: current.profile.displayName, avatarUrl: model.identity.avatarSrc, rounds: part(model.rounds), trips, tournaments: part(model.tournaments) };
 }
 
 /** Golf trips = the app's own My Trips list (list_my_golf_trips), so the website shows exactly the trips the app shows. */
@@ -44,6 +46,7 @@ async function appTrips(current: Parameters<typeof getUserGolfTripsForProfile>[0
 
 const SAMPLE: WebsiteGolf = {
   displayName: "Sample Golfer",
+  avatarUrl: null,
   rounds: { connected: true, value: sampleInsightsRounds() },
   trips: { connected: true, value: {
     current: [{ name: "Palm Springs 2027", destination: "Palm Springs, CA", startDate: "2027-04-22", endDate: "2027-04-25", role: "member", playerCount: 12, href: "#" }],

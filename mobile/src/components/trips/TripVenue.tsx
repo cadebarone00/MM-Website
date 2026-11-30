@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
 import { PLACES_CREDIT } from "@/lib/platform/placeAreas";
-import { distanceLabel, distanceMiles, mapsLink, PLACE_CATEGORIES, placeBadge, rankPlaces, type Place, type PlaceCategory } from "@/lib/platform/venuePlaces";
+import { distanceLabel, distanceMiles, mapsLink, PLACE_CATEGORIES, placeBadge, placeShortName, rankPlaces, type Place, type PlaceCategory } from "@/lib/platform/venuePlaces";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { Avatar } from "~/components/Avatar.tsx";
 import { apiRaw } from "~/lib/api.ts";
@@ -139,7 +139,8 @@ export function VenuePlaceCard({ place: p, origin, saved, added, likers = null, 
   place: Place; origin: Center; saved: boolean; added: boolean; likers?: VenueLiker[] | null; onSave: () => void; onAdd?: () => void;
 }) {
   const [reviewsOpen, setReviewsOpen] = useState(false);
-  const badge = placeBadge(likers ? { ...p, savedByGroup: false } : p);
+  // "Your group saved this" is gone (owner 2026-11-30): who liked it shows as avatars under the heart instead.
+  const badge = placeBadge({ ...p, savedByGroup: false });
   const rating = (p.ratingCount ?? 0) > 0 && Number.isFinite(p.ratingAverage) ? Math.round(Math.max(0, Math.min(5, p.ratingAverage! / 2)) * 10) / 10 : null;
   return <View style={styles.card} accessibilityLabel={p.name}>
     {reviewsOpen && <ReviewsSheet place={p} rating={rating} onClose={() => setReviewsOpen(false)} />}
@@ -157,11 +158,12 @@ export function VenuePlaceCard({ place: p, origin, saved, added, likers = null, 
     </View>
     </View></View>
     <View style={styles.details}>
-      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <Text style={styles.name}>{p.name}</Text>
-        {p.address && <View style={styles.lineRow}><SymbolView name="mappin.and.ellipse" size={14} tintColor="rgba(251,248,241,0.7)" /><Text style={[styles.line, { flex: 1 }]}>{p.address}</Text></View>}
-        {p.detail && <Text style={styles.line}>{p.detail}</Text>}
-        {badge && badge !== "Ranked highly by Maroon users" && <Text style={styles.badge}>{badge}</Text>}
+      {/* Always the same height (owner 2026-11-30): every line is one row, the name is cut to its main words. */}
+      <View style={styles.text}>
+        <Text style={styles.cardName} numberOfLines={1}>{placeShortName(p.name)}</Text>
+        {p.address && <View style={[styles.lineRow, { marginTop: -2 }]}><SymbolView name="mappin.and.ellipse" size={12} tintColor="rgba(251,248,241,0.7)" /><Text style={[styles.cardLine, { flex: 1 }]} numberOfLines={1}>{p.address}</Text></View>}
+        {p.detail && <Text style={styles.cardLine} numberOfLines={1}>{p.detail}</Text>}
+        {badge && badge !== "Ranked highly by Maroon users" && <Text style={styles.badge} numberOfLines={1}>{badge}</Text>}
       </View>
       <Pressable accessibilityRole="button" accessibilityHint="Opens reviews" onPress={() => setReviewsOpen(true)} style={({ pressed }) => [styles.rating, pressed && { opacity: 0.8 }]}
         accessibilityLabel={rating === null ? "Balata Rating: not yet rated" : `Balata Rating: ${rating.toFixed(1)} out of 5 stars`}>
@@ -284,7 +286,7 @@ const styles = StyleSheet.create({
   circleOn: { borderWidth: 3 },
   categoryLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, lineHeight: 13, color: "rgba(251,248,241,0.85)", textAlign: "center" },
   // The picture runs edge to edge and starts each card, so it separates one place from the next (no divider lines).
-  card: { paddingBottom: 26 },
+  card: { paddingBottom: 30 },
   picture: { height: 90, borderRadius: radius.card, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   pictureShell: { borderRadius: radius.card, backgroundColor: "#2b0a14" },
   pictureShadow: { shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 5 }, elevation: 6 },
@@ -292,7 +294,12 @@ const styles = StyleSheet.create({
   heart: { position: "absolute", right: gutter, top: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(251,248,241,0.92)", alignItems: "center", justifyContent: "center" },
   name: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   line: { fontFamily: fonts.capsSemibold, fontSize: 13, lineHeight: 17, color: "rgba(251,248,241,0.7)" },
-  badge: { marginTop: 2, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.3, color: colors.avatarGold },
+  // The place card's name, address and type / $$$ line: 2px smaller than `name` / `line`, address tucked up under the name.
+  // Fixed: name 20 + address 14 (tucked up 2) + type 14 + badge 16 + gaps = 68, so every card is the same height.
+  text: { flex: 1, minWidth: 0, gap: 2, height: 68, overflow: "hidden" },
+  cardName: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 20, color: colors.cream },
+  cardLine: { fontFamily: fonts.capsSemibold, fontSize: 11, lineHeight: 14, color: "rgba(251,248,241,0.7)" },
+  badge: { marginTop: 2, fontFamily: fonts.capsBold, fontSize: 11, lineHeight: 14, letterSpacing: 0.3, color: colors.avatarGold },
   stars: { flexDirection: "row", gap: 2 },
   actions: { flexDirection: "row", gap: 8, marginTop: 7, paddingHorizontal: gutter },
   addButton: { flex: 1, minHeight: 42, flexDirection: "row", gap: 6, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(220,196,149,0.5)", backgroundColor: colors.maroon900, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 },

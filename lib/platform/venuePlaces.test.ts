@@ -1,6 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { distanceLabel, distanceMiles, isAppleDevice, mapsLink, placeBadge, placesToRate, rankedHighly, rankPlaces, validRating, withRatings, type Place } from "./venuePlaces.ts";
+import { distanceLabel, distanceMiles, isAppleDevice, mapsLink, PLACE_SHORT_NAME_MAX, placeBadge, placeShortName, placesToRate, rankedHighly, rankPlaces, validRating, withRatings, type Place } from "./venuePlaces.ts";
+
+test("place short names: the main words, never longer than the card's one line", () => {
+  assert.equal(placeShortName("Mastro's Steakhouse"), "Mastro's Steakhouse", "short names stay as they are");
+  assert.equal(placeShortName("The Original Old Town Scottsdale Steakhouse & Whiskey Bar"), "Old Town Scottsdale");
+  assert.equal(placeShortName("Starbucks - Scottsdale Rd & Shea"), "Starbucks", "a chain's branch goes");
+  assert.equal(placeShortName("Joe's Bar & Grill"), "Joe's");
+  assert.equal(placeShortName("Four Peaks Brewing Company"), "Four Peaks");
+  assert.equal(placeShortName("Olive & Ivy Restaurant + Marketplace"), "Olive & Ivy", "a dangling + goes");
+  assert.equal(placeShortName("THE MISSION (Old Town)"), "Mission");
+  assert.equal(placeShortName("Restaurant"), "Restaurant", "nothing left → the full name");
+  assert.equal(placeShortName("Supercalifragilisticexpialidociousness Cafe").length, PLACE_SHORT_NAME_MAX, "one giant word is cut to fit");
+  for (const name of ["Grimaldi's Pizzeria at Scottsdale Quarter", "Hash Kitchen of North Scottsdale and Pinnacle Peak"])
+    assert.ok(placeShortName(name).length <= PLACE_SHORT_NAME_MAX, name);
+});
 
 const venue = { latitude: 33.4942, longitude: -111.9261 }; // Scottsdale
 const place = (over: Partial<Place>): Place => ({ id: "x", name: "Spot", category: "food", latitude: 33.5, longitude: -111.93, tripAdds: 0, ...over });
