@@ -1,7 +1,7 @@
 import { liveActivityFromMatch } from "@/lib/notifications/liveActivityFromMatch";
 import { teeClock } from "@/lib/notifications/format";
 import { matchScoring, type GolfMatchPreview } from "./golfTripPreviewFixture.ts";
-import { groupStarted, type TripRoundScoring } from "./tripScoring.ts";
+import { groupStarted, parsReady, type TripRoundScoring } from "./tripScoring.ts";
 
 /**
  * The Start round screen (project_specs.md "Start round", design claude.ai/artifact/UbAs6YhpdpzjrJPPEteBNP): everything it
@@ -19,6 +19,8 @@ export type StartRoundView = {
   players: { name: string; initials: string; me: boolean }[];
   /** The other card I keep, and who keeps mine. */
   attestee: string | null; attester: string | null;
+  /** The round's course + pars are set; until then Start round waits (owner rule 2026-11-29). */
+  ready: boolean;
   /** Who started it and when (ISO); null = not yet. */
   started: { by: string; at: string } | null;
 };
@@ -44,6 +46,7 @@ export function startRoundView(input: { scoring: TripRoundScoring; meId: string;
     match: activity?.match && activity.match.opponents.length ? { opponents: activity.match.opponents.join(" & "), team: activity.teams?.mine.name ?? null } : null,
     players: players.map((p) => ({ name: p.profileId === meId ? "You" : p.displayName, initials: initials(p.displayName), me: p.profileId === meId })),
     attestee: nameOf(players.find((p) => p.attesterProfileId === meId)?.profileId ?? null), attester: nameOf(mine.attesterProfileId),
+    ready: parsReady(scoring),
     started: groupStarted(group) && group.startedAt ? { by: group.startedBy === meId ? "you" : nameOf(group.startedBy ?? null) ?? "the organizer", at: group.startedAt } : null,
   };
 }
