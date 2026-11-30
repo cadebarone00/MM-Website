@@ -85,6 +85,10 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
     return json(200, input?.all ? { ok: true, started: groups.length } : { ok: true, startedAt: mine?.startedAt ?? at, startedBy: mine?.startedBy ?? by });
   }
 
+  if (sub === "/scoring" && method === "GET") {
+    const round = Number(params.get("round"));
+    return s.page.scoring?.scoring.roundNumber === round ? json(200, { ok: true, scoring: s.page.scoring.scoring }) : json(404, { ok: false, error: "Round not found." });
+  }
   if (sub === "/momentum" && method === "GET") return json(200, { events: [] });
   if (sub === "/places" && method === "GET") return json(200, { status: "ok", places: [], pending: [] });
   return notYet();
