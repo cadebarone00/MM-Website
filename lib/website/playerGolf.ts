@@ -1,7 +1,8 @@
 import "server-only";
 import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import { loadProfileReadModel } from "@/lib/profile/profileReadModelServer";
-import type { ProfileTournamentEdition, ProfileTrip } from "@/lib/profile/profileReadModel";
+import { splitTrips, type ProfileTournamentEdition, type ProfileTrip } from "@/lib/profile/profileReadModel";
+import { getUserGolfTripsForProfile } from "@/lib/platform/golfTripsServer";
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
 import { sampleInsightsRounds } from "@/lib/dev/sampleInsightsRounds";
 
@@ -27,9 +28,18 @@ export async function loadWebsiteGolf(sample = false): Promise<WebsiteGolf | "si
   if (current.status === "signed-out") return "signed-out";
   if (current.status !== "ok") return "unfinished";
   const me = current.profile.profileId;
-  const model = await loadProfileReadModel(me, me);
-  if (!model) return { displayName: current.profile.displayName, rounds: { connected: false }, trips: { connected: false }, tournaments: { connected: false } };
-  return { displayName: current.profile.displayName, rounds: part(model.rounds), trips: part(model.trips), tournaments: part(model.tournaments) };
+  const [model, trips] = await Promise.all([loadProfileReadModel(me, me), appTrips(current)]);
+  if (!model) return { displayName: current.profile.displayName, rounds: { connected: false }, trips, tournaments: { connected: false } };
+  return { displayName: current.profile.displayName, rounds: part(model.rounds), trips, tournaments: part(model.tournaments) };
+}
+
+/** Golf trips = the app's own My Trips list (list_my_golf_trips), so the website shows exactly the trips the app shows. */
+async function appTrips(current: Parameters<typeof getUserGolfTripsForProfile>[0]): Promise<WebsiteGolf["trips"]> {
+  const load = await getUserGolfTripsForProfile(current).catch((error) => { console.error("Website trips failed:", error); return { status: "error" as const }; });
+  if (load.status !== "ok") return { connected: false };
+  const trips: ProfileTrip[] = load.trips.map((t) => ({ name: t.name, destination: t.destination || null, startDate: t.startDate || null, endDate: t.endDate || null,
+    role: t.role === "organizer" ? "organizer" : "member", playerCount: t.memberCount, href: `/golf-trips/${t.id}` }));
+  return { connected: true, value: splitTrips(trips, new Date().toISOString().slice(0, 10)) };
 }
 
 const SAMPLE: WebsiteGolf = {

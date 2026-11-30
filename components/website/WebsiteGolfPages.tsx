@@ -135,13 +135,20 @@ export function WebsiteTrips({ golf, sampleQuery }: { golf: WebsiteGolf; sampleQ
     <section className={site.how} id="trips">
       <SectionHeading label="GOLF TRIPS" title="Trips" />
       {!golf.trips.connected ? <p className={styles.empty}>We couldn&apos;t load your trips right now.</p> : <div className={styles.cardGrid}>
-        {[...golf.trips.value.current.map((t) => ({ t, when: "Coming up" })), ...golf.trips.value.past.map((t) => ({ t, when: "Played" }))].map(({ t, when }) => <article key={`${t.name}${t.startDate}`} className={styles.partCard}>
+        {[...golf.trips.value.current.map((t) => ({ t, when: "Coming up" })), ...golf.trips.value.past.map((t) => ({ t, when: "Played" }))].map(({ t, when }) => <Link key={`${t.name}${t.startDate}`} href={tripDashboardHref(t.href, sampleQuery)} className={`${styles.partCard} ${styles.tripLink}`}>
           <p className={site.eyebrow}>{when.toUpperCase()}{t.role === "organizer" ? " · ORGANIZER" : ""}</p><h3>{t.name}</h3><p>{[t.destination, t.startDate ? day(t.startDate) : null, `${t.playerCount} players`].filter(Boolean).join(" · ")}</p>
-        </article>)}
+          <span className={styles.open}>Open trip →</span>
+        </Link>)}
         {golf.trips.value.current.length + golf.trips.value.past.length === 0 && <p className={styles.empty}>No trips yet.</p>}
       </div>}
     </section>
   </DashboardShell>;
+}
+
+/** A trip card's way in: the app's trip link ("/golf-trips/<id>") → the dashboard's trip page. The sample trips ("#") open the sample trip. */
+function tripDashboardHref(appHref: string, sampleQuery: string) {
+  const id = appHref.match(/^\/golf-trips\/([^/?#]+)/)?.[1] ?? "sample";
+  return `/dashboard/trips/${encodeURIComponent(id)}${sampleQuery}`;
 }
 
 /** Tournaments: every tournament you've played, with your team. */
