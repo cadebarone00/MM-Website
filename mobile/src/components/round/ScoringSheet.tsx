@@ -26,12 +26,14 @@ const label = (name: string) => (name.trim().split(/\s+/)[0] || name).toUpperCas
  * Only the stats the round tracks show (round setup's Stats switches); a round started on 10 plays 10→18, then 1→9.
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
   inputs: HoleInput[]; onPick: (hole: number, next: HoleInput) => void; onParChange?: (hole: number, par: number) => void;
   onSubmit: () => void; submitting: boolean; locked: boolean; referencePar?: boolean; canSubmit?: boolean; cardNotice?: ReactNode; startHole?: number;
+  /** Whose scores must be in to submit (Everyone round: just mine and my guests). Default: everyone on the sheet. */
+  mustScore?: string[];
 }) {
   const me = people.find((p) => p.key === meKey);
   const on = trackedStats(stats);
@@ -54,7 +56,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   })).current;
 
   const inconsistent = on.putts ? inconsistentPuttHoles(me?.strokes ?? [], myStats.putts, range) : [];
-  const done = cardDone({ range, par, ...myStats, stats }) && allScoresEntered(people, range) && inconsistent.length === 0;
+  const done = cardDone({ range, par, ...myStats, stats }) && allScoresEntered(mustScore ? people.filter((p) => mustScore.includes(p.key)) : people, range) && inconsistent.length === 0;
   const setStat = (part: { putts?: number | null; fairway?: ShotResult | null; green?: ShotResult | null; penalty?: keyof HolePenalties }) => {
     const next: MyStats = { putts: [...myStats.putts], fairways: [...myStats.fairways], greens: [...myStats.greens], penalties: [...myStats.penalties] };
     if ("putts" in part) next.putts[hole] = part.putts ?? null;

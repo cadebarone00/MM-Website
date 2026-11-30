@@ -68,6 +68,8 @@ export interface RoundSetupForm {
   startHole?: 1 | 10;
   /** Which stats to track (the app's Stats switches). Missing = all four while stats is on (the website). */
   statsTracked?: TrackedStats;
+  /** Who enters scores (owner 2026-11-30): the host (default) or everyone their own. */
+  scoring?: "keeper" | "everyone";
 }
 
 /** A fresh setup (today's date): stats on, counts toward handicap, carryovers and doubles on. */
@@ -142,7 +144,7 @@ export function buildRoundSetup(form: RoundSetupForm) {
   const setup: PersonalRoundSetup | null = course ? { course, tee: chosenTee, holes, stats: statsOn, countForHandicap: form.countForHandicap && !teamFormat, datePlayed: form.datePlayed, players,
     myHandicap: handicapValue(form.myHandicap), game, ...(guests.length ? { guests } : {}), ...(statsOn ? { playerStats: true } : {}),
     ...(statsOn && !allStats ? { statsTracked: { ...tracked } } : {}), ...(holes === "18" && form.startHole === 10 ? { startHole: 10 as const } : {}),
-    ...(Object.keys(sideGames).length ? { sideGames } : {}) } : null;
+    ...(Object.keys(sideGames).length ? { sideGames } : {}), ...(form.scoring === "everyone" ? { scoring: "everyone" as const } : {}) } : null;
   const canNext = (page: SetupPage) => page === "round" ? Boolean(course) : page === "game" ? fits : true;
   return { setup, game, def, size, fits, names, teamOf, teamFormat, chosenTee, rated, handicapNote, longestHoles, closestHoles, canNext };
 }

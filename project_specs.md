@@ -1,3 +1,66 @@
+## Scoring: scorekeeper or everyone (owner 2026-11-30) — APPROVED 2026-11-30 (+ Finish round) — BUILT 2026-11-30 (SQL `supabase/shared_round_own_scores.sql` not yet run; server needs deploy; phone check outstanding)
+
+**Built:** SQL (own strokes in Everyone rounds, `submitted_at`, `submit_shared_round_card`, locked submitted cards, submitted players free for a new round) + 3 database tests; `lib/platform/sharedRoundSave.ts` (host save skips submitted players); `/api/rounds/personal` Everyone branch; `finish` action; setup toggle; round screen own sheet / Waiting on / Finish round. Finish round only saves complete cards.
+
+**Side:** App + Server (one SQL file). Minimal wording.
+
+- [ ] Play setup → Who's playing: toggle **Scorekeeper** / **Everyone**. Default Scorekeeper (today's behavior).
+- [ ] **Scorekeeper:** the host enters every score (no change).
+- [ ] **Everyone:** each player enters only their own score on their phone; the host enters their own and guests' (owner 2026-11-30: never other players' cards).
+- [ ] Game picks mid-round (Wolf partner, etc.): **always the host**, in both modes.
+- [ ] Submit (Everyone mode): **each player can submit their own card** once their holes are in; it saves to their profile right away (their stats too).
+- [ ] **The host's submit** saves the host's card and the game results. It **never saves anyone else's card** (they may still be entering scores).
+- [ ] The round stays open until **every player has submitted**. Late scores still count in the game, and the game results are final when the last player submits.
+- [ ] Scorekeeper mode: only the host submits (same as now).
+- [ ] Row note under the host: "Scorekeeper" or "Host".
+- [ ] Server: new `supabase/shared_round_own_scores.sql`: a joined player may enter their own strokes when the round is set to Everyone, and each player's submit is recorded so the host's submit skips them. Database tests.
+- [ ] Also done (2026-11-30): Who's playing shows my name instead of "You".
+
+**Not in this:** attesting.
+
+**Done when:** in Everyone mode a friend scores themselves on their phone and the host sees it; Scorekeeper mode unchanged; tests pass.
+
+## Who's playing: one box (owner 2026-11-30) — APPROVED 2026-11-30
+
+**Side:** App. Minimal wording (owner: nothing wordy, no run-ons).
+
+- [ ] Play setup and Round settings → Add players: one box, "Add a player", replaces the invite search and the guest box.
+- [ ] Typing shows matching app accounts (Invite), then a last row: Add "Name" as guest.
+- [ ] Row notes shortened: "Invited", "Guest".
+- Not in this: friends / recent players quick picks.
+
+**Done when:** one box adds both app users and guests; type check + tests pass.
+
+## One open round at a time (owner request 2026-11-29) — APPROVED 2026-11-30 — BUILT 2026-11-30 (SQL `supabase/shared_round_one_live.sql` not yet run; phone check outstanding)
+
+**Built:** one trigger on `shared_round_players` (covers start, invite accept, join by code) + 3 database tests (`lib/platform/sharedRoundOneLiveDatabase.test.ts`); Play setup "Round in progress" screen (`mobile/src/app/rounds/new.tsx`); "My round ›" on invite / code join refusals.
+
+**Side:** App + Server (one new SQL file; the website's Play start uses the same server, so it gets the rule too).
+
+**Why:** testing left several live rounds open at once, and deleting one left the others. A player should only ever have one open Play round.
+
+**The rule:** you can be in **one live Play round at a time**, whether you started it or joined it. To start or join another, you first **finish it** (Submit & Save), **delete it** (the scorekeeper: Cancel round → Delete round), or **leave it** (a friend in someone else's round: Leave round). Golf Trips, Leagues and Tourneys are not part of this.
+
+**App: Play → start a round**
+- [ ] If you already have a live round, the setup screen is replaced by a **"Round in progress"** screen: the course and the day it started, plus:
+  - **Go to my round** (opens it);
+  - **Delete it and start new** (if you're the scorekeeper; same "can't be undone" check as Delete round), or **Leave it and start new** (if it's someone else's round).
+- [ ] This replaces today's small "You have a round with friends in progress. Rejoin ›" banner, which still let you start a second round.
+- [ ] Rounds kept only on this phone keep their current "Unfinished round" screen (it already makes you pick up or delete first).
+
+**App: joining**
+- [ ] Accepting an invite or entering a round code while you're already in a live round shows: "You're already in a round. Finish, delete or leave it first." with a **Go to my round** button.
+
+**Server (safety net, so two phones or the website can't get around it)**
+- [ ] New `supabase/shared_round_one_live.sql`: starting a round, accepting an invite and joining by code each refuse with that message when the player is already in a live round. Safe to run more than once.
+- [ ] A database test for each of the three.
+
+**Rounds already open (your test rounds):** after this, the "Round in progress" screen shows your newest open round. Delete it and the next one shows, until none are left. No cleanup SQL needed.
+
+**Not in this:** ending old rounds automatically after a few days; Golf Trip / League / Tourney rounds.
+
+**Done when:** with a round open, Play won't start or join a second one (app and server); deleting or leaving lets you start a new one; app type check + tests and the new database tests pass.
+
 ## After-round recap: Golf Trip + League standings (owner request 2026-11-29) — APPROVED 2026-11-29 — BUILT 2026-11-29, phone check outstanding
 
 **Built:** `lib/platform/recapStandings.ts` (+ tests); the STANDINGS page in `mobile/src/components/RoundRecap.tsx`; wired into the trip page and league page; Building blocks has a trip and a league sample.

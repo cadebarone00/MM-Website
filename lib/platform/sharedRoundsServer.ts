@@ -43,6 +43,8 @@ export const setSharedStats = (me: string, round: string, hole: number, stats: {
 /** Whether shared_round_scorekeeper.sql has been run (guests and player stats need it). */
 export const scorekeeperReady = async () => (await rpc<boolean>("shared_round_guests_ready", {})).ok;
 export const setSharedPick = (me: string, round: string, hole: number, pick: HoleInput) => rpc<null>("set_shared_round_pick", { p_profile: me, p_round: round, p_hole: hole, p_pick: pick });
+/** Everyone round: I submitted my card (saved to my profile first). true = that was the last card, so the round ended. */
+export const submitSharedCard = (me: string, round: string) => rpc<boolean>("submit_shared_round_card", { p_profile: me, p_round: round });
 export const updateSharedRound = (host: string, round: string, setup: PersonalRoundSetup | null, end: boolean) =>
   rpc<null>("update_shared_round", { p_host: host, p_round: round, p_setup: setup, p_end: end });
 

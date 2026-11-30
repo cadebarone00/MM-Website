@@ -53,6 +53,8 @@ export interface PersonalRoundSetup {
   guests?: RoundGuest[];
   /** Round with friends: joined players may enter their own putts / fairway / green (strokes stay with the host). */
   playerStats?: boolean;
+  /** Who enters scores: the host ("keeper", the default) or each player their own ("everyone"; shared_round_own_scores.sql). */
+  scoring?: "keeper" | "everyone";
   /** Wolf / Sixes playing order (profile ids and guest ids), set or shuffled by the host in Round settings. */
   playerOrder?: string[];
   /** Side games, each with the $ its winner collects from every other player (lib/platform/sideGames.ts). */

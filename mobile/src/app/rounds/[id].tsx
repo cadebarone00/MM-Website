@@ -93,6 +93,18 @@ function SharedRoundScreen({ id }: { id: string }) {
   const range = holeRange(setup.holes);
   const hostName = firstName(state.round.players.find((p) => p.profileId === state.round.host)?.name ?? "The host");
   const others = people.filter((p) => p.key !== state.me).map((p) => p.key);
+  // Everyone round (owner 2026-11-30): each player scores and submits only their own card; the host also scores guests
+  // (never other players' cards), makes the game picks, and can Finish round. The round ends with the last card.
+  const everyone = setup.scoring === "everyone";
+  const iSubmitted = !!state.round.players.find((p) => p.profileId === state.me)?.submittedAt;
+  const canScore = !ended && !saved && !iSubmitted && (isHost || everyone);
+  const guestKeys = (setup.guests ?? []).map((g) => g.id);
+  const sheetPeople = !everyone ? people : people.filter((p) => p.key === state.me || (isHost && guestKeys.includes(p.key)));
+  const waitingOn = state.round.players.filter((p) => p.status === "joined" && !p.submittedAt && p.profileId !== state.me).map((p) => firstName(p.name));
+  const finishRound = () => Alert.alert("Finish round?", "Unsubmitted cards are saved as they are.", [
+    { text: "Cancel", style: "cancel" },
+    { text: "Finish", onPress: () => void hostAction({ action: "finish" }) },
+  ]);
 
   async function submit() {
     setSubmitting(true);
@@ -124,13 +136,20 @@ function SharedRoundScreen({ id }: { id: string }) {
 
   return (
     <>
-      <RoundBody setup={setup} people={people} inputs={scoring.inputs} subtitle={isHost ? "Round with friends · you keep score" : "Round with friends"} ended={ended}
+      <RoundBody setup={setup} people={people} inputs={scoring.inputs} subtitle="" ended={ended}
         problem={actionProblem ?? scoring.problem ?? state.problem} onSettings={() => setSettingsOpen(true)}
-        footer={saved ? <SavedPanel saved={saved} />
-          : isHost ? (
+        footer={everyone && (saved || iSubmitted) ? (
+            <>
+              {saved ? <SavedPanel saved={saved} /> : <Text style={styles.note}>Card submitted.</Text>}
+              {!ended && waitingOn.length > 0 && <Text style={styles.note}>{`Waiting on ${waitingOn.join(", ")}`}</Text>}
+              {isHost && !ended && <Button label="Finish round" variant="secondaryOnDark" onPress={finishRound} style={styles.gap} />}
+            </>
+          )
+          : saved ? <SavedPanel saved={saved} />
+          : isHost || (everyone && !ended) ? (
             <>
               {saveError && <Text style={styles.error} accessibilityRole="alert">{saveError}</Text>}
-              <Text style={styles.note}>{submitting ? "Saving your round…" : "Pull up Scoring to enter each hole. Submit & Save is on the Card once every hole is in."}</Text>
+              {submitting && <Text style={styles.note}>Saving your round…</Text>}
             </>
           )
           : ended ? <><Text style={styles.note}>Round finished. When the host scored every hole, it&apos;s saved to your Profile → Rounds.</Text><Button label="See my rounds" onPress={() => router.navigate("/profile")} style={styles.gap} /></>
@@ -141,14 +160,14 @@ function SharedRoundScreen({ id }: { id: string }) {
             </>
           )} />
       <RoundSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} round={state.round} me={state.me} inviteCode={state.inviteCode} ordered={people}
-        inputs={scoring.inputs} gameFits={view.gameFits} onAction={hostAction} onExit={exit} />
-      {isHost && !ended && !saved && (
+        inputs={scoring.inputs} gameFits={view.gameFits} onAction={hostAction} onExit={exit} problem={actionProblem} />
+      {canScore && (
         <>
-          <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey={state.me} par={view.par} range={range} stats={roundStats(setup)} startHole={setup.startHole}
+          <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} mustScore={everyone ? [state.me, ...guestKeys] : undefined} meKey={state.me} par={view.par} range={range} stats={roundStats(setup)} startHole={setup.startHole}
             myStats={myStats} onMyStats={changeStats} onStrokes={scoring.setStrokes} onFinish={() => {}}
-            holeAlert={(h) => setup.game?.id === "wolf" && view.gameFits && scoring.inputs[h]?.wolfPartner === undefined && people.every((p) => p.strokes[h] != null)}
-            game={setup.game ?? null} gameFits={view.gameFits} sideGames={setup.sideGames} inputs={scoring.inputs} onPick={scoring.setPick}
-            onParChange={changePar} onSubmit={() => void submit()} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem} cardNotice={scoring.hasPending ? <Text style={styles.note}>Waiting for score changes to be confirmed.</Text> : undefined} />
+            holeAlert={(h) => isHost && setup.game?.id === "wolf" && view.gameFits && scoring.inputs[h]?.wolfPartner === undefined && people.every((p) => p.strokes[h] != null)}
+            game={isHost ? setup.game ?? null : null} gameFits={isHost && view.gameFits} sideGames={isHost ? setup.sideGames : undefined} inputs={scoring.inputs} onPick={scoring.setPick}
+            onParChange={isHost ? changePar : undefined} onSubmit={() => void submit()} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem} cardNotice={scoring.hasPending ? <Text style={styles.note}>Waiting for score changes to be confirmed.</Text> : undefined} />
         </>
       )}
       {recap ? <RoundRecapFor roundId={null} saved={recap.saved} extra={recap.extra} />

@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { isCustomRef } from "@/lib/platform/golfGps/courseRefs";
 import { ALL_STATS, customCourse, holeRange, STAT_TYPES, type ScoringCourse } from "@/lib/platform/personalRound";
 import { stakeUnit, type GameId } from "@/lib/platform/roundGames";
+import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import {
   buildRoundSetup, emptyRoundSetupForm, firstName, handicapValue, playersLabel, roundSetupFormFromPresets, SETUP_PAGES,
   stakeText, startErrorMessage, usualTeeIndex, type RoundSetupForm,
@@ -41,7 +42,10 @@ export default function NewRound() {
   const [form, setForm] = useState<RoundSetupForm>(() => ({ ...emptyRoundSetupForm(dayText(new Date())), startHole: 1, statsTracked: { ...ALL_STATS } }));
   const [picked, setPicked] = useState<PickedCourse | null>(null);
   const [load, setLoad] = useState<CourseLoad>({ status: "none" });
-  const [liveId, setLiveId] = useState<string | null>(null);
+  // My live round with friends (one open round at a time): course, start day, and whether I keep score.
+  const [live, setLive] = useState<{ id: string; course: string; startedAt: string; host: boolean } | null>(null);
+  const [ending, setEnding] = useState(false);
+  const [myName, setMyName] = useState("You");
   const [unfinished, setUnfinished] = useState<PhoneRound | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -53,7 +57,8 @@ export default function NewRound() {
 
   useEffect(() => {
     let live = true;
-    apiGet<{ preferences: Preferences | null }>("/api/app/profile?view=settings").then((reply) => {
+    apiGet<{ preferences: Preferences | null; name?: string | null }>("/api/app/profile?view=settings").then((reply) => {
+      if (live && reply.ok && reply.data.name) setMyName(reply.data.name);
       const prefs = reply.ok ? reply.data.preferences : null;
       if (!live || !prefs) return;
       usualTees.current = prefs.usualTees;
@@ -100,12 +105,36 @@ export default function NewRound() {
   }, [pick]));
 
   // A live round with friends (offer to rejoin) or an unfinished round kept on this phone (ask before starting over).
-  useEffect(() => {
-    let live = true;
-    apiJson<{ id?: string | null }>("/api/rounds/shared").then((reply) => { if (live && reply.ok && reply.body.id) setLiveId(reply.body.id); });
-    readPhoneRound().then((round) => { if (live && round) setUnfinished(round); });
-    return () => { live = false; };
+  const findLive = useCallback(async () => {
+    const mine = await apiJson<{ id?: string | null }>("/api/rounds/shared");
+    if (!mine.ok || !mine.body.id) { setLive(null); return; }
+    const id = mine.body.id;
+    const reply = await apiJson<{ round?: SharedRound; me?: string }>(`/api/rounds/shared/${encodeURIComponent(id)}`);
+    const round = reply.ok ? reply.body.round : undefined, me = reply.ok ? reply.body.me : undefined;
+    setLive({ id, course: round?.setup.course.name ?? "Your round", startedAt: round?.startedAt ?? "", host: !!round && round.host === me });
   }, []);
+  useEffect(() => {
+    let mounted = true;
+    void findLive();
+    readPhoneRound().then((round) => { if (mounted && round) setUnfinished(round); });
+    return () => { mounted = false; };
+  }, [findLive]);
+
+  /** Delete (scorekeeper) or leave (friend's round) my live round, then look again: older test rounds show one by one. */
+  function endLive() {
+    if (!live) return;
+    const action = live.host ? "delete" : "leave";
+    Alert.alert(live.host ? "Delete this round?" : "Leave this round?", live.host ? "Scores are erased for everyone." : "", [
+      { text: "Cancel", style: "cancel" },
+      { text: live.host ? "Delete" : "Leave", style: "destructive", onPress: async () => {
+        setEnding(true);
+        const reply = await apiJson(`/api/rounds/shared/${encodeURIComponent(live.id)}`, { method: "POST", body: { action } });
+        if (reply.ok) await findLive();
+        setEnding(false);
+        if (!reply.ok) Alert.alert("That didn't work", reply.error || "Try again.");
+      } },
+    ]);
+  }
 
   async function start() {
     if (!built.setup) return;
@@ -121,6 +150,8 @@ export default function NewRound() {
       router.replace({ pathname: "/rounds/[id]", params: { id: "phone" } });
       return;
     }
+    // A round opened meanwhile (another phone, an invite): show the Round in progress screen.
+    if (!reply.ok && /already in a round/.test(reply.error)) { void findLive(); return; }
     // Same wording as the website (startErrorMessage); "signed_out" shows the sign-in note.
     setStartError(reply.ok ? startErrorMessage(undefined, undefined) : startErrorMessage(reply.code ?? "offline", reply.code === null ? undefined : reply.error));
   }
@@ -134,6 +165,18 @@ export default function NewRound() {
   };
   /** Holes: 18 or 9; a 9-hole round picks Front or Back (the starting hole follows the nine). */
   const setHoles = (holes: RoundSetupForm["holes"]) => set({ holes, longest: { ...form.longest, holes: null }, closest: { ...form.closest, holes: null } });
+
+  if (live) {
+    return (
+      <Wizard step={0} steps={SETUP_PAGES.length} title="Round in progress" onBack={() => router.back()} nextLabel="Go to my round"
+        onNext={() => router.replace({ pathname: "/rounds/[id]", params: { id: live.id } })}>
+        <WizardNote>{live.startedAt ? `${live.course} · ${new Date(live.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : live.course}</WizardNote>
+        <Pressable accessibilityRole="button" disabled={ending} style={styles.textButton} onPress={endLive}>
+          <Text style={styles.textButtonText}>{ending ? "Working…" : live.host ? "Delete it and start new" : "Leave it and start new"}</Text>
+        </Pressable>
+      </Wizard>
+    );
+  }
 
   if (unfinished && !params.ref) {
     return (
@@ -155,11 +198,6 @@ export default function NewRound() {
       <View style={styles.gutter}><PageHeader title="Set up your round" back onBack={() => router.back()} tone="dark" /></View>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-          {!picked && liveId && (
-            <Pressable accessibilityRole="button" onPress={() => router.replace({ pathname: "/rounds/[id]", params: { id: liveId } })} style={styles.banner}>
-              <Text style={styles.bannerText}>You have a round with friends in progress. <Text style={styles.bold}>Rejoin ›</Text></Text>
-            </Pressable>
-          )}
 
           <SettingsSection title="Course">
             <View style={styles.group}>
@@ -211,7 +249,7 @@ export default function NewRound() {
 
           <SettingsSection title="Holes">
             <View style={styles.group}>
-              <WizardChoices label="How many holes" value={form.holes === "18" ? "18" : "9"} options={[["18", "18 holes"], ["9", "9 holes"]]}
+              <WizardChoices hideLabel label="How many holes" value={form.holes === "18" ? "18" : "9"} options={[["18", "18 holes"], ["9", "9 holes"]]}
                 onChange={(count) => setHoles(count === "18" ? "18" : form.startHole === 10 ? "back" : "front")} />
               {form.holes !== "18" && (
                 <WizardChoices label="Which nine" value={form.holes} options={[["front", "Front 9"], ["back", "Back 9"]]} onChange={setHoles} />
@@ -222,7 +260,7 @@ export default function NewRound() {
           <SettingsSection title="Starting hole">
             <View style={styles.group}>
               {form.holes === "18" ? (
-                <WizardChoices label="Tee off on" value={form.startHole === 10 ? 10 : 1} options={[[1, "Hole 1"], [10, "Hole 10"]]} onChange={(startHole) => set({ startHole })} />
+                <WizardChoices hideLabel label="Tee off on" value={form.startHole === 10 ? 10 : 1} options={[[1, "Hole 1"], [10, "Hole 10"]]} onChange={(startHole) => set({ startHole })} />
               ) : <WizardNote>{form.holes === "front" ? "Hole 1" : "Hole 10"}. A 9-hole round starts on the first hole of its nine.</WizardNote>}
               {form.holes === "18" && form.startHole === 10 && <WizardNote>You&apos;ll play 10 through 18, then 1 through 9.</WizardNote>}
             </View>
@@ -231,12 +269,12 @@ export default function NewRound() {
           <SettingsSection title="Competition">
             <View style={styles.group}>
               <Text style={styles.label}>Who&apos;s playing</Text>
-              <PlayersEditor players={form.players} guests={form.guests} onPlayers={(players) => set({ players, teams: [] })} onGuests={(guests) => set({ guests, teams: [] })} />
-              <WizardNote>You keep score for everyone. Once you start, you&apos;ll get a code to send so anyone with the app can join and follow along.</WizardNote>
+              <PlayersEditor myName={myName} hostNote={form.scoring === "everyone" ? "Host" : "Scorekeeper"} players={form.players} guests={form.guests} onPlayers={(players) => set({ players, teams: [] })} onGuests={(guests) => set({ guests, teams: [] })} />
+              <WizardChoices hideLabel label="Who keeps score" value={form.scoring ?? "keeper"} options={[["keeper", "Scorekeeper"], ["everyone", "Everyone"]]}
+                onChange={(scoring) => set({ scoring })} />
 
               <Text style={styles.label}>Game</Text>
               <GamePicker gameId={form.gameId} onPick={(gameId) => set({ gameId, teams: [] })} />
-              {def && <WizardNote>{def.blurb}</WizardNote>}
               {def && !fits && <WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}. You have {size}: change who&apos;s playing, or pick another game.</WizardNote>}
               {fits && def?.teams && size > 2 && (
                 <View style={styles.teams} accessibilityLabel="Teams">
@@ -273,7 +311,7 @@ export default function NewRound() {
               {def && form.net && !def.teamFormat && (
                 <>
                   <WizardChoices label="Handicap allowance" value={form.allowance} options={[[100, "100%"], [90, "90%"], [80, "80%"]]} onChange={(allowance) => set({ allowance })} />
-                  <HandicapRow name="You" value={form.myHandicap} onChange={(myHandicap) => set({ myHandicap })} />
+                  <HandicapRow name={myName} value={form.myHandicap} onChange={(myHandicap) => set({ myHandicap })} />
                   {form.players.map((p, i) => (
                     <HandicapRow key={p.profileId ?? i} name={p.name} value={p.handicap?.toString() ?? ""}
                       onChange={(text) => set({ players: form.players.map((x, j) => j === i ? { ...x, handicap: handicapValue(text) } : x) })} />
@@ -305,7 +343,7 @@ export default function NewRound() {
               <WizardNote>{def || form.greenies.on || form.longest.on || form.closest.on ? "Money is only shown in the standings. Nothing is paid in the app." : "Optional. Skip it to just keep score."}</WizardNote>
 
               <Text style={styles.label}>Round</Text>
-              <PillToggle tone="dark" label="Count toward handicap" note={course ? handicapNote : null} value={form.countForHandicap && !teamFormat} onChange={(countForHandicap) => set({ countForHandicap })} disabled={teamFormat} />
+              <PillToggle tone="dark" label="Count toward handicap" note={course && handicapNote !== "Counts once you submit" ? handicapNote : null} value={form.countForHandicap && !teamFormat} onChange={(countForHandicap) => set({ countForHandicap })} disabled={teamFormat} />
               <DateField tone="dark" label="Date" value={dayDate(form.datePlayed)} maximumDate={new Date()} onChange={(date) => set({ datePlayed: dayText(date) })} />
             </View>
           </SettingsSection>
@@ -315,7 +353,7 @@ export default function NewRound() {
               {STAT_TYPES.map(({ id, label }) => (
                 <PillToggle key={id} tone="dark" label={label} value={tracked[id]} onChange={(on) => setStat(id, on)} />
               ))}
-              <WizardNote>{STAT_TYPES.some(({ id }) => tracked[id]) ? "You'll enter these on every hole while you score." : "Strokes only."}</WizardNote>
+              {!STAT_TYPES.some(({ id }) => tracked[id]) && <WizardNote>Strokes only.</WizardNote>}
             </View>
           </SettingsSection>
 
@@ -352,9 +390,6 @@ const styles = StyleSheet.create({
   content: { gap: 24, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 32 },
   group: { gap: 10 },
   label: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
-  bold: { fontFamily: fonts.bold },
-  banner: { padding: 14, borderRadius: radius.control, borderWidth: 1, borderColor: colors.gold, backgroundColor: "rgba(201,168,110,0.14)" },
-  bannerText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.cream },
   picked: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.gold, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   pickedText: { flex: 1, minWidth: 0 },
   pickedName: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
