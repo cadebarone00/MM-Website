@@ -44,6 +44,9 @@ export function islandPayload(message: IslandEvent, now: Date): IslandPayload {
     aps["attributes-type"] = "RoundActivityAttributes";
     aps.attributes = message.attributes;
     aps.alert = message.alert;
+    // iOS 18+: also wake the app to hand it this new activity's update address, so the server can keep it current
+    // while the app stays closed (without it the address only arrives the next time the app is opened).
+    aps["input-push-token"] = 1;
   }
   if (message.event === "end") aps["dismissal-date"] = Math.max(timestamp, Math.floor(message.dismissAt.getTime() / 1000));
   return { aps };

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pushRoute } from "./pushRoutes.ts";
+import { islandLinkPath, pushRoute } from "./pushRoutes.ts";
 
 test("notification links open the matching app screen", () => {
   assert.deepEqual(pushRoute("/golf-trips/abc-123#golf"), { pathname: "/trips/[id]", params: { id: "abc-123" } });
@@ -24,4 +24,13 @@ test("the Start round notification opens the trip with its Start round screen", 
   const id = "3f1c2b4a-1d2e-4f50-9a6b-7c8d9e0f1a2b";
   assert.deepEqual(pushRoute(`/golf-trips/${id}/start`), { pathname: "/trips/[id]", params: { id, start: "1" } });
   assert.deepEqual(pushRoute(`/golf-trips/${id}`), { pathname: "/trips/[id]", params: { id } });
+});
+
+test("a tapped Live Activity opens that trip round; other app links are left alone", () => {
+  assert.deepEqual(pushRoute("/golf-trips/abc-123/round"), { pathname: "/trips/[id]", params: { id: "abc-123", round: "1" } });
+  assert.equal(islandLinkPath("themaroon://golf-trips/abc-123/round"), "/trips/abc-123?round=1");
+  assert.equal(islandLinkPath("/golf-trips/abc-123/round"), "/trips/abc-123?round=1");
+  assert.equal(islandLinkPath("golf-trips/abc-123/round/"), "/trips/abc-123?round=1");
+  assert.equal(islandLinkPath("themaroon://golf-trips/bad id!/round"), "themaroon://golf-trips/bad id!/round");
+  for (const other of ["themaroon://trips/invite?token=x", "/settings", "themaroon://golf-trips/abc/start", "https://evil.example/golf-trips/abc/round/x"]) assert.equal(islandLinkPath(other), other);
 });
