@@ -13,6 +13,7 @@ struct RoundLiveActivity: Widget {
         .padding(10)
         .activityBackgroundTint(Color(hex: "#240001"))
         .activitySystemActionForegroundColor(.white)
+        .widgetURL(roundLink(context.attributes))
     } dynamicIsland: { context in
       DynamicIsland {
         DynamicIslandExpandedRegion(.bottom) {
@@ -27,8 +28,19 @@ struct RoundLiveActivity: Widget {
           .minimumScaleFactor(0.6)
       }
       .keylineTint(Color.tone("gold"))
+      .widgetURL(roundLink(context.attributes))
     }
   }
+}
+
+/// Tapping it opens that trip round in the app (spec "Live Activity S4b"): scorecard if started, else Start round.
+/// Older activities without a trip id just open the app.
+func roundLink(_ attributes: RoundActivityAttributes) -> URL? {
+  guard let tripId = attributes.tripId, !tripId.isEmpty,
+        tripId.range(of: "^[A-Za-z0-9_-]{1,80}$", options: .regularExpression) != nil else { return nil }
+  // The dev app (Balata (Dev)) has its own link name, so its island never opens the TestFlight app instead.
+  let scheme = (Bundle.main.bundleIdentifier ?? "").contains(".dev") ? "site.themaroon.app.dev" : "themaroon"
+  return URL(string: "\(scheme)://golf-trips/\(tripId)/round")
 }
 
 /// The card: teams (Both, Team) · up to 3 leaderboard rows (Both, Individual) · my status pill (always).

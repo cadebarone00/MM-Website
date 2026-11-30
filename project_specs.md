@@ -8254,3 +8254,52 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 - [ ] Phone check (Mac dev build + sandbox key).
 - **To watch on the phone:** an island the server pops up with the app closed only gets its own update address once iOS wakes the app for it. If that doesn't happen in the background, it updates from the next time the app opens.
 
+
+## Live Activity S4b: tapping the island opens my round (owner request 2026-11-29) — APPROVED 2026-11-29
+
+**Side:** App (Swift widget + app link handling).
+
+**What it does:** Tapping the round's Live Activity (lock screen card, the island, or the expanded island) opens Balata straight to that round, not the app's front page:
+- **My group has started:** the trip page with my scorecard already open.
+- **Not started yet** (pre, countdown): the trip page with the Start round screen.
+- **Over / final:** the trip page (Golf tab), where the after-round recap lives.
+
+**How (tech):**
+1. Swift (`mobile/targets/widgets/RoundLiveActivity.swift`): `widgetURL(themaroon://golf-trips/<tripId>/round)` on the lock screen card and the island (from `tripId` in the activity's fixed data).
+2. App: `/golf-trips/<id>/round` goes through the same link rules as notification taps (`mobile/src/lib/pushRoutes.ts`, tested) → the trip page with `round=1`. The trip page then opens the scorecard if my group has started, otherwise the Start round screen (when I'm in a group today), otherwise just the page. Links from outside the app are turned into app screens in `mobile/src/app/+native-intent.tsx` (expo-router's hook for this).
+3. Old activities without a `tripId` just open the app, as now.
+
+**Claude's call:** one link for every part of the Live Activity (Apple only allows one tap target on the compact island anyway).
+
+**Cade's steps:** none beyond a new Mac build for testing (Swift change), then the next TestFlight.
+
+**Done =** on the phone, tapping the lock screen card or the island opens that trip round: scorecard if started, Start round screen if not; the link rule has tests; nothing else changes.
+
+**As built (2026-11-29):**
+- [x] Swift: `widgetURL` on the lock screen card and the island → `themaroon://golf-trips/<tripId>/round` (the dev app uses its own link name `site.themaroon.app.dev://`, so it never opens the TestFlight app instead).
+- [x] `pushRoutes.ts`: `/golf-trips/<id>/round` → trip page `round=1`; `islandLinkPath()` for `+native-intent.tsx` (only that link is changed). Tested.
+- [x] Trip page: with `round=1`, once loaded: scorecard if my group started, else the Start round screen.
+- [ ] Phone check: tap on a real trip round's island.
+
+
+## Swift / iPhone to-do list (written 2026-11-29, after S1–S4b) — NOT STARTED, each needs its own spec + approval
+
+**Side:** App (Swift) unless noted. Where things stand: the Live Activity works on the Mac-built dev app (S1–S3, Start round, S4 push, S4b tap-to-open), all on main. The list below is what's still left, most useful first.
+
+**Unfinished checks for what's already built (no new code, just testing):**
+1. **Turn on the 5-minute timer (Cade, no code):** Supabase → Integrations → Cron → job `push-reminders`, every 5 min (`*/5 * * * *`), HTTP GET `https://www.themaroon.site/api/internal/push-reminders`, header `Authorization: Bearer <CRON_SECRET from Vercel>`. Until then: no island pop-up 60 min before tee, no "Tee time in 30 minutes", no 5-minute Start round notification. (Found 2026-11-29: `push_reminders_sent` had never been written.)
+2. **Phone-check the score update with the app closed:** save a score, then check `live_activity_tokens.last_state` is set (Apple accepted) and the lock-screen card changed.
+3. **Phone-check the background wake** (`input-push-token`, iOS 18+): an island the server pops up with the app closed should send its update address without the app being opened. Seen 2026-11-29 before this fix: the address only came when the app was opened.
+4. **Phone-check tap-to-open (S4b)** on a real trip round: scorecard if started, Start round screen if not.
+5. **First TestFlight build with the widget:** EAS will ask to set up signing for the widget extension (say yes); then install and repeat 2–4 on TestFlight (production Apple server).
+6. **Tell testers:** iPhone Settings → Apps → Balata → **Live Activities on**, or nothing shows (found 2026-11-29).
+
+**New things to build:**
+1. **Cancel round / end my round** (owner request 2026-11-29, paused): ends the Live Activity. Open questions for Cade: A. undo an accidental start (back to countdown, scores kept), B. organizer calls the round off (islands gone for everyone, scoring closed), C. one player ends their own round. And who can do each.
+2. **S5: home screen widget** (WidgetKit, same extension, handoff pack in `docs/native/widget-handoff/`): next tee time, team standings or the trip leaderboard.
+3. **Lock screen card buttons** (App Intents, iOS 17+): quick links like "Open scorecard" / "Leaderboard" on the card. No score entry there.
+4. **Our fonts and logo in the extension:** Spectral + Barlow bundled into the widget (it uses the system serif now), and the Balata logo instead of the flag symbol.
+5. **Apple Watch app:** see the hole, my match, enter scores from the wrist. Big; a separate app target.
+6. **Android Live Updates:** the same lock-screen card for Android phones (separate step, not Swift).
+
+**Also found 2026-11-29 (website, not Swift):** the website listed a trip with a round today as "coming up" in the evening (US time) and wouldn't open it; probably the website picking "today" by the UTC date. Needs its own look.
