@@ -3,7 +3,7 @@ import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import type { SavedGolfTrip } from "./golfTripCreate.ts";
 import { submitResultFromJson } from "./tripSubmission.ts";
 import { correctionsFromJson, tripCorrectionListFromJson, type TripCorrectionList, type TripCorrections } from "./tripCorrections.ts";
-import { liveTripRound, opResultsFromJson, tripGroupsPayload, tripScoringFromJson, withTeeTimes, type HoleEntryInput, type HoleOpInput, type TripRoundScoring } from "./tripScoring.ts";
+import { liveTripRound, opResultsFromJson, parsReady, tripGroupsPayload, tripScoringFromJson, withTeeTimes, type HoleEntryInput, type HoleOpInput, type TripRoundScoring } from "./tripScoring.ts";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
 import { DEFAULT_TRIP_TIME_ZONE, isTimeZone, localNow, roundTeeGroups, tripPlaceIds } from "@/lib/notifications/reminders";
 
@@ -161,6 +161,27 @@ export async function readLiveTripScoring(trip: SavedGolfTrip, profileId: string
 /** Start round for one group: a player in it or the organizer. The groups are saved first (from tee times). */
 export async function startTripGroup(profileId: string, tripId: string, groupId: string) {
   return createSupabaseServiceRoleClient().rpc("start_trip_group", { p_profile: profileId, p_trip: tripId, p_group: groupId });
+}
+
+/**
+ * Start round's course rule (owner 2026-11-29): the round's pars are set. `groupId` or `roundNumber` says which round.
+ * "failed" = couldn't check (the route answers "try again" instead of starting a round that can't be scored).
+ */
+export async function startRoundReady(profileId: string, tripId: string, which: { groupId: string } | { roundNumber: number }): Promise<boolean | "failed"> {
+  let roundNumber: number;
+  if ("roundNumber" in which) roundNumber = which.roundNumber;
+  else {
+    const client = createSupabaseServiceRoleClient();
+    const group = await client.from("scoring_groups").select("golf_trip_round_id").eq("id", which.groupId).maybeSingle();
+    if (group.error) return "failed";
+    if (!group.data) return true; // unknown group: start_trip_group answers "not found"
+    const round = await client.from("golf_trip_rounds").select("round_number").eq("id", group.data.golf_trip_round_id).maybeSingle();
+    if (round.error || !round.data) return "failed";
+    roundNumber = round.data.round_number as number;
+  }
+  const scoring = await getTripRoundScoring(profileId, tripId, roundNumber);
+  if (scoring === "failed") return "failed";
+  return scoring === null || parsReady(scoring);
 }
 
 /** Start round for every group in a round: the organizer only. */
