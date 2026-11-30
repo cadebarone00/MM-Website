@@ -99,9 +99,9 @@ export function DashboardShell({ active, displayName, sampleQuery = "", children
         </div>
         <ul className={`${styles.group} ${styles.bottom}`}><li><MenuLink item={BOTTOM} active={active} tucked={tucked} onPick={() => setDrawer(false)} /></li></ul>
         {/* Tucked = icons only, and hovering the menu opens it for a moment; this keeps it open or tucks it (owner 2026-11-30). */}
-        <button type="button" className={styles.tuck} onClick={toggle} aria-pressed={!tucked}>
+        <button type="button" className={styles.tuck} onClick={toggle} aria-pressed={!tucked}
+          aria-label={tucked ? "Keep menu open" : "Tuck menu in"} title={tucked ? "Keep menu open" : "Tuck menu in"}>
           {tucked ? <PanelLeftOpen size={18} strokeWidth={1.6} aria-hidden /> : <PanelLeftClose size={18} strokeWidth={1.6} aria-hidden />}
-          <span className={styles.label}>{tucked ? "Keep menu open" : "Tuck menu in"}</span>
         </button>
       </nav>
       <main id="main" className={styles.main}>{children}</main>

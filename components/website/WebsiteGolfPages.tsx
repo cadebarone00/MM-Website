@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BarChart3, CalendarDays, Flag, Trophy } from "lucide-react";
 import { PageIntro, SectionHeading } from "@/components/marketing/WebsiteShell";
 import { DashboardShell, type DashboardArea } from "./DashboardShell";
+import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { INSIGHTS_RANGES, SCORE_KIND_LABEL, insights, type InsightsFilter, type ScoreKind } from "@/lib/insights/stats";
 import type { WebsiteGolf } from "@/lib/website/playerGolf";
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
@@ -21,73 +21,92 @@ const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-
 const toPar = (r: ProfileHistoryRound) => r.holes.reduce((a, h) => a + h.strokes - h.par, 0);
 const toParText = (n: number) => n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
 
-/** Dashboard: one card per part, each Connected (or not, saying why) with an Open button. */
+/** Overview (owner 2026-11-30): "Welcome back, <name>" centered, then a snapshot of your stats, then your latest rounds. */
 export function WebsiteDashboard({ golf, sampleQuery }: { golf: WebsiteGolf; sampleQuery: string }) {
   const rounds = golf.rounds.connected ? golf.rounds.value : [];
-  const s = golf.rounds.connected ? insights(rounds, { range: "all", only18: false, today: new Date().toISOString().slice(0, 10) }) : null;
-  const trips = golf.trips.connected ? golf.trips.value.current.length + golf.trips.value.past.length : 0;
-  const cards = [
-    { icon: BarChart3, title: "Stats", part: golf.rounds, detail: s?.overview.handicapIndex != null ? `Handicap ${s.overview.handicapIndex.toFixed(1)} · ${rounds.length} rounds` : `${rounds.length} rounds`, href: `/dashboard/stats${sampleQuery}` },
-    { icon: Flag, title: "History", part: golf.rounds, detail: `${rounds.length} saved round${rounds.length === 1 ? "" : "s"}`, href: `/dashboard/history${sampleQuery}` },
-    { icon: CalendarDays, title: "Golf trips", part: golf.trips, detail: `${trips} trip${trips === 1 ? "" : "s"}`, href: `/dashboard/trips${sampleQuery}` },
-    { icon: Trophy, title: "Tournaments", part: golf.tournaments, detail: `${golf.tournaments.connected ? golf.tournaments.value.length : 0} tournament${golf.tournaments.connected && golf.tournaments.value.length === 1 ? "" : "s"}`, href: `/dashboard/tournaments${sampleQuery}` },
-  ];
+  const s = insights(rounds, { range: "all", only18: false, today: new Date().toISOString().slice(0, 10) });
+  const latest = [...rounds].sort((a, b) => b.datePlayed.localeCompare(a.datePlayed)).slice(0, 5);
   return <DashboardShell active="overview" displayName={golf.displayName} sampleQuery={sampleQuery}>
-    <PageIntro label="YOUR PLAYER DASHBOARD" title={<>Welcome back,<br /><em>{golf.displayName}.</em></>} copy="Everything you've played in The Maroon, connected to your account." />
-    <section className={site.section}>
-      <SectionHeading label="YOUR GOLF, IN ONE PLACE" title="Connected to your account" />
-      <div className={styles.cardGrid}>{cards.map(({ icon: Icon, title, part, detail, href }) => <article key={title} className={styles.partCard}>
-        <div className={styles.partTop}><Icon size={24} strokeWidth={1.4} aria-hidden="true" /><span className={part.connected ? styles.connected : styles.notConnected}>{part.connected ? "● Connected" : "Can't load right now"}</span></div>
-        <h3>{title}</h3><p>{part.connected ? detail : "We couldn't read this part of your account. Try again soon."}</p>
-        {part.connected && <Link className={styles.open} href={href}>Open {title.toLowerCase()} →</Link>}
-      </article>)}</div>
-    </section>
+    <section className={styles.welcome}><p>Welcome back,</p><h1>{golf.displayName}</h1></section>
+    <Section label="YOUR STATS" title="Stats snapshot">
+      {!golf.rounds.connected ? <p className={styles.empty}>We couldn&apos;t load your rounds right now. Try again soon.</p>
+        : s.rounds === 0 ? <p className={styles.empty}>No rounds yet. Play a round in the app and your stats show up here.</p>
+        : <Tiles items={overviewTiles(s)} />}
+      {golf.rounds.connected && s.rounds > 0 && <Link className={styles.more} href={`/dashboard/stats${sampleQuery}`}>See all stats →</Link>}
+    </Section>
+    <Section label="LATEST ROUNDS" title="Rounds">
+      {!golf.rounds.connected ? <p className={styles.empty}>We couldn&apos;t load your rounds right now.</p> : <RoundList rounds={latest} />}
+      {rounds.length > latest.length && <Link className={styles.more} href={`/dashboard/history${sampleQuery}`}>See all {rounds.length} rounds →</Link>}
+    </Section>
   </DashboardShell>;
 }
 
-/** Stats: the full breakdown, with the range filter. */
-export function WebsiteStats({ golf, filter, sampleQuery }: { golf: WebsiteGolf; filter: InsightsFilter; sampleQuery: string }) {
+/** The big-picture numbers: the Stats page's Overview tab and the Overview page's snapshot. */
+function overviewTiles(s: ReturnType<typeof insights>): Tile[] {
+  return [["Handicap index", num(s.overview.handicapIndex), s.overview.handicapChange === null ? undefined : `${signed(s.overview.handicapChange)} over 5 rounds`],
+    ["Rounds", String(s.overview.rounds), `${s.overview.eighteens} × 18 · ${s.overview.nines} × 9`], ["Scoring average", num(s.overview.scoringAverage), "18-hole rounds"],
+    ["Average to par", signed(s.overview.averageToPar), "per 18 holes"], ["Best round", s.overview.best ? String(s.overview.best.total) : "–", s.overview.best ? `${s.overview.best.course.name} · ${day(s.overview.best.datePlayed)}` : undefined],
+    ["Worst round", s.overview.worst ? String(s.overview.worst.total) : "–", s.overview.worst?.course.name], ["Lowest 9", num(s.overview.lowestNine, 0)],
+    ["Last 5 vs career", num(s.overview.last5Average), s.overview.last5Average !== null && s.overview.careerAverage !== null ? (s.overview.last5Average <= s.overview.careerAverage ? `▼ better than ${s.overview.careerAverage.toFixed(1)}` : `▲ worse than ${s.overview.careerAverage.toFixed(1)}`) : undefined]];
+}
+
+/** Rounds, newest first: tap one for its scorecard. */
+function RoundList({ rounds }: { rounds: ProfileHistoryRound[] }) {
+  if (rounds.length === 0) return <p className={styles.empty}>No rounds yet. Play a round in the app and it shows up here.</p>;
+  return <div className={styles.rounds}>{rounds.map((r) => <details key={r.id} className={styles.roundRow}>
+    <summary><span className={styles.roundDate}>{day(r.datePlayed)}</span><span className={styles.roundCourse}><b>{r.course.name}</b><small>{[r.tee?.name, r.holesPlayed === 9 ? "9 holes" : "18 holes", r.format].filter(Boolean).join(" · ")}</small></span><span className={styles.roundScore}>{r.total}<small>{toParText(toPar(r))}</small></span></summary>
+    <Scorecard round={r} />
+  </details>)}</div>;
+}
+
+/** Stats tabs (owner 2026-11-30): a big selector, the picked one underlined. */
+export const STATS_TABS = [["overview", "Overview"], ["scoring", "Scoring"], ["tee", "Off the tee"], ["approach", "Approach"], ["putting", "Putting"],
+  ["trends", "Trends"], ["courses", "Courses"], ["types", "Round types"], ["records", "Records"]] as const;
+export type StatsTab = (typeof STATS_TABS)[number][0];
+
+/** Stats: your name and photo, the tab selector, the range filter, then the picked part of the breakdown. */
+export function WebsiteStats({ golf, filter, tab, sampleQuery }: { golf: WebsiteGolf; filter: InsightsFilter; tab: StatsTab; sampleQuery: string }) {
   const rounds = golf.rounds.connected ? golf.rounds.value : [];
   const s = insights(rounds, filter);
-  const link = (part: Partial<InsightsFilter>) => { const next = { ...filter, ...part }; const q = new URLSearchParams(sampleQuery.replace(/^\?/, "")); q.set("range", next.range); if (next.only18) q.set("only18", "1"); else q.delete("only18"); return `/dashboard/stats?${q}`; };
+  const link = (part: Partial<InsightsFilter> & { tab?: StatsTab }) => { const next = { ...filter, tab, ...part }; const q = new URLSearchParams(sampleQuery.replace(/^\?/, "")); if (next.tab !== "overview") q.set("tab", next.tab); q.set("range", next.range); if (next.only18) q.set("only18", "1"); else q.delete("only18"); return `/dashboard/stats?${q}`; };
   const statsNote = (n: number) => n ? `From ${n} round${n === 1 ? "" : "s"} with stats tracked.` : "Turn on Track stats in the app to see these.";
   return <DashboardShell active="stats" displayName={golf.displayName} sampleQuery={sampleQuery}>
-    <PageIntro label="YOUR STATS" title={<>Every round,<br /><em>broken down.</em></>} copy={`${golf.displayName} · ${s.rounds} round${s.rounds === 1 ? "" : "s"} in this view`} />
+    <header className={styles.statsHead}>
+      <ProfileAvatar name={golf.displayName} photoUrl={golf.avatarUrl} size={72} />
+      <div><h1>{golf.displayName}</h1><p>{s.rounds} round{s.rounds === 1 ? "" : "s"} in this view</p></div>
+    </header>
+    <nav aria-label="Stats" className={styles.statsTabs}>{STATS_TABS.map(([id, label]) => <Link key={id} href={link({ tab: id })} aria-current={tab === id ? "page" : undefined}>{label}</Link>)}</nav>
     <div className={styles.filters}>
       <nav aria-label="Rounds to include" className={styles.segment}>{INSIGHTS_RANGES.map(([id, label]) => <Link key={id} href={link({ range: id })} aria-current={filter.range === id ? "true" : undefined}>{label}</Link>)}</nav>
       <Link className={styles.toggle} href={link({ only18: !filter.only18 })} aria-pressed={filter.only18}>18-hole rounds only</Link>
     </div>
     {!golf.rounds.connected ? <section className={site.section}><p className={styles.empty}>We couldn&apos;t load your rounds right now. Try again soon.</p></section>
       : s.rounds === 0 ? <section className={site.section}><p className={styles.empty}>No rounds here yet. Play a round in the app and your stats show up here.</p></section> : <>
-      <Section label="01 · OVERVIEW" title="The big picture">
-        <Tiles items={[["Handicap index", num(s.overview.handicapIndex), s.overview.handicapChange === null ? undefined : `${signed(s.overview.handicapChange)} over 5 rounds`],
-          ["Rounds", String(s.overview.rounds), `${s.overview.eighteens} × 18 · ${s.overview.nines} × 9`], ["Scoring average", num(s.overview.scoringAverage), "18-hole rounds"],
-          ["Average to par", signed(s.overview.averageToPar), "per 18 holes"], ["Best round", s.overview.best ? String(s.overview.best.total) : "–", s.overview.best ? `${s.overview.best.course.name} · ${day(s.overview.best.datePlayed)}` : undefined],
-          ["Worst round", s.overview.worst ? String(s.overview.worst.total) : "–", s.overview.worst?.course.name], ["Lowest 9", num(s.overview.lowestNine, 0)],
-          ["Last 5 vs career", num(s.overview.last5Average), s.overview.last5Average !== null && s.overview.careerAverage !== null ? (s.overview.last5Average <= s.overview.careerAverage ? `▼ better than ${s.overview.careerAverage.toFixed(1)}` : `▲ worse than ${s.overview.careerAverage.toFixed(1)}`) : undefined]]} />
-      </Section>
-      <Section label="02 · SCORING" title="How you score">
+      {tab === "overview" && <Section label="01 · OVERVIEW" title="The big picture">
+        <Tiles items={overviewTiles(s)} />
+      </Section>}
+      {tab === "scoring" && <Section label="02 · SCORING" title="How you score">
         <div className={styles.mixBar} role="img" aria-label="Score mix">{(Object.keys(SCORE_KIND_LABEL) as ScoreKind[]).map((k) => s.scoring.mixPct[k] ? <span key={k} data-kind={k} style={{ flexGrow: s.scoring.mixPct[k]! }} title={`${SCORE_KIND_LABEL[k]} ${percent(s.scoring.mixPct[k])}`} /> : null)}</div>
         <ul className={styles.legend}>{(Object.keys(SCORE_KIND_LABEL) as ScoreKind[]).map((k) => <li key={k}><i data-kind={k} />{SCORE_KIND_LABEL[k]} <b>{percent(s.scoring.mixPct[k])}</b> <small>({s.scoring.mix[k]})</small></li>)}</ul>
         <Tiles items={[["Birdies per round", num(s.scoring.birdiesPerRound)], ["Bogey-free rounds", String(s.scoring.bogeyFreeRounds)], ["Bounce-back", percent(s.scoring.bounceBackPct), "birdie right after a bogey+"],
           ...s.scoring.byPar.map((p): Tile => [`Par ${p.par}s`, signed(p.averageToPar, 2), `average to par · ${p.holes} holes`]), ["Front 9", signed(s.scoring.frontNine), "average to par"], ["Back 9", signed(s.scoring.backNine), "average to par"]]} />
         <h3 className={styles.subhead}>Average to par on each hole</h3>
         <div className={styles.holeBars}>{s.scoring.byHole.map((h) => <div key={h.hole} title={`Hole ${h.hole}: ${signed(h.averageToPar, 2)}`}><span style={{ height: `${Math.min(100, Math.max(4, ((h.averageToPar ?? 0) + 0.5) * 60))}%` }} data-good={(h.averageToPar ?? 0) <= 0 || undefined} /><small>{h.hole}</small></div>)}</div>
-      </Section>
-      <Section label="03 · OFF THE TEE" title="Driving" note={statsNote(s.offTheTee.rounds)}>
+      </Section>}
+      {tab === "tee" && <Section label="03 · OFF THE TEE" title="Driving" note={statsNote(s.offTheTee.rounds)}>
         {s.offTheTee.drives > 0 && <div className={styles.split}><span style={{ flexGrow: s.offTheTee.missLeftPct ?? 0 }}>Left {percent(s.offTheTee.missLeftPct)}</span><span data-hit style={{ flexGrow: s.offTheTee.fairwaysPct ?? 0 }}>Fairway {percent(s.offTheTee.fairwaysPct)}</span><span style={{ flexGrow: s.offTheTee.missRightPct ?? 0 }}>Right {percent(s.offTheTee.missRightPct)}</span></div>}
         <Tiles items={[["Fairways hit", percent(s.offTheTee.fairwaysPct), `${s.offTheTee.drives} drives`], ["Penalties per round", num(s.offTheTee.penaltiesPerRound)], ["When you hit the fairway", signed(s.offTheTee.toParWhenHit, 2), "average to par"], ["When you miss it", signed(s.offTheTee.toParWhenMissed, 2), "average to par"]]} />
-      </Section>
-      <Section label="04 · APPROACH" title="Greens in regulation" note={statsNote(s.approach.rounds)}>
+      </Section>}
+      {tab === "approach" && <Section label="04 · APPROACH" title="Greens in regulation" note={statsNote(s.approach.rounds)}>
         <div className={styles.approach}>
           <div className={styles.green} aria-label="Where you miss greens"><span data-dir="long">Long<br />{percent(s.approach.miss.long)}</span><span data-dir="left">Left<br />{percent(s.approach.miss.left)}</span><b>{percent(s.approach.girPct)}<small>GIR</small></b><span data-dir="right">Right<br />{percent(s.approach.miss.right)}</span><span data-dir="short">Short<br />{percent(s.approach.miss.short)}</span></div>
           <Tiles items={[...s.approach.girByPar.map((p): Tile => [`GIR on par ${p.par}s`, percent(p.pct)]), ["With the green", signed(s.approach.toParWithGreen, 2), "average to par"], ["Without it", signed(s.approach.toParWithoutGreen, 2), "average to par"]]} />
         </div>
-      </Section>
-      <Section label="05 · SHORT GAME & PUTTING" title="On and around the green" note={statsNote(s.putting.rounds)}>
+      </Section>}
+      {tab === "putting" && <Section label="05 · SHORT GAME & PUTTING" title="On and around the green" note={statsNote(s.putting.rounds)}>
         <Tiles items={[["Putts per round", num(s.putting.puttsPerRound)], ["Putts per green hit", num(s.putting.puttsPerGir, 2)], ["1-putts", percent(s.putting.onePuttPct)], ["3-putts", percent(s.putting.threePuttPct), `${num(s.putting.threePuttsPerRound)} per round`], ["Scrambling", percent(s.putting.scramblingPct), "par or better after missing the green"]]} />
-      </Section>
-      <Section label="06 · TRENDS" title="Over time">
+      </Section>}
+      {tab === "trends" && <Section label="06 · TRENDS" title="Over time">
         <div className={styles.charts}>
           <Chart title="Score (18 holes)" points={s.trends.score} lowerIsBetter />
           <Chart title="Handicap index" points={s.trends.handicap} lowerIsBetter />
@@ -95,19 +114,19 @@ export function WebsiteStats({ golf, filter, sampleQuery }: { golf: WebsiteGolf;
           <Chart title="Greens hit %" points={s.trends.greens} />
           <Chart title="Putts per round" points={s.trends.putts} lowerIsBetter />
         </div>
-      </Section>
-      <Section label="07 · COURSES" title="Where you've played">
+      </Section>}
+      {tab === "courses" && <Section label="07 · COURSES" title="Where you've played">
         <Table head={["Course", "Rounds", "Average", "Best"]} rows={s.courses.map((c) => [c.name, String(c.rounds), num(c.average), c.best === null ? "–" : String(c.best)])} />
-      </Section>
-      <Section label="08 · BY TYPE OF ROUND" title="Play, trips, tournaments, leagues">
+      </Section>}
+      {tab === "types" && <Section label="08 · BY TYPE OF ROUND" title="Play, trips, tournaments, leagues">
         <Table head={["Type", "Rounds", "Average", "Best"]} rows={s.sources.map((c) => [c.name, String(c.rounds), num(c.average), c.best === null ? "–" : String(c.best)])} />
-      </Section>
-      <Section label="09 · RECORDS" title="Your best moments">
+      </Section>}
+      {tab === "records" && <Section label="09 · RECORDS" title="Your best moments">
         <Tiles items={[["Best round", s.records.best ? String(s.records.best.total) : "–", s.records.best ? `${s.records.best.course.name} · ${day(s.records.best.datePlayed)}` : undefined],
           ["Most birdies in a round", s.records.mostBirdies ? String(s.records.mostBirdies.birdies) : "–", s.records.mostBirdies ? `${s.records.mostBirdies.round.course.name} · ${day(s.records.mostBirdies.round.datePlayed)}` : undefined],
           ["Longest run of pars or better", `${s.records.longestParStreak} holes`], ["Eagles", String(s.records.eagles.length), s.records.eagles[0] ? `Latest: hole ${s.records.eagles.at(-1)!.hole}, ${s.records.eagles.at(-1)!.course}` : undefined],
           ["Holes-in-one", String(s.records.holesInOne.length), s.records.holesInOne[0] ? `Hole ${s.records.holesInOne[0].hole}, ${s.records.holesInOne[0].course} · ${day(s.records.holesInOne[0].date)}` : undefined]]} />
-      </Section>
+      </Section>}
     </>}
   </DashboardShell>;
 }
@@ -119,11 +138,7 @@ export function WebsiteHistory({ golf, sampleQuery }: { golf: WebsiteGolf; sampl
     <PageIntro label="YOUR HISTORY" title={<>Every round,<br /><em>card by card.</em></>} copy="Look back at every round you've played. Open one to see the scorecard." />
     <section className={site.section} id="rounds">
       <SectionHeading label={`${rounds.length} SAVED ROUNDS`} title="Rounds" />
-      {!golf.rounds.connected ? <p className={styles.empty}>We couldn&apos;t load your rounds right now.</p> : rounds.length === 0 ? <p className={styles.empty}>No rounds yet. Play a round in the app and it shows up here.</p>
-        : <div className={styles.rounds}>{rounds.map((r) => <details key={r.id} className={styles.roundRow}>
-          <summary><span className={styles.roundDate}>{day(r.datePlayed)}</span><span className={styles.roundCourse}><b>{r.course.name}</b><small>{[r.tee?.name, r.holesPlayed === 9 ? "9 holes" : "18 holes", r.format].filter(Boolean).join(" · ")}</small></span><span className={styles.roundScore}>{r.total}<small>{toParText(toPar(r))}</small></span></summary>
-          <Scorecard round={r} />
-        </details>)}</div>}
+      {!golf.rounds.connected ? <p className={styles.empty}>We couldn&apos;t load your rounds right now.</p> : <RoundList rounds={rounds} />}
     </section>
   </DashboardShell>;
 }

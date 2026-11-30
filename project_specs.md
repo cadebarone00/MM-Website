@@ -60,11 +60,17 @@
 **Not in this:** ending old rounds automatically after a few days; Golf Trip / League / Tourney rounds.
 
 **Done when:** with a round open, Play won't start or join a second one (app and server); deleting or leaving lets you start a new one; app type check + tests and the new database tests pass.
+## Website Overview + Stats redo (owner request 2026-11-30) — BUILT 2026-11-30 (uncommitted)
+
+**Side:** Website
+
+Overview: centered "Welcome back, <name>" (no other intro text), then a Stats snapshot (the big-picture tiles from Stats + "See all stats"), then the latest 5 rounds (tap for the scorecard, "See all N rounds" → History). The old "Connected" cards are gone. Stats: header with the golfer's photo (gold-ring avatar) and name, then a large tab selector (Overview, Scoring, Off the tee, Approach, Putting, Trends, Courses, Round types, Records), the picked tab underlined (`?tab=`, kept with the range filter); one section shows at a time.
+
 ## Website dashboard menu regroup + profile drop-down (owner request 2026-11-30) — BUILT 2026-11-30 (uncommitted)
 
 **Side:** Website
 
-Left menu: Overview | Stats, History | Golf trips, Tournaments, Leagues | Back to website (pinned to the bottom). "Get the app" stays only in the top bar. Tuck control (revised 2026-11-30): at the very bottom, "Keep menu open" / "Tuck menu in"; when tucked (icons only), hovering the menu, or tabbing into it with the keyboard, slides it open over the page without moving the page. Top right: no Sign out button; the profile name opens a drop-down with Account settings and Sign out. Signing out goes to the website home (`/`). New read-only pages: `/dashboard/leagues` (the app's own Leagues list, list_my_leagues) and `/dashboard/account` (name, username, email; changes happen in the app). Also fixed: the menu now fills the full height on short pages.
+Left menu: Overview | Stats, History | Golf trips, Tournaments, Leagues | Back to website (pinned to the bottom). "Get the app" stays only in the top bar. Tuck control (revised 2026-11-30): an icon only (no words) at the very bottom that keeps the menu open or tucks it; when tucked (icons only), hovering the menu, or tabbing into it with the keyboard, slides it open over the page without moving the page. Top right: no Sign out button; the profile name opens a drop-down with Account settings and Sign out. Signing out goes to the website home (`/`). New read-only pages: `/dashboard/leagues` (the app's own Leagues list, list_my_leagues) and `/dashboard/account` (name, username, email; changes happen in the app). Also fixed: the menu now fills the full height on short pages.
 
 ## Website trip dashboard: open your app trips on the website (owner request 2026-11-29) — APPROVED 2026-11-29 — Step 1 BUILT 2026-11-29 (uncommitted); real signed-in trip not yet checked by owner
 

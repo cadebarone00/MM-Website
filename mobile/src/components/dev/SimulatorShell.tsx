@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,15 +9,37 @@ import { colors, fonts, gutter } from "~/lib/theme.ts";
  * like the real one; a small "SIM" button top right slides the controls down over it, and they tuck away again.
  * The controls also hold "Exit simulator", since the real screen has no simulator back button.
  * `overlay` draws over the whole phone, top edge included (e.g. a pretend Dynamic Island / lock screen), under the controls.
+ * A screen can put the SIM pill in its own header instead (<SimPillSlot />, e.g. the trip header row, owner 2026-11-30), so
+ * nothing floats over the page; while no slot is showing (still loading, an error) the floating pill comes back.
  */
+type SimPill = { open: boolean; toggle: () => void; register: () => () => void };
+const SimPillContext = createContext<SimPill | null>(null);
+
+/** The SIM pill, in a screen's own header. Shows nothing outside a simulator (the real app). */
+export function SimPillSlot() {
+  const sim = useContext(SimPillContext);
+  useEffect(() => sim?.register(), [sim]);
+  if (!sim) return null;
+  return <Pressable accessibilityRole="button" accessibilityLabel={sim.open ? "Hide simulator controls" : "Show simulator controls"} accessibilityState={{ expanded: sim.open }}
+    onPress={sim.toggle} style={[styles.inlineToggle, sim.open && styles.toggleOn]}>
+    <Text style={[styles.toggleText, sim.open && styles.toggleTextOn]}>{sim.open ? "✕" : "SIM"}</Text>
+  </Pressable>;
+}
 export function SimulatorShell({ title, controls, children, overlay, background = colors.maroon900 }: {
   title: string; controls: ReactNode; children: ReactNode; overlay?: ReactNode; background?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [slots, setSlots] = useState(0);
   const insets = useSafeAreaInsets();
+  const [pill] = useState<Omit<SimPill, "open">>(() => ({
+    toggle: () => setOpen((o) => !o),
+    register: () => { setSlots((n) => n + 1); return () => setSlots((n) => n - 1); },
+  }));
   return (
     <View style={[styles.page, { backgroundColor: background }]}>
-      <SafeAreaView style={styles.page} edges={["top"]}>{children}</SafeAreaView>
+      <SimPillContext.Provider value={{ ...pill, open }}>
+        <SafeAreaView style={styles.page} edges={["top"]}>{children}</SafeAreaView>
+      </SimPillContext.Provider>
       {overlay}
       {open && <Pressable accessibilityLabel="Hide simulator controls" onPress={() => setOpen(false)} style={styles.backdrop} />}
       {open && <View style={[styles.panel, { top: insets.top + 52 }]}>
@@ -27,10 +49,10 @@ export function SimulatorShell({ title, controls, children, overlay, background 
         </View>
         <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 6 }}>{controls}</ScrollView>
       </View>}
-      <Pressable accessibilityRole="button" accessibilityLabel={open ? "Hide simulator controls" : "Show simulator controls"} accessibilityState={{ expanded: open }}
+      {(slots === 0 || open) && <Pressable accessibilityRole="button" accessibilityLabel={open ? "Hide simulator controls" : "Show simulator controls"} accessibilityState={{ expanded: open }}
         onPress={() => setOpen(!open)} style={[styles.toggle, { top: insets.top + 8 }, open && styles.toggleOn]}>
         <Text style={[styles.toggleText, open && styles.toggleTextOn]}>{open ? "✕" : "SIM"}</Text>
-      </Pressable>
+      </Pressable>}
     </View>
   );
 }
@@ -62,6 +84,8 @@ const styles = StyleSheet.create({
   panelTitle: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.avatarGold, textTransform: "uppercase" },
   exit: { fontFamily: fonts.capsBold, fontSize: 12, color: colors.cream, textDecorationLine: "underline" },
   toggle: { position: "absolute", right: gutter, minWidth: 40, height: 28, paddingHorizontal: 8, borderRadius: 999, alignItems: "center", justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.45)", borderWidth: 1, borderColor: colors.avatarGold },
+  inlineToggle: { minWidth: 40, height: 28, paddingHorizontal: 8, marginRight: 4, borderRadius: 999, alignItems: "center", justifyContent: "center",
     backgroundColor: "rgba(0,0,0,0.45)", borderWidth: 1, borderColor: colors.avatarGold },
   toggleOn: { backgroundColor: colors.avatarGold },
   toggleText: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.avatarGold },

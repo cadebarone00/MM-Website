@@ -78,6 +78,35 @@ export function rankPlaces(places: Place[], from: { latitude: number; longitude:
 }
 
 /** The badge under a card's name ("Your group saved this", then "Ranked highly by Maroon users", then "Added by N trips"). */
+/** Longest name a Venue place card shows (one line; the card never grows). */
+export const PLACE_SHORT_NAME_MAX = 24;
+// Words that add nothing at a glance, longest first ("Bar & Grill" before "Grill").
+const PLACE_FILLER = ["bar and grill", "bar & grill", "and grill", "& grill", "brewing company", "brewing co.", "brewing co", "restaurant and bar",
+  "restaurant & bar", "restaurant", "& restaurant", "company", "co.", "llc", "inc.", "inc", "original", "famous", "authentic"];
+const PLACE_FILLER_PATTERN = new RegExp(`(^|\\s)(${PLACE_FILLER.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?=\\s|$)`, "gi");
+
+/**
+ * A place's name cut to its main words for the Venue card, like courseShortName for golf courses: the part before
+ * " - " / " | " / ":" / "," / " at " (a chain's branch name goes), no "(…)", filler ("Restaurant", "Bar & Grill",
+ * "Original" …) and a leading "The" removed, ALL CAPS calmed; then whole words up to PLACE_SHORT_NAME_MAX letters.
+ * Falls back to the full name when nothing is left. The full name stays everywhere there's room.
+ */
+export function placeShortName(fullName: string): string {
+  const full = fullName.replace(/\s+/g, " ").trim();
+  const main = full.split(/\s+[–—|-]\s+|\s*[:,]\s+|\s+at\s+/i)[0].replace(/\s*\([^)]*\)/g, "")
+    .replace(/\b[A-Z]{4,}\b/g, (word) => word[0] + word.slice(1).toLowerCase())
+    .replace(PLACE_FILLER_PATTERN, " ").replace(/\s+/g, " ").trim().replace(/^the\s+/i, "");
+  const words = (main || full).split(" ");
+  let short = "";
+  for (const word of words) {
+    const next = short ? `${short} ${word}` : word;
+    if (next.length > PLACE_SHORT_NAME_MAX) break;
+    short = next;
+  }
+  short = short.replace(/(\s+(&|\+|and|of|the|at|on|in|-))+$/i, "").trim();
+  return short || words[0].slice(0, PLACE_SHORT_NAME_MAX);
+}
+
 export function placeBadge(place: Place): string | null {
   if (place.savedByGroup) return "Your group saved this";
   if (rankedHighly(place)) return "Ranked highly by Maroon users";
