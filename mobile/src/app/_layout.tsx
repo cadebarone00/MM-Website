@@ -30,7 +30,8 @@ function Screens() {
   return (
     // Play content is loaded once per signed-in person (a new sign-in starts fresh).
     <PlayDataProvider key={`${session?.user.id ?? "signed-out"}:${playing}`}>
-      <StatusBar style={playing ? "dark" : "light"} />
+      {/* White clock / Wi-Fi / battery everywhere (dark maroon app); cream screens use useDarkStatusBar (lib/statusBar.ts). */}
+      <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, gestureEnabled: true, fullScreenGestureEnabled: true, contentStyle: { backgroundColor: colors.cream } }}>
         <Stack.Protected guard={playing}>
           <Stack.Screen name="(tabs)" />

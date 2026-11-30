@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
+import { useDarkStatusBar } from "~/lib/statusBar.ts";
 import { router } from "expo-router";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -31,6 +32,7 @@ const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
 export default function BuildingBlocks() {
+  useDarkStatusBar(); // cream page
   const [category, setCategory] = useState<GallerySection>("All");
   const [showLoading, setShowLoading] = useState(false);
   const [showRecap, setShowRecap] = useState<"stroke" | "match" | "league" | null>(null);
