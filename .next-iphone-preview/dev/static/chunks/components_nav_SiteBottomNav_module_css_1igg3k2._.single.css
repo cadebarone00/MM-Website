@@ -1,0 +1,79 @@
+/* [project]/components/nav/SiteBottomNav.module.css [app-client] (css) */
+.SiteBottomNav-module__gKakna__nav {
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  transform-origin: bottom;
+  z-index: 100;
+  background: var(--lm-bg-240001);
+  border: 1px solid color-mix(in srgb,var(--lm-ink-c9a86e) 50%,transparent);
+  width: min(370px, 100% - 32px);
+  box-shadow: 0 12px 40px color-mix(in srgb,var(--color-maroon-900) 50%,transparent),
+    0 0 0 1px #ffffff0f inset;
+  color: var(--lm-ink-f6eee8);
+  border-radius: 999px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  padding: 7px 8px;
+  display: grid;
+  position: fixed;
+  transform: translateX(-50%)scale(.9);
+}
+
+.SiteBottomNav-module__gKakna__item {
+  color: #8d7874;
+  min-height: 52px;
+  font: 600 10px/1.2 var(--font-barlow-condensed), var(--font-barlow), sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 0;
+  transition: background .2s, color .2s, box-shadow .2s;
+  display: flex;
+}
+
+.SiteBottomNav-module__gKakna__item svg {
+  opacity: .75;
+  transition: opacity .2s, color .2s, filter .2s;
+}
+
+.SiteBottomNav-module__gKakna__item[aria-current="page"] {
+  color: var(--lm-ink-f6eee8);
+}
+
+.SiteBottomNav-module__gKakna__item[aria-current="page"] svg {
+  color: var(--lm-ink-e3c27f);
+  opacity: 1;
+  filter: drop-shadow(0 0 6px #e3c27fb3);
+}
+
+.SiteBottomNav-module__gKakna__item:not([aria-current="page"]):hover {
+  color: var(--lm-ink-bba9a4);
+  background: color-mix(in srgb,var(--lm-ink-ffffff) 4%,transparent);
+}
+
+.SiteBottomNav-module__gKakna__item:not([aria-current="page"]):hover svg {
+  opacity: .95;
+}
+
+.SiteBottomNav-module__gKakna__item:focus-visible {
+  outline: 2px solid var(--lm-ink-c9a86e);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1024px) {
+  .SiteBottomNav-module__gKakna__nav {
+    display: none;
+  }
+}
+
+.SiteBottomNav-module__gKakna__iconWrap {
+  place-items: center;
+  display: inline-grid;
+  position: relative;
+}
+
+/*# sourceMappingURL=components_nav_SiteBottomNav_module_css_1igg3k2._.single.css.map*/

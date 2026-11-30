@@ -1,0 +1,127 @@
+/* [project]/components/portal/handicap/HandicapHome.module.css [app-client] (css) */
+.HandicapHome-module__4npHna__leaderboard {
+  background: var(--color-maroon-900);
+  color: #fbf8f1;
+  font-family: var(--font-spectral),Georgia,serif;
+  min-height: 100%;
+}
+
+.HandicapHome-module__4npHna__leaderboard section {
+  margin-top: 0;
+  padding-top: 16px;
+}
+
+.HandicapHome-module__4npHna__leaderboard section > div:first-child {
+  border-color: #ffffff4d;
+}
+
+.HandicapHome-module__4npHna__leaderboard select {
+  color: #dcc495;
+  font-family: inherit;
+  font-weight: 700;
+}
+
+.HandicapHome-module__4npHna__leaderboard select:focus-visible {
+  outline-color: #dcc495;
+}
+
+.HandicapHome-module__4npHna__leaderboard option {
+  background: var(--color-maroon-900);
+  color: #fbf8f1;
+}
+
+.HandicapHome-module__4npHna__leaderboard section > p {
+  color: #ffffffb3;
+  font-family: inherit;
+}
+
+.HandicapHome-module__4npHna__leaderboard .HandicapHome-module__4npHna__rows {
+  background: none;
+  border: 0;
+}
+
+.HandicapHome-module__4npHna__columns, .HandicapHome-module__4npHna__leaderboard article {
+  grid-template-columns: 42px 50px minmax(0, 1fr) 70px;
+  align-items: center;
+  gap: 6px;
+  display: grid;
+}
+
+.HandicapHome-module__4npHna__columns {
+  font: 700 10px/1.3 var(--font-spectral),Georgia,serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #fff9;
+  text-align: center;
+  border-bottom: 1px solid #ffffff4d;
+  padding: 0 8px 8px 0;
+}
+
+.HandicapHome-module__4npHna__columns span:nth-child(3) {
+  text-align: left;
+  padding-left: 4px;
+}
+
+.HandicapHome-module__4npHna__leaderboard article {
+  border-color: #ffffff14;
+  padding: 14px 8px 14px 0;
+}
+
+.HandicapHome-module__4npHna__leaderboard article > div {
+  border: 0;
+  font-family: inherit;
+}
+
+.HandicapHome-module__4npHna__leaderboard article > div:first-child {
+  place-items: center;
+  padding: 0;
+  display: grid;
+}
+
+.HandicapHome-module__4npHna__leaderboard article > div:first-child p {
+  min-width: 36px;
+  height: 36px;
+  color: var(--color-maroon-900);
+  font: 800 15px/1 var(--font-spectral),Georgia,serif;
+  background: #fbf8f1;
+  border-radius: 8px;
+  place-items: center;
+  margin: 0;
+  display: grid;
+}
+
+.HandicapHome-module__4npHna__leaderboard article > div:nth-child(2) {
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.HandicapHome-module__4npHna__leaderboard article p {
+  color: #fff9;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.HandicapHome-module__4npHna__leaderboard article h3 {
+  font: 700 16px/1.2 var(--font-spectral),Georgia,serif;
+  color: #fff;
+}
+
+.HandicapHome-module__4npHna__leaderboard article > div:nth-child(3) p:last-child {
+  color: #dcc495cc;
+}
+
+.HandicapHome-module__4npHna__leaderboard article > div:last-child p {
+  color: #fff;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (min-width: 640px) {
+  .HandicapHome-module__4npHna__columns, .HandicapHome-module__4npHna__leaderboard article {
+    grid-template-columns: 60px 64px minmax(0, 1fr) 90px;
+  }
+}
+
+/*# sourceMappingURL=components_portal_handicap_HandicapHome_module_css_1igg3k2._.single.css.map*/

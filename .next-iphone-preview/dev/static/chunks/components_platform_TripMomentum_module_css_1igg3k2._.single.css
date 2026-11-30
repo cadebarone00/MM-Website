@@ -1,0 +1,318 @@
+/* [project]/components/platform/TripMomentum.module.css [app-client] (css) */
+.TripMomentum-module__uu7ugW__momentum {
+  box-sizing: border-box;
+  color: #fbf8f1;
+  text-align: left;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 80px;
+  padding: 0 16px;
+  scroll-margin-top: 24px;
+  display: flex;
+}
+
+.TripMomentum-module__uu7ugW__momentum > * {
+  margin: 0;
+}
+
+.TripMomentum-module__uu7ugW__draft {
+  gap: 8px;
+  display: grid;
+}
+
+.TripMomentum-module__uu7ugW__draftTop {
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 18px;
+  display: flex;
+}
+
+.TripMomentum-module__uu7ugW__draftTitle {
+  font: 700 15px/1 var(--font-spectral),Georgia,serif;
+  color: #fff;
+  flex: none;
+}
+
+.TripMomentum-module__uu7ugW__draftWhen {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #fbf8f1b3;
+  min-width: 0;
+  font: 500 12px/1 var(--font-barlow),sans-serif;
+  flex: 1;
+  overflow: hidden;
+}
+
+.TripMomentum-module__uu7ugW__edit {
+  color: #dcc495;
+  font: 700 12px/1 var(--font-barlow),sans-serif;
+  flex: none;
+  text-decoration: none;
+}
+
+.TripMomentum-module__uu7ugW__edit:focus-visible, .TripMomentum-module__uu7ugW__room:focus-visible {
+  outline-offset: 2px;
+  outline: 2px solid #fbf8f1;
+}
+
+.TripMomentum-module__uu7ugW__draftBottom {
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  display: flex;
+}
+
+.TripMomentum-module__uu7ugW__countdown {
+  flex: 1;
+  align-items: flex-start;
+  min-width: 0;
+  display: flex;
+}
+
+.TripMomentum-module__uu7ugW__unitWrap {
+  align-items: flex-start;
+  display: flex;
+}
+
+.TripMomentum-module__uu7ugW__unit {
+  justify-items: center;
+  gap: 3px;
+  min-width: 30px;
+  display: grid;
+}
+
+.TripMomentum-module__uu7ugW__digits {
+  color: #dcc495;
+  font: 700 22px/1 var(--font-barlow),sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.TripMomentum-module__uu7ugW__label {
+  color: #fbf8f18c;
+  font: 600 8px/1 var(--font-barlow),sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.TripMomentum-module__uu7ugW__colon {
+  color: #dcc4958c;
+  font: 700 19px/1 var(--font-barlow),sans-serif;
+  padding: 0 2px;
+}
+
+.TripMomentum-module__uu7ugW__room {
+  color: #dcc495;
+  height: 34px;
+  font: 700 12px/1 var(--font-barlow),sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  background: #dcc4951f;
+  border: 1.5px solid #dcc495;
+  border-radius: 999px;
+  flex: none;
+  padding: 0 18px;
+}
+
+.TripMomentum-module__uu7ugW__highlight {
+  gap: 5px;
+  display: grid;
+}
+
+.TripMomentum-module__uu7ugW__highlightTitle {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 700 20px/1.1 var(--font-spectral),Georgia,serif;
+  color: #fff;
+  overflow: hidden;
+}
+
+.TripMomentum-module__uu7ugW__highlightDetail {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #dcc495;
+  font: 600 14px/1.2 var(--font-barlow),sans-serif;
+  overflow: hidden;
+}
+
+.TripMomentum-module__uu7ugW__rotating {
+  animation: 10s linear both TripMomentum-module__uu7ugW__momentumTurn;
+}
+
+@keyframes TripMomentum-module__uu7ugW__momentumTurn {
+  0% {
+    opacity: 0;
+  }
+
+  5% {
+    opacity: 1;
+  }
+
+  95% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .TripMomentum-module__uu7ugW__rotating {
+    animation: none;
+  }
+}
+
+@media (max-width: 374px) {
+  .TripMomentum-module__uu7ugW__momentum {
+    padding: 0 12px;
+  }
+
+  .TripMomentum-module__uu7ugW__unit {
+    min-width: 26px;
+  }
+
+  .TripMomentum-module__uu7ugW__digits {
+    font-size: 19px;
+  }
+
+  .TripMomentum-module__uu7ugW__colon {
+    font-size: 16px;
+  }
+
+  .TripMomentum-module__uu7ugW__room {
+    padding: 0 12px;
+  }
+}
+
+.TripMomentum-module__uu7ugW__notice {
+  border-bottom: 1px solid #dcc4954d;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding-bottom: 20px;
+}
+
+.TripMomentum-module__uu7ugW__momentum.TripMomentum-module__uu7ugW__dualDraft {
+  flex-shrink: 0;
+  justify-content: space-around;
+  height: 160px;
+}
+
+.TripMomentum-module__uu7ugW__draftWidget {
+  isolation: isolate;
+  box-sizing: border-box;
+  background: linear-gradient(135deg, #240001 0%, #651b30 52%, #30030d 100%);
+  border: 1px solid #dcc495a6;
+  border-radius: 12px;
+  width: 100%;
+  padding: 16px 14px;
+  position: relative;
+  box-shadow: 0 8px 22px #2400013d, inset 0 1px #ffe8b51f;
+}
+
+.TripMomentum-module__uu7ugW__draftWidget:before {
+  content: "";
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(110deg, #0000 38%, #dcc49512 44%, #ffe09f4d 50%, #dcc49512 56%, #0000 62%) 100% 0 / 350% 100%;
+  animation: 10s ease-in-out infinite TripMomentum-module__uu7ugW__draftShimmer;
+  position: absolute;
+  inset: 0;
+}
+
+@keyframes TripMomentum-module__uu7ugW__draftShimmer {
+  0%, 75% {
+    opacity: 0;
+    background-position: 100% 0;
+  }
+
+  78% {
+    opacity: 1;
+  }
+
+  95% {
+    opacity: 1;
+    background-position: 0 0;
+  }
+
+  100% {
+    opacity: 0;
+    background-position: 0 0;
+  }
+}
+
+.TripMomentum-module__uu7ugW__draftWidget .TripMomentum-module__uu7ugW__draft + .TripMomentum-module__uu7ugW__draft {
+  border-top: 1px solid #dcc4954d;
+  margin-top: 14px;
+  padding-top: 14px;
+}
+
+.TripMomentum-module__uu7ugW__draftWidget .TripMomentum-module__uu7ugW__draftTop {
+  flex-wrap: wrap;
+  row-gap: 5px;
+  height: auto;
+}
+
+.TripMomentum-module__uu7ugW__draftWidget .TripMomentum-module__uu7ugW__draftTitle {
+  color: #fff5df;
+  text-shadow: 0 1px 8px #0003;
+}
+
+.TripMomentum-module__uu7ugW__draftWidget .TripMomentum-module__uu7ugW__digits {
+  color: #edcf91;
+  text-shadow: 0 0 14px #dcc4952e;
+}
+
+.TripMomentum-module__uu7ugW__draftWidget .TripMomentum-module__uu7ugW__draftWhen {
+  white-space: normal;
+  color: #e3d3c7;
+  flex-basis: 100%;
+  order: 3;
+  line-height: 1.4;
+}
+
+.TripMomentum-module__uu7ugW__draftWidget .TripMomentum-module__uu7ugW__edit {
+  color: #edcf91;
+  margin-left: auto;
+}
+
+.TripMomentum-module__uu7ugW__draftWidget .TripMomentum-module__uu7ugW__label {
+  color: #d4bfa9;
+}
+
+.TripMomentum-module__uu7ugW__draftWidget .TripMomentum-module__uu7ugW__colon {
+  color: #bba075;
+}
+
+.TripMomentum-module__uu7ugW__draftWidget .TripMomentum-module__uu7ugW__room {
+  color: #f4dba8;
+  background: #dcc4951a;
+  border-color: #dcc495;
+}
+
+.TripMomentum-module__uu7ugW__draftWidget .TripMomentum-module__uu7ugW__room:hover {
+  background: #dcc49533;
+}
+
+.TripMomentum-module__uu7ugW__draftWidget :is(.TripMomentum-module__uu7ugW__edit, .TripMomentum-module__uu7ugW__room):focus-visible {
+  outline-color: #edcf91;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .TripMomentum-module__uu7ugW__draftWidget:before {
+    opacity: 0;
+    animation: none;
+  }
+}
+
+.TripMomentum-module__uu7ugW__matchLabel {
+  color: #dcc495;
+  font: 500 12px/1.4 var(--font-barlow),sans-serif;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+/*# sourceMappingURL=components_platform_TripMomentum_module_css_1igg3k2._.single.css.map*/

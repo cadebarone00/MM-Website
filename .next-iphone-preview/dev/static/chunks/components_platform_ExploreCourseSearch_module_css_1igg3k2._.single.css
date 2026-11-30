@@ -1,0 +1,458 @@
+/* [project]/components/platform/ExploreCourseSearch.module.css [app-client] (css) */
+.ExploreCourseSearch-module__bqsJ5a__panel {
+  color: #1d0b11;
+  min-height: 460px;
+  padding: 22px 20px 32px;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__kicker {
+  font: 500 10px/1.5 var(--font-barlow),sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #7a1b2e;
+  margin: 0;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__title {
+  font: 400 clamp(32px,8.5vw,48px)/1.08 var(--font-spectral),Georgia,serif;
+  letter-spacing: -.045em;
+  margin: 10px 0 18px;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__searchBox {
+  color: #7a1b2e;
+  background: #fffdf8;
+  border: 1px solid #b99c6b;
+  border-radius: 14px;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 0 16px;
+  display: flex;
+  box-shadow: 0 2px 8px #1d0b1110;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__searchBox:focus-within {
+  border-color: #7a1b2e;
+  box-shadow: 0 0 0 3px #7a1b2e22;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__searchBox input {
+  color: #1d0b11;
+  min-width: 0;
+  font: 500 16px var(--font-barlow),sans-serif;
+  background: none;
+  border: 0;
+  outline: 0;
+  flex: 1;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__searchBox input::placeholder {
+  color: #8c7d72;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__spinner {
+  animation: .9s linear infinite ExploreCourseSearch-module__bqsJ5a__spin;
+}
+
+@keyframes ExploreCourseSearch-module__bqsJ5a__spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ExploreCourseSearch-module__bqsJ5a__hint {
+  font: 400 14px/1.5 var(--font-barlow),sans-serif;
+  color: #5d4f47;
+  margin: 16px 2px 0;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__results {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__results button {
+  color: #1d0b11;
+  text-align: left;
+  cursor: pointer;
+  background: #fffdf8;
+  border: 1px solid #e3d8c4;
+  border-radius: 16px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 14px 12px 12px;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+  display: flex;
+  box-shadow: 0 1px 2px #1d0b110d;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__results button:hover, .ExploreCourseSearch-module__bqsJ5a__results button:focus-visible {
+  background: #fff;
+  border-color: #b99c6b;
+  box-shadow: 0 4px 14px #1d0b1114;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__results button:active {
+  transform: scale(.99);
+}
+
+.ExploreCourseSearch-module__bqsJ5a__chevron {
+  color: #7a1b2e;
+  flex: none;
+  margin-left: auto;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__resultText {
+  flex-direction: column;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+  display: flex;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__resultText strong {
+  font: 400 18px/1.2 var(--font-spectral),Georgia,serif;
+  letter-spacing: -.02em;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  overflow: hidden;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__resultText small {
+  font: 500 12px/1.4 var(--font-barlow),sans-serif;
+  color: #6b5a50;
+  letter-spacing: .02em;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__credit {
+  font: 400 11px/1.4 var(--font-barlow),sans-serif;
+  color: #8c7d72;
+  margin: 14px 2px 0;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__back {
+  color: #7a1b2e;
+  min-height: 40px;
+  font: 600 14px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  display: inline-flex;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__course {
+  background: #fffdf8;
+  border: 1px solid #b99c6b;
+  border-radius: 16px;
+  margin-top: 10px;
+  padding: 22px 20px;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__course h2 {
+  font: 400 clamp(28px,7.5vw,40px)/1.1 var(--font-spectral),Georgia,serif;
+  letter-spacing: -.04em;
+  margin: 10px 0 8px;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__place {
+  font: 500 14px var(--font-barlow),sans-serif;
+  color: #5d4f47;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  display: flex;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__facts {
+  gap: 8px;
+  margin: 14px 0 0;
+  display: flex;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__facts span {
+  font: 600 12px var(--font-barlow),sans-serif;
+  color: #1d0b11;
+  background: #efe7da;
+  border-radius: 999px;
+  padding: 5px 10px;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__soon {
+  font: 400 14px/1.55 var(--font-barlow),sans-serif;
+  color: #5d4f47;
+  border-top: 1px solid #e6dccb;
+  margin: 18px 0 0;
+  padding-top: 16px;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__status {
+  font: 600 13px var(--font-barlow),sans-serif;
+  color: #6b5a50;
+  align-items: center;
+  gap: 7px;
+  margin: 14px 0 0;
+  display: flex;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__status[data-tone="good"] {
+  color: #1f6b3d;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__tees {
+  margin-top: 16px;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__teeNames {
+  font: 500 14px/1.5 var(--font-barlow),sans-serif;
+  color: #1d0b11;
+  margin: 6px 0 0;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__teeList {
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__teeList li {
+  font: 500 14px var(--font-barlow),sans-serif;
+  background: #f6f0e6;
+  border-radius: 10px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  display: flex;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__teeList li span:last-child {
+  color: #6b5a50;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__actions {
+  gap: 8px;
+  margin-top: 20px;
+  display: grid;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__primary, .ExploreCourseSearch-module__bqsJ5a__secondary {
+  min-height: 50px;
+  font: 600 15px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  border-radius: 12px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  display: flex;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__primary {
+  color: #fffdf8;
+  background: #1d0b11;
+  border: 0;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__secondary {
+  color: #1d0b11;
+  background: none;
+  border: 1px solid #1d0b11;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__primary:disabled, .ExploreCourseSearch-module__bqsJ5a__secondary:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__gpsLayer {
+  z-index: 1000;
+  background: #240001;
+  position: fixed;
+  inset: 0;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__flag {
+  color: #7a1b2e;
+  background: #f3ebdd;
+  border-radius: 12px;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  display: grid;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__miles {
+  color: #fffdf8;
+  font: 600 12px/1 var(--font-barlow),sans-serif;
+  white-space: nowrap;
+  background: #1d0b11;
+  border-radius: 999px;
+  flex: none;
+  margin-left: auto;
+  padding: 5px 9px;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__near {
+  margin-top: 20px;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__sectionHead {
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  display: flex;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__sectionHead h3 {
+  font: 600 12px/1.4 var(--font-barlow),sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #7a1b2e;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  display: flex;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__refresh {
+  color: #5d4f47;
+  min-height: 32px;
+  font: 600 12px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 1px solid #e3d8c4;
+  border-radius: 999px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  display: inline-flex;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__locate {
+  color: #1d0b11;
+  width: 100%;
+  min-height: 54px;
+  font: 600 15px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: #fffdf8;
+  border: 1px dashed #b99c6b;
+  border-radius: 16px;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  display: flex;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__locate:hover {
+  border-style: solid;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__skeleton {
+  background: linear-gradient(90deg, #efe7da 0%, #f8f2e8 50%, #efe7da 100%) 0 0 / 200% 100%;
+  border-radius: 16px;
+  height: 68px;
+  animation: 1.2s ease-in-out infinite ExploreCourseSearch-module__bqsJ5a__shimmer;
+}
+
+@keyframes ExploreCourseSearch-module__bqsJ5a__shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ExploreCourseSearch-module__bqsJ5a__skeleton, .ExploreCourseSearch-module__bqsJ5a__spinner {
+    animation: none;
+  }
+
+  .ExploreCourseSearch-module__bqsJ5a__results button {
+    transition: none;
+  }
+}
+
+.ExploreCourseSearch-module__bqsJ5a__scorecard {
+  gap: 10px;
+  margin-top: 16px;
+  display: grid;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__scorecardScroll {
+  border: 1px solid #e6dccb;
+  border-radius: 10px;
+  overflow-x: auto;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__scorecardTable {
+  border-collapse: collapse;
+  width: 100%;
+  font: 500 11px/1 var(--font-barlow),sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #2b211d;
+  text-align: center;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__scorecardTable th, .ExploreCourseSearch-module__bqsJ5a__scorecardTable td {
+  border-top: 1px solid #efe6d8;
+  min-width: 0;
+  padding: 7px 1px;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__scorecardTable thead th {
+  color: #f3e6c9;
+  background: #591c2e;
+  border-top: 0;
+  font-weight: 700;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__scorecardTable th[scope="row"] {
+  text-align: left;
+  white-space: nowrap;
+  background: #f6f0e6;
+  min-width: 0;
+  padding: 7px 4px 7px 6px;
+  font-weight: 700;
+  position: sticky;
+  left: 0;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__scorecardTable thead th[scope="row"] {
+  background: #591c2e;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__scorecardTable td:last-child, .ExploreCourseSearch-module__bqsJ5a__scorecardTable thead th:last-child {
+  background: #f6f0e6;
+  font-weight: 700;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__scorecardTable thead th:last-child {
+  background: #4a1726;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__scorecardPar td {
+  font-weight: 700;
+}
+
+.ExploreCourseSearch-module__bqsJ5a__scorecardTotal {
+  font: 600 13px var(--font-barlow),sans-serif;
+  color: #5d4f47;
+  margin: 0;
+}
+
+/*# sourceMappingURL=components_platform_ExploreCourseSearch_module_css_1igg3k2._.single.css.map*/

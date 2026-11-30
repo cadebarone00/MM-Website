@@ -1,0 +1,609 @@
+/* [project]/components/platform/PlayRound.module.css [app-client] (css) */
+.PlayRound-module__oemRXG__page {
+  --app-maroon: #1d0b11;
+  --app-cream: #f4efe6;
+  background: var(--app-maroon);
+  min-height: calc(100svh - 72px);
+  color: var(--app-cream);
+  padding: 4px 0 140px;
+}
+
+.PlayRound-module__oemRXG__header {
+  align-items: center;
+  gap: 12px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 10px 20px;
+  display: flex;
+}
+
+.PlayRound-module__oemRXG__back {
+  width: 40px;
+  height: 40px;
+  color: var(--app-cream);
+  cursor: pointer;
+  background: none;
+  border: 1px solid #b99c6b77;
+  border-radius: 50%;
+  place-items: center;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__kicker {
+  font: 500 11px/1.5 var(--font-barlow),sans-serif;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #d6c5ca;
+  margin: 0;
+}
+
+.PlayRound-module__oemRXG__search {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 18px;
+}
+
+.PlayRound-module__oemRXG__search > section {
+  background: var(--app-cream);
+  border-radius: 20px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.PlayRound-module__oemRXG__panel {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 6px 20px 0;
+}
+
+.PlayRound-module__oemRXG__title {
+  font: 400 clamp(28px,8vw,40px)/1.1 var(--font-spectral),Georgia,serif;
+  letter-spacing: -.03em;
+  margin: 0;
+}
+
+.PlayRound-module__oemRXG__place {
+  color: #d6c5ca;
+  margin: 6px 0 18px;
+  font-size: 13px;
+}
+
+.PlayRound-module__oemRXG__note {
+  color: #d6c5ca;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.PlayRound-module__oemRXG__error {
+  color: #ffd9d9;
+  background: #3a1218;
+  border: 1px solid #e0a3a3;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.PlayRound-module__oemRXG__form {
+  background: var(--app-cream);
+  color: var(--app-maroon);
+  border: 1px solid #b99c6b;
+  border-radius: 16px;
+  gap: 14px;
+  padding: 16px;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__field {
+  border: 0;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__field legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.PlayRound-module__oemRXG__field select, .PlayRound-module__oemRXG__field input:not([type="checkbox"]) {
+  min-height: 46px;
+  color: var(--app-maroon);
+  font: 500 15px var(--font-barlow),sans-serif;
+  background: #fffdf8;
+  border: 1px solid #b99c6b;
+  border-radius: 10px;
+  padding: 0 12px;
+}
+
+.PlayRound-module__oemRXG__choices {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__choices button {
+  min-height: 44px;
+  color: var(--app-maroon);
+  font: 600 14px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: #fffdf8;
+  border: 1px solid #b99c6b;
+  border-radius: 10px;
+}
+
+.PlayRound-module__oemRXG__choices button[aria-pressed="true"] {
+  background: var(--app-maroon);
+  border-color: var(--app-maroon);
+  color: var(--app-cream);
+}
+
+.PlayRound-module__oemRXG__toggle {
+  cursor: pointer;
+  border-top: 1px solid #b99c6b55;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding-top: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+}
+
+.PlayRound-module__oemRXG__toggle small {
+  color: #6b5a5f;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  display: block;
+}
+
+.PlayRound-module__oemRXG__toggle input {
+  width: 44px;
+  height: 26px;
+  accent-color: var(--app-maroon);
+  flex: none;
+}
+
+.PlayRound-module__oemRXG__primary {
+  background: var(--app-maroon);
+  min-height: 52px;
+  color: var(--app-cream);
+  font: 600 16px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  border: 0;
+  border-radius: 14px;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px;
+  display: inline-flex;
+}
+
+.PlayRound-module__oemRXG__saved .PlayRound-module__oemRXG__primary {
+  background: var(--app-cream);
+  color: var(--app-maroon);
+}
+
+.PlayRound-module__oemRXG__secondary {
+  min-height: 48px;
+  color: var(--app-cream);
+  font: 600 15px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 1px solid #b99c6b;
+  border-radius: 14px;
+  justify-content: center;
+  align-items: center;
+  padding: 0 18px;
+  display: inline-flex;
+}
+
+.PlayRound-module__oemRXG__discard {
+  color: #d6c5ca;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  margin-top: 24px;
+  padding: 10px 0;
+  font-size: 13px;
+  text-decoration: underline;
+  display: block;
+}
+
+.PlayRound-module__oemRXG__saved {
+  text-align: center;
+  border: 1px solid #b99c6b;
+  border-radius: 16px;
+  gap: 12px;
+  padding: 20px;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__savedTotal {
+  font: 400 64px/1 var(--font-spectral),Georgia,serif;
+  margin: 0;
+}
+
+.PlayRound-module__oemRXG__page a:focus-visible, .PlayRound-module__oemRXG__page button:focus-visible, .PlayRound-module__oemRXG__page input:focus-visible, .PlayRound-module__oemRXG__page select:focus-visible {
+  outline-offset: 2px;
+  outline: 3px solid #b99c6b;
+}
+
+.PlayRound-module__oemRXG__players {
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__players li {
+  background: #fffdf8;
+  border: 1px solid #b99c6b55;
+  border-radius: 10px;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 10px;
+  font-size: 15px;
+  display: flex;
+}
+
+.PlayRound-module__oemRXG__players li > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.PlayRound-module__oemRXG__players small {
+  color: #6b5a5f;
+  font-size: 11px;
+  font-weight: 400;
+  display: block;
+}
+
+.PlayRound-module__oemRXG__handicap {
+  text-align: center;
+  width: 64px;
+  min-height: 36px !important;
+  padding: 0 8px !important;
+}
+
+.PlayRound-module__oemRXG__remove {
+  width: 32px;
+  height: 32px;
+  color: var(--app-maroon);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  place-items: center;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__addPlayer {
+  gap: 6px;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__addPlayer input {
+  min-height: 46px;
+  color: var(--app-maroon);
+  font: 500 15px var(--font-barlow),sans-serif;
+  background: #fffdf8;
+  border: 1px solid #b99c6b;
+  border-radius: 10px;
+  padding: 0 12px;
+}
+
+.PlayRound-module__oemRXG__results {
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__results button, .PlayRound-module__oemRXG__guest {
+  width: 100%;
+  min-height: 42px;
+  color: var(--app-maroon);
+  font: 600 14px var(--font-barlow),sans-serif;
+  text-align: left;
+  cursor: pointer;
+  background: #fffdf8;
+  border: 1px solid #b99c6b55;
+  border-radius: 10px;
+  padding: 0 12px;
+}
+
+.PlayRound-module__oemRXG__results small {
+  color: #6b5a5f;
+  font-weight: 400;
+}
+
+.PlayRound-module__oemRXG__guest {
+  border-style: dashed;
+}
+
+.PlayRound-module__oemRXG__blurb {
+  color: #6b5a5f;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.PlayRound-module__oemRXG__teams {
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 6px;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__teams button {
+  min-height: 42px;
+  color: var(--app-maroon);
+  font: 600 14px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: #fffdf8;
+  border: 1px solid #b99c6b;
+  border-radius: 10px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  display: flex;
+}
+
+.PlayRound-module__oemRXG__teams button[aria-pressed="true"] {
+  background: var(--app-maroon);
+  color: var(--app-cream);
+}
+
+.PlayRound-module__oemRXG__teams b {
+  opacity: .75;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.PlayRound-module__oemRXG__toggleOff {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.PlayRound-module__oemRXG__game {
+  color: #2f0c0e;
+  border: 1px solid #b99c6b77;
+  border-radius: 12px;
+  gap: 8px;
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__pickRow {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+}
+
+.PlayRound-module__oemRXG__pickRow > span {
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  opacity: .7;
+  flex-basis: 100%;
+}
+
+.PlayRound-module__oemRXG__pickRow button {
+  color: #2f0c0e;
+  min-height: 36px;
+  font: 600 13px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: #fffdf8;
+  border: 1px solid #b99c6b;
+  border-radius: 999px;
+  padding: 0 12px;
+}
+
+.PlayRound-module__oemRXG__pickRow button[aria-pressed="true"] {
+  color: #fffdf8;
+  background: #2f0c0e;
+  border-color: #2f0c0e;
+}
+
+.PlayRound-module__oemRXG__standings {
+  text-align: left;
+}
+
+.PlayRound-module__oemRXG__standings ol {
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__standings li {
+  border-top: 1px solid #b99c6b44;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 15px;
+  display: flex;
+}
+
+.PlayRound-module__oemRXG__standings li:first-child {
+  border-top: 0;
+}
+
+.PlayRound-module__oemRXG__standingsTitle {
+  font: 600 11px/1.4 var(--font-barlow),sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  opacity: .75;
+  margin: 0;
+}
+
+.PlayRound-module__oemRXG__standingsNote {
+  opacity: .8;
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.PlayRound-module__oemRXG__standingsCompact li {
+  padding: 3px 0;
+  font-size: 13px;
+}
+
+.PlayRound-module__oemRXG__gamePick {
+  align-items: center;
+  gap: 8px;
+  display: flex;
+}
+
+.PlayRound-module__oemRXG__gameButton {
+  min-height: 48px;
+  color: var(--app-maroon);
+  font: 600 15px var(--font-barlow),sans-serif;
+  text-align: left;
+  cursor: pointer;
+  background: #fffdf8;
+  border: 1px solid #b99c6b;
+  border-radius: 10px;
+  flex: 1;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  display: flex;
+}
+
+.PlayRound-module__oemRXG__gameButton small {
+  color: #6b5a5f;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.PlayRound-module__oemRXG__needs {
+  background: #f6e7c8;
+  border-radius: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.PlayRound-module__oemRXG__primary:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.PlayRound-module__oemRXG__banner {
+  border: 1px solid #b99c6b;
+  border-radius: 12px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  display: flex;
+}
+
+.PlayRound-module__oemRXG__banner b {
+  white-space: nowrap;
+  align-items: center;
+  gap: 6px;
+  display: inline-flex;
+}
+
+.PlayRound-module__oemRXG__roster {
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__roster li {
+  border: 1px solid #b99c6b55;
+  border-radius: 10px;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 12px;
+  font-size: 15px;
+  display: flex;
+}
+
+.PlayRound-module__oemRXG__roster li > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.PlayRound-module__oemRXG__roster small {
+  color: #d6c5ca;
+  margin-left: 8px;
+  font-size: 11px;
+}
+
+.PlayRound-module__oemRXG__roster b {
+  color: #b9e0b0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.PlayRound-module__oemRXG__roster b[data-status="invited"] {
+  color: #f6d68b;
+}
+
+.PlayRound-module__oemRXG__roster .PlayRound-module__oemRXG__remove {
+  color: var(--app-cream);
+}
+
+.PlayRound-module__oemRXG__hostMenu {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  display: flex;
+}
+
+.PlayRound-module__oemRXG__hostMenu .PlayRound-module__oemRXG__secondary {
+  min-height: 42px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.PlayRound-module__oemRXG__results button {
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  display: flex;
+}
+
+.PlayRound-module__oemRXG__results b {
+  font-size: 13px;
+}
+
+.PlayRound-module__oemRXG__ratingRow {
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  display: grid;
+}
+
+.PlayRound-module__oemRXG__ratingRow label {
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  display: grid;
+}
+
+/*# sourceMappingURL=components_platform_PlayRound_module_css_1igg3k2._.single.css.map*/

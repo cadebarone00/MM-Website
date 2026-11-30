@@ -1,0 +1,164 @@
+/* [project]/components/platform/ItineraryDetailSheet.module.css [app-client] (css) */
+.ItineraryDetailSheet-module__fvCBVq__overlay {
+  z-index: 110;
+  background: #0a04068c;
+  justify-content: center;
+  align-items: flex-end;
+  display: flex;
+  position: fixed;
+  inset: 0;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__sheet {
+  box-sizing: border-box;
+  width: min(100vw, 480px);
+  max-height: 88vh;
+  padding: 10px 16px calc(20px + env(safe-area-inset-bottom));
+  background: var(--color-maroon-900);
+  color: #fbf8f1;
+  border-radius: 28px 28px 0 0;
+  flex-direction: column;
+  animation: .3s ease-out ItineraryDetailSheet-module__fvCBVq__rise;
+  display: flex;
+  position: relative;
+  box-shadow: 0 -16px 40px #00000059;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__sheet.ItineraryDetailSheet-module__fvCBVq__leaving {
+  animation: .1s ease-in forwards ItineraryDetailSheet-module__fvCBVq__drop;
+}
+
+@keyframes ItineraryDetailSheet-module__fvCBVq__rise {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes ItineraryDetailSheet-module__fvCBVq__drop {
+  from {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ItineraryDetailSheet-module__fvCBVq__sheet {
+    animation: none;
+  }
+
+  .ItineraryDetailSheet-module__fvCBVq__sheet.ItineraryDetailSheet-module__fvCBVq__leaving {
+    animation: 10ms forwards ItineraryDetailSheet-module__fvCBVq__drop;
+  }
+}
+
+.ItineraryDetailSheet-module__fvCBVq__grabber {
+  background: #fbf8f159;
+  border-radius: 3px;
+  align-self: center;
+  width: 40px;
+  height: 5px;
+  margin-bottom: 8px;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__close {
+  color: #fbf8f1;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: grid;
+  position: absolute;
+  top: 14px;
+  left: 12px;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__close:focus-visible {
+  outline-offset: 2px;
+  outline: 2px solid #dcc495;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__title {
+  text-align: center;
+  font: 700 20px/1.2 var(--font-spectral),Georgia,serif;
+  overflow-wrap: anywhere;
+  margin: 6px 0 0;
+  padding: 0 40px;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__subtitle {
+  text-align: center;
+  color: #dcc495;
+  font: 600 12px/1.2 var(--font-barlow),sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  margin: 4px 0 12px;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__body {
+  gap: 12px;
+  padding: 2px 2px 4px;
+  display: grid;
+  overflow-y: auto;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__wide {
+  grid-column: 1 / -1;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__deletePlan {
+  color: #ff7373;
+  font: 600 12px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 1px solid #ff7373;
+  border-radius: 999px;
+  padding: 7px 10px;
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__deletePlan:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__confirmDelete {
+  text-align: center;
+  border: 1px solid #dcc49555;
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__confirmDelete button {
+  color: #fff;
+  cursor: pointer;
+  background: #c62828;
+  border: 0;
+  border-radius: 999px;
+  margin: 4px;
+  padding: 8px 12px;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__confirmDelete button:last-child {
+  color: #dcc495;
+  background: none;
+  border: 1px solid #dcc495;
+}
+
+.ItineraryDetailSheet-module__fvCBVq__sheet:has(.ItineraryDetailSheet-module__fvCBVq__deletePlan) .ItineraryDetailSheet-module__fvCBVq__title {
+  margin-top: 40px;
+}
+
+/*# sourceMappingURL=components_platform_ItineraryDetailSheet_module_css_1igg3k2._.single.css.map*/

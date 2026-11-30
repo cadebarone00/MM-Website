@@ -1,0 +1,905 @@
+/* [project]/components/platform/GolfTripPredict.module.css [app-client] (css) */
+.GolfTripPredict-module__49f0nq__wrap {
+  color: #fff;
+  flex-direction: column;
+  gap: 12px;
+  display: flex;
+}
+
+.GolfTripPredict-module__49f0nq__wallet {
+  background: #dcc4951f;
+  border: 1px solid #dcc49559;
+  border-radius: 20px;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 10px;
+  padding: 14px 16px;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__wallet div {
+  gap: 2px;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__walletLabel {
+  font: 600 11px/1.3 var(--font-barlow),sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #dcc495d9;
+  align-items: center;
+  gap: 5px;
+  display: inline-flex;
+}
+
+.GolfTripPredict-module__49f0nq__wallet b {
+  font: 700 18px var(--font-barlow),sans-serif;
+}
+
+.GolfTripPredict-module__49f0nq__walletBig {
+  font: 600 26px/1.1 var(--font-spectral),Georgia,serif !important;
+}
+
+.GolfTripPredict-module__49f0nq__up {
+  color: #7fd39a;
+}
+
+.GolfTripPredict-module__49f0nq__down {
+  color: #ff9a9a;
+}
+
+.GolfTripPredict-module__49f0nq__fine {
+  font: 500 12px var(--font-barlow),sans-serif;
+  color: #ffffff8c;
+  margin: -4px 2px 0;
+}
+
+.GolfTripPredict-module__49f0nq__tabs {
+  background: #ffffff0f;
+  border-radius: 14px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 4px;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__tabs button {
+  color: #ffffffbf;
+  min-height: 40px;
+  font: 700 14px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+}
+
+.GolfTripPredict-module__49f0nq__tabs button[aria-selected="true"] {
+  color: #2a0d16;
+  background: #dcc495;
+}
+
+.GolfTripPredict-module__49f0nq__cards {
+  gap: 12px;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__card {
+  background: #ffffff0d;
+  border: 1px solid #ffffff1f;
+  border-radius: 20px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  display: flex;
+}
+
+.GolfTripPredict-module__49f0nq__cardTitle {
+  font: 500 20px/1.2 var(--font-spectral),Georgia,serif;
+  margin: 0;
+}
+
+.GolfTripPredict-module__49f0nq__cardBlurb {
+  font: 500 13px/1.4 var(--font-barlow),sans-serif;
+  color: #fff9;
+  margin: 0;
+}
+
+.GolfTripPredict-module__49f0nq__cardBody {
+  gap: 6px;
+  margin-top: 4px;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__outcome {
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  background: #ffffff08;
+  border: 1px solid #ffffff1a;
+  border-radius: 12px;
+  grid-template-columns: minmax(0, 1fr) 30% 48px;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__outcome:hover {
+  border-color: #dcc49580;
+}
+
+.GolfTripPredict-module__49f0nq__outcomeName {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  font: 600 14px var(--font-barlow),sans-serif;
+  overflow: hidden;
+}
+
+.GolfTripPredict-module__49f0nq__bar {
+  background: #ffffff1a;
+  border-radius: 999px;
+  height: 6px;
+  overflow: hidden;
+}
+
+.GolfTripPredict-module__49f0nq__bar span {
+  background: #dcc495;
+  border-radius: 999px;
+  height: 100%;
+  display: block;
+}
+
+.GolfTripPredict-module__49f0nq__outcomePrice {
+  text-align: right;
+  font: 700 15px var(--font-barlow),sans-serif;
+}
+
+.GolfTripPredict-module__49f0nq__switch {
+  background: #ffffff0f;
+  border-radius: 12px;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 2px;
+  padding: 3px;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__switch button {
+  color: #ffffffbf;
+  min-height: 34px;
+  font: 700 13px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 9px;
+}
+
+.GolfTripPredict-module__49f0nq__switch button[aria-pressed="true"] {
+  color: #fff;
+  background: #dcc49540;
+}
+
+.GolfTripPredict-module__49f0nq__ladderRow {
+  border-top: 1px solid #ffffff14;
+  grid-template-columns: minmax(0, 1fr) 44px auto auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 0;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__ladderRow:first-child {
+  border-top: 0;
+}
+
+.GolfTripPredict-module__49f0nq__yes, .GolfTripPredict-module__49f0nq__no {
+  min-height: 38px;
+  font: 700 13px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  border-radius: 10px;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  display: inline-flex;
+}
+
+.GolfTripPredict-module__49f0nq__yes {
+  color: #bff0cd;
+  background: #7fd39a1f;
+  border: 1px solid #7fd39a80;
+}
+
+.GolfTripPredict-module__49f0nq__no {
+  color: #ffd0d0;
+  background: #ff9a9a1a;
+  border: 1px solid #ff9a9a73;
+}
+
+.GolfTripPredict-module__49f0nq__pair {
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__slider {
+  font: 500 13px var(--font-barlow),sans-serif;
+  color: #ffffffbf;
+  gap: 6px;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__slider b {
+  color: #fff;
+}
+
+.GolfTripPredict-module__49f0nq__slider input {
+  accent-color: #dcc495;
+  width: 100%;
+}
+
+.GolfTripPredict-module__49f0nq__empty {
+  font: 500 14px var(--font-barlow),sans-serif;
+  color: #dcc495cc;
+  margin: 4px 2px;
+}
+
+.GolfTripPredict-module__49f0nq__positions {
+  background: #ffffff0d;
+  border: 1px solid #ffffff1f;
+  border-radius: 20px;
+  gap: 6px;
+  padding: 14px 16px;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__sectionTitle {
+  font: 500 18px var(--font-spectral),Georgia,serif;
+  margin: 0 0 4px;
+}
+
+.GolfTripPredict-module__49f0nq__positionRow {
+  border-top: 1px solid #ffffff14;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__positionRow:nth-child(2) {
+  border-top: 0;
+}
+
+.GolfTripPredict-module__49f0nq__positionRow span {
+  gap: 2px;
+  min-width: 0;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__positionRow small {
+  font: 500 12px var(--font-barlow),sans-serif;
+  color: #ffffff8c;
+}
+
+.GolfTripPredict-module__49f0nq__positionValue {
+  text-align: right;
+}
+
+.GolfTripPredict-module__49f0nq__sell {
+  color: #dcc495;
+  min-height: 36px;
+  font: 700 13px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 1px solid #dcc49580;
+  border-radius: 10px;
+  padding: 0 12px;
+}
+
+.GolfTripPredict-module__49f0nq__sheetOverlay {
+  z-index: 1000;
+  background: #0a04068c;
+  align-items: end;
+  display: grid;
+  position: fixed;
+  inset: 0;
+}
+
+.GolfTripPredict-module__49f0nq__sheet {
+  width: min(100%, 520px);
+  padding: 20px 18px calc(24px + env(safe-area-inset-bottom));
+  color: #fff;
+  background: #2a0d16;
+  border: 1px solid #dcc49559;
+  border-radius: 24px 24px 0 0;
+  gap: 12px;
+  margin: 0 auto;
+  display: grid;
+  position: relative;
+}
+
+.GolfTripPredict-module__49f0nq__close {
+  color: #fff;
+  cursor: pointer;
+  background: #ffffff14;
+  border: 0;
+  border-radius: 50%;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.GolfTripPredict-module__49f0nq__sheetKicker {
+  font: 600 12px var(--font-barlow),sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #dcc495d9;
+  margin: 0;
+  padding-right: 40px;
+}
+
+.GolfTripPredict-module__49f0nq__sheetTitle {
+  font: 500 24px/1.2 var(--font-spectral),Georgia,serif;
+  margin: 0;
+}
+
+.GolfTripPredict-module__49f0nq__sheetTitle span {
+  font: 700 16px var(--font-barlow),sans-serif;
+  color: #dcc495;
+}
+
+.GolfTripPredict-module__49f0nq__chips {
+  flex-wrap: wrap;
+  gap: 6px;
+  display: flex;
+}
+
+.GolfTripPredict-module__49f0nq__chips button {
+  color: #fff;
+  min-width: 52px;
+  min-height: 36px;
+  font: 700 13px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 1px solid #fff3;
+  border-radius: 999px;
+  padding: 0 10px;
+}
+
+.GolfTripPredict-module__49f0nq__chips button[aria-pressed="true"] {
+  color: #2a0d16;
+  background: #dcc495;
+  border-color: #dcc495;
+}
+
+.GolfTripPredict-module__49f0nq__chips button:disabled {
+  opacity: .35;
+}
+
+.GolfTripPredict-module__49f0nq__quote {
+  background: #ffffff0d;
+  border-radius: 14px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__quote dt {
+  font: 600 11px var(--font-barlow),sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #ffffff8c;
+}
+
+.GolfTripPredict-module__49f0nq__quote dd {
+  font: 700 18px var(--font-barlow),sans-serif;
+  margin: 2px 0 0;
+}
+
+.GolfTripPredict-module__49f0nq__buy {
+  color: #2a0d16;
+  min-height: 52px;
+  font: 800 16px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: #dcc495;
+  border: 0;
+  border-radius: 14px;
+}
+
+.GolfTripPredict-module__49f0nq__buy:disabled {
+  opacity: .5;
+}
+
+.GolfTripPredict-module__49f0nq__wrap button:focus-visible, .GolfTripPredict-module__49f0nq__sheet button:focus-visible, .GolfTripPredict-module__49f0nq__sheet input:focus-visible {
+  outline-offset: 2px;
+  outline: 2px solid #dcc495;
+}
+
+.GolfTripPredict-module__49f0nq__settings {
+  gap: 14px;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__settingsNote {
+  font: 500 13px/1.45 var(--font-barlow),sans-serif;
+  color: #fff9;
+  margin: 6px 0 0;
+}
+
+.GolfTripPredict-module__49f0nq__settingsBlurb {
+  font: 500 12px/1.35 var(--font-barlow),sans-serif;
+  color: #ffffff8c;
+  margin-top: 2px;
+  display: block;
+}
+
+.GolfTripPredict-module__49f0nq__settingsGreyed {
+  opacity: .45;
+}
+
+.GolfTripPredict-module__49f0nq__settingsDimmed {
+  opacity: .6;
+}
+
+.GolfTripPredict-module__49f0nq__sheetNote {
+  font: 500 12px/1.4 var(--font-barlow),sans-serif;
+  color: #fff9;
+  margin: -6px 0 0;
+}
+
+.GolfTripPredict-module__49f0nq__roundNote {
+  font: 600 12px var(--font-barlow),sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #dcc495d9;
+  margin: 0;
+}
+
+.GolfTripPredict-module__49f0nq__match {
+  border-top: 1px solid #ffffff14;
+  gap: 8px;
+  padding: 12px 0;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__match:nth-child(2) {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.GolfTripPredict-module__49f0nq__matchHead {
+  font: 600 12px var(--font-barlow),sans-serif;
+  color: #fff9;
+  justify-content: space-between;
+  gap: 8px;
+  display: flex;
+}
+
+.GolfTripPredict-module__49f0nq__matchHead b {
+  color: #fff;
+}
+
+.GolfTripPredict-module__49f0nq__matchHead b[data-final] {
+  color: #dcc495;
+}
+
+.GolfTripPredict-module__49f0nq__matchSides {
+  grid-template-columns: 1fr 72px 1fr;
+  gap: 6px;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__matchSide {
+  color: #fff;
+  text-align: center;
+  cursor: pointer;
+  background: #ffffff0a;
+  border: 1px solid #ffffff24;
+  border-radius: 12px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  min-height: 62px;
+  padding: 6px;
+  display: flex;
+}
+
+.GolfTripPredict-module__49f0nq__matchSide span {
+  font: 600 13px/1.2 var(--font-barlow),sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.GolfTripPredict-module__49f0nq__matchSide b {
+  font: 700 17px var(--font-barlow),sans-serif;
+  color: #dcc495;
+}
+
+.GolfTripPredict-module__49f0nq__matchHalve span {
+  color: #fff9;
+}
+
+.GolfTripPredict-module__49f0nq__matchSide:hover {
+  border-color: #dcc49580;
+}
+
+.GolfTripPredict-module__49f0nq__subhead {
+  font: 700 11px var(--font-barlow),sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #dcc495d9;
+  margin: 6px 0 0;
+}
+
+.GolfTripPredict-module__49f0nq__lineRow {
+  border-top: 1px solid #ffffff14;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 4px 0;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__lineRow:nth-child(2) {
+  border-top: 0;
+}
+
+.GolfTripPredict-module__49f0nq__lineRow .GolfTripPredict-module__49f0nq__outcomeName {
+  white-space: normal;
+  display: grid;
+}
+
+.GolfTripPredict-module__49f0nq__lineRow small {
+  font: 500 12px var(--font-barlow),sans-serif;
+  color: #ffffff8c;
+}
+
+.GolfTripPredict-module__49f0nq__scrollList {
+  overscroll-behavior: contain;
+  gap: 6px;
+  max-height: 280px;
+  padding-right: 4px;
+  display: grid;
+  overflow-y: auto;
+}
+
+.GolfTripPredict-module__49f0nq__showAll {
+  color: #dcc495;
+  min-height: 34px;
+  font: 700 13px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 1px solid #dcc49566;
+  border-radius: 999px;
+  justify-self: center;
+  padding: 0 14px;
+}
+
+.GolfTripPredict-module__49f0nq__switch3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.GolfTripPredict-module__49f0nq__cards {
+  gap: 10px;
+}
+
+.GolfTripPredict-module__49f0nq__card {
+  border-radius: 16px;
+  gap: 6px;
+  padding: 12px 14px;
+}
+
+.GolfTripPredict-module__49f0nq__cardTitle {
+  font-size: 17px;
+}
+
+.GolfTripPredict-module__49f0nq__cardBlurb {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  overflow: hidden;
+}
+
+.GolfTripPredict-module__49f0nq__cardBody {
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.GolfTripPredict-module__49f0nq__outcome {
+  border-radius: 10px;
+  min-height: 36px;
+  padding: 4px 10px;
+}
+
+.GolfTripPredict-module__49f0nq__outcomeName {
+  font-size: 13px;
+}
+
+.GolfTripPredict-module__49f0nq__outcomePrice {
+  font-size: 14px;
+}
+
+.GolfTripPredict-module__49f0nq__yes, .GolfTripPredict-module__49f0nq__no {
+  min-height: 32px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.GolfTripPredict-module__49f0nq__pair .GolfTripPredict-module__49f0nq__yes, .GolfTripPredict-module__49f0nq__pair .GolfTripPredict-module__49f0nq__no {
+  flex-direction: row;
+  gap: 8px;
+  min-height: 44px;
+  padding: 5px;
+}
+
+.GolfTripPredict-module__49f0nq__pair b {
+  font-size: 16px;
+}
+
+.GolfTripPredict-module__49f0nq__lineRow {
+  min-height: 40px;
+  padding: 2px 0;
+}
+
+.GolfTripPredict-module__49f0nq__lineRow small {
+  font-size: 11px;
+}
+
+.GolfTripPredict-module__49f0nq__switch button {
+  min-height: 30px;
+  font-size: 12px;
+}
+
+.GolfTripPredict-module__49f0nq__roundNote {
+  font-size: 11px;
+}
+
+.GolfTripPredict-module__49f0nq__match {
+  gap: 6px;
+  padding: 8px 0;
+}
+
+.GolfTripPredict-module__49f0nq__matchSide {
+  min-height: 50px;
+}
+
+.GolfTripPredict-module__49f0nq__showAll {
+  min-height: 30px;
+  font-size: 12px;
+}
+
+.GolfTripPredict-module__49f0nq__slider > span {
+  align-items: center;
+  gap: 8px;
+  display: flex;
+}
+
+.GolfTripPredict-module__49f0nq__slider b {
+  color: #f3e3c0;
+  background: #dcc4952e;
+  border: 1px solid #dcc49573;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-weight: 700;
+  animation: .22s ease-out GolfTripPredict-module__49f0nq__pop;
+  display: inline-block;
+}
+
+@keyframes GolfTripPredict-module__49f0nq__pop {
+  0% {
+    opacity: .6;
+    transform: scale(.85);
+  }
+
+  60% {
+    transform: scale(1.08);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"] {
+  appearance: none;
+  cursor: pointer;
+  touch-action: pan-y;
+  background: none;
+  height: 26px;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg,#b8964f 0%,#dcc495 var(--fill, 0%),#ffffff1f var(--fill, 0%));
+  border-radius: 999px;
+  height: 8px;
+  box-shadow: inset 0 1px 2px #0006;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]::-moz-range-track {
+  background: #ffffff1f;
+  border-radius: 999px;
+  height: 8px;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]::-moz-range-progress {
+  background: linear-gradient(90deg, #b8964f, #dcc495);
+  border-radius: 999px;
+  height: 8px;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  background: radial-gradient(circle at 35% 35%, #fff7e4, #dcc495 60%, #b8964f);
+  border: 2px solid #2a0d16;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  margin-top: -7px;
+  transition: transform .15s, box-shadow .15s;
+  box-shadow: 0 0 0 3px #dcc49540, 0 2px 8px #00000080;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]::-moz-range-thumb {
+  background: radial-gradient(circle at 35% 35%, #fff7e4, #dcc495 60%, #b8964f);
+  border: 2px solid #2a0d16;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  transition: transform .15s, box-shadow .15s;
+  box-shadow: 0 0 0 3px #dcc49540, 0 2px 8px #00000080;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 7px #dcc49533, 0 0 16px #dcc49599;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 7px #dcc49533, 0 0 16px #dcc49599;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]:active::-moz-range-thumb {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 7px #dcc49533, 0 0 16px #dcc49599;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]:focus-visible::-moz-range-thumb {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 7px #dcc49533, 0 0 16px #dcc49599;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .GolfTripPredict-module__49f0nq__slider b {
+    animation: none;
+  }
+
+  .GolfTripPredict-module__49f0nq__slider input[type="range"]::-webkit-slider-thumb {
+    transition: none;
+  }
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]::-webkit-slider-thumb {
+  background: linear-gradient(90deg, #0000 10px, #2a0d1673 10px 11.5px, #0000 11.5px 13.5px, #2a0d1673 13.5px 15px, #0000 15px 17px, #2a0d1673 17px 18.5px, #0000 18.5px), linear-gradient(#fff, #efe6d3);
+  border: 1.5px solid #dcc495;
+  border-radius: 999px;
+  width: 30px;
+  height: 20px;
+  margin-top: -6px;
+  box-shadow: 0 2px 6px #00000073, 0 0 0 3px #dcc49526;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]::-moz-range-thumb {
+  background: linear-gradient(90deg, #0000 9px, #2a0d1673 9px 10.5px, #0000 10.5px 12.5px, #2a0d1673 12.5px 14px, #0000 14px 16px, #2a0d1673 16px 17.5px, #0000 17.5px), linear-gradient(#fff, #efe6d3);
+  border: 1.5px solid #dcc495;
+  border-radius: 999px;
+  width: 28px;
+  height: 18px;
+  box-shadow: 0 2px 6px #00000073, 0 0 0 3px #dcc49526;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+  box-shadow: 0 3px 10px #00000080, 0 0 0 6px #dcc49538, 0 0 14px #dcc49573;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.12);
+  box-shadow: 0 3px 10px #00000080, 0 0 0 6px #dcc49538, 0 0 14px #dcc49573;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]:active::-moz-range-thumb {
+  transform: scale(1.12);
+  box-shadow: 0 3px 10px #00000080, 0 0 0 6px #dcc49538, 0 0 14px #dcc49573;
+}
+
+.GolfTripPredict-module__49f0nq__slider input[type="range"]:focus-visible::-moz-range-thumb {
+  transform: scale(1.12);
+  box-shadow: 0 3px 10px #00000080, 0 0 0 6px #dcc49538, 0 0 14px #dcc49573;
+}
+
+.GolfTripPredict-module__49f0nq__wheelWrap {
+  background: #00000038;
+  border-radius: 14px;
+  position: relative;
+  box-shadow: inset 0 1px 3px #00000073;
+}
+
+.GolfTripPredict-module__49f0nq__wheelWrap:before {
+  content: "";
+  pointer-events: none;
+  background: #dcc4951f;
+  border: 1.5px solid #dcc495b3;
+  border-radius: 10px;
+  width: 64px;
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  box-shadow: 0 0 14px #dcc49540;
+}
+
+.GolfTripPredict-module__49f0nq__wheel {
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  gap: 4px;
+  padding: 6px calc(50% - 32px);
+  display: flex;
+  overflow-x: auto;
+  -webkit-mask-image: linear-gradient(90deg, #0000, #000 22% 78%, #0000);
+  mask-image: linear-gradient(90deg, #0000, #000 22% 78%, #0000);
+}
+
+.GolfTripPredict-module__49f0nq__wheel::-webkit-scrollbar {
+  display: none;
+}
+
+.GolfTripPredict-module__49f0nq__wheelItem {
+  scroll-snap-align: center;
+  color: #ffffff73;
+  min-height: 38px;
+  font: 600 14px var(--font-barlow),sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  flex: 0 0 64px;
+  transition: color .15s, transform .15s;
+}
+
+.GolfTripPredict-module__49f0nq__wheelItem[aria-selected="true"] {
+  color: #fff3d6;
+  font-weight: 800;
+  transform: scale(1.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .GolfTripPredict-module__49f0nq__wheelItem {
+    transition: none;
+  }
+}
+
+.GolfTripPredict-module__49f0nq__slider {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.GolfTripPredict-module__49f0nq__wheelWrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/*# sourceMappingURL=components_platform_GolfTripPredict_module_css_1igg3k2._.single.css.map*/

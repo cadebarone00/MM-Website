@@ -1,0 +1,19 @@
+/* [project]/components/profile/FriendRequestBadge.module.css [app-client] (css) */
+.FriendRequestBadge-module__VC_SvG__badge {
+  min-width: 18px;
+  height: 18px;
+  color: var(--lm-ink-ffffff, #fff);
+  font: 700 11px/1 var(--font-barlow),sans-serif;
+  box-shadow: 0 0 0 2px var(--color-maroon-950);
+  pointer-events: none;
+  background: #c62828;
+  border-radius: 999px;
+  place-items: center;
+  padding: 0 5px;
+  display: grid;
+  position: absolute;
+  top: -2px;
+  right: -4px;
+}
+
+/*# sourceMappingURL=components_profile_FriendRequestBadge_module_css_1igg3k2._.single.css.map*/

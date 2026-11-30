@@ -1,0 +1,93 @@
+/* [project]/components/platform/SubmitCelebration.module.css [app-client] (css) */
+.SubmitCelebration-module__wPNYEG__screen {
+  z-index: 140;
+  background: var(--color-maroon-900, #2f0c0e);
+  color: #fbf8f1;
+  text-align: center;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  animation: .45s cubic-bezier(.2, .8, .2, 1) both SubmitCelebration-module__wPNYEG__screenIn, .45s cubic-bezier(.4, 0, 1, 1) 2.15s forwards SubmitCelebration-module__wPNYEG__screenOut;
+  display: flex;
+  position: fixed;
+  inset: 0;
+}
+
+.SubmitCelebration-module__wPNYEG__check {
+  border: 2px solid var(--color-gold-500, #c49b54);
+  width: 84px;
+  height: 84px;
+  color: var(--color-gold-500, #c49b54);
+  border-radius: 999px;
+  place-items: center;
+  animation: .5s cubic-bezier(.2, 1.4, .4, 1) .25s both SubmitCelebration-module__wPNYEG__pop;
+  display: grid;
+}
+
+.SubmitCelebration-module__wPNYEG__score {
+  font: 700 64px/1 var(--font-spectral),Georgia,serif;
+  letter-spacing: -.01em;
+  margin: 0;
+  animation: .5s cubic-bezier(.2, .8, .2, 1) .45s both SubmitCelebration-module__wPNYEG__rise;
+}
+
+.SubmitCelebration-module__wPNYEG__dot {
+  opacity: .5;
+}
+
+.SubmitCelebration-module__wPNYEG__toPar {
+  color: var(--color-gold-500, #c49b54);
+}
+
+.SubmitCelebration-module__wPNYEG__label {
+  font: 700 13px/1 var(--font-spectral),Georgia,serif;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  opacity: .85;
+  margin: 0;
+  animation: .5s cubic-bezier(.2, .8, .2, 1) .6s both SubmitCelebration-module__wPNYEG__rise;
+}
+
+@keyframes SubmitCelebration-module__wPNYEG__screenIn {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes SubmitCelebration-module__wPNYEG__screenOut {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes SubmitCelebration-module__wPNYEG__pop {
+  from {
+    opacity: 0;
+    transform: scale(.4);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes SubmitCelebration-module__wPNYEG__rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/*# sourceMappingURL=components_platform_SubmitCelebration_module_css_1igg3k2._.single.css.map*/

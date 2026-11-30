@@ -1,0 +1,304 @@
+/* [project]/components/platform/GolfTripMyTravel.module.css [app-client] (css) */
+.GolfTripMyTravel-module__7CchBG__empty {
+  font: 500 14px/1.4 var(--font-barlow),sans-serif;
+  color: #ffffffb3;
+  margin: 0;
+}
+
+.GolfTripMyTravel-module__7CchBG__row {
+  align-items: flex-start;
+  display: flex;
+  position: relative;
+}
+
+.GolfTripMyTravel-module__7CchBG__rowButton {
+  min-width: 0;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  flex: 1;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 0 36px 0 0;
+  display: flex;
+}
+
+.GolfTripMyTravel-module__7CchBG__rowButton:focus-visible, .GolfTripMyTravel-module__7CchBG__delete:focus-visible {
+  outline-offset: 3px;
+  border-radius: 10px;
+  outline: 2px solid #dcc495;
+}
+
+.GolfTripMyTravel-module__7CchBG__delete {
+  color: #ffffffb3;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  position: absolute;
+  top: 2px;
+  right: 0;
+}
+
+.GolfTripMyTravel-module__7CchBG__delete:hover {
+  background: #ffffff14;
+}
+
+.GolfTripMyTravel-module__7CchBG__sheet {
+  max-height: min(84vh, 640px) !important;
+  overflow-y: auto !important;
+}
+
+.GolfTripMyTravel-module__7CchBG__titleRow {
+  align-items: center;
+  gap: 2px;
+  margin-right: 40px;
+  display: flex;
+}
+
+.GolfTripMyTravel-module__7CchBG__titleRow .GolfTripMyTravel-module__7CchBG__title {
+  margin-right: 0;
+}
+
+.GolfTripMyTravel-module__7CchBG__back {
+  color: #1d1416;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0 0 10px -4px;
+  padding: 0;
+  display: grid;
+}
+
+.GolfTripMyTravel-module__7CchBG__back:focus-visible {
+  outline-offset: 2px;
+  outline: 2px solid #c49b54;
+}
+
+.GolfTripMyTravel-module__7CchBG__title {
+  font: 700 22px/1.2 var(--font-spectral),Georgia,serif;
+  color: #1d1416;
+  margin: 4px 40px 14px 4px;
+}
+
+.GolfTripMyTravel-module__7CchBG__fields {
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 4px;
+  display: flex;
+}
+
+.GolfTripMyTravel-module__7CchBG__pair {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  display: grid;
+}
+
+.GolfTripMyTravel-module__7CchBG__field {
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  display: flex;
+}
+
+.GolfTripMyTravel-module__7CchBG__label {
+  font: 700 11px/1 var(--font-barlow),sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #6d6266;
+}
+
+.GolfTripMyTravel-module__7CchBG__input {
+  box-sizing: border-box;
+  color: #1d1416;
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  font: 500 15px/1 var(--font-barlow),sans-serif;
+  background: #fbf8f5;
+  border: 1px solid #ddd3d0;
+  border-radius: 10px;
+  padding: 0 12px;
+}
+
+.GolfTripMyTravel-module__7CchBG__input:focus {
+  outline-offset: 1px;
+  border-color: #0000;
+  outline: 2px solid #6b161a;
+}
+
+.GolfTripMyTravel-module__7CchBG__input[aria-invalid="true"] {
+  border-color: #c62828;
+}
+
+.GolfTripMyTravel-module__7CchBG__problem {
+  font: 600 12px/1.3 var(--font-barlow),sans-serif;
+  color: #c62828;
+}
+
+.GolfTripMyTravel-module__7CchBG__choice {
+  background: #f3eeec;
+  border-radius: 12px;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  display: grid;
+}
+
+.GolfTripMyTravel-module__7CchBG__choice button {
+  color: #4a3f42;
+  height: 36px;
+  font: 700 13px/1 var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 9px;
+}
+
+.GolfTripMyTravel-module__7CchBG__choice button[aria-pressed="true"] {
+  color: #fff;
+  background: #6b161a;
+}
+
+.GolfTripMyTravel-module__7CchBG__actions {
+  background: #fff;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 10px 4px;
+  display: grid;
+  position: sticky;
+  bottom: -10px;
+}
+
+.GolfTripMyTravel-module__7CchBG__cancel, .GolfTripMyTravel-module__7CchBG__save {
+  height: 44px;
+  font: 700 15px/1 var(--font-barlow),sans-serif;
+  cursor: pointer;
+  border-radius: 12px;
+}
+
+.GolfTripMyTravel-module__7CchBG__cancel {
+  color: #1d1416;
+  background: #fff;
+  border: 1px solid #ddd3d0;
+}
+
+.GolfTripMyTravel-module__7CchBG__save {
+  color: #fff;
+  background: #6b161a;
+  border: 0;
+}
+
+.GolfTripMyTravel-module__7CchBG__cancel:focus-visible, .GolfTripMyTravel-module__7CchBG__save:focus-visible, .GolfTripMyTravel-module__7CchBG__choice button:focus-visible {
+  outline-offset: 2px;
+  outline: 2px solid #c49b54;
+}
+
+.GolfTripMyTravel-module__7CchBG__save:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.GolfTripMyTravel-module__7CchBG__actionsOne {
+  grid-template-columns: 1fr;
+}
+
+.GolfTripMyTravel-module__7CchBG__inviteEmpty {
+  font: 500 14px/1.4 var(--font-barlow),sans-serif;
+  color: #6d6266;
+  margin: 0 4px;
+}
+
+.GolfTripMyTravel-module__7CchBG__inviteList {
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 4px;
+  display: flex;
+}
+
+.GolfTripMyTravel-module__7CchBG__inviteRow {
+  color: #1d1416;
+  text-align: left;
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+  background: #fbf8f5;
+  border: 1px solid #ddd3d0;
+  border-radius: 12px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  display: flex;
+}
+
+.GolfTripMyTravel-module__7CchBG__inviteRow[aria-pressed="true"] {
+  border-color: #6b161a;
+}
+
+.GolfTripMyTravel-module__7CchBG__inviteRow:disabled {
+  cursor: default;
+  opacity: .7;
+}
+
+.GolfTripMyTravel-module__7CchBG__inviteRow:focus-visible {
+  outline-offset: 2px;
+  outline: 2px solid #c49b54;
+}
+
+.GolfTripMyTravel-module__7CchBG__inviteAvatar {
+  color: #fff;
+  width: 34px;
+  height: 34px;
+  font: 700 13px/1 var(--font-barlow),sans-serif;
+  background: #6b161a;
+  border-radius: 50%;
+  flex: none;
+  place-items: center;
+  display: grid;
+}
+
+.GolfTripMyTravel-module__7CchBG__inviteName {
+  min-width: 0;
+  font: 600 15px/1.2 var(--font-barlow),sans-serif;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  display: flex;
+}
+
+.GolfTripMyTravel-module__7CchBG__inviteName small {
+  font: 600 12px/1 var(--font-barlow),sans-serif;
+  color: #6d6266;
+}
+
+.GolfTripMyTravel-module__7CchBG__inviteCheck {
+  color: #fff;
+  border: 1.5px solid #ddd3d0;
+  border-radius: 6px;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  display: grid;
+}
+
+.GolfTripMyTravel-module__7CchBG__inviteRow[aria-pressed="true"] .GolfTripMyTravel-module__7CchBG__inviteCheck {
+  background: #6b161a;
+  border-color: #6b161a;
+}
+
+/*# sourceMappingURL=components_platform_GolfTripMyTravel_module_css_1igg3k2._.single.css.map*/

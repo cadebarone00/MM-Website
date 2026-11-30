@@ -1,0 +1,106 @@
+/* [project]/components/platform/GolfTripNotifications.module.css [app-client] (css) */
+.GolfTripNotifications-module__QvVN2a__notifications {
+  color: #fff;
+  font-family: var(--font-barlow),sans-serif;
+  flex-direction: column;
+  gap: 24px;
+  padding: 4px 8px 24px;
+  display: flex;
+}
+
+.GolfTripNotifications-module__QvVN2a__title {
+  text-align: center;
+  font: 700 24px/1.2 var(--font-spectral),Georgia,serif;
+  color: #fff;
+  margin: 0;
+}
+
+.GolfTripNotifications-module__QvVN2a__category {
+  border-top: 1px solid #dcc4954d;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 22px;
+  display: flex;
+}
+
+.GolfTripNotifications-module__QvVN2a__categoryTitle {
+  font: 700 20px/1.2 var(--font-spectral),Georgia,serif;
+  color: #fff;
+  margin: 0;
+}
+
+.GolfTripNotifications-module__QvVN2a__row {
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  display: flex;
+}
+
+.GolfTripNotifications-module__QvVN2a__label {
+  color: #dcc495;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.GolfTripNotifications-module__QvVN2a__notifications p {
+  color: #eadbc4;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.GolfTripNotifications-module__QvVN2a__action {
+  color: #dcc495;
+  font: 700 15px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 1px solid #dcc495;
+  border-radius: 24px;
+  padding: 12px 18px;
+}
+
+.GolfTripNotifications-module__QvVN2a__action:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.GolfTripNotifications-module__QvVN2a__action:focus-visible {
+  outline-offset: 4px;
+  outline: 2px solid #fff;
+}
+
+.GolfTripNotifications-module__QvVN2a__parGrid {
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  display: grid;
+}
+
+.GolfTripNotifications-module__QvVN2a__parGrid label {
+  color: #dcc495;
+  font-size: 11px;
+}
+
+.GolfTripNotifications-module__QvVN2a__parGrid input {
+  color: #fff;
+  background: #34080f;
+  border: 1px solid #dcc495;
+  border-radius: 4px;
+  width: 100%;
+  padding: 6px;
+}
+
+.GolfTripNotifications-module__QvVN2a__notifications select {
+  color: #fff;
+  background: #34080f;
+  border: 1px solid #dcc495;
+  border-radius: 5px;
+  padding: 8px;
+}
+
+.GolfTripNotifications-module__QvVN2a__row [role="switch"] > [data-on] {
+  order: 1;
+}
+
+/*# sourceMappingURL=components_platform_GolfTripNotifications_module_css_1igg3k2._.single.css.map*/

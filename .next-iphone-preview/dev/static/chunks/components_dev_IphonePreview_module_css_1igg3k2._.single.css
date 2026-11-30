@@ -1,0 +1,72 @@
+/* [project]/components/dev/IphonePreview.module.css [app-client] (css) */
+.IphonePreview-module__Iyjzaa__canvas {
+  background: #500001;
+  width: 100%;
+  min-height: 100dvh;
+}
+
+.IphonePreview-module__Iyjzaa__overlay {
+  z-index: 2147483000;
+  top: max(8px, env(safe-area-inset-top));
+  color: #fbf8f1;
+  font: 13px / 1.4 system-ui, sans-serif;
+  position: fixed;
+  right: 8px;
+}
+
+.IphonePreview-module__Iyjzaa__toggle {
+  color: #fbf8f1;
+  background: #500001d9;
+  border: 1px solid #dcc49580;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+}
+
+.IphonePreview-module__Iyjzaa__panel {
+  background: #300001f5;
+  border: 1px solid #dcc49580;
+  border-radius: 12px;
+  gap: 10px;
+  width: min(310px, 100vw - 16px);
+  max-height: 70dvh;
+  padding: 12px;
+  display: grid;
+  overflow: auto;
+  box-shadow: 0 4px 24px #0005;
+}
+
+.IphonePreview-module__Iyjzaa__panel label {
+  gap: 4px;
+  display: grid;
+}
+
+.IphonePreview-module__Iyjzaa__panel select, .IphonePreview-module__Iyjzaa__panel button {
+  color: #500001;
+  background: #fbf8f1;
+  border: 1px solid #dcc49580;
+  border-radius: 6px;
+  min-height: 36px;
+  padding: 6px;
+}
+
+.IphonePreview-module__Iyjzaa__restore {
+  z-index: 2147483000;
+  top: env(safe-area-inset-top);
+  opacity: 0;
+  border: 0;
+  width: 44px;
+  height: 44px;
+  position: fixed;
+  right: 0;
+}
+
+.IphonePreview-module__Iyjzaa__restore:focus-visible {
+  opacity: 1;
+}
+
+body:has([data-iphone-preview]) nextjs-portal {
+  display: none;
+}
+
+/*# sourceMappingURL=components_dev_IphonePreview_module_css_1igg3k2._.single.css.map*/

@@ -1,0 +1,18 @@
+/* [project]/components/platform/GolfTripCompetitionMatchPreview.module.css [app-client] (css) */
+.GolfTripCompetitionMatchPreview-module__mxc75G__preview, .GolfTripCompetitionMatchPreview-module__mxc75G__sample {
+  min-width: 0;
+  font-family: var(--font-spectral),Georgia,serif;
+  flex-direction: column;
+  gap: 16px;
+  display: flex;
+}
+
+.GolfTripCompetitionMatchPreview-module__mxc75G__preview {
+  height: 100%;
+}
+
+.GolfTripCompetitionMatchPreview-module__mxc75G__sample {
+  flex: 1 0 auto;
+}
+
+/*# sourceMappingURL=components_platform_GolfTripCompetitionMatchPreview_module_css_1igg3k2._.single.css.map*/

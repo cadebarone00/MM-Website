@@ -1,0 +1,6 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 1, "column": 0}, "map": {"version":3,"sources":["turbopack:///[project]/components/platform/GolfTripCompetitionMatchPreview.module.css"],"sourcesContent":[".preview,.sample{display:flex;flex-direction:column;gap:16px;min-width:0;font-family:var(--font-spectral),Georgia,serif}\n/* The match list fills its slide to the bottom, so a sideways swipe anywhere under the round picker changes the round. */\n.preview{height:100%}\n.sample{flex:1 0 auto}\n"],"names":[],"mappings":"AAAA;;;;;;;;AAEA;;;;AACA"}}]
+}

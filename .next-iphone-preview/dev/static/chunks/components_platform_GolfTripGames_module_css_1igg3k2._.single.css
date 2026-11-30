@@ -1,0 +1,1028 @@
+/* [project]/components/platform/GolfTripGames.module.css [app-client] (css) */
+.GolfTripGames-module__hFblkG__root {
+  color: #fff;
+  font: 500 14px/1.5 var(--font-barlow),sans-serif;
+  gap: 16px;
+  padding: 0 0 30px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__root h2, .GolfTripGames-module__hFblkG__root h3, .GolfTripGames-module__hFblkG__root h4, .GolfTripGames-module__hFblkG__root p {
+  margin: 0;
+}
+
+.GolfTripGames-module__hFblkG__root h2 {
+  font: 500 28px/1.15 var(--font-spectral),Georgia,serif;
+  margin: 0;
+}
+
+.GolfTripGames-module__hFblkG__root h4 {
+  font-size: 18px;
+}
+
+.GolfTripGames-module__hFblkG__eyebrow {
+  color: #dcc495;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.GolfTripGames-module__hFblkG__notice {
+  color: #dcc495;
+  background: #dcc49517;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 12px;
+}
+
+.GolfTripGames-module__hFblkG__progress {
+  color: #c1aeb3;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  list-style: none;
+  display: flex;
+}
+
+.GolfTripGames-module__hFblkG__progress li[aria-current] {
+  color: #dcc495;
+  font-weight: 800;
+}
+
+.GolfTripGames-module__hFblkG__gamesHeader {
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-top: 4px;
+  display: flex;
+}
+
+.GolfTripGames-module__hFblkG__activeGamesTitle {
+  font: 500 28px/1.15 var(--font-spectral),Georgia,serif;
+  color: #fff;
+  margin: 0;
+}
+
+.GolfTripGames-module__hFblkG__newGameWrap {
+  position: relative;
+}
+
+.GolfTripGames-module__hFblkG__newGameButton {
+  color: #fff;
+  min-height: 42px;
+  font: 700 14px/1 var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 1px solid #dcc4958c;
+  border-radius: 12px;
+  padding: 9px 14px;
+}
+
+.GolfTripGames-module__hFblkG__scopeMenu {
+  z-index: 4;
+  background: #1a0c12f5;
+  border: 1px solid #dcc49559;
+  border-radius: 12px;
+  gap: 8px;
+  width: 220px;
+  padding: 10px;
+  display: grid;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  box-shadow: 0 16px 32px #0000004d;
+}
+
+.GolfTripGames-module__hFblkG__scopeMenuItem {
+  color: #fff;
+  min-height: 40px;
+  font: 700 14px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: #38151f;
+  border: 1px solid #dcc49559;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.GolfTripGames-module__hFblkG__scopeMenuItem[aria-pressed="true"] {
+  color: #32121b;
+  background: #dcc495;
+  border-color: #dcc495;
+}
+
+.GolfTripGames-module__hFblkG__scopeMenu .GolfTripGames-module__hFblkG__label {
+  gap: 6px;
+  margin-top: 4px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__scopeMenu select {
+  color: #38151f;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  font: inherit;
+  background: #fff8ea;
+  border: 1px solid #b99a63;
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.GolfTripGames-module__hFblkG__section {
+  background: #ffffff09;
+  border: 1px solid #dcc49540;
+  border-radius: 18px;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__section legend, .GolfTripGames-module__hFblkG__players legend {
+  padding: 0 5px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.GolfTripGames-module__hFblkG__choices {
+  flex-wrap: wrap;
+  gap: 8px;
+  display: flex;
+}
+
+.GolfTripGames-module__hFblkG__choices button {
+  color: #fff;
+  min-height: 44px;
+  font: 700 14px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: #38151f;
+  border: 1px solid #896b72;
+  border-radius: 12px;
+  flex: 1;
+  padding: 8px 10px;
+}
+
+.GolfTripGames-module__hFblkG__choices button[aria-pressed="true"] {
+  color: #32121b;
+  background: #dcc495;
+  border-color: #dcc495;
+}
+
+.GolfTripGames-module__hFblkG__sizes button {
+  flex: 1 0 46px;
+  padding-inline: 5px;
+}
+
+.GolfTripGames-module__hFblkG__label {
+  gap: 6px;
+  font-weight: 700;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__label select {
+  color: #38151f;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  font: inherit;
+  background: #fff8ea;
+  border: 1px solid #b99a63;
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.GolfTripGames-module__hFblkG__library {
+  gap: 12px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__gameCard {
+  color: #401723;
+  background: linear-gradient(135deg, #fff9ed, #eadabd);
+  border-radius: 15px;
+  gap: 8px;
+  padding: 18px;
+  display: grid;
+  box-shadow: 0 4px #b791474d;
+}
+
+.GolfTripGames-module__hFblkG__gameCard .GolfTripGames-module__hFblkG__eyebrow {
+  color: #805b24;
+}
+
+.GolfTripGames-module__hFblkG__gameCard small {
+  color: #674b50;
+  font-size: 12px;
+}
+
+.GolfTripGames-module__hFblkG__primary {
+  color: #38151f;
+  min-height: 46px;
+  font: 700 14px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: #dcc495;
+  border: 1px solid #dcc495;
+  border-radius: 12px;
+  padding: 11px 16px;
+}
+
+.GolfTripGames-module__hFblkG__gameCard .GolfTripGames-module__hFblkG__primary {
+  color: #fff;
+  background: #591c2e;
+  border-color: #591c2e;
+  margin-top: 4px;
+}
+
+.GolfTripGames-module__hFblkG__back {
+  color: #dcc495;
+  min-height: 44px;
+  font: 700 14px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  justify-self: start;
+  padding: 5px 0;
+}
+
+.GolfTripGames-module__hFblkG__summary {
+  color: #dcc495;
+}
+
+.GolfTripGames-module__hFblkG__players {
+  border: 0;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__player {
+  cursor: pointer;
+  background: #ffffff0d;
+  border-radius: 10px;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  display: flex;
+}
+
+.GolfTripGames-module__hFblkG__player input {
+  accent-color: #dcc495;
+  width: 20px;
+  height: 20px;
+}
+
+.GolfTripGames-module__hFblkG__player small {
+  color: #dcc495;
+  font-size: 12px;
+  display: block;
+}
+
+.GolfTripGames-module__hFblkG__configuration {
+  background: #dcc49517;
+  border-radius: 12px;
+  gap: 10px;
+  padding: 16px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__configuration ol {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.GolfTripGames-module__hFblkG__teams {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__teams > div {
+  border: 1px solid #896b72;
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.GolfTripGames-module__hFblkG__teams p {
+  margin: 8px 0;
+}
+
+.GolfTripGames-module__hFblkG__confirmation {
+  color: #dcc495;
+  border: 1px solid #dcc495;
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.GolfTripGames-module__hFblkG__scoreRow {
+  border: 1px solid #896b72;
+  border-radius: 10px;
+  gap: 8px;
+  padding: 12px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__label input {
+  box-sizing: border-box;
+  color: #38151f;
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  background: #fff8ea;
+  border: 1px solid #b99a63;
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.GolfTripGames-module__hFblkG__root button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.GolfTripGames-module__hFblkG__root button:focus-visible, .GolfTripGames-module__hFblkG__root input:focus-visible, .GolfTripGames-module__hFblkG__root select:focus-visible {
+  outline-offset: 3px;
+  outline: 3px solid #f5d583;
+}
+
+@media (min-width: 650px) {
+  .GolfTripGames-module__hFblkG__library {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.GolfTripGames-module__hFblkG__emptyGames {
+  color: #ffffffb3;
+}
+
+.GolfTripGames-module__hFblkG__activeGameHead {
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  display: flex;
+}
+
+div.GolfTripGames-module__hFblkG__gameSheet {
+  box-sizing: border-box;
+  width: min(92vw, 420px);
+  max-height: none;
+  padding: 20px 16px 16px;
+  position: fixed;
+  left: 50%;
+  overflow-y: auto;
+  transform: translateX(-50%);
+}
+
+.GolfTripGames-module__hFblkG__sheetBody {
+  font: 500 14px/1.4 var(--font-barlow),sans-serif;
+  color: #111;
+  gap: 14px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__sheetBody p, .GolfTripGames-module__hFblkG__sheetBody h3, .GolfTripGames-module__hFblkG__sheetBody h4 {
+  margin: 0;
+}
+
+.GolfTripGames-module__hFblkG__sheetTitle {
+  font: 600 24px/1.15 var(--font-spectral),Georgia,serif;
+  padding-right: 36px;
+}
+
+.GolfTripGames-module__hFblkG__sheetGroup {
+  gap: 8px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__sheetGroupTitle {
+  color: #805b24;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  font-weight: 700;
+  font-size: 12px !important;
+}
+
+.GolfTripGames-module__hFblkG__sheetGame {
+  color: #111;
+  text-align: left;
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+  background: #fbf8f1;
+  border: 1px solid #1111111a;
+  border-radius: 14px;
+  gap: 2px;
+  padding: 12px 14px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__sheetGame strong {
+  font-size: 16px;
+}
+
+.GolfTripGames-module__hFblkG__sheetGame span {
+  color: #555;
+  font-size: 13px;
+}
+
+.GolfTripGames-module__hFblkG__sheetGame:hover {
+  border-color: #dcc495;
+}
+
+.GolfTripGames-module__hFblkG__sheetBack {
+  color: #591c2e;
+  font: 700 14px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  justify-self: start;
+  padding: 0;
+}
+
+.GolfTripGames-module__hFblkG__sheetSetting {
+  gap: 8px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__sheetSetting > span {
+  font-weight: 700;
+}
+
+.GolfTripGames-module__hFblkG__sheetChoices {
+  flex-wrap: wrap;
+  gap: 8px;
+  display: flex;
+}
+
+.GolfTripGames-module__hFblkG__sheetChoices button {
+  color: #111;
+  min-height: 44px;
+  font: 700 14px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #11111126;
+  border-radius: 12px;
+  flex: 140px;
+  padding: 8px 10px;
+}
+
+.GolfTripGames-module__hFblkG__sheetChoices button[aria-pressed="true"] {
+  color: #fff;
+  background: #591c2e;
+  border-color: #591c2e;
+}
+
+.GolfTripGames-module__hFblkG__sheetPlayer {
+  cursor: pointer;
+  background: #fbf8f1;
+  border-radius: 12px;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  display: flex;
+}
+
+.GolfTripGames-module__hFblkG__sheetPlayer input {
+  accent-color: #591c2e;
+  width: 20px;
+  height: 20px;
+}
+
+.GolfTripGames-module__hFblkG__sheetPlayer small {
+  color: #805b24;
+  font-size: 12px;
+  display: block;
+}
+
+.GolfTripGames-module__hFblkG__sheetHint {
+  color: #805b24;
+  font-size: 13px;
+}
+
+.GolfTripGames-module__hFblkG__sheetPrimary {
+  color: #fff;
+  min-height: 48px;
+  font: 700 15px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: #591c2e;
+  border: 0;
+  border-radius: 12px;
+}
+
+.GolfTripGames-module__hFblkG__sheetPrimary:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.GolfTripGames-module__hFblkG__holePick {
+  background: #ffffff0a;
+  border-radius: 12px;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 10px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__holeStep {
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  display: flex;
+}
+
+.GolfTripGames-module__hFblkG__holeStep b {
+  font: 700 14px var(--font-barlow),sans-serif;
+  color: #dcc495;
+}
+
+.GolfTripGames-module__hFblkG__holeStep button {
+  color: #dcc495;
+  cursor: pointer;
+  background: none;
+  border: 1px solid #dcc49559;
+  border-radius: 50%;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__holeStep button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+
+.GolfTripGames-module__hFblkG__teamRow {
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  display: flex;
+}
+
+.GolfTripGames-module__hFblkG__sheetGame[aria-pressed="true"] {
+  background: #dcc49524;
+  border-color: #dcc495;
+}
+
+.GolfTripGames-module__hFblkG__sheetFooter {
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top,var(--color-maroon-900, #240001) 70%,transparent);
+  position: sticky;
+  bottom: 0;
+}
+
+.GolfTripGames-module__hFblkG__sheetFooter .GolfTripGames-module__hFblkG__sheetPrimary {
+  width: 100%;
+  margin: 0;
+}
+
+.GolfTripGames-module__hFblkG__preRound {
+  gap: 12px;
+  margin-top: 8px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__root {
+  gap: 10px;
+  padding-bottom: 20px;
+  font-size: 13px;
+}
+
+.GolfTripGames-module__hFblkG__root h3 {
+  font-size: 16px;
+}
+
+.GolfTripGames-module__hFblkG__activeGamesTitle {
+  font-size: 22px;
+}
+
+.GolfTripGames-module__hFblkG__section {
+  border-radius: 14px;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.GolfTripGames-module__hFblkG__sheetBody {
+  gap: 10px;
+}
+
+.GolfTripGames-module__hFblkG__sheetSetting, .GolfTripGames-module__hFblkG__sheetChoices {
+  gap: 6px;
+}
+
+.GolfTripGames-module__hFblkG__sheetChoices button {
+  border-radius: 10px;
+  flex: 90px;
+  min-height: 34px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+
+.GolfTripGames-module__hFblkG__sheetPlayer {
+  gap: 10px;
+  min-height: 38px;
+  padding: 5px 10px;
+}
+
+.GolfTripGames-module__hFblkG__gameGrid {
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__gameOption {
+  align-content: start;
+  display: grid;
+  position: relative;
+}
+
+.GolfTripGames-module__hFblkG__gameOption .GolfTripGames-module__hFblkG__sheetGame {
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 8px 26px 8px 10px;
+}
+
+.GolfTripGames-module__hFblkG__gameOption .GolfTripGames-module__hFblkG__sheetGame strong {
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.GolfTripGames-module__hFblkG__gameInfo {
+  color: #a07b33;
+  vertical-align: middle;
+  cursor: pointer;
+  background: none;
+  border: 1px solid #a07b3399;
+  border-radius: 50%;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  font: italic 700 11px / 1 Georgia, serif;
+  display: inline-grid;
+}
+
+.GolfTripGames-module__hFblkG__gameOption .GolfTripGames-module__hFblkG__gameInfo {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+.GolfTripGames-module__hFblkG__section .GolfTripGames-module__hFblkG__gameInfo {
+  color: #dcc495;
+  border-color: #dcc4958c;
+  margin-left: 4px;
+}
+
+.GolfTripGames-module__hFblkG__gameBlurb {
+  color: #555;
+  grid-column: 1 / -1;
+  margin: 4px 2px 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.GolfTripGames-module__hFblkG__gameBlurbDark {
+  color: #ffffffb3;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.GolfTripGames-module__hFblkG__section .GolfTripGames-module__hFblkG__sheetChoices button {
+  color: #fff;
+  background: #ffffff14;
+  border-color: #fff3;
+}
+
+.GolfTripGames-module__hFblkG__section .GolfTripGames-module__hFblkG__sheetChoices button[aria-pressed="true"] {
+  color: #2a0d16;
+  background: #dcc495;
+  border-color: #dcc495;
+}
+
+.GolfTripGames-module__hFblkG__section .GolfTripGames-module__hFblkG__sheetSetting > span {
+  color: #ffffffbf;
+  font-size: 12px;
+}
+
+.GolfTripGames-module__hFblkG__preRound {
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.GolfTripGames-module__hFblkG__holePick {
+  gap: 6px;
+  margin: 4px 0;
+  padding: 8px;
+}
+
+.GolfTripGames-module__hFblkG__gameOption .GolfTripGames-module__hFblkG__sheetGame[aria-pressed="true"] {
+  background: #f3e6c9;
+  border: 2px solid #591c2e;
+}
+
+.GolfTripGames-module__hFblkG__infoLayer {
+  z-index: 3000;
+  overscroll-behavior: contain;
+  touch-action: none;
+  background: #00000059;
+  place-items: center;
+  padding: 24px;
+  display: grid;
+  position: fixed;
+  inset: 0;
+}
+
+.GolfTripGames-module__hFblkG__infoCard {
+  color: #1d1d1d;
+  width: min(320px, 100%);
+  font: 500 14px/1.45 var(--font-barlow),sans-serif;
+  background: #e9e8e5;
+  border-radius: 14px;
+  gap: 8px;
+  padding: 16px;
+  display: grid;
+  box-shadow: 0 12px 32px #00000059;
+}
+
+.GolfTripGames-module__hFblkG__infoCard h4 {
+  font: 700 16px var(--font-barlow),sans-serif;
+  margin: 0;
+}
+
+.GolfTripGames-module__hFblkG__infoCard p {
+  color: #3b3b3b;
+  margin: 0;
+}
+
+.GolfTripGames-module__hFblkG__infoCard button {
+  color: #1d1d1d;
+  min-height: 32px;
+  font: 700 13px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: #d9d7d2;
+  border: 0;
+  border-radius: 99px;
+  justify-self: end;
+  padding: 4px 16px;
+}
+
+div:has( > .GolfTripGames-module__hFblkG__gameSheet) {
+  z-index: 1100;
+}
+
+div.GolfTripGames-module__hFblkG__gameSheet {
+  border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  width: min(100%, 560px);
+  max-height: none;
+  padding-bottom: 0;
+  bottom: 0;
+}
+
+.GolfTripGames-module__hFblkG__sheetFooter {
+  padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, #fff 75%, #fff0);
+  margin: 0 -16px;
+}
+
+.GolfTripGames-module__hFblkG__createButton {
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  background: linear-gradient(135deg, #6e1f33, #4a1325);
+  border: 0;
+  border-radius: 16px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 10px 8px 18px;
+  transition: transform .12s, box-shadow .12s;
+  display: flex;
+  box-shadow: 0 8px 18px #4a132559;
+}
+
+.GolfTripGames-module__hFblkG__createButton:active {
+  transform: scale(.98);
+  box-shadow: 0 4px 10px #4a13254d;
+}
+
+.GolfTripGames-module__hFblkG__createButton span:first-child {
+  gap: 1px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__createButton b {
+  font: 700 17px var(--font-barlow),sans-serif;
+}
+
+.GolfTripGames-module__hFblkG__createButton small {
+  font: 600 12px var(--font-barlow),sans-serif;
+  color: #e8d3a6;
+}
+
+.GolfTripGames-module__hFblkG__createArrow {
+  color: #4a1325;
+  background: #dcc495;
+  border-radius: 50%;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__createPrompt {
+  color: #8a7c6b;
+  min-height: 58px;
+  font: 600 14px var(--font-barlow),sans-serif;
+  background: #faf7f1;
+  border: 1.5px dashed #d8cdbd;
+  border-radius: 16px;
+  place-items: center;
+  margin: 0;
+  display: grid;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .GolfTripGames-module__hFblkG__createButton {
+    transition: none;
+  }
+}
+
+.GolfTripGames-module__hFblkG__createOptions {
+  gap: 10px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__roundChoices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__roundChoices button {
+  flex: none;
+  width: 100%;
+}
+
+.GolfTripGames-module__hFblkG__createButton {
+  box-shadow: none;
+  background: #591c2e;
+}
+
+.GolfTripGames-module__hFblkG__createButton:active {
+  box-shadow: none;
+}
+
+.GolfTripGames-module__hFblkG__wolf {
+  gap: 8px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__wolfTop {
+  background: #dcc4951f;
+  border-radius: 10px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  display: flex;
+}
+
+.GolfTripGames-module__hFblkG__wolfTop span {
+  gap: 0;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__wolfTop small, .GolfTripGames-module__hFblkG__wolfPartners small {
+  font: 700 10px var(--font-barlow),sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #fff9;
+}
+
+.GolfTripGames-module__hFblkG__wolfTop b {
+  font: 700 17px var(--font-barlow),sans-serif;
+  color: #fff;
+}
+
+.GolfTripGames-module__hFblkG__loneWolf {
+  color: #dcc495;
+  min-height: 34px;
+  font: 700 13px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 1px solid #dcc495;
+  border-radius: 99px;
+  padding: 4px 14px;
+}
+
+.GolfTripGames-module__hFblkG__loneWolf[aria-pressed="true"] {
+  color: #2a0d16;
+  background: #dcc495;
+}
+
+.GolfTripGames-module__hFblkG__wolfPartners {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  display: flex;
+}
+
+.GolfTripGames-module__hFblkG__wolfPartners small {
+  flex-basis: 100%;
+}
+
+.GolfTripGames-module__hFblkG__wolfPartners button {
+  color: #fff;
+  min-height: 34px;
+  font: 700 13px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: #ffffff0f;
+  border: 1px solid #ffffff38;
+  border-radius: 10px;
+  flex: 1 1 0;
+  padding: 4px 8px;
+}
+
+.GolfTripGames-module__hFblkG__wolfPartners button[aria-pressed="true"] {
+  color: #2a0d16;
+  background: #dcc495;
+  border-color: #dcc495;
+}
+
+.GolfTripGames-module__hFblkG__daytona {
+  gap: 4px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__arrowRow {
+  grid-template-columns: 36px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__arrowRow:has( > button:nth-of-type(3)) {
+  grid-template-columns: 36px minmax(0, 1fr) 36px 36px;
+}
+
+.GolfTripGames-module__hFblkG__arrowRow:not(:has( > button:nth-of-type(3))) {
+  grid-template-columns: 36px minmax(0, 1fr) 36px;
+}
+
+.GolfTripGames-module__hFblkG__arrowRow span {
+  font: 600 14px var(--font-barlow),sans-serif;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.GolfTripGames-module__hFblkG__arrowRow button {
+  color: #fff;
+  cursor: pointer;
+  background: #ffffff0f;
+  border: 1px solid #ffffff38;
+  border-radius: 9px;
+  place-items: center;
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+}
+
+.GolfTripGames-module__hFblkG__arrowRow button[aria-pressed="true"] {
+  color: #2a0d16;
+  background: #dcc495;
+  border-color: #dcc495;
+}
+
+.GolfTripGames-module__hFblkG__daytonaHint {
+  font: 600 11px var(--font-barlow),sans-serif;
+  color: #fff9;
+}
+
+.GolfTripGames-module__hFblkG__daytona .GolfTripGames-module__hFblkG__arrowRow.GolfTripGames-module__hFblkG__spotRow.GolfTripGames-module__hFblkG__spotRow {
+  grid-template-columns: minmax(0, 1fr) 36px 36px 36px;
+}
+
+.GolfTripGames-module__hFblkG__daytona .GolfTripGames-module__hFblkG__arrowRow.GolfTripGames-module__hFblkG__teamPickRow.GolfTripGames-module__hFblkG__teamPickRow {
+  grid-template-columns: minmax(0, 1fr) 36px 36px;
+}
+
+.GolfTripGames-module__hFblkG__middleM {
+  font: 800 14px/1 var(--font-barlow),sans-serif;
+}
+
+/*# sourceMappingURL=components_platform_GolfTripGames_module_css_1igg3k2._.single.css.map*/

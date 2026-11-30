@@ -1,0 +1,159 @@
+/* [project]/components/platform/MomSection.module.css [app-client] (css) */
+.MomSection-module__OxAJDG__mom {
+  color: #fbf8f1;
+  margin: 0 5% 6px;
+}
+
+.MomSection-module__OxAJDG__note {
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  display: flex;
+}
+
+.MomSection-module__OxAJDG__line {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  font: 600 15px/1.2 var(--font-barlow),sans-serif;
+  flex: 1;
+  overflow: hidden;
+}
+
+.MomSection-module__OxAJDG__action {
+  color: #dcc495;
+  font: 700 12px/1 var(--font-barlow),sans-serif;
+  white-space: nowrap;
+  border: 1.5px solid #dcc495;
+  border-radius: 999px;
+  flex: none;
+  padding: 6px 12px;
+  text-decoration: none;
+}
+
+.MomSection-module__OxAJDG__action:focus-visible {
+  outline-offset: 2px;
+  outline: 2px solid #fbf8f1;
+}
+
+.MomSection-module__OxAJDG__rotating {
+  animation: 10s linear both MomSection-module__OxAJDG__momTurn;
+}
+
+@keyframes MomSection-module__OxAJDG__momTurn {
+  0% {
+    opacity: 0;
+  }
+
+  5% {
+    opacity: 1;
+  }
+
+  95% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .MomSection-module__OxAJDG__rotating {
+    animation: none;
+  }
+}
+
+.MomSection-module__OxAJDG__countdown {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  display: grid;
+}
+
+.MomSection-module__OxAJDG__unit {
+  justify-items: center;
+  gap: 6px;
+  display: grid;
+}
+
+.MomSection-module__OxAJDG__tile {
+  color: #fbf8f1;
+  width: 100%;
+  height: 56px;
+  font: 700 30px/1 var(--font-spectral),Georgia,serif;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(#4a1525 0%, #3a0f1c 50%, #2b0a14 50%, #3a0f1c 100%);
+  border-radius: 10px;
+  place-items: center;
+  display: grid;
+  position: relative;
+  box-shadow: inset 0 1px #ffffff1f, 0 6px 14px #00000059;
+}
+
+.MomSection-module__OxAJDG__tile:after {
+  content: "";
+  background: #00000073;
+  height: 1px;
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+}
+
+.MomSection-module__OxAJDG__label {
+  color: #dcc495;
+  font: 700 10px/1 var(--font-barlow),sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.MomSection-module__OxAJDG__countdown {
+  gap: 8px;
+  width: 77.7778%;
+  margin: 0 auto;
+}
+
+.MomSection-module__OxAJDG__unit {
+  gap: 5px;
+}
+
+.MomSection-module__OxAJDG__label {
+  order: -1;
+}
+
+.MomSection-module__OxAJDG__tile {
+  border-radius: 8px;
+  height: 44px;
+  font-size: 24px;
+}
+
+.MomSection-module__OxAJDG__note {
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.MomSection-module__OxAJDG__line {
+  white-space: normal;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  flex: none;
+  max-width: 100%;
+  font-size: 16px;
+  line-height: 1.3;
+  display: -webkit-box;
+}
+
+.MomSection-module__OxAJDG__label {
+  font-size: 13px;
+}
+
+.MomSection-module__OxAJDG__sub {
+  color: #dcc495;
+  font: 600 13px/1.25 var(--font-barlow),sans-serif;
+  letter-spacing: .04em;
+}
+
+/*# sourceMappingURL=components_platform_MomSection_module_css_1igg3k2._.single.css.map*/

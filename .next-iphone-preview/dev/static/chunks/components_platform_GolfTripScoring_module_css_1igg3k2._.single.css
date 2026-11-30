@@ -1,0 +1,1306 @@
+/* [project]/components/platform/GolfTripScoring.module.css [app-client] (css) */
+@property --sheet-open {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__frame {
+  --nav-zone: calc(88px + env(safe-area-inset-bottom));
+  z-index: 25;
+  pointer-events: none;
+  height: 100svh;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__sheet {
+  --sheet-open: 0;
+  height: 100%;
+  max-height: 100%;
+  width: calc(94% + 6% * var(--sheet-open));
+  box-sizing: border-box;
+  padding-top: calc(var(--app-safe-top) * var(--sheet-open));
+  border-radius: calc(18px * (1 - var(--sheet-open))) calc(18px * (1 - var(--sheet-open))) 0 0;
+  border: 1px solid rgba(126,81,59,calc(.3 * (1 - var(--sheet-open))));
+  color: var(--color-maroon-900, #2f0c0e);
+  font-family: var(--font-spectral),Georgia,serif;
+  pointer-events: auto;
+  transform: translateY(calc(100% - 56px - var(--nav-zone)));
+  z-index: 25;
+  background: linear-gradient(#f8f3ea 0%, #f2ebdf 100%);
+  border-bottom: 0;
+  flex-direction: column;
+  margin: 0 auto;
+  transition: transform .28s cubic-bezier(.2, .8, .2, 1), --sheet-open .28s cubic-bezier(.2, .8, .2, 1);
+  display: flex;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  box-shadow: 0 -10px 30px #0000002e;
+}
+
+.GolfTripScoring-module__wqEHhG__open {
+  --sheet-open: 1;
+  transform: translateY(0);
+}
+
+.GolfTripScoring-module__wqEHhG__handle {
+  height: calc(56px + 36px * var(--sheet-open));
+  padding: calc(10px + 36px * var(--sheet-open)) 16px 0;
+  color: inherit;
+  cursor: grab;
+  touch-action: none;
+  background: none;
+  border: 0;
+  flex: none;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  display: grid;
+  position: relative;
+}
+
+.GolfTripScoring-module__wqEHhG__handle:active {
+  cursor: grabbing;
+}
+
+.GolfTripScoring-module__wqEHhG__handle:focus-visible {
+  outline: 2px solid var(--color-gold-500, #c49b54);
+  outline-offset: -4px;
+  border-radius: 18px 18px 0 0;
+}
+
+.GolfTripScoring-module__wqEHhG__handleLabel {
+  box-sizing: border-box;
+  width: 118.8px;
+  height: 40.6px;
+  font: 700 11px/1 var(--font-spectral),Georgia,serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  text-shadow: none;
+  --pill-fill: var(--sheet-open);
+  border: 1px solid rgba(47,12,14,var(--pill-fill));
+  background: rgba(47,12,14,var(--pill-fill));
+  color: rgb(calc(47 + 208 * var(--pill-fill)),calc(12 + 243 * var(--pill-fill)),calc(14 + 241 * var(--pill-fill)));
+  border-radius: 999px;
+  grid-column: 2;
+  place-self: start center;
+  place-items: center;
+  margin-top: 0;
+  padding: 0;
+  display: grid;
+}
+
+@media (min-width: 1024px) {
+  .GolfTripScoring-module__wqEHhG__open .GolfTripScoring-module__wqEHhG__handleLabel {
+    --pill-fill: 1;
+  }
+}
+
+.GolfTripScoring-module__wqEHhG__handleMeta {
+  font: 700 11px/1 var(--font-spectral),Georgia,serif;
+  letter-spacing: .04em;
+  color: #2f0c0ebf;
+  white-space: nowrap;
+  grid-column: 1;
+  justify-content: flex-start;
+  align-self: start;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 2px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__handleMeta span {
+  display: inline-block;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardButton {
+  top: calc(46px + var(--app-safe-top) * var(--sheet-open));
+  z-index: 3;
+  color: var(--color-maroon-900, #2f0c0e);
+  font: 700 11px/1 var(--font-spectral),Georgia,serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-sizing: border-box;
+  text-align: center;
+  background: #ffffff38;
+  border: 1px solid #2f0c0e40;
+  border-radius: 999px;
+  grid-template-columns: 70% 30%;
+  align-items: center;
+  width: 118.8px;
+  height: 40.6px;
+  padding: 0;
+  display: grid;
+  position: absolute;
+  right: 16px;
+}
+
+.GolfTripScoring-module__wqEHhG__pillLabel, .GolfTripScoring-module__wqEHhG__pillLock {
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  justify-content: center;
+  align-self: stretch;
+  align-items: center;
+  padding: 0;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__pillLock[aria-pressed="true"] {
+  background: #c49b5447;
+}
+
+.GolfTripScoring-module__wqEHhG__pillLabel:focus-visible, .GolfTripScoring-module__wqEHhG__pillLock:focus-visible {
+  outline: 2px solid var(--color-gold-500, #c49b54);
+  outline-offset: -3px;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardButton:after {
+  content: "";
+  opacity: .45;
+  pointer-events: none;
+  background: currentColor;
+  width: 1px;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 30%;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardButton:not(.GolfTripScoring-module__wqEHhG__gpsButton) {
+  color: var(--color-maroon-900, #2f0c0e);
+  background: #fff;
+  border-color: #fff;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardButtonLeft {
+  left: 16px;
+  right: auto;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsButton {
+  color: #fff;
+  background: #c62828;
+  border-color: #c62828;
+}
+
+.GolfTripScoring-module__wqEHhG__gps {
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-top: 8px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsMap {
+  border-radius: 16px;
+  flex: auto;
+  min-height: 440px;
+  margin-top: 6px;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTable {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  font: 700 13px/1 var(--font-spectral),Georgia,serif;
+  text-align: center;
+  color: var(--color-maroon-900, #2f0c0e);
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTable th, .GolfTripScoring-module__wqEHhG__scorecardTable td {
+  border-bottom: 1px solid #2f0c0e1f;
+  padding: 8px 2px;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTable thead th {
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #2f0c0e9e;
+  border-bottom: 2px solid #2f0c0e4d;
+  font-size: 10px;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTable tbody th {
+  color: #2f0c0ebf;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTable .GolfTripScoring-module__wqEHhG__myScore {
+  font-size: 15px;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTable .GolfTripScoring-module__wqEHhG__nameHead {
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: .02em;
+  font-size: 11px;
+  overflow: hidden;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTable .GolfTripScoring-module__wqEHhG__section {
+  background: #6b161a0f;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTable .GolfTripScoring-module__wqEHhG__totalRow .GolfTripScoring-module__wqEHhG__section {
+  background: #6b161a1f;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTable .GolfTripScoring-module__wqEHhG__sectionGap, .GolfTripScoring-module__wqEHhG__scorecardTable .GolfTripScoring-module__wqEHhG__totalRow .GolfTripScoring-module__wqEHhG__sectionGap {
+  background: none;
+  border-bottom: 0;
+  padding: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTable .GolfTripScoring-module__wqEHhG__totalRow th, .GolfTripScoring-module__wqEHhG__scorecardTable .GolfTripScoring-module__wqEHhG__totalRow td {
+  background: #2f0c0e0f;
+  border-bottom: 2px solid #2f0c0e4d;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTable .GolfTripScoring-module__wqEHhG__totalRow th {
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  font-size: 10px;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardView {
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 8px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsNote {
+  color: #2f0c0ea6;
+  text-align: center;
+  margin: 0;
+  font-size: 13px;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardButton:focus-visible {
+  outline: 2px solid var(--color-gold-500, #c49b54);
+  outline-offset: 2px;
+}
+
+.GolfTripScoring-module__wqEHhG__sheet:not(.GolfTripScoring-module__wqEHhG__open):not(.GolfTripScoring-module__wqEHhG__dragging) .GolfTripScoring-module__wqEHhG__body {
+  opacity: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__body {
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 0 8px calc(16px + env(safe-area-inset-bottom));
+  flex-direction: column;
+  flex: 1;
+  justify-content: space-between;
+  gap: 14px;
+  transition: opacity .2s;
+  display: flex;
+  overflow-y: auto;
+}
+
+.GolfTripScoring-module__wqEHhG__body > * {
+  flex-shrink: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__holeHeader {
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  margin-top: 6px;
+  display: grid;
+}
+
+.GolfTripScoring-module__wqEHhG__holeStat {
+  text-align: center;
+  margin: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__holeStat dt {
+  font: 700 12px/1 var(--font-spectral),Georgia,serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #2f0c0e9e;
+}
+
+.GolfTripScoring-module__wqEHhG__holeStat dd {
+  font: 700 20px/1 var(--font-spectral),Georgia,serif;
+  margin: 6px 0 0;
+}
+
+.GolfTripScoring-module__wqEHhG__holeTitle {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__holeNumber {
+  font: 700 28px/1 var(--font-spectral),Georgia,serif;
+}
+
+.GolfTripScoring-module__wqEHhG__holePar {
+  font: 600 15px/1 var(--font-spectral),Georgia,serif;
+  color: #2f0c0eb3;
+}
+
+.GolfTripScoring-module__wqEHhG__stepperWrap {
+  flex-direction: column;
+  gap: 10px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__scoreSplit {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+  display: grid;
+}
+
+.GolfTripScoring-module__wqEHhG__scoreCard {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__scoreCardCompact {
+  gap: 10px;
+  min-width: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__scoreCardLabel {
+  font: 700 13px/1 var(--font-spectral),Georgia,serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #2f0c0eb3;
+}
+
+.GolfTripScoring-module__wqEHhG__stepper {
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__stepButton {
+  width: 44px;
+  height: 44px;
+  color: var(--color-maroon-900, #2f0c0e);
+  cursor: pointer;
+  background: none;
+  border: 1.5px solid #2f0c0eb3;
+  border-radius: 50%;
+  place-items: center;
+  display: grid;
+}
+
+.GolfTripScoring-module__wqEHhG__stepButton:active {
+  background: var(--color-maroon-900, #2f0c0e);
+  color: #f8f3ea;
+}
+
+.GolfTripScoring-module__wqEHhG__strokes {
+  min-width: 52px;
+  font: 700 48px/1 var(--font-spectral),Georgia,serif;
+  justify-content: center;
+  align-items: center;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__strokesCompact {
+  min-width: 44px;
+  font-size: 36px;
+  line-height: 1;
+}
+
+.GolfTripScoring-module__wqEHhG__strokesEmpty {
+  color: #2f0c0e59;
+}
+
+.GolfTripScoring-module__wqEHhG__strokes small {
+  font: 600 12px/1 var(--font-spectral),Georgia,serif;
+  color: #2f0c0eb8;
+}
+
+@media (max-width: 360px) {
+  .GolfTripScoring-module__wqEHhG__scoreSplit {
+    gap: 6px;
+    max-width: 270px;
+  }
+
+  .GolfTripScoring-module__wqEHhG__stepper {
+    gap: 10px;
+  }
+
+  .GolfTripScoring-module__wqEHhG__stepButton {
+    width: 38px;
+    height: 38px;
+  }
+
+  .GolfTripScoring-module__wqEHhG__strokesCompact {
+    min-width: 50px;
+    font-size: 24px;
+  }
+
+  .GolfTripScoring-module__wqEHhG__scoreCardLabel {
+    font-size: 10px;
+  }
+}
+
+.GolfTripScoring-module__wqEHhG__puttsWrap {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  display: flex;
+  position: relative;
+  top: -12px;
+}
+
+.GolfTripScoring-module__wqEHhG__puttsLabel {
+  font: 700 13px/1 var(--font-spectral),Georgia,serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #2f0c0ead;
+}
+
+.GolfTripScoring-module__wqEHhG__putts {
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__puttOption {
+  min-width: 44px;
+  height: 40px;
+  color: var(--color-maroon-900, #2f0c0e);
+  font: 700 15px/1 var(--font-spectral),Georgia,serif;
+  cursor: pointer;
+  background: #ffffff47;
+  border: 1px solid #2f0c0e40;
+  border-radius: 999px;
+  place-items: center;
+  padding: 0 12px;
+  display: grid;
+}
+
+.GolfTripScoring-module__wqEHhG__puttOption[aria-pressed="true"] {
+  background: var(--color-maroon-900, #2f0c0e);
+  border-color: var(--color-maroon-900, #2f0c0e);
+  color: #f8f3ea;
+}
+
+.GolfTripScoring-module__wqEHhG__compassRow {
+  grid-template-columns: minmax(0, 140px) 36px minmax(0, 140px);
+  justify-content: center;
+  gap: 2px;
+  margin-top: 2px;
+  display: grid;
+  position: relative;
+  top: -12px;
+}
+
+.GolfTripScoring-module__wqEHhG__compass {
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__compassLabel {
+  font: 700 13px/1 var(--font-spectral),Georgia,serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #2f0c0ead;
+}
+
+.GolfTripScoring-module__wqEHhG__compassDial {
+  width: min(140px, 100%);
+  height: 140px;
+  position: relative;
+}
+
+.GolfTripScoring-module__wqEHhG__compassButton, .GolfTripScoring-module__wqEHhG__compassCenter {
+  color: var(--color-maroon-900, #2f0c0e);
+  font: 700 18px/1 var(--font-spectral),Georgia,serif;
+  cursor: pointer;
+  background: #ffffff38;
+  border: 1px solid #2f0c0e4d;
+  place-items: center;
+  display: grid;
+  position: absolute;
+}
+
+.GolfTripScoring-module__wqEHhG__compassCenter {
+  z-index: 2;
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.GolfTripScoring-module__wqEHhG__compassButton {
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+
+.GolfTripScoring-module__wqEHhG__compassButton[aria-pressed="true"], .GolfTripScoring-module__wqEHhG__compassCenter[aria-pressed="true"] {
+  background: var(--color-maroon-900, #2f0c0e);
+  border-color: var(--color-maroon-900, #2f0c0e);
+  color: #f8f3ea;
+}
+
+.GolfTripScoring-module__wqEHhG__compassButton:disabled, .GolfTripScoring-module__wqEHhG__compassCenter:disabled, .GolfTripScoring-module__wqEHhG__puttOption:disabled, .GolfTripScoring-module__wqEHhG__stepButton:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.GolfTripScoring-module__wqEHhG__directionUp {
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.GolfTripScoring-module__wqEHhG__directionDown {
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.GolfTripScoring-module__wqEHhG__directionLeft {
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+}
+
+.GolfTripScoring-module__wqEHhG__directionRight {
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.GolfTripScoring-module__wqEHhG__arrow:focus-visible, .GolfTripScoring-module__wqEHhG__stepButton:focus-visible, .GolfTripScoring-module__wqEHhG__holeChip:focus-visible, .GolfTripScoring-module__wqEHhG__puttOption:focus-visible, .GolfTripScoring-module__wqEHhG__compassButton:focus-visible, .GolfTripScoring-module__wqEHhG__compassCenter:focus-visible {
+  outline: 2px solid var(--color-gold-500, #c49b54);
+  outline-offset: 2px;
+}
+
+.GolfTripScoring-module__wqEHhG__holes {
+  scrollbar-width: none;
+  background: none;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 2px 16px;
+  display: flex;
+  position: relative;
+  overflow-x: auto;
+}
+
+.GolfTripScoring-module__wqEHhG__holes::-webkit-scrollbar {
+  display: none;
+}
+
+.GolfTripScoring-module__wqEHhG__holeChip {
+  width: 42px;
+  height: 42px;
+  color: var(--color-maroon-900, #2f0c0e);
+  cursor: pointer;
+  background: #f8f3ea;
+  border: 1px solid #2f0c0e38;
+  border-radius: 10px;
+  flex: none;
+  place-items: center;
+  display: grid;
+  box-shadow: inset 0 0 0 1px #2f0c0e0d;
+}
+
+.GolfTripScoring-module__wqEHhG__holeChipNumber {
+  font: 700 17px/1 var(--font-spectral),Georgia,serif;
+}
+
+.GolfTripScoring-module__wqEHhG__holeChipFilled {
+  background: var(--color-maroon-900, #2f0c0e);
+  border-color: var(--color-maroon-900, #2f0c0e);
+  color: #f8f3ea;
+}
+
+.GolfTripScoring-module__wqEHhG__holeChipActive {
+  box-shadow: inset 0 0 0 1px #ffffffb3, 0 0 0 1px #2f0c0e1f;
+}
+
+.GolfTripScoring-module__wqEHhG__nextHoleButton {
+  background: var(--color-maroon-900, #2f0c0e);
+  color: #f8f3ea;
+  width: calc(70% + 11.2px);
+  height: 46px;
+  font: 700 14px/1 var(--font-spectral),Georgia,serif;
+  cursor: pointer;
+  border: 0;
+  border-radius: 12px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.GolfTripScoring-module__wqEHhG__nextHoleButton:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.GolfTripScoring-module__wqEHhG__summary {
+  text-align: center;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  display: grid;
+}
+
+.GolfTripScoring-module__wqEHhG__summary dt {
+  font: 700 10px/1 var(--font-spectral),Georgia,serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #2f0c0e9e;
+}
+
+.GolfTripScoring-module__wqEHhG__summary dd {
+  font: 700 18px/1 var(--font-spectral),Georgia,serif;
+  margin: 6px 0 0;
+}
+
+.GolfTripScoring-module__wqEHhG__navSpacer {
+  width: 0;
+  height: var(--nav-zone);
+  visibility: hidden;
+  pointer-events: none;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__handle, .GolfTripScoring-module__wqEHhG__stepButton, .GolfTripScoring-module__wqEHhG__holeChip {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.GolfTripScoring-module__wqEHhG__stepButton:focus-visible, .GolfTripScoring-module__wqEHhG__holeChip:focus-visible, .GolfTripScoring-module__wqEHhG__nextHoleButton:focus-visible {
+  outline: 2px solid var(--color-gold-500, #c49b54);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1024px) {
+  .GolfTripScoring-module__wqEHhG__frame {
+    --nav-zone: 0px;
+  }
+
+  .GolfTripScoring-module__wqEHhG__sheet {
+    width: min(560px, 94%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .GolfTripScoring-module__wqEHhG__sheet {
+    transition: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .GolfTripScoring-module__wqEHhG__frame {
+    height: 80svh;
+  }
+
+  .GolfTripScoring-module__wqEHhG__sheet {
+    --sheet-open: 0;
+  }
+}
+
+.GolfTripScoring-module__wqEHhG__frameFull {
+  z-index: 110;
+  height: auto;
+  top: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__sheet.GolfTripScoring-module__wqEHhG__sheetFull {
+  width: 100%;
+  height: 100%;
+  padding-top: var(--app-safe-top);
+  border: 0;
+  border-radius: 0;
+  transform: none;
+}
+
+.GolfTripScoring-module__wqEHhG__sheetFull .GolfTripScoring-module__wqEHhG__scorecardButton {
+  top: calc(46px + var(--app-safe-top));
+}
+
+.GolfTripScoring-module__wqEHhG__sheetFull .GolfTripScoring-module__wqEHhG__scorecardButtonCenter {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+.GolfTripScoring-module__wqEHhG__fullTopBar {
+  box-sizing: border-box;
+  flex: none;
+  justify-content: center;
+  align-items: flex-start;
+  height: 92px;
+  padding-top: 46px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__exitButton {
+  top: calc(8px + var(--app-safe-top) * var(--sheet-open));
+  z-index: 3;
+  min-height: 28px;
+  color: var(--color-maroon-900, #2f0c0e);
+  font: 750 15px/1 var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  position: absolute;
+  right: 16px;
+}
+
+.GolfTripScoring-module__wqEHhG__exitButton:focus-visible {
+  outline: 2px solid var(--color-gold-500, #c49b54);
+  outline-offset: 4px;
+}
+
+.GolfTripScoring-module__wqEHhG__openScoringButton {
+  left: 0;
+  right: 0;
+  bottom: calc(var(--nav-zone) + 10px);
+  pointer-events: auto;
+  position: absolute;
+  box-shadow: 0 6px 18px #00000040;
+}
+
+.GolfTripScoring-module__wqEHhG__backdrop {
+  z-index: 101;
+  touch-action: none;
+  background: #0a040659;
+  animation: .2s both GolfTripScoring-module__wqEHhG__backdropIn;
+  position: fixed;
+  inset: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__frameAbove {
+  z-index: 102;
+}
+
+@keyframes GolfTripScoring-module__wqEHhG__backdropIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .GolfTripScoring-module__wqEHhG__backdrop {
+    animation: none;
+  }
+}
+
+.GolfTripScoring-module__wqEHhG__confirmOverlay {
+  z-index: 120;
+  background: #0504068c;
+  place-items: center;
+  display: grid;
+  position: fixed;
+  inset: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__confirmDialog {
+  background: var(--color-maroon-900, #2f0c0e);
+  border: 1px solid #dcc49566;
+  border-radius: 14px;
+  flex-direction: column;
+  gap: 12px;
+  width: min(300px, 100vw - 32px);
+  padding: 18px 16px;
+  display: flex;
+  box-shadow: 0 18px 40px #00000059;
+}
+
+.GolfTripScoring-module__wqEHhG__confirmPrompt {
+  color: #fff;
+  font: 700 20px/1.2 var(--font-spectral),Georgia,serif;
+  text-align: center;
+  margin: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__keepEditingButton, .GolfTripScoring-module__wqEHhG__submitScoreButton {
+  cursor: pointer;
+  min-height: 42px;
+  font: 700 14px/1 var(--font-barlow),sans-serif;
+  border-radius: 10px;
+  padding: 0 18px;
+}
+
+.GolfTripScoring-module__wqEHhG__keepEditingButton {
+  color: #fbf8f1;
+  background: none;
+  border: 1px solid #ffffff4d;
+}
+
+.GolfTripScoring-module__wqEHhG__submitScoreButton {
+  color: #fff;
+  background: #2e7d32;
+  border: 1px solid #2e7d32;
+}
+
+.GolfTripScoring-module__wqEHhG__keepEditingButton:focus-visible, .GolfTripScoring-module__wqEHhG__submitScoreButton:focus-visible {
+  outline-offset: 2px;
+  outline: 2px solid #dcc495;
+}
+
+.GolfTripScoring-module__wqEHhG__penaltyColumn {
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__penaltyButtons {
+  flex-direction: row;
+  flex-shrink: 0;
+  gap: 8px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__compassCenter.GolfTripScoring-module__wqEHhG__penaltyButton {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  font-size: 11px;
+  position: static;
+  transform: none;
+}
+
+.GolfTripScoring-module__wqEHhG__sheet.GolfTripScoring-module__wqEHhG__gpsFullScreen {
+  padding-top: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsFullScreen .GolfTripScoring-module__wqEHhG__fullTopBar {
+  top: var(--app-safe-top);
+  z-index: 2;
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsFullScreen .GolfTripScoring-module__wqEHhG__body {
+  gap: 0;
+  padding: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsMap.GolfTripScoring-module__wqEHhG__gpsMapFull {
+  --gps-top-offset: calc(88px + var(--app-safe-top));
+  border-radius: 0;
+  min-height: 0;
+  margin: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsFullScreen .GolfTripScoring-module__wqEHhG__scorecardButton {
+  box-shadow: 0 2px 8px #0000004d;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsFullScreen .GolfTripScoring-module__wqEHhG__exitButton {
+  background: #f8f3ea;
+  border-radius: 999px;
+  padding: 8px 14px;
+  box-shadow: 0 2px 8px #0000004d;
+}
+
+.GolfTripScoring-module__wqEHhG__sheet.GolfTripScoring-module__wqEHhG__gpsOverlay {
+  overflow: hidden;
+}
+
+.GolfTripScoring-module__wqEHhG__sheet.GolfTripScoring-module__wqEHhG__gpsOverlay.GolfTripScoring-module__wqEHhG__open:not(.GolfTripScoring-module__wqEHhG__dragging) {
+  border-width: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsOverlay:before {
+  content: "";
+  height: calc(108px + var(--app-safe-top));
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(#1406089e, #14060800);
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsOverlay .GolfTripScoring-module__wqEHhG__handle {
+  z-index: 2;
+  color: #fbf8f1;
+  text-shadow: 0 1px 3px #0000008c;
+  position: relative;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsOverlay .GolfTripScoring-module__wqEHhG__scorecardButton {
+  box-shadow: 0 2px 8px #0000004d;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsMap.GolfTripScoring-module__wqEHhG__gpsMapFill {
+  z-index: 0;
+  --gps-top-offset: calc(88px + var(--app-safe-top) * var(--sheet-open));
+  --gps-bottom-offset: env(safe-area-inset-bottom);
+  border-radius: 0;
+  min-height: 0;
+  margin: 0;
+  position: absolute;
+  inset: 0;
+}
+
+.GolfTripScoring-module__wqEHhG__sheet {
+  background: linear-gradient(180deg,rgba(107,22,26,calc(.25 * (1 - var(--sheet-open)))) 0,#6b161a00 40px),linear-gradient(180deg,#f8f3ea 0%,#f2ebdf 100%);
+}
+
+.GolfTripScoring-module__wqEHhG__sheet.GolfTripScoring-module__wqEHhG__fastClose {
+  transition-duration: .1s;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardView .GolfTripScoring-module__wqEHhG__scorecardTable {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTotals {
+  font-family: var(--font-spectral),Georgia,serif;
+  color: var(--color-maroon-900, #2f0c0e);
+  grid-template-columns: 1fr 1fr;
+  margin: 4px 0 0;
+  display: grid;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTotals div {
+  justify-content: center;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  display: flex;
+  container-type: inline-size;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTotals dt {
+  font-size: min(22px, calc((100cqw - 78px) / (var(--chars, 8) * .78)));
+  white-space: nowrap;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: #2f0c0eb3;
+  font-weight: 700;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTotals dd {
+  margin: 0;
+  font-size: 37px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardCourse {
+  text-align: center;
+  font: 700 20px/1.2 var(--font-spectral),Georgia,serif;
+  color: var(--color-maroon-900, #2f0c0e);
+  margin: 2px 0 0;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTotals [data-check="ok"] dt, .GolfTripScoring-module__wqEHhG__scorecardTotals [data-check="ok"] dd {
+  color: #2e7d32;
+}
+
+.GolfTripScoring-module__wqEHhG__scorecardTotals [data-check="wrong"] dt, .GolfTripScoring-module__wqEHhG__scorecardTotals [data-check="wrong"] dd {
+  color: #c62828;
+}
+
+.GolfTripScoring-module__wqEHhG__submitSave {
+  flex: none;
+  margin-top: 6px;
+}
+
+.GolfTripScoring-module__wqEHhG__untouchedScore {
+  color: #2f0c0e61;
+  font-weight: 600;
+}
+
+.GolfTripScoring-module__wqEHhG__grabber {
+  background: #7a4f2980;
+  border-radius: 4px;
+  width: 40px;
+  height: 4px;
+  margin-left: -20px;
+  position: absolute;
+  top: 7px;
+  left: 50%;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsOverlay .GolfTripScoring-module__wqEHhG__grabber {
+  background: #fbf8f1d9;
+}
+
+.GolfTripScoring-module__wqEHhG__gpsOverlay .GolfTripScoring-module__wqEHhG__exitButton {
+  color: #fff;
+}
+
+.GolfTripScoring-module__wqEHhG__sheetFull .GolfTripScoring-module__wqEHhG__exitButton {
+  top: calc(8px + var(--app-safe-top));
+}
+
+.GolfTripScoring-module__wqEHhG__holeSelection {
+  flex-direction: column;
+  gap: 6px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__shape {
+  box-sizing: border-box;
+  font-variant-numeric: lining-nums tabular-nums;
+  justify-content: center;
+  align-items: center;
+  width: 24px;
+  height: 24px;
+  padding-top: 2px;
+  line-height: 1;
+  display: inline-flex;
+}
+
+.GolfTripScoring-module__wqEHhG__shapeCircle {
+  border-radius: 50%;
+}
+
+.GolfTripScoring-module__wqEHhG__shapeBox {
+  border-radius: 2px;
+}
+
+.GolfTripScoring-module__wqEHhG__shapeCircle, .GolfTripScoring-module__wqEHhG__shapeBox {
+  box-shadow: inset 0 0 0 1px;
+}
+
+.GolfTripScoring-module__wqEHhG__shapeCircle.GolfTripScoring-module__wqEHhG__shapeDouble, .GolfTripScoring-module__wqEHhG__shapeBox.GolfTripScoring-module__wqEHhG__shapeDouble {
+  box-shadow: inset 0 0 0 1px, 0 0 0 2px #ede1d8, 0 0 0 3px;
+}
+
+.GolfTripScoring-module__wqEHhG__editMark {
+  color: var(--color-gold-500, #c49b54);
+  font: 700 11px/1 var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  margin-left: 2px;
+  padding: 0 2px;
+}
+
+.GolfTripScoring-module__wqEHhG__editNote {
+  font: 600 12px/1.35 var(--font-spectral),Georgia,serif;
+  color: #2f0c0ecc;
+  margin: 8px 0 0;
+}
+
+.GolfTripScoring-module__wqEHhG__syncStatus {
+  text-align: center;
+  font: 700 11px/1 var(--font-spectral),Georgia,serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #2f0c0ea6;
+  margin: 8px 0 0;
+}
+
+.GolfTripScoring-module__wqEHhG__syncStatus[data-state="saved"] {
+  color: #8a5a00;
+}
+
+.GolfTripScoring-module__wqEHhG__syncStatus[data-state="conflict"] {
+  color: #b42318;
+}
+
+.GolfTripScoring-module__wqEHhG__syncStatus[data-state="verified"] {
+  color: #1f7a3a;
+}
+
+.GolfTripScoring-module__wqEHhG__conflicts {
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__conflictRow {
+  font: 600 12px/1.3 var(--font-spectral),Georgia,serif;
+  color: #b42318;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__conflictRow button {
+  min-height: 28px;
+  color: var(--color-maroon-900, #2f0c0e);
+  font: 700 11px/1 var(--font-spectral),Georgia,serif;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #2f0c0e4d;
+  border-radius: 999px;
+  padding: 0 10px;
+}
+
+.GolfTripScoring-module__wqEHhG__corrections {
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__correctionButton {
+  min-height: 32px;
+  color: var(--color-maroon-900, #2f0c0e);
+  font: 700 11px/1 var(--font-spectral),Georgia,serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #2f0c0e4d;
+  border-radius: 999px;
+  align-self: center;
+  padding: 0 14px;
+}
+
+.GolfTripScoring-module__wqEHhG__correctionForm {
+  background: #ffffff80;
+  border: 1px solid #2f0c0e26;
+  border-radius: 12px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__correctionLabel {
+  font: 700 11px/1 var(--font-spectral),Georgia,serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #2f0c0ea6;
+}
+
+.GolfTripScoring-module__wqEHhG__correctionHoles {
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+  display: grid;
+}
+
+.GolfTripScoring-module__wqEHhG__correctionHoles button {
+  min-height: 28px;
+  color: var(--color-maroon-900, #2f0c0e);
+  font: 700 12px/1 var(--font-spectral),Georgia,serif;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #2f0c0e40;
+  border-radius: 8px;
+}
+
+.GolfTripScoring-module__wqEHhG__correctionHoles button[aria-pressed="true"] {
+  background: var(--color-maroon-900, #2f0c0e);
+  color: #fff;
+}
+
+.GolfTripScoring-module__wqEHhG__correctionForm textarea {
+  min-height: 56px;
+  font: 500 13px/1.3 var(--font-spectral),Georgia,serif;
+  resize: vertical;
+  border: 1px solid #2f0c0e40;
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.GolfTripScoring-module__wqEHhG__correctionActions {
+  justify-content: flex-end;
+  gap: 8px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__correctionActions button {
+  min-height: 30px;
+  color: var(--color-maroon-900, #2f0c0e);
+  font: 700 11px/1 var(--font-spectral),Georgia,serif;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #2f0c0e4d;
+  border-radius: 999px;
+  padding: 0 12px;
+}
+
+.GolfTripScoring-module__wqEHhG__correctionActions button:last-child {
+  background: var(--color-maroon-900, #2f0c0e);
+  color: #fff;
+}
+
+.GolfTripScoring-module__wqEHhG__history {
+  font: 600 12px/1.4 var(--font-spectral),Georgia,serif;
+  color: #2f0c0ecc;
+}
+
+.GolfTripScoring-module__wqEHhG__history summary {
+  cursor: pointer;
+  text-align: center;
+  letter-spacing: .04em;
+  font-weight: 700;
+}
+
+.GolfTripScoring-module__wqEHhG__history ol {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.GolfTripScoring-module__wqEHhG__holeChip[data-correctable] {
+  box-shadow: inset 0 0 0 2px var(--color-gold-500, #c49b54);
+}
+
+.GolfTripScoring-module__wqEHhG__decideRow {
+  flex-direction: column;
+  gap: 6px;
+  display: flex;
+}
+
+.GolfTripScoring-module__wqEHhG__history li[data-current] > details > summary {
+  font-weight: 800;
+}
+
+.GolfTripScoring-module__wqEHhG__history li details summary {
+  text-align: left;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+.GolfTripScoring-module__wqEHhG__snapshotTable {
+  margin-top: 6px;
+}
+
+.GolfTripScoring-module__wqEHhG__holeParEdit {
+  cursor: pointer;
+  background: none;
+  border: 1px dashed #2f0c0e73;
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+/*# sourceMappingURL=components_platform_GolfTripScoring_module_css_1igg3k2._.single.css.map*/

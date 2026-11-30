@@ -1,0 +1,163 @@
+/* [project]/components/platform/GolfTripDatePicker.module.css [app-client] (css) */
+.GolfTripDatePicker-module__dcPLqG__overlay {
+  z-index: 1000;
+  background: #0504068c;
+  place-items: center;
+  padding: 16px;
+  display: grid;
+  position: fixed;
+  inset: 0;
+}
+
+.GolfTripDatePicker-module__dcPLqG__sheet {
+  box-sizing: border-box;
+  color: #222;
+  width: min(100%, 360px);
+  font-family: var(--font-barlow),sans-serif;
+  background: #fbf8f1;
+  border-radius: 20px;
+  padding: 18px 16px 16px;
+  box-shadow: 0 18px 40px #00000059;
+}
+
+.GolfTripDatePicker-module__dcPLqG__top {
+  justify-content: space-between;
+  align-items: flex-start;
+  display: flex;
+}
+
+.GolfTripDatePicker-module__dcPLqG__title {
+  color: #222;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.GolfTripDatePicker-module__dcPLqG__current {
+  color: #555;
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+
+.GolfTripDatePicker-module__dcPLqG__close {
+  color: #222;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+}
+
+.GolfTripDatePicker-module__dcPLqG__monthBar {
+  border-bottom: 1px solid #00000014;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 18px;
+  padding-bottom: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+}
+
+.GolfTripDatePicker-module__dcPLqG__monthBar button {
+  color: #222;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+}
+
+.GolfTripDatePicker-module__dcPLqG__monthBar button:disabled {
+  color: #bbb;
+  cursor: default;
+}
+
+.GolfTripDatePicker-module__dcPLqG__grid {
+  text-align: center;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 6px;
+  margin-top: 10px;
+  display: grid;
+}
+
+.GolfTripDatePicker-module__dcPLqG__weekday {
+  color: #666;
+  padding-bottom: 6px;
+  font-size: 12px;
+}
+
+.GolfTripDatePicker-module__dcPLqG__dayCell {
+  place-items: center;
+  display: grid;
+  position: relative;
+}
+
+.GolfTripDatePicker-module__dcPLqG__dayCell[data-range="true"]:before {
+  content: "";
+  background: #6b161a33;
+  position: absolute;
+  inset: 0;
+}
+
+.GolfTripDatePicker-module__dcPLqG__dayCell[data-range="true"][data-start="true"]:before {
+  left: 50%;
+}
+
+.GolfTripDatePicker-module__dcPLqG__dayCell[data-range="true"][data-end="true"]:before {
+  right: 50%;
+}
+
+.GolfTripDatePicker-module__dcPLqG__day {
+  color: #222;
+  width: 36px;
+  height: 36px;
+  font: 600 14px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  justify-self: center;
+  padding: 0;
+  position: relative;
+}
+
+.GolfTripDatePicker-module__dcPLqG__day:disabled {
+  color: #c4c0b8;
+  cursor: default;
+}
+
+.GolfTripDatePicker-module__dcPLqG__day[aria-pressed="true"] {
+  background: var(--color-maroon-600, #6b161a);
+  color: #fff;
+}
+
+.GolfTripDatePicker-module__dcPLqG__set {
+  background: var(--color-maroon-600, #6b161a);
+  color: #fff;
+  width: 100%;
+  height: 44px;
+  font: 700 15px var(--font-barlow),sans-serif;
+  cursor: pointer;
+  border: 0;
+  border-radius: 999px;
+  margin-top: 18px;
+}
+
+.GolfTripDatePicker-module__dcPLqG__set:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.GolfTripDatePicker-module__dcPLqG__close:focus-visible, .GolfTripDatePicker-module__dcPLqG__monthBar button:focus-visible, .GolfTripDatePicker-module__dcPLqG__day:focus-visible, .GolfTripDatePicker-module__dcPLqG__set:focus-visible {
+  outline-offset: 2px;
+  outline: 2px solid #dcc495;
+}
+
+/*# sourceMappingURL=components_platform_GolfTripDatePicker_module_css_1igg3k2._.single.css.map*/

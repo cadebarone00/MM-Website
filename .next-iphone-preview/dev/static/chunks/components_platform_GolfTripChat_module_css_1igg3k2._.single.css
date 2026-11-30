@@ -1,0 +1,459 @@
+/* [project]/components/platform/GolfTripChat.module.css [app-client] (css) */
+.GolfTripChat-module__l0yi2a__dialog {
+  font-family: var(--font-spectral), Georgia, serif;
+  color: #fbf8f1;
+  background: var(--color-maroon-900);
+  border: 1px solid #dcc4954d;
+  border-bottom: 0;
+  border-radius: 28px 28px 0 0;
+  width: min(100%, 560px);
+  max-width: none;
+  height: 85dvh;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  animation: .38s cubic-bezier(.22, 1, .36, 1) both GolfTripChat-module__l0yi2a__chatSheetUp;
+  position: fixed;
+  inset: auto 0 0;
+  overflow: hidden;
+  box-shadow: 0 -12px 60px #0004;
+}
+
+.GolfTripChat-module__l0yi2a__dialog:before {
+  content: "";
+  z-index: 1;
+  background: #dcc49573;
+  border-radius: 3px;
+  width: 40px;
+  height: 5px;
+  margin-left: -20px;
+  position: absolute;
+  top: 9px;
+  left: 50%;
+}
+
+.GolfTripChat-module__l0yi2a__dialog::backdrop {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  background: #211c1bb3;
+}
+
+@keyframes GolfTripChat-module__l0yi2a__chatSheetUp {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .GolfTripChat-module__l0yi2a__dialog {
+    animation: none;
+  }
+}
+
+.GolfTripChat-module__l0yi2a__layout {
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+}
+
+.GolfTripChat-module__l0yi2a__header {
+  background: var(--color-maroon-900);
+  color: #fff;
+  border-bottom: 1px solid var(--color-maroon-900);
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 16px;
+  display: flex;
+}
+
+.GolfTripChat-module__l0yi2a__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.GolfTripChat-module__l0yi2a__heading h2 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.GolfTripChat-module__l0yi2a__heading p {
+  color: #dcc495;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 3px 0 0;
+  font-size: 12px;
+  overflow: hidden;
+}
+
+.GolfTripChat-module__l0yi2a__iconButton {
+  width: 38px;
+  height: 38px;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  flex-shrink: 0;
+  place-items: center;
+  display: grid;
+}
+
+.GolfTripChat-module__l0yi2a__iconButton:hover {
+  background: #ffffff20;
+}
+
+.GolfTripChat-module__l0yi2a__iconButton:focus-visible {
+  outline-offset: -3px;
+  outline: 2px solid #fff;
+}
+
+.GolfTripChat-module__l0yi2a__thread:focus-visible, .GolfTripChat-module__l0yi2a__send:focus-visible {
+  outline: 2px solid var(--color-maroon-900);
+  outline-offset: -3px;
+}
+
+.GolfTripChat-module__l0yi2a__avatar {
+  color: #dcc495;
+  background: #ffffff12;
+  border: 1px solid #dcc495;
+  border-radius: 50%;
+  flex-shrink: 0;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  font-size: 13px;
+  font-weight: 700;
+  display: grid;
+}
+
+.GolfTripChat-module__l0yi2a__groupAvatar {
+  background: var(--color-maroon-900);
+  color: #fbf8f1;
+}
+
+.GolfTripChat-module__l0yi2a__inbox {
+  background: var(--color-maroon-900);
+  flex: 1;
+  overflow-y: auto;
+}
+
+.GolfTripChat-module__l0yi2a__search {
+  color: #dcc495;
+  background: #ffffff0f;
+  border-radius: 12px;
+  align-items: center;
+  gap: 9px;
+  margin: 18px 16px;
+  padding: 12px;
+  display: flex;
+}
+
+.GolfTripChat-module__l0yi2a__search input {
+  width: 100%;
+  font: inherit;
+  color: #fbf8f1;
+  background: none;
+  border: 0;
+  outline: none;
+  font-size: 14px;
+}
+
+.GolfTripChat-module__l0yi2a__search:focus-within {
+  outline: 2px solid #dcc495;
+}
+
+.GolfTripChat-module__l0yi2a__columnLabels {
+  text-transform: uppercase;
+  letter-spacing: .13em;
+  color: #dcc495;
+  border-bottom: 1px solid #dcc4952e;
+  justify-content: space-between;
+  padding: 10px 20px;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+}
+
+.GolfTripChat-module__l0yi2a__thread {
+  width: 100%;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid #dcc4952e;
+  align-items: center;
+  gap: 12px;
+  padding: 17px 18px;
+  display: flex;
+}
+
+.GolfTripChat-module__l0yi2a__thread:hover {
+  background: #ffffff12;
+}
+
+.GolfTripChat-module__l0yi2a__pinned {
+  background: #ffffff0a;
+  border-bottom-color: #dcc4954d;
+}
+
+.GolfTripChat-module__l0yi2a__rank {
+  color: #dcc495;
+  background: none;
+  border-radius: 8px;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+  font-weight: 700;
+  display: grid;
+}
+
+.GolfTripChat-module__l0yi2a__threadText {
+  flex-direction: column;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+  display: flex;
+}
+
+.GolfTripChat-module__l0yi2a__threadText strong {
+  font-size: 15px;
+}
+
+.GolfTripChat-module__l0yi2a__threadText > span {
+  color: #dcc495;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  overflow: hidden;
+}
+
+.GolfTripChat-module__l0yi2a__results h3 {
+  color: #dcc495;
+  padding: 15px 18px 0;
+  font-size: 12px;
+}
+
+.GolfTripChat-module__l0yi2a__empty {
+  text-align: center;
+  color: #dcc495;
+  padding: 42px 24px;
+  font-size: 14px;
+}
+
+.GolfTripChat-module__l0yi2a__empty p {
+  color: #fbf8f1;
+  margin: 12px 0 6px;
+}
+
+.GolfTripChat-module__l0yi2a__empty span {
+  font-size: 12px;
+}
+
+.GolfTripChat-module__l0yi2a__messages {
+  background: var(--color-maroon-900);
+  flex: 1;
+  min-height: 0;
+  padding: 20px 16px;
+  overflow-y: auto;
+}
+
+.GolfTripChat-module__l0yi2a__welcome {
+  text-align: center;
+  color: #dcc495;
+  max-width: 270px;
+  margin: 60px auto 30px;
+}
+
+.GolfTripChat-module__l0yi2a__welcomeIcon {
+  color: #dcc495;
+  background: #ffffff0f;
+  border-radius: 50%;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: auto;
+  display: grid;
+}
+
+.GolfTripChat-module__l0yi2a__welcome h3 {
+  color: #fbf8f1;
+  margin: 18px 0 8px;
+  font-size: 17px;
+}
+
+.GolfTripChat-module__l0yi2a__welcome p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.GolfTripChat-module__l0yi2a__date {
+  justify-content: center;
+  margin: 0 0 20px;
+  display: flex;
+}
+
+.GolfTripChat-module__l0yi2a__date span {
+  background: #ffffff0f;
+  border-radius: 7px;
+  padding: 5px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px #0001;
+}
+
+.GolfTripChat-module__l0yi2a__messageRow {
+  margin-bottom: 9px;
+  display: flex;
+}
+
+.GolfTripChat-module__l0yi2a__outgoing {
+  justify-content: flex-end;
+}
+
+.GolfTripChat-module__l0yi2a__incoming {
+  justify-content: flex-start;
+}
+
+.GolfTripChat-module__l0yi2a__bubble {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  border-radius: 9px;
+  max-width: 83%;
+  padding: 9px 11px 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  box-shadow: 0 1px 2px #0001;
+}
+
+.GolfTripChat-module__l0yi2a__outgoing .GolfTripChat-module__l0yi2a__bubble {
+  background: #dcc49524;
+  border-top-right-radius: 2px;
+}
+
+.GolfTripChat-module__l0yi2a__incoming .GolfTripChat-module__l0yi2a__bubble {
+  background: #ffffff0f;
+  border-top-left-radius: 2px;
+}
+
+.GolfTripChat-module__l0yi2a__bubble time {
+  text-align: right;
+  color: #dcc495;
+  margin-top: 4px;
+  font-size: 10px;
+  display: block;
+}
+
+.GolfTripChat-module__l0yi2a__author {
+  color: #dcc495;
+  margin-bottom: 4px;
+  font-size: 11px;
+  display: block;
+}
+
+.GolfTripChat-module__l0yi2a__composer {
+  padding: 12px 14px max(12px, env(safe-area-inset-bottom));
+  background: var(--color-maroon-900);
+  flex-shrink: 0;
+  align-items: center;
+  gap: 9px;
+  display: flex;
+}
+
+.GolfTripChat-module__l0yi2a__composer input {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: #fbf8f1;
+  background: #ffffff0f;
+  border: 1px solid #dcc49559;
+  border-radius: 24px;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+
+.GolfTripChat-module__l0yi2a__composer input:focus {
+  outline: 2px solid #dcc495;
+}
+
+.GolfTripChat-module__l0yi2a__send {
+  background: var(--color-maroon-900);
+  color: #fff;
+  cursor: pointer;
+  border: 0;
+  border-radius: 50%;
+  flex-shrink: 0;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  display: grid;
+}
+
+.GolfTripChat-module__l0yi2a__send:disabled {
+  opacity: .35;
+  cursor: default;
+}
+
+@media (max-width: 600px) {
+  .GolfTripChat-module__l0yi2a__dialog {
+    border-left: 0;
+    border-right: 0;
+    width: 100%;
+  }
+
+  .GolfTripChat-module__l0yi2a__header {
+    padding-top: 22px;
+  }
+
+  .GolfTripChat-module__l0yi2a__messages {
+    padding: 18px 12px;
+  }
+}
+
+.GolfTripChat-module__l0yi2a__chatHeading {
+  background: var(--color-maroon-900);
+  border-bottom: 1px solid #dcc4952e;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  display: flex;
+}
+
+.GolfTripChat-module__l0yi2a__chatHeading h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.GolfTripChat-module__l0yi2a__heading h2 {
+  overflow-wrap: anywhere;
+}
+
+.GolfTripChat-module__l0yi2a__dialog button {
+  font-family: inherit;
+}
+
+.GolfTripChat-module__l0yi2a__bubble {
+  border: 1px solid #dcc49538;
+}
+
+.GolfTripChat-module__l0yi2a__search input::placeholder, .GolfTripChat-module__l0yi2a__composer input::placeholder {
+  color: #dcc495;
+  opacity: .8;
+}
+
+.GolfTripChat-module__l0yi2a__thread:focus-visible, .GolfTripChat-module__l0yi2a__send:focus-visible {
+  outline-color: #dcc495;
+}
+
+/*# sourceMappingURL=components_platform_GolfTripChat_module_css_1igg3k2._.single.css.map*/

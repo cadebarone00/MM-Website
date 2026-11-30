@@ -1,0 +1,340 @@
+/* [project]/components/platform/GolfTripCompetition.module.css [app-client] (css) */
+.GolfTripCompetition-module__0Aznyq__card {
+  color: #fbf8f1;
+  font: 500 14px/1.35 var(--font-barlow),sans-serif;
+  background: #ffffff0d;
+  border: 1px solid #ffffff1f;
+  border-radius: 20px;
+  padding: 18px;
+}
+
+.GolfTripCompetition-module__0Aznyq__title {
+  font: 500 22px/1.2 var(--font-spectral),Georgia,serif;
+  color: #fff;
+  margin: 0 0 16px;
+}
+
+.GolfTripCompetition-module__0Aznyq__bulk {
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: 10px;
+  display: flex;
+}
+
+.GolfTripCompetition-module__0Aznyq__bulkControl {
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+  display: flex;
+}
+
+.GolfTripCompetition-module__0Aznyq__note {
+  color: #dcc495cc;
+  margin: 0;
+}
+
+.GolfTripCompetition-module__0Aznyq__header, .GolfTripCompetition-module__0Aznyq__row {
+  grid-template-columns: 60px 40px minmax(90px, 1.4fr) minmax(120px, 1.5fr) 64px 64px;
+  align-items: center;
+  gap: 8px;
+  display: grid;
+}
+
+.GolfTripCompetition-module__0Aznyq__header {
+  color: #dcc495;
+  margin-top: 18px;
+  padding-bottom: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.GolfTripCompetition-module__0Aznyq__rounds {
+  flex-direction: column;
+  display: flex;
+}
+
+.GolfTripCompetition-module__0Aznyq__row {
+  border-top: 1px solid #ffffff1f;
+  padding: 12px 0;
+}
+
+.GolfTripCompetition-module__0Aznyq__cell {
+  overflow-wrap: anywhere;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  display: flex;
+}
+
+.GolfTripCompetition-module__0Aznyq__label {
+  color: #dcc495;
+  font-size: 12px;
+  font-weight: 700;
+  display: none;
+}
+
+.GolfTripCompetition-module__0Aznyq__cell select {
+  box-sizing: border-box;
+  background: var(--color-maroon-900);
+  color: #fbf8f1;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  font: inherit;
+  border: 1px solid #dcc49580;
+  border-radius: 8px;
+  padding: 6px;
+}
+
+.GolfTripCompetition-module__0Aznyq__toggle {
+  color: #fbf8f1;
+  min-height: 40px;
+  font: 600 12px/1 var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  display: inline-flex;
+}
+
+.GolfTripCompetition-module__0Aznyq__track {
+  box-sizing: border-box;
+  background: #ffffff38;
+  border-radius: 999px;
+  flex-shrink: 0;
+  align-items: center;
+  width: 38px;
+  height: 22px;
+  padding: 2px;
+  display: flex;
+  box-shadow: inset 0 0 0 1px #ffffff1f;
+}
+
+.GolfTripCompetition-module__0Aznyq__track[data-on="true"] {
+  background: #dcc495;
+  justify-content: flex-end;
+  box-shadow: inset 0 0 0 1px #dcc49580;
+}
+
+.GolfTripCompetition-module__0Aznyq__thumb {
+  width: 18px;
+  height: 18px;
+  color: var(--color-maroon-900);
+  background: #f9f5ef;
+  border-radius: 50%;
+  place-items: center;
+  display: grid;
+  box-shadow: 0 1px 3px #00000040;
+}
+
+.GolfTripCompetition-module__0Aznyq__toggle:disabled, .GolfTripCompetition-module__0Aznyq__cell select:disabled {
+  opacity: .7;
+  cursor: default;
+}
+
+.GolfTripCompetition-module__0Aznyq__toggle:focus-visible, .GolfTripCompetition-module__0Aznyq__cell select:focus-visible {
+  outline-offset: 3px;
+  outline: 2px solid #dcc495;
+}
+
+.GolfTripCompetition-module__0Aznyq__enabled {
+  color: #dcc495;
+  font-weight: 700;
+}
+
+.GolfTripCompetition-module__0Aznyq__status {
+  color: #dcc495cc;
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .GolfTripCompetition-module__0Aznyq__header {
+    display: none;
+  }
+
+  .GolfTripCompetition-module__0Aznyq__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+  }
+
+  .GolfTripCompetition-module__0Aznyq__label {
+    display: block;
+  }
+
+  .GolfTripCompetition-module__0Aznyq__rounds {
+    margin-top: 16px;
+  }
+}
+
+.GolfTripCompetition-module__0Aznyq__settings {
+  background: var(--color-maroon-900, #240001);
+  color: #fff;
+  font-family: var(--font-barlow),sans-serif;
+  border: 0;
+  border-radius: 0;
+  padding: 24px 0;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__title {
+  text-align: center;
+  color: #fff;
+  font: 700 clamp(24px,5vw,32px)/1.2 var(--font-spectral),Georgia,serif;
+  margin: 0 0 36px;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__bulk {
+  flex-direction: column;
+  gap: 32px;
+  margin-bottom: 20px;
+  display: flex;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__bulkControl {
+  color: #dcc495;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  justify-content: space-between;
+  gap: 20px;
+  font-size: 15px;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__note, .GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__status {
+  color: #dcc495;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__header {
+  display: none;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__rounds {
+  gap: 40px;
+  margin-top: 36px;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__row {
+  border-top: 1px solid #dcc4954d;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 30px;
+  padding: 28px 0 0;
+  display: flex;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__cell {
+  overflow-wrap: anywhere;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  display: flex;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__label {
+  color: #dcc495;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  font-size: 15px;
+  font-weight: 750;
+  display: block;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__cell:nth-child(4) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__cell:nth-child(3) > span:last-child {
+  text-align: right;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__choices {
+  scrollbar-width: thin;
+  scrollbar-color: #dcc4954d var(--color-maroon-900, #240001);
+  gap: 14px;
+  padding: 4px 3px 12px;
+  display: flex;
+  overflow-x: auto;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__choice {
+  white-space: nowrap;
+  color: #fff;
+  min-width: 76px;
+  height: 44px;
+  font: 700 13px/1.2 var(--font-barlow),sans-serif;
+  cursor: pointer;
+  background: #ffffff0d;
+  border: 2px solid #dcc4954d;
+  border-radius: 999px;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  padding: 0 18px;
+  display: flex;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__choice[aria-pressed="true"] {
+  background: #dcc49533;
+  border-color: #dcc495;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__toggle {
+  gap: 8px;
+  min-height: 44px;
+  font-size: 12px;
+  position: relative;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__toggle > span:last-child {
+  color: #dcc495;
+  font-size: 10px;
+  position: absolute;
+  top: 100%;
+  right: 0;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__track {
+  background: #ffffff38;
+  border-radius: 20px;
+  width: 66px;
+  height: 30px;
+  padding: 2px;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__track[data-on="true"] {
+  background: #dcc495;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__thumb {
+  width: 38px;
+  height: 26px;
+  color: var(--color-maroon-900, #240001);
+  background: #fff;
+  border-radius: 20px;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__choice:disabled, .GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__toggle:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__choice:focus-visible, .GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__toggle:focus-visible {
+  outline-offset: 4px;
+  outline: 2px solid #dcc495;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__status {
+  font-size: 13px;
+}
+
+.GolfTripCompetition-module__0Aznyq__settings .GolfTripCompetition-module__0Aznyq__toggle {
+  font-family: inherit;
+}
+
+/*# sourceMappingURL=components_platform_GolfTripCompetition_module_css_1igg3k2._.single.css.map*/
