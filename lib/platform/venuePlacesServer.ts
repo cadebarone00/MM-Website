@@ -29,7 +29,14 @@ export async function tripPlaces(input: { profileId: string; tripId: string; lat
   }
   const { data, error } = await db.rpc("list_trip_places", { p_profile: input.profileId, p_trip: input.tripId, p_area: area, p_category: input.category });
   if (error) return { status: "unavailable" };
-  return { status: "ok", area, places: (Array.isArray(data) ? data : []) as StoredPlace[], pending };
+  const places = (Array.isArray(data) ? data : []) as StoredPlace[];
+  // Who hearted each place (venue_place_savers.sql). Not installed yet → leave savedBy off and the app keeps "Your group saved this".
+  const savers = await db.rpc("list_trip_place_savers", { p_profile: input.profileId, p_trip: input.tripId });
+  if (!savers.error && savers.data && typeof savers.data === "object") {
+    const byPlace = savers.data as Record<string, unknown>;
+    for (const place of places) place.savedBy = Array.isArray(byPlace[place.id]) ? (byPlace[place.id] as unknown[]).filter((id): id is string => typeof id === "string") : [];
+  }
+  return { status: "ok", area, places, pending };
 }
 
 const isUuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);

@@ -1,3 +1,9 @@
+## Website dashboard menu regroup + profile drop-down (owner request 2026-11-30) — BUILT 2026-11-30 (uncommitted)
+
+**Side:** Website
+
+Left menu: tuck / open button at the top right of the menu (above Overview); then Overview | Stats, History | Golf trips, Tournaments, Leagues | Back to website (pinned to the bottom). "Get the app" stays only in the top bar. Top right: no Sign out button; the profile name opens a drop-down with Account settings and Sign out. Signing out goes to the website home (`/`). New read-only pages: `/dashboard/leagues` (the app's own Leagues list, list_my_leagues) and `/dashboard/account` (name, username, email; changes happen in the app). Also fixed: the menu now fills the full height on short pages.
+
 ## Website trip dashboard: open your app trips on the website (owner request 2026-11-29) — APPROVED 2026-11-29 — Step 1 BUILT 2026-11-29 (uncommitted); real signed-in trip not yet checked by owner
 
 **Side:** Website (+ Server reads that already exist; no new database tables)

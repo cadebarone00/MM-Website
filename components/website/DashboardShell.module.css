@@ -18,11 +18,23 @@
 .signOut{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:600 13px/1 var(--font-barlow),Arial,sans-serif;cursor:pointer}
 .signOut:hover{background:color-mix(in srgb,#fbf8f1 8%,transparent);color:var(--ink)}
 .signOut:disabled{opacity:.6;cursor:default}
+/* Profile button + drop-down (Account settings, Sign out), owner 2026-11-30. */
+.profile{position:relative;display:inline-flex}
+.top .me{height:36px;padding:0 8px 0 3px;border:1px solid transparent;border-radius:999px;background:transparent;cursor:pointer;color:var(--ink)}
+.top .me:hover,.top .me[aria-expanded=true]{background:color-mix(in srgb,#fbf8f1 8%,transparent);border-color:var(--line)}
+.top .me:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.chevron{color:var(--muted);flex:none}
+.profileMenu{position:absolute;top:calc(100% + 6px);right:0;z-index:50;display:flex;flex-direction:column;min-width:200px;padding:6px;border:1px solid var(--line);border-radius:10px;background:#1d0b11;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.profileItem{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:0 10px;box-sizing:border-box;border:0;border-radius:8px;background:transparent;color:var(--ink);text-decoration:none;font:600 14px/1 var(--font-barlow),Arial,sans-serif;text-align:left;cursor:pointer}
+.profileItem svg{color:var(--gold);flex:none}
+.profileItem:hover{background:color-mix(in srgb,#fbf8f1 8%,transparent)}
+.profileItem:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.profileItem:disabled{opacity:.6;cursor:default}
 .menuButton{display:none;place-items:center;width:40px;height:40px;margin-left:-8px;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
 .alert{margin:0;padding:8px 16px;background:#5a1414;color:var(--ink);font:600 13px/1.3 var(--font-barlow),Arial,sans-serif}
 
 /* Menu + page */
-.body{display:grid;grid-template-columns:var(--menu-wide) minmax(0,1fr);min-height:0;transition:grid-template-columns .2s ease}
+.body{grid-row:3;display:grid;grid-template-columns:var(--menu-wide) minmax(0,1fr);min-height:0;transition:grid-template-columns .2s ease}
 .frame[data-tucked] .body{grid-template-columns:var(--menu-tucked) minmax(0,1fr)}
 .menu{display:flex;flex-direction:column;min-height:0;padding:10px 8px;background:var(--menu-bg);border-right:1px solid var(--line);overflow-y:auto;overflow-x:hidden}
 .groups{flex:1}
@@ -34,13 +46,17 @@
 .menu .item[aria-current=page]{border-color:color-mix(in srgb,#dcc495 45%,transparent);background:color-mix(in srgb,#dcc495 12%,transparent);color:var(--gold)}
 .item:focus-visible,.tuck:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .label{overflow:hidden;text-overflow:ellipsis}
-.tuck{margin-top:8px}
+/* Tuck / open button: top right of the menu, just above Overview (owner 2026-11-30). */
+.tuckRow{display:flex;justify-content:flex-end;padding:0 0 4px}
+.menu .tuck{width:36px;min-height:36px;padding:0;justify-content:center}
+.frame[data-tucked] .tuckRow{justify-content:center}
+.menu .bottom{border-top:1px solid var(--line);border-bottom:0}
 .closeDrawer,.backdrop{display:none}
 
 /* Tucked: icons only; hovering (or focusing) an icon shows its name in a small label beside it. */
 .tip{display:none}
 .frame[data-tucked] .label{display:none}
-.frame[data-tucked] .item,.frame[data-tucked] .tuck{justify-content:center;padding:0}
+.frame[data-tucked] .item{justify-content:center;padding:0}
 .frame[data-tucked] .tip{position:fixed;display:block;left:calc(var(--menu-tucked) + 6px);transform:translateY(0);padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fbf8f1;color:#240001;font:600 13px/1 var(--font-barlow),Arial,sans-serif;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none;opacity:0;visibility:hidden;z-index:30}
 .frame[data-tucked] .item:hover .tip,.frame[data-tucked] .item:focus-visible .tip{opacity:1;visibility:visible}
 
@@ -56,7 +72,7 @@
   .frame[data-drawer] .menu{transform:none}
   .backdrop{display:block;position:fixed;inset:0;z-index:35;border:0;padding:0;background:rgba(20,4,6,.55)}
   .closeDrawer{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
-  .menu .tuck{display:none}
+  .tuckRow{display:none}
   /* The drawer always shows words, even if the desktop menu was tucked. */
   .frame[data-tucked] .label{display:inline}
   .frame[data-tucked] .item{justify-content:flex-start;padding:0 12px}

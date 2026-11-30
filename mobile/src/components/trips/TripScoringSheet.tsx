@@ -37,7 +37,8 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   const corr = useTripCorrections(tripId, profileId, initial.roundNumber, initialCorrections);
   const view = score.view;
   const pars = score.scoring.pars?.pars ?? [];
-  if (!view || pars.length !== 18 || !view.seat.attesteeId) return null;
+  const attestationRequired = score.scoring.attestationRequired !== false;
+  if (!view || pars.length !== 18 || (attestationRequired && !view.seat.attesteeId)) return null;
   const { card, seat } = view;
   const attesteeId = view.seat.attesteeId;
   const attesterName = score.scoring.groups.flatMap((g) => g.players).find((p) => p.profileId === seat.attesterId)?.displayName ?? "your attester";
@@ -49,10 +50,11 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   const conflicts = ops.filter((op) => op.status === "conflict");
   const rejected = ops.filter((op) => op.status === "rejected");
   const check = tripCardCheck(seat, card, { connected: score.connected && !score.problem, pending: ops.some((op) => op.status === "pending"), conflict: conflicts.length > 0,
-    complete: cardDone({ range: [0, 18], par: pars, ...myStats, stats: true }) });
+    complete: cardDone({ range: [0, 18], par: pars, ...myStats, stats: true }) }, attestationRequired);
 
   const ownEntry = (hole: number, stats: MyStats = myStats): HoleEntryInput => ({ hole: hole + 1, strokes: card.holes[hole], putts: stats.putts[hole], fairway: pars[hole] === 3 ? null : stats.fairways[hole], green: stats.greens[hole], penaltyFairway: stats.penalties[hole]?.fairway ?? false, penaltyGreen: stats.penalties[hole]?.green ?? false });
   const send = async (kind: "own" | "attest", entry: HoleEntryInput) => {
+    if (kind === "attest" && !attestationRequired) return;
     // Only holes that may change: everything before submitting; after that, only a correction's approved holes.
     const editable = kind === "own" ? holeEditable(open.own, seat.submitted, entry.hole) : holeEditable(open.attest, attesteeSubmitted, entry.hole);
     if (!editable) { Alert.alert("Hole locked", kind === "own" ? "Your card is submitted. Request a correction to change a hole." : "That card is submitted, so this hole can't change."); return; }
@@ -81,9 +83,9 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     <Text style={[styles.status, check.status === "Verified" || check.status === "Submitted" ? styles.good : check.status === "Conflict" ? styles.bad : null]} accessibilityLiveRegion="polite">
       {score.problem || check.status}
     </Text>
-    {!seat.submitted && check.verified && check.mine.mismatch.length > 0 && <Text style={[styles.text, styles.bad]}>Your score on {holeList(check.mine.mismatch)} doesn't match {attesterName}'s card. Check with them and fix whichever is wrong.</Text>}
-    {!seat.submitted && check.mine.waiting.length > 0 && <Text style={styles.text}>Waiting for {attesterName} to enter {holeList(check.mine.waiting)}.</Text>}
-    {!seat.submitted && check.verified && check.theirs.mismatch.length > 0 && <Text style={styles.text}>{seat.attesteeName ?? "Their"}'s own card has a different score on {holeList(check.theirs.mismatch)} than you entered.</Text>}
+    {attestationRequired && !seat.submitted && check.verified && check.mine.mismatch.length > 0 && <Text style={[styles.text, styles.bad]}>Your score on {holeList(check.mine.mismatch)} doesn't match {attesterName}'s card. Check with them and fix whichever is wrong.</Text>}
+    {attestationRequired && !seat.submitted && check.mine.waiting.length > 0 && <Text style={styles.text}>Waiting for {attesterName} to enter {holeList(check.mine.waiting)}.</Text>}
+    {attestationRequired && !seat.submitted && check.verified && check.theirs.mismatch.length > 0 && <Text style={styles.text}>{seat.attesteeName ?? "Their"}'s own card has a different score on {holeList(check.theirs.mismatch)} than you entered.</Text>}
     {rejected.length > 0 && <Text style={[styles.text, styles.bad]}>A score was refused because the card is locked. It wasn't saved.</Text>}
     {conflicts.map((op) => <View key={op.key} style={styles.conflict}>
       <Text style={styles.text}>Hole {op.entry.hole} · {op.kind === "own" ? "Your score" : seat.attesteeName} was changed on another phone.</Text>
@@ -94,14 +96,14 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
       </View>
     </View>)}
     {open.own && open.own.length > 0 && <Text style={styles.text}>Correction approved: you can change {holeList(open.own)}; the rest of your card stays locked.</Text>}
-    {open.attest && open.attest.length > 0 && <Text style={styles.text}>{seat.attesteeName ?? "Your player"}'s correction was approved: enter {holeList(open.attest)} again for them.</Text>}
+    {attestationRequired && open.attest && open.attest.length > 0 && <Text style={styles.text}>{seat.attesteeName ?? "Your player"}'s correction was approved: enter {holeList(open.attest)} again for them.</Text>}
     {message && <Text style={styles.text}>{message}</Text>}
     {corr.corrections && <TripCorrectionsPanel corrections={corr.corrections} profileId={profileId} groupId={seat.groupId} submitted={seat.submitted}
       act={async (body) => { const result = await corr.act(body); await score.refresh(); return result; }} />}
   </View>;
 
   return <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} referencePar canSubmit={check.ready}
-    people={[{ key: profileId, name: seat.myName, strokes: card.holes }, { key: attesteeId, name: seat.attesteeName || "Player", strokes: card.opponentHoles }]}
+    people={[{ key: profileId, name: seat.myName, strokes: card.holes }, ...(attestationRequired && attesteeId ? [{ key: attesteeId, name: seat.attesteeName || "Player", strokes: card.opponentHoles }] : [])]}
     meKey={profileId} par={pars} range={[0, 18]} stats myStats={myStats} onMyStats={statsChanged}
     onStrokes={(key, hole, strokes) => { if (key === profileId) void send("own", { ...ownEntry(hole), strokes }); else void send("attest", { hole: hole + 1, strokes }); }}
     onFinish={() => {}} holeAlert={() => false} game={null} gameFits={false} sideGames={undefined} inputs={[]} onPick={() => {}}
@@ -115,7 +117,7 @@ export function tripScoringNote(scoring: TripRoundScoring | null, profileId: str
   const me = scoring.groups.flatMap((g) => g.players).find((p) => p.profileId === profileId);
   if (!me) return null;
   if ((scoring.pars?.pars?.length ?? 0) !== 18) return "Scoring opens once the organizer picks this round's course in Trip Settings.";
-  if (!scoring.groups.flatMap((g) => g.players).some((p) => p.attesterProfileId === profileId)) return "You're not keeping anyone's score in today's group yet. The organizer sets attesters in Trip Settings.";
+  if (scoring.attestationRequired !== false && !scoring.groups.flatMap((g) => g.players).some((p) => p.attesterProfileId === profileId)) return "You're not keeping anyone's score in today's group yet. The organizer sets attesters in Trip Settings.";
   return null;
 }
 

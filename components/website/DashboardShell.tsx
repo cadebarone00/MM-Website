@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { BarChart3, Flag, Globe, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plane, Smartphone, Trophy, X, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { BarChart3, ChevronDown, Flag, Globe, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plane, Settings, Smartphone, Trophy, Users, X, type LucideIcon } from "lucide-react";
 import { signOutWebsite } from "@/lib/website/signOut";
 import site from "@/components/marketing/MarketingWebsite.module.css";
 import styles from "./DashboardShell.module.css";
@@ -12,22 +12,23 @@ import styles from "./DashboardShell.module.css";
  * owner 2026-11-28): a thin top bar, and a left menu that opens wide (icons + words) or tucks in (icons only, names on
  * hover). The choice is remembered on this computer. On phones the menu hides behind ☰ and slides in from the left.
  */
-export type DashboardArea = "overview" | "stats" | "history" | "trips" | "tournaments";
+export type DashboardArea = "overview" | "stats" | "history" | "trips" | "tournaments" | "leagues" | "account";
 
 type Item = { area?: DashboardArea; label: string; icon: LucideIcon; href: string };
+// Menu order (owner 2026-11-30): Overview | Stats + History | Golf trips, Tournaments, Leagues | (bottom) Back to website.
 const GROUPS = (q: string): Item[][] => [
   [{ area: "overview", label: "Overview", icon: LayoutDashboard, href: `/dashboard${q}` }],
   [
     { area: "stats", label: "Stats", icon: BarChart3, href: `/dashboard/stats${q}` },
     { area: "history", label: "History", icon: Flag, href: `/dashboard/history${q}` },
-    { area: "trips", label: "Golf trips", icon: Plane, href: `/dashboard/trips${q}` },
-    { area: "tournaments", label: "Tournaments", icon: Trophy, href: `/dashboard/tournaments${q}` },
   ],
   [
-    { label: "Get the app", icon: Smartphone, href: "/#download" },
-    { label: "Back to website", icon: Globe, href: "/" },
+    { area: "trips", label: "Golf trips", icon: Plane, href: `/dashboard/trips${q}` },
+    { area: "tournaments", label: "Tournaments", icon: Trophy, href: `/dashboard/tournaments${q}` },
+    { area: "leagues", label: "Leagues", icon: Users, href: `/dashboard/leagues${q}` },
   ],
 ];
+const BOTTOM: Item = { label: "Back to website", icon: Globe, href: "/" };
 const TUCKED_KEY = "dashboardMenuTucked";
 // Wide or tucked, remembered on this computer (browser storage). If storage is blocked the menu simply starts wide.
 const readTucked = () => { try { return window.localStorage.getItem(TUCKED_KEY) === "1"; } catch { return false; } };
@@ -42,6 +43,8 @@ export function DashboardShell({ active, displayName, sampleQuery = "", children
   const [drawer, setDrawer] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLSpanElement>(null);
   const toggle = () => { const next = !tucked; setOverride(next); writeTucked(next); };
   useEffect(() => {
     if (!drawer) return;
@@ -49,6 +52,14 @@ export function DashboardShell({ active, displayName, sampleQuery = "", children
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [drawer]);
+  // The profile drop-down closes on Escape or a click anywhere else.
+  useEffect(() => {
+    if (!profileOpen) return;
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") setProfileOpen(false); };
+    const click = (event: MouseEvent) => { if (!profileRef.current?.contains(event.target as Node)) setProfileOpen(false); };
+    window.addEventListener("keydown", key); document.addEventListener("mousedown", click);
+    return () => { window.removeEventListener("keydown", key); document.removeEventListener("mousedown", click); };
+  }, [profileOpen]);
   async function signOut() {
     setSigningOut(true); setSignOutFailed(false);
     try { window.location.replace(await signOutWebsite()); }
@@ -65,10 +76,15 @@ export function DashboardShell({ active, displayName, sampleQuery = "", children
       <span className={styles.topTitle}>Player Dashboard</span>
       <span className={styles.topEnd}>
         <Link className={styles.getApp} href="/#download"><Smartphone size={15} aria-hidden /> Get the app</Link>
-        {displayName && <span className={styles.me}><span className={styles.avatar} aria-hidden>{initials}</span><span className={styles.meName}>{displayName}</span></span>}
-        <button type="button" className={styles.signOut} onClick={() => void signOut()} disabled={signingOut} title="Sign out">
-          <LogOut size={16} aria-hidden /><span className={styles.signOutText}>{signingOut ? "Signing out…" : "Sign out"}</span>
-        </button>
+        {displayName && <span className={styles.profile} ref={profileRef}>
+          <button type="button" className={styles.me} aria-haspopup="menu" aria-expanded={profileOpen} aria-controls="profile-menu" onClick={() => setProfileOpen((open) => !open)}>
+            <span className={styles.avatar} aria-hidden>{initials}</span><span className={styles.meName}>{displayName}</span><ChevronDown size={14} aria-hidden className={styles.chevron} />
+          </button>
+          {profileOpen && <span id="profile-menu" role="menu" className={styles.profileMenu}>
+            <Link role="menuitem" href={`/dashboard/account${sampleQuery}`} className={styles.profileItem} onClick={() => setProfileOpen(false)}><Settings size={15} aria-hidden /> Account settings</Link>
+            <button role="menuitem" type="button" className={styles.profileItem} onClick={() => void signOut()} disabled={signingOut}><LogOut size={15} aria-hidden /> {signingOut ? "Signing out…" : "Sign out"}</button>
+          </span>}
+        </span>}
       </span>
     </header>
     {signOutFailed && <p className={styles.alert} role="alert">Could not sign out. Try again.</p>}
@@ -76,22 +92,26 @@ export function DashboardShell({ active, displayName, sampleQuery = "", children
       {drawer && <button type="button" className={styles.backdrop} aria-label="Close menu" onClick={() => setDrawer(false)} />}
       <nav id="dashboard-menu" className={styles.menu} aria-label="Dashboard">
         <button type="button" className={styles.closeDrawer} aria-label="Close menu" onClick={() => setDrawer(false)}><X size={20} aria-hidden /></button>
+        <div className={styles.tuckRow}>
+          <button type="button" className={styles.tuck} onClick={toggle} aria-label={tucked ? "Open the menu wide" : "Tuck the menu in"} aria-pressed={tucked} title={tucked ? "Open menu" : "Tuck menu in"}>
+            {tucked ? <PanelLeftOpen size={18} strokeWidth={1.6} aria-hidden /> : <PanelLeftClose size={18} strokeWidth={1.6} aria-hidden />}
+          </button>
+        </div>
         <div className={styles.groups}>
           {GROUPS(sampleQuery).map((group, i) => <ul key={i} className={styles.group}>
-            {group.map(({ area, label, icon: Icon, href }) => <li key={label}>
-              <Link href={href} className={styles.item} aria-current={area && area === active ? "page" : undefined} onClick={() => setDrawer(false)} aria-label={tucked ? label : undefined}>
-                <Icon size={18} strokeWidth={1.6} aria-hidden /><span className={styles.label}>{label}</span>
-                <span className={styles.tip} aria-hidden>{label}</span>
-              </Link>
-            </li>)}
+            {group.map((item) => <li key={item.label}><MenuLink item={item} active={active} tucked={tucked} onPick={() => setDrawer(false)} /></li>)}
           </ul>)}
         </div>
-        <button type="button" className={styles.tuck} onClick={toggle} aria-label={tucked ? "Open the menu wide" : "Tuck the menu in"} aria-pressed={tucked}>
-          {tucked ? <PanelLeftOpen size={18} strokeWidth={1.6} aria-hidden /> : <PanelLeftClose size={18} strokeWidth={1.6} aria-hidden />}
-          <span className={styles.label}>Tuck menu in</span>
-        </button>
+        <ul className={`${styles.group} ${styles.bottom}`}><li><MenuLink item={BOTTOM} active={active} tucked={tucked} onPick={() => setDrawer(false)} /></li></ul>
       </nav>
       <main id="main" className={styles.main}>{children}</main>
     </div>
   </div>;
+}
+
+function MenuLink({ item: { area, label, icon: Icon, href }, active, tucked, onPick }: { item: Item; active: DashboardArea | null; tucked: boolean; onPick: () => void }) {
+  return <Link href={href} className={styles.item} aria-current={area && area === active ? "page" : undefined} onClick={onPick} aria-label={tucked ? label : undefined}>
+    <Icon size={18} strokeWidth={1.6} aria-hidden /><span className={styles.label}>{label}</span>
+    <span className={styles.tip} aria-hidden>{label}</span>
+  </Link>;
 }

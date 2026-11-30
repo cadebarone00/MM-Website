@@ -19,7 +19,9 @@ import { colors, fonts, gutter } from "~/lib/theme.ts";
 import { NotificationTester } from "~/components/dev/NotificationTester.tsx";
 import { TripCard } from "~/components/trips/TripCard.tsx";
 import { TRIP_CARD_SAMPLES } from "~/components/trips/tripCardSamples.ts";
+import { VenuePlaceCard } from "~/components/trips/TripVenue.tsx";
 import { ScheduleRoundBox, TeeSheet, type ScheduleRound } from "~/components/trips/TripGolfSchedule.tsx";
+import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
@@ -82,6 +84,9 @@ export default function BuildingBlocks() {
         </Section>
         <Section title="Golf Schedule round box">
           <GolfScheduleBoxSample />
+        </Section>
+        <Section title="Venue place card">
+          <VenueCardSample />
         </Section>
         <Section title="Dark Mode Background">
           <View style={styles.darkBackground}><Text style={styles.bodyOnDark}>Dark Mode Background</Text></View>
@@ -179,6 +184,51 @@ export default function BuildingBlocks() {
   );
 }
 
+/**
+ * The real Venue tab place card (TripVenue's VenuePlaceCard) with conditionals: how many reviews, how many stars, category,
+ * heart, itinerary button and a long name — so every look of the box can be checked on the phone.
+ */
+function VenueCardSample() {
+  const [reviews, setReviews] = useState<0 | 1 | 12 | 240>(12);
+  const [stars, setStars] = useState(4.5);
+  const [category, setCategory] = useState<PlaceCategory>("food");
+  const [saved, setSaved] = useState(false);
+  const [added, setAdded] = useState(false);
+  const [canAdd, setCanAdd] = useState(true);
+  const [long, setLong] = useState(false);
+  const [tripAdds, setTripAdds] = useState(0);
+  const place: Place = {
+    id: "sample-place", category, latitude: 33.5, longitude: -111.93, tripAdds, savedByGroup: saved,
+    name: long ? "The Original Old Town Scottsdale Steakhouse & Whiskey Bar" : "Mastro's Steakhouse",
+    address: long ? "8852 East Pinnacle Peak Road, Suite 101, Scottsdale, AZ 85255" : "8852 E Pinnacle Peak Rd, Scottsdale",
+    detail: "Steakhouse · $$$", ratingCount: reviews, ratingAverage: reviews ? stars * 2 : undefined,
+  };
+  const chips = <T extends string | number | boolean>(label: string, items: [T, string][], value: T, set: (v: T) => void, disabled = false) => (
+    <View style={[styles.condRow, disabled && { opacity: 0.35 }]}>
+      <Text style={styles.condLabel}>{label}</Text>
+      <View style={styles.row}>
+        {items.map(([v, text]) => <Pressable key={String(v)} disabled={disabled} accessibilityRole="radio" accessibilityState={{ checked: value === v }} onPress={() => set(v)}
+          style={[styles.condChip, value === v && styles.filterActive]}><Text style={[styles.condText, value === v && styles.filterTextActive]}>{text}</Text></Pressable>)}
+      </View>
+    </View>
+  );
+  return <>
+    <Text style={styles.condHeading}>Conditionals</Text>
+    {chips("Reviews", [[0, "None"], [1, "1"], [12, "12"], [240, "240"]], reviews, setReviews)}
+    {chips("Stars", [[1, "1"], [2, "2"], [2.5, "2.5"], [3, "3"], [3.5, "3.5"], [4, "4"], [4.5, "4.5"], [5, "5"]], stars, setStars, reviews === 0)}
+    {chips("Category", [["food", "Food"], ["bars", "Bars"], ["golf", "Golf"], ["coffee", "Coffee"], ["todo", "To do"]], category, setCategory)}
+    {chips("Heart (saved by group)", [[false, "Off"], [true, "On"]], saved, setSaved)}
+    {chips("Added by other trips", [[0, "None"], [1, "1 trip"], [7, "7 trips"]], tripAdds, setTripAdds)}
+    {chips("Add to itinerary", [[true, "Shown"], [false, "Hidden"]], canAdd, setCanAdd)}
+    {chips("Itinerary button", [[false, "Add"], [true, "Added"]], added, setAdded, !canAdd)}
+    {chips("Name + address", [[false, "Short"], [true, "Long"]], long, setLong)}
+    <View style={[styles.darkBackground, { paddingHorizontal: 0, paddingVertical: 0, marginHorizontal: -gutter, borderRadius: 0 }]}>
+      <VenuePlaceCard place={place} origin={{ latitude: 33.49, longitude: -111.92 }} saved={saved} added={added}
+        onSave={() => setSaved(!saved)} onAdd={canAdd ? () => setAdded(!added) : undefined} />
+    </View>
+  </>;
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const selected = useContext(GalleryContext);
   const category = screenSections.has(title) ? "Screens" : simulatorSections.has(title) ? "Simulators" : stateSections.has(title) ? "States" : "Components";
@@ -212,6 +262,11 @@ const styles = StyleSheet.create({
   body: { fontFamily: fonts.regular, fontSize: 16, color: colors.ink },
   bodyOnDark: { fontFamily: fonts.regular, fontSize: 16, color: colors.onMaroon },
   searchPage: { backgroundColor: colors.maroon900, borderRadius: 16, padding: gutter },
+  condHeading: { fontFamily: fonts.bold, fontSize: 14, color: colors.ink, opacity: 0.7, textTransform: "uppercase", letterSpacing: 0.6 },
+  condRow: { gap: 6 },
+  condLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
+  condChip: { minHeight: 34, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: 999, borderWidth: 1, borderColor: colors.line },
+  condText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
 });
 
 /** Pretend rounds for the after-round recap samples (project_specs.md "After-round recap"). */

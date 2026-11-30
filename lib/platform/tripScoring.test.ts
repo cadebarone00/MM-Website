@@ -49,6 +49,12 @@ const json = {
   ],
 };
 
+test("trip scoring reads an explicit attestation setting and rejects malformed values", () => {
+  assert.equal(tripScoringFromJson({ ...json, attestationRequired: false })?.attestationRequired, false);
+  assert.equal(tripScoringFromJson({ ...json, attestationRequired: true })?.attestationRequired, true);
+  assert.equal(tripScoringFromJson({ ...json, attestationRequired: "false" }), null);
+});
+
 test("the database's answer is read and checked; anything malformed is rejected", () => {
   const scoring = tripScoringFromJson(json)!;
   assert.equal(scoring.groups[0].players[1].displayName, "Jake");

@@ -2,8 +2,8 @@ import { useRef } from "react";
 import { Modal as NativeModal, PanResponder, Pressable, StyleSheet, useWindowDimensions, View, type ModalProps } from "react-native";
 import { colors } from "~/lib/theme.ts";
 
-/** Preserve regular modals; show page sheets at the app's standard 85% height. */
-export function AppModal({ presentationStyle, children, onRequestClose, ...props }: ModalProps) {
+/** Preserve regular modals; show page sheets at the app's standard 85% height (`heightRatio` for a shorter one, e.g. 0.5). */
+export function AppModal({ presentationStyle, children, onRequestClose, heightRatio = 0.85, ...props }: ModalProps & { heightRatio?: number }) {
   const { height } = useWindowDimensions();
   const close = useRef(onRequestClose);
   close.current = onRequestClose;
@@ -16,7 +16,7 @@ export function AppModal({ presentationStyle, children, onRequestClose, ...props
   return <NativeModal {...props} transparent presentationStyle="overFullScreen" onRequestClose={onRequestClose}>
     <View style={styles.overlay}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} style={StyleSheet.absoluteFill} />
-      <View style={[styles.sheet, { height: height * 0.85 }]} accessibilityViewIsModal>
+      <View style={[styles.sheet, { height: height * heightRatio }]} accessibilityViewIsModal>
         <View {...pan.panHandlers} style={styles.handle}><View style={styles.grabber} /></View>
         <View style={styles.body}>{children}</View>
       </View>
