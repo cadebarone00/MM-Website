@@ -13,13 +13,17 @@ export const TUCKED_HEIGHT = 64;
  * up"). Drag the handle up to open, down (or flick) to tuck it away; tap the handle to toggle. Tucked, it's 94% wide and
  * shows `tuckedMeta` (e.g. "+2 • Thru 7"); open, it grows to full width and dims the page behind (website GolfTripScoring).
  */
-export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, children }: {
+export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, children, peek = 0, onOpenTap }: {
   open: boolean; onOpenChange: (open: boolean) => void; label: string; tuckedMeta?: string | null; topRight?: ReactNode; children: ReactNode;
+  /** Extra points the tucked sheet shows above its handle (Play: the hole and par, owner 2026-11-30). */
+  peek?: number;
+  /** A tap on the handle while open: return true to handle it here instead of tucking (Scoring: Card → back to scoring). */
+  onOpenTap?: () => boolean;
 }) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const openTop = Math.max(height * 0.15, insets.top);
-  const closedTop = height - TUCKED_HEIGHT - insets.bottom;
+  const closedTop = height - TUCKED_HEIGHT - peek - insets.bottom;
   const travel = Math.max(1, closedTop - openTop);
   const y = useRef(new Animated.Value(open ? 0 : travel)).current;
   const at = useRef(open ? 0 : travel);
@@ -38,6 +42,8 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
     if (at.current !== to) { at.current = to; Animated.spring(y, { toValue: to, useNativeDriver: false, damping: 22, stiffness: 220 }).start(); }
   }, [open, travel, y]);
 
+  const tapRef = useRef(onOpenTap);
+  tapRef.current = onOpenTap;
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 4,
@@ -45,7 +51,7 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
     onPanResponderMove: (_, g) => { y.setValue(Math.min(travel, Math.max(0, at.current + g.dy))); },
     onPanResponderRelease: (_, g) => {
       // A tap toggles; a flick goes the way it was flicked; otherwise it settles on the nearer end.
-      if (Math.abs(g.dy) < 6 && Math.abs(g.dx) < 6) { snap(!openRef.current); return; }
+      if (Math.abs(g.dy) < 6 && Math.abs(g.dx) < 6) { if (openRef.current && tapRef.current?.()) return; snap(!openRef.current); return; }
       const now = Math.min(travel, Math.max(0, at.current + g.dy));
       at.current = now;
       if (g.vy < -0.5) snap(true, g.vy);

@@ -6,7 +6,7 @@ import { personalCardComplete } from "@/lib/platform/personalCardComplete";
 import { saveMyPlayerRound } from "@/lib/platform/playerRoundsServer";
 import type { PlayerRound, ScoredCard } from "@/lib/platform/playerRounds";
 import { submitSharedCard } from "@/lib/platform/sharedRoundsServer";
-import { loadSharedRound, saveMembersRounds } from "@/lib/platform/sharedRoundSave";
+import { loadSharedRound, saveMembersRounds, saveRoundMoney } from "@/lib/platform/sharedRoundSave";
 
 /**
  * Play a round → Submit & Save: saves the signed-in player's own card (player_rounds, source "personal"). In a shared
@@ -35,6 +35,8 @@ export async function POST(request: Request) {
     if (shared?.setup.scoring === "everyone") {
       const marked = await submitSharedCard(user.id, startedAt);
       if (!marked.ok) console.error("Marking a shared round card submitted failed:", marked.code);
+      // The last card ended the round: save everyone's game money (Profile → Stats P&L).
+      if (marked.ok && marked.value) { const ended = await loadSharedRound(user.id, startedAt); if (ended) await saveRoundMoney(ended); }
       return NextResponse.json({ ok: true, round: saved.round, members: [], ended: marked.ok && marked.value });
     }
     const members = await saveMembersRounds(user.id, startedAt);

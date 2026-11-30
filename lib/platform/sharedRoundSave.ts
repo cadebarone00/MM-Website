@@ -2,6 +2,9 @@ import { personalRound } from "@/lib/platform/personalRound";
 import { saveMyPlayerRound } from "@/lib/platform/playerRoundsServer";
 import { getSharedRound, updateSharedRound } from "@/lib/platform/sharedRoundsServer";
 import { memberCard, memberSetup } from "@/lib/platform/sharedRoundCards";
+import { roundMoneyByPlayer } from "@/lib/platform/roundBoard";
+import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
+import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 export type MemberSave = { name: string; saved: boolean };
 const isRoundId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
@@ -26,7 +29,7 @@ export async function saveMembersRounds(me: string, id: string): Promise<MemberS
     const card = memberCard(shared, member.profileId);
     if (!card) return { name: member.name, saved: false };
     try {
-      await saveMyPlayerRound(member.profileId, personalRound(member.profileId, memberSetup(shared.setup), card, id), null);
+      await saveMyPlayerRound(member.profileId, personalRound(member.profileId, memberSetup(shared.setup, member.profileId), card, id), null);
       return { name: member.name, saved: true };
     } catch (error) {
       console.error("Saving a player's shared round failed:", error instanceof Error ? error.message : error);
@@ -34,5 +37,23 @@ export async function saveMembersRounds(me: string, id: string): Promise<MemberS
     }
   }));
   if (shared.status === "live") await updateSharedRound(me, id, null, true);
+  await saveRoundMoney(shared);
   return results;
+}
+
+/**
+ * A finished Play round: each player's final $ for Profile → Stats P&L (supabase/round_game_money.sql). Never throws;
+ * nothing is saved when the round had no money or the table isn't there yet.
+ */
+export async function saveRoundMoney(shared: SharedRound): Promise<void> {
+  try {
+    const found = roundMoneyByPlayer(shared);
+    if (!found?.money.length) return;
+    const date = /^\d{4}-\d{2}-\d{2}/.test(shared.setup.datePlayed ?? "") ? shared.setup.datePlayed.slice(0, 10) : shared.startedAt.slice(0, 10);
+    const rows = found.money.map((m) => ({ profile_id: m.profileId, round_key: shared.id, date_played: date, game: found.game.slice(0, 60), money: m.money }));
+    const { error } = await createSupabaseServiceRoleClient().from("round_game_money").upsert(rows, { onConflict: "profile_id,round_key" });
+    if (error && error.code !== "42P01" && error.code !== "PGRST205") console.error("Saving round money failed:", error.message);
+  } catch (error) {
+    console.error("Saving round money failed:", error instanceof Error ? error.message : error);
+  }
 }

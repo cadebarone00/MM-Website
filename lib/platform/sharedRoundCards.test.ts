@@ -41,3 +41,10 @@ test("live rows: a player's and a guest's strokes by hole, others ignored", () =
   assert.equal(guestStrokes(round, "g0")[17], 7);
   assert.ok(guestStrokes({}, "g0").every((s) => s === null), "no guest rows before the SQL is run");
 });
+
+test("tees per player: a member's saved round uses their own tee, else the host's", () => {
+  const blue = { name: "Blue", rating: 72.5, slope: 140 }, white = { name: "White", rating: 70.1, slope: 128 };
+  const setup = { tee: blue, players: [{ name: "Jake", profileId: "jake", handicap: null, tee: white }, { name: "Sam", profileId: "sam", handicap: null }] } as unknown as Parameters<typeof memberSetup>[0];
+  assert.deepEqual(memberSetup(setup, "jake").tee, white);
+  assert.deepEqual(memberSetup(setup, "sam").tee, blue);
+});

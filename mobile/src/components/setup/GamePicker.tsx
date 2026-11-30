@@ -1,7 +1,7 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { gameDef, type GameId } from "@/lib/platform/roundGames";
 import { GAME_GROUPS, playersLabel } from "@/lib/platform/roundSetupForm";
@@ -9,7 +9,11 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
 /** "Choose a game" + the game list in a native sheet, grouped as on the website (Points · Match & stroke · Team formats). */
-export function GamePicker({ gameId, onPick }: { gameId: GameId | ""; onPick: (id: GameId | "") => void }) {
+export function GamePicker({ gameId, onPick, playerCount }: {
+  gameId: GameId | ""; onPick: (id: GameId | "") => void;
+  /** Mid-round (owner 2026-11-30): games that don't fit this many players are greyed out; tapping one explains why. */
+  playerCount?: number;
+}) {
   const [open, setOpen] = useState(false);
   const def = gameId ? gameDef(gameId) : null;
   return (
@@ -37,11 +41,20 @@ export function GamePicker({ gameId, onPick }: { gameId: GameId | ""; onPick: (i
                 <Text style={styles.groupTitle}>{group.title}</Text>
                 {group.ids.map((id) => {
                   const game = gameDef(id);
+                  const fits = playerCount === undefined || game.players.includes(playerCount);
+                  const pickIt = () => {
+                    if (fits) { onPick(id); setOpen(false); return; }
+                    Alert.alert(game.name, playerCount! < Math.min(...game.players) ? "You don't have enough players to play this game." : "You have too many players to play this game.");
+                  };
                   return (
-                    <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: gameId === id }} onPress={() => { onPick(id); setOpen(false); }}
-                      style={({ pressed }) => [styles.game, gameId === id && styles.gameOn, pressed && styles.pressed]}>
+                    <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: gameId === id, disabled: !fits }} onPress={pickIt}
+                      style={({ pressed }) => [styles.game, gameId === id && styles.gameOn, !fits && styles.gameOff, pressed && styles.pressed]}>
                       <Text style={styles.gameName}>{game.name}</Text>
-                      <Text style={styles.gameBlurb}>{game.blurb} · {playersLabel(game.players)}</Text>
+                      <Text style={styles.gamePlayers}>{playerRange(game.players)}</Text>
+                      {/* The game's description, behind a small ? in the corner. */}
+                      <Pressable accessibilityRole="button" accessibilityLabel={`About ${game.name}`} hitSlop={10} style={styles.info} onPress={() => Alert.alert(game.name, game.blurb)}>
+                        <Text style={styles.infoText}>?</Text>
+                      </Pressable>
                     </Pressable>
                   );
                 })}
@@ -53,6 +66,12 @@ export function GamePicker({ gameId, onPick }: { gameId: GameId | ""; onPick: (i
     </>
   );
 }
+
+/** "2–5 players", or "4 players" for one size. */
+const playerRange = (sizes: number[]) => {
+  const min = Math.min(...sizes), max = Math.max(...sizes);
+  return min === max ? `${min} players` : `${min}–${max} players`;
+};
 
 const styles = StyleSheet.create({
   pickRow: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -66,9 +85,12 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: gutter, paddingBottom: 32, gap: 18 },
   group: { gap: 8 },
   groupTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
-  game: { gap: 3, paddingVertical: 12, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
+  game: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingVertical: 14, paddingLeft: 14, paddingRight: 28, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
+  gameOff: { opacity: 0.4 },
   gameOn: { borderColor: colors.gold, backgroundColor: "rgba(201,168,110,0.18)" },
   pressed: { opacity: 0.8 },
   gameName: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
-  gameBlurb: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.wizardMuted },
+  gamePlayers: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
+  info: { position: "absolute", top: 4, right: 8 },
+  infoText: { fontFamily: fonts.bold, fontSize: 13, color: colors.wizardMuted },
 });

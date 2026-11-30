@@ -11,7 +11,7 @@ import type { SharedRound } from "./sharedRoundTypes.ts";
  */
 
 /** One person in the round's game, in playing order. `strokes` = what's been entered for them, by hole index (18 long). */
-export type BoardPerson = { key: string; name: string; handicap: number | null; strokes: (number | null)[] };
+export type BoardPerson = { key: string; name: string; handicap: number | null; strokes: (number | null)[]; tee?: { rating: number | null; slope: number | null } | null };
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
@@ -25,10 +25,11 @@ export function roundPeople(round: Pick<SharedRound, "host" | "players" | "holes
   guestRow: (guestId: string) => (number | null)[] = (id) => guestStrokes(round, id)): BoardPerson[] {
   const { setup } = round;
   const active = round.players.filter((p) => p.status === "invited" || p.status === "joined").sort((a, b) => a.position - b.position);
+  const teeFor = (profileId: string) => profileId === round.host ? setup.tee ?? null : setup.players?.find((x) => x.profileId === profileId)?.tee ?? setup.tee ?? null;
   const handicapFor = (profileId: string) => profileId === round.host ? setup.myHandicap ?? null : setup.players?.find((x) => x.profileId === profileId)?.handicap ?? null;
   return [
-    ...active.map((p) => ({ key: p.profileId, name: p.profileId === me ? "You" : firstName(p.name), handicap: handicapFor(p.profileId), strokes: strokesOf(p.profileId) })),
-    ...(setup.guests ?? []).map((g) => ({ key: g.id, name: firstName(g.name), handicap: g.handicap, strokes: guestRow(g.id) })),
+    ...active.map((p) => ({ key: p.profileId, name: p.profileId === me ? "You" : firstName(p.name), handicap: handicapFor(p.profileId), strokes: strokesOf(p.profileId), tee: teeFor(p.profileId) })),
+    ...(setup.guests ?? []).map((g) => ({ key: g.id, name: firstName(g.name), handicap: g.handicap, strokes: guestRow(g.id), tee: g.tee ?? setup.tee ?? null })),
   ];
 }
 
@@ -45,13 +46,26 @@ export function orderPeople(people: BoardPerson[], playerOrder: string[] | undef
 export function roundGameView(setup: PersonalRoundSetup, ordered: BoardPerson[], inputs: HoleInput[]) {
   const range = holeRange(setup.holes);
   const par = setup.course.par;
-  const gamePlayers = ordered.map((x) => ({ name: x.name, handicap: x.handicap }));
+  const gamePlayers = ordered.map((x) => ({ name: x.name, handicap: x.handicap, tee: x.tee ?? null }));
   const gameCourse = { par, strokeIndex: setup.course.strokeIndex, rating: setup.tee?.rating ?? null, slope: setup.tee?.slope ?? null };
   const def = setup.game ? gameDef(setup.game.id) : null;
   const gameFits = !def || def.players.includes(gamePlayers.length);
   const entered = ordered.map((x) => x.strokes);
-  const result: GameResult | null = setup.game && gameFits ? scoreGame(setup.game, gamePlayers, gameCourse, range, entered, inputs) : null;
-  const gameHoleMoney = setup.game && gameFits ? moneyByHole(setup.game, gamePlayers, gameCourse, range, entered, inputs) : null;
+  // A "Next hole" game change: earlier games keep their holes and money; the current game counts from where they stopped.
+  const segments = setup.gameSegments ?? [];
+  const from = segments.length ? Math.min(range[1], Math.max(range[0], segments[segments.length - 1].to)) : range[0];
+  const current: [number, number] = [from, range[1]];
+  const result: GameResult | null = setup.game && gameFits ? scoreGame(setup.game, gamePlayers, gameCourse, current, entered, inputs) : null;
+  const currentHoleMoney = setup.game && gameFits ? moneyByHole(setup.game, gamePlayers, gameCourse, current, entered, inputs) : null;
+  const earlier = segments.filter((seg) => gameDef(seg.game.id).players.includes(gamePlayers.length)).map((seg) => ({
+    total: scoreGame(seg.game, gamePlayers, gameCourse, [seg.from, seg.to], entered, inputs).playerMoney ?? null,
+    byHole: moneyByHole(seg.game, gamePlayers, gameCourse, [seg.from, seg.to], entered, inputs),
+  }));
+  const earlierTotal = earlier.some((e) => e.total) ? ordered.map((_, p) => earlier.reduce((sum, e) => sum + (e.total?.[p] ?? 0), 0)) : null;
+  const gameHoleMoney = !earlier.some((e) => e.byHole) ? currentHoleMoney : ordered.map((_, p) => par.map((__, h) => {
+    const values = [currentHoleMoney?.[p][h], ...earlier.map((e) => e.byHole?.[p][h])].filter((v): v is number => v != null);
+    return values.length ? values.reduce((a, b) => a + b, 0) : null;
+  }));
   // Side games (greenies, longest drive, closest to the pin): their $ adds into the leaderboard's $ and the P&L rows.
   const sideMoney = sideGameMoney(setup.sideGames, ordered.length, par, range, inputs);
   const holeMoney = !sideMoney ? gameHoleMoney : ordered.map((_, p) => par.map((__, h) => {
@@ -60,7 +74,30 @@ export function roundGameView(setup: PersonalRoundSetup, ordered: BoardPerson[],
   }));
   const doubled = inputs.map((i) => setup.game?.doubles === true && i.doubled === true);
   const rows = ordered.map((x) => ({ name: x.name, strokes: x.strokes }));
-  return { range, par, def, gameFits, gamePlayers, gameCourse, result, holeMoney, sideMoney, extraMoney: sideMoney?.total ?? null, doubled, rows };
+  // Extra $ beyond the current game's standings: side games plus earlier games (a "Next hole" change).
+  const extraMoney = !sideMoney && !earlierTotal ? null : ordered.map((_, p) => (sideMoney?.total[p] ?? 0) + (earlierTotal?.[p] ?? 0));
+  return { range, par, def, gameFits, gamePlayers, gameCourse, result, holeMoney, sideMoney, extraMoney, doubled, rows, ...teamBoard(setup, ordered, gameFits) };
+}
+
+/**
+ * Team games' leaderboard rows (owner 2026-11-30): one row per team, named like the game's standings (the team name, else
+ * "Cam & Jake"), with the team's score on each hole (its low score; in team formats that's the one score entered).
+ * `teamOnly` = a team format that can't count for handicap: no individual board. Null when it isn't a 2-team game.
+ */
+export function teamBoard(setup: PersonalRoundSetup, ordered: BoardPerson[], gameFits: boolean): { teamRows: { name: string; strokes: (number | null)[] }[] | null; teamOnly: boolean } {
+  const def = setup.game ? gameDef(setup.game.id) : null;
+  if (!def?.teams || !gameFits || ordered.length < 3) return { teamRows: null, teamOnly: false };
+  const teams = setup.game?.teams ?? ordered.map((_, i) => (i < ordered.length / 2 ? 0 : 1));
+  const teamRows = [0, 1].map((t) => {
+    const members = ordered.filter((_, i) => teams[i] === t);
+    const name = setup.game?.teamNames?.[t]?.trim() || members.map((m) => m.name).join(" & ");
+    const strokes = setup.course.par.map((_, h) => {
+      const entered = members.map((m) => m.strokes[h]).filter((v): v is number => v != null);
+      return entered.length ? Math.min(...entered) : null;
+    });
+    return { name, strokes };
+  }).filter((_, t) => teams.includes(t));
+  return { teamRows: teamRows.length === 2 ? teamRows : null, teamOnly: def.teamFormat };
 }
 
 export type LeaderboardLine = {
@@ -140,4 +177,20 @@ export function shuffledOrder(keys: string[], random: () => number = Math.random
   const out = [...keys];
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
+}
+
+/**
+ * Each player's final $ from a finished Play round (owner 2026-11-30, Profile → Stats P&L): the game's money plus side
+ * games and earlier games (a "Next hole" change). Players only (guests are left out). Null when nothing had money.
+ */
+export function roundMoneyByPlayer(round: Pick<SharedRound, "host" | "players" | "holes" | "guestHoles" | "setup" | "picks">): { game: string; money: { profileId: string; money: number }[] } | null {
+  const people = orderPeople(roundPeople(round, round.host), round.setup.playerOrder);
+  const view = roundGameView(round.setup, people, picksByHole(round.picks));
+  const game = view.result?.playerMoney ?? null;
+  if (!game && !view.extraMoney) return null;
+  const ids = new Set(round.players.filter((p) => p.status === "joined").map((p) => p.profileId));
+  const money = people.flatMap((person, i) => ids.has(person.key)
+    ? [{ profileId: person.key, money: Math.round(((game?.[i] ?? 0) + (view.extraMoney?.[i] ?? 0)) * 100) / 100 }] : []);
+  const name = view.def?.name ?? "Side games";
+  return { game: name, money };
 }

@@ -18,7 +18,8 @@ export interface ScoringCourse {
   par: number[];
   /** Hardest (1) to easiest (18) per hole, for net games; null when the course doesn't say. */
   strokeIndex?: (number | null)[];
-  tees: PlayerRoundTee[];
+  /** yards: the tee's total length, for the setup tee list only (not saved with the round). */
+  tees: (PlayerRoundTee & { yards?: number })[];
   /** No scorecard on file: pars were set by the player as they played (start at 4). */
   custom?: boolean;
 }
@@ -30,9 +31,10 @@ export function customCourse(ref: string, name: string, place: string, par?: num
 }
 
 /** Someone invited to the round (a Maroon account). */
-export interface RoundPlayer { name: string; profileId: string | null; handicap: number | null }
+/** `tee`: the tee this player plays (owner 2026-11-30: tees per player); missing = the host's tee (setup.tee). */
+export interface RoundPlayer { name: string; profileId: string | null; handicap: number | null; tee?: PlayerRoundTee | null }
 /** Someone playing without the app: the host keeps their score; it stays on this round only (supabase/shared_round_scorekeeper.sql). */
-export interface RoundGuest { id: string; name: string; handicap: number | null }
+export interface RoundGuest { id: string; name: string; handicap: number | null; tee?: PlayerRoundTee | null }
 
 export interface PersonalRoundSetup {
   course: ScoringCourse;
@@ -55,6 +57,9 @@ export interface PersonalRoundSetup {
   playerStats?: boolean;
   /** Who enters scores: the host ("keeper", the default) or each player their own ("everyone"; shared_round_own_scores.sql). */
   scoring?: "keeper" | "everyone";
+  /** Games played earlier in the round before a "Next hole" game change (owner 2026-11-30): each over hole indexes
+   *  [from, to). The current `game` counts from the last one's `to`. Their money adds into the board's $. */
+  gameSegments?: { game: GameConfig; from: number; to: number }[];
   /** Wolf / Sixes playing order (profile ids and guest ids), set or shuffled by the host in Round settings. */
   playerOrder?: string[];
   /** Side games, each with the $ its winner collects from every other player (lib/platform/sideGames.ts). */
@@ -103,7 +108,7 @@ export function scoringCourse(ref: string, course: GolfCourse): ScoringCourse | 
   const tees = (course.teeSets ?? []).map((tee) => {
     // Men's rating first (most common scorecard row), else whatever the tee has.
     const rating = tee.ratings?.find((r) => r.gender === "men") ?? tee.ratings?.find((r) => r.gender === "unspecified") ?? tee.ratings?.[0];
-    return { name: tee.name, rating: rating?.courseRating ?? null, slope: rating?.slopeRating ?? null };
+    return { name: tee.name, rating: rating?.courseRating ?? null, slope: rating?.slopeRating ?? null, ...(tee.totalYards ? { yards: tee.totalYards } : {}) };
   });
   const place = [course.address?.city, course.address?.state].filter(Boolean).join(", ");
   return { ref, name: course.name, place, par: holes.map((hole) => hole.par), strokeIndex: holes.map((hole) => hole.strokeIndex ?? null), tees };

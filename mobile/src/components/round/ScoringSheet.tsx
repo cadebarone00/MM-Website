@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PillToggle } from "~/components/PillToggle.tsx";
 import * as Haptics from "expo-haptics";
 import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { playOrder, trackedStats, type TrackedStats } from "@/lib/platform/personalRound";
@@ -17,7 +18,15 @@ type Person = { key: string; name: string; strokes: (number | null)[] };
 const tap = () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
 const pick = () => { Haptics.selectionAsync().catch(() => {}); };
 /** Score card label: first name, upper case (website ScoreCard). */
+/** Play: how much of the tucked sheet shows above its handle, enough for the hole number and par. */
+export const PLAY_PEEK = 56;
 const label = (name: string) => (name.trim().split(/\s+/)[0] || name).toUpperCase();
+/** My score's label: "CAM L." (first name, last initial). */
+const myLabel = (name?: string) => {
+  const parts = name?.trim().split(/\s+/) ?? [];
+  if (!parts[0]) return "MY SCORE";
+  return (parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : parts[0]).toUpperCase();
+};
 
 /**
  * The scorekeeper's scoring sheet, tucked into the bottom of the round screen (website GolfTripScoring as Play uses it).
@@ -26,7 +35,7 @@ const label = (name: string) => (name.trim().split(/\s+/)[0] || name).toUpperCas
  * Only the stats the round tracks show (round setup's Stats switches); a round started on 10 plays 10→18, then 1→9.
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = false }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
@@ -34,6 +43,12 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   onSubmit: () => void; submitting: boolean; locked: boolean; referencePar?: boolean; canSubmit?: boolean; cardNotice?: ReactNode; startHole?: number;
   /** Whose scores must be in to submit (Everyone round: just mine and my guests). Default: everyone on the sheet. */
   mustScore?: string[];
+  /** My stats on / off for my own card (owner 2026-11-30); only passed when the round tracks stats. */
+  myStatsSwitch?: { on: boolean; onChange: (on: boolean) => void };
+  /** My full name, shown on my score as "CAM L." (owner 2026-11-30); "MY SCORE" when not known. */
+  myName?: string;
+  /** Play (owner 2026-11-30): an empty score shows the hole's par, and Next hole records par for anyone still empty. */
+  parDefault?: boolean;
 }) {
   const me = people.find((p) => p.key === meKey);
   const on = trackedStats(stats);
@@ -42,6 +57,8 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   const firstOpen = useMemo(() => order.find((h) => me?.strokes[h] == null) ?? order[order.length - 1], [me, order]);
   const [hole, setHole] = useState(firstOpen);
   const [view, setView] = useState<"scoring" | "card">("scoring");
+  // Closing the sheet always goes back to scoring (owner 2026-11-30: it stayed on Card and the tucked peek broke).
+  useEffect(() => { if (!open) setView("scoring"); }, [open]);
   const holes = order;
   const { thru, toPar } = thruAndToPar(me?.strokes ?? [], par, range);
   const go = (next: number) => { if (order.includes(next)) { pick(); setHole(next); } };
@@ -74,7 +91,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   const pen = myStats.penalties[hole] ?? { fairway: false, green: false };
 
   return (
-    <TuckSheet open={open} onOpenChange={onOpenChange} label="Scoring" tuckedMeta={thru > 0 && toPar !== null ? `${toParText(toPar)}  •  Thru ${thru}` : null}
+    <TuckSheet open={open} onOpenChange={onOpenChange} label="Scoring" onOpenTap={() => { if (view !== "card") return false; pick(); setView("scoring"); return true; }} peek={parDefault ? PLAY_PEEK : 0} tuckedMeta={!parDefault && thru > 0 && toPar !== null ? `${toParText(toPar)}  •  Thru ${thru}` : null}
       topRight={(
         <Pressable accessibilityRole="button" accessibilityLabel={view === "card" ? "Back to scoring" : "Open Card"} onPress={() => { pick(); setView(view === "card" ? "scoring" : "card"); }}
           style={[styles.cardPill, view === "card" && styles.cardPillOn]}>
@@ -108,11 +125,12 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
 
           <View {...swipe.panHandlers} style={[styles.scoreSplit, people.length === 1 && styles.scoreSplitOne]}>
             {people.map((person) => (
-              <ScoreCard key={person.key} label={person.key === meKey ? "MY SCORE" : label(person.name)} strokes={person.strokes[hole]} par={holePar} disabled={locked} referencePar={referencePar}
+              <ScoreCard key={person.key} solo={people.length === 1} parDefault={parDefault} label={person.key === meKey ? myLabel(myName) : label(person.name)} strokes={person.strokes[hole]} par={holePar} disabled={locked} referencePar={referencePar}
                 setPar={() => onStrokes(person.key, hole, holePar)} step={(delta) => onStrokes(person.key, hole, stepStrokes(person.strokes[hole], holePar, delta))} />
             ))}
           </View>
 
+          {myStatsSwitch && <PillToggle small label="Stats" value={myStatsSwitch.on} onChange={myStatsSwitch.onChange} disabled={locked} />}
           {anyStat && (
             <>
               {on.putts && <View style={styles.puttsWrap}>
@@ -149,7 +167,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
           <HoleGame game={game} gameFits={gameFits} sideGames={sideGames} hole={hole} range={range} par={par} names={people.map((p) => p.name)} input={inputs[hole] ?? {}}
             onChange={(next) => onPick(hole, next)} locked={locked} />
 
-          <Pressable accessibilityRole="button" disabled={locked} onPress={() => { tap(); onFinish(hole); if (lastHole) setView("card"); else setHole(step(hole, 1)); }}
+          <Pressable accessibilityRole="button" disabled={locked} onPress={() => { tap(); if (parDefault) people.forEach((p) => { if (p.strokes[hole] == null) onStrokes(p.key, hole, holePar); }); onFinish(hole); if (lastHole) setView("card"); else setHole(step(hole, 1)); }}
             style={({ pressed }) => [styles.next, locked && styles.off, pressed && styles.pressed]}>
             <Text style={styles.nextText}>{nextHoleLabel(hole, range, order)}</Text>
           </Pressable>
@@ -162,7 +180,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
                 <CardRow head={i === 0 && range[0] === 0 ? "Out" : "In"} cells={nine.map((h) => String(h + 1))} total="Tot" faint />
                 <CardRow head="Par" cells={nine.map((h) => String(par[h]))} total={String(nine.reduce((t, h) => t + par[h], 0))} faint />
                 {people.map((p) => (
-                  <CardRow key={p.key} head={p.key === meKey ? "You" : p.name} cells={nine.map((h) => String(p.strokes[h] ?? ""))}
+                  <CardRow key={p.key} head={p.name} cells={nine.map((h) => String(p.strokes[h] ?? ""))}
                     total={String(nineTotal(nine, p.strokes) ?? "")} />
                 ))}
               </View>
@@ -192,15 +210,15 @@ function Stat({ label: text, value }: { label: string; value: string }) {
 }
 
 /** Tap the score to record par; untouched holes remain empty. */
-function ScoreCard({ label: text, strokes, par, step, setPar, disabled }: { label: string; strokes: number | null; par: number; step: (delta: number) => void; setPar: () => void; disabled: boolean; referencePar: boolean }) {
+function ScoreCard({ label: text, strokes, par, step, setPar, disabled, solo = false, parDefault = false }: { label: string; strokes: number | null; par: number; step: (delta: number) => void; setPar: () => void; disabled: boolean; referencePar: boolean; solo?: boolean; parDefault?: boolean }) {
   return (
-    <View style={styles.scoreCard}>
+    <View style={[styles.scoreCard, solo && styles.scoreCardSolo]}>
       <Text style={styles.scoreLabel} numberOfLines={1}>{text}</Text>
       <View style={styles.stepper}>
         <Pressable accessibilityRole="button" accessibilityLabel={`One less stroke for ${text}`} disabled={disabled} onPress={() => { tap(); step(-1); }} style={[styles.stepButton, disabled && styles.off]}>
           <Text style={styles.stepText}>−</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Set par ${par} for ${text}`} disabled={disabled} onPress={() => { tap(); setPar(); }}><Text style={styles.strokes} accessibilityLiveRegion="polite">{strokes ?? "-"}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Set par ${par} for ${text}`} disabled={disabled} onPress={() => { tap(); setPar(); }}><Text style={[styles.strokes, strokes == null && parDefault && styles.strokesDefault]} accessibilityLiveRegion="polite">{strokes ?? (parDefault ? par : "-")}</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`One more stroke for ${text}`} disabled={disabled} onPress={() => { tap(); step(1); }} style={[styles.stepButton, disabled && styles.off]}>
           <Text style={styles.stepText}>+</Text>
         </Pressable>
@@ -267,11 +285,13 @@ const styles = StyleSheet.create({
   scoreSplit: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", rowGap: 18, columnGap: 10, alignSelf: "center", width: "100%", maxWidth: 340, paddingVertical: 4 },
   scoreSplitOne: { maxWidth: 200 },
   scoreCard: { width: "46%", alignItems: "center", gap: 10 },
+  scoreCardSolo: { width: "100%" },
   scoreLabel: { maxWidth: "100%", fontFamily: fonts.bold, fontSize: 13, letterSpacing: 0.8, color: colors.sheetMuted },
   stepper: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   stepButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.sheetMuted, alignItems: "center", justifyContent: "center" },
   stepText: { fontFamily: fonts.semibold, fontSize: 24, lineHeight: 28, color: colors.sheetInk },
   strokes: { minWidth: 44, textAlign: "center", fontFamily: fonts.bold, fontSize: 36, color: colors.sheetInk },
+  strokesDefault: { opacity: 0.4 },
   puttsWrap: { alignItems: "center", gap: 8, marginTop: 4 },
   smallCaps: { fontFamily: fonts.bold, fontSize: 13, letterSpacing: 1, color: colors.sheetMuted },
   putts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 },

@@ -62,3 +62,18 @@ export async function removeMyPhoto(profileId: ProfileId): Promise<PhotoResult> 
   if (current.path) await db.storage.from(PHOTO_BUCKET).remove([current.path]);
   return { ok: true, url: null };
 }
+
+/** Profile photo links for these profiles (id → link; no photo = left out). Never throws: a failed lookup is just no photos. */
+export async function profilePhotos(ids: string[]): Promise<Record<string, string>> {
+  if (!ids.length) return {};
+  try {
+    const { data, error } = await createSupabaseServiceRoleClient().from("profiles").select("id, avatar_path").in("id", ids);
+    if (error) return {};
+    const out: Record<string, string> = {};
+    for (const row of (data ?? []) as { id: string; avatar_path?: string | null }[]) {
+      const url = profilePhotoUrl(row.avatar_path ?? null);
+      if (url) out[row.id] = url;
+    }
+    return out;
+  } catch { return {}; }
+}

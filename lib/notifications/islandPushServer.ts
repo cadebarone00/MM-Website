@@ -97,3 +97,33 @@ export async function sendTripIslands(tripId: string, now = new Date()): Promise
 export async function forgetOldIslandTokens(now = new Date()): Promise<void> {
   await db().from("live_activity_tokens").delete().eq("kind", "update").lt("last_seen_at", new Date(now.getTime() - 3 * 86_400_000).toISOString());
 }
+
+/**
+ * Trips with a Live Activity still up on someone's phone (an update address not yet ended). The 5-minute timer checks
+ * these too, not only trips with golf today (owner 2026-11-30): a deleted round, or a round nobody submitted that's now
+ * in the past, then has nothing to show, so its Live Activity ends instead of hanging on.
+ */
+export async function tripsWithOpenIslands(): Promise<string[]> {
+  const { data, error } = await db().from("live_activity_tokens").select("golf_trip_id").eq("kind", "update").eq("ended", false).not("golf_trip_id", "is", null);
+  if (error) return [];
+  return [...new Set(((data ?? []) as { golf_trip_id: string }[]).map((r) => r.golf_trip_id))];
+}
+
+/** A trip's Live Activities still up, read before the trip is deleted (deleting the trip deletes these addresses too). */
+export async function openTripIslands(tripId: string): Promise<TokenRecord[]> {
+  if (!apnsReady()) return [];
+  const { data, error } = await db().from("live_activity_tokens").select("token, profile_id, kind, bundle_id, golf_trip_id, round_number, last_state, ended")
+    .eq("golf_trip_id", tripId).eq("kind", "update").eq("ended", false);
+  return error ? [] : (data ?? []) as TokenRecord[];
+}
+
+/** Deleting a trip (owner 2026-11-30): end every Live Activity it had up, right away. Never throws. */
+export async function endIslands(tokens: TokenRecord[], now = new Date()): Promise<void> {
+  const sends: IslandSend[] = [];
+  for (const t of tokens) {
+    if (!isBundleId(t.bundle_id) || !t.last_state) continue; // Apple wants the last picture with the end
+    try { sends.push({ token: t.token, bundleId: t.bundle_id, bigMoment: true, message: { event: "end", state: JSON.parse(t.last_state), dismissAt: now } }); } catch { /* unreadable: Apple ends it within 12 hours */ }
+  }
+  if (!sends.length) return;
+  try { await sendIslandPushes(sends, now); } catch (e) { console.error("Ending Live Activities failed:", e instanceof Error ? e.message : e); }
+}

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAppDeveloper } from "@/lib/app/appDevelopers";
+import { myRoundMoney } from "@/lib/profile/roundMoneyServer";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadContentTeam, loadDeleteAccount, loadEditProfile, loadFindGolfers, loadFriends, loadMyProfileScreen, loadPublicProfile, loadSettings, loadUserFriends } from "@/lib/profile/profileScreensData";
 
@@ -23,7 +24,9 @@ export async function GET(request: Request) {
     if (view !== "profile") return NextResponse.json({ ok: true, data }, { headers });
     // My profile also says whether this login is a developer (shows Building blocks in the app).
     const { data: { user } } = await (await createSupabaseServerClient(request)).auth.getUser();
-    return NextResponse.json({ ok: true, data: { ...data, developer: isAppDeveloper(user?.email) } }, { headers });
+    // My game $ by round (Profile → Stats P&L): only ever for the signed-in owner.
+    const gameMoney = user ? await myRoundMoney(user.id) : [];
+    return NextResponse.json({ ok: true, data: { ...data, developer: isAppDeveloper(user?.email), gameMoney } }, { headers });
   } catch (error) {
     console.error("App profile data failed:", error instanceof Error ? error.message : error);
     return NextResponse.json({ ok: false, error: "Couldn't load your profile. Try again." }, { status: 503, headers });

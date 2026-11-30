@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
+import { SheetClose } from "~/components/SheetClose.tsx";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { RoundGuest, RoundPlayer } from "@/lib/platform/personalRound";
@@ -6,7 +8,7 @@ import { MAX_ROUND_PLAYERS } from "@/lib/platform/roundSetupForm";
 import { Avatar } from "~/components/Avatar.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { guestName, newGuestId } from "~/lib/setupHelpers.ts";
-import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
 type Account = { id: string; name: string; username: string };
 
@@ -14,19 +16,27 @@ type Account = { id: string; name: string; username: string };
  * Who's playing (website Players page): You (scorekeeper), friends with the app (search Maroon accounts → they get an
  * invite in the app) and guests by name (you keep their score). Up to 5 in all.
  */
-export function PlayersEditor({ myName = "You", hostNote = "Scorekeeper", players, guests, onPlayers, onGuests }: {
+export function PlayersEditor({ myName = "You", hostNote = "Scorekeeper", players, guests, onPlayers, onGuests, tees, myTee = 0, onMyTee }: {
   myName?: string; hostNote?: string; players: RoundPlayer[]; guests: RoundGuest[]; onPlayers: (next: RoundPlayer[]) => void; onGuests: (next: RoundGuest[]) => void;
+  /** The course's tees (owner 2026-11-30: a tee chip on every row). None = no chips (no course yet, or a built scorecard). */
+  tees?: TeeOption[]; myTee?: number; onMyTee?: (index: number) => void;
 }) {
   const size = players.length + guests.length + 1;
+  // Everyone starts on my tee; a player's own pick is stored on them (name, rating, slope).
+  const teeAt = (tee: RoundPlayer["tee"]) => { const i = tee ? tees?.findIndex((t) => t.name === tee.name) ?? -1 : -1; return i < 0 ? myTee : i; };
+  const teeOf = (i: number) => { const t = tees![i]; return { name: t.name, rating: t.rating, slope: t.slope }; };
+  const chip = (index: number, onPick: (i: number) => void, who: string) => tees?.length ? <TeeChip tees={tees} value={index} onPick={onPick} who={who} /> : null;
   return (
     <View style={styles.wrap}>
       <View style={styles.list}>
-        <Row name={myName} note={hostNote} />
+        <Row name={myName} note={hostNote} tee={chip(myTee, (i) => onMyTee?.(i), myName)} />
         {players.map((player, i) => (
-          <Row key={player.profileId ?? i} name={player.name} note="Invited" onRemove={() => onPlayers(players.filter((_, j) => j !== i))} removeLabel={`Don't invite ${player.name}`} />
+          <Row key={player.profileId ?? i} name={player.name} note="Invited"
+            tee={chip(teeAt(player.tee), (t) => onPlayers(players.map((p, j) => (j === i ? { ...p, tee: teeOf(t) } : p))), player.name)} onRemove={() => onPlayers(players.filter((_, j) => j !== i))} removeLabel={`Don't invite ${player.name}`} />
         ))}
         {guests.map((guest, i) => (
-          <Row key={guest.id} name={guest.name} note="Guest" onRemove={() => onGuests(guests.filter((_, j) => j !== i))} removeLabel={`Remove ${guest.name}`} />
+          <Row key={guest.id} name={guest.name} note="Guest"
+            tee={chip(teeAt(guest.tee), (t) => onGuests(guests.map((g, j) => (j === i ? { ...g, tee: teeOf(t) } : g))), guest.name)} onRemove={() => onGuests(guests.filter((_, j) => j !== i))} removeLabel={`Remove ${guest.name}`} />
         ))}
       </View>
       {size < MAX_ROUND_PLAYERS ? (
@@ -39,7 +49,7 @@ export function PlayersEditor({ myName = "You", hostNote = "Scorekeeper", player
   );
 }
 
-function Row({ name, note, onRemove, removeLabel }: { name: string; note: string; onRemove?: () => void; removeLabel?: string }) {
+function Row({ name, note, onRemove, removeLabel, tee }: { name: string; note: string; onRemove?: () => void; removeLabel?: string; tee?: ReactNode }) {
   return (
     <View style={styles.row}>
       <Avatar name={name} size={36} />
@@ -47,12 +57,44 @@ function Row({ name, note, onRemove, removeLabel }: { name: string; note: string
         <Text style={styles.rowName} numberOfLines={1}>{name}</Text>
         <Text style={styles.rowNote}>{note}</Text>
       </View>
+      {tee}
       {onRemove && (
         <Pressable accessibilityRole="button" accessibilityLabel={removeLabel} onPress={onRemove} style={styles.remove}>
           <SymbolView name="xmark" size={14} tintColor={colors.wizardMuted} />
         </Pressable>
       )}
     </View>
+  );
+}
+
+type TeeOption = { name: string; rating: number | null; slope: number | null; yards?: number };
+
+/** A player's tee: a small chip ("Blue ▾"); tap for the course's tees (name, yards, rating / slope), pick one. */
+function TeeChip({ tees, value, onPick, who }: { tees: TeeOption[]; value: number; onPick: (index: number) => void; who: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${who}'s tees: ${tees[value]?.name ?? ""}`} onPress={() => setOpen(true)} style={styles.chip}>
+        <Text style={styles.chipText} numberOfLines={1}>{tees[value]?.name ?? "Tees"}</Text>
+        <SymbolView name="chevron.down" size={10} tintColor={colors.goldBright} />
+      </Pressable>
+      <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
+        <View style={styles.sheet}>
+          <View style={styles.sheetTop}>
+            <Text style={styles.sheetTitle}>{who}</Text>
+            <SheetClose onPress={() => setOpen(false)} />
+          </View>
+          {tees.map((t, i) => (
+            <Pressable key={`${t.name}-${i}`} accessibilityRole="button" accessibilityState={{ selected: i === value }} onPress={() => { onPick(i); setOpen(false); }}
+              style={[styles.teeRow, i === value && styles.teeRowOn]}>
+              <Text style={[styles.teeCell, styles.teeName]} numberOfLines={1}>{t.name}</Text>
+              <Text style={styles.teeCell}>{t.yards ? `${t.yards.toLocaleString()} yds` : ""}</Text>
+              <Text style={styles.teeCell}>{t.rating != null && t.slope != null ? `${t.rating} / ${t.slope}` : ""}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Modal>
+    </>
   );
 }
 
@@ -117,6 +159,15 @@ const styles = StyleSheet.create({
   list: { gap: 6 },
   row: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   rowText: { flex: 1, minWidth: 0 },
+  chip: { maxWidth: 110, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.gold },
+  chipText: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },
+  sheet: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter, gap: 8 },
+  sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: gutter, paddingBottom: 8 },
+  sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  teeRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
+  teeRowOn: { borderColor: colors.gold, backgroundColor: "rgba(201,168,110,0.18)" },
+  teeCell: { fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted },
+  teeName: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   rowName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   rowNote: { fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
   remove: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center", marginRight: -8 },

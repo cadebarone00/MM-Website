@@ -22,7 +22,10 @@ export function guestStrokes(round: Pick<SharedRound, "guestHoles">, guestId: st
 }
 
 /** What a joined player's saved round uses: the host's setup, with stats only when the host let players keep their own. */
-export const memberSetup = (setup: PersonalRoundSetup): PersonalRoundSetup => ({ ...setup, stats: setup.playerStats === true });
+/** A joined player's round setup: their own tee when the host picked one (tees per player), else the host's. */
+export const memberSetup = (setup: PersonalRoundSetup, profileId?: string): PersonalRoundSetup => ({
+  ...setup, stats: setup.playerStats === true, tee: setup.players?.find((p) => p.profileId === profileId)?.tee ?? setup.tee,
+});
 
 /** A joined player's card from the round, or null when the host hasn't scored every hole played. */
 export function memberCard(round: Pick<SharedRound, "holes" | "setup">, profileId: string): ScoredCard | null {

@@ -70,6 +70,9 @@ export interface RoundSetupForm {
   statsTracked?: TrackedStats;
   /** Who enters scores (owner 2026-11-30): the host (default) or everyone their own. */
   scoring?: "keeper" | "everyone";
+  /** Team games (owner 2026-11-30): team names and the team money. */
+  teamNames?: [string, string];
+  teamBet?: TeamBetForm;
 }
 
 /** A fresh setup (today's date): stats on, counts toward handicap, carryovers and doubles on. */
@@ -109,7 +112,8 @@ export function buildRoundSetup(form: RoundSetupForm) {
   // A built scorecard has no tees on file: an optional rating / slope from the course's own card lets the round count.
   const ratingValue = Number.parseFloat(form.rating), slopeValue = Number.parseInt(form.slope, 10);
   const customTee = ratingValue >= 20 && ratingValue <= 90 && slopeValue >= 55 && slopeValue <= 155 ? { name: "From the scorecard", rating: ratingValue, slope: slopeValue } : null;
-  const chosenTee = course?.custom ? customTee : course?.tees[form.tee] ?? null;
+  const listed = course?.custom ? null : course?.tees[form.tee];
+  const chosenTee = course?.custom ? customTee : listed ? { name: listed.name, rating: listed.rating, slope: listed.slope } : null;
   const rated = chosenTee?.rating != null && chosenTee.slope != null;
   const size = players.length + guests.length + 1;
   const def = form.gameId ? gameDef(form.gameId) : null;
@@ -125,8 +129,10 @@ export function buildRoundSetup(form: RoundSetupForm) {
     ...(def.points && form.eaglesTriple ? { eaglesTriple: true } : {}),
     ...(form.net && !def.teamFormat && form.allowance !== 100 ? { allowance: form.allowance } : {}),
     ...(def.id === "skins" && !form.carryovers ? { carryovers: false } : {}),
-    ...(def.id === "nassau" ? (nassauStakes.some(Boolean) ? { nassauStakes } : {}) : dollars(form.stake) ? { stake: dollars(form.stake) } : {}),
-    ...(def.id === "nassau" && form.autoPress ? { autoPress: true } : {}),
+    // Team games use the team money (Nassau / Total); everything else its own stake.
+    // (The website's setup has no team money yet: without it, its own stake / Nassau boxes still count.)
+    ...(def.teams && (form.teamBet || form.teamNames) ? teamGameFields(form.teamNames, form.teamBet) : def.id === "nassau" ? (nassauStakes.some(Boolean) ? { nassauStakes } : {}) : dollars(form.stake) ? { stake: dollars(form.stake) } : {}),
+    ...(def.id === "nassau" && form.autoPress && !form.teamBet ? { autoPress: true } : {}),
     ...(def.points && form.doubles ? { doubles: true } : {}),
     ...(def.teams ? { teams: names.map((_, i) => teamOf(i)) } : {}),
   } : null;
@@ -180,4 +186,67 @@ export function startErrorMessage(code: string | undefined, message: string | un
 export function changedGame(setup: PersonalRoundSetup, gameId: GameId | ""): PersonalRoundSetup {
   const next = gameId ? gameDef(gameId) : null;
   return { ...setup, game: next ? { id: next.id, net: !next.teamFormat && (setup.game?.net ?? false), birdiesDouble: next.points && (setup.game?.birdiesDouble ?? false) } : null };
+}
+
+/**
+ * Change game mid-round with its stakes (owner 2026-11-30): `stake` = $ per skin / point / stroke / match, or for Nassau
+ * the front / back / overall amounts. Blank or 0 = no money. Team games keep the old teams when there were some.
+ */
+export function changedGameWithStakes(setup: PersonalRoundSetup, gameId: GameId, stake: string, nassau: [string, string, string], startAt?: number,
+  team?: { teams: number[]; teamNames: [string, string]; bet: TeamBetForm }): PersonalRoundSetup {
+  const next = withGameStart(changedGame(setup, gameId), setup, startAt);
+  if (!next.game) return next;
+  const def = gameDef(gameId);
+  const nassauStakes = nassau.map(dollars) as [number, number, number];
+  // Team games (owner 2026-11-30): the teams, names and team money from Change game; the old teams if none given.
+  if (def.teams) {
+    const teams = team?.teams ?? setup.game?.teams;
+    return { ...next, game: { ...next.game, ...(teams ? { teams } : {}), ...teamGameFields(team?.teamNames ?? setup.game?.teamNames, team?.bet ?? teamBetForm(setup.game)) } };
+  }
+  return { ...next, game: {
+    ...next.game,
+    ...(gameId === "nassau" ? (nassauStakes.some(Boolean) ? { nassauStakes } : {}) : dollars(stake) ? { stake: dollars(stake) } : {}),
+  } };
+}
+
+/**
+ * When a game change starts (owner 2026-11-30). `startAt` = the next hole's index: the old game keeps the holes before it
+ * (a game segment) and the new one counts from there. Missing = from hole 1: the new game replaces every earlier one.
+ */
+export function withGameStart(next: PersonalRoundSetup, before: PersonalRoundSetup, startAt?: number): PersonalRoundSetup {
+  const { gameSegments: _drop, ...rest } = next;
+  if (startAt === undefined) return rest;
+  const segments = before.gameSegments ?? [];
+  const from = segments.length ? segments[segments.length - 1].to : holeRange(before.holes)[0];
+  if (!before.game || startAt <= from) return segments.length ? { ...rest, gameSegments: segments } : rest;
+  return { ...rest, gameSegments: [...segments, { game: before.game, from, to: startAt }] };
+}
+
+/** The team money boxes: None, Nassau (front / back / overall $) or Total ($ for the round). Text as typed. */
+export type TeamBetForm = { kind: "none" | "nassau" | "total"; front: string; back: string; overall: string; total: string };
+export const EMPTY_TEAM_BET: TeamBetForm = { kind: "none", front: "", back: "", overall: "", total: "" };
+
+/** A team game's names + money for the game config (blank names and no money are left out). */
+export function teamGameFields(names: [string, string] | undefined, bet: TeamBetForm | undefined): Pick<GameConfig, "teamNames" | "teamBet"> {
+  const cleaned = names?.map((n) => n.trim()) as [string, string] | undefined;
+  const teamBet: GameConfig["teamBet"] = bet?.kind === "nassau" && [bet.front, bet.back, bet.overall].some((v) => dollars(v))
+    ? { kind: "nassau", front: dollars(bet.front), back: dollars(bet.back), overall: dollars(bet.overall) }
+    : bet?.kind === "total" && dollars(bet.total) ? { kind: "total", amount: dollars(bet.total) } : undefined;
+  return { ...(cleaned?.some(Boolean) ? { teamNames: cleaned } : {}), ...(teamBet ? { teamBet } : {}) };
+}
+
+/** The team boxes for a game already set up (mid-round Change game). */
+export function teamBetForm(game: GameConfig | null | undefined): TeamBetForm {
+  const bet = game?.teamBet;
+  const text = (n: number) => (n ? String(n) : "");
+  if (bet?.kind === "nassau") return { ...EMPTY_TEAM_BET, kind: "nassau", front: text(bet.front), back: text(bet.back), overall: text(bet.overall) };
+  if (bet?.kind === "total") return { ...EMPTY_TEAM_BET, kind: "total", total: text(bet.amount) };
+  return EMPTY_TEAM_BET;
+}
+
+/** What to start the stake boxes with when changing game: the current game's money, if any. */
+export function currentStakes(setup: PersonalRoundSetup): { stake: string; nassau: [string, string, string] } {
+  const g = setup.game;
+  const text = (n?: number) => (n ? String(n) : "");
+  return { stake: text(g?.stake), nassau: [text(g?.nassauStakes?.[0]), text(g?.nassauStakes?.[1]), text(g?.nassauStakes?.[2])] };
 }
