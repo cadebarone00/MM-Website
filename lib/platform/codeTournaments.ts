@@ -24,7 +24,7 @@ export interface CodeTournament {
   /** The organizer's Info PDF (supabase/tournament_documents.sql): a storage path, or (simulator sample) a local file's
    *  address. Adds the Info tab (players only). */
   infoPdf?: string | null;
-  rounds: { number: number; setup: CodeRoundSetup; date: string; /** Set by the organizer (supabase/tournament_tee_sheets.sql); none = automatic foursomes. */ teeSheet?: TeeSheet | null;
+  rounds: { number: number; setup: CodeRoundSetup; date: string; scoringStartedAt?: string | null; /** Set by the organizer (supabase/tournament_tee_sheets.sql); none = automatic foursomes. */ teeSheet?: TeeSheet | null;
     /** This round's Pin Sheet PDF, like `infoPdf` (supabase/tournament_documents.sql). */ pinSheetPdf?: string | null }[];
   players: { profileId: string; name: string; username: string | null; handicap: number | null }[];
   holes: { profileId: string; round: number; hole: number; strokes: number }[];
@@ -241,7 +241,7 @@ export function cutStatus(t: CodeTournament): { missed: Set<string>; final: bool
   const cut = t.cut;
   if (!cut || !t.rounds.some((r) => r.number > cut.after)) return null;
   const net = t.scoring === "Net";
-  const final = t.status === "ended" || t.players.every((p) => submitted(t, p.profileId, cut.after)) || t.holes.some((h) => h.round > cut.after);
+  const final = t.status === "ended" || t.players.every((p) => submitted(t, p.profileId, cut.after)) || t.rounds.some((r) => r.number > cut.after && r.scoringStartedAt != null) || t.holes.some((h) => h.round > cut.after);
   const scores = t.players.map((player) => {
     const through = t.rounds.filter((r) => r.number <= cut.after).map((r) => roundScore(t, player, r));
     return { id: player.profileId, score: through.some((r) => r.played) ? through.reduce((sum, r) => sum + (net ? r.net : r.gross), 0) : null };

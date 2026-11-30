@@ -3,7 +3,7 @@ import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, T
 import * as Clipboard from "expo-clipboard";
 import * as SecureStore from "expo-secure-store";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
-import { plannedRounds, type GolfTripDraft } from "@/lib/platform/golfTripDraft";
+import type { GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { golfTripInvitePath } from "@/lib/platform/golfTripInvitations";
 import { acceptedMembers, memberState, type MemberState } from "@/lib/platform/golfTripMembers";
 import { canShareLiveLink, LIVE_VISIBILITIES, LIVE_VISIBILITY_COPY, liveSettingsFrom } from "@/lib/platform/liveVisibility";
@@ -14,7 +14,7 @@ import { predictSettingsFrom } from "@/lib/platform/tripHome";
 import { GENERAL_CARDS, ORGANIZER_SECTIONS } from "@/lib/platform/tripSettingsSections";
 import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { Competition, GeneralEditor, GolfSchedule, Games, MatchSelection, Skins } from "./TripSetupEditors.tsx";
+import { Competition, GeneralEditor, Games, MatchSelection, Skins } from "./TripSetupEditors.tsx";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { TripAttesterSettings } from "./TripAttesterSettings.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
@@ -27,7 +27,7 @@ import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
 
 type Member = SavedGolfTrip["members"][number];
-const EDITORS = ["Golf Schedule", "Games", "Individual Competition", "Team Competition", "Skins", "Match Selection"] as const;
+const EDITORS = ["Games", "Individual Competition", "Team Competition", "Skins", "Match Selection"] as const;
 type Page = "home" | "General Settings" | "Players" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "History" | (typeof EDITORS)[number] | { later: string };
 const BADGE: Record<MemberState, string> = { organizer: "Organizer", accepted: "Member", pending: "Invited", declined: "Declined" };
 const SCORING_FIELDS = ["Opponent's score", "Putts", "Fairway", "Greens in regulation"];
@@ -39,7 +39,7 @@ const setOf = (value: unknown): string[] => Array.isArray(value) ? value.filter(
  * Trip Settings in the app (project_specs.md Golf Trips part 2g, slice 1): the website's General / Organizer card grid.
  * Built here: Players (Balata Live, invite code, members, invite / renew / cancel / remove, leave), General Settings
  * (shown), Notifications and Scorecard View (what the app does), Show tips again, Player Scoring (stats + fields + the
- * trip's corrections), Predict, Delete Trip. Golf Schedule, Games, competitions, Skins, Match Selection and History come in
+ * trip's corrections), Predict, Delete Trip. (Golf Schedule lives in the trip's ☰ menu, owner 2026-11-30.) Games, competitions, Skins, Match Selection and History come in
  * slices 2-3. Organizer-only changes; players see read only.
  */
 export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft }: {
@@ -85,7 +85,6 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
           </>}
           {page === "General Settings" && (organizer ? <GeneralEditor {...editorProps} draft={draft} onChanged={onChanged} /> : <General trip={trip} draft={draft} values={setup.values} />)}
           {page === "General Settings" && organizer && <TripTimeZone tripId={trip.trip.id} />}
-          {page === "Golf Schedule" && <GolfSchedule {...editorProps} />}
           {page === "Games" && <Games {...editorProps} />}
           {page === "Individual Competition" && <Competition {...editorProps} kind="individual" />}
           {page === "Team Competition" && <Competition {...editorProps} kind="team" />}
@@ -106,16 +105,11 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
 }
 
 function General({ trip, draft, values }: { trip: SavedGolfTrip; draft: GolfTripDraft; values: Record<string, unknown> }) {
-  const rounds = plannedRounds(draft);
   const joined = acceptedMembers(trip.members).length;
   return <>
     <Section title="Trip"><Row label="Name" value={trip.trip.name} /><Row label="Destination" value={trip.trip.destination || "Not set"} /></Section>
     <Section title="Dates"><Row label="Arrival" value={draft.startDate || "Not set"} /><Row label="Departure" value={draft.endDate || "Not set"} /></Section>
     <Section title="Players"><Row label="Player amount" value={`${Number(values.playerTotal) || trip.trip.expected_traveler_count || joined} (${joined} joined)`} /></Section>
-    <Section title="Golf Schedule">
-      {rounds.length === 0 && <Text style={styles.muted}>No golf days yet. Set the trip dates first.</Text>}
-      {rounds.map((r) => <Row key={r.number} label={`Round ${r.number}${r.date ? ` · ${r.date}` : ""}`} value={draft[`round${r.number}Course`] || "Course TBD"} />)}
-    </Section>
     <Note text="Changing the trip's basics comes to the app with the other setup editors (next part of 2g). Until then, change them on the website." />
   </>;
 }

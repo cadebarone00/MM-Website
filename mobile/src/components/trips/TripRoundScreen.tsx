@@ -13,6 +13,7 @@ import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
 import { WizardNote } from "~/components/setup/Wizard.tsx";
+import { RoundUnlock, StartGroups } from "./TripSetupEditors.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiJson, apiRaw } from "~/lib/api.ts";
 import { COURSE_DEBOUNCE_MS, courseLine, coursePlace, courseSearchError, isRecentCourse, RECENT_COURSES_KEY, type CourseResult } from "~/lib/courses.ts";
@@ -198,7 +199,12 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
       </View>
       {searching ? <CourseSearch onPick={pick} onByHand={byHand} onCancel={() => slot || course ? setSearching(false) : onClose()} /> : <>
         <ScrollView style={styles.flex} contentContainerStyle={styles.scroll}>
-          {locked && <Text style={styles.lockText}>{locks?.reason ?? "This round has started, so it's locked."} Unlock it in Trip Settings → Golf Schedule to change it.</Text>}
+          {locked && <Text style={styles.lockText}>{locks?.reason ?? "This round has started, so it's locked."} Unlock it below to change it.</Text>}
+          {/* Organizer controls that used to sit in Trip Settings → Golf Schedule (owner 2026-11-30: Golf Schedule is the ☰ menu now). */}
+          {slot && locks?.lockable && <View style={styles.gutter}><RoundUnlock unlocked={locks.unlocked} round={slot.number}
+            onChange={(open) => void writeMany({ unlockedRounds: { ...((values.unlockedRounds as object) ?? {}), [slot.key]: open } })} /></View>}
+          {slot && scoring && slot.date === today && scoring.roundNumber === slot.number && <View style={[styles.gutter, { paddingVertical: 8 }]}>
+            <StartGroups tripId={tripId} scoring={scoring} organizer onStarted={onSaved} /></View>}
 
           <Row icon="calendar" onPress={locked ? undefined : () => setSheet("date")} title={dateText} placeholder={day === null} />
           <Row icon="flag" onPress={locked ? undefined : () => setSearching(true)} title={course?.name ?? "Search for a course"} placeholder={!course} />

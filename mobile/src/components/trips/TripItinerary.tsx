@@ -58,13 +58,6 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
         <Pressable accessibilityRole="button" accessibilityLabel="Next day" disabled={index >= days.length - 1} onPress={() => setPicked(index + 1)} style={styles.step}><SymbolView name="chevron.right" size={20} weight="semibold" tintColor={colors.cream} style={index >= days.length - 1 ? styles.hidden : undefined} /></Pressable>
       </View> : <GoldBox style={styles.card}><Text style={styles.cardTitle}>Itinerary</Text><Text style={styles.muted}>Nothing on the itinerary yet</Text></GoldBox>}
 
-      <View style={styles.addRow}>
-        {status && <Text style={[styles.muted, { flex: 1 }, status.failed && styles.bad]} accessibilityLiveRegion="polite">{status.text}</Text>}
-        <Pressable accessibilityRole="button" accessibilityLabel="Add a plan" onPress={() => setChoosing(true)} hitSlop={8} style={({ pressed }) => [styles.add, pressed && { opacity: 0.8 }]}>
-          <SymbolView name="plus" size={13} weight="semibold" tintColor={colors.avatarGold} /><Text style={styles.addText}>Add</Text>
-        </Pressable>
-      </View>
-
       {day && day.items.length === 0 && <Text style={[styles.muted, { marginHorizontal: gutter }]}>Nothing planned for today.</Text>}
       {day?.items.map((item, i) => {
         const round = item.round, invite = item.invite;
@@ -72,11 +65,12 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
         const choice: Rsvp | undefined = round !== undefined ? rsvps[round] ?? "in" : invite ? (invite.status === "going" ? "in" : invite.status === "declined" ? "out" : undefined) : undefined;
         const locked = round !== undefined && now >= (item.timeTbd ? `${item.startsAt.slice(0, 10)}T23:59` : item.startsAt.slice(0, 16));
         const showType = i === 0 || itineraryCategory(day.items[i - 1]) !== itineraryCategory(item);
-        return <View key={item.id} style={styles.entry}>
+        return <View key={item.id} style={[styles.entry, i === 0 && styles.firstEntry]}>
           {showType && <Text style={styles.type}>{itineraryCategory(item)}</Text>}
+          {/* No-outline lifted box, like the Golf tab's match boxes. */}
           <Pressable accessibilityRole="button" accessibilityLabel={`${itineraryCategory(item)}: ${item.title}, ${item.timeTbd ? "tee time TBD" : itineraryTime(item.startsAt)}`}
-            onPress={() => setOpen(item)} style={styles.box}>
-            <LinearGradient pointerEvents="none" colors={["rgba(251,248,241,0.12)", "transparent"]} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.6 }} style={StyleSheet.absoluteFill} />
+            onPress={() => setOpen(item)} style={({ pressed }) => pressed && { opacity: 0.9 }}>
+            <LiftedBox outline="none" contentStyle={styles.box}>
             <View style={[styles.boxTop, choice !== "out" && styles.boxTopLine]}>
               <Text style={styles.boxTime}>{item.timeTbd ? "Tee time TBD" : itineraryTime(item.startsAt)}</Text>
               {round !== undefined && <View style={styles.rsvp} accessibilityLabel={`Round ${round}: play or sit out`}>
@@ -101,9 +95,16 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
               {invite && <Text style={styles.muted}>Invited by {invite.from || "a trip member"}</Text>}
             </>}
             {choice === "in" && <Text style={[styles.tag, isLive && styles.live]}>{isLive ? "Live" : invite ? "Going" : "Playing"}</Text>}
+            </LiftedBox>
           </Pressable>
         </View>;
       })}
+
+      {/* Full-width Add button under the day's plans (16px from each side). */}
+      {status && <Text style={[styles.muted, styles.status, status.failed && styles.bad]} accessibilityLiveRegion="polite">{status.text}</Text>}
+      <Pressable accessibilityRole="button" accessibilityLabel="Add a plan" onPress={() => setChoosing(true)} style={({ pressed }) => [styles.add, pressed && { opacity: 0.8 }]}>
+        <SymbolView name="plus" size={15} weight="semibold" tintColor={colors.avatarGold} /><Text style={styles.addText}>Add</Text>
+      </Pressable>
 
       {open && <PlanSheet item={open} going={goingWith(open.id)} own={mine(open.id)} onClose={() => setOpen(null)}
         onEdit={(item) => { setOpen(null); setForm({ kind: item.kind, item }); }}

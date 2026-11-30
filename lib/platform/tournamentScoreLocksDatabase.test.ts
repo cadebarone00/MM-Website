@@ -38,10 +38,15 @@ test("Tournament round locks reject score edits after submission and tee changes
     await assert.rejects(db.query("select join_code_tournament($1,$2,$3)", [player, created.code, 3]), /handicaps cannot change/);
     await assert.rejects(db.query("delete from code_tournament_players where tournament_id=$1 and profile_id=$2", [created.id, player]), /cannot leave/);
     await db.query("select set_code_tournament_cut($1,$2,$3)", [organizer, created.id, JSON.stringify({ after: 1, kind: "top", value: 1 })]);
+    await assert.rejects(db.query("select set_code_tournament_strokes($1,$2,2,1,4)", [player, created.id]), /All players must submit/);
+    await assert.rejects(db.query("select set_code_tournament_attest_checked($1,$2,2,$3,1,4,$4)", [organizer, created.id, player, JSON.stringify(await attesterSnapshot())]), /All players must submit/);
+    await db.query("insert into code_tournament_cards(tournament_id,round,profile_id) values ($1,1,$2)", [created.id, organizer]);
     await db.query("select set_code_tournament_strokes($1,$2,2,1,4)", [player, created.id]);
     await db.query("delete from code_tournament_holes where tournament_id=$1 and round=2", [created.id]);
+    const startedState = await snapshot() as { rounds: { number: number; scoringStartedAt: string | null }[] };
+    assert.ok(startedState.rounds.find((round) => round.number === 2)?.scoringStartedAt);
     await assert.rejects(db.query("select set_code_tournament_cut($1,$2,$3)", [organizer, created.id, JSON.stringify({ after: 1, kind: "top", value: 2 })]), /cut cannot change/);
-    await assert.rejects(db.query("select set_code_tournament_strokes($1,$2,1,1,4)", [organizer, created.id]), /Scores used for the cut/);
+    await assert.rejects(db.query("select set_code_tournament_strokes($1,$2,1,1,4)", [organizer, created.id]), /already submitted|already been submitted|Scores used for the cut/);
     await assert.rejects(db.query("select set_code_tournament_tee_sheet($1,$2,2,$3)", [organizer, created.id, JSON.stringify(sheet)]), /cannot change after scoring/);
     await db.query("delete from code_tournaments where id=$1", [created.id]);
   } finally { await db.close(); }

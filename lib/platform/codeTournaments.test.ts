@@ -79,6 +79,9 @@ test("cut: top N and ties, or a cut number, on the standings through the cut rou
   assert.equal(cutFrom(byScore, "a", 1), false);
   assert.deepEqual(roundTeeSheet(byScore, 2).groups.flatMap((g) => g.players), ["b", "c"]);
   assert.equal(cutStatus({ ...t, cut: null }), null);
+  const started = { ...t, rounds: t.rounds.map((r) => r.number === 2 ? { ...r, scoringStartedAt: "2026-11-30T00:00:00Z" } : r) };
+  assert.equal(cutStatus(started)!.final, true);
+  assert.deepEqual(roundTeeSheet(started, 2).groups.flatMap((g) => g.players), ["c"]);
 });
 
 test("tee sheet by score: worst first, leaders last, on every earlier round; nothing to go on before a round is scored", () => {
