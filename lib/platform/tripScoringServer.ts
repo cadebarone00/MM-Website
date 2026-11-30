@@ -5,7 +5,7 @@ import { submitResultFromJson } from "./tripSubmission.ts";
 import { correctionsFromJson, tripCorrectionListFromJson, type TripCorrectionList, type TripCorrections } from "./tripCorrections.ts";
 import { liveTripRound, opResultsFromJson, tripGroupsPayload, tripScoringFromJson, withTeeTimes, type HoleEntryInput, type HoleOpInput, type TripRoundScoring } from "./tripScoring.ts";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
-import { roundTeeGroups, tripPlaceIds } from "@/lib/notifications/reminders";
+import { DEFAULT_TRIP_TIME_ZONE, isTimeZone, localNow, roundTeeGroups, tripPlaceIds } from "@/lib/notifications/reminders";
 
 /**
  * Server-side saved-trip scoring (supabase/golf_trip_scoring.sql). The golfer typing is always the signed-in profile,
@@ -24,7 +24,8 @@ export type TripScoringLoad =
  * attesters); after that the saved groups come back unchanged, and once anyone has entered a score they never change.
  * `today` is the server's date (YYYY-MM-DD). Never throws.
  */
-export async function loadLiveTripScoring(trip: SavedGolfTrip, today = new Date().toISOString().slice(0, 10)): Promise<TripScoringLoad> {
+export async function loadLiveTripScoring(trip: SavedGolfTrip, today?: string): Promise<TripScoringLoad> {
+  today ??= await tripToday(trip.trip.id);
   const current = await getCurrentProfile();
   if (current.status !== "ok") return { status: "none" };
   const round = liveTripRound(trip.rounds, today);
@@ -52,7 +53,8 @@ export async function loadLiveTripScoring(trip: SavedGolfTrip, today = new Date(
  * nothing is created and no score moves to today's round; the round keeps its own date. Today's round goes through
  * loadLiveTripScoring as before; a round that hasn't come yet shows nothing. Never throws.
  */
-export async function loadPlayedTripRound(trip: SavedGolfTrip, roundNumber: number, today = new Date().toISOString().slice(0, 10)): Promise<TripScoringLoad> {
+export async function loadPlayedTripRound(trip: SavedGolfTrip, roundNumber: number, today?: string): Promise<TripScoringLoad> {
+  today ??= await tripToday(trip.trip.id);
   const round = trip.rounds.find((r) => r.roundNumber === roundNumber);
   if (!round?.playDate || round.playDate > today) return { status: "none" };
   if (round.playDate === today) return loadLiveTripScoring(trip, today);
@@ -62,6 +64,17 @@ export async function loadPlayedTripRound(trip: SavedGolfTrip, roundNumber: numb
   if (scoring === "failed") return { status: "unavailable" };
   if (!scoring || scoring.groups.length === 0) return { status: "none" };
   return { status: "ok", tripId: trip.trip.id, profileId: current.profile.profileId, scoring };
+}
+
+/**
+ * Today's date where the trip is (Trip Settings → General → Time zone; Central when not set), "YYYY-MM-DD".
+ * Not the server's UTC date: after 6 pm Central that is already tomorrow, and the evening round's scorecard vanished.
+ * Same clock the island uses (myLiveRoundServer). Never throws.
+ */
+export async function tripToday(tripId: string, now = new Date()): Promise<string> {
+  const { data } = await createSupabaseServiceRoleClient().from("golf_trips").select("time_zone").eq("id", tripId).maybeSingle();
+  const zone = isTimeZone(data?.time_zone) ? data.time_zone : DEFAULT_TRIP_TIME_ZONE;
+  return localNow(zone, now).slice(0, 10);
 }
 
 /** Database errors → what the API answers (the function's own messages are safe to show). */
