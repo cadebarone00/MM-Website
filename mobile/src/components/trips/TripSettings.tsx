@@ -62,6 +62,8 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
       else setPage({ later: name });
     };
     if (name === "Watch the Golf Trips tour") return null;
+    // In the app Golf Schedule lives in the trip's ☰ menu (owner 2026-11-30); the shared list keeps it for the website.
+    if (name === "Golf Schedule") return null;
     return <SettingsRow key={name} label={name} danger={name === "Delete Trip"} onPress={open} />;
   };
   // Same look as the app's other settings (titled sections of rows). Organizers pick a section with the tabs up top
