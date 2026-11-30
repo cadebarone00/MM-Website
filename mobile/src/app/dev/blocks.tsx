@@ -26,7 +26,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["Loading screen", "Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Golf tab simulator"]);
+const simulatorSections = new Set(["Trip simulator"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -67,9 +67,9 @@ export default function BuildingBlocks() {
           <Button label="Open round recap (trip match)" variant="dark" onPress={() => setShowRecap("match")} />
           <Button label="Open round recap (league)" variant="dark" onPress={() => setShowRecap("league")} />
         </Section>
-        <Section title="Golf tab simulator">
-          <Text style={styles.body}>The real Golf tab on a sample trip. Tap SIM (top right) for the controls.</Text>
-          <Button label="Open Golf tab simulator" variant="dark" onPress={() => router.push("/dev/golf")} />
+        <Section title="Trip simulator">
+          <Text style={styles.body}>The real trip page on a made-up trip: every tab, Golf Schedule, Trip Settings, Start round. Changes are pretend. Tap SIM (top right) for the controls.</Text>
+          <Button label="Open Trip simulator" variant="dark" onPress={() => router.push("/dev/trip")} />
         </Section>
         <Section title="Box depth (lifted boxes + lead glow)">
           <Button label="Open box depth samples" variant="dark" onPress={() => router.push("/dev/depth")} />
