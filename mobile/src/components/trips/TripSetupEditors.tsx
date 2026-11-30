@@ -86,7 +86,7 @@ export function GolfSchedule({ values, write, writeMany, basis, trip, readOnly, 
   </>;
 }
 /** "Unlock to edit" (with a warning first) / "Lock again": the organizer's override for a started or played round. */
-function RoundUnlock({ unlocked, round, onChange }: { unlocked: boolean; round: number; onChange: (open: boolean) => void }) {
+export function RoundUnlock({ unlocked, round, onChange }: { unlocked: boolean; round: number; onChange: (open: boolean) => void }) {
   if (unlocked) return <Small label="Lock again" onPress={() => onChange(false)} />;
   return <Small label="Unlock to edit" onPress={() => Alert.alert(`Unlock Round ${round}?`,
     "A group has already started (or it's been played). Changing the course, format or skins now can change scores and results that are already in. The round stays unlocked until you tap Lock again.",
@@ -94,7 +94,7 @@ function RoundUnlock({ unlocked, round, onChange }: { unlocked: boolean; round: 
 }
 
 /** Today's groups: Started (when, by whom) or Not started; the organizer can start one, or all of them. */
-function StartGroups({ tripId, scoring, organizer, onStarted }: { tripId: string; scoring: TripRoundScoring; organizer: boolean; onStarted?: () => void }) {
+export function StartGroups({ tripId, scoring, organizer, onStarted }: { tripId: string; scoring: TripRoundScoring; organizer: boolean; onStarted?: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const names = (id: string | null | undefined) => scoring.groups.flatMap((g) => g.players).find((p) => p.profileId === id)?.displayName ?? "the organizer";
   const start = async (body: Record<string, unknown>, key: string) => {

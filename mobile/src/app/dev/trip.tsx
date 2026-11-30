@@ -68,7 +68,7 @@ export default function TripSimulator() {
   const endReal = async () => { await endLiveActivities(); setRealId(null); setRealNote("Ended."); setSimulatorOwnsIsland(false); };
 
   return (
-    <SimulatorShell title="Trip simulator" overlay={overlay} controls={<>
+    <SimulatorShell title="Trip simulator" ownsSafeArea overlay={overlay} controls={<>
       <SimRow label="Competition" items={COMPETITIONS} value={competition} onChange={setCompetition} />
       <SimRow label="Players" items={PLAYERS.map((n) => [n, String(n)] as [number, string])} value={players} onChange={setPlayers} />
       <SimRow label="Trip" items={STATES} value={state} onChange={setState} />

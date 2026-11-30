@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDarkStatusBar } from "~/lib/statusBar.ts";
 import { useLocalSearchParams } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -25,6 +26,7 @@ type Load = { status: "loading" } | { status: "ready"; course: CoursePreview } |
  * then View Course for the tee yardages and the scorecard. The GPS map needs a native map and comes to the app later.
  */
 export default function CoursePreviewScreen() {
+  useDarkStatusBar(); // cream page
   const params = useLocalSearchParams<{ ref: string; name?: string; city?: string; state?: string; par?: string }>();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [view, setView] = useState<"preview" | "profile">("preview");

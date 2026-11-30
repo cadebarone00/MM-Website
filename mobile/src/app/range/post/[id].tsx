@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { useDarkStatusBar } from "~/lib/statusBar.ts";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -13,6 +14,7 @@ import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
 /** One On The Range post (website RibbonArticle): cover, headline, summary, the body blocks, then more from that tab. */
 export default function PostScreen() {
+  useDarkStatusBar(); // cream page
   const { id } = useLocalSearchParams<{ id: string }>();
   const { post: find, posts } = usePlayData();
   const post = find(id);

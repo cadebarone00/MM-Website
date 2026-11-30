@@ -64,4 +64,6 @@ export const setCodeTournamentCut = (organizer: string, id: string, cut: Tournam
 /** supabase/tournament_tee_sheets.sql. */
 export const setCodeTournamentTeeSheet = (organizer: string, id: string, round: number, sheet: TeeSheet) =>
   rpc<null>("set_code_tournament_tee_sheet", { p_organizer: organizer, p_tournament: id, p_round: round, p_sheet: sheet });
+export const setCodeTournamentAttestationSetting = (organizer: string, id: string, round: number, required: boolean) =>
+  rpc<null>("set_code_tournament_attestation_setting", { p_organizer: organizer, p_tournament: id, p_round: round, p_required: required });
 export const endCodeTournament = (organizer: string, id: string) => rpc<null>("end_code_tournament", { p_organizer: organizer, p_tournament: id });

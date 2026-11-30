@@ -70,7 +70,7 @@ export type ScheduleRound = ReturnType<typeof tripTeeSheet>[number];
  * One round's box (owner layout 2026-11-30): no outline; course + date left, ROUND n + format right (competition trips);
  * a Tee sheet pill (opens the 85% slide-up). Also in Building blocks → "Golf Schedule round box".
  */
-export function ScheduleRoundBox({ round, competitive, onTeeSheet }: { round: ScheduleRound; competitive: boolean; onTeeSheet: () => void }) {
+export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "Tee sheet" }: { round: ScheduleRound; competitive: boolean; onTeeSheet: () => void; pillLabel?: string }) {
   return <GoldBox outline="none" style={styles.card}>
     <View style={styles.head}>
       <View style={styles.headLeft}>
@@ -82,8 +82,8 @@ export function ScheduleRoundBox({ round, competitive, onTeeSheet }: { round: Sc
         {competitive && <Text style={styles.format}>{round.format || "Format not set"}</Text>}
       </View>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Tee sheet for round ${round.number}`} onPress={onTeeSheet} style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
-      <Text style={styles.pillText}>Tee sheet</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${pillLabel} for round ${round.number}`} onPress={onTeeSheet} style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
+      <Text style={styles.pillText}>{pillLabel}</Text>
     </Pressable>
   </GoldBox>;
 }

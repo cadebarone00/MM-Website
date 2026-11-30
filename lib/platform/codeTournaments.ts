@@ -24,7 +24,7 @@ export interface CodeTournament {
   /** The organizer's Info PDF (supabase/tournament_documents.sql): a storage path, or (simulator sample) a local file's
    *  address. Adds the Info tab (players only). */
   infoPdf?: string | null;
-  rounds: { number: number; setup: CodeRoundSetup; date: string; /** Set by the organizer (supabase/tournament_tee_sheets.sql); none = automatic foursomes. */ teeSheet?: TeeSheet | null;
+  rounds: { number: number; setup: CodeRoundSetup; date: string; scoringStartedAt?: string | null; attestationRequired?: boolean; /** Set by the organizer (supabase/tournament_tee_sheets.sql); none = automatic foursomes. */ teeSheet?: TeeSheet | null;
     /** This round's Pin Sheet PDF, like `infoPdf` (supabase/tournament_documents.sql). */ pinSheetPdf?: string | null }[];
   players: { profileId: string; name: string; username: string | null; handicap: number | null }[];
   holes: { profileId: string; round: number; hole: number; strokes: number }[];
@@ -81,7 +81,8 @@ export const submitted = (t: CodeTournament, profileId: string, round: number) =
  */
 export function attestPairs(t: CodeTournament, round: number): { attesteeOf: (id: string) => string | null; attesterOf: (id: string) => string | null } {
   const next = new Map<string, string>();
-  for (const { players } of roundTeeSheet(t, round).groups) if (players.length > 1) players.forEach((id, i) => next.set(id, players[(i + 1) % players.length]));
+  if (t.rounds.find((r) => r.number === round)?.attestationRequired !== false)
+    for (const { players } of roundTeeSheet(t, round).groups) if (players.length > 1) players.forEach((id, i) => next.set(id, players[(i + 1) % players.length]));
   const before = new Map([...next].map(([attester, player]) => [player, attester]));
   return { attesteeOf: (id) => next.get(id) ?? null, attesterOf: (id) => before.get(id) ?? null };
 }
@@ -93,10 +94,11 @@ export function attestCard(t: CodeTournament, attester: string, player: string, 
   return holes;
 }
 
-/** Can this card be submitted as far as attesting goes: no attester this round, or theirs matches mine on every hole. */
+/** An assigned attester must have matching entries on every hole. */
 export function attestAgrees(t: CodeTournament, player: string, round: number): boolean {
+  if (t.rounds.find((r) => r.number === round)?.attestationRequired === false) return true;
   const attester = attestPairs(t, round).attesterOf(player);
-  if (!attester) return true;
+  if (!attester) return false;
   const mine = cardFor(t, player, round), theirs = attestCard(t, attester, player, round);
   return mine.every((s, i) => s !== null && s === theirs[i]);
 }
@@ -241,7 +243,7 @@ export function cutStatus(t: CodeTournament): { missed: Set<string>; final: bool
   const cut = t.cut;
   if (!cut || !t.rounds.some((r) => r.number > cut.after)) return null;
   const net = t.scoring === "Net";
-  const final = t.status === "ended" || t.players.every((p) => submitted(t, p.profileId, cut.after)) || t.holes.some((h) => h.round > cut.after);
+  const final = t.status === "ended" || t.players.every((p) => submitted(t, p.profileId, cut.after)) || t.rounds.some((r) => r.number > cut.after && r.scoringStartedAt != null) || t.holes.some((h) => h.round > cut.after);
   const scores = t.players.map((player) => {
     const through = t.rounds.filter((r) => r.number <= cut.after).map((r) => roundScore(t, player, r));
     return { id: player.profileId, score: through.some((r) => r.played) ? through.reduce((sum, r) => sum + (net ? r.net : r.gross), 0) : null };

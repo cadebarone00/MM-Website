@@ -79,6 +79,9 @@ test("cut: top N and ties, or a cut number, on the standings through the cut rou
   assert.equal(cutFrom(byScore, "a", 1), false);
   assert.deepEqual(roundTeeSheet(byScore, 2).groups.flatMap((g) => g.players), ["b", "c"]);
   assert.equal(cutStatus({ ...t, cut: null }), null);
+  const started = { ...t, rounds: t.rounds.map((r) => r.number === 2 ? { ...r, scoringStartedAt: "2026-11-30T00:00:00Z" } : r) };
+  assert.equal(cutStatus(started)!.final, true);
+  assert.deepEqual(roundTeeSheet(started, 2).groups.flatMap((g) => g.players), ["c"]);
 });
 
 test("tee sheet by score: worst first, leaders last, on every earlier round; nothing to go on before a round is scored", () => {
@@ -111,6 +114,10 @@ test("attesting: around each tee sheet group; my card can go in once my attester
   // A single in their group has no attester.
   const alone = applyChange(t, "a", { action: "teeSheet", round: 1, teeSheet: { groups: [{ time: "08:00", hole: 1, players: ["a"] }, { time: "08:10", hole: 1, players: ["b", "c"] }] } });
   assert.equal(attestPairs(alone, 1).attesterOf("a"), null);
+  assert.equal(attestAgrees(alone, "a", 1), false);
+  const disabled = { ...alone, rounds: alone.rounds.map(r => r.number === 1 ? { ...r, attestationRequired: false } : r) };
+  assert.equal(attestAgrees(disabled, "a", 1), true);
+  assert.equal(attestPairs(disabled, 1).attesteeOf("b"), null);
   assert.equal(attestPairs(alone, 1).attesteeOf("b"), "c");
   assert.equal(attestPairs(alone, 1).attesteeOf("c"), "b");
 });

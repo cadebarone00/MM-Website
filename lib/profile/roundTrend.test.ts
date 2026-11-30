@@ -9,7 +9,7 @@ const round = (id: string, date: string, holes: TrendRound["holes"]): TrendRound
 test("round values: to par, fairways (no par 3s), GIR, putts per 18, scrambling, par averages", () => {
   const r = round("a", "2026-11-01", [
     hole(1, 4, 4, { fairway: "center", green: "center", putts: 2 }),
-    hole(2, 3, 4, { fairway: "left", green: "short", putts: 2 }),
+    hole(2, 3, 4, { fairway: "left", green: "down", putts: 2 }),
     hole(3, 5, 5, { fairway: "right", green: "left", putts: 1 }),
   ]);
   assert.equal(roundValue(r, "score"), 1);

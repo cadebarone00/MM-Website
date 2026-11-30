@@ -25,8 +25,10 @@ export function SimPillSlot() {
     <Text style={[styles.toggleText, sim.open && styles.toggleTextOn]}>{sim.open ? "✕" : "SIM"}</Text>
   </Pressable>;
 }
-export function SimulatorShell({ title, controls, children, overlay, background = colors.maroon900 }: {
+export function SimulatorShell({ title, controls, children, overlay, background = colors.maroon900, ownsSafeArea = false }: {
   title: string; controls: ReactNode; children: ReactNode; overlay?: ReactNode; background?: string;
+  /** The screen already keeps clear of the status bar itself (the trip page): don't add that gap a second time. */
+  ownsSafeArea?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [slots, setSlots] = useState(0);
@@ -38,7 +40,7 @@ export function SimulatorShell({ title, controls, children, overlay, background 
   return (
     <View style={[styles.page, { backgroundColor: background }]}>
       <SimPillContext.Provider value={{ ...pill, open }}>
-        <SafeAreaView style={styles.page} edges={["top"]}>{children}</SafeAreaView>
+        {ownsSafeArea ? <View style={styles.page}>{children}</View> : <SafeAreaView style={styles.page} edges={["top"]}>{children}</SafeAreaView>}
       </SimPillContext.Provider>
       {overlay}
       {open && <Pressable accessibilityLabel="Hide simulator controls" onPress={() => setOpen(false)} style={styles.backdrop} />}

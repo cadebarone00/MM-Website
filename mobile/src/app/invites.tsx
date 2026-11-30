@@ -1,0 +1,38 @@
+import { router } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
+import { RoundInvites } from "~/components/play/RoundInvites.tsx";
+import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { useLightStatusBar } from "~/lib/statusBar.ts";
+
+/**
+ * Invites (from Play home's Invites box; project_specs.md "Play home: Invites + On The Range side by side, and the Feed"):
+ * friends' round invites (Join / Decline) and the Join a Round code box, moved here off Play home.
+ */
+export default function InvitesScreen() {
+  useLightStatusBar();
+  return (
+    <SafeAreaView style={styles.page} edges={["top"]}>
+      <View style={styles.header}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to Play" onPress={() => router.back()} style={styles.back}>
+          <SymbolView name="arrow.left" size={20} tintColor={colors.cream} />
+        </Pressable>
+        <Text style={styles.headerTitle} accessibilityRole="header">Invites</Text>
+      </View>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <RoundInvites />
+        <JoinCodeCard />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.darkBackground },
+  header: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 12 },
+  back: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  headerTitle: { fontFamily: fonts.bold, fontSize: 26, color: colors.cream },
+  content: { paddingHorizontal: gutter, paddingBottom: 48, gap: 16 },
+});

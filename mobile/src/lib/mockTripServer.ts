@@ -10,11 +10,11 @@ import { validTripPars, type TripRoundPars } from "@/lib/platform/tripRoundPars"
  * Everything else (course search, profiles…) still goes to the real server.
  */
 type Reply = { status: number; text: string };
-type Store = { page: LiveTripPage; pars: Record<number, TripRoundPars> };
+type Store = { page: LiveTripPage; pars: Record<number, TripRoundPars>; edits: { golferProfileId: string; hole: number; editedAt: string; editedBy: string }[] };
 let store: Store | null = null;
 
 export function startMockTrip(page: LiveTripPage): void {
-  store = { page: structuredClone(page), pars: {} };
+  store = { page: structuredClone(page), pars: {}, edits: [] };
 }
 export function stopMockTrip(): void { store = null; }
 
@@ -85,6 +85,28 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
     return json(200, input?.all ? { ok: true, started: groups.length } : { ok: true, startedAt: mine?.startedAt ?? at, startedBy: mine?.startedBy ?? by });
   }
 
+  if (sub === "/scoring" && method === "GET") {
+    const round = Number(params.get("round"));
+    return s.page.scoring?.scoring.roundNumber === round ? json(200, { ok: true, scoring: s.page.scoring.scoring }) : json(404, { ok: false, error: "Round not found." });
+  }
+  if (sub === "/scoring/organizer") {
+    if (method === "GET") return json(200, { ok: true, edits: s.edits.filter((e) => s.page.viewer.isOrganizer || e.golferProfileId === s.page.viewer.profileId) });
+    const e = body as { groupId?: string; golferProfileId?: string; hole?: number; strokes?: number | null; putts?: number | null; fairway?: string | null; green?: string | null; penaltyFairway?: boolean; penaltyGreen?: boolean } | null;
+    if (method === "POST" && s.page.scoring && e?.golferProfileId && typeof e.hole === "number") {
+      if (!s.page.viewer.isOrganizer) return json(403, { ok: false, error: "Only the organizer can change a player's card." });
+      const now = new Date().toISOString();
+      const golfer = e.golferProfileId, hole = e.hole;
+      const attester = s.page.scoring.scoring.groups.flatMap((g) => g.players).find((p) => p.profileId === golfer)?.attesterProfileId ?? null;
+      const others = s.page.scoring.scoring.entries.filter((x) => !(x.scoredProfileId === golfer && x.hole === hole && (x.enteredByProfileId === golfer || x.enteredByProfileId === attester)));
+      const own = { scoredProfileId: golfer, enteredByProfileId: golfer, hole, strokes: e.strokes ?? null, putts: e.putts ?? null, fairway: (e.fairway ?? null) as never, green: (e.green ?? null) as never,
+        penaltyFairway: !!e.penaltyFairway, penaltyGreen: !!e.penaltyGreen, clientUpdatedAt: now, version: 2 };
+      const entries = [...others, own, ...(attester ? [{ ...own, enteredByProfileId: attester, putts: null, fairway: null, green: null, penaltyFairway: false, penaltyGreen: false }] : [])];
+      const scoring = { ...s.page.scoring.scoring, entries };
+      s.page = { ...s.page, scoring: { ...s.page.scoring, scoring } };
+      s.edits.unshift({ golferProfileId: golfer, hole, editedAt: now, editedBy: "You (simulator)" });
+      return json(200, { ok: true, scoring });
+    }
+  }
   if (sub === "/momentum" && method === "GET") return json(200, { events: [] });
   if (sub === "/places" && method === "GET") return json(200, { status: "ok", places: [], pending: [] });
   return notYet();
