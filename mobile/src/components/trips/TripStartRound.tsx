@@ -113,6 +113,9 @@ function Fact({ label, value }: { label: string; value: string }) {
   return <View style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>;
 }
 
+/** How much of the page bottom the Start round bar covers (its 64pt + 24pt off the bottom + a little room). */
+export const START_BAR_SPACE = 64 + 24 + 8;
+
 /** Where the scorecard sheet sits until my group starts: one bar that opens the Start round screen. */
 export function StartRoundBar({ label, onPress }: { label: string; onPress: () => void }) {
   return <View style={styles.barWrap} pointerEvents="box-none">

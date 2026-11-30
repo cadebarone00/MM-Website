@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { AccessibilityInfo, Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { localNow } from "@/lib/platform/golfTripItinerary";
 import { GOLF_TRIP_TABS } from "@/lib/platform/golfTripNavigation";
 import { tripDates } from "@/lib/platform/golfTripDraft";
@@ -26,6 +26,8 @@ import { TripFlights } from "~/components/trips/TripFlights.tsx";
 import { TripCompetitionInfo, TripHighlights } from "~/components/trips/TripMenuAreas.tsx";
 import { TripGolfSchedule } from "~/components/trips/TripGolfSchedule.tsx";
 import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
+import { TUCKED_HEIGHT } from "~/components/round/TuckSheet.tsx";
+import { START_BAR_SPACE } from "~/components/trips/TripStartRound.tsx";
 import { TripGolf } from "~/components/trips/TripGolf.tsx";
 import { TripItinerary } from "~/components/trips/TripItinerary.tsx";
 import { InvitePeople, TripTravelForm } from "~/components/trips/TripTravelForm.tsx";
@@ -99,6 +101,11 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
     setup: live!.setupSnapshot.values as Record<string, unknown>, me: view.viewerName }) : null, [seated, view, live, id]);
   const myGroup = seated?.groups.find((g) => g.players.some((p) => p.profileId === live!.viewer.profileId)) ?? null;
   const myGroupStarted = !myGroup || groupStarted(myGroup);
+  // The scoring pull-up (tucked) or the Start round bar sits over the bottom of Home / Golf: the page ends just above it,
+  // so every tab scrolls all the way into view (owner 2026-11-30).
+  const insets = useSafeAreaInsets();
+  const bottomBar = !!live?.scoring && live.scoring.profileId === live.viewer.profileId && (tab === "Home" || tab === "Golf")
+    ? myGroupStarted ? TUCKED_HEIGHT + insets.bottom : startView ? START_BAR_SPACE : 0 : 0;
   // A tapped Live Activity (?round=1, spec "Live Activity S4b"): once the round has loaded, my scorecard if my group has
   // started, otherwise the Start round screen; once per tap.
   const islandHandled = useRef<string | null>(null);
@@ -176,6 +183,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
       {state.kind === "signed-out" && <Problem text="You're signed out. Sign in again to see this trip." action="Sign in" onPress={() => router.replace("/start/log-in")} />}
       {state.kind === "error" && <Problem text={state.message} action="Try again" onPress={() => void reload(true)} />}
       <TripScrollContext.Provider value={collapse.onScroll}>
+      <View style={{ flex: 1, marginBottom: bottomBar }}>
       {view && (tab === "Home" ? (
         <ScrollView contentContainerStyle={styles.scroll} onScroll={collapse.onScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload(true)} tintColor={colors.goldBright} />}>
           <TripHome view={view} invite={invite} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined}
@@ -198,6 +206,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
         <TripItinerary tripId={id} plans={plans} rounds={view.rounds} tripDays={tripDates(view.draft.startDate, view.draft.endDate)}
           activeRound={view.roundLive ? view.match.round : undefined} refreshing={refreshing} onRefresh={() => void reload(true)} />
       ))}
+      </View>
       </TripScrollContext.Provider>
       {live && view && <>
         {menuArea === "schedule" && <TripGolfSchedule tripId={id} organizer={live.viewer.isOrganizer} scoring={live.scoring?.scoring ?? null} onChanged={() => void reload(true)} values={live.setupSnapshot.values} basis={live.setupSnapshot.basis} names={live.savedTrip.members.filter((member) => member.invitationStatus === "accepted").map((member) => member.displayName)} competitive={view.competitive} available={live.setupSnapshot.available} onClose={returnToMenu} />}
