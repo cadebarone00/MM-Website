@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Modal as NativeModal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { roundDay } from "@/lib/platform/golfTab";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
@@ -17,9 +17,11 @@ import { ScheduleRoundBox, type ScheduleRound } from "./TripGolfSchedule.tsx";
 /**
  * Trip Settings → Scorecards (organizer; project_specs.md "Trip Settings — General · Competition · Scorecards", 2026-11-30):
  * Player Scoring at the top, then one box per round (the same boxes as ☰ Golf Schedule). A round → its tee sheet with a
- * button per player → that player's scorecard and stats for the round. (Part B: the organizer can change any of it.)
+ * button per player → that player's scorecard and stats for the round. Tap a hole to change it (saved right away and
+ * logged; supabase/golf_trip_organizer_score_edits.sql). Holes the organizer changed show a gold dot.
  */
 type Member = SavedGolfTrip["members"][number];
+type Edited = { golferProfileId: string; hole: number };
 
 export function TripScorecards({ tripId, values, basis, members, competitive, onPlayerScoring }: {
   tripId: string; values: Record<string, unknown>; basis: SetupBasis; members: Member[]; competitive: boolean; onPlayerScoring: () => void;
@@ -43,11 +45,14 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
 function RoundScorecards({ tripId, round, members, onClose }: { tripId: string; round: ScheduleRound; members: Member[]; onClose: () => void }) {
   const [player, setPlayer] = useState<Member | null>(null);
   const [scoring, setScoring] = useState<TripRoundScoring | null | "loading" | "none">("loading");
+  const [edited, setEdited] = useState<Edited[]>([]);
   useEffect(() => {
     let live = true;
-    void apiRaw<{ ok?: boolean; scoring?: TripRoundScoring }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring?round=${round.number}`).then((r) => {
+    const base = `/api/golf-trips/${encodeURIComponent(tripId)}`;
+    void apiRaw<{ ok?: boolean; scoring?: TripRoundScoring }>(`${base}/scoring?round=${round.number}`).then((r) => {
       if (live) setScoring(r.status === 200 && r.body?.scoring ? r.body.scoring : "none");
     });
+    void apiRaw<{ edits?: Edited[] }>(`${base}/scoring/organizer?round=${round.number}`).then((r) => { if (live) setEdited(r.body?.edits ?? []); });
     return () => { live = false; };
   }, [tripId, round.number]);
   const memberFor = (name: string) => members.find((m) => m.displayName === name) ?? null;
@@ -72,20 +77,25 @@ function RoundScorecards({ tripId, round, members, onClose }: { tripId: string; 
           </View>
         </View>))
           : scoring === "loading" ? <ActivityIndicator color={colors.goldBright} style={{ marginTop: 24 }} />
-          : <PlayerCard scoring={scoring === "none" ? null : scoring} profileId={player.profileId} />}
+          : <PlayerCard tripId={tripId} scoring={scoring === "none" ? null : scoring} profileId={player.profileId} edited={edited}
+              onSaved={(next, hole) => { setScoring(next); setEdited((list) => [...list, { golferProfileId: player.profileId!, hole }]); }} />}
       </ScrollView>
     </SafeAreaView>
   </Modal>;
 }
 
 /** A player's card for the round: Hole · Par · Score, then Putts, Fairway, Green; front 9 + OUT, back 9 + IN, TOT. */
-function PlayerCard({ scoring, profileId }: { scoring: TripRoundScoring | null; profileId: string | null }) {
-  if (!scoring || !profileId) return <Text style={styles.muted}>No scores for this round yet.</Text>;
+function PlayerCard({ tripId, scoring, profileId, edited, onSaved }: { tripId: string; scoring: TripRoundScoring | null; profileId: string | null;
+  edited: Edited[]; onSaved: (scoring: TripRoundScoring, hole: number) => void }) {
+  const [editing, setEditing] = useState<number | null>(null);
+  if (!scoring || !profileId) return <Text style={styles.muted}>No scores for this round yet. Scorecards open once the round's groups are set (when it opens for scoring).</Text>;
+  const group = scoring.groups.find((g) => g.players.some((p) => p.profileId === profileId));
+  if (!group) return <Text style={styles.muted}>This player isn't in a group for this round yet.</Text>;
+  const changed = new Set(edited.filter((e) => e.golferProfileId === profileId).map((e) => e.hole));
   const mine = (hole: number): HoleScoreEntry | undefined =>
     scoring.entries.find((e) => e.scoredProfileId === profileId && e.enteredByProfileId === profileId && e.hole === hole)
     ?? scoring.entries.find((e) => e.scoredProfileId === profileId && e.hole === hole && e.strokes !== null);
   const holes = Array.from({ length: 18 }, (_, i) => mine(i + 1));
-  if (!holes.some(Boolean)) return <Text style={styles.muted}>No scores for this player in this round yet.</Text>;
   const pars = scoring.pars?.pars ?? null;
   const sum = (list: (number | null | undefined)[]) => list.every((v) => typeof v === "number") ? list.reduce<number>((t, v) => t + (v as number), 0) : null;
   const mark = (v: string | null | undefined) => (v === "center" ? "✓" : v ? "✗" : "–");
@@ -98,7 +108,14 @@ function PlayerCard({ scoring, profileId }: { scoring: TripRoundScoring | null; 
     const part = holes.slice(from, from + 9);
     return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.card}>
       <View>
-        {line("Hole", part.map((_, k) => from + k + 1), label, true)}
+        <View style={styles.cardLine}>
+          <Text style={styles.cardHead}>Hole</Text>
+          {part.map((_, k) => <Pressable key={k} accessibilityRole="button" accessibilityLabel={`Change hole ${from + k + 1}`} onPress={() => setEditing(from + k + 1)} style={styles.holeTap}>
+            <Text style={[styles.cell, styles.holeLink]}>{from + k + 1}</Text>
+            {changed.has(from + k + 1) && <View style={styles.dot} />}
+          </Pressable>)}
+          <Text style={[styles.cell, styles.total, styles.faint]}>{label}</Text>
+        </View>
         {pars && line("Par", pars.slice(from, from + 9), sum(pars.slice(from, from + 9)), true)}
         {line("Score", part.map((e) => e?.strokes), sum(part.map((e) => e?.strokes)))}
         {line("Putts", part.map((e) => e?.putts), sum(part.map((e) => e?.putts)))}
@@ -108,17 +125,81 @@ function PlayerCard({ scoring, profileId }: { scoring: TripRoundScoring | null; 
     </ScrollView>;
   };
   const total = sum(holes.map((e) => e?.strokes));
+  const parTotal = pars ? pars.reduce((t, p) => t + p, 0) : null;
   return <View style={{ gap: 10 }}>
     {nine(0, "OUT")}
     {nine(9, "IN")}
-    <Text style={styles.muted}>Total {total ?? "—"}{pars && total !== null ? ` (${total - pars.reduce((t, p) => t + p, 0) >= 0 ? "+" : ""}${total - pars.reduce((t, p) => t + p, 0)})` : ""} · Putts {sum(holes.map((e) => e?.putts)) ?? "—"}</Text>
+    <Text style={styles.muted}>Total {total ?? "—"}{parTotal !== null && total !== null ? ` (${total - parTotal >= 0 ? "+" : ""}${total - parTotal})` : ""} · Putts {sum(holes.map((e) => e?.putts)) ?? "—"}</Text>
+    <Text style={styles.hint}>Tap a hole number to change it. A gold dot = changed by the organizer.</Text>
+    {editing !== null && <HoleEditor tripId={tripId} groupId={group.id} profileId={profileId} hole={editing} entry={holes[editing - 1]} par={pars?.[editing - 1] ?? null}
+      onClose={() => setEditing(null)} onSaved={(next) => { onSaved(next, editing); setEditing(null); }} />}
   </View>;
+}
+
+const SPOTS: [string | null, string][] = [["center", "Hit"], ["left", "Left"], ["right", "Right"], ["down", "Short"], ["up", "Long"], [null, "—"]];
+
+/** The organizer changes one hole: strokes, putts, fairway, green, penalties. Saved right away, logged. */
+function HoleEditor({ tripId, groupId, profileId, hole, entry, par, onClose, onSaved }: {
+  tripId: string; groupId: string; profileId: string; hole: number; entry: HoleScoreEntry | undefined; par: number | null;
+  onClose: () => void; onSaved: (scoring: TripRoundScoring) => void;
+}) {
+  const [strokes, setStrokes] = useState<number>(entry?.strokes ?? par ?? 4);
+  const [putts, setPutts] = useState<number | null>(entry?.putts ?? null);
+  const [fairway, setFairway] = useState<string | null>(entry?.fairway ?? null);
+  const [green, setGreen] = useState<string | null>(entry?.green ?? null);
+  const [penFairway, setPenFairway] = useState(entry?.penaltyFairway ?? false);
+  const [penGreen, setPenGreen] = useState(entry?.penaltyGreen ?? false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const save = async () => {
+    setBusy(true); setProblem(null);
+    const r = await apiRaw<{ ok?: boolean; scoring?: TripRoundScoring; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/organizer`, { method: "POST",
+      body: { groupId, golferProfileId: profileId, hole, strokes, putts, fairway, green, penaltyFairway: penFairway, penaltyGreen: penGreen } });
+    setBusy(false);
+    if (r.status === 200 && r.body?.scoring) onSaved(r.body.scoring);
+    else setProblem(r.status === 0 ? "Couldn't reach Balata. Check your connection." : r.body?.error ?? "Couldn't save the change. Try again.");
+  };
+  const stepper = (label: string, value: number | null, set: (v: number | null) => void, min: number, max: number) => <View style={styles.editRow}>
+    <Text style={styles.editLabel}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Fewer ${label}`} onPress={() => set(Math.max(min, (value ?? min + 1) - 1))} style={styles.step}><Text style={styles.stepText}>−</Text></Pressable>
+    <Text style={styles.editValue}>{value ?? "—"}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`More ${label}`} onPress={() => set(Math.min(max, (value ?? min - 1) + 1))} style={styles.step}><Text style={styles.stepText}>+</Text></Pressable>
+  </View>;
+  const spots = (label: string, value: string | null, set: (v: string | null) => void) => <View style={{ gap: 6 }}>
+    <Text style={styles.editLabel}>{label}</Text>
+    <View style={styles.chips}>{SPOTS.map(([id, text]) => <Pressable key={text} accessibilityRole="radio" accessibilityState={{ checked: value === id }} onPress={() => set(id)}
+      style={[styles.chip, value === id && styles.chipOn]}><Text style={[styles.chipText, value === id && styles.chipTextOn]}>{text}</Text></Pressable>)}</View>
+  </View>;
+  return <NativeModal visible transparent animationType="slide" onRequestClose={onClose}>
+    <View style={styles.overlay}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
+      <View style={styles.editSheet}>
+        <View style={styles.sheetTop}>
+          <View style={styles.flex}><Text style={styles.sheetTitle}>Hole {hole}</Text><Text style={styles.sub}>{par ? `Par ${par}` : "Par not set"} · saved right away; the player sees it was changed</Text></View>
+          <SheetClose onPress={onClose} />
+        </View>
+        <ScrollView contentContainerStyle={styles.editBody}>
+          {stepper("Strokes", strokes, (v) => setStrokes(v ?? 1), 1, 20)}
+          {stepper("Putts", putts, setPutts, 0, 10)}
+          {spots("Fairway", fairway, setFairway)}
+          {spots("Green", green, setGreen)}
+          <View style={styles.editRow}><Text style={[styles.editLabel, styles.flex]}>Fairway penalty</Text><Switch value={penFairway} onValueChange={setPenFairway} trackColor={{ true: colors.gold, false: "rgba(251,248,241,0.2)" }} /></View>
+          <View style={styles.editRow}><Text style={[styles.editLabel, styles.flex]}>Green penalty</Text><Switch value={penGreen} onValueChange={setPenGreen} trackColor={{ true: colors.gold, false: "rgba(251,248,241,0.2)" }} /></View>
+          {problem && <Text style={styles.problem}>{problem}</Text>}
+          <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy} onPress={() => void save()} style={[styles.save, busy && { opacity: 0.6 }]}>
+            {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.saveText}>Save hole {hole}</Text>}
+          </Pressable>
+        </ScrollView>
+      </View>
+    </View>
+  </NativeModal>;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.8 },
   muted: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
+  hint: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
   sheet: { flex: 1, backgroundColor: colors.maroon900 },
   sheetTop: { flexDirection: "row", alignItems: "center", gap: 10, padding: gutter },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
@@ -136,4 +217,23 @@ const styles = StyleSheet.create({
   cell: { width: 30, textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   faint: { color: colors.wizardMuted, fontSize: 13 },
   total: { width: 44, fontFamily: fonts.bold },
+  holeTap: { width: 30, alignItems: "center" },
+  holeLink: { color: colors.gold, textDecorationLine: "underline", fontSize: 13 },
+  dot: { position: "absolute", top: -2, right: 3, width: 6, height: 6, borderRadius: 3, backgroundColor: colors.gold },
+  overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: colors.sheetBackdrop },
+  editSheet: { maxHeight: "80%", backgroundColor: colors.maroon900, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 28 },
+  editBody: { paddingHorizontal: gutter, gap: 14, paddingBottom: 12 },
+  editRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
+  editLabel: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream, minWidth: 70 },
+  editValue: { minWidth: 36, textAlign: "center", fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  step: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.gold, alignItems: "center", justifyContent: "center" },
+  stepText: { fontFamily: fonts.bold, fontSize: 22, color: colors.gold },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.gold, justifyContent: "center" },
+  chipOn: { backgroundColor: colors.gold },
+  chipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  chipTextOn: { color: colors.maroon900 },
+  problem: { fontFamily: fonts.semibold, fontSize: 14, color: "#ff9b9b" },
+  save: { minHeight: 52, borderRadius: radius.control, backgroundColor: colors.gold, alignItems: "center", justifyContent: "center" },
+  saveText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.maroon900 },
 });

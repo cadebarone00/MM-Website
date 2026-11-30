@@ -8518,7 +8518,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 
 **As built:** `lib/dev/sampleTripPage.ts` (+ test: the setup passes the server's own check; the real `tripHomeView` shows the live round), `mobile/src/lib/mockTripServer.ts` (trip page, settings read / save, round pars, Start round, momentum, places; anything else for the sample trip = "Not in the simulator yet"), `lib/api.ts` asks it first, `app/trips/[id].tsx` exports `TripPage`, `app/dev/trip.tsx` replaces `app/dev/golf.tsx`. Not pretend yet: entering scores, feed / chat, flights, members, invites.
 
-## Feature: Trip Settings — General · Competition · Scorecards, and organizer score edits (owner request 2026-11-30) — SPEC, AWAITING APPROVAL
+## Feature: Trip Settings — General · Competition · Scorecards, and organizer score edits (owner request 2026-11-30) — APPROVED + BUILT 2026-11-30, not phone-checked; `supabase/golf_trip_organizer_score_edits.sql` NOT yet run
 
 **Side:** App (Part A) · App + Server (Part B, one SQL file)
 
@@ -8550,3 +8550,5 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 **Done =**
 - **Part A:** an organizer sees General / Competition / Scorecards with the rows above, and History / Delete Trip as bottom buttons; a player sees only General rows; Scorecards boxes match the Golf Schedule, and round → tee sheet → player opens that player's card + stats.
 - **Part B:** the organizer changes a hole on any player's card (live, submitted or past), it saves, the board updates, the player sees "Changed by the organizer", the change is in the history, and a non-organizer can't do it (database test).
+
+**As built:** Part A in `TripSettings.tsx` + `TripScorecards.tsx` (the shared settings lists stay for the website). Part B: SQL (+ real-database tests `lib/platform/tripOrganizerEditsDatabase.test.ts`: only the organizer; both entries move; logged; a submitted card gets a new revision and the player's round history updates), `lib/platform/tripOrganizerEdits.ts` (+ test), `POST / GET /api/golf-trips/<id>/scoring/organizer`, hole editor in Scorecards (gold dot = changed), "Changed by the organizer: holes …" on the player's card (`TripScoringSheet.tsx`), pretend version in the Trip simulator.

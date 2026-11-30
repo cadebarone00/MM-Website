@@ -7,6 +7,7 @@ import { ScoringSheet } from "~/components/round/ScoringSheet.tsx";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
 import { useTripCorrections } from "~/lib/useTripCorrections.ts";
 import { useTripScoring } from "~/lib/useTripScoring.ts";
+import { apiRaw } from "~/lib/api.ts";
 import { TripCorrectionsPanel } from "./TripCorrections.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
 
@@ -79,7 +80,18 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     else { setSheetOpen(false); onSubmitted?.(score.scoring.roundId); }
   };
 
+  // Holes the organizer changed on my card (Trip Settings → Scorecards): shown on the card (owner 2026-11-30).
+  const [changedHoles, setChangedHoles] = useState<number[]>([]);
+  useEffect(() => {
+    let live = true;
+    void apiRaw<{ edits?: { golferProfileId: string; hole: number }[] }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/organizer?round=${initial.roundNumber}`).then((r) => {
+      if (live) setChangedHoles([...new Set((r.body?.edits ?? []).filter((e) => e.golferProfileId === profileId).map((e) => e.hole))].sort((a, b) => a - b));
+    });
+    return () => { live = false; };
+  }, [tripId, profileId, initial.roundNumber, sheetOpen]);
+
   const cardNotice = <View style={styles.notice}>
+    {changedHoles.length > 0 && <Text style={styles.text}>Changed by the organizer: hole{changedHoles.length > 1 ? "s" : ""} {changedHoles.join(", ")}.</Text>}
     <Text style={[styles.status, check.status === "Verified" || check.status === "Submitted" ? styles.good : check.status === "Conflict" ? styles.bad : null]} accessibilityLiveRegion="polite">
       {score.problem || check.status}
     </Text>
