@@ -42,6 +42,7 @@ function Screens() {
           <Stack.Screen name="courses/search" options={{ animation: "fade_from_bottom" }} />
           <Stack.Screen name="courses/[ref]" />
           <Stack.Screen name="range" />
+          <Stack.Screen name="invites" />
           <Stack.Screen name="live" />
           <Stack.Screen name="range/trip" options={sheetOptions} />
           <Stack.Screen name="range/post/[id]" />

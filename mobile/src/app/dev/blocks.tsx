@@ -21,6 +21,7 @@ import { NotificationTester } from "~/components/dev/NotificationTester.tsx";
 import { TripCard } from "~/components/trips/TripCard.tsx";
 import { TRIP_CARD_SAMPLES } from "~/components/trips/tripCardSamples.ts";
 import { VenuePlaceCard } from "~/components/trips/TripVenue.tsx";
+import { FeedPostCard } from "~/components/play/Feed.tsx";
 import { ScheduleRoundBox, TeeSheet, type ScheduleRound } from "~/components/trips/TripGolfSchedule.tsx";
 import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 
@@ -89,6 +90,9 @@ export default function BuildingBlocks() {
         </Section>
         <Section title="Venue place card">
           <VenueCardSample />
+        </Section>
+        <Section title="Feed post (Play home)">
+          <FeedPostSample />
         </Section>
         <Section title="Dark Mode Background">
           <View style={styles.darkBackground}><Text style={styles.bodyOnDark}>Dark Mode Background</Text></View>
@@ -190,7 +194,43 @@ export default function BuildingBlocks() {
  * The real Venue tab place card (TripVenue's VenuePlaceCard) with conditionals: how many reviews, how many stars, category,
  * heart, itinerary button and a long name — so every look of the box can be checked on the phone.
  */
-const LIKER_SAMPLES = ["Cam Smith", "Uncle Rob", "Jake Miller", "Tyler Brooks", "Matt Reyes", "Sam Ortiz"].map((name, i) => ({ profileId: `sample-${i}`, name }));
+/** Play home's Feed post box (components/play/Feed.tsx) with conditionals: picture, button, short / long text, how old. */
+function FeedPostSample() {
+  const [picture, setPicture] = useState(true);
+  const [button, setButton] = useState(true);
+  const [long, setLong] = useState(false);
+  const [age, setAge] = useState<"now" | "hours" | "days" | "old">("hours");
+  const [now] = useState(() => Date.now());
+  const ago = { now: 20_000, hours: 3 * 3_600_000, days: 4 * 86_400_000, old: 40 * 86_400_000 }[age];
+  const post = {
+    id: "sample-post", publishedAt: new Date(now - ago).toISOString(),
+    title: long ? "Golf Trips are here: plan the whole trip with your group in one place" : "Golf Trips are here",
+    body: long ? "Set the schedule, pick teams with a live draft, score every round on your phone and follow the live leaderboard. Invite your group with a code, add flights and plans to the itinerary, and see who's playing each day." : "Plan your next trip with the group.",
+    imageUrl: picture ? "https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=800" : null,
+    button: button ? { label: "Start a trip", action: "screen" as const, target: "/golf-trips" } : null,
+  };
+  const chips = <T extends string | boolean>(label: string, items: [T, string][], value: T, set: (v: T) => void) => (
+    <View style={styles.condRow}>
+      <Text style={styles.condLabel}>{label}</Text>
+      <View style={styles.row}>
+        {items.map(([v, text]) => <Pressable key={String(v)} accessibilityRole="radio" accessibilityState={{ checked: value === v }} onPress={() => set(v)}
+          style={[styles.condChip, value === v && styles.filterActive]}><Text style={[styles.condText, value === v && styles.filterTextActive]}>{text}</Text></Pressable>)}
+      </View>
+    </View>
+  );
+  return <>
+    <Text style={styles.condHeading}>Conditionals</Text>
+    {chips("Picture", [[true, "On"], [false, "Off"]], picture, setPicture)}
+    {chips("Button", [[true, "On"], [false, "Off"]], button, setButton)}
+    {chips("Text", [[false, "Short"], [true, "Long"]], long, setLong)}
+    {chips("Posted", [["now", "Just now"], ["hours", "Hours ago"], ["days", "Days ago"], ["old", "Weeks ago"]], age, setAge)}
+    <View style={[styles.darkBackground, { marginHorizontal: -gutter, borderRadius: 0 }]}>
+      <FeedPostCard post={post} now={now} />
+    </View>
+  </>;
+}
+
+const LIKER_SAMPLES =["Cam Smith", "Uncle Rob", "Jake Miller", "Tyler Brooks", "Matt Reyes", "Sam Ortiz"].map((name, i) => ({ profileId: `sample-${i}`, name }));
 
 function VenueCardSample() {
   const [reviews, setReviews] = useState<0 | 1 | 12 | 240>(12);

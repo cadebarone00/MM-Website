@@ -23,6 +23,26 @@ export function MyRound() {
   );
 }
 
+/**
+ * Play home's Invites box: how many round invites are waiting (null while loading). Refreshes when Play is shown and
+ * keeps the Play tab's red badge equal to it (the full list is on the Invites page).
+ */
+export function useRoundInviteCount(): number | null {
+  const [count, setCount] = useState<number | null>(null);
+  const { setPlay } = useTabBadges();
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites").then((reply) => {
+      if (!live || !reply.ok) return;
+      const n = Array.isArray(reply.body.invites) ? reply.body.invites.length : 0;
+      setCount(n);
+      setPlay(n);
+    });
+    return () => { live = false; };
+  }, [setPlay]));
+  return count;
+}
+
 export function RoundInvites() {
   const [invites, setInvites] = useState<InviteSummary[]>([]);
   const [busy, setBusy] = useState<string | null>(null);

@@ -13,6 +13,7 @@ import { SlideUp } from "~/components/SlideUp.tsx";
 import { apiGet } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { GoldBox } from "./GoldBox.tsx";
 import { value as statValue, type TripStatsView } from "./TripStats.tsx";
 
 /**
@@ -70,22 +71,24 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
   return (
     <SlideUp onClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <View style={styles.header}>
-          <Avatar name={name} photoUrl={avatarUrl} size={88} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.name} numberOfLines={1}>{name}</Text>
-            <View style={styles.topStats} accessibilityLabel="Player numbers">
-              {top.map(([label, value]) => <View key={label} style={{ alignItems: "center", gap: 3 }}><Text style={styles.topValue}>{value}</Text><Text style={styles.topLabel}>{label}</Text></View>)}
+        <GoldBox outline="none" style={styles.headerBox}>
+          <View style={styles.header}>
+            <Avatar name={name} photoUrl={avatarUrl} size={88} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.name} numberOfLines={1}>{name}</Text>
+              <View style={styles.topStats} accessibilityLabel="Player numbers">
+                {top.map(([label, value]) => <View key={label} style={{ alignItems: "center", gap: 3 }}><Text style={styles.topValue}>{value}</Text><Text style={styles.topLabel}>{label}</Text></View>)}
+              </View>
             </View>
           </View>
-          <View style={styles.close}><SheetClose onPress={onClose} /></View>
-        </View>
-        <ScrollView contentContainerStyle={{ paddingBottom: 28 }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roundTabs} accessibilityRole="tablist" accessibilityLabel="Player rounds">
             {Array.from({ length: roundCount }, (_, i) => i + 1).map((n) => <Pressable key={n} accessibilityRole="tab" accessibilityState={{ selected: selected === n }} onPress={() => setSelected(n)}
               style={[styles.roundTab, selected === n && styles.roundTabOn]}><Text style={[styles.roundTabText, selected === n && styles.roundTabTextOn]}>Round {n}</Text></Pressable>)}
           </ScrollView>
-          <View style={styles.scorecardBox}>
+          <View style={styles.close}><SheetClose onPress={onClose} /></View>
+        </GoldBox>
+        <ScrollView contentContainerStyle={{ paddingTop: 14, paddingBottom: 28 }}>
+          <GoldBox outline="none" style={styles.scorecardBox}>
             {teamRound ? <View accessibilityLabel="Team round summary" style={{ gap: 8 }}>
               <Text style={styles.empty}>No Individual data due to {teamRound.format}</Text>
               <View style={styles.teamRow}><Text style={styles.snapLabel}>Partner</Text><Text style={styles.teamValue}>{teamRound.partners.join(" & ") || "Not assigned"}</Text></View>
@@ -95,9 +98,10 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
               <Scorecard par={selected === round ? match.par : past?.par ?? match.par} holes={selected === round ? holes : pastRow?.holes ?? Array<null>(18).fill(null)} />
               {!available && <Text style={styles.empty}>Scores for this round are not available.</Text>}
             </>}
-          </View>
+          </GoldBox>
+          <GoldBox outline="none" style={styles.restBox}>
           <View style={styles.snapshot} accessibilityLabel="Round snapshot">
-            <SnapshotColumn title={`Round ${selected}`} cells={[["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru || "—" : "—"]]} />
+            <SnapshotColumn title={`Round ${selected}`} cells={[["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
             <View style={styles.snapDivider} />
             <SnapshotColumn title="Overall" cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />
           </View>
@@ -111,6 +115,7 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
             </View>
             <Text style={styles.note}>From their rounds on Balata.</Text>
           </View>}
+          </GoldBox>
         </ScrollView>
       </SafeAreaView>
     </SlideUp>
@@ -183,18 +188,20 @@ function TripNumbers({ name, stats }: { name: string; stats?: TripStatsView }) {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
-  header: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 16, borderBottomWidth: 2, borderBottomColor: cream(0.18) },
+  headerBox: { marginHorizontal: gutter, marginTop: 14 },
+  header: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingTop: 18 },
   name: { paddingRight: 36, fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   topStats: { flexDirection: "row", gap: 22, marginTop: 8 },
   topValue: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 22, color: colors.cream },
   topLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.avatarGold },
   close: { position: "absolute", top: 10, right: 10 },
-  roundTabs: { gap: 10, paddingHorizontal: gutter, paddingVertical: 12 },
+  roundTabs: { gap: 10, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16 },
   roundTab: { minHeight: 32, paddingHorizontal: 15, borderRadius: 999, borderWidth: 1, borderColor: "rgba(220,196,149,0.55)", justifyContent: "center" },
   roundTabOn: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
   roundTabText: { fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
   roundTabTextOn: { color: colors.maroon900 },
-  scorecardBox: { marginHorizontal: gutter, marginBottom: 6, paddingVertical: 16, borderTopWidth: 2, borderBottomWidth: 2, borderColor: cream(0.18) },
+  scorecardBox: { marginHorizontal: gutter, marginBottom: 14, paddingVertical: 16, paddingHorizontal: 10 },
+  restBox: { marginHorizontal: gutter, paddingTop: 16, paddingBottom: 4 },
   scRow: { flexDirection: "row", alignItems: "center", minHeight: 26 },
   scHead: { width: 44, fontFamily: fonts.semibold, fontSize: 12, color: colors.white },
   scCell: { flex: 1, alignItems: "center", justifyContent: "center", minWidth: 0 },
@@ -206,13 +213,13 @@ const styles = StyleSheet.create({
   teamRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
   teamValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   teamResult: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
-  snapshot: { flexDirection: "row", gap: 10, marginHorizontal: gutter, marginTop: 12, marginBottom: 24 },
+  snapshot: { flexDirection: "row", gap: 10, marginHorizontal: 14, marginBottom: 24 },
   snapDivider: { width: 1, marginTop: 28, marginBottom: 8, backgroundColor: cream(0.18) },
   snapTitle: { marginBottom: 6, fontFamily: fonts.capsBold, fontSize: 12, color: colors.avatarGold },
   snapPill: { flexDirection: "row", gap: 8, paddingVertical: 12, paddingHorizontal: 8, borderRadius: 24, borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
   snapLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.avatarGold },
   snapValue: { marginTop: 6, fontFamily: fonts.bold, fontSize: 22, lineHeight: 26, color: colors.cream },
-  section: { marginHorizontal: gutter, marginBottom: 24 },
+  section: { marginHorizontal: 14, marginBottom: 24 },
   sectionTitle: { marginBottom: 8, fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
   tripTop: { flexDirection: "row", gap: 6 },
   tripTopCell: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 10, paddingHorizontal: 2, borderRadius: 14, borderWidth: 1, borderColor: cream(0.18) },

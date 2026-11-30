@@ -4,7 +4,9 @@
 
 Left menu gets a "Developer" item (its own group above Back to website), shown only to logins on the app's developer list (Vercel `APP_DEVELOPER_EMAILS`: Cade + Cam), checked on the server once per page (app/dashboard/layout.tsx). `/dashboard/developer` lists dev tools: Admin dashboard (/admin, admin accounts only), Simulator (localhost:3001/dev, computer only), the app's Building blocks. Anyone else gets a plain 404. Local `?sample=1` previews it.
 
-## Play home: Invites + On The Range side by side, and the Feed (owner request 2026-11-30) — AWAITING APPROVAL
+## Play home: Invites + On The Range side by side, and the Feed (owner request 2026-11-30) — APPROVED 2026-11-30 — BUILT 2026-11-30 (uncommitted; SQL `supabase/app_feed_posts.sql` not yet run; phone check outstanding)
+
+**Built:** `supabase/app_feed_posts.sql` + database test; `lib/feed/feedPosts.ts` (checks, "2 days ago") + tests; `lib/feed/feedPostsServer.ts`; `GET /api/app/feed`; `/api/admin/feed`; website `/admin/feed` (form, list, Edit / Remove, phone preview) + Admin tools link; app `components/play/Feed.tsx`, `app/invites.tsx`, Play home pair of boxes (`useRoundInviteCount` keeps the tab badge); Building blocks "Feed post (Play home)".
 
 **Side:** App + Website (/admin) + Server (one new SQL file). Minimal wording.
 

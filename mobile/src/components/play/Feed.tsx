@@ -1,0 +1,74 @@
+import { useCallback, useState } from "react";
+import { Image } from "expo-image";
+import { router, useFocusEffect } from "expo-router";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { postedAgo, type AppFeedPost } from "@/lib/feed/feedPosts";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
+import { apiJson } from "~/lib/api.ts";
+import { pushRoute } from "~/lib/pushRoutes.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+
+/**
+ * Play home's Feed (project_specs.md "Play home: Invites + On The Range side by side, and the Feed"): posts we write on
+ * the website's /admin → Feed posts, newest first. The "Feed" title sits on the page (no box around the section); each
+ * post is its own no-outline lifted box. Reloads whenever Play is shown.
+ */
+export function Feed() {
+  const [posts, setPosts] = useState<AppFeedPost[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    void apiJson<{ posts?: AppFeedPost[] }>("/api/app/feed").then((reply) => {
+      if (!live) return;
+      setFailed(!reply.ok);
+      if (reply.ok) setPosts(Array.isArray(reply.body.posts) ? reply.body.posts : []);
+    });
+    return () => { live = false; };
+  }, []));
+
+  return (
+    <View style={styles.section}>
+      <Text style={styles.title} accessibilityRole="header">Feed</Text>
+      {posts === null && !failed ? <Text style={styles.quiet}>Loading…</Text>
+        : failed && !posts?.length ? <Text style={styles.quiet}>Couldn&apos;t load the feed.</Text>
+        : !posts?.length ? <Text style={styles.quiet}>Nothing in the feed yet.</Text>
+        : posts.map((post) => <FeedPostCard key={post.id} post={post} />)}
+    </View>
+  );
+}
+
+/** One post: optional picture, title, text, optional button, and when it was posted. Also in Building blocks. */
+export function FeedPostCard({ post, now = Date.now() }: { post: AppFeedPost; now?: number }) {
+  const open = () => {
+    if (!post.button) return;
+    if (post.button.action === "link") void Linking.openURL(post.button.target);
+    else router.push(pushRoute(post.button.target));
+  };
+  return (
+    <LiftedBox outline="none" contentStyle={styles.post}>
+      {post.imageUrl && <Image source={{ uri: post.imageUrl }} style={styles.picture} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />}
+      <View style={styles.words}>
+        <Text style={styles.postTitle}>{post.title}</Text>
+        {!!post.body && <Text style={styles.postBody}>{post.body}</Text>}
+        {post.button && <Pressable accessibilityRole={post.button.action === "link" ? "link" : "button"} onPress={open} style={({ pressed }) => [styles.button, pressed && { opacity: 0.8 }]}>
+          <Text style={styles.buttonText}>{post.button.label}</Text>
+        </Pressable>}
+        <Text style={styles.when}>{postedAgo(post.publishedAt, now)}</Text>
+      </View>
+    </LiftedBox>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { paddingHorizontal: gutter, marginTop: 20, gap: 12 },
+  title: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
+  quiet: { fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk },
+  post: { overflow: "hidden" },
+  picture: { width: "100%", height: 170 },
+  words: { padding: 16, gap: 8 },
+  postTitle: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 23, color: colors.cream },
+  postBody: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: "rgba(251,248,241,0.82)" },
+  button: { minHeight: 42, marginTop: 4, borderRadius: radius.control, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
+  buttonText: { fontFamily: fonts.capsBold, fontSize: 14, color: colors.avatarGold },
+  when: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.4, color: "rgba(251,248,241,0.5)", textTransform: "uppercase" },
+});
