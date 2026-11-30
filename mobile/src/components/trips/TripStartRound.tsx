@@ -97,10 +97,11 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
         {started
           ? <Pressable accessibilityRole="button" style={styles.button} onPress={onOpenScorecard}><Text style={styles.buttonText}>Open scorecard</Text></Pressable>
           : <>
-            <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy} style={[styles.button, busy && styles.busy]} onPress={() => void start()}>
-              {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.buttonText}>Start round</Text>}
+            <Pressable accessibilityRole="button" accessibilityState={{ busy, disabled: !view.ready }} disabled={busy || !view.ready} style={[styles.button, (busy || !view.ready) && styles.busy]} onPress={() => void start()}>
+              {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.buttonText}>{view.ready ? "Start round" : "Waiting for the course"}</Text>}
             </Pressable>
-            <Text style={styles.note}>Starts it for your whole group and locks the group's tee time.</Text>
+            {/* Owner rule 2026-11-29: no start until the round's course (its pars) is set. This screen checks every 5 s, so it unlocks by itself. */}
+            <Text style={styles.note}>{view.ready ? "Starts it for your whole group and locks the group's tee time." : "The organizer needs to pick this round's course in Trip Settings first. This unlocks by itself once they do."}</Text>
             <Pressable accessibilityRole="button" style={styles.later} onPress={onClose}><Text style={styles.laterText}>Not yet</Text></Pressable>
           </>}
       </View>

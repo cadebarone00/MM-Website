@@ -17,6 +17,13 @@ test("trip groups: 6 players → a four (pairs) and a two", () => {
   assert.deepEqual(groups.map((g) => g.players.map((p) => `${p.profileId}<${p.attesterProfileId}`)), [["p1<p2", "p2<p1", "p3<p4", "p4<p3"], ["p5<p6", "p6<p5"]]);
 });
 
+test("pre-round scoring groups follow tee times and ignore unaccepted players", () => {
+  const members = [member(1), member(2), member(3), member(4), member(5, { invitationStatus: "pending" })];
+  const groups = tripGroupsPayload(members, [["p1", "p3", "p5"], ["p2", "p4"]]);
+  assert.deepEqual(groups.map(group => group.players.map(player => player.profileId)), [["p1", "p3"], ["p2", "p4"]]);
+  assert.deepEqual(groups.map(group => group.players.map(player => player.attesterProfileId)), [["p3", "p1"], ["p4", "p2"]]);
+});
+
 test("trip groups: fewer than 2 players can't be scored (a trip round needs an attester)", () => {
   assert.throws(() => tripGroupsPayload([member(1)]), /at least 2 players/);
   assert.throws(() => tripGroupsPayload([]), /at least 2 players/);

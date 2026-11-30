@@ -16,8 +16,9 @@ import { teeClock } from "@/lib/notifications/format";
 import { apiRaw } from "~/lib/api.ts";
 import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
+import { TripCoursePicker } from "./TripCoursePicker.tsx";
 
-type Write = (field: string, value: unknown) => void;
+type Write = (field: string, value: unknown) => Promise<boolean> | void;
 type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis; trip: SavedGolfTrip; readOnly: boolean;
   /** Today's round's scoring groups (Start round: who has started); null = no round today. */
   scoring?: TripRoundScoring | null;
@@ -40,15 +41,9 @@ const locksOf = (slot: ScheduleSlot, values: Record<string, unknown>, scoring: T
  */
 export function GolfSchedule({ values, write, basis, trip, readOnly, scoring, onReload }: Props) {
   const view = tripSchedule(values, basis);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [name, setName] = useState("");
+  // Course search + pars (spec "Pick a trip round's course with course search"): the same picker as ☰ Golf Schedule.
+  const [picking, setPicking] = useState<ScheduleSlot | null>(null);
   const counts = (values.roundsPerDay as Record<string, number> | undefined) ?? Object.fromEntries(view.days.map((d) => [d.index, d.count]));
-  const setCourse = (slot: ScheduleSlot, course: string) => {
-    const clean = course.trim();
-    if (!clean) return;
-    if (slot.picked) write("pickedCourses", { ...(values.pickedCourses as object ?? {}), [slot.key]: { name: clean } });
-    else write("slotCourseNames", { ...(values.slotCourseNames as object ?? {}), [slot.key]: clean });
-  };
   const setTimes = (slot: ScheduleSlot, times: string[]) => write("teeTimes", { ...(values.teeTimes as object ?? {}), [slot.key]: times });
   return <>
     <Box title="Golf days">
@@ -56,6 +51,8 @@ export function GolfSchedule({ values, write, basis, trip, readOnly, scoring, on
       <Toggle label="Golf on departure day" value={view.golfOnDeparture} disabled={readOnly} onChange={(v) => write("golfOnDeparture", v)} />
     </Box>
     {view.days.length === 0 && <Text style={styles.muted}>No golf days yet. Set the trip dates first.</Text>}
+    {picking && <TripCoursePicker tripId={trip.trip.id} roundNumber={picking.number} slotKey={picking.key} roundLabel={`Round ${picking.number} · ${isoDay(picking.date)}`}
+      current={picking.course} values={values} write={write} onClose={() => setPicking(null)} onDone={() => { setPicking(null); onReload?.(); }} />}
     {view.days.map((day) => <Box key={day.index} title={`Golf Day ${day.index + 1} · ${isoDay(day.date)}`}>
       <Stepper label="Rounds" value={day.count} min={0} max={2} disabled={readOnly || day.slots.some((slot) => locksOf(slot, values, scoring).round) || day.date < todayIso()}
         onChange={(n) => write("roundsPerDay", { ...counts, [day.index]: n })} />
@@ -65,16 +62,10 @@ export function GolfSchedule({ values, write, basis, trip, readOnly, scoring, on
         const today = scoring && slot.date === todayIso() && scoring.roundNumber === slot.number ? scoring : null;
         return <View key={slot.key} style={styles.item}>
           <Text style={styles.itemTitle}>Round {slot.number}</Text>
-          {editing === slot.key ? <View style={{ gap: 8 }}>
-            <TextInput value={name} onChangeText={setName} placeholder="Course name" placeholderTextColor={colors.searchFaint} style={styles.input} accessibilityLabel={`Round ${slot.number} course`} autoFocus />
-            <View style={styles.row}>
-              <Small label="Cancel" onPress={() => setEditing(null)} />
-              <Small label="Save course" onPress={() => { setCourse(slot, name); setEditing(null); }} />
-            </View>
-            <Text style={styles.muted}>Changing a round's course clears its confirmed pars.</Text>
-          </View> : <Pressable accessibilityRole="button" disabled={locked} onPress={() => { setName(slot.course === "Course TBD" ? "" : slot.course); setEditing(slot.key); }}>
+          <Pressable accessibilityRole="button" accessibilityHint="Search for this round's course and set its pars" disabled={locked} onPress={() => setPicking(slot)}>
             <Text style={[styles.value, locked && styles.dim]}>{slot.course}</Text>
-          </Pressable>}
+            {!locked && <Text style={styles.muted}>{slot.course === "Course TBD" ? "Tap to pick the course" : "Tap to change the course"}</Text>}
+          </Pressable>
           <Text style={styles.label}>Tee times</Text>
           {slot.teeTimes.map((t, i) => <View key={i} style={styles.row}>
             <TimeField label={`Group ${i + 1}`} value={t} disabled={readOnly || locks.tee(i)} onChange={(v) => setTimes(slot, slot.teeTimes.map((x, j) => j === i ? v : x))} />

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentProfileForRequest } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
-import { scoringFailure, startTripGroup, startTripRoundAll } from "@/lib/platform/tripScoringServer";
+import { scoringFailure, startRoundReady, startTripGroup, startTripRoundAll } from "@/lib/platform/tripScoringServer";
+import { NO_COURSE_YET } from "@/lib/platform/tripScoring";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,6 +12,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * `{ groupId }` — a player in that group, or the organizer, starts it for the whole group (a second tap changes nothing);
  * `{ roundNumber, all: true }` — the organizer starts every group of that round.
  * The database (supabase/golf_trip_start_round.sql) checks who may; scores are refused until a group has started.
+ * Not before the round's course + pars are set (owner rule 2026-11-29): 409 with NO_COURSE_YET.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   try {
@@ -22,10 +24,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     let body: Record<string, unknown>;
     try { body = await request.json(); } catch { return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 }); }
     const me = current.profile.profileId;
+    const notReady = async (which: { groupId: string } | { roundNumber: number }) => {
+      const ready = await startRoundReady(me, tripId, which);
+      if (ready === "failed") return NextResponse.json({ ok: false, error: "Couldn't start the round. Try again." }, { status: 503 });
+      return ready ? null : NextResponse.json({ ok: false, error: NO_COURSE_YET, reason: "no-course" }, { status: 409 });
+    };
 
     if (body?.all === true) {
       const round = body.roundNumber;
       if (typeof round !== "number" || !Number.isInteger(round) || round < 1 || round > 62) return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
+      const blocked = await notReady({ roundNumber: round });
+      if (blocked) return blocked;
       const { data, error } = await startTripRoundAll(me, tripId, round);
       if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
       pushIslands(tripId); // the island goes live on the group's phones, even closed (S4)
@@ -34,6 +43,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
 
     const groupId = body?.groupId;
     if (typeof groupId !== "string" || !UUID.test(groupId)) return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
+    const blocked = await notReady({ groupId });
+    if (blocked) return blocked;
     const { data, error } = await startTripGroup(me, tripId, groupId);
     if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
     const started = data as { startedAt: string; startedBy: string };

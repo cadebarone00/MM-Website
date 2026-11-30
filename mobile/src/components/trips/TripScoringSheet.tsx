@@ -114,7 +114,7 @@ export function tripScoringNote(scoring: TripRoundScoring | null, profileId: str
   if (!scoring) return null;
   const me = scoring.groups.flatMap((g) => g.players).find((p) => p.profileId === profileId);
   if (!me) return null;
-  if ((scoring.pars?.pars?.length ?? 0) !== 18) return "Scoring opens once the organizer confirms this course's pars in Trip Settings.";
+  if ((scoring.pars?.pars?.length ?? 0) !== 18) return "Scoring opens once the organizer picks this round's course in Trip Settings.";
   if (!scoring.groups.flatMap((g) => g.players).some((p) => p.attesterProfileId === profileId)) return "You're not keeping anyone's score in today's group yet. The organizer sets attesters in Trip Settings.";
   return null;
 }

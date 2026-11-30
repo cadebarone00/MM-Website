@@ -45,3 +45,9 @@ test("not in a group: no Start round screen", () => {
 test("initials", () => {
   assert.deepEqual(["Jordan Parker", "J. Parker", "Cade", ""].map(initials), ["JP", "JP", "CA", "?"]);
 });
+
+test("Start round waits until the round's course (18 pars) is set", () => {
+  assert.equal(view(scoring(null))!.ready, false, "no pars yet");
+  const withPars = { ...scoring(null), pars: { pars: Array(18).fill(4) } } as unknown as TripRoundScoring;
+  assert.equal(view(withPars)!.ready, true);
+});
