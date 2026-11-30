@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   circleOn: { borderWidth: 3 },
   categoryLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, lineHeight: 13, color: "rgba(251,248,241,0.85)", textAlign: "center" },
   // The picture runs edge to edge and starts each card, so it separates one place from the next (no divider lines).
-  card: { paddingBottom: 14 },
+  card: { paddingBottom: 26 },
   picture: { height: 90, borderRadius: radius.card, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   pictureShell: { borderRadius: radius.card, backgroundColor: "#2b0a14" },
   pictureShadow: { shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 5 }, elevation: 6 },

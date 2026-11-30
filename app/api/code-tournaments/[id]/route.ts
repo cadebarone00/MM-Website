@@ -60,14 +60,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const t = await getCodeTournament(user.id, id);
       if (!t.ok || !t.value) return reply(t.ok ? { ok: false, code: "refused", message: "You're not in this tournament." } : t, () => ({}));
       if (attestPairs(t.value, body.round).attesteeOf(user.id) !== body.player) return reply({ ok: false, code: "refused", message: "You don't keep score for that player this round." }, () => ({}));
-      return reply(await setCodeTournamentAttest(user.id, id, body.round, body.player, body.hole, body.strokes), () => ({}));
+      return reply(await setCodeTournamentAttest(user.id, id, body.round, body.player, body.hole, body.strokes, t.value), () => ({}));
     }
     case "submit": {
       if (!whole(body.round, 1, 10)) return badRequest();
-      // Like golf trips: my card goes in only once my attester's entries match mine on every hole (once attesting is set up).
+      // The checked RPC locks the tournament, verifies this exact snapshot, then compares and submits atomically.
       const t = await getCodeTournament(user.id, id);
-      if (t.ok && t.value?.attests && !attestAgrees(t.value, user.id, body.round)) return reply({ ok: false, code: "refused", message: "Your attester's scores don't match yours yet. Check the red holes on your card." }, () => ({}));
-      return reply(await submitCodeTournamentCard(user.id, id, body.round), () => ({}));
+      if (!t.ok || !t.value) return reply(t.ok ? { ok: false, code: "refused", message: "You're not in this tournament." } : t, () => ({}));
+      if (!t.value.attests) return reply({ ok: false, code: "not_installed" }, () => ({}));
+      if (!attestAgrees(t.value, user.id, body.round)) return reply({ ok: false, code: "refused", message: "Your attester's scores don't match yours yet. Check the red holes on your card." }, () => ({}));
+      const attester = attestPairs(t.value, body.round).attesterOf(user.id);
+      return reply(await submitCodeTournamentCard(user.id, id, body.round, attester, t.value), () => ({}));
     }
     case "addRound": {
       const round = roundFrom({ setup: body.setup, date: body.date });

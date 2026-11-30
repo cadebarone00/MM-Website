@@ -33,7 +33,8 @@ export const getCodeTournament = (me: string, id: string) => rpc<CodeTournament 
 export const listMyCodeTournaments = (me: string) => rpc<MyCodeTournament[]>("list_my_code_tournaments", { p_profile: me });
 export const setCodeTournamentStrokes = (me: string, id: string, round: number, hole: number, strokes: number | null) =>
   rpc<null>("set_code_tournament_strokes", { p_profile: me, p_tournament: id, p_round: round, p_hole: hole, p_strokes: strokes });
-export const submitCodeTournamentCard = (me: string, id: string, round: number) => rpc<null>("submit_code_tournament_card", { p_profile: me, p_tournament: id, p_round: round });
+export const submitCodeTournamentCard = (me: string, id: string, round: number, attester: string | null, snapshot: CodeTournament) =>
+  rpc<null>("submit_code_tournament_card_checked", { p_profile: me, p_tournament: id, p_round: round, p_attester: attester, p_snapshot: snapshot });
 /** supabase/tournament_delete.sql: the organizer deletes the tournament for everyone; its PDF files are removed too. */
 export async function deleteCodeTournament(organizer: string, id: string): Promise<Result<null>> {
   const result = await rpc<string[]>("delete_code_tournament", { p_organizer: organizer, p_tournament: id });
@@ -42,8 +43,8 @@ export async function deleteCodeTournament(organizer: string, id: string): Promi
   return { ok: true, value: null };
 }
 /** supabase/tournament_attests.sql: what I (the attester) entered for the player I keep score for; null strokes clears it. */
-export const setCodeTournamentAttest = (attester: string, id: string, round: number, player: string, hole: number, strokes: number | null) =>
-  rpc<null>("set_code_tournament_attest", { p_attester: attester, p_tournament: id, p_round: round, p_player: player, p_hole: hole, p_strokes: strokes });
+export const setCodeTournamentAttest = (attester: string, id: string, round: number, player: string, hole: number, strokes: number | null, snapshot: CodeTournament) =>
+  rpc<null>("set_code_tournament_attest_checked", { p_attester: attester, p_tournament: id, p_round: round, p_player: player, p_hole: hole, p_strokes: strokes, p_snapshot: snapshot });
 /** supabase/tournament_public.sql: public or private; the public ones (words in the name, course or place; a round's date). */
 /** supabase/maroon_live_visibility.sql: The Maroon Live, who can watch (organizer only; keeps is_public in step). */
 export const setCodeTournamentLive = (organizer: string, id: string, visibility: LiveVisibility, playersCanShare: boolean) =>

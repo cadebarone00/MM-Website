@@ -2,7 +2,7 @@
 
 **Side:** Website
 
-Left menu: tuck / open button at the top right of the menu (above Overview); then Overview | Stats, History | Golf trips, Tournaments, Leagues | Back to website (pinned to the bottom). "Get the app" stays only in the top bar. Top right: no Sign out button; the profile name opens a drop-down with Account settings and Sign out. Signing out goes to the website home (`/`). New read-only pages: `/dashboard/leagues` (the app's own Leagues list, list_my_leagues) and `/dashboard/account` (name, username, email; changes happen in the app). Also fixed: the menu now fills the full height on short pages.
+Left menu: Overview | Stats, History | Golf trips, Tournaments, Leagues | Back to website (pinned to the bottom). "Get the app" stays only in the top bar. Tuck control (revised 2026-11-30): at the very bottom, "Keep menu open" / "Tuck menu in"; when tucked (icons only), hovering the menu, or tabbing into it with the keyboard, slides it open over the page without moving the page. Top right: no Sign out button; the profile name opens a drop-down with Account settings and Sign out. Signing out goes to the website home (`/`). New read-only pages: `/dashboard/leagues` (the app's own Leagues list, list_my_leagues) and `/dashboard/account` (name, username, email; changes happen in the app). Also fixed: the menu now fills the full height on short pages.
 
 ## Website trip dashboard: open your app trips on the website (owner request 2026-11-29) — APPROVED 2026-11-29 — Step 1 BUILT 2026-11-29 (uncommitted); real signed-in trip not yet checked by owner
 
@@ -8389,3 +8389,20 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 **Phase 2 (separate spec, owner asked for it): 9-hole rounds** (front or back nine). Trip scoring, pars, the leaderboard, stats, matches and the island all assume 18 holes today, so it's its own step.
 
 **Done =** organizer: Add Round → pick date, course, tees, check pars, start hole, tee times, format, skins → Save round → a box appears; tap it → change it → saved; Delete round works on an unstarted round and is refused on a started one; courses can be set on future rounds after an earlier round has started (with the SQL run); non-organizers see the same read-only schedule.
+
+## Feature: Trip simulator — the whole trip page on a made-up trip (owner request 2026-11-30) — SPEC, AWAITING APPROVAL
+
+**Side:** App (dev only; nothing ships to players)
+
+**What it does:** Building blocks → Simulators → **Trip simulator** replaces the Golf tab simulator. It opens the **real trip page** (Home · Golf · Venue · Itinerary, the ☰ menu with Golf Schedule / Comp Info / Highlights, Trip Settings, Start round, scoring) on a random made-up trip, so anything on a trip can be tested without a real one. The **SIM** pill (top right) keeps the controls:
+- the Golf tab simulator's switches: competition, players, trip state, Predict, Player Stats, team colors, the Live Activity drawing, New random trip;
+- **View as:** Organizer / Player, to see both sides (Golf Schedule editing vs read-only).
+
+**How (tech):**
+- A **pretend server inside the app** (`mobile/src/lib/mockTripServer.ts`). While the simulator is open, the app's calls for that trip are answered from memory instead of the website: the trip page data, trip settings (read + save), round pars, scoring, members, plans, places, flights, feed / momentum.
+- The made-up trip comes from the same generator the website's /dev simulator and the Golf tab simulator use (`lib/dev/golfTripSimulatorData.ts`, `golfTabSample`), turned into the trip page's data shape.
+- **Changes stay in memory:** Add Round, round settings, tee times, Start round… work and show up, but nothing is saved to the real database. New random trip (or leaving) starts fresh.
+- Course search goes to the real course search (read only), so picking real courses works.
+- A call the pretend server doesn't know yet answers "Not in the simulator yet", never the real server, so the simulator can't touch real trips.
+
+**Done =** Simulators → Trip simulator opens a random trip; every tab works; ☰ Golf Schedule → Add Round → save → the round shows up; switching View as → Player shows it read only; New random trip resets; no request for the sample trip reaches the real server.

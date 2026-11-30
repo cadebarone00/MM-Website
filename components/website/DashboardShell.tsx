@@ -92,17 +92,17 @@ export function DashboardShell({ active, displayName, sampleQuery = "", children
       {drawer && <button type="button" className={styles.backdrop} aria-label="Close menu" onClick={() => setDrawer(false)} />}
       <nav id="dashboard-menu" className={styles.menu} aria-label="Dashboard">
         <button type="button" className={styles.closeDrawer} aria-label="Close menu" onClick={() => setDrawer(false)}><X size={20} aria-hidden /></button>
-        <div className={styles.tuckRow}>
-          <button type="button" className={styles.tuck} onClick={toggle} aria-label={tucked ? "Open the menu wide" : "Tuck the menu in"} aria-pressed={tucked} title={tucked ? "Open menu" : "Tuck menu in"}>
-            {tucked ? <PanelLeftOpen size={18} strokeWidth={1.6} aria-hidden /> : <PanelLeftClose size={18} strokeWidth={1.6} aria-hidden />}
-          </button>
-        </div>
         <div className={styles.groups}>
           {GROUPS(sampleQuery).map((group, i) => <ul key={i} className={styles.group}>
             {group.map((item) => <li key={item.label}><MenuLink item={item} active={active} tucked={tucked} onPick={() => setDrawer(false)} /></li>)}
           </ul>)}
         </div>
         <ul className={`${styles.group} ${styles.bottom}`}><li><MenuLink item={BOTTOM} active={active} tucked={tucked} onPick={() => setDrawer(false)} /></li></ul>
+        {/* Tucked = icons only, and hovering the menu opens it for a moment; this keeps it open or tucks it (owner 2026-11-30). */}
+        <button type="button" className={styles.tuck} onClick={toggle} aria-pressed={!tucked}>
+          {tucked ? <PanelLeftOpen size={18} strokeWidth={1.6} aria-hidden /> : <PanelLeftClose size={18} strokeWidth={1.6} aria-hidden />}
+          <span className={styles.label}>{tucked ? "Keep menu open" : "Tuck menu in"}</span>
+        </button>
       </nav>
       <main id="main" className={styles.main}>{children}</main>
     </div>
