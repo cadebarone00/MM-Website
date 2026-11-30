@@ -1,3 +1,23 @@
+## Website trip dashboard: open your app trips on the website (owner request 2026-11-29) — APPROVED 2026-11-29 — Step 1 BUILT 2026-11-29 (uncommitted); real signed-in trip not yet checked by owner
+
+**Side:** Website (+ Server reads that already exist; no new database tables)
+
+**What it does.** On the website, sign in → Dashboard → **Golf trips** already lists your trips, but the cards can't be clicked. Make each card open that trip at **`/dashboard/trips/<trip id>`**: a big-screen dashboard view of the same trip you have in the app, styled like the **Balata Live desktop event page** (`/tap-in/<code>` on a wide screen: dark maroon top bar with trip name + place + dates, Board area, Stats panel on the right). Later rounds add everything else from the app trip, one piece at a time.
+
+**Owner decision to record.** `docs/architecture/app-first.md` says trips are "app only; the website never rebuilds it". The owner now wants every part of the app trip on the website as a dashboard. Once approved, that doc line gets updated: the website shows trips as a desktop dashboard; logic still comes from the shared `lib/` + server code (same results as the app).
+
+**Step 1 (this round) — read only:**
+1. Trip cards on `/dashboard/trips` become links to `/dashboard/trips/<id>` (only trips you are on).
+2. New page `/dashboard/trips/[tripId]` inside the dashboard shell (left menu stays, "Golf trips" highlighted, Back to trips link).
+3. Top bar like Balata Live: trip name, destination, dates, player count, your role (Organizer / Player).
+4. Tabs matching the app's trip tabs: **Home · Golf · Venue · Itinerary**. Step 1 fills **Home** (members list with gold-ring avatars, golf schedule summary) and **Golf** (the trip leaderboard board, same data as Balata Live). Venue + Itinerary show "Coming next — use the app for now".
+5. Data comes from the existing server loader `getGolfTripForProfile` (same one the app's trip uses), so it's the same trip, same people, same scores.
+6. States: signed out → login then back here; not on this trip / trip deleted → "Trip not found" + back link; account unfinished → existing "finish in the app"; load error → "We couldn't load this trip"; local `?sample=1` shows a made-up trip.
+
+**Later rounds (each its own spec):** Golf Schedule, Comp Info, Highlights, Draft, Flights, Itinerary, Venue, Feed, Settings — then organizer editing ("easier to manage") using the same server routes the app uses.
+
+**Done looks like:** signed in on desktop, Golf trips → click a trip → its dashboard opens with Home + Golf showing real data; every state above works; `npm run build` / type check pass and `scripts/check-app-first.mjs` passes (`/dashboard` is an allowed folder); checked in the browser at desktop and phone width (16px gutter, no sideways scroll).
+
 ## After-round recap: Golf Trip + League standings (owner request 2026-11-29) — APPROVED 2026-11-29 — BUILT 2026-11-29, phone check outstanding
 
 **Built:** `lib/platform/recapStandings.ts` (+ tests); the STANDINGS page in `mobile/src/components/RoundRecap.tsx`; wired into the trip page and league page; Building blocks has a trip and a league sample.

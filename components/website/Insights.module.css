@@ -102,3 +102,6 @@
   .roundDate{grid-column:1/-1}
   .split span{min-width:0;padding:10px 6px}
 }
+.tripLink{color:inherit;text-decoration:none;transition:border-color .15s ease,box-shadow .15s ease}
+.tripLink:hover{border-color:#8f703b;box-shadow:0 8px 22px rgba(36,0,1,.08)}
+.tripLink:focus-visible{outline:2px solid #8f703b;outline-offset:2px}
