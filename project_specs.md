@@ -8390,7 +8390,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 
 **Done =** organizer: Add Round → pick date, course, tees, check pars, start hole, tee times, format, skins → Save round → a box appears; tap it → change it → saved; Delete round works on an unstarted round and is refused on a started one; courses can be set on future rounds after an earlier round has started (with the SQL run); non-organizers see the same read-only schedule.
 
-## Feature: Trip simulator — the whole trip page on a made-up trip (owner request 2026-11-30) — SPEC, AWAITING APPROVAL
+## Feature: Trip simulator — the whole trip page on a made-up trip (owner request 2026-11-30) — APPROVED + BUILT 2026-11-30, not phone-checked
 
 **Side:** App (dev only; nothing ships to players)
 
@@ -8406,3 +8406,5 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 - A call the pretend server doesn't know yet answers "Not in the simulator yet", never the real server, so the simulator can't touch real trips.
 
 **Done =** Simulators → Trip simulator opens a random trip; every tab works; ☰ Golf Schedule → Add Round → save → the round shows up; switching View as → Player shows it read only; New random trip resets; no request for the sample trip reaches the real server.
+
+**As built:** `lib/dev/sampleTripPage.ts` (+ test: the setup passes the server's own check; the real `tripHomeView` shows the live round), `mobile/src/lib/mockTripServer.ts` (trip page, settings read / save, round pars, Start round, momentum, places; anything else for the sample trip = "Not in the simulator yet"), `lib/api.ts` asks it first, `app/trips/[id].tsx` exports `TripPage`, `app/dev/trip.tsx` replaces `app/dev/golf.tsx`. Not pretend yet: entering scores, feed / chat, flights, members, invites.
