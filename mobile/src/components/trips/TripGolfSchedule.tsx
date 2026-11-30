@@ -48,22 +48,7 @@ export function TripGolfSchedule({ tripId, organizer = false, scoring = null, on
       <ScrollView contentContainerStyle={styles.content}>
         {failed ? <Text style={styles.muted}>Golf schedule is unavailable right now. Close and try again.</Text> : !rounds.length ? <Text style={styles.muted}>{canEdit ? "No rounds yet. Tap Add Round to plan one." : "No golf rounds scheduled yet."}</Text> : rounds.map((round) => {
           const slot = slots.find((x) => x.key === round.key);
-          // Owner layout 2026-11-30: no outline; course + date left, ROUND n + format right; a Tee sheet pill (85% slide-up).
-          const box = <GoldBox outline="none" style={styles.card}>
-            <View style={styles.head}>
-              <View style={styles.headLeft}>
-                <Text style={styles.course}>{round.course}</Text>
-                <Text style={styles.date}>{roundDay(round.date)}</Text>
-              </View>
-              <View style={styles.headRight}>
-                <Text style={styles.eyebrow}>ROUND {round.number}</Text>
-                {competitive && <Text style={styles.format}>{round.format || "Format not set"}</Text>}
-              </View>
-            </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Tee sheet for round ${round.number}`} onPress={() => setTeeSheetKey(round.key)} style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
-              <Text style={styles.pillText}>Tee sheet</Text>
-            </Pressable>
-          </GoldBox>;
+          const box = <ScheduleRoundBox round={round} competitive={competitive} onTeeSheet={() => setTeeSheetKey(round.key)} />;
           return canEdit && slot
             ? <Pressable key={round.key} accessibilityRole="button" accessibilityLabel={`Round ${round.number}, ${round.course}. Change this round`} onPress={() => setOpen(slot)} style={({ pressed }) => pressed && styles.pressed}>{box}</Pressable>
             : <View key={round.key}>{box}</View>;
@@ -78,8 +63,33 @@ export function TripGolfSchedule({ tripId, organizer = false, scoring = null, on
       competitive={competitive} players={names.length} scoring={scoring} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); onChanged?.(); }} />}
   </>;
 }
+/** One round on the Golf Schedule, as tripTeeSheet gives it. */
+export type ScheduleRound = ReturnType<typeof tripTeeSheet>[number];
+
+/**
+ * One round's box (owner layout 2026-11-30): no outline; course + date left, ROUND n + format right (competition trips);
+ * a Tee sheet pill (opens the 85% slide-up). Also in Building blocks → "Golf Schedule round box".
+ */
+export function ScheduleRoundBox({ round, competitive, onTeeSheet }: { round: ScheduleRound; competitive: boolean; onTeeSheet: () => void }) {
+  return <GoldBox outline="none" style={styles.card}>
+    <View style={styles.head}>
+      <View style={styles.headLeft}>
+        <Text style={styles.course}>{round.course}</Text>
+        <Text style={styles.date}>{roundDay(round.date)}</Text>
+      </View>
+      <View style={styles.headRight}>
+        <Text style={styles.eyebrow}>ROUND {round.number}</Text>
+        {competitive && <Text style={styles.format}>{round.format || "Format not set"}</Text>}
+      </View>
+    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Tee sheet for round ${round.number}`} onPress={onTeeSheet} style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
+      <Text style={styles.pillText}>Tee sheet</Text>
+    </Pressable>
+  </GoldBox>;
+}
+
 /** The 85% slide-up: one round's tee times and who's in each. */
-function TeeSheet({ round, onClose }: { round: ReturnType<typeof tripTeeSheet>[number]; onClose: () => void }) {
+export function TeeSheet({ round, onClose }: { round: ScheduleRound; onClose: () => void }) {
   return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
     <SafeAreaView style={styles.sheet} edges={["bottom"]}>
       <View style={styles.sheetTop}>

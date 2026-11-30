@@ -19,6 +19,7 @@ import { colors, fonts, gutter } from "~/lib/theme.ts";
 import { NotificationTester } from "~/components/dev/NotificationTester.tsx";
 import { TripCard } from "~/components/trips/TripCard.tsx";
 import { TRIP_CARD_SAMPLES } from "~/components/trips/tripCardSamples.ts";
+import { ScheduleRoundBox, TeeSheet, type ScheduleRound } from "~/components/trips/TripGolfSchedule.tsx";
 
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
@@ -78,6 +79,9 @@ export default function BuildingBlocks() {
               <TripCard trip={sample.trip} phase={sample.phase} odds={sample.odds} onPress={() => {}} />
             </View>)}
           </View>
+        </Section>
+        <Section title="Golf Schedule round box">
+          <GolfScheduleBoxSample />
         </Section>
         <Section title="Dark Mode Background">
           <View style={styles.darkBackground}><Text style={styles.bodyOnDark}>Dark Mode Background</Text></View>
@@ -236,3 +240,22 @@ const RECAP_MATCH: RecapExtra = {
   match: { result: "won", label: "Won 3&2", holes: [1, 1, 1, 0, -1, 0, 0, 1, 0, 0, 0, 0, -1, 0, 1, 0], firstHole: 1 },
   curve: { points: [0.48, 0.55, 0.62, 0.5, 0.58, 0.47, 0.52, 0.6, 0.66, 0.61, 0.7, 0.74, 0.81, 0.78, 0.88, 0.93, 1], final: { me: 1, halved: 0, them: 0 }, mine: "Maroon", theirs: "White" },
 };
+
+/** ☰ Golf Schedule's round box in its states (the real ScheduleRoundBox); Tee sheet opens the real 85% slide-up. */
+const SCHEDULE_ROUNDS: { label: string; competitive: boolean; round: ScheduleRound }[] = [
+  { label: "Competition round, tee times set", competitive: true, round: { key: "0-0", day: 0, slot: 0, number: 1, date: "2027-04-22", course: "Pinehurst No. 2", picked: true, teeTimes: ["08:10", "08:20"], format: "Fourball",
+    groups: [{ time: "08:10", players: ["Cade Barone", "Cam Latto", "Jake Parker", "Mike Chen"] }, { time: "08:20", players: ["Collin Ross", "Pete Peabody", "Alex Rivera", "Luke Sherrell"] }] } },
+  { label: "Competition round, no format yet", competitive: true, round: { key: "1-0", day: 1, slot: 0, number: 2, date: "2027-04-23", course: "Pine Needles", picked: true, teeTimes: [], format: undefined, groups: [] } },
+  { label: "No competition, course not picked", competitive: false, round: { key: "2-0", day: 2, slot: 0, number: 3, date: "2027-04-24", course: "Course TBD", picked: false, teeTimes: [], format: undefined, groups: [] } },
+];
+
+function GolfScheduleBoxSample() {
+  const [open, setOpen] = useState<ScheduleRound | null>(null);
+  return <View style={{ backgroundColor: colors.maroon900, borderRadius: 16, padding: gutter, gap: 12 }}>
+    {SCHEDULE_ROUNDS.map((sample) => <View key={sample.label} style={{ gap: 6 }}>
+      <Text style={[styles.bodyOnDark, { fontSize: 12, opacity: 0.6 }]}>{sample.label}</Text>
+      <ScheduleRoundBox round={sample.round} competitive={sample.competitive} onTeeSheet={() => setOpen(sample.round)} />
+    </View>)}
+    {open && <TeeSheet round={open} onClose={() => setOpen(null)} />}
+  </View>;
+}
