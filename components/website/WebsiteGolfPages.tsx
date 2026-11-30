@@ -143,41 +143,6 @@ export function WebsiteHistory({ golf, sampleQuery }: { golf: WebsiteGolf; sampl
   </DashboardShell>;
 }
 
-/** Golf trips: coming up first, then played. */
-export function WebsiteTrips({ golf, sampleQuery }: { golf: WebsiteGolf; sampleQuery: string }) {
-  return <DashboardShell active="trips" displayName={golf.displayName} sampleQuery={sampleQuery}>
-    <PageIntro label="YOUR GOLF TRIPS" title={<>Every trip,<br /><em>in one place.</em></>} copy="The trips you're on and the ones you've played. Open the app to plan, score and chat." />
-    <section className={site.how} id="trips">
-      <SectionHeading label="GOLF TRIPS" title="Trips" />
-      {!golf.trips.connected ? <p className={styles.empty}>We couldn&apos;t load your trips right now.</p> : <div className={styles.cardGrid}>
-        {[...golf.trips.value.current.map((t) => ({ t, when: "Coming up" })), ...golf.trips.value.past.map((t) => ({ t, when: "Played" }))].map(({ t, when }) => <Link key={`${t.name}${t.startDate}`} href={tripDashboardHref(t.href, sampleQuery)} className={`${styles.partCard} ${styles.tripLink}`}>
-          <p className={site.eyebrow}>{when.toUpperCase()}{t.role === "organizer" ? " · ORGANIZER" : ""}</p><h3>{t.name}</h3><p>{[t.destination, t.startDate ? day(t.startDate) : null, `${t.playerCount} players`].filter(Boolean).join(" · ")}</p>
-          <span className={styles.open}>Open trip →</span>
-        </Link>)}
-        {golf.trips.value.current.length + golf.trips.value.past.length === 0 && <p className={styles.empty}>No trips yet.</p>}
-      </div>}
-    </section>
-  </DashboardShell>;
-}
-
-/** A trip card's way in: the app's trip link ("/golf-trips/<id>") → the dashboard's trip page. The sample trips ("#") open the sample trip. */
-function tripDashboardHref(appHref: string, sampleQuery: string) {
-  const id = appHref.match(/^\/golf-trips\/([^/?#]+)/)?.[1] ?? "sample";
-  return `/dashboard/trips/${encodeURIComponent(id)}${sampleQuery}`;
-}
-
-/** Tournaments: every tournament you've played, with your team. */
-export function WebsiteTournaments({ golf, sampleQuery }: { golf: WebsiteGolf; sampleQuery: string }) {
-  return <DashboardShell active="tournaments" displayName={golf.displayName} sampleQuery={sampleQuery}>
-    <PageIntro label="YOUR TOURNAMENTS" title={<>Every tournament,<br /><em>every team.</em></>} copy="The tournaments you've played, where, and who you played for." />
-    <section className={site.section} id="tournaments">
-      <SectionHeading label="TOURNAMENTS" title="Tournaments" />
-      {!golf.tournaments.connected ? <p className={styles.empty}>We couldn&apos;t load your tournaments right now.</p> : golf.tournaments.value.length === 0 ? <p className={styles.empty}>No tournaments yet.</p>
-        : <Table head={["Tournament", "Year", "Where", "Team"]} rows={golf.tournaments.value.map((t) => [t.name, String(t.year), t.destination ?? "–", t.team ? `${t.team.name}${t.isCaptain ? " (captain)" : ""}` : "–"])} />}
-    </section>
-  </DashboardShell>;
-}
-
 /** Signed in, but the account isn't set up yet: that happens in the app. */
 export function WebsiteUnfinished({ active }: { active: DashboardArea }) {
   return <DashboardShell active={active} displayName={null}>

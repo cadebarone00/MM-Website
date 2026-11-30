@@ -65,7 +65,7 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
         const choice: Rsvp | undefined = round !== undefined ? rsvps[round] ?? "in" : invite ? (invite.status === "going" ? "in" : invite.status === "declined" ? "out" : undefined) : undefined;
         const locked = round !== undefined && now >= (item.timeTbd ? `${item.startsAt.slice(0, 10)}T23:59` : item.startsAt.slice(0, 16));
         const showType = i === 0 || itineraryCategory(day.items[i - 1]) !== itineraryCategory(item);
-        return <View key={item.id} style={[styles.entry, i === 0 && styles.firstEntry]}>
+        return <View key={item.id} style={styles.entry}>
           {showType && <Text style={styles.type}>{itineraryCategory(item)}</Text>}
           {/* No-outline lifted box, like the Golf tab's match boxes. */}
           <Pressable accessibilityRole="button" accessibilityLabel={`${itineraryCategory(item)}: ${item.title}, ${item.timeTbd ? "tee time TBD" : itineraryTime(item.startsAt)}`}
@@ -157,24 +157,25 @@ const styles = StyleSheet.create({
   hidden: { opacity: 0 },
   weekday: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   date: { marginTop: 3, fontFamily: fonts.capsSemibold, fontSize: 13, letterSpacing: 0.3, color: colors.avatarGold },
-  addRow: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 12, marginHorizontal: gutter, marginTop: 12, marginBottom: 4 },
-  add: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 5, paddingHorizontal: 11, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.avatarGold },
-  addText: { fontFamily: fonts.capsBold, fontSize: 12, color: colors.avatarGold },
+  add: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 48, marginHorizontal: gutter, marginTop: 20, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.avatarGold },
+  addText: { fontFamily: fonts.capsBold, fontSize: 15, color: colors.avatarGold },
+  status: { marginHorizontal: gutter, marginTop: 16, textAlign: "center" },
   muted: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
   bad: { color: colors.errorOnMaroon },
   card: { marginHorizontal: gutter, marginTop: 16, padding: 14, gap: 6, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   entry: { marginHorizontal: gutter, marginTop: 12 },
   type: { marginTop: 6, marginBottom: 12, paddingBottom: 6, fontFamily: fonts.bold, fontSize: 18, color: colors.cream, borderBottomWidth: 1, borderBottomColor: "rgba(251,248,241,0.35)" },
-  box: { gap: 4, paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.card, borderWidth: 1, borderColor: "rgba(251,248,241,0.6)", backgroundColor: colors.maroon900, overflow: "hidden" },
+  box: { gap: 4, paddingVertical: 10, paddingHorizontal: 14 },
   boxTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 24 },
   boxTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   tag: { alignSelf: "flex-end", fontFamily: fonts.bold, fontSize: 13, letterSpacing: 0.5, color: colors.tripPlayInk },
   live: { color: colors.tripLive },
   rsvp: { flexDirection: "row", gap: 6 },
   rsvpButton: { height: 24, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1.5, justifyContent: "center" },
-  sitOn: { backgroundColor: "#c62828", borderColor: "#c62828" },
-  playOn: { backgroundColor: colors.tripPlay, borderColor: colors.tripPlay },
+  // Sit out / Decline = gold, Play / Accept = white; the picked one is solid with maroon text (owner 2026-11-30).
+  sitOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
+  playOn: { backgroundColor: colors.white, borderColor: colors.white },
   rsvpText: { fontFamily: fonts.bold, fontSize: 13 },
   dim: { opacity: 0.45 },
   page: { flex: 1, backgroundColor: colors.maroon900 },
@@ -189,9 +190,9 @@ const styles = StyleSheet.create({
   boxTopLine: { paddingBottom: 6, marginBottom: 2, borderBottomWidth: 1, borderBottomColor: "rgba(251,248,241,0.22)" },
   boxTime: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   boxDetail: { fontFamily: fonts.capsSemibold, fontSize: 13, color: colors.tripLabel },
-  sit: { borderColor: colors.tripSit },
-  play: { borderColor: colors.tripPlayInk },
-  sitText: { color: colors.tripSit },
-  playText: { color: colors.tripPlayInk },
-  rsvpTextOn: { color: colors.white },
+  sit: { borderColor: colors.goldBright },
+  play: { borderColor: colors.white },
+  sitText: { color: colors.goldBright },
+  playText: { color: colors.white },
+  rsvpTextOn: { color: colors.maroon900 },
 });

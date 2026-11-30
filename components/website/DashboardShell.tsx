@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { BarChart3, ChevronDown, Flag, Globe, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plane, Settings, Smartphone, Trophy, Users, X, type LucideIcon } from "lucide-react";
+import { BarChart3, ChevronDown, Code2, Flag, Globe, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plane, Settings, Smartphone, Trophy, Users, X, type LucideIcon } from "lucide-react";
 import { signOutWebsite } from "@/lib/website/signOut";
+import { useDeveloper } from "./DeveloperAccess";
 import site from "@/components/marketing/MarketingWebsite.module.css";
 import styles from "./DashboardShell.module.css";
 
@@ -12,7 +13,7 @@ import styles from "./DashboardShell.module.css";
  * owner 2026-11-28): a thin top bar, and a left menu that opens wide (icons + words) or tucks in (icons only, names on
  * hover). The choice is remembered on this computer. On phones the menu hides behind ☰ and slides in from the left.
  */
-export type DashboardArea = "overview" | "stats" | "history" | "trips" | "tournaments" | "leagues" | "account";
+export type DashboardArea = "overview" | "stats" | "history" | "trips" | "tournaments" | "leagues" | "account" | "developer";
 
 type Item = { area?: DashboardArea; label: string; icon: LucideIcon; href: string };
 // Menu order (owner 2026-11-30): Overview | Stats + History | Golf trips, Tournaments, Leagues | (bottom) Back to website.
@@ -29,6 +30,8 @@ const GROUPS = (q: string): Item[][] => [
   ],
 ];
 const BOTTOM: Item = { label: "Back to website", icon: Globe, href: "/" };
+/** Developers only (Cade + Cam, APP_DEVELOPER_EMAILS): its own group above Back to website. */
+const DEVELOPER = (q: string): Item => ({ area: "developer", label: "Developer", icon: Code2, href: `/dashboard/developer${q}` });
 const TUCKED_KEY = "dashboardMenuTucked";
 // Wide or tucked, remembered on this computer (browser storage). If storage is blocked the menu simply starts wide.
 const readTucked = () => { try { return window.localStorage.getItem(TUCKED_KEY) === "1"; } catch { return false; } };
@@ -41,6 +44,9 @@ export function DashboardShell({ active, displayName, sampleQuery = "", children
   const [override, setOverride] = useState<boolean | null>(null); // used only if storage is blocked
   const tucked = override ?? stored;
   const [drawer, setDrawer] = useState(false);
+  // The local sample preview (?sample=1) shows the Developer section too, so it can be checked without signing in.
+  const developer = useDeveloper() || (process.env.NODE_ENV === "development" && sampleQuery !== "");
+  const groups = developer ? [...GROUPS(sampleQuery), [DEVELOPER(sampleQuery)]] : GROUPS(sampleQuery);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -93,7 +99,7 @@ export function DashboardShell({ active, displayName, sampleQuery = "", children
       <nav id="dashboard-menu" className={styles.menu} aria-label="Dashboard">
         <button type="button" className={styles.closeDrawer} aria-label="Close menu" onClick={() => setDrawer(false)}><X size={20} aria-hidden /></button>
         <div className={styles.groups}>
-          {GROUPS(sampleQuery).map((group, i) => <ul key={i} className={styles.group}>
+          {groups.map((group, i) => <ul key={i} className={styles.group}>
             {group.map((item) => <li key={item.label}><MenuLink item={item} active={active} tucked={tucked} onPick={() => setDrawer(false)} /></li>)}
           </ul>)}
         </div>

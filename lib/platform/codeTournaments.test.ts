@@ -114,6 +114,10 @@ test("attesting: around each tee sheet group; my card can go in once my attester
   // A single in their group has no attester.
   const alone = applyChange(t, "a", { action: "teeSheet", round: 1, teeSheet: { groups: [{ time: "08:00", hole: 1, players: ["a"] }, { time: "08:10", hole: 1, players: ["b", "c"] }] } });
   assert.equal(attestPairs(alone, 1).attesterOf("a"), null);
+  assert.equal(attestAgrees(alone, "a", 1), false);
+  const disabled = { ...alone, rounds: alone.rounds.map(r => r.number === 1 ? { ...r, attestationRequired: false } : r) };
+  assert.equal(attestAgrees(disabled, "a", 1), true);
+  assert.equal(attestPairs(disabled, 1).attesteeOf("b"), null);
   assert.equal(attestPairs(alone, 1).attesteeOf("b"), "c");
   assert.equal(attestPairs(alone, 1).attesteeOf("c"), "b");
 });

@@ -1,3 +1,44 @@
+## Website dashboard Developer section (owner request 2026-11-30) — BUILT 2026-11-30 (uncommitted)
+
+**Side:** Website
+
+Left menu gets a "Developer" item (its own group above Back to website), shown only to logins on the app's developer list (Vercel `APP_DEVELOPER_EMAILS`: Cade + Cam), checked on the server once per page (app/dashboard/layout.tsx). `/dashboard/developer` lists dev tools: Admin dashboard (/admin, admin accounts only), Simulator (localhost:3001/dev, computer only), the app's Building blocks. Anyone else gets a plain 404. Local `?sample=1` previews it.
+
+## Play home: Invites + On The Range side by side, and the Feed (owner request 2026-11-30) — AWAITING APPROVAL
+
+**Side:** App + Website (/admin) + Server (one new SQL file). Minimal wording.
+
+**Already done (small UI fix):** the big Play circle sits in the middle of its box (Stats pill floats top-right).
+
+**App: Play home, under the Play box**
+- [ ] Two half-width boxes side by side (no outline, like the match boxes): **Invites** (left) and **On The Range** (right). Same height.
+- [ ] Invites box: "Invites" + how many are waiting ("2 waiting" / "None yet"). The Play tab's red badge stays. Tap → **Invites page**.
+- [ ] Invites page (new): today's invite cards (Join / Decline) + the Join a Round code box (both moved off Play home).
+- [ ] On The Range box: "On The Range" + "Explore ›". Tap → the Range page (no change).
+- [ ] **Feed** under them: the "Feed" title sits on the page (no box around the section); **each post is its own box** (no outline).
+- [ ] A post: optional picture on top, title, text, optional button, and when it was posted ("2 days ago"). Newest first.
+- [ ] No posts yet → one quiet line: "Nothing in the feed yet."
+- [ ] Building blocks: the feed post box with conditionals (picture on/off, button on/off, long/short text).
+
+**Website: /admin → Feed posts** (platform admins only, next to Announcements)
+- [ ] Write a post: title (up to 80), text (up to 500), optional picture (https link, like Announcements), optional button (label + an app page like `/golf-trips` or an https link).
+- [ ] Publish right away. List of posts with Edit and Remove (removed posts disappear from the app).
+
+**Server**
+- [ ] New `supabase/app_feed_posts.sql`: one table `app_feed_posts` (title, body, image_url, button, published_at, removed_at, created_by). Service role only. Safe to run more than once.
+- [ ] `GET /api/app/feed` (signed-in app users: the newest 30 posts) and `/api/admin/feed` (admins: create / edit / remove). Same checks as Announcements (`lib/announcements`).
+- [ ] Tests for the checks (bad link, too long, button needs a target) + a database test.
+
+**Not in this:** likes or comments on posts, posts only some users see, push notifications for posts, uploading pictures from the computer (paste a link for now).
+
+**Done when:** a post written on /admin shows on Play home in the app; Invites and On The Range sit side by side; the Invites page joins and declines; type checks + tests pass.
+
+## Website Golf trips / Tournaments / Leagues pages like Stats (owner request 2026-11-30) — BUILT 2026-11-30 (uncommitted)
+
+**Side:** Website
+
+No maroon intro box. Top = page title + rundown tiles (Trips: Upcoming / Played / Organizing; Tournaments: Upcoming / Played / Captain; Leagues: Live / Upcoming / Past), then the Stats-style big tab selector with counts (Trips + Tournaments: Upcoming | Past; Leagues: Live | Upcoming | Past; `?tab=`, opens on the first tab with something in it), then cards. Tournaments show as cards with the team colour dot. Code: components/website/WebsiteEventLists.tsx.
+
 ## Scoring: scorekeeper or everyone (owner 2026-11-30) — APPROVED 2026-11-30 (+ Finish round) — BUILT 2026-11-30 (SQL `supabase/shared_round_own_scores.sql` not yet run; server needs deploy; phone check outstanding)
 
 **Built:** SQL (own strokes in Everyone rounds, `submitted_at`, `submit_shared_round_card`, locked submitted cards, submitted players free for a new round) + 3 database tests; `lib/platform/sharedRoundSave.ts` (host save skips submitted players); `/api/rounds/personal` Everyone branch; `finish` action; setup toggle; round screen own sheet / Waiting on / Finish round. Finish round only saves complete cards.
@@ -8476,3 +8517,36 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 **Done =** Simulators → Trip simulator opens a random trip; every tab works; ☰ Golf Schedule → Add Round → save → the round shows up; switching View as → Player shows it read only; New random trip resets; no request for the sample trip reaches the real server.
 
 **As built:** `lib/dev/sampleTripPage.ts` (+ test: the setup passes the server's own check; the real `tripHomeView` shows the live round), `mobile/src/lib/mockTripServer.ts` (trip page, settings read / save, round pars, Start round, momentum, places; anything else for the sample trip = "Not in the simulator yet"), `lib/api.ts` asks it first, `app/trips/[id].tsx` exports `TripPage`, `app/dev/trip.tsx` replaces `app/dev/golf.tsx`. Not pretend yet: entering scores, feed / chat, flights, members, invites.
+
+## Feature: Trip Settings — General · Competition · Scorecards, and organizer score edits (owner request 2026-11-30) — SPEC, AWAITING APPROVAL
+
+**Side:** App (Part A) · App + Server (Part B, one SQL file)
+
+**Part A — the settings layout (app only):**
+- **Organizer:** three tabs, **General · Competition · Scorecards**. No "General" / "Overview" section headers. Players see **no tabs**, just the General rows.
+- **General:** General Settings, Players, Notifications, Scorecard View, Watch the tour, Show tips again. Then **History** and **Delete Trip** as buttons at the bottom of the screen (players get History read-only; only the organizer sees Delete Trip).
+- **Competition:** Individual Competition, Team Competition, Skins, Match Selection, Predict, **Games** (owner answer).
+- **Scorecards:**
+  - **Player Scoring** (who checks whose card) at the top (owner answer).
+  - Then one box per round, the same boxes as ☰ Golf Schedule. Tapping a box lists that round's tee sheet: each tee time with a button for each player.
+  - Tapping a player opens **their scorecard and stats** for that round.
+- The website's settings lists stay as they are (the app filters the shared list).
+
+**Part B — the organizer changes a player's card (owner answers):**
+- In a player's scorecard (Scorecards → round → player), the organizer can change any hole's **strokes, putts, fairway, green, penalties**.
+- **Saved right away:** the leaderboard, matches and stats update.
+- **Logged:**
+  - The player sees "Changed by the organizer" on that hole.
+  - A history of every change is kept: who, when, before, after.
+- **Any round, any time:** live rounds, submitted cards, past rounds, even after the trip ends.
+- **New SQL `supabase/golf_trip_organizer_score_edits.sql`** (Cade runs it):
+  - A history table: `trip_score_organizer_edits`.
+  - A function `organizer_set_trip_hole`, which only the trip's organizer can call. It writes the golfer's own entry, plus the attester's entry, so the hole counts as checked. It passes the submitted-card and Start round guards for this one write only. If the card was submitted, the player's round history is updated too.
+- **New route:** `POST /api/golf-trips/<id>/scoring/organizer`, plus `GET` for a player's card.
+- Real-database tests.
+
+**Order:** Part A first (no server change), then Part B.
+
+**Done =**
+- **Part A:** an organizer sees General / Competition / Scorecards with the rows above, and History / Delete Trip as bottom buttons; a player sees only General rows; Scorecards boxes match the Golf Schedule, and round → tee sheet → player opens that player's card + stats.
+- **Part B:** the organizer changes a hole on any player's card (live, submitted or past), it saves, the board updates, the player sees "Changed by the organizer", the change is in the history, and a non-organizer can't do it (database test).

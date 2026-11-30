@@ -21,6 +21,7 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
   if (!me || tournament.status !== "live" || !tournament.players.some(p => p.profileId === me) || !tournament.rounds.length) return null;
   const round = currentRound(tournament, me, new Date().toLocaleDateString("en-CA"));
   const setup = tournament.rounds.find(r => r.number === round); if (!setup) return null;
+  const attestationRequired = setup.attestationRequired !== false;
   if (cutFrom(tournament, me, round)) return <Text style={styles.text}>You missed the cut. Follow the rest of the tournament on the leaderboard.</Text>;
   const pairs = attestPairs(tournament, round);
   const target = pairs.attesteeOf(me);
@@ -64,7 +65,7 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
     <Text style={styles.text}>Saved score: {saved ?? "—"}</Text>
     {mode === "attest" && !target && <Text style={styles.text}>Your attestation assignment changed. Choose My card to continue.</Text>}
     {value && draftScope !== scope ? <Text accessibilityRole="alert" style={styles.problem}>The round or assignment changed. Check the player and re-enter the score.</Text> : null}
-    <Text style={styles.text}>{mode === "own" ? (attester ? `Your attester: ${tournament.players.find(p => p.profileId === attester)?.name ?? "Player"}` : "No attester for this round.") : `Comparing your entries with ${targetName ?? "the player"}'s card.`}</Text>
+    <Text style={styles.text}>{mode === "own" ? (!attestationRequired ? "Attestation is off for this round." : attester ? `Your attester: ${tournament.players.find(p => p.profileId === attester)?.name ?? "Player"}` : "No attester for this round.") : `Comparing your entries with ${targetName ?? "the player"}'s card.`}</Text>
     <View style={styles.cards}>{setup.setup.course.par.map((par, i) => {
       const score = mode === "own" ? own[i] : targetOwn[i];
       const check = mode === "own" ? attesterCard[i] : attested[i];
@@ -76,7 +77,7 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
     })}</View>
     {needsRefresh && <Button label="Refresh scores" disabled={busy} onPress={() => void refreshScores()} />}
     {mode === "own" && locked ? <Text style={styles.text}>Your card has been submitted.</Text> : <><TextInput accessibilityLabel="Strokes" value={value} onChangeText={text => { setValue(text); setDraftScope(scope); }} keyboardType="number-pad" placeholder="Strokes" style={styles.input} /><View style={styles.row}><Button label="Save score" disabled={busy || needsRefresh || (mode === "attest" && !target)} onPress={save} /><Button label="Clear score" disabled={busy || needsRefresh || saved == null || (mode === "attest" && !target)} onPress={() => void send(mode === "own" ? { action: "strokes", round, hole: shownHole, strokes: null } : { action: "attest", round, hole: shownHole, player: target, strokes: null })} /></View></>}
-    {mode === "own" && !locked && <><Text style={styles.text}>{attestAgrees(tournament, me, round) ? "Attestation matches." : "Your attester's scores don't match yours yet."}</Text><Button label="Submit my card" disabled={busy || needsRefresh || own.some(s => s == null) || !attestAgrees(tournament, me, round)} onPress={() => void send({ action: "submit", round }).then((ok) => { if (ok) setRecapRound(recapIds.tourney(tournament.id, round)); })} /></>}
+    {mode === "own" && !locked && <><Text style={styles.text}>{!attestationRequired ? "Submit when every hole has a score." : !attester ? "An attester is required to submit. Contact your organizer; group changes are only available before scoring starts." : attestAgrees(tournament, me, round) ? "Attestation matches." : "Your attester's scores don't match yours yet."}</Text><Button label="Submit my card" disabled={busy || needsRefresh || own.some(s => s == null) || !attestAgrees(tournament, me, round)} onPress={() => void send({ action: "submit", round }).then((ok) => { if (ok) setRecapRound(recapIds.tourney(tournament.id, round)); })} /></>}
     {message ? <Text accessibilityRole="alert" style={styles.text}>{message}</Text> : null}
   </View>;
 }

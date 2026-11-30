@@ -14,6 +14,7 @@ begin
   if current_state is null then raise exception 'You are not in this tournament.' using errcode='42501'; end if;
   if p_snapshot is null or current_state is distinct from p_snapshot then
     raise exception 'The tournament changed. Refresh your card and submit again.' using errcode='22023'; end if;
+  if p_attester is null then raise exception 'An assigned attester is required before submitting this card.' using errcode='22023'; end if;
   if p_attester=p_profile then raise exception 'You cannot attest your own card.' using errcode='22023'; end if;
   if p_attester is not null and not exists(select 1 from code_tournament_players where tournament_id=p_tournament and profile_id=p_attester) then
     raise exception 'The attester is no longer playing. Refresh your card.' using errcode='22023'; end if;

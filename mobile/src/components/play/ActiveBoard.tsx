@@ -51,7 +51,8 @@ export function ActiveBoard({ header }: { header: ReactNode }) {
     <View style={styles.board}>
       <GoldBox flushTop topGlow={false} outline="none">{header}<View style={styles.summary}>
         {/* Achievements comes later (owner 2026-11-29); Rounds holds its spot until then. */}
-        {[["AVG Score", average === null ? "N/A" : average.toFixed(1)], ["Rounds", rounds === null ? "N/A" : String(rounds.length)]].map(([label, value]) => (
+        {/* Handicap moved up here from the Play circle (owner 2026-11-30). */}
+        {[["AVG Score", average === null ? "N/A" : average.toFixed(1)], ["Handicap", handicap == null ? "N/A" : handicap.toFixed(1)], ["Rounds", rounds === null ? "N/A" : String(rounds.length)]].map(([label, value]) => (
           <View key={label} style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>
         ))}
       </View></GoldBox>
@@ -61,8 +62,6 @@ export function ActiveBoard({ header }: { header: ReactNode }) {
         <Pressable accessibilityRole="button" accessibilityLabel={look.status === "active" ? `Continue your round at ${look.round.name}` : "Play a round"} accessibilityState={{ disabled }} disabled={disabled} onPress={play} style={({ pressed }) => [styles.circle, (pressed || disabled) && styles.dim]}>
           <View style={styles.innerCircle}>
             <Text style={styles.playLabel}>{look.status === "active" ? "CONTINUE" : "PLAY"}</Text>
-            <Text style={styles.handicap}>{handicap == null ? "N/A" : handicap.toFixed(1)}</Text>
-            <Text style={styles.handicapLabel}>HANDICAP</Text>
           </View>
         </Pressable>
 
@@ -77,9 +76,10 @@ export function ActiveBoard({ header }: { header: ReactNode }) {
 
 const styles = StyleSheet.create({
   board: { marginBottom: 8, gap: 8 },
-  summary: { flexDirection: "row", paddingVertical: 16 },
-  playContent: { paddingHorizontal: 18, paddingBottom: 20, gap: 14 },
-  statsRow: { alignItems: "flex-end", paddingTop: 10 },
+  summary: { flexDirection: "row", paddingTop: 4, paddingBottom: 16 }, // 12pt closer to the Balata header (owner 2026-11-30)
+  // Same space above and below so the big circle sits in the middle of its box; Stats floats in the top-right corner.
+  playContent: { paddingHorizontal: 18, paddingVertical: 20, gap: 14 },
+  statsRow: { position: "absolute", top: 10, right: 18, zIndex: 1 },
   stat: { flex: 1, alignItems: "center", gap: 4 },
   statValue: { fontFamily: fonts.bold, fontSize: 25, color: colors.cream },
   statLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.boardGold },
@@ -87,9 +87,7 @@ const styles = StyleSheet.create({
   circle: { width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: colors.boardGold, padding: 7 },
   innerCircle: { flex: 1, borderRadius: 90, borderWidth: 1, borderColor: colors.boardGold, alignItems: "center", justifyContent: "center", gap: 5 },
   playLabel: { fontFamily: fonts.capsSemibold, fontSize: 13, letterSpacing: 2, color: colors.cream },
-  handicap: { fontFamily: fonts.bold, fontSize: 44, color: colors.cream },
-  handicapLabel: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.3, color: colors.boardGold },
-  statsButton: { flexDirection: "row", borderRadius: 20, borderWidth: 1, borderColor: colors.boardGold, alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 4, marginTop: 4 },
+  statsButton: { flexDirection: "row", borderRadius: 20, borderWidth: 1, borderColor: colors.boardGold, alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 4 },
   statsButtonText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.homeCream },
   dim: { opacity: 0.6 },
   messageRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 },

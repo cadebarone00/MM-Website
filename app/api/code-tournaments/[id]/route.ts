@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
-import { addCodeTournamentRound, deleteCodeTournament, endCodeTournament, getCodeTournament, setCodeTournamentAttest, setCodeTournamentCut, setCodeTournamentLive, setCodeTournamentPublic, setCodeTournamentStrokes, setCodeTournamentTeeSheet, submitCodeTournamentCard } from "@/lib/platform/codeTournamentsServer";
+import { addCodeTournamentRound, deleteCodeTournament, endCodeTournament, getCodeTournament, setCodeTournamentAttest, setCodeTournamentAttestationSetting, setCodeTournamentCut, setCodeTournamentLive, setCodeTournamentPublic, setCodeTournamentStrokes, setCodeTournamentTeeSheet, submitCodeTournamentCard } from "@/lib/platform/codeTournamentsServer";
 import { attestAgrees, attestPairs, type TeeSheet } from "@/lib/platform/codeTournaments";
 import { liveSettingsFrom, liveSettingsFromBody } from "@/lib/platform/liveVisibility";
 import { badRequest, cutFrom, reply, roundFrom, signedOut } from "@/lib/platform/codeTournamentsRequest";
@@ -49,7 +49,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const { data: { user } } = await (await createSupabaseServerClient()).auth.getUser();
   if (!user) return signedOut();
-  const body = await request.json().catch(() => null) as { action?: string; round?: unknown; hole?: unknown; strokes?: unknown; setup?: unknown; date?: unknown; teeSheet?: unknown; cut?: unknown; isPublic?: unknown; player?: unknown; visibility?: unknown; playersCanShare?: unknown } | null;
+  const body = await request.json().catch(() => null) as { action?: string; round?: unknown; hole?: unknown; strokes?: unknown; setup?: unknown; date?: unknown; teeSheet?: unknown; cut?: unknown; isPublic?: unknown; player?: unknown; visibility?: unknown; playersCanShare?: unknown; required?: unknown } | null;
   switch (body?.action) {
     case "strokes":
       if (!whole(body.round, 1, 10) || !whole(body.hole, 1, 18) || !(body.strokes === null || whole(body.strokes, 1, 20))) return badRequest();
@@ -68,8 +68,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const t = await getCodeTournament(user.id, id);
       if (!t.ok || !t.value) return reply(t.ok ? { ok: false, code: "refused", message: "You're not in this tournament." } : t, () => ({}));
       if (!t.value.attests) return reply({ ok: false, code: "not_installed" }, () => ({}));
-      if (!attestAgrees(t.value, user.id, body.round)) return reply({ ok: false, code: "refused", message: "Your attester's scores don't match yours yet. Check the red holes on your card." }, () => ({}));
       const attester = attestPairs(t.value, body.round).attesterOf(user.id);
+      if (!attester && t.value.rounds.find(r => r.number === body.round)?.attestationRequired !== false) return reply({ ok: false, code: "refused", message: "An attester must be assigned before you can submit. Contact your organizer; group changes are only available before scoring starts." }, () => ({}));
+      if (!attestAgrees(t.value, user.id, body.round)) return reply({ ok: false, code: "refused", message: "Your attester's scores don't match yours yet. Check the red holes on your card." }, () => ({}));
       return reply(await submitCodeTournamentCard(user.id, id, body.round, attester, t.value), () => ({}));
     }
     case "addRound": {
@@ -77,6 +78,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (!round) return badRequest();
       return reply(await addCodeTournamentRound(user.id, id, round), (number) => ({ number }));
     }
+    case "attestationSetting":
+      if (!whole(body.round, 1, 10) || typeof body.required !== "boolean") return badRequest();
+      return reply(await setCodeTournamentAttestationSetting(user.id, id, body.round, body.required), () => ({}));
     case "teeSheet": {
       const sheet = teeSheetFrom(body.teeSheet);
       if (!whole(body.round, 1, 10) || !sheet) return badRequest();
