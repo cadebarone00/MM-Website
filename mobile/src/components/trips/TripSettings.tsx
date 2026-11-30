@@ -12,6 +12,7 @@ import { tapInPath } from "@/lib/platform/tapIn";
 import { tripCorrectionListFromJson, type TripCorrectionList } from "@/lib/platform/tripCorrections";
 import { predictSettingsFrom } from "@/lib/platform/tripHome";
 import { GENERAL_CARDS } from "@/lib/platform/tripSettingsSections";
+import { travelFromFlightPlan } from "@/lib/platform/golfTripDetails";
 import { TripScorecards } from "./TripScorecards.tsx";
 import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
@@ -52,10 +53,18 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   onClose: () => void; onChanged: () => void; onLeft: () => void;
 }) {
   const [page, setPage] = useState<Page>("home");
-  const setup = useTripSetup(trip.trip.id, setupValues);
+  const organizer = viewer.isOrganizer;
+  // Owner 2026-11-30: nothing in Settings saves until the organizer taps Save (top right). Leaving with unsaved changes asks first.
+  const setup = useTripSetup(trip.trip.id, setupValues, { manualSave: organizer });
+  const savedDetails = { name: trip.trip.name, destination: trip.trip.destination ?? "" };
+  const [details, setDetails] = useState(savedDetails);
+  const [detailsBase, setDetailsBase] = useState(savedDetails);
+  const detailsDirty = details.name !== detailsBase.name || details.destination !== detailsBase.destination;
+  const dirty = organizer && (setup.dirty || detailsDirty);
+  const [saving, setSaving] = useState(false);
+  const [detailsError, setDetailsError] = useState("");
   const back = () => setPage("home");
   const title = typeof page === "string" ? (page === "home" ? "Trip Settings" : page) : page.later;
-  const organizer = viewer.isOrganizer;
   const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, basis, trip, readOnly: !organizer, scoring, onReload: onChanged };
 
   const card = (name: string) => {
@@ -74,15 +83,48 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   const [section, setSection] = useState<(typeof APP_SECTIONS)[number]>("General");
   const lct = setup.values.localCompetitionType as { individual?: unknown; team?: unknown } | undefined;
 
+  /** Save (top right): the trip's name / destination (if changed) and every changed setting. True when it all saved. */
+  const saveAll = async (): Promise<boolean> => {
+    if (saving) return false;
+    setSaving(true); setDetailsError("");
+    let ok = true;
+    if (detailsDirty) {
+      const unchanged = details.destination.trim() === (trip.trip.destination ?? "");
+      const r = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${trip.trip.id}/details`, { method: "PATCH", body: {
+        tripName: details.name, destination: details.destination, travelMode: travelFromFlightPlan(trip.trip.flight_plan),
+        ...(unchanged ? { destinationPlaceId: draft.destinationPlaceId ?? "", destinationLatitude: draft.destinationLatitude ?? "", destinationLongitude: draft.destinationLongitude ?? "" } : {}) } });
+      if (r.status === 200 && r.body?.ok) setDetailsBase(details);
+      else { ok = false; setDetailsError(r.status === 0 ? "You're offline. The trip name and destination weren't saved." : r.body?.error ?? "Couldn't save the trip name and destination."); }
+    }
+    if (!(await setup.save())) ok = false;
+    setSaving(false);
+    if (ok) onChanged();
+    return ok;
+  };
+  /** Leaving Settings with unsaved changes: Save, Discard or stay (the iPhone's own pop-up). */
+  const leave = () => {
+    if (!dirty) return onClose();
+    Alert.alert("Save your changes?", "You've made changes that aren't saved yet.", [
+      { text: "Save", onPress: () => { void saveAll().then((ok) => { if (ok) onClose(); }); } },
+      { text: "Exit Without Saving", style: "destructive", onPress: () => { setup.discard(); setDetails(detailsBase); onClose(); } },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
+  const failed = !!detailsError || !!setup.status?.failed;
+  const statusText = detailsError || (setup.status?.failed ? setup.status.text : saving ? "Saving…" : dirty ? "Unsaved changes. Tap Save to keep them." : setup.status?.text ?? "");
+  const saveButton = organizer ? <Pressable accessibilityRole="button" accessibilityLabel="Save" accessibilityState={{ disabled: !dirty || saving }} disabled={!dirty || saving}
+    onPress={() => void saveAll()} style={({ pressed }) => [styles.saveButton, (!dirty || saving) && styles.saveOff, pressed && { opacity: 0.8 }]}>
+    <Text style={[styles.saveText, (!dirty || saving) && styles.saveTextOff]}>{saving ? "Saving…" : dirty ? "Save" : "Saved"}</Text></Pressable> : undefined;
+
   return (
-    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={page === "home" ? leave : back}>
       <FullScreenPage style={styles.page}>
-        <TripAreaHeader title={title} backLabel={page === "home" ? "Back to trip" : "Back to settings"} onBack={page === "home" ? onClose : back} />
+        <TripAreaHeader title={title} backLabel={page === "home" ? "Back to trip" : "Back to settings"} onBack={page === "home" ? leave : back} right={saveButton} />
         {page === "home" && organizer && <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Settings sections">
           {APP_SECTIONS.map((name) => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: section === name }} onPress={() => setSection(name)}
             style={[styles.tab, section === name && styles.tabOn]}><Text style={[styles.tabText, section === name && styles.tabTextOn]}>{name}</Text></Pressable>)}
         </View>}
-        {setup.status && <Text style={[styles.status, setup.status.failed && styles.bad]} accessibilityLiveRegion="polite">{setup.status.text}</Text>}
+        {!!statusText && <Text style={[styles.status, failed && styles.bad]} accessibilityLiveRegion="polite">{statusText}</Text>}
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 14, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
             {(!organizer || section === "General") && <View>{GENERAL_CARDS.map(card)}</View>}
@@ -90,7 +132,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
             {organizer && section === "Scorecards" && <TripScorecards tripId={trip.trip.id} values={setup.values} basis={basis} members={trip.members}
               competitive={!!(lct && (lct.individual || lct.team))} onPlayerScoring={() => setPage("Player Scoring")} />}
           </>}
-          {page === "General Settings" && (organizer ? <GeneralEditor {...editorProps} draft={draft} onChanged={onChanged} /> : <General trip={trip} draft={draft} values={setup.values} />)}
+          {page === "General Settings" && (organizer ? <GeneralEditor {...editorProps} details={details} onDetails={setDetails} /> : <General trip={trip} draft={draft} values={setup.values} />)}
           {page === "General Settings" && organizer && <TripTimeZone tripId={trip.trip.id} />}
           {page === "Games" && <Games {...editorProps} />}
           {page === "Individual Competition" && <Competition {...editorProps} kind="individual" />}
@@ -345,6 +387,10 @@ const styles = StyleSheet.create({
   title: { flex: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   status: { paddingHorizontal: gutter, fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk, textAlign: "center" },
   bad: { color: colors.errorOnMaroon },
+  saveButton: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
+  saveOff: { backgroundColor: "transparent", borderWidth: 1, borderColor: colors.boardBorderSoft },
+  saveText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
+  saveTextOff: { color: colors.boardInk },
   heading: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   bottomButtons: { flexDirection: "row", gap: 10, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 28, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(220,196,149,0.25)" },
   bottomButton: { flex: 1, minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center" },

@@ -46,7 +46,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
 
 export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const origin = request.headers.get("origin");
-  const fromApp = isAppOrigin(origin) && /^Bearer\s/i.test(request.headers.get("authorization") ?? "");
+  // The Expo app (React Native) sends no Origin header at all, only its Bearer login; the old Capacitor app sent an app
+  // origin. Both are fine: a website can't attach someone's Bearer token. (Before 2026-11-30 a missing Origin was refused,
+  // so every round setup's pars save from the Expo app failed with "Invalid origin.")
+  const bearer = /^Bearer\s/i.test(request.headers.get("authorization") ?? "");
+  const fromApp = bearer && (origin === null || isAppOrigin(origin));
   if (origin !== new URL(request.url).origin && !fromApp) return NextResponse.json({ error: "Invalid origin." }, { status: 403, headers });
   const { tripId } = await params;
   const view = await organizerTrip(tripId);

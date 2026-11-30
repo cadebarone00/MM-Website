@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import { PhotoCropper } from "@/components/profile/PhotoCropper";
 import { useSimulator } from "@/components/dev/SimulatorBridge";
 import { AndroidPicker, IosLibrary, IosSourceMenu } from "./NativePhotoPickerMock";
@@ -36,7 +36,7 @@ function PhotoStep({ stage }: { stage: PhotoStage }) {
   useEffect(() => () => { if (picked?.startsWith("blob:")) URL.revokeObjectURL(picked); }, [picked]);
 
   return <main className={frame.page}>
-    <div className={frame.logo}><MaroonMark color="#fbf8f1" /></div>
+    <div className={frame.logo}><BalataWordmark color="#fbf8f1" /></div>
     <div className={frame.progress} aria-hidden="true"><span style={{ width: signUpProgress("photo") }} /></div>
     <h1 className={`${frame.title} ${styles.title}`}>Add a profile image</h1>
     <p className={styles.subtitle}>Pick a photo so your golf buddies know it&apos;s you.</p>

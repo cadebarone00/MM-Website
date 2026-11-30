@@ -2,8 +2,6 @@ import { useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
-import { travelFromFlightPlan } from "@/lib/platform/golfTripDetails";
-import type { GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { acceptedMembers } from "@/lib/platform/golfTripMembers";
 import { defaultRoundComp, ROUND_FORMATS, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
@@ -157,6 +155,7 @@ export function Competition({ values, write, basis, trip, readOnly, scoring, kin
   const formats = (values.compFormats as Record<string, RoundCompSettings> | undefined) ?? {};
   const [open, setOpen] = useState<string | null>(null);
   return <>
+    {kind === "team" && current && <TeamNames values={values} write={write} trip={trip} readOnly={readOnly} teamType={current} />}
     <Box title={kind === "individual" ? "Individual competition" : "Team competition"}>
       <Chips items={options.map((o) => [o ?? "none", o ?? "None"] as [string, string])} value={current ?? "none"} disabled={readOnly}
         onChange={(v) => write("localCompetitionType", { ...types, [kind]: v === "none" ? null : v })} />
@@ -201,6 +200,18 @@ function RoundFormat({ value, onChange, disabled }: { value: RoundCompSettings; 
   </View>;
 }
 
+/** Team names: at the top of Team Competition, above the formats (owner 2026-11-30). Saved with the Save button. */
+function TeamNames({ values, write, trip, readOnly, teamType }: { values: Record<string, unknown>; write: Write; trip: SavedGolfTrip; readOnly: boolean; teamType: string }) {
+  const count = Math.max(2, teamDraftTeamCount(teamType, Number(values.playerTotal) || acceptedMembers(trip.members).length));
+  const names = (values.teamNames as string[] | undefined) ?? [];
+  const typed = (i: number, text: string) => write("teamNames", Array.from({ length: count }, (_, j) => j === i ? text : names[j] ?? ""));
+  return <Box title="Team names">
+    {Array.from({ length: count }, (_, i) => <TextInput key={i} value={names[i] ?? ""} editable={!readOnly} placeholder={`Team ${teamLetter(i)}`} placeholderTextColor={colors.searchFaint} maxLength={120} style={styles.input}
+      accessibilityLabel={`Team ${teamLetter(i)} name`} onChangeText={(t) => typed(i, t)}
+      onEndEditing={() => write("teamNames", Array.from({ length: count }, (_, j) => (names[j] ?? "").trim()))} />)}
+  </Box>;
+}
+
 function Teams({ values, write, trip, readOnly, teamType }: { values: Record<string, unknown>; write: Write; trip: SavedGolfTrip; readOnly: boolean; teamType: string }) {
   const players = acceptedMembers(trip.members);
   const count = Math.max(2, teamDraftTeamCount(teamType, Number(values.playerTotal) || players.length));
@@ -208,13 +219,7 @@ function Teams({ values, write, trip, readOnly, teamType }: { values: Record<str
   const selection = (values.teamSelection as string | null | undefined) ?? null;
   const picks = (values.teamPicks as Record<string, number> | undefined) ?? {};
   const captains = (values.draftCaptains as Record<string, string> | undefined) ?? {};
-  const [nameDraft, setNameDraft] = useState<string[]>(Array.from({ length: count }, (_, i) => names[i] ?? ""));
   return <>
-    <Box title="Team names">
-      {Array.from({ length: count }, (_, i) => <TextInput key={i} value={nameDraft[i] ?? ""} editable={!readOnly} placeholder={`Team ${teamLetter(i)}`} placeholderTextColor={colors.searchFaint} maxLength={120} style={styles.input}
-        accessibilityLabel={`Team ${teamLetter(i)} name`} onChangeText={(t) => setNameDraft((d) => Object.assign([...d], { [i]: t }))}
-        onEndEditing={() => write("teamNames", Array.from({ length: count }, (_, j) => (nameDraft[j] ?? "").trim()))} />)}
-    </Box>
     <Box title="Team selection">
       <Chips items={[["Manual", "Manual"], ["Draft", "Draft"], ["Random", "Random"]]} value={selection ?? ""} disabled={readOnly} onChange={(v) => write("teamSelection", v)} />
       {selection === "Manual" && players.map((p, index) => <View key={p.id} style={styles.kv}>
@@ -300,32 +305,23 @@ export function MatchSelection({ values, write, basis, readOnly, scoring }: Prop
   </>;
 }
 
-/** General Settings, editable for the organizer: name / destination (trip details), arrival and length, player amount. */
-export function GeneralEditor({ values, write, basis, trip, draft, readOnly, onChanged }: Props & { draft: GolfTripDraft; onChanged: () => void }) {
+/**
+ * General Settings, editable for the organizer: name / destination (trip details), arrival and length, player amount.
+ * Name and destination live in Trip Settings so its Save button saves them with everything else.
+ */
+export function GeneralEditor({ values, write, basis, trip, readOnly, details, onDetails }: Props & { details: { name: string; destination: string }; onDetails: (d: { name: string; destination: string }) => void }) {
   const view = tripSchedule(values, basis);
   const joined = acceptedMembers(trip.members).length;
-  const [name, setName] = useState(trip.trip.name);
-  const [destination, setDestination] = useState(trip.trip.destination ?? "");
-  const [message, setMessage] = useState("");
-  const saveDetails = async () => {
-    const unchanged = destination.trim() === (trip.trip.destination ?? "");
-    const r = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${trip.trip.id}/details`, { method: "PATCH", body: {
-      tripName: name, destination, travelMode: travelFromFlightPlan(trip.trip.flight_plan),
-      ...(unchanged ? { destinationPlaceId: draft.destinationPlaceId ?? "", destinationLatitude: draft.destinationLatitude ?? "", destinationLongitude: draft.destinationLongitude ?? "" } : {}) } });
-    if (r.status === 200 && r.body?.ok) { setMessage("Saved"); onChanged(); } else setMessage(r.status === 0 ? "You're offline. Not saved." : r.body?.error ?? "Couldn't save the trip details.");
-  };
   const shift = (days: number) => write("arrivalShift", Number(values.arrivalShift ?? 0) + days);
   // Moving the trip's dates stays locked once a round's day has come (the server refuses it once scoring groups exist).
   const anyPlayed = view.slots.some((slot) => slot.date <= todayIso());
   return <>
     <Box title="Trip">
       <Text style={styles.label}>Name</Text>
-      <TextInput value={name} onChangeText={setName} editable={!readOnly} maxLength={120} style={styles.input} accessibilityLabel="Trip name" />
+      <TextInput value={details.name} onChangeText={(name) => onDetails({ ...details, name })} editable={!readOnly} maxLength={120} style={styles.input} accessibilityLabel="Trip name" />
       <Text style={styles.label}>Destination</Text>
-      <TextInput value={destination} onChangeText={setDestination} editable={!readOnly} maxLength={200} style={styles.input} accessibilityLabel="Destination" />
+      <TextInput value={details.destination} onChangeText={(destination) => onDetails({ ...details, destination })} editable={!readOnly} maxLength={200} style={styles.input} accessibilityLabel="Destination" />
       <Text style={styles.muted}>Typing a new destination clears its map spot (Venue distances); pick the place on the website to set it again.</Text>
-      {!readOnly && <Small label="Save trip details" onPress={() => void saveDetails()} />}
-      {!!message && <Text style={styles.muted}>{message}</Text>}
     </Box>
     <Box title="Dates">
       <View style={styles.kv}><Text style={styles.muted}>Arrival</Text><Text style={styles.value}>{isoDay(view.arrival)}</Text></View>

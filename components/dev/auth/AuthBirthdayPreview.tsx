@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import { GolfTripDatePicker } from "@/components/platform/GolfTripDatePicker";
 import { useSimulator } from "@/components/dev/SimulatorBridge";
 import frame from "./AuthNamePreview.module.css";
@@ -25,7 +25,7 @@ function BirthdayStep({ stage }: { stage: "empty" | "calendar" | "picked" }) {
   const [year, month, day] = birthday ? birthday.split("-") : [];
 
   return <main className={frame.page}>
-    <div className={frame.logo}><MaroonMark color="#fbf8f1" /></div>
+    <div className={frame.logo}><BalataWordmark color="#fbf8f1" /></div>
     <div className={frame.progress} aria-hidden="true"><span style={{ width: signUpProgress("age-check") }} /></div>
     <h1 className={frame.title}>What&apos;s your birthday?</h1>
     <button type="button" className={styles.boxes} aria-haspopup="dialog"

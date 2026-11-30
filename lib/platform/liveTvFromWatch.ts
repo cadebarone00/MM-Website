@@ -152,7 +152,7 @@ function tournamentShownPreview(t: CodeTournament, today: string): GolfMatchPrev
 function tripPreview(trip: SpectatorTrip, today: string): GolfMatchPreview {
   const { savedTrip, scoring, setup } = trip;
   const values = setup.values;
-  return { ...savedTripPresentation(savedTrip, scoring, today),
+  return { ...savedTripPresentation(savedTrip, scoring, today, values.teamNames),
     roundScoring: roundScoringFrom(savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: r.dayNumber })), values.compFormats as Record<string, RoundCompSettings> | undefined,
       values.compRounds as Record<string, boolean> | undefined, Number(values.playerTotal) || savedTrip.members.length) };
 }

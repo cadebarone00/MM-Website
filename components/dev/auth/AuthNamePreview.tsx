@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import { NAME_MAX, suggestUsername, usernameProblem } from "@/lib/profile/profileEdit";
 import { signUpProgress } from "@/lib/dev/authScreens";
 import styles from "./AuthNamePreview.module.css";
@@ -21,7 +21,7 @@ export function AuthNamePreview() {
   const ready = first.trim() !== "" && username !== "" && !problem;
 
   return <main className={styles.page}>
-    <div className={styles.logo}><MaroonMark color="#fbf8f1" /></div>
+    <div className={styles.logo}><BalataWordmark color="#fbf8f1" /></div>
     <div className={styles.progress} aria-hidden="true"><span style={{ width: signUpProgress("name-username") }} /></div>
     <h1 className={styles.title}>What&apos;s your name?</h1>
     <form className={styles.fields} onSubmit={(e) => { e.preventDefault(); if (ready) router.push("/dev/auth/age-check"); }}>

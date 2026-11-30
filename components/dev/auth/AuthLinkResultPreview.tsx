@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import { useSimulator } from "@/components/dev/SimulatorBridge";
 import styles from "./AuthLinkResultPreview.module.css";
 
@@ -62,7 +62,7 @@ function ConfirmedMark() {
   return <div className={styles.mark} aria-hidden="true">
     {/* The standalone mark has no stroke-by-stroke drawing, so it is revealed left to right like a pen stroke. */}
     <div className={styles.reveal} style={{ clipPath: `inset(-10% ${(1 - progress) * 100}% -10% -10%)` }}>
-      <MaroonMark color="#c9a86e" />
+      <BalataWordmark color="#c9a86e" />
     </div>
     {progress >= 1 && reducedMotion === false && <div className={styles.burst}>
       {PILLS.map((pill, index) => <span key={index} style={{ "--x": `${pill.x}px`, "--y": `${pill.y}px`, "--tilt": `${pill.tilt}deg`, height: pill.length, marginTop: -pill.length / 2, animationDelay: `${pill.delay}ms` } as CSSProperties} />)}

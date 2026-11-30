@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import frame from "./AuthNamePreview.module.css";
 import styles from "./AuthForgotPreview.module.css";
 
@@ -13,7 +13,7 @@ export function AuthForgotPreview() {
   const ready = /^\S+@\S+\.\S+$/.test(email.trim());
 
   return <main className={frame.page}>
-    <div className={`${frame.logo} ${styles.logo}`}><MaroonMark color="#fbf8f1" /></div>
+    <div className={`${frame.logo} ${styles.logo}`}><BalataWordmark color="#fbf8f1" /></div>
     <h1 className={frame.title}>Forgot password</h1>
     <form className={frame.fields} onSubmit={(e) => { e.preventDefault(); if (ready) router.push("/dev/auth/reset-code"); }}>
       <label className={frame.field}><span>Email</span>

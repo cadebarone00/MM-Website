@@ -18,6 +18,7 @@ import { StateSlot, type SlotState } from "~/components/StateSlot.tsx";
 import { useTabBadges } from "~/lib/tabBadges.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 import { NotificationTester } from "~/components/dev/NotificationTester.tsx";
+import { AppLaunchPreview } from "~/components/dev/AppLaunchPreview.tsx";
 import { TripCard } from "~/components/trips/TripCard.tsx";
 import { TRIP_CARD_SAMPLES } from "~/components/trips/tripCardSamples.ts";
 import { VenuePlaceCard } from "~/components/trips/TripVenue.tsx";
@@ -27,7 +28,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
-const screenSections = new Set(["Loading screen", "Full-screen notifications", "Slide-up (85%)"]);
+const screenSections = new Set(["App icon + launch", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
 const simulatorSections = new Set(["Trip simulator"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
@@ -62,7 +63,11 @@ export default function BuildingBlocks() {
       <ScrollView contentContainerStyle={styles.content}>
         {/* Every notification type: tap to send yourself a test (owner request 2026-11-27). */}
         {category === "Notifications" && <NotificationTester />}
+        <Section title="App icon + launch">
+          <AppLaunchPreview />
+        </Section>
         <Section title="Loading screen">
+          <View style={styles.loadingInline}><LoadingScreen preview /></View>
           <Button label="Open loading screen" variant="dark" onPress={() => setShowLoading(true)} />
         </Section>
         <Section title="Full-screen notifications">
@@ -292,6 +297,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.cream },
   loadingPreview: { flex: 1 },
+  loadingInline: { height: 420, borderRadius: 24, overflow: "hidden" },
   previewClose: { position: "absolute", top: 55, right: 16, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   previewCloseText: { color: colors.cream, fontSize: 32 },
   darkBackground: { backgroundColor: colors.darkBackground, borderRadius: 16, padding: gutter, minHeight: 80, justifyContent: "center" },

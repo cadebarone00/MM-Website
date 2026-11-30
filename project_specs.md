@@ -131,6 +131,8 @@ Left menu: Overview | Stats, History | Golf trips, Tournaments, Leagues | Back t
 5. Data comes from the existing server loader `getGolfTripForProfile` (same one the app's trip uses), so it's the same trip, same people, same scores.
 6. States: signed out → login then back here; not on this trip / trip deleted → "Trip not found" + back link; account unfinished → existing "finish in the app"; load error → "We couldn't load this trip"; local `?sample=1` shows a made-up trip.
 
+**Tabs changed (owner 2026-11-30):** the website trip uses its own tabs, not the app's: **Golf Schedule · Competition · Players**, plus **Organizer** shown only to the trip's organizers. Golf Schedule = the rounds list; Competition = the leaderboard board + Stats insights (was Golf); Players = who's going + invited count; Organizer = "coming next, use Trip Settings in the app" for now. Opens on Golf Schedule. The app's own tabs don't change.
+
 **Later rounds (each its own spec):** Golf Schedule, Comp Info, Highlights, Draft, Flights, Itinerary, Venue, Feed, Settings — then organizer editing ("easier to manage") using the same server routes the app uses.
 
 **Done looks like:** signed in on desktop, Golf trips → click a trip → its dashboard opens with Home + Golf showing real data; every state above works; `npm run build` / type check pass and `scripts/check-app-first.mjs` passes (`/dashboard` is an allowed folder); checked in the browser at desktop and phone width (16px gutter, no sideways scroll).

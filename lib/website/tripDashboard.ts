@@ -7,6 +7,7 @@ import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { spectatorTrip, type WatchView } from "@/lib/platform/watchView";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { sampleLiveSavedTrip, sampleLiveTrip } from "@/lib/dev/sampleLive";
+import { DEMO_TRIP_ID } from "@/lib/website/playerGolf";
 
 /**
  * Website → Dashboard → Golf trips → one trip (project_specs.md "Website trip dashboard"): the same trip the app shows,
@@ -52,6 +53,11 @@ export async function loadWebsiteTrip(tripId: string, sample = false, today = ne
   const current = await getCurrentProfile();
   if (current.status === "signed-out") return "signed-out";
   if (current.status !== "ok") return "unfinished";
+  // Local dev server only: the demo trip card on a real login opens the simulator's sample trip, with your own name on top.
+  if (tripId === DEMO_TRIP_ID && process.env.NODE_ENV === "development") {
+    const { trip } = sampleLiveSavedTrip({ visibility: "link", playersCanShare: true, organizer: true });
+    return shape(trip, current.profile.displayName, true, sampleLiveTrip());
+  }
   try {
     const load = await getGolfTripForProfile(tripId, current);
     if (load.status === "signed-out") return "signed-out";

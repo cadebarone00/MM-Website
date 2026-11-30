@@ -230,7 +230,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
           }} />}
         {invitingPlan && <InvitePeople travel={plans.travel} itemId={invitingPlan} onClose={() => setInvitingPlan(null)}
           onSend={(memberIds) => { plans.change({ type: "invite", id: invitingPlan, memberIds }); setInvitingPlan(null); }} />}
-        {room === "draft" && <TripDraftRoom tripId={id} onSettings={() => { setRoom(null); settings(); }}
+        {room === "draft" && <TripDraftRoom tripId={id} teamNames={live.setupSnapshot.values.teamNames} onSettings={() => { setRoom(null); settings(); }}
           when={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.when : null} target={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.target : null}
           onClose={() => { setRoom(null); void reload(true); }} />}
         {room === "selection" && <TripSelectionRoom tripId={id} rounds={view.drafts?.match?.rounds ?? []} initialRound={view.drafts?.match?.next?.key ?? null}

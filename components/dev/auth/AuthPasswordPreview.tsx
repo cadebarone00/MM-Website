@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import { PASSWORD_MIN_CHARS, checkNewPassword } from "@/lib/auth/passwordPolicy";
 import frame from "./AuthNamePreview.module.css";
 import { signUpProgress } from "@/lib/dev/authScreens";
@@ -22,7 +22,7 @@ export function AuthPasswordPreview({ title = "Create a password", nextHref = "/
   const ready = check.ok && confirm === password;
 
   return <main className={frame.page}>
-    <div className={`${frame.logo} ${progress ? "" : styles.noProgressLogo}`}><MaroonMark color="#fbf8f1" /></div>
+    <div className={`${frame.logo} ${progress ? "" : styles.noProgressLogo}`}><BalataWordmark color="#fbf8f1" /></div>
     {progress && <div className={frame.progress} aria-hidden="true"><span style={{ width: signUpProgress("password") }} /></div>}
     <h1 className={frame.title}>{title}</h1>
     <form className={frame.fields} onSubmit={(e) => { e.preventDefault(); if (ready) router.push(nextHref); }}>

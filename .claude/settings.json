@@ -6,7 +6,9 @@
       "Read(//c/Users/Owner/Documents/GitHub/MM-Website/components/dev/**)",
       "mcp__claude-in-chrome__tabs_create_mcp",
       "ClaudeInChromeDomain(localhost:3062)",
-      "ClaudeInChromeDomain(localhost:3064)"
+      "ClaudeInChromeDomain(localhost:3064)",
+      "ClaudeInChromeDomain(localhost:8081)",
+      "ClaudeInChromeDomain(localhost:8082)"
     ]
   }
 }

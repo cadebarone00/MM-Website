@@ -10,13 +10,14 @@ import { GolfTripStats } from "@/components/platform/GolfTripStats";
 import { LiveTvBoard } from "@/components/tap-in/LiveTvBoard";
 import { tvFromWatch } from "@/lib/platform/liveTvFromWatch";
 import { tapInStats } from "@/lib/platform/tapInStats";
-import { GOLF_TRIP_TABS } from "@/lib/platform/golfTripNavigation";
 import type { WebsiteTrip } from "@/lib/website/tripDashboard";
 import tv from "@/components/tap-in/LiveTvBoard.module.css";
 import styles from "./TripDashboard.module.css";
 
-type Tab = (typeof GOLF_TRIP_TABS)[number];
-/** How often the Golf tab re-reads the trip from the server (Balata Live checks every 15s; a dashboard can wait a bit longer). */
+/** The website's own trip tabs (owner 2026-11-30). Organizer only shows for the trip's organizers. */
+const TABS = ["Golf Schedule", "Competition", "Players", "Organizer"] as const;
+type Tab = (typeof TABS)[number];
+/** How often the Competition tab re-reads the trip from the server (Balata Live checks every 15s; a dashboard can wait a bit longer). */
 const REFRESH_MS = 30_000;
 
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -25,12 +26,13 @@ const dates = (start: string | null, end: string | null) => start && end && star
 
 /**
  * Website → Golf trips → one trip (project_specs.md "Website trip dashboard", step 1): the app's trip on a big screen,
- * read only. Top bar like Balata Live, the app's tabs (Home · Golf · Venue · Itinerary). Home = who's going + golf
- * schedule; Golf = the Balata Live board (same data, same drawing) with the trip's stats beside it.
+ * read only. Top bar like Balata Live, tabs Golf Schedule · Competition · Players (+ Organizer for organizers).
+ * Competition = the Balata Live board (same data, same drawing) with the trip's stats beside it.
  */
 export function WebsiteTripDashboard({ data, sampleQuery }: { data: WebsiteTrip; sampleQuery: string }) {
-  const [tab, setTab] = useState<Tab>("Home");
+  const [tab, setTab] = useState<Tab>("Golf Schedule");
   const { trip } = data;
+  const tabs = TABS.filter((name) => name !== "Organizer" || data.isOrganizer);
   return <DashboardShell active="trips" displayName={data.displayName} sampleQuery={sampleQuery}>
     <div className={styles.page}>
       <Link href={`/dashboard/trips${sampleQuery}`} className={styles.back}><ArrowLeft size={15} aria-hidden /> All trips</Link>
@@ -47,34 +49,44 @@ export function WebsiteTripDashboard({ data, sampleQuery }: { data: WebsiteTrip;
         <Link className={styles.appLink} href="/#download"><Smartphone size={15} aria-hidden /> Open in the app</Link>
       </header>
       <div className={styles.tabs} role="tablist" aria-label="Trip">
-        {GOLF_TRIP_TABS.map((name) => <button key={name} type="button" role="tab" id={`tab-${name}`} aria-controls="trip-panel" aria-selected={tab === name} className={styles.tab} onClick={() => setTab(name)}>{name}</button>)}
+        {tabs.map((name) => <button key={name} type="button" role="tab" id={`tab-${name.replace(" ", "-")}`} aria-controls="trip-panel" aria-selected={tab === name} className={styles.tab} onClick={() => setTab(name)}>{name}</button>)}
       </div>
-      <section id="trip-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={styles.panel}>
-        {tab === "Home" ? <HomeTab data={data} /> : tab === "Golf" ? <GolfTab data={data} live={!sampleQuery} /> : <ComingNext name={tab} />}
+      <section id="trip-panel" role="tabpanel" aria-labelledby={`tab-${tab.replace(" ", "-")}`} className={styles.panel}>
+        {tab === "Golf Schedule" ? <ScheduleTab data={data} /> : tab === "Competition" ? <CompetitionTab data={data} live={!sampleQuery} /> : tab === "Players" ? <PlayersTab data={data} /> : <OrganizerTab data={data} />}
       </section>
     </div>
   </DashboardShell>;
 }
 
-function HomeTab({ data }: { data: WebsiteTrip }) {
-  return <div className={styles.homeGrid}>
-    <div className={styles.card}>
-      <h2>Who&apos;s going</h2>
-      {data.members.length === 0 ? <p className={styles.muted}>No one has joined yet.</p> : <ul className={styles.members}>
-        {data.members.map((m) => <li key={m.name}><ProfileAvatar name={m.name} photoUrl={m.avatarUrl} size={36} /><span>{m.name}</span>{m.organizer && <small>Organizer</small>}</li>)}
-      </ul>}
-      {data.invitedCount > 0 && <p className={styles.muted}>{data.invitedCount} more invited, not joined yet.</p>}
-    </div>
-    <div className={styles.card}>
-      <h2>Golf schedule</h2>
-      {data.rounds.length === 0 ? <p className={styles.muted}>No rounds planned yet.</p> : <ol className={styles.schedule}>
-        {data.rounds.map((r) => <li key={r.roundNumber}><b>Round {r.roundNumber}</b><span>{r.courseName ?? "Course not picked yet"}</span><small>{day(r.playDate) ?? `Day ${r.dayNumber}`}</small></li>)}
-      </ol>}
-    </div>
+function ScheduleTab({ data }: { data: WebsiteTrip }) {
+  return <div className={styles.card}>
+    <h2>Golf schedule</h2>
+    {data.rounds.length === 0 ? <p className={styles.muted}>No rounds planned yet.</p> : <ol className={styles.schedule}>
+      {data.rounds.map((r) => <li key={r.roundNumber}><b>Round {r.roundNumber}</b><span>{r.courseName ?? "Course not picked yet"}</span><small>{day(r.playDate) ?? `Day ${r.dayNumber}`}</small></li>)}
+    </ol>}
   </div>;
 }
 
-function GolfTab({ data, live }: { data: WebsiteTrip; live: boolean }) {
+function PlayersTab({ data }: { data: WebsiteTrip }) {
+  return <div className={styles.card}>
+    <h2>Players</h2>
+    {data.members.length === 0 ? <p className={styles.muted}>No one has joined yet.</p> : <ul className={styles.members}>
+      {data.members.map((m) => <li key={m.name}><ProfileAvatar name={m.name} photoUrl={m.avatarUrl} size={36} /><span>{m.name}</span>{m.organizer && <small>Organizer</small>}</li>)}
+    </ul>}
+    {data.invitedCount > 0 && <p className={styles.muted}>{data.invitedCount} more invited, not joined yet.</p>}
+  </div>;
+}
+
+/** Organizers only. Website editing comes in a later round; for now it points to the app's Trip Settings. */
+function OrganizerTab({ data }: { data: WebsiteTrip }) {
+  return <div className={styles.card}>
+    <h2>Organizer</h2>
+    <p className={styles.muted}>Only organizers see this tab. Managing the trip from the website is coming next — use Trip Settings in the app for now.</p>
+    {data.invitedCount > 0 && <p className={styles.muted} style={{ marginTop: 10 }}>{data.invitedCount} invite{data.invitedCount === 1 ? "" : "s"} still waiting on an answer.</p>}
+  </div>;
+}
+
+function CompetitionTab({ data, live }: { data: WebsiteTrip; live: boolean }) {
   const router = useRouter();
   // Fresh scores while the tab is open (not for the made-up sample trip).
   useEffect(() => {
@@ -94,10 +106,6 @@ function GolfTab({ data, live }: { data: WebsiteTrip; live: boolean }) {
       {stats ? <GolfTripStats stats={stats} /> : <p className={styles.muted}>No stats yet.</p>}
     </aside>
   </div>;
-}
-
-function ComingNext({ name }: { name: string }) {
-  return <div className={styles.card}><h2>{name}</h2><p className={styles.muted}>Coming next to the website. Use the app for {name} for now.</p></div>;
 }
 
 /** Trip not found / couldn't load: same frame, a short message and a way back. */

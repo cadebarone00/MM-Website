@@ -33,3 +33,11 @@ test("saved-trip presentation shows the round's confirmed pars for reference onl
   assert.deepEqual(savedTripPresentation(trip, { ...scoring, pars: null }, "2026-10-14").par, [], "none confirmed: no pars");
   assert.equal(savedTripPresentation(trip, null, "2026-10-14").parIsReference, true);
 });
+
+test("saved-trip presentation names the two sides with the organizer's saved team names (blank = Team A / Team B)", () => {
+  const trip = { trip: { start_date: "2026-10-14" }, rounds: [{ roundNumber: 1, playDate: "2026-10-14", courseName: "Test course" }],
+    members: [{ profileId: "one", displayName: "Joined", invitationStatus: "accepted" }] } as SavedGolfTrip;
+  assert.deepEqual(savedTripPresentation(trip, null, "2026-10-14", [" Pines ", "Palms"]).sides.map(side => side.name), ["Pines", "Palms"]);
+  assert.deepEqual(savedTripPresentation(trip, null, "2026-10-14", ["", "Palms"]).sides.map(side => side.name), ["Team A", "Palms"]);
+  assert.deepEqual(savedTripPresentation(trip, null, "2026-10-14").sides.map(side => side.name), ["Team A", "Team B"]);
+});

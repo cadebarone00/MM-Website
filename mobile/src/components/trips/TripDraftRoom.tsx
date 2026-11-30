@@ -21,7 +21,7 @@ const STAT_LABELS = ["HCP", "AVG", "ADJ", "PPG", "FWY%", "GIR%", "BPR"];
  * rule comes from the shared lib (teamDraftRoomState / draftBoardFor); the server decides each pick and a drafted player
  * stays on that team for good.
  */
-export function TripDraftRoom({ tripId, when, target, onClose, onSettings }: { tripId: string; when: string | null; target: string | null; onClose: () => void; onSettings: () => void }) {
+export function TripDraftRoom({ tripId, when, target, teamNames, onClose, onSettings }: { tripId: string; when: string | null; target: string | null; /** The trip's saved setup.teamNames. */ teamNames?: unknown; onClose: () => void; onSettings: () => void }) {
   const draft = useAppTeamDraft(tripId, true);
   const room = teamDraftRoomState(draft.data);
   const clock = useDraftClock(target);
@@ -36,7 +36,7 @@ export function TripDraftRoom({ tripId, when, target, onClose, onSettings }: { t
   const picking = !!board && room.started && captainPicks && turn !== null && room.canPick(turn) && !draft.busy;
   const done = !!board && captainPicks && board.done;
   const spots = size ?? Math.max(1, board?.capacity ?? 1, ...(board?.teams.map((t) => t.length) ?? [0]));
-  const label = (team: number) => `Team ${teamLetter(team)}`;
+  const label = (team: number) => { const saved = Array.isArray(teamNames) ? teamNames[team] : null; return typeof saved === "string" && saved.trim() ? saved.trim() : `Team ${teamLetter(team)}`; };
   const available = (board?.available ?? []).map((id) => members.get(id)!).filter(Boolean).filter((m) => m.name.toLowerCase().includes(search.toLowerCase()));
   const status = draft.message || (done ? room.completed ? "Selections confirmed." : "All selections ready for confirmation."
     : room.started ? picking ? `${label(turn!)} picks next. Choose a player below.` : turn === null ? "" : `Waiting for ${label(turn)}'s captain.` : room.status);

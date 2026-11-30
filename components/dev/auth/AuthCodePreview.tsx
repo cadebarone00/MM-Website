@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import { signUpProgress } from "@/lib/dev/authScreens";
 import styles from "./AuthCodePreview.module.css";
 
@@ -18,7 +18,7 @@ export function AuthCodePreview({ title = "Email Verification", nextHref = "/dev
   const complete = code.length === CODE_LENGTH;
 
   return <main className={styles.page}>
-    <div className={`${styles.logo} ${progress ? "" : styles.noProgressLogo}`}><MaroonMark color="#fbf8f1" /></div>
+    <div className={`${styles.logo} ${progress ? "" : styles.noProgressLogo}`}><BalataWordmark color="#fbf8f1" /></div>
     {progress && <div className={styles.progress} aria-hidden="true"><span style={{ width: signUpProgress("verification-code") }} /></div>}
     <h1 className={styles.title}>{title}</h1>
     <form onSubmit={(e) => { e.preventDefault(); if (complete) router.push(nextHref); }}>
