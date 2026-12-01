@@ -21,7 +21,7 @@ test("email addresses: commas, spaces or new lines between them; duplicates and 
 
 test("the email: who invited you, the code in big letters, a Join button to this kind's page; names are escaped", () => {
   const email = codeInviteEmail("league", { name: "Thursday <League>", code: "LG7K2Q", sender: "Cam" }, "https://themaroon.site");
-  assert.equal(email.subject, "Cam invited you to Thursday <League> on The Maroon");
+  assert.equal(email.subject, "Cam invited you to Thursday <League> on Balata");
   assert.match(email.html, /LG7-K2Q/);
   assert.match(email.html, /https:\/\/themaroon\.site\/leagues\/join\?code=LG7K2Q/);
   assert.match(email.html, /Thursday &lt;League&gt;/);

@@ -38,7 +38,7 @@ export function GolfTripInviteDialog({ tripId, tripName = "Golf trip", url, onDo
   async function share() {
     const link = await linkNow();
     if (!link) return;
-    const outcome = await shareLink({ title: tripName, text: `Join ${tripName} on The Maroon`, url: link });
+    const outcome = await shareLink({ title: tripName, text: `Join ${tripName} on Balata`, url: link });
     setStatus(outcome === "cancelled" ? null : outcome);
   }
 

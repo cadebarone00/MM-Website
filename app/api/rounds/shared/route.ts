@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { pushRoundInvites } from "@/lib/notifications/roundPushes";
 import { createSharedRound, myLiveSharedRound, scorekeeperReady, type Result } from "@/lib/platform/sharedRoundsServer";
 import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
 
@@ -22,5 +23,7 @@ export async function POST(request: Request) {
   if (!body?.setup?.course?.par) return NextResponse.json({ ok: false, code: "bad_request" }, { status: 400 });
   if ((body.setup.guests?.length || body.setup.playerStats) && !(await scorekeeperReady()))
     return NextResponse.json({ ok: false, code: "not_installed", message: "Guests and player stats need the database update (supabase/shared_round_scorekeeper.sql). Remove them to start." }, { status: 503 });
-  return reply(await createSharedRound(user.id, body.setup, invites), (id) => ({ id }));
+  const created = await createSharedRound(user.id, body.setup, invites);
+  if (created.ok) pushRoundInvites(user.id, invites, body.setup.course.name);
+  return reply(created, (id) => ({ id }));
 }

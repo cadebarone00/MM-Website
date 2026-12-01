@@ -29,7 +29,7 @@ export function TripInviteLinkCard({ tripId, tripName, canReset }: { tripId: str
   async function share() {
     const link = await fresh();
     if (!link) return;
-    const outcome = await shareLink({ title: tripName, text: `Join ${tripName} on The Maroon`, url: link.url });
+    const outcome = await shareLink({ title: tripName, text: `Join ${tripName} on Balata`, url: link.url });
     setStatus(outcome === "cancelled" ? "" : outcome);
   }
   async function doReset() {

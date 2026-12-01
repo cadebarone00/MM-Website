@@ -20,7 +20,7 @@ import { GoldBox } from "./GoldBox.tsx";
 
 /**
  * Golf → Predict in the app (website GolfTripPredict, project_specs.md Golf Trips part 2d slice 2 + "Predict follows the
- * account"): a play-only prediction market in Maroon Coins. Odds come from the same shared model and seed as the website
+ * account"): a play-only prediction market in Balata Coins. Odds come from the same shared model and seed as the website
  * (runPredict), so the numbers match. My wallet is saved on my account for this trip, so the website and the phone show
  * the same coins and picks; before the account table is installed it stays on this phone.
  */
@@ -100,12 +100,12 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
       <View style={styles.wallet} accessibilityLabel="Wallet">
         <View style={styles.walletTop}>
           <Text style={styles.walletTitle}>Wallet</Text>
-          <View style={styles.walletCoinsRow} accessibilityLabel={`${coins(book.balance)} Maroon Coins`}>
+          <View style={styles.walletCoinsRow} accessibilityLabel={`${coins(book.balance)} Balata Coins`}>
             <SymbolView name="c.circle" size={20} tintColor={TAN} />
             <Text style={styles.walletCoins}>{wallet.mode === "loading" ? "…" : coins(book.balance)}</Text>
           </View>
         </View>
-        <Text style={styles.note}>Maroon Coins · play only, no cash value</Text>
+        <Text style={styles.note}>Balata Coins · play only, no cash value</Text>
         <View style={styles.walletStats}>
           <View style={styles.walletStat}><Text style={styles.label}>In play</Text><Text style={styles.value}>{loading ? "…" : coins(invested)}</Text></View>
           <View style={styles.walletStat}><Text style={styles.label}>Profit/Loss</Text><Text style={[styles.value, { color: profit >= 0 ? UP : DOWN }]}>{loading ? "…" : `${profit >= 0 ? "+" : ""}${coins(profit)}`}</Text></View>

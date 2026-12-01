@@ -372,7 +372,7 @@ function PlayerPublicTripProfile({ match, name, avatarUrl, username, round, roun
           ["Putts / round", stats?.putting ? stats.putting.perRound.toFixed(1) : null], ["3-putts", stats?.putting ? `${stats.putting.threePuttPct}%` : null]] as const).map(([label, value]) =>
           <div key={label}><dt>{label}</dt><dd>{value ?? "\u2014"}</dd></div>)}
       </dl>
-      <p>From their rounds on The Maroon.</p>
+      <p>From their rounds on Balata.</p>
     </section>}
   </dialog>, document.body);
 }

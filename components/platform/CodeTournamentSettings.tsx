@@ -132,7 +132,7 @@ function DeleteConfirm({ name, onCancel, onDelete }: { name: string; onCancel: (
 function InfoPanel({ t, onEnd }: { t: CodeTournament; onEnd: () => void }) {
   const [copied, setCopied] = useState(false);
   const shown = formatCode(t.code);
-  const message = `Join ${t.name} on The Maroon: open Tourneys and enter code ${shown}`;
+  const message = `Join ${t.name} on Balata: open Tourneys and enter code ${shown}`;
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const live = t.status === "live";
   return <section className={styles.settingsPanel} aria-label="Info">

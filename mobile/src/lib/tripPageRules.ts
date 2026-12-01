@@ -48,7 +48,7 @@ export type InviteLinkState = { status: "loading" } | { status: "ok"; link: Join
 export function inviteLinkState(status: number, body: (Partial<JoinLink> & { error?: string }) | null): InviteLinkState {
   if (status >= 200 && status < 300 && body?.url && body.code) return { status: "ok", link: body as JoinLink };
   if (status === 503) return { status: "off" };
-  if (status === 0) return { status: "error", message: "Couldn't reach The Maroon. Check your connection." };
+  if (status === 0) return { status: "error", message: "Couldn't reach Balata. Check your connection." };
   return { status: "error", message: body?.error || "Couldn't get the invite link. Try again." };
 }
 

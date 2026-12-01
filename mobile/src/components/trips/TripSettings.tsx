@@ -154,13 +154,13 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
           {page === "Skins" && <Skins {...editorProps} />}
           {page === "Match Selection" && <MatchSelection {...editorProps} />}
           {page === "Players" && <Players trip={trip} viewer={viewer} onChanged={onChanged} onLeft={onLeft} />}
-          {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Maroon app still sends reminders." />}
+          {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Balata app still sends reminders." />}
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats === true ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
           {page === "Player Scoring" && <><PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />{organizer && <TripAttesterSettings tripId={trip.trip.id} profileId={viewer.profileId} rounds={trip.rounds} scoring={scoring ?? null} onChanged={onChanged} />}</>}
           {page === "Predict" && <PredictSettings values={setup.values} write={setup.write} teamEvent={Boolean((setup.values.localCompetitionType as { team?: string | null } | undefined)?.team)} />}
           {page === "History" && <History values={setup.values} write={setup.write} readOnly={!organizer} />}
           {page === "Delete Trip" && <DeleteTrip tripId={trip.trip.id} name={trip.trip.name} onDeleted={onLeft} />}
-          {typeof page === "object" && <Note text={`${page.later} comes to the app in the next part of Golf Trips 2g. Until then, change it on the website's Trip Settings (or the current Maroon app).`} />}
+          {typeof page === "object" && <Note text={`${page.later} comes to the app in the next part of Golf Trips 2g. Until then, change it on the website's Trip Settings (or the current Balata app).`} />}
         </ScrollView>
         {page === "home" && (!organizer || section === "General") && <View style={styles.bottomButtons}>
           <Pressable accessibilityRole="button" onPress={() => setPage("History")} style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.8 }]}><Text style={styles.bottomText}>History</Text></Pressable>
@@ -251,7 +251,7 @@ function Players({ trip, viewer, onChanged, onLeft }: { trip: SavedGolfTrip; vie
         : !manage && <Text style={styles.muted}>The organizer decides who can share the live link.</Text>}
     </Section>
     {code && <Section title="Invite code"><Text style={styles.code} selectable>{code}</Text>
-      <Pressable accessibilityRole="button" onPress={() => void Share.share({ message: `Join ${trip.trip.name} on The Maroon with code ${code}` })} style={styles.button}><Text style={styles.buttonText}>Share code</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => void Share.share({ message: `Join ${trip.trip.name} on Balata with code ${code}` })} style={styles.button}><Text style={styles.buttonText}>Share code</Text></Pressable>
       {manage && <Pressable accessibilityRole="button" onPress={async () => { const r = await send(`/api/golf-trips/${tripId}/invite-code`, "POST"); const next = (r.body as { code?: string } | null)?.code; if (r.ok && next) setCode(next); }}><Text style={styles.link}>Make a new code</Text></Pressable>}
     </Section>}
     <Section title="Members">
@@ -340,7 +340,7 @@ function PredictSettings({ values, write, teamEvent }: { values: Record<string, 
   const save = (next: { on: boolean; off: string[] }) => write("predictSettings", next);
   return <>
     <Section title="Prediction market">
-      <Text style={styles.muted}>Players predict with Maroon Coins: a play-only balance for this trip. No money changes hands, and coins can't be bought or cashed out.</Text>
+      <Text style={styles.muted}>Players predict with Balata Coins: a play-only balance for this trip. No money changes hands, and coins can't be bought or cashed out.</Text>
       <Toggle label="Predict" value={settings.on} onChange={(on) => save({ ...settings, on })} />
     </Section>
     {BET_CATEGORIES.map((category) => <Section key={category} title={category}>

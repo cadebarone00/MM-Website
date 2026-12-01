@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { apiJson } from "~/lib/api.ts";
+import { ALREADY_IN_ROUND, clearMyRoundToJoin } from "~/lib/clearMyRound.ts";
 import { inviteLine, type InviteSummary } from "~/lib/play.ts";
 import { firstName } from "@/lib/platform/roundSetupForm";
 import { useTabBadges } from "~/lib/tabBadges.tsx";
@@ -12,7 +13,7 @@ import { GoldBox } from "~/components/trips/GoldBox.tsx";
  * Play home: invites to friends' rounds ("Cam invited you to play Eagle Pointe · Skins"), as on the website. Join opens
  * the round; Decline drops it. Also keeps the Play tab's red badge equal to the number waiting. Refreshes when Play is shown.
  */
-const BUSY = /already in a round/;
+const BUSY = ALREADY_IN_ROUND;
 
 /** "My round ›": Play setup shows the open round (go to it, or delete / leave it). */
 export function MyRound() {
@@ -62,7 +63,10 @@ export function RoundInvites() {
   async function answer(roundId: string, join: boolean) {
     setBusy(roundId);
     setError(null);
-    const reply = await apiJson(`/api/rounds/shared/${encodeURIComponent(roundId)}`, { method: "POST", body: { action: join ? "join" : "decline" } });
+    const send = () => apiJson(`/api/rounds/shared/${encodeURIComponent(roundId)}`, { method: "POST", body: { action: join ? "join" : "decline" } });
+    let reply = await send();
+    // Already in a round: offer to delete / leave it right here, then join (owner 2026-11-30).
+    if (join && !reply.ok && BUSY.test(reply.error) && await clearMyRoundToJoin()) reply = await send();
     setBusy(null);
     const rest = invites.filter((invite) => invite.roundId !== roundId);
     // Already in a live round (one open round at a time): say so and keep the invite.

@@ -12,7 +12,7 @@ import { checkBirthdate } from "@/lib/account/age";
 
 export const AGE_PASS_COOKIE = "maroon_age_pass";
 export const AGE_PASS_MINUTES = 30;
-export const NOT_ELIGIBLE = "Sorry, you're not eligible to create an account on The Maroon.";
+export const NOT_ELIGIBLE = "Sorry, you're not eligible to create an account on Balata.";
 
 const NONCE = /^[0-9a-f]{64}$/;
 

@@ -1,3 +1,22 @@
+## Join while in a round: delete / leave right there (owner 2026-11-30) — BUILT 2026-11-30
+
+**Side:** App
+
+Tapping Join (on an invite, or after entering a round code) when I'm already in a live round now pops up "You're In A Round" with Cancel and **Delete My Round** (I'm the host; a second check follows: "Erases every score. Can't be undone.") or **Leave My Round** (I'm a player). Once my round is gone, the join goes through and opens the new round. I no longer have to go back to Play (mobile/src/lib/clearMyRound.ts).
+
+## Round invite notification + "Balata" wording (owner 2026-11-30) — BUILT 2026-11-30
+
+**Side:** Server (+ App link)
+
+- **Round invite notification:** Play round invites sent no notification. Now each invited account gets "Round invite" (catalog kind `roundInvite`, 3 wordings, switch "Invites & requests", which was "Trip invites & requests"). It goes out when the host starts a round with them in Who's Playing, invites from Round Settings, or uses the Invite pill on a profile. Tapping it opens the Invites page (`/invites`; older app builds open Play home). lib/notifications/roundPushes.ts.
+- **Balata wording:** user-facing "The Maroon" text in the app, notifications and invite and friend emails now says Balata (share messages, Balata Coins, Minimum Balata Rating, "Couldn't reach Balata", the test notification, the widget). The Maroon tournament's own name and the "Maroon" team color are unchanged.
+
+## Trip odds use every round, public or private (owner 2026-11-30) — BUILT 2026-11-30
+
+**Side:** Server
+
+The match predictor / card odds read all of a golfer's rounds (list_profile_rounds as the owner), so private and imported rounds count. Rounds the player removed stay out. Only the odds are shown, never the rounds (lib/platform/tripCardOddsServer.ts).
+
 ## Sheets follow the thumb when pulled down (owner 2026-11-30) — BUILT 2026-11-30
 
 **Side:** App

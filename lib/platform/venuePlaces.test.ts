@@ -53,7 +53,7 @@ test("after-visit ratings: 1-10 only; averages fold in; 'Ranked highly' needs 8+
   assert.equal(rankedHighly({ ratingAverage: 7.9, ratingCount: 40 }), false);
   const ranked = place({ id: "ranked", latitude: 33.7, ratingAverage: 9, ratingCount: 6 }), popular = place({ id: "popular", tripAdds: 9 });
   assert.deepEqual(rankPlaces([popular, ranked], venue).map((p) => p.id), ["ranked", "popular"]);
-  assert.equal(placeBadge(ranked), "Ranked highly by Maroon users");
+  assert.equal(placeBadge(ranked), "Ranked highly by Balata users");
   assert.equal(placeBadge({ ...ranked, savedByGroup: true }), "Your group saved this");
 });
 
