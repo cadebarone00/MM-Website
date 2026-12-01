@@ -8742,3 +8742,41 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 6. Vercel → Domains: optionally mark `www.balatagolfapp.com` as the primary production domain.
 
 **Done =** code defaults + shared links use the new address; old invite links still open; type check + tests pass; local site runs; owner checklist above handed over.
+
+## Feature: Leave a Tourney or League (owner request 2026-12-01) — AWAITING APPROVAL
+
+**Side:** App + Server (one SQL file)
+
+**What it does:** a player takes themselves out of a Tourney or League. It disappears from **their** app only. Everyone else sees no change. (Trips already have this: Trip Settings → Leave Trip.)
+
+**Owner decisions (2026-12-01):**
+- **Leave any time**, before, during or after play.
+- **Rounds they played stay on their profile.** This already works: a submitted card is copied to Profile → Rounds (`player_rounds`) and that copy never depends on the Tourney/League.
+- **Approach A, "hide it for me":** their spot is marked as left, not deleted. Deleting is ruled out because in Tourneys it also deletes their hole scores and cards, so they would vanish from everyone else's leaderboard (and `tournament_field_lock.sql` blocks it once scoring starts anyway).
+- **They can join back** with the same code (or a Tourney invite link). They come back with their old scores still there.
+
+**Approaches considered:** A (picked): a `left_at` mark on their player row. B: delete the row, ruled out because it changes the leaderboard for everyone.
+
+**How it works:**
+- **New SQL `supabase/leave_tourney_league.sql`** (Cade runs it):
+  - Adds `left_at timestamptz` to `league_players` and `code_tournament_players`.
+  - `league_is_member` / `code_tournament_is_member` ignore rows with `left_at` set. Those two checks gate the "my list", opening it and scoring, so a player who left loses all of that at once.
+  - New `leave_league(p_profile, p_league)` / `leave_code_tournament(p_profile, p_tournament)`: set `left_at = now()`. The organizer can't leave (error: delete it instead).
+  - `join_league` / `join_code_tournament` (and the Tourney invite accept) clear `left_at` on rejoin. On a rejoin they **keep their old handicap**, because the Tourney field lock refuses handicap changes once scoring has started.
+  - Leaderboards, skins, pairs, groups, player counts and the 200-player limit still count the player who left, so nothing changes for anyone else.
+- **New routes:** `POST /api/leagues/<id>/leave` and `POST /api/app/code-tournaments/<id>/leave`, using the same login check as the other routes beside them.
+- **App:** a "Leave League" button at the bottom of League settings and "Leave Tourney" at the bottom of Tourney settings. Players only, not the organizer. It asks "Leave this league?" with: "You can rejoin with the code. Rounds you've submitted stay on your profile." On success it goes back to the Leagues / Tourneys list, and the item is gone.
+
+**Claude's calls (change any):**
+- A card they never submitted doesn't go to their profile. Only submitted rounds count.
+- League: if the player who left was their group's scorer, the organizer can still keep that card (already allowed today).
+- Other players see no "left" label. Their name and scores stay as they were.
+
+**Done =**
+- A player leaves a League and a Tourney from the app. It drops off their list and they can't open it.
+- Another player and the organizer still see the same leaderboard.
+- Their submitted rounds are still on their profile.
+- They rejoin with the code and it's back, with their scores.
+- The organizer has no Leave button, and the server refuses if they try.
+- Real-database tests cover all of the above, including leaving after scoring starts and rejoining.
+- `npm test` + `tsc` pass in `mobile/`.

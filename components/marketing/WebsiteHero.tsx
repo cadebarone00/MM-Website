@@ -26,7 +26,7 @@ export function WebsiteHero() {
     </div>
     <figure className={styles.heroProduct}>
       <div className={styles.heroPhone}>
-        <Image src="/marketing/v2-golf-trip-home.png" alt="The Maroon app showing The Invitational golf trip: Palm Springs dates, weather, live round and lodging cards." width={786} height={1704} sizes="(max-width: 760px) 270px, (max-width: 1100px) 300px, 326px" className={styles.heroScreen} />
+        <Image src="/marketing/v2-golf-trip-home.png" alt="The app showing a golf trip Home screen: the trip dates, a countdown to the next tee time, the Balata Live share link and the Team Draft." width={1206} height={2622} sizes="(max-width: 760px) 270px, (max-width: 1100px) 300px, 326px" className={styles.heroScreen} />
       </div>
       <figcaption className={styles.heroProductCaption}>YOUR TRIP. ALWAYS WITH YOU.</figcaption>
     </figure>

@@ -27,7 +27,7 @@ export function WebsiteEcosystem() {
           </div>
         </div></div><div className={styles.laptopBase} />
       </figure>
-      <figure className={styles.phone}><div className={styles.phoneFrame}><Image src="/marketing/v2-golf-trip-home.png" alt="Actual V2 Maroon Golf Trip home screen with The Invitational trip, weather, live round and lodging." width={786} height={1704} sizes="(max-width: 600px) 220px, 286px" className={styles.phoneScreen} /></div><figcaption>THE iPHONE APP <span>IN DEVELOPMENT</span></figcaption></figure>
+      <figure className={styles.phone}><div className={styles.phoneFrame}><Image src="/marketing/v2-golf-trip-home.png" alt="Actual app Golf Trip Home screen with a countdown to the next tee time, the Balata Live share link and the Team Draft." width={1206} height={2622} sizes="(max-width: 600px) 220px, 286px" className={styles.phoneScreen} /></div><figcaption>THE iPHONE APP <span>IN DEVELOPMENT</span></figcaption></figure>
       <figure className={styles.watch} aria-label="Apple Watch concept: hole 10, par 4, 164 yards to the green">
         <div className={styles.watchStrap} /><div className={styles.watchCase}><div className={styles.watchScreen}><span className={styles.watchBrand}>THE MAROON</span><span className={styles.hole}>10 <small>PAR 4</small></span><strong className={styles.yards}>164<small>YARDS TO GREEN</small></strong><span className={styles.watchBottom}><Flag size={12} aria-hidden="true" /> IN THE ROUND</span></div></div><figcaption>WATCH CONCEPT</figcaption>
       </figure>
