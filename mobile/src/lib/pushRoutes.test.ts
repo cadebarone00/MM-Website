@@ -34,3 +34,7 @@ test("a tapped Live Activity opens that trip round; other app links are left alo
   assert.equal(islandLinkPath("themaroon://golf-trips/bad id!/round"), "themaroon://golf-trips/bad id!/round");
   for (const other of ["themaroon://trips/invite?token=x", "/settings", "themaroon://golf-trips/abc/start", "https://evil.example/golf-trips/abc/round/x"]) assert.equal(islandLinkPath(other), other);
 });
+
+test("friend invites to a tourney or league open the Invites page", () => {
+  assert.deepEqual(pushRoute("/invites"), { pathname: "/invites" });
+});

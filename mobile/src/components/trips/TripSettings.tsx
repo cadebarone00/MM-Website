@@ -15,6 +15,7 @@ import { predictSettingsFrom } from "@/lib/platform/tripHome";
 import { GENERAL_CARDS } from "@/lib/platform/tripSettingsSections";
 import { travelFromFlightPlan } from "@/lib/platform/golfTripDetails";
 import { TripScorecards } from "./TripScorecards.tsx";
+import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
 import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { Competition, GeneralEditor, Games, MatchSelection, Skins, TeamsEditor } from "./TripSetupEditors.tsx";
@@ -254,6 +255,7 @@ function Players({ trip, viewer, onChanged, onLeft }: { trip: SavedGolfTrip; vie
       <Pressable accessibilityRole="button" onPress={() => void Share.share({ message: `Join ${trip.trip.name} on The Maroon with code ${code}` })} style={styles.button}><Text style={styles.buttonText}>Share code</Text></Pressable>
       {manage && <Pressable accessibilityRole="button" onPress={async () => { const r = await send(`/api/golf-trips/${tripId}/invite-code`, "POST"); const next = (r.body as { code?: string } | null)?.code; if (r.ok && next) setCode(next); }}><Text style={styles.link}>Make a new code</Text></Pressable>}
     </Section>}
+    <InviteFriends kind="trip" id={tripId} Box={InviteFriendsBox} />
     <Section title="Members">
       <Text style={styles.muted}>{players} {players === 1 ? "player" : "players"}{invited ? ` · ${invited} invited` : ""}</Text>
       {members.map((m) => {
@@ -393,6 +395,8 @@ function DeleteTrip({ tripId, name, onDeleted }: { tripId: string; name: string;
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return <GoldBox style={styles.section} accessibilityLabel={title}><Text style={styles.sectionTitle}>{title}</Text>{children}</GoldBox>;
 }
+/** Trip Settings → Players: Invite friends (spec "Invite friends …", 2026-12-01) in the same box as the other sections. */
+function InviteFriendsBox({ children }: { children: React.ReactNode }) { return <Section title="Invite friends">{children}</Section>; }
 function Row({ label, value }: { label: string; value: string }) {
   return <View style={styles.kv}><Text style={styles.muted}>{label}</Text><Text style={styles.kvValue}>{value}</Text></View>;
 }
