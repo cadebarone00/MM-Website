@@ -7,6 +7,7 @@ import {
 } from "@/lib/platform/leagues";
 import { gameDef, scoreGame, type GameConfig, type GameId, type GameResult } from "@/lib/platform/roundGames";
 import { playersLabel } from "@/lib/platform/roundSetupForm";
+import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
 import { firstName, groupProgress, placeLabel } from "~/lib/leaguesUi.ts";
@@ -22,15 +23,21 @@ export const LeagueNote = ({ children }: { children: ReactNode }) => <Text style
 export function LeaderboardView({ league, meId }: { league: League; meId: string }) {
   const rows = leaderboard(league, league.scoring);
   const all = rows.map((r) => r.position);
-  if (!rows.length) return <LeagueCard><LeagueNote>No players yet. Share the code so people can join.</LeagueNote></LeagueCard>;
+  // Invite friends (spec "Invite friends …", 2026-12-01): under the first screen everyone sees, not in League Settings
+  // (organizer only), so players can invite when the organizer allows it. Shows nothing for players who can't.
+  const invite = league.status === "live" ? <InviteFriends kind="league" id={league.id} /> : null;
+  if (!rows.length) return <><LeagueCard><LeagueNote>No players yet. Share the code so people can join.</LeagueNote></LeagueCard>{invite}</>;
   return (
-    <LeagueCard>
-      <Row head cells={["Pos", "Player", "To par", "Thru", league.scoring]} />
-      {rows.map((r) => (
-        <Row key={r.profileId} me={r.profileId === meId} under={(r.toPar ?? 0) < 0}
-          cells={[placeLabel(r.position, all), r.name, toParLabel(r.toPar), r.thru === 0 ? "–" : r.thru === 18 ? "F" : String(r.thru), r.total == null ? "–" : String(r.total)]} />
-      ))}
-    </LeagueCard>
+    <>
+      <LeagueCard>
+        <Row head cells={["Pos", "Player", "To par", "Thru", league.scoring]} />
+        {rows.map((r) => (
+          <Row key={r.profileId} me={r.profileId === meId} under={(r.toPar ?? 0) < 0}
+            cells={[placeLabel(r.position, all), r.name, toParLabel(r.toPar), r.thru === 0 ? "–" : r.thru === 18 ? "F" : String(r.thru), r.total == null ? "–" : String(r.total)]} />
+        ))}
+      </LeagueCard>
+      {invite}
+    </>
   );
 }
 
