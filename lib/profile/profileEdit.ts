@@ -7,19 +7,42 @@
 export const USERNAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.]{2,29}$/;
 export const USERNAME_RULE = "3–30 letters, numbers, _ or . — starting with a letter or number.";
 export const NAME_MAX = 60;
-/** Bio: at most 4 lines (owner rule 2026-11-02, raised from 3 on 2026-11-30 for the app's 4-line About strip) in a column 90% of the header wide, in the 13px condensed label font.
- *  150 characters (like Instagram) fits 3 lines of real writing (capitals, emoji) even on a 360px-wide phone, measured
- *  in the simulator; at most 3 typed lines. The database still allows up to 1000 (supabase/profile_v1.sql), so older bios stay valid. */
-export const BIO_MAX = 150;
+/** Bio (owner rule 2026-11-30): it must always fit the app's About strip, which is 4 lines of 12.5px Spectral in 65% of
+ *  the profile top (≈194px on a 375pt iPhone, the smallest we support). That's 28 characters a line of real writing
+ *  (capitals included), so a bio is at most 4 lines of 28, word-wrapped the way the screen wraps it (whole words move
+ *  to the next line; a typed line break starts a new one). The database still allows up to 1000
+ *  (supabase/profile_v1.sql), so older, longer bios stay valid until they're edited. */
+export const BIO_LINE_CHARS = 28;
 export const BIO_MAX_LINES = 4;
-/** Keeps a bio being typed to 4 lines (the profile top shows 4) and BIO_MAX characters (extra line breaks are dropped). */
+export const BIO_MAX = BIO_LINE_CHARS * BIO_MAX_LINES;
+
+/** How many lines a bio takes when word-wrapped at BIO_LINE_CHARS (a word longer than a line is split across lines). */
+export function bioLineCount(text: string): number {
+  let count = 0;
+  for (const typed of text.split("\n")) {
+    let used = 0;
+    count += 1;
+    for (const word of typed.split(" ")) {
+      // Each word after the first on a line needs a space before it.
+      const need = used === 0 ? word.length : used + 1 + word.length;
+      if (need <= BIO_LINE_CHARS) { used = need; continue; }
+      if (used > 0) count += 1;
+      // A word too long for one line fills whole lines, and the rest starts the next one.
+      count += Math.max(0, Math.ceil(word.length / BIO_LINE_CHARS) - 1);
+      used = word.length % BIO_LINE_CHARS || (word.length ? BIO_LINE_CHARS : 0);
+    }
+  }
+  return count;
+}
+
+/** Keeps a bio being typed inside the strip: anything that would need a 5th line (or pass BIO_MAX) is cut off the end. */
 export function limitBio(text: string): string {
-  const lines = text.split("\n");
-  return (lines.length > BIO_MAX_LINES ? `${lines.slice(0, BIO_MAX_LINES).join("\n")}${lines.slice(BIO_MAX_LINES).join(" ")}` : text).slice(0, BIO_MAX);
+  let out = text.slice(0, BIO_MAX);
+  while (out.length > 0 && bioLineCount(out) > BIO_MAX_LINES) out = out.slice(0, -1);
+  return out;
 }
 export function bioProblem(bio: string): string | null {
-  if (bio.length > BIO_MAX) return `Bios are ${BIO_MAX} characters at most.`;
-  if (bio.split("\n").length > BIO_MAX_LINES) return `Bios are ${BIO_MAX_LINES} lines at most.`;
+  if (bio.length > BIO_MAX || bioLineCount(bio) > BIO_MAX_LINES) return `Bios are ${BIO_MAX_LINES} lines of ${BIO_LINE_CHARS} characters at most.`;
   return null;
 }
 

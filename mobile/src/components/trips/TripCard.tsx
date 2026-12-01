@@ -131,30 +131,32 @@ function OddsLine({ chance, label }: { chance: number | null; label: string }) {
 // screen edge and the flag sits centred in the space before them (the badge reaches back over the 16px page gutter).
 // Smaller words and spacing. Heights stay fixed per line kind.
 const styles = StyleSheet.create({
-  card: { flexDirection: "row", paddingVertical: 10 },
+  // Owner 2026-11-30: everything 1px tighter (padding, gaps, row heights).
+  card: { flexDirection: "row", paddingVertical: 9 },
   pressed: { opacity: 0.85 },
-  badge: { width: 2 * gutter, height: 24, marginLeft: -gutter, alignItems: "center", justifyContent: "center" },
+  badge: { width: 2 * gutter, height: 23, marginLeft: -gutter, alignItems: "center", justifyContent: "center" },
   body: { flex: 1, minWidth: 0 },
-  topRow: { height: 24, flexDirection: "row", alignItems: "center", gap: 8 },
+  topRow: { height: 23, flexDirection: "row", alignItems: "center", gap: 8 },
   name: { flex: 1, fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
-  pill: { height: 20, minWidth: 36, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, borderRadius: 10, backgroundColor: colors.tripPillFill },
+  // Just the count, no see-through pill behind it (owner 2026-11-30).
+  pill: { height: 20, alignItems: "flex-end", justifyContent: "center" },
   pillText: { fontFamily: fonts.semibold, fontSize: 12, fontVariant: ["tabular-nums"], color: colors.tripGold },
-  meta: { height: 18, fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
-  firstLine: { marginTop: 6 },
-  pair: { height: 18, flexDirection: "row", justifyContent: "space-between", gap: 12 },
+  meta: { height: 17, fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
+  firstLine: { marginTop: 5 },
+  pair: { height: 17, flexDirection: "row", justifyContent: "space-between", gap: 12 },
   pairText: { flex: 1, fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   note: { fontFamily: fonts.regular, fontSize: 11, color: colors.wizardMuted },
   right: { textAlign: "right" },
-  oddsRow: { height: 22, flexDirection: "row", alignItems: "center", gap: 8 },
+  oddsRow: { height: 21, flexDirection: "row", alignItems: "center", gap: 8 },
   // A pairs match: two names on each side, the line centred between them.
-  tallRow: { height: 38 },
+  tallRow: { height: 37 },
   // The Golf tab bar has its % above the line, so its row is a little taller.
-  barRow: { height: 28 },
+  barRow: { height: 27 },
   pointsBox: { width: 34, justifyContent: "center" },
   sideBox: { width: 78, justifyContent: "center" },
   wideBox: { flex: 1, width: undefined },
   points: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
-  side: { height: 18, lineHeight: 18, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  side: { height: 17, lineHeight: 17, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   middle: { fontFamily: fonts.regular, fontSize: 11, color: colors.wizardMuted, textAlign: "center" },
   middleWide: { flex: 1 },
   underPar: { color: "#ef4444" },
@@ -165,6 +167,7 @@ const styles = StyleSheet.create({
   track: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.wizardTrack, overflow: "hidden" },
   fill: { height: 4, borderRadius: 2, backgroundColor: colors.goldBright },
   greyText: { color: colors.tabInactive },
-  label: { height: 14, marginTop: 4, fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.tripLabel },
-  noteLine: { height: 22, lineHeight: 22, fontFamily: fonts.regular, fontSize: 12 },
+  // Next match: the same font as the where · format line (owner 2026-11-30), not small caps.
+  label: { height: 17, marginTop: 3, fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
+  noteLine: { height: 21, lineHeight: 21, fontFamily: fonts.regular, fontSize: 12 },
 });

@@ -1,37 +1,18 @@
 import { useCallback, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button } from "~/components/Button.tsx";
 import { ProfileChecklist } from "~/components/profile/ProfileChecklist.tsx";
 import { ProfileHero, type ProfileTab } from "~/components/profile/ProfileHero.tsx";
-import { OverviewTab, RoundsTab, StatsTab } from "~/components/profile/ProfileTabs.tsx";
+import { RoundsTab, StatsTab } from "~/components/profile/ProfileTabs.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
 import { setDeveloper, useBuildingBlocks } from "~/lib/devAccess.ts";
-import { forgetIslandTokens } from "~/lib/myLiveActivity.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
-import { turnOffPush } from "~/lib/push.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { supabase } from "~/lib/supabase.ts";
 import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
-
-/** Log out (owner 2026-11-30), same steps as Settings: this phone stops getting that person's notifications, then the
- *  app goes back to the login / sign-up screen on its own (signed-out screens in app/_layout.tsx). */
-function confirmLogOut() {
-  Alert.alert("Log out?", undefined, [
-    { text: "Cancel", style: "cancel" },
-    { text: "Log out", style: "destructive", onPress: () => {
-      void (async () => {
-        try { await turnOffPush(); await forgetIslandTokens(); } catch { /* still log out */ }
-        const { error } = await supabase.auth.signOut();
-        if (error) Alert.alert("Couldn't log out. Try again.");
-      })();
-    } },
-  ]);
-}
 
 type Load = { status: "loading" } | { status: "ok"; profile: ProfileModel; friends: number | null; gameMoney: NonNullable<MyProfileReply["gameMoney"]> } | { status: "setup"; name: string } | { status: "error"; message: string };
 
@@ -73,7 +54,6 @@ export default function Profile() {
         <StateSlot height={240} tone="dark" state={load.status === "loading" ? { kind: "loading" }
           : load.status === "setup" ? { kind: "empty", message: "Finish setting up your profile on the website to see it here." }
           : { kind: "error", message: load.message, onRetry: () => { setLoad({ status: "loading" }); void fetchProfile(); } }} />
-        {load.status !== "loading" && <Button label="Log out" variant="secondaryOnDark" onPress={confirmLogOut} />}
       </SafeAreaView>
     );
   }
@@ -84,11 +64,11 @@ export default function Profile() {
         <ProfileHero profile={load.profile} friends={load.friends} requests={requests} onBack={() => router.canGoBack() ? router.back() : router.replace("/")} tab={tab} onTab={setTab}
           onFriends={() => router.push({ pathname: "/profile/search", params: { tab: "friends" } })} />
         <View style={styles.body}>
-          {tab === "overview" && <><ProfileChecklist profile={load.profile} friends={load.friends} /><OverviewTab profile={load.profile} /></>}
+          {/* Overview = just the Get started box; the Tournaments / Golf Trips list was removed (owner 2026-11-30). */}
+          {tab === "overview" && <ProfileChecklist profile={load.profile} friends={load.friends} />}
           {tab === "rounds" && <RoundsTab profile={load.profile} mine />}
           {tab === "stats" && <StatsTab profile={load.profile} compareWith={compare ?? null} gameMoney={load.gameMoney} />}
         </View>
-        <View style={styles.logOut}><Button label="Log out" variant="secondaryOnDark" onPress={confirmLogOut} /></View>
         {buildingBlocks && <Text style={styles.dev} onPress={() => router.push("/dev/blocks")}>Building blocks (dev)</Text>}
       </ScrollView>
     </View>
@@ -103,6 +83,5 @@ const styles = StyleSheet.create({
   plain: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter },
   content: { paddingBottom: 48 },
   body: { paddingTop: 8 },
-  logOut: { marginTop: 32, paddingHorizontal: gutter },
   dev: { marginTop: 24, textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold, textDecorationLine: "underline" },
 });

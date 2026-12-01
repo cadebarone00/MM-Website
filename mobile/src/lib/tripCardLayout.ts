@@ -18,7 +18,7 @@ export type CardLine =
   | { kind: "odds"; left: string | string[]; right: string | string[]; chance: number | null; label: string; twoSided: boolean; big?: boolean }
   /** Left · middle word · right, no bar (Predict off). Several names stack, like the odds line. */
   | { kind: "versus"; left: string | string[]; middle: string; right: string | string[]; big?: boolean; grey?: boolean }
-  /** Small caps heading ("NEXT MATCH · R2 · …"). */
+  /** The next match heading ("Next Match · R2 · …"). */
   | { kind: "label"; text: string }
   /** One greyed sentence ("Matches not set yet"). */
   | { kind: "note"; text: string };
@@ -75,7 +75,7 @@ export function cardLines(info: TripCardInfo | undefined, phase: TripPhase): Car
   if (phase !== "past") {
     const next = info.next;
     const grouped = info.teamFormat !== null && info.teamFormat !== "2 Teams";
-    lines.push({ kind: "label", text: next?.label ?? (grouped ? "NEXT ROUND" : "NEXT MATCH") });
+    lines.push({ kind: "label", text: next?.label ?? (grouped ? "Next Round" : "Next Match") });
     if (!next) lines.push({ kind: "note", text: grouped ? "Rounds not set yet" : "Matches not set yet" });
     else if (info.predict && next.theirs.length) lines.push({ kind: "odds", left: side(next.mine), right: side(next.theirs), chance: next.chance, label: "chance I win my next match", twoSided: true });
     else if (next.theirs.length) lines.push({ kind: "versus", left: side(next.mine), middle: "vs", right: side(next.theirs) });

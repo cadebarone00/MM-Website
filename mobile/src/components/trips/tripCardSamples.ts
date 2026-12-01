@@ -44,8 +44,8 @@ export function sampleTripCard(mix: TripCardMix): { trip: GolfTripSummary; info:
 
   const next = team && ready && !past
     ? teamFormat === "2 Teams"
-      ? { label: `NEXT MATCH · R${started ? 3 : 1} · DUNES CLUB · FOURBALL`, mine: ["Cade Barone", "Cam Latto"], theirs: ["Mike Chen", "Jake Parker"], chance: chance(0.58) }
-      : { label: `NEXT ROUND · R${started ? 3 : 1} · OCEAN COURSE${g!.theirs.length ? " · FOURBALL" : ""}`, mine: g!.mine, theirs: g!.theirs, chance: g!.theirs.length ? chance(0.52) : null }
+      ? { label: `Next Match · R${started ? 3 : 1} · Dunes Club · Fourball`, mine: ["Cade Barone", "Cam Latto"], theirs: ["Mike Chen", "Jake Parker"], chance: chance(0.58) }
+      : { label: `Next Round · R${started ? 3 : 1} · Ocean Course${g!.theirs.length ? " · Fourball" : ""}`, mine: g!.mine, theirs: g!.theirs, chance: g!.theirs.length ? chance(0.52) : null }
     : null;
 
   return { trip, info: { competition, teamFormat, predict, teamColors: teamFormat === "2 Teams" ? ["maroon", "white"] : null, format, individual, twoTeams, group, next } };

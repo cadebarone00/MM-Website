@@ -63,7 +63,7 @@ test("a pairs match stacks each side's names; team odds use the middle-out line"
   const lines = cardLines(info, "live");
   assert.deepEqual(lines[1], { kind: "odds", left: "5.5", right: "3.5", chance: 0.61, label: "chance my team wins the trip", twoSided: true, big: true });
   assert.deepEqual(lines[3], { kind: "odds", left: ["Cade", "Cam"], right: ["Mike", "Jake"], chance: 0.58, label: "chance I win my next match", twoSided: true });
-  const singles = { ...info, next: { label: "NEXT MATCH", mine: ["Cade Barone"], theirs: ["Mike Chen"], chance: 0.4 } };
+  const singles = { ...info, next: { label: "Next Match", mine: ["Cade Barone"], theirs: ["Mike Chen"], chance: 0.4 } };
   assert.deepEqual(cardLines(singles, "live")[3], { kind: "odds", left: "Cade", right: "Mike", chance: 0.4, label: "chance I win my next match", twoSided: true });
   // Against a whole field (individual, my team in Pairs / 3-Ball / 4-Ball): the plain bar.
   const field = sampleTripCard({ competition: "team", teamFormat: "3-Ball", predict: true, phase: "live", ready: true }).info;

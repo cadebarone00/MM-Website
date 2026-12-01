@@ -1,4 +1,5 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
+import { SaveButton } from "~/components/SaveButton.tsx";
 import { useEffect, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
@@ -130,11 +131,10 @@ function EditForm({ initial }: { initial: Initial }) {
     <SafeAreaView style={styles.page} edges={["top"]}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={styles.topBar}>
+          {/* Title on the left next to Back, like Invites and Range. */}
           <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={styles.icon}><SymbolView name="chevron.left" size={24} tintColor={colors.cream} /></Pressable>
-          <Text style={styles.title}>Edit profile</Text>
-          <Pressable accessibilityRole="button" disabled={!dirty || busy === "save"} onPress={() => void save()} style={styles.saveButton}>
-            <Text style={[styles.save, (!dirty || busy === "save") && styles.off]}>{busy === "save" ? "Saving…" : "Save"}</Text>
-          </Pressable>
+          <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>Edit profile</Text>
+          <SaveButton onPress={() => void save()} disabled={!dirty} saving={busy === "save"} />
         </View>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           {/* One circle: your photo, or your initials until you add one. */}
@@ -287,8 +287,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   topBar: { flexDirection: "row", alignItems: "center", paddingHorizontal: 8, height: 52 },
   icon: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
-  title: { flex: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
-  saveButton: { minWidth: minTap + 12, height: minTap, alignItems: "center", justifyContent: "center" },
+  title: { flex: 1, minWidth: 0, marginLeft: 4, textAlign: "left", fontFamily: fonts.bold, fontSize: 26, color: colors.cream },
   save: { fontFamily: fonts.bold, fontSize: 16, color: colors.goldBright },
   off: { opacity: 0.4 },
   body: { paddingHorizontal: gutter, paddingBottom: 48, gap: 4 },

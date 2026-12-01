@@ -1,0 +1,23 @@
+import { Pressable, StyleSheet, Text } from "react-native";
+import { colors, fonts, minTap } from "~/lib/theme.ts";
+
+/**
+ * The top-right Save (owner 2026-11-30: every screen's Save matches Edit profile's): bold gold "Save" text, no pill,
+ * dimmed until there's something to save; "Saving…" while it saves.
+ */
+export function SaveButton({ onPress, disabled = false, saving = false, label = "Save" }: { onPress: () => void; disabled?: boolean; saving?: boolean; label?: string }) {
+  const off = disabled || saving;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off, busy: saving }} disabled={off} onPress={onPress}
+      style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+      <Text style={[styles.text, off && styles.off]}>{saving ? "Saving…" : label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: { minWidth: minTap + 12, height: minTap, alignItems: "center", justifyContent: "center" },
+  pressed: { opacity: 0.7 },
+  text: { fontFamily: fonts.bold, fontSize: 16, color: colors.goldBright },
+  off: { opacity: 0.4 },
+});

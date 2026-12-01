@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Alert, Modal as NativeModal, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Alert, Modal as NativeModal, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,6 +16,7 @@ import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Se
 import { WizardNote } from "~/components/setup/Wizard.tsx";
 import { RoundUnlock, StartGroups } from "./TripSetupEditors.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
+import { SaveButton } from "~/components/SaveButton.tsx";
 import { apiJson, apiRaw } from "~/lib/api.ts";
 import { COURSE_DEBOUNCE_MS, courseLine, coursePlace, courseSearchError, isRecentCourse, RECENT_COURSES_KEY, type CourseResult } from "~/lib/courses.ts";
 import { useRecents } from "~/lib/useRecents.ts";
@@ -216,12 +217,8 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
           <SymbolView name="chevron.left" size={20} weight="semibold" tintColor={colors.gold} />
         </Pressable>
         <Text style={styles.heading} accessibilityRole="header">{slot ? `ROUND ${slot.number} SETUP` : "ROUND SETUP"}</Text>
-        {/* Save sits top right, like Trip Settings (owner 2026-11-30). */}
-        {!searching && !locked && <Pressable accessibilityRole="button" accessibilityLabel="Save round" accessibilityState={{ disabled: !canSave, busy: !!busy }} disabled={!canSave}
-          onPress={() => void save()} style={({ pressed }) => [styles.save, !canSave && styles.saveOff, pressed && styles.pressed]}>
-          {busy ? <View style={styles.loading}><ActivityIndicator size="small" color={colors.maroon900} /><Text style={styles.saveText}>{busy === "Deleting…" ? busy : "Saving…"}</Text></View>
-            : <Text style={[styles.saveText, !canSave && styles.saveTextOff]}>{dirty ? "Save" : "Saved"}</Text>}
-        </Pressable>}
+        {/* Save sits top right; the same Save as Edit profile (owner 2026-11-30). */}
+        {!searching && !locked && <SaveButton onPress={() => void save()} disabled={!canSave} saving={!!busy && busy !== "Deleting…"} label={busy === "Deleting…" ? busy : "Save"} />}
       </View>
       {searching ? <CourseSearch onPick={pick} onByHand={byHand} onCancel={() => slot || course ? setSearching(false) : onClose()} /> : <>
         <ScrollView style={styles.flex} contentContainerStyle={styles.scroll}>
@@ -490,13 +487,7 @@ const styles = StyleSheet.create({
   editPill: { minHeight: 30, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.gold, alignItems: "center", justifyContent: "center" },
   editText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.gold },
   deleteText: { fontFamily: fonts.capsBold, fontSize: 14, letterSpacing: 1, color: "#ff9b9b" },
-  loading: { flexDirection: "row", alignItems: "center", gap: 10 },
   foot: { paddingHorizontal: gutter, gap: 4 },
-  // Same pill as Trip Settings' Save.
-  save: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
-  saveOff: { backgroundColor: "transparent", borderWidth: 1, borderColor: colors.boardBorderSoft },
-  saveText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
-  saveTextOff: { color: colors.boardInk },
   dim: { opacity: 0.5 },
   hint: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted, paddingBottom: 6 },
   problem: { fontFamily: fonts.semibold, fontSize: 14, color: "#ff9b9b", textAlign: "center", paddingBottom: 6 },

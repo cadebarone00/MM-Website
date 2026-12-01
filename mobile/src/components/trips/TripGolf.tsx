@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SlideUp } from "~/components/SlideUp.tsx";
@@ -63,25 +63,44 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   const paint = useMemo(() => teamPaint(setup), [setup]);
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
   const [collapsed, setCollapsed] = useState(readCollapsed);
-  const toggle = () => setCollapsed((value) => { storeCollapsed(!value); return !value; });
   const fold = (value: boolean) => { storeCollapsed(value); setCollapsed(value); };
-  // The handle can be tapped or grabbed: pull it down to open your golf day, push it up to fold it away (owner 2026-11-27).
+  // The golf day follows your finger (owner 2026-11-30): drag the handle and it opens or folds as far as you pull, then
+  // settles open or shut when you let go (a flick wins, otherwise past halfway). A tap opens or folds it.
+  const reveal = useRef(new Animated.Value(collapsed ? 0 : 1)).current; // 0 = folded, 1 = open
+  const [dayHeight, setDayHeight] = useState(0); // the golf day's full height, measured
+  const heightRef = useRef(0); heightRef.current = dayHeight;
+  const collapsedRef = useRef(collapsed); collapsedRef.current = collapsed;
+  const foldRef = useRef(fold); foldRef.current = fold;
   const [dragging, setDragging] = useState(false); // the page holds still while the handle is held
   const [drag] = useState(() => {
-    const finish = (dx: number, dy: number) => {
-      setDragging(false);
-      if (dy > 16) fold(false);
-      else if (dy < -16) fold(true);
-      else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) toggle();
+    const settle = (open: boolean) => {
+      Animated.spring(reveal, { toValue: open ? 1 : 0, useNativeDriver: false, bounciness: 0, speed: 16 }).start();
+      foldRef.current(!open);
     };
-    return PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderGrant: () => setDragging(true),
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderRelease: (_e, g) => finish(g.dx, g.dy),
-      onPanResponderTerminate: (_e, g) => finish(g.dx, g.dy),
-    });
+    const clamp = (value: number) => Math.min(1, Math.max(0, value));
+    let start = 0;
+    const finish = (dx: number, dy: number, vy: number) => {
+      setDragging(false);
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return settle(start < 0.5); // a tap flips it
+      const h = heightRef.current;
+      const now = h ? clamp(start + dy / h) : dy > 0 ? 1 : 0;
+      settle(vy > 0.3 ? true : vy < -0.3 ? false : now >= 0.5);
+    };
+    return {
+      toggle: () => settle(collapsedRef.current),
+      panHandlers: PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onPanResponderGrant: () => { setDragging(true); reveal.stopAnimation((value) => { start = value; }); },
+        onPanResponderMove: (_e, g) => { const h = heightRef.current; if (h) reveal.setValue(clamp(start + g.dy / h)); },
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderRelease: (_e, g) => finish(g.dx, g.dy, g.vy),
+        onPanResponderTerminate: (_e, g) => finish(g.dx, g.dy, g.vy),
+      }).panHandlers,
+    };
   });
+  const toggle = drag.toggle;
+  const dayClip = useMemo(() => dayHeight ? { height: reveal.interpolate({ inputRange: [0, 1], outputRange: [0, dayHeight] }) } : collapsed ? { height: 0 } : null,
+    [dayHeight, reveal, collapsed]);
   const noComp = !structure.individual && !structure.team;
   const teamOnly = structure.team && !structure.individual;
   const both = structure.individual && structure.team;
@@ -120,7 +139,12 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
     <ScrollView scrollEnabled={!dragging} onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll}>
       <View style={styles.tray}>
         <LinearGradient pointerEvents="none" colors={["transparent", "rgba(201,168,110,0.08)"]} style={StyleSheet.absoluteFill} />
-        <DayBoard match={source} schedule={schedule} structure={structure} viewerName={viewerName} collapsed={collapsed} tripId={games?.tripId} spectator={spectator} />
+        {/* The golf day sits in a clipping box whose height follows the handle; the inner box keeps its full height so it can be measured. */}
+        <Animated.View style={[styles.dayClip, dayClip]}>
+          <View onLayout={(e) => setDayHeight(Math.round(e.nativeEvent.layout.height))}>
+            <DayBoard match={source} schedule={schedule} structure={structure} viewerName={viewerName} tripId={games?.tripId} spectator={spectator} />
+          </View>
+        </Animated.View>
         <View style={styles.pill} accessibilityRole="tablist" accessibilityLabel="Golf sections">
           {pillTabs.map(({ id, label }) => {
             const on = id === "Overview" || id === "Competition" ? boardActive : id === area;
@@ -130,9 +154,12 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
           })}
         </View>
         {/* The pull bar, inside the tray at the bottom middle (owner 2026-11-29: no lip under it): tap, or drag down to open / up to fold. */}
-        <View {...drag.panHandlers} accessible accessibilityRole="button" accessibilityLabel={collapsed ? "Expand golf overview" : "Collapse golf overview"}
-          accessibilityHint="Tap, or drag down to open and up to fold" accessibilityState={{ expanded: !collapsed }} onAccessibilityTap={toggle} hitSlop={{ top: 6, bottom: 14, left: 40, right: 40 }} style={styles.handle}>
-          <View style={styles.handleBar} />
+        {/* A full-width row that centers the bar, so it sits in the middle of the screen whatever pills are above it (owner 2026-11-30). */}
+        <View pointerEvents="box-none" style={styles.handleRow}>
+          <View {...drag.panHandlers} accessible accessibilityRole="button" accessibilityLabel={collapsed ? "Expand golf overview" : "Collapse golf overview"}
+            accessibilityHint="Tap, or drag down to open and up to fold" accessibilityState={{ expanded: !collapsed }} onAccessibilityTap={toggle} hitSlop={{ top: 6, bottom: 14, left: 40, right: 40 }} style={styles.handle}>
+            <View style={styles.handleBar} />
+          </View>
         </View>
       </View>
       {notice && <View style={styles.notice} accessibilityRole="summary"><Text style={styles.noticeText}>{notice}</Text></View>}
@@ -171,9 +198,8 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
 }
 
 /** Your golf day: you (name, @username, TOT · POS · points earned), the round's date, then each round's tee time @ course and match. */
-function DayBoard({ match, schedule, structure, viewerName, collapsed, tripId, spectator }: { match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; collapsed: boolean; tripId?: string; spectator: boolean }) {
+function DayBoard({ match, schedule, structure, viewerName, tripId, spectator }: { match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; tripId?: string; spectator: boolean }) {
   const [profileOpen, setProfileOpen] = useState(false);
-  if (collapsed) return null;
   const rounds = golfDayRounds(match, schedule);
   // An imported past trip (read only): nobody's own day, so no standings line and "See tee sheet" instead of a tee time (website GolfDayBoard).
   const summary = golfDaySummary(match, viewerName, structure, spectator);
@@ -524,7 +550,9 @@ const styles = StyleSheet.create({
   pillTabOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.08)" },
   pillText: { fontFamily: fonts.capsBold, fontSize: 15, color: "rgba(251,248,241,0.6)" },
   pillTextOn: { color: colors.avatarGold },
-  handle: { position: "absolute", bottom: 0, left: "50%", marginLeft: -30, width: 60, height: 18, alignItems: "center", justifyContent: "center" },
+  dayClip: { overflow: "hidden" },
+  handleRow: { position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" },
+  handle: { width: 60, height: 18, alignItems: "center", justifyContent: "center" },
   handleBar: { width: 16, height: 2, borderRadius: 1, backgroundColor: "rgba(251,248,241,0.6)" },
   switch: { flexDirection: "row", marginHorizontal: gutter, marginTop: 10, padding: 3, borderRadius: 999, borderWidth: 1, borderColor: colors.avatarRing },
   switchTab: { flex: 1, height: 30, borderRadius: 999, alignItems: "center", justifyContent: "center" },

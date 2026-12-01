@@ -26,6 +26,7 @@ import { apiRaw, shareUrl } from "~/lib/api.ts";
 import { useTripSetup } from "~/lib/useTripSetup.ts";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SettingsRow, SettingsSection } from "~/components/settings/SettingsParts.tsx";
+import { SaveButton } from "~/components/SaveButton.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
@@ -117,9 +118,8 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   };
   const failed = !!detailsError || !!setup.status?.failed;
   const statusText = detailsError || (setup.status?.failed ? setup.status.text : saving ? "Saving…" : dirty ? "Unsaved changes. Tap Save to keep them." : setup.status?.text ?? "");
-  const saveButton = organizer ? <Pressable accessibilityRole="button" accessibilityLabel="Save" accessibilityState={{ disabled: !dirty || saving }} disabled={!dirty || saving}
-    onPress={() => void saveAll()} style={({ pressed }) => [styles.saveButton, (!dirty || saving) && styles.saveOff, pressed && { opacity: 0.8 }]}>
-    <Text style={[styles.saveText, (!dirty || saving) && styles.saveTextOff]}>{saving ? "Saving…" : dirty ? "Save" : "Saved"}</Text></Pressable> : undefined;
+  // The same Save as Edit profile (owner 2026-11-30): gold text, dim until something changes.
+  const saveButton = organizer ? <SaveButton onPress={() => void saveAll()} disabled={!dirty} saving={saving} /> : undefined;
 
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={page === "home" ? leave : back}>
@@ -418,10 +418,6 @@ const styles = StyleSheet.create({
   title: { flex: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   status: { paddingHorizontal: gutter, fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk, textAlign: "center" },
   bad: { color: colors.errorOnMaroon },
-  saveButton: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
-  saveOff: { backgroundColor: "transparent", borderWidth: 1, borderColor: colors.boardBorderSoft },
-  saveText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
-  saveTextOff: { color: colors.boardInk },
   heading: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   bottomButtons: { flexDirection: "row", gap: 10, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 28, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(220,196,149,0.25)" },
   bottomButton: { flex: 1, minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center" },
