@@ -200,11 +200,10 @@ function RoundFormat({ value, onChange, disabled }: { value: RoundCompSettings; 
   return <View style={{ gap: 8 }}>
     <Text style={styles.label}>Format</Text>
     <FormatSlider options={ROUND_FORMATS.map((f) => f.name)} value={value.format} disabled={disabled} onChange={(format) => set({ format: format as RoundCompSettings["format"] })} />
-    <Text style={styles.muted}>{ROUND_FORMATS.find((f) => f.name === value.format)?.summary}</Text>
     <Text style={styles.label}>Match type</Text>
-    <Chips items={[["Match Play", "Match Play"], ["Stroke Play", "Stroke Play"]]} value={value.matchType} disabled={disabled} onChange={(matchType) => set({ matchType: matchType as RoundCompSettings["matchType"] })} />
+    <FormatSlider label="Match type" options={["Match Play", "Stroke Play"]} value={value.matchType} disabled={disabled} onChange={(matchType) => set({ matchType: matchType as RoundCompSettings["matchType"] })} />
     <Text style={styles.label}>Scoring</Text>
-    <Chips items={[["Gross", "Gross"], ["Net", "Net"], ["Both", "Both"]]} value={value.scoring} disabled={disabled} onChange={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} />
+    <FormatSlider label="Scoring" options={["Gross", "Net", "Both"]} value={value.scoring} disabled={disabled} onChange={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} />
     <Stepper label="Points per match" value={value.pointsPerMatch} min={0} max={10} step={0.5} disabled={disabled} onChange={(pointsPerMatch) => set({ pointsPerMatch })} />
     <Toggle label="Nassau (front 9, back 9 and overall each pay)" value={value.nassau} disabled={disabled} onChange={(nassau) => set({ nassau })} />
   </View>;
