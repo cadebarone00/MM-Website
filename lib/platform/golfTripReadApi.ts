@@ -2,7 +2,7 @@ import "server-only";
 import { getCurrentProfileForRequest, tripProfileId } from "@/lib/profile/currentProfile";
 import { getGolfTripForProfile, getUserGolfTripsForProfile } from "./golfTripsServer";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
-import { readTripCardOdds } from "./tripCardOddsServer";
+import { readTripCardInfo, readTripCardOdds } from "./tripCardOddsServer";
 import type { GolfTripSummary } from "./golfTripCreate";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
@@ -22,8 +22,11 @@ export async function golfTripListResponse(request: Request): Promise<Response> 
     const result = await getUserGolfTripsForProfile(current);
     if (result.status !== "ok") return failure(503, "unavailable", "Trips are temporarily unavailable.");
     // Live Predict odds per trip, from my side (only trips I'm on; Predict-on team trips only; {} before the SQL is run).
-    const cardOdds = await readTripCardOdds(tripProfileId(current)!, result.trips.map((t) => t.id));
-    return Response.json({ ok: true, trips: result.trips.map(summary), cardOdds }, { headers });
+    const ids = result.trips.map((t) => t.id);
+    const cardOdds = await readTripCardOdds(tripProfileId(current)!, ids);
+    // Each card's real info (typed team names, colors, Predict on / off, then the odds). cardOdds stays for older app builds.
+    const cardInfo = await readTripCardInfo(ids, cardOdds);
+    return Response.json({ ok: true, trips: result.trips.map(summary), cardOdds, cardInfo }, { headers });
   } catch {
     return failure(503, "unavailable", "Trips are temporarily unavailable.");
   }

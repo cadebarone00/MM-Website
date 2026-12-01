@@ -7,6 +7,7 @@ import { getGolfTrip } from "./golfTripsServer";
 import { profileHistoryFromJson, type ProfileHistoryRound } from "./playerRoundsRows";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
 import { cardForViewer, parseSavedCard, PREDICT_OFF, tripCardFromSaved, type TripCardOdds } from "./tripCard";
+import { cardInfoFor, type TripCardInfo } from "./tripCardInfo";
 import { predictSettingsFrom } from "./tripHome";
 import { loadPlayedTripRound } from "./tripScoringServer";
 import type { TripRoundScoring } from "./tripScoring";
@@ -92,6 +93,27 @@ export async function readTripCardOdds(profileId: string, tripIds: string[]): Pr
   // The trips list must never fail over the odds: any problem = no odds (greyed lines).
   try { return await readCardRows(profileId, tripIds); } catch (e) { console.error("card odds list failed:", e instanceof Error ? e.message : e); return {}; }
 }
+/**
+ * Each listed trip's My Trips card (project_specs.md "My Trips cards show what's really happening on each trip"): built
+ * from the trip's saved settings (competition, typed team names, team colors, Predict on / off) plus its saved odds.
+ * Only call with trips the viewer is already known to be on. Any problem = that trip simply has no card info.
+ */
+export async function readTripCardInfo(tripIds: string[], odds: Record<string, TripCardOdds>): Promise<Record<string, TripCardInfo>> {
+  if (!tripIds.length) return {};
+  try {
+    const { data, error } = await db().from("golf_trip_setup").select("golf_trip_id, settings").in("golf_trip_id", tripIds);
+    if (error) { if (!missing(error.code)) console.error("card info list failed:", error.message); return {}; }
+    const settings = new Map(((data ?? []) as { golf_trip_id: string; settings: unknown }[]).map((row) => [row.golf_trip_id, row.settings]));
+    const out: Record<string, TripCardInfo> = {};
+    for (const id of tripIds) {
+      const value = settings.get(id);
+      const info = cardInfoFor(value && typeof value === "object" ? value as Record<string, unknown> : null, odds[id]);
+      if (info) out[id] = info;
+    }
+    return out;
+  } catch (e) { console.error("card info list failed:", e instanceof Error ? e.message : e); return {}; }
+}
+
 async function readCardRows(profileId: string, tripIds: string[]): Promise<Record<string, TripCardOdds>> {
   const { data, error } = await table().select("golf_trip_id, card").in("golf_trip_id", tripIds);
   if (error) { if (!missing(error.code)) console.error("card odds list failed:", error.message); return {}; }

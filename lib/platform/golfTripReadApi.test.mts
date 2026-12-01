@@ -208,7 +208,7 @@ test("accepted members can open their trip without receiving organizer contacts 
 
 test("a profile with no memberships receives an empty successful list", async () => {
   const f = await fixture({ empty: true });
-  await f.run(async () => assert.deepEqual(await (await list(request(token(A)))).json(), { ok: true, trips: [], cardOdds: {} }));
+  await f.run(async () => assert.deepEqual(await (await list(request(token(A)))).json(), { ok: true, trips: [], cardOdds: {}, cardInfo: {} }));
 });
 
 test("database failures return sanitized 503 responses", async () => {

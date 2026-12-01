@@ -41,3 +41,47 @@ export function infoFromOdds(odds: TripCardOdds | undefined): TripCardInfo | und
     next: next ? { label: ["NEXT MATCH", `R${next.round}`, next.course, next.format].filter(Boolean).join(" · ").toUpperCase(), mine: next.mine, theirs: next.theirs, chance: next.chances[0] } : null,
   };
 }
+
+const TEAM_FORMATS: CardTeamFormat[] = ["2 Teams", "Pairs", "3-Ball", "4-Ball"];
+const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
+
+/**
+ * One trip's card, from its saved settings + (when there are any) its saved Predict odds from my side (owner
+ * 2026-11-30). For a 2 Teams trip:
+ * - no team names yet → nothing in twoTeams: the card says "Teams not picked yet";
+ * - both team names typed → the names, 0 – 0 and a grey 50% line;
+ * - players on teams + matches set (Predict's saved odds) → the real points, record and % (mine first);
+ * - my next match only once I actually have one, else "Matches not set yet".
+ * Predict off → the same names / points, never a %.
+ */
+export function cardInfoFor(settings: Record<string, unknown> | null, odds: TripCardOdds | undefined): TripCardInfo | undefined {
+  if (!settings) return infoFromOdds(odds);
+  const types = (settings.localCompetitionType ?? {}) as { individual?: unknown; team?: unknown };
+  const individual = !!text(types.individual);
+  const team = text(types.team);
+  const competition: CardCompetition = individual && team ? "both" : team ? "team" : individual ? "individual" : "none";
+  const teamFormat = team ? (TEAM_FORMATS.find((f) => f === team) ?? "2 Teams") : null;
+  // Same rule as predictSettingsFrom (tripHome.ts): on unless the organizer switched it off.
+  const predict = (settings.predictSettings as { on?: unknown } | undefined)?.on !== false;
+  const view = odds && !("off" in odds) ? odds : null;
+  const flip = view?.myTeam === 1;
+  const colors = Array.isArray(settings.teamColors) ? [text(settings.teamColors[0]), text(settings.teamColors[1])] as [string | null, string | null] : null;
+  const typed = Array.isArray(settings.teamNames) ? [text(settings.teamNames[0]), text(settings.teamNames[1])] : [null, null];
+
+  let twoTeams: TripCardInfo["twoTeams"] = null;
+  let next: TripCardInfo["next"] = null;
+  if (teamFormat === "2 Teams") {
+    if (view) {
+      twoTeams = { names: view.teamNames, points: view.points, record: view.record, chance: predict ? view.team[0] : null };
+      next = view.next ? { label: ["NEXT MATCH", `R${view.next.round}`, view.next.course, view.next.format].filter(Boolean).join(" · ").toUpperCase(),
+        mine: view.next.mine, theirs: view.next.theirs, chance: predict ? view.next.chances[0] : null } : null;
+    } else if (typed[0] && typed[1]) {
+      twoTeams = { names: [typed[0], typed[1]], points: [0, 0], record: { won: 0, lost: 0, halved: 0 }, chance: null };
+    }
+  }
+  return {
+    competition, teamFormat, predict, format: view?.format ?? null,
+    teamColors: colors && (flip ? [colors[1], colors[0]] : colors),
+    individual: null, group: null, twoTeams, next,
+  };
+}

@@ -8611,7 +8611,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 
 **As built:** Part A in `TripSettings.tsx` + `TripScorecards.tsx` (the shared settings lists stay for the website). Part B: SQL (+ real-database tests `lib/platform/tripOrganizerEditsDatabase.test.ts`: only the organizer; both entries move; logged; a submitted card gets a new revision and the player's round history updates), `lib/platform/tripOrganizerEdits.ts` (+ test), `POST / GET /api/golf-trips/<id>/scoring/organizer`, hole editor in Scorecards (gold dot = changed), "Changed by the organizer: holes …" on the player's card (`TripScoringSheet.tsx`), pretend version in the Trip simulator.
 
-## Feature: My Trips cards show what's really happening on each trip (owner request 2026-11-30) — APPROVED 2026-11-30 (no Maroon / White default: typed names only). Step 1 BUILT 2026-11-30, not phone-checked, uncommitted
+## Feature: My Trips cards show what's really happening on each trip (owner request 2026-11-30) — APPROVED 2026-11-30 (no Maroon / White default: typed names only). Step 1 BUILT 2026-11-30; Step 2 (2 Teams part) BUILT 2026-11-30; not phone-checked, uncommitted, server part NOT deployed
 
 **Side:** App (card + Building blocks) and Server (the trips list sends each trip's real competition info)
 
@@ -8642,5 +8642,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 3. Hook the real info into the Trips tab; check on real trips.
 
 **Step 1 as built:** `lib/platform/tripCardInfo.ts` (the shared card info + `infoFromOdds` bridge so today's Predict-on 2-team odds still show), `mobile/src/lib/tripCardLayout.ts` (which lines show, + test running all 192 mixes), `TripCard.tsx` draws those lines, `tripCardSamples.ts` (`sampleTripCard`), `components/dev/TripCardSimulator.tsx` in Building blocks → Trip cards. Until Step 2, a trip without saved odds shows only its top two lines.
+
+**Step 2 as built (owner rules 2026-11-30, 2 Teams):** no team names → the Building blocks "Teams not picked yet / Matches not set yet" card; both names typed → the names, 0 – 0, a GREY 50% line, no records yet; players on teams + matches set (Predict's saved odds) → real points / record / %; next match only once I have one. Card bar = the Golf tab's `WinBar` in the trip's team colors. Server: `cardInfoFor` (lib/platform/tripCardInfo.ts) + `readTripCardInfo` (tripCardOddsServer.ts) → `/api/golf-trips` now also sends `cardInfo` (cardOdds kept for older builds). Still to do: Individual places / leader and Pairs / 3-Ball / 4-Ball team standings (those show "No scores yet" / "Teams not picked yet" for now); Manual-pick teams don't feed Predict yet (it reads finished teams only).
 
 **Done =** every switch mix in Building blocks shows a sensible card; on the Trips tab a Predict-off trip, an individual trip, a 2-team trip and a Pairs trip each show their real names, points and next match; typed team names (Maroon / White on The Maroon Masters 2027) show; tests + type check pass.

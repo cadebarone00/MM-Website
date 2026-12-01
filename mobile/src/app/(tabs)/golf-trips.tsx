@@ -7,9 +7,10 @@ import { AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View
 import { SafeAreaView } from "react-native-safe-area-context";
 import { splitGolfTrips, type GolfTripSummary } from "@/lib/platform/golfTripCreate";
 import type { TripCardOdds } from "@/lib/platform/tripCard";
-import { infoFromOdds } from "@/lib/platform/tripCardInfo";
+import { infoFromOdds, type TripCardInfo } from "@/lib/platform/tripCardInfo";
 import { TripCard } from "~/components/trips/TripCard.tsx";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
+import { ActionBox } from "~/components/ActionBox.tsx";
 import { AppHeader } from "~/components/AppHeader.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
@@ -17,7 +18,7 @@ import { apiJson } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
-type Load = { status: "loading" } | { status: "ok"; trips: GolfTripSummary[]; odds: Record<string, TripCardOdds> } | { status: "signed-out" } | { status: "error" };
+type Load = { status: "loading" } | { status: "ok"; trips: GolfTripSummary[]; odds: Record<string, TripCardOdds>; info: Record<string, TripCardInfo> } | { status: "signed-out" } | { status: "error" };
 
 /**
  * Golf Trips (website GolfTripsView; project_specs.md "Expo app Step 2", part 2a): Create · Join,
@@ -33,8 +34,8 @@ export default function GolfTrips() {
   const [joining, setJoining] = useState(false);
 
   const fetchTrips = useCallback(async () => {
-    const reply = await apiJson<{ trips?: GolfTripSummary[]; cardOdds?: Record<string, TripCardOdds> }>("/api/golf-trips");
-    if (reply.ok && Array.isArray(reply.body.trips)) setLoad({ status: "ok", trips: reply.body.trips, odds: reply.body.cardOdds ?? {} });
+    const reply = await apiJson<{ trips?: GolfTripSummary[]; cardOdds?: Record<string, TripCardOdds>; cardInfo?: Record<string, TripCardInfo> }>("/api/golf-trips");
+    if (reply.ok && Array.isArray(reply.body.trips)) setLoad({ status: "ok", trips: reply.body.trips, odds: reply.body.cardOdds ?? {}, info: reply.body.cardInfo ?? {} });
     else setLoad(!reply.ok && (reply.code === "unauthorized" || reply.code === "signed_out") ? { status: "signed-out" } : { status: "error" });
   }, []);
   // Live odds (saved on the server after every score): re-read every 15 s while this tab is on screen and the app is open.
@@ -55,8 +56,8 @@ export default function GolfTrips() {
       <AppHeader menuOpen={menuOpen} onMenuChange={setMenuOpen} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
         <View style={styles.actions}>
-          <Action icon="plus" label="Create" onPress={() => router.push("/trips/new")} />
-          <Action icon="link" label="Join" onPress={() => setJoining(true)} />
+          <ActionBox icon="plus" label="Create" onPress={() => router.push("/trips/new")} />
+          <ActionBox icon="link" label="Join" onPress={() => setJoining(true)} />
         </View>
 
         {load.status === "ok" ? (
@@ -64,7 +65,7 @@ export default function GolfTrips() {
             {/* Owner 2026-11-30: no Live / Upcoming / Past headings: one list in that order, the flag's color says which. */}
             <View style={styles.group}>
               {[...liveTrips.map(trip => [trip, "live"] as const), ...upcomingTrips.map(trip => [trip, "upcoming"] as const), ...past.map(trip => [trip, "past"] as const)]
-                .map(([trip, phase]) => <TripCard key={trip.id} trip={trip} phase={phase} info={infoFromOdds(load.odds[trip.id])}
+                .map(([trip, phase]) => <TripCard key={trip.id} trip={trip} phase={phase} info={load.info[trip.id] ?? infoFromOdds(load.odds[trip.id])}
                   onPress={() => router.push({ pathname: "/trips/[id]", params: { id: trip.id, name: trip.name } })} />)}
               {!liveTrips.length && !upcomingTrips.length && !past.length && <Text style={styles.emptyText}>No trips yet.</Text>}
               <Pressable accessibilityRole="button" onPress={() => router.push("/trips/import")} hitSlop={8} style={styles.importLink}>
@@ -94,15 +95,6 @@ export default function GolfTrips() {
   );
 }
 
-function Action({ icon, label, onPress }: { icon: SymbolViewProps["name"]; label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-      <SymbolView name={icon} size={17} tintColor={colors.avatarGold} weight="bold" />
-      <Text style={styles.actionText}>{label}</Text>
-    </Pressable>
-  );
-}
-
 function Row({ icon, name, meta, value, arrow = false, onPress }: { icon: SymbolViewProps["name"]; name: string; meta?: string; value?: string; arrow?: boolean; onPress?: () => void }) {
   return (
     <Pressable accessibilityRole={onPress ? "button" : undefined} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
@@ -122,8 +114,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 48, gap: 12 },
   title: { marginBottom: 8, textAlign: "center", fontFamily: fonts.regular, fontSize: 36, letterSpacing: -1, color: colors.cream },
   actions: { flexDirection: "row", gap: 12 },
-  action: { flex: 1, minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: 1, borderColor: "rgba(201,168,110,0.53)", borderRadius: 16 },
-  actionText: { fontFamily: fonts.bold, fontSize: 17, color: colors.avatarGold },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   live: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16, paddingVertical: 21, paddingHorizontal: 20, borderWidth: 1, borderColor: "rgba(201,168,110,0.53)", borderRadius: 20, backgroundColor: colors.darkBackground },
   liveText: { flex: 1, gap: 7 },

@@ -1,7 +1,6 @@
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 ﻿import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { MyCodeTournament } from "@/lib/platform/codeTournaments";
@@ -9,6 +8,7 @@ import { tournamentPathFromLink, type PastTournament } from "@/lib/platform/past
 import { TournamentHistory } from "~/components/tourneys/TournamentHistory.tsx";
 import { AppHeader } from "~/components/AppHeader.tsx";
 import { CreateTournament } from "~/components/tourneys/CreateTournament.tsx";
+import { ActionBox } from "~/components/ActionBox.tsx";
 import { PublicTournaments } from "~/components/tourneys/PublicTournaments.tsx";
 import { TournamentSheet } from "~/components/tourneys/TournamentSheet.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
@@ -53,8 +53,8 @@ export default function Tourneys() {
     <AppHeader menuOpen={menuOpen} onMenuChange={setMenuOpen} />
     <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
       <View style={styles.actions}>
-        <Pressable accessibilityRole="button" onPress={() => setCreating(true)} style={styles.action}><SymbolView name="plus" size={17} tintColor={colors.avatarGold} weight="bold" /><Text style={styles.actionText}>Create</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={() => setSheet({ visible: true, id: null })} style={styles.action}><SymbolView name="link" size={17} tintColor={colors.avatarGold} weight="bold" /><Text style={styles.actionText}>Join</Text></Pressable>
+        <ActionBox icon="plus" label="Create" onPress={() => setCreating(true)} />
+        <ActionBox icon="link" label="Join" onPress={() => setSheet({ visible: true, id: null })} />
       </View>
       <Text style={styles.linkLabel}>Open a tournament page</Text>
       <TextInput accessibilityLabel="Tournament page link" value={link} onChangeText={value => { setLink(value); setLinkError(""); }} autoCapitalize="none" autoCorrect={false} placeholder="Paste a tournament link" style={styles.linkInput} onSubmitEditing={openTournamentLink} />
@@ -84,8 +84,6 @@ function Row({ name, detail, onPress }: { name: string; detail: string; onPress?
 }
 const styles = StyleSheet.create({
   actions: { flexDirection: "row", gap: 12 },
-  action: { flex: 1, minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: 16 },
-  actionText: { fontFamily: fonts.bold, fontSize: 17, color: colors.avatarGold },
   join: { borderWidth: 1, borderColor: colors.avatarGold, borderRadius: 16, padding: 16, alignItems: "center" },
   joinText: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
   linkLabel: { fontFamily: fonts.regular, fontSize: 15, color: colors.cream },

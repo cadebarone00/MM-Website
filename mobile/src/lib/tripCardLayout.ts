@@ -58,7 +58,9 @@ export function cardLines(info: TripCardInfo | undefined, phase: TripPhase): Car
       lines.push(info.predict ? { kind: "odds", left: "–", right: "–", chance: null, label: "chance my team wins the trip", twoSided: true, big: true }
         : { kind: "versus", left: "–", middle: "", right: "–", big: true, grey: true });
     } else {
-      lines.push({ kind: "pair", left: t.names[0], leftNote: ` ${record(t.record)}`, right: t.names[1], rightNote: ` ${record(t.record, true)}` });
+      // Records only once a match has finished (no "(0-0)" before the first one).
+      const played = t.record.won + t.record.lost + t.record.halved > 0;
+      lines.push({ kind: "pair", left: t.names[0], leftNote: played ? ` ${record(t.record)}` : undefined, right: t.names[1], rightNote: played ? ` ${record(t.record, true)}` : undefined });
       lines.push(info.predict ? { kind: "odds", left: pts(t.points[0]), right: pts(t.points[1]), chance: t.chance, label: "chance my team wins the trip", twoSided: true, big: true }
         : { kind: "versus", left: pts(t.points[0]), middle: "points", right: pts(t.points[1]), big: true });
     }

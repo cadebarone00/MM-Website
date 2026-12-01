@@ -2,11 +2,12 @@ import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { SymbolView } from "expo-symbols";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { leagueSection, type MyLeague } from "@/lib/platform/leagues";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
+import { ActionBox } from "~/components/ActionBox.tsx";
 import { AppHeader } from "~/components/AppHeader.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
@@ -44,8 +45,8 @@ export default function Leagues() {
       <AppHeader menuOpen={menuOpen} onMenuChange={setMenuOpen} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
         <View style={styles.actions}>
-          <Action icon="plus" label="Create" onPress={() => router.push("/leagues/new")} />
-          <Action icon="link" label="Join" onPress={() => setJoining(true)} />
+          <ActionBox icon="plus" label="Create" onPress={() => router.push("/leagues/new")} />
+          <ActionBox icon="link" label="Join" onPress={() => setJoining(true)} />
         </View>
 
         {load.status !== "ok" ? (
@@ -96,22 +97,11 @@ export default function Leagues() {
   );
 }
 
-function Action({ icon, label, onPress }: { icon: SymbolViewProps["name"]; label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-      <SymbolView name={icon} size={17} tintColor={colors.avatarGold} weight="bold" />
-      <Text style={styles.actionText}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.darkBackground },
   content: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 48, gap: 12 },
   title: { marginBottom: 8, textAlign: "center", fontFamily: fonts.regular, fontSize: 36, letterSpacing: -1, color: colors.cream },
   actions: { flexDirection: "row", gap: 12 },
-  action: { flex: 1, minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: 16 },
-  actionText: { fontFamily: fonts.bold, fontSize: 17, color: colors.avatarGold },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.wizardMuted },
   sectionTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.avatarGold },

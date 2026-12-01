@@ -46,11 +46,17 @@ export function TripCard({ trip, phase, info, onPress }: { trip: GolfTripSummary
   );
 }
 
-/** Two-sided odds = the Golf tab's big team board bar itself (owner 2026-11-30: look and act exactly like it). No odds yet = level 50 / 50. */
+/**
+ * Two-sided odds = the Golf tab's big team board bar itself (owner 2026-11-30: look and act exactly like it).
+ * No odds yet (teams not on teams / no matches yet) = a grey, level 50%.
+ */
 function TeamWinBar({ chance, paint }: { chance: number | null; paint: [TeamPaint, TeamPaint] }) {
   const left = Math.round((chance ?? 0.5) * 100);
-  return <View style={styles.teamBar}><WinBar left={left} right={100 - left} paint={paint} compact /></View>;
+  return <View style={[styles.teamBar, chance === null && styles.greyBar]} accessibilityHint={chance === null ? "No odds yet" : undefined}>
+    <WinBar left={left} right={100 - left} paint={chance === null ? GREY_PAINT : paint} compact /></View>;
 }
+const GREY: TeamPaint = { glow: colors.tabInactive, onDark: colors.tabInactive, base: colors.tabInactive, text: colors.tabInactive };
+const GREY_PAINT: [TeamPaint, TeamPaint] = [GREY, GREY];
 
 function Line({ line, first, paint }: { line: CardLine; first: boolean; paint: [TeamPaint, TeamPaint] }) {
   switch (line.kind) {
@@ -153,6 +159,7 @@ const styles = StyleSheet.create({
   middleWide: { flex: 1 },
   underPar: { color: "#ef4444" },
   teamBar: { flex: 1, justifyContent: "center" },
+  greyBar: { opacity: 0.7 },
   plainLine: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6 },
   pct: { width: 32, textAlign: "right", fontFamily: fonts.semibold, fontSize: 12, color: colors.goldBright },
   track: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.wizardTrack, overflow: "hidden" },

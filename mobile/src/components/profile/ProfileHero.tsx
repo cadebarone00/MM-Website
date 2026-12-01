@@ -5,6 +5,7 @@ import { SymbolView } from "expo-symbols";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { socialDisplay, socialLabel } from "@/lib/profile/profileSocials";
 import { Avatar } from "~/components/Avatar.tsx";
+import { SocialIcon } from "~/components/profile/SocialIcon.tsx";
 import { assetUrl } from "~/lib/api.ts";
 import type { ProfileModel } from "~/lib/profileTypes.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
@@ -84,17 +85,19 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
         </>
       )}
 
-      {/* Bio on the left (65%), socials on the right (35%); with no socials the bio gets the whole width. */}
+      {/* Bio on the left (65%) · 8px · thin line · 4px · socials (logo · 4px · @username); with no socials the bio gets the whole width and there's no line. */}
       <View style={styles.about}>
         <View style={identity.links.length > 0 ? styles.bioColumn : styles.flex}>
           {identity.bio ? <Text style={styles.bio} numberOfLines={ABOUT_LINES}>{identity.bio}</Text> : null}
         </View>
+        {identity.links.length > 0 && <View style={styles.aboutDivider} />}
         {identity.links.length > 0 && (
           <View style={styles.socials}>
             {identity.links.slice(0, 4).map((social) => (
               <Pressable key={social.platform} accessibilityRole="link" accessibilityLabel={`${socialLabel(social.platform)}: ${socialDisplay(social)}`}
                 hitSlop={{ top: 3, bottom: 3 }} style={styles.socialLine} onPress={() => { Linking.openURL(social.url).catch(() => {}); }}>
-                <Text style={styles.socialText} numberOfLines={1}>{socialDisplay(social)}</Text>
+                <View style={styles.socialIcon}><SocialIcon platform={social.platform} size={SOCIAL_ICON} color={colors.avatarGold} /></View>
+                <Text style={[styles.socialText, styles.flex]} numberOfLines={1}>{socialDisplay(social)}</Text>
               </Pressable>
             ))}
           </View>
@@ -124,7 +127,8 @@ function Icon({ name, label, onPress, badge = 0 }: { name: "pencil" | "magnifyin
 }
 
 const ABOUT_LINES = 4;
-const ABOUT_LINE = 15;
+const ABOUT_LINE = 16;
+const SOCIAL_ICON = 13;
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
@@ -145,14 +149,18 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: "center", gap: 2 },
   statValue: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   statLabel: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.7)" },
-  // 4 lines × 15 = the strip's fixed height; 4 socials × 15 fill it exactly.
-  about: { marginTop: 10, height: ABOUT_LINES * ABOUT_LINE, flexDirection: "row", gap: 12 },
-  bioColumn: { width: "65%" },
-  bio: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: ABOUT_LINE, color: "rgba(251,248,241,0.85)" },
-  socials: { flex: 1, minWidth: 0 },
-  // One social per bio line: same 15px line, same font size, so the two columns' lines sit level.
-  socialLine: { height: ABOUT_LINE, justifyContent: "center" },
-  socialText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: ABOUT_LINE, color: colors.avatarGold },
+  // 4 lines × 16 = the strip's fixed height; 4 socials × 16 fill it exactly.
+  about: { marginTop: 10, height: ABOUT_LINES * ABOUT_LINE, flexDirection: "row" },
+  // Bio text ends 24px before 65%, then the 8px gap, so the line sits at 65% − 16px (owner 2026-11-30).
+  bioColumn: { width: "65%", paddingRight: 24, marginRight: -16 },
+  aboutDivider: { width: StyleSheet.hairlineWidth * 2, backgroundColor: "rgba(220,196,149,0.4)" },
+  bio: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: ABOUT_LINE, color: "rgba(251,248,241,0.85)" },
+  socials: { flex: 1, minWidth: 0, paddingLeft: 6 },
+  // One social per bio line: same 16px line, same font size, so the two columns' lines sit level.
+  socialLine: { height: ABOUT_LINE, flexDirection: "row", alignItems: "center", gap: 6 },
+  // Every logo in the same 13px box, so all the @usernames start at the exact same spot.
+  socialIcon: { width: SOCIAL_ICON, height: ABOUT_LINE, alignItems: "center", justifyContent: "center" },
+  socialText: { fontFamily: fonts.semibold, fontSize: 12.5, lineHeight: ABOUT_LINE, color: colors.avatarGold, includeFontPadding: false, textAlignVertical: "center" },
   actions: { marginTop: 12, flexDirection: "row", gap: 8 },
   // The tab words start exactly 12px under the 4-line About strip (owner 2026-11-30); the box still gives a full tap height.
   tabs: { flexDirection: "row", marginTop: 12 },
