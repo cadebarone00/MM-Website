@@ -93,7 +93,7 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
           <View style={styles.socials}>
             {identity.links.slice(0, 4).map((social) => (
               <Pressable key={social.platform} accessibilityRole="link" accessibilityLabel={`${socialLabel(social.platform)}: ${socialDisplay(social)}`}
-                hitSlop={{ top: 3, bottom: 3 }} onPress={() => { Linking.openURL(social.url).catch(() => {}); }}>
+                hitSlop={{ top: 3, bottom: 3 }} style={styles.socialLine} onPress={() => { Linking.openURL(social.url).catch(() => {}); }}>
                 <Text style={styles.socialText} numberOfLines={1}>{socialDisplay(social)}</Text>
               </Pressable>
             ))}
@@ -150,13 +150,16 @@ const styles = StyleSheet.create({
   bioColumn: { width: "65%" },
   bio: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: ABOUT_LINE, color: "rgba(251,248,241,0.85)" },
   socials: { flex: 1, minWidth: 0 },
+  // One social per bio line: same 15px line, same font size, so the two columns' lines sit level.
+  socialLine: { height: ABOUT_LINE, justifyContent: "center" },
   socialText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: ABOUT_LINE, color: colors.avatarGold },
   actions: { marginTop: 12, flexDirection: "row", gap: 8 },
-  tabs: { flexDirection: "row", marginTop: 16, minHeight: 56 },
-  tab: { flex: 1, alignItems: "center", justifyContent: "center" },
+  // The tab words start exactly 12px under the 4-line About strip (owner 2026-11-30); the box still gives a full tap height.
+  tabs: { flexDirection: "row", marginTop: 12 },
+  tab: { flex: 1, alignItems: "center", justifyContent: "flex-start", minHeight: minTap },
   tabText: { fontFamily: fonts.semibold, fontSize: 17, color: "rgba(251,248,241,0.65)" },
   tabOn: { fontFamily: fonts.bold, color: colors.cream },
   tabOff: { color: "rgba(251,248,241,0.3)" },
-  tabBar: { position: "absolute", bottom: 6, width: 32, height: 3, borderRadius: 2, backgroundColor: colors.avatarGold },
+  tabBar: { marginTop: 6, width: 32, height: 3, borderRadius: 2, backgroundColor: colors.avatarGold },
 });
 
