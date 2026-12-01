@@ -174,3 +174,108 @@ test("friend_invite_list shows none / invited / joined, and null for outsiders",
   assert.deepEqual([asPlayer!.canInvite, asPlayer!.isOrganizer], [false, false]);
   assert.equal(await list(db, jake, "trip", trip), null);
 });
+
+// --- Tourneys --------------------------------------------------------------------------------------------------
+
+const PAR = Array(18).fill(4);
+const ROUNDS = JSON.stringify([{ setup: { course: { ref: "c1", name: "Pine Valley", place: "Dallas, TX", par: PAR }, tee: null }, date: "2027-05-01" }]);
+async function makeTourney(db: PGlite, who: string, scoring: "Gross" | "Net" = "Gross") {
+  return (await db.query<{ r: { id: string; code: string } }>("select create_code_tournament($1, $2, $3, $4, $5, $6) as r",
+    [who, "Member-Guest", scoring, true, scoring === "Net" ? 8.4 : null, ROUNDS])).rows[0].r;
+}
+const inTourney = async (db: PGlite, id: string, who: string) =>
+  (await db.query<{ handicap: string | null }>("select handicap from code_tournament_players where tournament_id = $1 and profile_id = $2", [id, who])).rows[0] ?? null;
+
+test("tourney: organizer invites a friend; accept joins them", async () => {
+  const { db, cade, cam } = await setup();
+  const t = await makeTourney(db, cade);
+  await befriend(db, cade, cam);
+  const made = await invite(db, cade, "tourney", t.id, cam, null);
+  const waiting = await mine(db, cam);
+  assert.deepEqual(waiting.map((w) => [w.kind, w.name, w.inviterName, w.scoring, w.needsHandicap]), [["tourney", "Member-Guest", "cade", "Gross", false]]);
+  assert.equal(await answer(db, cam, "tourney", made.inviteId, true), t.id);
+  assert.ok(await inTourney(db, t.id, cam));
+  assert.deepEqual(await mine(db, cam), []);
+});
+
+test("tourney: Net asks for a handicap — empty or out of range is refused, a real one joins", async () => {
+  const { db, cade, cam } = await setup();
+  const t = await makeTourney(db, cade, "Net");
+  await befriend(db, cade, cam);
+  const made = await invite(db, cade, "tourney", t.id, cam, null);
+  assert.equal((await mine(db, cam))[0].needsHandicap, true);
+  await rejects(answer(db, cam, "tourney", made.inviteId, true, null), "Enter a handicap index from -10 to 54.");
+  await rejects(answer(db, cam, "tourney", made.inviteId, true, 60), "Enter a handicap index from -10 to 54.");
+  assert.equal(await answer(db, cam, "tourney", made.inviteId, true, 12.3), t.id);
+  assert.equal(Number((await inTourney(db, t.id, cam))?.handicap), 12.3);
+});
+
+test("tourney: decline drops it; refusals; players need the setting", async () => {
+  const { db, cade, cam, jake, mike } = await setup();
+  const t = await makeTourney(db, cade);
+  await befriend(db, cade, cam);
+  await befriend(db, cam, jake);
+  const first = await invite(db, cade, "tourney", t.id, cam, null);
+  await rejects(invite(db, cade, "tourney", t.id, cam, null), "Already invited.");
+  assert.equal(await answer(db, cam, "tourney", first.inviteId, false), null);
+  assert.deepEqual(await mine(db, cam), []);
+  const again = await invite(db, cade, "tourney", t.id, cam, null);
+  await rejects(answer(db, jake, "tourney", again.inviteId, true), "This invite isn't yours.");
+  await answer(db, cam, "tourney", again.inviteId, true);
+  await rejects(invite(db, cade, "tourney", t.id, cam, null), "Already in.");
+  await rejects(invite(db, cade, "tourney", t.id, mike, null), "You can only invite friends.");
+  await rejects(invite(db, cam, "tourney", t.id, jake, null), "You can't invite people to this one.");
+  await rejects(setting(db, cam, "tourney", t.id, true), "Only the organizer can change this.");
+  await setting(db, cade, "tourney", t.id, true);
+  const byCam = await invite(db, cam, "tourney", t.id, jake, null);
+  assert.equal((await mine(db, jake))[0].inviterName, "cam");
+  assert.equal(await answer(db, jake, "tourney", byCam.inviteId, true), t.id);
+});
+
+test("tourney: accepting twice is safe; joining by code drops the invite off the list", async () => {
+  const { db, cade, cam, mike } = await setup();
+  const t = await makeTourney(db, cade);
+  await befriend(db, cade, cam);
+  await befriend(db, cade, mike);
+  const made = await invite(db, cade, "tourney", t.id, cam, null);
+  assert.equal(await answer(db, cam, "tourney", made.inviteId, true), t.id);
+  assert.equal(await answer(db, cam, "tourney", made.inviteId, true), t.id);
+  const other = await invite(db, cade, "tourney", t.id, mike, null);
+  await db.query("select join_code_tournament($1, $2, $3)", [mike, t.code, null]);
+  assert.deepEqual(await mine(db, mike), []);
+  assert.equal(await answer(db, mike, "tourney", other.inviteId, true), t.id);
+});
+
+test("tourney: ended — no new invites and waiting ones aren't listed", async () => {
+  const { db, cade, cam, mike } = await setup();
+  const t = await makeTourney(db, cade);
+  await befriend(db, cade, cam);
+  await befriend(db, cade, mike);
+  await invite(db, cade, "tourney", t.id, cam, null);
+  await db.query("update code_tournaments set status = 'ended' where id = $1", [t.id]);
+  await rejects(invite(db, cade, "tourney", t.id, mike, null), "This one has ended.");
+  assert.deepEqual(await mine(db, cam), []);
+  assert.equal((await list(db, cade, "tourney", t.id))!.canInvite, false);
+});
+
+test("tourney: email-link invites still work", async () => {
+  const { db, cade, cam } = await setup();
+  const t = await makeTourney(db, cade);
+  const link = "email-link-secret-0123456789abcdefghijk";
+  const added = await db.query<{ r: unknown }>("select add_code_tournament_invites($1, $2, $3) as r",
+    [cade, t.id, JSON.stringify([{ name: "Cam", email: "cam@test.com", handicap: null, token: link }])]);
+  assert.ok(added.rows[0].r);
+  assert.equal((await db.query<{ r: string }>("select accept_code_tournament_invite($1, $2, $3) as r", [cam, link, null])).rows[0].r, t.id);
+});
+
+test("tourney: friend_invite_list shows joined / invited / none", async () => {
+  const { db, cade, cam, jake, mike } = await setup();
+  const t = await makeTourney(db, cade);
+  for (const f of [cam, jake, mike]) await befriend(db, cade, f);
+  const made = await invite(db, cade, "tourney", t.id, cam, null);
+  await answer(db, cam, "tourney", made.inviteId, true);
+  await invite(db, cade, "tourney", t.id, mike, null);
+  const shown = await list(db, cade, "tourney", t.id);
+  assert.deepEqual(shown!.friends.map((f) => [f.name, f.status]), [["cam", "joined"], ["jake", "none"], ["mike", "invited"]]);
+  assert.equal(await list(db, jake, "tourney", t.id), null);
+});
