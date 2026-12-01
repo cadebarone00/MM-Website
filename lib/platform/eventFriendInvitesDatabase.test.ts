@@ -1,0 +1,176 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import type { PGlite } from "@electric-sql/pglite";
+import { golfTripPayloadFromBody, type CreateGolfTripPayload } from "./golfTripCreate.ts";
+import { database, profile, sqlFile } from "./testDatabase.ts";
+
+// --- Database: supabase/event_friend_invites.sql ----------------------------------------------------------------
+// Invite friends to a Trip, Tourney or League from the app (project_specs.md, approved 2026-12-01). The organizer can
+// always invite; players can when the organizer turns "players can invite friends" on. Only friends; the friend
+// accepts or declines on the Invites page.
+
+const TRIP_DRAFT = {
+  requestId: "", tripName: "Pinehurst", destination: "Pinehurst, NC", startDate: "2027-04-22", endDate: "2027-04-26",
+  playerCount: "8", yourName: "Cade", yourEmail: "cade@example.com", golfDays: "1", day1Date: "2027-04-23", day1Rounds: "1", round1Course: "",
+  includesTournament: "no", knowsLodging: "no", knowsFlights: "yes", knowsTransportation: "no",
+};
+const TOKEN = () => `friend-invite-${randomUUID()}`;
+
+type Invite = { kind: string; inviteId: string; eventId: string; name: string; inviterName: string; scoring: string | null; needsHandicap: boolean };
+type List = { canInvite: boolean; playersCanInvite: boolean; isOrganizer: boolean; friends: { id: string; name: string; status: string }[] } | null;
+
+async function setup() {
+  const db = await database();
+  for (const file of ["golf_trips.sql", "golf_trip_invitations.sql", "profile_friends.sql", "profile_suggestions.sql",
+    "tournament_codes.sql", "tournament_invites.sql", "leagues.sql", "event_friend_invites.sql", "event_friend_invites.sql"]) {
+    await db.exec(sqlFile(file));
+  }
+  const [cade, cam, jake, mike] = [await profile(db, "cade"), await profile(db, "cam"), await profile(db, "jake"), await profile(db, "mike")];
+  return { db, cade, cam, jake, mike };
+}
+async function befriend(db: PGlite, a: string, b: string) {
+  await db.query("insert into profile_friend_requests (from_profile, to_profile, status) values ($1, $2, 'accepted')", [a, b]);
+}
+async function makeTrip(db: PGlite, who: string) {
+  const p = golfTripPayloadFromBody({ ...TRIP_DRAFT, requestId: randomUUID() }) as { ok: true; payload: CreateGolfTripPayload };
+  return (await db.query<{ r: { tripId: string } }>("select create_golf_trip($1, $2) as r", [who, JSON.stringify(p.payload)])).rows[0].r.tripId;
+}
+const one = async <T>(db: PGlite, sql: string, params: unknown[]) => (await db.query<{ r: T }>(sql, params)).rows[0].r;
+const invite = (db: PGlite, who: string, kind: string, id: string, friend: string, token: string | null = TOKEN()) =>
+  one<{ inviteId: string }>(db, "select invite_friend($1, $2, $3, $4, $5) as r", [who, kind, id, friend, token]);
+const mine = (db: PGlite, who: string) => one<Invite[]>(db, "select my_event_invites($1) as r", [who]);
+const answer = (db: PGlite, who: string, kind: string, inviteId: string, accept: boolean, handicap: number | null = null) =>
+  one<string | null>(db, "select answer_event_invite($1, $2, $3, $4, $5) as r", [who, kind, inviteId, accept, handicap]);
+const list = (db: PGlite, who: string, kind: string, id: string) => one<List>(db, "select friend_invite_list($1, $2, $3) as r", [who, kind, id]);
+const setting = (db: PGlite, who: string, kind: string, id: string, on: boolean) =>
+  one<boolean>(db, "select set_players_can_invite($1, $2, $3, $4) as r", [who, kind, id, on]);
+const tripRow = async (db: PGlite, trip: string, who: string) =>
+  (await db.query<{ invitation_status: string }>("select invitation_status from golf_trip_members where golf_trip_id = $1 and profile_id = $2", [trip, who])).rows[0] ?? null;
+const statusOf = async (db: PGlite, inviteId: string) =>
+  (await db.query<{ invitation_status: string }>("select invitation_status from golf_trip_members where id = $1", [inviteId])).rows[0].invitation_status;
+const rejects = (promise: Promise<unknown>, message: string) => assert.rejects(promise, (e: Error) => e.message.includes(message));
+
+/** Trip with Cade organizing and Cam as an accepted player (invited from Cade's friends). */
+async function tripWithCam() {
+  const s = await setup();
+  const trip = await makeTrip(s.db, s.cade);
+  await befriend(s.db, s.cade, s.cam);
+  const made = await invite(s.db, s.cade, "trip", trip, s.cam);
+  await answer(s.db, s.cam, "trip", made.inviteId, true);
+  return { ...s, trip };
+}
+
+test("organizer invites a friend to a trip; it shows in their invites; accept puts them on the trip", async () => {
+  const { db, cade, cam } = await setup();
+  const trip = await makeTrip(db, cade);
+  await befriend(db, cade, cam);
+  const made = await invite(db, cade, "trip", trip, cam);
+  assert.ok(made.inviteId);
+  const waiting = await mine(db, cam);
+  assert.equal(waiting.length, 1);
+  assert.deepEqual([waiting[0].kind, waiting[0].name, waiting[0].inviterName, waiting[0].eventId, waiting[0].needsHandicap, waiting[0].scoring], ["trip", "Pinehurst", "cade", trip, false, null]);
+  assert.equal(await answer(db, cam, "trip", made.inviteId, true), trip);
+  assert.equal((await tripRow(db, trip, cam))?.invitation_status, "accepted");
+  assert.deepEqual(await mine(db, cam), []);
+});
+
+test("decline drops it from their invites and the organizer sees declined", async () => {
+  const { db, cade, cam } = await setup();
+  const trip = await makeTrip(db, cade);
+  await befriend(db, cade, cam);
+  const made = await invite(db, cade, "trip", trip, cam);
+  assert.equal(await answer(db, cam, "trip", made.inviteId, false), null);
+  assert.deepEqual(await mine(db, cam), []);
+  assert.equal(await statusOf(db, made.inviteId), "declined");
+  assert.equal(await tripRow(db, trip, cam), null);
+});
+
+test("refuses: self, non-friend, already a member, already invited", async () => {
+  const { db, cade, cam, jake, mike, trip } = await tripWithCam();
+  await rejects(invite(db, cade, "trip", trip, cade), "That's you.");
+  await rejects(invite(db, cade, "trip", trip, jake), "You can only invite friends.");
+  await rejects(invite(db, cade, "trip", trip, cam), "Already in.");
+  await befriend(db, cade, mike);
+  await invite(db, cade, "trip", trip, mike);
+  await rejects(invite(db, cade, "trip", trip, mike), "Already invited.");
+  await rejects(invite(db, cade, "party", trip, mike), "Unknown invite type.");
+});
+
+test("a player can't invite until the organizer turns players_can_invite on", async () => {
+  const { db, cade, cam, jake, trip } = await tripWithCam();
+  await befriend(db, cam, jake);
+  await rejects(invite(db, cam, "trip", trip, jake), "You can't invite people to this one.");
+  assert.equal(await setting(db, cade, "trip", trip, true), true);
+  const made = await invite(db, cam, "trip", trip, jake);
+  assert.equal((await mine(db, jake))[0].inviterName, "cam");
+  assert.equal(await answer(db, jake, "trip", made.inviteId, true), trip);
+});
+
+test("only the organizer can change the setting", async () => {
+  const { db, cam, jake, trip } = await tripWithCam();
+  await rejects(setting(db, cam, "trip", trip, true), "Only the organizer can change this.");
+  await rejects(setting(db, jake, "trip", trip, true), "Only the organizer can change this.");
+});
+
+test("turning the setting off keeps invites already sent", async () => {
+  const { db, cade, cam, jake, mike, trip } = await tripWithCam();
+  await setting(db, cade, "trip", trip, true);
+  await befriend(db, cam, jake);
+  await befriend(db, cam, mike);
+  const made = await invite(db, cam, "trip", trip, jake);
+  await setting(db, cade, "trip", trip, false);
+  await rejects(invite(db, cam, "trip", trip, mike), "You can't invite people to this one.");
+  assert.equal((await mine(db, jake)).length, 1);
+  assert.equal(await answer(db, jake, "trip", made.inviteId, true), trip);
+});
+
+test("an invite stays valid after the friendship ends", async () => {
+  const { db, cade, mike, trip } = await tripWithCam();
+  await befriend(db, cade, mike);
+  const made = await invite(db, cade, "trip", trip, mike);
+  await db.query("delete from profile_friend_requests where from_profile = $1 and to_profile = $2", [cade, mike]);
+  assert.equal(await answer(db, mike, "trip", made.inviteId, true), trip);
+});
+
+test("someone else can't answer my invite", async () => {
+  const { db, cade, jake, mike, trip } = await tripWithCam();
+  await befriend(db, cade, mike);
+  const made = await invite(db, cade, "trip", trip, mike);
+  await rejects(answer(db, jake, "trip", made.inviteId, true), "This invite isn't yours.");
+  await rejects(answer(db, jake, "trip", made.inviteId, false), "This invite isn't yours.");
+});
+
+test("accepting twice returns the same trip", async () => {
+  const { db, cade, mike, trip } = await tripWithCam();
+  await befriend(db, cade, mike);
+  const made = await invite(db, cade, "trip", trip, mike);
+  assert.equal(await answer(db, mike, "trip", made.inviteId, true), trip);
+  assert.equal(await answer(db, mike, "trip", made.inviteId, true), trip);
+  const n = (await db.query<{ n: number }>("select count(*)::int n from golf_trip_members where golf_trip_id = $1 and profile_id = $2", [trip, mike])).rows[0].n;
+  assert.equal(n, 1);
+});
+
+test("joined another way: the invite drops off the list and accepting it is still safe", async () => {
+  const { db, cade, mike, trip } = await tripWithCam();
+  await befriend(db, cade, mike);
+  const made = await invite(db, cade, "trip", trip, mike);
+  const link = TOKEN();
+  await db.query("select invite_golf_trip_member($1, $2, $3, $4)", [cade, trip, JSON.stringify({ displayName: "Mike", email: null }), link]);
+  await db.query("select accept_golf_trip_invitation($1, $2)", [mike, link]);
+  assert.deepEqual(await mine(db, mike), []);
+  assert.equal(await answer(db, mike, "trip", made.inviteId, true), trip);
+});
+
+test("friend_invite_list shows none / invited / joined, and null for outsiders", async () => {
+  const { db, cade, cam, jake, mike, trip } = await tripWithCam();
+  await befriend(db, cade, mike);
+  await befriend(db, jake, cade);
+  await invite(db, cade, "trip", trip, mike);
+  const shown = await list(db, cade, "trip", trip);
+  assert.deepEqual([shown!.canInvite, shown!.isOrganizer, shown!.playersCanInvite], [true, true, false]);
+  assert.deepEqual(shown!.friends.map((f) => [f.name, f.status]), [["cam", "joined"], ["jake", "none"], ["mike", "invited"]]);
+  const asPlayer = await list(db, cam, "trip", trip);
+  assert.deepEqual([asPlayer!.canInvite, asPlayer!.isOrganizer], [false, false]);
+  assert.equal(await list(db, jake, "trip", trip), null);
+});
