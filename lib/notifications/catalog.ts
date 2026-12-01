@@ -12,7 +12,7 @@
 /** Settings → Notifications switches, in the order Settings shows them. Ids are saved in profile_preferences. */
 export const NOTIFICATION_SWITCHES = [
   { id: "friendRequests", label: "Friend requests", email: true },
-  { id: "tripInvites", label: "Trip invites & requests", email: true },
+  { id: "tripInvites", label: "Invites & requests", email: true },
   { id: "scoresPosted", label: "Round updates", email: false },
   { id: "bigMoments", label: "Big moments", email: false },
   { id: "travel", label: "Travel reminders", email: false },
@@ -119,6 +119,17 @@ export const NOTIFICATION_CATALOG = [
     { title: "Past rounds found", body: "{Trip} has {Count} rounds of yours. Add them to your profile?" },
     { title: "Link your history", body: "Accept to add {Count} rounds from {Trip} to your profile." },
   ] },
+  // Invite friends to a Tourney or League (project_specs.md, approved 2026-12-01): opens the Invites page (Accept / Decline).
+  { kind: "tourneyInvited", name: "Tourney invite", switch: "tripInvites", icon: "mail", audience: "The friend invited", trigger: "A friend invites me to a tourney", link: "/invites", surfaces: ALL, approved: true, wording: [
+    { title: "You're invited to {Tourney}", body: "{Player} invited you. Tap to accept or decline." },
+    { title: "New tourney invite ⛳", body: "{Player} wants you in {Tourney}." },
+    { title: "Join {Tourney}?", body: "{Player} sent you an invite." },
+  ] },
+  { kind: "leagueInvited", name: "League invite", switch: "tripInvites", icon: "mail", audience: "The friend invited", trigger: "A friend invites me to a league", link: "/invites", surfaces: ALL, approved: true, wording: [
+    { title: "You're invited to {League}", body: "{Player} invited you. Tap to accept or decline." },
+    { title: "New league invite ⛳", body: "{Player} wants you in {League}." },
+    { title: "Join {League}?", body: "{Player} sent you an invite." },
+  ] },
   // ---------- Friends ----------
   { kind: "friendRequest", name: "Friend request", switch: "friendRequests", icon: "users", audience: "The person asked", trigger: "Someone sends me a friend request", link: "/profile/friends", surfaces: ALL, approved: true, personal: true, wording: [
     { title: "{Player} sent you a friend request", body: "Tap to accept or decline." },
@@ -169,11 +180,12 @@ export function blanksIn(text: string): string[] {
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
-  Time: "2:10 PM", Hole: "14", Count: "2", Message: "Who's driving to dinner tonight? I can take four.",
+  Time: "2:10 PM", Hole: "14", Count: "2", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.",
 };
 /** Worst cases (long names) for the push length check. */
 export const CATALOG_LONG_VALUES: Record<string, string> = {
   ...CATALOG_SAMPLE_VALUES, Player: "Christopher Montgomery-Wellington", Trip: "Annual Scottsdale Spring Classic 2027", Course: "PGA West Jack Nicklaus",
+  Tourney: "Annual Club Championship 2027", League: "Thursday Evening Men's League",
   Message: "Running ten minutes late, save me a seat and order the wings. Also, does anyone have an extra sleeve of balls? Lost mine on 14.",
 };
 

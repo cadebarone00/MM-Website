@@ -49,6 +49,7 @@ export const API_RULES: readonly AccessRule[] = [
   // The iPhone / Android app's data for Play, Golf Trips and Profile (project_specs.md "The Maroon as a real iPhone app"):
   // the same Active-only rule as those pages.
   { pattern: /^\/api\/app\/(play|golf-trips|profile|tourneys|tournament|code-tournaments|live-activity)(\/|$)/, category: "active", why: "the app's Play, Golf Trips, Profile and Tourneys screens (and its code tournaments), and the trip round Live Activity" },
+  { pattern: /^\/api\/app\/invites(\/|$)/, category: "active", why: "friends' Trip / Tourney / League invites: send, list, answer, and the organizer's setting (spec \"Invite friends …\")" },
   { pattern: /^\/api\/app\/version$/, category: "public", why: "the oldest app build the server still supports, checked before sign-in" },
   { pattern: /^\/api\/app\/(push-devices|push-test)$/, category: "active", why: "the app turns phone notifications on / off and sends itself a test (Expo app Step 6)" },
   { pattern: /^\/api\/app\/announcements(\/seen)?$/, category: "active", why: "scheduled full-screen announcements shown in the app (Feature: Announcements)" },
