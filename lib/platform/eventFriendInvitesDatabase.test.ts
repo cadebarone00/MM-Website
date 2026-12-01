@@ -279,3 +279,78 @@ test("tourney: friend_invite_list shows joined / invited / none", async () => {
   assert.deepEqual(shown!.friends.map((f) => [f.name, f.status]), [["cam", "joined"], ["jake", "none"], ["mike", "invited"]]);
   assert.equal(await list(db, jake, "tourney", t.id), null);
 });
+
+// --- Leagues ---------------------------------------------------------------------------------------------------
+
+const COURSE = JSON.stringify({ ref: "c1", name: "Pine Valley", place: "Dallas, TX", par: PAR });
+async function makeLeague(db: PGlite, who: string, scoring: "Gross" | "Net" = "Gross") {
+  return (await db.query<{ r: { id: string; code: string } }>("select create_league($1, $2, $3, $4, $5, $6, $7) as r",
+    [who, "Tuesday League", COURSE, "2027-05-04", scoring, true, scoring === "Net" ? 8.4 : null])).rows[0].r;
+}
+const inLeague = async (db: PGlite, id: string, who: string) =>
+  (await db.query<{ handicap: string | null }>("select handicap from league_players where league_id = $1 and profile_id = $2", [id, who])).rows[0] ?? null;
+
+test("league: organizer invites a friend; accept joins them; decline drops it", async () => {
+  const { db, cade, cam, mike } = await setup();
+  const l = await makeLeague(db, cade);
+  await befriend(db, cade, cam);
+  await befriend(db, cade, mike);
+  const made = await invite(db, cade, "league", l.id, cam, null);
+  assert.deepEqual((await mine(db, cam)).map((w) => [w.kind, w.name, w.inviterName, w.scoring, w.needsHandicap]), [["league", "Tuesday League", "cade", "Gross", false]]);
+  assert.equal(await answer(db, cam, "league", made.inviteId, true), l.id);
+  assert.ok(await inLeague(db, l.id, cam));
+  const other = await invite(db, cade, "league", l.id, mike, null);
+  assert.equal(await answer(db, mike, "league", other.inviteId, false), null);
+  assert.deepEqual(await mine(db, mike), []);
+  assert.equal(await inLeague(db, l.id, mike), null);
+});
+
+test("league: Net asks for a handicap", async () => {
+  const { db, cade, cam } = await setup();
+  const l = await makeLeague(db, cade, "Net");
+  await befriend(db, cade, cam);
+  const made = await invite(db, cade, "league", l.id, cam, null);
+  assert.equal((await mine(db, cam))[0].needsHandicap, true);
+  await rejects(answer(db, cam, "league", made.inviteId, true, null), "Enter a handicap index from -10 to 54.");
+  await rejects(answer(db, cam, "league", made.inviteId, true, -11), "Enter a handicap index from -10 to 54.");
+  assert.equal(await answer(db, cam, "league", made.inviteId, true, 4.5), l.id);
+  assert.equal(Number((await inLeague(db, l.id, cam))?.handicap), 4.5);
+});
+
+test("league: refusals and the players setting", async () => {
+  const { db, cade, cam, jake, mike } = await setup();
+  const l = await makeLeague(db, cade);
+  await befriend(db, cade, cam);
+  await befriend(db, cam, jake);
+  const made = await invite(db, cade, "league", l.id, cam, null);
+  await rejects(invite(db, cade, "league", l.id, cam, null), "Already invited.");
+  await rejects(answer(db, jake, "league", made.inviteId, true), "This invite isn't yours.");
+  await answer(db, cam, "league", made.inviteId, true);
+  await rejects(invite(db, cade, "league", l.id, cam, null), "Already in.");
+  await rejects(invite(db, cade, "league", l.id, mike, null), "You can only invite friends.");
+  await rejects(invite(db, cam, "league", l.id, jake, null), "You can't invite people to this one.");
+  await rejects(setting(db, cam, "league", l.id, true), "Only the organizer can change this.");
+  await setting(db, cade, "league", l.id, true);
+  const byCam = await invite(db, cam, "league", l.id, jake, null);
+  assert.equal(await answer(db, jake, "league", byCam.inviteId, true), l.id);
+});
+
+test("league: accepting twice is safe; joining by code drops it; ended stops invites", async () => {
+  const { db, cade, cam, jake, mike } = await setup();
+  const l = await makeLeague(db, cade);
+  for (const f of [cam, jake, mike]) await befriend(db, cade, f);
+  const made = await invite(db, cade, "league", l.id, cam, null);
+  assert.equal(await answer(db, cam, "league", made.inviteId, true), l.id);
+  assert.equal(await answer(db, cam, "league", made.inviteId, true), l.id);
+  const other = await invite(db, cade, "league", l.id, mike, null);
+  await db.query("select join_league($1, $2, $3)", [mike, l.code, null]);
+  assert.deepEqual(await mine(db, mike), []);
+  assert.equal(await answer(db, mike, "league", other.inviteId, true), l.id);
+  const shown = await list(db, cade, "league", l.id);
+  assert.deepEqual(shown!.friends.map((f) => [f.name, f.status]), [["cam", "joined"], ["jake", "none"], ["mike", "joined"]]);
+  await invite(db, cade, "league", l.id, jake, null);
+  await db.query("update leagues set status = 'ended' where id = $1", [l.id]);
+  assert.deepEqual(await mine(db, jake), []);
+  await db.query("delete from league_invites where profile_id = $1", [jake]);
+  await rejects(invite(db, cade, "league", l.id, jake, null), "This one has ended.");
+});

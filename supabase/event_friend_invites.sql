@@ -16,6 +16,7 @@
 -- saying whose it is (so it shows on their Invites page and only they can answer it from there; the link still works).
 -- Tourneys build on tournament_invites.sql: a friend invite is a code_tournament_invites row with profile_id set (no
 -- email, no link); accepting joins through join_code_tournament, like the email link does.
+-- Leagues had no invites (code only): league_invites holds friend invites; accepting joins through join_league.
 --
 -- Access: the server only (service-role key); the profile id always comes from the signed-in session.
 -- Prerequisites: golf_trips.sql, golf_trip_invitations.sql, profile_friends.sql, profile_suggestions.sql,
@@ -50,6 +51,21 @@ end $$;
 create unique index if not exists code_tournament_invites_open_friend_key
   on public.code_tournament_invites (tournament_id, profile_id) where profile_id is not null and accepted_at is null and declined_at is null;
 
+-- Leagues: friend invites (nobody reads or writes the table directly; the functions below do).
+create table if not exists public.league_invites (
+  id uuid primary key default gen_random_uuid(),
+  league_id uuid not null references public.leagues(id) on delete cascade,
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  invited_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  accepted_at timestamptz,
+  declined_at timestamptz
+);
+create unique index if not exists league_invites_open_key on public.league_invites (league_id, profile_id) where accepted_at is null and declined_at is null;
+create index if not exists league_invites_profile_idx on public.league_invites (profile_id);
+alter table public.league_invites enable row level security;
+revoke all on public.league_invites from public, anon, authenticated;
+
 create or replace function public.event_check_kind(p_kind text)
 returns void language plpgsql immutable as $$
 begin
@@ -63,15 +79,17 @@ returns boolean language sql stable security definer set search_path = public as
   select case p_kind
     when 'trip' then exists (select 1 from golf_trip_members where golf_trip_id = p_id and profile_id = p_profile and role = 'organizer')
     when 'tourney' then exists (select 1 from code_tournaments where id = p_id and organizer = p_profile)
+    when 'league' then exists (select 1 from leagues where id = p_id and organizer = p_profile)
     else false end;
 $$;
 
--- In it (the organizer counts). Tourneys use code_tournament_is_member, so a player who left isn't "in".
+-- In it (the organizer counts). Tourneys / Leagues use their own member checks, so a player who left isn't "in".
 create or replace function public.event_is_member(p_profile uuid, p_kind text, p_id uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select case p_kind
     when 'trip' then exists (select 1 from golf_trip_members where golf_trip_id = p_id and profile_id = p_profile and invitation_status = 'accepted')
     when 'tourney' then code_tournament_is_member(p_profile, p_id)
+    when 'league' then league_is_member(p_profile, p_id)
     else false end;
 $$;
 
@@ -80,6 +98,7 @@ returns boolean language sql stable security definer set search_path = public as
   select coalesce(case p_kind
     when 'trip' then (select players_can_invite from golf_trips where id = p_id)
     when 'tourney' then (select players_can_invite from code_tournaments where id = p_id)
+    when 'league' then (select players_can_invite from leagues where id = p_id)
     else false end, false);
 $$;
 
@@ -87,6 +106,7 @@ create or replace function public.event_has_ended(p_kind text, p_id uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select case p_kind
     when 'tourney' then coalesce((select status <> 'live' from code_tournaments where id = p_id), false)
+    when 'league' then coalesce((select status <> 'live' from leagues where id = p_id), false)
     else false end;
 $$;
 
@@ -107,6 +127,7 @@ begin
   end if;
   if p_kind = 'trip' then update golf_trips set players_can_invite = p_on where id = p_id; end if;
   if p_kind = 'tourney' then update code_tournaments set players_can_invite = p_on where id = p_id; end if;
+  if p_kind = 'league' then update leagues set players_can_invite = p_on where id = p_id; end if;
   return p_on;
 end $$;
 
@@ -116,6 +137,7 @@ returns boolean language sql stable security definer set search_path = public as
   select case p_kind
     when 'trip' then exists (select 1 from golf_trip_members where golf_trip_id = p_id and invited_profile = p_friend and invitation_status = 'pending')
     when 'tourney' then exists (select 1 from code_tournament_invites where tournament_id = p_id and profile_id = p_friend and accepted_at is null and declined_at is null)
+    when 'league' then exists (select 1 from league_invites where league_id = p_id and profile_id = p_friend and accepted_at is null and declined_at is null)
     else false end;
 $$;
 
@@ -170,6 +192,9 @@ begin
       insert into code_tournament_invites (tournament_id, name, profile_id, invited_by)
       values (p_id, left(v_name, 80), p_friend, p_profile)
       returning id into v_invite;
+    elsif p_kind = 'league' then
+      insert into league_invites (league_id, profile_id, invited_by) values (p_id, p_friend, p_profile)
+      returning id into v_invite;
     end if;
   exception when unique_violation then
     raise exception 'Already invited.' using errcode = '22023';
@@ -191,6 +216,12 @@ returns jsonb language sql stable security definer set search_path = public as $
       from code_tournament_invites i join code_tournaments t on t.id = i.tournament_id left join profiles o on o.id = i.invited_by
       where i.profile_id = p_profile and i.accepted_at is null and i.declined_at is null and t.status = 'live'
         and not code_tournament_is_member(p_profile, t.id)
+    union all
+    select 'league', i.id, l.id, l.name, coalesce(o.display_name, 'Someone'),
+           l.scoring, l.scoring = 'Net', i.created_at, i.created_at
+      from league_invites i join leagues l on l.id = i.league_id left join profiles o on o.id = i.invited_by
+      where i.profile_id = p_profile and i.accepted_at is null and i.declined_at is null and l.status = 'live'
+        and not league_is_member(p_profile, l.id)
   ) i;
 $$;
 
@@ -208,6 +239,7 @@ end $$;
 create or replace function public.answer_event_invite(p_profile uuid, p_kind text, p_invite uuid, p_accept boolean, p_handicap numeric)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare v_member golf_trip_members%rowtype; v_tinvite code_tournament_invites%rowtype; v_tourney code_tournaments%rowtype;
+  v_linvite league_invites%rowtype; v_league leagues%rowtype;
 begin
   perform event_check_kind(p_kind);
   if p_accept is null then raise exception 'Accept or decline.' using errcode = '22023'; end if;
@@ -259,6 +291,27 @@ begin
     return v_tourney.id;
   end if;
 
+  if p_kind = 'league' then
+    select * into v_linvite from league_invites where id = p_invite for update;
+    if v_linvite.id is null or v_linvite.profile_id is distinct from p_profile then
+      raise exception 'This invite isn''t yours.' using errcode = '42501';
+    end if;
+    select * into v_league from leagues where id = v_linvite.league_id;
+    -- Already in it (this invite, or by code): accepting again just opens it.
+    if v_linvite.accepted_at is not null or league_is_member(p_profile, v_league.id) then
+      if p_accept and v_linvite.accepted_at is null then update league_invites set accepted_at = now() where id = v_linvite.id; end if;
+      return case when p_accept then v_league.id else null end;
+    end if;
+    if v_linvite.declined_at is not null then raise exception 'This invite isn''t open any more.' using errcode = '22023'; end if;
+    if not p_accept then
+      update league_invites set declined_at = now() where id = v_linvite.id;
+      return null;
+    end if;
+    perform join_league(p_profile, v_league.code, event_invite_handicap(v_league.scoring, null, p_handicap));
+    update league_invites set accepted_at = now() where id = v_linvite.id;
+    return v_league.id;
+  end if;
+
   raise exception 'Unknown invite type.' using errcode = '22023';
 end $$;
 
@@ -284,6 +337,7 @@ commit;
 --     public.event_open_invite(text, uuid, uuid), public.set_players_can_invite(uuid, text, uuid, boolean),
 --     public.event_can_invite(uuid, text, uuid), public.event_has_ended(text, uuid), public.event_players_can_invite(text, uuid),
 --     public.event_is_member(uuid, text, uuid), public.event_is_organizer(uuid, text, uuid), public.event_check_kind(text);
+--   drop table if exists public.league_invites;
 --   drop index if exists public.golf_trip_members_open_friend_invite_key, public.code_tournament_invites_open_friend_key;
 --   alter table public.code_tournament_invites drop constraint if exists code_tournament_invites_email_or_profile,
 --     drop constraint if exists code_tournament_invites_token_or_profile, drop column if exists declined_at,
