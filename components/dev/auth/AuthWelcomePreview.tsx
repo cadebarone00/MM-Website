@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import styles from "./AuthWelcomePreview.module.css";
 import frame from "./AuthNamePreview.module.css";
 import { signUpProgress } from "@/lib/dev/authScreens";
@@ -12,7 +12,7 @@ import { useSimulator } from "@/components/dev/SimulatorBridge";
  * app never has to look up whether an email already has an account. */
 export function AuthWelcomePreview() {
   return <main className={`${styles.page} ${styles.fork}`}>
-    <div className={styles.forkLogo}><MaroonMark color="#fbf8f1" /></div>
+    <div className={styles.forkLogo}><BalataWordmark color="#fbf8f1" /></div>
     <div className={styles.forkButtons}>
       <Link className={styles.primary} href="/dev/auth/sign-up">Sign up</Link>
       <Link className={styles.secondary} href="/dev/auth/sign-in">Log in</Link>
@@ -26,7 +26,7 @@ export function AuthSignUpPreview() {
   const exists = useSimulator()?.state.signUpStage === "account-exists";
   return <main className={styles.page}>
     <div className={styles.stepTop}>
-      <div className={frame.logo}><MaroonMark color="#fbf8f1" /></div>
+      <div className={frame.logo}><BalataWordmark color="#fbf8f1" /></div>
       <div className={frame.progress} aria-hidden="true"><span style={{ width: signUpProgress("sign-up") }} /></div>
     </div>
     <h1 className={`${styles.title} ${styles.signUpTitle}`}>Sign up</h1>
@@ -53,7 +53,7 @@ export function AuthLogInPreview() {
   const ready = /^\S+@\S+\.\S+$/.test(email.trim()) && password !== "";
 
   return <main className={styles.page}>
-    <div className={styles.logo}><MaroonMark color="#fbf8f1" /></div>
+    <div className={styles.logo}><BalataWordmark color="#fbf8f1" /></div>
     <h1 className={styles.title}>Log in</h1>
     <form className={styles.form} onSubmit={(e) => { e.preventDefault(); if (ready) router.push("/"); }}>
       <input className={styles.input} type="email" placeholder="Email" autoComplete="username" autoCapitalize="none" spellCheck={false} aria-label="Email"

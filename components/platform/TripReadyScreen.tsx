@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import styles from "./TripReadyScreen.module.css";
 
 const DRAW_MS = 1000;
@@ -51,7 +51,7 @@ function ReadyMark() {
     return () => cancelAnimationFrame(frame);
   }, []);
   return <div className={styles.mark} aria-hidden="true">
-    <div className={styles.reveal} style={{ clipPath: `inset(-10% ${(1 - progress) * 100}% -10% -10%)` }}><MaroonMark color="#c9a86e" /></div>
+    <div className={styles.reveal} style={{ clipPath: `inset(-10% ${(1 - progress) * 100}% -10% -10%)` }}><BalataWordmark color="#c9a86e" /></div>
     {progress >= 1 && reducedMotion === false && <div className={styles.burst}>
       {PILLS.map((pill, index) => <span key={index} style={{ "--x": `${pill.x}px`, "--y": `${pill.y}px`, "--tilt": `${pill.tilt}deg`, height: pill.length, marginTop: -pill.length / 2, animationDelay: `${pill.delay}ms` } as CSSProperties} />)}
     </div>}

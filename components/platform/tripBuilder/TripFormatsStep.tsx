@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import { golfTripDraftSnapshot, parseGolfTripDraft, plannedRounds } from "@/lib/platform/golfTripDraft";
 import { FORMAT_NAMES } from "@/lib/platform/savedTripSetup";
 import { presetById } from "@/lib/platform/tripFormatPresets";
@@ -38,7 +38,7 @@ export function TripFormatsStep() {
         {MAROON_PHOTO
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={MAROON_PHOTO} alt="The Maroon" className={styles.photoImage} />
-          : <div className={styles.photoPlaceholder} aria-hidden="true"><MaroonMark className={styles.photoMark} /></div>}
+          : <div className={styles.photoPlaceholder} aria-hidden="true"><BalataWordmark className={styles.photoMark} /></div>}
         <figcaption className={styles.photoTitle}>The Maroon</figcaption>
       </figure>
 

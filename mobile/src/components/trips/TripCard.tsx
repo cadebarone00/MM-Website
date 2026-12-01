@@ -2,123 +2,162 @@ import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { SymbolView } from "expo-symbols";
 import type { GolfTripSummary } from "@/lib/platform/golfTripCreate";
-import type { TripCardOdds } from "@/lib/platform/tripCard";
-import { colors, fonts } from "~/lib/theme.ts";
+import type { TripCardInfo } from "@/lib/platform/tripCardInfo";
+import { cardLines, cardMeta, type CardLine, type TripPhase } from "~/lib/tripCardLayout.ts";
+import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { teamPaint, type TeamPaint } from "./teamPaint.ts";
+import { WinBar } from "./TripGolf.tsx";
 
 /**
- * My Trips → one trip, laid out like Sleeper's leagues list (project_specs.md "My Trips cards, Sleeper style, with
- * Predict odds"): name + status pill, where · players · format, then my team vs theirs with my team's chance to win
- * the trip, then my next match with my chance to win it. Odds are saved on the server (live, just for fun).
- * - No odds yet (no teams / matches, not worked out yet): the lines are still there, greyed out at 50%.
- * - Predict switched off by the organizer: no lines at all.
- * Fixed heights in every state, so nothing shifts when the odds arrive; the line slides to the new number.
+ * My Trips → one trip (project_specs.md "My Trips cards show what's really happening on each trip"): flag (its color
+ * says live / upcoming / past) · name · joined/total, then where · format, then lines picked for that trip's setup
+ * (competition, team format, Predict on/off) by cardLines in lib/tripCardLayout.ts. % bars only when Predict is on.
+ * No info yet = just the top two lines. Each line kind has one fixed height, so nothing jumps when info arrives.
  */
 
-export type TripPhase = "live" | "upcoming" | "past";
+export type { TripPhase };
+
+/** The flag says which kind of trip it is (owner 2026-11-30, instead of Live / Upcoming / Past headings). */
+const FLAG: Record<TripPhase, string> = { live: colors.tripLive, upcoming: "#ffffff", past: colors.avatarGold };
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
-const pts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-const firstNames = (names: string[]) => names.map((n) => n.split(/\s+/)[0]).join(" & ");
 
-export function TripCard({ trip, phase, odds, onPress }: { trip: GolfTripSummary; phase: TripPhase; odds: TripCardOdds | undefined; onPress: () => void }) {
-  const off = !!odds && "off" in odds;
-  const view = odds && !("off" in odds) ? odds : null;
-  const count = trip.expectedTravelerCount ?? trip.memberCount;
-  const meta = [trip.destination, `${count} ${count === 1 ? "player" : "players"}`, view?.format].filter(Boolean).join(" · ");
-  const champion = phase === "past" && view !== null && view.myTeam !== null && view.team[0] > 0.999;
-  const pill = champion ? "CHAMPION" : phase === "live" ? "LIVE" : phase === "past" ? "FINAL" : "PLANNING";
-
-  const record = view && `(${view.record.won}-${view.record.lost}${view.record.halved ? `-${view.record.halved}` : ""})`;
-  const theirRecord = view && `(${view.record.lost}-${view.record.won}${view.record.halved ? `-${view.record.halved}` : ""})`;
-  const next = view?.next ?? null;
+export function TripCard({ trip, phase, info, onPress }: { trip: GolfTripSummary; phase: TripPhase; info: TripCardInfo | undefined; onPress: () => void }) {
+  // Owner 2026-11-30: no LIVE / PLANNING / FINAL pill (the flag color says that): joined / players the trip is for.
+  const total = trip.expectedTravelerCount ?? trip.memberCount;
+  const meta = cardMeta(trip.destination, info);
+  const lines = cardLines(info, phase);
+  const paint = teamPaint(info?.teamColors ? { teamColors: info.teamColors } : undefined);
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${trip.name}. ${meta}`} onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-      <View style={styles.badge}><SymbolView name="flag.fill" size={20} tintColor={colors.avatarGold} /></View>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${trip.name}. ${meta}. ${trip.memberCount} of ${total} players joined`} onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+      <View style={styles.badge}><SymbolView name="flag.fill" size={12} tintColor={FLAG[phase]} /></View>
       <View style={styles.body}>
         <View style={styles.topRow}>
           <Text style={styles.name} numberOfLines={1}>{trip.name}</Text>
-          <View style={[styles.pill, champion && styles.pillChampion]}>
-            {champion && <SymbolView name="trophy.fill" size={12} tintColor={colors.goldBright} />}
-            <Text style={[styles.pillText, phase === "live" && styles.pillLive]}>{pill}</Text>
+          <View style={styles.pill} accessible accessibilityLabel={`${trip.memberCount} of ${total} players joined`}>
+            <Text style={styles.pillText}>{trip.memberCount}/{total}</Text>
           </View>
         </View>
         <Text style={styles.meta} numberOfLines={1}>{meta}</Text>
-
-        {!off && <>
-          <View style={styles.teamNames}>
-            <Text style={[styles.teamName, !view && styles.greyText]} numberOfLines={1}>{view ? view.teamNames[0] : "Your team"}{record ? <Text style={styles.record}> {record}</Text> : null}</Text>
-            <Text style={[styles.teamName, styles.right, !view && styles.greyText]} numberOfLines={1}>{theirRecord ? <Text style={styles.record}>{theirRecord} </Text> : null}{view ? view.teamNames[1] : "Opponent"}</Text>
-          </View>
-          <View style={styles.oddsRow}>
-            <Text style={[styles.points, !view && styles.greyText]}>{view ? pts(view.points[0]) : "–"}</Text>
-            <OddsLine chance={view ? view.team[0] : null} label="chance my team wins the trip" />
-            <Text style={[styles.points, styles.right, !view && styles.greyText]}>{view ? pts(view.points[1]) : "–"}</Text>
-          </View>
-
-          <Text style={styles.nextLabel} numberOfLines={1}>
-            {next ? ["NEXT MATCH", `R${next.round}`, next.course, next.format].filter(Boolean).join(" · ").toUpperCase() : "NEXT MATCH"}
-          </Text>
-          <View style={styles.oddsRow}>
-            <Text style={[styles.side, !next && styles.greyText]} numberOfLines={1}>{next ? firstNames(next.mine) : "You"}</Text>
-            <OddsLine chance={next ? next.chances[0] : null} label="chance I win my next match" compact />
-            <Text style={[styles.side, styles.right, !next && styles.greyText]} numberOfLines={1}>{next ? firstNames(next.theirs) : "TBD"}</Text>
-          </View>
-        </>}
+        {lines.map((line, i) => <Line key={i} line={line} first={i === 0} paint={paint} />)}
       </View>
     </Pressable>
   );
 }
 
-/** The % and its line. `chance` null = no odds yet: greyed out at 50%. Slides to a new number (snaps with Reduce Motion). */
-function OddsLine({ chance, label, compact = false }: { chance: number | null; label: string; compact?: boolean }) {
-  const value = chance ?? 0.5;
-  const width = useRef(new Animated.Value(value)).current;
+/** Two-sided odds = the Golf tab's big team board bar itself (owner 2026-11-30: look and act exactly like it). No odds yet = level 50 / 50. */
+function TeamWinBar({ chance, paint }: { chance: number | null; paint: [TeamPaint, TeamPaint] }) {
+  const left = Math.round((chance ?? 0.5) * 100);
+  return <View style={styles.teamBar}><WinBar left={left} right={100 - left} paint={paint} compact /></View>;
+}
+
+function Line({ line, first, paint }: { line: CardLine; first: boolean; paint: [TeamPaint, TeamPaint] }) {
+  switch (line.kind) {
+    case "pair":
+      return <View style={[styles.pair, first && styles.firstLine]}>
+        <Text style={[styles.pairText, line.grey && styles.greyText]} numberOfLines={1}>{line.left}{line.leftNote ? <Text style={[styles.note, line.underPar && styles.underPar]}>{line.leftNote}</Text> : null}</Text>
+        <Text style={[styles.pairText, styles.right, line.grey && styles.greyText]} numberOfLines={1}>{line.right}{line.rightNote ? <Text style={styles.note}>{line.rightNote}</Text> : null}</Text>
+      </View>;
+    case "odds": {
+      const grey = line.chance === null;
+      const tall = Array.isArray(line.left) || Array.isArray(line.right);
+      return <View style={[styles.oddsRow, line.twoSided && styles.barRow, tall && styles.tallRow, first && styles.firstLine]}>
+        <Side names={line.left} big={line.big} grey={grey} />
+        {line.twoSided ? <TeamWinBar chance={line.chance} paint={paint} /> : <OddsLine chance={line.chance} label={line.label} />}
+        <Side names={line.right} big={line.big} grey={grey} right />
+      </View>;
+    }
+    case "versus": {
+      const tall = Array.isArray(line.left) || Array.isArray(line.right);
+      return <View style={[styles.oddsRow, tall && styles.tallRow, first && styles.firstLine]}>
+        <Side names={line.left} big={line.big} grey={line.grey} wide={!line.big} />
+        <Text style={[styles.middle, line.big && styles.middleWide]}>{line.middle}</Text>
+        <Side names={line.right} big={line.big} grey={line.grey} wide={!line.big} right />
+      </View>;
+    }
+    case "label":
+      return <Text style={[styles.label, first && styles.firstLine]} numberOfLines={1}>{line.text}</Text>;
+    case "note":
+      return <Text style={[styles.noteLine, styles.greyText]} numberOfLines={1}>{line.text}</Text>;
+  }
+}
+
+/** One side of an odds / versus line: a score, a name, or a pair's names one on top of the other (owner 2026-11-30). */
+function Side({ names, big, grey, right, wide }: { names: string | string[]; big?: boolean; grey?: boolean; right?: boolean; wide?: boolean }) {
+  const list = Array.isArray(names) ? names : [names];
+  return <View style={[big ? styles.pointsBox : styles.sideBox, wide && styles.wideBox]}>
+    {list.map((name, i) => <Text key={i} style={[big ? styles.points : styles.side, right && styles.right, grey && styles.greyText]} numberOfLines={1}>{name}</Text>)}
+  </View>;
+}
+
+/** Slides a 0–1 value to its new number (snaps with Reduce Motion). */
+function useSlide(value: number) {
+  const anim = useRef(new Animated.Value(value)).current;
   useEffect(() => {
     let live = true;
     void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
       if (!live) return;
-      if (reduce) width.setValue(value);
-      else Animated.timing(width, { toValue: value, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+      if (reduce) anim.setValue(value);
+      else Animated.timing(anim, { toValue: value, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
     });
     return () => { live = false; };
-  }, [value, width]);
+  }, [value, anim]);
+  return anim;
+}
+
+/** A plain left-to-right bar: my chance against a whole field (individual / my team in Pairs, 3-Ball, 4-Ball). */
+function OddsLine({ chance, label }: { chance: number | null; label: string }) {
+  const value = chance ?? 0.5;
+  const anim = useSlide(value);
   const grey = chance === null;
   return (
-    <View style={[styles.line, compact && styles.lineCompact]} accessible accessibilityLabel={grey ? `No odds yet. ${label}` : `${pct(value)} ${label}`}>
-      <Text style={[styles.pct, grey && styles.greyText]}>{pct(value)}</Text>
+    <View style={styles.plainLine} accessible accessibilityLabel={grey ? `No odds yet. ${label}` : `${pct(value)} ${label}`}>
+      <Text style={[styles.pct, grey && styles.greyText]}>{grey ? "–" : pct(value)}</Text>
       <View style={styles.track}>
-        <Animated.View style={[styles.fill, grey && styles.fillGrey, { width: width.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }]} />
+        {!grey && <Animated.View style={[styles.fill, { width: anim.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }]} />}
       </View>
     </View>
   );
 }
 
+// Owner 2026-11-30: a wide, tight rectangle. A small flag instead of the round badge; the words start 32px from the
+// screen edge and the flag sits centred in the space before them (the badge reaches back over the 16px page gutter).
+// Smaller words and spacing. Heights stay fixed per line kind.
 const styles = StyleSheet.create({
-  card: { flexDirection: "row", gap: 14, paddingVertical: 14 },
+  card: { flexDirection: "row", paddingVertical: 10 },
   pressed: { opacity: 0.85 },
-  badge: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, borderColor: colors.avatarRing, backgroundColor: colors.avatarFill, alignItems: "center", justifyContent: "center", marginTop: 2 },
+  badge: { width: 2 * gutter, height: 24, marginLeft: -gutter, alignItems: "center", justifyContent: "center" },
   body: { flex: 1, minWidth: 0 },
-  topRow: { height: 28, flexDirection: "row", alignItems: "center", gap: 8 },
-  name: { flex: 1, fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  pill: { height: 24, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.tripPillFill },
-  pillChampion: { backgroundColor: "rgba(227,194,127,0.16)" },
-  pillText: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 0.6, color: colors.tripGold },
-  pillLive: { color: colors.tripLive },
-  meta: { height: 22, fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
-  teamNames: { height: 22, marginTop: 8, flexDirection: "row", justifyContent: "space-between", gap: 12 },
-  teamName: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
-  record: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
+  topRow: { height: 24, flexDirection: "row", alignItems: "center", gap: 8 },
+  name: { flex: 1, fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
+  pill: { height: 20, minWidth: 36, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, borderRadius: 10, backgroundColor: colors.tripPillFill },
+  pillText: { fontFamily: fonts.semibold, fontSize: 12, fontVariant: ["tabular-nums"], color: colors.tripGold },
+  meta: { height: 18, fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
+  firstLine: { marginTop: 6 },
+  pair: { height: 18, flexDirection: "row", justifyContent: "space-between", gap: 12 },
+  pairText: { flex: 1, fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
+  note: { fontFamily: fonts.regular, fontSize: 11, color: colors.wizardMuted },
   right: { textAlign: "right" },
-  oddsRow: { height: 30, flexDirection: "row", alignItems: "center", gap: 10 },
-  points: { width: 44, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
-  side: { width: 78, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  line: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
-  lineCompact: {},
-  pct: { width: 38, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.goldBright },
-  track: { flex: 1, height: 5, borderRadius: 3, backgroundColor: colors.wizardTrack, overflow: "hidden" },
-  fill: { height: 5, borderRadius: 3, backgroundColor: colors.goldBright },
-  fillGrey: { backgroundColor: colors.tabInactive },
+  oddsRow: { height: 22, flexDirection: "row", alignItems: "center", gap: 8 },
+  // A pairs match: two names on each side, the line centred between them.
+  tallRow: { height: 38 },
+  // The Golf tab bar has its % above the line, so its row is a little taller.
+  barRow: { height: 28 },
+  pointsBox: { width: 34, justifyContent: "center" },
+  sideBox: { width: 78, justifyContent: "center" },
+  wideBox: { flex: 1, width: undefined },
+  points: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
+  side: { height: 18, lineHeight: 18, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  middle: { fontFamily: fonts.regular, fontSize: 11, color: colors.wizardMuted, textAlign: "center" },
+  middleWide: { flex: 1 },
+  underPar: { color: "#ef4444" },
+  teamBar: { flex: 1, justifyContent: "center" },
+  plainLine: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6 },
+  pct: { width: 32, textAlign: "right", fontFamily: fonts.semibold, fontSize: 12, color: colors.goldBright },
+  track: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.wizardTrack, overflow: "hidden" },
+  fill: { height: 4, borderRadius: 2, backgroundColor: colors.goldBright },
   greyText: { color: colors.tabInactive },
-  nextLabel: { height: 18, marginTop: 6, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.8, color: colors.tripLabel },
+  label: { height: 14, marginTop: 4, fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.tripLabel },
+  noteLine: { height: 22, lineHeight: 22, fontFamily: fonts.regular, fontSize: 12 },
 });

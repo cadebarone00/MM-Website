@@ -2,19 +2,27 @@ import type { SavedGolfTrip } from "./golfTripCreate";
 import type { GolfMatchPreview } from "./golfTripPreviewFixture";
 import type { TripRoundScoring } from "./tripScoring";
 
-/** Presentation adapter for real saved trips. Never borrows sample players, matches, handicaps or pars. */
-export function savedTripPresentation(trip: SavedGolfTrip, scoring?: TripRoundScoring | null, today = new Date().toISOString().slice(0, 10)): GolfMatchPreview {
+/** The two team names the organizer saved (Trip Settings → Team Competition), blank ones falling back to Team A / Team B. */
+export function savedSideNames(teamNames: unknown): [string, string] {
+  const names = Array.isArray(teamNames) ? teamNames : [];
+  const name = (index: 0 | 1) => typeof names[index] === "string" && names[index].trim() ? (names[index] as string).trim() : `Team ${index ? "B" : "A"}`;
+  return [name(0), name(1)];
+}
+
+/** Presentation adapter for real saved trips. Never borrows sample players, matches, handicaps or pars. `teamNames` = the trip's saved setup.teamNames. */
+export function savedTripPresentation(trip: SavedGolfTrip, scoring?: TripRoundScoring | null, today = new Date().toISOString().slice(0, 10), teamNames?: unknown): GolfMatchPreview {
   const round = trip.rounds.find(item => item.roundNumber === scoring?.roundNumber)
     ?? trip.rounds.find(item => item.playDate && item.playDate >= today) ?? trip.rounds.at(-1);
   const course = round?.courseName || "Course TBD";
   const accepted = trip.members.filter(member => member.invitationStatus === "accepted" && member.profileId);
+  const [nameA, nameB] = savedSideNames(teamNames);
   const side = (name: string) => ({ name, winPct: 50, fairwayPct: "—", greenPct: "—", putts: "—", score: "—" });
   return {
     round: round?.roundNumber ?? 1, roundCount: trip.rounds.length,
     roundDate: round?.playDate ?? trip.trip.start_date, course,
     // The round's confirmed pars (H5C), reference only: never filled in as anyone's score. None confirmed = [].
     format: "Stroke Play", handicap: false, scoring: "Gross", par: scoring?.pars?.pars ?? [], parIsReference: true,
-    sides: [side("Team A"), side("Team B")], matches: [],
+    sides: [side(nameA), side(nameB)], matches: [],
     leaderboard: accepted.map(member => {
       const own = (index: number) => scoring?.entries.find(entry => entry.scoredProfileId === member.profileId && entry.enteredByProfileId === member.profileId && entry.hole === index + 1);
       const holes = Array.from({ length: 18 }, (_, index) => own(index)?.strokes ?? null);

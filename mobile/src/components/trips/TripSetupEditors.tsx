@@ -1,22 +1,23 @@
 import { useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
-import { travelFromFlightPlan } from "@/lib/platform/golfTripDetails";
-import type { GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { acceptedMembers } from "@/lib/platform/golfTripMembers";
 import { defaultRoundComp, ROUND_FORMATS, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { teamDraftTeamCount, teamLetter } from "@/lib/platform/teamDraft";
+import { teamDraftSize, teamDraftTeamCount, teamLetter } from "@/lib/platform/teamDraft";
 import { TRIP_GAMES } from "@/lib/platform/tripGames";
 import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
 import { roundLocks } from "@/lib/platform/roundLocks";
 import { groupStarted, type TripRoundScoring } from "@/lib/platform/tripScoring";
 import { teeClock } from "@/lib/notifications/format";
 import { apiRaw } from "~/lib/api.ts";
-import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
+import { SheetClose } from "~/components/SheetClose.tsx";
+import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { TripRoundScreen } from "./TripRoundScreen.tsx";
+import { FormatSlider } from "./FormatSlider.tsx";
 
 type Write = (field: string, value: unknown) => Promise<boolean> | void;
 type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis; trip: SavedGolfTrip; readOnly: boolean;
@@ -182,7 +183,16 @@ export function Competition({ values, write, basis, trip, readOnly, scoring, kin
         </View>;
       })}
     </Box>}
-    {kind === "team" && current && <Teams values={values} write={write} trip={trip} readOnly={readOnly} teamType={current} />}
+  </>;
+}
+
+/** Competition → Specific → Teams (owner 2026-11-30): team names + who's on each team, moved out of Team Comp. Needs a team competition. */
+export function TeamsEditor({ values, write, trip, readOnly }: Props) {
+  const team = (values.localCompetitionType as { team?: string | null } | undefined)?.team ?? null;
+  if (!team) return <Box title="Teams"><Text style={styles.muted}>Turn on Team Comp (Competition → Overview) first. Then set the teams here.</Text></Box>;
+  return <>
+    <TeamNames values={values} write={write} trip={trip} readOnly={readOnly} teamType={team} />
+    <Teams values={values} write={write} trip={trip} readOnly={readOnly} teamType={team} />
   </>;
 }
 
@@ -190,54 +200,111 @@ function RoundFormat({ value, onChange, disabled }: { value: RoundCompSettings; 
   const set = (part: Partial<RoundCompSettings>) => onChange({ ...value, ...part });
   return <View style={{ gap: 8 }}>
     <Text style={styles.label}>Format</Text>
-    <Chips items={ROUND_FORMATS.map((f) => [f.name, f.name] as [string, string])} value={value.format} disabled={disabled} onChange={(format) => set({ format: format as RoundCompSettings["format"] })} />
-    <Text style={styles.muted}>{ROUND_FORMATS.find((f) => f.name === value.format)?.summary}</Text>
+    <FormatSlider options={ROUND_FORMATS.map((f) => f.name)} value={value.format} disabled={disabled} onChange={(format) => set({ format: format as RoundCompSettings["format"] })} />
     <Text style={styles.label}>Match type</Text>
-    <Chips items={[["Match Play", "Match Play"], ["Stroke Play", "Stroke Play"]]} value={value.matchType} disabled={disabled} onChange={(matchType) => set({ matchType: matchType as RoundCompSettings["matchType"] })} />
+    <FormatSlider label="Match type" options={["Match Play", "Stroke Play"]} value={value.matchType} disabled={disabled} onChange={(matchType) => set({ matchType: matchType as RoundCompSettings["matchType"] })} />
     <Text style={styles.label}>Scoring</Text>
-    <Chips items={[["Gross", "Gross"], ["Net", "Net"], ["Both", "Both"]]} value={value.scoring} disabled={disabled} onChange={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} />
+    <FormatSlider label="Scoring" options={["Gross", "Net", "Both"]} value={value.scoring} disabled={disabled} onChange={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} />
     <Stepper label="Points per match" value={value.pointsPerMatch} min={0} max={10} step={0.5} disabled={disabled} onChange={(pointsPerMatch) => set({ pointsPerMatch })} />
     <Toggle label="Nassau (front 9, back 9 and overall each pay)" value={value.nassau} disabled={disabled} onChange={(nassau) => set({ nassau })} />
   </View>;
 }
 
+/** Team names (owner 2026-11-30): side-by-side boxes, two to a row. Saved with the Save button. */
+function TeamNames({ values, write, trip, readOnly, teamType }: { values: Record<string, unknown>; write: Write; trip: SavedGolfTrip; readOnly: boolean; teamType: string }) {
+  const count = Math.max(2, teamDraftTeamCount(teamType, Number(values.playerTotal) || acceptedMembers(trip.members).length));
+  const names = (values.teamNames as string[] | undefined) ?? [];
+  const typed = (i: number, text: string) => write("teamNames", Array.from({ length: count }, (_, j) => j === i ? text : names[j] ?? ""));
+  return <Box title="Team names">
+    <View style={styles.nameGrid}>
+      {Array.from({ length: count }, (_, i) => <TextInput key={i} value={names[i] ?? ""} editable={!readOnly} placeholder={`Team ${teamLetter(i)}`} placeholderTextColor={colors.searchFaint} maxLength={120} style={[styles.input, styles.nameBox]}
+        accessibilityLabel={`Team ${teamLetter(i)} name`} onChangeText={(t) => typed(i, t)}
+        onEndEditing={() => write("teamNames", Array.from({ length: count }, (_, j) => (names[j] ?? "").trim()))} />)}
+    </View>
+  </Box>;
+}
+
+/**
+ * The Team Draft, then the teams (owner 2026-11-30): Draft / Random / Manual, the draft day + time (greyed out for
+ * Manual), Draft's order / type / captains. Then each team's slots: with Manual, an empty slot's Add opens a slide-up of
+ * the players not on a team yet; with Draft / Random the slots show who's on each team once that's done.
+ */
 function Teams({ values, write, trip, readOnly, teamType }: { values: Record<string, unknown>; write: Write; trip: SavedGolfTrip; readOnly: boolean; teamType: string }) {
   const players = acceptedMembers(trip.members);
-  const count = Math.max(2, teamDraftTeamCount(teamType, Number(values.playerTotal) || players.length));
+  const total = Number(values.playerTotal) || players.length;
+  const count = Math.max(2, teamDraftTeamCount(teamType, total));
+  const size = teamDraftSize(teamType) ?? Math.max(1, Math.ceil(total / count));
   const names = (values.teamNames as string[] | undefined) ?? [];
+  const teamName = (t: number) => names[t]?.trim() || `Team ${teamLetter(t)}`;
   const selection = (values.teamSelection as string | null | undefined) ?? null;
+  const manual = selection === "Manual";
   const picks = (values.teamPicks as Record<string, number> | undefined) ?? {};
   const captains = (values.draftCaptains as Record<string, string> | undefined) ?? {};
-  const [nameDraft, setNameDraft] = useState<string[]>(Array.from({ length: count }, (_, i) => names[i] ?? ""));
+  const submitted = Array.isArray(values.submittedTeams) ? values.submittedTeams as number[][] : null;
+  // Who's on each team (player positions): Manual = the picks; Draft / Random = the finished teams, once there are some.
+  const roster = (t: number) => manual ? players.flatMap((_, i) => picks[i] === t ? [i] : []) : (submitted?.[t] ?? []).filter((i) => players[i]);
+  const unassigned = players.flatMap((p, i) => picks[i] === undefined || picks[i] < 0 || picks[i] >= count ? [{ p, i }] : []);
+  const [adding, setAdding] = useState<number | null>(null);
+  const remove = (i: number) => { const next = { ...picks }; delete next[i]; write("teamPicks", next); };
+  const emptyWord = selection === "Draft" ? "Picked in the draft" : selection === "Random" ? "Drawn at random" : manual ? "" : "Pick how teams are made";
+
   return <>
-    <Box title="Team names">
-      {Array.from({ length: count }, (_, i) => <TextInput key={i} value={nameDraft[i] ?? ""} editable={!readOnly} placeholder={`Team ${teamLetter(i)}`} placeholderTextColor={colors.searchFaint} maxLength={120} style={styles.input}
-        accessibilityLabel={`Team ${teamLetter(i)} name`} onChangeText={(t) => setNameDraft((d) => Object.assign([...d], { [i]: t }))}
-        onEndEditing={() => write("teamNames", Array.from({ length: count }, (_, j) => (nameDraft[j] ?? "").trim()))} />)}
-    </Box>
-    <Box title="Team selection">
-      <Chips items={[["Manual", "Manual"], ["Draft", "Draft"], ["Random", "Random"]]} value={selection ?? ""} disabled={readOnly} onChange={(v) => write("teamSelection", v)} />
-      {selection === "Manual" && players.map((p, index) => <View key={p.id} style={styles.kv}>
-        <Text style={styles.value}>{p.displayName}</Text>
-        <Chips items={Array.from({ length: count }, (_, t) => [t, names[t]?.trim() || `Team ${teamLetter(t)}`] as [number, string])} value={picks[index] ?? -1} disabled={readOnly}
-          onChange={(t) => write("teamPicks", { ...picks, [index]: t })} />
-      </View>)}
+    <Box title="The Team Draft">
+      <Chips items={[["Draft", "Draft"], ["Random", "Random"], ["Manual", "Manual"]]} value={selection ?? ""} disabled={readOnly} onChange={(v) => write("teamSelection", v)} />
+      <View style={manual && styles.dim} accessibilityState={{ disabled: manual }}>
+        <DateField label="Date" value={(values.draftDate as string) ?? ""} disabled={readOnly || manual} onChange={(v) => write("draftDate", v)} />
+        <TimeField label="Time" value={(values.draftTime as string) ?? ""} disabled={readOnly || manual} onChange={(v) => write("draftTime", v)} />
+      </View>
       {selection === "Draft" && <>
         <Text style={styles.label}>Draft order</Text>
         <Chips items={[["Snake", "Snake"], ["Straight", "Straight"]]} value={(values.draftType as string) ?? "Snake"} disabled={readOnly} onChange={(v) => write("draftType", v)} />
         <Text style={styles.label}>Draft type</Text>
         <Chips items={[["Captain's Picks", "Captain's Picks"], ["Duck Race", "Duck Race"]]} value={(values.draftMethod as string) ?? "Captain's Picks"} disabled={readOnly} onChange={(v) => write("draftMethod", v)} />
-        <DateField label="Draft day" value={(values.draftDate as string) ?? ""} disabled={readOnly} onChange={(v) => write("draftDate", v)} />
-        <TimeField label="Draft time" value={(values.draftTime as string) ?? ""} disabled={readOnly} onChange={(v) => write("draftTime", v)} />
         <Text style={styles.label}>Captains</Text>
         {Array.from({ length: count }, (_, t) => <View key={t} style={{ gap: 6 }}>
-          <Text style={styles.value}>{names[t]?.trim() || `Team ${teamLetter(t)}`}</Text>
+          <Text style={styles.value}>{teamName(t)}</Text>
           <Chips items={players.filter((p) => p.profileId).map((p) => [p.profileId!, p.displayName] as [string, string])} value={captains[t] ?? ""} disabled={readOnly}
             onChange={(id) => write("draftCaptains", { ...captains, [t]: id })} />
         </View>)}
       </>}
-      {selection === "Random" && <Text style={styles.muted}>Teams are drawn at random from everyone who's joined.</Text>}
     </Box>
+
+    <Box title="Teams">
+      {Array.from({ length: count }, (_, t) => {
+        const on = roster(t);
+        return <View key={t} style={styles.teamBlock}>
+          <Text style={styles.label}>{teamName(t)}</Text>
+          {Array.from({ length: Math.max(size, on.length) }, (_, slot) => {
+            const i = on[slot];
+            if (i !== undefined) return <View key={slot} style={styles.slot}>
+              <Text style={[styles.value, { flex: 1 }]} numberOfLines={1}>{players[i].displayName}</Text>
+              {manual && !readOnly && <Pressable accessibilityRole="button" accessibilityLabel={`Take ${players[i].displayName} off ${teamName(t)}`} onPress={() => remove(i)} hitSlop={8}>
+                <Text style={styles.slotRemove}>Remove</Text></Pressable>}
+            </View>;
+            return manual && !readOnly
+              ? <Pressable key={slot} accessibilityRole="button" accessibilityLabel={`Add a player to ${teamName(t)}`} onPress={() => setAdding(t)} style={[styles.slot, styles.slotEmpty]}>
+                  <Text style={styles.slotAdd}>+ Add</Text></Pressable>
+              : <View key={slot} style={[styles.slot, styles.slotEmpty]}><Text style={styles.muted}>{emptyWord}</Text></View>;
+          })}
+        </View>;
+      })}
+    </Box>
+
+    {/* The 85% slide-up: the players who aren't on a team yet. Tap one to put them on this team. */}
+    <Modal visible={adding !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAdding(null)}>
+      <View style={styles.sheet}>
+        <View style={styles.sheetTop}>
+          <Text style={styles.sheetTitle}>Add to {adding !== null ? teamName(adding) : ""}</Text>
+          <SheetClose onPress={() => setAdding(null)} />
+        </View>
+        <ScrollView contentContainerStyle={{ gap: 8 }}>
+          {unassigned.length ? unassigned.map(({ p, i }) => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`Add ${p.displayName}`}
+            onPress={() => { if (adding !== null) write("teamPicks", { ...picks, [i]: adding }); setAdding(null); }} style={styles.sheetRow}>
+            <Text style={styles.value} numberOfLines={1}>{p.displayName}</Text>
+          </Pressable>) : <Text style={styles.muted}>Everyone who's joined is already on a team.</Text>}
+        </ScrollView>
+      </View>
+    </Modal>
   </>;
 }
 
@@ -300,32 +367,23 @@ export function MatchSelection({ values, write, basis, readOnly, scoring }: Prop
   </>;
 }
 
-/** General Settings, editable for the organizer: name / destination (trip details), arrival and length, player amount. */
-export function GeneralEditor({ values, write, basis, trip, draft, readOnly, onChanged }: Props & { draft: GolfTripDraft; onChanged: () => void }) {
+/**
+ * General Settings, editable for the organizer: name / destination (trip details), arrival and length, player amount.
+ * Name and destination live in Trip Settings so its Save button saves them with everything else.
+ */
+export function GeneralEditor({ values, write, basis, trip, readOnly, details, onDetails }: Props & { details: { name: string; destination: string }; onDetails: (d: { name: string; destination: string }) => void }) {
   const view = tripSchedule(values, basis);
   const joined = acceptedMembers(trip.members).length;
-  const [name, setName] = useState(trip.trip.name);
-  const [destination, setDestination] = useState(trip.trip.destination ?? "");
-  const [message, setMessage] = useState("");
-  const saveDetails = async () => {
-    const unchanged = destination.trim() === (trip.trip.destination ?? "");
-    const r = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${trip.trip.id}/details`, { method: "PATCH", body: {
-      tripName: name, destination, travelMode: travelFromFlightPlan(trip.trip.flight_plan),
-      ...(unchanged ? { destinationPlaceId: draft.destinationPlaceId ?? "", destinationLatitude: draft.destinationLatitude ?? "", destinationLongitude: draft.destinationLongitude ?? "" } : {}) } });
-    if (r.status === 200 && r.body?.ok) { setMessage("Saved"); onChanged(); } else setMessage(r.status === 0 ? "You're offline. Not saved." : r.body?.error ?? "Couldn't save the trip details.");
-  };
   const shift = (days: number) => write("arrivalShift", Number(values.arrivalShift ?? 0) + days);
   // Moving the trip's dates stays locked once a round's day has come (the server refuses it once scoring groups exist).
   const anyPlayed = view.slots.some((slot) => slot.date <= todayIso());
   return <>
     <Box title="Trip">
       <Text style={styles.label}>Name</Text>
-      <TextInput value={name} onChangeText={setName} editable={!readOnly} maxLength={120} style={styles.input} accessibilityLabel="Trip name" />
+      <TextInput value={details.name} onChangeText={(name) => onDetails({ ...details, name })} editable={!readOnly} maxLength={120} style={styles.input} accessibilityLabel="Trip name" />
       <Text style={styles.label}>Destination</Text>
-      <TextInput value={destination} onChangeText={setDestination} editable={!readOnly} maxLength={200} style={styles.input} accessibilityLabel="Destination" />
+      <TextInput value={details.destination} onChangeText={(destination) => onDetails({ ...details, destination })} editable={!readOnly} maxLength={200} style={styles.input} accessibilityLabel="Destination" />
       <Text style={styles.muted}>Typing a new destination clears its map spot (Venue distances); pick the place on the website to set it again.</Text>
-      {!readOnly && <Small label="Save trip details" onPress={() => void saveDetails()} />}
-      {!!message && <Text style={styles.muted}>{message}</Text>}
     </Box>
     <Box title="Dates">
       <View style={styles.kv}><Text style={styles.muted}>Arrival</Text><Text style={styles.value}>{isoDay(view.arrival)}</Text></View>
@@ -400,4 +458,16 @@ const styles = StyleSheet.create({
   stepValue: { minWidth: 34, textAlign: "center", fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   small: { minHeight: 36, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, justifyContent: "center", alignSelf: "flex-start" },
   smallText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
+  // Team names two to a row; team slots; the add-a-player slide-up.
+  nameGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  nameBox: { flexGrow: 1, flexBasis: "45%" },
+  teamBlock: { gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  slot: { minHeight: minTap, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft },
+  slotEmpty: { borderStyle: "dashed" },
+  slotAdd: { fontFamily: fonts.semibold, fontSize: 14, color: colors.goldBright },
+  slotRemove: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardLink },
+  sheet: { flex: 1, backgroundColor: colors.maroon900, padding: gutter },
+  sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
+  sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.onMaroon },
+  sheetRow: { minHeight: minTap, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft },
 });

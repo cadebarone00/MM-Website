@@ -41,8 +41,15 @@ async function appTrips(current: Parameters<typeof getUserGolfTripsForProfile>[0
   if (load.status !== "ok") return { connected: false };
   const trips: ProfileTrip[] = load.trips.map((t) => ({ name: t.name, destination: t.destination || null, startDate: t.startDate || null, endDate: t.endDate || null,
     role: t.role === "organizer" ? "organizer" : "member", playerCount: t.memberCount, href: `/golf-trips/${t.id}` }));
+  // Local dev server only: one made-up trip (the simulator's sample trip) so a real login can see the trip pages filled in.
+  // Never in production; nothing is saved. It opens /dashboard/trips/demo (see loadWebsiteTrip).
+  if (process.env.NODE_ENV === "development") trips.push(DEMO_TRIP);
   return { connected: true, value: splitTrips(trips, new Date().toISOString().slice(0, 10)) };
 }
+
+/** The local-only demo trip card. Its dates sit in the future so it shows under Upcoming. */
+export const DEMO_TRIP_ID = "demo";
+const DEMO_TRIP: ProfileTrip = { name: "Demo trip (local only)", destination: "Palm Springs, CA", startDate: "2027-04-22", endDate: "2027-04-25", role: "organizer", playerCount: 8, href: `/golf-trips/${DEMO_TRIP_ID}` };
 
 const SAMPLE: WebsiteGolf = {
   displayName: "Sample Golfer",

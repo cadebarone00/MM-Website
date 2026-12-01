@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import { AppleIcon, EyeIcon, EyeOffIcon, GoogleIcon } from "@/components/dev/auth/AuthWelcomePreview";
 import type { OAuthProvider } from "@/lib/auth/oauth";
 import { errorOf, rememberEmail, send, useRememberedEmail } from "@/lib/account/onboardingClient";
@@ -22,7 +22,7 @@ const EMAIL = /^\S+@\S+\.\S+$/;
 
 export function WelcomeScreen() {
   return <main className={`${styles.page} ${styles.fork}`}>
-    <div className={styles.forkLogo}><MaroonMark color="#fbf8f1" /></div>
+    <div className={styles.forkLogo}><BalataWordmark color="#fbf8f1" /></div>
     <div className={styles.forkButtons}>
       <Link className={styles.primary} href={START.signUp}>Sign up</Link>
       <Link className={styles.secondary} href={START.logIn}>Log in</Link>
@@ -59,7 +59,7 @@ export function SignUpScreen({ providers }: { providers: OAuthProvider[] }) {
   // was (owner request 2026-11-02).
   return <main className={styles.page}>
     <div className={styles.stepTop}>
-      <div className={frame.logo}><MaroonMark color="#fbf8f1" /></div>
+      <div className={frame.logo}><BalataWordmark color="#fbf8f1" /></div>
       <div className={frame.progress} aria-hidden="true"><span style={{ width: progressWidth("sign-up") }} /></div>
     </div>
     <h1 className={`${styles.title} ${styles.signUpTitle}`}>Sign up</h1>
@@ -109,7 +109,7 @@ export function LogInScreen({ notice, providers, returnTo = null }: { notice: st
   }
 
   return <main className={styles.page}>
-    <div className={styles.logo}><MaroonMark color="#fbf8f1" /></div>
+    <div className={styles.logo}><BalataWordmark color="#fbf8f1" /></div>
     <h1 className={styles.title}>Log in</h1>
     <form className={styles.form} onSubmit={(e) => { e.preventDefault(); if (ready) void logIn(); }}>
       <input className={styles.input} type="email" placeholder="Email" autoComplete="username" autoCapitalize="none" spellCheck={false} aria-label="Email"

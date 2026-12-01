@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import { GolfTripDatePicker } from "@/components/platform/GolfTripDatePicker";
 import { AddPhotoIcon } from "@/components/dev/auth/AuthPhotoPreview";
 import { PhotoCropper } from "@/components/profile/PhotoCropper";
@@ -49,7 +49,7 @@ export function NameScreen({ initialFirst = "", initialLast = "" }: { initialFir
   }
 
   return <main className={frame.page}>
-    <div className={frame.logo}><MaroonMark color="#fbf8f1" /></div>
+    <div className={frame.logo}><BalataWordmark color="#fbf8f1" /></div>
     <div className={frame.progress} aria-hidden="true"><span style={{ width: progressWidth("name") }} /></div>
     <h1 className={frame.title}>What&apos;s your name?</h1>
     <form className={frame.fields} onSubmit={(e) => { e.preventDefault(); if (ready) void save(); }}>
@@ -92,7 +92,7 @@ export function BirthdayScreen() {
   }
 
   return <main className={frame.page}>
-    <div className={frame.logo}><MaroonMark color="#fbf8f1" /></div>
+    <div className={frame.logo}><BalataWordmark color="#fbf8f1" /></div>
     <div className={frame.progress} aria-hidden="true"><span style={{ width: progressWidth("birthday") }} /></div>
     <h1 className={frame.title}>What&apos;s your birthday?</h1>
     <button type="button" className={birthdayStyles.boxes} aria-haspopup="dialog"
@@ -139,7 +139,7 @@ export function PhotoScreen() {
   }
 
   return <main className={frame.page}>
-    <div className={frame.logo}><MaroonMark color="#fbf8f1" /></div>
+    <div className={frame.logo}><BalataWordmark color="#fbf8f1" /></div>
     <div className={frame.progress} aria-hidden="true"><span style={{ width: progressWidth("photo") }} /></div>
     <h1 className={`${frame.title} ${photoStyles.title}`}>Add a profile image</h1>
     <p className={photoStyles.subtitle}>Pick a photo so your golf buddies know it&apos;s you.</p>
@@ -198,7 +198,7 @@ export function SettingsScreen({ needsTerms }: { needsTerms: boolean }) {
   }
 
   return <main className={frame.page}>
-    <div className={frame.logo}><MaroonMark color="#fbf8f1" /></div>
+    <div className={frame.logo}><BalataWordmark color="#fbf8f1" /></div>
     <div className={frame.progress} aria-hidden="true"><span style={{ width: progressWidth("settings") }} /></div>
     <h1 className={`${frame.title} ${settingsStyles.title}`}>Last step!</h1>
     <p className={settingsStyles.subtitle}>Choose who can see your profile and how we keep you in the loop. You can change both later in Settings.</p>

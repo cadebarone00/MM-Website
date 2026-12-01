@@ -8,7 +8,8 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { splitGolfTrips, type GolfTripSummary } from "@/lib/platform/golfTripCreate";
 import type { TripCardOdds } from "@/lib/platform/tripCard";
-import { TripCard, type TripPhase } from "~/components/trips/TripCard.tsx";
+import { infoFromOdds } from "@/lib/platform/tripCardInfo";
+import { TripCard } from "~/components/trips/TripCard.tsx";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
 import { AppHeader } from "~/components/AppHeader.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
@@ -21,7 +22,8 @@ type Load = { status: "loading" } | { status: "ok"; trips: GolfTripSummary[]; od
 
 /**
  * Golf Trips (website GolfTripsView; project_specs.md "Expo app Step 2", part 2a): Create · Join,
- * then Upcoming and Past Trips (split by today in Chicago time with the shared splitGolfTrips). Pull down to refresh.
+ * then one list of trips: live, upcoming, past (split by today in Chicago time with the shared splitGolfTrips; the flag
+ * color says which, no headings). Pull down to refresh.
  */
 export default function GolfTrips() {
   useLightStatusBar();
@@ -60,11 +62,16 @@ export default function GolfTrips() {
 
         {load.status === "ok" ? (
           <>
-            <Section heading="Live Trips" trips={liveTrips} phase="live" odds={load.odds} empty="No live trips found." />
-            <Section heading="Upcoming Trips" trips={upcomingTrips} phase="upcoming" odds={load.odds} empty="No upcoming trips found." />
-            <Section heading="Past Trips" trips={past} phase="past" odds={load.odds} empty="No past trips found."
-              action={<Pressable accessibilityRole="button" onPress={() => router.push("/trips/import")} hitSlop={8}><Text style={styles.headingAction}>Import past trip</Text></Pressable>}
-            />
+            {/* Owner 2026-11-30: no Live / Upcoming / Past headings: one list in that order, the flag's color says which. */}
+            <View style={styles.group}>
+              {[...liveTrips.map(trip => [trip, "live"] as const), ...upcomingTrips.map(trip => [trip, "upcoming"] as const), ...past.map(trip => [trip, "past"] as const)]
+                .map(([trip, phase]) => <TripCard key={trip.id} trip={trip} phase={phase} info={infoFromOdds(load.odds[trip.id])}
+                  onPress={() => router.push({ pathname: "/trips/[id]", params: { id: trip.id, name: trip.name } })} />)}
+              {!liveTrips.length && !upcomingTrips.length && !past.length && <Text style={styles.emptyText}>No trips yet.</Text>}
+              <Pressable accessibilityRole="button" onPress={() => router.push("/trips/import")} hitSlop={8} style={styles.importLink}>
+                <Text style={styles.headingAction}>Import past trip</Text>
+              </Pressable>
+            </View>
           </>
         ) : (
           <View>
@@ -97,17 +104,6 @@ function Action({ icon, label, onPress }: { icon: SymbolViewProps["name"]; label
   );
 }
 
-/** A heading, then a Sleeper-style card per trip (or one empty line). */
-function Section({ heading, trips, phase, odds, empty, action }: { heading: string; trips: GolfTripSummary[]; phase: TripPhase; odds: Record<string, TripCardOdds>; empty: string; action?: React.ReactNode }) {
-  return (
-    <View style={styles.group}>
-      <View style={styles.headingRow}><Text style={styles.subheading}>{heading}</Text>{action}</View>
-      {trips.length ? trips.map(trip => <TripCard key={trip.id} trip={trip} phase={phase} odds={odds[trip.id]}
-        onPress={() => router.push({ pathname: "/trips/[id]", params: { id: trip.id, name: trip.name } })} />) : <Text style={styles.emptyText}>{empty}</Text>}
-    </View>
-  );
-}
-
 function Row({ icon, name, meta, value, arrow = false, onPress }: { icon: SymbolViewProps["name"]; name: string; meta?: string; value?: string; arrow?: boolean; onPress?: () => void }) {
   return (
     <Pressable accessibilityRole={onPress ? "button" : undefined} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
@@ -134,11 +130,10 @@ const styles = StyleSheet.create({
   liveText: { flex: 1, gap: 7 },
   liveTitle: { fontFamily: fonts.semibold, fontSize: 25, color: colors.avatarGold },
   liveDescription: { fontFamily: fonts.regular, fontSize: 14, color: colors.cream },
-  headingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: "rgba(251,248,241,0.8)" },
   headingAction: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
   group: { gap: 8, marginTop: 12 },
-  subheading: { fontFamily: fonts.bold, color: colors.avatarGold, fontSize: 17 },
+  importLink: { alignSelf: "flex-end", marginTop: 4 },
   tripRow: { minHeight: 64, justifyContent: "center", paddingVertical: 10 },
   emptyText: { color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
   card: { borderRadius: 20, backgroundColor: colors.white, overflow: "hidden" },

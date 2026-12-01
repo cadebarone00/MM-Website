@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import { PasswordField } from "@/components/dev/auth/AuthPasswordPreview";
 import { PASSWORD_MIN_CHARS, checkNewPassword } from "@/lib/auth/passwordPolicy";
 import { errorOf, rememberEmail, send } from "@/lib/account/onboardingClient";
@@ -53,7 +53,7 @@ export function PasswordScreen({ kind, returnTo = null }: { kind: "create" | "re
 
   const progress = kind === "create";
   return <main className={frame.page}>
-    <div className={`${frame.logo} ${progress ? "" : styles.noProgressLogo}`}><MaroonMark color="#fbf8f1" /></div>
+    <div className={`${frame.logo} ${progress ? "" : styles.noProgressLogo}`}><BalataWordmark color="#fbf8f1" /></div>
     {progress && <div className={frame.progress} aria-hidden="true"><span style={{ width: progressWidth("password") }} /></div>}
     <h1 className={frame.title}>{progress ? "Create a password" : "Set a new password"}</h1>
     <form className={frame.fields} onSubmit={(e) => { e.preventDefault(); if (ready) void save(); }}>
@@ -83,7 +83,7 @@ export function ForgotScreen() {
   }
 
   return <main className={frame.page}>
-    <div className={`${frame.logo} ${forgotStyles.logo}`}><MaroonMark color="#fbf8f1" /></div>
+    <div className={`${frame.logo} ${forgotStyles.logo}`}><BalataWordmark color="#fbf8f1" /></div>
     <h1 className={frame.title}>Forgot password</h1>
     <form className={frame.fields} onSubmit={(e) => { e.preventDefault(); if (ready) void sendCode(); }}>
       <label className={frame.field}><span>Email</span>

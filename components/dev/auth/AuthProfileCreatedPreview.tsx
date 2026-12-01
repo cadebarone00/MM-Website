@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import { useSimulator } from "@/components/dev/SimulatorBridge";
 import { lightTap, mediumImpact } from "@/lib/haptics";
 import styles from "./AuthProfileCreatedPreview.module.css";
@@ -42,12 +42,14 @@ function ProfileCreated() {
   }, []);
   const done = progress >= 1;
 
-  // Only the words + button are centred; the M hangs above them so it never pushes them off centre.
+  // Only the words + button are centred; the logo hangs above them so it never pushes them off centre.
   return <main className={styles.page}>
     <div className={styles.heading}>
       <div className={styles.mark} aria-hidden="true">
-        {/* The intro variant is the full M, tail touching the left edge and swoop the right, centred in a tall "slice" viewBox. */}
-        <MaroonMark variant="intro" color="#c9a86e" progress={progress} />
+        {/* The Balata wordmark, revealed left to right like a pen stroke while the old M drawing time runs. */}
+        <div className={styles.word} style={{ clipPath: `inset(-10% ${(1 - progress) * 100}% -10% -10%)` }}>
+          <BalataWordmark color="#c9a86e" />
+        </div>
       </div>
       <div className={`${styles.words} ${done ? styles.shown : ""}`}>
         <h1 className={styles.title}>Profile Created!</h1>

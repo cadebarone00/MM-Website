@@ -24,8 +24,10 @@ import { TripRoundScreen } from "./TripRoundScreen.tsx";
  * (top right) and can tap any box to change that round (project_specs.md "Golf Schedule — Add Round + a round screen",
  * 2026-11-29). Everyone else sees the same boxes, read only.
  */
-export function TripGolfSchedule({ tripId, organizer = false, scoring = null, onChanged, values: initial, basis, names, competitive, available, onClose }: {
+export function TripGolfSchedule({ tripId, organizer = false, scoring = null, onChanged, values: initial, basis, names, competitive, available, onClose, onEditCompetition }: {
   tripId?: string; organizer?: boolean; scoring?: TripRoundScoring | null; onChanged?: () => void;
+  /** A round's competition Edit: opens Trip Settings → Team / Individual Competition (where it's changed). */
+  onEditCompetition?: (kind: "team" | "individual") => void;
   values: Record<string, unknown>; basis: SetupBasis; names: string[]; competitive: boolean; available: boolean; onClose: () => void;
 }) {
   const canEdit = organizer && !!tripId && available;
@@ -61,7 +63,7 @@ export function TripGolfSchedule({ tripId, organizer = false, scoring = null, on
       return round ? <TeeSheet round={round} onClose={() => setTeeSheetKey(null)} /> : null;
     })()}
     {open && tripId && <TripRoundScreen tripId={tripId} slot={open === "new" ? null : open} values={values} basis={basis} writeMany={setup.writeMany}
-      competitive={competitive} players={names.length} scoring={scoring} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); onChanged?.(); }} />}
+      competitive={competitive} players={names.length} scoring={scoring} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); onChanged?.(); }} onEditCompetition={onEditCompetition} />}
   </>;
 }
 /** One round on the Golf Schedule, as tripTeeSheet gives it. */

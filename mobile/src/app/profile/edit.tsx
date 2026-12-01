@@ -8,11 +8,12 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, St
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { RoundsVisibility } from "@/lib/platform/playerRoundsPrivacy";
-import { BIO_MAX, GENDERS, genderLabel, limitBio, NAME_MAX, nameProblem, USERNAME_RULE, usernameProblem, type ProfileEditInput } from "@/lib/profile/profileEdit";
+import { BIO_MAX, bioProblem, GENDERS, genderLabel, limitBio, NAME_MAX, nameProblem, USERNAME_RULE, usernameProblem, type ProfileEditInput } from "@/lib/profile/profileEdit";
 import { PRIVACY_EXPLAIN } from "@/lib/profile/privacyExplain";
 import { SOCIAL_PLATFORMS, SOCIALS_MAX, socialDisplay, socialFromInput, socialLabel, type ProfileSocial, type SocialPlatform } from "@/lib/profile/profileSocials";
 import { Avatar } from "~/components/Avatar.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
+import { SocialIcon } from "~/components/profile/SocialIcon.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet, apiJson, apiUpload, assetUrl } from "~/lib/api.ts";
@@ -77,13 +78,18 @@ function EditForm({ initial }: { initial: Initial }) {
 
   async function save() {
     if (!dirty) return;
-    const problem = nameProblem(displayName) ?? (usernameChanged ? usernameProblem(username.trim()) : null);
-    if (problem) { setError(problem); return; }
+    const problem = nameProblem(displayName) ?? (usernameChanged ? usernameProblem(username.trim()) : null) ?? ("bio" in changes ? bioProblem(bio.trim()) : null);
+    if (problem) { showSaveError(problem); return; }
     setBusy("save"); setError("");
     const reply = await apiJson("/api/account/profile", { method: "PATCH", body: changes });
     setBusy(null);
     if (reply.ok) router.back();
-    else setError(reply.error || "Couldn't save your profile. Try again.");
+    else showSaveError(reply.error || "Couldn't save your profile. Try again.");
+  }
+  // A pop-up as well as the red line: the red line sits at the bottom of the page, under the keyboard while typing a bio.
+  function showSaveError(message: string) {
+    setError(message);
+    Alert.alert("Didn't save", message);
   }
   const back = () => dirty ? Alert.alert("Discard changes?", "Your changes to name, username, bio or gender won't be saved.", [
     { text: "Keep editing", style: "cancel" }, { text: "Discard", style: "destructive", onPress: () => router.back() },
@@ -105,7 +111,7 @@ function EditForm({ initial }: { initial: Initial }) {
     setBusy(null);
     if (reply.ok) setPhotoUrl(null); else setError(reply.error || "Couldn't change your photo. Try again.");
   }
-  const editPicture = () => Alert.alert("Picture or avatar", "Your avatar is your initials. It shows anywhere you don't have a photo.", [
+  const editPicture = () => Alert.alert("Edit photo", photoUrl ? undefined : "Until you add one, your initials show.", [
     ...(initial.photoAvailable ? [{ text: photoUrl ? "Change photo" : "Add a photo", onPress: () => void pickPhoto() }] : []),
     ...(photoUrl ? [{ text: "Remove photo", style: "destructive" as const, onPress: () => void removePhoto() }] : []),
     { text: "Cancel", style: "cancel" as const },
@@ -131,13 +137,13 @@ function EditForm({ initial }: { initial: Initial }) {
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <View style={styles.circles}>
+          {/* One circle: your photo, or your initials until you add one. */}
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit photo" disabled={busy === "photo" || !initial.photoAvailable} onPress={editPicture} style={styles.circles}>
             {photoUrl ? <View style={styles.photoRing}><Image source={{ uri: assetUrl(photoUrl) }} style={styles.photo} contentFit="cover" /></View>
-              : <View style={styles.emptyPhoto}><SymbolView name="camera" size={28} tintColor={colors.wizardMuted} /></View>}
-            <Avatar name={name} size={92} />
-          </View>
-          <Pressable accessibilityRole="button" disabled={busy === "photo"} onPress={editPicture} style={styles.editPicture}>
-            {busy === "photo" ? <ActivityIndicator color={colors.goldBright} /> : <Text style={styles.editPictureText}>Edit picture or avatar</Text>}
+              : <Avatar name={name} size={92} />}
+          </Pressable>
+          <Pressable accessibilityRole="button" disabled={busy === "photo" || !initial.photoAvailable} onPress={editPicture} style={styles.editPicture}>
+            {busy === "photo" ? <ActivityIndicator color={colors.goldBright} /> : <Text style={[styles.editPictureText, !initial.photoAvailable && styles.off]}>Edit photo</Text>}
           </Pressable>
           {!initial.photoAvailable && <Text style={styles.hint}>Profile photos are coming soon.</Text>}
 
@@ -201,8 +207,14 @@ function SocialsPanel({ initial, onClose }: { initial: ProfileSocial[]; onClose:
     if (!reply.ok) { setError(reply.error || "Couldn't save your socials. Try again."); return; }
     setSocials(reply.body.links ?? next); setStep("list"); setTyped("");
   }
+  // Username apps start the box with "@" (it can't be erased); the website and Strava take a link or number instead.
+  const usesAt = (platform: SocialPlatform) => platform !== "website" && platform !== "strava";
+  const startTyping = (platform: SocialPlatform) => { setTyped(usesAt(platform) ? "@" : ""); setError(""); setStep(platform); };
+  const onType = (platform: SocialPlatform, text: string) => setTyped(usesAt(platform) && !text.startsWith("@") ? `@${text}` : text);
+  // What's in the box minus the auto "@" (so a pasted profile link still works).
+  const handle = typed.replace(/^@/, "").trim();
   function add(platform: SocialPlatform) {
-    const result = socialFromInput(platform, typed);
+    const result = socialFromInput(platform, handle);
     if (!result.ok) { setError(result.error); return; }
     void store([...socials, result.social]);
   }
@@ -213,14 +225,17 @@ function SocialsPanel({ initial, onClose }: { initial: ProfileSocial[]; onClose:
         {step !== "list" ? <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => { setError(""); setStep(step === "pick" ? "list" : "pick"); }} style={styles.icon}><SymbolView name="chevron.left" size={22} tintColor={colors.cream} /></Pressable> : null}
         <Text style={[styles.sheetTitle, styles.flex]}>{title}</Text>
         {step !== "list" && step !== "pick"
-          ? <Pressable accessibilityRole="button" disabled={saving || !typed.trim()} onPress={() => add(step)}><Text style={[styles.save, (saving || !typed.trim()) && styles.off]}>{saving ? "Saving…" : "Save"}</Text></Pressable>
+          ? <Pressable accessibilityRole="button" disabled={saving || !handle} onPress={() => add(step)}><Text style={[styles.save, (saving || !handle) && styles.off]}>{saving ? "Saving…" : "Save"}</Text></Pressable>
           : <SheetClose onPress={() => onClose(socials)} />}
       </View>
       {step === "list" && (
         <>
           {socials.map((s) => (
             <View key={s.platform} style={styles.option}>
-              <View style={styles.flex}><Text style={styles.optionText}>{socialDisplay(s)}</Text><Text style={styles.hint}>{socialLabel(s.platform)}</Text></View>
+              <View style={[styles.flex, styles.socialRow]}>
+                <View style={styles.socialIcon}><SocialIcon platform={s.platform} color={colors.cream} /></View>
+                <View style={styles.flex}><Text style={styles.optionText}>{socialDisplay(s)}</Text><Text style={styles.hint}>{socialLabel(s.platform)}</Text></View>
+              </View>
               <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${socialLabel(s.platform)}`} disabled={saving} onPress={() => void store(socials.filter((x) => x.platform !== s.platform))} style={styles.icon}>
                 <SymbolView name="xmark" size={14} tintColor={colors.wizardMuted} />
               </Pressable>
@@ -231,14 +246,21 @@ function SocialsPanel({ initial, onClose }: { initial: ProfileSocial[]; onClose:
         </>
       )}
       {step === "pick" && SOCIAL_PLATFORMS.filter((p) => !used.has(p.id)).map((p) => (
-        <Pressable key={p.id} accessibilityRole="button" onPress={() => { setTyped(""); setStep(p.id); }} style={styles.option}>
-          <Text style={styles.optionText}>{p.label}</Text><SymbolView name="chevron.right" size={14} tintColor={colors.wizardMuted} />
+        <Pressable key={p.id} accessibilityRole="button" onPress={() => startTyping(p.id)} style={styles.option}>
+          <View style={styles.socialRow}>
+            <View style={styles.socialIcon}><SocialIcon platform={p.id} color={colors.cream} /></View>
+            <Text style={styles.optionText}>{p.label}</Text>
+          </View>
+          <SymbolView name="chevron.right" size={14} tintColor={colors.wizardMuted} />
         </Pressable>
       ))}
       {step !== "list" && step !== "pick" && (
         <View style={styles.field}>
           <Text style={styles.label}>{SOCIAL_PLATFORMS.find((p) => p.id === step)?.hint}</Text>
-          <TextInput value={typed} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false} autoFocus onSubmitEditing={() => add(step)} style={styles.input} accessibilityLabel={socialLabel(step)} />
+          <View style={styles.typedRow}>
+            <SocialIcon platform={step} color={colors.wizardMuted} size={16} />
+            <TextInput value={typed} onChangeText={(t) => onType(step, t)} autoCapitalize="none" autoCorrect={false} autoFocus onSubmitEditing={() => add(step)} style={[styles.input, styles.flex]} accessibilityLabel={socialLabel(step)} />
+          </View>
         </View>
       )}
       {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
@@ -270,10 +292,12 @@ const styles = StyleSheet.create({
   save: { fontFamily: fonts.bold, fontSize: 16, color: colors.goldBright },
   off: { opacity: 0.4 },
   body: { paddingHorizontal: gutter, paddingBottom: 48, gap: 4 },
-  circles: { flexDirection: "row", justifyContent: "center", gap: 16, marginTop: 8 },
+  circles: { alignSelf: "center", marginTop: 8 },
+  socialRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  socialIcon: { width: 22, alignItems: "center" },
+  typedRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   photoRing: { width: 92, height: 92, borderRadius: 46, borderWidth: 3, borderColor: colors.avatarGold, overflow: "hidden" },
   photo: { width: "100%", height: "100%" },
-  emptyPhoto: { width: 92, height: 92, borderRadius: 46, borderWidth: 1, borderStyle: "dashed", borderColor: colors.wizardLine, alignItems: "center", justifyContent: "center" },
   editPicture: { alignSelf: "center", minHeight: minTap, justifyContent: "center", marginVertical: 4 },
   editPictureText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   row: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },

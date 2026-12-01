@@ -129,7 +129,7 @@ export function predictSettingsFrom(setup: Record<string, unknown>): { on: boole
 export function tripGolfView(savedTrip: SavedGolfTrip, setup: Record<string, unknown>, live: TripRoundScoring | null, viewerId: string) {
   const accepted = savedTrip.members.filter((m) => m.profileId && m.invitationStatus === "accepted");
   const tripRoundNumbers = savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: r.dayNumber }));
-  const match = { ...savedTripPresentation(savedTrip, live), roundScoring: roundScoringFrom(tripRoundNumbers, setup.compFormats as Record<string, RoundCompSettings> | undefined,
+  const match = { ...savedTripPresentation(savedTrip, live, undefined, setup.teamNames), roundScoring: roundScoringFrom(tripRoundNumbers, setup.compFormats as Record<string, RoundCompSettings> | undefined,
     setup.compRounds as Record<string, boolean> | undefined, Number(setup.playerTotal) || accepted.length),
     skins: skinsRoundsFrom(tripRoundNumbers, setup, accepted.map((m) => m.displayName)) };
   const types = setup.localCompetitionType as { individual: string | null; team: string | null } | undefined;

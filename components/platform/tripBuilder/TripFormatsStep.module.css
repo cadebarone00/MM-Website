@@ -3,7 +3,7 @@
 .photo{position:relative;margin:0;flex:0 0 auto;height:150px;border-radius:16px;overflow:hidden;background:#380001}
 .photoImage{width:100%;height:100%;object-fit:cover;display:block}
 .photoPlaceholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#6b161a,#240001)}
-.photoMark{width:96px;height:80px;color:#c9a86e}
+.photoMark{width:160px;height:56px;color:#c9a86e}
 .photoTitle{position:absolute;left:0;right:0;bottom:0;padding:18px 14px 10px;background:linear-gradient(transparent,rgba(36,0,1,.85));font:500 22px/1.1 var(--font-spectral),Georgia,serif;color:#fbf8f1}
 .style{text-align:center}
 .styleTitle{margin:0;font:500 22px/1.2 var(--font-spectral),Georgia,serif;color:var(--lm-ink-fbf8f1, #fbf8f1)}

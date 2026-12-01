@@ -4,44 +4,85 @@ import { apiRaw } from "./api.ts";
 
 /**
  * Trip Settings in the app (project_specs.md Golf Trips part 2g): the trip's saved settings, and `write(field, value)` for
- * the organizer. Each write reads the latest settings from /api/golf-trips/<trip>/setup, changes that one field and saves
- * it back with the revision it read (one write at a time), so a change made on another device is never overwritten — a
- * refusal says so and shows the latest. Values travel in the website's saved format (Sets as { $set: [...] }).
+ * the organizer. Each save reads the latest settings from /api/golf-trips/<trip>/setup, changes only the fields that were
+ * edited and saves it back with the revision it read (one save at a time), so a change made on another device is never
+ * overwritten — a refusal says so. Values travel in the website's saved format (Sets as { $set: [...] }).
+ *
+ * `manualSave` (Trip Settings, owner 2026-11-30): writes only change what's on screen; nothing is sent until `save()`
+ * (the Save button). `dirty` says there are unsaved changes; `discard()` puts the saved settings back.
+ * Without it (☰ Golf Schedule) every write saves straight away, as before.
  */
-export function useTripSetup(tripId: string, initial: Record<string, unknown>) {
+export function useTripSetup(tripId: string, initial: Record<string, unknown>, options: { manualSave?: boolean } = {}) {
+  const manual = options.manualSave === true;
   const [values, setValues] = useState<Record<string, unknown>>(initial);
   const [status, setStatus] = useState<{ text: string; failed: boolean } | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const saved = useRef<Record<string, unknown>>(initial);
+  const pending = useRef<Record<string, unknown>>({});
   const queue = useRef(Promise.resolve());
   const path = `/api/golf-trips/${encodeURIComponent(tripId)}/setup`;
+  const changed = () => Object.keys(pending.current).some((k) => JSON.stringify(pending.current[k]) !== JSON.stringify(saved.current[k]));
   // Opening Settings reads the latest saved settings (in their saved format) straight away.
   useEffect(() => {
     if (!tripId) return; // read only (not the organizer): nothing to load or save
     let live = true;
-    void apiRaw<{ values?: Record<string, unknown> }>(path).then((r) => { if (live && r.status === 200 && r.body?.values) setValues(r.body.values); });
+    void apiRaw<{ values?: Record<string, unknown> }>(path).then((r) => {
+      if (!live || r.status !== 200 || !r.body?.values) return;
+      saved.current = r.body.values;
+      setValues({ ...r.body.values, ...pending.current }); // keeps anything already edited on screen
+      setDirty(changed());
+    });
     return () => { live = false; };
   }, [path]);
 
-  /** Saves several settings in ONE save (e.g. a whole round: Golf Schedule → Save round). The promise says whether it saved. */
-  const writeMany = useCallback((patch: Record<string, unknown>): Promise<boolean> => {
-    setValues((v) => ({ ...v, ...patch }));
-    let saved = false;
+  /** Sends a patch: read the latest, apply the patch, save with that revision. The promise says whether it saved. */
+  const send = useCallback((patch: Record<string, unknown>): Promise<boolean> => {
+    let ok = false;
     queue.current = queue.current.then(async () => {
       setStatus({ text: "Saving…", failed: false });
       const latest = await apiRaw<{ values?: Record<string, unknown>; revision?: number; error?: string }>(path);
       if (latest.status !== 200 || !latest.body?.values || !Number.isInteger(latest.body.revision)) {
-        setStatus({ text: latest.status === 0 ? "You're offline. That setting wasn't saved." : latest.body?.error ?? "Couldn't load the trip's settings.", failed: true }); return;
+        setStatus({ text: latest.status === 0 ? "You're offline. Your changes weren't saved." : latest.body?.error ?? "Couldn't load the trip's settings.", failed: true }); return;
       }
       const next = { ...latest.body.values, ...patch };
       const reply = await apiRaw<{ ok?: boolean; error?: string }>(path, { method: "PUT", body: { values: next, revision: latest.body.revision, writeId: Crypto.randomUUID() } });
-      if (reply.status === 200 && reply.body?.ok) { saved = true; setValues(next); setStatus({ text: "Saved", failed: false }); return; }
-      setValues(latest.body.values);
-      setStatus({ text: reply.status === 409 ? "Settings changed on another device. Showing the latest — try again." : reply.status === 403 ? reply.body?.error ?? "Only the organizer can change trip settings." : reply.body?.error ?? "Couldn't save that setting.", failed: true });
+      if (reply.status === 200 && reply.body?.ok) {
+        ok = true; saved.current = next;
+        for (const key of Object.keys(patch)) if (pending.current[key] === patch[key]) delete pending.current[key];
+        setValues({ ...next, ...pending.current }); setDirty(changed());
+        setStatus({ text: "Saved", failed: false }); return;
+      }
+      // Manual save keeps your edits on screen so you can try again; auto save shows the latest.
+      if (!manual) setValues(latest.body.values);
+      setStatus({ text: reply.status === 409 ? "Settings changed on another device. Try saving again." : reply.status === 403 ? reply.body?.error ?? "Only the organizer can change trip settings." : reply.body?.error ?? "Couldn't save your changes.", failed: true });
     });
-    return queue.current.then(() => saved);
-  }, [path]);
+    return queue.current.then(() => ok);
+  }, [path, manual]);
 
-  /** Saves one setting. The promise says whether it saved. */
+  /** Changes several settings at once (manual save: on screen only, until Save). The promise says whether it saved. */
+  const writeMany = useCallback((patch: Record<string, unknown>): Promise<boolean> => {
+    setValues((v) => ({ ...v, ...patch }));
+    if (!manual) return send(patch);
+    pending.current = { ...pending.current, ...patch };
+    setDirty(changed());
+    setStatus(null);
+    return Promise.resolve(true);
+  }, [send, manual]);
+
+  /** Changes one setting. */
   const write = useCallback((field: string, value: unknown): Promise<boolean> => writeMany({ [field]: value }), [writeMany]);
 
-  return { values, write, writeMany, status };
+  /** Manual save: sends every unsaved change in one save. True when there was nothing to save or it saved. */
+  const save = useCallback(async (): Promise<boolean> => {
+    if (!changed()) { pending.current = {}; setDirty(false); return true; }
+    return send({ ...pending.current });
+  }, [send]);
+
+  /** Manual save: drops the unsaved changes and shows the saved settings again. */
+  const discard = useCallback(() => {
+    pending.current = {};
+    setValues(saved.current); setDirty(false); setStatus(null);
+  }, []);
+
+  return { values, write, writeMany, status, dirty, save, discard };
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -16,7 +16,9 @@ const TABS: { key: ProfileTab; label: string }[] = [{ key: "overview", label: "O
 /**
  * A profile's maroon top (website ProfileView): mine = back · search (+ friend-request badge) · pencil, photo, name,
  * @username, Friends · Rounds · Handicap; someone else's = Back, @username, Rounds · Friends · Handicap, then `actions`
- * (Add friend / Compare). Bio and up to 4 socials under it, then the tabs (greyed out on a Private profile).
+ * (Add friend / Compare). Under it the About strip: the bio on the left (65%, 4 lines max) and up to 4 socials stacked
+ * on the right (owner 2026-11-30; the old measured column could squeeze the bio to nothing). The strip is always 4 lines tall, so the
+ * top of every profile is the same height whatever is filled in. Then the tabs (greyed out on a Private profile).
  */
 export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFriends, actions, onBack, topInset = 0 }: {
   profile: ProfileModel; friends: number | null; requests?: number; tab: ProfileTab; onTab: (tab: ProfileTab) => void; onFriends?: () => void; actions?: ReactNode; onBack?: () => void;
@@ -82,17 +84,22 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
         </>
       )}
 
-      {identity.bio ? <Text style={styles.bio} numberOfLines={3}>{identity.bio}</Text> : null}
-      {identity.links.length > 0 && (
-        <View style={styles.socials}>
-          {identity.links.map((social) => (
-            <Pressable key={social.platform} accessibilityRole="link" accessibilityLabel={`${socialLabel(social.platform)}: ${socialDisplay(social)}`}
-              onPress={() => { Linking.openURL(social.url).catch(() => {}); }} style={styles.social}>
-              <Text style={styles.socialText} numberOfLines={1}>{socialDisplay(social)}</Text>
-            </Pressable>
-          ))}
+      {/* Bio on the left (65%), socials on the right (35%); with no socials the bio gets the whole width. */}
+      <View style={styles.about}>
+        <View style={identity.links.length > 0 ? styles.bioColumn : styles.flex}>
+          {identity.bio ? <Text style={styles.bio} numberOfLines={ABOUT_LINES}>{identity.bio}</Text> : null}
         </View>
-      )}
+        {identity.links.length > 0 && (
+          <View style={styles.socials}>
+            {identity.links.slice(0, 4).map((social) => (
+              <Pressable key={social.platform} accessibilityRole="link" accessibilityLabel={`${socialLabel(social.platform)}: ${socialDisplay(social)}`}
+                hitSlop={{ top: 3, bottom: 3 }} style={styles.socialLine} onPress={() => { Linking.openURL(social.url).catch(() => {}); }}>
+                <Text style={styles.socialText} numberOfLines={1}>{socialDisplay(social)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </View>
       {actions ? <View style={styles.actions}>{actions}</View> : null}
 
       <View style={styles.tabs} accessibilityRole="tablist">
@@ -116,6 +123,9 @@ function Icon({ name, label, onPress, badge = 0 }: { name: "pencil" | "magnifyin
   );
 }
 
+const ABOUT_LINES = 4;
+const ABOUT_LINE = 15;
+
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   hero: { paddingHorizontal: 20, paddingBottom: 4 },
@@ -135,16 +145,21 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: "center", gap: 2 },
   statValue: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   statLabel: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.7)" },
-  bio: { marginTop: 8, maxWidth: "90%", fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: "rgba(251,248,241,0.85)" },
-  socials: { marginTop: 10, flexDirection: "row", flexWrap: "wrap", rowGap: 6, maxWidth: "90%" },
-  social: { width: "50%", paddingRight: 12 },
-  socialText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.avatarGold },
+  // 4 lines × 15 = the strip's fixed height; 4 socials × 15 fill it exactly.
+  about: { marginTop: 10, height: ABOUT_LINES * ABOUT_LINE, flexDirection: "row", gap: 12 },
+  bioColumn: { width: "65%" },
+  bio: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: ABOUT_LINE, color: "rgba(251,248,241,0.85)" },
+  socials: { flex: 1, minWidth: 0 },
+  // One social per bio line: same 15px line, same font size, so the two columns' lines sit level.
+  socialLine: { height: ABOUT_LINE, justifyContent: "center" },
+  socialText: { fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: ABOUT_LINE, color: colors.avatarGold },
   actions: { marginTop: 12, flexDirection: "row", gap: 8 },
-  tabs: { flexDirection: "row", marginTop: 16, minHeight: 56 },
-  tab: { flex: 1, alignItems: "center", justifyContent: "center" },
+  // The tab words start exactly 12px under the 4-line About strip (owner 2026-11-30); the box still gives a full tap height.
+  tabs: { flexDirection: "row", marginTop: 12 },
+  tab: { flex: 1, alignItems: "center", justifyContent: "flex-start", minHeight: minTap },
   tabText: { fontFamily: fonts.semibold, fontSize: 17, color: "rgba(251,248,241,0.65)" },
   tabOn: { fontFamily: fonts.bold, color: colors.cream },
   tabOff: { color: "rgba(251,248,241,0.3)" },
-  tabBar: { position: "absolute", bottom: 6, width: 32, height: 3, borderRadius: 2, backgroundColor: colors.avatarGold },
+  tabBar: { marginTop: 6, width: 32, height: 3, borderRadius: 2, backgroundColor: colors.avatarGold },
 });
 

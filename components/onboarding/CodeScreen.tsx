@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MaroonMark } from "@/components/brand/MaroonMark";
+import { BalataWordmark } from "@/components/brand/BalataWordmark";
 import { errorOf, send, useRememberedEmail } from "@/lib/account/onboardingClient";
 import { progressWidth, START } from "@/lib/account/onboardingRoutes";
 import styles from "@/components/dev/auth/AuthCodePreview.module.css";
@@ -52,7 +52,7 @@ export function CodeScreen({ kind }: { kind: "signup" | "recovery" }) {
 
   const progress = kind === "signup";
   return <main className={styles.page}>
-    <div className={`${styles.logo} ${progress ? "" : styles.noProgressLogo}`}><MaroonMark color="#fbf8f1" /></div>
+    <div className={`${styles.logo} ${progress ? "" : styles.noProgressLogo}`}><BalataWordmark color="#fbf8f1" /></div>
     {progress && <div className={styles.progress} aria-hidden="true"><span style={{ width: progressWidth("verify") }} /></div>}
     <h1 className={styles.title}>{kind === "signup" ? "Email Verification" : "Enter Code To Reset"}</h1>
     <form onSubmit={(e) => { e.preventDefault(); if (complete) void verify(); }}>

@@ -13,10 +13,11 @@ import { tapInPath } from "@/lib/platform/tapIn";
 import { tripCorrectionListFromJson, type TripCorrectionList } from "@/lib/platform/tripCorrections";
 import { predictSettingsFrom } from "@/lib/platform/tripHome";
 import { GENERAL_CARDS } from "@/lib/platform/tripSettingsSections";
+import { travelFromFlightPlan } from "@/lib/platform/golfTripDetails";
 import { TripScorecards } from "./TripScorecards.tsx";
 import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { Competition, GeneralEditor, Games, MatchSelection, Skins } from "./TripSetupEditors.tsx";
+import { Competition, GeneralEditor, Games, MatchSelection, Skins, TeamsEditor } from "./TripSetupEditors.tsx";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { TripAttesterSettings } from "./TripAttesterSettings.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
@@ -27,11 +28,13 @@ import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SettingsRow, SettingsSection } from "~/components/settings/SettingsParts.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
 
 type Member = SavedGolfTrip["members"][number];
 const APP_SECTIONS = ["General", "Competition", "Scorecards"] as const;
-const COMPETITION_CARDS = ["Individual Competition", "Team Competition", "Skins", "Match Selection", "Predict", "Games"];
-const EDITORS = ["Games", "Individual Competition", "Team Competition", "Skins", "Match Selection"] as const;
+// Competition tab (owner 2026-11-30): Overview = Individual Comp + Team Comp boxes side by side; Specific = these rows.
+const SPECIFIC_CARDS = ["Teams", "Match Selection", "Skins", "Predict", "Games"];
+const EDITORS = ["Games", "Individual Competition", "Team Competition", "Teams", "Skins", "Match Selection"] as const;
 type Page = "home" | "General Settings" | "Players" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "History" | (typeof EDITORS)[number] | { later: string };
 const BADGE: Record<MemberState, string> = { organizer: "Organizer", accepted: "Member", pending: "Invited", declined: "Declined" };
 const SCORING_FIELDS = ["Opponent's score", "Putts", "Fairway", "Greens in regulation"];
@@ -46,17 +49,27 @@ const setOf = (value: unknown): string[] => Array.isArray(value) ? value.filter(
  * trip's corrections), Predict, Delete Trip. (Golf Schedule lives in the trip's ☰ menu, owner 2026-11-30.) Games, competitions, Skins, Match Selection and History come in
  * slices 2-3. Organizer-only changes; players see read only.
  */
-export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft }: {
+export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft, startPage }: {
   trip: SavedGolfTrip; draft: GolfTripDraft; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; setupValues: Record<string, unknown>; basis: SetupBasis;
   /** Today's round's scoring groups (Start round: who has started, the organizer's Start group). */
   scoring?: TripRoundScoring | null;
   onClose: () => void; onChanged: () => void; onLeft: () => void;
+  /** Open straight on one page (Golf Schedule's competition Edit → "Team Competition" / "Individual Competition"). */
+  startPage?: "Team Competition" | "Individual Competition";
 }) {
-  const [page, setPage] = useState<Page>("home");
-  const setup = useTripSetup(trip.trip.id, setupValues);
+  const [page, setPage] = useState<Page>(startPage ?? "home");
+  const organizer = viewer.isOrganizer;
+  // Owner 2026-11-30: nothing in Settings saves until the organizer taps Save (top right). Leaving with unsaved changes asks first.
+  const setup = useTripSetup(trip.trip.id, setupValues, { manualSave: organizer });
+  const savedDetails = { name: trip.trip.name, destination: trip.trip.destination ?? "" };
+  const [details, setDetails] = useState(savedDetails);
+  const [detailsBase, setDetailsBase] = useState(savedDetails);
+  const detailsDirty = details.name !== detailsBase.name || details.destination !== detailsBase.destination;
+  const dirty = organizer && (setup.dirty || detailsDirty);
+  const [saving, setSaving] = useState(false);
+  const [detailsError, setDetailsError] = useState("");
   const back = () => setPage("home");
   const title = typeof page === "string" ? (page === "home" ? "Trip Settings" : page) : page.later;
-  const organizer = viewer.isOrganizer;
   const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, basis, trip, readOnly: !organizer, scoring, onReload: onChanged };
 
   const card = (name: string) => {
@@ -72,30 +85,72 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   };
   // Owner 2026-11-30: organizers get General · Competition · Scorecards tabs; players get just the General rows (no tabs).
   // No section headers. History + Delete Trip are buttons at the bottom of General. (The website keeps its shared lists.)
-  const [section, setSection] = useState<(typeof APP_SECTIONS)[number]>("General");
+  const [section, setSection] = useState<(typeof APP_SECTIONS)[number]>(startPage ? "Competition" : "General");
   const lct = setup.values.localCompetitionType as { individual?: unknown; team?: unknown } | undefined;
 
+  /** Save (top right): the trip's name / destination (if changed) and every changed setting. True when it all saved. */
+  const saveAll = async (): Promise<boolean> => {
+    if (saving) return false;
+    setSaving(true); setDetailsError("");
+    let ok = true;
+    if (detailsDirty) {
+      const unchanged = details.destination.trim() === (trip.trip.destination ?? "");
+      const r = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${trip.trip.id}/details`, { method: "PATCH", body: {
+        tripName: details.name, destination: details.destination, travelMode: travelFromFlightPlan(trip.trip.flight_plan),
+        ...(unchanged ? { destinationPlaceId: draft.destinationPlaceId ?? "", destinationLatitude: draft.destinationLatitude ?? "", destinationLongitude: draft.destinationLongitude ?? "" } : {}) } });
+      if (r.status === 200 && r.body?.ok) setDetailsBase(details);
+      else { ok = false; setDetailsError(r.status === 0 ? "You're offline. The trip name and destination weren't saved." : r.body?.error ?? "Couldn't save the trip name and destination."); }
+    }
+    if (!(await setup.save())) ok = false;
+    setSaving(false);
+    if (ok) onChanged();
+    return ok;
+  };
+  /** Leaving Settings with unsaved changes: Save, Discard or stay (the iPhone's own pop-up). */
+  const leave = () => {
+    if (!dirty) return onClose();
+    Alert.alert("Save your changes?", "You've made changes that aren't saved yet.", [
+      { text: "Save", onPress: () => { void saveAll().then((ok) => { if (ok) onClose(); }); } },
+      { text: "Exit Without Saving", style: "destructive", onPress: () => { setup.discard(); setDetails(detailsBase); onClose(); } },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
+  const failed = !!detailsError || !!setup.status?.failed;
+  const statusText = detailsError || (setup.status?.failed ? setup.status.text : saving ? "Saving…" : dirty ? "Unsaved changes. Tap Save to keep them." : setup.status?.text ?? "");
+  const saveButton = organizer ? <Pressable accessibilityRole="button" accessibilityLabel="Save" accessibilityState={{ disabled: !dirty || saving }} disabled={!dirty || saving}
+    onPress={() => void saveAll()} style={({ pressed }) => [styles.saveButton, (!dirty || saving) && styles.saveOff, pressed && { opacity: 0.8 }]}>
+    <Text style={[styles.saveText, (!dirty || saving) && styles.saveTextOff]}>{saving ? "Saving…" : dirty ? "Save" : "Saved"}</Text></Pressable> : undefined;
+
   return (
-    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={page === "home" ? leave : back}>
       <FullScreenPage style={styles.page}>
-        <TripAreaHeader title={title} backLabel={page === "home" ? "Back to trip" : "Back to settings"} onBack={page === "home" ? onClose : back} />
+        <TripAreaHeader title={title} backLabel={page === "home" ? "Back to trip" : "Back to settings"} onBack={page === "home" ? leave : back} right={saveButton} />
         {page === "home" && organizer && <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Settings sections">
           {APP_SECTIONS.map((name) => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: section === name }} onPress={() => setSection(name)}
             style={[styles.tab, section === name && styles.tabOn]}><Text style={[styles.tabText, section === name && styles.tabTextOn]}>{name}</Text></Pressable>)}
         </View>}
-        {setup.status && <Text style={[styles.status, setup.status.failed && styles.bad]} accessibilityLiveRegion="polite">{setup.status.text}</Text>}
+        {!!statusText && <Text style={[styles.status, failed && styles.bad]} accessibilityLiveRegion="polite">{statusText}</Text>}
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 14, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
             {(!organizer || section === "General") && <View>{GENERAL_CARDS.map(card)}</View>}
-            {organizer && section === "Competition" && <View>{COMPETITION_CARDS.map(card)}</View>}
+            {organizer && section === "Competition" && <>
+              <SettingsSection title="Overview">
+                <View style={styles.compBoxes}>
+                  <CompBox title="INDIVIDUAL COMP" value={(lct?.individual as string | null | undefined) ?? null} onPress={() => setPage("Individual Competition")} />
+                  <CompBox title="TEAM COMP" value={(lct?.team as string | null | undefined) ?? null} onPress={() => setPage("Team Competition")} />
+                </View>
+              </SettingsSection>
+              <SettingsSection title="Specific">{SPECIFIC_CARDS.map(card)}</SettingsSection>
+            </>}
             {organizer && section === "Scorecards" && <TripScorecards tripId={trip.trip.id} values={setup.values} basis={basis} members={trip.members}
               competitive={!!(lct && (lct.individual || lct.team))} onPlayerScoring={() => setPage("Player Scoring")} />}
           </>}
-          {page === "General Settings" && (organizer ? <GeneralEditor {...editorProps} draft={draft} onChanged={onChanged} /> : <General trip={trip} draft={draft} values={setup.values} />)}
+          {page === "General Settings" && (organizer ? <GeneralEditor {...editorProps} details={details} onDetails={setDetails} /> : <General trip={trip} draft={draft} values={setup.values} />)}
           {page === "General Settings" && organizer && <TripTimeZone tripId={trip.trip.id} />}
           {page === "Games" && <Games {...editorProps} />}
           {page === "Individual Competition" && <Competition {...editorProps} kind="individual" />}
           {page === "Team Competition" && <Competition {...editorProps} kind="team" />}
+          {page === "Teams" && <TeamsEditor {...editorProps} />}
           {page === "Skins" && <Skins {...editorProps} />}
           {page === "Match Selection" && <MatchSelection {...editorProps} />}
           {page === "Players" && <Players trip={trip} viewer={viewer} onChanged={onChanged} onLeft={onLeft} />}
@@ -114,6 +169,17 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
       </FullScreenPage>
     </Modal>
   );
+}
+
+/** Competition → Overview: one competition as a lifted box like the match cards (small gold title, its format or Off). */
+function CompBox({ title, value, onPress }: { title: string; value: string | null; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${title.toLowerCase()}: ${value ?? "off"}`} onPress={onPress}
+    style={({ pressed }) => [styles.compBox, pressed && { opacity: 0.8 }]}>
+    <LiftedBox outline="none" contentStyle={styles.compInside}>
+      <Text style={styles.compTitle}>{title}</Text>
+      <Text style={[styles.compValue, !value && styles.compOff]} numberOfLines={1} adjustsFontSizeToFit>{value ?? "Off"}</Text>
+    </LiftedBox>
+  </Pressable>;
 }
 
 function General({ trip, draft, values }: { trip: SavedGolfTrip; draft: GolfTripDraft; values: Record<string, unknown> }) {
@@ -339,6 +405,12 @@ function Toggle({ label, note, value, onChange, disabled = false }: { label: str
 }
 
 const styles = StyleSheet.create({
+  compBoxes: { flexDirection: "row", gap: 12, paddingTop: 4, paddingBottom: 6 },
+  compBox: { flex: 1 },
+  compInside: { minHeight: 76, paddingTop: 7, paddingBottom: 12, paddingHorizontal: 10, alignItems: "center", justifyContent: "space-between" },
+  compTitle: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: colors.tripGold },
+  compValue: { fontFamily: fonts.bold, fontSize: 16, color: colors.white },
+  compOff: { color: colors.boardInk },
   page: { flex: 1, backgroundColor: colors.maroon900 },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: gutter, minHeight: 52 },
   back: { width: minTap, height: minTap, justifyContent: "center" },
@@ -346,6 +418,10 @@ const styles = StyleSheet.create({
   title: { flex: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   status: { paddingHorizontal: gutter, fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk, textAlign: "center" },
   bad: { color: colors.errorOnMaroon },
+  saveButton: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
+  saveOff: { backgroundColor: "transparent", borderWidth: 1, borderColor: colors.boardBorderSoft },
+  saveText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
+  saveTextOff: { color: colors.boardInk },
   heading: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   bottomButtons: { flexDirection: "row", gap: 10, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 28, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(220,196,149,0.25)" },
   bottomButton: { flex: 1, minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center" },

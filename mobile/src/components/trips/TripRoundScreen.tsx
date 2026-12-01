@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Alert, Modal as NativeModal, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { ActivityIndicator, Alert, Modal as NativeModal, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { roundDay } from "@/lib/platform/golfTab";
 import { defaultRoundComp, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { roundLocks } from "@/lib/platform/roundLocks";
-import { FORMAT_NAMES, type SetupBasis } from "@/lib/platform/savedTripSetup";
+import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { addRoundSlot, daysWithRoom, moveRoundSlot, removeRoundSlot } from "@/lib/platform/tripRoundSlots";
 import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
@@ -37,9 +37,11 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const timeLabel = (t: string) => { const [h, m] = t.split(":").map(Number); return Number.isFinite(h) ? `${h % 12 || 12}:${pad(m)} ${h < 12 ? "AM" : "PM"}` : t; };
 const bump = (t: string) => { const [h, m] = t.split(":").map(Number); const total = (h * 60 + m + 10) % (24 * 60); return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`; };
 
-export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved }: {
+export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition }: {
   tripId: string; slot: ScheduleSlot | null; values: Record<string, unknown>; basis: SetupBasis; writeMany: WriteMany;
   competitive: boolean; players: number; scoring: TripRoundScoring | null; onClose: () => void; onSaved: () => void;
+  /** Edit next to a competition: leaves this screen for Trip Settings → Team / Individual Competition, where it's changed. */
+  onEditCompetition?: (kind: "team" | "individual") => void;
 }) {
   const key = slot?.key ?? null;
   const picked = key ? (values.pickedCourses as Record<string, { ref?: string; name?: string; place?: string; par?: number | null; settings?: { tees?: string } }> | undefined)?.[key] : undefined;
@@ -63,7 +65,11 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const [startHole, setStartHole] = useState<1 | 10>(key && (values.roundStartHoles as Record<string, number> | undefined)?.[key] === 10 ? 10 : 1);
   const [teeTimes, setTeeTimes] = useState<string[]>(slot?.teeTimes ?? []);
   const comp = key ? (values.compFormats as Record<string, RoundCompSettings> | undefined)?.[key] : undefined;
-  const [format, setFormat] = useState<string>(comp?.format ?? "Singles");
+  // The round's team format is shown here, changed in Trip Settings → Team Competition (owner 2026-11-30). A new round
+  // still saves with a format so it's ready for the competition.
+  const format = comp?.format ?? "Singles";
+  const comps = values.localCompetitionType as { individual?: string | null; team?: string | null } | undefined;
+  const inComp = !key || (values.compRounds as Record<string, boolean> | undefined)?.[key] !== false;
   const [skins, setSkins] = useState<boolean>(!!(key && (values.skinsRounds as Record<string, boolean> | undefined)?.[key]));
   const [searching, setSearching] = useState(!slot);
   const [busy, setBusy] = useState<string | null>(null);
@@ -75,6 +81,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
     void apiRaw<{ snapshot?: { pars?: number[] } | null }>(`/api/golf-trips/${encodeURIComponent(tripId)}/round-pars?round=${slot.number}`).then((r) => {
       const saved = r.body?.snapshot?.pars;
       if (saved?.length === 18) { setPars(saved); setParsSaved(true); }
+      setParsChecked(true);
     });
     if (picked?.ref) void loadCourse(picked.ref, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,7 +133,19 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   };
 
   const parsComplete = pars.every((p) => p !== null && p >= 3 && p <= 6);
-  const canSave = !locked && day !== null && !!course?.name.trim() && parsComplete && !busy;
+  // Save button (owner 2026-11-30, same as Trip Settings): grey "Saved" when nothing changed, gold "Save" once something
+  // has. A new round always has something to save; an existing one compares against how it opened, plus its pars.
+  const current = JSON.stringify({ day, ref: course?.ref ?? null, name: course?.name ?? null, tee, startHole, teeTimes, format, skins });
+  const [opened] = useState(current);
+  const [parsChecked, setParsChecked] = useState(!slot); // the saved-pars check has answered (no "Save" flash while it loads)
+  const dirty = !slot || current !== opened || (parsChecked && !parsSaved);
+  const canSave = !locked && dirty && day !== null && !!course?.name.trim() && parsComplete && !busy;
+  // Edit next to a competition leaves for Trip Settings; changes typed here would be lost, so ask first.
+  const editComp = (kind: "team" | "individual") => {
+    const go = () => { onClose(); onEditCompetition?.(kind); };
+    if (!(slot ? current !== opened : !!course)) return go();
+    Alert.alert("Leave without saving?", "Your changes to this round won't be saved. Save first to keep them.", [{ text: "Keep editing", style: "cancel" }, { text: "Leave", style: "destructive", onPress: go }]);
+  };
 
   async function save() {
     if (!canSave || day === null || !course) return;
@@ -189,7 +208,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const teeLine = [parTotal ? `Par ${parTotal}` : null, info?.yards ? `${info.yards} yds` : null, info?.rating != null ? info.rating.toFixed(1) : null, info?.slope != null ? String(info.slope) : null].filter(Boolean).join(" / ");
 
   // Layout (owner 2026-11-30): rows for date, course, tees, holes + starting hole, scorecard; then Tee times (opens),
-  // Format (a slider with a see-through pill in the middle), Skins (on / off); one big Save round button.
+  // Competition (shown, with Edit → Trip Settings), Skins (on / off); Save round top right.
   return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.top}>
@@ -197,6 +216,12 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
           <SymbolView name="chevron.left" size={20} weight="semibold" tintColor={colors.gold} />
         </Pressable>
         <Text style={styles.heading} accessibilityRole="header">{slot ? `ROUND ${slot.number} SETUP` : "ROUND SETUP"}</Text>
+        {/* Save sits top right, like Trip Settings (owner 2026-11-30). */}
+        {!searching && !locked && <Pressable accessibilityRole="button" accessibilityLabel="Save round" accessibilityState={{ disabled: !canSave, busy: !!busy }} disabled={!canSave}
+          onPress={() => void save()} style={({ pressed }) => [styles.save, !canSave && styles.saveOff, pressed && styles.pressed]}>
+          {busy ? <View style={styles.loading}><ActivityIndicator size="small" color={colors.maroon900} /><Text style={styles.saveText}>{busy === "Deleting…" ? busy : "Saving…"}</Text></View>
+            : <Text style={[styles.saveText, !canSave && styles.saveTextOff]}>{dirty ? "Save" : "Saved"}</Text>}
+        </Pressable>}
       </View>
       {searching ? <CourseSearch onPick={pick} onByHand={byHand} onCancel={() => slot || course ? setSearching(false) : onClose()} /> : <>
         <ScrollView style={styles.flex} contentContainerStyle={styles.scroll}>
@@ -213,7 +238,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
             title={tees === null ? "Loading tees…" : tee ?? (tees.length ? "Pick tees" : "No tees listed")} subtitle={teeLine || undefined} placeholder={!tee} />}
           <Row icon="flag.checkered" onPress={locked ? undefined : () => setSheet("holes")} title={`18 Holes  |  Starting Hole ${startHole}`} />
           {course && <Row icon="tablecells" onPress={() => setSheet("scorecard")} title="Scorecard"
-            subtitle={parsSaved ? `Pars confirmed · Par ${parTotal}` : parsComplete ? `Check it before saving · Par ${parTotal}` : "Enter the pars"} accent={!parsComplete} />}
+            subtitle={parsSaved ? `Pars confirmed · Par ${parTotal}` : parsComplete ? `Par ${parTotal}` : "Enter the pars"} accent={!parsComplete} />}
 
           <View style={styles.sections}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: teeTimesOpen }} onPress={() => setTeeTimesOpen((o) => !o)} style={styles.sectionRow}>
@@ -241,8 +266,8 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
             </View>}
 
             {competitive && <>
-              <Text style={[styles.sectionTitle, styles.sectionLabel]}>FORMAT</Text>
-              <FormatSlider options={FORMAT_NAMES} value={format} onChange={setFormat} disabled={locked} />
+              <CompLine title="TEAM COMP" value={!comps?.team ? "Off" : !inComp ? "Not in the competition" : `${comps.team} · ${format}`} onEdit={onEditCompetition && (() => editComp("team"))} />
+              <CompLine title="INDIVIDUAL COMP" value={comps?.individual ?? "Off"} onEdit={onEditCompetition && (() => editComp("individual"))} />
             </>}
 
             <View style={styles.sectionRow}>
@@ -258,11 +283,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
           {problem && <Text style={styles.problem}>{problem}</Text>}
           {!locked && !parsComplete && course && <Text style={styles.hint}>Enter all 18 pars on the scorecard to save.</Text>}
         </View>
-        {!locked && <Pressable accessibilityRole="button" accessibilityState={{ disabled: !canSave, busy: !!busy }} disabled={!canSave} onPress={() => void save()} style={[styles.save, !canSave && styles.dim]}>
-          <SafeAreaView edges={["bottom"]} style={styles.saveInner}>
-            {busy ? <View style={styles.loading}><ActivityIndicator color={colors.maroon900} /><Text style={styles.saveText}>{busy}</Text></View> : <Text style={styles.saveText}>Save round</Text>}
-          </SafeAreaView>
-        </Pressable>}
+        <SafeAreaView edges={["bottom"]} />
       </>}
 
       {sheet === "date" && <PickSheet title="Date" onClose={() => setSheet(null)}
@@ -309,7 +330,7 @@ function Row({ icon, iconColor, title, subtitle, onPress, placeholder, accent }:
   return <Pressable accessibilityRole={onPress ? "button" : "text"} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
     <View style={styles.rowIcon}>
       {icon === "square" ? <View style={[styles.swatch, iconColor ? { backgroundColor: iconColor } : null]} />
-        : <SymbolView name={icon} size={22} tintColor={colors.gold} />}
+        : <SymbolView name={icon} size={19} tintColor={colors.gold} />}
     </View>
     <View style={styles.rowText}>
       <Text style={[styles.rowTitle, placeholder && styles.rowTitleAccent]} numberOfLines={2}>{title}</Text>
@@ -318,30 +339,15 @@ function Row({ icon, iconColor, title, subtitle, onPress, placeholder, accent }:
   </Pressable>;
 }
 
-/**
- * The format picker: slide sideways; the format in the see-through pill in the middle is the one picked. Tap a format to
- * slide it in. Snaps to one format at a time.
- */
-const FORMAT_WIDTH = 132;
-function FormatSlider({ options, value, onChange, disabled }: { options: readonly string[]; value: string; onChange: (v: string) => void; disabled: boolean }) {
-  const { width } = useWindowDimensions();
-  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
-  const side = (width - FORMAT_WIDTH) / 2;
-  const index = Math.max(0, options.indexOf(value));
-  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = Math.min(options.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / FORMAT_WIDTH)));
-    if (options[i] !== value) onChange(options[i]);
-  };
-  return <View style={styles.slider} pointerEvents={disabled ? "none" : "auto"} accessibilityRole="adjustable" accessibilityLabel={`Format: ${value}`}
-    accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-    onAccessibilityAction={(e) => { const next = options[Math.min(options.length - 1, Math.max(0, index + (e.nativeEvent.actionName === "increment" ? 1 : -1)))]; onChange(next); ref.current?.scrollTo({ x: options.indexOf(next) * FORMAT_WIDTH, animated: true }); }}>
-    <View pointerEvents="none" style={[styles.sliderPill, { left: side }]} />
-    <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} snapToInterval={FORMAT_WIDTH} decelerationRate="fast"
-      contentContainerStyle={{ paddingHorizontal: side }} contentOffset={{ x: index * FORMAT_WIDTH, y: 0 }} onMomentumScrollEnd={settle} onScrollEndDrag={(e) => { if (!e.nativeEvent.velocity?.x) settle(e); }}>
-      {options.map((name, i) => <Pressable key={name} onPress={() => { onChange(name); ref.current?.scrollTo({ x: i * FORMAT_WIDTH, animated: true }); }} style={styles.sliderItem}>
-        <Text style={[styles.sliderText, name === value && styles.sliderTextOn]} numberOfLines={1}>{name}</Text>
-      </Pressable>)}
-    </ScrollView>
+/** One competition on the round screen: what it is, and Edit (it's changed in Trip Settings). */
+function CompLine({ title, value, onEdit }: { title: string; value: string; onEdit?: () => void }) {
+  return <View style={styles.sectionRow}>
+    <Text style={styles.sectionTitle}>{title}</Text>
+    <View style={styles.flex} />
+    <Text style={styles.sectionDetail} numberOfLines={1}>{value}</Text>
+    {onEdit && <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${title.toLowerCase()}`} onPress={onEdit} hitSlop={8} style={({ pressed }) => [styles.editPill, pressed && styles.pressed]}>
+      <Text style={styles.editText}>Edit</Text>
+    </Pressable>}
   </View>;
 }
 
@@ -454,52 +460,51 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   top: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: gutter, minHeight: 64 },
   back: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.wizardFill },
-  heading: { flex: 1, fontFamily: fonts.bold, fontSize: 21, letterSpacing: 0.5, color: colors.cream },
+  heading: { flex: 1, fontFamily: fonts.bold, fontSize: 18, letterSpacing: 0.5, color: colors.cream },
   flex: { flex: 1 },
   gutter: { paddingHorizontal: gutter },
   scroll: { paddingBottom: 32 },
   searchList: { paddingHorizontal: gutter, paddingBottom: 140 },
   credit: { marginTop: 14, fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.searchFaint },
-  lockText: { marginHorizontal: gutter, marginBottom: 10, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.gold, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  row: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 72, paddingHorizontal: gutter, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(220,196,149,0.25)", backgroundColor: colors.wizardFill },
-  rowIcon: { width: 30, alignItems: "center" },
+  lockText: { marginHorizontal: gutter, marginBottom: 10, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.gold, fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
+  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 60, paddingHorizontal: gutter, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(220,196,149,0.25)", backgroundColor: colors.wizardFill },
+  rowIcon: { width: 26, alignItems: "center" },
   rowText: { flex: 1, minWidth: 0, gap: 3 },
-  rowTitle: { fontFamily: fonts.semibold, fontSize: 18, color: colors.cream },
+  rowTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   rowTitleAccent: { color: colors.gold },
-  rowSub: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
-  swatch: { width: 24, height: 24, borderRadius: 5, borderWidth: 2, borderColor: colors.cream },
+  rowSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
+  swatch: { width: 20, height: 20, borderRadius: 5, borderWidth: 2, borderColor: colors.cream },
   pressed: { opacity: 0.7 },
   sections: { paddingTop: 12, gap: 4 },
-  sectionRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: gutter },
-  sectionTitle: { fontFamily: fonts.capsBold, fontSize: 16, letterSpacing: 1, color: colors.wizardMuted },
+  sectionRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: gutter },
+  sectionTitle: { fontFamily: fonts.capsBold, fontSize: 14, letterSpacing: 1, color: colors.wizardMuted },
   sectionLabel: { paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 8 },
-  sectionDetail: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
+  sectionDetail: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   teeList: { gap: 4, paddingHorizontal: gutter, paddingBottom: 12, alignItems: "flex-start" },
   teeRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: minTap },
-  teeLabel: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
-  teeValue: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream, minWidth: 90 },
+  teeLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
+  teeValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream, minWidth: 90 },
   remove: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   add: { minHeight: minTap, justifyContent: "center" },
-  link: { fontFamily: fonts.semibold, fontSize: 15, color: colors.gold },
-  slider: { height: 52, justifyContent: "center" },
-  sliderPill: { position: "absolute", width: FORMAT_WIDTH, height: 44, borderRadius: 999, backgroundColor: "rgba(220,196,149,0.18)", borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
-  sliderItem: { width: FORMAT_WIDTH, height: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  sliderText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.wizardMuted },
-  sliderTextOn: { color: colors.cream, fontFamily: fonts.bold },
-  deleteText: { fontFamily: fonts.capsBold, fontSize: 16, letterSpacing: 1, color: "#ff9b9b" },
+  link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.gold },
+  editPill: { minHeight: 30, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.gold, alignItems: "center", justifyContent: "center" },
+  editText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.gold },
+  deleteText: { fontFamily: fonts.capsBold, fontSize: 14, letterSpacing: 1, color: "#ff9b9b" },
   loading: { flexDirection: "row", alignItems: "center", gap: 10 },
   foot: { paddingHorizontal: gutter, gap: 4 },
-  save: { backgroundColor: colors.gold },
-  saveInner: { minHeight: 64, alignItems: "center", justifyContent: "center" },
-  saveText: { fontFamily: fonts.semibold, fontSize: 19, color: colors.maroon900 },
+  // Same pill as Trip Settings' Save.
+  save: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
+  saveOff: { backgroundColor: "transparent", borderWidth: 1, borderColor: colors.boardBorderSoft },
+  saveText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
+  saveTextOff: { color: colors.boardInk },
   dim: { opacity: 0.5 },
   hint: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted, paddingBottom: 6 },
   problem: { fontFamily: fonts.semibold, fontSize: 14, color: "#ff9b9b", textAlign: "center", paddingBottom: 6 },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: gutter },
-  sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  sheetTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   sheetBody: { paddingHorizontal: gutter, paddingBottom: 40, gap: 10 },
   sheetLabel: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.wizardMuted, marginTop: 8 },
-  option: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 60, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: colors.wizardFill },
+  option: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 52, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   optionOn: { borderWidth: 1, borderColor: colors.gold },
   overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: colors.sheetBackdrop },
   shortSheet: { backgroundColor: colors.maroon900, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 24 },
@@ -509,9 +514,9 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.control, backgroundColor: colors.wizardFill, paddingVertical: 6 },
   cardLine: { flexDirection: "row", alignItems: "center", height: 30 },
   cardHead: { width: 44, paddingLeft: 10, fontFamily: fonts.capsSemibold, fontSize: 12, color: colors.wizardMuted },
-  cardCell: { width: 30, textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  cardCell: { width: 30, textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   cardInput: { height: 26, borderRadius: 6, backgroundColor: "rgba(0,0,0,0.25)", padding: 0 },
   cardFaint: { color: colors.wizardMuted, fontSize: 13 },
   cardTotal: { width: 44, fontFamily: fonts.bold },
-  muted: { fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted },
+  muted: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
 });

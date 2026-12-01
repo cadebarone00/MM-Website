@@ -254,6 +254,8 @@ Left menu: Overview | Stats, History | Golf trips, Tournaments, Leagues | Back t
 5. Data comes from the existing server loader `getGolfTripForProfile` (same one the app's trip uses), so it's the same trip, same people, same scores.
 6. States: signed out → login then back here; not on this trip / trip deleted → "Trip not found" + back link; account unfinished → existing "finish in the app"; load error → "We couldn't load this trip"; local `?sample=1` shows a made-up trip.
 
+**Tabs changed (owner 2026-11-30):** the website trip uses its own tabs, not the app's: **Golf Schedule · Competition · Players**, plus **Organizer** shown only to the trip's organizers. Golf Schedule = the rounds list; Competition = the leaderboard board + Stats insights (was Golf); Players = who's going + invited count; Organizer = "coming next, use Trip Settings in the app" for now. Opens on Golf Schedule. The app's own tabs don't change.
+
 **Later rounds (each its own spec):** Golf Schedule, Comp Info, Highlights, Draft, Flights, Itinerary, Venue, Feed, Settings — then organizer editing ("easier to manage") using the same server routes the app uses.
 
 **Done looks like:** signed in on desktop, Golf trips → click a trip → its dashboard opens with Home + Golf showing real data; every state above works; `npm run build` / type check pass and `scripts/check-app-first.mjs` passes (`/dashboard` is an allowed folder); checked in the browser at desktop and phone width (16px gutter, no sideways scroll).
@@ -8677,3 +8679,37 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 - **Part B:** the organizer changes a hole on any player's card (live, submitted or past), it saves, the board updates, the player sees "Changed by the organizer", the change is in the history, and a non-organizer can't do it (database test).
 
 **As built:** Part A in `TripSettings.tsx` + `TripScorecards.tsx` (the shared settings lists stay for the website). Part B: SQL (+ real-database tests `lib/platform/tripOrganizerEditsDatabase.test.ts`: only the organizer; both entries move; logged; a submitted card gets a new revision and the player's round history updates), `lib/platform/tripOrganizerEdits.ts` (+ test), `POST / GET /api/golf-trips/<id>/scoring/organizer`, hole editor in Scorecards (gold dot = changed), "Changed by the organizer: holes …" on the player's card (`TripScoringSheet.tsx`), pretend version in the Trip simulator.
+
+## Feature: My Trips cards show what's really happening on each trip (owner request 2026-11-30) — APPROVED 2026-11-30 (no Maroon / White default: typed names only). Step 1 BUILT 2026-11-30, not phone-checked, uncommitted
+
+**Side:** App (card + Building blocks) and Server (the trips list sends each trip's real competition info)
+
+**Problem today:** a card only gets real info when the trip has **Predict on + a 2-team competition**. Every other trip shows made-up placeholder lines ("Your team / Opponent / You / TBD" at a greyed 50%), or nothing at all when Predict is off. Unnamed teams show as "Team A / Team B".
+
+**What it does:** every card shows what's really happening on that trip, laid out for that trip's setup. Rows 1–2 are the same on every card: flag (red live · white upcoming · gold past) · trip name · joined/total (e.g. 6/8), then where · format. What comes after depends on the setup:
+
+| Competition | Predict ON | Predict OFF |
+|---|---|---|
+| **None** | nothing more (a short 2-line card) | same |
+| **Individual** | my place (e.g. "3rd of 12") + the leader, then **my chance to win the trip** bar | my place + the leader, no bar |
+| **Team: 2 Teams** | team names with records, points each side + **my team's chance** bar; next match ("R2 · Course · Fourball", Cade & Cam vs Mike & Jake) + **my chance** bar | team names, records, points ("5.5 – 3.5"); next match line, no bars |
+| **Team: Pairs / 3-Ball / 4-Ball** | my team (teammates' last names, e.g. "Barone / Latto") + place ("2nd of 6") and points + **my team's chance** bar; my next round / match | same, no bar |
+| **Both** (team + individual) | the team layout for its team format, plus my individual place added to row 2 | same, no bars |
+
+- **Team names:** exactly the names the organizer typed in Trip Settings → Competition (e.g. Maroon / White on The Maroon Masters 2027), same as the Golf tab. No new default: untyped names stay as they are today.
+- **Before teams / matches exist:** the lines still show with honest words ("Teams not picked yet", "Matches not set yet"), not made-up names. Fixed heights per layout, so nothing jumps when info arrives.
+
+**Building blocks:** Trip cards (My Trips) gets switches for **Competition** (None / Individual / Team / Both), **Team format** (2 Teams / Pairs / 3-Ball / 4-Ball), **Predict** (On / Off), **Trip** (Upcoming / Live / Past) and **Info** (Ready / Not set yet), showing the one card for that mix. A test draws every mix so none breaks.
+
+**How (tech):**
+- Server: the saved card (`golf_trip_card_odds`, JSON, **no new SQL**) is worked out for **every** trip, not only Predict-on 2-team ones: competition types, team format, team names, points / records / standings, my next match or round, my individual place. The chance numbers are only included when Predict is on. Same refresh rules as today (after every score, at most once a minute on open).
+- App: `TripCard.tsx` picks its layout from that info; samples for every mix in `tripCardSamples.ts`.
+
+**Steps (one commit each, owner checks between):**
+1. App: the new card layouts + the Building blocks switches, on sample data.
+2. Server: real info for every trip (typed team names, points, matches, places).
+3. Hook the real info into the Trips tab; check on real trips.
+
+**Step 1 as built:** `lib/platform/tripCardInfo.ts` (the shared card info + `infoFromOdds` bridge so today's Predict-on 2-team odds still show), `mobile/src/lib/tripCardLayout.ts` (which lines show, + test running all 192 mixes), `TripCard.tsx` draws those lines, `tripCardSamples.ts` (`sampleTripCard`), `components/dev/TripCardSimulator.tsx` in Building blocks → Trip cards. Until Step 2, a trip without saved odds shows only its top two lines.
+
+**Done =** every switch mix in Building blocks shows a sensible card; on the Trips tab a Predict-off trip, an individual trip, a 2-team trip and a Pairs trip each show their real names, points and next match; typed team names (Maroon / White on The Maroon Masters 2027) show; tests + type check pass.

@@ -4,7 +4,7 @@
 .heading{position:relative;width:100%}
 /* Full screen width (cancels the 20px page padding), the M's own 375:190 shape, sitting just above the words. */
 .mark{position:absolute;left:-20px;right:-20px;bottom:calc(100% + 44px);aspect-ratio:375/190}
-.mark svg{overflow:visible}
+.word{position:absolute;bottom:0;left:50%;width:220px;height:77px;margin-left:-110px}
 .words,.button{opacity:0;transition:opacity .6s ease}
 .shown{opacity:1}
 .title{margin:0 0 6px;font-size:30px;line-height:1.2}
