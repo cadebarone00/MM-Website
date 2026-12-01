@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { isCustomRef } from "@/lib/platform/golfGps/courseRefs";
 import type { LeagueScoring } from "@/lib/platform/leagues";

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";

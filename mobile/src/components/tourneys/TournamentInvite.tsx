@@ -1,6 +1,7 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 ﻿import { useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { isTournamentInviteToken } from "@/lib/platform/inviteImport";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiJson } from "~/lib/api.ts";

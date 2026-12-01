@@ -25,7 +25,7 @@ export function CodeCard({ kind, code, name }: { kind: InviteKind; code: string;
   const link = shareUrl(joinPath(kind, code));
 
   async function copy() {
-    try { await Clipboard.setStringAsync(shown); flash("Code copied"); } catch { flash("Couldn't copy. Write the code down instead."); }
+    try { await Clipboard.setStringAsync(shown); flash("Code Copied"); } catch { flash("Couldn't copy. Write the code down instead."); }
   }
   async function share() {
     try { await Share.share({ message: `Join my ${KIND_NAME[kind]} "${name}" on Balata with code ${shown}: ${link}` }); }
@@ -34,7 +34,7 @@ export function CodeCard({ kind, code, name }: { kind: InviteKind; code: string;
 
   return (
     <Card tone="dark">
-      <Text style={styles.caption}>Invite code</Text>
+      <Text style={styles.caption}>Invite Code</Text>
       <Text style={styles.code} accessibilityLabel={`Invite code ${code.split("").join(" ")}`} selectable>{shown}</Text>
       <View style={styles.actions}>
         <Button label="Copy" variant="primary" onPress={copy} style={styles.action} />

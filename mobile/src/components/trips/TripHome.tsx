@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Linking, Pressable, Share, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import * as Clipboard from "expo-clipboard";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFonts, Spectral_500Medium_Italic } from "@expo-google-fonts/spectral";

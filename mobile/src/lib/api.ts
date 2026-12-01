@@ -101,6 +101,7 @@ export async function apiUpload<T>(path: string, photo: { uri: string; name: str
   const timer = setTimeout(() => controller.abort(), 60000);
   try {
     const response = await fetch(`${apiUrl}${path}`, { method: "POST", headers: { Authorization: `Bearer ${auth}`, Accept: "application/json" }, body: form, signal: controller.signal });
+    if (response.status === 413) return { ok: false, error: "That photo is too big. Try another.", code: "too_big" };
     return parseJsonReply<T>(response.status, await response.text());
   } catch {
     return { ok: false, error: NETWORK_ERROR, code: null };

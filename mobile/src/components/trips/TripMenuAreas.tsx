@@ -1,4 +1,5 @@
-﻿import { ScrollView, StyleSheet, Text, View } from "react-native";
+﻿import { StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import type { HomeCompetitionSummary } from "@/lib/platform/homeCompetition";
 import type { MomentumEvent } from "@/lib/platform/tripPush";
 import { colors, fonts, gutter } from "~/lib/theme.ts";

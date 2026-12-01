@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { courseHandicap, gamesFor, scoreGame, sixesTeams, strokesReceived, wolfFor, type GameConfig, type GameCourse, type HoleInput } from "./roundGames";
+import { courseHandicap, gamesFor, scoreGame, sixesTeams, strokesReceived, wolfFor, wolfLeftoverFrom, wolvesFor, type GameConfig, type GameCourse, type HoleInput } from "./roundGames";
 
 const PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 const course: GameCourse = { par: PAR, rating: null, slope: null };
@@ -159,4 +159,19 @@ test("team money: match play counts holes won; uneven teams split what the loser
   const scramble = scoreGame({ id: "scramble", net: false, birdiesDouble: false, teams: [0, 1, 1], teamBet: { kind: "total", amount: 10 } }, three, course, [0, 18],
     [Array(18).fill(4), Array(18).fill(5), Array(18).fill(5)]);
   assert.deepEqual(scramble.playerMoney, [20, -10, -10], "1 v 2: the two losers pay 10 each to the one winner");
+});
+
+test("wolf Who's Losing (owner 2026-11-30): leftover holes go to the player lowest in points", () => {
+  assert.equal(wolfLeftoverFrom(ALL, 5), 15, "5 players: holes 16-18");
+  assert.equal(wolfLeftoverFrom(ALL, 4), 16, "4 players: holes 17-18");
+  assert.equal(wolfLeftoverFrom([0, 9], 4), 8, "9 holes, 4 players: hole 9");
+  // 5 players: on hole 1 Cam (wolf) goes lone and makes birdie; everyone else even after that.
+  const inputs: HoleInput[] = [{ wolfPartner: null }];
+  const strokes = card(5, [[0, 0, 3]], 15);
+  const kept = wolvesFor(game("wolf"), names(5), course, ALL, strokes, inputs);
+  assert.deepEqual(kept.slice(15), [0, 1, 2], "keep order: rotation carries on");
+  const losing = wolvesFor(game("wolf", { wolfLast: "losing" }), names(5), course, ALL, strokes, inputs);
+  // Lone Wolf wins 2 from each: Cam +8, the other four −2 each; Cade is first in the order among the lowest.
+  assert.equal(losing[15], 1, "lowest points, ties to the first in order");
+  assert.deepEqual(losing.slice(0, 15), kept.slice(0, 15), "earlier holes keep the rotation");
 });

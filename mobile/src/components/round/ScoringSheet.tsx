@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PillToggle } from "~/components/PillToggle.tsx";
 import * as Haptics from "expo-haptics";
-import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { playOrder, trackedStats, type TrackedStats } from "@/lib/platform/personalRound";
 import type { HolePenalties, ShotResult } from "@/lib/platform/playerRounds";
 import type { GameConfig, HoleInput } from "@/lib/platform/roundGames";
@@ -35,7 +36,7 @@ const myLabel = (name?: string) => {
  * Only the stats the round tracks show (round setup's Stats switches); a round started on 10 plays 10→18, then 1→9.
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = false }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = false, cardPeople, wolves }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
@@ -49,6 +50,10 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   myName?: string;
   /** Play (owner 2026-11-30): an empty score shows the hole's par, and Next hole records par for anyone still empty. */
   parDefault?: boolean;
+  /** Who the Card shows (owner 2026-11-30): the whole group, even people scoring themselves. Default: `people`. */
+  cardPeople?: Person[];
+  /** Wolf: the Wolf on each hole (by hole index), when it isn't the plain rotation. */
+  wolves?: number[];
 }) {
   const me = people.find((p) => p.key === meKey);
   const on = trackedStats(stats);
@@ -82,7 +87,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     if (part.penalty) { const now = next.penalties[hole] ?? { fairway: false, green: false }; next.penalties[hole] = { ...now, [part.penalty]: !now[part.penalty] }; }
     onMyStats(next);
   };
-  const confirmSubmit = () => Alert.alert("Are you sure?", undefined, [
+  const confirmSubmit = () => Alert.alert("Are You Sure?", undefined, [
     { text: "Keep Editing", style: "cancel" },
     { text: "Submit Score", onPress: onSubmit },
   ]);
@@ -164,7 +169,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
             </>
           )}
 
-          <HoleGame game={game} gameFits={gameFits} sideGames={sideGames} hole={hole} range={range} par={par} names={people.map((p) => p.name)} input={inputs[hole] ?? {}}
+          <HoleGame wolf={wolves?.[hole]} game={game} gameFits={gameFits} sideGames={sideGames} hole={hole} range={range} par={par} names={people.map((p) => p.name)} input={inputs[hole] ?? {}}
             onChange={(next) => onPick(hole, next)} locked={locked} />
 
           <Pressable accessibilityRole="button" disabled={locked} onPress={() => { tap(); if (parDefault) people.forEach((p) => { if (p.strokes[hole] == null) onStrokes(p.key, hole, holePar); }); onFinish(hole); if (lastHole) setView("card"); else setHole(step(hole, 1)); }}
@@ -179,7 +184,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
               <View>
                 <CardRow head={i === 0 && range[0] === 0 ? "Out" : "In"} cells={nine.map((h) => String(h + 1))} total="Tot" faint />
                 <CardRow head="Par" cells={nine.map((h) => String(par[h]))} total={String(nine.reduce((t, h) => t + par[h], 0))} faint />
-                {people.map((p) => (
+                {(cardPeople ?? people).map((p) => (
                   <CardRow key={p.key} head={p.name} cells={nine.map((h) => String(p.strokes[h] ?? ""))}
                     total={String(nineTotal(nine, p.strokes) ?? "")} />
                 ))}

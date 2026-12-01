@@ -1,7 +1,8 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useMemo, useState } from "react";
 import { router } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { nineHolePairs } from "@/lib/platform/playerRounds";
 import { scoreMark } from "@/lib/platform/roundBoard";
@@ -70,7 +71,7 @@ export function OverviewTab({ profile }: { profile: ProfileModel }) {
 }
 
 /** Profile → Rounds (website PlayerRoundsList): newest first; tap a round for its sheet. */
-export function RoundsTab({ profile }: { profile: ProfileModel }) {
+export function RoundsTab({ profile, mine = false }: { profile: ProfileModel; /** My own profile: Play Golf | Import Round pills (owner 2026-11-30). */ mine?: boolean }) {
   const [open, setOpen] = useState<ProfileHistoryRound | null>(null);
   const rounds = profile.rounds.status === "ok" ? profile.rounds.value : [];
   const pairs = useMemo(() => nineHolePairs(rounds), [rounds]);
@@ -78,6 +79,12 @@ export function RoundsTab({ profile }: { profile: ProfileModel }) {
   return (
     <GoldBox outline="none" style={styles.darkSection}>
       <Text style={styles.heading}>GOLF ROUNDS</Text>
+      {mine && (
+        <View style={styles.roundPills}>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/rounds/new")} style={styles.roundPill}><Text style={styles.roundPillText}>Play Golf</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/rounds/import")} style={styles.roundPill}><Text style={styles.roundPillText}>Import Round</Text></Pressable>
+        </View>
+      )}
       {rounds.length === 0 ? <Text style={styles.muted}>Rounds you finish will show here.</Text> : rounds.map((round) => {
         const letter = ROUND_LETTER[round.source];
         return (
@@ -234,6 +241,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   darkSection: { paddingHorizontal: gutter, paddingVertical: 18 },
   heading: { fontFamily: fonts.capsSemibold, fontSize: 13, letterSpacing: 1, color: colors.avatarGold },
+  roundPills: { flexDirection: "row", gap: 8, marginTop: 10 },
+  roundPill: { flex: 1, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
+  roundPillText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   headingGap: { marginTop: 28 },
   muted: { marginTop: 8, fontFamily: fonts.regular, fontSize: 15, color: "rgba(251,248,241,0.7)" },
   row: { paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.1)" },

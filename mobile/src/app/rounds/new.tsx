@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { isCustomRef } from "@/lib/platform/golfGps/courseRefs";
 import { ALL_STATS, customCourse, holeRange, type ScoringCourse } from "@/lib/platform/personalRound";
@@ -10,7 +11,7 @@ import { stakeUnit, type GameId } from "@/lib/platform/roundGames";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import {
   buildRoundSetup, emptyRoundSetupForm, firstName, handicapValue, playersLabel, roundSetupFormFromPresets, SETUP_PAGES,
-  EMPTY_TEAM_BET, stakeText, startErrorMessage, usualTeeIndex, type RoundSetupForm,
+  stakeText, startErrorMessage, usualTeeIndex, type RoundSetupForm,
 } from "@/lib/platform/roundSetupForm";
 import { golfPresetsFrom, type Preferences } from "@/lib/profile/preferences";
 import { DateField } from "~/components/DateField.tsx";
@@ -39,7 +40,7 @@ type CourseLoad = { status: "none" } | { status: "loading" } | { status: "ready"
  */
 export default function NewRound() {
   useLightStatusBar();
-  const params = useLocalSearchParams<{ ref?: string; name?: string; place?: string }>();
+  const params = useLocalSearchParams<{ ref?: string; name?: string; place?: string; inviteId?: string; inviteName?: string; inviteHcp?: string }>();
   const [form, setForm] = useState<RoundSetupForm>(() => ({ ...emptyRoundSetupForm(dayText(new Date())), startHole: 1, statsTracked: { ...ALL_STATS } }));
   const [picked, setPicked] = useState<PickedCourse | null>(null);
   const [load, setLoad] = useState<CourseLoad>({ status: "none" });
@@ -54,8 +55,7 @@ export default function NewRound() {
   const touched = useRef(false);
   const usualTees = useRef("");
   const set = useCallback((part: Partial<RoundSetupForm>) => { touched.current = true; setForm((current) => ({ ...current, ...part })); }, []);
-  // The app always uses the team money for team games (never a hidden stake left over from presets).
-  const built = useMemo(() => buildRoundSetup({ ...form, teamBet: form.teamBet ?? EMPTY_TEAM_BET }), [form]);
+  const built = useMemo(() => buildRoundSetup(form), [form]);
 
   useEffect(() => {
     let live = true;
@@ -67,7 +67,9 @@ export default function NewRound() {
       if (touched.current) return;
       setForm((current) => {
         const preset = roundSetupFormFromPresets(current.datePlayed, golfPresetsFrom(prefs.golf));
-        return { ...preset, course: current.course, tee: current.course && !current.course.custom ? usualTeeIndex(current.course.tees, prefs.usualTees) : current.tee };
+        // Keep anyone already added (Invite → Play round from a profile).
+        return { ...preset, course: current.course, tee: current.course && !current.course.custom ? usualTeeIndex(current.course.tees, prefs.usualTees) : current.tee,
+          ...(current.players.length ? { players: current.players, teams: [] } : {}) };
       });
     });
     return () => { live = false; };
@@ -100,6 +102,15 @@ export default function NewRound() {
     if (params.ref && params.name) void pick({ ref: params.ref, name: params.name, place: params.place ?? "" });
   }, [params.ref, params.name, params.place, pick]);
 
+  // Invite → Play round on someone's profile (owner 2026-11-30): they start in Who's playing.
+  useEffect(() => {
+    const { inviteId, inviteName, inviteHcp } = params;
+    if (!inviteId || !inviteName) return;
+    const handicap = inviteHcp ? Number(inviteHcp) : NaN;
+    setForm((current) => current.players.some((p) => p.profileId === inviteId) ? current
+      : { ...current, players: [...current.players, { profileId: inviteId, name: inviteName, handicap: Number.isFinite(handicap) ? handicap : null }], teams: [] });
+  }, [params.inviteId, params.inviteName, params.inviteHcp]);
+
   // Back from "Change" course search with a new pick.
   useFocusEffect(useCallback(() => {
     const next = takePickedCourse();
@@ -126,14 +137,14 @@ export default function NewRound() {
   function endLive() {
     if (!live) return;
     const action = live.host ? "delete" : "leave";
-    Alert.alert(live.host ? "Delete this round?" : "Leave this round?", live.host ? "Scores are erased for everyone." : "", [
+    Alert.alert(live.host ? "Delete This Round?" : "Leave This Round?", live.host ? "Scores are erased for everyone." : "", [
       { text: "Cancel", style: "cancel" },
       { text: live.host ? "Delete" : "Leave", style: "destructive", onPress: async () => {
         setEnding(true);
         const reply = await apiJson(`/api/rounds/shared/${encodeURIComponent(live.id)}`, { method: "POST", body: { action } });
         if (reply.ok) await findLive();
         setEnding(false);
-        if (!reply.ok) Alert.alert("That didn't work", reply.error || "Try again.");
+        if (!reply.ok) Alert.alert("That Didn't Work", reply.error || "Try again.");
       } },
     ]);
   }
@@ -167,11 +178,11 @@ export default function NewRound() {
 
   if (live) {
     return (
-      <Wizard step={0} steps={SETUP_PAGES.length} title="Round in progress" onBack={() => router.back()} nextLabel="Go to my round"
+      <Wizard step={0} steps={SETUP_PAGES.length} title="Round In Progress" onBack={() => router.back()} nextLabel="Go To My Round"
         onNext={() => router.replace({ pathname: "/rounds/[id]", params: { id: live.id } })}>
         <WizardNote>{live.startedAt ? `${live.course} · ${new Date(live.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : live.course}</WizardNote>
         <Pressable accessibilityRole="button" disabled={ending} style={styles.textButton} onPress={endLive}>
-          <Text style={styles.textButtonText}>{ending ? "Working…" : live.host ? "Delete it and start new" : "Leave it and start new"}</Text>
+          <Text style={styles.textButtonText}>{ending ? "Working…" : live.host ? "Delete It And Start New" : "Leave It And Start New"}</Text>
         </Pressable>
       </Wizard>
     );
@@ -179,14 +190,14 @@ export default function NewRound() {
 
   if (unfinished && !params.ref) {
     return (
-      <Wizard step={0} steps={SETUP_PAGES.length} title="Unfinished round" onBack={() => router.back()} nextLabel="Pick up where I left off"
+      <Wizard step={0} steps={SETUP_PAGES.length} title="Unfinished Round" onBack={() => router.back()} nextLabel="Pick Up Where I Left Off"
         onNext={() => router.replace({ pathname: "/rounds/[id]", params: { id: "phone" } })}>
         <WizardNote>{unfinished.setup.course.name} · started {new Date(unfinished.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</WizardNote>
         <Pressable accessibilityRole="button" style={styles.textButton} onPress={() => Alert.alert("Start a new round?", "The unfinished round will be deleted.", [
           { text: "Cancel", style: "cancel" },
-          { text: "Start new", style: "destructive", onPress: () => { void savePhoneRound(null).then(() => setUnfinished(null)).catch(() => Alert.alert("Could not delete the round", "Check device storage and try again.")); } },
+          { text: "Start New", style: "destructive", onPress: () => { void savePhoneRound(null).then(() => setUnfinished(null)).catch(() => Alert.alert("Could Not Delete The Round", "Check device storage and try again.")); } },
         ])}>
-          <Text style={styles.textButtonText}>Start a new round</Text>
+          <Text style={styles.textButtonText}>Start A New Round</Text>
         </Pressable>
       </Wizard>
     );
@@ -194,7 +205,7 @@ export default function NewRound() {
 
   return (
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
-      <View style={styles.gutter}><PageHeader title="Set up your round" back onBack={() => router.back()} tone="dark" /></View>
+      <View style={styles.gutter}><PageHeader title="Set Up Your Round" back onBack={() => router.back()} tone="dark" /></View>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
 
@@ -213,15 +224,15 @@ export default function NewRound() {
               ) : (
                 <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/courses/search", params: { for: "setup" } })} style={styles.search}>
                   <SymbolView name="magnifyingglass" size={17} tintColor={colors.paperInkSoft} />
-                  <Text style={styles.searchText}>Search for a course</Text>
+                  <Text style={styles.searchText}>Search For A Course</Text>
                 </Pressable>
               )}
-              {load.status === "loading" && <View style={styles.loading}><ActivityIndicator color={colors.goldBright} /><WizardNote>Loading the scorecard…</WizardNote></View>}
+              {load.status === "loading" && <View style={styles.loading}><ActivityIndicator color={colors.goldBright} /><WizardNote>Loading The Scorecard…</WizardNote></View>}
               {picked && load.status === "error" && (
                 <>
                   <WizardNote>{load.message}</WizardNote>
                   <Pressable accessibilityRole="button" style={styles.buildButton} onPress={async () => { const built = customCourse(picked.ref, picked.name, picked.place, await builtPars(picked.ref)); setForm((current) => ({ ...current, course: built })); setLoad({ status: "ready" }); }}>
-                    <Text style={styles.buildText}>Build the scorecard as I play</Text>
+                    <Text style={styles.buildText}>Build The Scorecard As I Play</Text>
                   </Pressable>
                 </>
               )}
@@ -235,7 +246,7 @@ export default function NewRound() {
                   <>
                     <WizardNote>{course.par.some((p) => p !== 4) ? "Pars from your last round here. " : "Every hole starts at par 4. "}Tap Par on the scoring screen to change a hole.</WizardNote>
                     <View style={styles.twoUp}>
-                      <View style={styles.flex}><WizardField label="Course rating" value={form.rating} onChange={(rating) => set({ rating })} placeholder="e.g. 71.2" keyboard="decimal-pad" /></View>
+                      <View style={styles.flex}><WizardField label="Course Rating" value={form.rating} onChange={(rating) => set({ rating })} placeholder="e.g. 71.2" keyboard="decimal-pad" /></View>
                       <View style={styles.flex}><WizardField label="Slope" value={form.slope} onChange={(slope) => set({ slope })} placeholder="e.g. 125" keyboard="number-pad" /></View>
                     </View>
                   </>
@@ -245,19 +256,19 @@ export default function NewRound() {
 
           <SettingsSection title="Holes">
             <View style={styles.group}>
-              <WizardChoices hideLabel label="How many holes" value={form.holes === "18" ? "18" : "9"} options={[["18", "18 holes"], ["9", "9 holes"]]}
+              <WizardChoices hideLabel label="How Many Holes" value={form.holes === "18" ? "18" : "9"} options={[["18", "18 Holes"], ["9", "9 Holes"]]}
                 onChange={(count) => setHoles(count === "18" ? "18" : form.startHole === 10 ? "back" : "front")} />
               {form.holes !== "18" && (
-                <WizardChoices label="Which nine" value={form.holes} options={[["front", "Front 9"], ["back", "Back 9"]]} onChange={setHoles} />
+                <WizardChoices label="Which Nine" value={form.holes} options={[["front", "Front 9"], ["back", "Back 9"]]} onChange={setHoles} />
               )}
             </View>
           </SettingsSection>
 
           {/* 9 holes: no Starting hole section (the nine picks it). Owner 2026-11-30. */}
           {form.holes === "18" && (
-            <SettingsSection title="Starting hole">
+            <SettingsSection title="Starting Hole">
               <View style={styles.group}>
-                <WizardChoices hideLabel label="Tee off on" value={form.startHole === 10 ? 10 : 1} options={[[1, "Hole 1"], [10, "Hole 10"]]} onChange={(startHole) => set({ startHole })} />
+                <WizardChoices hideLabel label="Tee Off On" value={form.startHole === 10 ? 10 : 1} options={[[1, "Hole 1"], [10, "Hole 10"]]} onChange={(startHole) => set({ startHole })} />
                 {form.startHole === 10 && <WizardNote>You&apos;ll play 10 through 18, then 1 through 9.</WizardNote>}
               </View>
             </SettingsSection>
@@ -267,7 +278,7 @@ export default function NewRound() {
             <View style={styles.group}>
               {/* Who keeps score: a small two-word switch on the same line as "Who's playing", */}
               <View style={styles.labelRow}>
-                <Text style={styles.label}>Who&apos;s playing</Text>
+                <Text style={styles.label}>Who&apos;s Playing</Text>
                 <View style={styles.scoringBox}>
                   <View style={styles.scoring} accessibilityRole="radiogroup" accessibilityLabel="Who keeps score">
                     {([["keeper", "Scorekeeper"], ["everyone", "Everyone"]] as const).map(([value, text]) => {
@@ -286,23 +297,38 @@ export default function NewRound() {
               <Text style={styles.label}>Game</Text>
               <GamePicker gameId={form.gameId} onPick={(gameId) => set({ gameId, teams: [] })} />
               {def && !fits && <WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}. You have {size}: change who&apos;s playing, or pick another game.</WizardNote>}
-              {/* Team games (owner 2026-11-30): team names, teams, and the team money (Nassau / Total). */}
+              {/* Team games (owner 2026-11-30): team names and teams; the money is the game's own (below). */}
               {fits && def?.teams && (
                 <TeamSettings names={names.map((n, i) => (i === 0 ? myName : n))} teams={names.map((_, i) => teamOf(i))} onTeams={(teams) => set({ teams })}
-                  teamNames={form.teamNames ?? ["", ""]} onTeamNames={(teamNames) => set({ teamNames })}
-                  bet={form.teamBet ?? EMPTY_TEAM_BET} onBet={(teamBet) => set({ teamBet })} nine={form.holes !== "18"} />
+                  teamNames={form.teamNames ?? ["", ""]} onTeamNames={(teamNames) => set({ teamNames })} />
               )}
-              {def && !def.teams && def.id !== "nassau" && !def.teamFormat && (
-                <WizardField label={`$ per ${stakeUnit(def.id as GameId)} (optional)`} value={form.stake} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ stake: stakeText(text) })} />
+              {def?.id === "nassau" && (
+                <>
+                  <View style={styles.twoUp}>
+                    {(["Front 9", "Back 9", "Overall"] as const).map((label, i) => (
+                      <View key={label} style={styles.flex}>
+                        <WizardField label={label} value={form.nassau[i]} placeholder="$0" keyboard="decimal-pad"
+                          onChange={(text) => set({ nassau: form.nassau.map((v, j) => j === i ? stakeText(text) : v) as [string, string, string] })} />
+                      </View>
+                    ))}
+                  </View>
+                  <PillToggle tone="dark" label="Automatic Presses" note="New bet when a side goes 2 down" value={form.autoPress} onChange={(autoPress) => set({ autoPress })} />
+                </>
               )}
-              {def?.points && <PillToggle tone="dark" label="Birdies double" value={form.birdiesDouble} onChange={(birdiesDouble) => set({ birdiesDouble })} />}
-              {def?.points && <PillToggle tone="dark" label="Eagles triple" value={form.eaglesTriple} onChange={(eaglesTriple) => set({ eaglesTriple })} />}
-              {def?.id === "skins" && <PillToggle tone="dark" label="Carryovers" note="Tied holes carry to the next" value={form.carryovers} onChange={(carryovers) => set({ carryovers })} />}
-              {def?.points && <PillToggle tone="dark" label="Allow doubles" note="A Double bet button on each hole" value={form.doubles} onChange={(doubles) => set({ doubles })} />}
-              {def && !def.teamFormat && <PillToggle tone="dark" label="Use handicaps (net)" value={form.net} onChange={(net) => set({ net })} />}
+              {def && def.id !== "nassau" && !def.teamFormat && (
+                <WizardField label={`$ Per ${stakeUnit(def.id as GameId).replace(/^./, (c) => c.toUpperCase())} (Optional)`} value={form.stake} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ stake: stakeText(text) })} />
+              )}
+              {def?.points && <PillToggle tone="dark" label="Birdies Double" value={form.birdiesDouble} onChange={(birdiesDouble) => set({ birdiesDouble })} />}
+              {def?.points && <PillToggle tone="dark" label="Eagles Triple" value={form.eaglesTriple} onChange={(eaglesTriple) => set({ eaglesTriple })} />}
+              {def?.id === "skins" && <PillToggle tone="dark" label="Carryovers" note="Tied Holes Carry To The Next" value={form.carryovers} onChange={(carryovers) => set({ carryovers })} />}
+              {def?.points && <PillToggle tone="dark" label="Allow Doubles" note="A Double Bet Button On Each Hole" value={form.doubles} onChange={(doubles) => set({ doubles })} />}
+              {def?.id === "wolf" && (
+                <WizardChoices label="Last Holes" value={form.wolfLosing ? "losing" : "order"} options={[["order", "Keep Order"], ["losing", "Who's Losing"]]} onChange={(v) => set({ wolfLosing: v === "losing" })} />
+              )}
+              {def && !def.teamFormat && <PillToggle tone="dark" label="Use Handicaps (Net)" value={form.net} onChange={(net) => set({ net })} />}
               {def && form.net && !def.teamFormat && (
                 <>
-                  <WizardChoices label="Handicap allowance" value={form.allowance} options={[[100, "100%"], [90, "90%"], [80, "80%"]]} onChange={(allowance) => set({ allowance })} />
+                  <WizardChoices label="Handicap Allowance" value={form.allowance} options={[[100, "100%"], [90, "90%"], [80, "80%"]]} onChange={(allowance) => set({ allowance })} />
                   <HandicapRow name={myName} value={form.myHandicap} onChange={(myHandicap) => set({ myHandicap })} />
                   {form.players.map((p, i) => (
                     <HandicapRow key={p.profileId ?? i} name={p.name} value={p.handicap?.toString() ?? ""}
@@ -315,27 +341,27 @@ export default function NewRound() {
                 </>
               )}
 
-              <Text style={styles.label}>Side games</Text>
-              <PillToggle tone="dark" label="Greenies" note="On every par 3" value={form.greenies.on} onChange={(on) => set({ greenies: { ...form.greenies, on } })} />
-              {form.greenies.on && <WizardField label="$ per greenie (optional)" value={form.greenies.value} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ greenies: { ...form.greenies, value: stakeText(text) } })} />}
-              <PillToggle tone="dark" label="Longest drive" value={form.longest.on} onChange={(on) => set({ longest: { ...form.longest, on } })} />
+              <Text style={styles.label}>Side Games</Text>
+              <PillToggle tone="dark" label="Greenies" note="On Every Par 3" value={form.greenies.on} onChange={(on) => set({ greenies: { ...form.greenies, on } })} />
+              {form.greenies.on && <WizardField label="$ Per Greenie (Optional)" value={form.greenies.value} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ greenies: { ...form.greenies, value: stakeText(text) } })} />}
+              <PillToggle tone="dark" label="Longest Drive" value={form.longest.on} onChange={(on) => set({ longest: { ...form.longest, on } })} />
               {form.longest.on && (
                 <>
-                  <WizardField label="$ per longest drive (optional)" value={form.longest.value} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ longest: { ...form.longest, value: stakeText(text) } })} />
-                  <HolePicker label="Longest drive holes" par={course?.par ?? []} range={holeRange(form.holes)} selected={longestHoles} onChange={(holes) => set({ longest: { ...form.longest, holes } })} />
+                  <WizardField label="$ Per Longest Drive (Optional)" value={form.longest.value} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ longest: { ...form.longest, value: stakeText(text) } })} />
+                  <HolePicker label="Longest Drive Holes" par={course?.par ?? []} range={holeRange(form.holes)} selected={longestHoles} onChange={(holes) => set({ longest: { ...form.longest, holes } })} />
                 </>
               )}
-              <PillToggle tone="dark" label="Closest to the pin" value={form.closest.on} onChange={(on) => set({ closest: { ...form.closest, on } })} />
+              <PillToggle tone="dark" label="Closest To The Pin" value={form.closest.on} onChange={(on) => set({ closest: { ...form.closest, on } })} />
               {form.closest.on && (
                 <>
-                  <WizardField label="$ per closest to the pin (optional)" value={form.closest.value} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ closest: { ...form.closest, value: stakeText(text) } })} />
-                  <HolePicker label="Closest to the pin holes" par={course?.par ?? []} range={holeRange(form.holes)} selected={closestHoles} onChange={(holes) => set({ closest: { ...form.closest, holes } })} />
+                  <WizardField label="$ Per Closest To The Pin (Optional)" value={form.closest.value} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ closest: { ...form.closest, value: stakeText(text) } })} />
+                  <HolePicker label="Closest To The Pin Holes" par={course?.par ?? []} range={holeRange(form.holes)} selected={closestHoles} onChange={(holes) => set({ closest: { ...form.closest, holes } })} />
                 </>
               )}
               {(def || form.greenies.on || form.longest.on || form.closest.on) && <WizardNote>Money is only shown in the standings. Nothing is paid in the app.</WizardNote>}
 
               <Text style={styles.label}>Round</Text>
-              <PillToggle tone="dark" label="Count toward handicap" note={course && handicapNote !== "Counts once you submit" ? handicapNote : null} value={form.countForHandicap && !teamFormat} onChange={(countForHandicap) => set({ countForHandicap })} disabled={teamFormat} />
+              <PillToggle tone="dark" label="Count Toward Handicap" note={course && handicapNote !== "Counts once you submit" ? handicapNote : null} value={form.countForHandicap && !teamFormat} onChange={(countForHandicap) => set({ countForHandicap })} disabled={teamFormat} />
               <DateField tone="dark" label="Date" value={dayDate(form.datePlayed)} maximumDate={new Date()} onChange={(date) => set({ datePlayed: dayText(date) })} />
             </View>
           </SettingsSection>
@@ -349,7 +375,7 @@ export default function NewRound() {
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: !built.setup || !fits || starting, busy: starting }} disabled={!built.setup || !fits || starting}
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); void start(); }}
             style={({ pressed }) => [styles.start, (!built.setup || !fits) && styles.startOff, pressed && styles.pressed]}>
-            {starting ? <ActivityIndicator color={colors.maroon900} /> : <Text style={[styles.startText, (!built.setup || !fits) && styles.startTextOff]}>{!course ? "Pick a course to start" : "Start round"}</Text>}
+            {starting ? <ActivityIndicator color={colors.maroon900} /> : <Text style={[styles.startText, (!built.setup || !fits) && styles.startTextOff]}>{!course ? "Pick A Course To Start" : "Start Round"}</Text>}
           </Pressable>
         </View>
       </KeyboardAvoidingView>

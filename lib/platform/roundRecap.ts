@@ -186,7 +186,7 @@ export interface RecapHighlight { id: string; text: string; weight: number }
  * apply; putting / fairway / green rules only when the round recorded them. Holes in number order. Rules that say
  * the same thing don't both appear (a bogey-free round hides the streak, the bogey-free nine and "no doubles").
  */
-export function highlightCandidates(holes: PlayerRoundHole[], match?: MatchOutcome | null): RecapHighlight[] {
+export function highlightCandidates(holes: PlayerRoundHole[], match?: MatchOutcome | null, live = false): RecapHighlight[] {
   const h = [...holes].sort((a, b) => a.number - b.number);
   if (!h.length) return [];
   const out: RecapHighlight[] = [];
@@ -195,6 +195,9 @@ export function highlightCandidates(holes: PlayerRoundHole[], match?: MatchOutco
   const total = h.reduce((t, x) => t + x.strokes, 0);
   const toPar = h.reduce((t, x) => t + d(x), 0);
   const full = h.length === 18;
+  // Live (the Play leaderboard, owner 2026-11-30): worded as the round goes ("so far", "yet", "on a run").
+  const L = (done: string, now: string) => (live ? now : done);
+  const lastNumber = h[h.length - 1].number;
 
   // Big moments.
   h.filter((x) => x.strokes === 1).forEach((x) => add(`ace-${x.number}`, `Hole in one on ${x.number}!`, 100));
@@ -205,7 +208,7 @@ export function highlightCandidates(holes: PlayerRoundHole[], match?: MatchOutco
   const birdies = h.filter((x) => d(x) === -1);
   // A lone birdie on the first or last hole is told by "on the first hole" / "to finish" below instead.
   if (birdies.length === 1 && birdies[0] !== h[0] && birdies[0] !== h[h.length - 1]) add("birdies", `Birdie on ${birdies[0].number}`, 30);
-  else if (birdies.length > 1) add("birdies", `${birdies.length} birdies`, 30 + birdies.length * 5);
+  else if (birdies.length > 1) add("birdies", L(`${birdies.length} birdies`, `${birdies.length} birdies so far`), 30 + birdies.length * 5);
 
   // The number.
   if (full && toPar < 0) add("under", `Under par round (${toParText(toPar)})`, 85);
@@ -219,19 +222,19 @@ export function highlightCandidates(holes: PlayerRoundHole[], match?: MatchOutco
     birdieRun = d(x) < 0 ? (birdieRun > 0 && h[i - 1].number === x.number - 1 ? birdieRun + 1 : 1) : 0;
     if (birdieRun > bestBirdieRun) { bestBirdieRun = birdieRun; birdieEnd = i; }
   });
-  if (bestBirdieRun >= 3) add("birdie-run", `${bestBirdieRun} birdies in a row (${h[birdieEnd - bestBirdieRun + 1].number}–${h[birdieEnd].number})`, 75);
+  if (bestBirdieRun >= 3) add("birdie-run", live && h[birdieEnd].number === lastNumber ? `On fire: ${bestBirdieRun} birdies in a row` : `${bestBirdieRun} birdies in a row (${h[birdieEnd - bestBirdieRun + 1].number}–${h[birdieEnd].number})`, 75);
   else if (bestBirdieRun === 2) add("birdie-run", `Back-to-back birdies on ${h[birdieEnd - 1].number} and ${h[birdieEnd].number}`, 55);
   const bogeyFree = h.every((x) => d(x) <= 0);
-  if (bogeyFree) add("bogey-free", "Bogey-free round", 80);
+  if (bogeyFree) add("bogey-free", L("Bogey-free round", `Bogey-free thru ${h.length}`), 80);
   else {
     let run = 0, best = 0, end = 0;
     h.forEach((x, i) => { run = d(x) <= 0 ? (run > 0 && h[i - 1].number === x.number - 1 ? run + 1 : 1) : 0; if (run > best) { best = run; end = i; } });
-    if (best >= 3) add("par-run", `${best} holes in a row at par or better (${h[end - best + 1].number}–${h[end].number})`, 25 + best * 3);
+    if (best >= 3) add("par-run", live && h[end].number === lastNumber ? `On a run: ${best} straight at par or better` : `${best} holes in a row at par or better (${h[end - best + 1].number}–${h[end].number})`, 25 + best * 3);
     for (const [name, from, to] of [["front", 1, 9], ["back", 10, 18]] as const) {
       const nine = h.filter((x) => x.number >= from && x.number <= to);
       if (nine.length === 9 && nine.every((x) => d(x) <= 0)) add(`clean-${name}`, `Bogey-free ${name} nine`, 50);
     }
-    if (h.some((x) => d(x) === 1) && h.every((x) => d(x) <= 1)) add("no-doubles", "No double bogeys", 20);
+    if (h.some((x) => d(x) === 1) && h.every((x) => d(x) <= 1)) add("no-doubles", L("No double bogeys", "No doubles yet"), 20);
   }
   const bounces = h.filter((x, i) => i > 0 && d(x) < 0 && d(h[i - 1]) > 0 && h[i - 1].number === x.number - 1);
   if (bounces.length === 1) add("bounce", `Bounce-back ${holeName(d(bounces[0])).toLowerCase()} on ${bounces[0].number}`, 45);
@@ -239,24 +242,24 @@ export function highlightCandidates(holes: PlayerRoundHole[], match?: MatchOutco
 
   // Start, finish and the shape of the round.
   const first = h[0], last = h[h.length - 1];
-  if (d(first) < 0 && first.strokes > 1) add("fast-start", `${holeName(d(first))} on the first hole`, 35);
-  if (d(last) < 0 && last.strokes > 1 && h.length > 1) add("finish", `${holeName(d(last))} on ${last.number} to finish`, 50);
+  if (d(first) < 0 && first.strokes > 1) add("fast-start", L(`${holeName(d(first))} on the first hole`, `Started with a ${holeName(d(first)).toLowerCase()}`), 35);
+  if (d(last) < 0 && last.strokes > 1 && h.length > 1) add("finish", L(`${holeName(d(last))} on ${last.number} to finish`, `Just made ${holeName(d(last)).toLowerCase()} on ${last.number}`), 50);
   const closing = h.slice(-3);
-  if (h.length >= 6 && closing.reduce((t, x) => t + d(x), 0) < 0) add("strong-finish", `${toParText(closing.reduce((t, x) => t + d(x), 0))} over the last 3 holes`, 40);
+  if (h.length >= 6 && closing.reduce((t, x) => t + d(x), 0) < 0) add("strong-finish", `${toParText(closing.reduce((t, x) => t + d(x), 0))} over the last 3 holes`.replace("the last", L("the last", "your last")), 40);
   let running = 0, worst = 0;
   for (const x of h) { running += d(x); worst = Math.max(worst, running); }
-  if (worst - toPar >= 3) add("comeback", `Came back from ${toParText(worst)} to finish ${toParText(toPar)}`, 50);
+  if (worst - toPar >= 3) add("comeback", L(`Came back from ${toParText(worst)} to finish ${toParText(toPar)}`, `Fighting back: ${toParText(worst)} to ${toParText(toPar)}`), 50);
   const front = h.filter((x) => x.number <= 9), back = h.filter((x) => x.number >= 10);
   if (front.length === 9 && back.length === 9) {
     const f = front.reduce((t, x) => t + x.strokes, 0), b = back.reduce((t, x) => t + x.strokes, 0);
     if (Math.abs(f - b) >= 3) add("best-nine", `${b < f ? "Back" : "Front"} nine ${Math.abs(f - b)} better (${Math.min(f, b)} vs ${Math.max(f, b)})`, 30);
   }
   const pars = h.filter((x) => d(x) === 0).length;
-  if (pars >= 8) add("pars", `${pars} pars`, 15 + pars);
+  if (pars >= 8) add("pars", L(`${pars} pars`, `${pars} pars so far`), 15 + pars);
   const par3 = h.filter((x) => x.par === 3), par5 = h.filter((x) => x.par === 5);
-  if (par3.length >= 2 && par3.every((x) => d(x) <= 0)) add("par3s", "Par or better on every par 3", 35);
+  if (par3.length >= 2 && par3.every((x) => d(x) <= 0)) add("par3s", L("Par or better on every par 3", "Par or better on every par 3 so far"), 35);
   const par5Birdies = par5.filter((x) => d(x) < 0).length;
-  if (par5Birdies >= 2) add("par5s", `Birdied ${par5Birdies} of the par 5s`, 40);
+  if (par5Birdies >= 2) add("par5s", L(`Birdied ${par5Birdies} of the par 5s`, `${par5Birdies} par 5 birdies so far`), 40);
 
   // Match play (Golf Trip matches, league / Play match games): how the match went.
   if (match?.holes?.length) {
@@ -286,21 +289,21 @@ export function highlightCandidates(holes: PlayerRoundHole[], match?: MatchOutco
   // Putting, fairways and greens (only when recorded).
   if (h.every((x) => x.putts != null)) {
     const putts = h.reduce((t, x) => t + (x.putts ?? 0), 0);
-    if (h.every((x) => (x.putts ?? 0) <= 2)) add("no-3-putts", "No three-putts", 40);
+    if (h.every((x) => (x.putts ?? 0) <= 2)) add("no-3-putts", L("No three-putts", "No three-putts yet"), 40);
     const ones = h.filter((x) => x.putts === 1).length;
-    if (ones >= 4) add("one-putts", `${ones} one-putts`, 30 + ones * 2);
+    if (ones >= 4) add("one-putts", L(`${ones} one-putts`, `${ones} one-putts so far`), 30 + ones * 2);
     if (full && putts <= 29) add("putts", `Only ${putts} putts`, 50);
     h.filter((x) => x.putts === 0 && x.strokes > 1).forEach((x) => add(`chip-${x.number}`, `Holed out from off the green on ${x.number}`, 70));
   }
   const fw = h.filter((x) => x.par !== 3 && x.fairway != null);
   const fwHit = fw.filter((x) => x.fairway === "center").length;
-  if (fw.length >= 5 && fwHit / fw.length >= 0.7) add("fairways", `Hit ${fwHit} of ${fw.length} fairways`, 35);
+  if (fw.length >= 5 && fwHit / fw.length >= 0.7) add("fairways", L(`Hit ${fwHit} of ${fw.length} fairways`, `${fwHit} of ${fw.length} fairways so far`), 35);
   if (h.every((x) => x.green != null)) {
     const gir = h.filter((x) => x.green === "center").length;
     if (full && gir >= 9) add("greens", `${plural(gir, "green")} in regulation`, 30 + gir);
     const saves = h.filter((x) => x.green !== "center" && d(x) <= 0).length;
-    if (saves >= 3) add("scrambling", `Saved par ${saves} times after missing the green`, 35);
-    if (!h.some((x) => x.penalties?.fairway || x.penalties?.green)) add("no-penalties", "No penalty strokes", 12);
+    if (saves >= 3) add("scrambling", L(`Saved par ${saves} times after missing the green`, `${saves} par saves so far`), 35);
+    if (!h.some((x) => x.penalties?.fairway || x.penalties?.green)) add("no-penalties", L("No penalty strokes", "No penalties yet"), 12);
   }
   return out;
 }
@@ -317,8 +320,8 @@ function seeded(seed: string) {
  * more impressive ones more often. `seed` (the round's id) keeps a round's picks the same every time it's opened or
  * shared, while different rounds get a different mix.
  */
-export function recapHighlights(holes: PlayerRoundHole[], seed: string, limit = 3, match?: MatchOutcome | null): string[] {
-  const pool = highlightCandidates(holes, match).sort((a, b) => b.weight - a.weight);
+export function recapHighlights(holes: PlayerRoundHole[], seed: string, limit = 3, match?: MatchOutcome | null, live = false): string[] {
+  const pool = highlightCandidates(holes, match, live).sort((a, b) => b.weight - a.weight);
   if (!pool.length) return [];
   const picked = [pool.shift()!];
   const random = seeded(seed);

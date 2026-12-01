@@ -2,21 +2,22 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { holeRange, playOrder, roundStats, type PersonalRoundSetup } from "@/lib/platform/personalRound";
 import type { PlayerRound, ShotResult } from "@/lib/platform/playerRounds";
-import type { HoleInput } from "@/lib/platform/roundGames";
+import { wolvesFor, type HoleInput } from "@/lib/platform/roundGames";
 import { orderPeople, picksByHole, roundGameView, roundPeople, type BoardPerson } from "@/lib/platform/roundBoard";
 import { submitCard } from "@/lib/platform/roundScoring";
 import { gameMatchOutcome, gameRecap, playGameRecap, playMatchRecap } from "@/lib/platform/roundRecap";
-import { firstName, holesChoiceLabel } from "@/lib/platform/roundSetupForm";
+import { firstName } from "@/lib/platform/roundSetupForm";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { Button } from "~/components/Button.tsx";
 import { Card } from "~/components/Card.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { Leaderboard } from "~/components/round/Leaderboard.tsx";
-import { RoundRecapFor, type RecapExtra } from "~/components/RoundRecap.tsx";
+import { LiveRecap, RoundRecapFor, type RecapExtra } from "~/components/RoundRecap.tsx";
 import { recapIds } from "~/lib/roundRecap.ts";
 import { RoundSettings } from "~/components/round/RoundSettings.tsx";
 import { PLAY_PEEK, ScoringSheet } from "~/components/round/ScoringSheet.tsx";
@@ -43,6 +44,13 @@ function initialLast(name?: string | null): string | undefined {
   const parts = name?.trim().split(/\s+/).filter(Boolean) ?? [];
   if (!parts.length) return undefined;
   return parts.length > 1 ? `${parts[0][0]}. ${parts[parts.length - 1]}` : parts[0];
+}
+
+/** "Cade Barone" → "Cade B." (the Card, where space is tight; owner 2026-11-30). */
+function firstInitial(name?: string | null): string | undefined {
+  const parts = name?.trim().split(/\s+/).filter(Boolean) ?? [];
+  if (!parts.length) return undefined;
+  return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : parts[0];
 }
 
 export default function RoundScreen() {
@@ -87,13 +95,13 @@ function SharedRoundScreen({ id }: { id: string }) {
   }, [id]);
   const changeStats = useCallback((next: MyStats) => { setMyStats(next); void saveMyStats(id, next); }, [id]);
 
-  if (state.status === "loading") return <Shell><View style={styles.center}><ActivityIndicator color={colors.goldBright} /><Text style={styles.note}>Loading the round…</Text></View></Shell>;
+  if (state.status === "loading") return <Shell><View style={styles.center}><ActivityIndicator color={colors.goldBright} /><Text style={styles.note}>Loading The Round…</Text></View></Shell>;
   if (state.status === "gone" || state.status === "error") {
     return (
       <Shell>
         <Card tone="dark">
           <Text style={styles.error} accessibilityRole="alert">{state.status === "gone" ? "This round was deleted by the scorekeeper, or you're no longer in it." : state.message}</Text>
-          <Button label="Back to Play" variant="secondaryOnDark" onPress={() => router.navigate("/")} style={styles.gap} />
+          <Button label="Back To Play" variant="secondaryOnDark" onPress={() => router.navigate("/")} style={styles.gap} />
         </Card>
       </Shell>
     );
@@ -103,10 +111,11 @@ function SharedRoundScreen({ id }: { id: string }) {
   const isHost = state.round.host === state.me;
   const meKey = state.me;
   const ended = state.round.status === "ended";
-  // My name instead of "You" on the leaderboard (owner 2026-11-30): first initial, last name ("C. Latto").
-  const myFirst = initialLast(state.round.players.find((p) => p.profileId === state.me)?.name) ?? "You";
+  // Everyone on the leaderboard as first initial, last name ("C. Latto", "C. Barone"), me included (owner 2026-11-30).
+  const fullNames = new Map<string, string>([...state.round.players.map((p) => [p.profileId, p.name] as const), ...(setup.guests ?? []).map((g) => [g.id, g.name] as const)]);
   const people = orderPeople(roundPeople(state.round, state.me, scoring.strokesOf, scoring.guestRow), setup.playerOrder)
-    .map((p) => (p.key === state.me ? { ...p, name: myFirst } : p));
+    .map((p) => ({ ...p, name: initialLast(fullNames.get(p.key)) ?? (p.key === state.me ? "You" : p.name) }));
+  const cardPeople = people.map((p) => ({ ...p, name: firstInitial(fullNames.get(p.key)) ?? p.name }));
   const view = roundGameView(setup, people, scoring.inputs);
   const range = holeRange(setup.holes);
   const hostName = firstName(state.round.players.find((p) => p.profileId === state.round.host)?.name ?? "The host");
@@ -119,7 +128,7 @@ function SharedRoundScreen({ id }: { id: string }) {
   const guestKeys = (setup.guests ?? []).map((g) => g.id);
   const sheetPeople = !everyone ? people : people.filter((p) => p.key === state.me || (isHost && guestKeys.includes(p.key)));
   const waitingOn = state.round.players.filter((p) => p.status === "joined" && !p.submittedAt && p.profileId !== state.me).map((p) => firstName(p.name));
-  const finishRound = () => Alert.alert("Finish round?", "Unsubmitted cards are saved as they are.", [
+  const finishRound = () => Alert.alert("Finish Round?", "Unsubmitted cards are saved as they are.", [
     { text: "Cancel", style: "cancel" },
     { text: "Finish", onPress: () => void hostAction({ action: "finish" }) },
   ]);
@@ -154,25 +163,41 @@ function SharedRoundScreen({ id }: { id: string }) {
     void apiJson(`/api/rounds/shared/${encodeURIComponent(id)}`, { method: "POST", body: { action: "setup", setup: next } });
   } : undefined;
 
+  // Live recap (owner 2026-11-30): my holes so far, with my stats when I'm keeping them, and the game so far.
+  const meIndex = people.findIndex((p) => p.key === meKey);
+  const myStrokes = meIndex >= 0 ? people[meIndex].strokes : [];
+  const withStats = !!setup.stats && !statsOff;
+  const liveHoles = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i).flatMap((h) => myStrokes[h] == null ? [] : [{
+    number: h + 1, par: view.par[h], strokes: myStrokes[h] as number,
+    putts: withStats ? myStats.putts[h] ?? null : null, fairway: withStats ? myStats.fairways[h] ?? null : null, green: withStats ? myStats.greens[h] ?? null : null,
+    ...(withStats && myStats.penalties[h] ? { penalties: myStats.penalties[h]! } : {}),
+  }]);
+  const liveStrokes = people.map((p) => p.strokes);
+  // Wolf with Who's Losing (owner 2026-11-30): the Wolf on each hole, so the sheet names the right one on the last holes.
+  const wolves = setup.game?.id === "wolf" && view.gameFits ? wolvesFor(setup.game, view.gamePlayers, view.gameCourse, view.range, liveStrokes, scoring.inputs) : undefined;
+  const liveGame = view.gameFits && setup.game && meIndex >= 0 ? gameRecap(setup.game, view.gamePlayers, view.gameCourse, view.range, liveStrokes, scoring.inputs, meIndex) : null;
+  const liveMatch = view.gameFits && meIndex >= 0 ? gameMatchOutcome(setup.game, view.gamePlayers, view.gameCourse, view.range, liveStrokes, meIndex) : null;
+
   return (
     <>
       <RoundBody setup={setup} people={people} inputs={scoring.inputs} subtitle="" ended={ended} photos={state.photos}
+        live={<LiveRecap holes={liveHoles} seed={id} games={liveGame ? [liveGame] : []} match={liveMatch} />}
         problem={actionProblem ?? scoring.problem ?? state.problem} onSettings={() => setSettingsOpen(true)}
         footer={everyone && (saved || iSubmitted) ? (
             <>
               {saved ? <SavedPanel saved={saved} /> : <Text style={styles.note}>Card submitted.</Text>}
               {!ended && waitingOn.length > 0 && <Text style={styles.note}>{`Waiting on ${waitingOn.join(", ")}`}</Text>}
-              {isHost && !ended && <Button label="Finish round" variant="secondaryOnDark" onPress={finishRound} style={styles.gap} />}
+              {isHost && !ended && <Button label="Finish Round" variant="secondaryOnDark" onPress={finishRound} style={styles.gap} />}
             </>
           )
           : saved ? <SavedPanel saved={saved} />
           : isHost || (everyone && !ended) ? (
             <>
               {saveError && <Text style={styles.error} accessibilityRole="alert">{saveError}</Text>}
-              {submitting && <Text style={styles.note}>Saving your round…</Text>}
+              {submitting && <Text style={styles.note}>Saving Your Round…</Text>}
             </>
           )
-          : ended ? <><Text style={styles.note}>Round finished. When the host scored every hole, it&apos;s saved to your Profile → Rounds.</Text><Button label="See my rounds" onPress={() => router.navigate("/profile")} style={styles.gap} /></>
+          : ended ? <><Text style={styles.note}>Round finished. When the host scored every hole, it&apos;s saved to your Profile → Rounds.</Text><Button label="See My Rounds" onPress={() => router.navigate("/profile")} style={styles.gap} /></>
           : (
             <>
               <Text style={styles.note}>{hostName} is keeping score. When they submit, this round is saved to your profile.</Text>
@@ -183,7 +208,7 @@ function SharedRoundScreen({ id }: { id: string }) {
         inputs={scoring.inputs} gameFits={view.gameFits} onAction={hostAction} onExit={exit} problem={actionProblem} />
       {canScore && (
         <>
-          <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} mustScore={everyone ? [state.me, ...guestKeys] : undefined} meKey={state.me} par={view.par} range={range} stats={statsOff ? false : roundStats(setup)} startHole={setup.startHole}
+          <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys] : undefined} meKey={state.me} par={view.par} range={range} stats={statsOff ? false : roundStats(setup)} startHole={setup.startHole}
             myStatsSwitch={setup.stats ? { on: !statsOff, onChange: (on) => changeStatsOff(!on) } : undefined}
             myName={state.round.players.find((p) => p.profileId === state.me)?.name} parDefault
             myStats={myStats} onMyStats={changeStats} onStrokes={scoring.setStrokes} onFinish={() => {}}
@@ -226,7 +251,7 @@ function PhoneRoundScreen() {
       <Shell>
         <Card tone="dark">
           <Text style={styles.error}>There&apos;s no round on this phone.</Text>
-          <Button label="Back to Play" variant="secondaryOnDark" onPress={() => router.navigate("/")} style={styles.gap} />
+          <Button label="Back To Play" variant="secondaryOnDark" onPress={() => router.navigate("/")} style={styles.gap} />
         </Card>
       </Shell>
     );
@@ -248,7 +273,7 @@ function PhoneRoundScreen() {
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
     void saveMyStats("phone", null);
-    void savePhoneRound(null).catch(() => Alert.alert("Round saved", "Your round is saved to your profile, but this device could not clear its local copy."));
+    void savePhoneRound(null).catch(() => Alert.alert("Round Saved", "Your round is saved to your profile, but this device could not clear its local copy."));
     setSheetOpen(false);
     setSaved(result.saved);
     roundRef.current = null;
@@ -257,12 +282,12 @@ function PhoneRoundScreen() {
 
   return (
     <>
-      <RoundBody setup={round.setup} people={people} inputs={Array.from({ length: 18 }, () => ({}))} subtitle="Your round · kept on this phone" ended={false} problem={null}
+      <RoundBody setup={round.setup} people={people} inputs={Array.from({ length: 18 }, () => ({}))} subtitle="Your Round · Kept On This Phone" ended={false} problem={null}
         footer={(
           <>
             {saveError && <Text style={styles.error} accessibilityRole="alert">{saveError}</Text>}
-            <Text style={styles.note}>{submitting ? "Saving your round…" : "Pull up Scoring to enter each hole. Submit & Save is on the Card once every hole is in."}</Text>
-            <Button label="Delete this round" variant="secondaryOnDark" style={styles.gap} onPress={() => { void savePhoneRound(null).then(() => router.navigate("/")).catch(() => setSaveError("Could not delete the round from this device. Try again.")); }} />
+            <Text style={styles.note}>{submitting ? "Saving Your Round…" : "Pull up Scoring to enter each hole. Submit & Save is on the Card once every hole is in."}</Text>
+            <Button label="Delete This Round" variant="secondaryOnDark" style={styles.gap} onPress={() => { void savePhoneRound(null).then(() => router.navigate("/")).catch(() => setSaveError("Could not delete the round from this device. Try again.")); }} />
           </>
         )} />
       <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey="me" par={round.setup.course.par} range={holeRange(round.setup.holes)} stats={statsOff ? false : roundStats(round.setup)} startHole={round.setup.startHole}
@@ -281,8 +306,10 @@ function PhoneRoundScreen() {
 }
 
 /** The round screen's body: course header, the leaderboard, and a footer. */
-function RoundBody({ setup, people, inputs, subtitle, ended, problem, footer, onSettings, photos = {} }: {
+function RoundBody({ setup, people, inputs, subtitle, ended, problem, footer, onSettings, photos = {}, live }: {
   setup: PersonalRoundSetup; people: BoardPerson[]; inputs: HoleInput[]; subtitle: string; ended: boolean; problem: string | null; footer: ReactNode; onSettings?: () => void;
+  /** The live recap pages under the leaderboard (owner 2026-11-30). */
+  live?: ReactNode;
   /** Profile photos by profile id (people's keys); guests have none. */
   photos?: Record<string, string>;
 }) {
@@ -292,9 +319,10 @@ function RoundBody({ setup, people, inputs, subtitle, ended, problem, footer, on
     <Shell subtitle={subtitle} onSettings={onSettings}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>{setup.course.name}</Text>
-        <Text style={styles.place}>{[setup.tee?.name, holesChoiceLabel(setup.holes), view.def?.name, ended ? "Round ended" : null].filter(Boolean).join(" · ")}</Text>
+        <Text style={styles.place}>{[view.def?.name, ended ? "Round Ended" : null].filter(Boolean).join(" · ")}</Text>
         {problem && <Text style={styles.problem} accessibilityRole="alert">{problem}</Text>}
         <Leaderboard photoOf={photoOf} teamRows={view.teamRows} teamOnly={view.teamOnly} rows={view.rows} par={view.par} range={holeRange(setup.holes)} result={view.result} holeMoney={view.holeMoney} extraMoney={view.extraMoney} doubled={view.doubled} />
+        {live}
         <View style={styles.footer}>{footer}</View>
       </ScrollView>
     </Shell>
@@ -311,8 +339,8 @@ function SavedPanel({ saved }: { saved: Saved }) {
       <Text style={styles.savedText}>Round saved. {saved.round.countsForHandicap ? "It counts toward your handicap." : `Not counted: ${saved.round.notCountedReason}.`}</Text>
       {yes.length > 0 && <Text style={styles.savedText}>Also saved to {yes.join(", ")}&apos;s {yes.length === 1 ? "profile" : "profiles"}.</Text>}
       {no.length > 0 && <Text style={styles.error}>Not saved for {no.join(", ")}: their card was incomplete or could not be saved.</Text>}
-      <Button label="See my rounds" onPress={() => router.navigate("/profile")} style={styles.gap} />
-      <Button label="Back to Play" variant="secondaryOnDark" onPress={() => router.navigate("/")} style={styles.smallGap} />
+      <Button label="See My Rounds" onPress={() => router.navigate("/profile")} style={styles.gap} />
+      <Button label="Back To Play" variant="secondaryOnDark" onPress={() => router.navigate("/")} style={styles.smallGap} />
     </Card>
   );
 }
@@ -345,7 +373,7 @@ function FriendStats({ round, me, send }: { round: SharedRound; me: string; send
   );
   return (
     <Card tone="dark">
-      <Text style={styles.cardTitle}>My stats</Text>
+      <Text style={styles.cardTitle}>My Stats</Text>
       <View style={styles.statHole}>
         <Pressable accessibilityRole="button" accessibilityLabel="Previous hole" disabled={at <= 0} onPress={() => setHole(order[at - 1])} style={styles.arrow}><SymbolView name="chevron.left" size={16} tintColor={colors.cream} /></Pressable>
         <Text style={styles.statHoleText}>Hole {hole + 1} · Par {par[hole]}</Text>

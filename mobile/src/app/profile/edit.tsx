@@ -4,7 +4,8 @@ import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { RoundsVisibility } from "@/lib/platform/playerRoundsPrivacy";
 import { BIO_MAX, GENDERS, genderLabel, limitBio, NAME_MAX, nameProblem, USERNAME_RULE, usernameProblem, type ProfileEditInput } from "@/lib/profile/profileEdit";
@@ -15,6 +16,7 @@ import { PillToggle } from "~/components/PillToggle.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet, apiJson, apiUpload, assetUrl } from "~/lib/api.ts";
+import { shrinkPhoto } from "~/lib/shrinkPhoto.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
@@ -91,9 +93,8 @@ function EditForm({ initial }: { initial: Initial }) {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
     if (result.canceled || !result.assets[0]) return;
     const asset = result.assets[0];
-    if (asset.fileSize && asset.fileSize > 3 * 1024 * 1024) { setError("That photo is too big. Use one under 3 MB."); return; }
     setBusy("photo"); setError("");
-    const reply = await apiUpload<{ url?: string }>("/api/account/photo", { uri: asset.uri, name: asset.fileName ?? "photo.jpg", type: asset.mimeType ?? "image/jpeg" });
+    const reply = await apiUpload<{ url?: string }>("/api/account/photo", await shrinkPhoto(asset.uri));
     setBusy(null);
     if (reply.ok) setPhotoUrl(typeof reply.body.url === "string" ? reply.body.url : asset.uri);
     else setError(reply.error || "Couldn't change your photo. Try again.");

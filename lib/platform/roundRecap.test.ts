@@ -266,3 +266,14 @@ test("match outcome keeps the holes it was decided on", () => {
   assert.equal(o?.holes?.length, 16);
   assert.equal(o?.firstHole, 1);
 });
+
+test("live highlights (Play leaderboard): worded as the round goes", () => {
+  const holes = [4, 4, 3, 4, 4].map((par, i) => ({ number: i + 1, par, strokes: i === 4 ? par - 1 : par, putts: null, fairway: null, green: null }));
+  const live = highlightCandidates(holes, null, true).map((c) => c.text);
+  assert.ok(live.includes("Bogey-free thru 5"));
+  assert.ok(live.includes("Just made birdie on 5"));
+  assert.ok(live.includes("On a run: 5 straight at par or better") || !live.some((t) => t.startsWith("5 holes in a row")));
+  const done = highlightCandidates(holes).map((c) => c.text);
+  assert.ok(done.includes("Bogey-free round"));
+  assert.ok(done.includes("Birdie on 5 to finish"));
+});

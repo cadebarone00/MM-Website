@@ -246,7 +246,7 @@ function SetupStep({ onStart }: { onStart: (saved: Saved) => void }) {
               </div>
             </> : course.tees.length ? <label className={wiz.field}><span className={wiz.fieldLabel}>Tees</span>
               <AppSelect value={tee} onChange={(event) => setTee(Number(event.target.value))}>
-                {course.tees.map((t, i) => <option key={i} value={i}>{t.name}{t.rating != null && t.slope != null ? ` · ${t.rating} / ${t.slope}` : " · no rating"}</option>)}
+                {course.tees.map((t, i) => <option key={i} value={i}>{[t.name, t.yards ? `${t.yards.toLocaleString()} yds` : null, t.rating != null && t.slope != null ? `${t.rating} / ${t.slope}` : "no rating"].filter(Boolean).join("\u00a0\u00a0\u00a0\u00a0")}</option>)}
               </AppSelect></label> : <p className={styles.note}>No tees listed for this course.</p>}
             {choices("Holes", holes, [["18", "18 holes"], ["front", "Front 9"], ["back", "Back 9"]], setHoles)}
             <label className={wiz.field}><span className={wiz.fieldLabel}>Date</span><DatePicker value={datePlayed} max={today()} onChange={(event) => setDate(event.target.value || today())} /></label>

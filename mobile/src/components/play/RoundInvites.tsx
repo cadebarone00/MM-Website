@@ -18,7 +18,7 @@ const BUSY = /already in a round/;
 export function MyRound() {
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push("/rounds/new")} style={styles.myRound}>
-      <Text style={styles.myRoundText}>My round ›</Text>
+      <Text style={styles.myRoundText}>My Round ›</Text>
     </Pressable>
   );
 }

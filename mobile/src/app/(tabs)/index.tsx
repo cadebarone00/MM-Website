@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { router } from "expo-router";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActiveBoard } from "~/components/play/ActiveBoard.tsx";
 import { Feed } from "~/components/play/Feed.tsx";
@@ -24,7 +25,7 @@ export default function PlayHome() {
   const invites = useRoundInviteCount();
   // The top part sits 10pt closer to the clock than the safe area (owner 2026-11-29).
   const top = Math.max(0, useSafeAreaInsets().top - 10);
-  const waiting = invites === null ? " " : invites === 0 ? "None yet" : `${invites} waiting`;
+  const waiting = invites === null ? " " : invites === 0 ? "None Yet" : `${invites} waiting`;
   return (
     <View style={[styles.page, { paddingTop: top }]} {...menuSwipe}>
       <RoundRecap />

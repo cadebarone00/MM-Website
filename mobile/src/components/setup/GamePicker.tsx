@@ -1,7 +1,8 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { gameDef, type GameId } from "@/lib/platform/roundGames";
 import { GAME_GROUPS, playersLabel } from "@/lib/platform/roundSetupForm";
@@ -9,18 +10,23 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
 /** "Choose a game" + the game list in a native sheet, grouped as on the website (Points · Match & stroke · Team formats). */
-export function GamePicker({ gameId, onPick, playerCount }: {
+export function GamePicker({ gameId, onPick, playerCount, startOpen = false, emptyLabel = "Choose A Game" }: {
   gameId: GameId | ""; onPick: (id: GameId | "") => void;
   /** Mid-round (owner 2026-11-30): games that don't fit this many players are greyed out; tapping one explains why. */
   playerCount?: number;
+  /** Open the Choose A Game sheet straight away (Round Settings → Change Game, owner 2026-11-30). */
+  startOpen?: boolean;
+  /** The row's words when there's no game (mid-round: "No Game"). */
+  emptyLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => { if (startOpen) setOpen(true); }, [startOpen]);
   const def = gameId ? gameDef(gameId) : null;
   return (
     <>
       <View style={styles.pickRow}>
         <Pressable accessibilityRole="button" accessibilityLabel={def ? `Game: ${def.name}. Change` : "Choose a game"} onPress={() => setOpen(true)} style={styles.pick}>
-          <Text style={styles.pickName}>{def ? def.name : "Choose a game"}</Text>
+          <Text style={styles.pickName}>{def ? def.name : emptyLabel}</Text>
           <Text style={styles.pickNote}>{def ? playersLabel(def.players) : "Optional"}</Text>
         </Pressable>
         {def && (
@@ -32,7 +38,7 @@ export function GamePicker({ gameId, onPick, playerCount }: {
       <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
         <SafeAreaView style={styles.sheet} edges={["bottom"]}>
           <View style={styles.sheetTop}>
-            <Text style={styles.sheetTitle}>Choose a game</Text>
+            <Text style={styles.sheetTitle}>Choose A Game</Text>
             <SheetClose onPress={() => setOpen(false)} />
           </View>
           <ScrollView contentContainerStyle={styles.list}>

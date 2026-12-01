@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import * as Haptics from "expo-haptics";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { pnlTotal, TREND_STATS, trendPoints, type TrendMoney, type TrendPoint, type TrendRound, type TrendStat } from "@/lib/profile/roundTrend";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";

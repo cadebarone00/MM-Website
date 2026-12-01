@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { SymbolView } from "expo-symbols";
