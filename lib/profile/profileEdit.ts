@@ -7,12 +7,12 @@
 export const USERNAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.]{2,29}$/;
 export const USERNAME_RULE = "3–30 letters, numbers, _ or . — starting with a letter or number.";
 export const NAME_MAX = 60;
-/** Bio: at most 3 lines (owner rule 2026-11-02) in a column 90% of the header wide, in the 13px condensed label font.
+/** Bio: at most 4 lines (owner rule 2026-11-02, raised from 3 on 2026-11-30 for the app's 4-line About strip) in a column 90% of the header wide, in the 13px condensed label font.
  *  150 characters (like Instagram) fits 3 lines of real writing (capitals, emoji) even on a 360px-wide phone, measured
  *  in the simulator; at most 3 typed lines. The database still allows up to 1000 (supabase/profile_v1.sql), so older bios stay valid. */
 export const BIO_MAX = 150;
-export const BIO_MAX_LINES = 3;
-/** Keeps a bio being typed to 3 lines and BIO_MAX characters (extra line breaks are dropped). */
+export const BIO_MAX_LINES = 4;
+/** Keeps a bio being typed to 4 lines (the profile top shows 4) and BIO_MAX characters (extra line breaks are dropped). */
 export function limitBio(text: string): string {
   const lines = text.split("\n");
   return (lines.length > BIO_MAX_LINES ? `${lines.slice(0, BIO_MAX_LINES).join("\n")}${lines.slice(BIO_MAX_LINES).join(" ")}` : text).slice(0, BIO_MAX);

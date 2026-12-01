@@ -19,8 +19,8 @@ import { useTabBadges } from "~/lib/tabBadges.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 import { NotificationTester } from "~/components/dev/NotificationTester.tsx";
 import { AppLaunchPreview } from "~/components/dev/AppLaunchPreview.tsx";
-import { TripCard } from "~/components/trips/TripCard.tsx";
-import { TRIP_CARD_SAMPLES } from "~/components/trips/tripCardSamples.ts";
+import { TripCardSimulator } from "~/components/dev/TripCardSimulator.tsx";
+import { ProfileHeroSimulator } from "~/components/dev/ProfileHeroSimulator.tsx";
 import { VenuePlaceCard } from "~/components/trips/TripVenue.tsx";
 import { FeedPostCard } from "~/components/play/Feed.tsx";
 import { ScheduleRoundBox, TeeSheet, type ScheduleRound } from "~/components/trips/TripGolfSchedule.tsx";
@@ -29,7 +29,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["App icon + launch", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Trip simulator"]);
+const simulatorSections = new Set(["Trip simulator", "Profile top (bio + socials)"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -83,12 +83,10 @@ export default function BuildingBlocks() {
           <Button label="Open box depth samples" variant="dark" onPress={() => router.push("/dev/depth")} />
         </Section>
         <Section title="Trip cards (My Trips)">
-          <View style={[styles.darkBackground, { paddingHorizontal: gutter }]}>
-            {TRIP_CARD_SAMPLES.map((sample) => <View key={sample.label}>
-              <Text style={[styles.bodyOnDark, { fontSize: 12, opacity: 0.6, marginTop: 8 }]}>{sample.label}</Text>
-              <TripCard trip={sample.trip} phase={sample.phase} odds={sample.odds} onPress={() => {}} />
-            </View>)}
-          </View>
+          <TripCardSimulator />
+        </Section>
+        <Section title="Profile top (bio + socials)">
+          <ProfileHeroSimulator />
         </Section>
         <Section title="Golf Schedule round box">
           <GolfScheduleBoxSample />

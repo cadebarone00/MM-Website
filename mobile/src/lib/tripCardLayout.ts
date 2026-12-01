@@ -1,0 +1,84 @@
+import type { TripCardInfo } from "../../../lib/platform/tripCardInfo.ts";
+
+/**
+ * My Trips card → which lines show under the name, for this trip's setup (project_specs.md "My Trips cards show what's
+ * really happening on each trip"). Kept apart from the drawing so a test can run every mix. Every line kind has one
+ * fixed height in TripCard, so a card never jumps when its info arrives.
+ */
+export type TripPhase = "live" | "upcoming" | "past";
+
+export type CardLine =
+  /** Two words side by side (team names + records, the leader + my place). `underPar` = the left note shows red. */
+  | { kind: "pair"; left: string; leftNote?: string; underPar?: boolean; right: string; rightNote?: string; grey?: boolean }
+  /**
+   * Left · % bar · right (Predict on). `chance` = the LEFT side's chance; null = no odds worked out yet (greyed).
+   * `twoSided`: the Golf tab's team board bar (WinBar: leader's % with ‹ / ›, filling out from the middle in team
+   * colors); otherwise a plain left-to-right bar (my chance against a whole field). A pairs match stacks its names.
+   */
+  | { kind: "odds"; left: string | string[]; right: string | string[]; chance: number | null; label: string; twoSided: boolean; big?: boolean }
+  /** Left · middle word · right, no bar (Predict off). Several names stack, like the odds line. */
+  | { kind: "versus"; left: string | string[]; middle: string; right: string | string[]; big?: boolean; grey?: boolean }
+  /** Small caps heading ("NEXT MATCH · R2 · …"). */
+  | { kind: "label"; text: string }
+  /** One greyed sentence ("Matches not set yet"). */
+  | { kind: "note"; text: string };
+
+export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+const pts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+/** One first name, or a pair's first names stacked (one on top of the other). */
+const side = (names: string[]) => (names.length > 1 ? names.map((n) => n.split(/\s+/)[0]) : names.map((n) => n.split(/\s+/)[0]).join(""));
+const underPar = (score: string) => /^[−-]/.test(score.trim());
+const record = (r: { won: number; lost: number; halved: number }, flip = false) =>
+  `(${flip ? r.lost : r.won}-${flip ? r.won : r.lost}${r.halved ? `-${r.halved}` : ""})`;
+
+/** Row 2: where · format, plus my individual place on a Both trip. */
+export function cardMeta(destination: string | null, info: TripCardInfo | undefined): string {
+  const mine = info?.competition === "both" && info.individual?.place ? `You ${ordinal(info.individual.place)}` : null;
+  return [destination, info?.format, mine].filter(Boolean).join(" · ");
+}
+
+export function cardLines(info: TripCardInfo | undefined, phase: TripPhase): CardLine[] {
+  if (!info || info.competition === "none") return [];
+  const lines: CardLine[] = [];
+
+  if (info.competition === "individual") {
+    const me = info.individual;
+    // Owner 2026-11-30: the leader (score red when under par) on the left, my place on the right.
+    lines.push(me?.place
+      ? { kind: "pair", left: me.leader ? `Leader ${me.leader.name}` : "", leftNote: me.leader ? ` ${me.leader.score}` : undefined, underPar: !!me.leader && underPar(me.leader.score), right: `${ordinal(me.place)} of ${me.of}` }
+      : { kind: "pair", left: "No scores yet", right: "", grey: true });
+    if (info.predict) lines.push({ kind: "odds", left: "You", right: "", chance: me?.chance ?? null, label: "chance I win the trip", twoSided: false });
+    return lines;
+  }
+
+  if (info.teamFormat === "2 Teams" || info.teamFormat === null) {
+    const t = info.twoTeams;
+    if (!t) {
+      lines.push({ kind: "pair", left: "Teams not picked yet", right: "", grey: true });
+      lines.push(info.predict ? { kind: "odds", left: "–", right: "–", chance: null, label: "chance my team wins the trip", twoSided: true, big: true }
+        : { kind: "versus", left: "–", middle: "", right: "–", big: true, grey: true });
+    } else {
+      lines.push({ kind: "pair", left: t.names[0], leftNote: ` ${record(t.record)}`, right: t.names[1], rightNote: ` ${record(t.record, true)}` });
+      lines.push(info.predict ? { kind: "odds", left: pts(t.points[0]), right: pts(t.points[1]), chance: t.chance, label: "chance my team wins the trip", twoSided: true, big: true }
+        : { kind: "versus", left: pts(t.points[0]), middle: "points", right: pts(t.points[1]), big: true });
+    }
+  } else {
+    const g = info.group;
+    if (!g) lines.push({ kind: "pair", left: "Teams not picked yet", right: "", grey: true });
+    else lines.push({ kind: "pair", left: g.names, right: g.place ? `${ordinal(g.place)} of ${g.of}` : "No scores yet", rightNote: g.points !== null ? ` · ${pts(g.points)} pts` : undefined });
+    if (info.predict) lines.push({ kind: "odds", left: "My team", right: "", chance: g?.chance ?? null, label: "chance my team wins the trip", twoSided: false });
+  }
+
+  // A finished trip has no next match.
+  if (phase !== "past") {
+    const next = info.next;
+    const grouped = info.teamFormat !== null && info.teamFormat !== "2 Teams";
+    lines.push({ kind: "label", text: next?.label ?? (grouped ? "NEXT ROUND" : "NEXT MATCH") });
+    if (!next) lines.push({ kind: "note", text: grouped ? "Rounds not set yet" : "Matches not set yet" });
+    else if (info.predict && next.theirs.length) lines.push({ kind: "odds", left: side(next.mine), right: side(next.theirs), chance: next.chance, label: "chance I win my next match", twoSided: true });
+    else if (next.theirs.length) lines.push({ kind: "versus", left: side(next.mine), middle: "vs", right: side(next.theirs) });
+    // A 3-Ball / 4-Ball round has no one-on-one opponent: my group's names in a line.
+    else lines.push({ kind: "versus", left: next.mine.map((n) => n.split(/\s+/)[0]).join(" · "), middle: "", right: "" });
+  }
+  return lines;
+}

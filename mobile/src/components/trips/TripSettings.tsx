@@ -16,7 +16,7 @@ import { travelFromFlightPlan } from "@/lib/platform/golfTripDetails";
 import { TripScorecards } from "./TripScorecards.tsx";
 import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { Competition, GeneralEditor, Games, MatchSelection, Skins } from "./TripSetupEditors.tsx";
+import { Competition, GeneralEditor, Games, MatchSelection, Skins, TeamsEditor } from "./TripSetupEditors.tsx";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { TripAttesterSettings } from "./TripAttesterSettings.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
@@ -27,11 +27,13 @@ import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SettingsRow, SettingsSection } from "~/components/settings/SettingsParts.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
 
 type Member = SavedGolfTrip["members"][number];
 const APP_SECTIONS = ["General", "Competition", "Scorecards"] as const;
-const COMPETITION_CARDS = ["Individual Competition", "Team Competition", "Skins", "Match Selection", "Predict", "Games"];
-const EDITORS = ["Games", "Individual Competition", "Team Competition", "Skins", "Match Selection"] as const;
+// Competition tab (owner 2026-11-30): Overview = Individual Comp + Team Comp boxes side by side; Specific = these rows.
+const SPECIFIC_CARDS = ["Teams", "Match Selection", "Skins", "Predict", "Games"];
+const EDITORS = ["Games", "Individual Competition", "Team Competition", "Teams", "Skins", "Match Selection"] as const;
 type Page = "home" | "General Settings" | "Players" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "History" | (typeof EDITORS)[number] | { later: string };
 const BADGE: Record<MemberState, string> = { organizer: "Organizer", accepted: "Member", pending: "Invited", declined: "Declined" };
 const SCORING_FIELDS = ["Opponent's score", "Putts", "Fairway", "Greens in regulation"];
@@ -46,13 +48,15 @@ const setOf = (value: unknown): string[] => Array.isArray(value) ? value.filter(
  * trip's corrections), Predict, Delete Trip. (Golf Schedule lives in the trip's ☰ menu, owner 2026-11-30.) Games, competitions, Skins, Match Selection and History come in
  * slices 2-3. Organizer-only changes; players see read only.
  */
-export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft }: {
+export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft, startPage }: {
   trip: SavedGolfTrip; draft: GolfTripDraft; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; setupValues: Record<string, unknown>; basis: SetupBasis;
   /** Today's round's scoring groups (Start round: who has started, the organizer's Start group). */
   scoring?: TripRoundScoring | null;
   onClose: () => void; onChanged: () => void; onLeft: () => void;
+  /** Open straight on one page (Golf Schedule's competition Edit → "Team Competition" / "Individual Competition"). */
+  startPage?: "Team Competition" | "Individual Competition";
 }) {
-  const [page, setPage] = useState<Page>("home");
+  const [page, setPage] = useState<Page>(startPage ?? "home");
   const organizer = viewer.isOrganizer;
   // Owner 2026-11-30: nothing in Settings saves until the organizer taps Save (top right). Leaving with unsaved changes asks first.
   const setup = useTripSetup(trip.trip.id, setupValues, { manualSave: organizer });
@@ -80,7 +84,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   };
   // Owner 2026-11-30: organizers get General · Competition · Scorecards tabs; players get just the General rows (no tabs).
   // No section headers. History + Delete Trip are buttons at the bottom of General. (The website keeps its shared lists.)
-  const [section, setSection] = useState<(typeof APP_SECTIONS)[number]>("General");
+  const [section, setSection] = useState<(typeof APP_SECTIONS)[number]>(startPage ? "Competition" : "General");
   const lct = setup.values.localCompetitionType as { individual?: unknown; team?: unknown } | undefined;
 
   /** Save (top right): the trip's name / destination (if changed) and every changed setting. True when it all saved. */
@@ -128,7 +132,15 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 14, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
             {(!organizer || section === "General") && <View>{GENERAL_CARDS.map(card)}</View>}
-            {organizer && section === "Competition" && <View>{COMPETITION_CARDS.map(card)}</View>}
+            {organizer && section === "Competition" && <>
+              <SettingsSection title="Overview">
+                <View style={styles.compBoxes}>
+                  <CompBox title="INDIVIDUAL COMP" value={(lct?.individual as string | null | undefined) ?? null} onPress={() => setPage("Individual Competition")} />
+                  <CompBox title="TEAM COMP" value={(lct?.team as string | null | undefined) ?? null} onPress={() => setPage("Team Competition")} />
+                </View>
+              </SettingsSection>
+              <SettingsSection title="Specific">{SPECIFIC_CARDS.map(card)}</SettingsSection>
+            </>}
             {organizer && section === "Scorecards" && <TripScorecards tripId={trip.trip.id} values={setup.values} basis={basis} members={trip.members}
               competitive={!!(lct && (lct.individual || lct.team))} onPlayerScoring={() => setPage("Player Scoring")} />}
           </>}
@@ -137,6 +149,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
           {page === "Games" && <Games {...editorProps} />}
           {page === "Individual Competition" && <Competition {...editorProps} kind="individual" />}
           {page === "Team Competition" && <Competition {...editorProps} kind="team" />}
+          {page === "Teams" && <TeamsEditor {...editorProps} />}
           {page === "Skins" && <Skins {...editorProps} />}
           {page === "Match Selection" && <MatchSelection {...editorProps} />}
           {page === "Players" && <Players trip={trip} viewer={viewer} onChanged={onChanged} onLeft={onLeft} />}
@@ -155,6 +168,17 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
       </FullScreenPage>
     </Modal>
   );
+}
+
+/** Competition → Overview: one competition as a lifted box like the match cards (small gold title, its format or Off). */
+function CompBox({ title, value, onPress }: { title: string; value: string | null; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${title.toLowerCase()}: ${value ?? "off"}`} onPress={onPress}
+    style={({ pressed }) => [styles.compBox, pressed && { opacity: 0.8 }]}>
+    <LiftedBox outline="none" contentStyle={styles.compInside}>
+      <Text style={styles.compTitle}>{title}</Text>
+      <Text style={[styles.compValue, !value && styles.compOff]} numberOfLines={1} adjustsFontSizeToFit>{value ?? "Off"}</Text>
+    </LiftedBox>
+  </Pressable>;
 }
 
 function General({ trip, draft, values }: { trip: SavedGolfTrip; draft: GolfTripDraft; values: Record<string, unknown> }) {
@@ -380,6 +404,12 @@ function Toggle({ label, note, value, onChange, disabled = false }: { label: str
 }
 
 const styles = StyleSheet.create({
+  compBoxes: { flexDirection: "row", gap: 12, paddingTop: 4, paddingBottom: 6 },
+  compBox: { flex: 1 },
+  compInside: { minHeight: 76, paddingTop: 7, paddingBottom: 12, paddingHorizontal: 10, alignItems: "center", justifyContent: "space-between" },
+  compTitle: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: colors.tripGold },
+  compValue: { fontFamily: fonts.bold, fontSize: 16, color: colors.white },
+  compOff: { color: colors.boardInk },
   page: { flex: 1, backgroundColor: colors.maroon900 },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: gutter, minHeight: 52 },
   back: { width: minTap, height: minTap, justifyContent: "center" },

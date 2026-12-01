@@ -87,7 +87,9 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
   const view = useMemo(() => live ? tripHomeView(live, now, momentum.events) : null, [live, now, momentum.events]);
   const title = view?.tripName ?? (state.kind === "imported" ? state.name : name || "Golf trip");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const settings = () => setSettingsOpen(true);
+  // Golf Schedule's competition Edit opens Trip Settings straight on that competition (owner 2026-11-30).
+  const [settingsStart, setSettingsStart] = useState<"Team Competition" | "Individual Competition" | undefined>(undefined);
+  const settings = () => { setSettingsStart(undefined); setSettingsOpen(true); };
   // The ☰ app menu replaces the back arrow; Exit trip lives inside it (owner 2026-11-26).
   const [menuOpen, setMenuOpen] = useState(false);
   const [scoringOpen, setScoringOpen] = useState(false);
@@ -209,7 +211,8 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
       </View>
       </TripScrollContext.Provider>
       {live && view && <>
-        {menuArea === "schedule" && <TripGolfSchedule tripId={id} organizer={live.viewer.isOrganizer} scoring={live.scoring?.scoring ?? null} onChanged={() => void reload(true)} values={live.setupSnapshot.values} basis={live.setupSnapshot.basis} names={live.savedTrip.members.filter((member) => member.invitationStatus === "accepted").map((member) => member.displayName)} competitive={view.competitive} available={live.setupSnapshot.available} onClose={returnToMenu} />}
+        {menuArea === "schedule" && <TripGolfSchedule tripId={id} organizer={live.viewer.isOrganizer} scoring={live.scoring?.scoring ?? null} onChanged={() => void reload(true)} values={live.setupSnapshot.values} basis={live.setupSnapshot.basis} names={live.savedTrip.members.filter((member) => member.invitationStatus === "accepted").map((member) => member.displayName)} competitive={view.competitive} available={live.setupSnapshot.available} onClose={returnToMenu}
+          onEditCompetition={(kind) => { setSettingsStart(kind === "team" ? "Team Competition" : "Individual Competition"); setSettingsOpen(true); }} />}
         {menuArea === "competition" && <TripCompetitionInfo summary={view.competition} note={view.competitionNote} onClose={returnToMenu} />}
         {menuArea === "highlights" && <TripHighlights events={momentum.events} status={momentum.status} onClose={returnToMenu} />}
         <TripFeed open={sheet === "feed"} onClose={() => setSheet(null)} />
@@ -217,7 +220,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
           members={view.roster.players.map((p) => p.name).filter((n) => n !== live.savedTrip.members.find((m) => m.profileId === live.viewer.profileId)?.displayName)} />
         <TripTips profileId={live.viewer.profileId} isOrganizer={live.viewer.isOrganizer} />
         <RatePlaces tripId={id} visits={view.rateVisits} />
-        {settingsOpen && <TripSettings trip={live.savedTrip} draft={view.draft} viewer={{ profileId: live.viewer.profileId, memberId: live.savedTrip.members.find((m) => m.profileId === live.viewer.profileId)?.id ?? "", isOrganizer: live.viewer.isOrganizer }}
+        {settingsOpen && <TripSettings startPage={settingsStart} trip={live.savedTrip} draft={view.draft} viewer={{ profileId: live.viewer.profileId, memberId: live.savedTrip.members.find((m) => m.profileId === live.viewer.profileId)?.id ?? "", isOrganizer: live.viewer.isOrganizer }}
           setupValues={live.setupSnapshot.values as Record<string, unknown>} basis={live.setupSnapshot.basis} scoring={live.scoring?.scoring ?? null} onChanged={() => void reload(true)}
           onClose={() => { setSettingsOpen(false); void reload(true); }} onLeft={() => { setSettingsOpen(false); router.replace("/(tabs)/golf-trips"); }} />}
         {flightsOpen && <TripFlights tripId={id} onClose={() => setFlightsOpen(false)} />}

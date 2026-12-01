@@ -343,8 +343,8 @@ export function TeamSummary({ match, predictOn, showStats, paint }: { match: Gol
   );
 }
 
-/** Win chance (Predict on): the leader's % and a thin bar filling out from the middle (website WinBar). */
-function WinBar({ left, right, paint, compact = false }: { left: number; right: number; paint: [TeamPaint, TeamPaint]; compact?: boolean }) {
+/** Win chance (Predict on): the leader's % and a thin bar filling out from the middle (website WinBar). Also on the My Trips cards. */
+export function WinBar({ left, right, paint, compact = false }: { left: number; right: number; paint: [TeamPaint, TeamPaint]; compact?: boolean }) {
   const fill = (pct: number) => `${Math.min(Math.max((pct - 50) * 2, 0), 100)}%` as const;
   const leader = left > right ? "left" : right > left ? "right" : null;
   return (

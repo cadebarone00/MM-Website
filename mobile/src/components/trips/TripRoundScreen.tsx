@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Alert, Modal as NativeModal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { ActivityIndicator, Alert, Modal as NativeModal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { roundDay } from "@/lib/platform/golfTab";
 import { defaultRoundComp, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { roundLocks } from "@/lib/platform/roundLocks";
-import { FORMAT_NAMES, type SetupBasis } from "@/lib/platform/savedTripSetup";
+import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { addRoundSlot, daysWithRoom, moveRoundSlot, removeRoundSlot } from "@/lib/platform/tripRoundSlots";
 import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
@@ -36,9 +36,11 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const timeLabel = (t: string) => { const [h, m] = t.split(":").map(Number); return Number.isFinite(h) ? `${h % 12 || 12}:${pad(m)} ${h < 12 ? "AM" : "PM"}` : t; };
 const bump = (t: string) => { const [h, m] = t.split(":").map(Number); const total = (h * 60 + m + 10) % (24 * 60); return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`; };
 
-export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved }: {
+export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition }: {
   tripId: string; slot: ScheduleSlot | null; values: Record<string, unknown>; basis: SetupBasis; writeMany: WriteMany;
   competitive: boolean; players: number; scoring: TripRoundScoring | null; onClose: () => void; onSaved: () => void;
+  /** Edit next to a competition: leaves this screen for Trip Settings → Team / Individual Competition, where it's changed. */
+  onEditCompetition?: (kind: "team" | "individual") => void;
 }) {
   const key = slot?.key ?? null;
   const picked = key ? (values.pickedCourses as Record<string, { ref?: string; name?: string; place?: string; par?: number | null; settings?: { tees?: string } }> | undefined)?.[key] : undefined;
@@ -62,7 +64,11 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const [startHole, setStartHole] = useState<1 | 10>(key && (values.roundStartHoles as Record<string, number> | undefined)?.[key] === 10 ? 10 : 1);
   const [teeTimes, setTeeTimes] = useState<string[]>(slot?.teeTimes ?? []);
   const comp = key ? (values.compFormats as Record<string, RoundCompSettings> | undefined)?.[key] : undefined;
-  const [format, setFormat] = useState<string>(comp?.format ?? "Singles");
+  // The round's team format is shown here, changed in Trip Settings → Team Competition (owner 2026-11-30). A new round
+  // still saves with a format so it's ready for the competition.
+  const format = comp?.format ?? "Singles";
+  const comps = values.localCompetitionType as { individual?: string | null; team?: string | null } | undefined;
+  const inComp = !key || (values.compRounds as Record<string, boolean> | undefined)?.[key] !== false;
   const [skins, setSkins] = useState<boolean>(!!(key && (values.skinsRounds as Record<string, boolean> | undefined)?.[key]));
   const [searching, setSearching] = useState(!slot);
   const [busy, setBusy] = useState<string | null>(null);
@@ -133,6 +139,12 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const [parsChecked, setParsChecked] = useState(!slot); // the saved-pars check has answered (no "Save" flash while it loads)
   const dirty = !slot || current !== opened || (parsChecked && !parsSaved);
   const canSave = !locked && dirty && day !== null && !!course?.name.trim() && parsComplete && !busy;
+  // Edit next to a competition leaves for Trip Settings; changes typed here would be lost, so ask first.
+  const editComp = (kind: "team" | "individual") => {
+    const go = () => { onClose(); onEditCompetition?.(kind); };
+    if (!(slot ? current !== opened : !!course)) return go();
+    Alert.alert("Leave without saving?", "Your changes to this round won't be saved. Save first to keep them.", [{ text: "Keep editing", style: "cancel" }, { text: "Leave", style: "destructive", onPress: go }]);
+  };
 
   async function save() {
     if (!canSave || day === null || !course) return;
@@ -195,7 +207,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const teeLine = [parTotal ? `Par ${parTotal}` : null, info?.yards ? `${info.yards} yds` : null, info?.rating != null ? info.rating.toFixed(1) : null, info?.slope != null ? String(info.slope) : null].filter(Boolean).join(" / ");
 
   // Layout (owner 2026-11-30): rows for date, course, tees, holes + starting hole, scorecard; then Tee times (opens),
-  // Format (a slider with a see-through pill in the middle), Skins (on / off); one big Save round button.
+  // Competition (shown, with Edit → Trip Settings), Skins (on / off); Save round top right.
   return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.top}>
@@ -253,8 +265,8 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
             </View>}
 
             {competitive && <>
-              <Text style={[styles.sectionTitle, styles.sectionLabel]}>FORMAT</Text>
-              <FormatSlider options={FORMAT_NAMES} value={format} onChange={setFormat} disabled={locked} />
+              <CompLine title="TEAM COMP" value={!comps?.team ? "Off" : !inComp ? "Not in the competition" : `${comps.team} · ${format}`} onEdit={onEditCompetition && (() => editComp("team"))} />
+              <CompLine title="INDIVIDUAL COMP" value={comps?.individual ?? "Off"} onEdit={onEditCompetition && (() => editComp("individual"))} />
             </>}
 
             <View style={styles.sectionRow}>
@@ -326,30 +338,15 @@ function Row({ icon, iconColor, title, subtitle, onPress, placeholder, accent }:
   </Pressable>;
 }
 
-/**
- * The format picker: slide sideways; the format in the see-through pill in the middle is the one picked. Tap a format to
- * slide it in. Snaps to one format at a time.
- */
-const FORMAT_WIDTH = 132;
-function FormatSlider({ options, value, onChange, disabled }: { options: readonly string[]; value: string; onChange: (v: string) => void; disabled: boolean }) {
-  const { width } = useWindowDimensions();
-  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
-  const side = (width - FORMAT_WIDTH) / 2;
-  const index = Math.max(0, options.indexOf(value));
-  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = Math.min(options.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / FORMAT_WIDTH)));
-    if (options[i] !== value) onChange(options[i]);
-  };
-  return <View style={styles.slider} pointerEvents={disabled ? "none" : "auto"} accessibilityRole="adjustable" accessibilityLabel={`Format: ${value}`}
-    accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-    onAccessibilityAction={(e) => { const next = options[Math.min(options.length - 1, Math.max(0, index + (e.nativeEvent.actionName === "increment" ? 1 : -1)))]; onChange(next); ref.current?.scrollTo({ x: options.indexOf(next) * FORMAT_WIDTH, animated: true }); }}>
-    <View pointerEvents="none" style={[styles.sliderPill, { left: side }]} />
-    <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} snapToInterval={FORMAT_WIDTH} decelerationRate="fast"
-      contentContainerStyle={{ paddingHorizontal: side }} contentOffset={{ x: index * FORMAT_WIDTH, y: 0 }} onMomentumScrollEnd={settle} onScrollEndDrag={(e) => { if (!e.nativeEvent.velocity?.x) settle(e); }}>
-      {options.map((name, i) => <Pressable key={name} onPress={() => { onChange(name); ref.current?.scrollTo({ x: i * FORMAT_WIDTH, animated: true }); }} style={styles.sliderItem}>
-        <Text style={[styles.sliderText, name === value && styles.sliderTextOn]} numberOfLines={1}>{name}</Text>
-      </Pressable>)}
-    </ScrollView>
+/** One competition on the round screen: what it is, and Edit (it's changed in Trip Settings). */
+function CompLine({ title, value, onEdit }: { title: string; value: string; onEdit?: () => void }) {
+  return <View style={styles.sectionRow}>
+    <Text style={styles.sectionTitle}>{title}</Text>
+    <View style={styles.flex} />
+    <Text style={styles.sectionDetail} numberOfLines={1}>{value}</Text>
+    {onEdit && <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${title.toLowerCase()}`} onPress={onEdit} hitSlop={8} style={({ pressed }) => [styles.editPill, pressed && styles.pressed]}>
+      <Text style={styles.editText}>Edit</Text>
+    </Pressable>}
   </View>;
 }
 
@@ -489,11 +486,8 @@ const styles = StyleSheet.create({
   remove: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   add: { minHeight: minTap, justifyContent: "center" },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.gold },
-  slider: { height: 44 },
-  sliderPill: { position: "absolute", top: 0, width: FORMAT_WIDTH, height: 44, borderRadius: 999, backgroundColor: "rgba(220,196,149,0.18)", borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
-  sliderItem: { width: FORMAT_WIDTH, height: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  sliderText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.wizardMuted },
-  sliderTextOn: { color: colors.cream, fontFamily: fonts.bold },
+  editPill: { minHeight: 30, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.gold, alignItems: "center", justifyContent: "center" },
+  editText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.gold },
   deleteText: { fontFamily: fonts.capsBold, fontSize: 14, letterSpacing: 1, color: "#ff9b9b" },
   loading: { flexDirection: "row", alignItems: "center", gap: 10 },
   foot: { paddingHorizontal: gutter, gap: 4 },

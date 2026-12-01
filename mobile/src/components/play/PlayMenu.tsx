@@ -70,7 +70,7 @@ export function PlayMenu({ visible, onClose, exit, tripShortcuts }: { visible: b
               <ScrollView contentContainerStyle={styles.content}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Open Your Profile" onPress={() => open("/profile")}>
                   <GoldBox style={styles.identity}>
-                  <Avatar name={identity?.displayName ?? "You"} photoUrl={identity?.avatarSrc ?? null} size={54} />
+                  <Avatar name={identity?.displayName ?? ""} photoUrl={identity?.avatarSrc ?? null} size={54} blank={!identity} />
                   <View style={styles.identityText}><Text style={styles.username} numberOfLines={1}>{identity?.displayName || identity?.username || "Your Profile"}</Text>{!!identity?.username && <Text style={styles.handle} numberOfLines={1}>@{identity.username}</Text>}</View>
                   <Ionicons name="chevron-forward" size={20} color={colors.gold} />
                   </GoldBox>
