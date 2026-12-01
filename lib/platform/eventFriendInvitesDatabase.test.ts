@@ -354,3 +354,52 @@ test("league: accepting twice is safe; joining by code drops it; ended stops inv
   await db.query("delete from league_invites where profile_id = $1", [jake]);
   await rejects(invite(db, cade, "league", l.id, jake, null), "This one has ended.");
 });
+
+// --- Final review fixes ----------------------------------------------------------------------------------------
+
+const emailOf = async (db: PGlite, inviteId: string) =>
+  (await db.query<{ email: string | null }>("select email from golf_trip_members where id = $1", [inviteId])).rows[0].email;
+
+test("trip: a friend who declined can be invited again", async () => {
+  const { db, cade, mike, trip } = await tripWithCam();
+  await befriend(db, cade, mike);
+  const first = await invite(db, cade, "trip", trip, mike);
+  await answer(db, mike, "trip", first.inviteId, false);
+  const again = await invite(db, cade, "trip", trip, mike);
+  assert.equal((await mine(db, mike)).length, 1);
+  assert.equal(await answer(db, mike, "trip", again.inviteId, true), trip);
+});
+
+test("trip: an earlier email invite to the friend's address becomes their friend invite", async () => {
+  const { db, cade, mike, trip } = await tripWithCam();
+  await befriend(db, cade, mike);
+  await db.query("update profiles set email = 'Mike@Example.com' where id = $1", [mike]);
+  await db.query("select invite_golf_trip_member($1, $2, $3, $4)", [cade, trip, JSON.stringify({ displayName: "Mike", email: "mike@example.com" }), TOKEN()]);
+  const made = await invite(db, cade, "trip", trip, mike);
+  assert.equal((await mine(db, mike))[0].inviteId, made.inviteId);
+  const rows = (await db.query<{ n: number }>("select count(*)::int n from golf_trip_members where golf_trip_id = $1 and profile_id is null", [trip])).rows[0].n;
+  assert.equal(rows, 1, "no second invite row");
+  assert.equal(await answer(db, mike, "trip", made.inviteId, true), trip);
+});
+
+test("trip: a player's invite doesn't put the friend's email where the organizer sees it", async () => {
+  const { db, cade, cam, jake, mike, trip } = await tripWithCam();
+  await setting(db, cade, "trip", trip, true);
+  await befriend(db, cam, jake);
+  await befriend(db, cade, mike);
+  assert.equal(await emailOf(db, (await invite(db, cam, "trip", trip, jake)).inviteId), null);
+  assert.equal(await emailOf(db, (await invite(db, cade, "trip", trip, mike)).inviteId), "mike@test");
+});
+
+test("tourney: once scoring has started, no new invites and waiting ones aren't listed", async () => {
+  const { db, cade, cam, mike } = await setup();
+  await db.exec("alter table code_tournament_rounds add column if not exists scoring_started_at timestamptz");
+  const t = await makeTourney(db, cade);
+  await befriend(db, cade, cam);
+  await befriend(db, cade, mike);
+  await invite(db, cade, "tourney", t.id, cam, null);
+  await db.query("update code_tournament_rounds set scoring_started_at = now() where tournament_id = $1", [t.id]);
+  await rejects(invite(db, cade, "tourney", t.id, mike, null), "Scoring has started, so no new players can join.");
+  assert.deepEqual(await mine(db, cam), []);
+  assert.equal((await list(db, cade, "tourney", t.id))!.canInvite, false);
+});

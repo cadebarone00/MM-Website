@@ -19,6 +19,7 @@ export function InviteFriends({ kind, id, Box = Plain }: { kind: EventKind; id: 
   const [list, setList] = useState<FriendInviteList | null>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     const reply = await apiJson<{ list?: FriendInviteList }>(`/api/app/invites/friends?kind=${kind}&id=${encodeURIComponent(id)}`);
@@ -26,12 +27,15 @@ export function InviteFriends({ kind, id, Box = Plain }: { kind: EventKind; id: 
   }, [kind, id]);
   useEffect(() => { void load(); }, [load]);
 
+  // One save at a time (the switch is off while saving), so the server always ends up with what the switch shows.
   async function setPlayers(on: boolean) {
-    if (!list) return;
+    if (!list || saving) return;
+    setSaving(true);
     setError(null);
-    setList({ ...list, playersCanInvite: on });
+    setList((l) => l && { ...l, playersCanInvite: on });
     const reply = await apiJson("/api/app/invites/setting", { method: "POST", body: { kind, id, on } });
-    if (!reply.ok) { setList({ ...list, playersCanInvite: !on }); setError(reply.error || "Couldn't save. Try again."); }
+    setSaving(false);
+    if (!reply.ok) { setList((l) => l && { ...l, playersCanInvite: !on }); setError(reply.error || "Couldn't save. Try again."); }
   }
 
   if (!list || (!list.canInvite && !list.isOrganizer)) return null;
@@ -44,7 +48,7 @@ export function InviteFriends({ kind, id, Box = Plain }: { kind: EventKind; id: 
         <Text style={styles.toggleLabel}>Players can invite friends</Text>
         <Text style={styles.muted}>{list.playersCanInvite ? "Everyone in it can invite their friends." : "Only you can invite."}</Text>
       </View>
-      <Switch value={list.playersCanInvite} onValueChange={(on) => void setPlayers(on)} trackColor={{ true: colors.goldBright }} accessibilityLabel="Players can invite friends" />
+      <Switch value={list.playersCanInvite} disabled={saving} onValueChange={(on) => void setPlayers(on)} trackColor={{ true: colors.goldBright }} accessibilityLabel="Players can invite friends" />
     </View>}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     <InviteFriendsSheet visible={open} kind={kind} id={id} friends={list.friends} close={() => { setOpen(false); void load(); }} />

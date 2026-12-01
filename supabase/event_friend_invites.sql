@@ -110,9 +110,18 @@ returns boolean language sql stable security definer set search_path = public as
     else false end;
 $$;
 
+-- Tourneys refuse new players once a round's scoring has started (tournament_field_lock.sql). Read through to_jsonb so
+-- this works before that file has been run (no column = never started).
+create or replace function public.event_scoring_started(p_kind text, p_id uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select case p_kind
+    when 'tourney' then exists (select 1 from code_tournament_rounds r where r.tournament_id = p_id and (to_jsonb(r) ->> 'scoring_started_at') is not null)
+    else false end;
+$$;
+
 create or replace function public.event_can_invite(p_profile uuid, p_kind text, p_id uuid)
 returns boolean language sql stable security definer set search_path = public as $$
-  select not event_has_ended(p_kind, p_id) and (
+  select not event_has_ended(p_kind, p_id) and not event_scoring_started(p_kind, p_id) and (
     event_is_organizer(p_profile, p_kind, p_id)
     or (event_players_can_invite(p_kind, p_id) and event_is_member(p_profile, p_kind, p_id)));
 $$;
@@ -162,11 +171,12 @@ end $$;
 
 create or replace function public.invite_friend(p_profile uuid, p_kind text, p_id uuid, p_friend uuid, p_token text)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_friend profiles%rowtype; v_invite uuid; v_name text;
+declare v_friend profiles%rowtype; v_invite uuid; v_name text; v_email text;
 begin
   perform event_check_kind(p_kind);
   if p_friend = p_profile then raise exception 'That''s you.' using errcode = '22023'; end if;
   if event_has_ended(p_kind, p_id) then raise exception 'This one has ended.' using errcode = '22023'; end if;
+  if event_scoring_started(p_kind, p_id) then raise exception 'Scoring has started, so no new players can join.' using errcode = '22023'; end if;
   if not event_can_invite(p_profile, p_kind, p_id) then
     raise exception 'You can''t invite people to this one.' using errcode = '42501';
   end if;
@@ -184,10 +194,26 @@ begin
   begin
     if p_kind = 'trip' then
       if p_token is null or length(p_token) < 32 then raise exception 'Invite secret is too short.' using errcode = '22023'; end if;
-      insert into golf_trip_members (golf_trip_id, display_name, email, role, invitation_status, invite_token_hash, invited_by, invited_profile)
-      values (p_id, left(v_name, 120), nullif(lower(btrim(coalesce(v_friend.email, ''))), ''),
-              'member', 'pending', golf_trip_invite_hash(p_token), p_profile, p_friend)
-      returning id into v_invite;
+      v_email := nullif(lower(btrim(coalesce(v_friend.email, ''))), '');
+      -- An unclaimed invite already meant for this friend (a friend invite they declined, or an earlier email invite to
+      -- their address): reopen it with a new link instead of a second row (the email is unique per trip).
+      select id into v_invite from golf_trip_members
+        where golf_trip_id = p_id and role = 'member' and profile_id is null
+          and (invited_profile = p_friend or (v_email is not null and lower(email) = v_email))
+        order by (invited_profile = p_friend) desc nulls last, created_at desc limit 1
+        for update;
+      if v_invite is not null then
+        update golf_trip_members set invited_profile = p_friend, invited_by = p_profile, invitation_status = 'pending', declined_at = null,
+          invite_token_hash = golf_trip_invite_hash(p_token)
+        where id = v_invite;
+      else
+        -- The friend's account email only goes on the row when the organizer invites (the organizer sees member emails
+        -- in Trip Settings); a player's invite never shows the organizer someone's login email.
+        insert into golf_trip_members (golf_trip_id, display_name, email, role, invitation_status, invite_token_hash, invited_by, invited_profile)
+        values (p_id, left(v_name, 120), case when event_is_organizer(p_profile, 'trip', p_id) then v_email end,
+                'member', 'pending', golf_trip_invite_hash(p_token), p_profile, p_friend)
+        returning id into v_invite;
+      end if;
     elsif p_kind = 'tourney' then
       insert into code_tournament_invites (tournament_id, name, profile_id, invited_by)
       values (p_id, left(v_name, 80), p_friend, p_profile)
@@ -215,7 +241,7 @@ returns jsonb language sql stable security definer set search_path = public as $
            t.scoring, t.scoring = 'Net' and i.handicap is null, i.created_at, i.created_at
       from code_tournament_invites i join code_tournaments t on t.id = i.tournament_id left join profiles o on o.id = i.invited_by
       where i.profile_id = p_profile and i.accepted_at is null and i.declined_at is null and t.status = 'live'
-        and not code_tournament_is_member(p_profile, t.id)
+        and not code_tournament_is_member(p_profile, t.id) and not event_scoring_started('tourney', t.id)
     union all
     select 'league', i.id, l.id, l.name, coalesce(o.display_name, 'Someone'),
            l.scoring, l.scoring = 'Net', i.created_at, i.created_at
@@ -319,7 +345,7 @@ do $$
 declare f text;
 begin
   foreach f in array array['event_check_kind(text)', 'event_is_organizer(uuid, text, uuid)', 'event_is_member(uuid, text, uuid)',
-    'event_players_can_invite(text, uuid)', 'event_has_ended(text, uuid)', 'event_can_invite(uuid, text, uuid)',
+    'event_players_can_invite(text, uuid)', 'event_has_ended(text, uuid)', 'event_scoring_started(text, uuid)', 'event_can_invite(uuid, text, uuid)',
     'set_players_can_invite(uuid, text, uuid, boolean)', 'event_open_invite(text, uuid, uuid)', 'friend_invite_list(uuid, text, uuid)',
     'invite_friend(uuid, text, uuid, uuid, text)', 'my_event_invites(uuid)', 'event_invite_handicap(text, numeric, numeric)',
     'answer_event_invite(uuid, text, uuid, boolean, numeric)'] loop
@@ -335,7 +361,7 @@ commit;
 --   drop function if exists public.answer_event_invite(uuid, text, uuid, boolean, numeric), public.event_invite_handicap(text, numeric, numeric),
 --     public.my_event_invites(uuid), public.invite_friend(uuid, text, uuid, uuid, text), public.friend_invite_list(uuid, text, uuid),
 --     public.event_open_invite(text, uuid, uuid), public.set_players_can_invite(uuid, text, uuid, boolean),
---     public.event_can_invite(uuid, text, uuid), public.event_has_ended(text, uuid), public.event_players_can_invite(text, uuid),
+--     public.event_can_invite(uuid, text, uuid), public.event_scoring_started(text, uuid), public.event_has_ended(text, uuid), public.event_players_can_invite(text, uuid),
 --     public.event_is_member(uuid, text, uuid), public.event_is_organizer(uuid, text, uuid), public.event_check_kind(text);
 --   drop table if exists public.league_invites;
 --   drop index if exists public.golf_trip_members_open_friend_invite_key, public.code_tournament_invites_open_friend_key;
