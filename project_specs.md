@@ -8715,3 +8715,30 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 **Step 2 as built (owner rules 2026-11-30, 2 Teams):** no team names → the Building blocks "Teams not picked yet / Matches not set yet" card; both names typed → the names, 0 – 0, a GREY 50% line, no records yet; players on teams + matches set (Predict's saved odds) → real points / record / %; next match only once I have one. Card bar = the Golf tab's `WinBar` in the trip's team colors. Server: `cardInfoFor` (lib/platform/tripCardInfo.ts) + `readTripCardInfo` (tripCardOddsServer.ts) → `/api/golf-trips` now also sends `cardInfo` (cardOdds kept for older builds). Still to do: Individual places / leader and Pairs / 3-Ball / 4-Ball team standings (those show "No scores yet" / "Teams not picked yet" for now); Manual-pick teams don't feed Predict yet (it reads finished teams only).
 
 **Done =** every switch mix in Building blocks shows a sensible card; on the Trips tab a Predict-off trip, an individual trip, a 2-team trip and a Pairs trip each show their real names, points and next match; typed team names (Maroon / White on The Maroon Masters 2027) show; tests + type check pass.
+
+## Feature: Make balatagolfapp.com the main address (owner request 2026-11-30) — DRAFT, awaiting approval
+
+**Side:** Server + App + Website (address change only; no new screens)
+
+**What it does:** the app, the website, and every link people share use `https://www.balatagolfapp.com` instead of `https://www.themaroon.site`. Nothing else changes.
+
+**Already true (checked 2026-11-30 on Vercel):** `balatagolfapp.com` is bought, on Vercel DNS, attached to the same project (`maroon-masters-website`) and verified; the bare domain already redirects to `www.balatagolfapp.com`. So both addresses show the same site today.
+
+**Rule: themaroon.site keeps working (no redirect yet).** TestFlight builds already on phones call `www.themaroon.site`, and a redirect drops the app's login header, so a redirect would log those phones out of everything. Old address stays live until everyone is on a build that uses the new one; redirecting it is a later, separate step.
+
+**Code changes (one commit):**
+- App server address default → `https://www.balatagolfapp.com`: `mobile/src/lib/api.ts`, `mobile/src/components/tourneys/TournamentInvites.tsx`, `TournamentDocuments.tsx`, `mobile/.env.example`, `lib/app/appEnv.ts`.
+- Tournament invite links: accept `balatagolfapp.com` / `www.balatagolfapp.com` **and** the old themaroon.site hosts (links already sent must still open) — `TournamentInvite.tsx`.
+- Website links `app/watch-live/page.app.tsx`, `app/contact/page.app.tsx`, and `LiveActivity.podspec` homepage → new address.
+- Tests that check the default address updated; `docs/architecture/app-first.md` rule 5 updated.
+- Not changed: app bundle id `site.themaroon.app` and scheme `themaroon` (changing them would make a brand-new App Store app); old dated docs / spec history.
+
+**Owner steps (dashboards, no code):**
+1. **EAS** (expo.dev → project → Environment variables): `EXPO_PUBLIC_API_URL` = `https://www.balatagolfapp.com` before the next TestFlight build.
+2. **Vercel** → project → Settings → Environment Variables: any value containing `themaroon.site` (e.g. `NEXT_PUBLIC_MAROON_API_BASE`, `SITE_URL`) → the new address, then redeploy + Promote. (Claude can't read these: permission denied.)
+3. **Supabase** → Authentication → URL Configuration: Site URL = `https://www.balatagolfapp.com`; add `https://www.balatagolfapp.com/**` to Redirect URLs (keep the old ones).
+4. **Google / Apple sign-in** consoles: add the new address to allowed origins / return URLs if web sign-in is used there.
+5. **Supabase Cron** `push-reminders` URL → `https://www.balatagolfapp.com/api/internal/push-reminders` (old one still works meanwhile).
+6. Vercel → Domains: optionally mark `www.balatagolfapp.com` as the primary production domain.
+
+**Done =** code defaults + shared links use the new address; old invite links still open; type check + tests pass; local site runs; owner checklist above handed over.
