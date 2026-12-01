@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";

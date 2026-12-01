@@ -45,15 +45,21 @@ test("a game that needs more players blocks Next on the Game page", () => {
   assert.equal(built.canNext("game"), false);
 });
 
-test("Nassau (a team game) uses the team money and names; net with a 90% allowance", () => {
-  const built = buildRoundSetup(form({ gameId: "nassau", teamBet: { kind: "nassau", front: "5", back: "5", overall: "10", total: "" }, teamNames: [" Maroon ", ""],
+test("Nassau (a team game) uses its own front / back / overall money and the team names; net with a 90% allowance", () => {
+  const built = buildRoundSetup(form({ gameId: "nassau", nassau: ["5", "5", "10"], teamNames: [" Maroon ", ""],
     net: true, allowance: 90, players: [{ name: "Cam", profileId: "p2", handicap: 12 }] }));
-  assert.deepEqual(built.game?.teamBet, { kind: "nassau", front: 5, back: 5, overall: 10 });
+  assert.deepEqual(built.game?.nassauStakes, [5, 5, 10]);
+  assert.equal(built.game?.teamBet, undefined, "no team money (owner 2026-11-30): each game's own money");
   assert.deepEqual(built.game?.teamNames, ["Maroon", ""]);
-  assert.equal(built.game?.nassauStakes, undefined, "the old Nassau boxes are replaced by the team money");
   assert.equal(built.game?.net, true);
   assert.equal(built.game?.allowance, 90);
   assert.deepEqual(built.game?.teams, [0, 1]);
+});
+
+test("Vegas (a team game) keeps its $ per point", () => {
+  const built = buildRoundSetup(form({ gameId: "vegas", stake: "1", players: [{ name: "Cam", profileId: "p2", handicap: 12 }, { name: "Cade", profileId: "p3", handicap: 8 }, { name: "Mike", profileId: "p4", handicap: 5 }] }));
+  assert.equal(built.game?.stake, 1);
+  assert.equal(built.game?.teamBet, undefined);
 });
 
 test("side games: suggested holes are the par 5s (longest drive) and par 3s (closest to the pin) in the holes played", () => {
@@ -94,8 +100,8 @@ test("small helpers", () => {
   assert.equal(money(-2.5), "−$2.50");
   assert.equal(handicapValue("60"), null);
   assert.equal(handicapValue("-2"), -2);
-  assert.equal(playersLabel([2, 3, 4, 5]), "2–5 players");
-  assert.equal(playersLabel([2, 4]), "2 or 4 players");
+  assert.equal(playersLabel([2, 3, 4, 5]), "2–5 Players");
+  assert.equal(playersLabel([2, 4]), "2 Or 4 Players");
   assert.equal(startErrorMessage("signed_out", undefined), "signed_out");
   assert.equal(startErrorMessage("offline", undefined), "No connection. Check your internet and try again.");
   assert.equal(startErrorMessage(undefined, "Guests need the update."), "Guests need the update.");
@@ -116,9 +122,10 @@ test("change game mid-round keeps stakes: $ per unit, Nassau's three, blank = no
   assert.deepEqual(currentStakes(setup), { stake: "5", nassau: ["", "", ""] });
   assert.equal(changedGameWithStakes(setup, "stroke", "2", ["", "", ""]).game?.stake, 2);
   assert.equal(changedGameWithStakes(setup, "stroke", "", ["", "", ""]).game?.stake, undefined);
-  const bet = { kind: "nassau" as const, front: "10", back: "10", overall: "20", total: "" };
-  const nassau = changedGameWithStakes(setup, "nassau", "", ["", "", ""], undefined, { teams: [0, 1], teamNames: ["Maroon", "Gold"], bet });
-  assert.deepEqual(nassau.game?.teamBet, { kind: "nassau", front: 10, back: 10, overall: 20 }, "team games take the team money");
+  const nassau = changedGameWithStakes(setup, "nassau", "", ["10", "10", "20"], undefined, { teams: [0, 1], teamNames: ["Maroon", "Gold"] });
+  assert.deepEqual(nassau.game?.nassauStakes, [10, 10, 20], "team games keep their own money");
+  assert.equal(nassau.game?.teamBet, undefined);
+  assert.deepEqual(nassau.game?.teams, [0, 1]);
   assert.deepEqual(nassau.game?.teamNames, ["Maroon", "Gold"]);
   assert.equal(changedGameWithStakes(setup, "stroke", "2", ["", "", ""]).game?.net, true, "net carries over");
 });
@@ -132,4 +139,19 @@ test("change game from the next hole: the old game keeps the holes before; from 
   const again = changedGameWithStakes(next, "skins", "10", ["", "", ""], 12);
   assert.deepEqual(again.gameSegments?.map((s) => [s.game.id, s.from, s.to]), [["skins", 0, 6], ["stroke", 6, 12]]);
   assert.equal(changedGameWithStakes(again, "skins", "1", ["", "", ""]).gameSegments, undefined, "from hole 1: earlier games are gone");
+});
+
+test("Change/Edit Game options: kept for the same game, only the ones the game uses", async () => {
+  const { changedGameWithStakes, gameOptionsOf } = await import("./roundSetupForm.ts");
+  const setup = { holes: "18", game: { id: "skins", net: true, allowance: 90, birdiesDouble: false, carryovers: false } } as unknown as Parameters<typeof changedGameWithStakes>[0];
+  const opts = gameOptionsOf(setup.game, "skins");
+  assert.equal(opts.carryovers, false);
+  assert.equal(opts.allowance, 90);
+  const skins = changedGameWithStakes(setup, "skins", "5", ["", "", ""], undefined, undefined, { ...opts, carryovers: true, net: false });
+  assert.equal(skins.game?.carryovers, undefined, "carryovers on = the default");
+  assert.equal(skins.game?.net, false);
+  assert.equal(skins.game?.allowance, undefined);
+  const vegas = changedGameWithStakes(setup, "vegas", "1", ["", "", ""], undefined, undefined, { ...gameOptionsOf(setup.game, "vegas"), birdiesDouble: true, autoPress: true });
+  assert.equal(vegas.game?.birdiesDouble, true);
+  assert.equal(vegas.game?.autoPress, undefined, "presses are Nassau only");
 });

@@ -8,9 +8,9 @@ export interface FriendRequest { id: string; profileId: string; name: string; us
 export interface FriendListItem { id: string; name: string; username: string | null; photoUrl: string | null; tripMate: boolean }
 export type FriendOfItem = GolferResult & { you?: boolean };
 
-/** The friend button's words (website FriendToggle). */
-export function friendLabel(relation: Relation, tripMate: boolean): string {
-  if (relation === "friends") return tripMate ? "Friends · Trip" : "Friends";
+/** The friend button's words (website FriendToggle). No "· Trip" on the app (owner 2026-11-30). */
+export function friendLabel(relation: Relation): string {
+  if (relation === "friends") return "Friends";
   return relation === "requested" ? "Requested" : relation === "incoming" ? "Accept" : "Add friend";
 }
 

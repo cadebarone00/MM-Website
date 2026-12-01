@@ -11,7 +11,7 @@ import { flightsFromRows, type GolfTripFlight } from "./golfTripFlights.ts";
 import { profilePhotoUrl } from "@/lib/profile/profilePhoto";
 import { importedTripFromJson, type ImportedTrip } from "./pastTripImport.ts";
 import { canShareLiveLink, liveSettingsFrom } from "./liveVisibility.ts";
-import { pushTripInvite } from "@/lib/notifications/tripPushes";
+import { pushTripInvite, pushTripInviteTo } from "@/lib/notifications/tripPushes";
 
 /**
  * Server-side Golf Trips (supabase/golf_trips.sql, golf_trip_invitations.sql). The golfer is the signed-in
@@ -144,6 +144,35 @@ export async function inviteGolfTripMember(tripId: string, input: InviteInput):
   // A phone notification when the email belongs to a Maroon account (Expo app Step 6b; never waits, never fails the invite).
   pushTripInvite(tripId, current.profile.profileId, input.email, inviteToken);
   return { status: "ok", memberId, inviteToken };
+}
+
+/**
+ * Invite → Golf trip on someone's profile (owner 2026-11-30): the organizer invites that golfer by their profile. Same
+ * pending member row as an email invite (their name + account email, which never leaves the server), then a phone
+ * notification straight to them that opens Accept / Decline.
+ */
+export async function inviteProfileToGolfTrip(tripId: string, profileId: string):
+  Promise<{ status: "ok" | "signed-out" | "no-profile" | "forbidden" | "not-found" | "already-member" | "already-invited" | "self" }> {
+  const current = await getCurrentProfile();
+  if (current.status !== "ok") return { status: notGolfer(current) };
+  if (!isGolfTripId(tripId) || !isGolfTripId(profileId)) return { status: "not-found" };
+  if (profileId === current.profile.profileId) return { status: "self" };
+  const db = createSupabaseServiceRoleClient();
+  const { data: person } = await db.from("profiles").select("display_name, email").eq("id", profileId).maybeSingle();
+  const row = person as { display_name?: string | null; email?: string | null } | null;
+  if (!row) return { status: "not-found" };
+  const { data: onTrip } = await db.from("golf_trip_members").select("id").eq("golf_trip_id", tripId).eq("profile_id", profileId).limit(1).maybeSingle();
+  if (onTrip) return { status: "already-member" };
+  const email = row.email?.trim().toLowerCase() || null;
+  const inviteToken = randomBytes(24).toString("base64url");
+  const { data, error } = await db.rpc("invite_golf_trip_member", {
+    p_profile: current.profile.profileId, p_trip: tripId, p_input: { displayName: row.display_name?.trim() || "Golfer", email }, p_token: inviteToken,
+  });
+  if (error?.code === "23505") return { status: "already-invited" };
+  if (error) throw failure("invite_golf_trip_member", error);
+  if (typeof (data as { memberId?: unknown } | null)?.memberId !== "string") return { status: "forbidden" };
+  pushTripInviteTo(tripId, current.profile.profileId, profileId, inviteToken);
+  return { status: "ok" };
 }
 
 /** What an invite link shows (signed in or not). Null for an unknown or cancelled invitation. */

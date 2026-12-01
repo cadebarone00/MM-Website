@@ -27,9 +27,9 @@ export const MAX_ROUND_PLAYERS = 5;
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 /** A handicap typed in a box: −10 to 54, else none. */
 export const handicapValue = (text: string) => { const n = Number.parseFloat(text); return Number.isFinite(n) && n >= -10 && n <= 54 ? n : null; };
-export const holesChoiceLabel = (holes: HolesChoice) => holes === "18" ? "18 holes" : holes === "front" ? "Front 9" : "Back 9";
+export const holesChoiceLabel = (holes: HolesChoice) => holes === "18" ? "18 Holes" : holes === "front" ? "Front 9" : "Back 9";
 /** "2–5 players", "2 or 4 players", "5 players". */
-export const playersLabel = (sizes: number[]) => sizes.length === 1 ? `${sizes[0]} players` : sizes.every((n, i) => i === 0 || n === sizes[i - 1] + 1) ? `${sizes[0]}–${sizes.at(-1)} players` : `${sizes.slice(0, -1).join(", ")} or ${sizes.at(-1)} players`;
+export const playersLabel = (sizes: number[]) => sizes.length === 1 ? `${sizes[0]} Players` : sizes.every((n, i) => i === 0 || n === sizes[i - 1] + 1) ? `${sizes[0]}–${sizes.at(-1)} Players` : `${sizes.slice(0, -1).join(", ")} Or ${sizes.at(-1)} Players`;
 /** "+$15", "−$5", "+$2.50". */
 export const money = (n: number) => `${n < 0 ? "−" : "+"}$${Math.abs(n) % 1 ? Math.abs(n).toFixed(2) : Math.abs(n)}`;
 /** A $ amount typed in a box: over 0 and up to $10,000, to the cent; else 0 (no stake). */
@@ -57,6 +57,8 @@ export interface RoundSetupForm {
   stake: string;
   nassau: [string, string, string];
   autoPress: boolean;
+  /** Wolf: the leftover holes go to who's losing (owner 2026-11-30). Missing / false = keep the order. */
+  wolfLosing?: boolean;
   doubles: boolean;
   greenies: { on: boolean; value: string };
   longest: { on: boolean; value: string; holes: number[] | null };
@@ -129,10 +131,11 @@ export function buildRoundSetup(form: RoundSetupForm) {
     ...(def.points && form.eaglesTriple ? { eaglesTriple: true } : {}),
     ...(form.net && !def.teamFormat && form.allowance !== 100 ? { allowance: form.allowance } : {}),
     ...(def.id === "skins" && !form.carryovers ? { carryovers: false } : {}),
-    // Team games use the team money (Nassau / Total); everything else its own stake.
-    // (The website's setup has no team money yet: without it, its own stake / Nassau boxes still count.)
-    ...(def.teams && (form.teamBet || form.teamNames) ? teamGameFields(form.teamNames, form.teamBet) : def.id === "nassau" ? (nassauStakes.some(Boolean) ? { nassauStakes } : {}) : dollars(form.stake) ? { stake: dollars(form.stake) } : {}),
-    ...(def.id === "nassau" && form.autoPress && !form.teamBet ? { autoPress: true } : {}),
+    // Every game uses its own money (owner 2026-11-30: Vegas $ per point, Best Ball $ per stroke…); team games add their names.
+    ...(def.teams ? teamGameFields(form.teamNames, undefined) : {}),
+    ...(def.id === "nassau" ? (nassauStakes.some(Boolean) ? { nassauStakes } : {}) : dollars(form.stake) ? { stake: dollars(form.stake) } : {}),
+    ...(def.id === "nassau" && form.autoPress ? { autoPress: true } : {}),
+    ...(def.id === "wolf" && form.wolfLosing ? { wolfLast: "losing" as const } : {}),
     ...(def.points && form.doubles ? { doubles: true } : {}),
     ...(def.teams ? { teams: names.map((_, i) => teamOf(i)) } : {}),
   } : null;
@@ -164,7 +167,7 @@ export function reviewLines(form: RoundSetupForm, built: ReturnType<typeof build
     { label: "Round", value: [holesChoiceLabel(form.holes), new Date(`${form.datePlayed}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }), setup.stats ? "Stats on" : null, setup.startHole === 10 ? "Start on 10" : null, setup.countForHandicap ? "Counts" : "Practice"].filter(Boolean).join(" · ") },
     { label: "Players", value: names.join(", ") },
     { label: "Game", value: def ? [def.name, game?.stake ? `${money(game.stake).slice(1)} per ${stakeUnit(def.id)}` : null, game?.nassauStakes ? `$${game.nassauStakes.join(" / $")}` : null,
-      game?.autoPress ? "presses" : null, game?.birdiesDouble ? "birdies ×2" : null, game?.eaglesTriple ? "eagles ×3" : null, game?.carryovers === false ? "no carryovers" : null, game?.doubles ? "doubles" : null,
+      game?.autoPress ? "presses" : null, game?.birdiesDouble ? "birdies ×2" : null, game?.eaglesTriple ? "eagles ×3" : null, game?.carryovers === false ? "no carryovers" : null, game?.doubles ? "doubles" : null, game?.wolfLast === "losing" ? "last holes: who's losing" : null,
       game?.net ? `net ${form.allowance}%` : null].filter(Boolean).join(" · ") : "Just keeping score" },
   ];
   const side = setup.sideGames;
@@ -193,20 +196,48 @@ export function changedGame(setup: PersonalRoundSetup, gameId: GameId | ""): Per
  * the front / back / overall amounts. Blank or 0 = no money. Team games keep the old teams when there were some.
  */
 export function changedGameWithStakes(setup: PersonalRoundSetup, gameId: GameId, stake: string, nassau: [string, string, string], startAt?: number,
-  team?: { teams: number[]; teamNames: [string, string]; bet: TeamBetForm }): PersonalRoundSetup {
+  team?: { teams: number[]; teamNames: [string, string] }, options?: GameOptions): PersonalRoundSetup {
   const next = withGameStart(changedGame(setup, gameId), setup, startAt);
   if (!next.game) return next;
   const def = gameDef(gameId);
+  if (options) next.game = { ...next.game, ...gameOptionFields(gameId, options) };
   const nassauStakes = nassau.map(dollars) as [number, number, number];
-  // Team games (owner 2026-11-30): the teams, names and team money from Change game; the old teams if none given.
-  if (def.teams) {
-    const teams = team?.teams ?? setup.game?.teams;
-    return { ...next, game: { ...next.game, ...(teams ? { teams } : {}), ...teamGameFields(team?.teamNames ?? setup.game?.teamNames, team?.bet ?? teamBetForm(setup.game)) } };
-  }
+  // Team games (owner 2026-11-30): the teams and names from Change game (the old teams if none given), plus the game's own money.
+  const teams = def.teams ? team?.teams ?? setup.game?.teams : undefined;
   return { ...next, game: {
     ...next.game,
+    ...(teams ? { teams } : {}),
+    ...(def.teams ? teamGameFields(team?.teamNames ?? setup.game?.teamNames, undefined) : {}),
     ...(gameId === "nassau" ? (nassauStakes.some(Boolean) ? { nassauStakes } : {}) : dollars(stake) ? { stake: dollars(stake) } : {}),
   } };
+}
+
+/** A game's options in Change/Edit Game (owner 2026-11-30), the same ones Play setup has. */
+export interface GameOptions { net: boolean; allowance: number; birdiesDouble: boolean; eaglesTriple: boolean; carryovers: boolean; doubles: boolean; autoPress: boolean; wolfLosing: boolean }
+
+/** The options to start editing with: the current game's, or the defaults (net carries over from the current game). */
+export function gameOptionsOf(game: GameConfig | null | undefined, gameId: GameId): GameOptions {
+  const same = game?.id === gameId;
+  return {
+    net: game?.net ?? false, allowance: game?.allowance ?? 100,
+    birdiesDouble: same ? game!.birdiesDouble : false, eaglesTriple: same ? !!game!.eaglesTriple : false,
+    carryovers: same ? game!.carryovers !== false : true, doubles: same ? !!game!.doubles : false, autoPress: same ? !!game!.autoPress : false, wolfLosing: same ? game!.wolfLast === "losing" : false,
+  };
+}
+
+/** The options as game config fields, only the ones that game uses (same rules as buildRoundSetup). */
+export function gameOptionFields(gameId: GameId, o: GameOptions): Partial<GameConfig> {
+  const def = gameDef(gameId);
+  const net = o.net && !def.teamFormat;
+  return {
+    net, birdiesDouble: def.points && o.birdiesDouble,
+    ...(def.points && o.eaglesTriple ? { eaglesTriple: true } : {}),
+    ...(net && o.allowance !== 100 ? { allowance: o.allowance } : {}),
+    ...(def.id === "skins" && !o.carryovers ? { carryovers: false } : {}),
+    ...(def.id === "nassau" && o.autoPress ? { autoPress: true } : {}),
+    ...(def.id === "wolf" && o.wolfLosing ? { wolfLast: "losing" as const } : {}),
+    ...(def.points && o.doubles ? { doubles: true } : {}),
+  };
 }
 
 /**

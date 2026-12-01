@@ -41,7 +41,7 @@ export function FriendToggle({ profileId, initial, tripMate }: { profileId: stri
         {busy ? <ActivityIndicator size="small" color={colors.cream} /> : (
           <>
             <SymbolView name={on ? "person.fill.checkmark" : relation === "requested" ? "clock" : "person.badge.plus"} size={15} tintColor={on ? colors.maroon900 : colors.cream} />
-            <Text style={[styles.toggleText, on && styles.toggleTextOn]}>{friendLabel(relation, tripMate)}</Text>
+            <Text style={[styles.toggleText, on && styles.toggleTextOn]}>{friendLabel(relation)}</Text>
           </>
         )}
       </Pressable>

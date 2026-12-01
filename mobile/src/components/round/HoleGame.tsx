@@ -12,38 +12,40 @@ const tap = () => { Haptics.selectionAsync().catch(() => {}); };
  * Lone Wolf last), Daytona spots, Bingo Bango Bongo, Snake, Double bet, and greenie / longest drive / closest to the pin.
  * Tap the chosen one again to clear it. Every change goes through the shared rules (lib/platform/roundScoring.ts).
  */
-export function HoleGame({ game, gameFits, sideGames, hole, range, par, names, input, onChange, locked }: {
+export function HoleGame({ game, gameFits, sideGames, hole, range, par, names, input, onChange, locked, wolf }: {
   game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined; hole: number; range: [number, number]; par: number[];
   names: string[]; input: HoleInput; onChange: (next: HoleInput) => void; locked: boolean;
+  /** Wolf: who is the Wolf on this hole (Who's Losing can change the rotation on the last holes). */
+  wolf?: number;
 }) {
   const kind = game && gameFits ? gameDef(game.id).holeInput : undefined;
   const sides = sideGamesOn(sideGames, hole, par);
   if (!kind && !(game?.doubles && gameFits) && !sides.length) return null;
   return (
     <View style={styles.wrap} pointerEvents={locked ? "none" : "auto"}>
-      {kind === "wolf" && <Wolf hole={hole} range={range} names={names} input={input} onChange={onChange} />}
+      {kind === "wolf" && <Wolf hole={hole} range={range} names={names} input={input} onChange={onChange} wolf={wolf} />}
       {kind === "daytona" && (
         <>
           <PickRow label="Middle" names={names} chosen={input.daytona?.middle} onPick={(i) => onChange(withDaytonaMiddle(input, names.length, i))} />
           {input.daytona && (
-            <PickRow label="Left pair" names={names} only={names.map((_, i) => i).filter((i) => i !== input.daytona!.middle)}
+            <PickRow label="Left Pair" names={names} only={names.map((_, i) => i).filter((i) => i !== input.daytona!.middle)}
               isOn={(i) => input.daytona!.left.includes(i)} onPick={(i) => onChange(withDaytonaLeft(input, names.length, i))} />
           )}
         </>
       )}
       {kind === "bbb" && (["bingo", "bango", "bongo"] as const).map((key) => (
-        <PickRow key={key} label={key === "bingo" ? "Bingo (first on)" : key === "bango" ? "Bango (closest)" : "Bongo (first in)"} names={names}
+        <PickRow key={key} label={key === "bingo" ? "Bingo (First On)" : key === "bango" ? "Bango (Closest)" : "Bongo (First In)"} names={names}
           chosen={input.bbb?.[key]} onPick={(i) => onChange({ ...input, bbb: { ...input.bbb, [key]: toggleChoice(input.bbb?.[key], i) } })} />
       ))}
-      {kind === "snake" && <PickRow label="Last 3-putt" names={names} chosen={input.snake} onPick={(i) => onChange({ ...input, snake: toggleChoice(input.snake, i) })} />}
+      {kind === "snake" && <PickRow label="Last 3-Putt" names={names} chosen={input.snake} onPick={(i) => onChange({ ...input, snake: toggleChoice(input.snake, i) })} />}
       {game?.doubles && gameFits && (
         <Pressable accessibilityRole="button" accessibilityState={{ selected: input.doubled === true }} onPress={() => { tap(); onChange(withDouble(input)); }}
           style={[styles.double, input.doubled && styles.doubleOn]}>
-          <Text style={[styles.doubleText, input.doubled && styles.doubleTextOn]}>{input.doubled ? "Doubled ×2 · tap to undo" : "Double bet"}</Text>
+          <Text style={[styles.doubleText, input.doubled && styles.doubleTextOn]}>{input.doubled ? "Doubled ×2 · Tap To Undo" : "Double Bet"}</Text>
         </Pressable>
       )}
       {sides.map((side) => (
-        <NameRow key={side} title={side === "greenie" ? "Greenie" : side === "longestDrive" ? "Longest drive" : "Closest to the pin"} names={names}
+        <NameRow key={side} title={side === "greenie" ? "Greenie" : side === "longestDrive" ? "Longest Drive" : "Closest To The Pin"} names={names}
           chosen={input[side] as number | null | undefined} carryOver={side === "greenie"} onPick={(winner) => onChange(withSidePick(input, side, winner))} />
       ))}
     </View>
@@ -51,8 +53,8 @@ export function HoleGame({ game, gameFits, sideGames, hole, range, par, names, i
 }
 
 /** "Cade is the Wolf": the other players as one row of columns, Lone Wolf last (website owner layout 2026-11-22). */
-function Wolf({ hole, range, names, input, onChange }: { hole: number; range: [number, number]; names: string[]; input: HoleInput; onChange: (next: HoleInput) => void }) {
-  const view = wolfView(hole, range, names, input.wolfPartner);
+function Wolf({ hole, range, names, input, onChange, wolf }: { hole: number; range: [number, number]; names: string[]; input: HoleInput; onChange: (next: HoleInput) => void; wolf?: number }) {
+  const view = wolfView(hole, range, names, input.wolfPartner, wolf);
   return (
     <View style={styles.card} accessibilityLabel="Wolf partner">
       <Text style={styles.cardTitle}>{view.title}</Text>
@@ -72,7 +74,7 @@ function NameRow({ title, names, chosen, carryOver, onPick }: { title: string; n
       <Text style={styles.cardTitle}>{title}</Text>
       <View style={styles.columns}>
         {names.map((name, i) => <Column key={i} label={name} badge={name.slice(0, 1).toUpperCase()} on={chosen === i} onPress={() => onPick(i)} />)}
-        {carryOver && <Column label="Carry over" badge="→" on={chosen === null} onPress={() => onPick(null)} />}
+        {carryOver && <Column label="Carry Over" badge="→" on={chosen === null} onPress={() => onPick(null)} />}
       </View>
     </View>
   );

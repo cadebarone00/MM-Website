@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
@@ -14,6 +14,7 @@ import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { loadingWallet, openWallet, walletTrade, type DeviceWallet, type WalletRequest, type WalletState } from "@/lib/platform/predictWalletClient";
 import { apiRaw } from "~/lib/api.ts";
 import { SheetClose } from "~/components/SheetClose.tsx";
+import { useDragToClose } from "~/components/dragToClose.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
 
@@ -279,9 +280,10 @@ function TradeSheet({ pool, outcome, balance, busy, error, onBuy, onClose }: { p
   const now = pool.chances[outcome];
   const shares = spend / buyPrice(now);
   const step = (by: number) => setSpend((s) => Math.max(0, Math.min(Math.floor(balance), s + by)));
+  const drag = useDragToClose(onClose, useWindowDimensions().height, true, true);
   return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.overlay}>
-      <SafeAreaView edges={["bottom"]} style={styles.sheet}>
+      <Animated.View {...drag.panHandlers} style={{ transform: [{ translateY: drag.y }] }}><SafeAreaView edges={["bottom"]} style={styles.sheet}>
         <View style={styles.sheetTop}><Text style={styles.small}>{pool.title}</Text><SheetClose onPress={onClose} /></View>
         <Text style={styles.sheetTitle}>{pool.outcomes[outcome]} <Text style={{ color: colors.goldBright }}>{pct(now)}</Text></Text>
         <Text style={styles.small}>Odds from the model and the live scores. Buying locks in {pct(buyPrice(now))}; your bet doesn't move the price.</Text>
@@ -303,7 +305,7 @@ function TradeSheet({ pool, outcome, balance, busy, error, onBuy, onClose }: { p
         <Pressable accessibilityRole="button" disabled={busy || spend <= 0 || spend > balance} onPress={() => onBuy(spend)} style={[styles.buy, (busy || spend <= 0 || spend > balance) && { opacity: 0.4 }]}>
           <Text style={styles.buyText}>{busy ? "Saving…" : `Buy for ${coins(spend)} coins`}</Text>
         </Pressable>
-      </SafeAreaView>
+      </SafeAreaView></Animated.View>
     </View>
   </Modal>;
 }

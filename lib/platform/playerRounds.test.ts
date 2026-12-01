@@ -87,8 +87,8 @@ test("9-hole rounds count in pairs: two qualifying 9s make one 18-hole different
     enteredBy: "player" as const, countsForHandicap: true, differential: 7.4, holes: [] };
   const more = [...rounds, nine("d", "2026-05-22", 41), eighteen];
   assert.deepEqual(countingDifferentials(more), [Math.round(((40 + 41 - 71.6) * 113 / 128) * 10) / 10, 7.4, 12.7], "newest first");
-  // 9s that can't count are skipped: no rating, not every hole, a scramble, entered by the organizer, removed.
-  const skipped = [nine("n1", "2026-06-01", 40, { name: "Blue", rating: null, slope: null }), { ...nine("n2", "2026-06-02", 40), holes: [] },
+  // 9s that can't count are skipped: no rating, a part card (a total-only 9 counts, owner 2026-11-30), a scramble, entered by the organizer, removed.
+  const skipped = [nine("n1", "2026-06-01", 40, { name: "Blue", rating: null, slope: null }), { ...nine("n2", "2026-06-02", 40), holes: nine("n2", "2026-06-02", 40).holes.slice(0, 5) },
     nine("n3", "2026-06-03", 40, undefined, { format: "Scramble" }), nine("n4", "2026-06-04", 40, undefined, { enteredBy: "organizer" }),
     nine("n5", "2026-06-05", 40, undefined, { removedFromProfile: true })];
   assert.equal(nineHolePairs(skipped).size, 0);

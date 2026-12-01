@@ -1,6 +1,7 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { holesDone } from "@/lib/platform/golfTab";
 import { normalizeCompetitor, type GolfMatchPairing, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";

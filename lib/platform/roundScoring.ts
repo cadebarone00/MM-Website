@@ -31,8 +31,8 @@ export function stepStrokes(current: number | null | undefined, par: number, del
 }
 
 /** Wolf: the Wolf for this hole (rotates in playing order) and the line under the title. */
-export function wolfView(hole: number, range: [number, number], names: string[], chosen: number | null | undefined) {
-  const wolf = wolfFor(hole, range, names.length);
+export function wolfView(hole: number, range: [number, number], names: string[], chosen: number | null | undefined, wolfOverride?: number) {
+  const wolf = wolfOverride ?? wolfFor(hole, range, names.length);
   const who = names[wolf];
   const you = who === "You";
   return {

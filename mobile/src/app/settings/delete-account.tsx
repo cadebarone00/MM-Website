@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { router } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { deletionSummary, resultMessage, tripOutcomeText, type DeletionCounts, type DeletionState, type HandoffState, type TripOutcome } from "@/lib/account/deletionCopy";
 import { Button } from "~/components/Button.tsx";

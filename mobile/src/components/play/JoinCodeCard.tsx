@@ -5,7 +5,7 @@ import { JOIN_CODE_HINT, shownJoinCode, typedJoinCode } from "~/lib/play.ts";
 import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 
-const TITLE = { round: "Join a Round", trip: "Join a Trip", league: "Join a League" } as const;
+const TITLE = { round: "Join A Round", trip: "Join A Trip", league: "Join A League" } as const;
 const SCREEN = { round: "/rounds/join", trip: "/trips/join", league: "/leagues/join" } as const;
 
 /** The "Join a Round" / "Join a Trip" card (website JoinCodeCard): a 6-character code, any case, dash optional → that kind's Join screen. */
@@ -31,7 +31,7 @@ export function JoinCodeCard({ kind = "round", onJoin, style, compact = false, f
         <TextInput
           value={shownJoinCode(code)}
           onChangeText={(text) => { setCode(typedJoinCode(text)); setError(null); }}
-          placeholder="Join code"
+          placeholder="Join Code"
           placeholderTextColor={colors.searchFaint}
           autoCapitalize="characters"
           autoCorrect={false}

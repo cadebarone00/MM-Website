@@ -1,7 +1,8 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ITINERARY_KIND_LABEL } from "@/lib/platform/golfTripItinerary";
 import { checkTravelInput, cleanDetails, type TravelDetails, type TravelItem, type TravelKind, type TripTravel } from "@/lib/platform/tripTravel";

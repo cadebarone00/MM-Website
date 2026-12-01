@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import * as Haptics from "expo-haptics";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import type { GameResult } from "@/lib/platform/roundGames";
 import { cardNines, cashCell, leaderboardLines, nineTotal, scoreMark } from "@/lib/platform/roundBoard";
 import { money } from "@/lib/platform/roundSetupForm";

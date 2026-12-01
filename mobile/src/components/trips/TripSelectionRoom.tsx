@@ -1,6 +1,7 @@
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { teeTimeLabel } from "@/lib/platform/codeTournaments";
 import type { MatchDraftRound } from "@/lib/platform/matchDraft";
 import { mayActFor, type MatchSelectionResponse, type SelectionMember, type Side, type VisibleSpot } from "@/lib/platform/matchSelection";

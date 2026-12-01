@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Modal as NativeModal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Modal as NativeModal, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { roundDay } from "@/lib/platform/golfTab";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";

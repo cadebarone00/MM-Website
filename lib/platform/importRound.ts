@@ -1,0 +1,48 @@
+import { holeRange, type HolesChoice, type ScoringCourse } from "./personalRound.ts";
+import { buildPlayerRound, playerRoundId, type PlayerRound, type PlayerRoundTee } from "./playerRounds.ts";
+
+/**
+ * Profile → Rounds → Import Round (owner 2026-11-30): a round already played, posted in one step. Scores are either
+ * hole by hole (`strokes`, one per hole played) or totals (`nines`: front + back for 18, one number for a 9).
+ * Saved like a played round (source "personal", Stroke Play, entered by the player), so it counts for handicap
+ * under the same rules; a totals round counts too (playerRounds handicapEligibility).
+ */
+export interface ImportRoundInput {
+  /** Made on the phone once per Import screen, so a double tap saves once. */
+  importId: string;
+  datePlayed: string;
+  course: Pick<ScoringCourse, "ref" | "name" | "place" | "par">;
+  tee: PlayerRoundTee | null;
+  holes: HolesChoice;
+  strokes?: number[];
+  nines?: number[];
+}
+
+const isScore = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
+
+/** Throws a short message when something's missing or out of range. `today` = YYYY-MM-DD (no future rounds). */
+export function importedRound(profileId: string, input: ImportRoundInput, today: string): PlayerRound {
+  if (typeof input?.importId !== "string" || !/^[\w-]{6,64}$/.test(input.importId)) throw new Error("Missing round id.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.datePlayed ?? "")) throw new Error("Pick a date.");
+  if (input.datePlayed > today) throw new Error("That date hasn't happened yet.");
+  if (!input.course?.name || !Array.isArray(input.course.par) || input.course.par.length !== 18) throw new Error("Pick a course.");
+  if (input.holes !== "18" && input.holes !== "front" && input.holes !== "back") throw new Error("Pick 18, Front 9 or Back 9.");
+  const [start, end] = holeRange(input.holes);
+  const count = end - start;
+  let holes: PlayerRound["holes"] = [];
+  let total: number | undefined;
+  if (input.strokes) {
+    if (input.strokes.length !== count || !input.strokes.every((s) => isScore(s, 1, 20))) throw new Error("Enter a score (1–20) for every hole.");
+    holes = input.strokes.map((strokes, i) => ({ number: start + i + 1, par: input.course.par[start + i], strokes, putts: null, fairway: null, green: null }));
+  } else {
+    const nines = input.nines ?? [];
+    if (nines.length !== count / 9 || !nines.every((n) => isScore(n, 9, 100))) throw new Error(count === 18 ? "Enter your front and back 9." : "Enter your 9-hole score.");
+    total = nines.reduce((a, b) => a + b, 0);
+  }
+  return buildPlayerRound({
+    id: playerRoundId("personal", profileId, "import", input.importId),
+    profileId, source: "personal", datePlayed: input.datePlayed,
+    course: { ref: input.course.ref ?? null, name: input.course.name, place: input.course.place ?? "" },
+    tee: input.tee ?? null, holesPlayed: count === 9 ? 9 : 18, format: "Stroke Play", holes, total, enteredBy: "player",
+  });
+}

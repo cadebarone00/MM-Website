@@ -3,7 +3,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
 import * as Sharing from "expo-sharing";
-import { AppState, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { AppState, Modal, Platform, Pressable, Share, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { captureRef } from "react-native-view-shot";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import type { League } from "@/lib/platform/leagues";
@@ -294,15 +295,26 @@ function Tile({ label, value }: { label: string; value: number }) {
  * The stats as swipeable pages with dots under them: score counts, ball striking (only when the round recorded stats)
  * and the to par by hole graph.
  */
-function StatsSlider({ summary, holes, seed, hideDots = false, curve, games, match }: {
+/**
+ * The recap's stat pages, live on the Play leaderboard (owner 2026-11-30): the same GAME · SCORING · STATS · TO PAR BY
+ * HOLE · BY PAR · HIGHLIGHTS pages, from my holes so far. Hidden until a hole is in.
+ */
+export function LiveRecap({ holes, seed, games, match }: { holes: RecapRound["holes"]; seed: string; games: GameRecap[]; match: MatchOutcome | null }) {
+  const summary = useMemo(() => (holes.length ? recapSummary(holes) : null), [holes]);
+  if (!summary) return null;
+  return <StatsSlider summary={summary} holes={holes} seed={seed} curve={null} games={games} match={match} live />;
+}
+
+function StatsSlider({ summary, holes, seed, hideDots = false, curve, games, match, live = false }: {
   summary: RecapSummary; holes: RecapRound["holes"]; seed: string; /** While taking the share picture. */ hideDots?: boolean;
   /** Golf Trip match play with Predict on: the CHANCE TO WIN page, first. */ curve: RecapWinCurve | null; games: GameRecap[];
   /** Match play: adds match highlights ("Won the match handily", "Won 3 straight holes"…). */ match: MatchOutcome | null;
+  /** The live leaderboard: highlights worded "so far". */ live?: boolean;
 }) {
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
   const stats = summary.stats;
-  const highlights = useMemo(() => recapHighlights(holes, seed, 3, match), [holes, seed, match]);
+  const highlights = useMemo(() => recapHighlights(holes, seed, 3, match, live), [holes, seed, match, live]);
   const pages = [
     ...(curve ? [{ title: "CHANCE TO WIN", body: <WinGraph curve={curve} width={width} compact={hideDots} /> }] : []),
     ...(games.length ? [{ title: games.length > 1 ? "GAMES" : "GAME", body: <GamePage games={games} /> }] : []),

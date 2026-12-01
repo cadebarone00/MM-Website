@@ -50,7 +50,7 @@ export function ProfileSnapshot() {
         <Avatar name={snap?.name ?? "You"} photoUrl={snap?.photo} size={40} />
         <View style={styles.names}>
           <Text style={styles.name} numberOfLines={1}>{snap?.name ?? "Your profile"}</Text>
-          <Text style={styles.username} numberOfLines={1}>{snap?.username ? `@${snap.username}` : "View your profile"}</Text>
+          <Text style={styles.username} numberOfLines={1}>{snap?.username ? `@${snap.username}` : "View Your Profile"}</Text>
         </View>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="View profile stats" onPress={openProfile} style={styles.stats}>

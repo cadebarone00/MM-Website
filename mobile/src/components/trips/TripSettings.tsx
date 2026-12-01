@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import * as Clipboard from "expo-clipboard";
 import * as SecureStore from "expo-secure-store";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";

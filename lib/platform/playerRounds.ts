@@ -93,7 +93,8 @@ export function handicapEligibility(round: Pick<PlayerRound, "holesPlayed" | "fo
   if (TEAM_FORMAT.test(round.format)) return { counts: false, reason: `${round.format} isn't an own ball format` };
   // A 9 on its own isn't a handicap round: it counts when combined with another 9 (nineHolePairs).
   if (round.holesPlayed === 9) return { counts: false, reason: "9 holes: counts when combined with another 9" };
-  if (round.holes.length !== round.holesPlayed) return { counts: false, reason: "Not every hole was scored" };
+  // A total-only round (Import Round → Totals, owner 2026-11-30) counts; hole by hole needs every hole.
+  if (round.holes.length !== 0 && round.holes.length !== round.holesPlayed) return { counts: false, reason: "Not every hole was scored" };
   const { tee } = round;
   if (!tee || tee.rating === null || tee.slope === null || tee.slope < 55 || tee.slope > 155) return { counts: false, reason: "No course rating for this tee" };
   return { counts: true, differential: calculateDifferential(round.total, tee.rating, tee.slope) };
@@ -134,7 +135,7 @@ type HandicapRound = Pick<PlayerRound, "id" | "datePlayed" | "holesPlayed" | "fo
 
 /** A 9-hole round that will count once it's combined with another: the player's own ball, all 9 holes, a rated tee. */
 export function nineHoleQualifies(round: HandicapRound): boolean {
-  if (round.holesPlayed !== 9 || round.removedFromProfile || round.enteredBy === "organizer" || TEAM_FORMAT.test(round.format) || round.holes.length !== 9) return false;
+  if (round.holesPlayed !== 9 || round.removedFromProfile || round.enteredBy === "organizer" || TEAM_FORMAT.test(round.format) || (round.holes.length !== 0 && round.holes.length !== 9)) return false;
   const { tee } = round;
   return Boolean(tee && tee.rating !== null && tee.slope !== null && tee.slope >= 55 && tee.slope <= 155);
 }

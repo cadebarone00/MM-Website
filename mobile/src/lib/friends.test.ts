@@ -5,11 +5,10 @@ import { COMPARE_DEFAULT, COMPARE_METRICS } from "@/lib/profile/compareMetrics";
 import { friendLabel, friendsCountLabel, matchesFriend } from "./friendsUi.ts";
 
 test("friend button words match the website", () => {
-  assert.equal(friendLabel("friends", false), "Friends");
-  assert.equal(friendLabel("friends", true), "Friends · Trip");
-  assert.equal(friendLabel("requested", false), "Requested");
-  assert.equal(friendLabel("incoming", false), "Accept");
-  assert.equal(friendLabel("none", false), "Add friend");
+  assert.equal(friendLabel("friends"), "Friends");
+  assert.equal(friendLabel("requested"), "Requested");
+  assert.equal(friendLabel("incoming"), "Accept");
+  assert.equal(friendLabel("none"), "Add friend");
   assert.equal(friendsCountLabel(1), "1 friend");
   assert.equal(friendsCountLabel(4), "4 friends");
 });

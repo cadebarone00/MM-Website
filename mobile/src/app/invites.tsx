@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
 import { RoundInvites } from "~/components/play/RoundInvites.tsx";

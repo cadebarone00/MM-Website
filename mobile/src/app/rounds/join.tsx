@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { MyRound } from "~/components/play/RoundInvites.tsx";
 import { router, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { formatCode } from "@/lib/platform/codeTournaments";
 import { Button } from "~/components/Button.tsx";
@@ -57,13 +58,13 @@ export default function JoinRound() {
       <View style={styles.gutter}><PageHeader title={`Join a round${code.length === 6 ? ` · ${formatCode(code)}` : ""}`} back tone="dark" /></View>
       <ScrollView contentContainerStyle={styles.content}>
         <GoldBox style={styles.panel}>
-          {look.status === "loading" && <View style={styles.center}><ActivityIndicator color={colors.goldBright} /><Text style={styles.note}>Looking up the code…</Text></View>}
+          {look.status === "loading" && <View style={styles.center}><ActivityIndicator color={colors.goldBright} /><Text style={styles.note}>Looking Up The Code…</Text></View>}
           {look.status === "missing" && (
             <>
               <Text style={styles.error} accessibilityRole="alert">
                 {code.length === 6 ? `No round has the code ${formatCode(code)}. Check it with your friend and try again.` : "That link is missing its code."}
               </Text>
-              <Button label="Back to Play" variant="secondaryOnDark" onPress={() => router.back()} />
+              <Button label="Back To Play" variant="secondaryOnDark" onPress={() => router.back()} />
             </>
           )}
           {look.status === "error" && <Text style={styles.error} accessibilityRole="alert">{look.message}</Text>}
@@ -81,7 +82,7 @@ export default function JoinRound() {
                     <Text style={styles.blurb}>You&apos;ll see the live scorecard and standings, and the host keeps score.</Text>
                     {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
                     {error && /already in a round/.test(error) && <MyRound />}
-                    <Button label="Join round" loading={busy} onPress={join} />
+                    <Button label="Join Round" loading={busy} onPress={join} />
                   </>
                 )}
             </>

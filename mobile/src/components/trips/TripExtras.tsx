@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import * as SecureStore from "expo-secure-store";
 import { coachStops } from "@/lib/platform/coachMarks";
 import { TIPS_SEEN_KEY, hasSeen, markSeen } from "@/lib/platform/tripTour";

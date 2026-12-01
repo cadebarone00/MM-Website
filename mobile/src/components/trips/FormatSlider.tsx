@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentRef } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
 
 /**

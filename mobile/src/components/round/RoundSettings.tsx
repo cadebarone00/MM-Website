@@ -2,14 +2,16 @@ import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useState } from "react";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { holeRange, type PersonalRoundSetup } from "@/lib/platform/personalRound";
 import { movedOrder, orderLocked, orderMatters, shuffledOrder, type BoardPerson } from "@/lib/platform/roundBoard";
 import { gameDef, stakeUnit, type GameId, type HoleInput } from "@/lib/platform/roundGames";
-import { changedGame, changedGameWithStakes, currentStakes, EMPTY_TEAM_BET, firstName, MAX_ROUND_PLAYERS, teamBetForm, type TeamBetForm } from "@/lib/platform/roundSetupForm";
+import { changedGame, changedGameWithStakes, currentStakes, gameOptionsOf, MAX_ROUND_PLAYERS, type GameOptions } from "@/lib/platform/roundSetupForm";
+import { PillToggle } from "~/components/PillToggle.tsx";
 import { TeamSettings } from "~/components/setup/TeamSettings.tsx";
-import { WizardField } from "~/components/setup/Wizard.tsx";
+import { WizardChoices, WizardField } from "~/components/setup/Wizard.tsx";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { CodeCard } from "~/components/CodeCard.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
@@ -23,7 +25,7 @@ type HostAction = (body: { action: string } & Record<string, unknown>) => Promis
 /**
  * Round settings, behind the gear (website PlayRound's Round settings; Cancel round spec 2026-11-22): the players
  * (remove), Add players · Change game (scorekeeper), the Wolf / playing order before the first hole, the invite code,
- * and the way out — the scorekeeper's Cancel round (Save & exit / Delete round), a friend's Leave round.
+ * and the way out — the scorekeeper's Save & exit and Delete round side by side (owner 2026-11-30), a friend's Leave round.
  */
 export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, inputs, gameFits, onAction, onExit, problem }: {
   open: boolean; onClose: () => void; round: SharedRound; me: string; inviteCode: string | null; ordered: BoardPerson[]; inputs: HoleInput[];
@@ -34,20 +36,20 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
   problem?: string | null;
 }) {
   const [menu, setMenu] = useState<null | "players" | "game">(null);
-  const [cancelOpen, setCancelOpen] = useState(false);
   const [pending, setPending] = useState<GameId | null>(null);
   const [stake, setStake] = useState("");
   const [nassau, setNassau] = useState<[string, string, string]>(["", "", ""]);
   const [teams, setTeams] = useState<number[]>([]);
   const [teamNames, setTeamNames] = useState<[string, string]>(["", ""]);
-  const [teamBet, setTeamBet] = useState<TeamBetForm>(EMPTY_TEAM_BET);
+  const [opts, setOpts] = useState<GameOptions>(() => gameOptionsOf(null, "stroke"));
+  const opt = (part: Partial<GameOptions>) => setOpts((o) => ({ ...o, ...part }));
   /** Start editing a game in Change game: its money boxes, and for team games the current teams, names and team money. */
   const startEditing = (gameId: GameId) => {
     const now = currentStakes(setup);
     setPending(gameId); setStake(now.stake); setNassau(now.nassau);
     setTeams(setup.game?.teams?.length === ordered.length ? setup.game.teams : ordered.map((_, i) => (i < ordered.length / 2 ? 0 : 1)));
     setTeamNames(setup.game?.teamNames ?? ["", ""]);
-    setTeamBet(teamBetForm(setup.game));
+    setOpts(gameOptionsOf(setup.game, gameId));
   };
   const { setup } = round;
   const isHost = round.host === me;
@@ -66,16 +68,16 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
   function saveGame() {
     if (!pending) return;
     const game = pending;
-    const team = gameDef(game).teams ? { teams, teamNames, bet: teamBet } : undefined;
-    const save = (startAt?: number) => { void setSetup(changedGameWithStakes(setup, game, stake, nassau, startAt, team)); setPending(null); setMenu(null); };
+    const team = gameDef(game).teams ? { teams, teamNames } : undefined;
+    const save = (startAt?: number) => { void setSetup(changedGameWithStakes(setup, game, stake, nassau, startAt, team, opts)); setPending(null); setMenu(null); };
     const [first, last] = holeRange(setup.holes);
     let next = first;
     while (next < last && ordered.every((p) => p.strokes[next] != null)) next++;
     // Nothing played yet, no old game, or a round that started on 10 (holes aren't in number order): from the start.
     if (next === first || next === last || !setup.game || setup.startHole === 10) { save(); return; }
-    Alert.alert("Start the new game when?", undefined, [
+    Alert.alert(game === setup.game?.id ? "Start The Change When?" : "Start The New Game When?", undefined, [
       { text: `Hole ${next + 1}`, onPress: () => save(next) },
-      { text: "From the start", onPress: () => save() },
+      { text: "From The Start", onPress: () => save() },
       { text: "Cancel", style: "cancel" },
     ]);
   }
@@ -85,8 +87,8 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
   }
   async function leaveRound() {
     const dropOut = !isHost && !ended;
-    confirm(dropOut ? "Leave this round?" : "Leave this round on this phone?",
-      dropOut ? "You'll drop out, and it won't be saved to your profile. Scores already in it stay in the host's round." : "Scores already sent stay in the round.",
+    confirm(dropOut ? "Leave This Round?" : "Leave This Round On This Phone?",
+      dropOut ? "It won't save to your profile." : "",
       async () => { if (!dropOut || await onAction({ action: "leave" })) onExit(true); }, "Leave");
   }
 
@@ -94,14 +96,14 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
     <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.sheet} edges={["bottom"]}>
         <View style={styles.top}>
-          <Text style={styles.title}>Round settings</Text>
+          <Text style={styles.title}>Round Settings</Text>
           <SheetClose onPress={onClose} />
         </View>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Text style={styles.label}>{active.length + guests.length} players</Text>
           <View style={styles.roster}>
             {active.map((p) => (
-              <Row key={p.profileId} name={p.profileId === me ? "You" : p.name} note={p.profileId === round.host ? "Scorekeeper" : undefined} status={p.status === "joined" ? "Joined" : "Invited"}
+              <Row key={p.profileId} name={p.name} note={p.profileId === round.host ? "Scorekeeper" : undefined} status={p.status === "joined" ? "Joined" : "Invited"}
                 onRemove={isHost && p.profileId !== me && !ended ? () => confirm(p.status === "invited" ? `Cancel ${p.name}'s invite?` : `Remove ${p.name} from the round?`, "",
                   () => void onAction({ action: "remove", profileId: p.profileId })) : undefined} />
             ))}
@@ -114,12 +116,12 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
           {isHost && !ended && (
             <>
               <View style={styles.hostMenu}>
-                <MenuButton label="Add players" on={menu === "players"} onPress={() => setMenu(menu === "players" ? null : "players")} />
-                <MenuButton label="Change game" on={menu === "game"} onPress={() => {
+                <MenuButton label="Add Players" on={menu === "players"} onPress={() => setMenu(menu === "players" ? null : "players")} />
+                <MenuButton label="Change/Edit Game" on={menu === "game"} onPress={() => {
+                  // Change/Edit Game (owner 2026-11-30): the current game (or No Game) with its settings below, ready to edit.
                   const opening = menu !== "game";
                   setPending(null); setMenu(opening ? "game" : null);
-                  // A team game opens straight to its teams, names and money (owner 2026-11-30: change teams mid-round).
-                  if (opening && setup.game && gameDef(setup.game.id).teams) startEditing(setup.game.id);
+                  if (opening && setup.game) startEditing(setup.game.id);
                 }} />
               </View>
               {menu === "players" && (room ? (
@@ -127,9 +129,9 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
                   <AddPlayer taken={active.map((p) => p.profileId)} onInvite={(player) => { if (player.profileId) void onAction({ action: "invite", profileId: player.profileId }); setMenu(null); }}
                     onGuest={(name) => { void setSetup({ ...setup, guests: [...guests, { id: newGuestId(), name, handicap: null }] }); setMenu(null); }} />
                 </View>
-              ) : <Text style={styles.note}>A round has up to 5 players, guests included.</Text>)}
+              ) : <Text style={styles.note}>5 players max.</Text>)}
               {menu === "game" && (
-                <GamePicker playerCount={ordered.length} gameId={pending ?? setup.game?.id ?? ""} onPick={(gameId) => {
+                <GamePicker emptyLabel="No Game" playerCount={ordered.length} gameId={pending ?? setup.game?.id ?? ""} onPick={(gameId) => {
                   if (!gameId) { void setSetup(changedGame(setup, "")); setMenu(null); return; }
                   startEditing(gameId);
                 }} />
@@ -137,10 +139,10 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
               {/* After picking a new game: its money (owner 2026-11-30), then Save. Blank = no money. */}
               {menu === "game" && pending && (
                 <View style={styles.form}>
-                  {gameDef(pending).teams ? (
-                    <TeamSettings names={ordered.map((p) => p.name)} teams={teams} onTeams={setTeams} teamNames={teamNames} onTeamNames={setTeamNames}
-                      bet={teamBet} onBet={setTeamBet} nine={holeRange(setup.holes)[1] - holeRange(setup.holes)[0] === 9} />
-                  ) : pending === "nassau" ? (
+                  {gameDef(pending).teams && (
+                    <TeamSettings names={ordered.map((p) => p.name)} teams={teams} onTeams={setTeams} teamNames={teamNames} onTeamNames={setTeamNames} />
+                  )}
+                  {pending === "nassau" ? (
                     <View style={styles.stakes}>
                       {(["Front", "Back", "Overall"] as const).map((label, i) => (
                         <View key={label} style={styles.flex}>
@@ -149,8 +151,20 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
                         </View>
                       ))}
                     </View>
-                  ) : <WizardField label={`$ per ${stakeUnit(pending)}`} value={stake} onChange={setStake} keyboard="decimal-pad" placeholder="0" />}
-                  <Wide label="Save game" onPress={saveGame} />
+                  ) : !gameDef(pending).teamFormat && <WizardField label={`$ Per ${stakeUnit(pending).replace(/^./, (c) => c.toUpperCase())}`} value={stake} onChange={setStake} keyboard="decimal-pad" placeholder="0" />}
+                  {gameDef(pending).points && <PillToggle tone="dark" label="Birdies Double" value={opts.birdiesDouble} onChange={(birdiesDouble) => opt({ birdiesDouble })} />}
+                  {gameDef(pending).points && <PillToggle tone="dark" label="Eagles Triple" value={opts.eaglesTriple} onChange={(eaglesTriple) => opt({ eaglesTriple })} />}
+                  {pending === "skins" && <PillToggle tone="dark" label="Carryovers" value={opts.carryovers} onChange={(carryovers) => opt({ carryovers })} />}
+                  {gameDef(pending).points && <PillToggle tone="dark" label="Allow Doubles" value={opts.doubles} onChange={(doubles) => opt({ doubles })} />}
+                  {pending === "wolf" && (
+                    <WizardChoices label="Last Holes" value={opts.wolfLosing ? "losing" : "order"} options={[["order", "Keep Order"], ["losing", "Who's Losing"]]} onChange={(v) => opt({ wolfLosing: v === "losing" })} />
+                  )}
+                  {pending === "nassau" && <PillToggle tone="dark" label="Automatic Presses" value={opts.autoPress} onChange={(autoPress) => opt({ autoPress })} />}
+                  {!gameDef(pending).teamFormat && <PillToggle tone="dark" label="Use Handicaps (Net)" value={opts.net} onChange={(net) => opt({ net })} />}
+                  {!gameDef(pending).teamFormat && opts.net && (
+                    <WizardChoices label="Handicap Allowance" value={opts.allowance} options={[[100, "100%"], [90, "90%"], [80, "80%"]]} onChange={(allowance) => opt({ allowance })} />
+                  )}
+                  <Wide label="Save Game" onPress={saveGame} />
                 </View>
               )}
             </>
@@ -159,7 +173,7 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
           {orderMatters(setup.game?.id) && gameFits && (
             <View style={styles.orderBox}>
               <View style={styles.orderHead}>
-                <Text style={styles.label}>{setup.game?.id === "wolf" ? "Wolf order" : "Playing order"}</Text>
+                <Text style={styles.label}>{setup.game?.id === "wolf" ? "Wolf Order" : "Playing Order"}</Text>
                 {editOrder && <MenuButton label="Randomize" on={false} onPress={() => setOrder(shuffledOrder(ordered.map((x) => x.key)))} small />}
               </View>
               {ordered.map((x, i) => (
@@ -174,30 +188,22 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
                   )}
                 </View>
               ))}
-              <Text style={styles.note}>{locked ? "The order is set once the first hole is scored." : setup.game?.id === "wolf" ? "The Wolf goes in this order, starting on the first hole." : "Partners change every 6 holes in this order."}</Text>
             </View>
           )}
 
           {inviteCode && !ended && room && <CodeCard kind="round" code={inviteCode} name={setup.course.name} />}
 
-          <Text style={styles.note}>{isHost ? "Pull up Scoring to enter each hole. Submit & Save is on the Card once every hole is in."
-            : `${firstName(active.find((p) => p.profileId === round.host)?.name ?? "The host")} is keeping score. When they submit, this round is saved to your profile.`}</Text>
-
           {isHost && !ended ? (
-            cancelOpen ? (
-              <View style={styles.cancelBox}>
-                <Text style={styles.note}>Save &amp; exit keeps every score, so you can finish later from Play. Delete round erases the round.</Text>
-                <Wide label="Save & exit" onPress={() => { onClose(); onExit(false); }} />
-                {problem && <Text style={styles.problem} accessibilityRole="alert">{problem}</Text>}
-                <Wide label="Delete round" danger onPress={() => confirm("Delete this round?", "Every score in it is erased for everyone in it, guests too. This can't be undone.", () => void deleteRound(), "Delete")} />
-                <Pressable accessibilityRole="button" onPress={() => setCancelOpen(false)} style={styles.textButton}><Text style={styles.textButtonText}>Keep playing</Text></Pressable>
+            <>
+              {problem && <Text style={styles.problem} accessibilityRole="alert">{problem}</Text>}
+              <View style={styles.exitRow}>
+                <Wide half label="Save & Exit" onPress={() => { onClose(); onExit(false); }} />
+                <Wide half label="Delete Round" danger onPress={() => confirm("Delete Round?", "Erases every score. Can't be undone.", () => void deleteRound(), "Delete")} />
               </View>
-            ) : (
-              <Pressable accessibilityRole="button" onPress={() => setCancelOpen(true)} style={styles.textButton}><Text style={styles.textButtonText}>Cancel round</Text></Pressable>
-            )
+            </>
           ) : (
             <Pressable accessibilityRole="button" onPress={() => void leaveRound()} style={styles.textButton}>
-              <Text style={styles.textButtonText}>{isHost || ended ? "Leave round on this phone" : "Leave round"}</Text>
+              <Text style={styles.textButtonText}>{isHost || ended ? "Leave Round On This Phone" : "Leave Round"}</Text>
             </Pressable>
           )}
         </ScrollView>
@@ -240,9 +246,9 @@ function Arrow({ label, name, disabled, onPress }: { label: string; name: "chevr
   );
 }
 
-function Wide({ label, danger = false, onPress }: { label: string; danger?: boolean; onPress: () => void }) {
+function Wide({ label, danger = false, half = false, onPress }: { label: string; danger?: boolean; half?: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.wide, danger && styles.danger, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.wide, half && styles.half, danger && styles.danger, pressed && styles.pressed]}>
       <Text style={[styles.wideText, danger && styles.dangerText]}>{label}</Text>
     </Pressable>
   );
@@ -280,9 +286,10 @@ const styles = StyleSheet.create({
   off: { opacity: 0.35 },
   note: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.wizardMuted },
   problem: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: colors.errorOnMaroon },
-  cancelBox: { gap: 10, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine },
   wide: { minHeight: 50, alignItems: "center", justifyContent: "center", borderRadius: radius.control, borderWidth: 1, borderColor: colors.gold },
   wideText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.goldBright },
+  exitRow: { flexDirection: "row", gap: 10 },
+  half: { flex: 1 },
   danger: { backgroundColor: colors.error, borderColor: colors.error },
   dangerText: { color: colors.white },
   pressed: { opacity: 0.85 },

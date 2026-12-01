@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
 import { apiJson } from "~/lib/api.ts";
@@ -18,7 +19,7 @@ type Result = { status: "loading" } | { status: "done"; courses: CourseResult[];
  * Course search in the standard search look (website CourseSearchScreen): Recent courses before typing, results after
  * 2+ letters, a moment after typing stops; a newer search cancels the older one. `for=play` → picking starts a new
  * round with that course; `for=setup` → hands the course back to the round setup that opened it; `for=explore`
- * (On The Range → Courses) → the course preview. Play / setup can also add a course by hand (its scorecard is built while playing).
+ * (On The Range → Courses) → the course preview; `for=import` (Import Round) hands it back like setup, no add by hand. Play / setup can also add a course by hand (its scorecard is built while playing).
  */
 export default function CourseSearch() {
   useLightStatusBar();
@@ -45,12 +46,12 @@ export default function CourseSearch() {
 
   const forRound = purpose === "play" || purpose === "setup";
   function chooseForRound(course: { ref: string; name: string; place: string; par?: number | null }) {
-    if (purpose === "setup") { setPickedCourse(course); router.back(); return; }
+    if (purpose === "setup" || purpose === "import") { setPickedCourse(course); router.back(); return; }
     router.replace({ pathname: "/rounds/new", params: { ref: course.ref, name: course.name, place: course.place } });
   }
   function pick(course: CourseResult) {
     remember({ id: course.ref, ref: course.ref, name: course.name, city: course.city, state: course.state, par: course.par });
-    if (forRound) {
+    if (forRound || purpose === "import") {
       chooseForRound({ ref: course.ref, name: course.name, place: coursePlace(course), par: course.par });
     } else {
       router.push({ pathname: "/courses/[ref]", params: { ref: course.ref, name: course.name, city: course.city ?? "", state: course.state ?? "", par: course.par === null ? "" : String(course.par) } });
@@ -60,7 +61,7 @@ export default function CourseSearch() {
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.top}>
-        <SearchBar value={query} onChange={setQuery} onBack={() => router.back()} placeholder="Course, club, or city" autoFocus maxLength={100} />
+        <SearchBar value={query} onChange={setQuery} onBack={() => router.back()} placeholder="Course, Club, Or City" autoFocus maxLength={100} />
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {typing ? (
@@ -75,7 +76,7 @@ export default function CourseSearch() {
             )
         ) : null}
         {typing && forRound && result.status !== "loading" ? (
-          <SearchRow title={`Add “${words}” by hand`} subtitle="Build its scorecard as you play" icon="plus" onPress={() => chooseForRound({ ref: customRef(words), name: words, place: "" })} />
+          <SearchRow title={`Add “${words}” by hand`} subtitle="Build Its Scorecard As You Play" icon="plus" onPress={() => chooseForRound({ ref: customRef(words), name: words, place: "" })} />
         ) : null}
         {typing ? null : recents.length > 0 ? (
           <>

@@ -1,0 +1,55 @@
+import { createContext, useEffect, useMemo, useRef, useState } from "react";
+import { Animated, PanResponder, useWindowDimensions, type PanResponderGestureState } from "react-native";
+
+/** Points from the top of the sheet that always pull it down (grab bar + title row). */
+const TOP_ZONE = 90;
+const downward = (g: PanResponderGestureState) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5;
+
+/**
+ * What a list inside a sheet needs (components/ScrollView.tsx): tell the sheet when it's scrolled away from the top
+ * (then a drag on the list scrolls it, not the sheet), and stop scrolling while the sheet is being dragged — so the
+ * list doesn't move faster than the sheet.
+ */
+export type SheetDrag = { report: (id: number, scrolled: boolean) => void; dragging: boolean };
+export const SheetDragContext = createContext<SheetDrag | null>(null);
+
+/**
+ * Pull a slide-up sheet down with your thumb (owner 2026-11-30): the sheet follows the finger, and let go far or fast
+ * enough → it slides away and closes; otherwise it springs back. The top strip and empty space move the sheet; a list
+ * at its top moves the sheet when pulled down. `height` = the sheet's height (it sits at the bottom of the screen).
+ * `anywhere` = no scrolling list inside, so a drag on a button moves the sheet too.
+ */
+export function useDragToClose(onClose: () => void, height: number, visible = true, anywhere = false) {
+  const { height: screen } = useWindowDimensions();
+  const y = useRef(new Animated.Value(0)).current;
+  const close = useRef(onClose);
+  close.current = onClose;
+  const scrolled = useRef(new Map<number, boolean>());
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => { if (visible) y.setValue(0); }, [visible, y]);
+  const pan = useMemo(() => {
+    const listScrolled = () => [...scrolled.current.values()].some(Boolean);
+    const settle = () => setDragging(false);
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => downward(g) && !listScrolled(),
+      // Buttons hold on to a touch, so take the drag first on the top strip, or anywhere in a sheet with no list.
+      onMoveShouldSetPanResponderCapture: (_, g) => downward(g) && (anywhere || g.y0 - (screen - height) < TOP_ZONE),
+      onPanResponderGrant: () => setDragging(true),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, g) => { y.setValue(Math.max(0, g.dy)); },
+      onPanResponderRelease: (_, g) => {
+        settle();
+        if (g.dy > Math.min(140, height * 0.25) || g.vy > 0.8) {
+          Animated.timing(y, { toValue: height, duration: 180, useNativeDriver: true }).start(() => close.current());
+        } else {
+          Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 240 }).start();
+        }
+      },
+      onPanResponderTerminate: () => { settle(); Animated.spring(y, { toValue: 0, useNativeDriver: true }).start(); },
+    });
+  }, [y, height, screen, anywhere]);
+  const sheet = useMemo<SheetDrag>(() => ({ report: (id, isScrolled) => { scrolled.current.set(id, isScrolled); }, dragging }), [dragging]);
+  /** The dimmed background fades as the sheet goes down. */
+  const fade = y.interpolate({ inputRange: [0, Math.max(1, height)], outputRange: [1, 0], extrapolate: "clamp" });
+  return { y, fade, panHandlers: pan.panHandlers, sheet };
+}

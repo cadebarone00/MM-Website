@@ -78,7 +78,7 @@ function TeeChip({ tees, value, onPick, who }: { tees: TeeOption[]; value: numbe
         <Text style={styles.chipText} numberOfLines={1}>{tees[value]?.name ?? "Tees"}</Text>
         <SymbolView name="chevron.down" size={10} tintColor={colors.goldBright} />
       </Pressable>
-      <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} animationType="slide" presentationStyle="pageSheet" dragAnywhere onRequestClose={() => setOpen(false)}>
         <View style={styles.sheet}>
           <View style={styles.sheetTop}>
             <Text style={styles.sheetTitle}>{who}</Text>
@@ -128,7 +128,7 @@ export function AddPlayer({ taken, onInvite, onGuest }: { taken: string[]; onInv
     <View style={styles.block}>
       <View style={styles.inputBox}>
         <SymbolView name="plus" size={15} tintColor={colors.wizardMuted} />
-        <TextInput value={query} onChangeText={setQuery} placeholder="Add a player" placeholderTextColor={colors.wizardDisabledInk}
+        <TextInput value={query} onChangeText={setQuery} placeholder="Add A Player" placeholderTextColor={colors.wizardDisabledInk}
           maxLength={40} autoCorrect={false} autoCapitalize="words" returnKeyType="done" accessibilityLabel="Add a player" style={styles.input} />
       </View>
       {results.map((account) => (

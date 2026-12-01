@@ -1,7 +1,8 @@
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 ﻿import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { MyCodeTournament } from "@/lib/platform/codeTournaments";
 import { tournamentPathFromLink, type PastTournament } from "@/lib/platform/pastTournaments";

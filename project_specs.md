@@ -1,3 +1,72 @@
+## Sheets follow the thumb when pulled down (owner 2026-11-30) — BUILT 2026-11-30
+
+**Side:** App
+
+Every slide-up sheet (AppModal page sheets, SlideUp, the Trip Predict trade sheet) moves with your finger when you drag it down. Let go far enough (a quarter of the sheet, up to 140 pt) or fast enough and it slides away and closes; otherwise it springs back. The dimmed background fades as it goes. Lists inside a sheet still scroll. The top strip of every sheet (the grab bar plus the title row, 90 pt) always pulls it down, even over buttons. Sheets with no scrolling list (the tee picker, the trade sheet) pull down from anywhere (`dragAnywhere`). Elsewhere, empty space pulls it down (mobile/src/components/dragToClose.ts). Lists in a sheet (the app's `~/components/ScrollView.tsx`, which every screen now imports) don't stretch past their top, and they hold still while the sheet is dragged. A list scrolled down scrolls first. That way the contents move with the sheet, never faster. Outside sheets, lists behave as before. The scoring sheet (TuckSheet) already worked this way.
+
+## Play: tee yardage next to rating / slope (owner 2026-11-30) — BUILT 2026-11-30
+
+**Side:** App (+ website Play)
+
+Every Play tee list shows the tee's total yards beside its rating / slope, separated by space instead of dots: "Blue   6,557 yds   71.2 / 125". This covers the Who's Playing tee picker (already had it), the Import Round tee list and the website Play tee dropdown.
+
+## Profile → Rounds: Play Golf + Import Round (owner 2026-11-30) — APPROVED + BUILT 2026-11-30 (needs deploy for /api/rounds/import)
+
+**Side:** App + Server
+
+My own Profile → Rounds tab, under the GOLF ROUNDS title: two small pills side by side, **Play Golf** | **Import Round**. Not shown on other people's profiles.
+- **Play Golf:** opens the same Play setup as the Play tab (`/rounds/new`).
+- **Import Round:** one short sheet to quickly post a round I already played:
+  - **Date** (today by default, no future dates)
+  - **Course** (the same course search as Play)
+  - **Tee** (the course's tees with rating / slope)
+  - **Holes:** 18 / Front 9 / Back 9
+  - **Scores:** Hole By Hole (a box for each hole, par shown) | Totals (Front + Back, or the one nine). The total adds up live.
+  - **Save** → saved like a played round (source "personal", "Stroke Play", entered by me) → shows in my Rounds and counts toward my handicap.
+- **Server:** `POST /api/rounds/import { course, tee, date, holes, strokes? | nines? }` builds the round with the existing rules (`buildPlayerRound`) and saves it with `saveMyPlayerRound`. No new SQL.
+- **Handicap rules:** the same as now. A 9-hole round counts once it's paired with another 9, and a tee needs a rating. **Change:** a Totals round (no hole scores) counts for handicap too. Today's rules say "Not every hole was scored". Hole-by-hole rounds stay exactly as now.
+- **Trip match predictor:** hole-by-hole imports feed the predictor like played rounds (the birdie / par / bogey profile by par 3 / 4 / 5, and the good / bad day swing for full 18-hole cards). Totals imports don't feed either, because there are no holes. They still change the handicap index the predictor starts from (tripCardOddsServer → modernStats).
+- **Done:** both pills show on my Rounds tab. Import saves, the round shows up right away and the handicap updates. Tests cover Totals counting and a bad total (under 18 / over 200).
+
+## Wolf: Last Holes — Keep Order / Who's Losing (owner 2026-11-30) — APPROVED + BUILT 2026-11-30
+
+**Side:** App (shared rules)
+
+Wolf setup and Change/Edit Game: **Last Holes** = Keep Order (default) | Who's Losing. Who's Losing: on the holes after the last full rotation (5 players / 18: 16–18; 4 players / 18: 17–18; 9 holes: the last 1–4), the Wolf is the player lowest in Wolf points so far (= down the most money); ties go to the first in the playing order; worked out fresh each hole. The scoring sheet names that Wolf. Config `wolfLast: "losing"` (lib/platform/roundGames.ts `wolvesFor`, `wolfLeftoverFrom`). The website's Play page still shows the plain rotation for the Wolf name.
+
+## Team games: back to each game's own money (owner 2026-11-30) — BUILT 2026-11-30
+
+**Side:** App
+
+No more No money / Nassau / Total team money. Team games keep team names + the team picker, and use the game's own money again: Vegas / Sixes $ per point, Best Ball $ per stroke, Match $ per match, Nassau Front / Back / Overall + Automatic Presses. Team formats (Scramble, Shamble, Alternate Shot, Chapman) have no money box, as before. Same in mid-round Change game. Rounds already started with team money still score it.
+
+## Play leaderboard: live recap (owner 2026-11-30) — BUILT 2026-11-30
+
+**Side:** App
+
+Under the Play leaderboard: the after-round recap's swipe pages, live from my holes so far — GAME (holes won, P&L, best hole) · SCORING (eagles…doubles) · STATS (FIR / GIR / putts, when I keep stats) · TO PAR BY HOLE · BY PAR · HIGHLIGHTS. Hidden until my first hole is in. Under the leaderboard the tee and holes line is gone (game name only).
+
+## Profile: Invite pill → Play round / Golf trip (owner 2026-11-30) — BUILT 2026-11-30 (needs deploy; phone check outstanding)
+
+**Side:** App + Server
+
+Someone's profile: Friends | Invite | Compare on one line; the friend pill no longer says "· Trip". Invite → menu:
+- **Play round:** my open round → they're invited into it (existing round invite; scorekeeper only). No open round → Play setup with them already in Who's playing (kept when Golf Settings presets load).
+- **Golf trip** (only when I organize an upcoming trip): pick the trip (skipped when one) → `POST /api/golf-trips/[tripId]/members/profile { profileId }` → same pending member row as an email invite (their account email stays on the server) + the "You're invited to {Trip}" notification straight to them → Accept / Decline.
+- Tourney / League: not now (owner).
+
+## Profile: Log out button (owner 2026-11-30) — BUILT 2026-11-30
+
+**Side:** App
+
+Bottom of my Profile (every tab, and on the error screen): **Log out** → "Log out?" Cancel / Log out → same steps as Settings (push off, Live Activity tokens forgotten, sign out) → back to the login / sign-up screen.
+
+## Fix: profile photo "couldn't reach Balata" (owner report 2026-11-30) — BUILT 2026-11-30
+
+**Side:** App
+
+Big phone photos (over 4.5 MB) were blocked by Vercel before reaching the server, so the app showed "Couldn't reach Balata". The app now shrinks the photo to 800px JPEG before upload (onboarding + Edit profile, `mobile/src/lib/shrinkPhoto.ts`, new `expo-image-manipulator`), and a 413 says "That photo is too big." Needs a new TestFlight build for the phone app; works in Expo Go now.
+
 ## Stats trend graph + game P&L (owner 2026-11-30) — APPROVED 2026-11-30 — BUILT 2026-11-30 (SQL `supabase/round_game_money.sql` not yet run; needs deploy; phone check outstanding)
 
 **Side:** App + Server + SQL.

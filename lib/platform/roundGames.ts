@@ -77,6 +77,8 @@ export interface GameConfig {
   autoPress?: boolean;
   /** Mid-round doubles: the scorekeeper can double a hole (HoleInput.doubled) in points games and Skins. */
   doubles?: boolean;
+  /** Wolf (owner 2026-11-30): "losing" = on the holes after the last full rotation, the player lowest in points is the Wolf. Missing = keep the order. */
+  wolfLast?: "losing";
   /** Team games: names for team 1 and team 2 (blank = the players' names, "Cam & Jake"). Owner 2026-11-30. */
   teamNames?: [string, string];
   /**
@@ -136,6 +138,14 @@ export interface GameResult { title: string; standings: GameStanding[]; /** One 
 
 /** The Wolf on a hole: rotates through the group in order, starting with player 1 on the first hole played. */
 export const wolfFor = (hole: number, range: [number, number], players: number) => (hole - range[0]) % players;
+/** The first leftover hole: holes from here on come after the last full Wolf rotation (5 players, 18 holes → hole 16). */
+export const wolfLeftoverFrom = (range: [number, number], players: number) => range[1] - ((range[1] - range[0]) % players);
+/** The Wolf for every hole in the range (by hole index), with "Who's Losing" on the leftover holes. */
+export function wolvesFor(config: GameConfig, players: GamePlayer[], course: GameCourse, range: [number, number], strokes: (number | null)[][], inputs: HoleInput[] = []): number[] {
+  const out: number[] = [];
+  scoreGame(config, players, course, range, strokes, inputs, out);
+  return out;
+}
 
 /** Sixes partners for a hole: A+B v C+D, then A+C v B+D, then A+D v B+C, changing every third of the round. */
 export function sixesTeams(hole: number, range: [number, number]): [number[], number[]] {
@@ -178,7 +188,7 @@ const signed = (n: number) => n > 0 ? `+${n}` : String(n);
  * are skipped, so standings are live "thru" the holes everyone has finished.
  */
 export function scoreGame(config: GameConfig, players: GamePlayer[], course: GameCourse, range: [number, number],
-  strokes: (number | null)[][], inputs: HoleInput[] = []): GameResult {
+  strokes: (number | null)[][], inputs: HoleInput[] = [], wolvesOut?: number[]): GameResult {
   const def = gameDef(config.id);
   const n = players.length;
   const received = players.map((p) => config.net && p.handicap != null ? strokesReceived(courseHandicap(p.handicap, p.tee?.rating != null && p.tee.slope != null ? { ...course, rating: p.tee.rating, slope: p.tee.slope } : course, range, config.allowance ?? 100), course, range) : new Array<number>(course.par.length).fill(0));
@@ -304,10 +314,15 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
         pot && config.carryovers !== false ? `${pot} skin${pot > 1 ? "s" : ""} carrying over` : undefined);
     }
     case "wolf": {
-      for (const h of holes) {
+      // Every hole in order: on leftover holes with "Who's Losing", the Wolf is the player lowest in points so far (ties: first in the order).
+      const scored = new Set(holes);
+      const leftover = wolfLeftoverFrom(range, n);
+      for (let h = range[0]; h < range[1]; h++) {
+        const wolf = config.wolfLast === "losing" && h >= leftover ? points.indexOf(Math.min(...points)) : wolfFor(h, range, n);
+        if (wolvesOut) wolvesOut[h] = wolf;
+        if (!scored.has(h)) continue;
         const partner = inputs[h]?.wolfPartner;
-        if (partner === undefined) continue;
-        const wolf = wolfFor(h, range, n);
+        if (partner === undefined || partner === wolf) continue;
         const wolfSide = partner === null ? [wolf] : [wolf, partner];
         const others = players.map((_, i) => i).filter((i) => !wolfSide.includes(i));
         const x = best(wolfSide, h), y = best(others, h);

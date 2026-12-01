@@ -29,10 +29,19 @@ export function pushTripInvite(tripId: string, organizerId: string, email: strin
   quietly(async () => {
     const { data } = await db().from("profiles").select("id").ilike("email", address.replace(/[\\%_]/g, (c) => `\\${c}`)).limit(1).maybeSingle();
     const invitee = (data as { id?: string } | null)?.id;
-    if (!invitee || invitee === organizerId) return;
-    const [who, trip] = await Promise.all([names([organizerId]), tripName(tripId)]);
-    await sendPush({ to: [invitee], kind: "invited", values: { Player: who.get(organizerId) ?? "Someone", Trip: trip, "Trip ID": tripId }, groupId: tripId, link: golfTripInvitePath(inviteToken) });
+    if (invitee) await sendTripInvite(tripId, organizerId, invitee, inviteToken);
   });
+}
+
+/** Trip invite sent from someone's profile (Invite → Golf trip, owner 2026-11-30): straight to that profile. */
+export function pushTripInviteTo(tripId: string, organizerId: string, inviteeId: string, inviteToken: string) {
+  quietly(() => sendTripInvite(tripId, organizerId, inviteeId, inviteToken));
+}
+
+async function sendTripInvite(tripId: string, organizerId: string, invitee: string, inviteToken: string) {
+  if (invitee === organizerId) return;
+  const [who, trip] = await Promise.all([names([organizerId]), tripName(tripId)]);
+  await sendPush({ to: [invitee], kind: "invited", values: { Player: who.get(organizerId) ?? "Someone", Trip: trip, "Trip ID": tripId }, groupId: tripId, link: golfTripInvitePath(inviteToken) });
 }
 
 /** Team Draft: the captain now on the clock (not when they're the one who just picked, e.g. a snake turn). */

@@ -1,19 +1,16 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { TeamBetForm } from "@/lib/platform/roundSetupForm";
-import { WizardChoices, WizardField } from "~/components/setup/Wizard.tsx";
+import { WizardField } from "~/components/setup/Wizard.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
 
 const first = (name: string) => name.trim().split(/\s+/)[0] || name;
-const money = (text: string) => text.replace(/[^0-9.]/g, "");
 
 /**
- * A team game's settings (owner 2026-11-30), used in Play setup and mid-round Change game: team names, who's on which
- * team (tap to switch), and the team money (None / Nassau / Total). `nine` = a 9-hole round (one $ box for Nassau).
+ * A team game's settings (owner 2026-11-30), used in Play setup and mid-round Change game: team names and who's on which
+ * team (tap to switch). The money is the game's own ($ per point, Nassau's front / back / overall…).
  */
-export function TeamSettings({ names, teams, onTeams, teamNames, onTeamNames, bet, onBet, nine = false }: {
+export function TeamSettings({ names, teams, onTeams, teamNames, onTeamNames }: {
   names: string[]; teams: number[]; onTeams: (next: number[]) => void;
   teamNames: [string, string]; onTeamNames: (next: [string, string]) => void;
-  bet: TeamBetForm; onBet: (next: TeamBetForm) => void; nine?: boolean;
 }) {
   const showTeams = names.length > 2;
   return (
@@ -38,24 +35,6 @@ export function TeamSettings({ names, teams, onTeams, teamNames, onTeamNames, be
             </Pressable>
           ))}
         </View>
-      )}
-      <WizardChoices hideLabel label="Team money" value={bet.kind} options={[["none", "No money"], ["nassau", "Nassau"], ["total", "Total"]]}
-        onChange={(kind) => onBet({ ...bet, kind })} />
-      {bet.kind === "nassau" && !nine && (
-        <View style={styles.row}>
-          {(["front", "back", "overall"] as const).map((key) => (
-            <View key={key} style={styles.flex}>
-              <WizardField label={key === "front" ? "Front 9" : key === "back" ? "Back 9" : "Overall"} value={bet[key]} placeholder="$0" keyboard="decimal-pad"
-                onChange={(text) => onBet({ ...bet, [key]: money(text) })} />
-            </View>
-          ))}
-        </View>
-      )}
-      {bet.kind === "nassau" && nine && (
-        <WizardField label="9 holes" value={bet.front} placeholder="$0" keyboard="decimal-pad" onChange={(text) => onBet({ ...bet, front: money(text) })} />
-      )}
-      {bet.kind === "total" && (
-        <WizardField label={nine ? "9 holes" : "18 holes"} value={bet.total} placeholder="$0" keyboard="decimal-pad" onChange={(text) => onBet({ ...bet, total: money(text) })} />
       )}
     </View>
   );

@@ -66,7 +66,7 @@ export function ActiveBoard({ header }: { header: ReactNode }) {
         </Pressable>
 
       </View>
-      {look.status === "loading" && <View style={styles.messageRow}><ActivityIndicator color={colors.boardGold} /><Text style={styles.message}>Looking for your round…</Text></View>}
+      {look.status === "loading" && <View style={styles.messageRow}><ActivityIndicator color={colors.boardGold} /><Text style={styles.message}>Looking For Your Round…</Text></View>}
       {look.status === "active" && <Text style={styles.message}>Keep playing {look.round.name}</Text>}
       {look.status === "error" && <Text style={styles.message}>Couldn&apos;t load your active round. <Text style={styles.link} accessibilityRole="button" onPress={() => { setLook({ status: "loading" }); void load(() => true); }}>Try again</Text></Text>}
       </View></GoldBox>

@@ -1,9 +1,11 @@
 import { useCallback, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { FriendToggle } from "~/components/profile/FriendButtons.tsx";
+import { InviteButton } from "~/components/profile/InviteButton.tsx";
 import { ProfileHero, type ProfileTab } from "~/components/profile/ProfileHero.tsx";
 import { OverviewTab, RoundsTab, StatsTab } from "~/components/profile/ProfileTabs.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
@@ -55,6 +57,7 @@ export default function UserProfile() {
   const actions = (friendship || !isPrivate) ? (
     <>
       {friendship && <FriendToggle profileId={friendship.profileId} initial={friendship.relation} tripMate={friendship.tripMate} />}
+      {friendship && <InviteButton person={{ profileId: friendship.profileId, name: profile.identity.displayName, handicap: profile.modernStats?.handicapIndex ?? null }} />}
       {!isPrivate && (
         <Pressable accessibilityRole="button" onPress={() => router.navigate({ pathname: "/profile", params: { compare: profile.identity.username } })} style={styles.compare}>
           <SymbolView name="chart.bar" size={15} tintColor={colors.cream} /><Text style={styles.compareText}>Compare</Text>

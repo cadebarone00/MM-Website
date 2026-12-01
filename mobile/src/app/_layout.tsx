@@ -39,6 +39,7 @@ function Screens() {
           <Stack.Screen name="rounds/join" />
           <Stack.Screen name="rounds/[id]" />
           <Stack.Screen name="rounds/new" />
+          <Stack.Screen name="rounds/import" />
           <Stack.Screen name="courses/search" options={{ animation: "fade_from_bottom" }} />
           <Stack.Screen name="courses/[ref]" />
           <Stack.Screen name="range" />

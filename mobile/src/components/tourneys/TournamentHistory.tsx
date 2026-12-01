@@ -1,6 +1,7 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 ﻿import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import type { PastTournament } from "@/lib/platform/pastTournaments";
 import { toSiteData, type PublicTournament } from "@/lib/platform/publicSite";
 import { findYourMatch, formatPostedAt, positionLabel, splitFeed, type TournamentHome } from "@/lib/platform/tournamentHome";

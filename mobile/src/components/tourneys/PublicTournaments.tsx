@@ -1,7 +1,8 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
-import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { AppState, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView } from "~/components/ScrollView.tsx";
 import { publicSection, type CodeTournament, type PublicCodeTournament } from "@/lib/platform/codeTournaments";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { TournamentDetail } from "~/components/tourneys/TournamentDetail.tsx";
