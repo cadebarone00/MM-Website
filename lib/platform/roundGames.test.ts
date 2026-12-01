@@ -50,9 +50,9 @@ test("wolf: rotates, partner side wins 1 each, lone wolf doubles, unpicked holes
   assert.equal(value(r, "Jake"), "-4");
 });
 
-test("skins carry over on ties and birdies double the skin", () => {
+test("skins carry over on ties; birdies never double a skin (pot game, owner 2026-12-01)", () => {
   const r = scoreGame(game("skins", { birdiesDouble: true }), names(3), course, ALL, card(3, [[1, 1, 4]], 2));
-  assert.equal(value(r, "Cade"), "4 skins");
+  assert.equal(value(r, "Cade"), "2 skins");
   const carry = scoreGame(game("skins"), names(3), course, ALL, card(3, [], 3));
   assert.equal(carry.note, "3 skins carrying over");
 });
@@ -98,12 +98,14 @@ test("match play status and nassau segments", () => {
 
 test("stableford, bingo bango bongo, snake and team formats", () => {
   const st = scoreGame(game("stableford", { birdiesDouble: true }), names(2), course, ALL, card(2, [[0, 0, 3]], 1));
-  assert.equal(value(st, "Cam"), "6 pts");
+  assert.equal(value(st, "Cam"), "3 pts", "a birdie is 3, never doubled (owner 2026-12-01)");
+  const custom = scoreGame(game("stableford", { stablefordPoints: [8, 5, 2, 0, -1] }), names(2), course, ALL, card(2, [[0, 0, 3]], 1));
+  assert.equal(value(custom, "Cam"), "5 pts", "Change Points: birdie = 5");
   const bbb = scoreGame(game("bbb"), names(3), course, ALL, card(3, [], 1), [{ bbb: { bingo: 0, bango: 0, bongo: 2 } }]);
   assert.equal(value(bbb, "Cam"), "2 pts");
   const snake = scoreGame(game("snake"), names(3), course, [0, 9], card(3), [{ snake: 1 }, {}, { snake: 2 }]);
-  assert.equal(snake.note, "Jake has the snake");
-  assert.equal(value(snake, "Jake"), "-2");
+  assert.equal(snake.note, "Jake has the snake · 2 3-putts", "no $ = no pot (owner 2026-12-01)");
+  assert.equal(value(snake, "Jake"), "1 3-putt");
   const scramble = scoreGame(game("scramble", { teams: [0, 0, 1, 1] }), names(4), course, ALL, card(4, [[1, 0, 3]], 1));
   assert.equal(scramble.standings[0].label, "Cam & Cade");
   assert.equal(scramble.standings[0].value, "3");

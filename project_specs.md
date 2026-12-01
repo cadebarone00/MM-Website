@@ -1,3 +1,121 @@
+## Scramble / Shamble: 2 v 2 or one team; match or stroke play; $ per win / $ per stroke (owner 2026-12-01) — BUILT 2026-12-01
+
+**Side:** App (shared rules)
+
+- **4 players:** **Teams: 2 v 2 | One Team** (default 2 v 2). One Team = everyone together: no team picker, no bet. 2 v 2 = **Winner By: Match Play | Stroke Play**, the Team heading with the picker, and a Bet heading with one box: **$ Per Win** (Match Play, no strokes) or **$ Per Stroke** (Stroke Play).
+- **Money:** each player on the winning side gets the stake (match play) or the stroke gap × the stake (stroke play), and each on the other side pays it. All square = nothing. Notes: "Cam & Cade 2 UP" / "Cam & Cade by 3".
+- **2, 3 or 5 players:** one team, no bet (as before). Alternate Shot / Chapman unchanged. Still never counts toward a handicap.
+- `formatCompetes(gameId, size, oneTeam)` in lib/platform/roundSetupForm.ts. Config `formatWinner: "match"`. One team = teams all 0. Same in Change/Edit Game.
+
+## Snake: $ per 3-putt into a pot; Tracking Manual / From Stats (owner 2026-12-01) — BUILT 2026-12-01
+
+**Side:** App (shared rules; server money uses the same inputs)
+
+- **Bet:** only **$ Per 3-Putt** (no birdie / eagle / double options). Every 3-putt adds that to the pot. When the round is done, whoever 3-putted last (holds the snake) pays the whole pot, split evenly between everyone else. The note reads "Cade has the snake · 4 3-putts · $8 pot". Standings show each player's 3-putts.
+- **Tracking (game rule):** **Manual** = a **3-Putts** row on each hole. Tap everyone who 3-putted, in order (the last tapped holds the snake). Tap again to take them out. **From Stats** = no tapping: each hole's 3-putts come from the players' putts (3+). With two 3-putts on one hole, the most putts holds the snake (a tie goes to the later player). Guests have no putts, so they don't count. Needs putts tracked. Config `snakeTrack: "stats"`, HoleInput `snakePutts` (older rounds' `snake` still read).
+- Same in Change/Edit Game. Recap / Profile P&L / server money use `gameInputs` (lib/platform/roundBoard.ts).
+
+## Best Ball out; Match Play → Bet → Pay: Per Match | Per Stroke (owner 2026-12-01) — BUILT 2026-12-01
+
+**Side:** App (shared rules)
+
+- **Best Ball** is no longer in the game list. Older Best Ball rounds still score.
+- **Match Play → Bet:** **Pay: Per Match | Per Stroke**, and the money box label follows it ("$ Per Match" / "$ Per Stroke").
+  - **Per Match:** won by holes, one flat amount per player (as before).
+  - **Per Stroke:** each side's total (best ball per hole for 2 v 2, plain strokes 1 v 1). Every player on the lower side gets the difference × the stake, and every player on the other side pays it. Shows "Cam & Cade by 2".
+- Config `matchPay: "stroke"`. Same in Change/Edit Game.
+
+## Nassau: winner by match or stroke play; $ per 9 and $ per match (owner 2026-12-01) — BUILT 2026-12-01
+
+**Side:** App (shared rules)
+
+- **Winner By (game rule):** **Match Play** (holes up, as before) | **Stroke Play** (fewest strokes, best ball for 2 v 2) for each bet. Stroke play shows "Cam by 3". Config `nassauScoring: "stroke"`.
+- **Team:** heading + picker only with 4 players (1 v 1 = head to head).
+- **Bet:** **$ Per 9** (front and back each) and **$ Per Match** (the overall 18). A 9-hole round = one bet at $ Per 9. Stored as `nassauStakes` [per 9, per 9, per match]. Automatic Presses only with Match Play.
+- **Money:** each player on the winning side gets the bet's $ and each loser pays it (2 v 2 used to double it). All square = nothing. Same in Change/Edit Game.
+
+## Match Play: 1 v 1 or 2 v 2, $ per match only (owner 2026-12-01) — BUILT 2026-12-01
+
+**Side:** App (shared rules)
+
+- **Team:** the team picker (and Team heading) shows only with 4 players. 2 players = head to head, no teams. The same rule covers Nassau and Change/Edit Game.
+- **Bet:** only **$ Per Match** (no birdie / eagle / double options). Each player on the winning side gets the stake and each on the losing side pays it (2 v 2 used to pay each winner from each loser = 2× the stake). All square = no money.
+
+## Stableford: no multipliers; Change Points toggle (owner 2026-12-01) — BUILT 2026-12-01
+
+**Side:** App (shared rules)
+
+- **Removed:** Birdies Double, Eagles Triple, Allow Doubles (and the Double Bet button). The points are the bet. Older rounds score without them.
+- **Bet → Change Points (toggle, off by default):** off = standard Stableford (eagle 4, albatross 5, birdie 3, par 2, bogey 1, double or worse 0). On opens a clean box with five rows, each with a small number field starting at the standard value: **Eagle Or Better · Birdie · Par · Bogey · Double Or Worse**. A blank or odd box (outside −9 to 20) keeps the standard value. Config `stablefordPoints` (5 numbers). Same in Change/Edit Game. Money is still $ per point, settled pairwise.
+
+## Bingo Bango Bongo: $ for each point, no bonuses or doubles; no teams (BBB / Nines) (owner 2026-12-01) — BUILT 2026-12-01
+
+**Side:** App (shared rules)
+
+- **Bet:** three boxes, **$ First On · $ Closest · $ First In** (Bingo, Bango, Bongo). Each point's winner collects that amount from every other player (settled pair by pair per point). Points still show as "3 pts". Config `bbbStakes`. Older rounds with one $ use it for all three. Same three boxes in Change/Edit Game.
+- **Removed:** Birdies Double, Eagles Triple, Allow Doubles, plus the Double Bet button on the sheet. Older rounds score without them.
+- **No team selections** for Bingo Bango Bongo or Nines (no Team heading, no team picker, no Order card).
+
+## Nines: no Birdies Double / Eagles Triple; Double Bet stays (owner 2026-12-01, option 1) — BUILT 2026-12-01
+
+**Side:** App (shared rules + website Play)
+
+Nines (5-3-1) no longer offers Birdies Double / Eagles Triple. A hole multiplier would also raise 2nd place's edge over 3rd for someone else's birdie. Allow Doubles (the Double Bet button) stays, and a doubled hole counts ×2 for everyone. Older Nines rounds with birdie bonuses on now score without them. Money is still $ per point settled pairwise (each pair settles their point difference × the stake). `hasBonuses` / `allowsDoubles` in lib/platform/roundGames.ts.
+
+## Sixes: partners per third, $ per hole win, carryovers within a third (owner 2026-12-01) — BUILT 2026-12-01
+
+**Side:** App (shared rules)
+
+- **Team (setup and Change/Edit Game):** "<first player>'s Partner", then **1st 1/3 · 2nd 1/3 · 3rd 1/3**, each picking one of the other three. The default is the old rotation (each player partners the first player once). A third is 6 holes on 18, or 3 holes on 9. Config `sixesPairs` (positions 1–3).
+- **Bet:** **$ Per Hole Win**. Each winner gets the stake and each loser pays it (it was $ per point from each loser). Birdies Double / Eagles Triple / Allow Doubles still apply.
+- **Carryovers (switch, on by default):** a tied hole carries to the next while the partners are the same. A new third squashes any carryover. Off = every hole counts once.
+- Sixes no longer uses the Order card or Round Settings' playing order (`orderMatters` = Wolf only), since partners are picked directly. The website Play page uses the default rotation.
+
+## Round setup: game options under "Team" and "Bet" headings (owner 2026-12-01) — BUILT 2026-12-01
+
+**Side:** App
+
+Make Round → Game: right under the game picker come the game's own rules (Wolf's Last Holes, Use Handicaps (Net) with the allowance and handicaps). Then a **Team** heading (Vegas Teams: Set At Start / Pick Each Hole, the team picker and names), shown only for team games. Then a **Bet** heading (the $ box or Nassau's Front / Back / Overall, Automatic Presses, Birdies Double, Eagles Triple, Carryovers, Allow Doubles), shown for every game with money. Team formats (Scramble etc.) show no Bet heading. Round Settings → Change/Edit Game uses the same layout (rules, then Team, then Bet). Also confirmed (owner 2026-12-01): the Vegas birdie / eagle rule stays as is (flip, then ×2 / ×3 by the winning team's best score).
+
+## Vegas: teams set at start OR picked each hole (owner 2026-12-01) — BUILT 2026-12-01
+
+**Side:** App (shared rules)
+
+- **Setup and Change/Edit Game:** Vegas has **Teams: Set At Start | Pick Each Hole**. Set At Start is today's behavior (team picker plus team names). Pick Each Hole hides the team picker.
+- **Scoring sheet (Pick Each Hole):** a **Left Pair** row. Tap two players. A third tap swaps out the earlier pick, and tapping again takes a player out. The other two are the right pair. A hole only scores once two are picked, and a scored hole with no pair turns its square red for the scorekeeper.
+- **Standings:** per player points ($ per point), since the sides change. No team leaderboard rows when teams change each hole. Old team-money rounds use the start teams.
+- Config `vegasTeams: "hole"`, HoleInput `vegasLeft` (lib/platform/roundGames.ts, roundScoring.ts `withVegasLeft` / `holePickMissing`). The website Play page still uses start teams only.
+
+## Daytona: no Double Bet (owner 2026-12-01) — BUILT 2026-12-01
+
+**Side:** App (shared rules + website Play)
+
+**Red hole square:** like Wolf, a scored Daytona hole with no middle picked (picking the middle fills the left pair) turns its square in the hole strip red for the scorekeeper (`holePickMissing` in lib/platform/roundScoring.ts).
+
+Daytona no longer offers Allow Doubles (setup, Change/Edit Game, the website), and the scoring sheet shows no Double Bet button for it. A hole doubled in an older Daytona round counts once. Birdies Double / Eagles Triple stay. `allowsDoubles` in lib/platform/roundGames.ts.
+
+## Wolf card "Wolf: <name>" + Order drop-down on round setup (owner 2026-12-01) — BUILT 2026-12-01
+
+**Side:** App
+
+- **Wolf card (scoring sheet):** a small "Wolf:" label with the Wolf's name under it. The "is the Wolf" sentence and the hint line are gone. Partner columns and Lone Wolf are unchanged.
+- **Order (Make Round, Wolf / Sixes only, under the Team heading, 2+ people; owner 2026-12-01 moved it from under Who's Playing. Picking a game that doesn't use order clears it):** an **Order ▾** drop-down that shows the order in one line. Open it for **Randomize**, and press and hold a name card to drag it to its spot (the page stops scrolling while a card moves). It saves as `setup.playerOrder`, the same order Round Settings uses, so the Wolf rotation, scorecard and leaderboard follow it. Team picks stay with the right people when the order changes. People added later go to the end. mobile/src/components/setup/OrderList.tsx.
+
+## Skins: a pot split across the skins won (owner 2026-12-01) — BUILT 2026-12-01
+
+**Side:** App (shared rules + website Play)
+
+- **Money:** "$ Per Skin" is now **"$ Per Person"**. Everyone puts that amount in, so the pot is the stake × players. The pot is split evenly across every skin won, so a skin is worth pot ÷ skins won (so far, live). Each player's money is their skins × skin value − stake, which balances to $0. With no skins won yet, no money moves. The note reads "$20 pot · $5 a skin · 2 skins carrying over".
+- **Removed for Skins:** Birdies Double, Eagles Triple and Allow Doubles (setup, Change/Edit Game, the website). Skins scoring ignores them, even in older rounds that had them on. Carryovers stay.
+- **Recap:** holes won in Skins = skins you took. Best hole is still by money.
+- lib/platform/roundGames.ts (`hasBonuses`, skins case). Other points games keep their bonus options.
+
+## Light mode: "Vintage" — REMOVED 2026-12-01 (owner: "get rid of this colour scheme, it looks bad")
+
+**Side:** App
+
+Pass 1 (Maroon / Vintage / Match iPhone switch in App Settings, off-white + browns palette) was tried on the phone and dropped by the owner. All its app changes were undone (back to the 2026-11-30 push, b49d2ef9). The app has one look, Maroon. If a light mode comes back, start from a new palette and approval.
+
 ## Join while in a round: delete / leave right there (owner 2026-11-30) — BUILT 2026-11-30
 
 **Side:** App

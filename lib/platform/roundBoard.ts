@@ -33,6 +33,25 @@ export function roundPeople(round: Pick<SharedRound, "host" | "players" | "holes
   ];
 }
 
+/**
+ * Snake "From Stats" (owner 2026-12-01): each hole's 3-putters from the players' putts (3 or more), fewest putts first so
+ * the most putts holds the snake (a tie: later in the order). Other games / manual Snake: the inputs as they are.
+ */
+export function snakeStatsInputs(inputs: HoleInput[], game: { id: string; snakeTrack?: "stats" } | null | undefined, people: { key: string }[],
+  puttsOf: (key: string, hole: number) => number | null | undefined): HoleInput[] {
+  if (game?.id !== "snake" || game.snakeTrack !== "stats") return inputs;
+  return Array.from({ length: Math.max(18, inputs.length) }, (_, h) => {
+    const putters = people.map((p, i) => ({ i, n: puttsOf(p.key, h) ?? null })).filter((x): x is { i: number; n: number } => x.n != null && x.n >= 3)
+      .sort((a, b) => a.n - b.n || a.i - b.i).map((x) => x.i);
+    const { snake: _manual, snakePutts: _tapped, ...rest } = inputs[h] ?? {};
+    void _manual; void _tapped;
+    return putters.length ? { ...rest, snakePutts: putters } : rest;
+  });
+}
+/** A round's game inputs: its picks, plus Snake 3-putts from putts when it tracks from stats. */
+export const gameInputs = (round: Pick<SharedRound, "picks" | "holes" | "setup">, people: { key: string }[]) =>
+  snakeStatsInputs(picksByHole(round.picks), round.setup.game, people, (key, h) => round.holes.find((x) => x.profileId === key && x.hole === h + 1)?.putts);
+
 /** The game picks (Wolf partner, doubles, side-game winners…) by hole index, 18 long. */
 export const picksByHole = (picks: SharedRound["picks"]) => Array.from({ length: 18 }, (_, h) => picks.find((k) => k.hole === h + 1)?.pick ?? {});
 
@@ -86,7 +105,7 @@ export function roundGameView(setup: PersonalRoundSetup, ordered: BoardPerson[],
  */
 export function teamBoard(setup: PersonalRoundSetup, ordered: BoardPerson[], gameFits: boolean): { teamRows: { name: string; strokes: (number | null)[] }[] | null; teamOnly: boolean } {
   const def = setup.game ? gameDef(setup.game.id) : null;
-  if (!def?.teams || !gameFits || ordered.length < 3) return { teamRows: null, teamOnly: false };
+  if (!def?.teams || !gameFits || ordered.length < 3 || setup.game?.vegasTeams === "hole") return { teamRows: null, teamOnly: false };
   const teams = setup.game?.teams ?? ordered.map((_, i) => (i < ordered.length / 2 ? 0 : 1));
   const teamRows = [0, 1].map((t) => {
     const members = ordered.filter((_, i) => teams[i] === t);
@@ -159,7 +178,7 @@ export const nineTotal = (holes: number[], values: (number | null)[]) => holes.s
 export const cashCell = (n: number | null) => n == null ? "" : n === 0 ? "–" : `${n > 0 ? "+" : "−"}${Math.abs(n)}`;
 
 /** Wolf / Sixes: the playing order decides who's the Wolf / who partners whom (Round settings → order). */
-export const orderMatters = (gameId: string | undefined) => gameId === "wolf" || gameId === "sixes";
+export const orderMatters = (gameId: string | undefined) => gameId === "wolf";
 
 /** The order can change until the first hole is scored or any game pick is made. */
 export const orderLocked = (rows: (number | null)[][], inputs: HoleInput[]) => rows.some((row) => row.some((v) => v != null)) || inputs.some((i) => Object.keys(i).length > 0);
@@ -185,7 +204,7 @@ export function shuffledOrder(keys: string[], random: () => number = Math.random
  */
 export function roundMoneyByPlayer(round: Pick<SharedRound, "host" | "players" | "holes" | "guestHoles" | "setup" | "picks">): { game: string; money: { profileId: string; money: number }[] } | null {
   const people = orderPeople(roundPeople(round, round.host), round.setup.playerOrder);
-  const view = roundGameView(round.setup, people, picksByHole(round.picks));
+  const view = roundGameView(round.setup, people, gameInputs(round, people));
   const game = view.result?.playerMoney ?? null;
   if (!game && !view.extraMoney) return null;
   const ids = new Set(round.players.filter((p) => p.status === "joined").map((p) => p.profileId));

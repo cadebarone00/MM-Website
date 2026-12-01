@@ -4,7 +4,7 @@ import type { PlayerRoundHole } from "./playerRounds";
 import { courseHandicap, gameDef, moneyByHole, scoreGame, strokesReceived, type GameConfig, type GameCourse, type GamePlayer, type HoleInput } from "./roundGames";
 import { cardOf, gameCourse, groupOrder, type League } from "./leagues";
 import { gameCourse as tripGameCourse, gamePlayers as tripGamePlayers, gameStrokes, snakeFromPutts, type TripGame } from "./tripGames";
-import { orderPeople, picksByHole, roundGameView, roundPeople } from "./roundBoard";
+import { gameInputs, orderPeople, roundGameView, roundPeople } from "./roundBoard";
 import type { SharedRound } from "./sharedRoundTypes";
 
 /**
@@ -104,7 +104,7 @@ export function gameMatchOutcome(config: GameConfig | null | undefined, players:
 /** A Play round with friends: the round's game, if it's match play, for `me` (a profile id). */
 export function playMatchRecap(round: SharedRound, me: string): MatchOutcome | null {
   const people = orderPeople(roundPeople(round, me), round.setup.playerOrder);
-  const view = roundGameView(round.setup, people, picksByHole(round.picks));
+  const view = roundGameView(round.setup, people, gameInputs(round, people));
   if (!view.gameFits) return null;
   return gameMatchOutcome(round.setup.game, view.gamePlayers, view.gameCourse, view.range, people.map((p) => p.strokes), people.findIndex((p) => p.key === me));
 }
@@ -352,13 +352,16 @@ export function gameRecap(config: GameConfig, players: GamePlayer[], course: Gam
   const mine = money?.[me] ?? null;
   let holesWon = 0;
   let bestHole: GameRecap["bestHole"] = null;
+  // Skins is a pot (owner 2026-12-01): a skin won later can leave your $ flat, so its holes won are the skins you took.
+  const countByMoney = !!mine && config.id !== "skins";
   if (mine) {
     mine.forEach((amount, h) => {
       if (amount == null || amount <= 0) return;
-      holesWon++;
+      if (countByMoney) holesWon++;
       if (!bestHole || amount > bestHole.amount) bestHole = { hole: h + 1, amount };
     });
-  } else {
+  }
+  if (!countByMoney) {
     const received = players.map((p) => config.net && p.handicap != null ? strokesReceived(courseHandicap(p.handicap, course, range, config.allowance ?? 100), course, range) : new Array<number>(course.par.length).fill(0));
     for (let h = range[0]; h < range[1]; h++) {
       if (strokes.some((row) => row[h] == null)) continue;
@@ -377,9 +380,9 @@ export function gameRecap(config: GameConfig, players: GamePlayer[], course: Gam
 export function playGameRecap(round: SharedRound, me: string): GameRecap | null {
   if (!round.setup.game) return null;
   const people = orderPeople(roundPeople(round, me), round.setup.playerOrder);
-  const view = roundGameView(round.setup, people, picksByHole(round.picks));
+  const view = roundGameView(round.setup, people, gameInputs(round, people));
   if (!view.gameFits) return null;
-  return gameRecap(round.setup.game, view.gamePlayers, view.gameCourse, view.range, people.map((p) => p.strokes), picksByHole(round.picks), people.findIndex((p) => p.key === me));
+  return gameRecap(round.setup.game, view.gamePlayers, view.gameCourse, view.range, people.map((p) => p.strokes), gameInputs(round, people), people.findIndex((p) => p.key === me));
 }
 
 /** League: my group's game (scorer = player 0, as on the league page). */

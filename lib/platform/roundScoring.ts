@@ -37,10 +37,40 @@ export function wolfView(hole: number, range: [number, number], names: string[],
   const you = who === "You";
   return {
     wolf,
+    who,
     title: `${who} ${you ? "are" : "is"} the Wolf`,
     hint: chosen === undefined ? "Pick a partner, or go it alone" : chosen === null ? `${who} ${you ? "go" : "goes"} Lone Wolf · points ×2` : `${who} + ${names[chosen]} vs the rest`,
     partners: names.map((_, i) => i).filter((i) => i !== wolf),
   };
+}
+
+/**
+ * A scored hole still waiting on the game's pick (the red hole square, owner 2026-12-01): Wolf with no partner / Lone
+ * Wolf, or Daytona with no middle (picking the middle fills the left pair) or an unfinished left pair.
+ */
+export function holePickMissing(game: { id: string; vegasTeams?: "hole" } | null | undefined, input: HoleInput | undefined): boolean {
+  if (game?.id === "wolf") return input?.wolfPartner === undefined;
+  if (game?.id === "daytona") return !input?.daytona || input.daytona.left.filter((i) => i != null).length < 2;
+  if (game?.id === "vegas" && game.vegasTeams === "hole") return (input?.vegasLeft?.length ?? 0) !== 2;
+  return false;
+}
+
+/** Snake (manual): who 3-putted on a hole, in the order tapped (older rounds stored one `snake`). */
+export const snakeList = (input: HoleInput): number[] => input.snakePutts ?? (input.snake != null ? [input.snake] : []);
+/** Snake (manual): tap a player in (they're the latest 3-putt, so they'd hold the snake) or out. */
+export function withSnakePutt(input: HoleInput, who: number): HoleInput {
+  const list = snakeList(input);
+  const next = list.includes(who) ? list.filter((i) => i !== who) : [...list, who];
+  const { snake: _old, ...rest } = input;
+  void _old;
+  return next.length ? { ...rest, snakePutts: next } : { ...rest, snakePutts: undefined };
+}
+
+/** Vegas each-hole teams: tap a player into the left pair (a third tap swaps out the earlier pick); tap again to take them out. */
+export function withVegasLeft(input: HoleInput, who: number): HoleInput {
+  const left = input.vegasLeft ?? [];
+  const next = left.includes(who) ? left.filter((i) => i !== who) : left.length < 2 ? [...left, who] : [left[1], who];
+  return { ...input, vegasLeft: next.length ? next : undefined };
 }
 
 /** Tapping a choice: the same one again clears it (undefined = nothing picked). */

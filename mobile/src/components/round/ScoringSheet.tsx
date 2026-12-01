@@ -120,7 +120,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
             {holes.map((h) => {
               const filled = me?.strokes[h] != null;
               return (
-                <Pressable key={h} accessibilityRole="button" accessibilityLabel={`Hole ${h + 1}${holeAlert(h) ? ", no Wolf partner picked" : ""}`} accessibilityState={{ selected: h === hole }}
+                <Pressable key={h} accessibilityRole="button" accessibilityLabel={`Hole ${h + 1}${holeAlert(h) ? ", game pick missing" : ""}`} accessibilityState={{ selected: h === hole }}
                   onPress={() => go(h)} style={[styles.chip, filled && styles.chipFilled, h === hole && styles.chipActive, holeAlert(h) && styles.chipAlert]}>
                   <Text style={[styles.chipText, filled && styles.chipTextFilled]}>{h + 1}</Text>
                 </Pressable>

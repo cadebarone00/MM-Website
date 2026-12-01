@@ -37,16 +37,16 @@ export const GAMES: GameDef[] = [
   { id: "stroke", name: "Stroke Play", blurb: "Lowest total wins.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: false },
   { id: "stableford", name: "Stableford", blurb: "Points for each hole: par 2, birdie 3, eagle 4. Most points wins.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: true },
   { id: "match", name: "Match Play", blurb: "Win holes, not strokes. 1 v 1, or 2 v 2 best ball.", players: [2, 4], teams: true, teamFormat: false, points: false },
-  { id: "nassau", name: "Nassau", blurb: "Three matches: front 9, back 9 and overall.", players: [2, 4], teams: true, teamFormat: false, points: false },
+  { id: "nassau", name: "Nassau", blurb: "Three bets: front 9, back 9 and overall, won by match play (holes) or stroke play (strokes). 1 v 1, or 2 v 2 best ball.", players: [2, 4], teams: true, teamFormat: false, points: false },
   { id: "bestball", name: "Best Ball", blurb: "2 v 2. Each team's best score on each hole counts.", players: [4], teams: true, teamFormat: false, points: false },
-  { id: "skins", name: "Skins", blurb: "Outright low score wins the hole's skin. Ties carry over.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: true },
+  { id: "skins", name: "Skins", blurb: "Outright low score wins the hole's skin. Ties carry over. Everyone puts in the same amount; the pot is split across the skins won.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: true },
   { id: "wolf", name: "Wolf", blurb: "The Wolf rotates. Each hole they pick a partner or go Lone Wolf for double.", players: [4, 5], teams: false, teamFormat: false, points: true, holeInput: "wolf" },
   { id: "vegas", name: "Vegas", blurb: "2 v 2. Team scores make a 2-digit number (4 and 5 = 45). Low number wins the difference. A birdie flips the other team's number (45 becomes 54).", players: [4], teams: true, teamFormat: false, points: true },
   { id: "daytona", name: "Daytona", blurb: "Left pair v right pair, best ball. The middle player can't lose, and wins from everyone with the outright low.", players: [5], teams: false, teamFormat: false, points: true, holeInput: "daytona" },
-  { id: "bbb", name: "Bingo Bango Bongo", blurb: "A point each for first on the green, closest once all are on, and first in.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: true, holeInput: "bbb" },
+  { id: "bbb", name: "Bingo Bango Bongo", blurb: "A point each for first on the green (Bingo), closest once all are on (Bango), and first in (Bongo). Each has its own $, won from every other player.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: true, holeInput: "bbb" },
   { id: "nines", name: "Nines (5-3-1)", blurb: "9 points a hole: 5 for low, 3 for middle, 1 for high.", players: [3], teams: false, teamFormat: false, points: true },
-  { id: "sixes", name: "Sixes", blurb: "2 v 2 best ball. Partners change every 6 holes.", players: [4], teams: false, teamFormat: false, points: true },
-  { id: "snake", name: "Snake", blurb: "Whoever 3-putted last holds the snake at the end and pays everyone.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: false, holeInput: "snake" },
+  { id: "sixes", name: "Sixes", blurb: "2 v 2 best ball. Partners change every third of the round (6 holes, or 3 on 9 holes). Ties carry while the partners stay the same.", players: [4], teams: false, teamFormat: false, points: true },
+  { id: "snake", name: "Snake", blurb: "Every 3-putt adds to the pot. Whoever 3-putted last holds the snake and pays the pot to everyone else.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: false, holeInput: "snake" },
   { id: "scramble", name: "Scramble", blurb: "Team picks the best shot every time. Enter the team score for any one player.", players: [2, 3, 4, 5], teams: true, teamFormat: true, points: false },
   { id: "shamble", name: "Shamble", blurb: "Best drive, then everyone plays their own ball. Team's best score counts.", players: [2, 3, 4, 5], teams: true, teamFormat: true, points: false },
   { id: "alternate", name: "Alternate Shot", blurb: "Partners take turns hitting one ball. Enter the team score for either player.", players: [2, 4], teams: true, teamFormat: true, points: false },
@@ -73,12 +73,28 @@ export interface GameConfig {
   stake?: number;
   /** Nassau: $ for front, back and overall (wins over `stake`). */
   nassauStakes?: [number, number, number];
+  /** Scramble / Shamble 2 v 2 (owner 2026-12-01): "match" = won by holes, $ per win; missing = stroke play, $ per stroke. */
+  formatWinner?: "match";
+  /** Snake tracking (owner 2026-12-01): "stats" = 3-putts come from each player's putts (3+); missing = tapped by hand each hole. */
+  snakeTrack?: "stats";
+  /** Match Play pay (owner 2026-12-01): "stroke" = $ per stroke on the totals (best ball for 2 v 2); missing = $ per match (holes). */
+  matchPay?: "stroke";
+  /** Nassau winner by (owner 2026-12-01): "stroke" = lowest strokes (best ball for 2 v 2) per nine / overall; missing = match play (holes up). */
+  nassauScoring?: "stroke";
+  /** Bingo Bango Bongo (owner 2026-12-01): $ per Bingo (first on) / Bango (closest) / Bongo (first in), each won from every other player. */
+  bbbStakes?: [number, number, number];
+  /** Stableford custom points (owner 2026-12-01, Change Points): eagle or better, birdie, par, bogey, double or worse. Missing = standard. */
+  stablefordPoints?: number[];
   /** Nassau: a new bet starts whenever a side goes 2 down in a nine (presses can press). */
   autoPress?: boolean;
   /** Mid-round doubles: the scorekeeper can double a hole (HoleInput.doubled) in points games and Skins. */
   doubles?: boolean;
   /** Wolf (owner 2026-11-30): "losing" = on the holes after the last full rotation, the player lowest in points is the Wolf. Missing = keep the order. */
   wolfLast?: "losing";
+  /** Vegas teams (owner 2026-12-01): "hole" = the left pair is picked on each hole (HoleInput.vegasLeft); missing = teams set at the start. */
+  vegasTeams?: "hole";
+  /** Sixes (owner 2026-12-01): who partners the first player in each third (1st / 2nd / 3rd 1/3), by playing position 1–3. Missing = 1, 2, 3. */
+  sixesPairs?: number[];
   /** Team games: names for team 1 and team 2 (blank = the players' names, "Cam & Jake"). Owner 2026-11-30. */
   teamNames?: [string, string];
   /**
@@ -89,12 +105,21 @@ export interface GameConfig {
   teamBet?: { kind: "nassau"; front: number; back: number; overall: number } | { kind: "total"; amount: number };
 }
 
-/** What a game's stake is counted in, for the setup screen ("$ per skin"). */
+/**
+ * Birdies Double / Eagles Triple: points games only, never Skins (a pot split between the skins won) or Nines (a hole's
+ * multiplier would pay 2nd place for someone else's birdie) (owner 2026-12-01).
+ */
+export const hasBonuses = (id: GameId | "" | null | undefined): boolean => !!id && gameDef(id).points && id !== "skins" && id !== "nines" && id !== "bbb" && id !== "stableford";
+/** The Double Bet button (Allow Doubles): points games except Skins and Daytona (owner 2026-12-01); Nines keeps it. */
+export const allowsDoubles = (id: GameId | "" | null | undefined): boolean => !!id && gameDef(id).points && id !== "skins" && id !== "daytona" && id !== "bbb" && id !== "stableford";
+
+/** What a game's stake is counted in, for the setup screen ("$ per person"). */
 export function stakeUnit(id: GameId): string {
-  if (id === "skins") return "skin";
+  if (id === "skins") return "person";
   if (id === "stroke" || id === "bestball" || id === "scramble" || id === "shamble" || id === "alternate" || id === "chapman") return "stroke";
   if (id === "match" || id === "nassau") return "match";
-  if (id === "snake") return "player";
+  if (id === "snake") return "3-putt";
+  if (id === "sixes") return "hole win";
   return "point";
 }
 
@@ -104,6 +129,10 @@ export interface HoleInput {
   wolfPartner?: number | null;
   /** Daytona: who stood where on the tee. */
   daytona?: { left: [number, number]; middle: number; right: [number, number] };
+  /** Vegas with teams picked each hole: the left pair (the other two are the right pair). */
+  vegasLeft?: number[];
+  /** Snake: who 3-putted on this hole, in order (the last one holds the snake). Older rounds have `snake` (one player). */
+  snakePutts?: number[];
   bbb?: { bingo?: number; bango?: number; bongo?: number };
   /** Snake: who 3-putted last on this hole (none = undefined). */
   snake?: number;
@@ -148,9 +177,14 @@ export function wolvesFor(config: GameConfig, players: GamePlayer[], course: Gam
 }
 
 /** Sixes partners for a hole: A+B v C+D, then A+C v B+D, then A+D v B+C, changing every third of the round. */
-export function sixesTeams(hole: number, range: [number, number]): [number[], number[]] {
-  const third = Math.min(2, Math.floor((hole - range[0]) / ((range[1] - range[0]) / 3)));
-  return ([[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]] as [number[], number[]][])[third];
+/** Which third of the round a hole is in (0–2): 6 holes each on 18, 3 each on 9. */
+export const sixesThird = (hole: number, range: [number, number]) => Math.min(2, Math.floor((hole - range[0]) / ((range[1] - range[0]) / 3)));
+
+/** Sixes sides for a hole: the first player and their partner for that third v the other two. */
+export function sixesTeams(hole: number, range: [number, number], pairs?: number[]): [number[], number[]] {
+  const third = sixesThird(hole, range);
+  const partner = [1, 2, 3].includes(pairs?.[third] ?? 0) ? pairs![third] : third + 1;
+  return [[0, partner], [1, 2, 3].filter((i) => i !== partner)];
 }
 
 /** Course handicap: index × slope / 113 + (rating − par), rounded; just the index when the tee has no rating. Halved for 9 holes. */
@@ -196,14 +230,22 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
   const score = (p: number, h: number) => (strokes[p][h] as number) - received[p][h];
   const teams = config.teams ?? players.map((_, i) => (i < n / 2 ? 0 : 1));
   const side = (t: number) => players.map((_, i) => i).filter((i) => teams[i] === t);
+  /** Vegas sides on a hole: the left pair picked that hole (each-hole teams), else the teams set at the start. */
+  const vegasSides = (h: number): [number[], number[]] | null => {
+    if (config.vegasTeams !== "hole") return [side(0), side(1)];
+    const left = (inputs[h]?.vegasLeft ?? []).filter((i) => i >= 0 && i < n);
+    if (left.length !== 2) return null;
+    return [left, players.map((_, i) => i).filter((i) => !left.includes(i))];
+  };
   const sideName = (members: number[]) => {
     const named = members.length ? config.teamNames?.[teams[members[0]] ?? 0]?.trim() : "";
     return named || members.map((i) => players[i].name).join(" & ");
   };
   const best = (members: number[], h: number) => lowest(members.map((p) => score(p, h)));
   // A hole's multiplier: eagles triple / birdies double for the winning score, times 2 when the hole was doubled mid-round.
-  const birdie = (value: number, h: number) => (config.eaglesTriple && value <= course.par[h] - 2 ? 3 : config.birdiesDouble && value <= course.par[h] - 1 ? 2 : 1)
-    * (config.doubles && inputs[h]?.doubled ? 2 : 1);
+  const bonuses = hasBonuses(config.id);
+  const birdie = (value: number, h: number) => (bonuses && config.eaglesTriple && value <= course.par[h] - 2 ? 3 : bonuses && config.birdiesDouble && value <= course.par[h] - 1 ? 2 : 1)
+    * (config.doubles && allowsDoubles(config.id) && inputs[h]?.doubled ? 2 : 1);
   const stake = config.stake && config.stake > 0 ? config.stake : 0;
   /** Standings sorted best first, each with its $ when there's a stake (`counts` higher = better, settled pairwise). */
   const ranked = (title: string, rows: GameStanding[], counts: number[] | null, note?: string): GameResult => {
@@ -243,32 +285,57 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
       return ranked(`${def.name}${config.net ? " (net)" : ""}${thru}`, players.map((p, i) => ({ label: p.name, value: `${totals[i]} (${totals[i] === par ? "E" : signed(totals[i] - par)})`, rank: -totals[i] })), totals.map((t) => -t));
     }
     case "stableford": {
-      const pts = players.map((_, p) => holes.reduce((sum, h) => {
-        const diff = score(p, h) - course.par[h];
-        const base = Math.max(0, 2 - diff);
-        return sum + base * birdie(score(p, h), h);
-      }, 0));
+      // Owner 2026-12-01: the points are the bet, so no birdie / eagle multipliers or doubled holes. Standard points
+      // (eagle 4, albatross 5, birdie 3, par 2, bogey 1, double or worse 0) unless Change Points set its own.
+      const custom = config.stablefordPoints?.length === 5 ? config.stablefordPoints : null;
+      const pointsFor = (diff: number) => custom
+        ? (diff <= -2 ? custom[0] : diff === -1 ? custom[1] : diff === 0 ? custom[2] : diff === 1 ? custom[3] : custom[4])
+        : Math.max(0, 2 - diff);
+      const pts = players.map((_, p) => holes.reduce((sum, h) => sum + pointsFor(score(p, h) - course.par[h]), 0));
       return ranked(`${def.name}${thru}`, players.map((p, i) => ({ label: p.name, value: `${pts[i]} pts`, rank: pts[i] })), pts);
     }
     case "match": case "nassau": {
       const [a, b] = n === 2 ? [[0], [1]] : [side(0), side(1)];
+      const byStrokes = config.id === "nassau" && config.nassauScoring === "stroke";
       const match = (from: number, to: number) => {
         let up = 0, played = 0;
-        for (const h of holes) if (h >= from && h < to) { played++; const x = best(a, h), y = best(b, h); up += x < y ? 1 : x > y ? -1 : 0; }
+        for (const h of holes) if (h >= from && h < to) {
+          played++;
+          const x = best(a, h), y = best(b, h);
+          // Match play: holes up. Stroke play (Nassau, owner 2026-12-01): strokes ahead (+ = side a lower).
+          up += byStrokes ? y - x : x < y ? 1 : x > y ? -1 : 0;
+        }
         const left = to - from - (played);
+        if (byStrokes) return { up, label: up === 0 ? "All square" : `${up > 0 ? sideName(a) : sideName(b)} by ${Math.abs(up)}`, played };
         const status = up === 0 ? "All square" : `${up > 0 ? sideName(a) : sideName(b)} ${Math.abs(up)} UP`;
         return { up, label: played && Math.abs(up) > left ? `${status} (won)` : status, played };
       };
-      // A bet's $ goes to each player on the side that's up (from each player on the other side); all square = nothing.
+      // A bet's $ (owner 2026-12-01): each player on the winning side gets it, each on the losing side pays it; all square = nothing.
       const settle = (up: number, amount: number, money: number[]) => {
         if (!amount || up === 0) return;
         const [win, lose] = up > 0 ? [a, b] : [b, a];
-        for (const w of win) for (const l of lose) { money[w] += amount; money[l] -= amount; }
+        for (const w of win) money[w] += amount;
+        for (const l of lose) money[l] -= amount;
       };
+      if (config.id === "match" && config.matchPay === "stroke") {
+        // Pay Per Stroke: each side's total (its best score on each hole); every player on the lower side gets the
+        // difference × the stake, every player on the other side pays it.
+        const totalA = holes.reduce((sum, h) => sum + best(a, h), 0), totalB = holes.reduce((sum, h) => sum + best(b, h), 0);
+        const diff = totalB - totalA;
+        const money = new Array<number>(n).fill(0);
+        if (stake && diff) { for (const p of a) money[p] += diff * stake; for (const p of b) money[p] -= diff * stake; }
+        const rows: GameStanding[] = [{ label: sideName(a), value: String(totalA), rank: -totalA }, { label: sideName(b), value: String(totalB), rank: -totalB }]
+          .sort((x, y) => y.rank - x.rank);
+        const moneyOf = (label: string) => money[(label === sideName(a) ? a : b)[0]];
+        return { title: `${def.name}${thru}`, note: diff === 0 ? "All square" : `${diff > 0 ? sideName(a) : sideName(b)} by ${Math.abs(diff)}`,
+          standings: stake ? rows.map((row) => ({ ...row, money: moneyOf(row.label) })) : rows, ...(stake ? { playerMoney: money } : {}) };
+      }
       if (config.id === "match") {
         const m = match(range[0], range[1]);
+        // $ per match (owner 2026-12-01): each player on the winning side gets the stake, each on the losing side pays it
+        // (1 v 1, or 2 v 2), not the stake from every opponent.
         const money = new Array<number>(n).fill(0);
-        settle(m.up, stake, money);
+        if (stake && m.up !== 0) { for (const w of m.up > 0 ? a : b) money[w] += stake; for (const l of m.up > 0 ? b : a) money[l] -= stake; }
         const rows: GameStanding[] = [{ label: sideName(a), value: m.up > 0 ? `${m.up} UP` : m.up === 0 ? "AS" : "", rank: m.up }, { label: sideName(b), value: m.up < 0 ? `${-m.up} UP` : m.up === 0 ? "AS" : "", rank: -m.up }];
         return { title: `${def.name}${thru}`, note: m.label, standings: stake ? rows.map((row, i) => ({ ...row, money: money[(i === 0 ? a : b)[0]] })) : rows, ...(stake ? { playerMoney: money } : {}) };
       }
@@ -280,7 +347,7 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
         const m = match(from, to);
         settle(m.up, amounts[i] ?? 0, money);
         // Presses on the nines: whenever the newest bet in a nine reaches 2 down, another starts on the next hole.
-        const presses = config.autoPress && label !== "Overall" ? pressBets(from, to) : [];
+        const presses = config.autoPress && !byStrokes && label !== "Overall" ? pressBets(from, to) : [];
         presses.forEach((start) => settle(match(start, to).up, amounts[i] ?? 0, money));
         return { label, value: presses.length ? `${m.label} · ${presses.length} press${presses.length > 1 ? "es" : ""}` : m.label, rank: 0 };
       });
@@ -298,20 +365,48 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
     }
     case "bestball": case "shamble": case "scramble": case "alternate": case "chapman": {
       const sides = [side(0), side(1)].filter((s) => s.length);
+      // Scramble / Shamble 2 v 2 with money (owner 2026-12-01): each player wins or loses the stake (match play, by holes)
+      // or the stroke gap × the stake (stroke play), like Match Play.
+      if ((config.id === "scramble" || config.id === "shamble") && sides.length === 2 && stake) {
+        const [a, b] = sides;
+        const totals = sides.map((s) => holes.reduce((sum, h) => sum + best(s, h), 0));
+        const up = config.formatWinner === "match" ? holes.reduce((u, h) => u + Math.sign(best(b, h) - best(a, h)), 0) : totals[1] - totals[0];
+        const each = config.formatWinner === "match" ? Math.sign(up) * stake : up * stake;
+        const money = new Array<number>(n).fill(0);
+        for (const p of a) money[p] += each;
+        for (const p of b) money[p] -= each;
+        const rows: GameStanding[] = sides.map((s, i) => ({ label: sideName(s), value: String(totals[i]), rank: config.formatWinner === "match" ? (i === 0 ? up : -up) : -totals[i], money: money[s[0]] }))
+          .sort((x, y) => y.rank - x.rank);
+        const note = up === 0 ? "All square" : config.formatWinner === "match" ? `${up > 0 ? sideName(a) : sideName(b)} ${Math.abs(up)} UP` : `${up > 0 ? sideName(a) : sideName(b)} by ${Math.abs(up)}`;
+        return { title: `${def.name}${thru}`, note, standings: rows, playerMoney: money };
+      }
       const totals = sides.map((s) => holes.reduce((sum, h) => sum + best(s, h), 0));
       return ranked(`${def.name}${thru}`, sides.map((s, i) => ({ label: sideName(s), value: String(totals[i]), rank: -totals[i] })), totals.map((t) => -t));
     }
     case "skins": {
+      // Pot game (owner 2026-12-01): everyone puts in the stake; the pot is split evenly across every skin won, so a skin
+      // is worth pot / skins won (so far). No birdie / eagle bonuses or doubled holes in Skins.
       const skins = new Array<number>(n).fill(0);
-      let pot = 0;
+      let carry = 0;
       for (const h of holes) {
         const scores = players.map((_, p) => score(p, h));
-        pot = config.carryovers === false ? 1 : pot + 1;
+        carry = config.carryovers === false ? 1 : carry + 1;
         const winner = outrightLow(scores);
-        if (winner >= 0) { skins[winner] += pot * birdie(scores[winner], h); pot = 0; }
+        if (winner >= 0) { skins[winner] += carry; carry = 0; }
       }
-      return ranked(`${def.name}${thru}`, players.map((p, i) => ({ label: p.name, value: `${skins[i]} skin${skins[i] === 1 ? "" : "s"}`, rank: skins[i] })), skins,
-        pot && config.carryovers !== false ? `${pot} skin${pot > 1 ? "s" : ""} carrying over` : undefined);
+      const won = skins.reduce((a, b) => a + b, 0);
+      const potTotal = stake * n;
+      const cents = (x: number) => Math.round(x * 100) / 100;
+      const money = stake ? skins.map((k) => (won ? cents(k * potTotal / won - stake) : 0)) : null;
+      const order = players.map((_, i) => i).sort((a, b) => skins[b] - skins[a]);
+      const carrying = carry && config.carryovers !== false ? `${carry} skin${carry > 1 ? "s" : ""} carrying over` : null;
+      const potNote = stake ? `$${potTotal} pot${won ? ` · $${cents(potTotal / won)} a skin` : ""}` : null;
+      return {
+        title: `${def.name}${thru}`,
+        note: [potNote, carrying].filter(Boolean).join(" · ") || undefined,
+        standings: withMoney(order.map((i) => ({ label: players[i].name, value: `${skins[i]} skin${skins[i] === 1 ? "" : "s"}`, rank: skins[i] })), money, order),
+        ...(money ? { playerMoney: money } : {}),
+      };
     }
     case "wolf": {
       // Every hole in order: on leftover holes with "Who's Losing", the Wolf is the player lowest in points so far (ties: first in the order).
@@ -333,11 +428,15 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
       return pointStandings(`${def.name}${thru}`);
     }
     case "vegas": {
-      const [a, b] = [side(0), side(1)];
       // Low score first (4 and 5 = 45); flipped puts the high score first (54).
       // A birdie flips the other team's number (owner rule 2026-10-17); if both teams birdie, neither flips.
       // "Birdies double points" then doubles the difference, as before.
-      for (const h of holes) { const won = vegasHole(a, b, h); if (won) pay(won.winners, won.losers, won.points); }
+      for (const h of holes) {
+        const sides = vegasSides(h);
+        if (!sides) continue;
+        const won = vegasHole(sides[0], sides[1], h);
+        if (won) pay(won.winners, won.losers, won.points);
+      }
       return pointStandings(`${def.name}${thru}`);
     }
     case "daytona": {
@@ -355,12 +454,18 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
       return pointStandings(`${def.name}${thru}`);
     }
     case "bbb": {
+      // Owner 2026-12-01: a point each for Bingo / Bango / Bongo (no birdie bonus or doubled holes). Money: each has its
+      // own $ (bbbStakes), won from every other player; an older round with one stake uses it for all three.
+      const won = [0, 1, 2].map(() => new Array<number>(n).fill(0));
       for (const h of holes) {
         const got = inputs[h]?.bbb;
         if (!got) continue;
-        for (const winner of [got.bingo, got.bango, got.bongo]) if (winner !== undefined) points[winner] += birdie(score(winner, h), h);
+        [got.bingo, got.bango, got.bongo].forEach((winner, k) => { if (winner !== undefined && winner >= 0 && winner < n) { won[k][winner]++; points[winner]++; } });
       }
-      return ranked(`${def.name}${thru}`, players.map((p, i) => ({ label: p.name, value: `${points[i]} pts`, rank: points[i] })), points);
+      const stakes = config.bbbStakes ?? [stake, stake, stake];
+      const money = stakes.some((v) => v > 0) ? players.map((_, i) => Math.round(won.reduce((sum, counts, k) => sum + (stakes[k] > 0 ? pairwiseMoney(counts, stakes[k])[i] : 0), 0) * 100) / 100) : null;
+      const order = players.map((_, i) => i).sort((x, y) => points[y] - points[x]);
+      return { title: `${def.name}${thru}`, standings: withMoney(order.map((i) => ({ label: players[i].name, value: `${points[i]} pts`, rank: points[i] })), money, order), ...(money ? { playerMoney: money } : {}) };
     }
     case "nines": {
       for (const h of holes) {
@@ -374,19 +479,50 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
       return ranked(`${def.name}${thru}`, players.map((p, i) => ({ label: p.name, value: `${points[i]} pts`, rank: points[i] })), points);
     }
     case "sixes": {
+      // Owner 2026-12-01: $ per hole win — each winner gets the stake, each loser pays it. A tied hole carries to the
+      // next hole only while the partners stay the same; a new third squashes the carryover.
+      let carry = 0;
+      let third = -1;
       for (const h of holes) {
-        const [a, b] = sixesTeams(h, range);
+        const t = sixesThird(h, range);
+        if (t !== third) { third = t; carry = 0; }
+        const [a, b] = sixesTeams(h, range, config.sixesPairs);
         const x = best(a, h), y = best(b, h);
-        if (x === y) continue;
-        pay(x < y ? a : b, x < y ? b : a, birdie(Math.min(x, y), h));
+        const value = (config.carryovers === false ? 1 : carry + 1);
+        if (x === y) { carry = config.carryovers === false ? 0 : value; continue; }
+        carry = 0;
+        const won = value * birdie(Math.min(x, y), h);
+        for (const w of x < y ? a : b) points[w] += won;
+        for (const l of x < y ? b : a) points[l] -= won;
       }
-      return pointStandings(`${def.name}${thru}`);
+      const carrying = carry && config.carryovers !== false ? `${carry} hole${carry > 1 ? "s" : ""} carrying over` : undefined;
+      return pointStandings(`${def.name}${thru}`, carrying);
     }
     case "snake": {
+      // Owner 2026-12-01: every 3-putt adds the stake to the pot; whoever 3-putted last holds the snake and, when the
+      // round is done, pays the whole pot, split between everyone else. No other bets.
+      const threes = new Array<number>(n).fill(0);
       let holder: number | null = null;
-      for (const h of holes) if (inputs[h]?.snake !== undefined) holder = inputs[h].snake!;
-      if (holder !== null && holes.length === range[1] - range[0]) pay(players.map((_, i) => i).filter((i) => i !== holder), [holder], 1);
-      return { ...pointStandings(`${def.name}${thru}`), note: holder === null ? "Nobody has the snake yet" : `${players[holder].name} has the snake` };
+      let count = 0;
+      for (const h of holes) {
+        const got = inputs[h]?.snakePutts ?? (inputs[h]?.snake != null ? [inputs[h].snake!] : []);
+        const putters = got.filter((i) => Number.isInteger(i) && i >= 0 && i < n);
+        for (const p of putters) threes[p]++;
+        count += putters.length;
+        if (putters.length) holder = putters[putters.length - 1];
+      }
+      const pot = stake * count;
+      const done = holes.length === range[1] - range[0];
+      const cents = (x: number) => Math.round(x * 100) / 100;
+      const money = stake ? players.map((_, i) => (done && holder !== null && n > 1 ? (i === holder ? -pot : cents(pot / (n - 1))) : 0)) : null;
+      const order = players.map((_, i) => i).sort((x, y) => (x === holder ? 1 : y === holder ? -1 : threes[x] - threes[y]));
+      const holderText = holder === null ? "Nobody has the snake yet" : `${players[holder].name} has the snake`;
+      return {
+        title: `${def.name}${thru}`,
+        note: [holderText, count ? `${count} 3-putt${count > 1 ? "s" : ""}` : null, stake && count ? `$${cents(pot)} pot` : null].filter(Boolean).join(" · "),
+        standings: withMoney(order.map((i) => ({ label: players[i].name, value: `${threes[i]} 3-putt${threes[i] === 1 ? "" : "s"}`, rank: -threes[i] })), money, order),
+        ...(money ? { playerMoney: money } : {}),
+      };
     }
   }
   })();
@@ -402,7 +538,7 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
     const edge = (from: number, to: number) => {
       const inSeg = holes.filter((h) => h >= from && h < to);
       if (config.id === "match" || config.id === "nassau") return inSeg.reduce((up, h) => up + Math.sign(best(b, h) - best(a, h)), 0);
-      if (config.id === "vegas") return inSeg.reduce((sum, h) => { const won = vegasHole(a, b, h); return won ? sum + (won.winners === a ? won.points : -won.points) : sum; }, 0);
+      if (config.id === "vegas") return inSeg.reduce((sum, h) => { const won = vegasHole(a, b, h); return won ? sum + (won.winners === a ? won.points : -won.points) : sum; }, 0); // team bets: teams set at the start only
       return inSeg.reduce((sum, h) => sum + best(b, h) - best(a, h), 0);
     };
     const full = range[1] - range[0] === 18;
