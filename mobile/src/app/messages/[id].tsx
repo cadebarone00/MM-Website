@@ -6,6 +6,7 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { ChatView } from "~/components/messages/ChatView.tsx";
 import { InviteCard } from "~/components/messages/InviteCard.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
+import { apiJson } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 import { useChat } from "~/lib/useMessages.ts";
@@ -23,9 +24,18 @@ export default function ChatScreen() {
   function menu() {
     if (!thread) return;
     const blocking = thread.blocked === "byMe" ? "Unblock" : "Block";
-    const options = [...(thread.other.username ? ["View profile"] : []), blocking];
+    // Report: their latest message (any single message can also be reported with a long-press).
+    const theirLast = [...thread.messages].reverse().find((m) => !m.fromMe);
+    const options = [...(thread.other.username ? ["View profile"] : []), ...(theirLast ? ["Report"] : []), blocking];
     const pick = async (label: string) => {
       if (label === "View profile" && thread.other.username) router.push({ pathname: "/profile/[username]", params: { username: thread.other.username } });
+      if (label === "Report" && theirLast) Alert.alert(`Report ${thread.other.name}?`, "Balata will review their latest message. To report a different one, long-press it.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Report", style: "destructive", onPress: async () => {
+          const reply = await apiJson("/api/app/messages/report", { method: "POST", body: { messageId: theirLast.id } });
+          Alert.alert(reply.ok ? "Thanks. We'll take a look." : reply.error || "Couldn't report. Try again.");
+        } },
+      ]);
       if (label === "Unblock") { const e = await act("unblock"); if (e) Alert.alert(e); }
       if (label === "Block") Alert.alert(`Block ${thread.other.name}?`, "They won't be able to message or invite you. You can unblock them in Settings.", [
         { text: "Cancel", style: "cancel" },

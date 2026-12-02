@@ -40,6 +40,12 @@ export function actionFromBody(body: unknown): DmAction | null {
   return typeof action === "string" && (ACTIONS as readonly string[]).includes(action) ? action as DmAction : null;
 }
 
+/** POST …/action { action: "read", upto }: the newest message time the app showed (null = now). */
+export function uptoFromBody(body: unknown): string | null {
+  const upto = record(body)?.upto;
+  return typeof upto === "string" && upto.length <= 40 && !Number.isNaN(Date.parse(upto)) ? upto : null;
+}
+
 /** POST /api/app/messages/report: { messageId, reason? } (reason up to 500 characters). */
 export function reportFromBody(body: unknown): { messageId: string; reason: string | null } | null {
   const b = record(body);

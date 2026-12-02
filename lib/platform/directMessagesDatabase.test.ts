@@ -288,3 +288,51 @@ test("a blocked golfer can't be invited", async () => {
   await db.query("select dm_block($1, $2)", [bob, ann]);
   await rejects(inviteToTrip(db, ann, trip, bob), "You can't invite this golfer.");
 });
+
+// --- Final review fixes ----------------------------------------------------------------------------------------
+
+test("read only up to the newest message I was shown; a later one stays unread and isn't Seen", async () => {
+  const { db, ann, bob } = await setup();
+  await befriend(db, ann, bob);
+  await send(db, ann, bob, "first");
+  const shown = (await thread(db, bob, ann))!.messages.at(-1)!;
+  await tick();
+  await send(db, ann, bob, "arrived while leaving");
+  await db.query("select dm_mark_read($1, $2, $3)", [bob, ann, (shown as unknown as { createdAt: string }).createdAt]);
+  assert.equal((await list(db, bob, "inbox"))[0].unread, true);
+  assert.equal((await thread(db, ann, bob))!.seen, false);
+  // Reading never moves backwards.
+  await read(db, bob, ann);
+  await db.query("select dm_mark_read($1, $2, $3)", [bob, ann, (shown as unknown as { createdAt: string }).createdAt]);
+  assert.equal((await list(db, bob, "inbox"))[0].unread, false);
+});
+
+test("reports: one per message per person, and at most 20 a day", async () => {
+  const { db, ann, bob } = await setup();
+  await befriend(db, ann, bob);
+  const ids: string[] = [];
+  for (let i = 0; i < 21; i++) ids.push((await send(db, ann, bob, `m${i}`)).id);
+  await report(db, bob, ids[0]);
+  await report(db, bob, ids[0]);
+  assert.equal((await db.query<{ n: number }>("select count(*)::int n from dm_reports")).rows[0].n, 1);
+  for (let i = 1; i < 20; i++) await report(db, bob, ids[i]);
+  await rejects(report(db, bob, ids[20]), "You've sent a lot of reports today. Try again tomorrow.");
+});
+
+test("friend invites sent before Messages get a card when the file runs", async () => {
+  const db = await database();
+  for (const file of ["golf_trips.sql", "golf_trip_invitations.sql", "profile_friends.sql", "profile_suggestions.sql",
+    "tournament_codes.sql", "tournament_invites.sql", "leagues.sql", "event_friend_invites.sql"]) await db.exec(sqlFile(file));
+  const [ann, bob, cal] = [await profile(db, "ann"), await profile(db, "bob"), await profile(db, "cal")];
+  await befriend(db, ann, bob);
+  await befriend(db, ann, cal);
+  const trip = await makeTrip(db, ann);
+  const open = await one<{ inviteId: string }>(db, "select invite_friend($1, 'trip', $2, $3, $4) as r", [ann, trip, bob, `friend-invite-${randomUUID()}`]);
+  const answered = await one<{ inviteId: string }>(db, "select invite_friend($1, 'trip', $2, $3, $4) as r", [ann, trip, cal, `friend-invite-${randomUUID()}`]);
+  await db.query("select answer_event_invite($1, 'trip', $2, false, null)", [cal, answered.inviteId]);
+  await db.exec(sqlFile("direct_messages.sql"));
+  await db.exec(sqlFile("direct_messages.sql")); // running it again adds no second card
+  const bobCards = await cards(db, bob, ann);
+  assert.deepEqual(bobCards.map((c) => [c.inviteId, c.status]), [[open.inviteId, "waiting"]]);
+  assert.deepEqual(await cards(db, cal, ann), [], "answered invites don't get a card");
+});

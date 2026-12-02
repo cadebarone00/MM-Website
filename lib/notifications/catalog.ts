@@ -119,13 +119,14 @@ export const NOTIFICATION_CATALOG = [
     { title: "Past rounds found", body: "{Trip} has {Count} rounds of yours. Add them to your profile?" },
     { title: "Link your history", body: "Accept to add {Count} rounds from {Trip} to your profile." },
   ] },
-  // Invite friends to a Tourney or League (project_specs.md, approved 2026-12-01): opens the Invites page (Accept / Decline).
-  { kind: "tourneyInvited", name: "Tourney invite", switch: "tripInvites", icon: "mail", audience: "The friend invited", trigger: "A friend invites me to a tourney", link: "/invites", surfaces: ALL, approved: true, wording: [
+  // Invite friends to a Tourney or League (project_specs.md, approved 2026-12-01): opens the chat with the inviter, where
+  // the invite is a card with Accept / Decline (spec "Feature: Messages").
+  { kind: "tourneyInvited", name: "Tourney invite", switch: "tripInvites", icon: "mail", audience: "The friend invited", trigger: "A friend invites me to a tourney", link: "/messages/{Profile ID}", surfaces: ALL, approved: true, wording: [
     { title: "You're invited to {Tourney}", body: "{Player} invited you. Tap to accept or decline." },
     { title: "New tourney invite ⛳", body: "{Player} wants you in {Tourney}." },
     { title: "Join {Tourney}?", body: "{Player} sent you an invite." },
   ] },
-  { kind: "leagueInvited", name: "League invite", switch: "tripInvites", icon: "mail", audience: "The friend invited", trigger: "A friend invites me to a league", link: "/invites", surfaces: ALL, approved: true, wording: [
+  { kind: "leagueInvited", name: "League invite", switch: "tripInvites", icon: "mail", audience: "The friend invited", trigger: "A friend invites me to a league", link: "/messages/{Profile ID}", surfaces: ALL, approved: true, wording: [
     { title: "You're invited to {League}", body: "{Player} invited you. Tap to accept or decline." },
     { title: "New league invite ⛳", body: "{Player} wants you in {League}." },
     { title: "Join {League}?", body: "{Player} sent you an invite." },

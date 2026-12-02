@@ -7,7 +7,7 @@ import { sendPush } from "./pushServer.ts";
 /**
  * Friend invites (project_specs.md "Invite friends …", approved 2026-12-01): the friend gets a phone notification right
  * after the invite saved. Fired without waiting; a failure never changes what the inviter sees. Trips use the trip
- * invite they already had (opens Accept / Decline); Tourneys and Leagues open the Invites page.
+ * invite they already had (opens Accept / Decline); Tourneys and Leagues open the chat with the inviter (the card).
  */
 export function pushEventInvite(kind: EventKind, eventId: string, inviterId: string, inviteeId: string, tripToken: string | null) {
   if (kind === "trip") {
@@ -23,7 +23,7 @@ export function pushEventInvite(kind: EventKind, eventId: string, inviterId: str
     const player = (who as { display_name?: string | null } | null)?.display_name?.trim() || "Someone";
     const name = (event as { name?: string } | null)?.name ?? (kind === "tourney" ? "a tourney" : "a league");
     await sendPush(kind === "tourney"
-      ? { to: [inviteeId], kind: "tourneyInvited", values: { Player: player, Tourney: name }, groupId: eventId }
-      : { to: [inviteeId], kind: "leagueInvited", values: { Player: player, League: name }, groupId: eventId });
+      ? { to: [inviteeId], kind: "tourneyInvited", values: { Player: player, Tourney: name, "Profile ID": inviterId }, groupId: eventId }
+      : { to: [inviteeId], kind: "leagueInvited", values: { Player: player, League: name, "Profile ID": inviterId }, groupId: eventId });
   })().catch(() => undefined);
 }

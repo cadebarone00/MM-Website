@@ -36,8 +36,9 @@ export const sendMessage = (me: string, other: string, body: string) =>
 export const messageCounts = (me: string) => rpc<DmCounts>("dm_counts", { p_me: me });
 
 const ACTION_RPC = { read: "dm_mark_read", accept: "dm_accept", delete: "dm_delete", block: "dm_block", unblock: "dm_unblock" } as const;
-export const chatAction = (me: string, other: string, action: keyof typeof ACTION_RPC) =>
-  rpc<null>(ACTION_RPC[action], { p_me: me, p_other: other });
+/** `upto` (read only): the newest message time the app showed, so later messages stay unread. */
+export const chatAction = (me: string, other: string, action: keyof typeof ACTION_RPC, upto: string | null = null) =>
+  rpc<null>(ACTION_RPC[action], action === "read" ? { p_me: me, p_other: other, p_upto: upto } : { p_me: me, p_other: other });
 
 /** Settings → Blocked golfers. */
 export async function blockedList(me: string): Promise<Result<DmPerson[]>> {

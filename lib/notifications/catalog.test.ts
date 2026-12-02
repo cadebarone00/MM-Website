@@ -80,11 +80,11 @@ test("fillBlanks fills known blanks and leaves unknown ones visible", () => {
   assert.deepEqual(blanksIn("{Trip ID} and {Round}"), ["Trip ID", "Round"]);
 });
 
-test("tourney and league friend invites open the Invites page under the Invites & requests switch", () => {
+test("tourney and league friend invites open the chat with the inviter under the Invites & requests switch", () => {
   for (const kind of ["tourneyInvited", "leagueInvited"] as const) {
     const entry = catalogEntry(kind);
     assert.equal(entry.switch, "tripInvites");
-    assert.equal(entry.link, "/invites");
+    assert.equal(entry.link, "/messages/{Profile ID}");
     assert.equal(entry.approved, true);
   }
   assert.equal(catalogEntry("tourneyInvited").wording?.[0].title, "You're invited to {Tourney}");

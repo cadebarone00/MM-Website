@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionFromBody, boxFrom, messageFromBody, previewText, reportFromBody } from "./directMessages.ts";
+import { actionFromBody, boxFrom, messageFromBody, previewText, reportFromBody, uptoFromBody } from "./directMessages.ts";
 
 const ID = "6f1c2a4e-1b2c-4d5e-8f90-123456789abc";
 
@@ -35,4 +35,11 @@ test("previewText keeps a push short", () => {
   assert.equal(previewText("short"), "short");
   assert.equal(previewText("x".repeat(200)).length, 120);
   assert.ok(previewText("x".repeat(200)).endsWith("…"));
+});
+
+test("uptoFromBody: the newest message time the app showed, or null", () => {
+  assert.equal(uptoFromBody({ action: "read", upto: "2026-12-01T20:00:00.123456+00:00" }), "2026-12-01T20:00:00.123456+00:00");
+  assert.equal(uptoFromBody({ action: "read" }), null);
+  assert.equal(uptoFromBody({ action: "read", upto: "yesterday-ish" }), null);
+  assert.equal(uptoFromBody({ action: "read", upto: 5 }), null);
 });

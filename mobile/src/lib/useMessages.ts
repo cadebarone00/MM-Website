@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 import type { DmAction, DmBox, DmCounts, DmMessage, DmSummary, DmThread } from "@/lib/platform/directMessages";
 import { apiJson } from "./api.ts";
+import { mergeMessages } from "./messagesUi.ts";
 
 /**
  * Messages (project_specs.md "Feature: Messages", 2026-12-01): loading chats and checking for new messages on a timer
@@ -48,27 +49,23 @@ export function useChat(otherId: string) {
   const [thread, setThread] = useState<DmThread | null>(null);
   const [state, setState] = useState<Load>("loading");
   const [error, setError] = useState<string | null>(null);
-  const older = useRef<DmMessage[]>([]); // pages loaded with "older messages"
   const lastSeenFromThem = useRef<string | null>(null);
-
-  const merge = useCallback((latest: DmThread): DmThread => {
-    const ids = new Set(latest.messages.map((m) => m.id));
-    return { ...latest, messages: [...older.current.filter((m) => !ids.has(m.id)), ...latest.messages] };
-  }, []);
 
   const load = useCallback(async () => {
     const reply = await apiJson<{ thread?: DmThread }>(`/api/app/messages/${encodeURIComponent(otherId)}`);
     if (!reply.ok || !reply.body.thread) { setError(reply.ok ? "That golfer isn't here." : reply.error); setState((s) => s === "loading" ? "error" : s); return; }
     const latest = reply.body.thread;
-    setThread(merge(latest));
+    // Keep everything already shown (older pages, and anything that slid out of the newest-50 window).
+    setThread((prev) => ({ ...latest, hasMore: prev ? prev.hasMore && latest.hasMore : latest.hasMore, messages: prev ? mergeMessages(prev.messages, latest.messages) : latest.messages }));
     setError(null);
     setState("ready");
+    // Read only up to the newest message from them that's now on screen; remember it only once the server has it.
     const newest = [...latest.messages].reverse().find((m) => !m.fromMe);
     if (newest && newest.id !== lastSeenFromThem.current) {
-      lastSeenFromThem.current = newest.id;
-      void apiJson(`/api/app/messages/${encodeURIComponent(otherId)}/action`, { method: "POST", body: { action: "read" } });
+      const read = await apiJson(`/api/app/messages/${encodeURIComponent(otherId)}/action`, { method: "POST", body: { action: "read", upto: newest.createdAt } });
+      if (read.ok) lastSeenFromThem.current = newest.id;
     }
-  }, [otherId, merge]);
+  }, [otherId]);
   usePolling(load, CHAT_POLL_MS);
 
   /** Sends; returns an error message, or null when it went. */
@@ -85,8 +82,7 @@ export function useChat(otherId: string) {
     const reply = await apiJson<{ thread?: DmThread }>(`/api/app/messages/${encodeURIComponent(otherId)}?before=${encodeURIComponent(first.createdAt)}`);
     if (!reply.ok || !reply.body.thread) return;
     const page = reply.body.thread;
-    older.current = [...page.messages, ...older.current];
-    setThread((t) => t && { ...t, hasMore: page.hasMore, messages: [...page.messages, ...t.messages.filter((m) => !page.messages.some((p) => p.id === m.id))] });
+    setThread((t) => t && { ...t, hasMore: page.hasMore, messages: mergeMessages(t.messages, page.messages) });
   }, [thread, otherId]);
 
   /** Accept / Delete / Block / Unblock; returns an error message, or null. */

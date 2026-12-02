@@ -79,6 +79,9 @@ create table if not exists public.dm_reports (
   resolved_by uuid references public.profiles(id) on delete set null
 );
 
+create unique index if not exists dm_reports_once_key on public.dm_reports (reporter, message_id) where message_id is not null;
+create index if not exists dm_reports_reporter_idx on public.dm_reports (reporter, created_at);
+
 alter table public.profile_blocks enable row level security;
 alter table public.dm_reports enable row level security;
 revoke all on public.profile_blocks, public.dm_reports from public, anon, authenticated;
@@ -273,9 +276,13 @@ begin
     'hasMore', v_count > 50);
 end $$;
 
-create or replace function public.dm_mark_read(p_me uuid, p_other uuid)
+-- I've seen the chat up to p_upto (the newest message the app showed; null = now). Never moves backwards, so a
+-- message that arrived after the screen loaded stays unread (and isn't "Seen").
+drop function if exists public.dm_mark_read(uuid, uuid);
+create or replace function public.dm_mark_read(p_me uuid, p_other uuid, p_upto timestamptz default null)
 returns void language sql security definer set search_path = public as $$
-  update dm_members set last_read_at = now() where thread_id = dm_thread_id(p_me, p_other) and profile_id = p_me;
+  update dm_members set last_read_at = greatest(coalesce(last_read_at, '-infinity'), least(coalesce(p_upto, now()), now()))
+  where thread_id = dm_thread_id(p_me, p_other) and profile_id = p_me;
 $$;
 
 create or replace function public.dm_accept(p_me uuid, p_other uuid)
@@ -338,6 +345,10 @@ begin
   select m.* into v_msg from dm_messages m join dm_threads t on t.id = m.thread_id
     where m.id = p_message and p_me in (t.profile_a, t.profile_b) and m.sender <> p_me;
   if v_msg.id is null then raise exception 'You can''t report this message.' using errcode = '42501'; end if;
+  if exists (select 1 from dm_reports where reporter = p_me and message_id = p_message) then return; end if;
+  if (select count(*) from dm_reports where reporter = p_me and created_at > now() - interval '24 hours') >= 20 then
+    raise exception 'You''ve sent a lot of reports today. Try again tomorrow.' using errcode = '22023';
+  end if;
   insert into dm_reports (reporter, message_id, message_text, sender, reason)
   values (p_me, v_msg.id, coalesce(v_msg.body, 'An invite'), v_msg.sender, left(v_reason, 500));
 end $$;
@@ -359,7 +370,8 @@ begin
       'resolvedAt', r.resolved_at, 'senderName', coalesce(s.display_name, 'Deleted account'), 'senderUsername', s.username,
       'reporterName', coalesce(p.display_name, 'Deleted account'))
       order by (r.resolved_at is null) desc, r.created_at desc), '[]'::jsonb)
-    from dm_reports r left join profiles s on s.id = r.sender left join profiles p on p.id = r.reporter);
+    from (select * from dm_reports order by (resolved_at is null) desc, created_at desc limit 200) r
+    left join profiles s on s.id = r.sender left join profiles p on p.id = r.reporter);
 end $$;
 
 create or replace function public.dm_report_resolve(p_admin uuid, p_report uuid)
@@ -460,12 +472,34 @@ drop trigger if exists dm_drop_deleted_profile on public.profiles;
 create trigger dm_drop_deleted_profile after update of deleted_at on public.profiles
   for each row execute function public.dm_drop_deleted_profile();
 
+-- Friend invites sent before Messages existed (event_friend_invites.sql ran first) get their card now, so they
+-- show in the chat. Only open invites with no card yet: running this file again adds nothing.
+do $$
+declare r record;
+begin
+  for r in select m.id, m.invited_by, m.invited_profile from golf_trip_members m
+           where m.invited_profile is not null and m.invited_by is not null and m.profile_id is null and m.invitation_status = 'pending'
+             and not exists (select 1 from dm_messages x where x.invite_kind = 'trip' and x.invite_id = m.id) loop
+    perform dm_post_invite(r.invited_by, r.invited_profile, 'trip', r.id);
+  end loop;
+  for r in select i.id, i.invited_by, i.profile_id from code_tournament_invites i join code_tournaments t on t.id = i.tournament_id
+           where i.profile_id is not null and i.invited_by is not null and i.accepted_at is null and i.declined_at is null and t.status = 'live'
+             and not exists (select 1 from dm_messages x where x.invite_kind = 'tourney' and x.invite_id = i.id) loop
+    perform dm_post_invite(r.invited_by, r.profile_id, 'tourney', r.id);
+  end loop;
+  for r in select i.id, i.invited_by, i.profile_id from league_invites i join leagues l on l.id = i.league_id
+           where i.invited_by is not null and i.accepted_at is null and i.declined_at is null and l.status = 'live'
+             and not exists (select 1 from dm_messages x where x.invite_kind = 'league' and x.invite_id = i.id) loop
+    perform dm_post_invite(r.invited_by, r.profile_id, 'league', r.id);
+  end loop;
+end $$;
+
 do $$
 declare f text;
 begin
   foreach f in array array['dm_profile_ok(uuid)', 'dm_friends(uuid, uuid)', 'dm_thread_id(uuid, uuid)', 'dm_thread_for(uuid, uuid, uuid)',
     'dm_promote(uuid)', 'dm_send(uuid, uuid, text)', 'dm_message_json(uuid, dm_messages)', 'dm_list(uuid, text)',
-    'dm_thread(uuid, uuid, timestamptz)', 'dm_mark_read(uuid, uuid)', 'dm_accept(uuid, uuid)', 'dm_delete(uuid, uuid)', 'dm_counts(uuid)',
+    'dm_thread(uuid, uuid, timestamptz)', 'dm_mark_read(uuid, uuid, timestamptz)', 'dm_accept(uuid, uuid)', 'dm_delete(uuid, uuid)', 'dm_counts(uuid)',
     'dm_drop_deleted_profile()', 'profile_blocked_either(uuid, uuid)', 'dm_block(uuid, uuid)', 'dm_unblock(uuid, uuid)',
     'dm_blocked_list(uuid)', 'dm_invite_card(text, uuid)', 'dm_post_invite(uuid, uuid, text, uuid)', 'invite_friend(uuid, text, uuid, uuid, text)', 'dm_report(uuid, uuid, text)', 'dm_check_admin(uuid)', 'dm_reports_list(uuid)', 'dm_report_resolve(uuid, uuid)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
@@ -478,7 +512,7 @@ commit;
 -- Undo (removes every message):
 --   drop trigger if exists dm_drop_deleted_profile on public.profiles;
 --   drop function if exists public.dm_drop_deleted_profile(), public.dm_counts(uuid), public.dm_delete(uuid, uuid), public.dm_accept(uuid, uuid),
---     public.dm_mark_read(uuid, uuid), public.dm_thread(uuid, uuid, timestamptz), public.dm_list(uuid, text),
+--     public.dm_mark_read(uuid, uuid, timestamptz), public.dm_thread(uuid, uuid, timestamptz), public.dm_list(uuid, text),
 --     public.dm_message_json(uuid, public.dm_messages), public.dm_send(uuid, uuid, text), public.dm_promote(uuid),
 --     public.dm_thread_for(uuid, uuid, uuid), public.dm_thread_id(uuid, uuid), public.dm_friends(uuid, uuid), public.dm_profile_ok(uuid);
 --   then run supabase/event_friend_invites.sql again (puts invite_friend back without the chat card), and:
