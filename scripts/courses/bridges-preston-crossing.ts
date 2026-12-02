@@ -1,12 +1,13 @@
 import type { CourseCard } from "../build-course-sql.ts";
 
 /**
- * The Bridges Golf Club at Preston Crossing, Gunter, TX: from the published scorecard and tees table, screenshots sent
- * by the owner 2026-11-24 (no location given; The Bridges at Preston Crossing is in Gunter, Grayson County).
+ * The Bridges Golf Club, Gunter, TX: from the published scorecard and tees table, screenshots sent by the owner
+ * 2026-11-24. Named "The Bridges Golf Club" (what the owner calls it, 2026-12-02); GolfCourseAPI calls it The Bridges at
+ * Preston Crossing. Slug unchanged so the database row stays the same.
  */
 export const course: CourseCard = {
   slug: "bridges-preston-crossing-gunter-tx",
-  name: "The Bridges at Preston Crossing",
+  name: "The Bridges Golf Club",
   city: "Gunter", state: "TX", timezone: "America/Chicago", added: "2026-11-24",
   attribution: "Entered by The Maroon from the published scorecard and tees table (owner screenshots 2026-11-24)",
   note: "Owner sent the card 2026-11-24. Men's handicaps; men's ratings for every tee, women's for White and Red.",

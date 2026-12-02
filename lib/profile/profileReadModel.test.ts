@@ -125,6 +125,24 @@ test("someone else, Private profile: the whole top (name, photo, bio, socials, h
   assert.equal(await assembleProfileReadModel(ME, OTHER, s, TODAY), null, "no such profile");
 });
 
+test("a friend, Private profile (owner 2026-12-02): shown like a Public profile, read as the owner's, no golf trips", async () => {
+  const asked: string[] = [];
+  const { s } = sources({
+    history: async (viewer) => { asked.push(`history:${viewer}`); return HISTORY; },
+    rounds: async (viewer) => { asked.push(`rounds:${viewer}`); return [round("personal", "p1", { visibility: "private" }), round("trip", "trip:a:b")]; },
+    isFriend: async (viewer, subject) => viewer === OTHER && subject === ME,
+  });
+  const p = (await assembleProfileReadModel(OTHER, ME, s, TODAY))!;
+  assert.deepEqual([p.isOwner, p.access], [false, "public"]);
+  assert.deepEqual(p.rounds.status === "ok" && p.rounds.value.map((r) => r.id), ["p1", "trip:a:b"], "every round shows to a friend");
+  assert.deepEqual(p.trips, { status: "hidden" });
+  assert.deepEqual(asked.sort(), [`history:${ME}`, `rounds:${ME}`]);
+  // Not a friend (or signed out): still Private.
+  const stranger = sources({ isFriend: async () => false }).s;
+  assert.equal((await assembleProfileReadModel(OTHER, ME, stranger, TODAY))!.access, "private");
+  assert.equal((await assembleProfileReadModel(null, ME, s, TODAY))!.access, "private");
+});
+
 test("someone else, Public profile: identity, modern bio, rounds and public tournaments — never golf trips, never the legacy handicap", async () => {
   const { s, calls } = sources({ history: async () => { calls.history++; return HISTORY; }, rounds: async () => [round("trip", "trip:a:b")] },
     row({ roundsVisibility: "public", legacyMaroonPlayerSlug: "cade-barone", bio: "Hi.", links: [{ platform: "instagram", title: "sam", url: "https://instagram.com/sam" }] }));

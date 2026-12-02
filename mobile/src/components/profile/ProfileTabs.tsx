@@ -11,9 +11,10 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { Compare } from "./Compare.tsx";
 import { TrendCard } from "./TrendCard.tsx";
+import { RoundSheetSlider } from "~/components/RoundRecap.tsx";
 import type { TrendMoney } from "@/lib/profile/roundTrend";
 import type { ProfileHistoryRound, ProfileModel, ProfileTrip } from "~/lib/profileTypes.ts";
-import { profileDay, ROUND_LETTER, roundsLabel, roundToPar, roundOrigin, sheetDifferential, underScore } from "~/lib/profileUi.ts";
+import { profileDay, ROUND_LETTER, roundsLabel, roundToPar, roundOrigin, sheetDifferential, signedHandicap, underScore } from "~/lib/profileUi.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 /** A trip's link on a profile ("/golf-trips/<id>" or "?id=") → the app's trip screen. */
@@ -94,7 +95,8 @@ export function RoundsTab({ profile, mine = false }: { profile: ProfileModel; /*
                 {letter && <View style={styles.letter} accessibilityLabel={`From ${letter.name}`}><Text style={styles.letterText}>{letter.letter}</Text></View>}
                 <Text style={styles.rowTitle} numberOfLines={1}>{round.course.name}</Text>
               </View>
-              <Text style={styles.rowSub}>{[profileDay(round.datePlayed), roundOrigin(round)].filter(Boolean).join(" · ")}</Text>
+              {/* Owner 2026-12-02: just the letter, course and date (no "· Play · Stroke Play"). */}
+              <Text style={styles.rowSub}>{profileDay(round.datePlayed)}</Text>
             </View>
             <View style={styles.score}>
               <Text style={styles.scoreText}>{round.total}</Text>
@@ -108,8 +110,8 @@ export function RoundsTab({ profile, mine = false }: { profile: ProfileModel; /*
   );
 }
 
-/** One round (website ProfileRoundSheet): the scorecard, then Round (+/−, Thru) and Score + Handicap. */
-function RoundSheet({ round, name, pair, onClose }: { round: ProfileHistoryRound; name: string; pair: { differential: number } | "waiting" | undefined; onClose: () => void }) {
+/** One round (website ProfileRoundSheet): the scorecard, the Score headline (Score, To Par, Handicap), then stats / to par. */
+export function RoundSheet({ round, name, pair, onClose }: { round: ProfileHistoryRound; name: string; pair: { differential: number } | "waiting" | undefined; onClose: () => void }) {
   const holes = round.holes;
   const nines = [holes.filter((h) => h.number <= 9), holes.filter((h) => h.number > 9)].filter((n) => n.length);
   return (
@@ -133,10 +135,9 @@ function RoundSheet({ round, name, pair, onClose }: { round: ProfileHistoryRound
               </View>
             </ScrollView>
           ))}
-          <View style={styles.snapshot}>
-            <Snap title="Round" items={[["+/−", roundToPar(holes)], ["Thru", holes.length ? String(holes.length) : "—"]]} />
-            <Snap title={`${round.holesPlayed} holes`} items={[["Score", String(round.total)], ["Handicap", sheetDifferential(round, pair)]]} />
-          </View>
+          {/* Owner 2026-12-02: one "Score" headline (Score, To Par, Handicap), then the stats / to par slider. */}
+          <Snap title="Score" items={[["Score", String(round.total)], ["To Par", roundToPar(holes)], ["Handicap", sheetDifferential(round, pair)]]} />
+          <RoundSheetSlider holes={holes} />
         </ScrollView>
       </SafeAreaView>
     </Modal>
@@ -182,7 +183,7 @@ export function StatsTab({ profile, compareWith = null, gameMoney = null }: { pr
   return (
     <View style={styles.stats}>
       <GoldBox outline="none" style={styles.darkSection}>
-        <StatRow items={[["Handicap", stats.handicapIndex === null ? "—" : stats.handicapIndex.toFixed(1)], ["Scoring Avg.", stats.average18 === null ? "—" : stats.average18.toFixed(1)], ["Low Score", stats.best18 ? String(stats.best18.total) : "—"]]} />
+        <StatRow items={[["Handicap", signedHandicap(stats.handicapIndex)], ["Scoring Avg.", stats.average18 === null ? "—" : stats.average18.toFixed(1)], ["Low Score", stats.best18 ? String(stats.best18.total) : "—"]]} />
         <View style={styles.divider} />
         <StatRow items={([3, 4, 5] as const).map((par) => { const p = stats.byPar.find((e) => e.par === par); return [`Par ${par}s`, p ? p.average.toFixed(2) : "—"] as [string, string]; })} />
       </GoldBox>
@@ -274,7 +275,6 @@ const styles = StyleSheet.create({
   markOuter: { padding: 1.5, borderWidth: 1, borderColor: colors.white },
   circleOuter: { borderRadius: 14 },
   squareOuter: { borderRadius: 3 },
-  snapshot: { flexDirection: "row", gap: 10 },
   snap: { flex: 1, gap: 6 },
   snapTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
   snapPill: { flexDirection: "row", borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(251,248,241,0.15)" },

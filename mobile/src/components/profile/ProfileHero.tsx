@@ -10,6 +10,7 @@ import { assetUrl } from "~/lib/api.ts";
 import type { ProfileModel } from "~/lib/profileTypes.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { colors, fonts, minTap } from "~/lib/theme.ts";
+import { signedHandicap } from "~/lib/profileUi.ts";
 
 export type ProfileTab = "overview" | "rounds" | "stats";
 const TABS: { key: ProfileTab; label: string }[] = [{ key: "overview", label: "Overview" }, { key: "rounds", label: "Rounds" }, { key: "stats", label: "Stats" }];
@@ -28,7 +29,7 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
 }) {
   const { identity, isOwner } = profile;
   const isPrivate = profile.access === "private";
-  const handicap = profile.modernStats?.handicapIndex == null ? "—" : String(profile.modernStats.handicapIndex);
+  const handicap = signedHandicap(profile.modernStats?.handicapIndex);
   const rounds = String(profile.modernStats?.roundsPlayed ?? 0);
   const friendsText = friends === null ? "—" : String(friends);
   const photo = identity.avatarSrc
@@ -56,7 +57,6 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
           <>
             <Icon name="chevron.left" label="Back" onPress={() => router.back()} />
             <View style={styles.usernameTitle}>
-              {isPrivate && <SymbolView name="lock.fill" size={13} tintColor={colors.avatarGold} />}
               <Text style={styles.usernameText} numberOfLines={1}>{identity.username}</Text>
             </View>
             <View style={styles.icon} />

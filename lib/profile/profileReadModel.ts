@@ -92,6 +92,8 @@ export interface ProfileSources {
   legacy(playerSlug: string, detail: "full" | "public"): Promise<LegacyMaroonProfile>;
   /** Tournaments a legacy adapter serves: their platform rows are dropped (the legacy section covers them). */
   isLegacyTournament(slug: string): boolean;
+  /** Friends see a Private profile like a Public one (owner 2026-12-02). Missing = nobody counts as a friend. */
+  isFriend?(viewerId: ProfileId, subjectId: ProfileId): Promise<boolean>;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v);
@@ -168,6 +170,18 @@ const accessFor = (viewerId: ProfileId | null, subject: ProfileSubjectRow): Prof
 export async function assembleProfileReadModel(viewerId: ProfileId | null, subjectId: ProfileId, sources: ProfileSources, today: string): Promise<ProfileReadModel | null> {
   const subject = await sources.subject(subjectId);
   if (!subject) return null;
+  // A friend, Private profile (owner 2026-12-02): shown like a Public profile. The rounds and history are read as the
+  // owner's, then trimmed to what a Public viewer gets (no golf trips; profileHistoryFromJson already drops the ids).
+  if (viewerId && viewerId !== subject.id && subject.roundsVisibility !== "public" && sources.isFriend
+    && await sources.isFriend(viewerId, subject.id).catch(() => false)) {
+    const slug = subject.legacyMaroonPlayerSlug;
+    const [history, rounds, legacy] = await Promise.all([
+      sources.history(subject.id, subject.id).then((h) => isObject(h) ? { ...h, scope: "public", trips: [] } : h).catch(() => null),
+      sources.rounds(subject.id, subject.id).catch(() => null),
+      slug ? sources.legacy(slug, "public").catch(() => null) : Promise.resolve(null),
+    ]);
+    return buildProfileReadModel(viewerId, { ...subject, roundsVisibility: "public" }, { history, rounds, legacy }, sources.isLegacyTournament, today);
+  }
   // Someone else, Private profile: the profile row, plus their rounds read as theirs only to count them (rounds played
   // and handicap index show; the rounds themselves never leave this function).
   if (accessFor(viewerId, subject) === "private") {

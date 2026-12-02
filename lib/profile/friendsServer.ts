@@ -4,6 +4,7 @@ import type { ProfileId } from "./profileIdentity";
 
 /**
  * Friends (owner rule 2026-10-10): anyone you've been on a golf trip with is automatically your friend, Private or not.
+ * Only golf trips do this (owner 2026-12-02): leagues, tourneys and Play rounds never make anyone a friend.
  * Worked out from golf_trip_members (both accepted members of the same trip); accepted friend requests
  * (supabase/profile_friends.sql, Profile → Find Golfers) count too.
  * Friends can compare stats with each other even when a profile is Private. Never import this from a client component.

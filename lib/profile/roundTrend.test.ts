@@ -30,3 +30,17 @@ test("trend points: oldest first, last N rounds; P&L is a running total", () => 
   assert.equal(pnlTotal(money, null), 6);
   assert.equal(pnlTotal(money, 1), -4);
 });
+
+test("trendBestWorst / trendAxis (owner 2026-12-02): lower wins for score, higher for GIR; P&L by round", async () => {
+  const { trendBestWorst, trendAxis } = await import("./roundTrend.ts");
+  const pts = (values: number[]) => values.map((value, i) => ({ id: String(i), date: "2026-01-01", course: "", value }));
+  assert.deepEqual(trendBestWorst(pts([5, -1, 9]), "score"), { best: -1, worst: 9 });
+  assert.deepEqual(trendBestWorst(pts([40, 61, 22]), "gir"), { best: 61, worst: 22 });
+  assert.deepEqual(trendBestWorst(pts([10, 4, 24]), "pnl"), { best: 20, worst: -6 }, "rounds: +10, −6, +20");
+  assert.equal(trendBestWorst([], "score"), null);
+  assert.deepEqual(trendAxis(pts([5, -1, 9]), "score"), [9, 4, -1]);
+  assert.deepEqual(trendAxis(pts([3, 3]), "score"), [3]);
+  assert.deepEqual(trendAxis(pts([10, -1]), "score"), [10, 5, -1], "no decimals: 4.5 → 5");
+  assert.deepEqual(trendAxis(pts([33.5, 31]), "putts"), [34, 32, 31]);
+  assert.deepEqual(trendAxis(pts([4.25, 3.5]), "par4"), [4.3, 3.9, 3.5], "par averages keep one decimal");
+});

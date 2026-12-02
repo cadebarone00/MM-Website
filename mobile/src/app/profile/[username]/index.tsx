@@ -59,7 +59,7 @@ export default function UserProfile() {
       {friendship && <FriendToggle profileId={friendship.profileId} initial={friendship.relation} tripMate={friendship.tripMate} />}
       {friendship && <InviteButton person={{ profileId: friendship.profileId, name: profile.identity.displayName, handicap: profile.modernStats?.handicapIndex ?? null }} />}
       {!isPrivate && (
-        <Pressable accessibilityRole="button" onPress={() => router.navigate({ pathname: "/profile", params: { compare: profile.identity.username } })} style={styles.compare}>
+        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/profile/[username]/compare", params: { username: profile.identity.username } })} style={styles.compare}>
           <SymbolView name="chart.bar" size={15} tintColor={colors.cream} /><Text style={styles.compareText}>Compare</Text>
         </Pressable>
       )}
@@ -73,7 +73,7 @@ export default function UserProfile() {
           onFriends={isPrivate ? undefined : () => router.push({ pathname: "/profile/[username]/friends", params: { username: profile.identity.username } })} />
         <View style={styles.body}>
           {isPrivate ? (
-            <View style={styles.private}><SymbolView name="lock.fill" size={26} tintColor={colors.avatarGold} /><Text style={styles.privateText}>Private Profile</Text></View>
+            <View style={styles.private}><Text style={styles.privateText}>Private Profile</Text></View>
           ) : (
             <>
               {tab === "overview" && <OverviewTab profile={profile} />}

@@ -48,11 +48,13 @@ function Screens() {
           <Stack.Screen name="range/trip" options={sheetOptions} />
           <Stack.Screen name="range/post/[id]" />
           {/* Profile (project_specs.md "Expo app Step 3 — Profile"). */}
+          <Stack.Screen name="activity" />
           <Stack.Screen name="profile/index" />
           <Stack.Screen name="profile/edit" />
           <Stack.Screen name="profile/search" />
           <Stack.Screen name="profile/[username]/index" />
           <Stack.Screen name="profile/[username]/friends" />
+          <Stack.Screen name="profile/[username]/compare" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="settings/delete-account" />
           {/* Golf Trips (project_specs.md "Expo app Step 2", part 2a). */}

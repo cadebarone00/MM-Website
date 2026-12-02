@@ -1,3 +1,54 @@
+## Your Activity: a personal feed (owner 2026-12-02) — BUILT 2026-12-02
+
+**Side:** App + Server
+
+- Play → menu → **Your Activity** opens `mobile/src/app/activity.tsx` (the profile picture in the menu still opens Profile). Only you see it.
+- Rows, newest first, minimal words: badge · name · label · when.
+  - **Round:** course · "88 · +16" · circled letter. Tap → round sheet.
+  - **Trip:** "Created Trip" / "Joined Trip". Tap → trip.
+  - **League:** "Joined League". Tap → league.
+  - **Tourney:** "Joined Tourney". Tap → Tourneys.
+  - **Friend:** name · "New Friend" (friends made by request). Tap → their profile.
+- Play rounds show once, as the finished round (no separate "joined" row). Trip Feed posts aren't saved, so they can't show.
+- Last 50; pull to refresh; empty = "Nothing yet."
+- `GET /api/app/activity` → lib/profile/myActivityServer.ts (reads player_rounds, golf_trip_members, league_players, code_tournament_players, profile_friend_requests). Merge / wording in lib/profile/myActivity.ts (+ test). No SQL to run.
+
+## Course search: our library's name wins (owner 2026-12-02) — BUILT 2026-12-02
+
+**Side:** Server
+
+- Library search ignores "the / golf / club / course / country / cc / gc / at / links / resort", so "The Bridges Golf Club" finds our card (it needed every typed word before).
+- A GolfCourseAPI result that's clearly a library course (same state + city, one name's telling words all in the other's) is hidden, so people see our name. `librarySearchWords`, `sameCourse` in lib/platform/golfGps/courseRefs.ts (+ test).
+- Library course renamed "The Bridges Golf Club" (slug unchanged). Database: supabase/course_library_updates/rename-bridges-2026-12-02.sql.
+- Trend graph y axis: whole numbers, except Par 3/4/5 (one decimal).
+
+## Profile → Stats trend graph: y axis + Best / Worst (owner 2026-12-02) — BUILT 2026-12-02
+
+**Side:** App
+
+- Y axis on the left of the trend line: top, middle and bottom values (in the stat's own units: +3, 55%, $20…) with faint guide lines.
+- The date · course · value line under the graph is gone. In its place: **Best:** and **Worst:** numbers for the range picked (5 / 10 / 20 / All). Number only.
+- Lower is better for Score, Putts and Par 3/4/5; higher for Fairways, GIR and Scrambling. P&L best / worst = single rounds' money. `trendBestWorst` / `trendAxis` in lib/profile/roundTrend.ts (+ test).
+- Dots aren't tappable any more (nothing to show); the newest round's dot is filled.
+
+## Profile round sheet: Score headline + stats slider; Compare → Head to Head (owner 2026-12-02) — BUILT 2026-12-02
+
+**Side:** App
+
+- **Round sheet** (tap a round on any profile): "Round" and "18 holes" boxes gone. One **Score** headline: Score · To Par · Handicap. Under it the recap-style dot slider (`RoundSheetSlider` in mobile/src/components/RoundRecap.tsx): **STATS** (Fairways, Greens, Putts, Penalties; only if the round took stats) and **TO PAR BY HOLE** graph. No stats = graph only, no dots.
+- **Compare** on someone's profile → new **Head to Head** screen (mobile/src/app/profile/[username]/compare.tsx): You left, them right, stat name in the middle. Handicap, Scoring Avg., Low Score, Putts / Round, Fairways, Greens, Birdie or better, Par or better, Scrambling, 1-putts, 3-putts, Double or worse, Par 3/4/5 Avg. Better number green, worse red, equal / missing plain. Rules in lib/profile/headToHead.ts (+ test).
+
+## Profile: no lock icons, friends see Private profiles, trip-only auto friends, handicap signs, plain round rows (owner 2026-12-02) — BUILT 2026-12-02
+
+**Side:** App + Server
+
+- **No lock icon anywhere** for a Private golfer (search rows, profile header, Private Profile box, friends list page). The words "Private Profile" stay for non-friends.
+- **Friends see a Private profile like a Public one** (rounds, stats, friends list, Compare). lib/profile/profileReadModel.ts `isFriend` source → reads the owner's rounds/history, drops golf trips. Not friends / signed out: still Private.
+- **Auto friends only from golf trips.** Leagues, tourneys and Play never made friends (checked; comment added in friendsServer.ts).
+- **Friends list:** no "Golf trip" next to a name (Search → Friends and search results).
+- **Handicap sign on Profile:** better than scratch "+", worse "-", scratch "0.0" (`signedHandicap` in mobile/src/lib/profileUi.ts). Header, Stats, and every round's differential (row + round sheet).
+- **Rounds tab row:** circled letter, course, date only (no "· Play · Stroke Play"). The round sheet still shows it.
+
 ## Scramble / Shamble: 2 v 2 or one team; match or stroke play; $ per win / $ per stroke (owner 2026-12-01) — BUILT 2026-12-01
 
 **Side:** App (shared rules)

@@ -84,7 +84,7 @@ export default function ProfileSearch() {
     if (g.username) router.push({ pathname: "/profile/[username]", params: { username: g.username } });
   };
   const row = (g: Recent, note?: string, end?: React.ReactNode) => (
-    <SearchRow key={g.id} title={`${g.username ?? g.name}${g.isPrivate ? " 🔒" : ""}`} subtitle={note ? `${g.name} · ${note}` : g.name}
+    <SearchRow key={g.id} title={g.username ?? g.name} subtitle={note ? `${g.name} · ${note}` : g.name}
       person={{ name: g.name, photoUrl: g.photoUrl }} onPress={() => open(g)} end={end} />
   );
   const shownFriends = friends?.filter((f) => matchesFriend(f, words)) ?? null;
@@ -111,7 +111,7 @@ export default function ProfileSearch() {
             : (
               <>
                 <Text style={styles.heading}>{words ? "Friends" : friendsCountLabel(friends.length)}</Text>
-                {shownFriends.map((f) => row({ ...f, isPrivate: false }, f.tripMate ? "Golf trip" : undefined))}
+                {shownFriends.map((f) => row({ ...f, isPrivate: false }))}
               </>
             )
         ) : tab === "suggested" ? (
@@ -125,7 +125,7 @@ export default function ProfileSearch() {
         ) : typing ? (
           results === null ? <SearchNote>Searching…</SearchNote>
             : !results.length ? <SearchNote>{`No golfers match “${words}”.`}</SearchNote>
-            : results.map((g) => row(g, g.tripMate ? "Golf trip" : undefined, <RowFriendButton relation={g.relation} busy={busy === g.id} onAdd={() => void add(g)} />))
+            : results.map((g) => row(g, undefined, <RowFriendButton relation={g.relation} busy={busy === g.id} onAdd={() => void add(g)} />))
         ) : (
           <>
             {incoming.length > 0 && (

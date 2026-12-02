@@ -11,6 +11,7 @@ import { legacyAdapterFor } from "@/lib/platform/legacyTournaments";
 import { profileHistoryFromJson } from "@/lib/platform/playerRoundsRows";
 import type { ProfileId } from "./profileIdentity";
 import { legacyMaroonYears } from "./myProfile";
+import { areFriends } from "./friendsServer";
 import { assembleProfileReadModel, type LegacyMaroonProfile, type ProfileReadModel, type ProfileSources, type ProfileSubjectRow } from "./profileReadModel";
 
 /**
@@ -109,6 +110,7 @@ const SOURCES: ProfileSources = {
   },
   legacy,
   isLegacyTournament: (slug) => legacyAdapterFor(slug) !== null,
+  isFriend: areFriends,
 };
 
 /** username → profile id (ignoring case), on the server only; null when there's no such profile. */

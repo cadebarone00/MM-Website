@@ -42,8 +42,9 @@ export function PlayMenu({ visible, onClose, exit, tripShortcuts }: { visible: b
     });
     return () => { active = false; };
   }, [visible]));
-  const open = (destination: SettingsArea | "feedback" | "/profile") => {
+  const open = (destination: SettingsArea | "feedback" | "/activity" | "/profile") => {
     if (destination === "/profile") { onClose(); router.navigate(destination); return; }
+    if (destination === "/activity") { onClose(); router.push(destination); return; }
     progress.setValue(0);
     setSettingsArea(destination);
     setShowSettings(true);
@@ -51,7 +52,7 @@ export function PlayMenu({ visible, onClose, exit, tripShortcuts }: { visible: b
   };
   const backToMenu = () => Animated.timing(progress, { toValue: 0, duration: 250, useNativeDriver: true }).start(({ finished }) => { if (finished) setShowSettings(false); });
   const items: { label: string; icon: keyof typeof Ionicons.glyphMap; action: () => void }[] = [
-    { label: "Your Activity", icon: "person-outline", action: () => open("/profile") },
+    { label: "Your Activity", icon: "person-outline", action: () => open("/activity") },
     { label: "App Settings", icon: "settings-outline", action: () => open("app") },
     { label: "Golf Settings", icon: "golf-outline", action: () => open("golf") },
     { label: "Account & Security", icon: "shield-checkmark-outline", action: () => open("account") },

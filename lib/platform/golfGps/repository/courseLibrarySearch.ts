@@ -1,6 +1,6 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
-import { libraryIdFromRef, libraryRef, type CourseHit } from "../courseRefs";
+import { libraryIdFromRef, librarySearchWords, libraryRef, type CourseHit } from "../courseRefs";
 import { getCourseLibrary } from "./courseLibrary";
 
 type Row = { id: string; name: string; address: { city?: string; state?: string } | null;
@@ -12,7 +12,8 @@ type Row = { id: string; name: string; address: { city?: string; state?: string 
  * isn't set up (callers carry on without it).
  */
 export async function searchCourseLibrary(text: string, limit: number): Promise<CourseHit[]> {
-  const words = text.trim().replace(/[%_,()\\]/g, " ").split(/\s+/).filter(Boolean).slice(0, 5);
+  // "Golf", "club", "the"… don't have to be in the name (owner 2026-12-02): our library's name can differ from the API's.
+  const words = librarySearchWords(text);
   if (!words.length) return [];
   let query = createSupabaseServiceRoleClient().from("golf_courses").select("id, name, address, golf_course_external_ids(provider, external_id), golf_holes(par)");
   for (const word of words) query = query.ilike("name", `%${word}%`);

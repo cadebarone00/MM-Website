@@ -25,3 +25,18 @@ test("library results come first and an OpenGolf result the library has isn't re
   assert.equal(merged[0].name, "Pinehurst No. 2 (library)");
   assert.equal(mergeCourseHits([], [hit("a"), hit("b")], 1).length, 1);
 });
+
+test("library search skips golf / club / the; the API's copy of a library course is hidden (owner 2026-12-02)", async () => {
+  const { librarySearchWords, sameCourse } = await import("./courseRefs.ts");
+  assert.deepEqual(librarySearchWords("The Bridges Golf Club"), ["bridges"]);
+  assert.deepEqual(librarySearchWords("golf club"), ["golf", "club"], "all generic: as typed");
+  const at = (name: string, city: string | null, state: string | null) => ({ ref: name, name, city, state, par: null });
+  const mine = at("The Bridges Golf Club", "Gunter", "TX");
+  assert.equal(sameCourse(mine, at("The Bridges at Preston Crossing", "Gunter", "TX")), true);
+  assert.equal(sameCourse(mine, at("The Bridges at Preston Crossing", "Austin", "TX")), false, "another city");
+  assert.equal(sameCourse(at("Pinehurst No. 2", "Pinehurst", "NC"), at("Pinehurst No. 9", "Pinehurst", "NC")), false);
+  assert.equal(sameCourse(at("Kingwood - Island", "Kingwood", "TX"), at("Kingwood Forest", "Kingwood", "TX")), false);
+  assert.equal(sameCourse(mine, at("The Bridges at Preston Crossing", null, null)), false, "no state: keep it");
+  assert.deepEqual(mergeCourseHits([mine], [at("The Bridges at Preston Crossing", "Gunter", "TX"), at("Bridges Park", "Dallas", "TX")], 12).map((h) => h.name),
+    ["The Bridges Golf Club", "Bridges Park"]);
+});

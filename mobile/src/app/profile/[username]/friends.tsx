@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -50,7 +49,7 @@ export default function UserFriends() {
       <ScrollView contentContainerStyle={styles.content}>
         {error && <SearchProblem>{error}</SearchProblem>}
         {!reply && !error ? <SearchNote>Loading…</SearchNote>
-          : reply?.status === "private" ? <View style={styles.private}><SymbolView name="lock.fill" size={26} tintColor={colors.avatarGold} /><Text style={styles.privateTitle}>Private Profile</Text><Text style={styles.note}>Their friends list is hidden.</Text></View>
+          : reply?.status === "private" ? <View style={styles.private}><Text style={styles.privateTitle}>Private Profile</Text><Text style={styles.note}>Their friends list is hidden.</Text></View>
           : reply?.status === "not-found" ? <SearchNote>That profile wasn&apos;t found.</SearchNote>
           : friends && !friends.length ? <SearchNote>No friends yet.</SearchNote>
           : shown && !shown.length ? <SearchNote>{`No friends match “${query.trim()}”.`}</SearchNote>

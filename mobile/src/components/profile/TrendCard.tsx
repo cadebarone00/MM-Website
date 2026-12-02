@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import * as Haptics from "expo-haptics";
 import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { pnlTotal, TREND_STATS, trendPoints, type TrendMoney, type TrendPoint, type TrendRound, type TrendStat } from "@/lib/profile/roundTrend";
+import { pnlTotal, TREND_STATS, trendAxis, trendBestWorst, trendPoints, type TrendMoney, type TrendPoint, type TrendRound, type TrendStat } from "@/lib/profile/roundTrend";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
@@ -12,7 +12,6 @@ const money = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}$${Math.abs(n) 
 const toPar = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : `−${-n}`);
 const valueText = (stat: TrendStat, v: number) =>
   stat === "pnl" ? money(v) : stat === "score" ? toPar(v) : stat === "fairways" || stat === "gir" || stat === "scrambling" ? `${v}%` : String(v);
-const day = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 /**
  * Profile → Stats trend graph (owner 2026-11-30): last 5 / 10 / 20 / all rounds, one stat at a time as a line (a dot per
@@ -22,11 +21,10 @@ const day = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDa
 export function TrendCard({ rounds, gameMoney }: { rounds: TrendRound[]; gameMoney: TrendMoney[] | null }) {
   const [range, setRange] = useState<number | null>(10);
   const [stat, setStat] = useState<TrendStat>("score");
-  const [picked, setPicked] = useState<string | null>(null);
   const [width, setWidth] = useState(0);
   const stats = TREND_STATS.filter((s) => s.id !== "pnl" || gameMoney);
   const points = useMemo(() => trendPoints(rounds, gameMoney ?? [], stat, range), [rounds, gameMoney, stat, range]);
-  const shown = points.find((p) => p.id === picked) ?? points.at(-1) ?? null;
+  const bestWorst = useMemo(() => trendBestWorst(points, stat), [points, stat]);
   const tap = () => { Haptics.selectionAsync().catch(() => {}); };
 
   return (
@@ -35,7 +33,7 @@ export function TrendCard({ rounds, gameMoney }: { rounds: TrendRound[]; gameMon
         <Text style={styles.heading}>TRENDS</Text>
         <View style={styles.pills}>
           {RANGES.map(([n, label]) => (
-            <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: range === n }} onPress={() => { tap(); setRange(n); setPicked(null); }}
+            <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: range === n }} onPress={() => { tap(); setRange(n); }}
               style={[styles.pill, range === n && styles.pillOn]}>
               <Text style={[styles.pillText, range === n && styles.pillTextOn]}>{label}</Text>
             </Pressable>
@@ -52,7 +50,7 @@ export function TrendCard({ rounds, gameMoney }: { rounds: TrendRound[]; gameMon
       )}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {stats.map((s) => (
-          <Pressable key={s.id} accessibilityRole="button" accessibilityState={{ selected: stat === s.id }} onPress={() => { tap(); setStat(s.id); setPicked(null); }}
+          <Pressable key={s.id} accessibilityRole="button" accessibilityState={{ selected: stat === s.id }} onPress={() => { tap(); setStat(s.id); }}
             style={[styles.chip, stat === s.id && styles.chipOn]}>
             <Text style={[styles.chipText, stat === s.id && styles.chipTextOn]}>{s.label}</Text>
           </Pressable>
@@ -61,12 +59,14 @@ export function TrendCard({ rounds, gameMoney }: { rounds: TrendRound[]; gameMon
       <View onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
         {points.length < 2
           ? <Text style={styles.empty}>{points.length ? "Play another round to see a line." : "No rounds with this stat yet."}</Text>
-          : width > 0 && <Line points={points} width={width} picked={shown?.id ?? null} onPick={(id) => { tap(); setPicked(id); }} />}
+          : width > 0 && <Line points={points} axis={trendAxis(points, stat)} width={width} label={(v) => valueText(stat, v)} />}
       </View>
-      {shown && points.length >= 2 && (
-        <Text style={styles.detail} numberOfLines={1}>
-          {day(shown.date)}{shown.course ? ` · ${shown.course}` : ""} · <Money text={valueText(stat, shown.value)} />
-        </Text>
+      {/* Owner 2026-12-02: no date / course line, just the best and worst number in the range. */}
+      {bestWorst && points.length >= 2 && (
+        <View style={styles.bestWorst}>
+          <Text style={styles.bwText}>Best: <Text style={styles.bwValue}><Money text={valueText(stat, bestWorst.best)} /></Text></Text>
+          <Text style={styles.bwText}>Worst: <Text style={styles.bwValue}><Money text={valueText(stat, bestWorst.worst)} /></Text></Text>
+        </View>
       )}
     </GoldBox>
   );
@@ -79,23 +79,28 @@ function Money({ text }: { text: string }) {
   return <>{before}<Text style={styles.dollar}>$</Text>{after}</>;
 }
 
-function Line({ points, width, picked, onPick }: { points: TrendPoint[]; width: number; picked: string | null; onPick: (id: string) => void }) {
-  const H = 120, pad = 10;
+/** The line with a y axis on the left (owner 2026-12-02): top, middle and bottom values, each with a faint guide line. */
+function Line({ points, axis: ticks, width, label }: { points: TrendPoint[]; axis: number[]; width: number; label: (v: number) => string }) {
+  const H = 120, pad = 10, axis = 44;
   const values = points.map((p) => p.value);
   const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1;
-  const x = (i: number) => pad + (i / (points.length - 1)) * (width - pad * 2);
-  const y = (v: number) => pad + (1 - (v - lo) / span) * (H - pad * 2);
+  const w = width - axis;
+  const x = (i: number) => axis + pad + (i / (points.length - 1)) * (w - pad * 2);
+  const y = (v: number) => (hi === lo ? H / 2 : pad + (1 - (v - lo) / span) * (H - pad * 2));
   return (
     <View style={{ height: H }} accessibilityLabel={`Line of ${points.length} rounds`}>
+      {ticks.map((v) => (
+        <View key={`a${v}`} style={[styles.tick, { top: Math.max(-8, Math.min(H - 8, y(v) - 8)) }]}>
+          <Text style={styles.tickText} numberOfLines={1}><Money text={label(v)} /></Text>
+          <View style={styles.grid} />
+        </View>
+      ))}
       {points.slice(1).map((_, i) => {
         const x1 = x(i), y1 = y(points[i].value), x2 = x(i + 1), y2 = y(points[i + 1].value);
         const len = Math.hypot(x2 - x1, y2 - y1);
         return <View key={`l${i}`} style={[styles.segment, { left: (x1 + x2) / 2 - len / 2, top: (y1 + y2) / 2 - 1, width: len, transform: [{ rotate: `${Math.atan2(y2 - y1, x2 - x1)}rad` }] }]} />;
       })}
-      {points.map((p, i) => (
-        <Pressable key={p.id} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${p.date} ${p.course}`} onPress={() => onPick(p.id)}
-          style={[styles.dot, { left: x(i) - 5, top: y(p.value) - 5 }, picked === p.id && styles.dotOn]} />
-      ))}
+      {points.map((p, i) => <View key={p.id} style={[styles.dot, { left: x(i) - 5, top: y(p.value) - 5 }, i === points.length - 1 && styles.dotOn]} />)}
     </View>
   );
 }
@@ -124,5 +129,10 @@ const styles = StyleSheet.create({
   segment: { position: "absolute", height: 2, borderRadius: 1, backgroundColor: colors.goldBright },
   dot: { position: "absolute", width: 10, height: 10, borderRadius: 5, backgroundColor: colors.maroon900, borderWidth: 2, borderColor: colors.goldBright },
   dotOn: { backgroundColor: colors.goldBright },
-  detail: { fontFamily: fonts.regular, fontSize: 13, color: colors.cream },
+  tick: { position: "absolute", left: 0, right: 0, height: 16, flexDirection: "row", alignItems: "center" },
+  tickText: { width: 44, paddingRight: 6, textAlign: "right", fontFamily: fonts.regular, fontSize: 11, color: "rgba(251,248,241,0.6)" },
+  grid: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: "rgba(251,248,241,0.15)" },
+  bestWorst: { flexDirection: "row", justifyContent: "space-between" },
+  bwText: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.7)" },
+  bwValue: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
 });

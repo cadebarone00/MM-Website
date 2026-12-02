@@ -305,6 +305,41 @@ export function LiveRecap({ holes, seed, games, match }: { holes: RecapRound["ho
   return <StatsSlider summary={summary} holes={holes} seed={seed} curve={null} games={games} match={match} live />;
 }
 
+/**
+ * Profile → a round's sheet (owner 2026-12-02): the same dot slider, two pages: STATS (Fairways, Greens, Putts,
+ * Penalties; only when the round took stats) and the TO PAR BY HOLE graph. One page = no dots.
+ */
+export function RoundSheetSlider({ holes }: { holes: RecapRound["holes"] }) {
+  const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(0);
+  const stats = useMemo(() => (holes.length ? recapSummary(holes).stats : null), [holes]);
+  if (!holes.length) return null;
+  const pages = [
+    ...(stats ? [{ title: "STATS", body: (
+      <View style={styles.gauges}>
+        {stats.fairways.of > 0 && <Gauge label="FAIRWAYS" hit={stats.fairways.hit} of={stats.fairways.of} />}
+        <Gauge label="GREENS" hit={stats.greens.hit} of={stats.greens.of} />
+        <View style={styles.gauge} accessibilityLabel={`${stats.putts} putts`}><Text style={styles.gaugeLabel}>PUTTS</Text><Text style={styles.gaugeValue}>{stats.putts}</Text></View>
+        <View style={styles.gauge} accessibilityLabel={`${stats.penalties} penalties`}><Text style={styles.gaugeLabel}>PENALTIES</Text><Text style={styles.gaugeValue}>{stats.penalties}</Text></View>
+      </View>
+    ) }] : []),
+    { title: "TO PAR BY HOLE", body: <ToParGraph holes={holes} width={width} /> },
+  ];
+  return (
+    <View style={styles.section} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {width > 0 && (
+        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={16}
+          onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}>
+          {pages.map((p) => <View key={p.title} style={[styles.slide, { width }]}><Text style={styles.sectionTitle}>{p.title}</Text>{p.body}</View>)}
+        </ScrollView>
+      )}
+      {pages.length > 1 && <View style={styles.dots} accessibilityLabel={`Page ${page + 1} of ${pages.length}`}>
+        {pages.map((p, i) => <View key={p.title} style={[styles.dot, i === page && styles.dotOn]} />)}
+      </View>}
+    </View>
+  );
+}
+
 function StatsSlider({ summary, holes, seed, hideDots = false, curve, games, match, live = false }: {
   summary: RecapSummary; holes: RecapRound["holes"]; seed: string; /** While taking the share picture. */ hideDots?: boolean;
   /** Golf Trip match play with Predict on: the CHANCE TO WIN page, first. */ curve: RecapWinCurve | null; games: GameRecap[];

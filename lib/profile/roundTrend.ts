@@ -64,3 +64,30 @@ export function pnlTotal(money: TrendMoney[], count: number | null): number {
   const sorted = [...money].sort((a, b) => a.datePlayed.localeCompare(b.datePlayed));
   return Math.round((count ? sorted.slice(-count) : sorted).reduce((sum, m) => sum + m.money, 0) * 100) / 100;
 }
+
+/** Stats where a lower number is the better one (to par, putts, strokes on a par). */
+export const LOWER_IS_BETTER = new Set<TrendStat>(["score", "putts", "par3", "par4", "par5"]);
+
+/**
+ * Profile → Stats trend: the best and worst number over the points shown (owner 2026-12-02). P&L points are a running
+ * total, so its best / worst are single rounds' money (the step from the point before). Null with no points.
+ */
+export function trendBestWorst(points: TrendPoint[], stat: TrendStat): { best: number; worst: number } | null {
+  if (!points.length) return null;
+  const values = stat === "pnl" ? points.map((p, i) => Math.round((p.value - (i ? points[i - 1].value : 0)) * 100) / 100) : points.map((p) => p.value);
+  const hi = Math.max(...values), lo = Math.min(...values);
+  return LOWER_IS_BETTER.has(stat) ? { best: lo, worst: hi } : { best: hi, worst: lo };
+}
+
+/**
+ * The y axis: three labels (top, middle, bottom) for the graph's range. Whole numbers, except Par 3/4/5 averages (one
+ * decimal) (owner 2026-12-02). Each label sits at its own value, so a rounded middle is still drawn in the right place.
+ */
+export function trendAxis(points: TrendPoint[], stat: TrendStat): number[] {
+  if (!points.length) return [];
+  const values = points.map((p) => p.value);
+  const hi = Math.max(...values), lo = Math.min(...values);
+  const decimals = stat === "par3" || stat === "par4" || stat === "par5";
+  const r = (n: number) => (decimals ? Math.round(n * 10) / 10 : Math.round(n));
+  return [...new Set(hi === lo ? [r(hi)] : [r(hi), r((hi + lo) / 2), r(lo)])];
+}
