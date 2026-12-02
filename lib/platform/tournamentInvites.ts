@@ -26,18 +26,18 @@ function inviteEmail(t: { name: string; code: string; organizer: string | null }
   const code = formatCode(t.code), apps = appLinks();
   const subject = `Join ${t.name}`;
   const appText = [apps.ios && `iPhone: ${apps.ios}`, apps.android && `Android: ${apps.android}`].filter(Boolean).join("\n");
-  const text = `Hi ${invitedName},\n\n${t.organizer ?? "The organizer"} invited you to ${t.name} on The Maroon.\n\nJoin here: ${url}\n\n`
-    + `${appText ? `Get the app:\n${appText}\n\n` : ""}Already have The Maroon? Open Tourneys → Join a Tournament and enter code ${code}.\n`;
+  const text = `Hi ${invitedName},\n\n${t.organizer ?? "The organizer"} invited you to ${t.name} on Balata.\n\nJoin here: ${url}\n\n`
+    + `${appText ? `Get the app:\n${appText}\n\n` : ""}Already have Balata? Open Tourneys → Join a Tournament and enter code ${code}.\n`;
   const button = (href: string, label: string) => `<a href="${escapeHtml(href)}" style="display:inline-block;margin:4px;padding:12px 20px;border-radius:999px;background:#e8c98a;color:#3b0d18;font-weight:700;text-decoration:none">${escapeHtml(label)}</a>`;
   const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#240001;color:#fbf8f1;border-radius:16px">
 <p style="margin:0;color:#c9a86e;font-size:12px;letter-spacing:.12em;text-transform:uppercase">You're invited</p>
 <h1 style="margin:8px 0 16px;font-family:Georgia,serif;font-size:28px">Join ${escapeHtml(t.name)}</h1>
-<p>Hi ${escapeHtml(invitedName)}, ${escapeHtml(t.organizer ?? "the organizer")} invited you to play in ${escapeHtml(t.name)} on The Maroon.</p>
+<p>Hi ${escapeHtml(invitedName)}, ${escapeHtml(t.organizer ?? "the organizer")} invited you to play in ${escapeHtml(t.name)} on Balata.</p>
 <p style="text-align:center;margin:24px 0">${button(url, "Join the tournament")}</p>
 ${apps.ios || apps.android ? `<p style="text-align:center">${apps.ios ? button(apps.ios, "Download for iPhone") : ""}${apps.android ? button(apps.android, "Download for Android") : ""}</p>` : ""}
 <p style="text-align:center;color:#e8d7b2">Tournament code</p>
 <p style="text-align:center;margin:0 0 16px;font-size:32px;font-weight:700;letter-spacing:.14em;color:#e8c98a">${escapeHtml(code)}</p>
-<p style="color:#e8d7b2;font-size:14px">New to The Maroon? The link takes you through making your profile, then straight into the tournament. Already have it? Open Tourneys → Join a Tournament and enter the code.</p>
+<p style="color:#e8d7b2;font-size:14px">New to Balata? The link takes you through making your profile, then straight into the tournament. Already have it? Open Tourneys → Join a Tournament and enter the code.</p>
 </div>`;
   return { subject, text, html };
 }

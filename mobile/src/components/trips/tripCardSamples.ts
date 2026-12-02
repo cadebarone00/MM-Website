@@ -26,7 +26,7 @@ export function sampleTripCard(mix: TripCardMix): { trip: GolfTripSummary; info:
   const started = phase !== "upcoming";
   const past = phase === "past";
   const trip: GolfTripSummary = {
-    id: "sample", name: "The Maroon Masters 2027", destination: "Kiawah Island, SC", startDate: "2027-04-22", endDate: "2027-04-25",
+    id: "sample", name: "Balata Masters 2027", destination: "Kiawah Island, SC", startDate: "2027-04-22", endDate: "2027-04-25",
     status: "active", expectedTravelerCount: 12, memberCount: past || started ? 12 : 9, role: "member",
   };
   const chance = (p: number) => (predict ? (past ? (p > 0.5 ? 1 : 0) : p) : null);

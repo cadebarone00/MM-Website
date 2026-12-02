@@ -33,9 +33,9 @@ test("handicap notes follow the same order as the website", () => {
   assert.equal(buildRoundSetup(form({ gameId: "scramble", players: [{ name: "Cam", profileId: "p2", handicap: null }] })).handicapNote, "Team formats can't count toward a handicap");
 });
 
-test("Skins with $5 a skin, birdies double, no carryovers", () => {
+test("Skins with $5 a person, no carryovers; birdies double / doubles never apply to Skins", () => {
   const built = buildRoundSetup(form({ gameId: "skins", stake: "5", birdiesDouble: true, carryovers: false, players: [{ name: "Cam", profileId: "p2", handicap: null }] }));
-  assert.deepEqual(built.game, { id: "skins", net: false, birdiesDouble: true, carryovers: false, stake: 5, doubles: true });
+  assert.deepEqual(built.game, { id: "skins", net: false, birdiesDouble: false, carryovers: false, stake: 5 });
   assert.equal(built.fits, true);
 });
 
@@ -87,7 +87,7 @@ test("review lines", () => {
   assert.deepEqual(lines.map((l) => l.label), ["Course", "Round", "Players", "Game"]);
   assert.equal(lines[0].value, "Eagle Pointe · Blue");
   assert.equal(lines[2].value, "You, Cam");
-  assert.equal(lines[3].value, "Skins · $5 per skin · doubles");
+  assert.equal(lines[3].value, "Skins · $5 per person");
 });
 
 test("small helpers", () => {
@@ -109,8 +109,10 @@ test("small helpers", () => {
 
 test("Change game keeps net / birdies double only where the new game allows them", async () => {
   const { changedGame } = await import("./roundSetupForm.ts");
-  const setup = buildRoundSetup(form({ gameId: "skins", net: true, birdiesDouble: true, players: [{ name: "Cam", profileId: "p2", handicap: null }] })).setup!;
-  assert.deepEqual(changedGame(setup, "stableford").game, { id: "stableford", net: true, birdiesDouble: true });
+  const setup = buildRoundSetup(form({ gameId: "wolf", net: true, birdiesDouble: true, players: [{ name: "Cam", profileId: "p2", handicap: null }] })).setup!;
+  assert.deepEqual(changedGame(setup, "vegas").game, { id: "vegas", net: true, birdiesDouble: true });
+  assert.deepEqual(changedGame(setup, "stableford").game, { id: "stableford", net: true, birdiesDouble: false }, "no birdie bonus in Stableford");
+  assert.deepEqual(changedGame(setup, "skins").game, { id: "skins", net: true, birdiesDouble: false }, "no birdie bonus in Skins");
   assert.deepEqual(changedGame(setup, "scramble").game, { id: "scramble", net: false, birdiesDouble: false });
   assert.equal(changedGame(setup, "").game, null);
 });
@@ -154,4 +156,20 @@ test("Change/Edit Game options: kept for the same game, only the ones the game u
   const vegas = changedGameWithStakes(setup, "vegas", "1", ["", "", ""], undefined, undefined, { ...gameOptionsOf(setup.game, "vegas"), birdiesDouble: true, autoPress: true });
   assert.equal(vegas.game?.birdiesDouble, true);
   assert.equal(vegas.game?.autoPress, undefined, "presses are Nassau only");
+});
+
+test("Order (owner 2026-12-01): playerOrder goes into the setup, and team picks follow the people, not the list spot", () => {
+  const players = [{ name: "Cade", profileId: "p2", handicap: null }, { name: "Mike", profileId: "p3", handicap: null }, { name: "Jake", profileId: "p4", handicap: null }];
+  // List order: me, Cade, Mike, Jake → teams me & Cade (0) v Mike & Jake (1). Playing order: Jake, me, Mike, Cade.
+  const built = buildRoundSetup(form({ gameId: "bestball", players, teams: [0, 0, 1, 1], playerOrder: ["p4", "me-id", "p3", "p2"] }));
+  assert.deepEqual(built.setup?.playerOrder, ["p4", "me-id", "p3", "p2"]);
+  assert.deepEqual(built.game?.teams, [1, 0, 1, 0], "Jake 1, me 0, Mike 1, Cade 0");
+  assert.equal(buildRoundSetup(form({ players })).setup?.playerOrder, undefined, "no order chosen = list order");
+});
+
+test("Stableford Change Points (owner 2026-12-01): off = standard; on = the typed points (blank / odd boxes keep standard)", async () => {
+  const { stablefordPointValues } = await import("./roundSetupForm.ts");
+  assert.equal(buildRoundSetup(form({ gameId: "stableford" })).game?.stablefordPoints, undefined);
+  assert.deepEqual(buildRoundSetup(form({ gameId: "stableford", changePoints: true, stablefordPoints: ["6", "4", "2", "", "-1"] })).game?.stablefordPoints, [6, 4, 2, 1, -1]);
+  assert.deepEqual(stablefordPointValues(["99", "x", "2", "1", "0"]), [4, 3, 2, 1, 0]);
 });

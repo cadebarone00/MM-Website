@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { formatCode } from "@/lib/platform/codeTournaments";
 import { Button } from "~/components/Button.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
+import { ALREADY_IN_ROUND, clearMyRoundToJoin } from "~/lib/clearMyRound.ts";
 import { apiJson } from "~/lib/api.ts";
 import { gameName, holesLabel, typedJoinCode } from "~/lib/play.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
@@ -45,7 +46,10 @@ export default function JoinRound() {
   async function join() {
     setBusy(true);
     setError(null);
-    const reply = await apiJson<{ id?: string }>("/api/rounds/join", { method: "POST", body: { code }, messages: MESSAGES });
+    const send = () => apiJson<{ id?: string }>("/api/rounds/join", { method: "POST", body: { code }, messages: MESSAGES });
+    let reply = await send();
+    // Already in a round: offer to delete / leave it right here, then join (owner 2026-11-30).
+    if (!reply.ok && ALREADY_IN_ROUND.test(reply.error) && await clearMyRoundToJoin()) reply = await send();
     setBusy(false);
     if (reply.ok && reply.body.id) { router.replace({ pathname: "/rounds/[id]", params: { id: reply.body.id } }); return; }
     setError(reply.ok ? "Couldn't join the round. Try again." : reply.error);

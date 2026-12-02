@@ -27,6 +27,7 @@ export function pushRoute(link: unknown): PushRoute {
   if (parts[0] === "profile") return parts[1] === "friends" || parts[1] === "search" ? { pathname: "/profile/search", params: { tab: "search" } } : { pathname: "/profile" };
   if (parts[0] === "tournaments" || parts[0] === "tourneys") return { pathname: "/tourneys" };
   // A friend's Tourney / League invite (spec "Invite friends …"): the Invites page, with Accept / Decline.
+  // A Play round invite (owner 2026-11-30): the Invites page (Join / Decline).
   if (parts[0] === "invites") return { pathname: "/invites" };
   return { pathname: "/" };
 }

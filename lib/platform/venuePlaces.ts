@@ -109,7 +109,7 @@ export function placeShortName(fullName: string): string {
 
 export function placeBadge(place: Place): string | null {
   if (place.savedByGroup) return "Your group saved this";
-  if (rankedHighly(place)) return "Ranked highly by Maroon users";
+  if (rankedHighly(place)) return "Ranked highly by Balata users";
   if (place.tripAdds > 0) return `Added by ${place.tripAdds} ${place.tripAdds === 1 ? "trip" : "trips"}`;
   return null;
 }

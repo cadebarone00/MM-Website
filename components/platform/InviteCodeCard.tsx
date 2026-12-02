@@ -47,7 +47,7 @@ export function InviteCodeCard({ kind, id, code, name, canEmail, onNewCode }: { 
     <p className={styles.hint}>Anyone with the code can join this {KIND_NAME[kind]}.</p>
     <div className={styles.actions}>
       <button type="button" onClick={() => copy(shown, "code")}>{copied === "code" ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />} {copied === "code" ? "Copied" : "Copy code"}</button>
-      {canShare ? <button type="button" onClick={() => navigator.share({ title: name, text: `Join ${name} on The Maroon: code ${shown}`, url: link }).catch(() => {})}><Share2 size={15} aria-hidden="true" /> Share</button>
+      {canShare ? <button type="button" onClick={() => navigator.share({ title: name, text: `Join ${name} on Balata: code ${shown}`, url: link }).catch(() => {})}><Share2 size={15} aria-hidden="true" /> Share</button>
         : <button type="button" onClick={() => copy(link, "link")}>{copied === "link" ? <Check size={15} aria-hidden="true" /> : <Share2 size={15} aria-hidden="true" />} {copied === "link" ? "Link copied" : "Copy link"}</button>}
       {canEmail && <button type="button" aria-expanded={emailing} onClick={() => { setEmailing(!emailing); setNote(null); }}><Mail size={15} aria-hidden="true" /> Email the code</button>}
       {onNewCode && <button type="button" onClick={() => { if (window.confirm("Make a new code? The old one stops working.")) void onNewCode(); }}><RefreshCw size={15} aria-hidden="true" /> New code</button>}

@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { gameDef, type GameConfig, type HoleInput } from "@/lib/platform/roundGames";
-import { toggleChoice, withDaytonaLeft, withDaytonaMiddle, withDouble, withSidePick, withWolfPick, wolfView } from "@/lib/platform/roundScoring";
+import { allowsDoubles, gameDef, type GameConfig, type HoleInput } from "@/lib/platform/roundGames";
+import { snakeList, toggleChoice, withSnakePutt, withVegasLeft, withDaytonaLeft, withDaytonaMiddle, withDouble, withSidePick, withWolfPick, wolfView } from "@/lib/platform/roundScoring";
 import { sideGamesOn, type SideGames } from "@/lib/platform/sideGames";
 import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
 
@@ -18,9 +18,10 @@ export function HoleGame({ game, gameFits, sideGames, hole, range, par, names, i
   /** Wolf: who is the Wolf on this hole (Who's Losing can change the rotation on the last holes). */
   wolf?: number;
 }) {
-  const kind = game && gameFits ? gameDef(game.id).holeInput : undefined;
+  const kind = game && gameFits ? (game.id === "vegas" && game.vegasTeams === "hole" ? "vegas" : game.id === "snake" && game.snakeTrack === "stats" ? undefined : gameDef(game.id).holeInput) : undefined;
   const sides = sideGamesOn(sideGames, hole, par);
-  if (!kind && !(game?.doubles && gameFits) && !sides.length) return null;
+  const doubles = !!game?.doubles && gameFits && allowsDoubles(game.id);
+  if (!kind && !doubles && !sides.length) return null;
   return (
     <View style={styles.wrap} pointerEvents={locked ? "none" : "auto"}>
       {kind === "wolf" && <Wolf hole={hole} range={range} names={names} input={input} onChange={onChange} wolf={wolf} />}
@@ -37,8 +38,13 @@ export function HoleGame({ game, gameFits, sideGames, hole, range, par, names, i
         <PickRow key={key} label={key === "bingo" ? "Bingo (First On)" : key === "bango" ? "Bango (Closest)" : "Bongo (First In)"} names={names}
           chosen={input.bbb?.[key]} onPick={(i) => onChange({ ...input, bbb: { ...input.bbb, [key]: toggleChoice(input.bbb?.[key], i) } })} />
       ))}
-      {kind === "snake" && <PickRow label="Last 3-Putt" names={names} chosen={input.snake} onPick={(i) => onChange({ ...input, snake: toggleChoice(input.snake, i) })} />}
-      {game?.doubles && gameFits && (
+      {kind === "vegas" && (
+        <PickRow label="Left Pair" names={names} isOn={(i) => (input.vegasLeft ?? []).includes(i)} onPick={(i) => onChange(withVegasLeft(input, i))} />
+      )}
+      {kind === "snake" && (
+        <PickRow label="3-Putts" names={names} isOn={(i) => snakeList(input).includes(i)} onPick={(i) => onChange(withSnakePutt(input, i))} />
+      )}
+      {doubles && (
         <Pressable accessibilityRole="button" accessibilityState={{ selected: input.doubled === true }} onPress={() => { tap(); onChange(withDouble(input)); }}
           style={[styles.double, input.doubled && styles.doubleOn]}>
           <Text style={[styles.doubleText, input.doubled && styles.doubleTextOn]}>{input.doubled ? "Doubled ×2 · Tap To Undo" : "Double Bet"}</Text>
@@ -57,8 +63,8 @@ function Wolf({ hole, range, names, input, onChange, wolf }: { hole: number; ran
   const view = wolfView(hole, range, names, input.wolfPartner, wolf);
   return (
     <View style={styles.card} accessibilityLabel="Wolf partner">
-      <Text style={styles.cardTitle}>{view.title}</Text>
-      <Text style={styles.cardHint}>{view.hint}</Text>
+      <Text style={styles.wolfLabel}>Wolf:</Text>
+      <Text style={styles.wolfName}>{view.who}</Text>
       <View style={styles.columns}>
         {view.partners.map((i) => <Column key={i} label={names[i]} badge={names[i].slice(0, 1).toUpperCase()} on={input.wolfPartner === i} onPress={() => onChange(withWolfPick(input, i))} />)}
         <Column label="Lone Wolf" badge="×2" on={input.wolfPartner === null} onPress={() => onChange(withWolfPick(input, null))} />
@@ -115,6 +121,8 @@ const styles = StyleSheet.create({
   card: { gap: 6, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
   cardTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.sheetInk },
   cardHint: { fontFamily: fonts.regular, fontSize: 13, color: colors.sheetMuted },
+  wolfLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.sheetMuted },
+  wolfName: { fontFamily: fonts.bold, fontSize: 20, color: colors.sheetInk },
   columns: { flexDirection: "row", marginTop: 4 },
   column: { flex: 1, minHeight: 64, alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 6, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.sheetLine },
   columnOn: { backgroundColor: "rgba(36,0,1,0.06)" },

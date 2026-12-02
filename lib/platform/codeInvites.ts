@@ -42,14 +42,14 @@ export function codeInviteEmail(kind: InviteKind, target: { name: string; code: 
   const who = target.sender?.trim() || "Someone";
   const code = formatCode(target.code);
   const url = new URL(joinPath(kind, target.code), origin).href;
-  const subject = `${who} invited you to ${target.name} on The Maroon`;
-  const text = `${who} invited you to join the ${KIND_NAME[kind]} ${target.name} on The Maroon.\n\nYour code: ${code}\n\nJoin: ${url}\n\nOr open The Maroon, go to ${WHERE[kind]} and enter the code.`;
+  const subject = `${who} invited you to ${target.name} on Balata`;
+  const text = `${who} invited you to join the ${KIND_NAME[kind]} ${target.name} on Balata.\n\nYour code: ${code}\n\nJoin: ${url}\n\nOr open Balata, go to ${WHERE[kind]} and enter the code.`;
   const html = `<div style="font-family:Helvetica,Arial,sans-serif;color:#2a0a12;max-width:480px">
-  <p style="font-size:16px">${escapeHtml(who)} invited you to join the ${KIND_NAME[kind]} <b>${escapeHtml(target.name)}</b> on The Maroon.</p>
+  <p style="font-size:16px">${escapeHtml(who)} invited you to join the ${KIND_NAME[kind]} <b>${escapeHtml(target.name)}</b> on Balata.</p>
   <p style="font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#7a5c3a;margin:24px 0 4px">Your code</p>
   <p style="font-size:34px;font-weight:700;letter-spacing:.14em;margin:0 0 20px">${code}</p>
   <p><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 22px;border-radius:12px;background:#500f23;color:#fbf8f1;text-decoration:none;font-weight:600">Join</a></p>
-  <p style="font-size:14px;color:#6b5a50">Or open The Maroon, go to ${WHERE[kind]} and enter the code.</p>
+  <p style="font-size:14px;color:#6b5a50">Or open Balata, go to ${WHERE[kind]} and enter the code.</p>
 </div>`;
   return { subject, html, text };
 }

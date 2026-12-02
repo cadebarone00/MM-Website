@@ -91,7 +91,7 @@ export function buildWidgetSnapshot(items: WidgetItem[], nowLocal: string): Widg
   const base = { at: nowLocal.slice(0, 16), upcoming, group: [], holes: [] };
   if (!picked) {
     return { ...base, state: "nothing", link: "/rounds/new", eyebrow: "THE MAROON", title: "No rounds yet", line1: "Tap to start one", line2: "",
-      lock: { circle: "", rect: ["The Maroon", "No rounds yet"], inline: "" } };
+      lock: { circle: "", rect: ["Balata", "No rounds yet"], inline: "" } };
   }
   const { item } = picked;
   const link = safeAppLink(item.link);

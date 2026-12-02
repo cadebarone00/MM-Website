@@ -7,10 +7,10 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { isCustomRef } from "@/lib/platform/golfGps/courseRefs";
 import { ALL_STATS, customCourse, holeRange, type ScoringCourse } from "@/lib/platform/personalRound";
-import { stakeUnit, type GameId } from "@/lib/platform/roundGames";
+import { allowsDoubles, hasBonuses, stakeUnit, type GameId } from "@/lib/platform/roundGames";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import {
-  buildRoundSetup, emptyRoundSetupForm, firstName, handicapValue, playersLabel, roundSetupFormFromPresets, SETUP_PAGES,
+  buildRoundSetup, emptyRoundSetupForm, firstName, formatCompetes, handicapValue, playersLabel, roundSetupFormFromPresets, SETUP_PAGES,
   stakeText, startErrorMessage, usualTeeIndex, type RoundSetupForm,
 } from "@/lib/platform/roundSetupForm";
 import { golfPresetsFrom, type Preferences } from "@/lib/profile/preferences";
@@ -22,6 +22,10 @@ import { SettingsSection } from "~/components/settings/SettingsParts.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
 import { HolePicker } from "~/components/setup/HolePicker.tsx";
 import { TeamSettings } from "~/components/setup/TeamSettings.tsx";
+import { OrderList } from "~/components/setup/OrderList.tsx";
+import { StablefordPoints } from "~/components/setup/StablefordPoints.tsx";
+import { orderMatters } from "@/lib/platform/roundBoard";
+import { useAuth } from "~/lib/auth.tsx";
 import { PlayersEditor } from "~/components/setup/PlayersEditor.tsx";
 import { Wizard, WizardChoices, WizardField, WizardNote } from "~/components/setup/Wizard.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
@@ -55,6 +59,14 @@ export default function NewRound() {
   const touched = useRef(false);
   const usualTees = useRef("");
   const set = useCallback((part: Partial<RoundSetupForm>) => { touched.current = true; setForm((current) => ({ ...current, ...part })); }, []);
+  // Setup → Order (owner 2026-12-01): me, players and guests in playing order (people added later go to the end).
+  const myId = useAuth().session?.user.id ?? "me";
+  const [scrollOk, setScrollOk] = useState(true);
+  const orderPeople = useMemo(() => {
+    const all = [{ key: myId, name: myName }, ...form.players.flatMap((p) => p.profileId ? [{ key: p.profileId, name: p.name }] : []), ...form.guests.map((g) => ({ key: g.id, name: g.name }))];
+    const at = (key: string) => { const i = form.playerOrder?.indexOf(key) ?? -1; return i < 0 ? 100 + all.findIndex((x) => x.key === key) : i; };
+    return [...all].sort((a, b) => at(a.key) - at(b.key));
+  }, [myId, myName, form.players, form.guests, form.playerOrder]);
   const built = useMemo(() => buildRoundSetup(form), [form]);
 
   useEffect(() => {
@@ -207,7 +219,7 @@ export default function NewRound() {
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
       <View style={styles.gutter}><PageHeader title="Set Up Your Round" back onBack={() => router.back()} tone="dark" /></View>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+        <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" scrollEnabled={scrollOk}>
 
           <SettingsSection title="Course">
             <View style={styles.group}>
@@ -295,33 +307,24 @@ export default function NewRound() {
               <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(tee) => set({ tee })} myName={myName} hostNote={form.scoring === "everyone" ? "Host" : "Scorekeeper"} players={form.players} guests={form.guests} onPlayers={(players) => set({ players, teams: [] })} onGuests={(guests) => set({ guests, teams: [] })} />
 
               <Text style={styles.label}>Game</Text>
-              <GamePicker gameId={form.gameId} onPick={(gameId) => set({ gameId, teams: [] })} />
+              <GamePicker gameId={form.gameId} onPick={(gameId) => set({ gameId, teams: [], sixesPairs: undefined, ...(gameId !== form.gameId && (gameId === "bbb" || form.gameId === "bbb") ? { nassau: ["", "", ""] as [string, string, string] } : {}), ...(orderMatters(gameId) ? {} : { playerOrder: undefined }) })} />
               {def && !fits && <WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}. You have {size}: change who&apos;s playing, or pick another game.</WizardNote>}
-              {/* Team games (owner 2026-11-30): team names and teams; the money is the game's own (below). */}
-              {fits && def?.teams && (
-                <TeamSettings names={names.map((n, i) => (i === 0 ? myName : n))} teams={names.map((_, i) => teamOf(i))} onTeams={(teams) => set({ teams })}
-                  teamNames={form.teamNames ?? ["", ""]} onTeamNames={(teamNames) => set({ teamNames })} />
-              )}
-              {def?.id === "nassau" && (
+              {/* Game rules that aren't team or bet (owner 2026-12-01): Wolf's last holes, handicaps. */}
+              {(def?.id === "scramble" || def?.id === "shamble") && size === 4 && (
                 <>
-                  <View style={styles.twoUp}>
-                    {(["Front 9", "Back 9", "Overall"] as const).map((label, i) => (
-                      <View key={label} style={styles.flex}>
-                        <WizardField label={label} value={form.nassau[i]} placeholder="$0" keyboard="decimal-pad"
-                          onChange={(text) => set({ nassau: form.nassau.map((v, j) => j === i ? stakeText(text) : v) as [string, string, string] })} />
-                      </View>
-                    ))}
-                  </View>
-                  <PillToggle tone="dark" label="Automatic Presses" note="New bet when a side goes 2 down" value={form.autoPress} onChange={(autoPress) => set({ autoPress })} />
+                  <WizardChoices label="Teams" value={form.oneTeam ? "one" : "two"} options={[["two", "2 v 2"], ["one", "One Team"]]} onChange={(v) => set({ oneTeam: v === "one" })} />
+                  {!form.oneTeam && <WizardChoices label="Winner By" value={form.formatMatch ? "match" : "stroke"} options={[["match", "Match Play"], ["stroke", "Stroke Play"]]} onChange={(v) => set({ formatMatch: v === "match" })} />}
                 </>
               )}
-              {def && def.id !== "nassau" && !def.teamFormat && (
-                <WizardField label={`$ Per ${stakeUnit(def.id as GameId).replace(/^./, (c) => c.toUpperCase())} (Optional)`} value={form.stake} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ stake: stakeText(text) })} />
+              {def?.id === "snake" && (
+                <>
+                  <WizardChoices label="Tracking" value={form.snakeFromStats ? "stats" : "manual"} options={[["manual", "Manual"], ["stats", "From Stats"]]} onChange={(v) => set({ snakeFromStats: v === "stats" })} />
+                  {form.snakeFromStats && <WizardNote>Uses each player&apos;s putts. Guests don&apos;t count.</WizardNote>}
+                </>
               )}
-              {def?.points && <PillToggle tone="dark" label="Birdies Double" value={form.birdiesDouble} onChange={(birdiesDouble) => set({ birdiesDouble })} />}
-              {def?.points && <PillToggle tone="dark" label="Eagles Triple" value={form.eaglesTriple} onChange={(eaglesTriple) => set({ eaglesTriple })} />}
-              {def?.id === "skins" && <PillToggle tone="dark" label="Carryovers" note="Tied Holes Carry To The Next" value={form.carryovers} onChange={(carryovers) => set({ carryovers })} />}
-              {def?.points && <PillToggle tone="dark" label="Allow Doubles" note="A Double Bet Button On Each Hole" value={form.doubles} onChange={(doubles) => set({ doubles })} />}
+              {def?.id === "nassau" && (
+                <WizardChoices label="Winner By" value={form.nassauStroke ? "stroke" : "match"} options={[["match", "Match Play"], ["stroke", "Stroke Play"]]} onChange={(v) => set({ nassauStroke: v === "stroke" })} />
+              )}
               {def?.id === "wolf" && (
                 <WizardChoices label="Last Holes" value={form.wolfLosing ? "losing" : "order"} options={[["order", "Keep Order"], ["losing", "Who's Losing"]]} onChange={(v) => set({ wolfLosing: v === "losing" })} />
               )}
@@ -340,6 +343,76 @@ export default function NewRound() {
                   ))}
                 </>
               )}
+
+              {/* Team (owner 2026-12-01): who's on which side. */}
+              {(def?.id === "vegas" || (fits && def?.teams && size > 2 && !(def.teamFormat && (def.id === "scramble" || def.id === "shamble") && !formatCompetes(def.id, size, form.oneTeam))) || (orderMatters(def?.id) && orderPeople.length > 1) || (def?.id === "sixes" && fits)) && <Text style={styles.subhead}>Team</Text>}
+              {/* Sixes (owner 2026-12-01): who partners the first player in each third (6 holes each, 3 on 9 holes). */}
+              {def?.id === "sixes" && fits && (
+                <>
+                  <WizardNote>{`${firstName(myName)}'s Partner`}</WizardNote>
+                  {["1st 1/3", "2nd 1/3", "3rd 1/3"].map((label, t) => (
+                    <WizardChoices key={label} label={label} value={form.sixesPairs?.[t] ?? t + 1}
+                      options={[1, 2, 3].map((i) => [i, firstName(names[i] ?? "")] as [number, string])}
+                      onChange={(partner) => set({ sixesPairs: [0, 1, 2].map((j) => (j === t ? partner : form.sixesPairs?.[j] ?? j + 1)) })} />
+                  ))}
+                </>
+              )}
+              {/* Order (owner 2026-12-01): only where the order decides the teams (Wolf / Sixes). */}
+              {orderMatters(def?.id) && orderPeople.length > 1 && <OrderList people={orderPeople} onOrder={(playerOrder) => set({ playerOrder })} onDragging={(on) => setScrollOk(!on)} />}
+              {def?.id === "vegas" && (
+                <WizardChoices label="Teams" value={form.vegasEachHole ? "hole" : "start"} options={[["start", "Set At Start"], ["hole", "Pick Each Hole"]]} onChange={(v) => set({ vegasEachHole: v === "hole" })} />
+              )}
+              {/* Teams only with more than 2 players (owner 2026-12-01: Match Play / Nassau 1 v 1 is head to head). */}
+              {fits && def?.teams && size > 2 && !(def.id === "vegas" && form.vegasEachHole) && !((def.id === "scramble" || def.id === "shamble") && !formatCompetes(def.id, size, form.oneTeam)) && (
+                <TeamSettings names={names.map((n, i) => (i === 0 ? myName : n))} teams={names.map((_, i) => teamOf(i))} onTeams={(teams) => set({ teams })}
+                  teamNames={form.teamNames ?? ["", ""]} onTeamNames={(teamNames) => set({ teamNames })} />
+              )}
+
+              {/* Bet (owner 2026-12-01): the money and everything that changes it. */}
+              {def && (!def.teamFormat || formatCompetes(def.id, size, form.oneTeam)) && <Text style={styles.subhead}>Bet</Text>}
+              {formatCompetes(def?.id, size, form.oneTeam) && (
+                <WizardField label={`$ Per ${form.formatMatch ? "Win" : "Stroke"} (Optional)`} value={form.stake} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ stake: stakeText(text) })} />
+              )}
+              {/* Nassau (owner 2026-12-01): $ per 9 (front and back) and $ per match (the overall 18). */}
+              {def?.id === "nassau" && (
+                <>
+                  <View style={styles.twoUp}>
+                    <View style={styles.flex}>
+                      <WizardField label="$ Per 9" value={form.nassau[0]} placeholder="$0" keyboard="decimal-pad"
+                        onChange={(text) => set({ nassau: [stakeText(text), stakeText(text), form.nassau[2]] })} />
+                    </View>
+                    <View style={styles.flex}>
+                      <WizardField label="$ Per Match" value={form.nassau[2]} placeholder="$0" keyboard="decimal-pad"
+                        onChange={(text) => set({ nassau: [form.nassau[0], form.nassau[1], stakeText(text)] })} />
+                    </View>
+                  </View>
+                  {!form.nassauStroke && <PillToggle tone="dark" label="Automatic Presses" note="New bet when a side goes 2 down" value={form.autoPress} onChange={(autoPress) => set({ autoPress })} />}
+                </>
+              )}
+              {def?.id === "bbb" && (
+                <View style={styles.twoUp}>
+                  {(["$ First On", "$ Closest", "$ First In"] as const).map((label, i) => (
+                    <View key={label} style={styles.flex}>
+                      <WizardField label={label} value={form.nassau[i]} placeholder="$0" keyboard="decimal-pad"
+                        onChange={(text) => set({ nassau: form.nassau.map((v, j) => j === i ? stakeText(text) : v) as [string, string, string] })} />
+                    </View>
+                  ))}
+                </View>
+              )}
+              {def?.id === "match" && (
+                <WizardChoices label="Pay" value={form.matchByStroke ? "stroke" : "match"} options={[["match", "Per Match"], ["stroke", "Per Stroke"]]} onChange={(v) => set({ matchByStroke: v === "stroke" })} />
+              )}
+              {def && def.id !== "nassau" && def.id !== "bbb" && !def.teamFormat && (
+                <WizardField label={`$ Per ${(def.id === "match" && form.matchByStroke ? "stroke" : stakeUnit(def.id as GameId)).replace(/\b\w/g, (c) => c.toUpperCase())} (Optional)`} value={form.stake} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ stake: stakeText(text) })} />
+              )}
+              {def?.id === "stableford" && (
+                <StablefordPoints on={!!form.changePoints} onToggle={(changePoints) => set({ changePoints })} values={form.stablefordPoints} onValues={(stablefordPoints) => set({ stablefordPoints })} />
+              )}
+              {hasBonuses(def?.id) && <PillToggle tone="dark" label="Birdies Double" value={form.birdiesDouble} onChange={(birdiesDouble) => set({ birdiesDouble })} />}
+              {hasBonuses(def?.id) && <PillToggle tone="dark" label="Eagles Triple" value={form.eaglesTriple} onChange={(eaglesTriple) => set({ eaglesTriple })} />}
+              {def?.id === "skins" && <PillToggle tone="dark" label="Carryovers" note="Tied Holes Carry To The Next" value={form.carryovers} onChange={(carryovers) => set({ carryovers })} />}
+              {def?.id === "sixes" && <PillToggle tone="dark" label="Carryovers" note="Ties Carry While Partners Stay The Same" value={form.carryovers} onChange={(carryovers) => set({ carryovers })} />}
+              {allowsDoubles(def?.id) && <PillToggle tone="dark" label="Allow Doubles" note="A Double Bet Button On Each Hole" value={form.doubles} onChange={(doubles) => set({ doubles })} />}
 
               <Text style={styles.label}>Side Games</Text>
               <PillToggle tone="dark" label="Greenies" note="On Every Par 3" value={form.greenies.on} onChange={(on) => set({ greenies: { ...form.greenies, on } })} />
@@ -400,6 +473,7 @@ const styles = StyleSheet.create({
   content: { gap: 24, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 32 },
   group: { gap: 10 },
   label: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
+  subhead: { marginTop: 10, fontFamily: fonts.bold, fontSize: 15, color: colors.gold },
   labelRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   scoringBox: { marginTop: 6 },
   scoring: { flexDirection: "row", padding: 2, borderRadius: 999, borderWidth: 1, borderColor: colors.wizardLine },

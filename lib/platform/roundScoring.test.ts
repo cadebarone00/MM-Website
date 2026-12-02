@@ -98,3 +98,41 @@ test("putts choices, to-par text and thru match the website sheet; penalties rid
   assert.deepEqual(card.penalties?.[1], { fairway: false, green: false });
   assert.equal(submitCard({ par: PAR, holes: "18", strokes, putts: [], fairways: [], greens: [], penalties: pens, stats: false }).penalties, undefined);
 });
+
+test("red hole square (owner 2026-12-01): Wolf with no pick; Daytona with no middle", async () => {
+  const { holePickMissing } = await import("./roundScoring.ts");
+  assert.equal(holePickMissing({ id: "wolf" }, {}), true);
+  assert.equal(holePickMissing({ id: "wolf" }, { wolfPartner: null }), false, "Lone Wolf is a pick");
+  assert.equal(holePickMissing({ id: "daytona" }, {}), true);
+  assert.equal(holePickMissing({ id: "daytona" }, { daytona: { middle: 2, left: [0, 1], right: [3, 4] } }), false);
+  assert.equal(holePickMissing({ id: "skins" }, {}), false);
+});
+
+test("Vegas each-hole picker: two in the left pair, a third tap swaps out the earlier one; red square until two are picked", async () => {
+  const { withVegasLeft, holePickMissing } = await import("./roundScoring.ts");
+  let input = withVegasLeft({}, 0);
+  input = withVegasLeft(input, 2);
+  assert.deepEqual(input.vegasLeft, [0, 2]);
+  assert.deepEqual(withVegasLeft(input, 3).vegasLeft, [2, 3]);
+  assert.equal(withVegasLeft(withVegasLeft({}, 1), 1).vegasLeft, undefined, "tap again to take them out");
+  assert.equal(holePickMissing({ id: "vegas", vegasTeams: "hole" }, { vegasLeft: [0] }), true);
+  assert.equal(holePickMissing({ id: "vegas", vegasTeams: "hole" }, input), false);
+  assert.equal(holePickMissing({ id: "vegas" }, {}), false, "teams set at the start: nothing to pick");
+});
+
+test("Snake tracking (owner 2026-12-01): manual taps in order; From Stats reads putts (3+, most putts holds it)", async () => {
+  const { withSnakePutt, snakeList } = await import("./roundScoring.ts");
+  const { snakeStatsInputs } = await import("./roundBoard.ts");
+  let input = withSnakePutt({}, 2);
+  input = withSnakePutt(input, 0);
+  assert.deepEqual(snakeList(input), [2, 0]);
+  assert.deepEqual(snakeList(withSnakePutt(input, 2)), [0], "tap again to take them out");
+  assert.deepEqual(snakeList({ snake: 1 }), [1], "older rounds");
+  const people = [{ key: "a" }, { key: "b" }, { key: "c" }];
+  const putts: Record<string, (number | null)[]> = { a: [3, 2], b: [4, 1], c: [2, 3] };
+  const from = snakeStatsInputs([{ snake: 2 }, {}], { id: "snake", snakeTrack: "stats" }, people, (k, h) => putts[k][h]);
+  assert.deepEqual(from[0].snakePutts, [0, 1], "a 3, b 4 → b holds it (most putts last)");
+  assert.equal(from[0].snake, undefined, "manual taps ignored when tracking from stats");
+  assert.deepEqual(from[1].snakePutts, [2]);
+  assert.deepEqual(snakeStatsInputs([{ snake: 2 }], { id: "snake" }, people, () => 5), [{ snake: 2 }], "manual tracking: unchanged");
+});

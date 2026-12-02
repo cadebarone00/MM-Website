@@ -25,12 +25,16 @@ const table = () => db().from("golf_trip_card_odds");
 const missing = (code?: string) => code === "42P01" || code === "PGRST205" || code === "PGRST204";
 const RECHECK_MS = 60_000;
 
-/** Public profile rounds per golfer, kept 10 minutes per server (history barely changes during a trip). */
+/**
+ * Every round a golfer has (public and private) feeds their odds (owner 2026-11-30: "any round should count for odds
+ * no matter public or private"). Only the odds come out of it; the rounds themselves are never shown. Removed rounds
+ * stay out. Kept 10 minutes per server (history barely changes during a trip).
+ */
 const historyCache = new Map<string, { at: number; value: { rounds: ProfileHistoryRound[]; handicapIndex: number | null } }>();
 async function publicHistory(profileId: string) {
   const hit = historyCache.get(profileId);
   if (hit && Date.now() - hit.at < 10 * 60_000) return hit.value;
-  const { data, error } = await db().rpc("list_profile_rounds", { p_viewer: null, p_owner: profileId });
+  const { data, error } = await db().rpc("list_profile_rounds", { p_viewer: profileId, p_owner: profileId });
   const rounds = error ? [] : profileHistoryFromJson(data);
   const value = { rounds, handicapIndex: modernStats(rounds)?.handicapIndex ?? null };
   if (!error) historyCache.set(profileId, { at: Date.now(), value });

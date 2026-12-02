@@ -22,7 +22,7 @@ export function AuthSettingsPreview() {
     <div className={styles.cards}>
       <Setting icon={<PersonIcon />} title="Public profile" on={publicProfile} onChange={setPublicProfile}>
         {publicProfile
-          ? "Anyone on The Maroon can find you and see your profile and rounds."
+          ? "Anyone on Balata can find you and see your profile and rounds."
           : "Off: your profile is private. Only people you play with can see it and your rounds."}
       </Setting>
       <Setting icon={<BellIcon />} title="Notifications" on={notifications} onChange={setNotifications}>

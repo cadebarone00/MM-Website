@@ -1,3 +1,4 @@
+import { pushRoundInvites, roundCourseName } from "@/lib/notifications/roundPushes";
 import { NextResponse } from "next/server";
 import { sharedRoundInviteCode } from "@/lib/platform/joinCodesServer";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -58,7 +59,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         result = await rounds.setSharedStats(user.id, id, body.hole, { putts: body.putts, fairway: body.fairway, green: body.green });
       break;
     case "pick": if (isHole(body.hole) && body.pick && typeof body.pick === "object") result = await rounds.setSharedPick(user.id, id, body.hole, body.pick); break;
-    case "invite": result = await rounds.inviteToSharedRound(user.id, id, body.profileId); break;
+    case "invite": {
+      result = await rounds.inviteToSharedRound(user.id, id, body.profileId);
+      if (result.ok) { const invitee = body.profileId; void roundCourseName(id).then((course) => pushRoundInvites(user.id, [invitee], course)).catch(() => undefined); }
+      break;
+    }
     case "remove": result = await rounds.removeFromSharedRound(user.id, id, body.profileId); break;
     case "setup": if (body.setup?.course?.par) result = await rounds.updateSharedRound(user.id, id, body.setup, false); break;
     case "end": result = await rounds.updateSharedRound(user.id, id, null, true); break;

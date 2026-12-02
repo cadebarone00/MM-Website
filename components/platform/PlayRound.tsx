@@ -21,7 +21,7 @@ import { buildRoundSetup, changedGame, firstName, GAME_GROUPS, handicapValue, ho
 
 export { playersLabel };
 import { customRef, isCustomRef } from "@/lib/platform/golfGps/courseRefs";
-import { gameDef, scoreGame, stakeUnit, type GameConfig, type GameId, type GameResult, type HoleInput } from "@/lib/platform/roundGames";
+import { allowsDoubles, gameDef, hasBonuses, scoreGame, stakeUnit, type GameConfig, type GameId, type GameResult, type HoleInput } from "@/lib/platform/roundGames";
 import type { PlayerRound, ScoredCard, ShotResult } from "@/lib/platform/playerRounds";
 import type { SheetCard } from "@/lib/platform/liveCards";
 import type { SharedRound } from "@/lib/platform/sharedRoundsServer";
@@ -283,10 +283,10 @@ function SetupStep({ onStart }: { onStart: (saved: Saved) => void }) {
             {toggle("Automatic presses", "A new bet when a side goes 2 down on a nine", autoPress, setAutoPress)}
           </>}
           {def && def.id !== "nassau" && !def.teamFormat && stakeField(`$ per ${stakeUnit(def.id)} (optional)`, stake, setStake)}
-          {def?.points && toggle("Birdies double", null, birdiesDouble, setBirdiesDouble)}
-          {def?.points && toggle("Eagles triple", null, eaglesTriple, setEaglesTriple)}
+          {hasBonuses(def?.id) && toggle("Birdies double", null, birdiesDouble, setBirdiesDouble)}
+          {hasBonuses(def?.id) && toggle("Eagles triple", null, eaglesTriple, setEaglesTriple)}
           {def?.id === "skins" && toggle("Carryovers", "Tied holes carry to the next", carryovers, setCarryovers)}
-          {def?.points && toggle("Allow doubles", "A Double bet button on each hole", doubles, setDoubles)}
+          {allowsDoubles(def?.id) && toggle("Allow doubles", "A Double bet button on each hole", doubles, setDoubles)}
           {def && !def.teamFormat && toggle("Use handicaps (net)", null, net, setNet)}
           {def && net && !def.teamFormat && <>
             {choices("Handicap allowance", allowance, [[100, "100%"], [90, "90%"], [80, "80%"]], setAllowance)}

@@ -88,7 +88,7 @@ function PromptSheet({ visits, onSubmit, onClose }: { visits: Visit[]; onSubmit:
         <View style={styles.sheet} accessibilityLabel="Rate yesterday's places">
           {done ? <View style={{ gap: 6, alignItems: "center", paddingVertical: 16 }}>
             <Text style={styles.title}>Thanks!</Text>
-            <Text style={styles.body}>Your ratings help the next Maroon trip find the best spots.</Text>
+            <Text style={styles.body}>Your ratings help the next Balata trip find the best spots.</Text>
             <Pressable accessibilityRole="button" onPress={() => onClose(false)} style={[styles.primary, { alignSelf: "stretch" }]}><Text style={styles.primaryText}>Close</Text></Pressable>
           </View> : <>
             <Text style={styles.title} accessibilityRole="header">How was yesterday?</Text>

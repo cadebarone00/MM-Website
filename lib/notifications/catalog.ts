@@ -51,7 +51,7 @@ export type CatalogEntry = {
   approved: boolean;
   /** Extra note shown on the All types page. */
   note?: string;
-  /** Not about a trip (e.g. a friend request): shown with no trip name, just "The Maroon". */
+  /** Not about a trip (e.g. a friend request): shown with no trip name, just "Balata". */
   personal?: boolean;
 };
 
@@ -130,10 +130,16 @@ export const NOTIFICATION_CATALOG = [
     { title: "New league invite ⛳", body: "{Player} wants you in {League}." },
     { title: "Join {League}?", body: "{Player} sent you an invite." },
   ] },
+  // ---------- Play rounds ----------
+  { kind: "roundInvite", name: "Round invite", switch: "tripInvites", icon: "mail", audience: "The person invited", trigger: "Someone invites me to their Play round (at the start, from Round Settings or from my profile)", link: "/invites", surfaces: ALL, approved: true, personal: true, wording: [
+    { title: "{Player} invited you to play", body: "{Course} · tap to join" },
+    { title: "Round invite ⛳", body: "{Player} wants you in their round at {Course}." },
+    { title: "Join {Player}'s round?", body: "{Course} · tap to join or decline" },
+  ] },
   // ---------- Friends ----------
   { kind: "friendRequest", name: "Friend request", switch: "friendRequests", icon: "users", audience: "The person asked", trigger: "Someone sends me a friend request", link: "/profile/friends", surfaces: ALL, approved: true, personal: true, wording: [
     { title: "{Player} sent you a friend request", body: "Tap to accept or decline." },
-    { title: "New friend request", body: "{Player} wants to be friends on The Maroon." },
+    { title: "New friend request", body: "{Player} wants to be friends on Balata." },
     { title: "{Player} wants to connect", body: "Accept to see each other's rounds." },
   ] },
   // ---------- Drafts ----------

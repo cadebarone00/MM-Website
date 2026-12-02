@@ -82,12 +82,12 @@ async function emailFriendRequest(me: string, to: string, origin: string) {
   const email = account?.user?.email, name = (from?.display_name as string | null) ?? "A golfer";
   if (!email) return;
   const url = `${origin}/profile/search`;
-  await sendEmail({ to: email, subject: `${name} wants to be friends on The Maroon`,
-    text: `${name} sent you a friend request on The Maroon.\n\nAccept or decline it here: ${url}\n`,
+  await sendEmail({ to: email, subject: `${name} wants to be friends on Balata`,
+    text: `${name} sent you a friend request on Balata.\n\nAccept or decline it here: ${url}\n`,
     html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#240001;color:#fbf8f1;border-radius:16px">
 <p style="margin:0;color:#c9a86e;font-size:12px;letter-spacing:.12em;text-transform:uppercase">Friend request</p>
 <h1 style="margin:8px 0 16px;font-family:Georgia,serif;font-size:26px">${escapeHtml(name)} wants to be friends</h1>
-<p>Friends on The Maroon can compare stats and see each other's rounds.</p>
+<p>Friends on Balata can compare stats and see each other's rounds.</p>
 <p style="text-align:center;margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 20px;border-radius:999px;background:#e8c98a;color:#3b0d18;font-weight:700;text-decoration:none">See the request</a></p>
 </div>` });
 }

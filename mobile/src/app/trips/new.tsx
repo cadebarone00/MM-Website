@@ -172,7 +172,7 @@ export default function NewTrip() {
       nextDisabled={!complete} onNext={() => go(step, stepAnswers())}>
       {step === "basics" && (
         <>
-          <WizardField label="Trip Name" value={values.tripName ?? ""} onChange={(tripName) => set({ tripName })} placeholder="Maroon Masters 2027" />
+          <WizardField label="Trip Name" value={values.tripName ?? ""} onChange={(tripName) => set({ tripName })} placeholder="Balata Masters 2027" />
           <DestinationField value={values.destination ?? ""} onChange={(destination, place) => set({ destination, destinationPlaceId: place?.placeId ?? "",
             destinationLatitude: place ? String(place.latitude) : "", destinationLongitude: place ? String(place.longitude) : "" })} />
         </>

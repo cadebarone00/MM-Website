@@ -1,6 +1,6 @@
 import { ALL_STATS, holeRange, NO_STATS, STAT_TYPES, type HolesChoice, type PersonalRoundSetup, type RoundGuest, type RoundPlayer, type ScoringCourse, type TrackedStats } from "./personalRound.ts";
 import type { GolfPresets } from "../profile/preferences.ts";
-import { gameDef, stakeUnit, type GameConfig, type GameId } from "./roundGames.ts";
+import { allowsDoubles, gameDef, hasBonuses, stakeUnit, type GameConfig, type GameId } from "./roundGames.ts";
 import type { SideGames } from "./sideGames.ts";
 
 /**
@@ -17,9 +17,14 @@ export const PAGE_TITLES: Record<SetupPage, string> = { round: "Your round", pla
 /** The game picker's groups, as in the trip's New game sheet. */
 export const GAME_GROUPS: { title: string; ids: GameId[] }[] = [
   { title: "Points games", ids: ["skins", "wolf", "daytona", "vegas", "sixes", "nines", "bbb", "stableford"] },
-  { title: "Match & stroke play", ids: ["stroke", "match", "nassau", "bestball", "snake"] },
+  // Best Ball left the list (owner 2026-12-01): Match Play → Pay Per Stroke covers it. Older Best Ball rounds still score.
+  { title: "Match & stroke play", ids: ["stroke", "match", "nassau", "snake"] },
   { title: "Team formats (don't count toward handicap)", ids: ["scramble", "shamble", "alternate", "chapman"] },
 ];
+
+/** Scramble / Shamble 2 v 2 with a bet (owner 2026-12-01): only with 4 players, when they're not one team. */
+export const formatCompetes = (gameId: string | undefined, size: number, oneTeam: boolean | undefined) =>
+  (gameId === "scramble" || gameId === "shamble") && size === 4 && !oneTeam;
 
 /** A round has up to 5 players (host + friends + guests). */
 export const MAX_ROUND_PLAYERS = 5;
@@ -59,6 +64,24 @@ export interface RoundSetupForm {
   autoPress: boolean;
   /** Wolf: the leftover holes go to who's losing (owner 2026-11-30). Missing / false = keep the order. */
   wolfLosing?: boolean;
+  /** Scramble / Shamble with 4 (owner 2026-12-01): one team of 4 instead of 2 v 2; and 2 v 2 won by match play. */
+  oneTeam?: boolean;
+  formatMatch?: boolean;
+  /** Snake: 3-putts from each player's putts instead of tapping them (owner 2026-12-01). */
+  snakeFromStats?: boolean;
+  /** Match Play: pay per stroke (totals) instead of per match (owner 2026-12-01). */
+  matchByStroke?: boolean;
+  /** Nassau winner by stroke play instead of match play (owner 2026-12-01). */
+  nassauStroke?: boolean;
+  /** Stableford Change Points (owner 2026-12-01): on = use `stablefordPoints` (eagle+, birdie, par, bogey, double+). */
+  changePoints?: boolean;
+  stablefordPoints?: string[];
+  /** Sixes: who partners the first player in each third (positions 1–3); missing = 1, 2, 3 (owner 2026-12-01). */
+  sixesPairs?: number[];
+  /** Vegas: pick the left pair on each hole instead of teams at the start (owner 2026-12-01). */
+  vegasEachHole?: boolean;
+  /** Playing order (owner 2026-12-01, setup → Order): account ids / guest ids, me included. Missing = the list order. */
+  playerOrder?: string[];
   doubles: boolean;
   greenies: { on: boolean; value: string };
   longest: { on: boolean; value: string; holes: number[] | null };
@@ -121,23 +144,39 @@ export function buildRoundSetup(form: RoundSetupForm) {
   const def = form.gameId ? gameDef(form.gameId) : null;
   const fits = !def || def.players.includes(size);
   const teamOf = (i: number) => form.teams[i] ?? (i < size / 2 ? 0 : 1);
+  // Teams are picked in the list order (me, players, guests); the round plays in `playerOrder`, so line them up with it.
+  const listKeys = [null as string | null, ...form.players.map((pl) => pl.profileId ?? null), ...form.guests.map((g) => g.id)];
+  const orderedTeams = (teams: number[]): number[] => {
+    if (!form.playerOrder?.length) return teams;
+    const meKey = form.playerOrder.find((k) => !listKeys.includes(k)) ?? null;
+    const keys = listKeys.map((k, i) => (i === 0 ? meKey : k));
+    const seq = [...form.playerOrder.filter((k) => keys.includes(k)), ...keys.filter((k): k is string => !!k && !form.playerOrder!.includes(k))];
+    return seq.length === teams.length ? seq.map((k) => teams[keys.indexOf(k)]) : teams;
+  };
   const teamFormat = def?.teamFormat ?? false;
   const names = ["You", ...players.map((p) => p.name), ...guests.map((g) => g.name)];
   const handicapNote = !form.countForHandicap ? "Practice round: saved, not counted" : teamFormat ? "Team formats can't count toward a handicap"
     : !rated ? course?.custom ? "Add the course rating and slope for it to count" : "This tee has no rating, so it won't count" : holes !== "18" ? "9-hole rounds are saved but don't count yet" : "Counts once you submit";
   const nassauStakes = form.nassau.map(dollars) as [number, number, number];
   const game: GameConfig | null = def ? {
-    id: def.id, net: form.net && !def.teamFormat, birdiesDouble: def.points && form.birdiesDouble,
-    ...(def.points && form.eaglesTriple ? { eaglesTriple: true } : {}),
+    id: def.id, net: form.net && !def.teamFormat, birdiesDouble: hasBonuses(def.id) && form.birdiesDouble,
+    ...(hasBonuses(def.id) && form.eaglesTriple ? { eaglesTriple: true } : {}),
     ...(form.net && !def.teamFormat && form.allowance !== 100 ? { allowance: form.allowance } : {}),
     ...(def.id === "skins" && !form.carryovers ? { carryovers: false } : {}),
     // Every game uses its own money (owner 2026-11-30: Vegas $ per point, Best Ball $ per stroke…); team games add their names.
     ...(def.teams ? teamGameFields(form.teamNames, undefined) : {}),
-    ...(def.id === "nassau" ? (nassauStakes.some(Boolean) ? { nassauStakes } : {}) : dollars(form.stake) ? { stake: dollars(form.stake) } : {}),
-    ...(def.id === "nassau" && form.autoPress ? { autoPress: true } : {}),
+    ...(def.id === "nassau" ? (nassauStakes.some(Boolean) ? { nassauStakes } : {}) : def.id === "bbb" ? (nassauStakes.some(Boolean) ? { bbbStakes: nassauStakes } : {}) : dollars(form.stake) && (!def.teamFormat || formatCompetes(def.id, size, form.oneTeam)) ? { stake: dollars(form.stake) } : {}),
+    ...(def.id === "nassau" && form.autoPress && !form.nassauStroke ? { autoPress: true } : {}),
+    ...(def.id === "nassau" && form.nassauStroke ? { nassauScoring: "stroke" as const } : {}),
+    ...(def.id === "match" && form.matchByStroke ? { matchPay: "stroke" as const } : {}),
+    ...(def.id === "snake" && form.snakeFromStats ? { snakeTrack: "stats" as const } : {}),
     ...(def.id === "wolf" && form.wolfLosing ? { wolfLast: "losing" as const } : {}),
-    ...(def.points && form.doubles ? { doubles: true } : {}),
-    ...(def.teams ? { teams: names.map((_, i) => teamOf(i)) } : {}),
+    ...(def.id === "vegas" && form.vegasEachHole ? { vegasTeams: "hole" as const } : {}),
+    ...(def.id === "sixes" ? sixesFields(form.sixesPairs, form.carryovers) : {}),
+    ...(def.id === "stableford" && form.changePoints ? { stablefordPoints: stablefordPointValues(form.stablefordPoints) } : {}),
+    ...(allowsDoubles(def.id) && form.doubles ? { doubles: true } : {}),
+    ...(def.teams ? { teams: (def.id === "scramble" || def.id === "shamble") && (size !== 4 || form.oneTeam) ? names.map(() => 0) : orderedTeams(names.map((_, i) => teamOf(i))) } : {}),
+    ...(formatCompetes(def.id, size, form.oneTeam) && form.formatMatch ? { formatWinner: "match" as const } : {}),
   } : null;
   const holesOfPar = (pars: number[]) => course ? course.par.flatMap((p, i) => pars.includes(p) && i >= holeRange(holes)[0] && i < holeRange(holes)[1] ? [i + 1] : []) : [];
   const longestHoles = form.longest.holes ?? holesOfPar([5]);
@@ -153,7 +192,8 @@ export function buildRoundSetup(form: RoundSetupForm) {
   const setup: PersonalRoundSetup | null = course ? { course, tee: chosenTee, holes, stats: statsOn, countForHandicap: form.countForHandicap && !teamFormat, datePlayed: form.datePlayed, players,
     myHandicap: handicapValue(form.myHandicap), game, ...(guests.length ? { guests } : {}), ...(statsOn ? { playerStats: true } : {}),
     ...(statsOn && !allStats ? { statsTracked: { ...tracked } } : {}), ...(holes === "18" && form.startHole === 10 ? { startHole: 10 as const } : {}),
-    ...(Object.keys(sideGames).length ? { sideGames } : {}), ...(form.scoring === "everyone" ? { scoring: "everyone" as const } : {}) } : null;
+    ...(Object.keys(sideGames).length ? { sideGames } : {}), ...(form.scoring === "everyone" ? { scoring: "everyone" as const } : {}),
+    ...(form.playerOrder?.length ? { playerOrder: [...form.playerOrder] } : {}) } : null;
   const canNext = (page: SetupPage) => page === "round" ? Boolean(course) : page === "game" ? fits : true;
   return { setup, game, def, size, fits, names, teamOf, teamFormat, chosenTee, rated, handicapNote, longestHoles, closestHoles, canNext };
 }
@@ -166,8 +206,8 @@ export function reviewLines(form: RoundSetupForm, built: ReturnType<typeof build
     { label: "Course", value: `${setup.course.name}${chosenTee ? ` · ${chosenTee.name}` : ""}` },
     { label: "Round", value: [holesChoiceLabel(form.holes), new Date(`${form.datePlayed}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }), setup.stats ? "Stats on" : null, setup.startHole === 10 ? "Start on 10" : null, setup.countForHandicap ? "Counts" : "Practice"].filter(Boolean).join(" · ") },
     { label: "Players", value: names.join(", ") },
-    { label: "Game", value: def ? [def.name, game?.stake ? `${money(game.stake).slice(1)} per ${stakeUnit(def.id)}` : null, game?.nassauStakes ? `$${game.nassauStakes.join(" / $")}` : null,
-      game?.autoPress ? "presses" : null, game?.birdiesDouble ? "birdies ×2" : null, game?.eaglesTriple ? "eagles ×3" : null, game?.carryovers === false ? "no carryovers" : null, game?.doubles ? "doubles" : null, game?.wolfLast === "losing" ? "last holes: who's losing" : null,
+    { label: "Game", value: def ? [def.name, game?.stake ? `${money(game.stake).slice(1)} per ${game.matchPay === "stroke" ? "stroke" : stakeUnit(def.id)}` : null, game?.nassauStakes ? `$${game.nassauStakes.join(" / $")}` : null, game?.bbbStakes ? `$${game.bbbStakes.join(" / $")}` : null,
+      game?.autoPress ? "presses" : null, game?.nassauScoring === "stroke" ? "stroke play" : null, game?.birdiesDouble ? "birdies ×2" : null, game?.eaglesTriple ? "eagles ×3" : null, game?.carryovers === false ? "no carryovers" : null, game?.doubles ? "doubles" : null, game?.wolfLast === "losing" ? "last holes: who's losing" : null, game?.vegasTeams === "hole" ? "teams each hole" : null, game?.id === "sixes" && game.sixesPairs ? "partners picked" : null, game?.stablefordPoints ? `points ${game.stablefordPoints.join("/")}` : null,
       game?.net ? `net ${form.allowance}%` : null].filter(Boolean).join(" · ") : "Just keeping score" },
   ];
   const side = setup.sideGames;
@@ -188,7 +228,7 @@ export function startErrorMessage(code: string | undefined, message: string | un
 /** Round settings → Change game (host, mid-round): the new game keeps net and birdies-double where the new game allows them. */
 export function changedGame(setup: PersonalRoundSetup, gameId: GameId | ""): PersonalRoundSetup {
   const next = gameId ? gameDef(gameId) : null;
-  return { ...setup, game: next ? { id: next.id, net: !next.teamFormat && (setup.game?.net ?? false), birdiesDouble: next.points && (setup.game?.birdiesDouble ?? false) } : null };
+  return { ...setup, game: next ? { id: next.id, net: !next.teamFormat && (setup.game?.net ?? false), birdiesDouble: hasBonuses(next.id) && (setup.game?.birdiesDouble ?? false) } : null };
 }
 
 /**
@@ -208,12 +248,28 @@ export function changedGameWithStakes(setup: PersonalRoundSetup, gameId: GameId,
     ...next.game,
     ...(teams ? { teams } : {}),
     ...(def.teams ? teamGameFields(team?.teamNames ?? setup.game?.teamNames, undefined) : {}),
-    ...(gameId === "nassau" ? (nassauStakes.some(Boolean) ? { nassauStakes } : {}) : dollars(stake) ? { stake: dollars(stake) } : {}),
+    ...(gameId === "nassau" ? (nassauStakes.some(Boolean) ? { nassauStakes } : {}) : gameId === "bbb" ? (nassauStakes.some(Boolean) ? { bbbStakes: nassauStakes } : {}) : dollars(stake) ? { stake: dollars(stake) } : {}),
   } };
 }
 
 /** A game's options in Change/Edit Game (owner 2026-11-30), the same ones Play setup has. */
-export interface GameOptions { net: boolean; allowance: number; birdiesDouble: boolean; eaglesTriple: boolean; carryovers: boolean; doubles: boolean; autoPress: boolean; wolfLosing: boolean }
+/** Standard Stableford points, as typed in Change Points: eagle or better, birdie, par, bogey, double or worse. */
+export const STANDARD_STABLEFORD = ["4", "3", "2", "1", "0"];
+/** Change Points boxes → numbers (a blank or odd box keeps the standard value; −9 to 20). */
+export function stablefordPointValues(typed: string[] | undefined): number[] {
+  return STANDARD_STABLEFORD.map((fallback, i) => {
+    const n = Number.parseInt(typed?.[i] ?? "", 10);
+    return Number.isInteger(n) && n >= -9 && n <= 20 ? n : Number(fallback);
+  });
+}
+
+export interface GameOptions { net: boolean; allowance: number; birdiesDouble: boolean; eaglesTriple: boolean; carryovers: boolean; doubles: boolean; autoPress: boolean; wolfLosing: boolean; vegasEachHole: boolean; sixesPairs: number[]; changePoints: boolean; stablefordPoints: string[]; nassauStroke: boolean; matchByStroke: boolean; snakeFromStats: boolean; oneTeam: boolean; formatMatch: boolean }
+
+/** Sixes config fields: the thirds' partners (only when not the default 1, 2, 3) and carryovers off. */
+function sixesFields(pairs: number[] | undefined, carryovers: boolean): Partial<GameConfig> {
+  const clean = [0, 1, 2].map((t) => ([1, 2, 3].includes(pairs?.[t] ?? 0) ? pairs![t] : t + 1));
+  return { ...(clean.join() !== "1,2,3" ? { sixesPairs: clean } : {}), ...(!carryovers ? { carryovers: false } : {}) };
+}
 
 /** The options to start editing with: the current game's, or the defaults (net carries over from the current game). */
 export function gameOptionsOf(game: GameConfig | null | undefined, gameId: GameId): GameOptions {
@@ -221,7 +277,10 @@ export function gameOptionsOf(game: GameConfig | null | undefined, gameId: GameI
   return {
     net: game?.net ?? false, allowance: game?.allowance ?? 100,
     birdiesDouble: same ? game!.birdiesDouble : false, eaglesTriple: same ? !!game!.eaglesTriple : false,
-    carryovers: same ? game!.carryovers !== false : true, doubles: same ? !!game!.doubles : false, autoPress: same ? !!game!.autoPress : false, wolfLosing: same ? game!.wolfLast === "losing" : false,
+    carryovers: same ? game!.carryovers !== false : true, doubles: same ? !!game!.doubles : false, autoPress: same ? !!game!.autoPress : false, wolfLosing: same ? game!.wolfLast === "losing" : false, vegasEachHole: same ? game!.vegasTeams === "hole" : false, sixesPairs: same ? game!.sixesPairs ?? [1, 2, 3] : [1, 2, 3],
+    nassauStroke: same ? game!.nassauScoring === "stroke" : false, matchByStroke: same ? game!.matchPay === "stroke" : false, snakeFromStats: same ? game!.snakeTrack === "stats" : false,
+    oneTeam: same ? !!game!.teams?.length && game!.teams.every((t) => t === 0) : false, formatMatch: same ? game!.formatWinner === "match" : false,
+    changePoints: same ? !!game!.stablefordPoints : false, stablefordPoints: same && game!.stablefordPoints ? game!.stablefordPoints.map(String) : [...STANDARD_STABLEFORD],
   };
 }
 
@@ -230,13 +289,20 @@ export function gameOptionFields(gameId: GameId, o: GameOptions): Partial<GameCo
   const def = gameDef(gameId);
   const net = o.net && !def.teamFormat;
   return {
-    net, birdiesDouble: def.points && o.birdiesDouble,
-    ...(def.points && o.eaglesTriple ? { eaglesTriple: true } : {}),
+    net, birdiesDouble: hasBonuses(def.id) && o.birdiesDouble,
+    ...(hasBonuses(def.id) && o.eaglesTriple ? { eaglesTriple: true } : {}),
     ...(net && o.allowance !== 100 ? { allowance: o.allowance } : {}),
     ...(def.id === "skins" && !o.carryovers ? { carryovers: false } : {}),
-    ...(def.id === "nassau" && o.autoPress ? { autoPress: true } : {}),
+    ...(def.id === "nassau" && o.autoPress && !o.nassauStroke ? { autoPress: true } : {}),
+    ...(def.id === "nassau" && o.nassauStroke ? { nassauScoring: "stroke" as const } : {}),
+    ...(def.id === "match" && o.matchByStroke ? { matchPay: "stroke" as const } : {}),
+    ...(def.id === "snake" && o.snakeFromStats ? { snakeTrack: "stats" as const } : {}),
+    ...((def.id === "scramble" || def.id === "shamble") && !o.oneTeam && o.formatMatch ? { formatWinner: "match" as const } : {}),
     ...(def.id === "wolf" && o.wolfLosing ? { wolfLast: "losing" as const } : {}),
-    ...(def.points && o.doubles ? { doubles: true } : {}),
+    ...(def.id === "vegas" && o.vegasEachHole ? { vegasTeams: "hole" as const } : {}),
+    ...(def.id === "sixes" ? sixesFields(o.sixesPairs, o.carryovers) : {}),
+    ...(def.id === "stableford" && o.changePoints ? { stablefordPoints: stablefordPointValues(o.stablefordPoints) } : {}),
+    ...(allowsDoubles(def.id) && o.doubles ? { doubles: true } : {}),
   };
 }
 
@@ -279,5 +345,6 @@ export function teamBetForm(game: GameConfig | null | undefined): TeamBetForm {
 export function currentStakes(setup: PersonalRoundSetup): { stake: string; nassau: [string, string, string] } {
   const g = setup.game;
   const text = (n?: number) => (n ? String(n) : "");
-  return { stake: text(g?.stake), nassau: [text(g?.nassauStakes?.[0]), text(g?.nassauStakes?.[1]), text(g?.nassauStakes?.[2])] };
+  const three = g?.nassauStakes ?? g?.bbbStakes;
+  return { stake: text(g?.stake), nassau: [text(three?.[0]), text(three?.[1]), text(three?.[2])] };
 }

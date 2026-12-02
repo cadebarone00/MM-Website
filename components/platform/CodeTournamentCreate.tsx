@@ -133,7 +133,7 @@ export function AddRound({ onCancel, onAdd, minDate, labels = { kicker: "Add a r
 function CodeReady({ name, id, code, net, sample }: { name: string; id: string; code: string; net: boolean; sample: boolean }) {
   const [copied, setCopied] = useState(false);
   const shown = formatCode(code);
-  const message = `Join ${name} on The Maroon: open Tourneys and enter code ${shown}`;
+  const message = `Join ${name} on Balata: open Tourneys and enter code ${shown}`;
   const copy = () => navigator.clipboard?.writeText(shown).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1800); }).catch(() => {});
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   return <main className={styles.page}>

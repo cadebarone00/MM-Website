@@ -7,9 +7,10 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { holeRange, type PersonalRoundSetup } from "@/lib/platform/personalRound";
 import { movedOrder, orderLocked, orderMatters, shuffledOrder, type BoardPerson } from "@/lib/platform/roundBoard";
-import { gameDef, stakeUnit, type GameId, type HoleInput } from "@/lib/platform/roundGames";
-import { changedGame, changedGameWithStakes, currentStakes, gameOptionsOf, MAX_ROUND_PLAYERS, type GameOptions } from "@/lib/platform/roundSetupForm";
+import { allowsDoubles, gameDef, hasBonuses, stakeUnit, type GameId, type HoleInput } from "@/lib/platform/roundGames";
+import { changedGame, changedGameWithStakes, currentStakes, formatCompetes, gameOptionsOf, MAX_ROUND_PLAYERS, type GameOptions } from "@/lib/platform/roundSetupForm";
 import { PillToggle } from "~/components/PillToggle.tsx";
+import { StablefordPoints } from "~/components/setup/StablefordPoints.tsx";
 import { TeamSettings } from "~/components/setup/TeamSettings.tsx";
 import { WizardChoices, WizardField } from "~/components/setup/Wizard.tsx";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
@@ -68,7 +69,9 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
   function saveGame() {
     if (!pending) return;
     const game = pending;
-    const team = gameDef(game).teams ? { teams, teamNames } : undefined;
+    // Scramble / Shamble as one team (owner 2026-12-01): everyone on team 0.
+    const oneTeam = (game === "scramble" || game === "shamble") && !formatCompetes(game, ordered.length, opts.oneTeam);
+    const team = gameDef(game).teams ? { teams: oneTeam ? ordered.map(() => 0) : teams, teamNames } : undefined;
     const save = (startAt?: number) => { void setSetup(changedGameWithStakes(setup, game, stake, nassau, startAt, team, opts)); setPending(null); setMenu(null); };
     const [first, last] = holeRange(setup.holes);
     let next = first;
@@ -139,31 +142,81 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
               {/* After picking a new game: its money (owner 2026-11-30), then Save. Blank = no money. */}
               {menu === "game" && pending && (
                 <View style={styles.form}>
-                  {gameDef(pending).teams && (
+                  {/* Game rules that aren't team or bet (owner 2026-12-01): Wolf's last holes, handicaps. */}
+                  {(pending === "scramble" || pending === "shamble") && ordered.length === 4 && (
+                    <>
+                      <WizardChoices label="Teams" value={opts.oneTeam ? "one" : "two"} options={[["two", "2 v 2"], ["one", "One Team"]]} onChange={(v) => opt({ oneTeam: v === "one" })} />
+                      {!opts.oneTeam && <WizardChoices label="Winner By" value={opts.formatMatch ? "match" : "stroke"} options={[["match", "Match Play"], ["stroke", "Stroke Play"]]} onChange={(v) => opt({ formatMatch: v === "match" })} />}
+                    </>
+                  )}
+                  {pending === "snake" && (
+                    <WizardChoices label="Tracking" value={opts.snakeFromStats ? "stats" : "manual"} options={[["manual", "Manual"], ["stats", "From Stats"]]} onChange={(v) => opt({ snakeFromStats: v === "stats" })} />
+                  )}
+                  {pending === "nassau" && (
+                    <WizardChoices label="Winner By" value={opts.nassauStroke ? "stroke" : "match"} options={[["match", "Match Play"], ["stroke", "Stroke Play"]]} onChange={(v) => opt({ nassauStroke: v === "stroke" })} />
+                  )}
+                  {pending === "wolf" && (
+                    <WizardChoices label="Last Holes" value={opts.wolfLosing ? "losing" : "order"} options={[["order", "Keep Order"], ["losing", "Who's Losing"]]} onChange={(v) => opt({ wolfLosing: v === "losing" })} />
+                  )}
+                  {!gameDef(pending).teamFormat && <PillToggle tone="dark" label="Use Handicaps (Net)" value={opts.net} onChange={(net) => opt({ net })} />}
+                  {!gameDef(pending).teamFormat && opts.net && (
+                    <WizardChoices label="Handicap Allowance" value={opts.allowance} options={[[100, "100%"], [90, "90%"], [80, "80%"]]} onChange={(allowance) => opt({ allowance })} />
+                  )}
+
+                  {/* Team (owner 2026-12-01). */}
+                  {(pending === "vegas" || (gameDef(pending).teams && ordered.length > 2 && !((pending === "scramble" || pending === "shamble") && !formatCompetes(pending, ordered.length, opts.oneTeam))) || (pending === "sixes" && ordered.length === 4)) && <Text style={styles.subhead}>Team</Text>}
+                  {pending === "sixes" && ordered.length === 4 && (
+                    <>
+                      <Text style={styles.note}>{ordered[0].name === "You" ? "Your Partner" : `${ordered[0].name}'s Partner`}</Text>
+                      {["1st 1/3", "2nd 1/3", "3rd 1/3"].map((label, t) => (
+                        <WizardChoices key={label} label={label} value={opts.sixesPairs[t] ?? t + 1}
+                          options={[1, 2, 3].map((i) => [i, ordered[i].name] as [number, string])}
+                          onChange={(partner) => opt({ sixesPairs: [0, 1, 2].map((j) => (j === t ? partner : opts.sixesPairs[j] ?? j + 1)) })} />
+                      ))}
+                    </>
+                  )}
+                  {pending === "vegas" && (
+                    <WizardChoices label="Teams" value={opts.vegasEachHole ? "hole" : "start"} options={[["start", "Set At Start"], ["hole", "Pick Each Hole"]]} onChange={(v) => opt({ vegasEachHole: v === "hole" })} />
+                  )}
+                  {gameDef(pending).teams && ordered.length > 2 && !(pending === "vegas" && opts.vegasEachHole) && !((pending === "scramble" || pending === "shamble") && !formatCompetes(pending, ordered.length, opts.oneTeam)) && (
                     <TeamSettings names={ordered.map((p) => p.name)} teams={teams} onTeams={setTeams} teamNames={teamNames} onTeamNames={setTeamNames} />
+                  )}
+
+                  {/* Bet (owner 2026-12-01): the money and everything that changes it. */}
+                  {(!gameDef(pending).teamFormat || formatCompetes(pending, ordered.length, opts.oneTeam)) && <Text style={styles.subhead}>Bet</Text>}
+                  {formatCompetes(pending, ordered.length, opts.oneTeam) && (
+                    <WizardField label={`$ Per ${opts.formatMatch ? "Win" : "Stroke"}`} value={stake} onChange={setStake} keyboard="decimal-pad" placeholder="0" />
+                  )}
+                  {pending === "match" && (
+                    <WizardChoices label="Pay" value={opts.matchByStroke ? "stroke" : "match"} options={[["match", "Per Match"], ["stroke", "Per Stroke"]]} onChange={(v) => opt({ matchByStroke: v === "stroke" })} />
                   )}
                   {pending === "nassau" ? (
                     <View style={styles.stakes}>
-                      {(["Front", "Back", "Overall"] as const).map((label, i) => (
+                      <View style={styles.flex}>
+                        <WizardField label="$ Per 9" value={nassau[0]} keyboard="decimal-pad" placeholder="0" onChange={(text) => setNassau([text, text, nassau[2]])} />
+                      </View>
+                      <View style={styles.flex}>
+                        <WizardField label="$ Per Match" value={nassau[2]} keyboard="decimal-pad" placeholder="0" onChange={(text) => setNassau([nassau[0], nassau[1], text])} />
+                      </View>
+                    </View>
+                  ) : pending === "bbb" ? (
+                    <View style={styles.stakes}>
+                      {(["First On", "Closest", "First In"] as const).map((label, i) => (
                         <View key={label} style={styles.flex}>
                           <WizardField label={`${label} $`} value={nassau[i]} keyboard="decimal-pad" placeholder="0"
                             onChange={(text) => setNassau(nassau.map((v, j) => (j === i ? text : v)) as [string, string, string])} />
                         </View>
                       ))}
                     </View>
-                  ) : !gameDef(pending).teamFormat && <WizardField label={`$ Per ${stakeUnit(pending).replace(/^./, (c) => c.toUpperCase())}`} value={stake} onChange={setStake} keyboard="decimal-pad" placeholder="0" />}
-                  {gameDef(pending).points && <PillToggle tone="dark" label="Birdies Double" value={opts.birdiesDouble} onChange={(birdiesDouble) => opt({ birdiesDouble })} />}
-                  {gameDef(pending).points && <PillToggle tone="dark" label="Eagles Triple" value={opts.eaglesTriple} onChange={(eaglesTriple) => opt({ eaglesTriple })} />}
-                  {pending === "skins" && <PillToggle tone="dark" label="Carryovers" value={opts.carryovers} onChange={(carryovers) => opt({ carryovers })} />}
-                  {gameDef(pending).points && <PillToggle tone="dark" label="Allow Doubles" value={opts.doubles} onChange={(doubles) => opt({ doubles })} />}
-                  {pending === "wolf" && (
-                    <WizardChoices label="Last Holes" value={opts.wolfLosing ? "losing" : "order"} options={[["order", "Keep Order"], ["losing", "Who's Losing"]]} onChange={(v) => opt({ wolfLosing: v === "losing" })} />
+                  ) : !gameDef(pending).teamFormat && <WizardField label={`$ Per ${(pending === "match" && opts.matchByStroke ? "stroke" : stakeUnit(pending)).replace(/\b\w/g, (c) => c.toUpperCase())}`} value={stake} onChange={setStake} keyboard="decimal-pad" placeholder="0" />}
+                  {pending === "nassau" && !opts.nassauStroke && <PillToggle tone="dark" label="Automatic Presses" value={opts.autoPress} onChange={(autoPress) => opt({ autoPress })} />}
+                  {pending === "stableford" && (
+                    <StablefordPoints on={opts.changePoints} onToggle={(changePoints) => opt({ changePoints })} values={opts.stablefordPoints} onValues={(stablefordPoints) => opt({ stablefordPoints })} />
                   )}
-                  {pending === "nassau" && <PillToggle tone="dark" label="Automatic Presses" value={opts.autoPress} onChange={(autoPress) => opt({ autoPress })} />}
-                  {!gameDef(pending).teamFormat && <PillToggle tone="dark" label="Use Handicaps (Net)" value={opts.net} onChange={(net) => opt({ net })} />}
-                  {!gameDef(pending).teamFormat && opts.net && (
-                    <WizardChoices label="Handicap Allowance" value={opts.allowance} options={[[100, "100%"], [90, "90%"], [80, "80%"]]} onChange={(allowance) => opt({ allowance })} />
-                  )}
+                  {hasBonuses(pending) && <PillToggle tone="dark" label="Birdies Double" value={opts.birdiesDouble} onChange={(birdiesDouble) => opt({ birdiesDouble })} />}
+                  {hasBonuses(pending) && <PillToggle tone="dark" label="Eagles Triple" value={opts.eaglesTriple} onChange={(eaglesTriple) => opt({ eaglesTriple })} />}
+                  {(pending === "skins" || pending === "sixes") && <PillToggle tone="dark" label="Carryovers" value={opts.carryovers} onChange={(carryovers) => opt({ carryovers })} />}
+                  {allowsDoubles(pending) && <PillToggle tone="dark" label="Allow Doubles" value={opts.doubles} onChange={(doubles) => opt({ doubles })} />}
                   <Wide label="Save Game" onPress={saveGame} />
                 </View>
               )}
@@ -275,6 +328,7 @@ const styles = StyleSheet.create({
   menuText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   menuTextOn: { color: colors.maroon900 },
   form: { gap: 10 },
+  subhead: { marginTop: 6, fontFamily: fonts.bold, fontSize: 15, color: colors.gold },
   stakes: { flexDirection: "row", gap: 8 },
   flex: { flex: 1 },
   orderBox: { gap: 8, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine },

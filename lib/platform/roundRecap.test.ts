@@ -222,12 +222,13 @@ test("game page: skins with money, from my side", () => {
   assert.ok(al);
   assert.equal(al.name, "Skins");
   assert.equal(al.holesWon, 2);
-  assert.equal(al.pnl, -5, "won 2 skins but Bo's carried-over skin was worth more");
+  // $10 pot, 5 skins won (Al 2, Bo 3 with the carry) → $2 a skin: Al 4 − 5 = −1.
+  assert.equal(al.pnl, -1, "won 2 skins but Bo's carried-over skins were worth more");
   assert.deepEqual(al.bestHole, { hole: 1, amount: 5 });
   assert.equal(al.standing, "2 skins");
   const bo = gameRecap(config, players, course, [0, 18], [a, b], [], 1);
   assert.equal(bo?.holesWon, 1);
-  assert.deepEqual(bo?.bestHole, { hole: 5, amount: 15 }, "the carried-over skin on 5 is Bo's biggest");
+  assert.deepEqual(bo?.bestHole, { hole: 5, amount: 6 }, "the carried-over skins on 5 are Bo's biggest");
   assert.equal((al.pnl ?? 0) + (bo?.pnl ?? 0), 0, "money balances");
 });
 

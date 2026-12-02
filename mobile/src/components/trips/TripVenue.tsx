@@ -164,7 +164,7 @@ export function VenuePlaceCard({ place: p, origin, saved, added, likers = null, 
         <Text style={styles.cardName} numberOfLines={1}>{placeShortName(p.name)}</Text>
         {p.address && <View style={[styles.lineRow, { marginTop: -2 }]}><SymbolView name="mappin.and.ellipse" size={12} tintColor="rgba(251,248,241,0.7)" /><Text style={[styles.cardLine, { flex: 1 }]} numberOfLines={1}>{p.address}</Text></View>}
         {p.detail && <Text style={styles.cardLine} numberOfLines={1}>{p.detail}</Text>}
-        {badge && badge !== "Ranked highly by Maroon users" && <Text style={styles.badge} numberOfLines={1}>{badge}</Text>}
+        {badge && badge !== "Ranked highly by Balata users" && <Text style={styles.badge} numberOfLines={1}>{badge}</Text>}
       </View>
       <Pressable accessibilityRole="button" accessibilityHint="Opens reviews" onPress={() => setReviewsOpen(true)} style={({ pressed }) => [styles.rating, pressed && { opacity: 0.8 }]}
         accessibilityLabel={rating === null ? "Balata Rating: not yet rated" : `Balata Rating: ${rating.toFixed(1)} out of 5 stars`}>
@@ -258,7 +258,7 @@ function Filters({ places, placeName, filters, category, onApply, onClose }: { p
           <Text style={styles.line}>Straight-line distance from your selected location, using places available for this trip.</Text>
           <Text style={styles.label}>Category</Text>
           {chips<string>([["", "All"], ...PLACE_CATEGORIES.map((c): [string, string] => [c.key, c.label])], cat ?? "", (v) => setCat((v || null) as PlaceCategory | null))}
-          <Text style={styles.label}>Minimum Maroon Rating</Text>
+          <Text style={styles.label}>Minimum Balata Rating</Text>
           {chips<string>([["", "Any"], ...[3, 3.5, 4, 4.5].map((n): [string, string] => [String(n), `${n.toFixed(1)}+`])], draft.minimum, (minimum) => setDraft({ ...draft, minimum }))}
           <View style={styles.switchRow}><Text style={styles.switchLabel}>Saved by our group</Text><Switch value={draft.savedOnly} onValueChange={(savedOnly) => setDraft({ ...draft, savedOnly })} trackColor={{ true: colors.goldBright }} /></View>
           <Text style={styles.label}>Sort by</Text>

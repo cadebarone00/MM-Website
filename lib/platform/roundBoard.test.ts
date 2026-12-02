@@ -102,7 +102,7 @@ test("round people: invited/joined players by position (you = You, first names),
 test("playing order: when it matters, when it locks, moving and shuffling", async () => {
   const { orderMatters, orderLocked, movedOrder, shuffledOrder } = await import("./roundBoard.ts");
   assert.equal(orderMatters("wolf"), true);
-  assert.equal(orderMatters("sixes"), true);
+  assert.equal(orderMatters("sixes"), false, "Sixes picks partners per third (owner 2026-12-01)");
   assert.equal(orderMatters("skins"), false);
   assert.equal(orderLocked([[null, null]], [{}, {}]), false);
   assert.equal(orderLocked([[4, null]], [{}]), true);

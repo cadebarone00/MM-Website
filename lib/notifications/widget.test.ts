@@ -19,7 +19,7 @@ test("nothing: empty list → No rounds yet, links to /rounds/new", () => {
   assert.equal(snap.title, "No rounds yet");
   assert.equal(snap.line1, "Tap to start one");
   assert.equal(snap.link, "/rounds/new");
-  assert.deepEqual(snap.lock, { circle: "", rect: ["The Maroon", "No rounds yet"], inline: "" });
+  assert.deepEqual(snap.lock, { circle: "", rect: ["Balata", "No rounds yet"], inline: "" });
 });
 
 test("next: soonest tee time wins", () => {

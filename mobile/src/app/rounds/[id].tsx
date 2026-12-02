@@ -8,8 +8,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { holeRange, playOrder, roundStats, type PersonalRoundSetup } from "@/lib/platform/personalRound";
 import type { PlayerRound, ShotResult } from "@/lib/platform/playerRounds";
 import { wolvesFor, type HoleInput } from "@/lib/platform/roundGames";
-import { orderPeople, picksByHole, roundGameView, roundPeople, type BoardPerson } from "@/lib/platform/roundBoard";
-import { submitCard } from "@/lib/platform/roundScoring";
+import { orderPeople, picksByHole, roundGameView, roundPeople, type BoardPerson, snakeStatsInputs } from "@/lib/platform/roundBoard";
+import { submitCard, holePickMissing } from "@/lib/platform/roundScoring";
 import { gameMatchOutcome, gameRecap, playGameRecap, playMatchRecap } from "@/lib/platform/roundRecap";
 import { firstName } from "@/lib/platform/roundSetupForm";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
@@ -116,7 +116,9 @@ function SharedRoundScreen({ id }: { id: string }) {
   const people = orderPeople(roundPeople(state.round, state.me, scoring.strokesOf, scoring.guestRow), setup.playerOrder)
     .map((p) => ({ ...p, name: initialLast(fullNames.get(p.key)) ?? (p.key === state.me ? "You" : p.name) }));
   const cardPeople = people.map((p) => ({ ...p, name: firstInitial(fullNames.get(p.key)) ?? p.name }));
-  const view = roundGameView(setup, people, scoring.inputs);
+  // Snake From Stats (owner 2026-12-01): each hole's 3-putts come from the players' putts.
+  const inputs = snakeStatsInputs(scoring.inputs, setup.game, people, (key, h) => state.round.holes.find((x) => x.profileId === key && x.hole === h + 1)?.putts);
+  const view = roundGameView(setup, people, inputs);
   const range = holeRange(setup.holes);
   const hostName = firstName(state.round.players.find((p) => p.profileId === state.round.host)?.name ?? "The host");
   const others = people.filter((p) => p.key !== state.me).map((p) => p.key);
@@ -146,7 +148,7 @@ function SharedRoundScreen({ id }: { id: string }) {
     setSaved(result.saved);
     const me = people.findIndex((p) => p.key === meKey);
     const strokes = people.map((p) => p.strokes);
-    const game = view.gameFits && setup.game ? gameRecap(setup.game, view.gamePlayers, view.gameCourse, view.range, strokes, scoring.inputs, me) : null;
+    const game = view.gameFits && setup.game ? gameRecap(setup.game, view.gamePlayers, view.gameCourse, view.range, strokes, inputs, me) : null;
     setRecap({ saved: result.saved.round, extra: { match: view.gameFits ? gameMatchOutcome(setup.game, view.gamePlayers, view.gameCourse, view.range, strokes, me) : null, games: game ? [game] : [] } });
   }
   /** A Round settings change (remove, invite, setup, delete, leave). Leave works without the drop-out SQL (leaves this phone). */
@@ -174,13 +176,13 @@ function SharedRoundScreen({ id }: { id: string }) {
   }]);
   const liveStrokes = people.map((p) => p.strokes);
   // Wolf with Who's Losing (owner 2026-11-30): the Wolf on each hole, so the sheet names the right one on the last holes.
-  const wolves = setup.game?.id === "wolf" && view.gameFits ? wolvesFor(setup.game, view.gamePlayers, view.gameCourse, view.range, liveStrokes, scoring.inputs) : undefined;
-  const liveGame = view.gameFits && setup.game && meIndex >= 0 ? gameRecap(setup.game, view.gamePlayers, view.gameCourse, view.range, liveStrokes, scoring.inputs, meIndex) : null;
+  const wolves = setup.game?.id === "wolf" && view.gameFits ? wolvesFor(setup.game, view.gamePlayers, view.gameCourse, view.range, liveStrokes, inputs) : undefined;
+  const liveGame = view.gameFits && setup.game && meIndex >= 0 ? gameRecap(setup.game, view.gamePlayers, view.gameCourse, view.range, liveStrokes, inputs, meIndex) : null;
   const liveMatch = view.gameFits && meIndex >= 0 ? gameMatchOutcome(setup.game, view.gamePlayers, view.gameCourse, view.range, liveStrokes, meIndex) : null;
 
   return (
     <>
-      <RoundBody setup={setup} people={people} inputs={scoring.inputs} subtitle="" ended={ended} photos={state.photos}
+      <RoundBody setup={setup} people={people} inputs={inputs} subtitle="" ended={ended} photos={state.photos}
         live={<LiveRecap holes={liveHoles} seed={id} games={liveGame ? [liveGame] : []} match={liveMatch} />}
         problem={actionProblem ?? scoring.problem ?? state.problem} onSettings={() => setSettingsOpen(true)}
         footer={everyone && (saved || iSubmitted) ? (
@@ -212,7 +214,7 @@ function SharedRoundScreen({ id }: { id: string }) {
             myStatsSwitch={setup.stats ? { on: !statsOff, onChange: (on) => changeStatsOff(!on) } : undefined}
             myName={state.round.players.find((p) => p.profileId === state.me)?.name} parDefault
             myStats={myStats} onMyStats={changeStats} onStrokes={scoring.setStrokes} onFinish={() => {}}
-            holeAlert={(h) => isHost && setup.game?.id === "wolf" && view.gameFits && scoring.inputs[h]?.wolfPartner === undefined && people.every((p) => p.strokes[h] != null)}
+            holeAlert={(h) => isHost && view.gameFits && holePickMissing(setup.game, scoring.inputs[h]) && people.every((p) => p.strokes[h] != null)}
             game={isHost ? setup.game ?? null : null} gameFits={isHost && view.gameFits} sideGames={isHost ? setup.sideGames : undefined} inputs={scoring.inputs} onPick={scoring.setPick}
             onParChange={isHost ? changePar : undefined} onSubmit={() => void submit()} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem} cardNotice={scoring.hasPending ? <Text style={styles.note}>Waiting for score changes to be confirmed.</Text> : undefined} />
         </>
