@@ -31,6 +31,8 @@ export const findCodeTournament = (me: string, code: string) => rpc<CodeTourname
 export const joinCodeTournament = (me: string, code: string, handicap: number | null) => rpc<string>("join_code_tournament", { p_profile: me, p_code: code, p_handicap: handicap });
 export const getCodeTournament = (me: string, id: string) => rpc<CodeTournament | null>("get_code_tournament", { p_profile: me, p_tournament: id });
 export const listMyCodeTournaments = (me: string) => rpc<MyCodeTournament[]>("list_my_code_tournaments", { p_profile: me });
+/** supabase/leave_tourney_league.sql: a player leaves (off their list; everyone else sees no change). Not the organizer. */
+export const leaveCodeTournament = (me: string, id: string) => rpc<null>("leave_code_tournament", { p_profile: me, p_tournament: id });
 export const setCodeTournamentStrokes = (me: string, id: string, round: number, hole: number, strokes: number | null) =>
   rpc<null>("set_code_tournament_strokes", { p_profile: me, p_tournament: id, p_round: round, p_hole: hole, p_strokes: strokes });
 export const submitCodeTournamentCard = (me: string, id: string, round: number, attester: string | null, snapshot: CodeTournament) =>

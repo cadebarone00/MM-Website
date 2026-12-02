@@ -57,7 +57,7 @@ export default function UserFriends() {
             <>
               <Text style={styles.heading}>{query.trim() ? "Friends" : friendsCountLabel(friends!.length)}</Text>
               {shown.map((f) => (
-                <SearchRow key={f.id} title={f.username ?? f.name} subtitle={f.name} person={{ name: f.name, photoUrl: f.photoUrl }}
+                <SearchRow key={f.id} title={f.name} subtitle={f.username ? `@${f.username}` : undefined} goldSubtitle person={{ name: f.name, photoUrl: f.photoUrl }}
                   onPress={f.username && !f.you ? () => router.push({ pathname: "/profile/[username]", params: { username: f.username! } }) : undefined}
                   end={f.you ? <Text style={styles.you}>You</Text> : <RowFriendButton relation={f.relation} busy={busy === f.id} onAdd={() => void add(f)} />} />
               ))}

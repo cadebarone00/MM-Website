@@ -48,6 +48,23 @@
 - **Friends list:** no "Golf trip" next to a name (Search → Friends and search results).
 - **Handicap sign on Profile:** better than scratch "+", worse "-", scratch "0.0" (`signedHandicap` in mobile/src/lib/profileUi.ts). Header, Stats, and every round's differential (row + round sheet).
 - **Rounds tab row:** circled letter, course, date only (no "· Play · Stroke Play"). The round sheet still shows it.
+## Profile → Rounds: edit / delete my Play rounds (owner 2026-12-01) — APPROVED + BUILT 2026-12-01 (SQL `supabase/player_round_owner_edits.sql` NOT run in prod; server needs deploy; phone check outstanding)
+
+**Built:** `lib/platform/playerRoundOwnerEdits.ts` (+ tests), SQL + 4 database tests, `POST /api/app/rounds/mine` (body `{ action, id, strokes }`; the id goes in the body because round ids contain colons), Edit / Delete on the round sheet (ProfileTabs.tsx). A totals-only Import round shows Delete only (no holes to edit).
+
+**Side:** App + Server (one SQL file)
+
+**The rule (owner 2026-12-01):** games and game money are settled when the round is submitted. After that, the round on a player's profile is **their business**. Editing or deleting it changes **only their copy**: never anyone else's round, never the game result, never the game money.
+
+- **Which rounds:** my Play rounds, including Import Round (source `personal`). **Not** Golf Trip, Tourney, League or history rounds: those stay organizer-led, fixed through corrections (owner rule 2026-11-22).
+- **Profile → Golf Rounds → tap a round** → the round sheet gets two buttons at the bottom: **Edit** and **Delete**. Only on my own profile, never someone else's.
+- **Delete:** "Delete Round?" / "Removes it from your profile. Can't be undone." → Delete. Gone from my Rounds list and my handicap. Friends' copies, the game result and Profile → Stats P&L stay.
+- **Edit:** the scorecard turns editable (tap a hole → pick the strokes), then **Save**. Only hole strokes; total, +/− and handicap update from them. Stats (putts, fairways…) aren't edited here.
+- **Server:** new `supabase/player_round_owner_edits.sql`: `delete_my_player_round` + `update_my_player_round_strokes`, each checks the round is mine and `personal`. Plus `/api/app/rounds/<id>` (POST action `delete` / `edit`). Database tests for: mine only, `personal` only, others' copies untouched.
+
+**Not in this:** editing course, tee, date or stats; undo; anything on the website.
+
+**Done when:** on the phone I can edit a hole score and delete a Play round from Profile → Rounds; a friend in the same group round still has theirs; trip/tourney/league rounds show no Edit/Delete; tests pass.
 
 ## Scramble / Shamble: 2 v 2 or one team; match or stroke play; $ per win / $ per stroke (owner 2026-12-01) — BUILT 2026-12-01
 
@@ -8930,3 +8947,344 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 6. Vercel → Domains: optionally mark `www.balatagolfapp.com` as the primary production domain.
 
 **Done =** code defaults + shared links use the new address; old invite links still open; type check + tests pass; local site runs; owner checklist above handed over.
+
+## Feature: Leave a Tourney or League (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked; `supabase/leave_tourney.sql` + `supabase/leave_league.sql` RUN in prod 2026-12-01
+
+**Side:** App + Server (one SQL file)
+
+**What it does:** a player takes themselves out of a Tourney or League. It disappears from **their** app only. Everyone else sees no change. (Trips already have this: Trip Settings → Leave Trip.)
+
+**Owner decisions (2026-12-01):**
+- **Leave any time**, before, during or after play.
+- **Rounds they played stay on their profile.** This already works: a submitted card is copied to Profile → Rounds (`player_rounds`) and that copy never depends on the Tourney/League.
+- **Approach A, "hide it for me":** their spot is marked as left, not deleted. Deleting is ruled out because in Tourneys it also deletes their hole scores and cards, so they would vanish from everyone else's leaderboard (and `tournament_field_lock.sql` blocks it once scoring starts anyway).
+- **They can join back** with the same code (or a Tourney invite link). They come back with their old scores still there.
+
+**Approaches considered:** A (picked): a `left_at` mark on their player row. B: delete the row, ruled out because it changes the leaderboard for everyone.
+
+**How it works:**
+- **New SQL `supabase/leave_tourney.sql` + `supabase/leave_league.sql`** (Cade runs it):
+  - Adds `left_at timestamptz` to `league_players` and `code_tournament_players`.
+  - `league_is_member` / `code_tournament_is_member` ignore rows with `left_at` set. Those two checks gate the "my list", opening it and scoring, so a player who left loses all of that at once.
+  - New `leave_league(p_profile, p_league)` / `leave_code_tournament(p_profile, p_tournament)`: set `left_at = now()`. The organizer can't leave (error: delete it instead).
+  - `join_league` / `join_code_tournament` (and the Tourney invite accept) clear `left_at` on rejoin. On a rejoin they **keep their old handicap**, because the Tourney field lock refuses handicap changes once scoring has started.
+  - Leaderboards, skins, pairs, groups, player counts and the 200-player limit still count the player who left, so nothing changes for anyone else.
+- **New routes:** `POST /api/leagues/<id>/leave` and `POST /api/app/code-tournaments/<id>/leave`, using the same login check as the other routes beside them.
+- **App:** a "Leave League" button at the bottom of League settings and "Leave Tourney" at the bottom of Tourney settings. Players only, not the organizer. It asks "Leave this league?" with: "You can rejoin with the code. Rounds you've submitted stay on your profile." On success it goes back to the Leagues / Tourneys list, and the item is gone.
+
+**Claude's calls (change any):**
+- A card they never submitted doesn't go to their profile. Only submitted rounds count.
+- League: if the player who left was their group's scorer, the organizer can still keep that card (already allowed today).
+- Other players see no "left" label. Their name and scores stay as they were.
+
+**Done =**
+- A player leaves a League and a Tourney from the app. It drops off their list and they can't open it.
+- Another player and the organizer still see the same leaderboard.
+- Their submitted rounds are still on their profile.
+- They rejoin with the code and it's back, with their scores.
+- The organizer has no Leave button, and the server refuses if they try.
+- Real-database tests cover all of the above, including leaving after scoring starts and rejoining.
+- `npm test` + `tsc` pass in `mobile/`.
+
+## Feature: Invite friends to a Trip, Tourney or League from the app (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, not phone-checked; `supabase/event_friend_invites.sql` (+ profile_suggestions.sql) RUN in prod 2026-12-01 by owner. Built: Trip Settings → Players; Tourney + League: on the tourney page / under the league leaderboard (not in Settings, which only the organizer can open)
+
+**Side:** App + Server (one SQL file)
+
+**What it does:** in Trip, Tourney and League Settings, an **Invite friends** button opens the standard 85% slide-up with the standard search look, listing **my friends**. Tap **Invite** next to a friend. They get a notification and an **Accept / Decline** invite in the app. Nobody gets added without saying yes. Today Tourneys only invite by email link, Leagues only by code, and Trips only from a friend's profile (the Invite pill).
+
+**Owner decisions (2026-12-01):**
+- **Who can invite: option C.** The organizer always can. A new setting, **"Players can invite friends"**, lets the players invite too. It starts **off**, one per Trip / Tourney / League.
+- **Approach 1, build on what each one already has** (see Approaches).
+
+**Approaches considered:**
+1. **(picked) Build on each one's existing pieces.** Trips reuse the friend invite the profile pill already uses (`inviteProfileToGolfTrip` → `invite_golf_trip_member` + `pushTripInviteTo`). Tourneys extend `code_tournament_invites` with a "which account" slot, so acceptance still goes through `join_code_tournament` (handicap + field-lock rules). Leagues get a small `league_invites` table. Trade-off: three slightly different invite systems, but each reuses tested rules and nothing that works today changes.
+2. One shared invite system for all three. Ruled out: Trips' invites (renew link, cancel, join requests) would have to move into it, which risks breaking working code.
+3. Add the friend straight away, with no invite. Ruled out: breaks "they say yes first".
+
+**How it works**
+
+*The friend picker (app, one shared component, `mobile/src/components/InviteFriendsSheet.tsx`):*
+- It lists my friends from the existing friends list (`/api/app/profile?view=user-friends`), with a search box that filters by name. Each row has a gold-ring avatar, the name and a button: **Invite**, or greyed **Invited** / **Joined** if that's already true.
+- When I have no friends yet, it shows "No friends yet. Find golfers in Profile → Search."
+- **Invite** tap → the button says **Invited**. On an error, the server's message shows under the row.
+- Where it shows: Trip Settings → Players (next to the email invite, which stays), Tourney Settings → Invites (next to the email / CSV invite, which stays), and League Settings (under the code card, which stays). The button only shows for the organizer, or for any player when "Players can invite friends" is on.
+
+*The setting:* a Yes / No row, "Players can invite friends", in each Settings screen. Only the organizer can change it, and it saves straight away like the other settings.
+
+*Receiving an invite (app):*
+- **Notification** (push + bell) that opens the Invites page.
+- The **Invites page** (Play home → Invites) gets one list with all my waiting invites: rounds (already there), plus Trips, Tourneys and Leagues. Each shows "{Player} invited you to {Name}" with **Accept** / **Decline**. The Play tab's red badge counts all of them.
+- **Accept**: Trip → opens the trip. Tourney / League → joins and opens it. If it's a **Net** Tourney or League and the invite has no handicap, a handicap box (−10 to 54) shows first, like the email-link invite does now.
+- **Decline**: the invite disappears from my list. The inviter isn't told. The organizer sees it as declined (Trips already show "Declined").
+
+*Server + database (`supabase/event_friend_invites.sql`, Cade runs it):*
+- **Setting columns:** `players_can_invite boolean not null default false` on `golf_trips`, `code_tournaments` and `leagues`, plus organizer-only ways to change it (in the existing settings routes).
+- **Trips:** `invite_golf_trip_member` allows an accepted trip member to invite when `players_can_invite` is on. Only the organizer can still invite by email, renew, cancel or remove.
+- **Tourneys:** `code_tournament_invites` gets `profile_id uuid`, `invited_by uuid` and `declined_at`. `email` becomes optional when `profile_id` is set. One open invite per account per tourney. New functions `invite_profile_to_code_tournament`, `accept_code_tournament_profile_invite(p_profile, p_invite, p_handicap)` (it calls `join_code_tournament` exactly as the email accept does) and `decline_code_tournament_profile_invite`.
+- **Leagues:** a new table `league_invites` (league, profile, invited_by, created_at, accepted_at, declined_at; one open invite per account per league). New functions `invite_profile_to_league`, `accept_league_invite` (calls `join_league` with the league code) and `decline_league_invite`.
+- Every invite function checks, inside the database: the inviter is the organizer or (setting on + a member), the person is **their friend**, the person isn't already in it or already invited, they aren't inviting themselves, and the Tourney / League hasn't ended. The invited person can only accept or decline **their own** invite.
+- **Routes** (Bearer login, like the routes beside them): `POST /api/golf-trips/<id>/members/profile` (exists; adds the player rule), `POST /api/app/code-tournaments/<id>/invites/profile`, `POST /api/leagues/<id>/invites`, and `GET /api/app/invites` (all my waiting Trip / Tourney / League invites) + `POST /api/app/invites/<kind>/<id>` with `{ accept, handicap? }`.
+- **Notifications:** two new catalog entries in `lib/notifications/catalog.ts`, **Tourney invite** and **League invite**, under the existing "Trip invites & requests" switch, renamed to **"Invites & requests"**. Proposed wording (needs your OK): "You're invited to {Tourney}" / "{Player} invited you. Tap to accept or decline." (same for League).
+
+**Claude's calls (change any):**
+- Only **friends** can be invited from the picker (it's a friends list). Anyone else still gets the email link or code.
+- Trip invites also show on the Invites page, so all invites are in one place. The trip invite link and notification keep working as they do now.
+- A player who **left** a Tourney / League (pending "Leave" spec) can be invited again. Accepting brings them back the same way rejoining with the code does.
+- An invite stays open until it's accepted or declined, or the Tourney / League ends. It doesn't expire on its own.
+- Turning the setting off doesn't cancel invites players already sent.
+
+**Order (one commit each, each phone-checked):** 1. Trips (picker + setting + Invites page list). 2. Tourneys. 3. Leagues.
+
+**Done =**
+- The organizer invites a friend from each Settings screen. The friend gets a notification, sees it on Invites, accepts, and is in.
+- Decline removes it from their list. The organizer sees "Declined" (Trips) or it's gone (Tourney / League).
+- With the setting off, a player sees no Invite friends button and the server refuses. With it on, the player can invite.
+- The server refuses: non-friends, people already in, duplicates, self, an ended Tourney / League, and accepting someone else's invite.
+- Net Tourney / League asks for the handicap on accept. The field-lock rules still apply.
+- Email-link, CSV and code joining still work exactly as before.
+- Real-database tests cover the rules above. `npm test` + `tsc` pass in `mobile/`.
+
+## Feature: Golf Schedule format follows the competition settings (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked (`roundFormatLine` in `lib/platform/tripTeeSheet.ts`)
+
+**Side:** App (one shared rule in `lib/platform/tripTeeSheet.ts`, read by the app's ☰ Golf Schedule and Trip Settings → Scorecards)
+
+**What it does:** Trip Settings → Competition is the one source of truth for how each round is played. Each round's box on the Golf Schedule shows exactly what the competition settings say, so the two can never disagree. Nothing is changed or saved from the schedule; the round screen keeps its Edit → Trip Settings button.
+
+**Who uses it:** everyone on the trip (organizer and players see the same line).
+
+**The format line on each round box:**
+- **Team competition only:** the round's team format, e.g. "Fourball". If the organizer never set one, show the same default Trip Settings → Team Competition shows ("Singles"), not "Format not set".
+- **Individual competition only:** the individual type, e.g. "Stroke Play" / "Stableford" / "Match Play".
+- **Both:** both, team first, e.g. "Fourball · Stroke Play".
+- **Round taken out of the competition:** "Not in the competition".
+- **No competition:** no format line (same as now).
+
+**Data:** no new data and no SQL. It reads the saved settings that already exist: `localCompetitionType` (team / individual), `compRounds` (round in or out), `compFormats` (each round's team format), and `defaultRoundComp` for the default.
+
+**Stays the same:** tee times, groups, the Tee sheet slide-up, locks, and the website.
+
+**Done =**
+- On the Trip simulator: switch the competition between Team / Individual / Both / None and take a round out. The Golf Schedule boxes show the lines above every time, matching Trip Settings.
+- A round with no saved team format shows "Singles" on both screens.
+- Trip Settings → Scorecards round boxes show the same lines.
+- Tests for each case in `tripTeeSheet`; `npm test` + `tsc` pass in `mobile/`.
+
+**As built:**
+- **SQL:** split 2026-12-01 into `supabase/leave_tourney.sql` (run now) and `supabase/leave_league.sql` (run after `leagues.sql`; both are pasted together in one go), with real-database tests in `lib/platform/leaveTourneyLeagueDatabase.test.ts`. The 3 tests cover: League and Tourney leave → off my list, can't open it, others' view identical, profile round kept, rejoin restores it; organizer refused; leaving twice refused; leave + rejoin after scoring starts with the field lock, old handicap kept, new players still blocked.
+- **Server:** `leaveLeague` / `leaveCodeTournament` in the server libs, plus routes `POST /api/leagues/<id>/leave` and `POST /api/code-tournaments/<id>/leave` (also at `/api/app/code-tournaments/<id>/leave`).
+- **App — change from the spec:** players have no settings screen in Leagues or Tourneys (only the organizer does), so the red **Leave League / Leave Tournament** button is in the ☰ menu, under Exit (new optional `leave` prop on `PlayMenu`). Not shown to the organizer. Wired in `app/leagues/[id].tsx` and `TournamentSheet.tsx`.
+- **Known limits:**
+  - Rejoining only works while it's live. An ended Tourney/League can't be joined by code, which is how join works today.
+  - A player who left could still send scores straight to the server for their own card or group if they knew its id. The app never shows it to them.
+
+## Feature: Team Competition rounds look like the Golf Schedule (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked (`Competition` uses `ScheduleRoundBox`)
+
+**Side:** App (`mobile/src/components/trips/TripSetupEditors.tsx` → `Competition`)
+
+**What it does:** Trip Settings → Team Competition stops showing all rounds inside one long "Competition rounds" box. Each round gets its own box, styled exactly like a ☰ Golf Schedule round box (same gold box, no outline, same spacing and fonts):
+- **Top left:** the course name (big) and the date under it.
+- **Top right:** ROUND n (small gold caps) and the round's format line under it, from `roundFormatLine` (e.g. "Fourball", "Not in the competition").
+- **Under that, in the same box:** the "In the competition" on/off switch, then the format summary ("Fourball · Match Play · Gross · 1 pt ▼"). Tapping the summary opens the format sliders inside that round's box, as it does now.
+- The "Team competition" type picker (None / 2 Teams / Pairs / 3-Ball / 4-Ball) stays in its own box at the top.
+
+**Individual Competition** uses the same screen code, so its rounds get the same boxes (without the format summary, as now).
+
+**Stays the same:** what each switch and slider saves, the "Take Round n out?" warning, round locks, and who can edit.
+
+**Data:** none new, no SQL.
+
+**Done =** Team Competition and Individual Competition show one box per round that looks like the Golf Schedule's boxes; switching a round out, and changing a format, still save and show on the Golf Schedule; locked rounds stay locked; `tsc` + `npm test` pass in `mobile/`; checked in Building blocks / Trip simulator.
+
+## Feature: Round boxes in Trip Settings use the Settings fonts (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked (`ScheduleRoundBox size="settings"`)
+
+**Side:** App (`ScheduleRoundBox` in `mobile/src/components/trips/TripGolfSchedule.tsx` gets a Settings size; used by `TripScorecards.tsx` and `Competition` in `TripSetupEditors.tsx`)
+
+**What it does:** the round boxes inside Trip Settings (Scorecards tab, Team Competition, Individual Competition) use the same font sizes as the other Settings rows (`SettingsParts.tsx`):
+- **Course name:** 22 bold → **16 semibold**, cream (same as a Settings row's label).
+- **Date:** 15 → **14 regular**, muted (same as a Settings row's detail).
+- **ROUND n:** stays 12 gold caps (already the same as Settings section titles).
+- **Format line:** 14 semibold gold → **14 regular** gold.
+- **"In the competition" switch label:** 15 → **16 semibold** (same as a Settings row's label). The format summary stays 14.
+
+**Stays the same:** ☰ Golf Schedule keeps its bigger fonts (it's a trip page, not Settings). Box look, spacing, and what everything saves don't change.
+
+**Data:** none, no SQL.
+
+**Done =** the three Settings screens show round boxes whose text matches the Settings rows next to them; ☰ Golf Schedule looks unchanged; `tsc` + `npm test` pass in `mobile/`.
+
+## Feature: Messages — one-on-one chat for everyone, with Message Requests, and invites sent as messages (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, not phone-checked; `supabase/direct_messages.sql` RUN in prod 2026-12-01 by owner
+
+**Side:** App + Server (one SQL file) + Website (/admin Reports list only)
+
+**What it does:** every golfer gets a real **Messages** inbox (saved on the server, delivered to the other person). One-on-one chats only. Messages from friends go straight to **Messages**; messages from anyone else go to **Message Requests**. Trip, Tourney and League friend invites (built today) arrive as a **card in the chat** with Accept / Decline, instead of on the Invites page. Today trip chat is memory-only (nothing is sent or saved), so this is the app's first real messaging.
+
+**Owner decisions (2026-12-01):**
+- **Anyone can message anyone.** Friends → Messages. Anyone else → Message Requests.
+- **One-on-one only** to start. Group chats (and making Trip Chat real on the same system) come later, as their own spec.
+- **New messages show up by checking every few seconds** while a chat is open (approach 1), like live scoring already does. Phone notifications still come straight away.
+- Invites go through Messages **instead of** the Invites page.
+
+**Approaches considered (how new messages appear):**
+1. **(picked)** Check `/api/app/messages/...` every 3 seconds while a chat is open, and every 15 seconds on the inbox. Reuses the live-scoring pattern; the app only talks to our server (app-first rule 4). Trade-off: up to ~3 s delay.
+2. Supabase Realtime: instant, but nothing in the app uses it yet, it needs live-connection login handling and new database rules. Too much new risk for v1.
+3. Timer + a Realtime "something changed" ping: both systems at once; only if 3 s feels slow.
+
+**Who counts as a friend:** `profile_friend_ids` (accepted friend requests + golfers who have been on a trip together), the same rule Friends and the invite picker use.
+
+### What the player sees (app)
+
+- **Profile:** a paper-plane icon at the top of my own Profile opens **Messages**, with a red count of unread chats. Someone else's profile gets a **Message** button (next to the friend and Invite buttons). It opens our chat, or starts one.
+- **Messages page:** my chats, newest first: gold-ring avatar, name, last message (or "Sent you an invite"), time, bold + dot when unread. A **Requests (n)** row at the top when any are waiting. Standard search look to filter by name. Empty: "No messages yet. Message a golfer from their profile."
+- **Chat screen:** my messages on the right (gold), theirs on the left. A text box + Send (up to 2,000 characters). **"Seen"** under my last message once they have opened the chat (accepted chats only). Pull to load older messages (50 at a time). While open, it checks for new messages every 3 seconds; it stops when the app is in the background.
+  - ☰ menu in the chat: **View profile**, **Block**, **Report** (on a message: long-press → Report).
+- **Message Requests page:** chats from people who are not my friends. Opening one shows their messages with three buttons at the bottom: **Accept** (moves to Messages; normal notifications start; they can see "Seen"), **Delete** (gone for me; they are not told), **Block**. I can't reply until I accept.
+  - The sender sees their chat normally and can keep sending. They never see "Seen" until it's accepted.
+  - If we become friends later, the request moves to Messages by itself.
+- **Invite cards:** a Trip / Tourney / League friend invite appears in the inviter's chat with the invited friend: "Invited you to **Pinehurst** · Trip" with **Accept** / **Decline** (the same rules as today: Net asks for a handicap; Accept opens it). After answering, the card says "Accepted" / "Declined" for both people. The inviter's card shows "Waiting for an answer" until then.
+- **Invites page:** keeps round invites and the Join with code box only.
+- **Blocked people:** I don't see their messages or requests, they can't start a chat with me (they're told "You can't message this golfer."), and they can't invite me. Unblock in Settings → **Blocked golfers**. Blocking doesn't remove a friendship (my call: the existing Friends remove button does that).
+
+### Server + database (`supabase/direct_messages.sql`, Cade runs it)
+
+- `dm_threads`: one per pair of profiles (stored with the lower id first, unique), `created_at`, `last_message_at`.
+- `dm_members`: per person per thread: `state` (`inbox` | `request` | `deleted`), `last_read_at`.
+- `dm_messages`: `thread_id`, `sender`, `body` (1–2,000 chars) or an `invite` (kind + invite id), `created_at`.
+- `profile_blocks`: `blocker`, `blocked`, `created_at`.
+- `dm_reports`: `reporter`, `message_id`, `reason` (optional text), `created_at`, `resolved_at`.
+- Functions (service-role only, profile id from the session, like every other file): `dm_send(me, to, body)`, `dm_list(me, box)` (`inbox` / `request`), `dm_thread(me, other, before)` (50 messages + "Seen" state), `dm_mark_read`, `dm_accept`, `dm_delete`, `dm_block` / `dm_unblock` / `dm_blocked_list`, `dm_report`, `dm_unread_count`.
+  - The first message decides where it lands for the other person: friend → `inbox`, not a friend → `request`. Their state never goes back to `request` once accepted.
+  - Blocks are checked inside `dm_send` and `invite_friend` (either direction).
+- **Invites:** `invite_friend` (event_friend_invites.sql) also posts the invite card into the chat; `answer_event_invite` updates the card. The Invites-page list for Trip/Tourney/League (`EventInvites`) is removed from the app; the routes stay for the cards.
+- **Routes** (`/api/app/messages/*`, Bearer login): list, thread, send, read, accept, delete, block, unblock, blocked list, report, unread count. Rate limit: 30 messages a minute per sender, 20 new requests a day (my call, to slow down spam).
+- **Notifications:** the existing **"Chat messages"** switch. New kind `directMessage`: title "{Player}", body "{Message}" (invite cards: "Sent you an invite to {Name}"). Only for `inbox` chats; never for requests. Not in the bell (like trip chat).
+
+### Website
+
+- `/admin` gets a **Reports** list: the reported message, who sent it, who reported it, and **Mark resolved**. Admin only (`platform_role = 'admin'`). Nothing else on the website.
+
+### Claude's calls (change any)
+
+- Text only in v1: no photos, no reactions, no typing dots, no editing; a sender can't delete a sent message.
+- Private profiles can still receive messages and requests (as on Instagram).
+- Deleting a chat from Messages hides it for me only; a new message from them brings it back (as a request if we're not friends).
+- Messages are kept until an account is deleted (account deletion removes their messages).
+- The requests count shows on the Messages page and in the Profile paper-plane badge; no phone notification.
+- Rate limits above (30 a minute, 20 new requests a day).
+
+### Order (one commit each, phone-checked)
+
+1. Database + routes (send, list, thread, read, accept, delete) with real-database tests.
+2. App: Messages page, chat screen, Message button on profiles, paper-plane badge.
+3. Message Requests page + push notifications for inbox chats.
+4. Block + Report (app) + /admin Reports (website) + Settings → Blocked golfers.
+5. Invites as chat cards; Invites page back to rounds + code.
+
+### Done =
+
+- Two friends message each other; it shows within ~3 s, with a phone notification and "Seen".
+- A stranger's message lands in Requests with no notification; Accept moves it to Messages; Delete hides it without telling them.
+- Becoming friends moves a request to Messages.
+- Block stops messages, requests and invites both ways; Unblock works; Report shows up in /admin.
+- A friend invite appears as a card in the chat; Accept / Decline work and the card updates for both people.
+- Nobody can read a chat they're not in (tested in the database).
+- Real-database tests cover the rules above; `npm test` + `tsc` pass in `mobile/`.
+
+## Feature: Compact round rectangles in Trip Settings (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked
+
+**Side:** App (`ScheduleRoundBox size="settings"` in `TripGolfSchedule.tsx`; `Competition` in `TripSetupEditors.tsx`; `TripScorecards.tsx`)
+
+**What it does:** the round boxes inside Trip Settings become short rectangles: less padding, smaller corner rounding, tight line spacing.
+- **Left, top to bottom:** ROUND n (small gold caps) → course name (16 semibold) → date (14 grey).
+- **Right, top to bottom:** COMP (small gold caps) → "Team · Fourball" if there's a team competition → "Indi · Stroke Play" if there's an individual one. A round taken out shows "Not in comp". No competition = right side empty.
+- **Team / Individual Competition:** the "In the competition" words and the format summary line ("Fourball · Match Play · Gross · 1 pt") are removed. A small switch with no words sits on the right next to COMP (same in / out behaviour and "Take Round n out?" warning). **Tapping the box** opens that round's format sliders inside the box (Team Competition only, round in the comp, not locked); tap again to close.
+- **Scorecards tab:** the same compact layout, keeps its Scorecards pill.
+
+**Stays the same:** ☰ Golf Schedule's boxes, what everything saves, locks.
+
+**Data:** none, no SQL.
+
+**Owner tweaks (2026-12-01, built):** a bit taller (12pt top/bottom padding); ROUND 8 and date 10 (4px smaller); course 14 (2px smaller), up to 2 lines; COMP 10 and Team / Indi lines 12 (2px smaller); in/out switch 4px smaller; a thin gold vertical line between the course and the comp side, the same as the profile's bio / socials divider. Then: left = "ROUND n  date" on one line (ROUND 10, date 12) with the course under it; the line sits 35% in from the box's right side; right of it the switch at the top, then Team / Indi (cream, left against the line) with the format (gold, right against the box edge), centered between the switch and the bottom; no COMP word; 16pt top/bottom padding. Format sliders (opened by tapping a Team Competition round): Format / Match type / Scoring sliders smaller (12pt text) and shorter (30pt); "Nassau" with an ⓘ that explains it in a pop-up (no long label); smaller − / + on Points per match. Then: the in/out switch is removed from the round boxes; the Format slider starts with **None** (left of Singles) = round out of the competition (other rows hide); a **Save** under Nassau saves only that round (built from the latest saved settings, so other unsaved Settings changes are untouched; "None" asks "Take this round out?" first); the ⓘ's "i" is centered. Then: ROUND n + date tucked further into the top-left corner, course a little lower; a course name that needs more than 2 lines shows the automatic short name (`courseShortName`) instead. Then: "Round n" + date line up with the course's left edge; "Round n" in Spectral semibold 12 gold (was Barlow caps), same size as the date. Then: the Team competition type picker (None / 2 Teams / Pairs / 3-Ball / 4-Ball) is the same compact slider as the round formats (Individual keeps its chips); still saved with the top-right Save.
+
+**Done =** Team Competition, Individual Competition and Scorecards show the compact rectangles as above; switch and tap-to-open sliders work and save; ☰ Golf Schedule unchanged; `tsc` + `npm test` pass in `mobile/`.
+
+## Feature: Team slots ready to go — Home Teams + the Selection Room (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked; server part NOT deployed (tests: `lib/platform/teamSlots.test.ts`)
+
+**Side:** App (`TripHome.tsx` Roster, `TripSelectionRoom.tsx`) + Server (`app/api/golf-trips/[tripId]/match-selection/route.ts`, shared libs `lib/platform/tripHome.ts`, `matchDraft.ts`, `tripHomeDrafts.ts`, `matchSelectionSetup.ts`)
+
+**What it does:** the teams and matches show at their full size as soon as the trip has a Team Competition, before anyone is on a team.
+- **Size comes from Player amount** (Trip Settings → General), not who has joined yet. 2 Teams + 12 players = 6 slots per team.
+- **Home → Teams:** both teams always show under their names (e.g. Maroon / White), each with all its slots. Players on the team fill slots from the top (same order as now); the rest are grey **Open** placeholders. A trip with no Team Competition keeps the plain Players list.
+- **Selection Room board:** the number of matches follows the round's format and Player amount: **Singles** (1 v 1) → 12 players = **6 matches**; pair formats (**Fourball, Alternate Shot, Chapman, Scramble, Shamble**: 2 v 2) → **3 matches**, each side showing 2 boxes together. Every box starts as an empty placeholder.
+- **Before the teams are set,** the room still opens and shows the full empty board with your team names, plus the message "Set the teams first (Settings → Teams)". Start now / Randomize stay greyed out until both teams are full. (Today the room shows an error and no board.)
+- **Players pull-up:** shows that team's players once they're on it; empty with "No one on this team yet" before then.
+
+**Stays the same:** how a selection runs (turns, ranks, submit, confirm), who can do what, the Team Draft, saved data.
+
+**Data:** none, no SQL. **The Selection Room part needs the server change deployed** (Expo dev talks to the live site), so: build → test locally → you push/promote → check on phone.
+
+**Claude's calls (change any):** a round's own saved player count (Team Competition format sliders) is replaced by Player amount when Player amount is set, so the match count always follows the trip; an odd leftover (can't happen with 2 Teams' even rule) sits out.
+
+**Done =** 12-player 2 Teams trip: Home shows 6 + 6 slots; Singles round board = 6 matches, Fourball round = 3 matches of 2 v 2; room opens with no teams set and shows the empty board + message; with teams set everything works as before; `tsc` + `npm test` pass (root and `mobile/`).
+
+## Feature: Competition On / Off slider + Restore to default in Trip Settings (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked; server rule needs a website deploy before Off can save (`lib/platform/competitionToggle.ts`)
+
+**Side:** App (`mobile/src/components/trips/TripSettings.tsx`, Competition tab) + Server rule (`lib/platform/savedTripSetup.ts`: one new allowed setting)
+
+**What it does:** the top of Trip Settings → Competition gets a compact slider (same as the format sliders) with **Off / On**.
+- **On:** everything shows as now: Overview (Individual Comp + Team Comp boxes) and Specific (Teams, Match Selection, Skins, Predict, Games), plus a **Restore to default** button at the bottom.
+- **Off:** none of those show — just the slider.
+
+**Off keeps everything, but it's no longer part of the trip (owner 2026-12-01):**
+- Sliding to Off copies the current competition switches into a new saved setting, `competitionParked`: Team / Individual type (`localCompetitionType`), Skins on (`skinsOn`), Games per round (`gameRounds`) and Predict (`predictSettings`). Then those are switched off for the trip (types None, Skins off, no Games, Predict off), so the whole app treats the trip as having no competition (Golf Schedule format lines, Comp Info, Scorecards, Predict).
+- Everything else stays saved untouched (round formats, teams, team names, match selection, skins rounds, game settings).
+- Sliding back to On puts the parked switches back exactly as they were and clears `competitionParked`.
+- Asks first when turning Off: "Turn off competition? Your settings are kept and come back if you turn it on again." Saved with the top-right Save, like the other settings.
+- With nothing parked and no competition set, On just shows the settings to fill in.
+
+**Restore to default (bottom of the Competition tab, when On):** asks "Restore competition to default settings?" then sets the competition settings to the new defaults (one shared `DEFAULT_COMPETITION` in `lib/platform/`), saved with the top-right Save. **Proposed defaults (owner to confirm):**
+- Team Comp: **2 Teams** · Individual Comp: **None**
+- Every round in the competition, each round's format back to the standard **Singles · Match Play · Gross · 1 pt · no Nassau** (clears saved round formats and in/out choices)
+- Skins **off** · Predict **off** · Games **none**
+- **Not touched:** teams, team names, captains, draft settings and match selection results (so a finished draft isn't wiped).
+
+**Data:** one new allowed setting `competitionParked` (an object holding the parked switches; checked like the fields it holds). No SQL.
+
+**Done =** Off hides everything and the trip shows no competition anywhere after Save; On brings back exactly what was set before; Restore to default sets the defaults above; the server accepts `competitionParked` and refuses a bad one; tests for park / unpark / defaults; `tsc` + `npm test` pass.
+
+
+## Feature: "Golf Schedule and Competition" — one organizer page; ☰ Golf Schedule becomes view-only (owner request 2026-12-01) — APPROVED 2026-12-01, NOT BUILT (handed to Codex: full spec in `docs/superpowers/specs/2026-12-01-golf-schedule-and-competition-design.md`)
+
+**Side:** App (`mobile/src/components/trips/TripSettings.tsx`, `TripSetupEditors.tsx`, `TripGolfSchedule.tsx`, `TripGolf.tsx`). No server change, no SQL.
+
+**1. Trip Settings → Competition → Overview**
+- The two boxes go away. Overview becomes two normal Settings lines (owner 2026-12-01): **Golf Schedule and Competition** (where TEAM COMP was), then **Individual Competition** (opens today's Individual Competition page, unchanged).
+- Tapping it opens today's Team Competition page: the Team competition slider + one compact round box per round.
+- New on that page:
+  - **＋ Add Round** (top of the page) → the same round screen ☰ Golf Schedule uses today (date, course, tees, pars, tee times).
+  - **Tee times inside each round box**: tap a round box → it opens to show the format sliders (as now) **plus** that round's tee times (change, remove, ＋ Add tee time). Locked rounds stay locked.
+- Only the organizer sees this (it's in the organizer's Settings tabs).
+- **Competition Off (owner 2026-12-01):** a **Golf Schedule** line shows in the **General** tab instead. Same page, same Add Round + tee times, but no Team slider and no format sliders (plain round boxes).
+
+**2. ☰ Golf Schedule (everyone, organizer included)**
+- **View only** for everybody: no ＋ Add Round, tapping a round no longer edits it. It just shows what's in Golf Schedule and Competition.
+- **Competition On:** the round boxes look exactly like the Golf Schedule and Competition boxes (compact: ROUND n + date, course, gold line, Team / Indi formats on the right), plus the Tee sheet pill.
+- **Competition Off:** the boxes stay as they are now (big course name, Tee sheet pill).
+
+**3. Golf tab (the "Comp" / Board area)**
+- Each round's format there now comes from Golf Schedule and Competition (the same `roundFormatLine` the Golf Schedule uses) instead of the old trip-builder format field, so Team rounds read e.g. "Fourball · Match Play", "Singles", or "Not in the competition".
+
+**Done =** the line opens the page; Add Round and tee times work from it and save; ☰ Golf Schedule is view-only for everyone and matches the settings boxes when competition is On; the Golf tab shows the same formats; `tsc` + `npm test` pass.
+
+## Feature: "Allow sitting out" setting in General (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked; server part NOT deployed
+
+**Side:** App (`GeneralEditor` in `mobile/src/components/trips/TripSetupEditors.tsx`) + Server (`lib/platform/savedTripSetup.ts` accepts the new setting)
+
+**What it does:** Trip Settings → General gets one full-width line, **Allow sitting out**, for the organizer.
+- Tapping the line opens it and shows an **Off | On** slider (same look as the other sliders). Off by default. Tap the line again to close it.
+- Saved with the Save button like the rest of General. Non-organizers see the line read-only (Off / On).
+
+**Data:** new saved setting `allowSittingOut` (true / false), no SQL. The server must learn the name, so it needs a deploy (push + promote) before saving works from Expo dev.
+
+**What it changes elsewhere:** nothing yet — it's only the switch, saved. What "sitting out" does (e.g. players left out of a round's matches) is a separate spec.
+
+**Done =** the line shows in General, opens to the Off / On slider, saves and comes back the same after reopening Settings; `tsc` + tests pass.

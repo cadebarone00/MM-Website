@@ -189,13 +189,13 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
       <View style={{ flex: 1, marginBottom: bottomBar }}>
       {view && (tab === "Home" ? (
         <ScrollView contentContainerStyle={styles.scroll} onScroll={collapse.onScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload(true)} tintColor={colors.goldBright} />}>
-          <TripHome view={view} invite={invite} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined}
+          <TripHome view={view} invite={invite} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} playerStats={live?.setupSnapshot.values.playerStats === true}
             onOpenItinerary={() => setTab("Itinerary")}
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings}
             onRoom={setRoom} onOpenLive={() => setTab("Golf")} />
         </ScrollView>
       ) : tab === "Golf" ? (
-        <TripGolf match={view.match} schedule={view.draft} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
+        <TripGolf match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
           playerStats={live!.setupSnapshot.values.playerStats === true} predict={view.predict} games={view.games} setup={live!.setupSnapshot.values as Record<string, unknown>}
           notice={live!.scoring?.profileId === live!.viewer.profileId ? tripScoringNote(live!.scoring.scoring, live!.viewer.profileId) : null} />
       ) : tab === "Venue" ? (
@@ -238,7 +238,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
           when={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.when : null} target={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.target : null}
           onClose={() => { setRoom(null); void reload(true); }} />}
         {room === "selection" && <TripSelectionRoom tripId={id} rounds={view.drafts?.match?.rounds ?? []} initialRound={view.drafts?.match?.next?.key ?? null}
-          onSettings={() => { setRoom(null); settings(); }} onGoToMatches={() => { setRoom(null); setTab("Golf"); void reload(true); }}
+          teamNames={live.setupSnapshot.values.teamNames} onSettings={() => { setRoom(null); settings(); }} onGoToMatches={() => { setRoom(null); setTab("Golf"); void reload(true); }}
           onClose={() => { setRoom(null); void reload(true); }} />}
         {room === "robin" && view.drafts?.match?.robin?.ready && <TripRoundRobin tripId={id} sides={view.drafts.match.robin.sides} roster={view.drafts.match.robin.roster}
           courses={view.drafts.match.robin.courses} canEdit={view.isOrganizer}

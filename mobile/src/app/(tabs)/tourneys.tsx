@@ -1,6 +1,6 @@
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
-﻿import { useCallback, useState } from "react";
-import { useFocusEffect } from "expo-router";
+﻿import { useCallback, useEffect, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -27,6 +27,13 @@ export default function Tourneys() {
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), !menuOpen);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [sheet, setSheet] = useState<{ visible: boolean; id: string | null }>({ visible: false, id: null });
+  // An accepted friend invite (Invites page) opens that tourney: /tourneys?open=<id> (spec "Invite friends …").
+  const { open: openId } = useLocalSearchParams<{ open?: string }>();
+  useEffect(() => {
+    if (!openId) return;
+    setSheet({ visible: true, id: openId });
+    router.setParams({ open: undefined });
+  }, [openId]);
   const [history, setHistory] = useState<PastTournament | null>(null);
   const [playing, setPlaying] = useState<History | null>(null);
   const [creating, setCreating] = useState(false);

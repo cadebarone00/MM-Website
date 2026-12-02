@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -5,15 +6,19 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
 import { RoundInvites } from "~/components/play/RoundInvites.tsx";
+import { useTabBadges } from "~/lib/tabBadges.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 
 /**
  * Invites (from Play home's Invites box; project_specs.md "Play home: Invites + On The Range side by side, and the Feed"):
- * friends' round invites (Join / Decline) and the Join a Round code box, moved here off Play home.
+ * friends' round invites (Join / Decline) and the Join a Round code box, moved here off Play home. Trip / Tourney /
+ * League invites from friends arrive in Messages as cards instead (spec "Feature: Messages", 2026-12-01).
  */
 export default function InvitesScreen() {
   useLightStatusBar();
+  const { setPlay } = useTabBadges();
+  const onRounds = useCallback((rounds: number) => setPlay(rounds), [setPlay]);
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.header}>
@@ -23,7 +28,7 @@ export default function InvitesScreen() {
         <Text style={styles.headerTitle} accessibilityRole="header">Invites</Text>
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <RoundInvites />
+        <RoundInvites onCount={onRounds} />
         <JoinCodeCard />
       </ScrollView>
     </SafeAreaView>

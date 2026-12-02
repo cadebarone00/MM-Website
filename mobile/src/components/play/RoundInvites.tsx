@@ -33,6 +33,7 @@ export function useRoundInviteCount(): number | null {
   const { setPlay } = useTabBadges();
   useFocusEffect(useCallback(() => {
     let live = true;
+    // Round invites only: Trip / Tourney / League invites arrive in Messages (spec "Feature: Messages", 2026-12-01).
     apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites").then((reply) => {
       if (!live || !reply.ok) return;
       const n = Array.isArray(reply.body.invites) ? reply.body.invites.length : 0;
@@ -44,13 +45,13 @@ export function useRoundInviteCount(): number | null {
   return count;
 }
 
-export function RoundInvites() {
+/** `onCount`: how many round invites are waiting (the Invites page keeps the Play tab badge equal to it). */
+export function RoundInvites({ onCount }: { onCount: (n: number) => void }) {
   const [invites, setInvites] = useState<InviteSummary[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { setPlay } = useTabBadges();
 
-  const show = useCallback((list: InviteSummary[]) => { setInvites(list); setPlay(list.length); }, [setPlay]);
+  const show = useCallback((list: InviteSummary[]) => { setInvites(list); onCount(list.length); }, [onCount]);
 
   useFocusEffect(useCallback(() => {
     let live = true;

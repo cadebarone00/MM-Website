@@ -120,6 +120,7 @@ export default function Settings({ onBack, area = "all", onLeave }: { onBack?: (
           <SettingsRow label="Email" detail={data.email ?? "—"} />
           <ChangePassword />
           <Devices />
+          <SettingsRow label="Blocked golfers" onPress={() => { if (onLeave) { onLeave(); setTimeout(() => router.push("/settings/blocked"), 400); } else router.push("/settings/blocked"); }} />
         </SettingsSection>}
 
 

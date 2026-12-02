@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { SymbolView } from "expo-symbols";
-import { Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { cardOf, groupOrder, type League, type LeagueGroup } from "@/lib/platform/leagues";
@@ -63,12 +63,24 @@ export default function LeagueScreen() {
   const tab = sections.includes(section) ? section : "Leaderboard";
   const settings = (next: Partial<Pick<League, "scoring" | "skins" | "pairs">>) => act({ action: "settings", scoring: next.scoring ?? league.scoring, skins: next.skins ?? league.skins, pairs: next.pairs ?? league.pairs });
   const scorer = live && myGroup?.scorer === meId ? myGroup : null;
+  // A player (not the organizer) leaves: off their list, nothing changes for anyone else (project_specs.md, "Leave a Tourney or League").
+  const leave = () => {
+    setMenuOpen(false);
+    Alert.alert("Leave this league?", "It comes off your Leagues. You can rejoin with the code. Rounds you've submitted stay on your profile.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Leave", style: "destructive", onPress: () => void (async () => {
+        const reply = await apiJson(`/api/leagues/${encodeURIComponent(id)}/leave`, { method: "POST" });
+        if (reply.ok) router.back();
+        else Alert.alert("Couldn't leave the league", reply.error || "Try again.");
+      })() }]);
+  };
 
   return (
     <View style={styles.page} {...menuSwipe}>
       <NoSwipeBack />
       <SafeAreaView edges={["top"]}><TopBar title={league.name} onMenu={() => setMenuOpen(true)} onSettings={isOrganizer ? () => setSettingsOpen(true) : undefined} /></SafeAreaView>
-      <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit League", onPress: () => { setMenuOpen(false); router.back(); } }} />
+      <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit League", onPress: () => { setMenuOpen(false); router.back(); } }}
+        leave={isOrganizer ? undefined : { label: "Leave League", onPress: leave }} />
       <ScrollView contentContainerStyle={[styles.content, scorer && styles.roomForSheet]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
         <Text style={styles.course}>{`${league.course.name}${live ? "" : " · Ended"}`}</Text>
         {problem && <Text style={styles.problem} accessibilityRole="alert">{problem}</Text>}

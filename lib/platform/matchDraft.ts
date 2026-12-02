@@ -32,7 +32,11 @@ export function matchDraftRounds(setup: Record<string, unknown>, rounds: SourceR
     if (choice?.method !== "Match Draft" || enabled?.[key] === false || !round.course || round.course === "Course TBD") return [];
     const format = round.format === "Best Ball" ? "Fourball" : round.format;
     if (!formats?.[key] && !ROUND_FORMATS.some(item => item.name === format)) return [];
-    const settings = formats?.[key] ?? { ...defaultRoundComp(playerCount), format: ROUND_FORMATS.find(item => item.name === format)?.name ?? "Singles" };
+    // The trip's Player amount (Settings → General) decides the match count when it's set (owner 2026-12-01), so the board
+    // is full size before everyone has joined.
+    const total = Number.isInteger(setup.playerTotal) && (setup.playerTotal as number) > 0 ? setup.playerTotal as number : null;
+    const saved = formats?.[key] ?? { ...defaultRoundComp(playerCount), format: ROUND_FORMATS.find(item => item.name === format)?.name ?? "Singles" };
+    const settings = total ? { ...saved, players: total } : saved;
     if (settings.matchType !== "Match Play" || !roundMatches(settings) || !formats?.[key] && (format === "Stroke Play" || format === "Stableford")) return [];
     const date = own?.date || choice.date || "", time = own?.time || choice.time || "";
     return [{ key, number: round.number, course: round.course, format: settings.format, matches: roundMatches(settings), perSide: playersPerSide(settings.format), type: choice.draftType ?? "Not selected", rankMinutes: choice.rankMinutes, putForwardMinutes: choice.putForwardMinutes, responseMinutes: choice.responseMinutes, date, time, teeTimes: (setup.teeTimes as Record<string, string[]> | undefined)?.[key], when: date ? draftWhenLabel(date,time) : "Draft date not set yet", locked: round.number <= playedThrough || (Array.isArray(setup.completedMatchDrafts) && setup.completedMatchDrafts.includes(key)) }];

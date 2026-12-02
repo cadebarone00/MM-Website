@@ -62,6 +62,7 @@ export function responseTurn(round: SelectionRound, spots: SelectionSpot[]): { m
 /** Why this round can't start (teams too small for its matches), or null. */
 export function selectionStartError(round: SelectionRound, rosters: SelectionRosters): string | null {
   if (!round.matches) return "This round has no matches to set.";
+  if (!rosters[0].length && !rosters[1].length) return "Set the teams first (Settings → Teams).";
   for (const team of [0, 1] as const) if (rosters[team].length < total(round)) return `${sideName(team)} needs ${total(round)} players for this round (it has ${rosters[team].length}).`;
   return null;
 }

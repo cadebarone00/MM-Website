@@ -3,6 +3,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { cutStatus, roundTeeSheet, teeTimeLabel, tournamentPreview, type CodeTournament } from "@/lib/platform/codeTournaments";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import { colors, fonts } from "~/lib/theme.ts";
+import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
 
 /** Uses the same leaderboard and tee-sheet calculations as the existing tournament page. */
 export function TournamentDetail({ tournament, refresh, busy, spectator = false, onOpenProfile }: { tournament: CodeTournament; refresh: () => void; busy: boolean; spectator?: boolean; onOpenProfile?: (username: string) => void }) {
@@ -27,6 +28,8 @@ export function TournamentDetail({ tournament, refresh, busy, spectator = false,
     {!spectator && tournament.infoPdf && <Pressable accessibilityRole="link" onPress={() => void openPdf(tournament.infoPdf!)}><Text style={styles.link}>Open tournament info PDF</Text></Pressable>}
     {round.pinSheetPdf && <Pressable accessibilityRole="link" onPress={() => void openPdf(round.pinSheetPdf!)}><Text style={styles.link}>Open round {round.number} pin sheet PDF</Text></Pressable>}
     {documentError ? <Text accessibilityRole="alert" style={styles.text}>{documentError}</Text> : null}
+    {/* Invite friends (spec "Invite friends …", 2026-12-01): here, not in Organizer settings, so players can invite when allowed. */}
+    {!spectator && tournament.status === "live" && <InviteFriends kind="tourney" id={tournament.id} />}
     <Pressable accessibilityRole="button" disabled={busy} onPress={refresh}><Text style={styles.link}>{busy ? "Refreshing…" : "Refresh scores"}</Text></Pressable>
     {tab === "Leaderboard" ? <>
       {cut && <Text style={styles.text}>{cut.final ? "Cut" : "Projected cut"} · {cut.cut.kind === "top" ? `Top ${cut.cut.value} & ties` : `Score ${cut.cut.value > 0 ? "+" : ""}${cut.cut.value}`}</Text>}

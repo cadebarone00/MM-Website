@@ -35,7 +35,7 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onRo
             </GoldBox>
           : <Status text={match.robin.message} action={isOrganizer ? "Set up players" : undefined} onPress={onSettings} />)}
         {match.next && <DraftStrip heading={`Round ${match.next.round} @ ${match.next.course}`} format={match.next.format} countdown={match.next.countdown}
-          selected={match.next.selected} blocked={match.next.blocked} canSchedule={isOrganizer} onSettings={onSettings} room="Selection Room" onRoom={() => onRoom("selection")} />}
+          selected={match.next.selected} blocked={match.next.blocked} canOpen={match.next.canOpen} canSchedule={isOrganizer} onSettings={onSettings} room="Selection Room" onRoom={() => onRoom("selection")} />}
         {match.status && <Status text={match.status.text} action={isOrganizer ? "Match settings" : undefined} onPress={onSettings} />}
       </Block>}
       {drafts.noDrafts && !hasTeams && <Block title="Drafts"><Text style={styles.muted}>No drafts coming up</Text></Block>}
@@ -68,8 +68,8 @@ function Room({ label, onPress, disabled = false }: { label: string; onPress: ()
 }
 
 /** A draft's date, a Days · Hrs · Mins · Secs countdown (00 once it's time: "Waiting To Start" in the room), and the room buttons. */
-function DraftStrip({ heading, format, countdown, selected = false, blocked = null, canSchedule, onSettings, room, onRoom }: {
-  heading?: string; format?: string; countdown: DraftCountdown; selected?: boolean; blocked?: string | null;
+function DraftStrip({ heading, format, countdown, selected = false, blocked = null, canOpen, canSchedule, onSettings, room, onRoom }: {
+  heading?: string; format?: string; countdown: DraftCountdown; selected?: boolean; blocked?: string | null; canOpen?: boolean;
   canSchedule: boolean; onSettings: () => void; room: "Draft Room" | "Selection Room"; onRoom: () => void;
 }) {
   const [now, setNow] = useState(() => localStamp(new Date()));
@@ -96,7 +96,7 @@ function DraftStrip({ heading, format, countdown, selected = false, blocked = nu
       {!!blocked && <Text style={styles.muted} accessibilityLiveRegion="polite">{blocked}</Text>}
       <View style={styles.rooms}>
         <Room label="Mock Draft" onPress={() => {}} disabled />
-        <Room label={room} onPress={onRoom} disabled={!!blocked} />
+        <Room label={room} onPress={onRoom} disabled={canOpen === undefined ? !!blocked : !canOpen} />
       </View>
     </GoldBox>
   );

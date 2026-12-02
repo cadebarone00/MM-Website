@@ -119,6 +119,18 @@ export const NOTIFICATION_CATALOG = [
     { title: "Past rounds found", body: "{Trip} has {Count} rounds of yours. Add them to your profile?" },
     { title: "Link your history", body: "Accept to add {Count} rounds from {Trip} to your profile." },
   ] },
+  // Invite friends to a Tourney or League (project_specs.md, approved 2026-12-01): opens the chat with the inviter, where
+  // the invite is a card with Accept / Decline (spec "Feature: Messages").
+  { kind: "tourneyInvited", name: "Tourney invite", switch: "tripInvites", icon: "mail", audience: "The friend invited", trigger: "A friend invites me to a tourney", link: "/messages/{Profile ID}", surfaces: ALL, approved: true, wording: [
+    { title: "You're invited to {Tourney}", body: "{Player} invited you. Tap to accept or decline." },
+    { title: "New tourney invite ⛳", body: "{Player} wants you in {Tourney}." },
+    { title: "Join {Tourney}?", body: "{Player} sent you an invite." },
+  ] },
+  { kind: "leagueInvited", name: "League invite", switch: "tripInvites", icon: "mail", audience: "The friend invited", trigger: "A friend invites me to a league", link: "/messages/{Profile ID}", surfaces: ALL, approved: true, wording: [
+    { title: "You're invited to {League}", body: "{Player} invited you. Tap to accept or decline." },
+    { title: "New league invite ⛳", body: "{Player} wants you in {League}." },
+    { title: "Join {League}?", body: "{Player} sent you an invite." },
+  ] },
   // ---------- Play rounds ----------
   { kind: "roundInvite", name: "Round invite", switch: "tripInvites", icon: "mail", audience: "The person invited", trigger: "Someone invites me to their Play round (at the start, from Round Settings or from my profile)", link: "/invites", surfaces: ALL, approved: true, personal: true, wording: [
     { title: "{Player} invited you to play", body: "{Course} · tap to join" },
@@ -148,6 +160,12 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} in {Trip}", body: "{Message}" },
     { title: "{Trip}", body: "{Player}: {Message}" },
   ], note: "The message itself is the body. Chat stays in the chat, not the bell." },
+  // Messages (project_specs.md "Feature: Messages", 2026-12-01): only chats I've accepted (never Message Requests).
+  { kind: "directMessage", name: "Direct message", switch: "chat", icon: "messageCircle", audience: "The person messaged", trigger: "Someone I've accepted messages from sends me a message", link: "/messages/{Profile ID}", surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "{Player}", body: "{Message}" },
+    { title: "{Player} sent a message", body: "{Message}" },
+    { title: "Message from {Player}", body: "{Message}" },
+  ], note: "Never for Message Requests. The message itself is the body. Not in the bell." },
 ] as const satisfies readonly CatalogEntry[];
 
 export type NotificationKind = (typeof NOTIFICATION_CATALOG)[number]["kind"];
@@ -175,11 +193,12 @@ export function blanksIn(text: string): string[] {
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
-  Time: "2:10 PM", Hole: "14", Count: "2", Message: "Who's driving to dinner tonight? I can take four.",
+  Time: "2:10 PM", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.",
 };
 /** Worst cases (long names) for the push length check. */
 export const CATALOG_LONG_VALUES: Record<string, string> = {
   ...CATALOG_SAMPLE_VALUES, Player: "Christopher Montgomery-Wellington", Trip: "Annual Scottsdale Spring Classic 2027", Course: "PGA West Jack Nicklaus",
+  Tourney: "Annual Club Championship 2027", League: "Thursday Evening Men's League",
   Message: "Running ten minutes late, save me a seat and order the wings. Also, does anyone have an extra sleeve of balls? Lost mine on 14.",
 };
 

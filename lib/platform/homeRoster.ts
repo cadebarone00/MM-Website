@@ -1,3 +1,5 @@
+import { teamDraftSize, teamDraftTeamCount, teamLetter } from "./teamDraft.ts";
+
 export type HomeRosterPlayer = { name: string; avatarUrl?: string | null; username?: string | null };
 export type HomeRosterTeam = { name: string; players: HomeRosterPlayer[] };
 
@@ -27,4 +29,25 @@ export function homeTeamRoster(input: {
     name: input.teamNames?.[index]?.trim() || `Team ${index + 1}`,
     players: sortHomeRoster(group.map(player => byName.get(normalized(assignmentNames[player]))!)),
   }));
+}
+
+/** A team on Home with its full number of slots: who's on it, then how many slots are still Open. */
+export type HomeTeamSlots = { name: string; players: HomeRosterPlayer[]; open: number };
+
+/**
+ * Home → Teams with placeholders (owner 2026-12-01): every team at its full size as soon as there's a Team Competition,
+ * sized from the trip's Player amount (2 Teams + 12 players = 6 + 6). `groups` = each team's player positions (the same
+ * order as `players`); a team's players fill its slots from the top and the rest are Open. Null = no team competition.
+ */
+export function homeTeamSlots(input: { teamType: string | null | undefined; total: number; players: HomeRosterPlayer[]; groups: number[][] | null; teamNames?: string[] }): HomeTeamSlots[] | null {
+  const { teamType, players, groups } = input;
+  if (!teamType) return null;
+  const total = Math.max(input.total, players.length, 2);
+  const count = Math.max(2, teamDraftTeamCount(teamType, total));
+  const size = teamDraftSize(teamType) ?? Math.ceil(total / count);
+  const used = new Set<number>();
+  return Array.from({ length: count }, (_, team) => {
+    const onTeam = (groups?.[team] ?? []).filter(index => Number.isInteger(index) && index >= 0 && index < players.length && !used.has(index) && !!used.add(index)).map(index => players[index]);
+    return { name: input.teamNames?.[team]?.trim() || `Team ${teamLetter(team)}`, players: sortHomeRoster(onTeam), open: Math.max(0, size - onTeam.length) };
+  });
 }

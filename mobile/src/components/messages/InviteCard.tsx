@@ -1,0 +1,83 @@
+import { useState } from "react";
+import { router } from "expo-router";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import type { DmInviteCard } from "@/lib/platform/directMessages";
+import { EVENT_KIND_LABEL } from "@/lib/platform/eventInvites";
+import { apiJson } from "~/lib/api.ts";
+import { colors, fonts, minTap } from "~/lib/theme.ts";
+
+/**
+ * A Trip / Tourney / League invite in a chat (spec "Feature: Messages", 2026-12-01). The friend invited gets Accept /
+ * Decline (a Net event without a handicap asks for one first; Accept opens it). The inviter sees "Waiting for an
+ * answer". Afterwards both see "Accepted" / "Declined"; a cancelled or finished one says "No longer open".
+ */
+export function InviteCard({ card, fromMe, onAnswered }: { card: DmInviteCard; fromMe: boolean; onAnswered: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [handicap, setHandicap] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function answer(accept: boolean) {
+    if (busy) return;
+    let number: number | null = null;
+    if (accept && card.needsHandicap) {
+      if (!asking) { setAsking(true); return; }
+      number = Number(handicap.trim());
+      if (!handicap.trim() || !Number.isFinite(number) || number < -10 || number > 54) { setProblem("Enter a handicap index from -10 to 54."); return; }
+    }
+    setBusy(true);
+    setProblem(null);
+    const reply = await apiJson<{ eventId?: string | null }>(`/api/app/invites/${card.kind}/${encodeURIComponent(card.inviteId)}`, { method: "POST", body: { accept, handicap: number } });
+    setBusy(false);
+    if (!reply.ok) { setProblem(reply.error || "Couldn't answer. Try again."); return; }
+    setAsking(false);
+    onAnswered();
+    const id = reply.body.eventId;
+    if (!accept || !id) return;
+    if (card.kind === "trip") router.push({ pathname: "/trips/[id]", params: { id } });
+    else if (card.kind === "league") router.push({ pathname: "/leagues/[id]", params: { id } });
+    else router.navigate({ pathname: "/tourneys", params: { open: id } });
+  }
+
+  const decline = () => Alert.alert("Decline this invite?", undefined, [
+    { text: "Back", style: "cancel" },
+    { text: "Decline", style: "destructive", onPress: () => void answer(false) },
+  ]);
+
+  const status = card.status === "accepted" ? "Accepted" : card.status === "declined" ? "Declined" : card.status === "closed" ? "No longer open" : fromMe ? "Waiting for an answer" : null;
+  return (
+    <View style={styles.card} accessibilityLabel={`${EVENT_KIND_LABEL[card.kind]} invite: ${card.name}`}>
+      <Text style={styles.kind}>{EVENT_KIND_LABEL[card.kind].toUpperCase()} INVITE</Text>
+      <Text style={styles.text}>{fromMe ? "You invited them to " : "Invited you to "}<Text style={styles.bold}>{card.name}</Text></Text>
+      {asking && <>
+        <Text style={styles.text}>Your handicap index ({card.scoring} scoring)</Text>
+        <TextInput accessibilityLabel="Handicap index" value={handicap} onChangeText={setHandicap} keyboardType="numbers-and-punctuation" placeholder="e.g. 12.3"
+          placeholderTextColor={colors.searchFaint} style={styles.input} autoFocus />
+      </>}
+      {status ? <Text style={styles.status}>{status}</Text> : (
+        <View style={styles.buttons}>
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => void answer(true)} style={[styles.button, styles.accept]}>
+            <Text style={[styles.buttonText, styles.acceptText]}>{asking ? "Join" : "Accept"}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" disabled={busy} onPress={decline} style={styles.button}><Text style={styles.buttonText}>Decline</Text></Pressable>
+        </View>
+      )}
+      {problem ? <Text accessibilityRole="alert" style={styles.problem}>{problem}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { width: "82%", gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.goldBright, backgroundColor: "rgba(227,194,127,0.08)" },
+  kind: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1, color: colors.goldBright },
+  text: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.cream },
+  bold: { fontFamily: fonts.bold },
+  status: { fontFamily: fonts.semibold, fontSize: 14, color: colors.searchFaint },
+  input: { color: colors.maroon900, backgroundColor: colors.white, borderRadius: 10, paddingHorizontal: 12, minHeight: minTap - 4, fontFamily: fonts.regular, fontSize: 16 },
+  buttons: { flexDirection: "row", gap: 8 },
+  button: { flex: 1, minHeight: minTap - 4, borderRadius: 10, borderWidth: 1, borderColor: colors.searchFaint, alignItems: "center", justifyContent: "center" },
+  accept: { backgroundColor: colors.cream, borderColor: colors.cream },
+  buttonText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  acceptText: { color: colors.maroon900 },
+  problem: { fontFamily: fonts.regular, fontSize: 14, color: colors.errorOnMaroon },
+});

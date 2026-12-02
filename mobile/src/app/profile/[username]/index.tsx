@@ -14,6 +14,7 @@ import type { Relation } from "~/lib/friends.ts";
 import type { ProfileModel } from "~/lib/profileTypes.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
+import { MessageButton } from "~/components/messages/MessagesIcon.tsx";
 
 type Reply = { status: "not-found" } | { status: "self" } | { status: "ok"; profile: ProfileModel; friends: number | null; friendship?: { profileId: string; relation: Relation; tripMate: boolean } };
 type Load = { status: "loading" } | { status: "error"; message: string } | Reply;
@@ -27,6 +28,8 @@ export default function UserProfile() {
   const { username } = useLocalSearchParams<{ username: string }>();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [tab, setTab] = useState<ProfileTab>("overview");
+  // The Friends box on the name line is as wide as the Compare box right above it (owner 2026-12-01).
+  const [compareWidth, setCompareWidth] = useState<number | null>(null);
   // Same top as Play home (owner 2026-11-29): a fixed strip under the clock in the head's flat top color, 10pt higher than the safe area.
   const top = Math.max(0, useSafeAreaInsets().top - 10);
 
@@ -56,11 +59,12 @@ export default function UserProfile() {
   const isPrivate = profile.access === "private";
   const actions = (friendship || !isPrivate) ? (
     <>
-      {friendship && <FriendToggle profileId={friendship.profileId} initial={friendship.relation} tripMate={friendship.tripMate} />}
-      {friendship && <InviteButton person={{ profileId: friendship.profileId, name: profile.identity.displayName, handicap: profile.modernStats?.handicapIndex ?? null }} />}
+      {friendship && <InviteButton compact person={{ profileId: friendship.profileId, name: profile.identity.displayName, handicap: profile.modernStats?.handicapIndex ?? null }} />}
+      {/* Messages (spec "Feature: Messages", 2026-12-01): anyone can message; non-friends land in Message Requests. */}
+      {friendship && <MessageButton compact profileId={friendship.profileId} />}
       {!isPrivate && (
-        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/profile/[username]/compare", params: { username: profile.identity.username } })} style={styles.compare}>
-          <SymbolView name="chart.bar" size={15} tintColor={colors.cream} /><Text style={styles.compareText}>Compare</Text>
+        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/profile/[username]/compare", params: { username: profile.identity.username } })} style={styles.compare} onLayout={(e) => setCompareWidth(e.nativeEvent.layout.width)}>
+          <SymbolView name="chart.bar" size={12} tintColor={colors.cream} /><Text style={styles.compareText} numberOfLines={1} adjustsFontSizeToFit>Compare</Text>
         </Pressable>
       )}
     </>
@@ -70,6 +74,7 @@ export default function UserProfile() {
     <View style={[styles.page, { paddingTop: top }]}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <ProfileHero profile={profile} friends={friends} tab={tab} onTab={setTab} actions={actions}
+          nameAction={friendship ? <FriendToggle compact profileId={friendship.profileId} initial={friendship.relation} tripMate={friendship.tripMate} style={{ width: compareWidth ?? 96 }} /> : undefined}
           onFriends={isPrivate ? undefined : () => router.push({ pathname: "/profile/[username]/friends", params: { username: profile.identity.username } })} />
         <View style={styles.body}>
           {isPrivate ? (
@@ -94,8 +99,9 @@ const styles = StyleSheet.create({
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -8 },
   content: { paddingBottom: 48 },
   body: { paddingTop: 8 },
-  compare: { flex: 1, minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
-  compareText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
+  // Small, in the top row next to Back (owner 2026-12-01).
+  compare: { flex: 0, width: 80, minHeight: 32, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 4, borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
+  compareText: { fontFamily: fonts.bold, fontSize: 12, color: colors.cream },
   private: { alignItems: "center", gap: 8, paddingVertical: 40 },
   privateText: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
 });

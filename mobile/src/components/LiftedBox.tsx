@@ -16,8 +16,10 @@ export type LiftGlow = { color: string; corner: "left" | "right" };
  *   soft white glow from the top of the screen. Give it paddingTop = the safe-area top so its content sits below the clock.
  * Put height / margins in `style`; padding and layout in `contentStyle`.
  */
-export function LiftedBox({ children, outline = "gold", glow, topStop, flushTop = false, topGlow = flushTop, style, contentStyle }: {
+export function LiftedBox({ children, outline = "gold", glow, topStop, flushTop = false, topGlow = flushTop, style, contentStyle, corner }: {
   children?: ReactNode; outline?: "gold" | "none"; glow?: LiftGlow | null; flushTop?: boolean;
+  /** Corner rounding in points (default radius.card); smaller = a squarer rectangle (Trip Settings round boxes). */
+  corner?: number;
   /** A flush-top box's white glow from the top of the screen. Off = one flat lit-top color right to the top edge (Play home, owner 2026-11-29: no line under the clock). */
   topGlow?: boolean;
   /** The leader's top line has faded out this many points before the box's middle (e.g. where a centered title starts). */
@@ -27,16 +29,17 @@ export function LiftedBox({ children, outline = "gold", glow, topStop, flushTop 
   const [size, setSize] = useState({ width: 0, height: 0 });
   const onLayout = (e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
   const gold = outline === "gold";
+  const round = corner === undefined ? null : { borderRadius: corner };
 
   return (
-    <View style={[styles.shell, lift.wideShadow, flushTop && styles.square, style]}>
-      <View style={[styles.layer, lift.tightShadow, flushTop && styles.square]}>
-        <View style={[styles.face, gold && styles.goldLine, flushTop && styles.square, flushTop && gold && styles.noTopLine]} onLayout={onLayout}>
+    <View style={[styles.shell, round, lift.wideShadow, flushTop && styles.square, style]}>
+      <View style={[styles.layer, round, lift.tightShadow, flushTop && styles.square]}>
+        <View style={[styles.face, round, gold && styles.goldLine, flushTop && styles.square, flushTop && gold && styles.noTopLine]} onLayout={onLayout}>
           <LinearGradient pointerEvents="none" colors={[lift.shineTop, lift.shineBottom]} style={StyleSheet.absoluteFill} />
           {!(flushTop && !topGlow) && <LinearGradient pointerEvents="none" colors={[lift.innerHighlight, "transparent"]} end={{ x: 0.5, y: 0.4 }} style={StyleSheet.absoluteFill} />}
           {flushTop && topGlow && <LinearGradient pointerEvents="none" colors={[lift.screenGlow, "transparent"]} end={{ x: 0.5, y: 0.7 }} style={StyleSheet.absoluteFill} />}
           {!gold && !glow && !flushTop && <LinearGradient pointerEvents="none" colors={["transparent", lift.topHairline, "transparent"]}
-            start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.topHairline} />}
+            start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={[styles.topHairline, corner !== undefined && { left: corner, right: corner }]} />}
           {glow && size.width > 0 && <CornerGlow glow={glow} width={size.width} height={size.height} topStop={topStop} />}
           <View style={[styles.content, contentStyle]}>{children}</View>
         </View>

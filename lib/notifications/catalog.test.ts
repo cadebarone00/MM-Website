@@ -79,3 +79,23 @@ test("fillBlanks fills known blanks and leaves unknown ones visible", () => {
   assert.equal(fillBlanks("Hi {Nobody}", {}), "Hi {Nobody}");
   assert.deepEqual(blanksIn("{Trip ID} and {Round}"), ["Trip ID", "Round"]);
 });
+
+test("tourney and league friend invites open the chat with the inviter under the Invites & requests switch", () => {
+  for (const kind of ["tourneyInvited", "leagueInvited"] as const) {
+    const entry = catalogEntry(kind);
+    assert.equal(entry.switch, "tripInvites");
+    assert.equal(entry.link, "/messages/{Profile ID}");
+    assert.equal(entry.approved, true);
+  }
+  assert.equal(catalogEntry("tourneyInvited").wording?.[0].title, "You're invited to {Tourney}");
+  assert.equal(catalogEntry("leagueInvited").wording?.[0].body, "{Player} invited you. Tap to accept or decline.");
+  assert.equal(NOTIFICATION_SWITCHES.find((s) => s.id === "tripInvites")?.label, "Invites & requests");
+});
+
+test("direct messages use the Chat messages switch, stay out of the bell, and open the chat", () => {
+  const entry = catalogEntry("directMessage");
+  assert.equal(entry.switch, "chat");
+  assert.equal(entry.surfaces.includes("bell"), false);
+  assert.equal(entry.link, "/messages/{Profile ID}");
+  assert.equal(entry.wording?.[0].title, "{Player}");
+});

@@ -23,6 +23,9 @@ import { withHoleStandings } from "@/lib/platform/matchCenter";
 import { shownUsername } from "@/lib/platform/playerUsername";
 import { teamPoints } from "@/lib/platform/teamPoints";
 import { skinsCount } from "@/lib/platform/tripSkins";
+import type { SetupBasis } from "@/lib/platform/savedTripSetup";
+import { tripSchedule } from "@/lib/platform/tripScheduleView";
+import { roundCompParts } from "@/lib/platform/tripTeeSheet";
 import { Avatar } from "~/components/Avatar.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { TripPlayerProfile } from "./TripPlayerProfile.tsx";
@@ -47,7 +50,7 @@ type Slot = GolfTripSection | "Predict";
  * Everything is worked out by the website's shared lib/ code. Match details, player and team cards: slice 1b; Games,
  * Stats and Predict (Predict's wallet on the account): slice 2.
  */
-export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, sample = false }: {
+export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false }: {
   match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; roundLive: boolean;
   playerStats: boolean; predict: { on: boolean; off: string[] }; games: TripGamesContext | null;
   /** Why today's scoring sheet isn't open yet (no confirmed pars, no attestee), or null. */
@@ -56,6 +59,8 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   spectator?: boolean; tripStats?: TripStatsView;
   /** The trip's saved settings: a round with no matches shows its Match Draft (or "No Match Draft has been set"). */
   setup?: Record<string, unknown>;
+  /** The trip's saved schedule basis: with `setup`, Team's line under the course shows that round's team format. */
+  basis?: SetupBasis;
   /** Building blocks → Golf tab simulator: a made-up trip, so Predict keeps its coins on this phone instead of the server. */
   sample?: boolean;
 }) {
@@ -121,6 +126,13 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
 
   // Rounds: a pill per round; an earlier round shows its own saved standings and matches.
   const rounds = useMemo(() => plannedRounds(schedule), [schedule]);
+  // Team's line under the course = the team format set for that round in Trip Settings → Team Competition (owner 2026-12-01).
+  const slotKeys = useMemo(() => setup && basis ? new Map(tripSchedule(setup, basis).slots.map((slot) => [slot.number, slot.key])) : null, [setup, basis]);
+  const teamFormatOf = (round: number) => {
+    const key = slotKeys?.get(round);
+    const parts = key && setup ? roundCompParts(setup, key) : null;
+    return parts?.out ? "Not in the competition" : parts?.team ?? null;
+  };
   const [chosenRound, setChosenRound] = useState<number | null>(null);
   const selected = rounds.find((r) => r.number === chosenRound) ?? rounds.find((r) => r.number === source.round);
   const match = useMemo(() => {
@@ -177,7 +189,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
             style={[styles.roundPill, r.number === match.round && styles.roundPillOn]}><Text style={[styles.roundText, r.number === match.round && styles.roundTextOn]}>Round {r.number}</Text></Pressable>)}
         </ScrollView>
         <Text style={styles.roundCourse}>{schedule[`round${match.round}Course`] || match.course || "Course TBD"}</Text>
-        <Text style={styles.roundFormat}>{schedule[`round${match.round}Format`] || match.format || "Format not set"}</Text>
+        <Text style={styles.roundFormat}>{teamFormatOf(match.round) || schedule[`round${match.round}Format`] || match.format || "Format not set"}</Text>
       </View>}
 
       {active === "Overview" && !noComp && !teamOnly && sharedBall && <View style={styles.notice} accessibilityRole="summary">
@@ -243,7 +255,11 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: 
   const stableford = resolveGolfFormat(match.formatDef?.key ?? match.format).scoringMethod === "stableford";
   const scoring = matchScoring(match);
   const showNet = scoring === "Net" || (scoring === "Both" && net);
-  const rows = rankLeaderboard(match.leaderboard, { net: showNet, stableford, today: byToday });
+  const ranked = rankLeaderboard(match.leaderboard, { net: showNet, stableford, today: byToday });
+  // Before anyone has a score (owner 2026-12-01): everyone in the order they joined, POS 1–n, TOT E (0 points for
+  // Stableford), THRU and TDY blank.
+  const fresh = ranked.every((r) => r.position === "—");
+  const rows = fresh ? match.leaderboard.map((r, i) => ({ ...r, position: String(i + 1) })) : ranked;
   const skins = skinsCount(match);
   const [picked, setPicked] = useState<string | null>(null);
   const card = rows.find((r) => r.golfer.name === picked);
@@ -261,11 +277,11 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: 
         {showNet && <Text style={[styles.lbCol, styles.lbHcp]}>HCP</Text>}
         <Text style={[styles.lbCol, styles.lbNum]}>{stableford ? "PTS" : "TOT"}</Text>
         {skins && <Text style={[styles.lbCol, styles.lbSkins]}>SKINS</Text>}
-        <Text style={[styles.lbCol, styles.lbNum]}>THRU</Text><Text style={[styles.lbCol, styles.lbNum]}>TDY</Text>
+        <Text style={[styles.lbCol, styles.lbNum]} numberOfLines={1}>THRU</Text><Text style={[styles.lbCol, styles.lbNum]}>TDY</Text>
       </View>
       {rows.map(({ position, golfer, total, thru, today, netTotal, netToday, pointsTotal, pointsToday }) => {
-        const tot = stableford ? (pointsTotal !== undefined ? `${pointsTotal}` : total) : parLabel(showNet ? netTotal : total);
-        const tdy = stableford ? (pointsToday !== undefined ? `${pointsToday}` : today) : parLabel(showNet ? netToday : today);
+        const tot = fresh ? (stableford ? "0" : "E") : stableford ? (pointsTotal !== undefined ? `${pointsTotal}` : total) : parLabel(showNet ? netTotal : total);
+        const tdy = fresh ? "" : stableford ? (pointsToday !== undefined ? `${pointsToday}` : today) : parLabel(showNet ? netToday : today);
         return <View key={golfer.name} style={styles.lbRow}>
           <Text style={[styles.lbRank, styles.lbPos]}>{position}</Text>
           <Pressable style={styles.player} accessibilityRole="button" accessibilityLabel={`${golfer.name} public trip profile`} onPress={() => setPicked(golfer.name)}>
@@ -275,7 +291,7 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: 
           {showNet && <Text style={[styles.lbValue, styles.lbHcp]} accessibilityLabel={`Handicap ${golfer.hcp}`}>{golfer.hcp}</Text>}
           <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tot))]} accessibilityLabel={`Total ${tot}`}>{tot}</Text>
           {skins && <Text style={[styles.lbValue, styles.lbSkins]}>{skins.has(golfer.name) ? skins.get(golfer.name) : "—"}</Text>}
-          <Text style={[styles.lbValue, styles.lbNum]} accessibilityLabel={`Thru ${thru}`}>{thru}</Text>
+          <Text style={[styles.lbValue, styles.lbNum]} accessibilityLabel={fresh ? "Not started" : `Thru ${thru}`}>{fresh ? "" : thru}</Text>
           <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tdy))]} accessibilityLabel={`Today ${tdy}`}>{tdy}</Text>
         </View>;
       })}
@@ -614,11 +630,13 @@ const styles = StyleSheet.create({
   roundStat: { alignItems: "center", gap: 1, minWidth: 0 },
   roundStatLabel: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1.1, color: colors.tripLabel },
   roundStatValue: { fontFamily: fonts.bold, fontSize: 14, minHeight: 17, color: colors.tripInk },
-  leaderboard: { marginHorizontal: gutter, marginTop: 12, paddingBottom: 5 },
+  // 16px under the Team / Indi pills (owner 2026-12-01).
+  leaderboard: { marginHorizontal: gutter, marginTop: 16, paddingBottom: 5 },
   lbScoring: { alignSelf: "flex-end", alignItems: "center", marginBottom: 6 },
   netLabel: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.avatarGold },
-  lbHead: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.3)" },
-  lbCol: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: "rgba(255,255,255,0.6)", textAlign: "center" },
+  // Labels sit 6px above the line (owner 2026-12-01).
+  lbHead: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.3)" },
+  lbCol: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: "rgba(255,255,255,0.6)", textAlign: "center" },
   lbPos: { width: 30, textAlign: "center" },
   lbNum: { width: 34, textAlign: "center" },
   lbHcp: { width: 28, textAlign: "center" },

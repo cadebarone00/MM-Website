@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { befriend, friendLabel, unfriend, type Relation } from "~/lib/friends.ts";
 import { colors, fonts, radius } from "~/lib/theme.ts";
 
@@ -21,7 +21,8 @@ export function RowFriendButton({ relation, busy, onAdd }: { relation: Relation;
  * ask (→ Requested, or Friends if they'd asked); Requested → take it back; Accept → they asked me. A golf-trip mate's
  * friendship comes from the trip, so it doesn't switch off.
  */
-export function FriendToggle({ profileId, initial, tripMate }: { profileId: string; initial: Relation; tripMate: boolean }) {
+export function FriendToggle({ profileId, initial, tripMate, compact = false, style }: { profileId: string; initial: Relation; tripMate: boolean; /** Small, on a profile's top (owner 2026-12-01). */ compact?: boolean;
+  /** Replaces the default flex: 1 (e.g. a set width on the profile's name line). */ style?: StyleProp<ViewStyle> }) {
   const [relation, setRelation] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -35,13 +36,13 @@ export function FriendToggle({ profileId, initial, tripMate }: { profileId: stri
   }
   const on = relation === "friends";
   return (
-    <View style={styles.flex}>
+    <View style={style ?? styles.flex}>
       <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} disabled={busy} onPress={() => { Haptics.selectionAsync().catch(() => {}); void toggle(); }}
-        style={[styles.toggle, on && styles.toggleOn]}>
+        style={[styles.toggle, compact && styles.toggleCompact, on && styles.toggleOn]}>
         {busy ? <ActivityIndicator size="small" color={colors.cream} /> : (
           <>
-            <SymbolView name={on ? "person.fill.checkmark" : relation === "requested" ? "clock" : "person.badge.plus"} size={15} tintColor={on ? colors.maroon900 : colors.cream} />
-            <Text style={[styles.toggleText, on && styles.toggleTextOn]}>{friendLabel(relation)}</Text>
+            <SymbolView name={on ? "person.fill.checkmark" : relation === "requested" ? "clock" : "person.badge.plus"} size={compact ? 12 : 15} tintColor={on ? colors.maroon900 : colors.cream} />
+            <Text style={[styles.toggleText, compact && styles.textCompact, on && styles.toggleTextOn]} numberOfLines={1} adjustsFontSizeToFit>{friendLabel(relation)}</Text>
           </>
         )}
       </Pressable>
@@ -62,6 +63,8 @@ const styles = StyleSheet.create({
   toggle: { minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
   toggleOn: { backgroundColor: colors.avatarGold },
   toggleText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
+  toggleCompact: { minHeight: 32, gap: 4, paddingHorizontal: 4 },
+  textCompact: { fontSize: 12 },
   toggleTextOn: { color: colors.maroon900 },
   problem: { marginTop: 4, fontFamily: fonts.regular, fontSize: 12, color: colors.errorOnMaroon },
 });

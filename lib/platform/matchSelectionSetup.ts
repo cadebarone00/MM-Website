@@ -29,6 +29,20 @@ export function selectionTeamsFrom(values: Record<string, unknown>, memberIds: s
   return { rosters, captains: [captainOf(0), captainOf(1)], teamNames: [name(0), name(1)] };
 }
 
+/**
+ * The Selection Room's teams (owner 2026-12-01): like selectionTeamsFrom, but never null, so the room shows its full empty
+ * board before the teams are set. Missing or unfinished teams come back empty; selectionStartError then blocks Start.
+ */
+export function selectionRoomTeams(values: Record<string, unknown>, memberIds: string[]): { rosters: SelectionRosters; captains: [string | null, string | null]; teamNames: [string, string] } {
+  const full = selectionTeamsFrom(values, memberIds);
+  if (full) return full;
+  const teams = Array.isArray(values.submittedTeams) && values.submittedTeams.length === 2 ? values.submittedTeams as unknown[] : [[], []];
+  const rosters = teams.map(team => Array.isArray(team) ? team.map(index => memberIds[index as number]).filter((id): id is string => !!id) : []) as SelectionRosters;
+  const names = Array.isArray(values.teamNames) ? values.teamNames as unknown[] : [];
+  const name = (team: 0 | 1) => typeof names[team] === "string" && (names[team] as string).trim() ? (names[team] as string).trim() : `Team ${team ? "B" : "A"}`;
+  return { rosters, captains: [null, null], teamNames: [name(0), name(1)] };
+}
+
 /** The finished matches as the setup stores them (member positions). */
 export function resultsAsPositions(results: { a: string[]; b: string[] }[], memberIds: string[]): { a: number[]; b: number[] }[] {
   const position = (id: string) => memberIds.indexOf(id);

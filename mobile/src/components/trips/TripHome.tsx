@@ -7,7 +7,7 @@ import { useFonts, Spectral_500Medium_Italic } from "@expo-google-fonts/spectral
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { halves, type BigBoardScore } from "@/lib/platform/bigBoard";
 import type { HomeCompetitionSummary } from "@/lib/platform/homeCompetition";
-import { sortHomeRoster, type HomeRosterPlayer, type HomeRosterTeam } from "@/lib/platform/homeRoster";
+import { sortHomeRoster, type HomeRosterPlayer, type HomeTeamSlots } from "@/lib/platform/homeRoster";
 import { countdownParts, countdownTarget, momNotes, nextRoundReminder, pickLine } from "@/lib/platform/momNotifications";
 import { shortPlace } from "@/lib/platform/placeLabel";
 import { shownUsername } from "@/lib/platform/playerUsername";
@@ -17,7 +17,12 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { shareUrl } from "~/lib/api.ts";
 import { colors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
 import type { InviteLinkState } from "~/lib/tripPage.ts";
+import { resolveGolfFormat } from "@/lib/platform/formats";
+import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
+import { parLabel } from "@/lib/platform/golfTab";
+import { matchScoring, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { TripHomeDrafts } from "./TripHomeDrafts.tsx";
+import { TripPlayerCard } from "./TripPlayerCard.tsx";
 import { FadeLine, GoldBox } from "./GoldBox.tsx";
 import { teamPaint, type TeamPaint } from "./teamPaint.ts";
 
@@ -25,14 +30,17 @@ import { teamPaint, type TeamPaint } from "./teamPaint.ts";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, setup, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout }: {
+export function TripHome({ view, invite, setup, playerStats = false, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout }: {
   view: TripHomeView;
+  /** The trip's Player Stats setting: the player card shows their trip and game numbers when it's on. */
+  playerStats?: boolean;
   /** The trip's saved settings: its team colors light the leading team's corner on the Big Board. */
   setup?: Record<string, unknown>; invite: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null> };
   onOpenItinerary: () => void; onOpenFlights: () => void; onSettings: () => void; onRoom: (which: "draft" | "selection" | "robin") => void;
   /** Balata Live → View: the trip's live board in the app (the Golf tab), not the website. */
   onOpenLive: () => void; onCompetitionLayout?: (y: number) => void;
 }) {
+  const [picked, setPicked] = useState<string | null>(null);
   return (
     <View>
       <View style={styles.head}>
@@ -46,9 +54,9 @@ export function TripHome({ view, invite, setup, onOpenItinerary, onOpenFlights, 
         onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} />
       <LiveCard path={view.livePath} tripName={view.tripName} onView={onOpenLive} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.isOrganizer} onSettings={onSettings} onRoom={onRoom} />}
-      <Roster players={view.roster.players} teams={view.roster.teams} allotted={view.roster.allotted}
+      <Roster players={view.roster.players} teams={view.roster.slots} allotted={view.roster.allotted} onPick={setPicked}
         invite={view.roster.showInvite ? <InviteBox state={invite.state} fresh={invite.fresh} /> : null} />
-
+      {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} onClose={() => setPicked(null)} />}
     </View>
   );
 }
@@ -310,26 +318,53 @@ function InviteBox({ state, fresh }: { state: InviteLinkState; fresh: () => Prom
   );
 }
 
-function PlayerRow({ player, index }: { player: HomeRosterPlayer; index: number }) {
+function PlayerRow({ player, index, onPick }: { player: HomeRosterPlayer; index: number; onPick: (name: string) => void }) {
   return (
-    <View style={styles.player}>
+    <Pressable style={({ pressed }) => [styles.player, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`${player.name} trip profile`} onPress={() => onPick(player.name)}>
       <Text style={styles.playerNumber}>{index + 1}</Text>
       <Avatar name={player.name} photoUrl={player.avatarUrl} size={26} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.playerName} numberOfLines={1}>{player.name}</Text>
         <Text style={styles.playerUsername} numberOfLines={1}>{shownUsername(player.name, player.username)}</Text>
       </View>
+    </Pressable>
+  );
+}
+
+/** The same trip profile card the Golf tab's leaderboard opens, with this round's numbers when they have any. */
+function HomePlayerCard({ match, name, showStats, onClose }: { match: GolfMatchPreview; name: string; showStats: boolean; onClose: () => void }) {
+  const stableford = resolveGolfFormat(match.formatDef?.key ?? match.format).scoringMethod === "stableford";
+  const net = matchScoring(match) === "Net";
+  const row = rankLeaderboard(match.leaderboard, { net, stableford }).find((r) => r.golfer.name === name);
+  const golfer = row?.golfer ?? match.leaderboard.find((r) => r.golfer.name === name)?.golfer;
+  return <TripPlayerCard match={match} name={name} avatarUrl={golfer?.avatarUrl} username={golfer?.username} net={net} stableford={stableford}
+    holes={row?.holes ?? Array<null>(18).fill(null)} showStats={showStats} sample={false} onClose={onClose}
+    snapshot={row ? { position: row.position, total: stableford && row.pointsTotal !== undefined ? `${row.pointsTotal} PTS` : parLabel(net ? row.netTotal : row.total),
+      roundScore: parLabel(net ? row.netToday : row.today), thru: row.thru } : { position: "", total: "", roundScore: "", thru: "" }} />;
+}
+
+/** An empty team slot (owner 2026-12-01): the same height as a player row so the list never jumps when someone fills it. */
+function OpenRow({ index }: { index: number }) {
+  return (
+    <View style={styles.player} accessibilityLabel={`Slot ${index + 1}, open`}>
+      <Text style={styles.playerNumber}>{index + 1}</Text>
+      <View style={styles.openAvatar} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.openName}>Open</Text>
+        <Text style={styles.playerUsername}> </Text>
+      </View>
     </View>
   );
 }
 
-function Roster({ players, teams, allotted, invite }: { players: HomeRosterPlayer[]; teams: HomeRosterTeam[] | null; allotted: number | null; invite: React.ReactNode }) {
+function Roster({ players, teams, allotted, invite, onPick }: { players: HomeRosterPlayer[]; teams: HomeTeamSlots[] | null; allotted: number | null; invite: React.ReactNode; onPick: (name: string) => void }) {
   if (teams) return (
     <Section title="Teams">
       {invite}
       {teams.map((team, i) => <View key={i} style={{ marginTop: 12 }} accessibilityLabel={team.name}>
         <Text style={styles.teamLabel}>{team.name}</Text>
-        {team.players.map((p, n) => <PlayerRow key={p.name} player={p} index={n} />)}
+        {team.players.map((p, n) => <PlayerRow key={p.name} player={p} index={n} onPick={onPick} />)}
+        {Array.from({ length: team.open }, (_, n) => <OpenRow key={`open-${n}`} index={team.players.length + n} />)}
       </View>)}
     </Section>
   );
@@ -338,7 +373,7 @@ function Roster({ players, teams, allotted, invite }: { players: HomeRosterPlaye
     <Section title="Players" right={<Text style={styles.count} accessibilityLabel={allotted ? `${players.length} of ${allotted} players joined` : `${players.length} players joined`}>
       {allotted ? `${players.length}/${allotted}` : players.length}</Text>}>
       {invite}
-      {sorted.length ? <View style={{ marginTop: 10 }}>{sorted.map((p, n) => <PlayerRow key={p.name} player={p} index={n} />)}</View>
+      {sorted.length ? <View style={{ marginTop: 10 }}>{sorted.map((p, n) => <PlayerRow key={p.name} player={p} index={n} onPick={onPick} />)}</View>
         : <Text style={styles.muted}>Players show up here as they join the trip.</Text>}
     </Section>
   );
@@ -463,6 +498,8 @@ const styles = StyleSheet.create({
   playerNumber: { width: 18, fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   playerName: { fontFamily: fonts.bold, fontSize: 15, color: colors.white },
   playerUsername: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(255,255,255,0.6)" },
+  openAvatar: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.3)" },
+  openName: { fontFamily: fonts.bold, fontSize: 15, color: "rgba(255,255,255,0.4)" },
   compCard: { marginTop: 12, gap: 8 },
   fact: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 12 },
   factLabel: { fontFamily: fonts.capsBold, fontSize: 12, lineHeight: 16, letterSpacing: 1.4, textTransform: "uppercase", color: colors.tripLabel },

@@ -63,7 +63,7 @@ export default function YourActivity() {
             </Pressable>
           ))}
       </ScrollView>
-      {round && <RoundSheet round={round} name="Your Round" pair={undefined} onClose={() => setRound(null)} />}
+      {round && <RoundSheet round={round} name="Your Round" pair={undefined} canChange={false} onChanged={() => {}} onClose={() => setRound(null)} />}
     </SafeAreaView>
   );
 }

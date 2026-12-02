@@ -51,5 +51,7 @@ export function useDragToClose(onClose: () => void, height: number, visible = tr
   const sheet = useMemo<SheetDrag>(() => ({ report: (id, isScrolled) => { scrolled.current.set(id, isScrolled); }, dragging }), [dragging]);
   /** The dimmed background fades as the sheet goes down. */
   const fade = y.interpolate({ inputRange: [0, Math.max(1, height)], outputRange: [1, 0], extrapolate: "clamp" });
-  return { y, fade, panHandlers: pan.panHandlers, sheet };
+  /** Slide the sheet away, then close it (a tap on the grab bar). */
+  const dismiss = () => Animated.timing(y, { toValue: height, duration: 220, useNativeDriver: true }).start(() => close.current());
+  return { y, fade, panHandlers: pan.panHandlers, sheet, dismiss };
 }

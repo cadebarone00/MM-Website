@@ -84,7 +84,8 @@ export default function ProfileSearch() {
     if (g.username) router.push({ pathname: "/profile/[username]", params: { username: g.username } });
   };
   const row = (g: Recent, note?: string, end?: React.ReactNode) => (
-    <SearchRow key={g.id} title={g.username ?? g.name} subtitle={note ? `${g.name} · ${note}` : g.name}
+    // Name on top (white), @username under it in gold (owner 2026-12-01).
+    <SearchRow key={g.id} title={g.name} subtitle={[g.username ? `@${g.username}` : null, note].filter(Boolean).join(" · ") || undefined} goldSubtitle
       person={{ name: g.name, photoUrl: g.photoUrl }} onPress={() => open(g)} end={end} />
   );
   const shownFriends = friends?.filter((f) => matchesFriend(f, words)) ?? null;

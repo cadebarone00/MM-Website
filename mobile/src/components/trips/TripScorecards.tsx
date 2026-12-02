@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { roundDay } from "@/lib/platform/golfTab";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { tripTeeSheet } from "@/lib/platform/tripTeeSheet";
+import { roundCompParts, tripTeeSheet } from "@/lib/platform/tripTeeSheet";
 import type { HoleScoreEntry, TripRoundScoring } from "@/lib/platform/tripScoring";
 import { teeTimeLabel } from "@/lib/platform/codeTournaments";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
@@ -36,7 +36,7 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
     {!rounds.length && <Text style={styles.muted}>No rounds yet. Add them in the trip's ☰ menu → Golf Schedule.</Text>}
     {rounds.map((round) => <Pressable key={round.key} accessibilityRole="button" accessibilityLabel={`Round ${round.number} scorecards`} onPress={() => setOpen(round)}
       style={({ pressed }) => pressed && styles.pressed}>
-      <ScheduleRoundBox round={round} competitive={competitive} onTeeSheet={() => setOpen(round)} pillLabel="Scorecards" />
+      <ScheduleRoundBox round={round} competitive={competitive} onTeeSheet={() => setOpen(round)} pillLabel="Scorecards" size="settings" comp={roundCompParts(values, round.key)} />
     </Pressable>)}
     {open && <RoundScorecards tripId={tripId} round={open} members={accepted} onClose={() => setOpen(null)} />}
   </>;
