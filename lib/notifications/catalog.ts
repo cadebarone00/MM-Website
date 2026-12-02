@@ -159,6 +159,12 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} in {Trip}", body: "{Message}" },
     { title: "{Trip}", body: "{Player}: {Message}" },
   ], note: "The message itself is the body. Chat stays in the chat, not the bell." },
+  // Messages (project_specs.md "Feature: Messages", 2026-12-01): only chats I've accepted (never Message Requests).
+  { kind: "directMessage", name: "Direct message", switch: "chat", icon: "messageCircle", audience: "The person messaged", trigger: "Someone I've accepted messages from sends me a message", link: "/messages/{Profile ID}", surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "{Player}", body: "{Message}" },
+    { title: "{Player} sent a message", body: "{Message}" },
+    { title: "Message from {Player}", body: "{Message}" },
+  ], note: "Never for Message Requests. The message itself is the body. Not in the bell." },
 ] as const satisfies readonly CatalogEntry[];
 
 export type NotificationKind = (typeof NOTIFICATION_CATALOG)[number]["kind"];
@@ -186,7 +192,7 @@ export function blanksIn(text: string): string[] {
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
-  Time: "2:10 PM", Hole: "14", Count: "2", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.",
+  Time: "2:10 PM", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.",
 };
 /** Worst cases (long names) for the push length check. */
 export const CATALOG_LONG_VALUES: Record<string, string> = {

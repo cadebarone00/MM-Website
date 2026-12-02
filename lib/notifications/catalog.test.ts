@@ -91,3 +91,11 @@ test("tourney and league friend invites open the Invites page under the Invites 
   assert.equal(catalogEntry("leagueInvited").wording?.[0].body, "{Player} invited you. Tap to accept or decline.");
   assert.equal(NOTIFICATION_SWITCHES.find((s) => s.id === "tripInvites")?.label, "Invites & requests");
 });
+
+test("direct messages use the Chat messages switch, stay out of the bell, and open the chat", () => {
+  const entry = catalogEntry("directMessage");
+  assert.equal(entry.switch, "chat");
+  assert.equal(entry.surfaces.includes("bell"), false);
+  assert.equal(entry.link, "/messages/{Profile ID}");
+  assert.equal(entry.wording?.[0].title, "{Player}");
+});
