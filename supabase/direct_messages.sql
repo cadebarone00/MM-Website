@@ -1,0 +1,267 @@
+-- supabase/direct_messages.sql
+-- Messages (project_specs.md "Feature: Messages — one-on-one chat for everyone, with Message Requests, and invites
+-- sent as messages", approved 2026-12-01). Anyone can message anyone, one-on-one. A chat lands in the other person's
+-- Messages ("inbox") when they're friends (profile_friend_ids), otherwise in their Message Requests ("request"), where
+-- they can Accept or Delete; they can't reply until they accept. A chat is always addressed by the OTHER person's
+-- profile id: the app never sends a thread id, so nobody can ask for a chat they're not in.
+--
+-- Tables: dm_threads (one per pair, lower id first) · dm_members (each person's box, last read, cleared) · dm_messages.
+-- Functions (server only): dm_send, dm_list, dm_thread, dm_mark_read, dm_accept, dm_delete, dm_counts.
+-- A deleted account's chats are removed for everyone (trigger on profiles.deleted_at).
+--
+-- Access: RLS on, no policies; the server calls the functions with the signed-in profile id (service-role key).
+-- Prerequisites: profile_friends.sql, profile_suggestions.sql (profile_friend_ids). Safe to run more than once.
+
+begin;
+
+create table if not exists public.dm_threads (
+  id uuid primary key default gen_random_uuid(),
+  profile_a uuid not null references public.profiles(id) on delete cascade,
+  profile_b uuid not null references public.profiles(id) on delete cascade,
+  created_by uuid references public.profiles(id) on delete set null,
+  opened_as_request boolean not null default false,
+  created_at timestamptz not null default now(),
+  last_message_at timestamptz not null default now(),
+  check (profile_a < profile_b),
+  unique (profile_a, profile_b)
+);
+create index if not exists dm_threads_profile_b_idx on public.dm_threads (profile_b);
+create index if not exists dm_threads_created_by_idx on public.dm_threads (created_by, created_at);
+
+create table if not exists public.dm_members (
+  thread_id uuid not null references public.dm_threads(id) on delete cascade,
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  state text not null check (state in ('inbox', 'request', 'deleted')),
+  last_read_at timestamptz,
+  cleared_at timestamptz,
+  primary key (thread_id, profile_id)
+);
+create index if not exists dm_members_profile_idx on public.dm_members (profile_id, state);
+
+create table if not exists public.dm_messages (
+  id uuid primary key default gen_random_uuid(),
+  thread_id uuid not null references public.dm_threads(id) on delete cascade,
+  sender uuid not null references public.profiles(id) on delete cascade,
+  body text check (body is null or length(body) between 1 and 2000),
+  invite_kind text check (invite_kind is null or invite_kind in ('trip', 'tourney', 'league')),
+  invite_id uuid,
+  created_at timestamptz not null default now(),
+  check ((body is not null) <> (invite_kind is not null))
+);
+create index if not exists dm_messages_thread_idx on public.dm_messages (thread_id, created_at desc);
+create index if not exists dm_messages_sender_idx on public.dm_messages (sender, created_at);
+
+alter table public.dm_threads enable row level security;
+alter table public.dm_members enable row level security;
+alter table public.dm_messages enable row level security;
+revoke all on public.dm_threads, public.dm_members, public.dm_messages from public, anon, authenticated;
+
+-- An open account (not closed).
+create or replace function public.dm_profile_ok(p uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = p and deleted_at is null);
+$$;
+
+create or replace function public.dm_friends(p_a uuid, p_b uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select p_b in (select profile_friend_ids(p_a));
+$$;
+
+create or replace function public.dm_thread_id(p_a uuid, p_b uuid)
+returns uuid language sql stable security definer set search_path = public as $$
+  select id from dm_threads where profile_a = least(p_a, p_b) and profile_b = greatest(p_a, p_b);
+$$;
+
+-- Get or create our chat. A new chat: the creator's side is in Messages; the other side is in Messages for a
+-- friend, Message Requests for anyone else.
+create or replace function public.dm_thread_for(p_a uuid, p_b uuid, p_creator uuid)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare v_id uuid; v_other uuid := case when p_creator = p_a then p_b else p_a end; v_friends boolean := dm_friends(p_creator, v_other);
+begin
+  insert into dm_threads (profile_a, profile_b, created_by, opened_as_request)
+  values (least(p_a, p_b), greatest(p_a, p_b), p_creator, not v_friends)
+  on conflict (profile_a, profile_b) do nothing;
+  v_id := dm_thread_id(p_a, p_b);
+  insert into dm_members (thread_id, profile_id, state) values (v_id, p_creator, 'inbox') on conflict do nothing;
+  insert into dm_members (thread_id, profile_id, state) values (v_id, v_other, case when v_friends then 'inbox' else 'request' end) on conflict do nothing;
+  return v_id;
+end $$;
+
+-- Requests from people who have since become my friends move to Messages.
+create or replace function public.dm_promote(p_me uuid)
+returns void language sql security definer set search_path = public as $$
+  update dm_members m set state = 'inbox'
+  from dm_threads t
+  where m.thread_id = t.id and m.profile_id = p_me and m.state = 'request'
+    and dm_friends(p_me, case when t.profile_a = p_me then t.profile_b else t.profile_a end);
+$$;
+
+create or replace function public.dm_send(p_me uuid, p_to uuid, p_body text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_body text := btrim(coalesce(p_body, '')); v_thread uuid; v_mine dm_members%rowtype; v_theirs dm_members%rowtype;
+  v_friends boolean; v_id uuid; v_at timestamptz;
+begin
+  if p_to = p_me then raise exception 'That''s you.' using errcode = '22023'; end if;
+  if not dm_profile_ok(p_to) or not dm_profile_ok(p_me) then raise exception 'That golfer isn''t here.' using errcode = '22023'; end if;
+  if length(v_body) not between 1 and 2000 then raise exception 'Write a message (up to 2,000 characters).' using errcode = '22023'; end if;
+  v_thread := dm_thread_id(p_me, p_to);
+  v_friends := dm_friends(p_me, p_to);
+  if v_thread is not null then
+    perform dm_promote(p_me);
+    select * into v_mine from dm_members where thread_id = v_thread and profile_id = p_me;
+    if v_mine.state = 'request' then raise exception 'Accept the request to reply.' using errcode = '22023'; end if;
+  end if;
+  if (select count(*) from dm_messages where sender = p_me and created_at > now() - interval '1 minute') >= 30 then
+    raise exception 'Slow down. Try again in a minute.' using errcode = '22023';
+  end if;
+  if v_thread is null and not v_friends
+     and (select count(*) from dm_threads where created_by = p_me and opened_as_request and created_at > now() - interval '24 hours') >= 20 then
+    raise exception 'You''ve sent a lot of requests today. Try again tomorrow.' using errcode = '22023';
+  end if;
+
+  v_thread := dm_thread_for(p_me, p_to, p_me);
+  update dm_members set state = 'inbox' where thread_id = v_thread and profile_id = p_me and state = 'deleted';
+  select * into v_theirs from dm_members where thread_id = v_thread and profile_id = p_to for update;
+  if v_theirs.state = 'deleted' then
+    update dm_members set state = case when v_friends then 'inbox' else 'request' end where thread_id = v_thread and profile_id = p_to;
+  elsif v_theirs.state = 'request' and v_friends then
+    update dm_members set state = 'inbox' where thread_id = v_thread and profile_id = p_to;
+  end if;
+  insert into dm_messages (thread_id, sender, body) values (v_thread, p_me, v_body) returning id, created_at into v_id, v_at;
+  update dm_threads set last_message_at = v_at where id = v_thread;
+  return jsonb_build_object('id', v_id, 'createdAt', v_at);
+end $$;
+
+-- One message as the app sees it. Invite cards are filled in later (they point at an invite).
+create or replace function public.dm_message_json(p_me uuid, m dm_messages)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', m.id, 'fromMe', m.sender = p_me, 'text', m.body, 'createdAt', m.created_at,
+    'invite', case when m.invite_kind is null then null else jsonb_build_object('kind', m.invite_kind, 'inviteId', m.invite_id) end);
+$$;
+
+create or replace function public.dm_list(p_me uuid, p_box text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if p_box not in ('inbox', 'request') then raise exception 'Pick Messages or Requests.' using errcode = '22023'; end if;
+  perform dm_promote(p_me);
+  return (
+    select coalesce(jsonb_agg(row_json order by last_at desc), '[]'::jsonb) from (
+      select last.created_at as last_at, jsonb_build_object(
+          'other', jsonb_build_object('id', o.id, 'name', o.display_name, 'username', o.username, 'avatarPath', o.avatar_path),
+          'box', m.state,
+          'lastText', coalesce(last.body, case when last.sender = p_me then 'You sent an invite' else 'Sent you an invite' end),
+          'lastAt', last.created_at,
+          'lastFromMe', last.sender = p_me,
+          'unread', exists (select 1 from dm_messages x where x.thread_id = t.id and x.sender <> p_me
+                             and x.created_at > greatest(coalesce(m.last_read_at, '-infinity'), coalesce(m.cleared_at, '-infinity')))) as row_json
+      from dm_members m
+      join dm_threads t on t.id = m.thread_id
+      join profiles o on o.id = case when t.profile_a = p_me then t.profile_b else t.profile_a end
+      cross join lateral (select * from dm_messages x where x.thread_id = t.id and x.created_at > coalesce(m.cleared_at, '-infinity')
+                          order by x.created_at desc limit 1) last
+      where m.profile_id = p_me and m.state = p_box and o.deleted_at is null
+    ) rows
+  );
+end $$;
+
+create or replace function public.dm_thread(p_me uuid, p_other uuid, p_before timestamptz)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_thread uuid; v_mine dm_members%rowtype; v_theirs dm_members%rowtype; v_other profiles%rowtype;
+  v_messages jsonb; v_count integer; v_my_last timestamptz;
+begin
+  if p_other = p_me or not dm_profile_ok(p_other) then return null; end if;
+  select * into v_other from profiles where id = p_other;
+  perform dm_promote(p_me);
+  v_thread := dm_thread_id(p_me, p_other);
+  if v_thread is not null then
+    select * into v_mine from dm_members where thread_id = v_thread and profile_id = p_me;
+    select * into v_theirs from dm_members where thread_id = v_thread and profile_id = p_other;
+  end if;
+  select coalesce(jsonb_agg(dm_message_json(p_me, x) order by x.created_at), '[]'::jsonb), count(*) into v_messages, v_count from (
+    select * from dm_messages
+    where v_thread is not null and thread_id = v_thread and created_at > coalesce(v_mine.cleared_at, '-infinity')
+      and (p_before is null or created_at < p_before)
+    order by created_at desc limit 51
+  ) x;
+  if v_count > 50 then
+    -- 51 read to know there are more: drop the oldest one.
+    v_messages := v_messages - 0;
+  end if;
+  select max(created_at) into v_my_last from dm_messages where thread_id = v_thread and sender = p_me;
+  return jsonb_build_object(
+    'other', jsonb_build_object('id', v_other.id, 'name', v_other.display_name, 'username', v_other.username, 'avatarPath', v_other.avatar_path),
+    'myBox', case when v_mine.state = 'deleted' then 'inbox' else v_mine.state end,
+    'canReply', coalesce(v_mine.state, 'inbox') <> 'request',
+    'seen', v_mine.state = 'inbox' and v_theirs.state = 'inbox' and v_my_last is not null and coalesce(v_theirs.last_read_at >= v_my_last, false),
+    'blocked', 'none',
+    'messages', v_messages,
+    'hasMore', v_count > 50);
+end $$;
+
+create or replace function public.dm_mark_read(p_me uuid, p_other uuid)
+returns void language sql security definer set search_path = public as $$
+  update dm_members set last_read_at = now() where thread_id = dm_thread_id(p_me, p_other) and profile_id = p_me;
+$$;
+
+create or replace function public.dm_accept(p_me uuid, p_other uuid)
+returns void language sql security definer set search_path = public as $$
+  update dm_members set state = 'inbox' where thread_id = dm_thread_id(p_me, p_other) and profile_id = p_me and state = 'request';
+$$;
+
+-- Hides the chat for me only; their next message brings it back with only the newer messages.
+create or replace function public.dm_delete(p_me uuid, p_other uuid)
+returns void language sql security definer set search_path = public as $$
+  update dm_members set state = 'deleted', cleared_at = now() where thread_id = dm_thread_id(p_me, p_other) and profile_id = p_me;
+$$;
+
+-- { unread: Messages chats with something new from them, requests: waiting requests }.
+create or replace function public.dm_counts(p_me uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  perform dm_promote(p_me);
+  return jsonb_build_object(
+    'unread', (select count(*) from dm_members m join dm_threads t on t.id = m.thread_id
+               join profiles o on o.id = case when t.profile_a = p_me then t.profile_b else t.profile_a end and o.deleted_at is null
+               where m.profile_id = p_me and m.state = 'inbox'
+                 and exists (select 1 from dm_messages x where x.thread_id = t.id and x.sender <> p_me
+                             and x.created_at > greatest(coalesce(m.last_read_at, '-infinity'), coalesce(m.cleared_at, '-infinity')))),
+    'requests', (select count(*) from dm_members m join dm_threads t on t.id = m.thread_id
+                 join profiles o on o.id = case when t.profile_a = p_me then t.profile_b else t.profile_a end and o.deleted_at is null
+                 where m.profile_id = p_me and m.state = 'request'
+                   and exists (select 1 from dm_messages x where x.thread_id = t.id and x.created_at > coalesce(m.cleared_at, '-infinity'))));
+end $$;
+
+-- A deleted account (account_deletion.sql sets profiles.deleted_at): its chats go for everyone.
+create or replace function public.dm_drop_deleted_profile()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.deleted_at is not null and old.deleted_at is null then
+    delete from dm_threads where profile_a = new.id or profile_b = new.id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists dm_drop_deleted_profile on public.profiles;
+create trigger dm_drop_deleted_profile after update of deleted_at on public.profiles
+  for each row execute function public.dm_drop_deleted_profile();
+
+do $$
+declare f text;
+begin
+  foreach f in array array['dm_profile_ok(uuid)', 'dm_friends(uuid, uuid)', 'dm_thread_id(uuid, uuid)', 'dm_thread_for(uuid, uuid, uuid)',
+    'dm_promote(uuid)', 'dm_send(uuid, uuid, text)', 'dm_message_json(uuid, dm_messages)', 'dm_list(uuid, text)',
+    'dm_thread(uuid, uuid, timestamptz)', 'dm_mark_read(uuid, uuid)', 'dm_accept(uuid, uuid)', 'dm_delete(uuid, uuid)', 'dm_counts(uuid)',
+    'dm_drop_deleted_profile()'] loop
+    execute format('revoke all on function public.%s from public, anon, authenticated', f);
+    execute format('grant execute on function public.%s to service_role', f);
+  end loop;
+end $$;
+
+commit;
+
+-- Undo (removes every message):
+--   drop trigger if exists dm_drop_deleted_profile on public.profiles;
+--   drop function if exists public.dm_drop_deleted_profile(), public.dm_counts(uuid), public.dm_delete(uuid, uuid), public.dm_accept(uuid, uuid),
+--     public.dm_mark_read(uuid, uuid), public.dm_thread(uuid, uuid, timestamptz), public.dm_list(uuid, text),
+--     public.dm_message_json(uuid, public.dm_messages), public.dm_send(uuid, uuid, text), public.dm_promote(uuid),
+--     public.dm_thread_for(uuid, uuid, uuid), public.dm_thread_id(uuid, uuid), public.dm_friends(uuid, uuid), public.dm_profile_ok(uuid);
+--   drop table if exists public.dm_messages, public.dm_members, public.dm_threads;

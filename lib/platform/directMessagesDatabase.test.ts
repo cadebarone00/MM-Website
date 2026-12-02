@@ -1,0 +1,160 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { PGlite } from "@electric-sql/pglite";
+import { database, profile, sqlFile } from "./testDatabase.ts";
+
+// --- Database: supabase/direct_messages.sql ---------------------------------------------------------------------
+// Messages (project_specs.md "Feature: Messages", approved 2026-12-01): one-on-one chats addressed by the other
+// person's profile id. Friends land in Messages ("inbox"); anyone else lands in Message Requests ("request").
+
+type Summary = { other: { id: string; name: string }; box: string; lastText: string; lastFromMe: boolean; unread: boolean };
+type Thread = { other: { id: string }; myBox: string | null; canReply: boolean; seen: boolean; blocked: string;
+  messages: { id: string; fromMe: boolean; text: string | null }[]; hasMore: boolean } | null;
+
+async function setup() {
+  const db = await database();
+  for (const file of ["golf_trips.sql", "golf_trip_invitations.sql", "profile_friends.sql", "profile_suggestions.sql",
+    "tournament_codes.sql", "tournament_invites.sql", "leagues.sql", "event_friend_invites.sql", "direct_messages.sql", "direct_messages.sql"]) {
+    await db.exec(sqlFile(file));
+  }
+  const [ann, bob, cal, dee] = [await profile(db, "ann"), await profile(db, "bob"), await profile(db, "cal"), await profile(db, "dee")];
+  return { db, ann, bob, cal, dee };
+}
+const befriend = (db: PGlite, a: string, b: string) =>
+  db.query("insert into profile_friend_requests (from_profile, to_profile, status) values ($1, $2, 'accepted')", [a, b]);
+const one = async <T>(db: PGlite, sql: string, params: unknown[]) => (await db.query<{ r: T }>(sql, params)).rows[0].r;
+const send = (db: PGlite, me: string, to: string, body: string) => one<{ id: string }>(db, "select dm_send($1, $2, $3) as r", [me, to, body]);
+const list = (db: PGlite, me: string, box: "inbox" | "request") => one<Summary[]>(db, "select dm_list($1, $2) as r", [me, box]);
+const thread = (db: PGlite, me: string, other: string, before: string | null = null) => one<Thread>(db, "select dm_thread($1, $2, $3) as r", [me, other, before]);
+const read = (db: PGlite, me: string, other: string) => db.query("select dm_mark_read($1, $2)", [me, other]);
+const accept = (db: PGlite, me: string, other: string) => db.query("select dm_accept($1, $2)", [me, other]);
+const remove = (db: PGlite, me: string, other: string) => db.query("select dm_delete($1, $2)", [me, other]);
+const counts = (db: PGlite, me: string) => one<{ unread: number; requests: number }>(db, "select dm_counts($1) as r", [me]);
+const rejects = (promise: Promise<unknown>, message: string) => assert.rejects(promise, (e: Error) => e.message.includes(message));
+/** Move every message back in time, so tests can step past "just now" (read times, deletes, rate windows). */
+const age = (db: PGlite, interval: string) => db.query(`update dm_messages set created_at = created_at - interval '${interval}'`);
+
+test("friends land in each other's Messages; unread, read and Seen", async () => {
+  const { db, ann, bob } = await setup();
+  await befriend(db, ann, bob);
+  await send(db, ann, bob, "Tee time 8:10?");
+  const inbox = await list(db, bob, "inbox");
+  assert.deepEqual(inbox.map((t) => [t.other.name, t.lastText, t.unread, t.lastFromMe]), [["ann", "Tee time 8:10?", true, false]]);
+  assert.deepEqual(await list(db, bob, "request"), []);
+  assert.equal((await counts(db, bob)).unread, 1);
+  assert.equal((await thread(db, ann, bob))!.seen, false);
+  await read(db, bob, ann);
+  assert.equal((await list(db, bob, "inbox"))[0].unread, false);
+  assert.equal((await counts(db, bob)).unread, 0);
+  assert.equal((await thread(db, ann, bob))!.seen, true);
+  assert.equal((await list(db, ann, "inbox"))[0].lastFromMe, true);
+});
+
+test("a stranger lands in Requests; can't reply until accepted; Seen hidden until then", async () => {
+  const { db, ann, bob } = await setup();
+  await send(db, ann, bob, "Saw your round at Eagle Pointe!");
+  assert.deepEqual(await list(db, bob, "inbox"), []);
+  assert.deepEqual((await list(db, bob, "request")).map((t) => t.other.name), ["ann"]);
+  assert.equal((await counts(db, bob)).requests, 1);
+  assert.deepEqual((await list(db, ann, "inbox")).map((t) => t.other.name), ["bob"], "the sender sees it in their Messages");
+  const asBob = await thread(db, bob, ann);
+  assert.deepEqual([asBob!.myBox, asBob!.canReply], ["request", false]);
+  await rejects(send(db, bob, ann, "hi"), "Accept the request to reply.");
+  await read(db, bob, ann);
+  assert.equal((await thread(db, ann, bob))!.seen, false, "no Seen before accepting");
+  await accept(db, bob, ann);
+  assert.equal((await counts(db, bob)).requests, 0);
+  await send(db, bob, ann, "Thanks!");
+  await read(db, bob, ann);
+  assert.equal((await thread(db, bob, ann))!.myBox, "inbox");
+  await read(db, ann, bob);
+  assert.equal((await thread(db, bob, ann))!.seen, true);
+});
+
+test("becoming friends moves a request to Messages", async () => {
+  const { db, ann, bob } = await setup();
+  await send(db, ann, bob, "hey");
+  await befriend(db, bob, ann);
+  assert.deepEqual((await list(db, bob, "inbox")).map((t) => t.other.name), ["ann"]);
+  assert.deepEqual(await list(db, bob, "request"), []);
+  assert.equal((await thread(db, bob, ann))!.canReply, true);
+});
+
+test("delete hides the chat; a new message brings it back with only newer messages", async () => {
+  const { db, ann, bob, cal } = await setup();
+  await befriend(db, ann, bob);
+  await send(db, ann, bob, "old one");
+  await age(db, "1 minute");
+  await remove(db, bob, ann);
+  assert.deepEqual(await list(db, bob, "inbox"), []);
+  await send(db, ann, bob, "new one");
+  const back = await thread(db, bob, ann);
+  assert.deepEqual(back!.messages.map((m) => m.text), ["new one"]);
+  assert.deepEqual((await list(db, bob, "inbox")).map((t) => t.lastText), ["new one"]);
+  // A stranger whose chat was deleted comes back as a request.
+  await send(db, cal, bob, "first");
+  await accept(db, bob, cal);
+  await age(db, "1 minute");
+  await remove(db, bob, cal);
+  await send(db, cal, bob, "again");
+  assert.deepEqual((await list(db, bob, "request")).map((t) => t.lastText), ["again"]);
+});
+
+test("refuses self, empty, too long, unknown golfer", async () => {
+  const { db, ann, bob } = await setup();
+  await rejects(send(db, ann, ann, "hi"), "That's you.");
+  await rejects(send(db, ann, bob, "   "), "Write a message (up to 2,000 characters).");
+  await rejects(send(db, ann, bob, "x".repeat(2001)), "Write a message (up to 2,000 characters).");
+  await rejects(send(db, ann, "00000000-0000-4000-8000-000000000099", "hi"), "That golfer isn't here.");
+  assert.ok(await send(db, ann, bob, "x".repeat(2000)));
+});
+
+test("rate limits: the 31st message in a minute and the 21st new request in a day are refused", async () => {
+  const { db, ann, bob } = await setup();
+  await befriend(db, ann, bob);
+  for (let i = 0; i < 30; i++) await send(db, ann, bob, `m${i}`);
+  await rejects(send(db, ann, bob, "one too many"), "Slow down. Try again in a minute.");
+  await age(db, "2 minutes");
+  assert.ok(await send(db, ann, bob, "ok again"));
+  const strangers: string[] = [];
+  for (let i = 0; i < 21; i++) strangers.push(await profile(db, `s${i}`));
+  for (let i = 0; i < 20; i++) await send(db, ann, strangers[i], "hello");
+  await rejects(send(db, ann, strangers[20], "hello"), "You've sent a lot of requests today. Try again tomorrow.");
+});
+
+test("nobody can open a chat they're not in", async () => {
+  const { db, ann, bob, cal } = await setup();
+  await befriend(db, ann, bob);
+  await send(db, ann, bob, "private");
+  const calWithAnn = await thread(db, cal, ann);
+  assert.deepEqual([calWithAnn!.myBox, calWithAnn!.messages.length], [null, 0]);
+  assert.deepEqual(await list(db, cal, "inbox"), []);
+});
+
+test("deleted account: its chats disappear for everyone", async () => {
+  const { db, ann, bob } = await setup();
+  await befriend(db, ann, bob);
+  await send(db, ann, bob, "hi");
+  await db.query("update profiles set deleted_at = now() where id = $1", [ann]);
+  assert.deepEqual(await list(db, bob, "inbox"), []);
+  assert.equal(await thread(db, bob, ann), null);
+  await rejects(send(db, bob, ann, "hello?"), "That golfer isn't here.");
+});
+
+test("older messages: 50 at a time with hasMore", async () => {
+  const { db, ann, bob } = await setup();
+  await befriend(db, ann, bob);
+  for (let i = 0; i < 55; i++) {
+    await db.query("select dm_send($1, $2, $3)", [ann, bob, `m${i}`]);
+    if (i % 25 === 24) await age(db, "2 minutes"); // stay under the per-minute limit
+  }
+  await db.query("update dm_messages m set created_at = now() - (55 - x.n) * interval '1 second' from (select id, row_number() over (order by created_at) n from dm_messages) x where x.id = m.id");
+  const first = await thread(db, bob, ann);
+  assert.equal(first!.messages.length, 50);
+  assert.equal(first!.hasMore, true);
+  assert.equal(first!.messages.at(-1)!.text, "m54");
+  const oldestShown = (await db.query<{ t: string }>("select created_at::text t from dm_messages where body = 'm5'")).rows[0].t;
+  const older = await thread(db, bob, ann, oldestShown);
+  assert.deepEqual(older!.messages.map((m) => m.text), ["m0", "m1", "m2", "m3", "m4"]);
+  assert.equal(older!.hasMore, false);
+});
