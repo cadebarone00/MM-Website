@@ -13,6 +13,8 @@ import { tapInPath } from "@/lib/platform/tapIn";
 import { tripCorrectionListFromJson, type TripCorrectionList } from "@/lib/platform/tripCorrections";
 import { predictSettingsFrom } from "@/lib/platform/tripHome";
 import { GENERAL_CARDS } from "@/lib/platform/tripSettingsSections";
+import { competitionIsOn, defaultCompetitionPatch, parkCompetition, unparkCompetition } from "@/lib/platform/competitionToggle";
+import { FormatSlider } from "./FormatSlider.tsx";
 import { travelFromFlightPlan } from "@/lib/platform/golfTripDetails";
 import { TripScorecards } from "./TripScorecards.tsx";
 import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
@@ -89,6 +91,27 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   // No section headers. History + Delete Trip are buttons at the bottom of General. (The website keeps its shared lists.)
   const [section, setSection] = useState<(typeof APP_SECTIONS)[number]>(startPage ? "Competition" : "General");
   const lct = setup.values.localCompetitionType as { individual?: unknown; team?: unknown } | undefined;
+  // Competition On / Off (owner 2026-12-01): Off parks the switches (kept, not part of the trip); On puts them back.
+  // `compOpen` also covers On with nothing set yet (so the settings show to fill in). `sliderKey` resets the slider on Cancel.
+  const [compOpen, setCompOpen] = useState(() => competitionIsOn(setup.values));
+  const [sliderKey, setSliderKey] = useState(0);
+  const compOn = compOpen || competitionIsOn(setup.values);
+  const slideComp = (v: string) => {
+    if (v === "On") {
+      if (setup.values.competitionParked) void setup.writeMany(unparkCompetition(setup.values));
+      setCompOpen(true); return;
+    }
+    if (!competitionIsOn(setup.values)) { setCompOpen(false); return; }
+    Alert.alert("Turn off competition?", "Your settings are kept and come back if you turn it on again.", [
+      { text: "Cancel", style: "cancel", onPress: () => setSliderKey((k) => k + 1) },
+      { text: "Turn off", style: "destructive", onPress: () => { void setup.writeMany(parkCompetition(setup.values)); setCompOpen(false); } },
+    ]);
+  };
+  const restoreDefaults = () => Alert.alert("Restore competition to default settings?",
+    "Team Comp 2 Teams, no Individual Comp, every round Singles · Match Play · Gross · 1 pt, Skins, Predict and Games off. Teams and drafts aren't changed.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Restore", style: "destructive", onPress: () => void setup.writeMany(defaultCompetitionPatch()) },
+    ]);
 
   /** Save (top right): the trip's name / destination (if changed) and every changed setting. True when it all saved. */
   const saveAll = async (): Promise<boolean> => {
@@ -134,7 +157,10 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 14, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
             {(!organizer || section === "General") && <View>{GENERAL_CARDS.map(card)}</View>}
-            {organizer && section === "Competition" && <>
+            {organizer && section === "Competition" && <View style={styles.compToggle}>
+              <FormatSlider key={`comp-${compOn}-${sliderKey}`} compact label="Competition" options={["Off", "On"]} value={compOn ? "On" : "Off"} disabled={false} onChange={slideComp} />
+            </View>}
+            {organizer && section === "Competition" && compOn && <>
               <SettingsSection title="Overview">
                 <View style={styles.compBoxes}>
                   <CompBox title="INDIVIDUAL COMP" value={(lct?.individual as string | null | undefined) ?? null} onPress={() => setPage("Individual Competition")} />
@@ -142,6 +168,9 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
                 </View>
               </SettingsSection>
               <SettingsSection title="Specific">{SPECIFIC_CARDS.map(card)}</SettingsSection>
+              <Pressable accessibilityRole="button" onPress={restoreDefaults} style={({ pressed }) => [styles.bottomButton, styles.restore, pressed && { opacity: 0.8 }]}>
+                <Text style={styles.bottomText}>Restore to default</Text>
+              </Pressable>
             </>}
             {organizer && section === "Scorecards" && <TripScorecards tripId={trip.trip.id} values={setup.values} basis={basis} members={trip.members}
               competitive={!!(lct && (lct.individual || lct.team))} onPlayerScoring={() => setPage("Player Scoring")} />}
@@ -410,6 +439,8 @@ function Toggle({ label, note, value, onChange, disabled = false }: { label: str
 
 const styles = StyleSheet.create({
   compBoxes: { flexDirection: "row", gap: 12, paddingTop: 4, paddingBottom: 6 },
+  compToggle: { paddingTop: 2 },
+  restore: { flex: 0, marginTop: 8 },
   compBox: { flex: 1 },
   compInside: { minHeight: 76, paddingTop: 7, paddingBottom: 12, paddingHorizontal: 10, alignItems: "center", justifyContent: "space-between" },
   compTitle: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: colors.tripGold },

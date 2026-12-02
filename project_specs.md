@@ -9176,7 +9176,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 
 **Done =** 12-player 2 Teams trip: Home shows 6 + 6 slots; Singles round board = 6 matches, Fourball round = 3 matches of 2 v 2; room opens with no teams set and shows the empty board + message; with teams set everything works as before; `tsc` + `npm test` pass (root and `mobile/`).
 
-## Feature: Competition On / Off slider + Restore to default in Trip Settings (owner request 2026-12-01) — AWAITING APPROVAL
+## Feature: Competition On / Off slider + Restore to default in Trip Settings (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked; server rule needs a website deploy before Off can save (`lib/platform/competitionToggle.ts`)
 
 **Side:** App (`mobile/src/components/trips/TripSettings.tsx`, Competition tab) + Server rule (`lib/platform/savedTripSetup.ts`: one new allowed setting)
 
