@@ -8743,7 +8743,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 
 **Done =** code defaults + shared links use the new address; old invite links still open; type check + tests pass; local site runs; owner checklist above handed over.
 
-## Feature: Leave a Tourney or League (owner request 2026-12-01) — AWAITING APPROVAL
+## Feature: Leave a Tourney or League (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked; `supabase/leave_tourney.sql` + `supabase/leave_league.sql` NOT yet run
 
 **Side:** App + Server (one SQL file)
 
@@ -8758,7 +8758,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 **Approaches considered:** A (picked): a `left_at` mark on their player row. B: delete the row, ruled out because it changes the leaderboard for everyone.
 
 **How it works:**
-- **New SQL `supabase/leave_tourney_league.sql`** (Cade runs it):
+- **New SQL `supabase/leave_tourney.sql` + `supabase/leave_league.sql`** (Cade runs it):
   - Adds `left_at timestamptz` to `league_players` and `code_tournament_players`.
   - `league_is_member` / `code_tournament_is_member` ignore rows with `left_at` set. Those two checks gate the "my list", opening it and scoring, so a player who left loses all of that at once.
   - New `leave_league(p_profile, p_league)` / `leave_code_tournament(p_profile, p_tournament)`: set `left_at = now()`. The organizer can't leave (error: delete it instead).
@@ -8865,7 +8865,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 - Tests for each case in `tripTeeSheet`; `npm test` + `tsc` pass in `mobile/`.
 
 **As built:**
-- **SQL:** `supabase/leave_tourney_league.sql`, with real-database tests in `lib/platform/leaveTourneyLeagueDatabase.test.ts`. The 3 tests cover: League and Tourney leave → off my list, can't open it, others' view identical, profile round kept, rejoin restores it; organizer refused; leaving twice refused; leave + rejoin after scoring starts with the field lock, old handicap kept, new players still blocked.
+- **SQL:** split 2026-12-01 into `supabase/leave_tourney.sql` (run now) and `supabase/leave_league.sql` (run after `leagues.sql`; both are pasted together in one go), with real-database tests in `lib/platform/leaveTourneyLeagueDatabase.test.ts`. The 3 tests cover: League and Tourney leave → off my list, can't open it, others' view identical, profile round kept, rejoin restores it; organizer refused; leaving twice refused; leave + rejoin after scoring starts with the field lock, old handicap kept, new players still blocked.
 - **Server:** `leaveLeague` / `leaveCodeTournament` in the server libs, plus routes `POST /api/leagues/<id>/leave` and `POST /api/code-tournaments/<id>/leave` (also at `/api/app/code-tournaments/<id>/leave`).
 - **App — change from the spec:** players have no settings screen in Leagues or Tourneys (only the organizer does), so the red **Leave League / Leave Tournament** button is in the ☰ menu, under Exit (new optional `leave` prop on `PlayMenu`). Not shown to the organizer. Wired in `app/leagues/[id].tsx` and `TournamentSheet.tsx`.
 - **Known limits:**
@@ -8889,3 +8889,97 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 **Data:** none new, no SQL.
 
 **Done =** Team Competition and Individual Competition show one box per round that looks like the Golf Schedule's boxes; switching a round out, and changing a format, still save and show on the Golf Schedule; locked rounds stay locked; `tsc` + `npm test` pass in `mobile/`; checked in Building blocks / Trip simulator.
+
+## Feature: Round boxes in Trip Settings use the Settings fonts (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked (`ScheduleRoundBox size="settings"`)
+
+**Side:** App (`ScheduleRoundBox` in `mobile/src/components/trips/TripGolfSchedule.tsx` gets a Settings size; used by `TripScorecards.tsx` and `Competition` in `TripSetupEditors.tsx`)
+
+**What it does:** the round boxes inside Trip Settings (Scorecards tab, Team Competition, Individual Competition) use the same font sizes as the other Settings rows (`SettingsParts.tsx`):
+- **Course name:** 22 bold → **16 semibold**, cream (same as a Settings row's label).
+- **Date:** 15 → **14 regular**, muted (same as a Settings row's detail).
+- **ROUND n:** stays 12 gold caps (already the same as Settings section titles).
+- **Format line:** 14 semibold gold → **14 regular** gold.
+- **"In the competition" switch label:** 15 → **16 semibold** (same as a Settings row's label). The format summary stays 14.
+
+**Stays the same:** ☰ Golf Schedule keeps its bigger fonts (it's a trip page, not Settings). Box look, spacing, and what everything saves don't change.
+
+**Data:** none, no SQL.
+
+**Done =** the three Settings screens show round boxes whose text matches the Settings rows next to them; ☰ Golf Schedule looks unchanged; `tsc` + `npm test` pass in `mobile/`.
+
+## Feature: Messages — one-on-one chat for everyone, with Message Requests, and invites sent as messages (owner request 2026-12-01) — AWAITING APPROVAL
+
+**Side:** App + Server (one SQL file) + Website (/admin Reports list only)
+
+**What it does:** every golfer gets a real **Messages** inbox (saved on the server, delivered to the other person). One-on-one chats only. Messages from friends go straight to **Messages**; messages from anyone else go to **Message Requests**. Trip, Tourney and League friend invites (built today) arrive as a **card in the chat** with Accept / Decline, instead of on the Invites page. Today trip chat is memory-only (nothing is sent or saved), so this is the app's first real messaging.
+
+**Owner decisions (2026-12-01):**
+- **Anyone can message anyone.** Friends → Messages. Anyone else → Message Requests.
+- **One-on-one only** to start. Group chats (and making Trip Chat real on the same system) come later, as their own spec.
+- **New messages show up by checking every few seconds** while a chat is open (approach 1), like live scoring already does. Phone notifications still come straight away.
+- Invites go through Messages **instead of** the Invites page.
+
+**Approaches considered (how new messages appear):**
+1. **(picked)** Check `/api/app/messages/...` every 3 seconds while a chat is open, and every 15 seconds on the inbox. Reuses the live-scoring pattern; the app only talks to our server (app-first rule 4). Trade-off: up to ~3 s delay.
+2. Supabase Realtime: instant, but nothing in the app uses it yet, it needs live-connection login handling and new database rules. Too much new risk for v1.
+3. Timer + a Realtime "something changed" ping: both systems at once; only if 3 s feels slow.
+
+**Who counts as a friend:** `profile_friend_ids` (accepted friend requests + golfers who have been on a trip together), the same rule Friends and the invite picker use.
+
+### What the player sees (app)
+
+- **Profile:** a paper-plane icon at the top of my own Profile opens **Messages**, with a red count of unread chats. Someone else's profile gets a **Message** button (next to the friend and Invite buttons). It opens our chat, or starts one.
+- **Messages page:** my chats, newest first: gold-ring avatar, name, last message (or "Sent you an invite"), time, bold + dot when unread. A **Requests (n)** row at the top when any are waiting. Standard search look to filter by name. Empty: "No messages yet. Message a golfer from their profile."
+- **Chat screen:** my messages on the right (gold), theirs on the left. A text box + Send (up to 2,000 characters). **"Seen"** under my last message once they have opened the chat (accepted chats only). Pull to load older messages (50 at a time). While open, it checks for new messages every 3 seconds; it stops when the app is in the background.
+  - ☰ menu in the chat: **View profile**, **Block**, **Report** (on a message: long-press → Report).
+- **Message Requests page:** chats from people who are not my friends. Opening one shows their messages with three buttons at the bottom: **Accept** (moves to Messages; normal notifications start; they can see "Seen"), **Delete** (gone for me; they are not told), **Block**. I can't reply until I accept.
+  - The sender sees their chat normally and can keep sending. They never see "Seen" until it's accepted.
+  - If we become friends later, the request moves to Messages by itself.
+- **Invite cards:** a Trip / Tourney / League friend invite appears in the inviter's chat with the invited friend: "Invited you to **Pinehurst** · Trip" with **Accept** / **Decline** (the same rules as today: Net asks for a handicap; Accept opens it). After answering, the card says "Accepted" / "Declined" for both people. The inviter's card shows "Waiting for an answer" until then.
+- **Invites page:** keeps round invites and the Join with code box only.
+- **Blocked people:** I don't see their messages or requests, they can't start a chat with me (they're told "You can't message this golfer."), and they can't invite me. Unblock in Settings → **Blocked golfers**. Blocking doesn't remove a friendship (my call: the existing Friends remove button does that).
+
+### Server + database (`supabase/direct_messages.sql`, Cade runs it)
+
+- `dm_threads`: one per pair of profiles (stored with the lower id first, unique), `created_at`, `last_message_at`.
+- `dm_members`: per person per thread: `state` (`inbox` | `request` | `deleted`), `last_read_at`.
+- `dm_messages`: `thread_id`, `sender`, `body` (1–2,000 chars) or an `invite` (kind + invite id), `created_at`.
+- `profile_blocks`: `blocker`, `blocked`, `created_at`.
+- `dm_reports`: `reporter`, `message_id`, `reason` (optional text), `created_at`, `resolved_at`.
+- Functions (service-role only, profile id from the session, like every other file): `dm_send(me, to, body)`, `dm_list(me, box)` (`inbox` / `request`), `dm_thread(me, other, before)` (50 messages + "Seen" state), `dm_mark_read`, `dm_accept`, `dm_delete`, `dm_block` / `dm_unblock` / `dm_blocked_list`, `dm_report`, `dm_unread_count`.
+  - The first message decides where it lands for the other person: friend → `inbox`, not a friend → `request`. Their state never goes back to `request` once accepted.
+  - Blocks are checked inside `dm_send` and `invite_friend` (either direction).
+- **Invites:** `invite_friend` (event_friend_invites.sql) also posts the invite card into the chat; `answer_event_invite` updates the card. The Invites-page list for Trip/Tourney/League (`EventInvites`) is removed from the app; the routes stay for the cards.
+- **Routes** (`/api/app/messages/*`, Bearer login): list, thread, send, read, accept, delete, block, unblock, blocked list, report, unread count. Rate limit: 30 messages a minute per sender, 20 new requests a day (my call, to slow down spam).
+- **Notifications:** the existing **"Chat messages"** switch. New kind `directMessage`: title "{Player}", body "{Message}" (invite cards: "Sent you an invite to {Name}"). Only for `inbox` chats; never for requests. Not in the bell (like trip chat).
+
+### Website
+
+- `/admin` gets a **Reports** list: the reported message, who sent it, who reported it, and **Mark resolved**. Admin only (`platform_role = 'admin'`). Nothing else on the website.
+
+### Claude's calls (change any)
+
+- Text only in v1: no photos, no reactions, no typing dots, no editing; a sender can't delete a sent message.
+- Private profiles can still receive messages and requests (as on Instagram).
+- Deleting a chat from Messages hides it for me only; a new message from them brings it back (as a request if we're not friends).
+- Messages are kept until an account is deleted (account deletion removes their messages).
+- The requests count shows on the Messages page and in the Profile paper-plane badge; no phone notification.
+- Rate limits above (30 a minute, 20 new requests a day).
+
+### Order (one commit each, phone-checked)
+
+1. Database + routes (send, list, thread, read, accept, delete) with real-database tests.
+2. App: Messages page, chat screen, Message button on profiles, paper-plane badge.
+3. Message Requests page + push notifications for inbox chats.
+4. Block + Report (app) + /admin Reports (website) + Settings → Blocked golfers.
+5. Invites as chat cards; Invites page back to rounds + code.
+
+### Done =
+
+- Two friends message each other; it shows within ~3 s, with a phone notification and "Seen".
+- A stranger's message lands in Requests with no notification; Accept moves it to Messages; Delete hides it without telling them.
+- Becoming friends moves a request to Messages.
+- Block stops messages, requests and invites both ways; Unblock works; Report shows up in /admin.
+- A friend invite appears as a card in the chat; Accept / Decline work and the card updates for both people.
+- Nobody can read a chat they're not in (tested in the database).
+- Real-database tests cover the rules above; `npm test` + `tsc` pass in `mobile/`.

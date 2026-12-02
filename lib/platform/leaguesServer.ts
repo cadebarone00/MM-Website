@@ -44,6 +44,8 @@ export async function withLeagueLive(league: League, me: string): Promise<League
     ...(row?.watch_code && canShareLiveLink(settings, isOrganizer) ? { watchCode: row.watch_code } : {}) };
 }
 export const listMyLeagues = (me: string) => rpc<MyLeague[]>("list_my_leagues", { p_profile: me });
+/** supabase/leave_tourney_league.sql: a player leaves (off their list; everyone else sees no change). Not the organizer. */
+export const leaveLeague = (me: string, id: string) => rpc<null>("leave_league", { p_profile: me, p_league: id });
 export const setLeagueSettings = (organizer: string, id: string, scoring: LeagueScoring, skins: League["skins"], pairs: League["pairs"]) =>
   rpc<null>("set_league_settings", { p_organizer: organizer, p_league: id, p_scoring: scoring, p_skins: skins, p_pairs: pairs });
 export const setLeagueGroups = (organizer: string, id: string, groups: { time: string; hole: number; scorer: string; players: string[] }[]) =>

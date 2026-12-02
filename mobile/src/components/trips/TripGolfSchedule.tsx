@@ -70,24 +70,33 @@ export function TripGolfSchedule({ tripId, organizer = false, scoring = null, on
 export type ScheduleRound = ReturnType<typeof tripTeeSheet>[number];
 
 /**
- * One round's box (owner layout 2026-11-30): no outline; course + date left, ROUND n + format right (competition trips);
- * a Tee sheet pill (opens the 85% slide-up). Also in Building blocks → "Golf Schedule round box".
+ * One round's box (owner layout 2026-11-30): no outline; course + date left, ROUND n + format line right (competition trips;
+ * the line follows Trip Settings → Competition, owner 2026-12-01);
+ * a Tee sheet pill (opens the 85% slide-up). Trip Settings → Competition uses the same box with its own rows. Also in Building blocks → "Golf Schedule round box".
  */
-export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "Tee sheet" }: { round: ScheduleRound; competitive: boolean; onTeeSheet: () => void; pillLabel?: string }) {
+export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "Tee sheet", children, size = "page" }: {
+  round: Pick<ScheduleRound, "course" | "date" | "number" | "formatLine">; competitive: boolean;
+  /** The pill under the header; leave out for no pill (Trip Settings → Competition puts its own rows there). */
+  onTeeSheet?: () => void; pillLabel?: string; children?: React.ReactNode;
+  /** "settings" = inside Trip Settings: the Settings rows' font sizes (owner 2026-12-01); ☰ Golf Schedule keeps "page". */
+  size?: "page" | "settings";
+}) {
+  const small = size === "settings";
   return <GoldBox outline="none" style={styles.card}>
     <View style={styles.head}>
       <View style={styles.headLeft}>
-        <Text style={styles.course}>{round.course}</Text>
-        <Text style={styles.date}>{roundDay(round.date)}</Text>
+        <Text style={[styles.course, small && styles.courseSmall]}>{round.course}</Text>
+        <Text style={[styles.date, small && styles.dateSmall]}>{roundDay(round.date)}</Text>
       </View>
       <View style={styles.headRight}>
         <Text style={styles.eyebrow}>ROUND {round.number}</Text>
-        {competitive && <Text style={styles.format}>{round.format || "Format not set"}</Text>}
+        {competitive && round.formatLine && <Text style={[styles.format, small && styles.formatSmall]}>{round.formatLine}</Text>}
       </View>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${pillLabel} for round ${round.number}`} onPress={onTeeSheet} style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
+    {onTeeSheet && <Pressable accessibilityRole="button" accessibilityLabel={`${pillLabel} for round ${round.number}`} onPress={onTeeSheet} style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
       <Text style={styles.pillText}>{pillLabel}</Text>
-    </Pressable>
+    </Pressable>}
+    {children}
   </GoldBox>;
 }
 
@@ -131,5 +140,7 @@ const styles = StyleSheet.create({
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   sheetBody: { paddingHorizontal: gutter, paddingBottom: 40, gap: 4 },
   format: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 14, textAlign: "right" },
+  // Trip Settings size: the same as SettingsParts' row label / detail.
+  courseSmall: { fontFamily: fonts.semibold, fontSize: 16 }, dateSmall: { fontSize: 14 }, formatSmall: { fontFamily: fonts.regular },
   group: { flexDirection: "row", gap: 12, paddingVertical: 8 }, time: { width: 100, color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 15 }, players: { flex: 1, gap: 2 }, player: { color: colors.cream, fontFamily: fonts.regular, fontSize: 16 }, muted: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15 },
 });

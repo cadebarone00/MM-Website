@@ -1,6 +1,20 @@
-import { matchesPerTeeTime, ROUND_FORMATS } from "./roundCompetition.ts";
+import { defaultRoundComp, matchesPerTeeTime, ROUND_FORMATS } from "./roundCompetition.ts";
 import { tripSchedule } from "./tripScheduleView.ts";
 import type { SetupBasis } from "./savedTripSetup.ts";
+
+/**
+ * One round's format line, straight from Trip Settings → Competition (the source of truth, owner 2026-12-01):
+ * team format (or the same default Trip Settings shows), individual type, both ("Fourball · Stroke Play"),
+ * "Not in the competition" for a round taken out, or null when the trip has no competition.
+ */
+export function roundFormatLine(values: Record<string, unknown>, key: string): string | null {
+  const types = (values.localCompetitionType ?? {}) as { individual?: string | null; team?: string | null };
+  if (!types.team && !types.individual) return null;
+  if (((values.compRounds ?? {}) as Record<string, boolean>)[key] === false) return "Not in the competition";
+  const saved = ((values.compFormats ?? {}) as Record<string, { format?: string }>)[key]?.format;
+  const team = types.team ? saved || defaultRoundComp(0).format : null;
+  return [team, types.individual || null].filter(Boolean).join(" · ");
+}
 
 /** Build the member-visible tee sheet from saved schedule and confirmed assignments. */
 export function tripTeeSheet(values: Record<string, unknown>, basis: SetupBasis, names: string[], competitive: boolean) {
@@ -25,6 +39,7 @@ export function tripTeeSheet(values: Record<string, unknown>, basis: SetupBasis,
       const positions = matchGroups[index] ?? assigned[index] ?? [];
       return { time: slot.teeTimes[index] || null, players: positions.map((position) => names[position]).filter((name): name is string => !!name) };
     });
-    return { ...slot, format, groups };
+    const formatLine = competitive ? roundFormatLine(values, slot.key) : null;
+    return { ...slot, format, formatLine, groups };
   });
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
 import { golfTripCreateFailure, golfTripPayloadFromBody, golfTripSummaries, golfTripViewer, savedTripAsDraft, splitGolfTrips, tripDateRange, tripIdFromJoinInput, type CreateGolfTripPayload, type GolfTripSummary, type SavedGolfTrip } from "./golfTripCreate.ts";
-import { reviewRows } from "./golfTripDraft.ts";
+import { plannedRounds, reviewRows } from "./golfTripDraft.ts";
 import { database, profile, sqlFile } from "./testDatabase.ts";
 
 const DRAFT = {
@@ -47,6 +47,16 @@ test("rejects missing, bad or mismatched answers", () => {
   assert.deepEqual(fields({ ...DRAFT, requestId: "1" }), ["requestId"]);
   assert.deepEqual(fields({ ...DRAFT, playerCount: "0" }), ["playerCount"]);
   for (const junk of [null, 5, "x", []]) assert.deepEqual(fields(junk), ["body"]);
+});
+
+test("savedTripAsDraft keeps every round when Trip Settings left golf-free days (no golf on arrival day, 8 rounds)", () => {
+  // Trip Settings saves dayNumber as the trip day (days 2–5 here) but golf_days as how many days have golf (4).
+  const rounds = [2, 2, 3, 3, 4, 4, 5, 5].map((dayNumber, i) => ({ roundNumber: i + 1, dayNumber, playDate: `2027-04-2${dayNumber}`, courseName: `Course ${i + 1}` }));
+  const saved = { trip: { name: "T", destination: "", start_date: "2027-04-21", end_date: "2027-04-25", expected_traveler_count: 8, golf_days: 4 },
+    members: [], rounds } as unknown as SavedGolfTrip;
+  const planned = plannedRounds(savedTripAsDraft(saved));
+  assert.equal(planned.length, 8);
+  assert.deepEqual(planned.map((r) => [r.number, r.date]), rounds.map((r) => [r.roundNumber, r.playDate]));
 });
 
 const PLACE = { destinationPlaceId: "ChIJ-bfVTh8FrIkRbkHh-dl5xIk", destinationLatitude: "35.1954", destinationLongitude: "-79.4695" };

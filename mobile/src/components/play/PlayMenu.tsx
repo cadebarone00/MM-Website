@@ -15,7 +15,7 @@ import { GoldBox } from "~/components/trips/GoldBox.tsx";
 type Identity = { displayName: string; username: string; avatarSrc: string | null };
 type Reply = { page?: { status: string; profile?: { identity: Identity } } };
 
-export function PlayMenu({ visible, onClose, exit, tripShortcuts }: { visible: boolean; onClose: () => void; exit?: { label: string; onPress: () => void }; tripShortcuts?: { label: string; icon: React.ComponentProps<typeof Ionicons>["name"]; onPress: () => void }[] }) {
+export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { visible: boolean; onClose: () => void; exit?: { label: string; onPress: () => void }; leave?: { label: string; onPress: () => void }; tripShortcuts?: { label: string; icon: React.ComponentProps<typeof Ionicons>["name"]; onPress: () => void }[] }) {
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [settingsArea, setSettingsArea] = useState<SettingsArea | "feedback">("app");
@@ -84,6 +84,8 @@ export function PlayMenu({ visible, onClose, exit, tripShortcuts }: { visible: b
                 {/* Inside a trip, tourney or league the bottom button is the way out; the normal menu has none (Log out is in
                     Account & Security, owner 2026-11-27). */}
                 {exit && <Pressable accessibilityRole="button" onPress={exit.onPress} style={styles.logout}><Text style={styles.logoutText}>{exit.label}</Text></Pressable>}
+                {/* A player (not the organizer) can take themselves out of a tourney or league for good (project_specs.md, "Leave a Tourney or League"). */}
+                {leave && <Pressable accessibilityRole="button" onPress={leave.onPress} style={styles.leave}><Text style={styles.leaveText}>{leave.label}</Text></Pressable>}
               </ScrollView>
             </SafeAreaView>
           </Animated.View>
@@ -113,4 +115,6 @@ const styles = StyleSheet.create({
   itemText: { flex: 1, color: colors.cream, fontFamily: fonts.semibold, fontSize: 16 },
   logout: { marginTop: 22, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.wizardFill },
   logoutText: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 16 },
+  leave: { marginTop: 10, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 1, borderColor: colors.errorOnMaroon },
+  leaveText: { color: colors.errorOnMaroon, fontFamily: fonts.semibold, fontSize: 16 },
 });

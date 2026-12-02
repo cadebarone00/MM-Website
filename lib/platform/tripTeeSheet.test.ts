@@ -17,3 +17,21 @@ test("invalid group indexes cannot create an enormous tee sheet", () => {
   const result = tripTeeSheet({ teeTimes: { "0-0": ["08:00"] }, teePlayers: { "0-0": { "99999999": [0] } } }, basis, names, false);
   assert.equal(result[0].groups.length, 1);
 });
+
+test("format line follows the competition settings", () => {
+  const line = (values: Record<string, unknown>, competitive = true) => tripTeeSheet(values, basis, names, competitive)[0].formatLine;
+  assert.equal(line({}, false), null);
+  assert.equal(line({ localCompetitionType: { team: null, individual: null } }), null);
+  assert.equal(line({ localCompetitionType: { team: "2 Teams", individual: null } }), "Singles");
+  assert.equal(line({ localCompetitionType: { team: "2 Teams", individual: null }, compFormats: { "0-0": { format: "Fourball" } } }), "Fourball");
+  assert.equal(line({ localCompetitionType: { team: null, individual: "Stroke Play" }, compFormats: { "0-0": { format: "Fourball" } } }), "Stroke Play");
+  assert.equal(line({ localCompetitionType: { team: "2 Teams", individual: "Stableford" }, compFormats: { "0-0": { format: "Fourball" } } }), "Fourball · Stableford");
+  assert.equal(line({ localCompetitionType: { team: "2 Teams", individual: "Stroke Play" }, compRounds: { "0-0": false } }), "Not in the competition");
+});
+
+test("an unsaved default format does not change how groups are built", () => {
+  const values = { localCompetitionType: { team: "2 Teams", individual: null }, teeTimes: { "0-0": ["08:00"] }, completedMatchDrafts: ["0-0"], matchSelectionResults: { "0-0": [{ a: [0], b: [1] }] } };
+  const round = tripTeeSheet(values, basis, names, true)[0];
+  assert.equal(round.format, undefined);
+  assert.deepEqual(round.groups[0].players, []);
+});

@@ -8,6 +8,7 @@ import { defaultRoundComp, ROUND_FORMATS, type RoundCompSettings } from "@/lib/p
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { teamDraftSize, teamDraftTeamCount, teamLetter } from "@/lib/platform/teamDraft";
 import { TRIP_GAMES } from "@/lib/platform/tripGames";
+import { roundFormatLine } from "@/lib/platform/tripTeeSheet";
 import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
 import { roundLocks } from "@/lib/platform/roundLocks";
 import { groupStarted, type TripRoundScoring } from "@/lib/platform/tripScoring";
@@ -17,6 +18,7 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { TripRoundScreen } from "./TripRoundScreen.tsx";
+import { ScheduleRoundBox } from "./TripGolfSchedule.tsx";
 import { FormatSlider } from "./FormatSlider.tsx";
 
 type Write = (field: string, value: unknown) => Promise<boolean> | void;
@@ -162,13 +164,14 @@ export function Competition({ values, write, basis, trip, readOnly, scoring, kin
       <Chips items={options.map((o) => [o ?? "none", o ?? "None"] as [string, string])} value={current ?? "none"} disabled={readOnly}
         onChange={(v) => write("localCompetitionType", { ...types, [kind]: v === "none" ? null : v })} />
     </Box>
-    {current && <Box title="Competition rounds">
-      {view.slots.length === 0 && <Text style={styles.muted}>Add rounds in Golf Schedule first.</Text>}
-      {view.slots.map((slot) => {
-        const on = compRounds[slot.key] ?? true, locked = readOnly || locksOf(slot, values, scoring).round;
-        const fmt = formats[slot.key] ?? defaultRoundComp(total);
-        return <View key={slot.key} style={styles.item}>
-          <Toggle label={`Round ${slot.number} · ${slot.course}`} note={isoDay(slot.date)} value={on} disabled={locked}
+    {/* One box per round, the same box as ☰ Golf Schedule (owner 2026-12-01). */}
+    {current && view.slots.length === 0 && <Text style={styles.muted}>Add rounds in Golf Schedule first.</Text>}
+    {current && view.slots.map((slot) => {
+      const on = compRounds[slot.key] ?? true, locked = readOnly || locksOf(slot, values, scoring).round;
+      const fmt = formats[slot.key] ?? defaultRoundComp(total);
+      return <ScheduleRoundBox key={slot.key} round={{ ...slot, formatLine: roundFormatLine(values, slot.key) }} competitive size="settings">
+        <View style={styles.roundRows}>
+          <Toggle label="In the competition" big value={on} disabled={locked}
             onChange={(v) => {
               if (v) return write("compRounds", { ...compRounds, [slot.key]: true });
               Alert.alert(`Take Round ${slot.number} out of the competition?`, "Its format settings are cleared.", [{ text: "Keep", style: "cancel" }, { text: "Take out", style: "destructive", onPress: () => {
@@ -180,9 +183,9 @@ export function Competition({ values, write, basis, trip, readOnly, scoring, kin
             <Pressable accessibilityRole="button" onPress={() => setOpen(open === slot.key ? null : slot.key)}><Text style={styles.link}>{fmt.format} · {fmt.matchType} · {fmt.scoring}{fmt.nassau ? " · Nassau" : ""} · {fmt.pointsPerMatch} pt{open === slot.key ? "  ▲" : "  ▼"}</Text></Pressable>
             {open === slot.key && <RoundFormat value={fmt} disabled={locked} onChange={(next) => write("compFormats", { ...formats, [slot.key]: next })} />}
           </>}
-        </View>;
-      })}
-    </Box>}
+        </View>
+      </ScheduleRoundBox>;
+    })}
   </>;
 }
 
@@ -402,8 +405,9 @@ export function GeneralEditor({ values, write, basis, trip, readOnly, details, o
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
   return <GoldBox style={styles.box} accessibilityLabel={title}><Text style={styles.boxTitle}>{title}</Text>{children}</GoldBox>;
 }
-function Toggle({ label, note, value, onChange, disabled = false }: { label: string; note?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  return <View style={[styles.toggle, disabled && styles.dim]}><View style={{ flex: 1 }}><Text style={styles.value}>{label}</Text>{note && <Text style={styles.muted}>{note}</Text>}</View>
+/** `big` = a Settings row's label size (16), for rows inside the round boxes. */
+function Toggle({ label, note, value, onChange, disabled = false, big = false }: { label: string; note?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean; big?: boolean }) {
+  return <View style={[styles.toggle, disabled && styles.dim]}><View style={{ flex: 1 }}><Text style={[styles.value, big && { fontSize: 16 }]}>{label}</Text>{note && <Text style={styles.muted}>{note}</Text>}</View>
     <Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: colors.goldBright }} accessibilityLabel={label} /></View>;
 }
 function Chips<T extends string | number>({ items, value, onChange, disabled = false }: { items: [T, string][]; value: T; onChange: (v: T) => void; disabled?: boolean }) {
@@ -437,6 +441,7 @@ function DateField({ label, value, onChange, disabled }: { label: string; value:
 const styles = StyleSheet.create({
   box: { gap: 8, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   boxTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
+  roundRows: { gap: 4, marginTop: 10, paddingTop: 6, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   item: { gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   itemTitle: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },

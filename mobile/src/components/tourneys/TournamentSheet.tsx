@@ -3,7 +3,7 @@ import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { AppState, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, AppState, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import type { CodeTournament, CodeTournamentLookup } from "@/lib/platform/codeTournaments";
 import { TournamentSettings } from "~/components/tourneys/TournamentSettings.tsx";
@@ -73,6 +73,18 @@ export function TournamentSheet({ visible, onClose, selectedId }: { visible: boo
     else setError(reply.ok ? "Couldn't open the tournament." : reply.error);
   }
   function close() { requestVersion.current++; setBusy(false); setScreen({ kind: "code" }); setCode(""); setHandicap(""); setError(""); onClose(); }
+  // A player (not the organizer) leaves: off their list, nothing changes for anyone else (project_specs.md, "Leave a Tourney or League").
+  function leave(id: string) {
+    setMenuOpen(false);
+    Alert.alert("Leave this tournament?", "It comes off your Tourneys. You can rejoin with the code. Rounds you've submitted stay on your profile.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Leave", style: "destructive", onPress: () => void (async () => {
+        const reply = await apiJson(`/api/app/code-tournaments/${encodeURIComponent(id)}/leave`, { method: "POST" }).catch(() => ({ ok: false as const, error: "Could not reach the server." }));
+        if (reply.ok) close();
+        else Alert.alert("Couldn't leave the tournament", reply.error || "Try again.");
+      })() }]);
+  }
+  const leaveOption = screen.kind === "detail" && session?.user.id !== screen.tournament.organizer ? { label: "Leave Tournament", onPress: () => leave(screen.tournament.id) } : undefined;
   return <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={screen.kind === "detail" ? () => {} /* inside a tourney: out only through ☰ → Exit (owner 2026-11-26); iPhone can't swipe this sheet away */ : close}>
     <View style={styles.page} {...menuSwipe}><View style={styles.header}>
       {screen.kind === "detail" && <Pressable accessibilityRole="button" accessibilityLabel="Open Menu" onPress={() => setMenuOpen(true)} style={styles.icon}><SymbolView name="line.3.horizontal" size={20} tintColor={colors.cream} /></Pressable>}
@@ -80,7 +92,7 @@ export function TournamentSheet({ visible, onClose, selectedId }: { visible: boo
       {screen.kind === "detail" && session?.user.id === screen.tournament.organizer && <Pressable accessibilityRole="button" accessibilityLabel="Tournament Settings" onPress={() => scroll.current?.scrollToEnd({ animated: true })} style={styles.icon}><SymbolView name="gearshape" size={22} tintColor={colors.cream} /></Pressable>}
       {screen.kind !== "detail" && <SheetClose onPress={close} />}
     </View>
-      <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit Tournament", onPress: () => { setMenuOpen(false); close(); } }} />
+      <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit Tournament", onPress: () => { setMenuOpen(false); close(); } }} leave={leaveOption} />
       <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {busy && <Text style={styles.text}>Loading…</Text>}
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}

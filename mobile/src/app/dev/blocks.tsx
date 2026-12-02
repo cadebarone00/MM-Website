@@ -351,10 +351,11 @@ const RECAP_MATCH: RecapExtra = {
 
 /** ☰ Golf Schedule's round box in its states (the real ScheduleRoundBox); Tee sheet opens the real 85% slide-up. */
 const SCHEDULE_ROUNDS: { label: string; competitive: boolean; round: ScheduleRound }[] = [
-  { label: "Competition round, tee times set", competitive: true, round: { key: "0-0", day: 0, slot: 0, number: 1, date: "2027-04-22", course: "Pinehurst No. 2", picked: true, teeTimes: ["08:10", "08:20"], format: "Fourball",
+  { label: "Competition round, tee times set", competitive: true, round: { key: "0-0", day: 0, slot: 0, number: 1, date: "2027-04-22", course: "Pinehurst No. 2", picked: true, teeTimes: ["08:10", "08:20"], format: "Fourball", formatLine: "Fourball · Stroke Play",
     groups: [{ time: "08:10", players: ["Cade Barone", "Cam Latto", "Jake Parker", "Mike Chen"] }, { time: "08:20", players: ["Collin Ross", "Pete Peabody", "Alex Rivera", "Luke Sherrell"] }] } },
-  { label: "Competition round, no format yet", competitive: true, round: { key: "1-0", day: 1, slot: 0, number: 2, date: "2027-04-23", course: "Pine Needles", picked: true, teeTimes: [], format: undefined, groups: [] } },
-  { label: "No competition, course not picked", competitive: false, round: { key: "2-0", day: 2, slot: 0, number: 3, date: "2027-04-24", course: "Course TBD", picked: false, teeTimes: [], format: undefined, groups: [] } },
+  { label: "Competition round, team format not set (default)", competitive: true, round: { key: "1-0", day: 1, slot: 0, number: 2, date: "2027-04-23", course: "Pine Needles", picked: true, teeTimes: [], format: undefined, formatLine: "Singles", groups: [] } },
+  { label: "Round taken out of the competition", competitive: true, round: { key: "1-1", day: 1, slot: 1, number: 3, date: "2027-04-23", course: "Mid Pines", picked: true, teeTimes: [], format: undefined, formatLine: "Not in the competition", groups: [] } },
+  { label: "No competition, course not picked", competitive: false, round: { key: "2-0", day: 2, slot: 0, number: 4, date: "2027-04-24", course: "Course TBD", picked: false, teeTimes: [], format: undefined, formatLine: null, groups: [] } },
 ];
 
 function GolfScheduleBoxSample() {

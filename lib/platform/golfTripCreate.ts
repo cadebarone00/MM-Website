@@ -210,6 +210,13 @@ export function savedTripAsDraft({ trip, members, rounds }: SavedGolfTrip): Golf
   };
   // The Venue map centres on the saved destination's coordinates when the trip has them.
   if (trip.latitude != null && trip.longitude != null) { draft.destinationLatitude = String(trip.latitude); draft.destinationLongitude = String(trip.longitude); }
+  // Trip Settings saves dayNumber as the trip day but golf_days as how many days have golf, so a golf-free day
+  // (e.g. arrival) would cut off the last day's rounds. Count up to the last golf day and mark the empty days 0 rounds.
+  const lastDay = Math.max(0, ...rounds.map((round) => round.dayNumber));
+  if (lastDay > trip.golf_days) {
+    draft.golfDays = String(lastDay);
+    for (let day = 1; day <= lastDay; day++) draft[`day${day}Rounds`] = "0";
+  }
   for (const round of rounds) {
     draft[`day${round.dayNumber}Date`] = round.playDate ?? "";
     draft[`day${round.dayNumber}Rounds`] = String(rounds.filter((r) => r.dayNumber === round.dayNumber).length);
