@@ -8781,7 +8781,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 - Real-database tests cover all of the above, including leaving after scoring starts and rejoining.
 - `npm test` + `tsc` pass in `mobile/`.
 
-## Feature: Invite friends to a Trip, Tourney or League from the app (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, not phone-checked; `supabase/event_friend_invites.sql` NOT yet run. Built: Trip Settings → Players; Tourney + League: on the tourney page / under the league leaderboard (not in Settings, which only the organizer can open)
+## Feature: Invite friends to a Trip, Tourney or League from the app (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, not phone-checked; `supabase/event_friend_invites.sql` (+ profile_suggestions.sql) RUN in prod 2026-12-01 by owner. Built: Trip Settings → Players; Tourney + League: on the tourney page / under the league leaderboard (not in Settings, which only the organizer can open)
 
 **Side:** App + Server (one SQL file)
 
