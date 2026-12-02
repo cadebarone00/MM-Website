@@ -14,6 +14,7 @@ import type { Relation } from "~/lib/friends.ts";
 import type { ProfileModel } from "~/lib/profileTypes.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
+import { MessageButton } from "~/components/messages/MessagesIcon.tsx";
 
 type Reply = { status: "not-found" } | { status: "self" } | { status: "ok"; profile: ProfileModel; friends: number | null; friendship?: { profileId: string; relation: Relation; tripMate: boolean } };
 type Load = { status: "loading" } | { status: "error"; message: string } | Reply;
@@ -58,6 +59,8 @@ export default function UserProfile() {
     <>
       {friendship && <FriendToggle profileId={friendship.profileId} initial={friendship.relation} tripMate={friendship.tripMate} />}
       {friendship && <InviteButton person={{ profileId: friendship.profileId, name: profile.identity.displayName, handicap: profile.modernStats?.handicapIndex ?? null }} />}
+      {/* Messages (spec "Feature: Messages", 2026-12-01): anyone can message; non-friends land in Message Requests. */}
+      {friendship && <MessageButton profileId={friendship.profileId} />}
       {!isPrivate && (
         <Pressable accessibilityRole="button" onPress={() => router.navigate({ pathname: "/profile", params: { compare: profile.identity.username } })} style={styles.compare}>
           <SymbolView name="chart.bar" size={15} tintColor={colors.cream} /><Text style={styles.compareText}>Compare</Text>

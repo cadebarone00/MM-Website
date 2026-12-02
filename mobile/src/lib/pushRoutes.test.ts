@@ -38,3 +38,8 @@ test("a tapped Live Activity opens that trip round; other app links are left alo
 test("friend invites to a tourney or league open the Invites page", () => {
   assert.deepEqual(pushRoute("/invites"), { pathname: "/invites" });
 });
+
+test("a message notification opens that chat", () => {
+  assert.deepEqual(pushRoute("/messages/6f1c2a4e-1b2c-4d5e-8f90-123456789abc"), { pathname: "/messages/[id]", params: { id: "6f1c2a4e-1b2c-4d5e-8f90-123456789abc" } });
+  assert.deepEqual(pushRoute("/messages"), { pathname: "/messages" });
+});

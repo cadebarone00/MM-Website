@@ -7,8 +7,9 @@ export type PushRoute =
   | { pathname: "/trips/[id]"; params: { id: string; start?: "1"; round?: "1" } }
   | { pathname: "/trips/invite"; params: { token: string } }
   | { pathname: "/leagues/[id]"; params: { id: string } }
+  | { pathname: "/messages/[id]"; params: { id: string } }
   | { pathname: "/profile/search"; params: { tab: "search" | "friends" } }
-  | { pathname: "/golf-trips" | "/profile" | "/tourneys" | "/leagues" | "/invites" | "/" };
+  | { pathname: "/golf-trips" | "/profile" | "/tourneys" | "/leagues" | "/invites" | "/messages" | "/" };
 
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 
@@ -29,6 +30,8 @@ export function pushRoute(link: unknown): PushRoute {
   // A friend's Tourney / League invite (spec "Invite friends …"): the Invites page, with Accept / Decline.
   // A Play round invite (owner 2026-11-30): the Invites page (Join / Decline).
   if (parts[0] === "invites") return { pathname: "/invites" };
+  // A direct message (spec "Feature: Messages"): that chat (/messages/<other person's profile id>).
+  if (parts[0] === "messages") return parts[1] && ID.test(parts[1]) ? { pathname: "/messages/[id]", params: { id: parts[1] } } : { pathname: "/messages" };
   return { pathname: "/" };
 }
 

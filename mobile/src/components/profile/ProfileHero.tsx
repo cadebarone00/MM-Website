@@ -10,6 +10,7 @@ import { assetUrl } from "~/lib/api.ts";
 import type { ProfileModel } from "~/lib/profileTypes.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { colors, fonts, minTap } from "~/lib/theme.ts";
+import { MessagesIcon } from "~/components/messages/MessagesIcon.tsx";
 
 export type ProfileTab = "overview" | "rounds" | "stats";
 const TABS: { key: ProfileTab; label: string }[] = [{ key: "overview", label: "Overview" }, { key: "rounds", label: "Rounds" }, { key: "stats", label: "Stats" }];
@@ -48,6 +49,7 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
           <>
             {onBack && <Icon name="chevron.left" label="Back" onPress={onBack} />}
             <View style={styles.flex} />
+            <MessagesIcon />
             <Icon name="magnifyingglass" label="Search golfers" onPress={() => router.push("/profile/search")} badge={requests} />
             {identity.canEditBio && <Icon name="pencil" label="Edit profile" onPress={() => router.push("/profile/edit")} />}
 
