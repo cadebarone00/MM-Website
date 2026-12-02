@@ -54,6 +54,7 @@ export const API_RULES: readonly AccessRule[] = [
   { pattern: /^\/api\/app\/version$/, category: "public", why: "the oldest app build the server still supports, checked before sign-in" },
   { pattern: /^\/api\/app\/(push-devices|push-test)$/, category: "active", why: "the app turns phone notifications on / off and sends itself a test (Expo app Step 6)" },
   { pattern: /^\/api\/app\/announcements(\/seen)?$/, category: "active", why: "scheduled full-screen announcements shown in the app (Feature: Announcements)" },
+  { pattern: /^\/api\/admin\/message-reports$/, category: "active", why: "platform admins read message reports (the route and database check platform_role)" },
   { pattern: /^\/api\/admin\/announcements$/, category: "active", why: "platform admins create announcements (the route checks platform_role)" },
 ];
 
