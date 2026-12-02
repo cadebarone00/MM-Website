@@ -6,7 +6,7 @@ import { ITINERARY_KIND_LABEL, itineraryDay, itineraryTime, withGolfRounds, type
 import { normalizeCompetitor } from "./golfTripPreviewFixture";
 import { homeCompetitionSummary, teamGroups, yourTeam, type HomeCompetitionSummary } from "./homeCompetition";
 import { homeMatchRounds } from "./homeDraft";
-import { homeTeamRoster, type HomeRosterPlayer, type HomeRosterTeam } from "./homeRoster";
+import { homeTeamRoster, homeTeamSlots, type HomeRosterPlayer, type HomeRosterTeam, type HomeTeamSlots } from "./homeRoster";
 import { homeRosterFull } from "./tapIn";
 import type { MomRound } from "./momNotifications";
 import type { RoundCompSettings } from "./roundCompetition";
@@ -94,7 +94,7 @@ export type TripHomeView = {
   mom: { travel?: TripTravel; arrivalDay?: string; plans: { startsAt: string }[]; rounds: MomRound[]; afterRound: number };
   /** The Maroon Live link's path, or null when the trip has no watch code. */
   livePath: string | null;
-  roster: { players: HomeRosterPlayer[]; teams: HomeRosterTeam[] | null; allotted: number | null; showInvite: boolean };
+  roster: { players: HomeRosterPlayer[]; teams: HomeRosterTeam[] | null; /** Home → Teams with Open placeholders (Team Competition on). */ slots: HomeTeamSlots[] | null; allotted: number | null; showInvite: boolean };
   competition: HomeCompetitionSummary | null; competitionNote: string;
   /** Drafts (trips with a team or individual competition): Team Draft / Match Selection cards; null = no Drafts section. */
   drafts: HomeDrafts | null;
@@ -181,6 +181,7 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   const savedGroups = teamGroups(setup.submittedTeams as number[][] | undefined, setup.teamPicks as Record<number, number> | undefined);
   const rosterGroups = draftPlayers.some((player) => player.team) ? (["A", "B"] as const).map((side) => draftPlayers.flatMap((player, index) => player.team === side ? [index] : [])) : null;
   const teams = homeTeamRoster({ teamCompetition: !!competitionTypes?.team, players, assignmentNames: rosterNames, groups: savedGroups ?? rosterGroups, teamNames });
+  const slots = homeTeamSlots({ teamType: competitionTypes?.team, total: Number(setup.playerTotal) || allotted || players.length, players, groups: savedGroups ?? rosterGroups, teamNames });
 
   // Competition: everything the trip's competition is, from its real settings.
   const base = competitionTypes ? homeCompetitionSummary({ types: competitionTypes, scoring: match.roundScoring,
@@ -196,7 +197,7 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
     slides: homeSlides(going, now, liveRound, data.flightSummary),
     mom: { travel, arrivalDay: draft.startDate, plans: going ?? [], rounds, afterRound },
     livePath: tapInPath(savedTrip.trip.watch_code),
-    roster: { players, teams, allotted, showInvite: !homeRosterFull(players.length, allotted, !!teams) },
+    roster: { players, teams, slots, allotted, showInvite: !homeRosterFull(players.length, allotted, !!teams) },
     drafts: competitionTypes ? homeDrafts({ setup, competitionTypes, team: competitive ? savedTeamDraft(setup, types?.team ?? null) : undefined, players: draftPlayers, rounds: competitive ? rounds : [],
       playedThrough: afterRound, teamNames, now }) : null,
     rateVisits: travel ? placesToRate(travel.items

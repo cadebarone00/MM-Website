@@ -7,9 +7,10 @@ import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 
 import { teeTimeLabel } from "@/lib/platform/codeTournaments";
+import { courseShortName } from "@/lib/platform/courseShortName";
 import { roundDay } from "@/lib/platform/golfTab";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { tripTeeSheet } from "@/lib/platform/tripTeeSheet";
+import { tripTeeSheet, type RoundCompParts } from "@/lib/platform/tripTeeSheet";
 import { daysWithRoom } from "@/lib/platform/tripRoundSlots";
 import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
@@ -74,23 +75,64 @@ export type ScheduleRound = ReturnType<typeof tripTeeSheet>[number];
  * the line follows Trip Settings → Competition, owner 2026-12-01);
  * a Tee sheet pill (opens the 85% slide-up). Trip Settings → Competition uses the same box with its own rows. Also in Building blocks → "Golf Schedule round box".
  */
-export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "Tee sheet", children, size = "page" }: {
+export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "Tee sheet", children, size = "page", comp, right, onPressHead, headHint }: {
   round: Pick<ScheduleRound, "course" | "date" | "number" | "formatLine">; competitive: boolean;
   /** The pill under the header; leave out for no pill (Trip Settings → Competition puts its own rows there). */
   onTeeSheet?: () => void; pillLabel?: string; children?: React.ReactNode;
   /** "settings" = inside Trip Settings: the Settings rows' font sizes (owner 2026-12-01); ☰ Golf Schedule keeps "page". */
   size?: "page" | "settings";
+  /** Settings size: the round's competitions for the right side (COMP / Team · … / Indi · …); null = no competition. */
+  comp?: RoundCompParts | null;
+  /** Settings size: something next to COMP (Team / Individual Competition's in/out switch). */
+  right?: React.ReactNode;
+  /** Settings size: tapping the top of the box (Team Competition: open the round's format sliders). */
+  onPressHead?: () => void; headHint?: string;
 }) {
   const small = size === "settings";
+  if (small) {
+    // Compact rectangle (owner 2026-12-01): ROUND n / course / date left; COMP / Team · … / Indi · … right.
+    // Owner 2026-12-01: "ROUND n  date" on top, course under it; a gold line a bit left of center; right of it the
+    // switch at the top, then Team / Indi (left, against the line) with their format (right, against the box edge),
+    // centered between the switch and the bottom. No COMP word.
+    const line = (label: string, value: string) => <View key={label} style={styles.compRow}>
+      <Text style={styles.compLabel}>{label}</Text><Text style={styles.formatSmall} numberOfLines={1}>{value}</Text>
+    </View>;
+    const head = <View style={[styles.head, styles.headSmall]}>
+      <View style={styles.headLeft}>
+        <View style={styles.roundLine}>
+          <Text style={styles.roundSmall}>Round {round.number}</Text>
+          <Text style={styles.dateSmall}>{roundDay(round.date)}</Text>
+        </View>
+        <FitCourseName name={round.course} />
+      </View>
+      {(comp || right) && <View style={styles.compDivider} />}
+      {(comp || right) && <View style={styles.compSide}>
+        {right && <View style={styles.compTop}>{right}</View>}
+        <View style={styles.compRows}>
+          {comp && (comp.out ? <Text style={styles.compLabel}>Not in comp</Text> : <>
+            {comp.team && line("Team", comp.team)}
+            {comp.indi && line("Indi", comp.indi)}
+          </>)}
+        </View>
+      </View>}
+    </View>;
+    return <GoldBox outline="none" corner={8} style={styles.cardSmall}>
+      {onPressHead ? <Pressable accessibilityRole="button" accessibilityHint={headHint} onPress={onPressHead} style={({ pressed }) => pressed && styles.pressed}>{head}</Pressable> : head}
+      {onTeeSheet && <Pressable accessibilityRole="button" accessibilityLabel={`${pillLabel} for round ${round.number}`} onPress={onTeeSheet} style={({ pressed }) => [styles.pill, styles.pillSmall, pressed && styles.pressed]}>
+        <Text style={styles.pillText}>{pillLabel}</Text>
+      </Pressable>}
+      {children}
+    </GoldBox>;
+  }
   return <GoldBox outline="none" style={styles.card}>
     <View style={styles.head}>
       <View style={styles.headLeft}>
-        <Text style={[styles.course, small && styles.courseSmall]}>{round.course}</Text>
-        <Text style={[styles.date, small && styles.dateSmall]}>{roundDay(round.date)}</Text>
+        <Text style={styles.course}>{round.course}</Text>
+        <Text style={styles.date}>{roundDay(round.date)}</Text>
       </View>
       <View style={styles.headRight}>
         <Text style={styles.eyebrow}>ROUND {round.number}</Text>
-        {competitive && round.formatLine && <Text style={[styles.format, small && styles.formatSmall]}>{round.formatLine}</Text>}
+        {competitive && round.formatLine && <Text style={styles.format}>{round.formatLine}</Text>}
       </View>
     </View>
     {onTeeSheet && <Pressable accessibilityRole="button" accessibilityLabel={`${pillLabel} for round ${round.number}`} onPress={onTeeSheet} style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
@@ -98,6 +140,20 @@ export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "
     </Pressable>}
     {children}
   </GoldBox>;
+}
+
+/**
+ * The course in a compact round box (owner 2026-12-01): the full name on up to 2 lines; when it needs more than 2, the
+ * automatic short name instead ("Pinehurst Resort & Country Club – No. 2" → "Pinehurst No. 2"). An invisible copy of the
+ * full name measures how many lines it takes, so the box never jumps.
+ */
+function FitCourseName({ name }: { name: string }) {
+  const [tooLong, setTooLong] = useState(false);
+  return <View style={styles.courseWrap}>
+    <Text style={styles.courseSmall} numberOfLines={2}>{tooLong ? courseShortName(name) || name : name}</Text>
+    <Text style={[styles.courseSmall, styles.measure]} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      onTextLayout={(e) => setTooLong(e.nativeEvent.lines.length > 2)}>{name}</Text>
+  </View>;
 }
 
 /** The 85% slide-up: one round's tee times and who's in each. */
@@ -141,6 +197,24 @@ const styles = StyleSheet.create({
   sheetBody: { paddingHorizontal: gutter, paddingBottom: 40, gap: 4 },
   format: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 14, textAlign: "right" },
   // Trip Settings size: the same as SettingsParts' row label / detail.
-  courseSmall: { fontFamily: fonts.semibold, fontSize: 16 }, dateSmall: { fontSize: 14 }, formatSmall: { fontFamily: fonts.regular },
+  // Owner 2026-12-01: a bit taller; ROUND + date 4px smaller, course 2px smaller (up to 2 lines), comp info 2px smaller.
+  cardSmall: { paddingHorizontal: 12, paddingVertical: 16 },
+  headSmall: { alignItems: "stretch" },
+  // ROUND n + date tucked up into the top-left corner; the course a little lower (owner 2026-12-01).
+  // Lined up with the course's left edge; Round n in our font (Spectral), the same size as the date (owner 2026-12-01).
+  roundLine: { flexDirection: "row", alignItems: "baseline", gap: 8, marginTop: -8 },
+  courseWrap: { marginTop: 6 },
+  measure: { position: "absolute", left: 0, right: 0, top: 0, opacity: 0 },
+  roundSmall: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
+  compSide: { width: "35%" }, // the line sits 35% in from the box's right side (owner 2026-12-01)
+  compRows: { flex: 1, justifyContent: "center", gap: 2 },
+  compRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
+  compLabel: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
+  compDivider: { alignSelf: "stretch", width: StyleSheet.hairlineWidth * 2, backgroundColor: "rgba(220,196,149,0.4)" },
+  courseSmall: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 14, lineHeight: 18 },
+  dateSmall: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 12, lineHeight: 16 },
+  formatSmall: { flexShrink: 1, color: colors.tripGold, fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, textAlign: "right" },
+  compTop: { flexDirection: "row", justifyContent: "flex-end" },
+  pillSmall: { marginTop: 8, minHeight: 30 },
   group: { flexDirection: "row", gap: 12, paddingVertical: 8 }, time: { width: 100, color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 15 }, players: { flex: 1, gap: 2 }, player: { color: colors.cream, fontFamily: fonts.regular, fontSize: 16 }, muted: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15 },
 });

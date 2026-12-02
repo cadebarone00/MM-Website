@@ -8,12 +8,19 @@ import type { SetupBasis } from "./savedTripSetup.ts";
  * "Not in the competition" for a round taken out, or null when the trip has no competition.
  */
 export function roundFormatLine(values: Record<string, unknown>, key: string): string | null {
+  const parts = roundCompParts(values, key);
+  if (!parts) return null;
+  return parts.out ? "Not in the competition" : [parts.team, parts.indi].filter(Boolean).join(" · ");
+}
+
+/** The same thing in parts (Trip Settings' compact round boxes: "Team · Fourball" / "Indi · Stroke Play" lines). */
+export type RoundCompParts = { team: string | null; indi: string | null; out: boolean };
+export function roundCompParts(values: Record<string, unknown>, key: string): RoundCompParts | null {
   const types = (values.localCompetitionType ?? {}) as { individual?: string | null; team?: string | null };
   if (!types.team && !types.individual) return null;
-  if (((values.compRounds ?? {}) as Record<string, boolean>)[key] === false) return "Not in the competition";
+  const out = ((values.compRounds ?? {}) as Record<string, boolean>)[key] === false;
   const saved = ((values.compFormats ?? {}) as Record<string, { format?: string }>)[key]?.format;
-  const team = types.team ? saved || defaultRoundComp(0).format : null;
-  return [team, types.individual || null].filter(Boolean).join(" · ");
+  return { team: types.team ? saved || defaultRoundComp(0).format : null, indi: types.individual || null, out };
 }
 
 /** Build the member-visible tee sheet from saved schedule and confirmed assignments. */

@@ -36,7 +36,7 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
   }, [path]);
 
   /** Sends a patch: read the latest, apply the patch, save with that revision. The promise says whether it saved. */
-  const send = useCallback((patch: Record<string, unknown>): Promise<boolean> => {
+  const send = useCallback((given: Record<string, unknown> | ((latest: Record<string, unknown>) => Record<string, unknown>)): Promise<boolean> => {
     let ok = false;
     queue.current = queue.current.then(async () => {
       setStatus({ text: "Saving…", failed: false });
@@ -44,6 +44,7 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
       if (latest.status !== 200 || !latest.body?.values || !Number.isInteger(latest.body.revision)) {
         setStatus({ text: latest.status === 0 ? "You're offline. Your changes weren't saved." : latest.body?.error ?? "Couldn't load the trip's settings.", failed: true }); return;
       }
+      const patch = typeof given === "function" ? given(latest.body.values) : given;
       const next = { ...latest.body.values, ...patch };
       const reply = await apiRaw<{ ok?: boolean; error?: string }>(path, { method: "PUT", body: { values: next, revision: latest.body.revision, writeId: Crypto.randomUUID() } });
       if (reply.status === 200 && reply.body?.ok) {
@@ -84,5 +85,11 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
     setValues(saved.current); setDirty(false); setStatus(null);
   }, []);
 
-  return { values, write, writeMany, status, dirty, save, discard };
+  /**
+   * Saves straight away (even with manual save) a patch built from the latest saved settings, leaving every other
+   * unsaved change alone. Trip Settings -> Team Competition's per-round Save (owner 2026-12-01): only that round.
+   */
+  const saveWith = useCallback((build: (latest: Record<string, unknown>) => Record<string, unknown>): Promise<boolean> => send(build), [send]);
+
+  return { values, write, writeMany, status, dirty, save, discard, saveWith };
 }

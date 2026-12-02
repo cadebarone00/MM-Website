@@ -72,7 +72,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   const [detailsError, setDetailsError] = useState("");
   const back = () => setPage("home");
   const title = typeof page === "string" ? (page === "home" ? "Trip Settings" : page) : page.later;
-  const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, basis, trip, readOnly: !organizer, scoring, onReload: onChanged };
+  const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, saveWith: setup.saveWith, basis, trip, readOnly: !organizer, scoring, onReload: onChanged };
 
   const card = (name: string) => {
     const open = () => {

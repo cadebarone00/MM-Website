@@ -70,3 +70,33 @@ export async function setMyRoundsVisibility(profileId: ProfileId, visibility: Ro
   console.error("set_rounds_visibility failed:", error.message);
   return "failed";
 }
+
+/**
+ * Profile → Rounds: edit / delete my Play rounds (supabase/player_round_owner_edits.sql). Only my own row, only
+ * source "personal". "not-installed" = that SQL hasn't been run yet; "not-found" = not mine / gone; "refused" = not a
+ * Play round or a bad change.
+ */
+export type OwnerRoundResult<T> = { status: "ok"; value: T } | { status: "not-installed" | "not-found" | "refused" | "failed"; message?: string };
+
+function ownerRoundError(error: { code?: string; message: string }): OwnerRoundResult<never> {
+  if (error.code === "PGRST202" || error.code === "42883") return { status: "not-installed" };
+  if (error.code === "P0002") return { status: "not-found" };
+  if (error.code === "42501" || error.code === "22023") return { status: "refused", message: error.message };
+  console.error("Owner round change failed:", error.message);
+  return { status: "failed" };
+}
+
+export async function deleteMyPlayerRound(profileId: ProfileId, sourceKey: string): Promise<OwnerRoundResult<true>> {
+  const { error } = await createSupabaseServiceRoleClient().rpc("delete_my_player_round", { p_profile: profileId, p_source_key: sourceKey });
+  return error ? ownerRoundError(error) : { status: "ok", value: true };
+}
+
+export async function updateMyPlayerRoundStrokes(profileId: ProfileId, round: PlayerRound): Promise<OwnerRoundResult<PlayerRound>> {
+  const { data, error } = await createSupabaseServiceRoleClient().rpc("update_my_player_round_strokes", {
+    p_profile: profileId, p_source_key: round.id,
+    p_round: { holes: round.holes, total: round.total, countsForHandicap: round.countsForHandicap, notCountedReason: round.notCountedReason, differential: round.differential },
+  });
+  if (error) return ownerRoundError(error);
+  const [stored] = playerRoundsFromJson([data]);
+  return stored ? { status: "ok", value: stored } : { status: "failed" };
+}

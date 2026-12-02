@@ -19,7 +19,7 @@ export type HomeMatchCard = {
   noRounds: boolean;
   /** roster: the lineup the saved results belong to (the website's exact key, so results entered on either side line up). */
   robin: null | { ready: true; sides: RoundRobinSide[]; courses: string[]; roster: string } | { ready: false; message: "Complete team assignments first." | "Add at least two players first." };
-  next: null | { key: string; round: number; course: string; format: string; countdown: DraftCountdown; selected: boolean; blocked: string | null };
+  next: null | { key: string; round: number; course: string; format: string; countdown: DraftCountdown; selected: boolean; blocked: string | null; /** The Selection Room can open (it opens before the teams are set, to show the empty board). */ canOpen: boolean };
   /** Every round that uses Match Selection (the Selection Room's round picker). */
   rounds: MatchDraftRound[];
   status: null | { text: "Match selection complete" | "Complete team assignments first." | "Set up match selection" };
@@ -76,7 +76,7 @@ export function homeDrafts(input: {
     robin: robinRounds.length ? sides.length >= 2 ? { ready: true, sides, courses: robinRounds.map((r) => r.course),
       roster: JSON.stringify([teamType, players.map((player) => player.id ?? player.name), groups, robinRounds.map((round) => [round.key, round.settings])]) } : { ready: false, message: teamType ? "Complete team assignments first." : "Add at least two players first." } : null,
     rounds: matchRounds,
-    next: next && teamType === "2 Teams" ? { key: next.key, round: next.number, course: next.course.replace(/\s*·\s*/g, " "), format: next.format, selected: !!next.locked, blocked,
+    next: next && teamType === "2 Teams" ? { key: next.key, round: next.number, course: next.course.replace(/\s*·\s*/g, " "), format: next.format, selected: !!next.locked, blocked, canOpen: !teamsReady || !blocked,
       countdown: countdown(next.date ?? "", next.time ?? "", { when: next.when, target: next.date ? `${next.date}T${next.time || "00:00"}` : null }) } : null,
     status: next && teamType === "2 Teams" ? null : applicable.some((round) => round.method !== "Round Robin")
       ? { text: applicable.every((round) => round.number <= playedThrough || (Array.isArray(setup.completedMatchDrafts) && setup.completedMatchDrafts.includes(round.key))) ? "Match selection complete"

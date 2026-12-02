@@ -1,6 +1,6 @@
 ﻿import assert from "node:assert/strict";
 import test from "node:test";
-import { tripTeeSheet } from "./tripTeeSheet.ts";
+import { roundCompParts, tripTeeSheet } from "./tripTeeSheet.ts";
 const basis = { startDate: "2027-04-22", endDate: "2027-04-22", rounds: [{ roundNumber: 1, dayNumber: 1, playDate: "2027-04-22", courseName: "Pinehurst" }] };
 const names = ["A", "B", "C", "D"];
 test("tee sheet shows saved group assignments and missing players", () => {
@@ -34,4 +34,10 @@ test("an unsaved default format does not change how groups are built", () => {
   const round = tripTeeSheet(values, basis, names, true)[0];
   assert.equal(round.format, undefined);
   assert.deepEqual(round.groups[0].players, []);
+});
+
+test("comp parts give the team and individual lines separately", () => {
+  assert.equal(roundCompParts({}, "0-0"), null);
+  assert.deepEqual(roundCompParts({ localCompetitionType: { team: "2 Teams", individual: "Stroke Play" } }, "0-0"), { team: "Singles", indi: "Stroke Play", out: false });
+  assert.deepEqual(roundCompParts({ localCompetitionType: { team: null, individual: "Stableford" }, compRounds: { "0-0": false } }, "0-0"), { team: null, indi: "Stableford", out: true });
 });

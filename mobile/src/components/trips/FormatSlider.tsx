@@ -8,8 +8,12 @@ import { colors, fonts } from "~/lib/theme.ts";
  * slide it in. Snaps to one format at a time. Centers itself in whatever width it is given (full screen or inside a box).
  * Used by Trip Settings → Team Competition (owner 2026-11-30: the Golf Schedule round screen only shows the format).
  */
-const FORMAT_WIDTH = 132;
-export function FormatSlider({ options, value, onChange, disabled, label = "Format" }: { options: readonly string[]; value: string; onChange: (v: string) => void; disabled: boolean; label?: string }) {
+const FULL_WIDTH = 132, COMPACT_WIDTH = 104;
+export function FormatSlider({ options, value, onChange, disabled, label = "Format", compact = false }: { options: readonly string[]; value: string; onChange: (v: string) => void; disabled: boolean; label?: string;
+  /** Smaller and shorter (Trip Settings' round boxes, owner 2026-12-01). */
+  compact?: boolean }) {
+  const FORMAT_WIDTH = compact ? COMPACT_WIDTH : FULL_WIDTH;
+  const h = compact ? { height: 30 } : null;
   const [width, setWidth] = useState(0);
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const side = Math.max(0, (width - FORMAT_WIDTH) / 2);
@@ -19,16 +23,16 @@ export function FormatSlider({ options, value, onChange, disabled, label = "Form
     if (options[i] !== value) onChange(options[i]);
   };
   const slideTo = (name: string) => { onChange(name); ref.current?.scrollTo({ x: options.indexOf(name) * FORMAT_WIDTH, animated: true }); };
-  return <View style={[styles.slider, disabled && styles.dim]} pointerEvents={disabled ? "none" : "auto"} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+  return <View style={[styles.slider, h, disabled && styles.dim]} pointerEvents={disabled ? "none" : "auto"} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     accessibilityRole="adjustable" accessibilityLabel={`${label}: ${value}`} accessibilityState={{ disabled }}
     accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
     onAccessibilityAction={(e) => slideTo(options[Math.min(options.length - 1, Math.max(0, index + (e.nativeEvent.actionName === "increment" ? 1 : -1)))])}>
     {width > 0 && <>
-      <View pointerEvents="none" style={[styles.pill, { left: side }]} />
+      <View pointerEvents="none" style={[styles.pill, h, { left: side, width: FORMAT_WIDTH }]} />
       <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} snapToInterval={FORMAT_WIDTH} decelerationRate="fast"
         contentContainerStyle={{ paddingHorizontal: side }} contentOffset={{ x: index * FORMAT_WIDTH, y: 0 }} onMomentumScrollEnd={settle} onScrollEndDrag={(e) => { if (!e.nativeEvent.velocity?.x) settle(e); }}>
-        {options.map((name) => <Pressable key={name} onPress={() => slideTo(name)} style={styles.item}>
-          <Text style={[styles.text, name === value && styles.textOn]} numberOfLines={1}>{name}</Text>
+        {options.map((name) => <Pressable key={name} onPress={() => slideTo(name)} style={[styles.item, h, { width: FORMAT_WIDTH }]}>
+          <Text style={[styles.text, compact && styles.textSmall, name === value && styles.textOn]} numberOfLines={1}>{name}</Text>
         </Pressable>)}
       </ScrollView>
     </>}
@@ -38,8 +42,9 @@ export function FormatSlider({ options, value, onChange, disabled, label = "Form
 const styles = StyleSheet.create({
   slider: { height: 44 },
   dim: { opacity: 0.5 },
-  pill: { position: "absolute", top: 0, width: FORMAT_WIDTH, height: 44, borderRadius: 999, backgroundColor: "rgba(220,196,149,0.18)", borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
-  item: { width: FORMAT_WIDTH, height: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  pill: { position: "absolute", top: 0, height: 44, borderRadius: 999, backgroundColor: "rgba(220,196,149,0.18)", borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
+  item: { height: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
   text: { fontFamily: fonts.semibold, fontSize: 14, color: colors.wizardMuted },
+  textSmall: { fontSize: 12 },
   textOn: { color: colors.cream, fontFamily: fonts.bold },
 });

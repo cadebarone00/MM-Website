@@ -66,7 +66,7 @@ export default function Profile() {
         <View style={styles.body}>
           {/* Overview = just the Get started box; the Tournaments / Golf Trips list was removed (owner 2026-11-30). */}
           {tab === "overview" && <ProfileChecklist profile={load.profile} friends={load.friends} />}
-          {tab === "rounds" && <RoundsTab profile={load.profile} mine />}
+          {tab === "rounds" && <RoundsTab profile={load.profile} mine onChanged={() => void fetchProfile()} />}
           {tab === "stats" && <StatsTab profile={load.profile} compareWith={compare ?? null} gameMoney={load.gameMoney} />}
         </View>
         {buildingBlocks && <Text style={styles.dev} onPress={() => router.push("/dev/blocks")}>Building blocks (dev)</Text>}

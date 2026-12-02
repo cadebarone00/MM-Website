@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { parLabel } from "@/lib/platform/golfTab";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
@@ -68,28 +68,28 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
   const top: [string, string][] = [["Handicap", numbers?.handicap == null ? "—" : String(numbers.handicap)],
     ["Sc. Avg.", numbers?.stats?.average18 == null ? "—" : String(numbers.stats.average18)], ["Career Low", numbers?.stats?.best18 ? String(numbers.stats.best18.total) : "—"]];
   const roundCount = Math.max(match.roundCount, round);
+  const { bottom } = useSafeAreaInsets();
 
   return (
-    <SlideUp onClose={onClose}>
+    <SlideUp onClose={onClose} flushTop>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <GoldBox outline="none" style={styles.headerBox}>
+        <GoldBox flushTop topGlow={false} outline="none" style={styles.headerBox}>
           <View style={styles.header}>
-            <Avatar name={name} photoUrl={avatarUrl} size={88} />
-            <View style={{ flex: 1, minWidth: 0 }}>
+            <Avatar name={name} photoUrl={avatarUrl} size={120} />
+            <View style={{ flexShrink: 1, minWidth: 0, alignItems: "center" }}>
               <Text style={styles.name} numberOfLines={1}>{name}</Text>
               <View style={styles.topStats} accessibilityLabel="Player numbers">
                 {top.map(([label, value]) => <View key={label} style={{ alignItems: "center", gap: 3 }}><Text style={styles.topValue}>{value}</Text><Text style={styles.topLabel}>{label}</Text></View>)}
               </View>
             </View>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roundTabs} accessibilityRole="tablist" accessibilityLabel="Player rounds">
-            {Array.from({ length: roundCount }, (_, i) => i + 1).map((n) => <Pressable key={n} accessibilityRole="tab" accessibilityState={{ selected: selected === n }} onPress={() => setSelected(n)}
-              style={[styles.roundTab, selected === n && styles.roundTabOn]}><Text style={[styles.roundTabText, selected === n && styles.roundTabTextOn]}>Round {n}</Text></Pressable>)}
-          </ScrollView>
-          <View style={styles.close}><SheetClose onPress={onClose} /></View>
         </GoldBox>
-        <ScrollView contentContainerStyle={{ paddingTop: 14, paddingBottom: 28 }}>
+        <ScrollView contentContainerStyle={{ paddingTop: 12, paddingBottom: 88, gap: 12 }}>
           <GoldBox outline="none" style={styles.scorecardBox}>
+            <ScrollView horizontal style={styles.roundTabsRow} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roundTabs} accessibilityRole="tablist" accessibilityLabel="Player rounds">
+              {Array.from({ length: roundCount }, (_, i) => i + 1).map((n) => <Pressable key={n} accessibilityRole="tab" accessibilityState={{ selected: selected === n }} onPress={() => setSelected(n)}
+                style={[styles.roundTab, selected === n && styles.roundTabOn]}><Text style={[styles.roundTabText, selected === n && styles.roundTabTextOn]}>Round {n}</Text></Pressable>)}
+            </ScrollView>
             {teamRound ? <View accessibilityLabel="Team round summary" style={{ gap: 8 }}>
               <Text style={styles.empty}>No Individual data due to {teamRound.format}</Text>
               <View style={styles.teamRow}><Text style={styles.snapLabel}>Partner</Text><Text style={styles.teamValue}>{teamRound.partners.join(" & ") || "Not assigned"}</Text></View>
@@ -118,6 +118,7 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
           </View>}
           </GoldBox>
         </ScrollView>
+        <View style={[styles.close, { bottom: 16 + bottom }]}><SheetClose onPress={onClose} /></View>
       </SafeAreaView>
     </SlideUp>
   );
@@ -189,20 +190,21 @@ function TripNumbers({ name, stats }: { name: string; stats?: TripStatsView }) {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
-  headerBox: { marginHorizontal: gutter, marginTop: 14 },
-  header: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingTop: 18 },
-  name: { paddingRight: 36, fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
+  headerBox: {},
+  header: { flexDirection: "row", alignItems: "center", gap: 44, paddingHorizontal: gutter, paddingVertical: 24 },
+  name: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   topStats: { flexDirection: "row", gap: 22, marginTop: 8 },
   topValue: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 22, color: colors.cream },
   topLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.avatarGold },
-  close: { position: "absolute", top: 10, right: 10 },
-  roundTabs: { gap: 10, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16 },
+  close: { position: "absolute", right: gutter },
+  roundTabs: { gap: 10, paddingHorizontal: gutter, paddingBottom: 16 },
+  roundTabsRow: { marginHorizontal: -10 },
   roundTab: { minHeight: 32, paddingHorizontal: 15, borderRadius: 999, borderWidth: 1, borderColor: "rgba(220,196,149,0.55)", justifyContent: "center" },
   roundTabOn: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
   roundTabText: { fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
   roundTabTextOn: { color: colors.maroon900 },
-  scorecardBox: { marginHorizontal: gutter, marginBottom: 14, paddingVertical: 16, paddingHorizontal: 10 },
-  restBox: { marginHorizontal: gutter, paddingTop: 16, paddingBottom: 4 },
+  scorecardBox: { paddingVertical: 16, paddingHorizontal: 10 },
+  restBox: { paddingTop: 16, paddingBottom: 4 },
   scRow: { flexDirection: "row", alignItems: "center", minHeight: 26 },
   scHead: { width: 44, fontFamily: fonts.semibold, fontSize: 12, color: colors.white },
   scCell: { flex: 1, alignItems: "center", justifyContent: "center", minWidth: 0 },
@@ -214,13 +216,13 @@ const styles = StyleSheet.create({
   teamRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
   teamValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   teamResult: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
-  snapshot: { flexDirection: "row", gap: 10, marginHorizontal: 14, marginBottom: 24 },
+  snapshot: { flexDirection: "row", gap: 10, marginHorizontal: gutter, marginBottom: 24 },
   snapDivider: { width: 1, marginTop: 28, marginBottom: 8, backgroundColor: cream(0.18) },
   snapTitle: { marginBottom: 6, fontFamily: fonts.capsBold, fontSize: 12, color: colors.avatarGold },
   snapPill: { flexDirection: "row", gap: 8, paddingVertical: 12, paddingHorizontal: 8, borderRadius: 24, borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
   snapLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.avatarGold },
   snapValue: { marginTop: 6, fontFamily: fonts.bold, fontSize: 22, lineHeight: 26, color: colors.cream },
-  section: { marginHorizontal: 14, marginBottom: 24 },
+  section: { marginHorizontal: gutter, marginBottom: 24 },
   sectionTitle: { marginBottom: 8, fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
   tripTop: { flexDirection: "row", gap: 6 },
   tripTopCell: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 10, paddingHorizontal: 2, borderRadius: 14, borderWidth: 1, borderColor: cream(0.18) },

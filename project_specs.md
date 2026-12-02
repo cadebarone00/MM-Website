@@ -1,3 +1,21 @@
+## Profile → Rounds: edit / delete my Play rounds (owner 2026-12-01) — APPROVED + BUILT 2026-12-01 (SQL `supabase/player_round_owner_edits.sql` NOT run in prod; server needs deploy; phone check outstanding)
+
+**Built:** `lib/platform/playerRoundOwnerEdits.ts` (+ tests), SQL + 4 database tests, `POST /api/app/rounds/mine` (body `{ action, id, strokes }`; the id goes in the body because round ids contain colons), Edit / Delete on the round sheet (ProfileTabs.tsx). A totals-only Import round shows Delete only (no holes to edit).
+
+**Side:** App + Server (one SQL file)
+
+**The rule (owner 2026-12-01):** games and game money are settled when the round is submitted. After that, the round on a player's profile is **their business**. Editing or deleting it changes **only their copy**: never anyone else's round, never the game result, never the game money.
+
+- **Which rounds:** my Play rounds, including Import Round (source `personal`). **Not** Golf Trip, Tourney, League or history rounds: those stay organizer-led, fixed through corrections (owner rule 2026-11-22).
+- **Profile → Golf Rounds → tap a round** → the round sheet gets two buttons at the bottom: **Edit** and **Delete**. Only on my own profile, never someone else's.
+- **Delete:** "Delete Round?" / "Removes it from your profile. Can't be undone." → Delete. Gone from my Rounds list and my handicap. Friends' copies, the game result and Profile → Stats P&L stay.
+- **Edit:** the scorecard turns editable (tap a hole → pick the strokes), then **Save**. Only hole strokes; total, +/− and handicap update from them. Stats (putts, fairways…) aren't edited here.
+- **Server:** new `supabase/player_round_owner_edits.sql`: `delete_my_player_round` + `update_my_player_round_strokes`, each checks the round is mine and `personal`. Plus `/api/app/rounds/<id>` (POST action `delete` / `edit`). Database tests for: mine only, `personal` only, others' copies untouched.
+
+**Not in this:** editing course, tee, date or stats; undo; anything on the website.
+
+**Done when:** on the phone I can edit a hole score and delete a Play round from Profile → Rounds; a friend in the same group round still has theirs; trip/tourney/league rounds show no Edit/Delete; tests pass.
+
 ## Scramble / Shamble: 2 v 2 or one team; match or stroke play; $ per win / $ per stroke (owner 2026-12-01) — BUILT 2026-12-01
 
 **Side:** App (shared rules)
@@ -8880,7 +8898,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 
 **Done =** code defaults + shared links use the new address; old invite links still open; type check + tests pass; local site runs; owner checklist above handed over.
 
-## Feature: Leave a Tourney or League (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked; `supabase/leave_tourney.sql` + `supabase/leave_league.sql` NOT yet run
+## Feature: Leave a Tourney or League (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked; `supabase/leave_tourney.sql` + `supabase/leave_league.sql` RUN in prod 2026-12-01
 
 **Side:** App + Server (one SQL file)
 
@@ -9120,3 +9138,65 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 - A friend invite appears as a card in the chat; Accept / Decline work and the card updates for both people.
 - Nobody can read a chat they're not in (tested in the database).
 - Real-database tests cover the rules above; `npm test` + `tsc` pass in `mobile/`.
+
+## Feature: Compact round rectangles in Trip Settings (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked
+
+**Side:** App (`ScheduleRoundBox size="settings"` in `TripGolfSchedule.tsx`; `Competition` in `TripSetupEditors.tsx`; `TripScorecards.tsx`)
+
+**What it does:** the round boxes inside Trip Settings become short rectangles: less padding, smaller corner rounding, tight line spacing.
+- **Left, top to bottom:** ROUND n (small gold caps) → course name (16 semibold) → date (14 grey).
+- **Right, top to bottom:** COMP (small gold caps) → "Team · Fourball" if there's a team competition → "Indi · Stroke Play" if there's an individual one. A round taken out shows "Not in comp". No competition = right side empty.
+- **Team / Individual Competition:** the "In the competition" words and the format summary line ("Fourball · Match Play · Gross · 1 pt") are removed. A small switch with no words sits on the right next to COMP (same in / out behaviour and "Take Round n out?" warning). **Tapping the box** opens that round's format sliders inside the box (Team Competition only, round in the comp, not locked); tap again to close.
+- **Scorecards tab:** the same compact layout, keeps its Scorecards pill.
+
+**Stays the same:** ☰ Golf Schedule's boxes, what everything saves, locks.
+
+**Data:** none, no SQL.
+
+**Owner tweaks (2026-12-01, built):** a bit taller (12pt top/bottom padding); ROUND 8 and date 10 (4px smaller); course 14 (2px smaller), up to 2 lines; COMP 10 and Team / Indi lines 12 (2px smaller); in/out switch 4px smaller; a thin gold vertical line between the course and the comp side, the same as the profile's bio / socials divider. Then: left = "ROUND n  date" on one line (ROUND 10, date 12) with the course under it; the line sits 35% in from the box's right side; right of it the switch at the top, then Team / Indi (cream, left against the line) with the format (gold, right against the box edge), centered between the switch and the bottom; no COMP word; 16pt top/bottom padding. Format sliders (opened by tapping a Team Competition round): Format / Match type / Scoring sliders smaller (12pt text) and shorter (30pt); "Nassau" with an ⓘ that explains it in a pop-up (no long label); smaller − / + on Points per match. Then: the in/out switch is removed from the round boxes; the Format slider starts with **None** (left of Singles) = round out of the competition (other rows hide); a **Save** under Nassau saves only that round (built from the latest saved settings, so other unsaved Settings changes are untouched; "None" asks "Take this round out?" first); the ⓘ's "i" is centered. Then: ROUND n + date tucked further into the top-left corner, course a little lower; a course name that needs more than 2 lines shows the automatic short name (`courseShortName`) instead. Then: "Round n" + date line up with the course's left edge; "Round n" in Spectral semibold 12 gold (was Barlow caps), same size as the date. Then: the Team competition type picker (None / 2 Teams / Pairs / 3-Ball / 4-Ball) is the same compact slider as the round formats (Individual keeps its chips); still saved with the top-right Save.
+
+**Done =** Team Competition, Individual Competition and Scorecards show the compact rectangles as above; switch and tap-to-open sliders work and save; ☰ Golf Schedule unchanged; `tsc` + `npm test` pass in `mobile/`.
+
+## Feature: Team slots ready to go — Home Teams + the Selection Room (owner request 2026-12-01) — DRAFT, awaiting approval
+
+**Side:** App (`TripHome.tsx` Roster, `TripSelectionRoom.tsx`) + Server (`app/api/golf-trips/[tripId]/match-selection/route.ts`, shared libs `lib/platform/tripHome.ts`, `matchDraft.ts`, `tripHomeDrafts.ts`, `matchSelectionSetup.ts`)
+
+**What it does:** the teams and matches show at their full size as soon as the trip has a Team Competition, before anyone is on a team.
+- **Size comes from Player amount** (Trip Settings → General), not who has joined yet. 2 Teams + 12 players = 6 slots per team.
+- **Home → Teams:** both teams always show under their names (e.g. Maroon / White), each with all its slots. Players on the team fill slots from the top (same order as now); the rest are grey **Open** placeholders. A trip with no Team Competition keeps the plain Players list.
+- **Selection Room board:** the number of matches follows the round's format and Player amount: **Singles** (1 v 1) → 12 players = **6 matches**; pair formats (**Fourball, Alternate Shot, Chapman, Scramble, Shamble**: 2 v 2) → **3 matches**, each side showing 2 boxes together. Every box starts as an empty placeholder.
+- **Before the teams are set,** the room still opens and shows the full empty board with your team names, plus the message "Set the teams first (Settings → Teams)". Start now / Randomize stay greyed out until both teams are full. (Today the room shows an error and no board.)
+- **Players pull-up:** shows that team's players once they're on it; empty with "No one on this team yet" before then.
+
+**Stays the same:** how a selection runs (turns, ranks, submit, confirm), who can do what, the Team Draft, saved data.
+
+**Data:** none, no SQL. **The Selection Room part needs the server change deployed** (Expo dev talks to the live site), so: build → test locally → you push/promote → check on phone.
+
+**Claude's calls (change any):** a round's own saved player count (Team Competition format sliders) is replaced by Player amount when Player amount is set, so the match count always follows the trip; an odd leftover (can't happen with 2 Teams' even rule) sits out.
+
+**Done =** 12-player 2 Teams trip: Home shows 6 + 6 slots; Singles round board = 6 matches, Fourball round = 3 matches of 2 v 2; room opens with no teams set and shows the empty board + message; with teams set everything works as before; `tsc` + `npm test` pass (root and `mobile/`).
+
+## Feature: Competition On / Off slider + Restore to default in Trip Settings (owner request 2026-12-01) — AWAITING APPROVAL
+
+**Side:** App (`mobile/src/components/trips/TripSettings.tsx`, Competition tab) + Server rule (`lib/platform/savedTripSetup.ts`: one new allowed setting)
+
+**What it does:** the top of Trip Settings → Competition gets a compact slider (same as the format sliders) with **Off / On**.
+- **On:** everything shows as now: Overview (Individual Comp + Team Comp boxes) and Specific (Teams, Match Selection, Skins, Predict, Games), plus a **Restore to default** button at the bottom.
+- **Off:** none of those show — just the slider.
+
+**Off keeps everything, but it's no longer part of the trip (owner 2026-12-01):**
+- Sliding to Off copies the current competition switches into a new saved setting, `competitionParked`: Team / Individual type (`localCompetitionType`), Skins on (`skinsOn`), Games per round (`gameRounds`) and Predict (`predictSettings`). Then those are switched off for the trip (types None, Skins off, no Games, Predict off), so the whole app treats the trip as having no competition (Golf Schedule format lines, Comp Info, Scorecards, Predict).
+- Everything else stays saved untouched (round formats, teams, team names, match selection, skins rounds, game settings).
+- Sliding back to On puts the parked switches back exactly as they were and clears `competitionParked`.
+- Asks first when turning Off: "Turn off competition? Your settings are kept and come back if you turn it on again." Saved with the top-right Save, like the other settings.
+- With nothing parked and no competition set, On just shows the settings to fill in.
+
+**Restore to default (bottom of the Competition tab, when On):** asks "Restore competition to default settings?" then sets the competition settings to the new defaults (one shared `DEFAULT_COMPETITION` in `lib/platform/`), saved with the top-right Save. **Proposed defaults (owner to confirm):**
+- Team Comp: **2 Teams** · Individual Comp: **None**
+- Every round in the competition, each round's format back to the standard **Singles · Match Play · Gross · 1 pt · no Nassau** (clears saved round formats and in/out choices)
+- Skins **off** · Predict **off** · Games **none**
+- **Not touched:** teams, team names, captains, draft settings and match selection results (so a finished draft isn't wiped).
+
+**Data:** one new allowed setting `competitionParked` (an object holding the parked switches; checked like the fields it holds). No SQL.
+
+**Done =** Off hides everything and the trip shows no competition anywhere after Save; On brings back exactly what was set before; Restore to default sets the defaults above; the server accepts `competitionParked` and refuses a bad one; tests for park / unpark / defaults; `tsc` + `npm test` pass.

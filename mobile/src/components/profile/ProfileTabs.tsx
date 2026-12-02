@@ -1,7 +1,10 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useMemo, useState } from "react";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ownerCanChange, ownerCanEditStrokes } from "@/lib/platform/playerRoundOwnerEdits";
+import { apiJson } from "~/lib/api.ts";
+import { Button } from "~/components/Button.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { nineHolePairs } from "@/lib/platform/playerRounds";
@@ -71,7 +74,8 @@ export function OverviewTab({ profile }: { profile: ProfileModel }) {
 }
 
 /** Profile → Rounds (website PlayerRoundsList): newest first; tap a round for its sheet. */
-export function RoundsTab({ profile, mine = false }: { profile: ProfileModel; /** My own profile: Play Golf | Import Round pills (owner 2026-11-30). */ mine?: boolean }) {
+export function RoundsTab({ profile, mine = false, onChanged }: { profile: ProfileModel; /** My own profile: Play Golf | Import Round pills (owner 2026-11-30) + Edit / Delete on my Play rounds (owner 2026-12-01). */ mine?: boolean;
+  /** After an edit or delete: load the profile again. */ onChanged?: () => void }) {
   const [open, setOpen] = useState<ProfileHistoryRound | null>(null);
   const rounds = profile.rounds.status === "ok" ? profile.rounds.value : [];
   const pairs = useMemo(() => nineHolePairs(rounds), [rounds]);
@@ -103,15 +107,37 @@ export function RoundsTab({ profile, mine = false }: { profile: ProfileModel; /*
           </Pressable>
         );
       })}
-      {open && <RoundSheet round={open} name={profile.identity.displayName} pair={pairs.get(open.id)} onClose={() => setOpen(null)} />}
+      {open && <RoundSheet round={open} name={profile.identity.displayName} pair={pairs.get(open.id)} onClose={() => setOpen(null)}
+        canChange={mine && ownerCanChange(open)} onChanged={() => { setOpen(null); onChanged?.(); }} />}
     </GoldBox>
   );
 }
 
 /** One round (website ProfileRoundSheet): the scorecard, then Round (+/−, Thru) and Score + Handicap. */
-function RoundSheet({ round, name, pair, onClose }: { round: ProfileHistoryRound; name: string; pair: { differential: number } | "waiting" | undefined; onClose: () => void }) {
-  const holes = round.holes;
+function RoundSheet({ round, name, pair, onClose, canChange, onChanged }: { round: ProfileHistoryRound; name: string; pair: { differential: number } | "waiting" | undefined; onClose: () => void;
+  /** My own Play round: Edit (hole scores) + Delete at the bottom (owner 2026-12-01). */ canChange: boolean; onChanged: () => void }) {
+  // Edit mode: my new strokes per hole (same order as round.holes) and the hole being changed.
+  const [draft, setDraft] = useState<number[] | null>(null);
+  const [picked, setPicked] = useState(0);
+  const [busy, setBusy] = useState<"save" | "delete" | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const holes = draft ? round.holes.map((h, i) => ({ ...h, strokes: draft[i] })) : round.holes;
   const nines = [holes.filter((h) => h.number <= 9), holes.filter((h) => h.number > 9)].filter((n) => n.length);
+  const pickedHole = draft ? holes[picked] : null;
+
+  async function change(body: { action: "delete" } | { action: "edit"; strokes: number[] }) {
+    setBusy(body.action === "delete" ? "delete" : "save");
+    setProblem(null);
+    const reply = await apiJson("/api/app/rounds/mine", { method: "POST", body: { ...body, id: round.id } });
+    setBusy(null);
+    if (!reply.ok) { setProblem(reply.error || "That didn't work. Try again."); return; }
+    onChanged();
+  }
+  const remove = () => Alert.alert("Delete Round?", "Removes it from your profile. Can't be undone.", [
+    { text: "Cancel", style: "cancel" },
+    { text: "Delete", style: "destructive", onPress: () => void change({ action: "delete" }) },
+  ]);
+  const step = (by: number) => setDraft((d) => d && d.map((s, i) => i === picked ? Math.max(1, Math.min(20, s + by)) : s));
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.sheet} edges={["bottom"]}>
@@ -127,7 +153,11 @@ function RoundSheet({ round, name, pair, onClose }: { round: ProfileHistoryRound
                 <Line head="Par" cells={nine.map((h) => String(h.par))} total={String(nine.reduce((t, h) => t + h.par, 0))} faint />
                 <View style={styles.line}>
                   <Text style={styles.lineHead}>Score</Text>
-                  {nine.map((h) => <View key={h.number} style={styles.cellBox}><Mark value={h.strokes} par={h.par} /></View>)}
+                  {nine.map((h) => draft ? (
+                    <Pressable key={h.number} accessibilityRole="button" accessibilityLabel={`Hole ${h.number}, ${h.strokes}`} accessibilityState={{ selected: holes[picked]?.number === h.number }}
+                      onPress={() => setPicked(holes.findIndex((x) => x.number === h.number))}
+                      style={[styles.cellBox, holes[picked]?.number === h.number && styles.cellPicked]}><Mark value={h.strokes} par={h.par} /></Pressable>
+                  ) : <View key={h.number} style={styles.cellBox}><Mark value={h.strokes} par={h.par} /></View>)}
                   <Text style={[styles.cell, styles.cellTotal]}>{nine.reduce((t, h) => t + h.strokes, 0)}</Text>
                 </View>
               </View>
@@ -135,8 +165,28 @@ function RoundSheet({ round, name, pair, onClose }: { round: ProfileHistoryRound
           ))}
           <View style={styles.snapshot}>
             <Snap title="Round" items={[["+/−", roundToPar(holes)], ["Thru", holes.length ? String(holes.length) : "—"]]} />
-            <Snap title={`${round.holesPlayed} holes`} items={[["Score", String(round.total)], ["Handicap", sheetDifferential(round, pair)]]} />
+            <Snap title={`${round.holesPlayed} holes`} items={[["Score", String(draft ? draft.reduce((t, s) => t + s, 0) : round.total)], ["Handicap", draft ? "—" : sheetDifferential(round, pair)]]} />
           </View>
+          {pickedHole && (
+            <View style={styles.stepper}>
+              <Text style={styles.stepperLabel}>Hole {pickedHole.number} · Par {pickedHole.par}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="One less" onPress={() => step(-1)} style={styles.stepBtn}><Text style={styles.stepText}>−</Text></Pressable>
+              <Text style={styles.stepValue}>{pickedHole.strokes}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="One more" onPress={() => step(1)} style={styles.stepBtn}><Text style={styles.stepText}>+</Text></Pressable>
+            </View>
+          )}
+          {problem && <Text style={styles.problem} accessibilityRole="alert">{problem}</Text>}
+          {canChange && (draft ? (
+            <View style={styles.changeRow}>
+              <Button label="Cancel" variant="secondaryOnDark" style={styles.flex} disabled={busy !== null} onPress={() => { setDraft(null); setProblem(null); }} />
+              <Button label="Save" style={styles.flex} loading={busy === "save"} onPress={() => void change({ action: "edit", strokes: draft })} />
+            </View>
+          ) : (
+            <View style={styles.changeRow}>
+              {ownerCanEditStrokes(round) && <Button label="Edit" variant="secondaryOnDark" style={styles.flex} disabled={busy !== null} onPress={() => { setDraft(round.holes.map((h) => h.strokes)); setPicked(0); setProblem(null); }} />}
+              <Button label="Delete" variant="danger" style={styles.flex} loading={busy === "delete"} onPress={remove} />
+            </View>
+          ))}
         </ScrollView>
       </SafeAreaView>
     </Modal>
@@ -274,6 +324,14 @@ const styles = StyleSheet.create({
   markOuter: { padding: 1.5, borderWidth: 1, borderColor: colors.white },
   circleOuter: { borderRadius: 14 },
   squareOuter: { borderRadius: 3 },
+  cellPicked: { borderRadius: 6, backgroundColor: "rgba(201,168,110,0.35)" },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(251,248,241,0.15)" },
+  stepperLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  stepBtn: { width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(251,248,241,0.12)" },
+  stepText: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  stepValue: { minWidth: 28, textAlign: "center", fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
+  problem: { fontFamily: fonts.regular, fontSize: 14, color: colors.error },
+  changeRow: { flexDirection: "row", gap: 10, marginTop: 8 },
   snapshot: { flexDirection: "row", gap: 10 },
   snap: { flex: 1, gap: 6 },
   snapTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },

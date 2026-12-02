@@ -4,7 +4,7 @@ import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { matchDraftRounds } from "@/lib/platform/matchDraft";
 import { applySelection, catchUpSelection, selectionResponse, selectionResults, selectionStateFromJson, type SelectionAction, type SelectionMember, type SelectionState } from "@/lib/platform/matchSelection";
-import { resultsAsPositions, selectionRoundFrom, selectionTeamsFrom } from "@/lib/platform/matchSelectionSetup";
+import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom } from "@/lib/platform/matchSelectionSetup";
 
 /**
  * Saved Match Selection (project_specs.md "Match Selection: rebuilt room, captains, saved and final").
@@ -27,8 +27,8 @@ async function load(tripId: string, roundKey: unknown) {
     .find(round => round.key === roundKey);
   const round = draftRound && selectionRoundFrom(draftRound);
   if (!round) return fail("This round isn't set up for match selection.", 404);
-  const teams = selectionTeamsFrom(snapshot.values, memberIds);
-  if (!teams) return fail("Set the teams first (finish the team draft).", 400);
+  // No teams yet still opens the room: the empty board + "Set the teams first" (Start is refused until they're full).
+  const teams = selectionRoomTeams(snapshot.values, memberIds);
   const { data, error } = await createSupabaseServiceRoleClient().rpc("get_golf_trip_match_selection", { p_profile: view.viewer.profileId, p_trip: tripId, p_round: roundKey });
   if (error) return fail(missing(error.code) ? "Match selection storage is not installed yet." : "Couldn't load match selection.", missing(error.code) ? 503 : 500);
   if (!data) return fail("Trip not found.", 404);

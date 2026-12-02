@@ -24,8 +24,9 @@ type Target = { match: number; team: Side; slot: number };
  * Submit (Response rounds) / Lock in (Ranks rounds), the organizer's Start now / Randomize / Reset / Confirm Selections,
  * and the Players pull-up for the box being filled. Every rule is the shared lib's; the server decides each action.
  */
-export function TripSelectionRoom({ tripId, rounds, initialRound, onClose, onSettings, onGoToMatches }: {
-  tripId: string; rounds: MatchDraftRound[]; initialRound: string | null; onClose: () => void; onSettings: () => void; onGoToMatches: (round: number) => void;
+export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, onClose, onSettings, onGoToMatches }: {
+  tripId: string; rounds: MatchDraftRound[]; initialRound: string | null; /** The trip's saved setup.teamNames. */ teamNames?: unknown;
+  onClose: () => void; onSettings: () => void; onGoToMatches: (round: number) => void;
 }) {
   const [roundKey, setRoundKey] = useState(initialRound ?? rounds[0]?.key ?? null);
   const live = useAppMatchSelection(tripId, roundKey);
@@ -39,7 +40,11 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, onClose, onSet
 
   const source = rounds.find((r) => r.key === roundKey);
   const round = data?.round, viewer = data?.viewer;
-  const label = (team: Side) => data?.teamNames[team] || `Team ${team ? "B" : "A"}`;
+  // The trip's saved team names first (shown even while the room is loading or can't load), then the server's.
+  const label = (team: Side) => {
+    const saved = Array.isArray(teamNames) ? teamNames[team] : null;
+    return typeof saved === "string" && saved.trim() ? saved.trim() : data?.teamNames[team] || `Team ${team ? "B" : "A"}`;
+  };
   const member = (id: string | null) => data?.members.find((m) => m.profileId === id);
   const spotAt = (match: number, team: Side, slot: number): VisibleSpot | undefined => data?.spots.find((s) => s.match === match && s.team === team && s.slot === slot);
   const teeFor = (match: number) => { const perGroup = Math.max(1, Math.floor(4 / (2 * (round?.perSide ?? 1)))); const time = source?.teeTimes?.[Math.floor(match / perGroup)]; return time ? teeTimeLabel(time) : "Tee time TBD"; };
@@ -167,7 +172,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, onClose, onSet
                   onPress={async () => { if (await live.act({ action: "place", ...target, player: m.profileId })) setSearch(""); }} style={styles.pick}><Text style={styles.pickText}>Place</Text></Pressable>}
               </View>
             </View>)}
-            {data && !listed.length && <Text style={styles.status}>{search ? "No players match your search." : "Everyone on this team is placed."}</Text>}
+            {data && !listed.length && <Text style={styles.status}>{search ? "No players match your search." : !data.rosters[listTeam].length ? "No one on this team yet." : "Everyone on this team is placed."}</Text>}
           </ScrollView>
         </View>
 
