@@ -158,3 +158,63 @@ test("older messages: 50 at a time with hasMore", async () => {
   assert.deepEqual(older!.messages.map((m) => m.text), ["m0", "m1", "m2", "m3", "m4"]);
   assert.equal(older!.hasMore, false);
 });
+
+// --- Block and Report ------------------------------------------------------------------------------------------
+
+const block = (db: PGlite, me: string, other: string) => db.query("select dm_block($1, $2)", [me, other]);
+const unblock = (db: PGlite, me: string, other: string) => db.query("select dm_unblock($1, $2)", [me, other]);
+const report = (db: PGlite, me: string, message: string, reason: string | null = null) => db.query("select dm_report($1, $2, $3)", [me, message, reason]);
+
+test("blocking hides their chat from my lists and stops both sides sending", async () => {
+  const { db, ann, bob, cal } = await setup();
+  await befriend(db, ann, bob);
+  await send(db, ann, bob, "hi");
+  await send(db, cal, bob, "request");
+  await block(db, bob, ann);
+  await block(db, bob, cal);
+  assert.deepEqual(await list(db, bob, "inbox"), []);
+  assert.deepEqual(await list(db, bob, "request"), []);
+  assert.deepEqual(await counts(db, bob), { unread: 0, requests: 0 });
+  await rejects(send(db, ann, bob, "hello?"), "You can't message this golfer.");
+  await rejects(send(db, bob, ann, "hello"), "You can't message this golfer.");
+  // The blocked person still sees their old chat, but can't reply.
+  const asAnn = await thread(db, ann, bob);
+  assert.deepEqual([asAnn!.messages.length, asAnn!.canReply, asAnn!.blocked], [1, false, "byThem"]);
+  assert.equal((await thread(db, bob, ann))!.blocked, "byMe");
+  const blocked = await one<{ id: string; name: string }[]>(db, "select dm_blocked_list($1) as r", [bob]);
+  assert.deepEqual(blocked.map((b) => b.name).sort(), ["ann", "cal"]);
+});
+
+test("unblock restores sending", async () => {
+  const { db, ann, bob } = await setup();
+  await befriend(db, ann, bob);
+  await block(db, bob, ann);
+  await unblock(db, bob, ann);
+  assert.ok(await send(db, ann, bob, "back"));
+  assert.equal((await thread(db, bob, ann))!.blocked, "none");
+  await rejects(block(db, bob, bob), "That's you.");
+});
+
+test("report only messages in my chats and not my own; the report keeps the text", async () => {
+  const { db, ann, bob, cal } = await setup();
+  const sent = await send(db, ann, bob, "buy cheap clubs here");
+  await rejects(report(db, ann, sent.id), "You can't report this message.");
+  await rejects(report(db, cal, sent.id), "You can't report this message.");
+  await report(db, bob, sent.id, "spam");
+  await db.query("update profiles set deleted_at = now() where id = $1", [ann]);
+  const kept = (await db.query<{ message_text: string; reason: string; sender: string }>("select message_text, reason, sender from dm_reports")).rows[0];
+  assert.deepEqual([kept.message_text, kept.reason, kept.sender], ["buy cheap clubs here", "spam", ann]);
+});
+
+test("only admins list and resolve reports", async () => {
+  const { db, ann, bob } = await setup();
+  const admin = await profile(db, "boss", { admin: true });
+  const sent = await send(db, ann, bob, "rude");
+  await report(db, bob, sent.id, null);
+  await rejects(one(db, "select dm_reports_list($1) as r", [bob]), "Only admins can see reports.");
+  const reports = await one<{ id: string; text: string; senderName: string; reporterName: string; resolvedAt: string | null }[]>(db, "select dm_reports_list($1) as r", [admin]);
+  assert.deepEqual(reports.map((r) => [r.text, r.senderName, r.reporterName, r.resolvedAt]), [["rude", "ann", "bob", null]]);
+  await rejects(db.query("select dm_report_resolve($1, $2)", [bob, reports[0].id]), "Only admins can see reports.");
+  await db.query("select dm_report_resolve($1, $2)", [admin, reports[0].id]);
+  assert.ok((await one<{ resolvedAt: string | null }[]>(db, "select dm_reports_list($1) as r", [admin]))[0].resolvedAt);
+});

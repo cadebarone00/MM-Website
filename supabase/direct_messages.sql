@@ -7,6 +7,8 @@
 --
 -- Tables: dm_threads (one per pair, lower id first) · dm_members (each person's box, last read, cleared) · dm_messages.
 -- Functions (server only): dm_send, dm_list, dm_thread, dm_mark_read, dm_accept, dm_delete, dm_counts.
+-- Block (profile_blocks, either direction stops messages) and Report (dm_reports, read on /admin by platform admins):
+-- dm_block, dm_unblock, dm_blocked_list, dm_report, dm_reports_list, dm_report_resolve.
 -- A deleted account's chats are removed for everyone (trigger on profiles.deleted_at).
 --
 -- Access: RLS on, no policies; the server calls the functions with the signed-in profile id (service-role key).
@@ -51,6 +53,31 @@ create table if not exists public.dm_messages (
 create index if not exists dm_messages_thread_idx on public.dm_messages (thread_id, created_at desc);
 create index if not exists dm_messages_sender_idx on public.dm_messages (sender, created_at);
 
+create table if not exists public.profile_blocks (
+  blocker uuid not null references public.profiles(id) on delete cascade,
+  blocked uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker, blocked),
+  check (blocker <> blocked)
+);
+create index if not exists profile_blocks_blocked_idx on public.profile_blocks (blocked);
+
+-- A report keeps a copy of the message, so it survives the message (or the account) being deleted.
+create table if not exists public.dm_reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter uuid references public.profiles(id) on delete set null,
+  message_id uuid references public.dm_messages(id) on delete set null,
+  message_text text not null,
+  sender uuid references public.profiles(id) on delete set null,
+  reason text check (reason is null or length(reason) <= 500),
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz,
+  resolved_by uuid references public.profiles(id) on delete set null
+);
+
+alter table public.profile_blocks enable row level security;
+alter table public.dm_reports enable row level security;
+revoke all on public.profile_blocks, public.dm_reports from public, anon, authenticated;
 alter table public.dm_threads enable row level security;
 alter table public.dm_members enable row level security;
 alter table public.dm_messages enable row level security;
@@ -65,6 +92,11 @@ $$;
 create or replace function public.dm_friends(p_a uuid, p_b uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select p_b in (select profile_friend_ids(p_a));
+$$;
+
+create or replace function public.profile_blocked_either(p_a uuid, p_b uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profile_blocks where (blocker = p_a and blocked = p_b) or (blocker = p_b and blocked = p_a));
 $$;
 
 create or replace function public.dm_thread_id(p_a uuid, p_b uuid)
@@ -103,6 +135,7 @@ declare v_body text := btrim(coalesce(p_body, '')); v_thread uuid; v_mine dm_mem
 begin
   if p_to = p_me then raise exception 'That''s you.' using errcode = '22023'; end if;
   if not dm_profile_ok(p_to) or not dm_profile_ok(p_me) then raise exception 'That golfer isn''t here.' using errcode = '22023'; end if;
+  if profile_blocked_either(p_me, p_to) then raise exception 'You can''t message this golfer.' using errcode = '42501'; end if;
   if length(v_body) not between 1 and 2000 then raise exception 'Write a message (up to 2,000 characters).' using errcode = '22023'; end if;
   v_thread := dm_thread_id(p_me, p_to);
   v_friends := dm_friends(p_me, p_to);
@@ -160,6 +193,7 @@ begin
       cross join lateral (select * from dm_messages x where x.thread_id = t.id and x.created_at > coalesce(m.cleared_at, '-infinity')
                           order by x.created_at desc limit 1) last
       where m.profile_id = p_me and m.state = p_box and o.deleted_at is null
+        and not exists (select 1 from profile_blocks b where b.blocker = p_me and b.blocked = o.id)
     ) rows
   );
 end $$;
@@ -167,7 +201,7 @@ end $$;
 create or replace function public.dm_thread(p_me uuid, p_other uuid, p_before timestamptz)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_thread uuid; v_mine dm_members%rowtype; v_theirs dm_members%rowtype; v_other profiles%rowtype;
-  v_messages jsonb; v_count integer; v_my_last timestamptz;
+  v_messages jsonb; v_count integer; v_my_last timestamptz; v_blocked text;
 begin
   if p_other = p_me or not dm_profile_ok(p_other) then return null; end if;
   select * into v_other from profiles where id = p_other;
@@ -188,12 +222,14 @@ begin
     v_messages := v_messages - 0;
   end if;
   select max(created_at) into v_my_last from dm_messages where thread_id = v_thread and sender = p_me;
+  v_blocked := case when exists (select 1 from profile_blocks where blocker = p_me and blocked = p_other) then 'byMe'
+                    when exists (select 1 from profile_blocks where blocker = p_other and blocked = p_me) then 'byThem' else 'none' end;
   return jsonb_build_object(
     'other', jsonb_build_object('id', v_other.id, 'name', v_other.display_name, 'username', v_other.username, 'avatarPath', v_other.avatar_path),
     'myBox', case when v_mine.state = 'deleted' then 'inbox' else v_mine.state end,
-    'canReply', coalesce(v_mine.state, 'inbox') <> 'request',
+    'canReply', coalesce(v_mine.state, 'inbox') <> 'request' and v_blocked = 'none',
     'seen', v_mine.state = 'inbox' and v_theirs.state = 'inbox' and v_my_last is not null and coalesce(v_theirs.last_read_at >= v_my_last, false),
-    'blocked', 'none',
+    'blocked', v_blocked,
     'messages', v_messages,
     'hasMore', v_count > 50);
 end $$;
@@ -223,12 +259,75 @@ begin
     'unread', (select count(*) from dm_members m join dm_threads t on t.id = m.thread_id
                join profiles o on o.id = case when t.profile_a = p_me then t.profile_b else t.profile_a end and o.deleted_at is null
                where m.profile_id = p_me and m.state = 'inbox'
+                 and not exists (select 1 from profile_blocks b where b.blocker = p_me and b.blocked = o.id)
                  and exists (select 1 from dm_messages x where x.thread_id = t.id and x.sender <> p_me
                              and x.created_at > greatest(coalesce(m.last_read_at, '-infinity'), coalesce(m.cleared_at, '-infinity')))),
     'requests', (select count(*) from dm_members m join dm_threads t on t.id = m.thread_id
                  join profiles o on o.id = case when t.profile_a = p_me then t.profile_b else t.profile_a end and o.deleted_at is null
                  where m.profile_id = p_me and m.state = 'request'
+                   and not exists (select 1 from profile_blocks b where b.blocker = p_me and b.blocked = o.id)
                    and exists (select 1 from dm_messages x where x.thread_id = t.id and x.created_at > coalesce(m.cleared_at, '-infinity'))));
+end $$;
+
+create or replace function public.dm_block(p_me uuid, p_other uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_me = p_other then raise exception 'That''s you.' using errcode = '22023'; end if;
+  if not dm_profile_ok(p_other) then raise exception 'That golfer isn''t here.' using errcode = '22023'; end if;
+  insert into profile_blocks (blocker, blocked) values (p_me, p_other) on conflict do nothing;
+end $$;
+
+create or replace function public.dm_unblock(p_me uuid, p_other uuid)
+returns void language sql security definer set search_path = public as $$
+  delete from profile_blocks where blocker = p_me and blocked = p_other;
+$$;
+
+-- Settings → Blocked golfers.
+create or replace function public.dm_blocked_list(p_me uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.display_name, 'username', p.username, 'avatarPath', p.avatar_path)
+    order by lower(p.display_name)), '[]'::jsonb)
+  from profile_blocks b join profiles p on p.id = b.blocked
+  where b.blocker = p_me and p.deleted_at is null;
+$$;
+
+-- Report a message someone sent me (in one of my chats). Keeps a copy of the text.
+create or replace function public.dm_report(p_me uuid, p_message uuid, p_reason text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_msg dm_messages%rowtype; v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+begin
+  select m.* into v_msg from dm_messages m join dm_threads t on t.id = m.thread_id
+    where m.id = p_message and p_me in (t.profile_a, t.profile_b) and m.sender <> p_me;
+  if v_msg.id is null then raise exception 'You can''t report this message.' using errcode = '42501'; end if;
+  insert into dm_reports (reporter, message_id, message_text, sender, reason)
+  values (p_me, v_msg.id, coalesce(v_msg.body, 'An invite'), v_msg.sender, left(v_reason, 500));
+end $$;
+
+create or replace function public.dm_check_admin(p_admin uuid)
+returns void language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from profiles where id = p_admin and platform_role = 'admin') then
+    raise exception 'Only admins can see reports.' using errcode = '42501';
+  end if;
+end $$;
+
+-- /admin → Message reports: waiting ones first, newest first.
+create or replace function public.dm_reports_list(p_admin uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  perform dm_check_admin(p_admin);
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'text', r.message_text, 'reason', r.reason, 'createdAt', r.created_at,
+      'resolvedAt', r.resolved_at, 'senderName', coalesce(s.display_name, 'Deleted account'), 'senderUsername', s.username,
+      'reporterName', coalesce(p.display_name, 'Deleted account'))
+      order by (r.resolved_at is null) desc, r.created_at desc), '[]'::jsonb)
+    from dm_reports r left join profiles s on s.id = r.sender left join profiles p on p.id = r.reporter);
+end $$;
+
+create or replace function public.dm_report_resolve(p_admin uuid, p_report uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform dm_check_admin(p_admin);
+  update dm_reports set resolved_at = coalesce(resolved_at, now()), resolved_by = coalesce(resolved_by, p_admin) where id = p_report;
 end $$;
 
 -- A deleted account (account_deletion.sql sets profiles.deleted_at): its chats go for everyone.
@@ -250,7 +349,8 @@ begin
   foreach f in array array['dm_profile_ok(uuid)', 'dm_friends(uuid, uuid)', 'dm_thread_id(uuid, uuid)', 'dm_thread_for(uuid, uuid, uuid)',
     'dm_promote(uuid)', 'dm_send(uuid, uuid, text)', 'dm_message_json(uuid, dm_messages)', 'dm_list(uuid, text)',
     'dm_thread(uuid, uuid, timestamptz)', 'dm_mark_read(uuid, uuid)', 'dm_accept(uuid, uuid)', 'dm_delete(uuid, uuid)', 'dm_counts(uuid)',
-    'dm_drop_deleted_profile()'] loop
+    'dm_drop_deleted_profile()', 'profile_blocked_either(uuid, uuid)', 'dm_block(uuid, uuid)', 'dm_unblock(uuid, uuid)',
+    'dm_blocked_list(uuid)', 'dm_report(uuid, uuid, text)', 'dm_check_admin(uuid)', 'dm_reports_list(uuid)', 'dm_report_resolve(uuid, uuid)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);
   end loop;
@@ -264,4 +364,7 @@ commit;
 --     public.dm_mark_read(uuid, uuid), public.dm_thread(uuid, uuid, timestamptz), public.dm_list(uuid, text),
 --     public.dm_message_json(uuid, public.dm_messages), public.dm_send(uuid, uuid, text), public.dm_promote(uuid),
 --     public.dm_thread_for(uuid, uuid, uuid), public.dm_thread_id(uuid, uuid), public.dm_friends(uuid, uuid), public.dm_profile_ok(uuid);
---   drop table if exists public.dm_messages, public.dm_members, public.dm_threads;
+--   drop function if exists public.dm_report_resolve(uuid, uuid), public.dm_reports_list(uuid), public.dm_check_admin(uuid),
+--     public.dm_report(uuid, uuid, text), public.dm_blocked_list(uuid), public.dm_unblock(uuid, uuid), public.dm_block(uuid, uuid),
+--     public.profile_blocked_either(uuid, uuid);
+--   drop table if exists public.dm_reports, public.profile_blocks, public.dm_messages, public.dm_members, public.dm_threads;

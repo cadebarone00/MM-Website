@@ -38,3 +38,15 @@ export const messageCounts = (me: string) => rpc<DmCounts>("dm_counts", { p_me: 
 const ACTION_RPC = { read: "dm_mark_read", accept: "dm_accept", delete: "dm_delete", block: "dm_block", unblock: "dm_unblock" } as const;
 export const chatAction = (me: string, other: string, action: keyof typeof ACTION_RPC) =>
   rpc<null>(ACTION_RPC[action], { p_me: me, p_other: other });
+
+/** Settings → Blocked golfers. */
+export async function blockedList(me: string): Promise<Result<DmPerson[]>> {
+  return map(await rpc<RawPerson[]>("dm_blocked_list", { p_me: me }), (rows) => (rows ?? []).map(person));
+}
+export const reportMessage = (me: string, messageId: string, reason: string | null) =>
+  rpc<null>("dm_report", { p_me: me, p_message: messageId, p_reason: reason });
+
+/** /admin → Message reports (the database checks platform_role = 'admin'). */
+export type DmReport = { id: string; text: string; reason: string | null; createdAt: string; resolvedAt: string | null; senderName: string; senderUsername: string | null; reporterName: string };
+export const reportsList = (admin: string) => rpc<DmReport[]>("dm_reports_list", { p_admin: admin });
+export const resolveReport = (admin: string, reportId: string) => rpc<null>("dm_report_resolve", { p_admin: admin, p_report: reportId });
