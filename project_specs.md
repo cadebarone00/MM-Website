@@ -9157,7 +9157,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 
 **Done =** Team Competition, Individual Competition and Scorecards show the compact rectangles as above; switch and tap-to-open sliders work and save; ☰ Golf Schedule unchanged; `tsc` + `npm test` pass in `mobile/`.
 
-## Feature: Team slots ready to go — Home Teams + the Selection Room (owner request 2026-12-01) — DRAFT, awaiting approval
+## Feature: Team slots ready to go — Home Teams + the Selection Room (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked; server part NOT deployed (tests: `lib/platform/teamSlots.test.ts`)
 
 **Side:** App (`TripHome.tsx` Roster, `TripSelectionRoom.tsx`) + Server (`app/api/golf-trips/[tripId]/match-selection/route.ts`, shared libs `lib/platform/tripHome.ts`, `matchDraft.ts`, `tripHomeDrafts.ts`, `matchSelectionSetup.ts`)
 
@@ -9200,3 +9200,41 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 **Data:** one new allowed setting `competitionParked` (an object holding the parked switches; checked like the fields it holds). No SQL.
 
 **Done =** Off hides everything and the trip shows no competition anywhere after Save; On brings back exactly what was set before; Restore to default sets the defaults above; the server accepts `competitionParked` and refuses a bad one; tests for park / unpark / defaults; `tsc` + `npm test` pass.
+
+
+## Feature: "Golf Schedule and Competition" — one organizer page; ☰ Golf Schedule becomes view-only (owner request 2026-12-01) — APPROVED 2026-12-01, NOT BUILT (handed to Codex: full spec in `docs/superpowers/specs/2026-12-01-golf-schedule-and-competition-design.md`)
+
+**Side:** App (`mobile/src/components/trips/TripSettings.tsx`, `TripSetupEditors.tsx`, `TripGolfSchedule.tsx`, `TripGolf.tsx`). No server change, no SQL.
+
+**1. Trip Settings → Competition → Overview**
+- The two boxes go away. Overview becomes two normal Settings lines (owner 2026-12-01): **Golf Schedule and Competition** (where TEAM COMP was), then **Individual Competition** (opens today's Individual Competition page, unchanged).
+- Tapping it opens today's Team Competition page: the Team competition slider + one compact round box per round.
+- New on that page:
+  - **＋ Add Round** (top of the page) → the same round screen ☰ Golf Schedule uses today (date, course, tees, pars, tee times).
+  - **Tee times inside each round box**: tap a round box → it opens to show the format sliders (as now) **plus** that round's tee times (change, remove, ＋ Add tee time). Locked rounds stay locked.
+- Only the organizer sees this (it's in the organizer's Settings tabs).
+- **Competition Off (owner 2026-12-01):** a **Golf Schedule** line shows in the **General** tab instead. Same page, same Add Round + tee times, but no Team slider and no format sliders (plain round boxes).
+
+**2. ☰ Golf Schedule (everyone, organizer included)**
+- **View only** for everybody: no ＋ Add Round, tapping a round no longer edits it. It just shows what's in Golf Schedule and Competition.
+- **Competition On:** the round boxes look exactly like the Golf Schedule and Competition boxes (compact: ROUND n + date, course, gold line, Team / Indi formats on the right), plus the Tee sheet pill.
+- **Competition Off:** the boxes stay as they are now (big course name, Tee sheet pill).
+
+**3. Golf tab (the "Comp" / Board area)**
+- Each round's format there now comes from Golf Schedule and Competition (the same `roundFormatLine` the Golf Schedule uses) instead of the old trip-builder format field, so Team rounds read e.g. "Fourball · Match Play", "Singles", or "Not in the competition".
+
+**Done =** the line opens the page; Add Round and tee times work from it and save; ☰ Golf Schedule is view-only for everyone and matches the settings boxes when competition is On; the Golf tab shows the same formats; `tsc` + `npm test` pass.
+
+## Feature: "Allow sitting out" setting in General (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, uncommitted, not phone-checked; server part NOT deployed
+
+**Side:** App (`GeneralEditor` in `mobile/src/components/trips/TripSetupEditors.tsx`) + Server (`lib/platform/savedTripSetup.ts` accepts the new setting)
+
+**What it does:** Trip Settings → General gets one full-width line, **Allow sitting out**, for the organizer.
+- Tapping the line opens it and shows an **Off | On** slider (same look as the other sliders). Off by default. Tap the line again to close it.
+- Saved with the Save button like the rest of General. Non-organizers see the line read-only (Off / On).
+
+**Data:** new saved setting `allowSittingOut` (true / false), no SQL. The server must learn the name, so it needs a deploy (push + promote) before saving works from Expo dev.
+
+**What it changes elsewhere:** nothing yet — it's only the switch, saved. What "sitting out" does (e.g. players left out of a round's matches) is a separate spec.
+
+**Done =** the line shows in General, opens to the Off / On slider, saves and comes back the same after reopening Settings; `tsc` + tests pass.

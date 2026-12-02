@@ -195,7 +195,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
             onRoom={setRoom} onOpenLive={() => setTab("Golf")} />
         </ScrollView>
       ) : tab === "Golf" ? (
-        <TripGolf match={view.match} schedule={view.draft} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
+        <TripGolf match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
           playerStats={live!.setupSnapshot.values.playerStats === true} predict={view.predict} games={view.games} setup={live!.setupSnapshot.values as Record<string, unknown>}
           notice={live!.scoring?.profileId === live!.viewer.profileId ? tripScoringNote(live!.scoring.scoring, live!.viewer.profileId) : null} />
       ) : tab === "Venue" ? (

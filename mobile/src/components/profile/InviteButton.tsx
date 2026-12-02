@@ -27,7 +27,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  * Play round: my open round → they're invited into it; no open round → Play setup with them already in Who's playing.
  * Golf trip: the upcoming trips I organize → pick one → they get the trip invite (Accept / Decline).
  */
-export function InviteButton({ person }: { person: Person }) {
+export function InviteButton({ person, compact = false }: { person: Person; /** Small, in the top row of a profile. */ compact?: boolean }) {
   const [busy, setBusy] = useState(false);
 
   async function invite() {
@@ -67,8 +67,8 @@ export function InviteButton({ person }: { person: Person }) {
   }
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Invite ${person.name}`} disabled={busy} onPress={() => void invite()} style={styles.pill}>
-      {busy ? <ActivityIndicator size="small" color={colors.cream} /> : <><SymbolView name="paperplane" size={15} tintColor={colors.cream} /><Text style={styles.text}>Invite</Text></>}
+    <Pressable accessibilityRole="button" accessibilityLabel={`Invite ${person.name}`} disabled={busy} onPress={() => void invite()} style={[styles.pill, compact && styles.pillCompact]}>
+      {busy ? <ActivityIndicator size="small" color={colors.cream} /> : <><SymbolView name="paperplane" size={compact ? 12 : 15} tintColor={colors.cream} /><Text style={[styles.text, compact && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit>Invite</Text></>}
     </Pressable>
   );
 }
@@ -76,4 +76,6 @@ export function InviteButton({ person }: { person: Person }) {
 const styles = StyleSheet.create({
   pill: { flex: 1, minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
   text: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
+  // Set width (not stretched), so there's room after Back (owner 2026-12-01).
+  pillCompact: { flex: 0, width: 80, minHeight: 32, gap: 4, paddingHorizontal: 4 },
 });

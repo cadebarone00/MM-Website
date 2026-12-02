@@ -423,6 +423,8 @@ export function GeneralEditor({ values, write, basis, trip, readOnly, details, o
   const shift = (days: number) => write("arrivalShift", Number(values.arrivalShift ?? 0) + days);
   // Moving the trip's dates stays locked once a round's day has come (the server refuses it once scoring groups exist).
   const anyPlayed = view.slots.some((slot) => slot.date <= todayIso());
+  const sitOut = values.allowSittingOut === true;
+  const [sitOpen, setSitOpen] = useState(false);
   return <>
     <Box title="Trip">
       <Text style={styles.label}>Name</Text>
@@ -441,6 +443,14 @@ export function GeneralEditor({ values, write, basis, trip, readOnly, details, o
     <Box title="Players">
       <Stepper label="Player amount" value={Number(values.playerTotal) || joined} min={Math.max(1, joined)} max={64} disabled={readOnly} onChange={(n) => write("playerTotal", n)} />
       <Text style={styles.muted}>{joined} joined. Remove a joined player before going below that.</Text>
+      {/* Allow sitting out (owner 2026-12-01): one whole line; tap it for the Off / On slider. Only saved for now. */}
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: sitOpen }} accessibilityLabel={`Allow sitting out: ${sitOut ? "On" : "Off"}`}
+        onPress={() => setSitOpen(!sitOpen)} style={styles.line}>
+        <Text style={[styles.value, { flex: 1 }]}>Allow sitting out</Text>
+        <Text style={styles.lineValue}>{sitOut ? "On" : "Off"}  {sitOpen ? "▲" : "▼"}</Text>
+      </Pressable>
+      {sitOpen && <FormatSlider compact label="Allow sitting out" options={["Off", "On"]} value={sitOut ? "On" : "Off"} disabled={readOnly}
+        onChange={(v) => write("allowSittingOut", v === "On")} />}
     </Box>
   </>;
 }
@@ -494,6 +504,8 @@ const styles = StyleSheet.create({
   muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardLink, paddingVertical: 6 },
   dim: { opacity: 0.45 },
+  line: { flexDirection: "row", alignItems: "center", minHeight: minTap, marginTop: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  lineValue: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardGold },
   row: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   kv: { gap: 6, paddingVertical: 4 },
   toggle: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: minTap },

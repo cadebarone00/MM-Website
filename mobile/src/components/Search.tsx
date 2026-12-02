@@ -45,8 +45,8 @@ export function SearchBar({ value, onChange, onBack, onCancel, placeholder = "Se
 }
 
 /** One result row: avatar (a person) or a round icon (a course, a place), two lines, and a chevron or a custom end. */
-export function SearchRow({ title, subtitle, person, icon, onPress, end }: {
-  title: string; subtitle?: string; person?: { name: string; photoUrl?: string | null }; icon?: SymbolViewProps["name"]; onPress?: () => void; end?: ReactNode;
+export function SearchRow({ title, subtitle, goldSubtitle = false, person, icon, onPress, end }: {
+  title: string; subtitle?: string; /** People rows: the @username under the name in gold (owner 2026-12-01). */ goldSubtitle?: boolean; person?: { name: string; photoUrl?: string | null }; icon?: SymbolViewProps["name"]; onPress?: () => void; end?: ReactNode;
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title} onPress={onPress} disabled={!onPress}
@@ -55,7 +55,7 @@ export function SearchRow({ title, subtitle, person, icon, onPress, end }: {
         : <View style={styles.icon}><SymbolView name={icon ?? "flag"} size={20} tintColor={colors.avatarGold} /></View>}
       <View style={styles.names}>
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
-        {subtitle ? <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
+        {subtitle ? <Text style={[styles.subtitle, goldSubtitle && styles.subtitleGold]} numberOfLines={1}>{subtitle}</Text> : null}
       </View>
       {end ?? (onPress ? <SymbolView name="chevron.right" size={14} tintColor={colors.searchFaint} /> : null)}
     </Pressable>
@@ -85,6 +85,7 @@ const styles = StyleSheet.create({
   names: { flex: 1, minWidth: 0 },
   title: { fontFamily: fonts.bold, fontSize: 15, color: colors.searchInk },
   subtitle: { fontFamily: fonts.regular, fontSize: 14, color: colors.searchMuted },
+  subtitleGold: { fontFamily: fonts.semibold, color: colors.avatarGold },
   note: { marginTop: 18, textAlign: "center", fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.searchMuted },
   problem: { marginVertical: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, overflow: "hidden", backgroundColor: colors.problem, color: colors.white, fontFamily: fonts.semibold, fontSize: 14 },
 });

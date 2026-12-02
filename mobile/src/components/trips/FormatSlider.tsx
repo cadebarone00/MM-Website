@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
@@ -22,6 +22,11 @@ export function FormatSlider({ options, value, onChange, disabled, label = "Form
     const i = Math.min(options.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / FORMAT_WIDTH)));
     if (options[i] !== value) onChange(options[i]);
   };
+  // Opening the page again: the starting offset is set before the row is measured, so iOS cuts it short and the picked
+  // format sits right of the pill. Snap it under the pill once the size is known (not on every change, so a tapped
+  // format still slides in smoothly).
+  const center = () => ref.current?.scrollTo({ x: index * FORMAT_WIDTH, animated: false });
+  useEffect(() => { if (width > 0) center(); }, [width, FORMAT_WIDTH]);
   const slideTo = (name: string) => { onChange(name); ref.current?.scrollTo({ x: options.indexOf(name) * FORMAT_WIDTH, animated: true }); };
   return <View style={[styles.slider, h, disabled && styles.dim]} pointerEvents={disabled ? "none" : "auto"} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     accessibilityRole="adjustable" accessibilityLabel={`${label}: ${value}`} accessibilityState={{ disabled }}
@@ -30,7 +35,7 @@ export function FormatSlider({ options, value, onChange, disabled, label = "Form
     {width > 0 && <>
       <View pointerEvents="none" style={[styles.pill, h, { left: side, width: FORMAT_WIDTH }]} />
       <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} snapToInterval={FORMAT_WIDTH} decelerationRate="fast"
-        contentContainerStyle={{ paddingHorizontal: side }} contentOffset={{ x: index * FORMAT_WIDTH, y: 0 }} onMomentumScrollEnd={settle} onScrollEndDrag={(e) => { if (!e.nativeEvent.velocity?.x) settle(e); }}>
+        contentContainerStyle={{ paddingHorizontal: side }} contentOffset={{ x: index * FORMAT_WIDTH, y: 0 }} onContentSizeChange={center} onMomentumScrollEnd={settle} onScrollEndDrag={(e) => { if (!e.nativeEvent.velocity?.x) settle(e); }}>
         {options.map((name) => <Pressable key={name} onPress={() => slideTo(name)} style={[styles.item, h, { width: FORMAT_WIDTH }]}>
           <Text style={[styles.text, compact && styles.textSmall, name === value && styles.textOn]} numberOfLines={1}>{name}</Text>
         </Pressable>)}

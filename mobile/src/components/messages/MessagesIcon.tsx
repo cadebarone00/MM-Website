@@ -16,10 +16,10 @@ export function MessagesIcon() {
 }
 
 /** "Message" on someone else's profile: opens our chat (or a new one). */
-export function MessageButton({ profileId }: { profileId: string }) {
+export function MessageButton({ profileId, compact = false }: { profileId: string; /** Small, in the top row of a profile. */ compact?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/messages/[id]", params: { id: profileId } })} style={styles.pill}>
-      <SymbolView name="bubble.left" size={15} tintColor={colors.cream} /><Text style={styles.pillText}>Message</Text>
+    <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/messages/[id]", params: { id: profileId } })} style={[styles.pill, compact && styles.pillCompact]}>
+      <SymbolView name="bubble.left" size={compact ? 12 : 15} tintColor={colors.cream} /><Text style={[styles.pillText, compact && { fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit>Message</Text>
     </Pressable>
   );
 }
@@ -30,4 +30,5 @@ const styles = StyleSheet.create({
   badgeText: { fontFamily: fonts.bold, fontSize: 11, color: colors.white },
   pill: { flex: 1, minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
   pillText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
+  pillCompact: { flex: 0, width: 80, minHeight: 32, gap: 4, paddingHorizontal: 4 },
 });
