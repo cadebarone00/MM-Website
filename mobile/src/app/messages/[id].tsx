@@ -4,6 +4,7 @@ import { ActionSheetIOS, Alert, KeyboardAvoidingView, Platform, Pressable, Style
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar } from "~/components/Avatar.tsx";
 import { ChatView } from "~/components/messages/ChatView.tsx";
+import { InviteCard } from "~/components/messages/InviteCard.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
@@ -54,7 +55,8 @@ export default function ChatScreen() {
       <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={8}>
         {state === "loading" ? <StateSlot height={200} tone="dark" state={{ kind: "loading" }} />
           : !thread ? <StateSlot height={200} tone="dark" state={{ kind: "error", message: error ?? "Couldn't open this chat.", onRetry: () => void reload() }} />
-          : <ChatView thread={thread} send={send} loadOlder={loadOlder} act={act} onGone={leave} />}
+          : <ChatView thread={thread} send={send} loadOlder={loadOlder} act={act} onGone={leave}
+              renderInvite={(m) => m.invite && <InviteCard card={m.invite} fromMe={m.fromMe} onAnswered={() => void reload()} />} />}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

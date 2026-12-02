@@ -10,9 +10,13 @@
 -- Block (profile_blocks, either direction stops messages) and Report (dm_reports, read on /admin by platform admins):
 -- dm_block, dm_unblock, dm_blocked_list, dm_report, dm_reports_list, dm_report_resolve.
 -- A deleted account's chats are removed for everyone (trigger on profiles.deleted_at).
+-- Invites: invite_friend (event_friend_invites.sql, redefined at the end of this file) also posts a card into the
+-- inviter's chat with the friend; the card's status is read from the invite itself (dm_invite_card), so it updates
+-- for both people when the friend accepts or declines, or the organizer cancels it.
 --
 -- Access: RLS on, no policies; the server calls the functions with the signed-in profile id (service-role key).
--- Prerequisites: profile_friends.sql, profile_suggestions.sql (profile_friend_ids). Safe to run more than once.
+-- Prerequisites: profile_friends.sql, profile_suggestions.sql (profile_friend_ids), golf_trips.sql, golf_trip_invitations.sql,
+--   tournament_codes.sql, tournament_invites.sql, leagues.sql, event_friend_invites.sql. Safe to run more than once.
 
 begin;
 
@@ -165,11 +169,46 @@ begin
   return jsonb_build_object('id', v_id, 'createdAt', v_at);
 end $$;
 
--- One message as the app sees it. Invite cards are filled in later (they point at an invite).
+-- An invite card: what it's for and where it stands now. "closed" = cancelled, removed, ended or scoring started.
+create or replace function public.dm_invite_card(p_kind text, p_invite uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_card jsonb := jsonb_build_object('kind', p_kind, 'inviteId', p_invite, 'eventId', null, 'name', 'This invite', 'status', 'closed',
+  'needsHandicap', false, 'scoring', null);
+  v_trip record; v_tourney record; v_league record;
+begin
+  if p_kind = 'trip' then
+    select m.profile_id, m.invitation_status, t.id, t.name into v_trip
+      from golf_trip_members m join golf_trips t on t.id = m.golf_trip_id where m.id = p_invite;
+    if v_trip.id is null then return v_card; end if;
+    return v_card || jsonb_build_object('eventId', v_trip.id, 'name', v_trip.name, 'status', case
+      when v_trip.profile_id is not null and v_trip.invitation_status = 'accepted' then 'accepted'
+      when v_trip.invitation_status = 'declined' then 'declined'
+      when v_trip.invitation_status = 'pending' and v_trip.profile_id is null then 'waiting' else 'closed' end);
+  elsif p_kind = 'tourney' then
+    select i.accepted_at, i.declined_at, i.handicap, t.id, t.name, t.scoring, t.status into v_tourney
+      from code_tournament_invites i join code_tournaments t on t.id = i.tournament_id where i.id = p_invite;
+    if v_tourney.id is null then return v_card; end if;
+    return v_card || jsonb_build_object('eventId', v_tourney.id, 'name', v_tourney.name, 'scoring', v_tourney.scoring,
+      'needsHandicap', v_tourney.scoring = 'Net' and v_tourney.handicap is null, 'status', case
+      when v_tourney.accepted_at is not null then 'accepted' when v_tourney.declined_at is not null then 'declined'
+      when v_tourney.status <> 'live' or event_scoring_started('tourney', v_tourney.id) then 'closed' else 'waiting' end);
+  elsif p_kind = 'league' then
+    select i.accepted_at, i.declined_at, l.id, l.name, l.scoring, l.status into v_league
+      from league_invites i join leagues l on l.id = i.league_id where i.id = p_invite;
+    if v_league.id is null then return v_card; end if;
+    return v_card || jsonb_build_object('eventId', v_league.id, 'name', v_league.name, 'scoring', v_league.scoring,
+      'needsHandicap', v_league.scoring = 'Net', 'status', case
+      when v_league.accepted_at is not null then 'accepted' when v_league.declined_at is not null then 'declined'
+      when v_league.status <> 'live' then 'closed' else 'waiting' end);
+  end if;
+  return v_card;
+end $$;
+
+-- One message as the app sees it (invite messages carry their card).
 create or replace function public.dm_message_json(p_me uuid, m dm_messages)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object('id', m.id, 'fromMe', m.sender = p_me, 'text', m.body, 'createdAt', m.created_at,
-    'invite', case when m.invite_kind is null then null else jsonb_build_object('kind', m.invite_kind, 'inviteId', m.invite_id) end);
+    'invite', case when m.invite_kind is null then null else dm_invite_card(m.invite_kind, m.invite_id) end);
 $$;
 
 create or replace function public.dm_list(p_me uuid, p_box text)
@@ -330,6 +369,84 @@ begin
   update dm_reports set resolved_at = coalesce(resolved_at, now()), resolved_by = coalesce(resolved_by, p_admin) where id = p_report;
 end $$;
 
+-- Posts an invite card from the inviter into our chat (both sides see it in Messages: invites only go to friends).
+create or replace function public.dm_post_invite(p_inviter uuid, p_friend uuid, p_kind text, p_invite uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_thread uuid; v_at timestamptz;
+begin
+  if p_invite is null then return; end if;
+  v_thread := dm_thread_for(p_inviter, p_friend, p_inviter);
+  update dm_members set state = 'inbox' where thread_id = v_thread and profile_id = p_inviter and state = 'deleted';
+  update dm_members set state = case when dm_friends(p_inviter, p_friend) then 'inbox' else 'request' end
+    where thread_id = v_thread and profile_id = p_friend and state = 'deleted';
+  insert into dm_messages (thread_id, sender, invite_kind, invite_id) values (v_thread, p_inviter, p_kind, p_invite) returning created_at into v_at;
+  update dm_threads set last_message_at = v_at where id = v_thread;
+end $$;
+
+-- invite_friend from event_friend_invites.sql, unchanged except: a block either way refuses it, and the invite is also
+-- posted as a card in our chat. Keep the two in step if either changes.
+create or replace function public.invite_friend(p_profile uuid, p_kind text, p_id uuid, p_friend uuid, p_token text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_friend profiles%rowtype; v_invite uuid; v_name text; v_email text;
+begin
+  perform event_check_kind(p_kind);
+  if p_friend = p_profile then raise exception 'That''s you.' using errcode = '22023'; end if;
+  if profile_blocked_either(p_profile, p_friend) then raise exception 'You can''t invite this golfer.' using errcode = '42501'; end if;
+  if event_has_ended(p_kind, p_id) then raise exception 'This one has ended.' using errcode = '22023'; end if;
+  if event_scoring_started(p_kind, p_id) then raise exception 'Scoring has started, so no new players can join.' using errcode = '22023'; end if;
+  if not event_can_invite(p_profile, p_kind, p_id) then
+    raise exception 'You can''t invite people to this one.' using errcode = '42501';
+  end if;
+  if p_friend not in (select profile_friend_ids(p_profile)) then
+    raise exception 'You can only invite friends.' using errcode = '22023';
+  end if;
+  select * into v_friend from profiles where id = p_friend and deleted_at is null;
+  if v_friend.id is null then raise exception 'You can only invite friends.' using errcode = '22023'; end if;
+  if event_is_member(p_friend, p_kind, p_id) or event_is_organizer(p_friend, p_kind, p_id) then
+    raise exception 'Already in.' using errcode = '22023';
+  end if;
+  if event_open_invite(p_kind, p_id, p_friend) then raise exception 'Already invited.' using errcode = '22023'; end if;
+  v_name := coalesce(nullif(btrim(v_friend.display_name), ''), 'Golfer');
+
+  begin
+    if p_kind = 'trip' then
+      if p_token is null or length(p_token) < 32 then raise exception 'Invite secret is too short.' using errcode = '22023'; end if;
+      v_email := nullif(lower(btrim(coalesce(v_friend.email, ''))), '');
+      -- An unclaimed invite already meant for this friend (a friend invite they declined, or an earlier email invite to
+      -- their address): reopen it with a new link instead of a second row (the email is unique per trip).
+      select id into v_invite from golf_trip_members
+        where golf_trip_id = p_id and role = 'member' and profile_id is null
+          and (invited_profile = p_friend or (v_email is not null and lower(email) = v_email))
+        order by (invited_profile = p_friend) desc nulls last, created_at desc limit 1
+        for update;
+      if v_invite is not null then
+        update golf_trip_members set invited_profile = p_friend, invited_by = p_profile, invitation_status = 'pending', declined_at = null,
+          invite_token_hash = golf_trip_invite_hash(p_token)
+        where id = v_invite;
+      else
+        -- The friend's account email only goes on the row when the organizer invites (the organizer sees member emails
+        -- in Trip Settings); a player's invite never shows the organizer someone's login email.
+        insert into golf_trip_members (golf_trip_id, display_name, email, role, invitation_status, invite_token_hash, invited_by, invited_profile)
+        values (p_id, left(v_name, 120), case when event_is_organizer(p_profile, 'trip', p_id) then v_email end,
+                'member', 'pending', golf_trip_invite_hash(p_token), p_profile, p_friend)
+        returning id into v_invite;
+      end if;
+    elsif p_kind = 'tourney' then
+      insert into code_tournament_invites (tournament_id, name, profile_id, invited_by)
+      values (p_id, left(v_name, 80), p_friend, p_profile)
+      returning id into v_invite;
+    elsif p_kind = 'league' then
+      insert into league_invites (league_id, profile_id, invited_by) values (p_id, p_friend, p_profile)
+      returning id into v_invite;
+    end if;
+  exception when unique_violation then
+    raise exception 'Already invited.' using errcode = '22023';
+  end;
+  -- Messages: the invite is also a card in our chat (direct_messages.sql).
+  perform dm_post_invite(p_profile, p_friend, p_kind, v_invite);
+  return jsonb_build_object('inviteId', v_invite);
+end $$;
+
 -- A deleted account (account_deletion.sql sets profiles.deleted_at): its chats go for everyone.
 create or replace function public.dm_drop_deleted_profile()
 returns trigger language plpgsql security definer set search_path = public as $$
@@ -350,7 +467,7 @@ begin
     'dm_promote(uuid)', 'dm_send(uuid, uuid, text)', 'dm_message_json(uuid, dm_messages)', 'dm_list(uuid, text)',
     'dm_thread(uuid, uuid, timestamptz)', 'dm_mark_read(uuid, uuid)', 'dm_accept(uuid, uuid)', 'dm_delete(uuid, uuid)', 'dm_counts(uuid)',
     'dm_drop_deleted_profile()', 'profile_blocked_either(uuid, uuid)', 'dm_block(uuid, uuid)', 'dm_unblock(uuid, uuid)',
-    'dm_blocked_list(uuid)', 'dm_report(uuid, uuid, text)', 'dm_check_admin(uuid)', 'dm_reports_list(uuid)', 'dm_report_resolve(uuid, uuid)'] loop
+    'dm_blocked_list(uuid)', 'dm_invite_card(text, uuid)', 'dm_post_invite(uuid, uuid, text, uuid)', 'invite_friend(uuid, text, uuid, uuid, text)', 'dm_report(uuid, uuid, text)', 'dm_check_admin(uuid)', 'dm_reports_list(uuid)', 'dm_report_resolve(uuid, uuid)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);
   end loop;
@@ -364,6 +481,8 @@ commit;
 --     public.dm_mark_read(uuid, uuid), public.dm_thread(uuid, uuid, timestamptz), public.dm_list(uuid, text),
 --     public.dm_message_json(uuid, public.dm_messages), public.dm_send(uuid, uuid, text), public.dm_promote(uuid),
 --     public.dm_thread_for(uuid, uuid, uuid), public.dm_thread_id(uuid, uuid), public.dm_friends(uuid, uuid), public.dm_profile_ok(uuid);
+--   then run supabase/event_friend_invites.sql again (puts invite_friend back without the chat card), and:
+--   drop function if exists public.dm_post_invite(uuid, uuid, text, uuid), public.dm_invite_card(text, uuid);
 --   drop function if exists public.dm_report_resolve(uuid, uuid), public.dm_reports_list(uuid), public.dm_check_admin(uuid),
 --     public.dm_report(uuid, uuid, text), public.dm_blocked_list(uuid), public.dm_unblock(uuid, uuid), public.dm_block(uuid, uuid),
 --     public.profile_blocked_either(uuid, uuid);

@@ -9044,7 +9044,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 
 **Done =** the three Settings screens show round boxes whose text matches the Settings rows next to them; ☰ Golf Schedule looks unchanged; `tsc` + `npm test` pass in `mobile/`.
 
-## Feature: Messages — one-on-one chat for everyone, with Message Requests, and invites sent as messages (owner request 2026-12-01) — AWAITING APPROVAL
+## Feature: Messages — one-on-one chat for everyone, with Message Requests, and invites sent as messages (owner request 2026-12-01) — APPROVED + BUILT 2026-12-01, not phone-checked; `supabase/direct_messages.sql` NOT yet run (run after event_friend_invites.sql)
 
 **Side:** App + Server (one SQL file) + Website (/admin Reports list only)
 

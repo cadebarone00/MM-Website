@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
+import { golfTripPayloadFromBody, type CreateGolfTripPayload } from "./golfTripCreate.ts";
 import { database, profile, sqlFile } from "./testDatabase.ts";
 
 // --- Database: supabase/direct_messages.sql ---------------------------------------------------------------------
@@ -32,6 +34,8 @@ const remove = (db: PGlite, me: string, other: string) => db.query("select dm_de
 const counts = (db: PGlite, me: string) => one<{ unread: number; requests: number }>(db, "select dm_counts($1) as r", [me]);
 const rejects = (promise: Promise<unknown>, message: string) => assert.rejects(promise, (e: Error) => e.message.includes(message));
 /** Move every message back in time, so tests can step past "just now" (read times, deletes, rate windows). */
+/** Windows clocks are coarse: wait so the next statement gets a later timestamp than the one before. */
+const tick = () => new Promise((done) => setTimeout(done, 25));
 const age = (db: PGlite, interval: string) => db.query(`update dm_messages set created_at = created_at - interval '${interval}'`);
 
 test("friends land in each other's Messages; unread, read and Seen", async () => {
@@ -86,6 +90,7 @@ test("delete hides the chat; a new message brings it back with only newer messag
   await send(db, ann, bob, "old one");
   await age(db, "1 minute");
   await remove(db, bob, ann);
+  await tick();
   assert.deepEqual(await list(db, bob, "inbox"), []);
   await send(db, ann, bob, "new one");
   const back = await thread(db, bob, ann);
@@ -96,6 +101,7 @@ test("delete hides the chat; a new message brings it back with only newer messag
   await accept(db, bob, cal);
   await age(db, "1 minute");
   await remove(db, bob, cal);
+  await tick();
   await send(db, cal, bob, "again");
   assert.deepEqual((await list(db, bob, "request")).map((t) => t.lastText), ["again"]);
 });
@@ -217,4 +223,68 @@ test("only admins list and resolve reports", async () => {
   await rejects(db.query("select dm_report_resolve($1, $2)", [bob, reports[0].id]), "Only admins can see reports.");
   await db.query("select dm_report_resolve($1, $2)", [admin, reports[0].id]);
   assert.ok((await one<{ resolvedAt: string | null }[]>(db, "select dm_reports_list($1) as r", [admin]))[0].resolvedAt);
+});
+
+
+// --- Invites as chat cards -------------------------------------------------------------------------------------
+
+type Card = { kind: string; inviteId: string; eventId: string | null; name: string; status: string; needsHandicap: boolean; scoring: string | null };
+const TRIP_DRAFT = {
+  requestId: "", tripName: "Pinehurst", destination: "Pinehurst, NC", startDate: "2027-04-22", endDate: "2027-04-26",
+  playerCount: "8", yourName: "Ann", yourEmail: "ann@example.com", golfDays: "1", day1Date: "2027-04-23", day1Rounds: "1", round1Course: "",
+  includesTournament: "no", knowsLodging: "no", knowsFlights: "yes", knowsTransportation: "no",
+};
+async function makeTrip(db: PGlite, who: string) {
+  const p = golfTripPayloadFromBody({ ...TRIP_DRAFT, requestId: randomUUID() }) as { ok: true; payload: CreateGolfTripPayload };
+  return (await db.query<{ r: { tripId: string } }>("select create_golf_trip($1, $2) as r", [who, JSON.stringify(p.payload)])).rows[0].r.tripId;
+}
+const inviteToTrip = (db: PGlite, who: string, trip: string, friend: string) =>
+  one<{ inviteId: string }>(db, "select invite_friend($1, 'trip', $2, $3, $4) as r", [who, trip, friend, `friend-invite-${randomUUID()}`]);
+const cards = async (db: PGlite, me: string, other: string) =>
+  (await thread(db, me, other))!.messages.map((m) => (m as unknown as { invite: Card | null }).invite).filter((c): c is Card => !!c);
+
+test("an invite posts a card in our chat; the friend sees waiting; after accepting both see accepted", async () => {
+  const { db, ann, bob } = await setup();
+  await befriend(db, ann, bob);
+  const trip = await makeTrip(db, ann);
+  const made = await inviteToTrip(db, ann, trip, bob);
+  const [card] = await cards(db, bob, ann);
+  assert.deepEqual([card.kind, card.inviteId, card.eventId, card.name, card.status], ["trip", made.inviteId, trip, "Pinehurst", "waiting"]);
+  assert.equal((await list(db, bob, "inbox"))[0].lastText, "Sent you an invite");
+  assert.equal((await list(db, ann, "inbox"))[0].lastText, "You sent an invite");
+  assert.equal((await counts(db, bob)).unread, 1);
+  await db.query("select answer_event_invite($1, 'trip', $2, true, null)", [bob, made.inviteId]);
+  assert.equal((await cards(db, bob, ann))[0].status, "accepted");
+  assert.equal((await cards(db, ann, bob))[0].status, "accepted");
+});
+
+test("a cancelled trip invite shows closed", async () => {
+  const { db, ann, bob } = await setup();
+  await befriend(db, ann, bob);
+  const trip = await makeTrip(db, ann);
+  const made = await inviteToTrip(db, ann, trip, bob);
+  await db.query("select remove_golf_trip_member($1, $2, $3)", [ann, trip, made.inviteId]);
+  assert.equal((await cards(db, bob, ann))[0].status, "closed");
+});
+
+test("a declined invite shows declined; a tourney card carries Net and the handicap ask", async () => {
+  const { db, ann, bob } = await setup();
+  await befriend(db, ann, bob);
+  const trip = await makeTrip(db, ann);
+  const made = await inviteToTrip(db, ann, trip, bob);
+  await db.query("select answer_event_invite($1, 'trip', $2, false, null)", [bob, made.inviteId]);
+  assert.equal((await cards(db, ann, bob))[0].status, "declined");
+  const rounds = JSON.stringify([{ setup: { course: { ref: "c1", name: "Pine Valley", place: "Dallas, TX", par: Array(18).fill(4) }, tee: null }, date: "2027-05-01" }]);
+  const t = (await db.query<{ r: { id: string } }>("select create_code_tournament($1, $2, $3, $4, $5, $6) as r", [ann, "Member-Guest", "Net", true, 8.4, rounds])).rows[0].r;
+  await db.query("select invite_friend($1, 'tourney', $2, $3, null)", [ann, t.id, bob]);
+  const tourney = (await cards(db, bob, ann)).find((c) => c.kind === "tourney")!;
+  assert.deepEqual([tourney.name, tourney.status, tourney.scoring, tourney.needsHandicap], ["Member-Guest", "waiting", "Net", true]);
+});
+
+test("a blocked golfer can't be invited", async () => {
+  const { db, ann, bob } = await setup();
+  await befriend(db, ann, bob);
+  const trip = await makeTrip(db, ann);
+  await db.query("select dm_block($1, $2)", [bob, ann]);
+  await rejects(inviteToTrip(db, ann, trip, bob), "You can't invite this golfer.");
 });

@@ -25,7 +25,7 @@ export function MyRound() {
 }
 
 /**
- * Play home's Invites box: how many invites are waiting (rounds + friends' trips / tourneys / leagues) (null while loading). Refreshes when Play is shown and
+ * Play home's Invites box: how many round invites are waiting (null while loading). Refreshes when Play is shown and
  * keeps the Play tab's red badge equal to it (the full list is on the Invites page).
  */
 export function useRoundInviteCount(): number | null {
@@ -33,14 +33,10 @@ export function useRoundInviteCount(): number | null {
   const { setPlay } = useTabBadges();
   useFocusEffect(useCallback(() => {
     let live = true;
-    // Round invites + friends' Trip / Tourney / League invites (spec "Invite friends …"). The second is 0 until it loads.
-    Promise.all([
-      apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites"),
-      apiJson<{ invites?: unknown[] }>("/api/app/invites"),
-    ]).then(([rounds, events]) => {
-      if (!live || !rounds.ok) return;
-      const n = (Array.isArray(rounds.body.invites) ? rounds.body.invites.length : 0)
-        + (events.ok && Array.isArray(events.body.invites) ? events.body.invites.length : 0);
+    // Round invites only: Trip / Tourney / League invites arrive in Messages (spec "Feature: Messages", 2026-12-01).
+    apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites").then((reply) => {
+      if (!live || !reply.ok) return;
+      const n = Array.isArray(reply.body.invites) ? reply.body.invites.length : 0;
       setCount(n);
       setPlay(n);
     });
@@ -49,7 +45,7 @@ export function useRoundInviteCount(): number | null {
   return count;
 }
 
-/** `onCount`: how many round invites are waiting (the Invites page adds them to the others for the Play tab badge). */
+/** `onCount`: how many round invites are waiting (the Invites page keeps the Play tab badge equal to it). */
 export function RoundInvites({ onCount }: { onCount: (n: number) => void }) {
   const [invites, setInvites] = useState<InviteSummary[]>([]);
   const [busy, setBusy] = useState<string | null>(null);

@@ -8,7 +8,7 @@ export type DmBox = "inbox" | "request";
 export type DmPerson = { id: string; name: string; username: string | null; photoUrl: string | null };
 export type DmSummary = { other: DmPerson; box: DmBox; lastText: string; lastAt: string; lastFromMe: boolean; unread: boolean };
 export type DmInviteCard = {
-  kind: "trip" | "tourney" | "league"; inviteId: string; eventId: string; name: string;
+  kind: "trip" | "tourney" | "league"; inviteId: string; eventId: string | null; name: string;
   status: "waiting" | "accepted" | "declined" | "closed"; needsHandicap: boolean; scoring: "Gross" | "Net" | null;
 };
 export type DmMessage = { id: string; fromMe: boolean; text: string | null; invite: DmInviteCard | null; createdAt: string };
