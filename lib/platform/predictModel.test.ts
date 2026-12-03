@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ProfileHistoryRound } from "./playerRoundsRows";
-import { buildPlayerModel, chanceOfLowest, chanceOfMostBirdies, chanceToBreak, forCourse, handicapProfile, headToHead, OUTCOMES, scoreRange, simulateTrip, tiltTo, totalBirdiesLine, type CourseSetup } from "./predictModel";
+import { profileMean, buildPlayerModel, chanceOfLowest, chanceOfMostBirdies, chanceToBreak, forCourse, handicapProfile, headToHead, OUTCOMES, scoreRange, simulateTrip, tiltTo, totalBirdiesLine, type CourseSetup } from "./predictModel";
 
 const PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 const COURSE: CourseSetup = { par: PAR, rating: 72, slope: 113 };
-const avg = (d: number[]) => d.reduce((a, p, i) => a + p * OUTCOMES[i], 0);
+const avg = profileMean; // strokes over par per hole, the triple-or-worse tail included
 
 /** Rounds where every hole is par + `over[i % over.length]`. */
 function rounds(count: number, over: number[]): ProfileHistoryRound[] {
@@ -65,4 +65,40 @@ test("a harder course (higher rating / slope) means higher scores", () => {
   const mid = buildPlayerModel("m", "Mid", rounds(10, [1, 0, 1, 2, 0, 1]), 14);
   const hard = forCourse(mid, { par: PAR, rating: 75, slope: 140 });
   assert.ok(avg(hard.byPar[4]) > avg(mid.byPar[4]) + 0.2);
+});
+
+test("realism audit (owner 2026-12-03): a handicap-only player matches real scoring averages", () => {
+  const par = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
+  // [index, average score, birdies, doubles or worse] per round on a par 72 rated 72 / 113 (real-golf averages).
+  for (const [index, score, birdies, doubles] of [[0, 74.5, 3, 0.8], [10, 84.5, 1.4, 2.8], [20, 94.5, 0.6, 6], [30, 104.5, 0.3, 10]]) {
+    const sim = simulateTrip([buildPlayerModel("x", "x", [], index)], [{ par, rating: 72, slope: 113 }], 4000, 5);
+    const rounds = sim.results.map((s) => s[0][0]), mean = (f: (r: typeof rounds[number]) => number) => rounds.reduce((a, r) => a + f(r), 0) / rounds.length;
+    assert.ok(Math.abs(mean((r) => r.total) - score) < 1, `${index}: score ${mean((r) => r.total)}`);
+    assert.ok(Math.abs(mean((r) => r.birdies) - birdies) < 0.5, `${index}: birdies ${mean((r) => r.birdies)}`);
+    assert.ok(Math.abs(mean((r) => r.doubles) - doubles) < 0.6, `${index}: doubles ${mean((r) => r.doubles)}`);
+    const sd = Math.sqrt(mean((r) => (r.total - mean((x) => x.total)) ** 2));
+    assert.ok(sd > 3 + index * 0.08 && sd < 4.2 + index * 0.1, `${index}: swing ±${sd}`); // wider for higher handicaps
+  }
+});
+
+test("realism audit: past rounds on hard courses aren't counted twice; today's form carries on; the hardest holes play harder", () => {
+  const par = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
+  // 10 rounds of 90 on a course rated 74 / 135 for a 15: that's their normal golf there, so the same course predicts ~90.
+  const round = (i: number) => ({ id: `r${i}`, holes: par.map((p, h) => ({ number: h + 1, par: p, strokes: p + (h < 18 ? 1 : 0) })), holesPlayed: 18, total: 90, tee: { name: "Blue", rating: 74, slope: 135 } });
+  const history = Array.from({ length: 10 }, (_, i) => round(i)) as unknown as Parameters<typeof buildPlayerModel>[2];
+  const model = buildPlayerModel("x", "x", history, 15);
+  const there = simulateTrip([model], [{ par, rating: 74, slope: 135 }], 3000, 2).results.map((s) => s[0][0].total);
+  const avg = there.reduce((a, b) => a + b, 0) / there.length;
+  assert.ok(Math.abs(avg - 90.6) < 1.5, `same course, same golf: ${avg}`);
+  // A bad front 9: the back 9 runs worse than a fresh start would.
+  const fresh = buildPlayerModel("y", "y", [], 10);
+  const front = par.map((p, h) => h < 9 ? p + (h < 6 ? 1 : 2) : null); // +12 through 9 for a 10
+  const back = (holes: (number | null)[] | undefined) => simulateTrip([fresh], [{ par, rating: null, slope: null }], 3000, 3, undefined, { holes: holes ? [[holes]] : undefined })
+    .results.map((s) => s[0][0].total - s[0][0].front).reduce((a, b) => a + b, 0) / 3000;
+  assert.ok(back(front) > back(undefined) + 0.3, `bad front 9 → worse back 9: ${back(front)} vs ${back(undefined)}`);
+  // Stroke index: hole 1 (par 4) the hardest, hole 17 (par 4) the 17th — hole 1 averages more.
+  const si = par.map((_, h) => h + 1);
+  let hard = 0, easy = 0;
+  simulateTrip([fresh], [{ par, rating: null, slope: null, strokeIndex: si }], 3000, 4, (_s, _r, holes) => { hard += holes[0][0]; easy += holes[0][16]; });
+  assert.ok(hard / 3000 > easy / 3000 + 0.2, `hardest hole plays harder: ${hard / 3000} vs ${easy / 3000}`);
 });

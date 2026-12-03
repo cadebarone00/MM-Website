@@ -56,10 +56,11 @@ test("matches Predict mid-round with live scores locked in", () => {
   };
   const exact = cardOdds(live);
   const sim = priceTrip(live, 20000, 5).find((x) => x.bet === "todayMatches") as Extract<Market, { kind: "matches" }>;
-  near(exact.matches[0][0].chances[0], sim.matches[0].chances[0], 0.02, "Ace (6 down) wins");
-  near(exact.matches[0][1].chances[0], sim.matches[1].chances[0], 0.02, "Bo wins net");
+  // 0.04: Predict also plays out good / bad days and blow-ups (owner audit 2026-12-03); the card is the quick exact version.
+  near(exact.matches[0][0].chances[0], sim.matches[0].chances[0], 0.04, "Ace (6 down) wins");
+  near(exact.matches[0][1].chances[0], sim.matches[1].chances[0], 0.04, "Bo wins net");
   const team = predictTeam(live);
-  near(exact.team![0], team[0], 0.02, "Maroon wins (live)");
+  near(exact.team![0], team[0], 0.04, "Maroon wins (live)");
 });
 
 test("a decided match is certain and my next match skips it", () => {

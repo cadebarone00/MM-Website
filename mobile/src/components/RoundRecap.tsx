@@ -537,7 +537,7 @@ const styles = StyleSheet.create({
   highlight: { color: colors.cream, fontFamily: fonts.regular, fontSize: 16 },
   dots: { flexDirection: "row", justifyContent: "center", gap: 8, marginTop: 10 },
   dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: "rgba(255,255,255,0.25)" },
-  dotOn: { backgroundColor: colors.cream },
+  dotOn: { backgroundColor: colors.white },
   zero: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.gold },
   segment: { position: "absolute", height: 2, borderRadius: 1, backgroundColor: colors.cream, opacity: 0.85 },
   point: { position: "absolute", width: 7, height: 7, borderRadius: 3.5, backgroundColor: colors.cream },

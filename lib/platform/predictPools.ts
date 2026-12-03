@@ -1,4 +1,4 @@
-import { betDef, type Market } from "./predictBets";
+import { betDef, marketKey, toParText, type HeadToHeadPair, type Market, type PlayerLine } from "./predictBets";
 import { STAT_LABELS, type StatKey } from "./predictStats";
 
 /**
@@ -11,21 +11,38 @@ export type Pool = { key: string; title: string; outcomes: string[]; chances: nu
 
 /** Every pool a market needs: outcome bets = one pool; ladders / spreads = one yes / no pool per line; two-sided = most + least. */
 export function poolsFor(market: Market): Pool[] {
-  const title = betDef(market.bet).title;
+  const base = betDef(market.bet).title, title = market.variant ? `${base} (${market.variant === "net" ? "Net" : "Gross"})` : base;
+  const bet = marketKey(market); // "@net" / "@gross" versions get their own pools
   switch (market.kind) {
-    case "outcomes": return [{ key: market.bet, title, outcomes: market.outcomes.map((o) => o.label), chances: market.outcomes.map((o) => o.chance) }];
+    case "outcomes": return [{ key: bet, title, outcomes: market.outcomes.map((o) => o.label), chances: market.outcomes.map((o) => o.chance) }];
     case "twoSided": return [
-      { key: `${market.bet}:most`, title: `Most ${title.toLowerCase()}`, outcomes: market.most.map((o) => o.label), chances: market.most.map((o) => o.chance) },
-      { key: `${market.bet}:least`, title: `Fewest ${title.toLowerCase()}`, outcomes: market.least.map((o) => o.label), chances: market.least.map((o) => o.chance) }];
-    case "ladder": return market.lines.map((l) => ({ key: `${market.bet}:${l.line}`, title: `${title}: ${l.label}`, outcomes: ["Yes", "No"], chances: [l.chance, 1 - l.chance] }));
-    case "spread": return market.lines.map((l) => ({ key: `${market.bet}:${l.spread}`, title: `${market.teams[0]} ${l.spread > 0 ? "+" : ""}${l.spread}`, outcomes: [`${market.teams[0]} ${l.spread > 0 ? "+" : ""}${l.spread}`, `${market.teams[1]} ${-l.spread > 0 ? "+" : ""}${-l.spread}`], chances: [l.chanceA, 1 - l.chanceA] }));
-    case "yesNo": return [{ key: market.bet, title, outcomes: ["Yes", "No"], chances: [market.chance, 1 - market.chance] }];
-    case "matches": return market.matches.map((m, i) => ({ key: `${market.bet}:${market.round}:${i}`, title: `Round ${market.round + 1} · ${m.left} vs ${m.right}`, outcomes: [m.left, "Halved", m.right], chances: m.chances }));
-    case "playerLines": return market.rows.map((row) => ({ key: `${market.bet}:${market.round}:${row.id}:${row.line}`, title: `${market.round === null ? "Trip" : `Round ${market.round + 1}`} · ${title}`,
-      outcomes: [`${row.name} over ${row.line}`, `${row.name} under ${row.line}`], chances: [row.over, 1 - row.over] }));
-    case "statLines": return (Object.keys(market.stats) as StatKey[]).flatMap((stat) => market.stats[stat].map((row) => ({
-      key: `${market.bet}:${stat}:${row.id}:${row.line}`, title: `${market.round === null ? "Trip" : `Round ${market.round + 1}`} · ${STAT_LABELS[stat]}`,
-      outcomes: [`${row.name} over ${row.line} ${STAT_LABELS[stat].toLowerCase()}`, `${row.name} under ${row.line} ${STAT_LABELS[stat].toLowerCase()}`], chances: [row.over, 1 - row.over] })));
+      { key: `${bet}:most`, title: `Most ${title}`, outcomes: market.most.map((o) => o.label), chances: market.most.map((o) => o.chance) },
+      { key: `${bet}:least`, title: `Fewest ${title}`, outcomes: market.least.map((o) => o.label), chances: market.least.map((o) => o.chance) }];
+    case "ladder": return market.lines.map((l) => ({ key: `${bet}:${l.line}`, title: `${title}: ${l.label}`, outcomes: ["Yes", "No"], chances: [l.chance, 1 - l.chance] }));
+    case "spread": return market.lines.map((l) => ({ key: `${bet}:${l.spread}`, title: `${market.teams[0]} ${l.spread > 0 ? "+" : ""}${l.spread}`, outcomes: [`${market.teams[0]} ${l.spread > 0 ? "+" : ""}${l.spread}`, `${market.teams[1]} ${-l.spread > 0 ? "+" : ""}${-l.spread}`], chances: [l.chanceA, 1 - l.chanceA] }));
+    case "yesNo": return [{ key: bet, title, outcomes: ["Yes", "No"], chances: [market.chance, 1 - market.chance] }];
+    case "matches": return market.matches.map((m, i) => ({ key: `${bet}:${market.round}:${i}`, title: `Round ${market.round + 1} · ${m.left} vs ${m.right}`, outcomes: [m.left, "Halved", m.right], chances: m.chances }));
+    // One yes / no pool per line on the player's wheel (owner 2026-12-02); the 50 / 50 line keeps its old key.
+    case "playerLines": return market.rows.flatMap((row) => rowLines(row).map((l) => {
+      const shown = market.par !== undefined ? toParText(l.line - market.par) : String(l.line); // Player Score (Trip): to par
+      return { key: `${bet}:${market.round}:${row.id}:${l.line}`, title: `${market.round === null ? "Trip" : `Round ${market.round + 1}`} · ${title}`,
+        outcomes: [`${row.name} over ${shown}`, `${row.name} under ${shown}`], chances: [l.over, 1 - l.over] };
+    }));
+    case "statLines": return (Object.keys(market.stats) as StatKey[]).flatMap((stat) => market.stats[stat].flatMap((row) => rowLines(row).map((l) => ({
+      key: `${bet}:${stat}:${row.id}:${l.line}`, title: `${market.round === null ? "Trip" : `Round ${market.round + 1}`} · ${STAT_LABELS[stat]}`,
+      outcomes: [`${row.name} over ${l.line} ${STAT_LABELS[stat].toLowerCase()}`, `${row.name} under ${l.line} ${STAT_LABELS[stat].toLowerCase()}`], chances: [l.over, 1 - l.over] }))));
+    case "playerYesNo": return market.rows.map((row) => ({ key: `${bet}:${row.id}`, title: `${title} · ${row.name}`, outcomes: ["Yes", "No"], chances: [row.chance, 1 - row.chance] }));
+    // Head To Head: one pool per pair, scope and spread line (A first).
+    case "headToHead": return market.pairs.flatMap((pair) => (["today", "trip"] as const).flatMap((scope) => pair[scope].map((l) => {
+      const sign = (n: number) => n > 0 ? `+${n}` : String(n);
+      return { key: headToHeadKey(bet, scope, pair, l.spread), title: `${scope === "today" ? `Round ${market.round + 1}` : "Trip"} · ${pair.names[0]} vs ${pair.names[1]}`,
+        outcomes: [`${pair.names[0]} ${sign(l.spread)}`, `${pair.names[1]} ${sign(-l.spread)}`], chances: [l.chanceA, 1 - l.chanceA] };
+    })));
   }
 }
 
+/** A player row's wheel lines (older saved markets may not have them: just the 50 / 50 line). */
+export const rowLines = (row: PlayerLine) => row.lines?.length ? row.lines : [{ line: row.line, over: row.over }];
+
+/** A Head To Head pool's key: the pair (A first), today or the trip, and A's spread. */
+export const headToHeadKey = (bet: string, scope: "today" | "trip", pair: Pick<HeadToHeadPair, "a" | "b">, spread: number) => `${bet}:${scope}:${pair.a}:${pair.b}:${spread}`;

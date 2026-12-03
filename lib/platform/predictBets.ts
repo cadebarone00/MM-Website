@@ -1,7 +1,7 @@
 import type { ProfileHistoryRound } from "./playerRoundsRows";
 import { buildPlayerModel, simulateTrip, type CourseSetup, type LiveScores, type PlayerModel, type SimResult } from "./predictModel";
 import { courseHandicap, strokesReceived } from "./roundGames";
-import { evenLine as nearMiddleLine, statLines, type Rates, type StatKey } from "./predictStats";
+import { countAbove, evenLine as nearMiddleLine, lineRange, statLines, type Rates, type StatKey } from "./predictStats";
 
 /**
  * Golf Trip → Predict: the bet catalogue (owner list 2026-10-11) and each bet's odds, all read off one Monte Carlo run
@@ -14,32 +14,44 @@ export type BetCategory = "Winners" | "Scoring" | "Props" | "Today";
 export const BET_CATEGORIES: BetCategory[] = ["Winners", "Scoring", "Props", "Today"];
 export type BetId = "teamWinner" | "teamSpread" | "individualWinner" | "topPointEarner" | "bottomPointEarner"
   | "lowTotal" | "lowRound" | "highTotal" | "highRound" | "birdies" | "doubles" | "holeInOne" | "matchMargin" | "todayMatches"
-  | "roundBirdies" | "roundDoubles" | "roundStats" | "tripStats" | "roundScore" | "tripScore";
+  | "roundBirdies" | "roundDoubles" | "roundStats" | "tripStats" | "roundScore" | "tripScore"
+  | "winMargin" | "topThree" | "lastPlace" | "headToHead" | "lowRoundToday" | "frontNine" | "backNine";
 
 export interface BetDef { id: BetId; category: BetCategory; title: string; blurb: string; teamOnly: boolean }
 export const BETS: BetDef[] = [
-  { id: "teamWinner", category: "Winners", title: "Team winner", blurb: "Which team finishes with the most points.", teamOnly: true },
-  { id: "teamSpread", category: "Winners", title: "Team winner spread", blurb: "Winning margin in points, with a slider for alternate spreads.", teamOnly: true },
-  { id: "individualWinner", category: "Winners", title: "Individual winner", blurb: "Lowest total score for the trip after handicaps (net).", teamOnly: false },
-  { id: "topPointEarner", category: "Winners", title: "Highest point earner", blurb: "Who wins the most match points.", teamOnly: true },
-  { id: "bottomPointEarner", category: "Winners", title: "Lowest point earner", blurb: "Who wins the fewest match points.", teamOnly: true },
-  { id: "lowTotal", category: "Scoring", title: "Lowest total to par", blurb: "Best gross score to par over the whole trip.", teamOnly: false },
-  { id: "lowRound", category: "Scoring", title: "Lowest round of the trip", blurb: "Will anyone shoot under each line in a single round?", teamOnly: false },
-  { id: "highTotal", category: "Scoring", title: "Highest total to par", blurb: "Will the worst trip total go over each line?", teamOnly: false },
-  { id: "highRound", category: "Scoring", title: "Highest round to par", blurb: "Will anyone's worst round go over each line?", teamOnly: false },
-  { id: "tripScore", category: "Scoring", title: "Player score (trip)", blurb: "Each player's total strokes for the whole trip: over or under their line.", teamOnly: false },
+  { id: "teamWinner", category: "Winners", title: "Team Winner", blurb: "Which team finishes with the most points.", teamOnly: true },
+  { id: "teamSpread", category: "Winners", title: "Team Winner Spread", blurb: "Winning margin in points, with a slider for alternate spreads.", teamOnly: true },
+  { id: "individualWinner", category: "Winners", title: "Individual Winner", blurb: "Lowest total score for the trip.", teamOnly: false },
+  { id: "winMargin", category: "Winners", title: "Winning Margin", blurb: "How many strokes the Individual Winner wins by.", teamOnly: false },
+  { id: "topThree", category: "Winners", title: "Top 3 Finish", blurb: "Does each player finish top 3 in the individual standings?", teamOnly: false },
+  { id: "lastPlace", category: "Winners", title: "Last Place", blurb: "Who finishes last in the individual standings.", teamOnly: false },
+  { id: "headToHead", category: "Winners", title: "Head To Head", blurb: "Pick two players: who shoots lower.", teamOnly: false },
+  { id: "topPointEarner", category: "Winners", title: "Highest Point Earner", blurb: "Who wins the most match points.", teamOnly: true },
+  { id: "bottomPointEarner", category: "Winners", title: "Lowest Point Earner", blurb: "Who wins the fewest match points.", teamOnly: true },
+  { id: "lowTotal", category: "Scoring", title: "Lowest Total To Par", blurb: "Best gross score to par over the whole trip.", teamOnly: false },
+  { id: "lowRound", category: "Scoring", title: "Lowest Round Of The Trip", blurb: "Will anyone shoot under each line in a single round?", teamOnly: false },
+  { id: "highTotal", category: "Scoring", title: "Highest Total To Par", blurb: "Will the worst trip total go over each line?", teamOnly: false },
+  { id: "highRound", category: "Scoring", title: "Highest Round To Par", blurb: "Will anyone's worst round go over each line?", teamOnly: false },
+  { id: "tripScore", category: "Scoring", title: "Player Score (Trip)", blurb: "Each player's score to par for the whole trip: over or under their line.", teamOnly: false },
   { id: "birdies", category: "Props", title: "Birdies", blurb: "Most or fewest birdies (or better) on the trip.", teamOnly: false },
-  { id: "doubles", category: "Props", title: "Doubles or worse", blurb: "Most or fewest double bogeys or worse on the trip.", teamOnly: false },
-  { id: "holeInOne", category: "Props", title: "Hole in one", blurb: "Does anyone make an ace on the trip?", teamOnly: false },
-  { id: "matchMargin", category: "Props", title: "Largest match margin", blurb: "How big the biggest win in any match will be: pick the margin.", teamOnly: true },
-  { id: "tripStats", category: "Props", title: "Greens, fairways & putts (trip)", blurb: "Each player's greens hit, fairways hit or putts for the whole trip: over or under their line.", teamOnly: false },
-  { id: "todayMatches", category: "Today", title: "Today's matches", blurb: "Odds for each of today's matches, updated hole by hole.", teamOnly: true },
-  { id: "roundBirdies", category: "Today", title: "Birdies this round", blurb: "Each player's birdies (or better) this round: over or under their line.", teamOnly: false },
-  { id: "roundDoubles", category: "Today", title: "Doubles or worse this round", blurb: "Each player's doubles or worse this round: over or under their line.", teamOnly: false },
-  { id: "roundScore", category: "Today", title: "Player score this round", blurb: "Each player's strokes this round: over or under their line.", teamOnly: false },
-  { id: "roundStats", category: "Today", title: "Greens, fairways & putts this round", blurb: "Each player's greens hit, fairways hit or putts this round: over or under their line.", teamOnly: false },
+  { id: "doubles", category: "Props", title: "Doubles Or Worse", blurb: "Most or fewest double bogeys or worse on the trip.", teamOnly: false },
+  { id: "holeInOne", category: "Props", title: "Hole In One", blurb: "Does anyone make an ace on the trip?", teamOnly: false },
+  { id: "matchMargin", category: "Props", title: "Largest Match Margin", blurb: "How big the biggest win in any match will be: pick the margin.", teamOnly: true },
+  { id: "tripStats", category: "Props", title: "Greens, Fairways & Putts (Trip)", blurb: "Each player's greens hit, fairways hit or putts for the whole trip: over or under their line.", teamOnly: false },
+  { id: "todayMatches", category: "Today", title: "Today's Matches", blurb: "Odds for each of today's matches, updated hole by hole.", teamOnly: true },
+  { id: "roundBirdies", category: "Today", title: "Birdies This Round", blurb: "Each player's birdies (or better) this round: over or under their line.", teamOnly: false },
+  { id: "roundDoubles", category: "Today", title: "Doubles Or Worse This Round", blurb: "Each player's doubles or worse this round: over or under their line.", teamOnly: false },
+  { id: "lowRoundToday", category: "Today", title: "Low Round Today", blurb: "Who shoots the best round today.", teamOnly: false },
+  { id: "frontNine", category: "Today", title: "Front 9 Score", blurb: "Each player's score on holes 1–9 today: over or under their line.", teamOnly: false },
+  { id: "backNine", category: "Today", title: "Back 9 Score", blurb: "Each player's score on holes 10–18 today: over or under their line.", teamOnly: false },
+  { id: "roundScore", category: "Today", title: "Player Score This Round", blurb: "Each player's strokes this round: over or under their line.", teamOnly: false },
+  { id: "roundStats", category: "Today", title: "Greens, Fairways & Putts This Round", blurb: "Each player's greens hit, fairways hit or putts this round: over or under their line.", teamOnly: false },
 ];
 export const betDef = (id: BetId) => BETS.find((b) => b.id === id)!;
+/** Where a market's pools live: the bet, plus "@net" / "@gross" for the other-way version on a net trip. */
+export const marketKey = (market: Pick<Market, "bet" | "variant">) => market.variant ? `${market.bet}@${market.variant}` : market.bet;
+/** Bets that come both ways on a net trip. */
+export const NET_GROSS_BETS: BetId[] = ["individualWinner", "lowTotal", "lowRound", "highTotal", "highRound", "tripScore", "roundScore"];
 /** Bets an organizer can turn on for this trip (team bets need a team competition). */
 export const betAllowed = (id: BetId, teamEvent: boolean) => teamEvent || !betDef(id).teamOnly;
 
@@ -53,12 +65,17 @@ export interface TripMatch { left: string[]; right: string[]; points: number; na
 export interface TripRound { course: CourseSetup; /** Empty = stroke play (no matches this round). */ matches: TripMatch[] }
 /** Real scores so far, by player id: `holes[id][round][hole]` (null = not played) and finished rounds' totals. */
 export interface TripLive { holes?: Record<string, (number | null)[][]>; roundTotals?: Record<string, (number | null)[]> }
-/** `currentRound`: today's round (0-based) for the Today tab; unset = the first round. */
-export interface TripSetup { players: TripPlayer[]; rounds: TripRound[]; teamNames: [string, string]; teamEvent: boolean; live?: TripLive; currentRound?: number }
+/** `currentRound`: today's round (0-based) for the Today tab; unset = the first round. `net`: a net trip (scoring bets also come net). */
+export interface TripSetup { players: TripPlayer[]; rounds: TripRound[]; teamNames: [string, string]; teamEvent: boolean; live?: TripLive; currentRound?: number; net?: boolean }
 
 export interface Outcome { id: string; label: string; chance: number }
 export interface LadderLine { label: string; line: number; chance: number }
-export type Market =
+/**
+ * `variant` (owner 2026-12-02): on a net trip, a scoring bet also comes the other way (net, or gross for Individual
+ * Winner, which is net by default). Its pools get their own keys (`marketKey`); the card switches Gross | Net.
+ */
+export type Market = MarketBody & { variant?: "net" | "gross" };
+type MarketBody =
   | { bet: BetId; kind: "outcomes"; outcomes: Outcome[] }
   | { bet: BetId; kind: "twoSided"; most: Outcome[]; least: Outcome[] }
   | { bet: BetId; kind: "ladder"; lines: LadderLine[] }
@@ -66,12 +83,27 @@ export type Market =
   | { bet: BetId; kind: "yesNo"; chance: number }
   | { bet: BetId; kind: "matches"; round: number; matches: TodayMatch[] }
   /** `round`: null = the whole trip. */
-  | { bet: BetId; kind: "playerLines"; round: number | null; rows: PlayerLine[] }
+  | { bet: BetId; kind: "playerLines"; round: number | null; rows: PlayerLine[]; /** Shown to par (owner 2026-12-03): the par to take off each line. */ par?: number }
   /** `round`: null = the whole trip. */
-  | { bet: BetId; kind: "statLines"; round: number | null; stats: Record<StatKey, PlayerLine[]> };
+  | { bet: BetId; kind: "statLines"; round: number | null; stats: Record<StatKey, PlayerLine[]> }
+  /** Each player: chance of Yes (e.g. finishes top 3). */
+  | { bet: BetId; kind: "playerYesNo"; rows: { id: string; name: string; chance: number }[] }
+  /** Every pair of players, today (`round`) and for the trip. */
+  | { bet: BetId; kind: "headToHead"; round: number; pairs: HeadToHeadPair[] };
+
+/**
+ * Two players, who shoots lower (owner 2026-12-03): `spread` = strokes added to A's side (−1.5 = A must win by 2+);
+ * `chanceA` = A covers. Every line ends in .5, so no ties. Net on a net trip.
+ */
+export interface HeadToHeadPair { a: string; b: string; names: [string, string]; today: SpreadLine[]; trip: SpreadLine[] }
+export interface SpreadLine { spread: number; chanceA: number }
 
 /** One player's over / under for this round: the half-number line closest to 50 / 50, and the chance of going over. */
-export interface PlayerLine { id: string; name: string; line: number; over: number; count: number }
+/** `line` / `over` = the 50 / 50 line; `lines` = every .5 line on the Over / Under wheel (includes `line`). */
+export interface PlayerLine { id: string; name: string; line: number; over: number; count: number; lines: { line: number; over: number }[]; /** Par of the holes `count` was made on (lines shown to par). */ parSoFar?: number }
+
+/** A line or score shown to par: "+12.5", "-0.5", "E". */
+export const toParText = (n: number) => n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
 
 /** One of today's matches: each side's players, where it stands from the real holes, and [left wins, halved, right wins]. */
 export interface TodayMatch { left: string; right: string; status: string; chances: [number, number, number] }
@@ -118,17 +150,17 @@ export function marginOutcomes(maxLead: number[]): Outcome[] {
   return rows.filter((r) => r.chance > 0);
 }
 
-function ladderLines(samples: number[], under: boolean, count = 6): number[] {
-  const sorted = [...samples].sort((a, b) => a - b);
-  const chance = (line: number) => (under ? sorted.filter((v) => v < line) : sorted.filter((v) => v > line)).length / sorted.length;
-  const candidates: number[] = [];
-  for (let line = sorted[0] - 1; line <= sorted[sorted.length - 1] + 1; line++) {
+/** The ladder's wheel lines (owner 2026-12-02): every .5 line (no ties) between about 5% and 95% likely, one apart. */
+function ladderLines(samples: number[], under: boolean): number[] {
+  const sorted = Float64Array.from(samples).sort() as unknown as number[];
+  // .5 lines never equal a score, so "under" = everything not above.
+  const chance = (line: number) => (under ? sorted.length - countAbove(sorted, line) : countAbove(sorted, line)) / sorted.length;
+  const lines: number[] = [];
+  for (let line = Math.floor(sorted[0]) - 0.5; line <= sorted[sorted.length - 1] + 0.5; line++) {
     const c = chance(line);
-    if (c >= 0.05 && c <= 0.95) candidates.push(line);
+    if (c >= 0.05 && c <= 0.95) lines.push(line);
   }
-  if (candidates.length <= count) return candidates;
-  const step = (candidates.length - 1) / (count - 1);
-  return [...new Set(Array.from({ length: count }, (_, i) => candidates[Math.round(i * step)]))];
+  return lines;
 }
 
 const toPar = (n: number) => n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
@@ -170,6 +202,9 @@ function matchStatus(match: TripMatch, setup: TripSetup, round: number, holeCoun
 }
 
 /** Prices every bet for this trip. Team bets are left out for individual-only trips. */
+/** The share of a player list's odds kept for upsets before a ball is hit (falls to 0 as the trip is played). */
+export const UPSET_SHARE = 0.08; // 15% → 8% (owner audit 2026-12-03) now the model's swings are real
+
 export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   const { players, rounds } = setup;
   const models = players.map((p) => p.model ? { ...p.model, id: p.id, name: p.name } : buildPlayerModel(p.id, p.name, p.rounds, p.handicapIndex));
@@ -224,7 +259,14 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   const n = sim.sims;
   const totals = sim.results.map((s) => s.map((rs) => rs.reduce((a, r) => a + r.total, 0)));
   const toParTotals = totals.map((t) => t.map((x) => x - coursePars.reduce((a, b) => a + b, 0)));
-  const outcomes = (wins: number[]): Outcome[] => players.map((p, i) => ({ id: p.id, label: p.name, chance: wins[i] / n })).sort((a, b) => b.chance - a.chance);
+  // Room for upsets (owner 2026-12-03: "7 rounds posted and 0% to have the most or the fewest doubles makes no sense"):
+  // the model is surer than golf is — anyone can have a blow-up or a career day — so player lists keep a slice of the
+  // odds shared evenly. The slice shrinks as holes are played and is gone once everything is in (results stay certain).
+  const holesTotal = players.length * rounds.reduce((a, r) => a + r.course.par.length, 0);
+  const holesPlayed = players.reduce((a, p) => a + rounds.reduce((b, r, ri) =>
+    b + (setup.live?.roundTotals?.[p.id]?.[ri] != null ? r.course.par.length : (setup.live?.holes?.[p.id]?.[ri] ?? []).filter((h) => h != null).length), 0), 0);
+  const upset = UPSET_SHARE * Math.max(0, 1 - holesPlayed / Math.max(1, holesTotal));
+  const outcomes = (wins: number[]): Outcome[] => players.map((p, i) => ({ id: p.id, label: p.name, chance: (1 - upset) * (wins[i] / n) + upset / players.length })).sort((a, b) => b.chance - a.chance);
   const markets: Market[] = [];
   const hasMatches = rounds.some((r) => r.matches.length > 0);
 
@@ -250,25 +292,34 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     markets.push({ bet: "matchMargin", kind: "outcomes", outcomes: marginOutcomes(maxLead) });
   }
 
-  // Individual winner (net): course handicap strokes off each round.
-  const strokes = players.map((p) => rounds.reduce((a, r) => {
-    const hcp = p.handicapIndex ?? 0; // unknown handicap = no strokes (see `received`)
+  // Course handicap strokes off each round (net). Unknown handicap = no strokes (see `received`).
+  const roundStrokes = players.map((p) => rounds.map((r) => {
+    const hcp = p.handicapIndex ?? 0;
     const { rating, slope, par } = r.course;
     const coursePar = par.reduce((x, y) => x + y, 0);
-    return a + Math.round(rating !== null && slope !== null ? hcp * slope / 113 + (rating - coursePar) : hcp) * (par.length / 18);
-  }, 0));
+    return Math.round(rating !== null && slope !== null ? hcp * slope / 113 + (rating - coursePar) : hcp) * (par.length / 18);
+  }));
+  const strokes = roundStrokes.map((list) => list.reduce((a, b) => a + b, 0));
   const netWins = players.map(() => 0), grossWins = players.map(() => 0);
   for (const t of totals) { shareWins(t.map((x, i) => x - strokes[i]), true, netWins); shareWins(t, true, grossWins); }
-  markets.push({ bet: "individualWinner", kind: "outcomes", outcomes: outcomes(netWins) });
+  // Individual Winner: net on a net trip (with a gross version), gross on a gross trip (owner 2026-12-02: no net
+  // anywhere on a gross trip). Lowest Total To Par is gross, plus a net version on a net trip.
+  markets.push({ bet: "individualWinner", kind: "outcomes", outcomes: outcomes(setup.net ? netWins : grossWins) });
+  if (setup.net) markets.push({ bet: "individualWinner", variant: "gross", kind: "outcomes", outcomes: outcomes(grossWins) });
   markets.push({ bet: "lowTotal", kind: "outcomes", outcomes: outcomes(grossWins) });
+  if (setup.net) markets.push({ bet: "lowTotal", variant: "net", kind: "outcomes", outcomes: outcomes(netWins) });
 
-  // Ladders.
-  const lowRounds = sim.results.map((s) => Math.min(...s.flatMap((rs) => rs.map((r) => r.total))));
-  markets.push({ bet: "lowRound", kind: "ladder", lines: ladderLines(lowRounds, true).map((l) => ({ label: `Under ${l}`, line: l, chance: lowRounds.filter((v) => v < l).length / n })) });
-  const highTotals = toParTotals.map((t) => Math.max(...t));
-  markets.push({ bet: "highTotal", kind: "ladder", lines: ladderLines(highTotals, false).map((l) => ({ label: `Over ${toPar(l)}`, line: l, chance: highTotals.filter((v) => v > l).length / n })) });
-  const highRounds = sim.results.map((s) => Math.max(...s.flatMap((rs) => rs.map((r, ri) => r.total - coursePars[ri]))));
-  markets.push({ bet: "highRound", kind: "ladder", lines: ladderLines(highRounds, false).map((l) => ({ label: `Over ${toPar(l)}`, line: l, chance: highRounds.filter((v) => v > l).length / n })) });
+  // Ladders (gross; net too on a net trip).
+  for (const net of setup.net ? [false, true] : [false]) {
+    const off = (i: number, ri: number) => (net ? roundStrokes[i][ri] : 0);
+    const variant = net ? { variant: "net" as const } : {};
+    const lowRounds = sim.results.map((s) => Math.min(...s.flatMap((rs, i) => rs.map((r, ri) => r.total - off(i, ri)))));
+    markets.push({ bet: "lowRound", ...variant, kind: "ladder", lines: ladderLines(lowRounds, true).map((l) => ({ label: `Under ${l}`, line: l, chance: lowRounds.filter((v) => v < l).length / n })) });
+    const highTotals = toParTotals.map((t) => Math.max(...t.map((x, i) => x - (net ? strokes[i] : 0))));
+    markets.push({ bet: "highTotal", ...variant, kind: "ladder", lines: ladderLines(highTotals, false).map((l) => ({ label: `Over ${toPar(l)}`, line: l, chance: highTotals.filter((v) => v > l).length / n })) });
+    const highRounds = sim.results.map((s) => Math.max(...s.flatMap((rs, i) => rs.map((r, ri) => r.total - coursePars[ri] - off(i, ri)))));
+    markets.push({ bet: "highRound", ...variant, kind: "ladder", lines: ladderLines(highRounds, false).map((l) => ({ label: `Over ${toPar(l)}`, line: l, chance: highRounds.filter((v) => v > l).length / n })) });
+  }
 
   // Most / least (switch on the card).
   for (const [bet, key] of [["birdies", "birdies"], ["doubles", "doubles"]] as const) {
@@ -288,24 +339,84 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
         return strokes == null ? a : a + (key === "birdies" ? Number(strokes < par) : Number(strokes >= par + 2));
       }, 0);
       const line = evenLine(samples, played);
-      return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: played };
+      return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: played, lines: lineRange(samples, played, line) };
     }) });
   }
 
   // Player score over / unders (gross strokes): this round (Today) and the whole trip (Scoring). "So far" = strokes already made.
   const strokesSoFar = (id: string, r: number) => setup.live?.roundTotals?.[id]?.[r] ?? (setup.live?.holes?.[id]?.[r] ?? []).reduce<number>((a, x) => a + (x ?? 0), 0);
-  for (const scope of [today, null]) {
-    markets.push({ bet: scope === null ? "tripScore" : "roundScore", kind: "playerLines", round: scope, rows: players.map((p, i) => {
-      const samples = scope === null ? totals.map((t) => t[i]) : sim.results.map((s) => s[i][scope].total);
+  // Net (net trip): strokes off; the line stays above what's already locked in (made − strokes), "so far" isn't shown.
+  for (const net of setup.net ? [false, true] : [false]) for (const scope of [today, null]) {
+    // Player Score (Trip) reads to par (owner 2026-12-03): same lines and pools, shown as e.g. "+12.5".
+    const tripPar = coursePars.reduce((a, b) => a + b, 0);
+    const parPlayed = (id: string, r: number) => setup.live?.roundTotals?.[id]?.[r] != null ? coursePars[r]
+      : (setup.live?.holes?.[id]?.[r] ?? []).reduce<number>((a, x, h) => a + (x == null ? 0 : rounds[r].course.par[h] ?? 0), 0);
+    markets.push({ bet: scope === null ? "tripScore" : "roundScore", ...(net ? { variant: "net" as const } : {}), kind: "playerLines", round: scope, ...(scope === null ? { par: tripPar } : {}), rows: players.map((p, i) => {
+      const off = net ? (scope === null ? strokes[i] : roundStrokes[i][scope]) : 0;
+      const samples = (scope === null ? totals.map((t) => t[i]) : sim.results.map((s) => s[i][scope].total)).map((v) => v - off);
       const made = scope === null ? rounds.reduce((a, _, r) => a + strokesSoFar(p.id, r), 0) : strokesSoFar(p.id, scope);
-      const line = nearMiddleLine(samples, made);
-      return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: made };
+      const line = nearMiddleLine(samples, Math.max(0, made - off));
+      return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: net ? 0 : made, lines: lineRange(samples, Math.max(0, made - off), line),
+        ...(scope === null ? { parSoFar: rounds.reduce((a, _, r) => a + parPlayed(p.id, r), 0) } : {}) };
     }) });
   }
 
   // Greens, fairways and putts: this round (Today) and the whole trip (Props).
   markets.push({ bet: "roundStats", kind: "statLines", round: today, stats: statLines(setup, today) });
   markets.push({ bet: "tripStats", kind: "statLines", round: null, stats: statLines(setup, "trip") });
+
+  // New bets (owner 2026-12-03). The individual standings: net on a net trip, gross on a gross one (as Individual Winner).
+  const standing = totals.map((t) => t.map((x, i) => x - (setup.net ? strokes[i] : 0)));
+  if (players.length >= 2) {
+    // Winning Margin: runner-up minus winner (0 = a tie for first), Over each .5 line.
+    const margins = standing.map((t) => { const [first, second] = [...t].sort((a, b) => a - b); return second - first; });
+    markets.push({ bet: "winMargin", kind: "ladder", lines: ladderLines(margins, false).filter((l) => l > 0).map((l) => ({ label: `Over ${l}`, line: l, chance: margins.filter((v) => v > l).length / n })) });
+    // Last Place: the highest standing total (ties split).
+    const last = players.map(() => 0);
+    for (const t of standing) shareWins(t, false, last);
+    markets.push({ bet: "lastPlace", kind: "outcomes", outcomes: outcomes(last) });
+    // Head To Head: every pair, today and the trip.
+    const todayStanding = sim.results.map((s) => s.map((rs, i) => rs[today].total - (setup.net ? roundStrokes[i][today] : 0)));
+    const spreadLines = (raw: number[]): SpreadLine[] => { // raw = B − A (positive = A lower)
+      const diffs = Float64Array.from(raw).sort() as unknown as number[];
+      const lines: SpreadLine[] = [];
+      const top = Math.ceil(Math.max(Math.abs(diffs[0]), Math.abs(diffs[diffs.length - 1]))) + 0.5;
+      for (let spread = -top; spread <= top; spread += 1) {
+        const chanceA = countAbove(diffs, -spread) / diffs.length;
+        if (chanceA >= 0.03 && chanceA <= 0.97) lines.push({ spread, chanceA });
+      }
+      return lines.length ? lines : [{ spread: 0.5, chanceA: countAbove(diffs, -0.5) / diffs.length }];
+    };
+    const pairs: HeadToHeadPair[] = [];
+    for (let a = 0; a < players.length; a++) for (let b = a + 1; b < players.length; b++) pairs.push({
+      a: players[a].id, b: players[b].id, names: [players[a].name, players[b].name],
+      today: spreadLines(todayStanding.map((t) => t[b] - t[a])), trip: spreadLines(standing.map((t) => t[b] - t[a])),
+    });
+    markets.push({ bet: "headToHead", kind: "headToHead", round: today, pairs });
+  }
+  if (players.length >= 4) {
+    // Top 3 Finish: places 1–3 in the standings; a tie across 3rd shares the spot (two tied for 3rd = half each).
+    const top = players.map(() => 0);
+    for (const t of standing) t.forEach((x, i) => {
+      const better = t.filter((y) => y < x).length, tied = t.filter((y) => y === x).length;
+      if (better < 3) top[i] += Math.min(1, (3 - better) / tied);
+    });
+    markets.push({ bet: "topThree", kind: "playerYesNo", rows: players.map((p, i) => ({ id: p.id, name: p.name, chance: (1 - upset) * top[i] / n + upset * 3 / players.length })).sort((x, y) => y.chance - x.chance) });
+  }
+  // Low Round Today: the best round today (net on a net trip).
+  const lowToday = players.map(() => 0);
+  for (const s of sim.results) shareWins(s.map((rs, i) => rs[today].total - (setup.net ? roundStrokes[i][today] : 0)), true, lowToday);
+  markets.push({ bet: "lowRoundToday", kind: "outcomes", outcomes: outcomes(lowToday) });
+  // Front 9 / Back 9 score today (gross strokes), Over / Under each player's line; "so far" = strokes made on those holes.
+  if (rounds[today].course.par.length === 18) for (const [bet, nine] of [["frontNine", 0], ["backNine", 1]] as const) {
+    markets.push({ bet, kind: "playerLines", round: today, rows: players.map((p, i) => {
+      const samples = sim.results.map((s) => nine === 0 ? s[i][today].front : s[i][today].total - s[i][today].front);
+      const made = (setup.live?.holes?.[p.id]?.[today] ?? []).slice(nine * 9, nine * 9 + 9).reduce<number>((a, x) => a + (x ?? 0), 0);
+      const finished = setup.live?.roundTotals?.[p.id]?.[today] != null;
+      const line = nearMiddleLine(samples, finished ? 0 : made);
+      return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: made, lines: lineRange(samples, finished ? 0 : made, line) };
+    }) });
+  }
 
   // Today's matches: odds per match from the same run (real holes locked in), with the live standing.
   if (setup.teamEvent && rounds[today]?.matches.length) {

@@ -1,5 +1,7 @@
 import type { ProfileHistoryRound } from "./playerRoundsRows";
 import { seeded } from "./predictModel";
+
+function normal(rand: () => number) { let u = 0; while (u === 0) u = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand()); }
 import type { PlayerLine, TripSetup } from "./predictBets";
 
 /**
@@ -10,8 +12,8 @@ import type { PlayerLine, TripSetup } from "./predictBets";
  * that recorded any hit, a blank counts as a miss (same rule as the Stats tab).
  */
 
-export type StatKey = "gir" | "fairways" | "putts";
-export const STAT_LABELS: Record<StatKey, string> = { gir: "Greens", fairways: "Fairways", putts: "Putts" };
+export type StatKey = "gir" | "fairways" | "putts" | "threePutts";
+export const STAT_LABELS: Record<StatKey, string> = { gir: "Greens", fairways: "Fairways", putts: "Putts", threePutts: "3-Putts" };
 
 export interface Rates { gir: number; fairway: number; putts: number[] /* chance of 1, 2, 3, 4+ putts */ }
 const PRIOR_HOLES = 54;
@@ -22,7 +24,9 @@ export function typicalRates(index: number): Rates {
   const h = clamp(index, -4, 36);
   const avgPutts = 1.64 + 0.0125 * h;
   const three = clamp(0.03 + 0.004 * h, 0.01, 0.25), one = clamp(0.36 - 0.6 * (avgPutts - 1.64), 0.15, 0.45);
-  return { gir: clamp(0.67 - 0.023 * h, 0.04, 0.8), fairway: clamp(0.62 - 0.008 * h, 0.25, 0.75), putts: [one, 1 - one - three - 0.005, three, 0.005] };
+  // Greens (owner audit 2026-12-03): −2.3% a handicap stroke to a 20, then −1% (a 30 hits ~2 greens, not 0.7).
+  const gir = h <= 20 ? 0.67 - 0.023 * h : 0.21 - 0.01 * (h - 20);
+  return { gir: clamp(gir, 0.04, 0.8), fairway: clamp(0.62 - 0.008 * h, 0.25, 0.75), putts: [one, 1 - one - three - 0.005, three, 0.005] };
 }
 
 /** A player's rates: their own holes (where recorded) blended with the typical rates for their handicap. */
@@ -55,46 +59,73 @@ export function playerRates(rounds: ProfileHistoryRound[], index: number | null)
 export function statLines(setup: TripSetup, scope: number | "trip", sims = 4000, seed = 3): Record<StatKey, PlayerLine[]> {
   const rand = seeded(seed);
   const rounds = scope === "trip" ? setup.rounds.map((_, i) => i) : [scope];
-  const out: Record<StatKey, PlayerLine[]> = { gir: [], fairways: [], putts: [] };
+  const out: Record<StatKey, PlayerLine[]> = { gir: [], fairways: [], putts: [], threePutts: [] };
+  const keys = Object.keys(out) as StatKey[];
   for (const player of setup.players) {
     const rates = player.rates ?? playerRates(player.rounds, player.handicapIndex);
-    // Holes already played count as real (greens / fairways only when the live card says; putts when entered).
-    const known = { gir: 0, fairways: 0, putts: 0 };
-    const left: number[] = []; // pars of holes still to play
+    // Holes already played count as real (estimated from the score: par or better usually means a green hit).
+    const known: Record<StatKey, number> = { gir: 0, fairways: 0, putts: 0, threePutts: 0 };
+    const left: { par: number; round: number }[] = []; // holes still to play
     for (const r of rounds) setup.rounds[r].course.par.forEach((par, h) => {
       const strokes = setup.live?.holes?.[player.id]?.[r]?.[h];
-      if (strokes == null) left.push(par);
-      // A played hole without live stats: estimate it from the score (par or better usually means a green hit).
+      if (strokes == null) left.push({ par, round: r });
       else { known.gir += strokes <= par ? 1 : 0; known.fairways += par !== 3 && strokes <= par ? 1 : 0; known.putts += strokes <= par - 1 ? 1 : 2; }
     });
-    const samples = { gir: [] as number[], fairways: [] as number[], putts: [] as number[] };
+    const samples: Record<StatKey, number[]> = { gir: [], fairways: [], putts: [], threePutts: [] };
     for (let s = 0; s < sims; s++) {
-      let gir = known.gir, fairways = known.fairways, putts = known.putts;
-      for (const par of left) {
-        if (rand() < rates.gir) gir++;
-        if (par !== 3 && rand() < rates.fairway) fairways++;
-        const u = rand(); let k = 0, acc = rates.putts[0];
-        while (k < 3 && u > acc) { k++; acc += rates.putts[k]; }
-        putts += k + 1;
+      const count = { ...known };
+      // The day's form (owner audit 2026-12-03): a bad day = fewer greens and fairways, more 3-putts; a good one the reverse.
+      const form: number[] = []; for (const r of rounds) form[r] = Math.max(-2.5, Math.min(2.5, normal(rand)));
+      for (const { par, round } of left) {
+        const z = form[round];
+        if (rand() < clamp(rates.gir * (1 - 0.2 * z), 0.01, 0.95)) count.gir++;
+        if (par !== 3 && rand() < clamp(rates.fairway * (1 - 0.12 * z), 0.05, 0.95)) count.fairways++;
+        const one = rates.putts[0] * clamp(1 - 0.15 * z, 0.3, 1.7), three = rates.putts[2] * clamp(1 + 0.35 * z, 0.2, 2.5), four = rates.putts[3];
+        const u = rand(), putts = u < one ? 1 : u < 1 - three - four ? 2 : u < 1 - four ? 3 : 4;
+        count.putts += putts;
+        if (putts >= 3) count.threePutts++;
       }
-      samples.gir.push(gir); samples.fairways.push(fairways); samples.putts.push(putts);
+      for (const key of keys) samples[key].push(count[key]);
     }
-    for (const key of ["gir", "fairways", "putts"] as const) {
+    for (const key of keys) {
       const line = evenLine(samples[key], known[key]);
-      out[key].push({ id: player.id, name: player.name, line, over: samples[key].filter((v) => v > line).length / sims, count: known[key] });
+      out[key].push({ id: player.id, name: player.name, line, over: samples[key].filter((v) => v > line).length / sims, count: known[key], lines: lineRange(samples[key], known[key], line) });
     }
   }
   return out;
 }
 
+/** How many of `sorted` (smallest first) are above `x`, by binary search (the odds count thousands of runs per line). */
+export function countAbove(sorted: number[], x: number): number {
+  let lo = 0, hi = sorted.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] > x) hi = mid; else lo = mid + 1; }
+  return sorted.length - lo;
+}
+const sortedCopy = (samples: number[]) => Float64Array.from(samples).sort() as unknown as number[];
+
 /** The half-number line (at least what's already been made + 0.5) where over / under is closest to 50 / 50. */
 export function evenLine(samples: number[], floor: number): number {
-  const sorted = [...samples].sort((a, b) => a - b);
+  const sorted = sortedCopy(samples);
   const mid = sorted[Math.floor(sorted.length / 2)];
   let best = Math.max(floor + 0.5, mid + 0.5), gap = Infinity;
   for (let line = Math.max(floor + 0.5, mid - 3.5); line <= mid + 3.5; line += 1) {
-    const over = samples.filter((v) => v > line).length / samples.length;
+    const over = countAbove(sorted, line) / sorted.length;
     if (Math.abs(over - 0.5) < gap) { gap = Math.abs(over - 0.5); best = line; }
   }
   return best;
+}
+
+/**
+ * Every .5 line a player's Over / Under can be moved to (owner 2026-12-02/03): one apart, from about 98% over down to
+ * about 2% over, plus always at least 2 lines above the 50 / 50 one (the long shot, e.g. 2 doubles for a low handicap),
+ * never below what's already been made (`floor` + 0.5), always including the 50 / 50 `center` line. Each with its over chance.
+ */
+export function lineRange(samples: number[], floor: number, center: number): { line: number; over: number }[] {
+  const sorted = sortedCopy(samples);
+  const over = (line: number) => countAbove(sorted, line) / sorted.length;
+  const lines: { line: number; over: number }[] = [];
+  for (let line = center; line - 1 >= floor + 0.5 && over(line - 1) <= 0.98; line -= 1) lines.unshift({ line: line - 1, over: over(line - 1) });
+  lines.push({ line: center, over: over(center) });
+  for (let line = center + 1, extra = 0; over(line) >= 0.02 || extra < 2; line += 1, extra++) lines.push({ line, over: over(line) });
+  return lines;
 }

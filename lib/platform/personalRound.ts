@@ -18,8 +18,9 @@ export interface ScoringCourse {
   par: number[];
   /** Hardest (1) to easiest (18) per hole, for net games; null when the course doesn't say. */
   strokeIndex?: (number | null)[];
-  /** yards: the tee's total length, for the setup tee list only (not saved with the round). */
-  tees: (PlayerRoundTee & { yards?: number })[];
+  /** yards: the tee's total length, for the setup tee list only (not saved with the round).
+   *  holeYards: the scorecard yardage for holes 1–18 from this tee (null where unknown); missing when the course has none. */
+  tees: (PlayerRoundTee & { yards?: number; holeYards?: (number | null)[] })[];
   /** No scorecard on file: pars were set by the player as they played (start at 4). */
   custom?: boolean;
 }
@@ -108,10 +109,26 @@ export function scoringCourse(ref: string, course: GolfCourse): ScoringCourse | 
   const tees = (course.teeSets ?? []).map((tee) => {
     // Men's rating first (most common scorecard row), else whatever the tee has.
     const rating = tee.ratings?.find((r) => r.gender === "men") ?? tee.ratings?.find((r) => r.gender === "unspecified") ?? tee.ratings?.[0];
-    return { name: tee.name, rating: rating?.courseRating ?? null, slope: rating?.slopeRating ?? null, ...(tee.totalYards ? { yards: tee.totalYards } : {}) };
+    // Each hole's tee box for this set: linked by tee set id, else by name.
+    const holeYards = holes.map((hole) => (hole.tees ?? []).find((t) => t.teeSetId ? t.teeSetId === tee.id : t.name === tee.name)?.yardage ?? null);
+    return {
+      name: tee.name, rating: rating?.courseRating ?? null, slope: rating?.slopeRating ?? null, ...(tee.totalYards ? { yards: tee.totalYards } : {}),
+      ...(holeYards.some((y) => y != null) ? { holeYards } : {}),
+    };
   });
   const place = [course.address?.city, course.address?.state].filter(Boolean).join(", ");
   return { ref, name: course.name, place, par: holes.map((hole) => hole.par), strokeIndex: holes.map((hole) => hole.strokeIndex ?? null), tees };
+}
+
+/**
+ * Yards per hole (1–18) for one person on the board (owner 2026-12-02): from their own tee (tees per player), else the
+ * host's tee. Null when that tee has no hole yardages (custom course, older rounds). `key`: a profile id or guest id.
+ */
+export function holeYardsFor(setup: PersonalRoundSetup, key: string | null): (number | null)[] | null {
+  const own = key ? setup.players?.find((p) => p.profileId === key)?.tee ?? setup.guests?.find((g) => g.id === key)?.tee : null;
+  const tee = own ?? setup.tee;
+  if (!tee) return null;
+  return setup.course.tees.find((t) => t.name === tee.name)?.holeYards ?? null;
 }
 
 /** The saved round for a finished card. Same handicap rules as trip rounds; a practice round never counts. */

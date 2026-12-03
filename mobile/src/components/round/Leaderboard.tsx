@@ -1,4 +1,5 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -6,22 +7,41 @@ import type { GameResult } from "@/lib/platform/roundGames";
 import { cardNines, cashCell, leaderboardLines, nineTotal, scoreMark } from "@/lib/platform/roundBoard";
 import { money } from "@/lib/platform/roundSetupForm";
 import { Avatar } from "~/components/Avatar.tsx";
+import { PillToggle } from "~/components/PillToggle.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
 
 /**
  * The round's leaderboard (website PlayRound Leaderboard, trip look): "Hole 8 · thru 7 · Skins", then POS · PLAYER · TOT,
  * SKINS for Skins, $ when there's money. Tap a name for that player's scorecard (nines, Par, Score marks, $ per hole).
  * Positions, totals and money come from the shared lib/platform/roundBoard.ts.
+ * All cards (owner 2026-12-02): a switch that opens every scorecard; remembered on the phone for every round.
  */
-export function Leaderboard({ rows: playerRows, par, range, result, holeMoney: playerHoleMoney, extraMoney: playerExtra, doubled, photoOf, teamRows, teamOnly = false }: {
+const ALL_CARDS_KEY = "balata-board-all-cards";
+
+export function Leaderboard({ rows: playerRows, par, range, result, holeMoney: playerHoleMoney, extraMoney: playerExtra, doubled, photoOf, yardsOf, teamRows, teamOnly = false }: {
   rows: { name: string; strokes: (number | null)[] }[]; par: number[]; range: [number, number]; result: GameResult | null;
   holeMoney: (number | null)[][] | null; extraMoney: number[] | null; doubled: boolean[];
   /** A player's profile photo by their name on the board (guests: none, so the default picture shows). */
   photoOf?: (name: string) => string | null | undefined;
+  /** Yards per hole (1–18) for a row by its name (their tee, else the host's); null = no Yards row. */
+  yardsOf?: (name: string) => (number | null)[] | null;
   /** Team games (owner 2026-11-30): a row per team. `teamOnly` (team formats) = no individual board; else an Individual | Team switch. */
   teamRows?: { name: string; strokes: (number | null)[] }[] | null; teamOnly?: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [allCards, setAllCards] = useState(false);
+  /** Cards closed by a tap while All cards is on. */
+  const [closed, setClosed] = useState<string[]>([]);
+  useEffect(() => { AsyncStorage.getItem(ALL_CARDS_KEY).then((v) => setAllCards(v === "1")).catch(() => {}); }, []);
+  const changeAllCards = (on: boolean) => {
+    setAllCards(on); setClosed([]); setOpen(null);
+    (on ? AsyncStorage.setItem(ALL_CARDS_KEY, "1") : AsyncStorage.removeItem(ALL_CARDS_KEY)).catch(() => {});
+  };
+  const isOpen = (name: string) => allCards ? !closed.includes(name) : open === name;
+  const tapName = (name: string) => {
+    if (allCards) setClosed(closed.includes(name) ? closed.filter((n) => n !== name) : [...closed, name]);
+    else setOpen(open === name ? null : name);
+  };
   const [tab, setTab] = useState<"team" | "individual">("team");
   const showTeams = Boolean(teamRows) && (teamOnly || tab === "team");
   const rows = showTeams ? teamRows! : playerRows;
@@ -34,14 +54,17 @@ export function Leaderboard({ rows: playerRows, par, range, result, holeMoney: p
       {teamRows && !teamOnly && (
         <View style={styles.tabs} accessibilityRole="tablist">
           {(["individual", "team"] as const).map((t) => (
-            <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => { Haptics.selectionAsync().catch(() => {}); setTab(t); setOpen(null); }}
+            <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => { Haptics.selectionAsync().catch(() => {}); setTab(t); setOpen(null); setClosed([]); }}
               style={[styles.tab, tab === t && styles.tabOn]}>
               <Text style={[styles.tabText, tab === t && styles.tabTextOn]}>{t === "team" ? "Team" : "Individual"}</Text>
             </Pressable>
           ))}
         </View>
       )}
-      <Text style={styles.head}>{board.head}</Text>
+      <View style={styles.headRow}>
+        <Text style={[styles.head, styles.headText]}>{board.head}</Text>
+        <View style={styles.allCards}><PillToggle label="All cards" value={allCards} onChange={changeAllCards} tone="dark" small /></View>
+      </View>
       <View style={styles.headings}>
         <Text style={[styles.colLabel, styles.pos]}>POS</Text>
         <Text style={[styles.colLabel, styles.player]}>PLAYER</Text>
@@ -53,8 +76,8 @@ export function Leaderboard({ rows: playerRows, par, range, result, holeMoney: p
         <Fragment key={line.name}>
           <View style={styles.row}>
             <View style={styles.rank}><Text style={styles.rankText}>{line.position}</Text></View>
-            <Pressable accessibilityRole="button" accessibilityLabel={`${line.name} scorecard`} accessibilityState={{ expanded: open === line.name }}
-              onPress={() => { Haptics.selectionAsync().catch(() => {}); setOpen(open === line.name ? null : line.name); }} style={styles.player}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${line.name} scorecard`} accessibilityState={{ expanded: isOpen(line.name) }}
+              onPress={() => { Haptics.selectionAsync().catch(() => {}); tapName(line.name); }} style={styles.player}>
               <View style={styles.who}>
                 <Avatar name={line.name} photoUrl={showTeams ? null : photoOf?.(line.name)} size={28} />
                 <Text style={styles.name} numberOfLines={1}>{line.name}</Text>
@@ -64,7 +87,7 @@ export function Leaderboard({ rows: playerRows, par, range, result, holeMoney: p
             {board.skins && <Text style={[styles.number, styles.num]}>{line.gameValue}</Text>}
             {board.hasMoney && <Text style={[styles.number, styles.cash, line.cash > 0 && styles.up, line.cash < 0 && styles.down]}>{line.cash ? money(line.cash) : "$0"}</Text>}
           </View>
-          {open === line.name && <PlayerCard strokes={line.strokes} par={par} range={range} pnl={line.pnl} doubled={doubled} />}
+          {isOpen(line.name) && <PlayerCard strokes={line.strokes} par={par} yards={yardsOf?.(line.name) ?? null} range={range} pnl={line.pnl} doubled={doubled} />}
         </Fragment>
       ))}
       {board.note ? <Text style={styles.note}>{board.note}</Text> : null}
@@ -83,8 +106,8 @@ export function Leaderboard({ rows: playerRows, par, range, result, holeMoney: p
   );
 }
 
-/** One player's scorecard (website PlayerCard): front / back nine, Par, Score with marks, and a $ row when there's money. */
-function PlayerCard({ strokes, par, range, pnl, doubled }: { strokes: (number | null)[]; par: number[]; range: [number, number]; pnl: (number | null)[] | null; doubled: boolean[] }) {
+/** One player's scorecard (website PlayerCard): front / back nine, Par, Yards (when known), Score with marks, and a $ row when there's money. */
+function PlayerCard({ strokes, par, yards, range, pnl, doubled }: { strokes: (number | null)[]; par: number[]; yards: (number | null)[] | null; range: [number, number]; pnl: (number | null)[] | null; doubled: boolean[] }) {
   return (
     <View style={styles.card}>
       {cardNines(range).map((holes, i) => (
@@ -100,6 +123,13 @@ function PlayerCard({ strokes, par, range, pnl, doubled }: { strokes: (number | 
               {holes.map((h) => <Text key={h} style={[styles.cell, styles.faint]}>{par[h]}</Text>)}
               <Text style={[styles.cell, styles.total, styles.faint]}>{holes.reduce((t, h) => t + par[h], 0)}</Text>
             </View>
+            {yards && holes.some((h) => yards[h] != null) && (
+              <View style={styles.cardRow}>
+                <Text style={[styles.cardHead, styles.faint]}>Yards</Text>
+                {holes.map((h) => <Text key={h} style={[styles.cell, styles.yards, styles.faint]}>{yards[h] ?? ""}</Text>)}
+                <Text style={[styles.cell, styles.total, styles.yards, styles.faint]}>{nineTotal(holes, yards) ?? ""}</Text>
+              </View>
+            )}
             <View style={styles.cardRow}>
               <Text style={styles.cardHead}>Score</Text>
               {holes.map((h) => <View key={h} style={styles.cellBox}>{strokes[h] != null ? <ScoreMark value={strokes[h]!} par={par[h]} /> : null}</View>)}
@@ -137,6 +167,10 @@ const styles = StyleSheet.create({
   tabText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.homeCream },
   tabTextOn: { color: colors.maroon900 },
   board: { gap: 6 },
+  headRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  headText: { flex: 1 },
+  allCards: { width: 124 },
+  yards: { fontSize: 11 },
   head: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk },
   headings: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 6 },
   colLabel: { paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.3)", fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1, color: colors.boardInk, textAlign: "center" },

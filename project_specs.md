@@ -1,3 +1,117 @@
+## Predict: Player Score (Trip) to par + Head To Head drop-downs (owner 2026-12-03) — BUILT 2026-12-03
+
+**Side:** App (+ shared odds)
+
+- Player Score (Trip) shows each line and "so far" to par (+12.5, E), not total strokes; the lines and pools underneath are unchanged. Net version too. The website still shows strokes.
+- Head To Head picks players with two drop-down menus (name + ▾; the list opens under it, the pick ticked) instead of pills.
+
+## Predict: make the odds as real as possible (owner 2026-12-03) — BUILT 2026-12-03 (approved: all 9)
+
+- Built (`predictModel.ts`): real-average profiles at 0 / 10 / 20 / 30 (`ANCHORS`); triple-or-worse tail (`TAIL`); swing by handicap (`daySdFor`) + blow-ups sized by handicap; past rounds measured against their own rating / slope (`courseExtra`, sent to phones); a shared day per round (`SHARED_DAY_SD`); today's form carries on (`todayForm`, also used by the My Trips card); hole handicaps from the course library (`predict-profiles` → `strokeIndex`); greens / fairways / putts follow the day + a 30's greens; `UPSET_SHARE` 8%. After: 0 → 74.5 / ±3.6 / 3.1 birdies / 0.8 doubles; 10 → 84.5 / ±4.5 / 1.5 / 2.9; 20 → 94.5 / ±5.4 / 0.6 / 6.0; 30 → 104.5 / ±6.4 / 0.3 / 10.1 (swing ~0.5 wider than real golf, kept for long shots). Net match 2 vs 24 now leans slightly to the 24 (the real full-strokes effect). Speed: 10 players × 3 rounds ≈ 1.4 s (was 1.0 s). Tests: "realism audit" in predictModel.test.ts.
+
+**Side:** App (+ shared odds)
+
+Audit: the model's numbers for a player with only a handicap, on a par 72 rated 72 / 113, against typical real-golf averages (handicap studies / shot-tracking data).
+
+| Handicap | Avg score (model → real) | Round swing ± (model → real) | Birdies (model → real) | Doubles+ (model → real) |
+|---|---|---|---|---|
+| 0 | 74.7 → ~75 ✓ | 4.2 → ~3 ✗ | 3.4 → ~3 ✓ | 1.2 → ~0.8 |
+| 10 | 84.5 → ~85 ✓ | 4.9 → ~4 | 1.8 → ~1.4 | 3.8 → ~2.8 ✗ |
+| 20 | 94.3 → ~95 ✓ | 4.5 → ~5 | 0.2 → ~0.6 ✗ | 6.4 → ~6 ✓ |
+| 30 | 100.4 → ~105 ✗ | 3.9 → ~6 ✗ | 0.0 → ~0.3 ✗ | 8.4 → ~10 ✗ |
+
+Greens, fairways and putts line up except a 30's greens (0.7 → ~2). Course rating / slope adjustment is right.
+
+**Fixes (in order of impact):**
+1. **Typical profile by handicap:** rebuilt from real averages at 0 / 10 / 20 / 30 (not a straight line that runs out past 20): fixes high handicaps scoring too low and never birdieing, and doubles a bit high for 0–10.
+2. **Swing by handicap:** good / bad days and blow-ups grow with handicap (scratch ±3, a 30 ±6); today it's the same for everyone, so scratch is too swingy and a 30 too steady.
+3. **Quad or worse:** scores past triple count as triple today (a 9 on a par 4 = 7). Add a quad+ bucket.
+4. **Past rounds counted against their own course:** a past round on a hard course already includes that difficulty; today the trip course's difficulty is added on top. Measure each past round against its own rating / slope.
+5. **Same conditions for the group:** wind, rain and pins hit everyone the same day. Add a shared day effect per round, so "will anyone shoot under …" isn't over-confident.
+6. **Today's form carries on:** +10 through 9 now resets for the back 9. Carry part of today's form into the holes left.
+7. **Greens / fairways / putts follow the day:** a bad day also means fewer greens and more putts.
+8. **Harder holes play harder:** use each hole's handicap (stroke index): more doubles on the hardest holes (net matches, hole-by-hole bets).
+9. **Upset slice** 15% → ~8% once 1–2 make the swings real.
+
+- **Done:** the benchmark table matches the real column within about a stroke / half a birdie / half a double; tests for each fix; works in Expo.
+
+## Predict: new bets (owner 2026-12-03) — BUILT 2026-12-03 (approved: Winning Margin, Top 3, Last Place, Head To Head, Low Round Today, Front / Back 9, 3-Putts; not Break 80/90/100, Most Improved or the props)
+
+- Built: **Winners:** Winning Margin (wheel, Over .5 lines), Top 3 Finish (Yes / No per player), Last Place, Head To Head (pick two names, Round / Trip, spread wheel, both prices; every pair priced). **Today:** Low Round Today, Front 9 Score, Back 9 Score (player rows like Player Score). **3-Putts:** a 4th stat on Greens, Fairways & Putts (round and trip). Standings follow the trip (net on a net trip). Top 3 and Head To Head are app-only (the website skips them). Team Winner + spread already existed (unchanged).
+
+**Side:** App (+ shared odds)
+
+- **Team Winner (moneyline + spread):** already in Predict as one card, "Team Winner & spread", on trips with teams; gross-only trips without teams don't show it. Proposed: give the spread the same sideways wheel as the over / unders (it still has the older tap-only strip). *Owner to confirm: or did you mean a team winner for each round?*
+- **Individual Winner: Winning Margin (new, Winners):** how many strokes the trip's individual winner wins by (winner vs runner-up, the same gross / net as Individual Winner on that trip). A wheel of .5 lines (Over / Under 2.5 strokes …), so a tie for first can't push. Updates hole by hole from the same odds run.
+- **Suggested extras (owner picks which):**
+  1. **Head To Head:** pick any two players: who shoots lower (trip or today), with a stroke spread on a wheel.
+  2. **Low Round Today:** who shoots the best round today.
+  3. **Top 3 Finish:** each player Yes / No for finishing top 3 in the individual standings.
+  4. **Last Place:** who finishes last in the individual standings.
+  5. **Eagle On The Trip:** does anyone make an eagle (Yes / No).
+  6. **Front 9 / Back 9 Score:** each player's 9-hole score today, Over / Under on a wheel.
+  7. **3-Putts:** each player's 3-putts (trip / today), Over / Under on a wheel.
+  8. **Beats Their Handicap:** who plays furthest below their handicap (best net to their index).
+- **Done:** each approved bet shows in its category with live odds, bets can be placed, works in Expo; tests for the new odds.
+
+## Predict: fat tail on over / unders (owner 2026-12-03) — BUILT 2026-12-03
+
+**Side:** App (+ shared odds)
+
+- **Problem:** "there should always be a fat tail … odds for me to make two doubles in a round, but it only has 0.5." A good / bad day only moved the total, never the holes, so doubles never spiked; and lines stopped at 5% likely.
+- **Fix:** the day's form now moves every hole (bad day = more doubles, good day = more birdies), and about 1 round in 12 is a blow-up (3–8 strokes worse; `BLOW_UP_CHANCE`), centred so averages don't rise. A player's line arrows now reach ~2% (and always at least 2 lines above the 50 / 50 one).
+
+## Predict: room for upsets (owner 2026-12-03) — BUILT 2026-12-03
+
+**Side:** App (+ shared odds)
+
+- **Problem:** "someone with 7 rounds has 0% to have the fewest and 0% to have the most doubles." The odds run treats every hole as independent, so it's surer than real golf (a mid handicap in a group of 8 came out ~0.5% for both) and the screen rounded that to 0%.
+- **Fix:** player lists (Most / Fewest, Individual Winner, Lowest Total, Point Earners) keep 15% of the odds shared evenly (`UPSET_SHARE`), shrinking as holes are played and gone when the trip is finished, so a decided result stays 100%. Any chance under 0.5% shows "<1%", never "0%".
+
+## Predict: slim player bets (owner 2026-12-03) — BUILT 2026-12-03
+
+**Side:** App
+
+- Player over / unders (Player Score, Birdies / Doubles This Round, Greens / Fairways / Putts) are one slim row per player under a single header: **Round N / Trip | Line | Over | Under**. Each row: name (tap for scores + stats; "3 so far" underneath when there is one), the line with small ‹ › to move it (every line ends in .5), then the Over % and Under % to tap and bet. The per-player wheel is gone from these cards; Lowest Round / Highest keep the wheel.
+
+## Predict: Over / Under wheel (owner 2026-12-02) — BUILT 2026-12-02 (approved)
+
+- Built: `LineWheel` in `TripPredict` (snapping sideways scroll; numbers are plain tappable text, no buttons inside buttons); `lineRange` (predictStats) gives each player row its `lines`; ladders now every .5 line from 5–95%; `poolsFor` makes a pool per line (`rowLines`). Test: "over / under wheel" in predictBets.test.ts.
+- Fix (owner 2026-12-03, "sliding opens the left menu"): the edge swipe that opens the menu (`menuEdgeSwipe.ts`) read the finger's start before it was known (always 0), so any right swipe opened it; now only a swipe starting at the left edge does.
+
+**Side:** App (+ shared odds)
+
+- Every Over / Under in Predict gets a sideways scroll wheel (like Kalshi) instead of one fixed line or the ‹ › arrows:
+  - Player Score (This Round / Trip), Birdies and Doubles This Round, Greens / Fairways / Putts: one wheel on each player's row, with Over / Under buttons under it.
+  - Lowest Round, Highest Total, Highest Round: one wheel on the card, Yes / No under it.
+- Wheel look: no lines or boxes. The middle number is white and bold; the numbers on either side are faint grey. Swipe it, and it snaps to a number.
+- The Over / Under (Yes / No) odds change straight away for the number in the middle, from the same odds run (nothing reloads).
+- Every line ends in .5 (71.5, 3.5) so there can't be a tie. Lowest Round / Highest lines change from whole numbers ("Under 72") to .5 ("Under 71.5").
+- Range: about 5% to 95% likely, one apart. It opens on the line closest to 50/50 (the same line as now). A line can't sit below what a player has already made.
+- Each line keeps its own pool, so picks already made stay as they are. The website is unchanged.
+- **Done:** the wheel swipes and snaps on every O/U card, odds update as it moves, all lines end in .5, and it works in Expo with no crash. Tests for the .5 lines and the odds per line.
+
+## Predict: tap a player's name → their scores + stats (owner 2026-12-02) — BUILT 2026-12-02 (approved)
+
+- Built: `PredictPlayerSheet` (page sheet: name, Scores | Stats with dots, swipe between; reuses `RoundsTab` / `StatsTab`); names are underlined in player rows and outcome lists in `TripPredict` (usernames from the trip leaderboard; my own name loads my profile).
+
+**Side:** App
+
+- On every player bet row in Predict (Player Score, Birdies / Doubles This Round, Greens / Fairways / Putts, and the player lists in Individual Winner, Lowest Total, Most / Fewest), the name is tappable.
+- It opens a sheet with two pages and dots under them (swipe, like the round recap):
+  1. **Scores:** handicap, scoring average, best round, then their past rounds (course, date, score, to par), newest first; tap one for its scorecard (the existing round sheet, read-only).
+  2. **Stats:** everything the profile Stats tab works out (fairways, greens, putts, penalties, par 3 / 4 / 5 scoring, birdies / pars / bogeys, trend graph).
+- Data: the same profile reply the player's profile page uses (`/api/app/profile?view=user&username=…`), so privacy is exactly the profile's: trip members are auto-friends, so they see each other's rounds; anyone hidden from you shows "Private". No new server code.
+- A player without an account (a guest name): the name isn't tappable.
+- **Done:** tap a name in any player bet → Scores page; swipe → Stats page; back closes. Works in Expo.
+
+## Predict: Title Case titles + Gross | Net on net trips (owner 2026-12-02) — BUILT 2026-12-02
+
+**Side:** App (+ shared odds, server net flag)
+
+- Every Predict bet title is Title Case ("Lowest Round Of The Trip", "Most Birdies").
+- Net trip (any competition round scored Net or Both; `predict-profiles` sends `net`): Individual Winner, Lowest Total To Par, Lowest Round, Highest Total / Round and Player Score (trip / round) each get a **Gross | Net** switch on their card. Net = course handicap strokes off each round (real handicaps only). Gross trip: no net anywhere in Predict; Individual Winner is gross (it was always net) and its blurb no longer says "after handicaps". The other-way version has its own pools (`marketKey`: "bet@net" / "bet@gross"), so picks never mix. Website keeps one card per bet.
+
 ## Predict uses real handicaps and rounds (owner report 2026-12-02) — BUILT 2026-12-02 (approved: "use every player in the trips up to date scores")
 
 **Side:** Server + App
@@ -9346,3 +9460,21 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 **What it changes elsewhere:** nothing yet — it's only the switch, saved. What "sitting out" does (e.g. players left out of a round's matches) is a separate spec.
 
 **Done =** the line shows in General, opens to the Off / On slider, saves and comes back the same after reopening Settings; `tsc` + tests pass.
+
+## Feature: "All cards" switch on the round leaderboard (owner request 2026-12-02) — APPROVED + BUILT 2026-12-02, uncommitted, not phone-checked; server part NOT deployed
+
+**Side:** App (`mobile/src/components/round/Leaderboard.tsx`; used by `mobile/src/app/rounds/[id].tsx`) + Server (shared course loader `lib/platform/personalRound.ts`, for yards). No SQL.
+
+**What it does:** on the Play round screen, a small **All cards** switch sits on the right of the board's top line ("Hole 8 · thru 7 · Skins").
+- **Off** (default): same as today. Tap a name to open that player's scorecard.
+- **On:** every player's scorecard (or every team's, on the Team board) is open under their row. Tap a name to close just that card.
+- **Remembered on the phone** for every round until you turn it off (saved on the device, like "My stats").
+- Only on the Play round screen. The Golf Trip leaderboard is a different screen and doesn't change.
+
+**Yards row (owner 2026-12-02):** every scorecard on that board gets a **Yards** row under **Par**: each hole's yardage, and the nine's total in the Tot column.
+- Yards come from the tee that player plays (tees per player); no tee of their own = the host's tee. Team cards use the host's tee.
+- Where it comes from: the course library already stores each tee's yardage per hole. The course loader (`scoringCourse` in `lib/platform/personalRound.ts`, used by `/api/rounds/course/[ref]`) adds them to each tee as `holeYards` (18 numbers, empty where unknown).
+- No row when there's no yardage: courses with no scorecard on file (pars set while playing), tees without hole yardages, and rounds started before this change.
+- **Server part needs a deploy** (push + promote) before yards show in the app; until then the row just doesn't appear.
+
+**Done =** the switch shows, On opens every card, it's still On after leaving and reopening a round, Off goes back to tap-to-open; a new round on a library course shows a Yards row with the right tee's numbers and nine totals; no row on a custom course; a test for `holeYards`; `tsc` + `npm test` pass.

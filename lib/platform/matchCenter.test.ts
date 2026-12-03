@@ -55,7 +55,9 @@ test("net match: handicap strokes even it out, so it starts near 50/50 even for 
   const gross = winCurve(m, matchCard(m, m.matches[0], false), 3000)[0];
   const net = winCurve(m, matchCard(m, m.matches[0], true), 3000)[0];
   assert.ok(gross.left > 0.75, `gross favors the 2: ${gross.left}`);
-  assert.ok(Math.abs(net.left - net.right) < 0.12, `net near even: ${net.left} vs ${net.right}`);
+  // Close, with a small edge to the higher handicap (owner audit 2026-12-03): their blow-up holes cost strokes but lose only
+  // one hole each, and their other holes play a little better — the real "full strokes favor the high handicap" effect.
+  assert.ok(Math.abs(net.left - net.right) < 0.2, `net near even: ${net.left} vs ${net.right}`);
   const unknown = { ...preview(played([]), played([]), [18, 0]), handicap: true };
   const u = winCurve(unknown, matchCard(unknown, unknown.matches[0], true), 3000)[0];
   assert.ok(Math.abs(u.left - u.right) < 0.12, `unknown handicap treated as 18: ${u.left} vs ${u.right}`);

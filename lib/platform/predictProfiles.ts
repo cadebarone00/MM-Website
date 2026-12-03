@@ -8,10 +8,13 @@ import type { ProfileHistoryRound } from "./playerRoundsRows";
  * trip round's real scores and course rating. Only the profile numbers leave the server, never anyone's rounds.
  *   players[displayName] = handicap index + scoring profile + greens / fairways / putts rates
  *   rounds[i]            = trip round i+1: confirmed pars (null = not set), tee rating / slope, each player's holes so far
+ *   net                  = a round plays net (Trip Settings → competition), so scoring bets also come net
  */
 export interface PredictProfiles {
+  net?: boolean;
   players: Record<string, { handicapIndex: number | null; model: PlayerModel; rates: Rates }>;
-  rounds: { par: number[] | null; rating: number | null; slope: number | null; holes: Record<string, (number | null)[]> }[];
+  /** `strokeIndex`: each hole's handicap (1 = hardest), null when the course library doesn't have all 18. */
+  rounds: { par: number[] | null; rating: number | null; slope: number | null; strokeIndex?: number[] | null; holes: Record<string, (number | null)[]> }[];
 }
 
 export interface PredictMember { name: string; rounds: ProfileHistoryRound[]; handicapIndex: number | null }
@@ -41,14 +44,16 @@ export function predictProfilesFromJson(value: unknown): PredictProfiles | null 
     if (!p3 || !p4 || !p5 || !putts || gir === null || fairway === null || daySd === null) continue;
     const index = num(raw.handicapIndex);
     players[name] = { handicapIndex: index,
-      model: { id: name, name, byPar: { 3: p3, 4: p4, 5: p5 }, daySd, holes: num(m.holes) ?? 0, handicapIndex: num(m.handicapIndex) },
+      model: { id: name, name, byPar: { 3: p3, 4: p4, 5: p5 }, daySd, holes: num(m.holes) ?? 0, handicapIndex: num(m.handicapIndex), courseExtra: num(m.courseExtra) ?? 0 },
       rates: { gir, fairway, putts } };
   }
   const rounds = value.rounds.map((raw) => {
     const r = isObject(raw) ? raw : {};
     const par = Array.isArray(r.par) && r.par.length === 18 && r.par.every((p) => Number.isInteger(p) && p >= 3 && p <= 6) ? r.par as number[] : null;
     const holes = Object.fromEntries(Object.entries(isObject(r.holes) ? r.holes : {}).flatMap(([name, list]) => { const h = holeList(list); return h ? [[name, h]] : []; }));
-    return { par, rating: num(r.rating), slope: num(r.slope), holes };
+    const si = r.strokeIndex;
+    const strokeIndex = Array.isArray(si) && si.length === 18 && si.every((x) => Number.isInteger(x) && x >= 1 && x <= 18) && new Set(si).size === 18 ? si as number[] : null;
+    return { par, rating: num(r.rating), slope: num(r.slope), strokeIndex, holes };
   });
-  return { players, rounds };
+  return { players, rounds, ...(typeof value.net === "boolean" ? { net: value.net } : {}) };
 }

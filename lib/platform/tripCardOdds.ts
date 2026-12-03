@@ -1,4 +1,4 @@
-import { buildPlayerModel, forCourse, OUTCOMES, type PlayerModel } from "./predictModel";
+import { buildPlayerModel, forCourse, OUTCOMES, profileMean, tiltTo, todayForm, type PlayerModel } from "./predictModel";
 import { courseHandicap, strokesReceived } from "./roundGames";
 import type { TripSetup } from "./predictBets";
 
@@ -108,7 +108,14 @@ export function cardOdds(setup: TripSetup, models: PlayerModel[] = buildCardMode
   const matches = rounds.map((round, r) => {
     const course = round.course;
     const range: [number, number] = [0, course.par.length];
-    const tuned = models.map((m) => forCourse(m, course));
+    // Same as Predict: today's form so far carries into the holes left (owner audit 2026-12-03).
+    const tuned = models.map((m, p) => {
+      const base = forCourse(m, course), form = todayForm(base, course, setup.live?.holes?.[players[p].id]?.[r] ?? []);
+      if (!form.played) return base;
+      const shift = form.mean / course.par.length, byPar = { ...base.byPar };
+      for (const par of [3, 4, 5] as const) byPar[par] = tiltTo(base.byPar[par], profileMean(base.byPar[par]) + shift);
+      return { ...base, byPar };
+    });
     // Same as Predict: only a real handicap gets strokes.
     const received = players.map((p) => strokesReceived(courseHandicap(p.handicapIndex ?? 0, course, range), course, range));
     return round.matches.map((match) => {

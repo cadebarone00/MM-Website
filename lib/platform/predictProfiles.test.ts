@@ -18,21 +18,21 @@ const chanceOf = (m: Market[], bet: string, id: string) => outcomes(m, bet).find
 const solo = (players: TripSetup["players"]): TripSetup => ({ players, teamNames: ["A", "B"], teamEvent: false, rounds: [{ course, matches: [] }, { course, matches: [] }] });
 
 test("a lower handicap = better odds to shoot the low score (gross); net odds even out handicaps", () => {
-  const m = priceTrip(solo([
+  const m = priceTrip({ ...solo([
     { id: "low", name: "Low", team: null, rounds: [], handicapIndex: 6 },
     { id: "high", name: "High", team: null, rounds: [], handicapIndex: 18 },
-  ]), 4000);
+  ]), net: true }, 4000);
   assert.ok(chanceOf(m, "lowTotal", "low") > 0.9, "the 6 almost always shoots the lower gross total");
   const net = chanceOf(m, "individualWinner", "low");
   assert.ok(net > 0.3 && net < 0.7, `net winner is close to even (${net})`);
 });
 
 test("a player with no rounds and no handicap is never the favorite over players with real rounds", () => {
-  const m = priceTrip(solo([
+  const m = priceTrip({ ...solo([
     { id: "real1", name: "Real 1", team: null, rounds: rounds(14), handicapIndex: 12 },
     { id: "real2", name: "Real 2", team: null, rounds: rounds(16), handicapIndex: 14 },
     { id: "ghost", name: "Ghost", team: null, rounds: [], handicapIndex: null },
-  ]), 4000);
+  ]), net: true }, 4000);
   for (const bet of ["lowTotal", "individualWinner"]) {
     assert.notEqual(outcomes(m, bet)[0].id, "ghost", `${bet}: no data isn't the favorite`);
   }
@@ -42,7 +42,7 @@ test("lines sit near what the group really shoots: a group of 18s doesn't get an
   const group = ["A", "B", "C", "D"].map((id) => ({ id, name: id, team: null, rounds: rounds(20), handicapIndex: 18 }));
   const m = priceTrip(solo(group), 4000);
   const ladder = (m.find((x) => x.bet === "lowRound") as Extract<Market, { kind: "ladder" }>).lines;
-  const under78 = ladder.find((l) => l.line === 78)?.chance ?? 0;
+  const under78 = ladder.find((l) => l.line === 77.5)?.chance ?? 0;
   assert.ok(under78 < 0.2, `under 78 is a long shot for 18s who average ~92 (${under78})`);
 });
 
@@ -58,7 +58,7 @@ test("the phone's Predict uses the server's profiles: real handicap, the course 
   const cam = setup.players.find((p) => p.name === "Cam")!;
   assert.equal(cam.handicapIndex, 5.2, "the profile's handicap, not the page's 0");
   assert.ok(cam.model, "the server's profile");
-  assert.deepEqual(setup.rounds[0].course, { par: PAR, rating: 70.1, slope: 125 });
+  assert.deepEqual(setup.rounds[0].course, { par: PAR, rating: 70.1, slope: 125, strokeIndex: undefined });
   assert.deepEqual(setup.live?.holes?.Cam?.[0], holes, "round 1's real holes count");
   assert.equal(setup.live?.roundTotals?.Cam, undefined, "no made-up totals when the holes are known");
 });
@@ -67,5 +67,36 @@ test("a malformed reply is dropped, not trusted", () => {
   assert.equal(predictProfilesFromJson(null), null);
   const bad = predictProfilesFromJson({ players: { X: { handicapIndex: 3, model: { byPar: { 3: [2] } }, rates: {} } }, rounds: [{ par: [1], holes: { X: [99] } }] })!;
   assert.deepEqual(bad.players, {});
-  assert.deepEqual(bad.rounds, [{ par: null, rating: null, slope: null, holes: {} }]);
+  assert.deepEqual(bad.rounds, [{ par: null, rating: null, slope: null, strokeIndex: null, holes: {} }]);
+});
+
+test("net trip: scoring bets also come net, with their own pools; a gross trip doesn't get them", async () => {
+  const { poolsFor } = await import("./predictPools");
+  const players = [
+    { id: "low", name: "Low", team: null, rounds: [], handicapIndex: 4 },
+    { id: "high", name: "High", team: null, rounds: [], handicapIndex: 20 },
+  ];
+  const gross = priceTrip(solo(players), 2000);
+  assert.ok(!gross.some((m) => m.variant), "gross trip: one version of each bet");
+  const net = priceTrip({ ...solo(players), net: true }, 2000);
+  const variants = net.filter((m) => m.variant).map((m) => `${m.bet}@${m.variant}`).sort();
+  assert.deepEqual(variants, ["highRound@net", "highTotal@net", "individualWinner@gross", "lowRound@net", "lowTotal@net", "roundScore@net", "tripScore@net"]);
+  const keys = net.flatMap(poolsFor).map((p) => p.key);
+  assert.equal(new Set(keys).size, keys.length, "every pool has its own key");
+  // Net evens out the 4 vs the 20: Lowest Total gross is the 4's, net is close.
+  const lowGross = (net.find((m) => m.bet === "lowTotal" && !m.variant) as Extract<Market, { kind: "outcomes" }>).outcomes.find((o) => o.id === "low")!.chance;
+  const lowNet = (net.find((m) => m.bet === "lowTotal" && m.variant === "net") as Extract<Market, { kind: "outcomes" }>).outcomes.find((o) => o.id === "low")!.chance;
+  assert.ok(lowGross > 0.9 && lowNet < 0.75, `gross ${lowGross}, net ${lowNet}`); // 0.9: a slice is kept for upsets (UPSET_SHARE)
+  const tripNet = net.find((m) => m.bet === "tripScore" && m.variant === "net") as Extract<Market, { kind: "playerLines" }>;
+  const tripGross = net.find((m) => m.bet === "tripScore" && !m.variant) as Extract<Market, { kind: "playerLines" }>;
+  assert.ok(tripNet.rows[1].line < tripGross.rows[1].line - 20, "the 20's net line is well under the gross one");
+});
+
+test("gross trip (owner 2026-12-02): Individual Winner is gross, so a better handicap is the favorite", () => {
+  const m = priceTrip(solo([
+    { id: "me", name: "Me", team: null, rounds: [], handicapIndex: 8 },
+    { id: "them", name: "Them", team: null, rounds: [], handicapIndex: 11 },
+  ]), 4000);
+  assert.equal(outcomes(m, "individualWinner")[0].id, "me");
+  assert.ok(!m.some((x) => x.variant), "no net versions on a gross trip");
 });

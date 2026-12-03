@@ -40,10 +40,10 @@ export function tripSetupFromPreview(match: GolfMatchPreview, structure: Competi
   const current = byRound.get(match.round) ?? [];
   const fallbackPar = match.par.length === 18 ? match.par : [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
   const rounds = Array.from({ length: Math.max(1, match.roundCount) }, (_, i) => ({
-    course: { par: profiles?.rounds[i]?.par ?? fallbackPar, rating: profiles?.rounds[i]?.rating ?? null, slope: profiles?.rounds[i]?.slope ?? null },
+    course: { par: profiles?.rounds[i]?.par ?? fallbackPar, rating: profiles?.rounds[i]?.rating ?? null, slope: profiles?.rounds[i]?.slope ?? null, strokeIndex: profiles?.rounds[i]?.strokeIndex ?? undefined },
     matches: structure.team ? byRound.get(i + 1) ?? current : [],
   }));
-  return { players: [...players.values()], rounds, teamNames: [match.sides[0]?.name ?? "Team 1", match.sides[1]?.name ?? "Team 2"], teamEvent: structure.team, live: liveScores(match, rounds.length, profiles), currentRound: Math.min(Math.max(match.round, 1), rounds.length) - 1 };
+  return { players: [...players.values()], rounds, teamNames: [match.sides[0]?.name ?? "Team 1", match.sides[1]?.name ?? "Team 2"], teamEvent: structure.team, live: liveScores(match, rounds.length, profiles), net: profiles?.net ?? (match.scoring ? match.scoring !== "Gross" : match.handicap), currentRound: Math.min(Math.max(match.round, 1), rounds.length) - 1 };
 }
 
 /** "+5" / "E" / "-3" → 5 / 0 / -3; anything else (e.g. "—") → null. */

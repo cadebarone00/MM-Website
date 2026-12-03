@@ -63,7 +63,9 @@ export function GolfTripPredict({ markets: ready }: { markets: Market[] | null }
   const settings = usePredictSettings();
   const loading = ready === null;
   const markets = useMemo(() => ready ?? [], [ready]);
-  const shown = markets.filter((m) => !settings.off.includes(m.bet));
+  // Net trip Gross | Net versions (variant) are app-only (owner 2026-12-02, app-first): the website keeps one card per bet.
+  // The app has every bet; the website (desktop companion) leaves out the app-only kinds (Top 3, Head To Head).
+  const shown = markets.filter((m) => !m.variant && !settings.off.includes(m.bet) && m.kind !== "playerYesNo" && m.kind !== "headToHead");
   const pools = useMemo(() => new Map(markets.flatMap(poolsFor).map((p) => [p.key, p])), [markets]);
   // My wallet on the account (same coins on every device), or this browser's before the account table is installed.
   const tripId = useSavedTripSetup()?.tripId ?? null;

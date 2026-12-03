@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { GolfCourse } from "./golfGps/domain";
-import { holeRange, personalRound, scoringCourse, type PersonalRoundSetup } from "./personalRound";
+import { holeRange, holeYardsFor, personalRound, scoringCourse, type PersonalRoundSetup } from "./personalRound";
 
 const PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 const course = (holes = PAR) => ({
@@ -22,6 +22,33 @@ test("scoringCourse takes pars in hole order and the men's rating for each tee",
   assert.equal(c.place, "Austin, TX");
   assert.deepEqual(c.tees, [{ name: "Blue", rating: 71.2, slope: 125 }, { name: "Red", rating: null, slope: null }]);
   assert.equal(scoringCourse("og-2", course(PAR.slice(0, 9))), null, "a 9-hole course can't be scored here yet");
+});
+
+test("scoringCourse gives each tee its yards per hole (by tee set id, else by name); none when the course has none", () => {
+  const withYards = { ...course(), holes: PAR.map((par, i) => ({ number: i + 1, par, tees: [
+    { id: `b${i}`, teeSetId: "b", name: "Blue", yardage: 300 + i },
+    ...(i === 0 ? [] : [{ id: `r${i}`, name: "Red", yardage: 200 + i }]),
+  ] })) } as unknown as GolfCourse;
+  const c = scoringCourse("og-1", withYards)!;
+  assert.deepEqual(c.tees[0].holeYards, PAR.map((_, i) => 300 + i));
+  assert.deepEqual(c.tees[1].holeYards, PAR.map((_, i) => i === 0 ? null : 200 + i), "hole 1 has no Red yardage");
+  assert.equal(scoringCourse("og-1", course())!.tees[0].holeYards, undefined);
+});
+
+test("holeYardsFor uses the person's own tee, else the host's; null without yardages", () => {
+  const c = scoringCourse("og-1", course())!;
+  const blue = PAR.map(() => 400), red = PAR.map(() => 250);
+  const s = setup({
+    course: { ...c, tees: [{ ...c.tees[0], holeYards: blue }, { ...c.tees[1], holeYards: red }] }, tee: c.tees[0],
+    players: [{ name: "Al", profileId: "p1", handicap: null, tee: c.tees[1] }, { name: "Bo", profileId: "p2", handicap: null }],
+    guests: [{ id: "g1", name: "Cy", handicap: null, tee: c.tees[1] }],
+  });
+  assert.deepEqual(holeYardsFor(s, "p1"), red);
+  assert.deepEqual(holeYardsFor(s, "g1"), red);
+  assert.deepEqual(holeYardsFor(s, "p2"), blue, "no tee of their own = host's tee");
+  assert.deepEqual(holeYardsFor(s, null), blue);
+  assert.equal(holeYardsFor(setup(), "me"), null, "no yardages on file");
+  assert.equal(holeYardsFor(setup({ tee: null }), null), null);
 });
 
 test("holeRange picks the right nine", () => {

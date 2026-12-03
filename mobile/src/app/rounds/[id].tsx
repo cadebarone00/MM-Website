@@ -5,7 +5,7 @@ import { SymbolView } from "expo-symbols";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { holeRange, playOrder, roundStats, type PersonalRoundSetup } from "@/lib/platform/personalRound";
+import { holeRange, holeYardsFor, playOrder, roundStats, type PersonalRoundSetup } from "@/lib/platform/personalRound";
 import type { PlayerRound, ShotResult } from "@/lib/platform/playerRounds";
 import { wolvesFor, type HoleInput } from "@/lib/platform/roundGames";
 import { orderPeople, picksByHole, roundGameView, roundPeople, type BoardPerson, snakeStatsInputs } from "@/lib/platform/roundBoard";
@@ -316,14 +316,18 @@ function RoundBody({ setup, people, inputs, subtitle, ended, problem, footer, on
   photos?: Record<string, string>;
 }) {
   const photoOf = (name: string) => photos[people.find((p) => p.name === name)?.key ?? ""];
+  // Team rows aren't people, so they get the host's tee.
+  const yardsOf = (name: string) => holeYardsFor(setup, people.find((p) => p.name === name)?.key ?? null);
   const view = roundGameView(setup, people, inputs);
+  const placeLine = [view.def?.name, ended ? "Round Ended" : null].filter(Boolean).join(" · ");
   return (
     <Shell subtitle={subtitle} onSettings={onSettings}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>{setup.course.name}</Text>
-        <Text style={styles.place}>{[view.def?.name, ended ? "Round Ended" : null].filter(Boolean).join(" · ")}</Text>
+        {/* No game and not ended = no line, so the board moves up (owner 2026-12-02). */}
+        {placeLine ? <Text style={styles.place}>{placeLine}</Text> : null}
         {problem && <Text style={styles.problem} accessibilityRole="alert">{problem}</Text>}
-        <Leaderboard photoOf={photoOf} teamRows={view.teamRows} teamOnly={view.teamOnly} rows={view.rows} par={view.par} range={holeRange(setup.holes)} result={view.result} holeMoney={view.holeMoney} extraMoney={view.extraMoney} doubled={view.doubled} />
+        <Leaderboard photoOf={photoOf} yardsOf={yardsOf} teamRows={view.teamRows} teamOnly={view.teamOnly} rows={view.rows} par={view.par} range={holeRange(setup.holes)} result={view.result} holeMoney={view.holeMoney} extraMoney={view.extraMoney} doubled={view.doubled} />
         {live}
         <View style={styles.footer}>{footer}</View>
       </ScrollView>
