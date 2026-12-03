@@ -16,7 +16,7 @@ export function TripPlayerCardSimulator() {
   const { match, tripStats } = sample;
   const rows = rankLeaderboard(match.leaderboard, { net: false, stableford: false });
   const card = rows.find((row) => row.golfer.name === picked);
-  const teams = (["left", "right"] as const).map((side) => new Set(match.matches.flatMap((pair) => normalizeCompetitor(pair[side]).golfers.map((golfer) => golfer.name))));
+  const teams = (["left", "right"] as const).map((side) => new Set(match.matches.flatMap((pair) => { const side_ = pair[side]; return side_ ? normalizeCompetitor(side_).golfers.map((golfer) => golfer.name) : []; })));
   const assigned = new Set([...teams[0], ...teams[1]]);
   const unassigned = rows.filter((row) => !assigned.has(row.golfer.name));
   const players = match.leaderboard.map((row) => ({ id: row.golfer.name, name: row.golfer.name, hcp: Number(row.golfer.hcp) || 6 }));
