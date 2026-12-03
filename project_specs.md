@@ -1,3 +1,15 @@
+## Predict uses real handicaps and rounds (owner report 2026-12-02) — BUILT 2026-12-02 (approved: "use every player in the trips up to date scores")
+
+**Side:** Server + App
+
+- **Problem:** the trip's Predict tab never sees anyone's real golf. Live trips send every player's handicap as 0 (`savedTripPresentation.ts`), which Predict reads as "unknown", so everyone is modelled as the same typical 18 handicap; the phone also passes no past rounds (`TripPredict` → `tripSetupFromPreview` with no history) and no course rating / slope. So a better handicap changes nothing, a player with no scores yet looks like a solid 18, and lines like Low Round sit at 78.
+- **Fix:**
+  - The trip's games/predict reply adds, per member, their profile handicap index and a small scoring profile (built on the server with `buildPlayerModel` from all their rounds, like the My Trips card odds already do). Only the profile numbers go to phones, never anyone's rounds.
+  - `tripSetupFromPreview` uses those profiles + the round's course rating / slope.
+  - A player with no rounds and no handicap: a typical profile a little worse than an 18 (real averages run ~3 strokes above the index), so "no data" never looks like the favorite.
+- **Built:** `GET /api/golf-trips/[tripId]/predict-profiles` (members only) → `PredictProfiles` (`lib/platform/predictProfiles.ts`); phone Predict loads it every minute (`TripPredict`). Player history cache 10 → 2 minutes. Logic checks: the handicap-only part of a profile plays to index + 2.5 (`AVERAGE_OVER_INDEX`); net strokes only for a real handicap (unknown = none) in Predict and the My Trips card odds. The website's Predict is unchanged (desktop companion).
+- **Done:** a lower handicap = better odds; a player with no data is never favored over players with real rounds; Low Round / score lines line up with the group's real scores. Tests for each.
+
 ## No Edit / Delete on a saved round (owner 2026-12-02) — BUILT 2026-12-02
 
 **Side:** App
