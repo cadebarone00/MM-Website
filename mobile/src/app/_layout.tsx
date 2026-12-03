@@ -57,6 +57,11 @@ function Screens() {
           <Stack.Screen name="profile/[username]/compare" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="settings/delete-account" />
+          {/* Every screen must be listed under a guard (owner report 2026-12-03): an unlisted one is open when signed out,
+              and a new tester opened the app straight onto Messages ("Log in first") with no way to the sign-in screen. */}
+          <Stack.Screen name="settings/blocked" />
+          <Stack.Screen name="messages" />
+          <Stack.Screen name="messages/[id]" />
           {/* Golf Trips (project_specs.md "Expo app Step 2", part 2a). */}
           <Stack.Screen name="trips/join" />
           <Stack.Screen name="trips/invite" />
@@ -74,6 +79,8 @@ function Screens() {
             <Stack.Screen name="dev/sheet" options={sheetOptions} />
             <Stack.Screen name="dev/trip" />
             <Stack.Screen name="dev/depth" />
+            <Stack.Screen name="dev/match-selection" />
+            <Stack.Screen name="dev/match-selection-animation" />
           </Stack.Protected>
         </Stack.Protected>
         {/* Sign up + onboarding (project_specs.md "Expo app Step 4"). */}

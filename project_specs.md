@@ -1,3 +1,10 @@
+## Fix: signed-out testers stuck on Messages (owner report 2026-12-03) — BUILT 2026-12-03
+
+**Side:** App
+
+- **Problem:** a new TestFlight tester (build 7) opened the app onto "Messages — Log in first" with no way out. The Messages screens (and Blocked, two dev screens) weren't listed in `src/app/_layout.tsx`, so they weren't behind the sign-in gate; signed out, the app opened the first open screen (Messages) instead of the welcome screen.
+- **Fix:** listed them under the signed-in guard (dev ones under the developer guard). New test `appRoutes.test.ts` fails if any screen is ever left unlisted. Needs a new TestFlight build.
+
 ## Predict: Player Score (Trip) to par + Head To Head drop-downs (owner 2026-12-03) — BUILT 2026-12-03
 
 **Side:** App (+ shared odds)
