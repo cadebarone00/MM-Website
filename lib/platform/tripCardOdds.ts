@@ -109,7 +109,8 @@ export function cardOdds(setup: TripSetup, models: PlayerModel[] = buildCardMode
     const course = round.course;
     const range: [number, number] = [0, course.par.length];
     const tuned = models.map((m) => forCourse(m, course));
-    const received = models.map((m) => strokesReceived(courseHandicap(m.handicapIndex ?? 18, course, range), course, range));
+    // Same as Predict: only a real handicap gets strokes.
+    const received = players.map((p) => strokesReceived(courseHandicap(p.handicapIndex ?? 0, course, range), course, range));
     return round.matches.map((match) => {
       const side = (ids: string[]) => ids.map((id) => index.get(id)).filter((i): i is number => i !== undefined);
       const left = side(match.left), right = side(match.right);
@@ -143,7 +144,7 @@ export function cardOdds(setup: TripSetup, models: PlayerModel[] = buildCardMode
 
 /** Player profiles from history (the slow part): build once, reuse for every live update of the round. */
 export function buildCardModels(setup: TripSetup): PlayerModel[] {
-  return setup.players.map((p) => buildPlayerModel(p.id, p.name, p.rounds, p.handicapIndex));
+  return setup.players.map((p) => p.model ? { ...p.model, id: p.id, name: p.name } : buildPlayerModel(p.id, p.name, p.rounds, p.handicapIndex));
 }
 
 /** My next match: the first one I'm in, from the current round on, that isn't decided yet. Null = none left. */

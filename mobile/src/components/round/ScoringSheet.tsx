@@ -36,12 +36,16 @@ const myLabel = (name?: string) => {
  * Only the stats the round tracks show (round setup's Stats switches); a round started on 10 plays 10→18, then 1→9.
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = false, cardPeople, wolves }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = false, cardPeople, wolves, holeExtra, photoOf }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
   inputs: HoleInput[]; onPick: (hole: number, next: HoleInput) => void; onParChange?: (hole: number, par: number) => void;
   onSubmit: () => void; submitting: boolean; locked: boolean; referencePar?: boolean; canSubmit?: boolean; cardNotice?: ReactNode; startHole?: number;
+  /** More on each hole under the game taps: a trip's games (owner 2026-12-02: picks are made where scores go in). */
+  holeExtra?: (hole: number) => ReactNode;
+  /** A person's profile photo by key, for the game's pick buttons (none = the default picture). */
+  photoOf?: (key: string) => string | null | undefined;
   /** Whose scores must be in to submit (Everyone round: just mine and my guests). Default: everyone on the sheet. */
   mustScore?: string[];
   /** My stats on / off for my own card (owner 2026-11-30); only passed when the round tracks stats. */
@@ -169,8 +173,9 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
             </>
           )}
 
-          <HoleGame wolf={wolves?.[hole]} game={game} gameFits={gameFits} sideGames={sideGames} hole={hole} range={range} par={par} names={people.map((p) => p.name)} input={inputs[hole] ?? {}}
+          <HoleGame wolf={wolves?.[hole]} photos={people.map((p) => photoOf?.(p.key))} game={game} gameFits={gameFits} sideGames={sideGames} hole={hole} range={range} par={par} names={people.map((p) => p.name)} input={inputs[hole] ?? {}}
             onChange={(next) => onPick(hole, next)} locked={locked} />
+          {holeExtra?.(hole)}
 
           <Pressable accessibilityRole="button" disabled={locked} onPress={() => { tap(); if (parDefault) people.forEach((p) => { if (p.strokes[hole] == null) onStrokes(p.key, hole, holePar); }); onFinish(hole); if (lastHole) setView("card"); else setHole(step(hole, 1)); }}
             style={({ pressed }) => [styles.next, locked && styles.off, pressed && styles.pressed]}>

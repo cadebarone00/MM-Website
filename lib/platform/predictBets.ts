@@ -1,7 +1,7 @@
 import type { ProfileHistoryRound } from "./playerRoundsRows";
-import { buildPlayerModel, simulateTrip, type CourseSetup, type LiveScores, type SimResult } from "./predictModel";
+import { buildPlayerModel, simulateTrip, type CourseSetup, type LiveScores, type PlayerModel, type SimResult } from "./predictModel";
 import { courseHandicap, strokesReceived } from "./roundGames";
-import { evenLine as nearMiddleLine, statLines, type StatKey } from "./predictStats";
+import { evenLine as nearMiddleLine, statLines, type Rates, type StatKey } from "./predictStats";
 
 /**
  * Golf Trip → Predict: the bet catalogue (owner list 2026-10-11) and each bet's odds, all read off one Monte Carlo run
@@ -43,7 +43,11 @@ export const betDef = (id: BetId) => BETS.find((b) => b.id === id)!;
 /** Bets an organizer can turn on for this trip (team bets need a team competition). */
 export const betAllowed = (id: BetId, teamEvent: boolean) => teamEvent || !betDef(id).teamOnly;
 
-export interface TripPlayer { id: string; name: string; team: 0 | 1 | null; rounds: ProfileHistoryRound[]; handicapIndex: number | null }
+/**
+ * `model` / `rates`: the player's profile already built on the server from all their rounds (predictProfiles.ts), so
+ * phones get the numbers without anyone's rounds; when set, `rounds` can be empty.
+ */
+export interface TripPlayer { id: string; name: string; team: 0 | 1 | null; rounds: ProfileHistoryRound[]; handicapIndex: number | null; model?: PlayerModel; rates?: Rates }
 /** `net`: handicap strokes come off on the hardest holes before holes are compared (net match play). */
 export interface TripMatch { left: string[]; right: string[]; points: number; nassau: boolean; net?: boolean }
 export interface TripRound { course: CourseSetup; /** Empty = stroke play (no matches this round). */ matches: TripMatch[] }
@@ -168,7 +172,7 @@ function matchStatus(match: TripMatch, setup: TripSetup, round: number, holeCoun
 /** Prices every bet for this trip. Team bets are left out for individual-only trips. */
 export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   const { players, rounds } = setup;
-  const models = players.map((p) => buildPlayerModel(p.id, p.name, p.rounds, p.handicapIndex));
+  const models = players.map((p) => p.model ? { ...p.model, id: p.id, name: p.name } : buildPlayerModel(p.id, p.name, p.rounds, p.handicapIndex));
   const index = new Map(players.map((p, i) => [p.id, i]));
   const coursePars = rounds.map((r) => r.course.par.reduce((a, b) => a + b, 0));
   const teamPoints: number[][] = [], playerPoints: number[][] = [], maxLead: number[] = [];
@@ -177,7 +181,8 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   const received = rounds.map((round) => {
     const course = { par: round.course.par, strokeIndex: round.course.strokeIndex, rating: round.course.rating, slope: round.course.slope };
     const range: [number, number] = [0, round.course.par.length];
-    return models.map((m) => strokesReceived(courseHandicap(m.handicapIndex ?? 18, course, range), course, range));
+    // Only a real handicap gets strokes (owner 2026-12-02): an unknown one gets none, so "no data" is never a free 18.
+    return players.map((p) => strokesReceived(courseHandicap(p.handicapIndex ?? 0, course, range), course, range));
   });
   const todayResults = rounds[today]?.matches.map(() => [0, 0, 0]) ?? [];
   let simTeam = [0, 0], simPlayer = players.map(() => 0), simLead = 0;
@@ -246,8 +251,8 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   }
 
   // Individual winner (net): course handicap strokes off each round.
-  const strokes = players.map((p, i) => rounds.reduce((a, r) => {
-    const hcp = models[i].handicapIndex ?? 18;
+  const strokes = players.map((p) => rounds.reduce((a, r) => {
+    const hcp = p.handicapIndex ?? 0; // unknown handicap = no strokes (see `received`)
     const { rating, slope, par } = r.course;
     const coursePar = par.reduce((x, y) => x + y, 0);
     return a + Math.round(rating !== null && slope !== null ? hcp * slope / 113 + (rating - coursePar) : hcp) * (par.length / 18);

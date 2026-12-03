@@ -13,7 +13,7 @@ import type { PlayerLine, TripSetup } from "./predictBets";
 export type StatKey = "gir" | "fairways" | "putts";
 export const STAT_LABELS: Record<StatKey, string> = { gir: "Greens", fairways: "Fairways", putts: "Putts" };
 
-interface Rates { gir: number; fairway: number; putts: number[] /* chance of 1, 2, 3, 4+ putts */ }
+export interface Rates { gir: number; fairway: number; putts: number[] /* chance of 1, 2, 3, 4+ putts */ }
 const PRIOR_HOLES = 54;
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
@@ -57,7 +57,7 @@ export function statLines(setup: TripSetup, scope: number | "trip", sims = 4000,
   const rounds = scope === "trip" ? setup.rounds.map((_, i) => i) : [scope];
   const out: Record<StatKey, PlayerLine[]> = { gir: [], fairways: [], putts: [] };
   for (const player of setup.players) {
-    const rates = playerRates(player.rounds, player.handicapIndex);
+    const rates = player.rates ?? playerRates(player.rounds, player.handicapIndex);
     // Holes already played count as real (greens / fairways only when the live card says; putts when entered).
     const known = { gir: 0, fairways: 0, putts: 0 };
     const left: number[] = []; // pars of holes still to play

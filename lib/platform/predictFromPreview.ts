@@ -2,6 +2,7 @@ import { normalizeCompetitor, type GolfMatchPreview } from "./golfTripPreviewFix
 import type { CompetitionStructure } from "./golfTripNavigation";
 import type { ProfileHistoryRound } from "./playerRoundsRows";
 import type { TripLive, TripMatch, TripPlayer, TripSetup } from "./predictBets";
+import type { PredictProfiles } from "./predictProfiles";
 
 /**
  * Golf Trip → Predict: the trip as the bet models need it, from the trip page's match data. Players come from the
@@ -9,13 +10,17 @@ import type { TripLive, TripMatch, TripPlayer, TripSetup } from "./predictBets";
  * this round's pars. `history` adds a player's real past rounds (by name) when the page has them; without it the
  * model uses a typical profile for their handicap. Live scores: the leaderboard's hole-by-hole card for the current
  * round, and earlier rounds' totals (total to par minus today, split evenly across the earlier rounds).
+ * `profiles` (owner 2026-12-02, from the server): each player's real handicap + profile from all their rounds, and every
+ * trip round's pars, rating / slope and real holes. They win over the page's numbers (live trips send handicap 0).
  */
-export function tripSetupFromPreview(match: GolfMatchPreview, structure: CompetitionStructure, history: Record<string, ProfileHistoryRound[]> = {}): TripSetup {
+export function tripSetupFromPreview(match: GolfMatchPreview, structure: CompetitionStructure, history: Record<string, ProfileHistoryRound[]> = {}, profiles: PredictProfiles | null = null): TripSetup {
   const players = new Map<string, TripPlayer>();
   const add = (name: string, hcp: number, team: 0 | 1 | null) => {
     const existing = players.get(name);
     if (existing) { if (existing.team === null) existing.team = team; return; }
     // The trip data fills in 0 when a golfer's handicap isn't known: treat that as unknown (history or a typical profile decides).
+    const real = profiles?.players[name];
+    if (real) { players.set(name, { id: name, name, team, rounds: [], handicapIndex: real.handicapIndex, model: real.model, rates: real.rates }); return; }
     players.set(name, { id: name, name, team, rounds: history[name] ?? [], handicapIndex: Number.isFinite(hcp) && hcp !== 0 ? hcp : null });
   };
   const byRound = new Map<number, TripMatch[]>();
@@ -33,27 +38,32 @@ export function tripSetupFromPreview(match: GolfMatchPreview, structure: Competi
   for (const entry of match.leaderboard) add(entry.golfer.name, entry.golfer.hcp, null);
   // A round without its own matchups reuses the current round's (the preview only knows one round's pairings).
   const current = byRound.get(match.round) ?? [];
+  const fallbackPar = match.par.length === 18 ? match.par : [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
   const rounds = Array.from({ length: Math.max(1, match.roundCount) }, (_, i) => ({
-    course: { par: match.par.length === 18 ? match.par : [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5], rating: null, slope: null },
+    course: { par: profiles?.rounds[i]?.par ?? fallbackPar, rating: profiles?.rounds[i]?.rating ?? null, slope: profiles?.rounds[i]?.slope ?? null },
     matches: structure.team ? byRound.get(i + 1) ?? current : [],
   }));
-  return { players: [...players.values()], rounds, teamNames: [match.sides[0]?.name ?? "Team 1", match.sides[1]?.name ?? "Team 2"], teamEvent: structure.team, live: liveScores(match, rounds.length), currentRound: Math.min(Math.max(match.round, 1), rounds.length) - 1 };
+  return { players: [...players.values()], rounds, teamNames: [match.sides[0]?.name ?? "Team 1", match.sides[1]?.name ?? "Team 2"], teamEvent: structure.team, live: liveScores(match, rounds.length, profiles), currentRound: Math.min(Math.max(match.round, 1), rounds.length) - 1 };
 }
 
 /** "+5" / "E" / "-3" → 5 / 0 / -3; anything else (e.g. "—") → null. */
 const toParNumber = (text: string | undefined) => !text ? null : text.trim() === "E" ? 0 : /^[+-]?\d+$/.test(text.trim()) ? Number(text.trim()) : null;
 
-function liveScores(match: GolfMatchPreview, roundCount: number): TripLive {
+function liveScores(match: GolfMatchPreview, roundCount: number, profiles: PredictProfiles | null): TripLive {
   const holes: TripLive["holes"] = {}, roundTotals: TripLive["roundTotals"] = {};
   const current = Math.min(Math.max(match.round, 1), roundCount) - 1;
   const coursePar = match.par.reduce((a, b) => a + b, 0);
   for (const entry of match.leaderboard) {
     const name = entry.golfer.name;
-    if (entry.holes.some((h) => h !== null)) holes[name] = Array.from({ length: current + 1 }, (_, r) => r === current ? entry.holes.slice(0, 18) : []);
+    const page = entry.holes.some((h) => h !== null) ? entry.holes.slice(0, 18) : null;
+    // Every round's real holes from the server; today's from the page when it has them (it refreshes live).
+    const rounds = Array.from({ length: roundCount }, (_, r) => (r === current && page) || profiles?.rounds[r]?.holes[name] || []);
+    if (rounds.some((card) => card.some((h) => h !== null))) holes[name] = rounds;
     const total = toParNumber(entry.total), today = toParNumber(entry.today) ?? 0;
-    if (current > 0 && total !== null) {
+    // Earlier rounds the server didn't send holes for: the page's total to par, split evenly.
+    if (current > 0 && total !== null && rounds.slice(0, current).some((card) => !card.some((h) => h !== null))) {
       const earlier = total - today, base = Math.floor(earlier / current), extra = earlier - base * current;
-      roundTotals[name] = Array.from({ length: current }, (_, r) => coursePar + base + (r < extra ? 1 : 0));
+      roundTotals[name] = Array.from({ length: current }, (_, r) => rounds[r].some((h) => h !== null) ? null : coursePar + base + (r < extra ? 1 : 0));
     }
   }
   return { holes, roundTotals };

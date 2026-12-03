@@ -241,15 +241,43 @@ export function changedGameWithStakes(setup: PersonalRoundSetup, gameId: GameId,
   if (!next.game) return next;
   const def = gameDef(gameId);
   if (options) next.game = { ...next.game, ...gameOptionFields(gameId, options) };
-  const nassauStakes = nassau.map(dollars) as [number, number, number];
   // Team games (owner 2026-11-30): the teams and names from Change game (the old teams if none given), plus the game's own money.
   const teams = def.teams ? team?.teams ?? setup.game?.teams : undefined;
   return { ...next, game: {
     ...next.game,
     ...(teams ? { teams } : {}),
     ...(def.teams ? teamGameFields(team?.teamNames ?? setup.game?.teamNames, undefined) : {}),
-    ...(gameId === "nassau" ? (nassauStakes.some(Boolean) ? { nassauStakes } : {}) : gameId === "bbb" ? (nassauStakes.some(Boolean) ? { bbbStakes: nassauStakes } : {}) : dollars(stake) ? { stake: dollars(stake) } : {}),
+    ...stakeFields(gameId, stake, nassau),
   } };
+}
+
+/** The game's money from the boxes: Nassau's three, BBB's three, or the one stake. Blank or 0 = no money. */
+export function stakeFields(gameId: GameId, stake: string, nassau: [string, string, string]): Pick<GameConfig, "stake" | "nassauStakes" | "bbbStakes"> {
+  const three = nassau.map(dollars) as [number, number, number];
+  if (gameId === "nassau") return three.some(Boolean) ? { nassauStakes: three } : {};
+  if (gameId === "bbb") return three.some(Boolean) ? { bbbStakes: three } : {};
+  return dollars(stake) ? { stake: dollars(stake) } : {};
+}
+
+/**
+ * A whole game from Play's options panel (owner 2026-12-02: trip games are set up exactly like Play). `team` = the
+ * teams in player order (team games only).
+ */
+export function gameConfigFrom(gameId: GameId, options: GameOptions, stake: string, nassau: [string, string, string], team?: { teams: number[]; teamNames: [string, string] }): GameConfig {
+  const def = gameDef(gameId);
+  return {
+    id: gameId, net: false, birdiesDouble: false, ...gameOptionFields(gameId, options),
+    ...(def.teams && team ? { teams: team.teams, ...teamGameFields(team.teamNames, undefined) } : {}),
+    ...stakeFields(gameId, stake, nassau),
+  };
+}
+
+/** A saved game back into the panel's boxes (Edit): its options, money and teams. */
+export function gameFormOf(game: GameConfig, size: number): { options: GameOptions; stake: string; nassau: [string, string, string]; teams: number[]; teamNames: [string, string] } {
+  const text = (n?: number) => (n ? String(n) : "");
+  const three = game.nassauStakes ?? game.bbbStakes;
+  return { options: gameOptionsOf(game, game.id), stake: text(game.stake), nassau: [text(three?.[0]), text(three?.[1]), text(three?.[2])],
+    teams: game.teams?.length === size ? game.teams : Array.from({ length: size }, (_, i) => (i < size / 2 ? 0 : 1)), teamNames: game.teamNames ?? ["", ""] };
 }
 
 /** A game's options in Change/Edit Game (owner 2026-11-30), the same ones Play setup has. */

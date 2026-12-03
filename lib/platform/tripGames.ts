@@ -1,5 +1,6 @@
 import { normalizeCompetitor, type GolfMatchPreview } from "./golfTripPreviewFixture";
-import { GAMES, gameDef, scoreGame, type GameConfig, type GameCourse, type GameId, type GamePlayer, type GameResult, type HoleInput } from "./roundGames";
+import { GAMES, gameDef, scoreGame, wolvesFor, type GameConfig, type GameCourse, type GameId, type GamePlayer, type GameResult, type HoleInput } from "./roundGames";
+import { holePickMissing } from "./roundScoring";
 
 /**
  * Golf trip → Games (owner request 2026-10-17): the same games as Play a round (lib/platform/roundGames.ts — scored by
@@ -29,11 +30,10 @@ export function tripGameSettled(match: GolfMatchPreview, game: TripGame): boolea
   if (!completeScores) return false;
   return round.par.every((_, hole) => {
     const pick = game.inputs[hole];
-    if (game.config.id === "wolf") return pick?.wolfPartner !== undefined;
-    if (game.config.id === "daytona") return pick?.daytona !== undefined;
+    if (holePickMissing(game.config, pick)) return false;
     if (game.config.id === "bbb") return pick?.bbb?.bingo !== undefined && pick.bbb.bango !== undefined && pick.bbb.bongo !== undefined;
-    if (game.config.id === "snake") return game.players.every(name => round.leaderboard.find(r => r.golfer.name === name)?.putts?.[hole] != null);
-    if (game.config.id === "vegas") {
+    if (game.config.id === "snake" && game.config.snakeTrack === "stats") return game.players.every(name => round.leaderboard.find(r => r.golfer.name === name)?.putts?.[hole] != null);
+    if (legacyVegas(game)) {
       const teams = teamsOn(game, hole);
       return teams.filter(t => t === 0).length === 2 && teams.filter(t => t === 1).length === 2;
     }
@@ -138,7 +138,7 @@ export function vegasByHole(game: TripGame, players: GamePlayer[], course: GameC
  * Alternate Shot, Chapman) change how the round is played, which the organizer's schedule already decides, and Stroke Play /
  * Stableford repeat the trip leaderboard.
  */
-const NOT_ON_TRIPS: GameId[] = ["stroke", "stableford", "scramble", "shamble", "alternate", "chapman"];
+export const NOT_ON_TRIPS: GameId[] = ["stroke", "stableford", "scramble", "shamble", "alternate", "chapman"];
 export const TRIP_GAMES = GAMES.filter((game) => !NOT_ON_TRIPS.includes(game.id));
 
 export const ORGANIZER_GAME_TO_PLAY: Record<string, GameId> = { skins: "skins", "match-play": "match", "9-point": "nines", wolf: "wolf", vegas: "vegas", "round-robin": "sixes" };
@@ -174,4 +174,42 @@ export function tidyTripGameResult(result: GameResult, id: GameId, parSoFar: num
   const toPar = (n: number) => n === parSoFar ? "E" : n > parSoFar ? `+${n - parSoFar}` : String(n - parSoFar);
   return { ...result, note: repeats ? undefined : result.note,
     standings: teamTotal ? result.standings.map((s) => /^\d+$/.test(s.value) ? { ...s, value: `${s.value} (${toPar(Number(s.value))})` } : s) : result.standings };
+}
+
+/** An older Vegas trip game whose teams were picked hole by hole with the trip's arrows (inputs[h].teams). */
+export const legacyVegas = (game: Pick<TripGame, "config" | "inputs">) => game.config.id === "vegas" && game.inputs.some((i) => i?.teams);
+
+/** The game's hole picks as Play scores them: Snake "From Stats" from the players' putts, otherwise what was tapped. */
+export function tripGameInputs(match: GolfMatchPreview, game: TripGame): HoleInput[] {
+  return game.config.id === "snake" && game.config.snakeTrack === "stats" ? snakeFromPutts(match, game) : game.inputs;
+}
+
+/**
+ * A trip game's standings and money, scored exactly like Play (owner 2026-12-02), for the Games screen. Null until its
+ * round has scores to show.
+ */
+export function tripGameResult(match: GolfMatchPreview, game: TripGame): GameResult | null {
+  const round = tripGameRound(match, game);
+  const holes = round.par.length;
+  if (!holes || !round.leaderboard.length) return null;
+  const strokes = gameStrokes(round, game);
+  if (!strokes.some((row) => row.some((s) => s != null))) return null;
+  const players = gamePlayers(round, game.players);
+  if (legacyVegas(game)) return vegasByHole(game, players, gameCourse(round), strokes);
+  return tidyTripGameResult(scoreGame(game.config, players, gameCourse(round), [0, holes], strokes, tripGameInputs(round, game)), game.config.id, parThru(round, strokes));
+}
+
+/** Who is the Wolf on each hole (Who's Losing can change the last holes), like Play's Wolf card. */
+export function tripWolves(match: GolfMatchPreview, game: TripGame): number[] {
+  if (game.config.id !== "wolf") return [];
+  const round = tripGameRound(match, game);
+  const holes = round.par.length || 18;
+  return wolvesFor(game.config, gamePlayers(round, game.players), { ...gameCourse(round), par: round.par.length ? round.par : Array(18).fill(4) }, [0, holes], gameStrokes(round, game), game.inputs);
+}
+
+/** My money in a game (null = no money in it yet). */
+export function myTripMoney(result: GameResult | null, players: string[], me: string): number | null {
+  const i = players.indexOf(me);
+  const n = i >= 0 ? result?.playerMoney?.[i] : undefined;
+  return typeof n === "number" ? n : null;
 }

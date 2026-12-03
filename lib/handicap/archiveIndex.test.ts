@@ -97,9 +97,9 @@ test("combinedHandicapIndexes blends submitted and archived rounds into the over
     validRound({ id: "r2", totalScore: 95, datePlayed: "2025-06-13" }),
   ];
   const result = combinedHandicapIndexes(submitted, archived);
-  // Overall pools all 4 rounds; Maroon Tournament pools only the 2 archived ones (below the 3-round minimum -> null).
+  // Overall pools all 4 rounds; Maroon Tournament pools only the 2 archived ones (an index from 1 round on, owner 2026-12-02).
   assert.notEqual(result.index, null);
-  assert.equal(result.maroonTournamentIndex, null);
+  assert.notEqual(result.maroonTournamentIndex, null);
 });
 
 test("combinedHandicapIndexes returns null indexes when there are no eligible rounds at all", () => {

@@ -30,8 +30,9 @@ const writeRsvp = (trip: string, round: number, choice: Rsvp) => {
  * the tee time; invites: Accept / Decline; tap a plan for its sheet (Open in Maps, Edit / Delete my own); + Add a flight,
  * ride, lodging or other plan. Saved through useTripPlans (my plans on my account).
  */
-export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, refreshing, onRefresh }: {
+export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, refreshing, onRefresh, photoOf }: {
   tripId: string; plans: Plans; rounds: { number: number; date: string; course: string }[]; tripDays: string[]; activeRound?: number; refreshing: boolean; onRefresh: () => void;
+  /** A trip member's profile photo by member id (for Invite people). */ photoOf?: (memberId: string) => string | null | undefined;
 }) {
   const { travel, change, status } = plans;
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
@@ -120,7 +121,7 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
           setForm(null);
           if (invite) setInviting(id);
         }} />}
-      {inviting && <InvitePeople travel={travel} itemId={inviting} onClose={() => setInviting(null)} onSend={(memberIds) => { change({ type: "invite", id: inviting, memberIds }); setInviting(null); }} />}
+      {inviting && <InvitePeople photoOf={photoOf} travel={travel} itemId={inviting} onClose={() => setInviting(null)} onSend={(memberIds) => { change({ type: "invite", id: inviting, memberIds }); setInviting(null); }} />}
     </ScrollView>
   );
 }

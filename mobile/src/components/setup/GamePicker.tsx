@@ -10,7 +10,7 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
 /** "Choose a game" + the game list in a native sheet, grouped as on the website (Points · Match & stroke · Team formats). */
-export function GamePicker({ gameId, onPick, playerCount, startOpen = false, emptyLabel = "Choose A Game" }: {
+export function GamePicker({ gameId, onPick, playerCount, startOpen = false, emptyLabel = "Choose A Game", inline = false, hide = [] }: {
   gameId: GameId | ""; onPick: (id: GameId | "") => void;
   /** Mid-round (owner 2026-11-30): games that don't fit this many players are greyed out; tapping one explains why. */
   playerCount?: number;
@@ -18,10 +18,37 @@ export function GamePicker({ gameId, onPick, playerCount, startOpen = false, emp
   startOpen?: boolean;
   /** The row's words when there's no game (mid-round: "No Game"). */
   emptyLabel?: string;
+  /** Trip games (owner 2026-12-02): the list right on the page as pills, no sheet. */
+  inline?: boolean;
+  /** Games left out of the list (trips: the team formats, scored as one team card). */
+  hide?: GameId[];
 }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { if (startOpen) setOpen(true); }, [startOpen]);
   const def = gameId ? gameDef(gameId) : null;
+  const groups = GAME_GROUPS.map((g) => ({ ...g, ids: g.ids.filter((id) => !hide.includes(id)) })).filter((g) => g.ids.length);
+  const fitsCount = (id: GameId) => playerCount === undefined || gameDef(id).players.includes(playerCount);
+  if (inline) return (
+    <View style={styles.inline}>
+      {groups.map((group) => (
+        <View key={group.title} style={styles.inlineGroup}>
+          <Text style={styles.inlineTitle}>{group.title}</Text>
+          <View style={styles.pills}>
+            {group.ids.map((id) => {
+              const game = gameDef(id), on = gameId === id, fits = fitsCount(id);
+              return (
+                <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !fits }}
+                  onPress={() => (fits ? onPick(on ? "" : id) : Alert.alert(game.name, `${playerRange(game.players)}.`))}
+                  onLongPress={() => Alert.alert(game.name, game.blurb)} style={[styles.pill, on && styles.pillOn, !fits && styles.gameOff]}>
+                  <Text style={[styles.pillText, on && styles.pillTextOn]}>{game.name}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
   return (
     <>
       <View style={styles.pickRow}>
@@ -80,6 +107,14 @@ const playerRange = (sizes: number[]) => {
 };
 
 const styles = StyleSheet.create({
+  inline: { gap: 10 },
+  inlineGroup: { gap: 6 },
+  inlineTitle: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
+  pills: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  pill: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(251,248,241,0.25)" },
+  pillOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
+  pillText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
+  pillTextOn: { color: colors.maroon900 },
   pickRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   pick: { flex: 1, minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.gold, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   pickName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },

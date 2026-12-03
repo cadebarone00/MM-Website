@@ -4,6 +4,12 @@ import { cardDone } from "@/lib/platform/roundScoring";
 import { holeEditable, openCorrectionHoles, type TripCorrections } from "@/lib/platform/tripCorrections";
 import { tripCardCheck, type HoleEntryInput, type TripRoundScoring } from "@/lib/platform/tripScoring";
 import { ScoringSheet } from "~/components/round/ScoringSheet.tsx";
+import { HoleGame } from "~/components/round/HoleGame.tsx";
+import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
+import { allowsDoubles, gameDef } from "@/lib/platform/roundGames";
+import { holePickMissing } from "@/lib/platform/roundScoring";
+import { tripWolves, type TripGame } from "@/lib/platform/tripGames";
+import { useTripGames } from "~/lib/useTripGames.ts";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
 import { useTripCorrections } from "~/lib/useTripCorrections.ts";
 import { useTripScoring } from "~/lib/useTripScoring.ts";
@@ -25,7 +31,8 @@ const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : 
  *   - Corrections (slice 4): after submitting I can ask to correct holes; once the organizer approves, only those holes
  *     of my card reopen, my attester enters them again (made for that request) and I resubmit. Locked holes never change.
  */
-export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, onSubmitted }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, onSubmitted, match }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+  /** The trip's board (everyone's scores), for Wolf's Who's Losing on the game picks. */ match?: GolfMatchPreview | null;
   /** Start round → Open scorecard: the sheet opens straight away. */
   openAtStart?: boolean;
   /** After-round recap: the card went in (project_specs.md "After-round recap"). */ onSubmitted?: (roundId: string) => void }) {
@@ -36,6 +43,8 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   const [message, setMessage] = useState<string | null>(null);
   const score = useTripScoring(tripId, profileId, initial);
   const corr = useTripCorrections(tripId, profileId, initial.roundNumber, initialCorrections);
+  // Trip games (owner 2026-12-02): this round's game picks are made here, where scores go in, like Play.
+  const tripGames = useTripGames(tripId);
   const view = score.view;
   const pars = score.scoring.pars?.pars ?? [];
   const attestationRequired = score.scoring.attestationRequired !== false;
@@ -114,13 +123,28 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
       act={async (body) => { const result = await corr.act(body); await score.refresh(); return result; }} />}
   </View>;
 
+  // My games this round that have something to tap on a hole (Wolf partner, Vegas pairs, Daytona, BBB, 3-putts, doubles).
+  const sheetLocked = (seat.submitted && !reopened) || busy || submitting || Boolean(score.problem) || conflicts.length > 0 || rejected.length > 0;
+  const hasPicks = (g: TripGame) => Boolean((gameDef(g.config.id).holeInput && !(g.config.id === "snake" && g.config.snakeTrack === "stats"))
+    || (g.config.id === "vegas" && g.config.vegasTeams === "hole") || (g.config.doubles && allowsDoubles(g.config.id)));
+  const myGames = tripGames.games.filter((g) => g.round === initial.roundNumber && g.started !== false && g.players.includes(seat.myName) && hasPicks(g));
+  const holeExtra = (hole: number) => myGames.map((g) => (
+    <View key={g.key} style={styles.game}>
+      <Text style={styles.gameName}>{gameDef(g.config.id).name}</Text>
+      <HoleGame wolf={match ? tripWolves(match, g)[hole] : undefined} game={g.config} gameFits sideGames={undefined} hole={hole} range={[0, 18]} par={pars}
+        photos={g.players.map((n) => match?.leaderboard.find((r) => r.golfer.name === n)?.golfer.avatarUrl)}
+        names={g.players.map((n) => n.split(/\s+/)[0])} input={g.inputs[hole] ?? {}} onChange={(next) => tripGames.pick(g.key, hole, next)} locked={sheetLocked} />
+    </View>
+  ));
+
   return <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} referencePar canSubmit={check.ready}
     people={[{ key: profileId, name: seat.myName, strokes: card.holes }, ...(attestationRequired && attesteeId ? [{ key: attesteeId, name: seat.attesteeName || "Player", strokes: card.opponentHoles }] : [])]}
     meKey={profileId} par={pars} range={[0, 18]} stats myStats={myStats} onMyStats={statsChanged}
     onStrokes={(key, hole, strokes) => { if (key === profileId) void send("own", { ...ownEntry(hole), strokes }); else void send("attest", { hole: hole + 1, strokes }); }}
-    onFinish={() => {}} holeAlert={() => false} game={null} gameFits={false} sideGames={undefined} inputs={[]} onPick={() => {}}
+    onFinish={() => {}} holeAlert={(h) => card.holes[h] != null && myGames.some((g) => holePickMissing(g.config, g.inputs[h]))} holeExtra={holeExtra}
+    game={null} gameFits={false} sideGames={undefined} inputs={[]} onPick={() => {}}
     onSubmit={() => void submit()} submitting={submitting} cardNotice={cardNotice}
-    locked={(seat.submitted && !reopened) || busy || submitting || Boolean(score.problem) || conflicts.length > 0 || rejected.length > 0} />;
+    locked={sheetLocked} />;
 }
 
 /** Why the scoring sheet isn't showing for today's round (or null when it is / there's no round today). */
@@ -135,6 +159,8 @@ export function tripScoringNote(scoring: TripRoundScoring | null, profileId: str
 
 const styles = StyleSheet.create({
   notice: { gap: 10 },
+  game: { gap: 6 },
+  gameName: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: colors.sheetInk, textTransform: "uppercase" },
   conflict: { gap: 4 },
   status: { fontFamily: fonts.bold, fontSize: 16, color: colors.sheetInk },
   good: { color: colors.money.up },

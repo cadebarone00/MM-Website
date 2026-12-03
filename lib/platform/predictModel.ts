@@ -64,6 +64,12 @@ export function tiltTo(d: Dist, target: number): Dist {
 
 /** How many holes of a player's own data count as much as the handicap profile (more data = more their own). */
 const PRIOR_HOLES = 54;
+/**
+ * A handicap index comes from a player's best rounds, so a typical round runs a few strokes above it (owner report
+ * 2026-12-02: lines were too low). The handicap-only part of a profile plays to index + this; real holes still win as
+ * they pile up. The index itself (net strokes) is unchanged.
+ */
+export const AVERAGE_OVER_INDEX = 2.5;
 
 /** A player's scoring profile from their rounds (holes with a par and a score), blended with their handicap profile. */
 export function buildPlayerModel(id: string, name: string, rounds: ProfileHistoryRound[], handicapIndex: number | null): PlayerModel {
@@ -76,7 +82,7 @@ export function buildPlayerModel(id: string, name: string, rounds: ProfileHistor
     const counts = OUTCOMES.map(() => 0);
     for (const h of holes) if (h.par === par) counts[OUTCOMES.indexOf(clamp(h.strokes - h.par, -2, 3) as (typeof OUTCOMES)[number])]++;
     const n = counts.reduce((a, b) => a + b, 0);
-    const prior = handicapProfile(index, par);
+    const prior = handicapProfile(index + AVERAGE_OVER_INDEX, par);
     // Weight the prior as PRIOR_HOLES / 3 holes of this par type.
     const w = PRIOR_HOLES / 3;
     byPar[par] = normalise(counts.map((c, i) => c + prior[i] * w).map((x) => x / (n + w)));

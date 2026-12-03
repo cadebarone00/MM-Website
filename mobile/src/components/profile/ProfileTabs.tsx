@@ -2,7 +2,7 @@ import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useMemo, useState } from "react";
 import { router } from "expo-router";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { ownerCanChange, ownerCanEditStrokes } from "@/lib/platform/playerRoundOwnerEdits";
+import { ownerCanEditStrokes } from "@/lib/platform/playerRoundOwnerEdits";
 import { apiJson } from "~/lib/api.ts";
 import { Button } from "~/components/Button.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -110,7 +110,7 @@ export function RoundsTab({ profile, mine = false, onChanged }: { profile: Profi
         );
       })}
       {open && <RoundSheet round={open} name={profile.identity.displayName} pair={pairs.get(open.id)} onClose={() => setOpen(null)}
-        canChange={mine && ownerCanChange(open)} onChanged={() => { setOpen(null); onChanged?.(); }} />}
+        canChange={false /* owner 2026-12-02: a submitted round can't be edited or deleted */} onChanged={() => { setOpen(null); onChanged?.(); }} />}
     </GoldBox>
   );
 }

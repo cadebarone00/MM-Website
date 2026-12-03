@@ -1,18 +1,13 @@
-import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
-import { ScrollView } from "~/components/ScrollView.tsx";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { roundDay } from "@/lib/platform/golfTab";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
-import { gameDef, scoreGame, wolfFor, type GameConfig, type GameId, type GameResult, type HoleInput } from "@/lib/platform/roundGames";
-import { currentHole, gameCourse, gamePlayers, gameStrokes, holesThru, organizerGames as fromOrganizer, parThru, snakeFromPutts, teamsOn, tidyTripGameResult,
-  tripGameNeedsSetup, tripGameRound, tripGameSettled, TRIP_GAMES, vegasByHole, type TripGame } from "@/lib/platform/tripGames";
-import { savedTripGamesFromJson, tripGameFromSaved, type TripGameAction } from "@/lib/platform/tripGamesRows";
-import { apiRaw } from "~/lib/api.ts";
-import { HoleGame } from "~/components/round/HoleGame.tsx";
-import { PillToggle } from "~/components/PillToggle.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
+import { gameDef, type GameId, type GameResult } from "@/lib/platform/roundGames";
+import { gameConfigFrom, gameFormOf, gameOptionsOf } from "@/lib/platform/roundSetupForm";
+import { myTripMoney, NOT_ON_TRIPS, organizerGames as fromOrganizer, tripGameResult, tripGameSettled, type TripGame } from "@/lib/platform/tripGames";
+import { GameOptionsForm, type GameForm } from "~/components/setup/GameOptionsForm.tsx";
+import { GamePicker } from "~/components/setup/GamePicker.tsx";
+import { useTripGames } from "~/lib/useTripGames.ts";
 import { SymbolView } from "expo-symbols";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
@@ -28,40 +23,23 @@ export type TripGamesContext = { tripId: string; meId: string; group: { profileI
 type RoundInfo = { number: number; date?: string; course?: string };
 const firstName = (name: string) => name.split(/\s+/)[0];
 const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 0x3) | 0x8).toString(16); });
+const moneyText = (n: number) => (n === 0 ? "$0" : `${n > 0 ? "+" : "−"}$${Math.abs(n) % 1 ? Math.abs(n).toFixed(2) : Math.abs(n)}`);
 
+/**
+ * Golf → Games (owner 2026-12-02): a simple P&L and game update page. New game / Edit open Play's own options right
+ * here (no new page); the hole picks (Wolf partner, Vegas pairs, Daytona…) are made on the scorecard where scores go
+ * in. Games are saved on the trip (supabase/golf_trip_games.sql + golf_trip_games_config.sql), so every phone in the
+ * group sees the same games, and scored by Play's `scoreGame`. The organizer's games for each round are made for my
+ * group once.
+ */
 export function TripGames({ match, rounds, saved }: { match: GolfMatchPreview; rounds: RoundInfo[]; saved: TripGamesContext }) {
   const me = saved.group.find((p) => p.profileId === saved.meId)?.name ?? "You";
   const group = [me, ...saved.group.map((p) => p.name).filter((n) => n !== me)];
-  const [games, setGames] = useState<(TripGame & { mine?: boolean })[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const path = `/api/golf-trips/${saved.tripId}/games`;
-
-  const apply = useCallback((body: unknown) => {
-    const list = savedTripGamesFromJson((body as { games?: unknown } | null)?.games);
-    if (list) { setGames(list.map(tripGameFromSaved)); setLoaded(true); }
-  }, []);
-  const load = useCallback(async () => {
-    const { status, body } = await apiRaw<{ ok?: boolean; games?: unknown; error?: string }>(path);
-    if (status === 200 && body?.ok) { apply(body); setError(null); }
-    else if (status === 0) setError("You're offline. Games refresh when you're back online.");
-    else if (!loaded) setError(body?.error ?? "Couldn't load games. Pull to refresh.");
-  }, [path, apply, loaded]);
-  useEffect(() => {
-    void load();
-    const poll = setInterval(() => void load(), 15_000);
-    const sub = AppState.addEventListener("change", (s) => { if (s === "active") void load(); });
-    return () => { clearInterval(poll); sub.remove(); };
-  }, [load]);
-  const send = async (action: TripGameAction) => {
-    setError(null);
-    const { status, body } = await apiRaw<{ ok?: boolean; games?: unknown; error?: string }>(path, { method: "POST", body: action });
-    if (status === 200 && body?.ok) apply(body);
-    else setError(status === 0 ? "You're offline. Try again when you're back online." : body?.error ?? "Couldn't save that. Try again.");
-  };
+  const { games, loaded, error, send } = useTripGames(saved.tripId);
   const profileOf = (name: string) => saved.group.find((p) => p.name === name)?.profileId ?? "";
   const create = (game: TripGame) => send({ action: "create", round: game.round, requestId: uuid(),
-    game: { gameType: game.config.id, net: game.config.net, birdiesDouble: game.config.birdiesDouble, ...(game.config.teams ? { teams: game.config.teams } : {}), players: game.players.map(profileOf) } });
+    game: { gameType: game.config.id, net: game.config.net, birdiesDouble: game.config.birdiesDouble, ...(game.config.teams ? { teams: game.config.teams } : {}),
+      players: game.players.map(profileOf), config: game.config } });
 
   // Organizer → Games: the games put on each round show up for my group, ready to play (asked for once per phone visit).
   const asked = useRef(new Set<string>());
@@ -73,12 +51,14 @@ export function TripGames({ match, rounds, saved }: { match: GolfMatchPreview; r
   }, [wantedKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps -- runs when the organizer's list (or what's already made) changes
 
   const [view, setView] = useState<"Active" | "Settled">("Active");
-  const [creating, setCreating] = useState(false);
+  const [panel, setPanel] = useState<null | { edit?: TripGame }>(null);
   const visible = games.filter((g) => g.players.includes(me) && tripGameSettled(match, g) === (view === "Settled"));
+  const results = visible.map((g) => tripGameResult(match, g));
+  const total = results.reduce<number | null>((sum, r, i) => { const m = myTripMoney(r, visible[i].players, me); return m === null ? sum : (sum ?? 0) + m; }, null);
+  const roundList = rounds.length ? rounds : [{ number: match.round, date: match.roundDate, course: match.course }];
 
   return (
     <View style={{ gap: 14 }}>
-      {/* TestFlight look: two plain words (the picked one gold with a soft glow), a big heading, a gold outlined New game pill. */}
       <View style={styles.statusTabs} accessibilityRole="tablist" accessibilityLabel="Game status">
         {(["Active", "Settled"] as const).map((s) => <Pressable key={s} accessibilityRole="tab" accessibilityState={{ selected: view === s }} onPress={() => setView(s)} style={styles.statusTab}>
           <Text style={[styles.statusText, view === s && styles.statusTextOn]}>{s}</Text>
@@ -86,161 +66,115 @@ export function TripGames({ match, rounds, saved }: { match: GolfMatchPreview; r
       </View>
       <View style={styles.head}>
         <Text style={styles.heading} accessibilityRole="header">Your Games</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="New game" onPress={() => setCreating(true)} hitSlop={6} style={({ pressed }) => [styles.newButton, pressed && { opacity: 0.8 }]}>
-          <SymbolView name="plus" size={14} weight="semibold" tintColor={colors.avatarGold} /><Text style={styles.newText}>New game</Text>
-        </Pressable>
+        {!panel && <Pressable accessibilityRole="button" accessibilityLabel="New game" onPress={() => setPanel({})} hitSlop={6} style={({ pressed }) => [styles.newButton, pressed && { opacity: 0.8 }]}>
+          <SymbolView name="plus" size={14} weight="semibold" tintColor={colors.avatarGold} /><Text style={styles.newText}>New Game</Text>
+        </Pressable>}
       </View>
-      {!loaded && !error && <Text style={styles.empty}>Loading games…</Text>}
-      {loaded && !visible.length && <Text style={styles.emptyLine}>{view === "Settled" ? "No settled games yet. Completed games will appear here." : "No active games. Tap New game to start one."}</Text>}
-      {visible.map((game) => {
-        const remove = game.mine !== false ? () => void send({ action: "delete", gameId: game.key }) : undefined;
-        const pick = (hole: number, next: HoleInput) => {
-          setGames((list) => list.map((g) => g.key !== game.key ? g : { ...g, inputs: Object.assign([...g.inputs], { [hole]: next }) }));
-          void send({ action: "pick", gameId: game.key, hole: hole + 1, pick: Object.values(next).some((v) => v !== undefined) ? next : null });
-        };
-        return game.started || !tripGameNeedsSetup(game.config.id)
-          ? <GameCard key={game.key} game={game} match={tripGameRound(match, game)} settled={view === "Settled"} onRemove={view === "Active" ? remove : undefined} onInput={pick} />
-          : <PreRound key={game.key} game={game} onRemove={remove}
-            onTeams={(teams) => { setGames((list) => list.map((g) => g.key === game.key ? { ...g, config: { ...g.config, teams } } : g)); void send({ action: "update", gameId: game.key, patch: { teams } }); }}
-            onStart={() => void send({ action: "update", gameId: game.key, patch: { started: true } })} />;
-      })}
+      {panel && <GameSetup key={panel.edit?.key ?? "new"} group={group} rounds={roundList} current={match.round} edit={panel.edit}
+        onCancel={() => setPanel(null)}
+        onSave={async (game, changed) => {
+          const ok = panel.edit
+            ? await send({ action: "update", gameId: panel.edit.key, patch: { config: game.config, ...(game.config.teams ? { teams: game.config.teams } : {}), ...(changed.order ? { players: game.players.map(profileOf) } : {}) } })
+            : await create(game);
+          if (ok) { setPanel(null); setView("Active"); }
+        }} />}
+      {total !== null && !panel && <View style={styles.pnl}><Text style={styles.label}>P&amp;L</Text><Text style={[styles.pnlValue, total > 0 && styles.up, total < 0 && styles.down]}>{moneyText(total)}</Text></View>}
+      {!loaded && !error && <Text style={styles.empty}>Loading…</Text>}
+      {loaded && !visible.length && !panel && <Text style={styles.emptyLine}>{view === "Settled" ? "No settled games." : "No games."}</Text>}
+      {!panel && visible.map((game, i) => (
+        <GameCard key={game.key} game={game} result={results[i]} me={me}
+          onEdit={view === "Active" ? () => setPanel({ edit: game }) : undefined}
+          onRemove={view === "Active" && game.mine !== false ? () => void send({ action: "delete", gameId: game.key }) : undefined} />
+      ))}
       {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
-      {creating && <NewGame group={group} rounds={rounds.length ? rounds : [{ number: match.round, date: match.roundDate, course: match.course }]} current={match.round}
-        onClose={() => setCreating(false)} onCreate={(game) => { setCreating(false); setView("Active"); void create(game); }} />}
     </View>
   );
 }
 
-/** A game during its round: the hole's pick (Wolf partner, Daytona spots, Vegas teams …) and the standings, scored like Play. */
-function GameCard({ game, match, onInput, onRemove, settled }: { game: TripGame; match: GolfMatchPreview; onInput: (hole: number, next: HoleInput) => void; onRemove?: () => void; settled: boolean }) {
+/** A game: name, my money, the standings. Minimal words. */
+function GameCard({ game, result, me, onEdit, onRemove }: { game: TripGame; result: GameResult | null; me: string; onEdit?: () => void; onRemove?: () => void }) {
   const def = gameDef(game.config.id);
-  const holes = match.par.length, range: [number, number] = [0, holes];
-  const strokes = gameStrokes(match, game);
-  const live = match.round === game.round && holes > 0 && match.leaderboard.length > 0;
-  const now = currentHole(strokes, holes);
-  const [shown, setShown] = useState<number | null>(null);
-  const hole = shown ?? now;
-  const players = gamePlayers(match, game.players);
-  const inputs = def.holeInput === "snake" ? snakeFromPutts(match, game) : game.inputs;
-  const vegas = game.config.id === "vegas";
-  const result = !live ? null : vegas ? vegasByHole(game, players, gameCourse(match), strokes)
-    : tidyTripGameResult(scoreGame(game.config, players, gameCourse(match), range, strokes, inputs), game.config.id, parThru(match, strokes));
-  const thru = holesThru(strokes, holes);
-  const names = game.players.map(firstName);
-  const picks = !settled && (vegas || (def.holeInput && def.holeInput !== "snake"));
+  const mine = myTripMoney(result, game.players, me);
   return <GoldBox style={styles.card} accessibilityLabel={def.name}>
     <View style={styles.cardHead}>
       <View style={{ flex: 1 }}>
         <Text style={styles.cardTitle}>{def.name}</Text>
-        <Text style={styles.small}>Round {game.round} · {game.config.net ? "Net" : "Gross"}{game.config.birdiesDouble ? " · Birdies double" : ""}{live ? ` · Thru ${thru}` : ""}</Text>
+        <Text style={styles.small}>Round {game.round}</Text>
       </View>
-      {onRemove && <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${def.name}`} onPress={onRemove} style={styles.smallButton}><Text style={styles.smallButtonText}>Remove</Text></Pressable>}
+      {mine !== null && <Text style={[styles.cardMoney, mine > 0 && styles.up, mine < 0 && styles.down]}>{moneyText(mine)}</Text>}
     </View>
-    {!(live && def.teams) && <Text style={styles.small}>{game.config.teams && def.teams
-      ? [0, 1].map((t) => game.players.filter((_, i) => game.config.teams![i] === t).map(firstName).join(" & ")).join("  vs  ") : names.join(" · ")}</Text>}
-    {!live ? <Text style={styles.small}>Scores show here during Round {game.round}.</Text> : <>
-      {picks && <View style={{ gap: 8 }}>
-        <View style={styles.stepper}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Previous hole" disabled={hole <= 0} onPress={() => setShown(Math.max(0, hole - 1))} style={styles.stepButton}><Text style={[styles.arrow, hole <= 0 && styles.dim]}>‹</Text></Pressable>
-          <Text style={styles.stepText}>Hole {hole + 1}{hole === now && thru < holes ? " · now" : ""}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Next hole" disabled={hole >= holes - 1} onPress={() => setShown(Math.min(holes - 1, hole + 1))} style={styles.stepButton}><Text style={[styles.arrow, hole >= holes - 1 && styles.dim]}>›</Text></Pressable>
-        </View>
-        {vegas ? <TeamPicks key={hole} names={names} teams={teamsOn(game, hole)} onChange={(teams) => onInput(hole, { ...game.inputs[hole], teams })} />
-          : <HoleGame game={game.config} gameFits sideGames={undefined} hole={hole} range={range} par={match.par} names={names} input={game.inputs[hole] ?? {}}
-            onChange={(next) => onInput(hole, next)} locked={false} />}
-        {def.holeInput === "wolf" && <Text style={styles.small}>{names[wolfFor(hole, range, names.length)]} is the Wolf</Text>}
-      </View>}
-      {result && <Standings result={result} />}
-    </>}
+    {result ? <Standings result={result} /> : <Text style={styles.small}>{game.players.map(firstName).join(" · ")}</Text>}
+    {(onEdit || onRemove) && <View style={styles.cardActions}>
+      {onEdit && <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${def.name}`} onPress={onEdit} style={styles.smallButton}><Text style={styles.smallButtonText}>Edit</Text></Pressable>}
+      {onRemove && <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${def.name}`} onPress={onRemove} style={styles.smallButton}><Text style={styles.smallButtonText}>Remove</Text></Pressable>}
+    </View>}
   </GoldBox>;
 }
 
 function Standings({ result }: { result: GameResult }) {
   return <View style={styles.standings} accessibilityLabel={result.title}>
-    <Text style={styles.label}>{result.title}</Text>
     {result.standings.map((s, i) => <View key={i} style={styles.standingRow}>
       <Text style={styles.standingName} numberOfLines={1}>{s.label}</Text>
-      <Text style={styles.standingValue}>{s.value}{s.money !== undefined ? `${s.value ? " · " : ""}${s.money === 0 ? "$0" : `${s.money > 0 ? "+" : "−"}$${Math.abs(s.money)}`}` : ""}</Text>
+      <Text style={styles.standingValue}>{s.value}{s.money !== undefined ? `${s.value ? " · " : ""}${moneyText(s.money)}` : ""}</Text>
     </View>)}
     {result.note && <Text style={styles.small}>{result.note}</Text>}
   </View>;
 }
 
-/** Before the round: pick the teams, then Start. */
-function PreRound({ game, onTeams, onStart, onRemove }: { game: TripGame; onTeams: (teams: number[]) => void; onStart: () => void; onRemove?: () => void }) {
-  const def = gameDef(game.config.id);
-  const teams = game.config.teams ?? game.players.map((_, i) => i < game.players.length / 2 ? 0 : 1);
-  const ok = teams.includes(0) && teams.includes(1);
-  return <GoldBox style={styles.card} accessibilityLabel={`${def.name} setup`}>
-    <View style={styles.cardHead}>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.cardTitle}>{def.name}</Text>
-        <Text style={styles.small}>Round {game.round} · {game.config.net ? "Net" : "Gross"}{game.config.birdiesDouble ? " · Birdies double" : ""} · Pick teams</Text>
-      </View>
-      {onRemove && <Pressable accessibilityRole="button" onPress={onRemove} style={styles.smallButton}><Text style={styles.smallButtonText}>Remove</Text></Pressable>}
-    </View>
-    <Text style={styles.small}>{def.blurb}</Text>
-    <TeamPicks names={game.players} teams={teams} onChange={onTeams} />
-    {!ok && <Text style={styles.small}>Put at least one player on each team.</Text>}
-    <Pressable accessibilityRole="button" disabled={!ok} onPress={onStart} style={[styles.primary, !ok && styles.dim]}><Text style={styles.primaryText}>Start game</Text></Pressable>
-  </GoldBox>;
-}
-
-/** Teams by arrows: ← left team, → right team, one row per player. */
-function TeamPicks({ names, teams, onChange }: { names: string[]; teams: number[]; onChange: (teams: number[]) => void }) {
-  const set = (i: number, t: number) => onChange(Object.assign([...teams], { [i]: t }));
-  return <View style={{ gap: 6 }}>
-    {names.map((name, i) => <View key={i} style={styles.teamRow}>
-      <Text style={styles.standingName}>{name}</Text>
-      {[0, 1].map((t) => <Pressable key={t} accessibilityRole="button" accessibilityLabel={`${name} on the ${t ? "right" : "left"} team`} accessibilityState={{ selected: teams[i] === t }}
-        onPress={() => set(i, t)} style={[styles.arrowButton, teams[i] === t && styles.on]}><Text style={[styles.arrowText, teams[i] === t && styles.onText]}>{t ? "→" : "←"}</Text></Pressable>)}
-    </View>)}
-  </View>;
-}
-
-/** New game: round (< >), game (< >), Handicaps and Birdies double, players from my group, then Set game. */
-function NewGame({ group, rounds, current, onClose, onCreate }: { group: string[]; rounds: RoundInfo[]; current: number; onClose: () => void; onCreate: (game: TripGame) => void }) {
-  const [roundIndex, setRoundIndex] = useState(Math.max(0, rounds.findIndex((r) => r.number === current)));
+/**
+ * New game / Edit, right on the Games screen (owner 2026-12-02): round, players, the game (Play's list as pills), then
+ * Play's options panel (Team / Bet). Edit keeps the round and players; the order can change until a hole has a pick.
+ */
+function GameSetup({ group, rounds, current, edit, onCancel, onSave }: { group: string[]; rounds: RoundInfo[]; current: number; edit?: TripGame;
+  onCancel: () => void; onSave: (game: TripGame, changed: { order: boolean }) => Promise<void> }) {
+  const [roundIndex, setRoundIndex] = useState(Math.max(0, rounds.findIndex((r) => r.number === (edit?.round ?? current))));
   const round = rounds[roundIndex] ?? rounds[0];
-  const [players, setPlayers] = useState<string[]>(group);
-  const [gameIndex, setGameIndex] = useState(-1);
-  const [net, setNet] = useState(false);
-  const [birdiesDouble, setBirdiesDouble] = useState(false);
-  const def = gameIndex >= 0 ? TRIP_GAMES[gameIndex] : null;
+  const [players, setPlayers] = useState<string[]>(edit?.players ?? group);
+  const [gameId, setGameId] = useState<GameId | "">(edit?.config.id ?? "");
+  const [form, setForm] = useState<GameForm | null>(() => (edit ? gameFormOf(edit.config, edit.players.length) : null));
+  const [saving, setSaving] = useState(false);
+  const def = gameId ? gameDef(gameId) : null;
   const fits = Boolean(def && def.players.includes(players.length));
-  const birdiesUsed = !def || def.points;
-  const toggle = (name: string) => setPlayers((list) => list.includes(name) ? list.filter((n) => n !== name) : group.filter((n) => list.includes(n) || n === name));
-  const create = () => {
-    if (!def || !fits) return;
-    const config: GameConfig = { id: def.id, net, birdiesDouble: def.points && birdiesDouble, ...(def.teams ? { teams: players.map((_, i) => i < players.length / 2 ? 0 : 1) } : {}) };
-    onCreate({ key: `${Date.now()}`, round: round.number, players, inputs: [], started: !tripGameNeedsSetup(def.id), config });
+  const locked = Boolean(edit?.inputs.some((i) => i && Object.keys(i).length));
+  const toggle = (name: string) => { setPlayers((list) => (list.includes(name) ? list.filter((n) => n !== name) : group.filter((n) => list.includes(n) || n === name))); setForm((f) => f && { ...f, teams: [] }); };
+  const pickGame = (id: GameId | "") => {
+    setGameId(id);
+    setForm(id ? { options: gameOptionsOf(null, id), stake: "", nassau: ["", "", ""], teams: players.map((_, i) => (i < players.length / 2 ? 0 : 1)), teamNames: ["", ""] } : null);
   };
-  return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-    <SafeAreaView style={styles.page} edges={["bottom"]}>
-      <View style={styles.sheetTop}><Text style={styles.title}>New game</Text><SheetClose onPress={onClose} /></View>
-      <ScrollView contentContainerStyle={{ padding: gutter, gap: 14 }}>
-        <Step label={`${round.date ? `${roundDay(round.date)} · ` : ""}Round ${round.number}`} value={round.course || "Course TBD"} prev={roundIndex > 0} next={roundIndex < rounds.length - 1}
-          onPrev={() => setRoundIndex(roundIndex - 1)} onNext={() => setRoundIndex(roundIndex + 1)} name="round" />
-        <Step label={`Game${def ? ` · ${def.players.join(", ")} players` : ""}`} value={def ? def.name : "Choose a game"} prev={gameIndex > 0} next={gameIndex < TRIP_GAMES.length - 1}
-          onPrev={() => setGameIndex(gameIndex - 1)} onNext={() => setGameIndex(gameIndex + 1)} name="game" />
-        {def && <Text style={styles.small}>{def.blurb}</Text>}
-        <PillToggle tone="dark" label="Handicaps" value={net} onChange={setNet} />
-        <PillToggle tone="dark" label="Birdies double" value={birdiesUsed && birdiesDouble} onChange={setBirdiesDouble} disabled={!birdiesUsed} />
-        <Text style={styles.label}>Players · your group</Text>
-        {group.map((name, i) => {
-          const on = players.includes(name);
-          return <Pressable key={name} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: i === 0 }} disabled={i === 0} onPress={() => toggle(name)} style={styles.playerRow}>
-            <View style={[styles.box, on && styles.on]}>{on && <Text style={styles.onText}>✓</Text>}</View>
-            <Text style={styles.standingName}>{name}{i === 0 ? "  (You)" : ""}</Text>
-          </Pressable>;
-        })}
-        {def && !fits && <Text style={styles.error} accessibilityRole="text">{def.name} is for {def.players.join(", ")} players. You have {players.length}.</Text>}
-      </ScrollView>
-      <View style={{ padding: gutter }}>
-        <Pressable accessibilityRole="button" disabled={!fits} onPress={create} style={[styles.primary, !fits && styles.dim]}><Text style={styles.primaryText}>Set game</Text></Pressable>
-      </View>
-    </SafeAreaView>
-  </Modal>;
+  const teams = form && form.teams.length === players.length ? form.teams : players.map((_, i) => (i < players.length / 2 ? 0 : 1));
+  const save = async () => {
+    if (!def || !fits || !form) return;
+    setSaving(true);
+    const config = gameConfigFrom(def.id, form.options, form.stake, form.nassau, def.teams ? { teams, teamNames: form.teamNames } : undefined);
+    await onSave({ key: edit?.key ?? `${Date.now()}`, round: round.number, players, inputs: edit?.inputs ?? [], started: true, config }, { order: Boolean(edit && edit.players.join() !== players.join()) });
+    setSaving(false);
+  };
+  return <GoldBox style={styles.card} accessibilityLabel={edit ? "Edit game" : "New game"}>
+    {!edit && <>
+      <Step label={`${round.date ? `${roundDay(round.date)} · ` : ""}Round ${round.number}`} value={round.course || "Course TBD"} prev={roundIndex > 0} next={roundIndex < rounds.length - 1}
+        onPrev={() => setRoundIndex(roundIndex - 1)} onNext={() => setRoundIndex(roundIndex + 1)} name="round" />
+      <Text style={styles.label}>Players</Text>
+      {group.map((name, i) => {
+        const on = players.includes(name);
+        return <Pressable key={name} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: i === 0 }} disabled={i === 0} onPress={() => toggle(name)} style={styles.playerRow}>
+          <View style={[styles.box, on && styles.on]}>{on && <Text style={styles.onText}>✓</Text>}</View>
+          <Text style={styles.standingName}>{name}{i === 0 ? "  (You)" : ""}</Text>
+        </Pressable>;
+      })}
+      <Text style={styles.label}>Game</Text>
+      <GamePicker inline hide={NOT_ON_TRIPS} gameId={gameId} playerCount={players.length} onPick={pickGame} />
+    </>}
+    {edit && def && <Text style={styles.cardTitle}>{def.name}</Text>}
+    {def && !fits && <Text style={styles.error}>{def.name}: {def.players.join(", ")} players.</Text>}
+    {def && fits && form && <GameOptionsForm gameId={def.id} names={players.map(firstName)} form={{ ...form, teams }} onForm={(part) => setForm({ ...form, ...part })}
+      order={locked ? undefined : { people: players.map((n) => ({ key: n, name: n })), onOrder: setPlayers }} />}
+    <View style={styles.cardActions}>
+      <Pressable accessibilityRole="button" onPress={onCancel} style={[styles.secondary, { flex: 1 }]}><Text style={styles.secondaryText}>Cancel</Text></Pressable>
+      <Pressable accessibilityRole="button" disabled={!fits || !form || saving} onPress={() => void save()} style={[styles.primary, { flex: 1 }, (!fits || !form || saving) && styles.dim]}>
+        <Text style={styles.primaryText}>{edit ? "Save" : "Add Game"}</Text>
+      </Pressable>
+    </View>
+  </GoldBox>;
 }
 
 function Step({ label, value, prev, next, onPrev, onNext, name }: { label: string; value: string; prev: boolean; next: boolean; onPrev: () => void; onNext: () => void; name: string }) {
@@ -287,6 +221,14 @@ const styles = StyleSheet.create({
   arrowText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   primary: { minHeight: 50, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
   primaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },
+  secondary: { minHeight: 50, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
+  secondaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
+  cardActions: { flexDirection: "row", gap: 8, justifyContent: "flex-end", marginTop: 4 },
+  cardMoney: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream, fontVariant: ["tabular-nums"] },
+  pnl: { marginHorizontal: gutter, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
+  pnlValue: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
+  up: { color: colors.tripPlayInk },
+  down: { color: colors.tripSit },
   playerRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: minTap },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   statusTabs: { flexDirection: "row", marginHorizontal: gutter },

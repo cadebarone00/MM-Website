@@ -1,3 +1,4 @@
+import { Avatar } from "~/components/Avatar.tsx";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -15,8 +16,9 @@ import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
  */
 const CHECK_MS = 5000;
 
-export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScorecard }: {
+export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScorecard, photoOf }: {
   view: StartRoundView; tripId: string; onClose: () => void; onRefresh: () => Promise<void> | void; onOpenScorecard: () => void;
+  /** A player's profile photo by profile id (owner 2026-12-02: photos, not initials). */ photoOf?: (profileId: string) => string | null | undefined;
 }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -81,7 +83,7 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
         <Text style={styles.label}>YOUR GROUP</Text>
         <View style={styles.players}>
           {view.players.map((p) => <View key={p.name} style={styles.player}>
-            <View style={[styles.avatar, p.me && styles.avatarMe]}><Text style={styles.initials}>{p.initials}</Text></View>
+            <Avatar name={p.name} photoUrl={photoOf?.(p.profileId)} size={44} />
             <Text style={[styles.playerName, p.me && styles.strong]} numberOfLines={1}>{p.name}</Text>
           </View>)}
         </View>

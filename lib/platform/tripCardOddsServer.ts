@@ -28,12 +28,13 @@ const RECHECK_MS = 60_000;
 /**
  * Every round a golfer has (public and private) feeds their odds (owner 2026-11-30: "any round should count for odds
  * no matter public or private"). Only the odds come out of it; the rounds themselves are never shown. Removed rounds
- * stay out. Kept 10 minutes per server (history barely changes during a trip).
+ * stay out. Kept 2 minutes per server so a just-saved round shows up quickly (owner 2026-12-02: up-to-date odds).
+ * Also used by the Predict tab's profiles (app/api/golf-trips/[tripId]/predict-profiles).
  */
 const historyCache = new Map<string, { at: number; value: { rounds: ProfileHistoryRound[]; handicapIndex: number | null } }>();
-async function publicHistory(profileId: string) {
+export async function publicHistory(profileId: string) {
   const hit = historyCache.get(profileId);
-  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.value;
+  if (hit && Date.now() - hit.at < 2 * 60_000) return hit.value;
   const { data, error } = await db().rpc("list_profile_rounds", { p_viewer: profileId, p_owner: profileId });
   const rounds = error ? [] : profileHistoryFromJson(data);
   const value = { rounds, handicapIndex: modernStats(rounds)?.handicapIndex ?? null };

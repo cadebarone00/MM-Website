@@ -6,6 +6,7 @@ import { SymbolView } from "expo-symbols";
 import { BET_CATEGORIES, betDef, type BetCategory, type Market, type PlayerLine } from "@/lib/platform/predictBets";
 import { buyPrice, parseBook, STARTING_COINS, type Book, type Trade } from "@/lib/platform/predictBook";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
+import { predictProfilesFromJson, type PredictProfiles } from "@/lib/platform/predictProfiles";
 import { poolsFor, type Pool } from "@/lib/platform/predictPools";
 import { runPredict } from "@/lib/platform/predictRun";
 import { STAT_LABELS, type StatKey } from "@/lib/platform/predictStats";
@@ -42,9 +43,30 @@ const deviceFor = (tripId: string): DeviceWallet => {
   };
 };
 
+/**
+ * Everyone's real handicap + profile and every trip round's scores (owner 2026-12-02), from the server; refreshed each
+ * minute. Null until loaded (or offline / a sample trip): the odds then use the page's numbers.
+ */
+function usePredictProfiles(tripId: string, sample: boolean): PredictProfiles | null {
+  const [profiles, setProfiles] = useState<PredictProfiles | null>(null);
+  useEffect(() => {
+    if (sample) return;
+    let live = true;
+    const load = async () => {
+      const { status, body } = await apiRaw<unknown>(`/api/golf-trips/${tripId}/predict-profiles`);
+      const parsed = status === 200 ? predictProfilesFromJson(body) : null;
+      if (live && parsed) setProfiles(parsed);
+    };
+    void load();
+    const timer = setInterval(() => void load(), 60_000);
+    return () => { live = false; clearInterval(timer); };
+  }, [tripId, sample]);
+  return profiles;
+}
+
 /** The trip's odds, worked out once after the screen has drawn (the simulation takes a moment), re-run when the scores change. */
-function useMarkets(match: GolfMatchPreview, structure: CompetitionStructure): Market[] | null {
-  const key = useMemo(() => JSON.stringify(tripSetupFromPreview(match, structure)), [match, structure]);
+function useMarkets(match: GolfMatchPreview, structure: CompetitionStructure, profiles: PredictProfiles | null): Market[] | null {
+  const key = useMemo(() => JSON.stringify(tripSetupFromPreview(match, structure, {}, profiles)), [match, structure, profiles]);
   const [result, setResult] = useState<{ key: string; markets: Market[] } | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => { try { setResult({ key, markets: runPredict(JSON.parse(key)) }); } catch { /* keep the last odds */ } }, 50);
@@ -73,7 +95,8 @@ function usePredictWallet(tripId: string | null, request: WalletRequest | null, 
 }
 
 export function TripPredict({ tripId, match, structure, off, sample = false }: { tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[]; sample?: boolean }) {
-  const ready = useMarkets(match, structure);
+  const profiles = usePredictProfiles(tripId, sample);
+  const ready = useMarkets(match, structure, profiles);
   const loading = ready === null;
   const markets = useMemo(() => ready ?? [], [ready]);
   const shown = markets.filter((m) => !off.includes(m.bet));

@@ -1,4 +1,5 @@
 import "server-only";
+import { profilePhotoUrl } from "@/lib/profile/profilePhoto";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import type { PersonalRoundSetup } from "./personalRound.ts";
 import type { HoleInput } from "./roundGames.ts";
@@ -54,11 +55,15 @@ export const deleteSharedRound = (host: string, round: string) => rpc<null>("del
 export const leaveSharedRound = (me: string, round: string) => rpc<null>("leave_shared_round", { p_profile: me, p_round: round });
 
 /** Invite search: other accounts whose name or username matches (never me), just id + names. */
-export async function searchAccounts(meId: string, query: string): Promise<{ id: string; name: string; username: string }[]> {
+export async function searchAccounts(meId: string, query: string): Promise<{ id: string; name: string; username: string; photoUrl: string | null }[]> {
   const text = query.trim().replace(/[%_,()]/g, "");
   if (text.length < 2) return [];
-  const { data, error } = await db().from("profiles").select("id, display_name, username")
+  const find = (columns: string) => db().from("profiles").select(columns)
     .or(`display_name.ilike.%${text}%,username.ilike.%${text}%`).neq("id", meId).not("username", "is", null).limit(8);
-  if (error) { console.error("Account search failed:", error.message); return []; }
-  return (data ?? []).map((row) => ({ id: row.id as string, name: row.display_name as string, username: row.username as string }));
+  // Profile photos (owner 2026-12-02: a picture, never initials); without the photo column (profile_photos.sql), none.
+  let reply = await find("id, display_name, username, avatar_path");
+  if (reply.error) reply = await find("id, display_name, username");
+  if (reply.error) { console.error("Account search failed:", reply.error.message); return []; }
+  return ((reply.data ?? []) as unknown as Record<string, unknown>[]).map((row) => ({ id: row.id as string, name: row.display_name as string, username: row.username as string,
+    photoUrl: profilePhotoUrl((row.avatar_path as string | null | undefined) ?? null) }));
 }

@@ -10,18 +10,21 @@ import { apiJson } from "~/lib/api.ts";
 import { guestName, newGuestId } from "~/lib/setupHelpers.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
-type Account = { id: string; name: string; username: string };
+type Account = { id: string; name: string; username: string; photoUrl?: string | null };
 
 /**
  * Who's playing (website Players page): You (scorekeeper), friends with the app (search Maroon accounts → they get an
  * invite in the app) and guests by name (you keep their score). Up to 5 in all.
  */
-export function PlayersEditor({ myName = "You", hostNote = "Scorekeeper", players, guests, onPlayers, onGuests, tees, myTee = 0, onMyTee }: {
-  myName?: string; hostNote?: string; players: RoundPlayer[]; guests: RoundGuest[]; onPlayers: (next: RoundPlayer[]) => void; onGuests: (next: RoundGuest[]) => void;
+export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scorekeeper", players, guests, onPlayers, onGuests, tees, myTee = 0, onMyTee }: {
+  myName?: string; /** My profile photo (owner 2026-12-02: photos, not initials). */ myPhoto?: string | null;
+  hostNote?: string; players: RoundPlayer[]; guests: RoundGuest[]; onPlayers: (next: RoundPlayer[]) => void; onGuests: (next: RoundGuest[]) => void;
   /** The course's tees (owner 2026-11-30: a tee chip on every row). None = no chips (no course yet, or a built scorecard). */
   tees?: TeeOption[]; myTee?: number; onMyTee?: (index: number) => void;
 }) {
   const size = players.length + guests.length + 1;
+  // Photos of the players I invite, from the search they were picked in.
+  const [photos, setPhotos] = useState<Record<string, string | null>>({});
   // Everyone starts on my tee; a player's own pick is stored on them (name, rating, slope).
   const teeAt = (tee: RoundPlayer["tee"]) => { const i = tee ? tees?.findIndex((t) => t.name === tee.name) ?? -1 : -1; return i < 0 ? myTee : i; };
   const teeOf = (i: number) => { const t = tees![i]; return { name: t.name, rating: t.rating, slope: t.slope }; };
@@ -29,9 +32,9 @@ export function PlayersEditor({ myName = "You", hostNote = "Scorekeeper", player
   return (
     <View style={styles.wrap}>
       <View style={styles.list}>
-        <Row name={myName} note={hostNote} tee={chip(myTee, (i) => onMyTee?.(i), myName)} />
+        <Row name={myName} photo={myPhoto} note={hostNote} tee={chip(myTee, (i) => onMyTee?.(i), myName)} />
         {players.map((player, i) => (
-          <Row key={player.profileId ?? i} name={player.name} note="Invited"
+          <Row key={player.profileId ?? i} name={player.name} photo={player.profileId ? photos[player.profileId] : null} note="Invited"
             tee={chip(teeAt(player.tee), (t) => onPlayers(players.map((p, j) => (j === i ? { ...p, tee: teeOf(t) } : p))), player.name)} onRemove={() => onPlayers(players.filter((_, j) => j !== i))} removeLabel={`Don't invite ${player.name}`} />
         ))}
         {guests.map((guest, i) => (
@@ -41,7 +44,7 @@ export function PlayersEditor({ myName = "You", hostNote = "Scorekeeper", player
       </View>
       {size < MAX_ROUND_PLAYERS ? (
         <>
-          <AddPlayer taken={players.flatMap((p) => p.profileId ? [p.profileId] : [])} onInvite={(player) => onPlayers([...players, player])}
+          <AddPlayer taken={players.flatMap((p) => p.profileId ? [p.profileId] : [])} onInvite={(player, photo) => { if (player.profileId) setPhotos((all) => ({ ...all, [player.profileId!]: photo ?? null })); onPlayers([...players, player]); }}
             onGuest={(name) => onGuests([...guests, { id: newGuestId(), name, handicap: null }])} />
         </>
       ) : <Text style={styles.note}>A round has up to 5 players.</Text>}
@@ -49,10 +52,10 @@ export function PlayersEditor({ myName = "You", hostNote = "Scorekeeper", player
   );
 }
 
-function Row({ name, note, onRemove, removeLabel, tee }: { name: string; note: string; onRemove?: () => void; removeLabel?: string; tee?: ReactNode }) {
+function Row({ name, photo, note, onRemove, removeLabel, tee }: { name: string; photo?: string | null; note: string; onRemove?: () => void; removeLabel?: string; tee?: ReactNode }) {
   return (
     <View style={styles.row}>
-      <Avatar name={name} size={36} />
+      <Avatar name={name} photoUrl={photo} size={36} />
       <View style={styles.rowText}>
         <Text style={styles.rowName} numberOfLines={1}>{name}</Text>
         <Text style={styles.rowNote}>{note}</Text>
@@ -102,7 +105,7 @@ function TeeChip({ tees, value, onPick, who }: { tees: TeeOption[]; value: numbe
  * One box for everyone (owner 2026-11-30): type a name, tap a matching app account to invite them, or the last row to add
  * them as a guest (no app; you keep their score). Accounts load a moment after typing stops.
  */
-export function AddPlayer({ taken, onInvite, onGuest }: { taken: string[]; onInvite: (player: RoundPlayer) => void; onGuest: (name: string) => void }) {
+export function AddPlayer({ taken, onInvite, onGuest }: { taken: string[]; onInvite: (player: RoundPlayer, photo?: string | null) => void; onGuest: (name: string) => void }) {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Account[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
@@ -133,8 +136,8 @@ export function AddPlayer({ taken, onInvite, onGuest }: { taken: string[]; onInv
       </View>
       {results.map((account) => (
         <Pressable key={account.id} accessibilityRole="button" accessibilityLabel={`Invite ${account.name}`} style={({ pressed }) => [styles.result, pressed && styles.pressed]}
-          onPress={() => { onInvite({ name: account.name, profileId: account.id, handicap: null }); clear(); }}>
-          <Avatar name={account.name} size={32} />
+          onPress={() => { onInvite({ name: account.name, profileId: account.id, handicap: null }, account.photoUrl); clear(); }}>
+          <Avatar name={account.name} photoUrl={account.photoUrl} size={32} />
           <View style={styles.rowText}>
             <Text style={styles.rowName} numberOfLines={1}>{account.name}</Text>
             <Text style={styles.rowNote}>@{account.username}</Text>

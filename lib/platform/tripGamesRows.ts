@@ -1,4 +1,4 @@
-import { GAMES, type GameId, type HoleInput } from "./roundGames.ts";
+import { GAMES, type GameConfig, type GameId, type HoleInput } from "./roundGames.ts";
 import type { TripGame } from "./tripGames.ts";
 
 /**
@@ -8,6 +8,36 @@ import type { TripGame } from "./tripGames.ts";
 export interface SavedTripGame {
   id: string; roundNumber: number; gameType: GameId; net: boolean; birdiesDouble: boolean; teams: number[] | null; started: boolean; mine: boolean;
   players: { profileId: string; displayName: string }[]; picks: Record<number, HoleInput>; pars: number[] | null;
+  /** Play's whole setup (owner 2026-12-02, golf_trip_games_config.sql); null = an older game (net / birdies / teams only). */
+  config: Partial<GameConfig> | null;
+}
+
+const num = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
+const nums = (v: unknown, n: number, lo: number, hi: number) => Array.isArray(v) && v.length === n && v.every((x) => num(x, lo, hi));
+
+/**
+ * A saved config, checked field by field: only Play's game options with sane values are kept (the money, Team / Bet
+ * options and modes). `id`, `net`, `birdiesDouble` and `teams` come from the row's own columns.
+ */
+export function gameConfigFromJson(value: unknown): Partial<GameConfig> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const c = value as Record<string, unknown>;
+  const out: Partial<GameConfig> = {};
+  if (num(c.stake, 0, 10000)) out.stake = c.stake as number;
+  if (nums(c.nassauStakes, 3, 0, 10000)) out.nassauStakes = c.nassauStakes as [number, number, number];
+  if (nums(c.bbbStakes, 3, 0, 10000)) out.bbbStakes = c.bbbStakes as [number, number, number];
+  if (nums(c.stablefordPoints, 5, -9, 20)) out.stablefordPoints = c.stablefordPoints as number[];
+  if (nums(c.sixesPairs, 3, 1, 3)) out.sixesPairs = c.sixesPairs as number[];
+  if (num(c.allowance, 0, 100)) out.allowance = c.allowance as number;
+  for (const key of ["eaglesTriple", "carryovers", "doubles", "autoPress"] as const) if (typeof c[key] === "boolean") out[key] = c[key] as boolean;
+  if (c.nassauScoring === "stroke") out.nassauScoring = "stroke";
+  if (c.matchPay === "stroke") out.matchPay = "stroke";
+  if (c.snakeTrack === "stats") out.snakeTrack = "stats";
+  if (c.formatWinner === "match") out.formatWinner = "match";
+  if (c.wolfLast === "losing") out.wolfLast = "losing";
+  if (c.vegasTeams === "hole") out.vegasTeams = "hole";
+  if (Array.isArray(c.teamNames) && c.teamNames.length === 2 && c.teamNames.every((n) => typeof n === "string" && n.length <= 30)) out.teamNames = c.teamNames as [string, string];
+  return out;
 }
 
 const isGame = (value: unknown): value is GameId => GAMES.some((g) => g.id === value);
@@ -26,9 +56,10 @@ export function savedTripGamesFromJson(value: unknown): SavedTripGame[] | null {
       if (Number.isInteger(n) && n >= 1 && n <= 18 && pick && typeof pick === "object") picks[n] = pick as HoleInput;
     }
     const teams = Array.isArray(r.teams) && r.teams.every((t) => t === 0 || t === 1) ? r.teams as number[] : null;
+    const config = gameConfigFromJson(r.config);
     const pars = Array.isArray(r.pars) && r.pars.length === 18 && r.pars.every((p) => Number.isInteger(p)) ? r.pars as number[] : null;
     return [{ id: r.id, roundNumber: r.roundNumber as number, gameType: r.gameType, net: r.net === true, birdiesDouble: r.birdiesDouble === true,
-      teams, started: r.started === true, mine: r.mine === true, players, picks, pars }];
+      teams, started: r.started === true, mine: r.mine === true, players, picks, pars, config }];
   });
 }
 
@@ -38,18 +69,26 @@ export function tripGameFromSaved(game: SavedTripGame): TripGame & { mine: boole
     key: game.id, round: game.roundNumber, players: game.players.map((p) => p.displayName), started: game.started, mine: game.mine,
     pars: game.pars,
     inputs: Array.from({ length: 18 }, (_, h) => game.picks[h + 1] ?? {}),
-    config: { id: game.gameType, net: game.net, birdiesDouble: game.birdiesDouble, ...(game.teams ? { teams: game.teams } : {}) },
+    // Older games (no config) counted Snake from the putts: keep that.
+    config: { ...(game.config ?? (game.gameType === "snake" ? { snakeTrack: "stats" as const } : {})), id: game.gameType, net: game.net, birdiesDouble: game.birdiesDouble, ...(game.teams ? { teams: game.teams } : {}) },
   };
 }
 
 export type TripGameAction =
-  | { action: "create"; round: number; requestId: string; game: { gameType: GameId; net: boolean; birdiesDouble: boolean; teams?: number[]; players: string[] } }
-  | { action: "update"; gameId: string; patch: { teams?: number[]; started?: boolean } }
+  | { action: "create"; round: number; requestId: string; game: { gameType: GameId; net: boolean; birdiesDouble: boolean; teams?: number[]; players: string[]; config?: Partial<GameConfig> } }
+  | { action: "update"; gameId: string; patch: { teams?: number[]; started?: boolean; config?: Partial<GameConfig>; players?: string[] } }
   | { action: "pick"; gameId: string; hole: number; pick: HoleInput | null }
   | { action: "delete"; gameId: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const teamsOk = (t: unknown): t is number[] => Array.isArray(t) && t.length >= 2 && t.length <= 5 && t.every((v) => v === 0 || v === 1);
+/** A config from the phone: only the checked fields, plus net / birdies double (the row's columns). */
+const configFrom = (v: unknown): Partial<GameConfig> | undefined => {
+  const c = gameConfigFromJson(v);
+  if (!c) return undefined;
+  const raw = v as Record<string, unknown>;
+  return { ...c, net: raw.net === true, birdiesDouble: raw.birdiesDouble === true };
+};
 
 /** Checks a Games request body (POST /api/golf-trips/[tripId]/games). The database checks who may do it. */
 export function tripGameActionFromBody(body: unknown): { ok: true; value: TripGameAction } | { ok: false; error: string } {
@@ -61,13 +100,18 @@ export function tripGameActionFromBody(body: unknown): { ok: true; value: TripGa
     if (!g || !isGame(g.gameType) || !Array.isArray(g.players) || !g.players.every((p) => typeof p === "string" && UUID.test(p)) || g.players.length < 2 || g.players.length > 5) return { ok: false, error: "Pick a game and its players." };
     if (g.teams !== undefined && !teamsOk(g.teams)) return { ok: false, error: "Put each player on a team." };
     return { ok: true, value: { action: "create", round: b.round as number, requestId: b.requestId,
-      game: { gameType: g.gameType, net: g.net === true, birdiesDouble: g.birdiesDouble === true, ...(g.teams ? { teams: g.teams as number[] } : {}), players: g.players as string[] } } };
+      game: { gameType: g.gameType, net: g.net === true, birdiesDouble: g.birdiesDouble === true, ...(g.teams ? { teams: g.teams as number[] } : {}), players: g.players as string[],
+        ...(configFrom(g.config) ? { config: configFrom(g.config) } : {}) } } };
   }
   if (typeof b.gameId !== "string" || !UUID.test(b.gameId)) return { ok: false, error: "Game not found." };
   if (b.action === "update") {
     const p = b.patch as Record<string, unknown> | undefined;
     if (!p || (p.teams !== undefined && !teamsOk(p.teams)) || (p.started !== undefined && p.started !== true)) return { ok: false, error: "Invalid request." };
-    return { ok: true, value: { action: "update", gameId: b.gameId, patch: { ...(p.teams ? { teams: p.teams as number[] } : {}), ...(p.started ? { started: true } : {}) } } };
+    if (p.players !== undefined && (!Array.isArray(p.players) || p.players.length < 2 || p.players.length > 5 || !p.players.every((x) => typeof x === "string" && UUID.test(x)))) return { ok: false, error: "Invalid request." };
+    const config = p.config !== undefined ? configFrom(p.config) : undefined;
+    if (p.config !== undefined && !config) return { ok: false, error: "Invalid request." };
+    return { ok: true, value: { action: "update", gameId: b.gameId, patch: { ...(p.teams ? { teams: p.teams as number[] } : {}), ...(p.started ? { started: true } : {}),
+      ...(config ? { config } : {}), ...(p.players ? { players: p.players as string[] } : {}) } } };
   }
   if (b.action === "pick") {
     if (!Number.isInteger(b.hole) || (b.hole as number) < 1 || (b.hole as number) > 18) return { ok: false, error: "Pick a hole from 1 to 18." };
