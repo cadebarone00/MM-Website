@@ -1,6 +1,9 @@
 import { SAMPLE_TRIP_ID, type LiveTripPage } from "@/lib/dev/sampleTripPage";
 import { setupPlan, validSetup } from "@/lib/platform/savedTripSetup";
 import { validTripPars, type TripRoundPars } from "@/lib/platform/tripRoundPars";
+import { matchDraftRounds } from "@/lib/platform/matchDraft";
+import { applySelection, catchUpSelection, selectionResponse, selectionResults, type SelectionAction, type SelectionState } from "@/lib/platform/matchSelection";
+import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRoundWithSavedLayout } from "@/lib/platform/matchSelectionSetup";
 
 /**
  * Trip simulator (project_specs.md "Trip simulator", 2026-11-30): a pretend server INSIDE the app for the made-up trip.
@@ -10,11 +13,11 @@ import { validTripPars, type TripRoundPars } from "@/lib/platform/tripRoundPars"
  * Everything else (course search, profiles…) still goes to the real server.
  */
 type Reply = { status: number; text: string };
-type Store = { page: LiveTripPage; pars: Record<number, TripRoundPars>; edits: { golferProfileId: string; hole: number; editedAt: string; editedBy: string }[] };
+type Store = { page: LiveTripPage; pars: Record<number, TripRoundPars>; selections: Record<string, SelectionState | null>; edits: { golferProfileId: string; hole: number; editedAt: string; editedBy: string }[] };
 let store: Store | null = null;
 
 export function startMockTrip(page: LiveTripPage): void {
-  store = { page: structuredClone(page), pars: {}, edits: [] };
+  store = { page: structuredClone(page), pars: {}, selections: {}, edits: [] };
 }
 export function stopMockTrip(): void { store = null; }
 
@@ -38,6 +41,40 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
   }
 
   const sub = route.slice(site.length);
+  if (sub === "/match-selection" && (method === "GET" || method === "POST")) {
+    const input = (body ?? {}) as Record<string, unknown>;
+    const key = method === "GET" ? params.get("round") : input.round;
+    if (typeof key !== "string" || !/^[0-9]{1,2}-[0-9]$/.test(key)) return json(400, { error: "Pick a round." });
+    const { values, basis } = s.page.setupSnapshot;
+    const accepted = s.page.savedTrip.members.filter(member => member.invitationStatus === "accepted" && member.profileId);
+    const ids = accepted.map(member => member.profileId!);
+    const rounds = basis.rounds.map(round => ({ number: round.roundNumber, date: round.playDate ?? "", course: round.courseName ?? "" }));
+    const draft = matchDraftRounds(values, rounds, ids.length).find(round => round.key === key);
+    const configured = draft && selectionRoundFrom(draft);
+    if (!configured) return json(404, { error: "This round isn't set up for match selection." });
+    const teams = selectionRoomTeams(values, ids);
+    let state = s.selections[key] ?? null;
+    const round = selectionRoundWithSavedLayout(configured, state, null);
+    const me = s.page.viewer.profileId;
+    const viewer = { profileId: me, isOrganizer: s.page.viewer.isOrganizer, team: teams.rosters[0].includes(me) ? 0 as const : teams.rosters[1].includes(me) ? 1 as const : null,
+      captainOf: teams.captains[0] === me ? 0 as const : teams.captains[1] === me ? 1 as const : null };
+    const now = Date.now();
+    if (state) state = catchUpSelection(round, teams.rosters, state, now).state;
+    if (method === "POST") {
+      if (!["start", "place", "remove", "submit", "lock", "randomize", "reset", "confirm"].includes(String(input.action))) return json(400, { error: "Invalid request." });
+      const result = applySelection(round, teams.rosters, state, viewer, input as unknown as SelectionAction, now, Math.random, teams.captains);
+      if (result.error) return json(/Only |turn|captain/.test(result.error) ? 403 : 400, { error: result.error });
+      state = result.state;
+      if (state?.confirmedAt) {
+        const results = resultsAsPositions(selectionResults(round, state), ids);
+        s.page.setupSnapshot.values = { ...values, teeMatches: { ...(values.teeMatches as object ?? {}), [key]: Object.fromEntries(results.map((match, index) => [String(index), match])) },
+          completedMatchDrafts: [...new Set([...(Array.isArray(values.completedMatchDrafts) ? values.completedMatchDrafts : []), key])] };
+        s.page.setupSnapshot.revision++;
+      }
+    }
+    s.selections[key] = state;
+    return json(200, selectionResponse({ round, ...teams, state, viewer, now, members: accepted.map(member => ({ profileId: member.profileId!, name: member.displayName, avatarUrl: member.avatarUrl, username: member.username })) }));
+  }
   if (sub === "/setup") {
     if (method === "GET") return json(200, { values: s.page.setupSnapshot.values, revision: s.page.setupSnapshot.revision });
     if (method === "PUT") {

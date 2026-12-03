@@ -20,7 +20,7 @@ import { TripScorecards } from "./TripScorecards.tsx";
 import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
 import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { Competition, GeneralEditor, Games, MatchSelection, Skins, TeamsEditor } from "./TripSetupEditors.tsx";
+import { Competition, ScheduleCompetition, GeneralEditor, Games, MatchSelection, Skins, TeamsEditor } from "./TripSetupEditors.tsx";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { TripAttesterSettings } from "./TripAttesterSettings.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
@@ -38,8 +38,8 @@ type Member = SavedGolfTrip["members"][number];
 const APP_SECTIONS = ["General", "Competition", "Scorecards"] as const;
 // Competition tab (owner 2026-11-30): Overview = Individual Comp + Team Comp boxes side by side; Specific = these rows.
 const SPECIFIC_CARDS = ["Teams", "Match Selection", "Skins", "Predict", "Games"];
-const EDITORS = ["Games", "Individual Competition", "Team Competition", "Teams", "Skins", "Match Selection"] as const;
-type Page = "home" | "General Settings" | "Players" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "History" | (typeof EDITORS)[number] | { later: string };
+const EDITORS = ["Games", "Individual Competition", "Golf Schedule and Competition", "Teams", "Skins", "Match Selection"] as const;
+type Page = "Golf Schedule" | "home" | "General Settings" | "Players" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "History" | (typeof EDITORS)[number] | { later: string };
 const BADGE: Record<MemberState, string> = { organizer: "Organizer", accepted: "Member", pending: "Invited", declined: "Declined" };
 const SCORING_FIELDS = ["Opponent's score", "Putts", "Fairway", "Greens in regulation"];
 const tipsStore = { getItem: (k: string) => { try { return SecureStore.getItem(k); } catch { return null; } }, setItem: (k: string, v: string) => { try { SecureStore.setItem(k, v); } catch { /* this visit only */ } } };
@@ -59,7 +59,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   scoring?: TripRoundScoring | null;
   onClose: () => void; onChanged: () => void; onLeft: () => void;
   /** Open straight on one page (Golf Schedule's competition Edit → "Team Competition" / "Individual Competition"). */
-  startPage?: "Team Competition" | "Individual Competition";
+  startPage?: "Golf Schedule and Competition" | "Individual Competition" | "Match Selection";
 }) {
   const [page, setPage] = useState<Page>(startPage ?? "home");
   const organizer = viewer.isOrganizer;
@@ -79,12 +79,12 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   const card = (name: string) => {
     const open = () => {
       if (name === "Show tips again") { clearSeen(TIPS_SEEN_KEY, viewer.profileId, tipsStore); Alert.alert("Tips are back", "They'll show the next time you open the trip page."); return; }
-      if (["General Settings", "Players", "Notifications", "Scorecard View", "Player Scoring", "Predict", "Delete Trip", "History", ...EDITORS].includes(name)) setPage(name as Page);
+      if (["General Settings", "Players", "Notifications", "Scorecard View", "Player Scoring", "Predict", "Delete Trip", "History", "Golf Schedule", ...EDITORS].includes(name)) setPage(name as Page);
       else setPage({ later: name });
     };
     if (name === "Watch the Golf Trips tour") return null;
     // In the app Golf Schedule lives in the trip's ☰ menu (owner 2026-11-30); the shared list keeps it for the website.
-    if (name === "Golf Schedule") return null;
+    if (name === "Golf Schedule" && (!organizer || compOn)) return null;
     return <SettingsRow key={name} label={name} danger={name === "Delete Trip"} onPress={open} />;
   };
   // Owner 2026-11-30: organizers get General · Competition · Scorecards tabs; players get just the General rows (no tabs).
@@ -162,10 +162,8 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
             </View>}
             {organizer && section === "Competition" && compOn && <>
               <SettingsSection title="Overview">
-                <View style={styles.compBoxes}>
-                  <CompBox title="INDIVIDUAL COMP" value={(lct?.individual as string | null | undefined) ?? null} onPress={() => setPage("Individual Competition")} />
-                  <CompBox title="TEAM COMP" value={(lct?.team as string | null | undefined) ?? null} onPress={() => setPage("Team Competition")} />
-                </View>
+                {card("Golf Schedule and Competition")}
+                {card("Individual Competition")}
               </SettingsSection>
               <SettingsSection title="Specific">{SPECIFIC_CARDS.map(card)}</SettingsSection>
               <Pressable accessibilityRole="button" onPress={restoreDefaults} style={({ pressed }) => [styles.bottomButton, styles.restore, pressed && { opacity: 0.8 }]}>
@@ -179,7 +177,8 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
           {page === "General Settings" && organizer && <TripTimeZone tripId={trip.trip.id} />}
           {page === "Games" && <Games {...editorProps} />}
           {page === "Individual Competition" && <Competition {...editorProps} kind="individual" />}
-          {page === "Team Competition" && <Competition {...editorProps} kind="team" />}
+          {page === "Golf Schedule and Competition" && <ScheduleCompetition {...editorProps} competition />}
+          {page === "Golf Schedule" && <ScheduleCompetition {...editorProps} competition={false} />}
           {page === "Teams" && <TeamsEditor {...editorProps} />}
           {page === "Skins" && <Skins {...editorProps} />}
           {page === "Match Selection" && <MatchSelection {...editorProps} />}
@@ -199,17 +198,6 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
       </FullScreenPage>
     </Modal>
   );
-}
-
-/** Competition → Overview: one competition as a lifted box like the match cards (small gold title, its format or Off). */
-function CompBox({ title, value, onPress }: { title: string; value: string | null; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${title.toLowerCase()}: ${value ?? "off"}`} onPress={onPress}
-    style={({ pressed }) => [styles.compBox, pressed && { opacity: 0.8 }]}>
-    <LiftedBox outline="none" contentStyle={styles.compInside}>
-      <Text style={styles.compTitle}>{title}</Text>
-      <Text style={[styles.compValue, !value && styles.compOff]} numberOfLines={1} adjustsFontSizeToFit>{value ?? "Off"}</Text>
-    </LiftedBox>
-  </Pressable>;
 }
 
 function General({ trip, draft, values }: { trip: SavedGolfTrip; draft: GolfTripDraft; values: Record<string, unknown> }) {

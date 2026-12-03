@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { countdownParts } from "@/lib/platform/momNotifications";
 import type { DraftCountdown, HomeDrafts } from "@/lib/platform/tripHomeDrafts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
+import { MatchSelectionBoard } from "./MatchSelectionBoard.tsx";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const localStamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
@@ -14,9 +15,13 @@ const zoneName = () => { try { return new Intl.DateTimeFormat("en-US", { timeZon
  * lib/platform/tripHomeDrafts.ts. The Draft / Selection rooms open Golf Trips part 2e; organizer links open Settings (2g).
  */
 export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onRoom }: {
-  drafts: HomeDrafts; hasTeams: boolean; isOrganizer: boolean; onSettings: () => void; onRoom: (which: "draft" | "selection" | "robin") => void;
+  drafts: HomeDrafts; hasTeams: boolean; isOrganizer: boolean; onSettings: () => void; onRoom: (which: "draft" | "selection" | "robin", roundKey?: string) => void;
 }) {
   const { team, match } = drafts;
+  const { width } = useWindowDimensions();
+  const [page, setPage] = useState(0);
+  const cardWidth = width - gutter * 2;
+  const rounds = match?.next ? [match.rounds.find((r) => r.key === match.next?.key), ...match.rounds.filter((r) => r.key !== match.next?.key)].filter((r): r is NonNullable<typeof r> => !!r) : [];
   return (
     <View accessibilityLabel="Drafts">
       {team && <Block title="Team Draft">
@@ -34,8 +39,22 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onRo
               <Room label={isOrganizer ? "Enter results" : "View results"} onPress={() => onRoom("robin")} />
             </GoldBox>
           : <Status text={match.robin.message} action={isOrganizer ? "Set up players" : undefined} onPress={onSettings} />)}
-        {match.next && <DraftStrip heading={`Round ${match.next.round} @ ${match.next.course}`} format={match.next.format} countdown={match.next.countdown}
-          selected={match.next.selected} blocked={match.next.blocked} canOpen={match.next.canOpen} canSchedule={isOrganizer} onSettings={onSettings} room="Selection Room" onRoom={() => onRoom("selection")} />}
+        {match.next && <View>
+          <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / cardWidth))} accessibilityLabel="Match selection rounds">
+            {rounds.map((round) => {
+              const target = round.date && round.time ? Date.parse(`${round.date}T${round.time}`) : NaN;
+              const canOpen = round.key !== match.next?.key || match.next.canOpen;
+              return <View key={round.key} style={{ width: cardWidth, gap: 8 }}>
+                <MatchSelectionBoard outlined number={round.number} course={round.course} format={round.format} when={round.date && round.time ? round.when.replace(" @ ", " · ") : null} target={Number.isFinite(target) ? target : null} onOpen={canOpen ? () => onRoom("selection", round.key) : undefined} />
+                {round.locked && <Text style={styles.muted}>Matches Selected</Text>}
+                {round.key === match.next?.key && !!match.next.blocked && <Text style={styles.muted}>{match.next.blocked}</Text>}
+                {!round.date && isOrganizer && <Pressable accessibilityRole="button" onPress={onSettings}><Text style={styles.actionText}>Set selection date</Text></Pressable>}
+                <View style={styles.rooms}><Room label="Mock Selection" onPress={() => {}} disabled /><Room label="Selection Room" onPress={() => onRoom("selection", round.key)} disabled={!canOpen} /></View>
+              </View>;
+            })}
+          </ScrollView>
+          {rounds.length > 1 && <View style={styles.dots}>{rounds.map((round, index) => <View key={round.key} accessibilityLabel={`Round ${round.number}${index === page ? ", selected" : ""}`} style={[styles.dot, index === page && styles.dotOn]} />)}</View>}
+        </View>}
         {match.status && <Status text={match.status.text} action={isOrganizer ? "Match settings" : undefined} onPress={onSettings} />}
       </Block>}
       {drafts.noDrafts && !hasTeams && <Block title="Drafts"><Text style={styles.muted}>No drafts coming up</Text></Block>}
@@ -86,7 +105,7 @@ function DraftStrip({ heading, format, countdown, selected = false, blocked = nu
         ? <Pressable accessibilityRole="button" accessibilityLabel={heading ? "Set match selection date and time" : "Set team draft date and time"} onPress={onSettings} style={styles.action}><Text style={styles.actionText}>No Date Set</Text></Pressable>
         : <Text style={styles.when} accessibilityLiveRegion="polite">{countdown.scheduled && countdown.when ? `${countdown.when}${zone ? ` ${zone}` : ""}` : "No Date Set"}</Text>}
       {selected ? <Text style={styles.when}>Matches Selected</Text> : (
-        <View style={styles.countdown} accessibilityRole="timer" accessibilityLabel={parts ? `${parts.days} days, ${parts.hours} hours, ${parts.minutes} minutes until the draft` : "Countdown to the draft"}>
+        <View style={styles.countdown} accessibilityRole="timer" accessibilityLabel={parts ? `${parts.days} days, ${parts.hours} hours, ${parts.minutes} minutes until ${heading ? "match selection" : "the draft"}` : `Countdown to ${heading ? "match selection" : "the draft"}`}>
           {units.map(([label, value], i) => <View key={label} style={styles.unitWrap}>
             {i > 0 && <Text style={styles.colon}>:</Text>}
             <View style={styles.unit}><Text style={styles.digits}>{value === undefined ? "--" : pad(value)}</Text><Text style={styles.unitLabel}>{label}</Text></View>
@@ -95,7 +114,7 @@ function DraftStrip({ heading, format, countdown, selected = false, blocked = nu
       )}
       {!!blocked && <Text style={styles.muted} accessibilityLiveRegion="polite">{blocked}</Text>}
       <View style={styles.rooms}>
-        <Room label="Mock Draft" onPress={() => {}} disabled />
+        <Room label={heading ? "Mock Selection" : "Mock Draft"} onPress={() => {}} disabled />
         <Room label={room} onPress={onRoom} disabled={canOpen === undefined ? !!blocked : !canOpen} />
       </View>
     </GoldBox>
@@ -122,6 +141,9 @@ const styles = StyleSheet.create({
   unit: { alignItems: "center", minWidth: 50 },
   digits: { fontFamily: fonts.bold, fontSize: 26, color: colors.cream, fontVariant: ["tabular-nums"] },
   unitLabel: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
+  dots: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 8 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.boardInk },
+  dotOn: { width: 16, backgroundColor: colors.avatarGold },
   rooms: { flexDirection: "row", gap: 10, marginTop: 4 },
   room: { flex: 1, minHeight: minTap, borderRadius: radius.control, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center" },
   roomText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },

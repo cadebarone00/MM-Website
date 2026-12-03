@@ -52,13 +52,14 @@ function useProfileNumbers(username: string | null | undefined, sample: boolean)
   return numbers;
 }
 
-export function TripPlayerCard({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, onClose }: {
+export function TripPlayerCard({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, onClose }: {
   match: GolfMatchPreview; name: string; avatarUrl?: string | null; username?: string | null; net: boolean; stableford: boolean;
-  holes: (number | null)[]; snapshot: Snapshot; tripStats?: TripStatsView; showStats: boolean; sample: boolean; onClose: () => void;
+  holes: (number | null)[]; snapshot: Snapshot; tripStats?: TripStatsView; showStats: boolean; sample: boolean; sampleNumbers?: { handicap: number | null; stats: Numbers }; onClose: () => void;
 }) {
   const round = match.round;
   const [selected, setSelected] = useState(round);
-  const numbers = useProfileNumbers(username, sample);
+  const loadedNumbers = useProfileNumbers(username, sample);
+  const numbers = sample ? sampleNumbers ?? loadedNumbers : loadedNumbers;
   const teamRound = nonIndividualRound(match, selected, name);
   const past = match.roundStandings?.find((item) => item.round === selected && (item.standingsRound ?? item.round) === selected);
   const pastRow = past ? rankLeaderboard(past.leaderboard, { net, stableford }).find((row) => row.golfer.name === name) : undefined;

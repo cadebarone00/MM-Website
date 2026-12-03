@@ -36,7 +36,7 @@ export function TripHome({ view, invite, setup, playerStats = false, onOpenItine
   playerStats?: boolean;
   /** The trip's saved settings: its team colors light the leading team's corner on the Big Board. */
   setup?: Record<string, unknown>; invite: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null> };
-  onOpenItinerary: () => void; onOpenFlights: () => void; onSettings: () => void; onRoom: (which: "draft" | "selection" | "robin") => void;
+  onOpenItinerary: () => void; onOpenFlights: () => void; onSettings: () => void; onRoom: (which: "draft" | "selection" | "robin", roundKey?: string) => void;
   /** Balata Live → View: the trip's live board in the app (the Golf tab), not the website. */
   onOpenLive: () => void; onCompetitionLayout?: (y: number) => void;
 }) {

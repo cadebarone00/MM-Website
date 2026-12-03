@@ -31,10 +31,11 @@ export function useAppMatchSelection(tripId: string, round: string | null) {
   useEffect(() => {
     if (!round) return;
     setData(null);
+    setMessage("");
     void refresh();
     const poll = setInterval(() => void refresh(), 10_000);
     const sub = AppState.addEventListener("change", (state) => { if (state === "active") void refresh(); });
-    return () => { clearInterval(poll); sub.remove(); };
+    return () => { latest.current++; clearInterval(poll); sub.remove(); };
   }, [round, refresh]);
 
   const deadline = data?.deadline ? Date.parse(data.deadline) : null;

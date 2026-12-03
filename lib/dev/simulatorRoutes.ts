@@ -51,6 +51,8 @@ export function simulatorPages(): SimulatorPage[] {
     ...[0, 1, 3, 12].map(count => ({ id: `website-live-${count}`, path: `/dev-website?view=live&trips=${count}`, label: `The Maroon Live / ${count} ${count === 1 ? "trip" : "trips"}`, group: "Website", fixtures: false, viewport: "desktop" as const, standalone: true, conditions: [] })),
   );
   const brandStudio = pages.find(page => page.path === "/dev/brand");
+  const appLibrary = pages.find(page => page.path === "/dev/app-library");
+  if (appLibrary) Object.assign(appLibrary, { group: "App Launch", label: "App library", conditions: [] });
   if (brandStudio) Object.assign(brandStudio, { group: "App Launch", label: "Logo studio", conditions: [] });
   const brandIntro = pages.find(page => page.path === "/dev/brand/intro");
   if (brandIntro) Object.assign(brandIntro, {

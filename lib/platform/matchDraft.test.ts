@@ -60,3 +60,13 @@ test("Home advances after confirmation and retains the latest completed selectio
  assert.equal(homeMatchSelection([{...second,locked:true},{...first,locked:true}])?.key,second.key);
  assert.equal(homeMatchSelection([]),undefined);
 });
+
+test("tee times set match slots by format independently of the trip player total", () => {
+ const source = [{ number: 1, date: "2027-04-22", course: "Course" }];
+ const setup = { playerTotal: 16, teeTimes: { "0-0": ["08:00", "08:10", "08:20"] }, allRoundsMatch: { method: "Match Draft", draftType: "Response" } };
+ for (const [format, matches, perSide] of [["Singles", 6, 1], ["Fourball", 3, 2], ["Alternate Shot", 3, 2]] as const) {
+  const result = matchDraftRounds({ ...setup, compFormats: { "0-0": { players: 16, format, matchType: "Match Play", nassau: false, pointsPerMatch: 1, scoring: "Gross" } } }, source, 16);
+  assert.equal(result[0].matches, matches); assert.equal(result[0].perSide, perSide);
+  assert.equal(result[0].matches * result[0].perSide, 6);
+ }
+});

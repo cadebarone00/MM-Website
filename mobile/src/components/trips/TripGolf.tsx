@@ -8,7 +8,7 @@ import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
 import { halves } from "@/lib/platform/bigBoard";
-import { matchDraftCountdown, matchDraftStatus } from "@/lib/platform/matchDraftStatus";
+import { matchDraftStatus } from "@/lib/platform/matchDraftStatus";
 import { competitionMatchOffset } from "@/lib/platform/competitionMatchNumber";
 import { courseOverviewName } from "@/lib/platform/courseShortName";
 import { resolveGolfFormat } from "@/lib/platform/formats";
@@ -25,10 +25,11 @@ import { teamPoints } from "@/lib/platform/teamPoints";
 import { skinsCount } from "@/lib/platform/tripSkins";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { tripSchedule } from "@/lib/platform/tripScheduleView";
-import { roundCompParts } from "@/lib/platform/tripTeeSheet";
+import { roundFormatLine } from "@/lib/platform/tripTeeSheet";
 import { Avatar } from "~/components/Avatar.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
-import { TripPlayerProfile } from "./TripPlayerProfile.tsx";
+import { GoldBox } from "./GoldBox.tsx";
+import { MatchSelectionBoard } from "./MatchSelectionBoard.tsx";
 import { TripPlayerCard } from "./TripPlayerCard.tsx";
 import { TripGames, type TripGamesContext } from "./TripGames.tsx";
 import { TripMatchDetail } from "./TripMatchDetail.tsx";
@@ -50,7 +51,7 @@ type Slot = GolfTripSection | "Predict";
  * Everything is worked out by the website's shared lib/ code. Match details, player and team cards: slice 1b; Games,
  * Stats and Predict (Predict's wallet on the account): slice 2.
  */
-export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false }: {
+export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds }: {
   match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; roundLive: boolean;
   playerStats: boolean; predict: { on: boolean; off: string[] }; games: TripGamesContext | null;
   /** Why today's scoring sheet isn't open yet (no confirmed pars, no attestee), or null. */
@@ -63,6 +64,8 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   basis?: SetupBasis;
   /** Building blocks → Golf tab simulator: a made-up trip, so Predict keeps its coins on this phone instead of the server. */
   sample?: boolean;
+  onMatchSelection?: (round: number) => void;
+  selectionRounds?: number[];
 }) {
   const predictOn = predict.on && !spectator && !!games;
   const paint = useMemo(() => teamPaint(setup), [setup]);
@@ -130,8 +133,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   const slotKeys = useMemo(() => setup && basis ? new Map(tripSchedule(setup, basis).slots.map((slot) => [slot.number, slot.key])) : null, [setup, basis]);
   const teamFormatOf = (round: number) => {
     const key = slotKeys?.get(round);
-    const parts = key && setup ? roundCompParts(setup, key) : null;
-    return parts?.out ? "Not in the competition" : parts?.team ?? null;
+    return key && setup ? roundFormatLine(setup, key) : null;
   };
   const [chosenRound, setChosenRound] = useState<number | null>(null);
   const selected = rounds.find((r) => r.number === chosenRound) ?? rounds.find((r) => r.number === source.round);
@@ -154,7 +156,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
         {/* The golf day sits in a clipping box whose height follows the handle; the inner box keeps its full height so it can be measured. */}
         <Animated.View style={[styles.dayClip, dayClip]}>
           <View onLayout={(e) => setDayHeight(Math.round(e.nativeEvent.layout.height))}>
-            <DayBoard match={source} schedule={schedule} structure={structure} viewerName={viewerName} tripId={games?.tripId} spectator={spectator} />
+            <DayBoard match={source} schedule={schedule} structure={structure} viewerName={viewerName} spectator={spectator} formatOf={teamFormatOf} tripStats={tripStats} showStats={playerStats} sample={sample} />
           </View>
         </Animated.View>
         <View style={styles.pill} accessibilityRole="tablist" accessibilityLabel="Golf sections">
@@ -199,7 +201,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
 
       {/* No competition and scores aren't kept in the app (Settings → In-app scoring off): nothing under the board (website). */}
       {active === "Overview" && (teamOnly ? <TeeSheet match={match} /> : noComp && setup?.inAppScoring === false ? null : <Leaderboard match={leaderboardMatch} byToday={noComp} tripStats={tripStats} showStats={playerStats} sample={sample} />)}
-      {active === "Competition" && <Matches full={source} match={match} roundStarted={roundLive && match.round === source.round} showStats={playerStats} predictOn={predictOn} paint={paint} setup={setup} />}
+      {active === "Competition" && <Matches full={source} match={match} roundStarted={roundLive && match.round === source.round} showStats={playerStats} predictOn={predictOn} paint={paint} setup={setup} onMatchSelection={selectionRounds?.includes(match.round) ? onMatchSelection : undefined} />}
       {active === "Games" && games && <View style={styles.section}><TripGames match={source} saved={games}
         rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined }))} /></View>}
       {/* Live trips have no recorded-round stats yet (same as the website); imported trips bring theirs in part 2g. */}
@@ -210,16 +212,19 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
 }
 
 /** Your golf day: you (name, @username, TOT · POS · points earned), the round's date, then each round's tee time @ course and match. */
-function DayBoard({ match, schedule, structure, viewerName, tripId, spectator }: { match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; tripId?: string; spectator: boolean }) {
+function DayBoard({ match, schedule, structure, viewerName, spectator, formatOf, tripStats, showStats, sample }: { match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; spectator: boolean; formatOf: (round: number) => string | null; tripStats?: TripStatsView; showStats: boolean; sample: boolean }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const rounds = golfDayRounds(match, schedule);
   // An imported past trip (read only): nobody's own day, so no standings line and "See tee sheet" instead of a tee time (website GolfDayBoard).
   const summary = golfDaySummary(match, viewerName, structure, spectator);
   const me = golfDayAssignment(match, viewerName, spectator).player;
+  const stableford = resolveGolfFormat(match.formatDef?.key ?? match.format).scoringMethod === "stableford";
+  const net = matchScoring(match) === "Net";
+  const row = rankLeaderboard(match.leaderboard, { net, stableford }).find((entry) => entry.golfer.name === viewerName);
   return (
     <View style={styles.day} accessibilityLabel="Your golf day">
       {(viewerName || summary) && <View style={styles.profile}>
-        {viewerName && <Pressable accessibilityRole="button" accessibilityLabel="Open your trip profile" disabled={!tripId} onPress={() => setProfileOpen(true)} style={styles.identity}>
+        {viewerName && <Pressable accessibilityRole="button" accessibilityLabel="Open your trip profile" onPress={() => setProfileOpen(true)} style={styles.identity}>
           <Avatar name={viewerName} photoUrl={me?.avatarUrl} size={36} />
           <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.name} numberOfLines={1}>{viewerName}</Text><Text style={styles.username} numberOfLines={1}>{shownUsername(viewerName, me?.username)}</Text></View>
         </Pressable>}
@@ -229,12 +234,15 @@ function DayBoard({ match, schedule, structure, viewerName, tripId, spectator }:
           {structure.team && <Stat label="Pts Ern" value={summary.points == null ? "—" : String(summary.points)} />}
         </View>}
       </View>}
-      {profileOpen && viewerName && tripId && <TripPlayerProfile name={viewerName} photo={me?.avatarUrl} tripId={tripId} total={summary?.total} position={structure.individual ? summary?.position : undefined} onClose={() => setProfileOpen(false)} />}
+      {profileOpen && viewerName && <TripPlayerCard match={match} name={viewerName} avatarUrl={row?.golfer.avatarUrl ?? me?.avatarUrl} username={row?.golfer.username ?? me?.username}
+        net={net} stableford={stableford} holes={row?.holes ?? Array<null>(18).fill(null)} tripStats={tripStats} showStats={showStats} sample={sample}
+        snapshot={row ? { position: row.position, total: stableford && row.pointsTotal !== undefined ? `${row.pointsTotal} PTS` : parLabel(net ? row.netTotal : row.total),
+          roundScore: parLabel(net ? row.netToday : row.today), thru: row.thru } : { position: "", total: "", roundScore: "", thru: "" }} onClose={() => setProfileOpen(false)} />}
       <Text style={styles.date}>{golfDayDateLabel(match.roundDate)}</Text>
       {rounds.length ? rounds.map((round) => {
         const { player, ownSide } = golfDayAssignment(round, viewerName, spectator);
         const course = courseOverviewName(player?.course || ownSide?.course || round.course || "Course not set", round.course);
-        const format = round.format || "Format not set";
+        const format = formatOf(round.round) || round.format || "Format not set";
         const matchup = golfDayMatchNames(round, viewerName);
         return <View key={round.round} accessibilityLabel={`Round ${round.round} overview`} style={{ marginTop: 6 }}>
           <Text style={styles.dayCourse}>{spectator ? "See tee sheet" : player?.teeTime || ownSide?.teeTime || "TBD"} @ {course}</Text>
@@ -344,16 +352,14 @@ export function TeamSummary({ match, predictOn, showStats, paint }: { match: Gol
   // Tapping the box drops down every player's match points, best first.
   const [open, setOpen] = useState(false);
   const ranking = open ? playerPoints(withHoleStandings(match)) : [];
-  const leader = !team || team.points[0] === team.points[1] ? null : team.points[0] > team.points[1] ? "left" : "right";
   // PPG · FWY · GIR (Player Stats on): empty until a hole has been played, then each team's numbers (blank where there are none yet).
   const started = match.matches.some((m) => [m.left, m.right].some((c) => c && normalizeCompetitor(c).golfers.some((g) => holesDone(g.thru) > 0)));
   const teamStats = (side: GolfMatchSide): [string, string | undefined][] => [["PPG", undefined], ["FWY", started ? side.fairwayPct : undefined], ["GIR", started ? side.greenPct : undefined]];
   const score = (i: 0 | 1) => team ? halves(team.points[i]) : match.sides[i].score || "—";
   return (
     <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel="Points by player">
-    {/* Lifted box (project_specs.md "Lifted boxes + corner glow"): thin gold outline, the leading team's corner outlined and
-        glowing in its color; team names level with the middle of TO WIN, big scores under them. */}
-    <LiftedBox glow={leader ? { color: paint[leader === "left" ? 0 : 1].glow, corner: leader } : null} style={styles.teamBoxLifted}>
+    {/* Both team corners glow in their colors throughout the trip, including before play and when tied. */}
+    <LiftedBox glow={{ color: paint[0].glow, corner: "left" }} secondGlow={{ color: paint[1].glow, corner: "right" }} topStop={36} style={styles.teamBoxLifted}>
       <View style={styles.teamTop} accessibilityLabel="Tournament standings">
         <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{left.name}</Text>
         <View style={styles.toWinBox} accessibilityLabel="Points to win"><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWin}>{team ? halves(team.available / 2 + 0.5) : "—"}</Text></View>
@@ -416,7 +422,7 @@ function RoundStats({ side, align }: { side?: GolfMatchSide; align: "left" | "ri
 }
 
 /** The round's matches: Match n, each side and its score, the status (tee time / THRU / final) in the middle. */
-function Matches({ full, match, roundStarted, showStats, predictOn, paint, setup }: { full: GolfMatchPreview; match: GolfMatchPreview; roundStarted: boolean; showStats: boolean; predictOn: boolean; paint: [TeamPaint, TeamPaint]; setup?: Record<string, unknown> }) {
+function Matches({ full, match, roundStarted, showStats, predictOn, paint, setup, onMatchSelection }: { full: GolfMatchPreview; match: GolfMatchPreview; roundStarted: boolean; showStats: boolean; predictOn: boolean; paint: [TeamPaint, TeamPaint]; setup?: Record<string, unknown>; onMatchSelection?: (round: number) => void }) {
   const [net, setNet] = useState(false);
   const [opened, setOpened] = useState<number | null>(null);
   const scoring = matchScoring(match);
@@ -429,7 +435,7 @@ function Matches({ full, match, roundStarted, showStats, predictOn, paint, setup
   const sideNames = pairings.map((m) => [normalizeCompetitor(m.left).name, m.right ? normalizeCompetitor(m.right).name : undefined]);
   const same = sideNames.length > 0 && !!sideNames[0][0] && !!sideNames[0][1] && sideNames.every(([l, r]) => l === sideNames[0][0] && r === sideNames[0][1]);
   const teamNames: [string, string] = same ? [sideNames[0][0]!, sideNames[0][1]!] : [match.sides[0]?.name ?? "Team A", match.sides[1]?.name ?? "Team B"];
-  if (!pairings.length) return setup ? <MatchDraftLine setup={setup} round={match.round} /> : <Empty text="Your matchups will show here" />;
+  if (!pairings.length) return setup ? <MatchDraftLine setup={setup} match={match} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} /> : <Empty text="Your matchups will show here" />;
   return (
     <View style={{ gap: 10, marginTop: 12 }}>
       {scoring === "Both" && <View style={styles.matchScoring}><GrossNetPill net={net} onNet={setNet} /></View>}
@@ -527,19 +533,13 @@ function MatchCardHalf({ side, align, leading }: { side: MatchCardSide; align: "
 }
 
 /** No matches in this round yet (website MatchDraftStatus): its Match Draft and a countdown, or "No Match Draft has been set." */
-function MatchDraftLine({ setup, round }: { setup: Record<string, unknown>; round: number }) {
-  const draft = matchDraftStatus(setup, round);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { if (!draft) return; const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, [draft]);
-  return (
-    <View style={styles.draftLine}>
-      <Text style={styles.draftTitle}>{draft ? "Match Draft" : "No Match Draft has been set."}</Text>
-      {draft ? <>
-        <Text style={styles.draftSub}>{draft.date} · {draft.time}</Text>
-        <Text style={styles.draftSub} accessibilityRole="timer">{matchDraftCountdown(draft.target, now)}</Text>
-      </> : <Text style={styles.draftSub}>Ask Your Organizer</Text>}
-    </View>
-  );
+function MatchDraftLine({ setup, match, onOpen }: { setup: Record<string, unknown>; match: GolfMatchPreview; onOpen?: () => void }) {
+  const draft = matchDraftStatus(setup, match.round);
+  const when = draft ? new Date(draft.target).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
+  return <View style={{ marginHorizontal: gutter, marginTop: 14, gap: 10 }}>
+    <Text style={styles.draftTitle}>Match Selection</Text>
+    <MatchSelectionBoard number={match.round} course={match.course} format={match.format} when={when} target={draft?.target ?? null} onOpen={onOpen} />
+  </View>;
 }
 
 function Empty({ text }: { text: string }) {

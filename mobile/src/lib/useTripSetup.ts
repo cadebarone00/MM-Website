@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Crypto from "expo-crypto";
+import { rebaseTripSetting } from "@/lib/platform/rebaseTripSettings";
 import { apiRaw } from "./api.ts";
 
 /**
@@ -36,7 +37,7 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
   }, [path]);
 
   /** Sends a patch: read the latest, apply the patch, save with that revision. The promise says whether it saved. */
-  const send = useCallback((given: Record<string, unknown> | ((latest: Record<string, unknown>) => Record<string, unknown>)): Promise<boolean> => {
+  const send = useCallback((given: Record<string, unknown> | ((latest: Record<string, unknown>) => Record<string, unknown> | null)): Promise<boolean> => {
     let ok = false;
     queue.current = queue.current.then(async () => {
       setStatus({ text: "Saving…", failed: false });
@@ -45,10 +46,17 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
         setStatus({ text: latest.status === 0 ? "You're offline. Your changes weren't saved." : latest.body?.error ?? "Couldn't load the trip's settings.", failed: true }); return;
       }
       const patch = typeof given === "function" ? given(latest.body.values) : given;
+      if (!patch) { setStatus(null); return; }
       const next = { ...latest.body.values, ...patch };
       const reply = await apiRaw<{ ok?: boolean; error?: string }>(path, { method: "PUT", body: { values: next, revision: latest.body.revision, writeId: Crypto.randomUUID() } });
       if (reply.status === 200 && reply.body?.ok) {
-        ok = true; saved.current = next;
+        ok = true;
+        // Rebase pending map edits onto immediate saves to preserve other round entries.
+        for (const key of Object.keys(patch)) {
+          const staged = pending.current[key];
+          if (staged !== undefined && staged !== patch[key]) pending.current[key] = rebaseTripSetting(staged, saved.current[key], next[key]);
+        }
+        saved.current = next;
         for (const key of Object.keys(patch)) if (pending.current[key] === patch[key]) delete pending.current[key];
         setValues({ ...next, ...pending.current }); setDirty(changed());
         setStatus({ text: "Saved", failed: false }); return;
@@ -89,7 +97,7 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
    * Saves straight away (even with manual save) a patch built from the latest saved settings, leaving every other
    * unsaved change alone. Trip Settings -> Team Competition's per-round Save (owner 2026-12-01): only that round.
    */
-  const saveWith = useCallback((build: (latest: Record<string, unknown>) => Record<string, unknown>): Promise<boolean> => send(build), [send]);
+  const saveWith = useCallback((build: (latest: Record<string, unknown>) => Record<string, unknown> | null): Promise<boolean> => send(build), [send]);
 
   return { values, write, writeMany, status, dirty, save, discard, saveWith };
 }

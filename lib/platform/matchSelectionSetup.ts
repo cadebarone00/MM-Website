@@ -4,7 +4,7 @@
  * setup's member positions. Teams come from the team draft / Settings → Teams (submittedTeams, member positions).
  */
 import type { MatchDraftRound } from "./matchDraft.ts";
-import { selectionMinutes, type SelectionRosters, type SelectionRound } from "./matchSelection.ts";
+import { selectionMinutes, type SelectionRosters, type SelectionRound, type SelectionState } from "./matchSelection.ts";
 
 const TYPES = ["Response", "Ranks", "Randomized"] as const;
 
@@ -14,6 +14,16 @@ export function selectionRoundFrom(round: MatchDraftRound): SelectionRound | nul
   if (!type) return null;
   return { key: round.key, number: round.number, course: round.course, format: round.format, type, matches: round.matches, perSide: round.perSide ?? 1,
     rankMinutes: selectionMinutes(round.rankMinutes), putForwardMinutes: selectionMinutes(round.putForwardMinutes), responseMinutes: selectionMinutes(round.responseMinutes) };
+}
+
+/** Keep started selections on their original slot layout, including records created before layouts were stored. */
+export function selectionRoundWithSavedLayout(current: SelectionRound, state: SelectionState | null, legacy: SelectionRound | null): SelectionRound {
+  if (!state) return current;
+  if (state.layout) return { ...current, ...state.layout };
+  const fallback = legacy ?? current;
+  const recordedMatches = state.spots.reduce((max, spot) => Math.max(max, spot.match + 1), 0);
+  const recordedSide = state.spots.reduce((max, spot) => Math.max(max, spot.slot + 1), 0);
+  return { ...current, format: fallback.format, matches: Math.max(fallback.matches, recordedMatches), perSide: Math.max(fallback.perSide, recordedSide) };
 }
 
 /** The two teams (profile ids) from submittedTeams; null unless it's exactly two non-empty teams of known members. */

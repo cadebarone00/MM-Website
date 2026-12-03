@@ -1,16 +1,25 @@
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
-import { useEffect, useRef, useState } from "react";
-import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AccessibilityInfo, Alert, Animated, AppState, Easing, Modal, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import * as Haptics from "expo-haptics";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { teeTimeLabel } from "@/lib/platform/codeTournaments";
 import type { MatchDraftRound } from "@/lib/platform/matchDraft";
 import { mayActFor, type MatchSelectionResponse, type SelectionMember, type Side, type VisibleSpot } from "@/lib/platform/matchSelection";
+import { selectionAvailability } from "@/lib/platform/selectionAvailability";
 import { Avatar } from "~/components/Avatar.tsx";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
+import { SymbolView } from "expo-symbols";
+import { LinearGradient } from "expo-linear-gradient";
 import { useAppMatchSelection } from "~/lib/useAppMatchSelection.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
-import { GoldBox } from "./GoldBox.tsx";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
+import { FadeLine, GoldBox } from "./GoldBox.tsx";
+import { teamPaint } from "./teamPaint.ts";
+import { FitSelectionCourse } from "./FitSelectionCourse.tsx";
+import { newSelectionReveals, selectionSpotKey } from "~/lib/selectionReveals.ts";
 
 const clock = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
@@ -24,22 +33,84 @@ type Target = { match: number; team: Side; slot: number };
  * Submit (Response rounds) / Lock in (Ranks rounds), the organizer's Start now / Randomize / Reset / Confirm Selections,
  * and the Players pull-up for the box being filled. Every rule is the shared lib's; the server decides each action.
  */
-export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, onClose, onSettings, onGoToMatches }: {
-  tripId: string; rounds: MatchDraftRound[]; initialRound: string | null; /** The trip's saved setup.teamNames. */ teamNames?: unknown;
+export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, teamColors, onClose, onSettings, onGoToMatches, embedded = false }: {
+  tripId: string; rounds: MatchDraftRound[]; initialRound: string | null; /** The trip's saved setup.teamNames. */ teamNames?: unknown; teamColors?: unknown;
   onClose: () => void; onSettings: () => void; onGoToMatches: (round: number) => void;
+  embedded?: boolean;
 }) {
   const [roundKey, setRoundKey] = useState(initialRound ?? rounds[0]?.key ?? null);
   const live = useAppMatchSelection(tripId, roundKey);
-  const data: MatchSelectionResponse | null = live.data;
+  const data: MatchSelectionResponse | null = live.data?.round.key === roundKey ? live.data : null;
   const [target, setTarget] = useState<Target | null>(null);
-  const [expanded, setExpanded] = useState(false);
-  const [search, setSearch] = useState("");
+  const [settingsExpanded, setSettingsExpanded] = useState(false);
+  const settingsSlide = useRef(new Animated.Value(0)).current;
+  const insets = useSafeAreaInsets();
+  useEffect(() => { Animated.timing(settingsSlide, { toValue: settingsExpanded ? 1 : 0, duration: 240, useNativeDriver: true }).start(); }, [settingsExpanded, settingsSlide]);
+  const [playerTeam, setPlayerTeam] = useState<Side>(0);
+  const choseInitialTeam = useRef(false);
+  const { height: screenHeight, width: screenWidth } = useWindowDimensions();
+  const [reduceMotion, setReduceMotion] = useState(false);
+  useEffect(() => { void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion); const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion); return () => sub.remove(); }, []);
+  const revealSnapshot = useRef<{ round: string; spots: VisibleSpot[]; tokens: Record<string, { id: number; delay: number; buzz: boolean }>; sequence: number; batch: { id: number; duration: number } | null } | null>(null);
+  const revealState = useMemo(() => {
+    if (!data) return { tokens: {}, batch: null };
+    const previous = revealSnapshot.current?.round === data.round.key ? revealSnapshot.current : null;
+    const tokens = { ...previous?.tokens };
+    let sequence = previous?.sequence ?? 0;
+    let batch = previous?.batch ?? null;
+    let maxDelay = -1;
+    let first = true;
+    for (const [key, delay] of newSelectionReveals(previous?.spots ?? null, data.spots)) { tokens[key] = { id: ++sequence, delay, buzz: first }; first = false; maxDelay = Math.max(maxDelay, delay); }
+    if (maxDelay >= 0) batch = { id: sequence, duration: maxDelay + 3000 };
+    for (const key of Object.keys(tokens)) if (!data.spots.some(spot => selectionSpotKey(spot) === key && spot.submitted)) delete tokens[key];
+    revealSnapshot.current = { round: data.round.key, spots: data.spots, tokens, sequence, batch };
+    return { tokens, batch };
+  }, [data]);
+  const [showSelectionMade, setShowSelectionMade] = useState(false);
+  useLayoutEffect(() => {
+    if (!revealState.batch || reduceMotion) { setShowSelectionMade(false); return; }
+    setShowSelectionMade(true);
+    const timer = setTimeout(() => setShowSelectionMade(false), revealState.batch.duration);
+    return () => clearTimeout(timer);
+  }, [roundKey, revealState.batch?.id, reduceMotion]);
+  const [sheetLevel, setSheetLevel] = useState<0 | 1 | 2>(0);
+  const sheetHeight = useRef(new Animated.Value(screenHeight * 0.08)).current;
+  const levelRef = useRef(sheetLevel); levelRef.current = sheetLevel;
+  const baseHeight = useRef(0);
+  const heights = [screenHeight * 0.08, screenHeight * 0.30, screenHeight * 0.50];
+  const snapSheet = (level: 0 | 1 | 2) => { setSheetLevel(level); Animated.spring(sheetHeight, { toValue: heights[level], useNativeDriver: false, damping: 22, stiffness: 220 }).start(); };
+  const snapRef = useRef(snapSheet); snapRef.current = snapSheet;
+  const pan = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 5 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+    onPanResponderGrant: () => sheetHeight.stopAnimation((value) => { baseHeight.current = value; }),
+    onPanResponderMove: (_, gesture) => sheetHeight.setValue(Math.max(heights[0], Math.min(heights[2], baseHeight.current - gesture.dy))),
+    onPanResponderRelease: (_, gesture) => {
+      if (Math.abs(gesture.dy) < 6 && Math.abs(gesture.dx) < 6) {
+        snapRef.current((levelRef.current === 0 ? 1 : levelRef.current === 1 ? 2 : 0));
+        return;
+      }
+      const position = Math.max(heights[0], Math.min(heights[2], baseHeight.current - gesture.dy));
+      const nearest = heights.reduce((best, value, index) => Math.abs(value - position) < Math.abs(heights[best] - position) ? index : best, 0);
+      const next = Math.abs(gesture.vy) > 0.5 ? Math.max(0, Math.min(2, levelRef.current + (gesture.vy < 0 ? 1 : -1))) : nearest;
+      snapRef.current(next as 0 | 1 | 2);
+    },
+    onPanResponderTerminate: () => snapRef.current(levelRef.current),
+  }), [screenHeight, sheetHeight]);
+  useEffect(() => { sheetHeight.setValue(screenHeight * [0.08, 0.30, 0.50][levelRef.current]); }, [screenHeight, sheetHeight]);
   const [profile, setProfile] = useState<SelectionMember | null>(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
 
   const source = rounds.find((r) => r.key === roundKey);
+  const paint = teamPaint({ teamColors });
   const round = data?.round, viewer = data?.viewer;
+  useEffect(() => {
+    if (!viewer || choseInitialTeam.current) return;
+    setPlayerTeam(viewer.captainOf ?? viewer.team ?? 0);
+    choseInitialTeam.current = true;
+  }, [viewer]);
+  const boardRound = round ?? (source ? { matches: source.matches, perSide: source.perSide ?? 1, type: source.type } : null);
   // The trip's saved team names first (shown even while the room is loading or can't load), then the server's.
   const label = (team: Side) => {
     const saved = Array.isArray(teamNames) ? teamNames[team] : null;
@@ -47,20 +118,28 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, onC
   };
   const member = (id: string | null) => data?.members.find((m) => m.profileId === id);
   const spotAt = (match: number, team: Side, slot: number): VisibleSpot | undefined => data?.spots.find((s) => s.match === match && s.team === team && s.slot === slot);
-  const teeFor = (match: number) => { const perGroup = Math.max(1, Math.floor(4 / (2 * (round?.perSide ?? 1)))); const time = source?.teeTimes?.[Math.floor(match / perGroup)]; return time ? teeTimeLabel(time) : "Tee time TBD"; };
+  const teeFor = (match: number) => { const perGroup = Math.max(1, Math.floor(4 / (2 * (boardRound?.perSide ?? 1)))); const time = source?.teeTimes?.[Math.floor(match / perGroup)]; return time ? teeTimeLabel(time) : "Tee time TBD"; };
   const locked = !!source?.locked && !data?.completed;
   const active = !!data?.started && !data.completed && !locked;
+  const lastTurn = useRef<{ round: string; turn: string | null } | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    const mine = active && viewer && (round?.type === "Response" && data.turn && mayActFor(viewer, data.turn.team)
+      ? `response:${data.turn.match}:${data.turn.team}`
+      : round?.type === "Ranks" && ([0, 1] as const).some(team => mayActFor(viewer, team) && !data.locked[team]) ? "ranks" : null);
+    const turn = mine || null;
+    const previous = lastTurn.current;
+    if (previous?.round === data.round.key && turn && previous.turn !== turn && AppState.currentState === "active")
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    lastTurn.current = { round: data.round.key, turn };
+  }, [data, active, round, viewer]);
   const canTap = (match: number, team: Side, slot: number) => {
     if (!data || !round || !viewer || !active || live.busy || !mayActFor(viewer, team)) return false;
     if (spotAt(match, team, slot)?.submitted) return false;
     if (round.type === "Response") return data.turn?.match === match && data.turn.team === team;
     return round.type === "Ranks" && !data.locked[team];
   };
-  const listTeam: Side = target?.team ?? viewer?.captainOf ?? data?.turn?.team ?? 0;
-  const finalIds = new Set(data?.spots.filter((s) => s.submitted && s.profileId).map((s) => s.profileId!) ?? []);
-  const placedIds = new Set(data?.spots.filter((s) => !s.submitted && s.profileId).map((s) => s.profileId!) ?? []);
-  const listed = (data?.rosters[listTeam] ?? []).filter((id) => !finalIds.has(id)).map((id) => member(id)).filter((m): m is SelectionMember => !!m)
-    .filter((m) => m.name.toLowerCase().includes(search.toLowerCase()));
+  const available = data ? [selectionAvailability(data, 0), selectionAvailability(data, 1)] as const : null;
 
   // After a placement, move to the next empty spot of the same group / team (or lower the list when there's none).
   const lastData = useRef(data);
@@ -74,22 +153,32 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, onC
     for (const match of matches) for (let slot = 0; slot < data.round.perSide && !next; slot++)
       if (!data.spots.some((s) => s.match === match && s.team === target.team && s.slot === slot)) next = { match, team: target.team, slot };
     setTarget(next);
-    if (!next) setExpanded(false);
+    if (!next) snapRef.current(1);
   }, [data, target]);
 
-  const turnLabel = data?.turn ? `${label(data.turn.team)} ${data.turn.opening ? "puts forward" : "responds"} · Match ${data.turn.match + 1}` : "";
+  const onClock = (team: Side) => active && (round?.type === "Response" ? data?.turn?.team === team : round?.type === "Ranks" && !data?.locked[team]);
+  const clockTeams = ([0, 1] as const).filter(onClock);
   const remaining = data?.deadline ? Date.parse(data.deadline) - (now + live.clockOffset) : null;
   const scheduled = source?.date ? Date.parse(`${source.date}T${source.time || "00:00"}`) : NaN;
+  const waitingToBegin = !!data && !data.started && Number.isFinite(scheduled) && scheduled <= now;
   const countdown = remaining !== null ? clock(remaining) : !data?.started && Number.isFinite(scheduled) ? clock(scheduled - now) : "--:--";
   const whenParts = source?.when?.includes(" @ ") ? [source.when.slice(0, source.when.indexOf(" @ ")), source.when.slice(source.when.indexOf(" @ ") + 3).replace(/^0/, "")] : [source?.when || "Time not set"];
-  const status = live.message || (!rounds.length ? "No rounds use Match Draft yet. Choose Match Draft for a round in Settings → Match Selection."
+  const roundIndex = rounds.findIndex((r) => r.key === roundKey);
+  const changeRound = (index: number) => {
+    if (live.busy || index < 0 || index >= rounds.length) return;
+    setRoundKey(rounds[index].key);
+    setSettingsExpanded(false);
+    setTarget(null);
+    snapSheet(0);
+    setProfile(null);
+  };
+  const status = live.message === "This round isn't set up for match selection." ? "" : live.message || (!rounds.length ? "No rounds use Match Selection yet. Choose Match Selection for a round in Settings → Match Selection."
     : locked ? "This round has been played — its matches are locked."
     : data?.confirmed ? "Matches Selected"
     : data?.completed ? (viewer?.isOrganizer ? "Review and confirm the selections." : "Waiting for Organizer")
     : !data ? "Loading match selection…"
-    : !data.started ? (data.startError ?? (viewer?.isOrganizer ? "Tap Start now when everyone's ready." : Number.isFinite(scheduled) && now >= scheduled ? "Waiting To Start" : "Waiting to start."))
-    : round?.type === "Response" ? (viewer && data.turn && mayActFor(viewer, data.turn.team) ? `Your turn: ${turnLabel}` : `${turnLabel} — you'll see it once it's submitted.`)
-    : "Ranks: each captain ranks their team. You can't see the other team's ranks until both lock in.");
+    : !data.started ? (data.startError ?? "")
+    : "");
   const group = data?.turn ? data.spots.filter((s) => s.match === data.turn!.match && s.team === data.turn!.team) : [];
   const teamFull = (team: Side) => (data?.spots.filter((s) => s.team === team).length ?? 0) >= (round ? round.matches * round.perSide : Infinity);
 
@@ -97,84 +186,137 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, onC
     const spot = spotAt(match, team, slot);
     const who = spot?.profileId ? member(spot.profileId) : undefined;
     const tappable = canTap(match, team, slot);
-    const isTarget = target?.match === match && target.team === team && target.slot === slot;
-    const body = who ? <View style={{ flex: 1 }}><Text style={styles.boxName} numberOfLines={1}>{who.name}</Text><Text style={styles.small}>{spot?.submitted ? (who.handicap === undefined ? "Final" : `HCP ${who.handicap}`) : "Not submitted"}</Text></View>
-      : spot?.hidden ? <Text style={styles.small}>{round?.type === "Ranks" ? "Ranked ✓" : "Picked ✓"}</Text>
-      : <Text style={styles.empty}>{tappable ? "Tap to place" : "Open"}</Text>;
-    return <Pressable key={slot} disabled={!tappable} accessibilityRole={tappable ? "button" : "text"}
+    const body = spot ? <SelectionReveal token={revealState.tokens[selectionSpotKey(spot)]} team={team} width={screenWidth} reduceMotion={reduceMotion}><GoldBox outline="none" style={team === 0 ? styles.playerBoxLeft : styles.playerBoxRight}><View style={[styles.selectedPlayer, team === 0 ? styles.playerBoxLeftInside : styles.playerBoxRightInside]}><TeamEdgeGlow color={paint[team].glow} side={team === 0 ? "left" : "right"} /><Text style={[styles.boxName, team === 0 ? styles.boxNameLeft : styles.boxNameRight]} numberOfLines={1}>{who?.name ?? (spot.hidden ? "Selected" : "Player")}</Text></View></GoldBox></SelectionReveal> : null;
+    return <Pressable key={`${roundKey}:${slot}`} disabled={!tappable} accessibilityRole={tappable ? "button" : "text"}
       accessibilityLabel={`${label(team)} ${round?.type === "Ranks" ? "rank" : "match"} ${match + 1}${round && round.perSide > 1 ? `, player ${slot + 1}` : ""}: ${who ? who.name : tappable ? "tap to place" : "open"}`}
-      onPress={() => { setTarget({ match, team, slot }); setExpanded(true); setSearch(""); }}
-      style={[styles.box, !!spot && styles.boxFilled, tappable && styles.boxActive, isTarget && styles.boxTarget]}>{body}</Pressable>;
+      onPress={() => { setTarget({ match, team, slot }); setPlayerTeam(team); snapSheet(2); }}
+      style={styles.box}>{body}</Pressable>;
+  };
+  const nextOpen = (team: Side): Target | null => {
+    if (target?.team === team && canTap(target.match, team, target.slot)) return target;
+    if (!round) return null;
+    for (let match = 0; match < round.matches; match++) for (let slot = 0; slot < round.perSide; slot++)
+      if (!spotAt(match, team, slot) && canTap(match, team, slot)) return { match, team, slot };
+    return null;
   };
 
-  return (
-    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+  const content = (
       <FullScreenPage style={styles.page}>
-        <TripAreaHeader title="Selection Room" onBack={onClose} right={<View style={styles.corner}>{!data?.started && whenParts.map((p) => <Text key={p} style={styles.cornerText}>{p}</Text>)}</View>} />
-
-        <View style={styles.controls} accessibilityLabel="Selection controls">
-          {data?.confirmed ? <Pressable accessibilityRole="button" onPress={() => onGoToMatches(data.round.number)} style={styles.confirm}><Text style={styles.confirmText}>Go To Matches</Text></Pressable>
-            : data?.completed && viewer?.isOrganizer ? <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => void live.act({ action: "confirm" })} style={styles.confirm}><Text style={styles.confirmText}>Confirm Selections</Text></Pressable>
-            : !data?.completed && <Text style={styles.timer} accessibilityRole="timer">{countdown}</Text>}
-          <Text style={styles.status} accessibilityLiveRegion="polite">{status}</Text>
-          {viewer?.isOrganizer && !data?.confirmed && <View style={styles.actions}>
-            <Pressable accessibilityRole="link" onPress={onSettings}><Text style={styles.link}>Edit golf setup</Text></Pressable>
-            <Pressable accessibilityRole="button" disabled={live.busy || (!!data?.startError && !data?.started)}
-              onPress={() => data?.started ? Alert.alert("Reset this round's selection?", "Every placement for this round is cleared.", [
-                { text: "Cancel", style: "cancel" }, { text: "Reset", style: "destructive", onPress: async () => { if (await live.act({ action: "reset" })) { setTarget(null); setExpanded(false); } } }])
-                : void live.act({ action: round?.type === "Randomized" ? "randomize" : "start" })}>
-              <Text style={[styles.link, !!data?.startError && !data?.started && styles.dim]}>{data?.started ? "Reset" : round?.type === "Randomized" ? "Randomize" : "Start now"}</Text>
-            </Pressable>
-          </View>}
+        <View style={styles.titleRow}>
+          <TripAreaHeader title="" onBack={onClose} right={embedded ? <SimPillSlot /> : undefined} />
+          <Text pointerEvents="none" accessibilityRole="header" style={styles.pageTitle}>Match Selection</Text>
         </View>
 
-        {rounds.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: gutter, paddingBottom: 8 }} accessibilityLabel="Match selection round">
-          {rounds.map((r) => <Pressable key={r.key} accessibilityRole="tab" accessibilityState={{ selected: r.key === roundKey }} onPress={() => { setRoundKey(r.key); setTarget(null); setExpanded(false); }}
-            style={[styles.roundPill, r.key === roundKey && styles.roundOn]}><Text style={[styles.roundText, r.key === roundKey && styles.roundTextOn]}>Round {r.number}</Text></Pressable>)}
-        </ScrollView>}
-        {source && <Text style={styles.roundInfo}>{source.course} · {source.format}</Text>}
-
-        <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 300, gap: 10 }} accessibilityLabel="Match selection board">
-          <View style={styles.vsHead}><Text style={styles.teamName}>{label(0)}{round?.type === "Ranks" && data?.locked[0] ? " · locked ✓" : ""}</Text><Text style={[styles.teamName, { textAlign: "right" }]}>{label(1)}{round?.type === "Ranks" && data?.locked[1] ? " · locked ✓" : ""}</Text></View>
-          {round && Array.from({ length: round.matches }, (_, match) => <GoldBox key={match} style={styles.vsRow} glow={data?.turn?.match === match ? { color: colors.goldBright, corner: "left" } : null}>
-            <View style={styles.vsMatchHead}><Text style={styles.vsLabel}>{round.type === "Ranks" ? "Rank" : "Match"} {match + 1}</Text><Text style={styles.small}>{teeFor(match)}</Text></View>
-            <View style={styles.vsLine}>
-              <View style={styles.vsSide}>{Array.from({ length: round.perSide }, (_, slot) => box(match, 0, slot))}</View>
-              <Text style={styles.vs}>VS</Text>
-              <View style={styles.vsSide}>{Array.from({ length: round.perSide }, (_, slot) => box(match, 1, slot))}</View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: screenHeight * 0.30 + 16, flexGrow: 1, gap: 10 }} accessibilityLabel="Match selection board">
+        <View>
+        <GoldBox outline="none" accessibilityLabel="Match selection round details">
+          <View style={styles.summaryTop}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Match selection settings" accessibilityState={{ expanded: settingsExpanded }} onPress={() => setSettingsExpanded(open => !open)} style={styles.selectionGear}>
+              <SymbolView name="gearshape" size={20} tintColor={colors.tripGold} />
+            </Pressable>
+            <Text style={styles.summaryDate} numberOfLines={1} adjustsFontSizeToFit>{whenParts.join(" · ")}</Text>
+            <Text style={styles.summaryCountdown} accessibilityRole={data?.started || waitingToBegin ? "text" : "timer"} accessibilityLabel={data?.completed ? "Match selection complete" : data?.started ? "Match selection live" : waitingToBegin ? "Waiting to begin match selection" : Number.isFinite(scheduled) ? `Countdown to match selection: ${clock(scheduled - now)}` : "Selection date and time not set"}>
+              {data?.completed ? "Complete" : data?.started ? "Live" : waitingToBegin ? "Waiting to begin" : Number.isFinite(scheduled) ? clock(scheduled - now) : "--:--"}
+            </Text>
+            {viewer?.isOrganizer && data && !data.started && !locked && round?.type !== "Randomized" && <Pressable accessibilityRole="button" disabled={live.busy || !!data.startError}
+              onPress={() => void live.act({ action: "start" })} style={[styles.startNow, (live.busy || !!data.startError) && styles.dim]}><Text style={styles.startNowText}>Start now</Text></Pressable>}
+          </View>
+          <FadeLine />
+          <View style={styles.summaryBottom}>
+            {roundIndex > 0 ? <Pressable accessibilityRole="button" accessibilityLabel="Previous round" disabled={live.busy} onPress={() => changeRound(roundIndex - 1)} style={[styles.arrow, live.busy && styles.dim]}>
+              <SymbolView name="chevron.left" size={15} weight="semibold" tintColor={colors.tripGold} />
+            </Pressable> : <View style={styles.arrow} />}
+            <View style={styles.summaryRound}>
+              <Text style={styles.summaryRoundTitle}>{source ? `Round ${source.number}` : "No round selected"}</Text>
+              {!!source && <><FitSelectionCourse key={source.course} name={source.course} style={styles.summaryCourse} /><Text style={styles.summaryFormat} numberOfLines={1}>{round?.format ?? source.format}</Text></>}
             </View>
-          </GoldBox>)}
-          {active && round?.type === "Response" && data?.turn && viewer && mayActFor(viewer, data.turn.team) &&
-            <Pressable accessibilityRole="button" disabled={live.busy || group.length < round.perSide} onPress={() => { setTarget(null); setExpanded(false); void live.act({ action: "submit" }); }}
-              style={[styles.confirm, { alignSelf: "center" }, (live.busy || group.length < round.perSide) && styles.dim]}><Text style={styles.confirmText}>{round.perSide === 1 ? "Submit single" : "Submit pairing"}</Text></Pressable>}
+            {roundIndex >= 0 && roundIndex < rounds.length - 1 ? <Pressable accessibilityRole="button" accessibilityLabel="Next round" disabled={live.busy} onPress={() => changeRound(roundIndex + 1)} style={[styles.arrow, live.busy && styles.dim]}>
+              <SymbolView name="chevron.right" size={15} weight="semibold" tintColor={colors.tripGold} />
+            </Pressable> : <View style={styles.arrow} />}
+          </View>
+        </GoldBox>
+        </View>
+
+        <View style={[styles.controls, active && styles.controlsActive]} accessibilityLabel="Selection controls">
+          {showSelectionMade ? <Text style={styles.clockTitle} accessibilityLiveRegion="polite">Selection made</Text>
+            : active && clockTeams.length > 0 && <View style={styles.clockInfo}><Text style={styles.clockTitle}>{round?.type === "Response" && data?.turn && !data.turn.opening ? `${label(data.turn.team)} Response` : `${clockTeams.map(label).join(" & ")}'s Selection`}</Text>{remaining !== null && <Text style={styles.timer} accessibilityRole="timer">{countdown}</Text>}</View>}
+          {!showSelectionMade && !data?.completed && !!status && <Text style={styles.status} accessibilityLiveRegion="polite">{status}</Text>}
+          {viewer?.isOrganizer && data && !data.started && round?.type === "Randomized" && <Pressable accessibilityRole="button" disabled={live.busy || !!data.startError} onPress={() => void live.act({ action: "randomize" })}>
+            <Text style={[styles.link, !!data.startError && styles.dim]}>Randomize</Text></Pressable>}
+        </View>
+
+        <View style={[styles.vsHead, active && styles.vsHeadActive]}>
+          <View style={styles.teamHeadingWrap}>{active && <Text style={styles.onClock}>{onClock(0) ? "On the clock" : " "}</Text>}<GoldBox outline="none" style={styles.teamHeadingLeft}><View style={[styles.teamHeading, styles.teamHeadingLeftInside]}><TeamEdgeGlow color={paint[0].glow} side="left" /><Text style={styles.teamHeadingText} numberOfLines={1}>{label(0)}{round?.type === "Ranks" && data?.locked[0] ? " · submitted ✓" : ""}</Text></View></GoldBox></View>
+          <View style={styles.teamHeadingWrap}>{active && <Text style={styles.onClock}>{onClock(1) ? "On the clock" : " "}</Text>}<GoldBox outline="none" style={styles.teamHeadingRight}><View style={[styles.teamHeading, styles.teamHeadingRightInside]}><TeamEdgeGlow color={paint[1].glow} side="right" /><Text style={styles.teamHeadingText} numberOfLines={1}>{label(1)}{round?.type === "Ranks" && data?.locked[1] ? " · submitted ✓" : ""}</Text></View></GoldBox></View>
+        </View>
+
+
+
+          <View style={styles.matchList}>{boardRound && Array.from({ length: boardRound.matches }, (_, match) => <Fragment key={match}>
+            <GoldBox outline="none" corner={0} style={styles.vsRow}>
+            <View style={styles.vsMatchHead}><Text style={styles.vsLabel}>Match {match + 1}</Text><Text style={styles.matchTeeTime}>{teeFor(match)}</Text>
+              {active && round?.type === "Response" && data?.turn?.match === match && viewer && mayActFor(viewer, data.turn.team) &&
+                <Pressable accessibilityRole="button" accessibilityLabel={round.perSide === 1 ? "Submit single" : "Submit pairing"} disabled={live.busy || group.length < round.perSide}
+                  onPress={() => { setTarget(null); snapSheet(0); void live.act({ action: "submit" }); }}
+                  style={[styles.matchSubmit, data.turn.team === 0 ? styles.matchSubmitLeft : styles.matchSubmitRight, (live.busy || group.length < round.perSide) && styles.dim]}><Text style={styles.matchSubmitText}>Submit</Text></Pressable>}
+            </View>
+            <View style={styles.vsLine}>
+              <View style={styles.vsSide}>{Array.from({ length: boardRound.perSide }, (_, slot) => box(match, 0, slot))}</View>
+              <GoldBox outline="none" style={styles.vsBox}><View style={styles.vsBoxInside}><Text style={styles.vs}>VS</Text></View></GoldBox>
+              <View style={styles.vsSide}>{Array.from({ length: boardRound.perSide }, (_, slot) => box(match, 1, slot))}</View>
+            </View>
+          </GoldBox></Fragment>)}</View>
+          {!showSelectionMade && data?.confirmed && <Pressable accessibilityRole="button" onPress={() => onGoToMatches(data.round.number)} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Go To Matches</Text></Pressable>}
+          {!showSelectionMade && data?.completed && !data.confirmed && viewer?.isOrganizer && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => void live.act({ action: "confirm" })} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Confirm Selections</Text></Pressable>}
+          {!showSelectionMade && data?.completed && !data.confirmed && !viewer?.isOrganizer && <Text style={styles.status}>Waiting for Organizer</Text>}
           {active && round?.type === "Ranks" && viewer && ([0, 1] as const).filter((team) => mayActFor(viewer, team) && !data?.locked[team]).map((team) =>
-            <Pressable key={team} accessibilityRole="button" disabled={live.busy || !teamFull(team)} onPress={() => { setTarget(null); setExpanded(false); void live.act({ action: "lock", team }); }}
-              style={[styles.confirm, { alignSelf: "center" }, (live.busy || !teamFull(team)) && styles.dim]}><Text style={styles.confirmText}>Lock in {viewer.isOrganizer ? label(team) : "ranks"}</Text></Pressable>)}
+            <Pressable key={team} accessibilityRole="button" disabled={live.busy || !teamFull(team)} onPress={() => { setTarget(null); snapSheet(0); void live.act({ action: "lock", team }); }}
+              accessibilityLabel={`Submit ${label(team)} selections`} style={[styles.confirm, { alignSelf: "center" }, (live.busy || !teamFull(team)) && styles.dim]}><Text style={styles.confirmText}>Submit{viewer.isOrganizer ? ` ${label(team)}` : ""}</Text></Pressable>)}
         </ScrollView>
 
-        <View style={[styles.sheet, { height: expanded ? "70%" : "30%" }]} accessibilityLabel="Match selection players">
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.handle}>
+        <Animated.View style={[styles.sheet, { height: sheetHeight }]} accessibilityLabel="Match selection players">
+          <View pointerEvents="none" style={styles.sheetGlowLayer}>
+            <LinearGradient colors={[`${paint[0].glow}88`, `${paint[0].glow}22`, "transparent"]} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.25, y: 0.5 }} style={styles.sheetGlow} />
+            <LinearGradient colors={[`${paint[1].glow}88`, `${paint[1].glow}22`, "transparent"]} locations={[0, 0.45, 1]} start={{ x: 1, y: 0 }} end={{ x: 0.75, y: 0.5 }} style={styles.sheetGlow} />
+          </View>
+          <View {...pan.panHandlers} accessible accessibilityRole="button" accessibilityState={{ expanded: sheetLevel > 0 }} accessibilityHint="Drag up or down, or tap to change the panel height" onAccessibilityTap={() => snapSheet(sheetLevel === 0 ? 1 : sheetLevel === 1 ? 2 : 0)} style={styles.handle}>
             <View style={styles.grabber} />
-            <Text style={styles.handleText}>{target ? `${label(target.team)} · ${round?.type === "Ranks" ? "Rank" : "Match"} ${target.match + 1}` : `${label(listTeam)} players`} <Text style={styles.small}>{listed.length} available</Text></Text>
-          </Pressable>
-          <TextInput value={search} onChangeText={setSearch} placeholder="Search players" placeholderTextColor={colors.searchFaint} style={styles.search} accessibilityLabel="Search match selection players" />
-          {target && spotAt(target.match, target.team, target.slot)?.profileId && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => void live.act({ action: "remove", ...target })}><Text style={styles.link}>Clear this spot</Text></Pressable>}
-          <Text style={styles.listHead}>{target ? "TAP PLACE TO PUT A PLAYER HERE" : "TAP A GLOWING BOX TO PLACE A PLAYER"}</Text>
-          <ScrollView>
-            {listed.map((m) => <View key={m.profileId} style={styles.row}>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Open ${m.name}'s profile`} onPress={() => setProfile(m)} style={styles.who}>
-                <Avatar name={m.name} photoUrl={m.avatarUrl} size={34} />
-                <Text style={styles.rowName} numberOfLines={1}>{m.name}{placedIds.has(m.profileId) ? <Text style={styles.small}> · placed</Text> : null}</Text>
-              </Pressable>
-              <Text style={styles.small}>HCP {m.handicap ?? "—"}</Text>
-              <View style={{ width: 70, alignItems: "flex-end" }}>
-                {target && canTap(target.match, target.team, target.slot) && <Pressable accessibilityRole="button" disabled={live.busy} accessibilityLabel={`Place ${m.name}`}
-                  onPress={async () => { if (await live.act({ action: "place", ...target, player: m.profileId })) setSearch(""); }} style={styles.pick}><Text style={styles.pickText}>Place</Text></Pressable>}
+            <Text style={styles.handleText}>Available players</Text>
+          </View>
+          {sheetLevel > 0 && <>
+            <View style={styles.teamTabs} accessibilityRole="tablist">{([0, 1] as const).map(team => <Pressable key={team} accessibilityRole="tab" accessibilityLabel={`${label(team)} available players`} accessibilityState={{ selected: playerTeam === team }}
+              onPress={() => setPlayerTeam(team)} style={[styles.teamTab, playerTeam === team && { borderColor: paint[team].glow, backgroundColor: "rgba(255,255,255,0.08)" }]}><Text style={styles.columnTitle} numberOfLines={1}>{label(team)}</Text></Pressable>)}</View>
+            {target?.team === playerTeam && spotAt(target.match, target.team, target.slot)?.profileId && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => void live.act({ action: "remove", ...target })}><Text style={styles.link}>Clear this spot</Text></Pressable>}
+            {target?.team === playerTeam && <Text style={styles.listHead}>Choose a player for {label(target.team)} · {round?.type === "Ranks" ? "Rank" : "Match"} {target.match + 1}</Text>}
+            <ScrollView contentContainerStyle={{ paddingBottom: 28 }}>
+              <View style={styles.playerColumn}>
+                {!data ? <Text style={styles.small}>Loading players…</Text> : available?.[playerTeam].hidden ? <Text style={styles.small}>Selections are hidden until revealed.</Text>
+                  : !available?.[playerTeam].players.length ? <Text style={styles.small}>{data.rosters[playerTeam].length ? "No available players" : "No players on this team"}</Text>
+                  : available[playerTeam].players.map((m) => <View key={m.profileId} style={styles.playerRow}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Open ${m.name}'s profile`} onPress={() => setProfile(m)} style={styles.playerIdentity}>
+                      <Avatar name={m.name} photoUrl={m.avatarUrl} size={30} /><Text style={styles.rowName} numberOfLines={1}>{m.name}</Text>
+                    </Pressable>
+                    {nextOpen(playerTeam) && <Pressable accessibilityRole="button" disabled={live.busy} accessibilityLabel={`Select ${m.name}`} onPress={() => { const next = nextOpen(playerTeam); if (next) { setTarget(next); void live.act({ action: "place", ...next, player: m.profileId }); } }} style={styles.pick}><Text style={styles.pickText}>Select</Text></Pressable>}
+                  </View>)}
               </View>
-            </View>)}
-            {data && !listed.length && <Text style={styles.status}>{search ? "No players match your search." : !data.rosters[listTeam].length ? "No one on this team yet." : "Everyone on this team is placed."}</Text>}
-          </ScrollView>
-        </View>
+            </ScrollView>
+          </>}
+        </Animated.View>
+
+        {settingsExpanded && <>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close match selection settings" onPress={() => setSettingsExpanded(false)} style={styles.settingsBackdrop} />
+          <Animated.View style={[styles.settingsDrop, { paddingTop: Math.max(insets.top, 20) + 12, transform: [{ translateY: settingsSlide.interpolate({ inputRange: [0, 1], outputRange: [-screenHeight, 0] }) }] }]}>
+            <View style={styles.settingsHead}><Text style={styles.selectionSettingsTitle}>Round {source?.number ?? "—"} Match Selection</Text><SheetClose onPress={() => setSettingsExpanded(false)} /></View>
+            <Text style={styles.selectionSettingsText}>Method: {round?.type ?? source?.type ?? "Not set"}</Text>
+            <Text style={styles.selectionSettingsText}>Date: {source?.when || "Not set"}</Text>
+            {round?.type === "Ranks" && <Text style={styles.selectionSettingsText}>Time to select: {round.rankMinutes} min</Text>}
+            {round?.type === "Response" && <><Text style={styles.selectionSettingsText}>Put forward: {round.putForwardMinutes} min</Text><Text style={styles.selectionSettingsText}>Response: {round.responseMinutes} min</Text></>}
+            {viewer?.isOrganizer && <Pressable accessibilityRole="button" onPress={onSettings}><Text style={styles.link}>Edit Match Selection settings</Text></Pressable>}
+            {viewer?.isOrganizer && data?.started && !data.confirmed && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => Alert.alert("Reset this round's selection?", "This deletes all selection progress for this round. You will need to start again.", [
+              { text: "Cancel", style: "cancel" }, { text: "Reset selection", style: "destructive", onPress: async () => { if (await live.act({ action: "reset" })) { setTarget(null); snapSheet(0); setSettingsExpanded(false); } } },
+            ])}><Text style={[styles.link, live.busy && styles.dim]}>Reset selection</Text></Pressable>}
+          </Animated.View>
+        </>}
 
         {profile && <Modal visible transparent animationType="fade" onRequestClose={() => setProfile(null)}>
           <Pressable style={styles.overlay} onPress={() => setProfile(null)}>
@@ -188,12 +330,63 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, onC
           </Pressable>
         </Modal>}
       </FullScreenPage>
-    </Modal>
   );
+  return embedded ? content : <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>{content}</Modal>;
+}
+
+export function SelectionReveal({ children, token, team, width, reduceMotion }: { children: ReactNode; token?: { id: number; delay: number; buzz: boolean }; team: Side; width: number; reduceMotion: boolean }) {
+  const progress = useRef(new Animated.Value(1)).current;
+  const last = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (!token) return;
+    if (token.id === last.current) { if (reduceMotion) progress.setValue(1); return; }
+    last.current = token.id;
+    const buzz = () => { if (token.buzz && AppState.currentState === "active") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); };
+    if (reduceMotion) { progress.setValue(1); buzz(); return; }
+    progress.setValue(0);
+    const timer = setTimeout(buzz, token.delay);
+    const animation = Animated.timing(progress, { toValue: 1, duration: 3000, delay: token.delay, easing: Easing.linear, useNativeDriver: true });
+    animation.start();
+    return () => { clearTimeout(timer); animation.stop(); };
+  }, [token?.id, token?.delay, progress, reduceMotion]);
+  return <Animated.View style={{ opacity: progress.interpolate({ inputRange: [0, 0.001, 1], outputRange: [0, 1, 1] }), transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [team === 0 ? -width : width, 0] }) }] }}>{children}</Animated.View>;
+}
+
+export function TeamEdgeGlow({ color, side }: { color: string; side: "left" | "right" }) {
+  const left = side === "left";
+  const start = { x: left ? 0 : 1, y: 0.5 };
+  const end = { x: left ? 1 : 0, y: 0.5 };
+  return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <LinearGradient colors={[`${color}99`, `${color}40`, "transparent"]} locations={[0, 0.32, 1]} start={start} end={end} style={StyleSheet.absoluteFill} />
+    <LinearGradient colors={[color, `${color}AA`, "transparent"]} locations={[0, 0.12, 1]} start={start} end={end} style={styles.teamEdgeTop} />
+    <LinearGradient colors={[color, `${color}AA`, "transparent"]} locations={[0, 0.12, 1]} start={start} end={end} style={styles.teamEdgeBottom} />
+  </View>;
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
+  titleRow: { justifyContent: "center" },
+  pageTitle: { position: "absolute", left: 60, right: 60, fontFamily: fonts.bold, fontSize: 24, color: colors.cream, textAlign: "center" },
+  summaryTop: { minHeight: 62, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 6, gap: 2 },
+  startNow: { position: "absolute", right: 8, top: 8, minHeight: 32, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.goldBright },
+  startNowText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.maroon900 },
+  selectionGear: { position: "absolute", left: 8, top: 6, width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  settingsBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.45)" },
+  settingsDrop: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: gutter, paddingBottom: 20, gap: 8, backgroundColor: colors.boardTop, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card, borderBottomWidth: lift.goldWidth, borderColor: lift.goldLine },
+  settingsHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  selectionSettingsTitle: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
+  selectionSettingsText: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
+  summaryDate: { maxWidth: "55%", fontFamily: fonts.bold, fontSize: 12, color: colors.cream, textAlign: "center" },
+  summaryCountdown: { fontFamily: fonts.semibold, fontSize: 17, color: colors.goldBright, fontVariant: ["tabular-nums"] },
+  summaryBottom: { minHeight: 76, flexDirection: "row", alignItems: "center" },
+  summaryRound: { flex: 1, alignItems: "center", justifyContent: "center", gap: 1 },
+  summaryRoundTitle: { fontFamily: fonts.bold, fontSize: 13, color: colors.cream },
+  summaryCourse: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream, textAlign: "center" },
+  summaryFormat: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk, textAlign: "center" },
+  arrow: { width: minTap, minHeight: minTap, alignItems: "center", justifyContent: "center" },
+  dots: { position: "absolute", bottom: -11, left: 0, right: 0, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.boardInk },
+  dotOn: { width: 16, backgroundColor: colors.avatarGold },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: gutter, minHeight: 52 },
   back: { width: minTap, height: minTap, justifyContent: "center" },
   backText: { fontFamily: fonts.regular, fontSize: 34, color: colors.cream, marginTop: -4 },
@@ -201,7 +394,11 @@ const styles = StyleSheet.create({
   corner: { width: 96, alignItems: "flex-end" },
   cornerText: { fontFamily: fonts.regular, fontSize: 11, color: colors.boardInk },
   controls: { alignItems: "center", gap: 6, paddingHorizontal: gutter, paddingBottom: 10 },
-  timer: { fontFamily: fonts.bold, fontSize: 30, color: colors.goldBright, fontVariant: ["tabular-nums"] },
+  controlsActive: { paddingTop: 2, paddingBottom: 0 },
+  timer: { fontFamily: fonts.bold, fontSize: 20, color: colors.goldBright, fontVariant: ["tabular-nums"] },
+  clockInfo: { alignItems: "center", gap: 0 },
+  clockTitle: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream, textAlign: "center" },
+  onClock: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14, color: colors.cream, textAlign: "center" },
   status: { fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk, textAlign: "center" },
   actions: { flexDirection: "row", gap: 24 },
   link: { fontFamily: fonts.semibold, fontSize: 15, color: colors.boardLink, paddingVertical: 8 },
@@ -213,26 +410,59 @@ const styles = StyleSheet.create({
   roundText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk },
   roundTextOn: { color: colors.maroon900 },
   roundInfo: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk, paddingBottom: 8 },
-  vsHead: { flexDirection: "row", justifyContent: "space-between" },
+  vsHead: { flexDirection: "row", justifyContent: "space-between", marginHorizontal: -gutter, marginTop: 6, gap: 24 },
+  vsHeadActive: { marginTop: 0 },
+  teeHeading: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream, textAlign: "center", marginTop: 4 },
+  teamHeadingWrap: { width: "42%" },
+  teamHeading: { minHeight: 44, justifyContent: "center", paddingHorizontal: gutter },
+  teamHeadingLeft: { marginLeft: -radius.card },
+  teamHeadingRight: { marginRight: -radius.card },
+  teamHeadingLeftInside: { paddingLeft: gutter + radius.card },
+  teamHeadingRightInside: { paddingRight: gutter + radius.card },
+  teamHeadingText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream, textAlign: "center" },
+  teamEdgeTop: { position: "absolute", left: 0, right: 0, top: 0, height: 1 },
+  teamEdgeBottom: { position: "absolute", left: 0, right: 0, bottom: 0, height: 1 },
   teamName: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
-  vsRow: { padding: 10, gap: 6, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
+  matchList: { flexGrow: 1, justifyContent: "space-between", marginTop: 6, gap: 12 },
+  vsRow: { marginHorizontal: -gutter, paddingHorizontal: gutter, paddingVertical: 10, gap: 6 },
   vsMatchHead: { alignItems: "center" },
+  matchSubmit: { position: "absolute", top: 0, width: "50%", minHeight: 36, alignItems: "center", justifyContent: "center" },
+  matchSubmitLeft: { left: 0 },
+  matchSubmitRight: { right: 0 },
+  matchSubmitText: { overflow: "hidden", paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.goldBright, fontFamily: fonts.bold, fontSize: 12, color: colors.maroon900 },
   vsLabel: { fontFamily: fonts.bold, fontSize: 13, color: colors.boardGold },
+  matchTeeTime: { fontFamily: fonts.regular, fontSize: 12, color: "#ffffff" },
   vsLine: { flexDirection: "row", alignItems: "center", gap: 8 },
   vsSide: { flex: 1, gap: 6 },
+  vsBox: { width: 48, height: 48 },
+  vsBoxInside: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   vs: { fontFamily: fonts.bold, fontSize: 13, color: colors.boardGold },
-  box: { minHeight: 48, justifyContent: "center", paddingHorizontal: 10, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
+  box: { minHeight: 48, justifyContent: "center" },
+  selectedPlayer: { minHeight: 48, justifyContent: "center", paddingHorizontal: 12 },
+  playerBoxLeft: { marginLeft: -gutter - radius.card },
+  playerBoxRight: { marginRight: -gutter - radius.card },
+  playerBoxLeftInside: { paddingLeft: 12 + radius.card },
+  playerBoxRightInside: { paddingRight: 12 + radius.card },
   boxFilled: { backgroundColor: colors.boardTop },
   boxActive: { borderColor: colors.goldBright },
   boxTarget: { borderWidth: 2 },
   boxName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  boxNameLeft: { textAlign: "right" },
+  boxNameRight: { textAlign: "left" },
   small: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
   empty: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(255,255,255,0.45)" },
-  sheet: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, backgroundColor: colors.boardTop, borderTopWidth: 1, borderColor: colors.boardBorder, paddingHorizontal: gutter, paddingBottom: 24 },
+  sheet: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, borderTopWidth: lift.goldWidth, borderColor: lift.goldLine, backgroundColor: colors.boardTop, paddingHorizontal: gutter, paddingBottom: 24, overflow: "hidden" },
+  sheetGlowLayer: { position: "absolute", left: 0, right: 0, top: 0, height: 110, overflow: "hidden" },
+  sheetGlow: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 },
   handle: { alignItems: "center", paddingVertical: 8, gap: 6 },
   grabber: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.boardBorder },
   handleText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
-  search: { minHeight: 40, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: colors.searchField, color: colors.searchInk, fontFamily: fonts.regular, fontSize: 15 },
+  teamTabs: { flexDirection: "row", gap: 8, marginBottom: 8 },
+  teamTab: { flex: 1, minHeight: 40, justifyContent: "center", borderWidth: 1, borderColor: colors.boardBorder, borderRadius: radius.pill },
+  playerColumn: { flex: 1, minWidth: 0, gap: 4 },
+  columnTitle: { fontFamily: fonts.bold, fontSize: 14, color: "#ffffff", textAlign: "center" },
+  playerRow: { minHeight: 46, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)", paddingVertical: 4, gap: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  playerIdentity: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },
   listHead: { marginTop: 10, marginBottom: 4, fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   who: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },

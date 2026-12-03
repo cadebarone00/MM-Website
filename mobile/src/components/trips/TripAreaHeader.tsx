@@ -7,7 +7,7 @@ import { colors, fonts, gutter, spectralCapCenter } from "~/lib/theme.ts";
 export function TripAreaHeader({ title, onBack, backLabel = "Back", right }: { title: string; onBack: () => void; backLabel?: string; right?: ReactNode }) {
   return <View style={styles.row}>
     <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} style={styles.back}><SymbolView name="chevron.left" size={22} tintColor={colors.cream} /></Pressable>
-    <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{title}</Text>
+    {title ? <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{title}</Text> : <View style={styles.title} />}
     {right}
   </View>;
 }
