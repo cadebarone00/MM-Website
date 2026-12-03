@@ -49,8 +49,22 @@ test("Response: the other team sees a pick only once it's submitted", () => {
   s = ok(applySelection(r, rosters, s, capA, { action: "place", match: 0, team: 0, slot: 0, player: "a3" }, T0));
   assert.deepEqual(visibleSpots(s, capB).map(v => [v.profileId, v.hidden]), [[null, true]], "Team B can't see Team A's unsubmitted pick");
   assert.deepEqual(visibleSpots(s, capA).map(v => v.profileId), ["a3"]);
+  const teammate: SelectionViewer = { profileId: "a2", team: 0, captainOf: null, isOrganizer: false };
+  assert.deepEqual(visibleSpots(s, teammate).map(v => [v.profileId, v.hidden]), [[null, true]], "a teammate cannot see a pending pick");
+  assert.deepEqual(visibleSpots(s, org).map(v => [v.profileId, v.hidden]), [[null, true]], "another organizer cannot see it either");
   s = ok(applySelection(r, rosters, s, capA, { action: "submit" }, T0));
   assert.deepEqual(visibleSpots(s, playerB).map(v => v.profileId), ["a3"], "revealed once submitted");
+  assert.deepEqual(visibleSpots(s, teammate).map(v => v.profileId), ["a3"]);
+  assert.deepEqual(visibleSpots(s, org).map(v => v.profileId), ["a3"]);
+});
+
+test("organizer sees their own pending pick, but captain and teammate cannot", () => {
+  const r = round("Response");
+  let s = ok(applySelection(r, rosters, null, org, { action: "start" }, T0));
+  s = ok(applySelection(r, rosters, s, org, { action: "place", match: 0, team: 0, slot: 0, player: "a3" }, T0));
+  assert.equal(visibleSpots(s, org)[0].profileId, "a3");
+  assert.equal(visibleSpots(s, capA)[0].profileId, null);
+  assert.equal(visibleSpots({ ...s, spots: [{ ...s.spots[0], placedBy: null }] }, org)[0].profileId, null);
 });
 
 test("Response timers: an expired turn is filled at random from that team (keeping a chosen player) at its own deadline", () => {

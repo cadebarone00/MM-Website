@@ -1,0 +1,7 @@
+# Team color picker scope review
+
+**Side:** App
+
+**2026-12-02; status: review_required.** Organizers can choose one of the existing twelve shared colors beside each team name in Trip Settings. The choice is staged and saved with the existing organizer settings Save action in the existing `teamColors` setup field. Selection Room displays the saved first two colors using the shared contrast-aware palette. Existing team names and colors may already be included in member views and public Live display settings; this change does not add a recipient or a new data destination. No database schema, authentication, vendor, payment, subscription, sponsorship or advertising flow is introduced.
+
+The color values are organizer-supplied trip configuration, associated with existing trip records. Existing retention, deletion, access-control and public-sharing policies still apply and require review. The palette uses existing application code rather than newly sourced media; existing brand, code and intellectual-property provenance reviews remain open. Existing team names are user-generated content; moderation and organizer responsibilities remain subject to prior review. Verify organizer-only saves and member display in a hosted environment, and review applicable privacy, personal data, security, retention, IP, UGC, platform/provider rules and legal requirements before release. Professional legal review and unresolved applicability remain `review_required`; no release or deployment is asserted.

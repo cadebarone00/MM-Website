@@ -7,8 +7,10 @@ import { acceptedMembers } from "@/lib/platform/golfTripMembers";
 import { defaultRoundComp, ROUND_FORMATS, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { teamDraftSize, teamDraftTeamCount, teamLetter } from "@/lib/platform/teamDraft";
+import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
 import { TRIP_GAMES } from "@/lib/platform/tripGames";
 import { roundCompParts } from "@/lib/platform/tripTeeSheet";
+import { daysWithRoom } from "@/lib/platform/tripRoundSlots";
 import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
 import { roundLocks } from "@/lib/platform/roundLocks";
 import { groupStarted, type TripRoundScoring } from "@/lib/platform/tripScoring";
@@ -30,7 +32,7 @@ type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis;
   /** Several settings in one save (the round screen). */
   writeMany?: (patch: Record<string, unknown>) => Promise<boolean>;
   /** Save now, built from the latest saved settings (one round's format, owner 2026-12-01). */
-  saveWith?: (build: (latest: Record<string, unknown>) => Record<string, unknown>) => Promise<boolean> };
+  saveWith?: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean> };
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -208,26 +210,27 @@ export function TeamsEditor({ values, write, trip, readOnly }: Props) {
  * One round's format (owner 2026-12-01): edits stay in this box until its Save, which saves only this round.
  * "None" (left of Singles) = the round isn't in the competition; the other rows hide.
  */
-function RoundFormat({ value, inComp, onSave, disabled }: { value: RoundCompSettings; inComp: boolean; onSave: (v: RoundCompSettings, inComp: boolean) => Promise<boolean>; disabled: boolean }) {
+function RoundFormat({ value, inComp, onSave, disabled, competition = true, times, locks, onUnlock, roundNumber = 0 }: { value: RoundCompSettings; inComp: boolean; onSave: (v: RoundCompSettings, inComp: boolean, times: string[]) => Promise<boolean>; disabled: boolean; competition?: boolean; times?: string[]; locks?: ReturnType<typeof locksOf>; onUnlock?: (open: boolean) => void; roundNumber?: number }) {
   const [draft, setDraft] = useState(value);
   const [on, setOn] = useState(inComp);
   const [busy, setBusy] = useState(false);
+  const [timeDraft, setTimeDraft] = useState(times ?? []);
   const set = (part: Partial<RoundCompSettings>) => setDraft((d) => ({ ...d, ...part }));
-  const changed = on !== inComp || (on && JSON.stringify(draft) !== JSON.stringify(value));
+  const changed = (competition && (on !== inComp || (on && JSON.stringify(draft) !== JSON.stringify(value)))) || JSON.stringify(timeDraft) !== JSON.stringify(times ?? []);
   const save = async () => {
     if (!changed || busy) return;
-    if (!on) {
+    if (competition && inComp && !on) {
       const ok = await new Promise<boolean>((done) => Alert.alert("Take this round out of the competition?", "Its format settings are cleared.", [
         { text: "Keep", style: "cancel", onPress: () => done(false) }, { text: "Take out", style: "destructive", onPress: () => done(true) }]));
       if (!ok) return;
     }
     setBusy(true);
-    const ok = await onSave(draft, on);
+    const ok = await onSave(draft, on, timeDraft);
     setBusy(false);
     if (!ok) Alert.alert("Couldn't save this round", "Check your connection and try again.");
   };
   return <View style={{ gap: 6 }}>
-    <Text style={styles.label}>Format</Text>
+    {competition && <><Text style={styles.label}>Format</Text>
     <FormatSlider compact options={["None", ...ROUND_FORMATS.map((f) => f.name)]} value={on ? draft.format : "None"} disabled={disabled}
       onChange={(format) => { if (format === "None") setOn(false); else { setOn(true); set({ format: format as RoundCompSettings["format"] }); } }} />
     {on && <>
@@ -243,6 +246,13 @@ function RoundFormat({ value, inComp, onSave, disabled }: { value: RoundCompSett
         <View style={{ flex: 1 }} />
         <Switch value={draft.nassau} onValueChange={(nassau) => set({ nassau })} disabled={disabled} trackColor={{ true: colors.goldBright }} accessibilityLabel="Nassau" />
       </View>
+    </>}</>}
+    {times && <><Text style={styles.label}>Tee times</Text>
+      {timeDraft.map((t, i) => <View key={i} style={styles.row}><TimeField label={`Group ${i + 1}`} value={t} disabled={disabled || !!locks?.tee(i)} onChange={(v) => setTimeDraft((old) => old.map((x, j) => i === j ? v : x))} />
+        {!disabled && !locks?.tee(i) && <Small label="Remove" onPress={() => setTimeDraft((old) => old.filter((_, j) => j !== i))} />}</View>)}
+      {!disabled && timeDraft.length < 16 && <Small label="+ Add tee time" onPress={() => setTimeDraft((old) => [...old, old.length ? bump(old[old.length - 1]) : "08:00"])} />}
+      {locks?.reason && <Text style={styles.muted}>{locks.reason}</Text>}
+      {locks?.lockable && onUnlock && <RoundUnlock unlocked={locks.unlocked} round={roundNumber} onChange={onUnlock} />}
     </>}
     <Pressable accessibilityRole="button" accessibilityLabel="Save this round" accessibilityState={{ disabled: !changed || busy, busy }} disabled={!changed || busy || disabled} onPress={() => void save()}
       style={({ pressed }) => [styles.roundSave, (!changed || busy) && styles.roundSaveOff, pressed && { opacity: 0.8 }]}>
@@ -253,15 +263,38 @@ function RoundFormat({ value, inComp, onSave, disabled }: { value: RoundCompSett
 
 /** Team names (owner 2026-11-30): side-by-side boxes, two to a row. Saved with the Save button. */
 function TeamNames({ values, write, trip, readOnly, teamType }: { values: Record<string, unknown>; write: Write; trip: SavedGolfTrip; readOnly: boolean; teamType: string }) {
+  const [pickingColor, setPickingColor] = useState<number | null>(null);
   const count = Math.max(2, teamDraftTeamCount(teamType, Number(values.playerTotal) || acceptedMembers(trip.members).length));
   const names = (values.teamNames as string[] | undefined) ?? [];
+  const teamColors = Array.isArray(values.teamColors) ? values.teamColors as (string | null)[] : [];
   const typed = (i: number, text: string) => write("teamNames", Array.from({ length: count }, (_, j) => j === i ? text : names[j] ?? ""));
   return <Box title="Team names">
     <View style={styles.nameGrid}>
-      {Array.from({ length: count }, (_, i) => <TextInput key={i} value={names[i] ?? ""} editable={!readOnly} placeholder={`Team ${teamLetter(i)}`} placeholderTextColor={colors.searchFaint} maxLength={120} style={[styles.input, styles.nameBox]}
-        accessibilityLabel={`Team ${teamLetter(i)} name`} onChangeText={(t) => typed(i, t)}
-        onEndEditing={() => write("teamNames", Array.from({ length: count }, (_, j) => (names[j] ?? "").trim()))} />)}
+      {Array.from({ length: count }, (_, i) => {
+        const selected = teamColor(teamColors[i]) ?? (i < 2 ? teamColor(i === 0 ? "maroon" : "white") : undefined);
+        return <View key={i} style={styles.nameBox}>
+          <TextInput value={names[i] ?? ""} editable={!readOnly} placeholder={`Team ${teamLetter(i)}`} placeholderTextColor={colors.searchFaint} maxLength={120} style={styles.input}
+            accessibilityLabel={`Team ${teamLetter(i)} name`} onChangeText={(t) => typed(i, t)}
+            onEndEditing={() => write("teamNames", Array.from({ length: count }, (_, j) => (names[j] ?? "").trim()))} />
+          <Pressable accessibilityRole="button" accessibilityLabel={`Team ${teamLetter(i)} color: ${selected?.name ?? "Not set"}`} disabled={readOnly} onPress={() => setPickingColor(i)}
+            style={[styles.colorButton, readOnly && styles.dim]}>
+            <View style={[styles.colorSwatch, { backgroundColor: selected?.base ?? "transparent" }]} />
+            <Text style={styles.colorButtonText}>{selected?.name ?? "Choose color"}</Text>
+          </Pressable>
+        </View>;
+      })}
     </View>
+    <Modal visible={pickingColor !== null} transparent animationType="fade" onRequestClose={() => setPickingColor(null)}>
+      <View style={styles.colorBackdrop}>
+        <View style={styles.colorPicker}>
+          <View style={styles.colorPickerHead}><Text style={styles.colorPickerTitle}>Team {pickingColor === null ? "" : teamLetter(pickingColor)} color</Text><SheetClose onPress={() => setPickingColor(null)} /></View>
+          <View style={styles.colorGrid}>{TEAM_COLORS.map((color) => <Pressable key={color.id} accessibilityRole="button" accessibilityLabel={color.name}
+            accessibilityState={{ selected: pickingColor !== null && (teamColors[pickingColor] ?? (pickingColor === 0 ? "maroon" : pickingColor === 1 ? "white" : null)) === color.id }}
+            onPress={() => { if (pickingColor === null) return; const next = [...teamColors]; while (next.length <= pickingColor) next.push(null); next[pickingColor] = color.id; void write("teamColors", next); setPickingColor(null); }}
+            style={[styles.colorChoice, { backgroundColor: color.base }]}><Text style={[styles.colorChoiceText, { color: color.text }]}>{color.name}</Text></Pressable>)}</View>
+        </View>
+      </View>
+    </Modal>
   </Box>;
 }
 
@@ -320,6 +353,10 @@ function Teams({ values, write, trip, readOnly, teamType }: { values: Record<str
         const on = roster(t);
         return <View key={t} style={styles.teamBlock}>
           <Text style={styles.label}>{teamName(t)}</Text>
+          {teamType === "2 Teams" && <><Text style={styles.muted}>Team captain</Text>
+            {on.length ? <Chips items={on.flatMap(i => players[i]?.profileId ? [[players[i].profileId!, players[i].displayName] as [string, string]] : [])}
+              value={on.some(i => players[i]?.profileId === captains[t]) ? captains[t] : ""} disabled={readOnly}
+              onChange={(id) => write("draftCaptains", { ...captains, [t]: id })} /> : <Text style={styles.muted}>Add players to this team to choose a captain.</Text>}</>}
           {Array.from({ length: Math.max(size, on.length) }, (_, slot) => {
             const i = on[slot];
             if (i !== undefined) return <View key={slot} style={styles.slot}>
@@ -392,7 +429,7 @@ export function MatchSelection({ values, write, basis, readOnly, scoring }: Prop
   const each = (values.matchSelections as Record<string, Choice> | undefined) ?? {};
   const compRounds = (values.compRounds as Record<string, boolean> | undefined) ?? {};
   const editor = (choice: Choice, save: (c: Choice) => void, locked: boolean) => <View style={{ gap: 8 }}>
-    <Chips items={[["", "Not set"], ["Manual", "Manual"], ["Match Draft", "Match Draft"], ["Round Robin", "Round Robin"]]} value={choice.method ?? ""} disabled={locked}
+    <Chips items={[["", "Not set"], ["Manual", "Manual"], ["Match Draft", "Match Selection"], ["Round Robin", "Round Robin"]]} value={choice.method ?? ""} disabled={locked}
       onChange={(m) => save({ ...choice, method: m || null, draftType: m === "Match Draft" ? choice.draftType ?? "Response" : null })} />
     {choice.method === "Match Draft" && <>
       <Text style={styles.label}>Selection type</Text>
@@ -494,6 +531,8 @@ function DateField({ label, value, onChange, disabled }: { label: string; value:
 }
 
 const styles = StyleSheet.create({
+  scheduleAdd: { alignSelf: "flex-start", minHeight: 34, paddingHorizontal: 14, borderRadius: 999, backgroundColor: colors.tripGold, justifyContent: "center" },
+  scheduleAddText: { color: colors.maroon900, fontFamily: fonts.semibold, fontSize: 14 },
   box: { gap: 8, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   boxTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   roundRows: { gap: 4, marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
@@ -529,7 +568,17 @@ const styles = StyleSheet.create({
   smallText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   // Team names two to a row; team slots; the add-a-player slide-up.
   nameGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  nameBox: { flexGrow: 1, flexBasis: "45%" },
+  nameBox: { flexGrow: 1, flexBasis: "45%", gap: 6 },
+  colorButton: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft },
+  colorSwatch: { width: 22, height: 22, borderRadius: 4, borderWidth: 1, borderColor: colors.boardInk },
+  colorButtonText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
+  colorBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.65)", justifyContent: "center", padding: gutter },
+  colorPicker: { backgroundColor: colors.maroon900, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorder, padding: 16, gap: 12 },
+  colorPickerHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  colorPickerTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
+  colorGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  colorChoice: { width: "31%", minHeight: 48, borderRadius: radius.control, alignItems: "center", justifyContent: "center", padding: 4 },
+  colorChoiceText: { fontFamily: fonts.semibold, fontSize: 12, textAlign: "center" },
   teamBlock: { gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   slot: { minHeight: minTap, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft },
   slotEmpty: { borderStyle: "dashed" },
@@ -539,4 +588,42 @@ const styles = StyleSheet.create({
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.onMaroon },
   sheetRow: { minHeight: minTap, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft },
-});
+});/** Organizer schedule and competition editor: round saves are immediate. */
+export function ScheduleCompetition({ values, write, saveWith, basis, trip, readOnly, scoring, onReload, competition }: Props & { competition: boolean }) {
+  const view = tripSchedule(values, basis);
+  const [open, setOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const types = (values.localCompetitionType as { individual: string | null; team: string | null } | undefined) ?? { individual: null, team: null };
+  const rounds = (values.compRounds as Record<string, boolean> | undefined) ?? {};
+  const formats = (values.compFormats as Record<string, RoundCompSettings> | undefined) ?? {};
+  const total = Number(values.playerTotal) || acceptedMembers(trip.members).length;
+  return <>
+    {!readOnly && saveWith && daysWithRoom(values, basis).length > 0 && <Pressable accessibilityRole="button" onPress={() => setAdding(true)} style={styles.scheduleAdd}><Text style={styles.scheduleAddText}>+ Add Round</Text></Pressable>}
+    {adding && saveWith && <TripRoundScreen tripId={trip.trip.id} slot={null} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith}
+      competitive={competition} players={total} scoring={scoring ?? null} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); onReload?.(); }} />}
+    {competition && <Box title="Team competition"><FormatSlider compact label="Team competition" options={["None", "2 Teams", "Pairs", "3-Ball", "4-Ball"]} value={types.team ?? "None"} disabled={readOnly}
+      onChange={(v) => write("localCompetitionType", { ...types, team: v === "None" ? null : v })} /></Box>}
+    {!view.slots.length && <Text style={styles.muted}>No golf rounds scheduled yet.</Text>}
+    {view.slots.map((slot) => {
+      const locks = locksOf(slot, values, scoring), locked = readOnly || locks.round;
+      const fmt = formats[slot.key] ?? defaultRoundComp(total), inComp = rounds[slot.key] ?? true;
+      return <ScheduleRoundBox key={slot.key} round={{ ...slot, formatLine: null }} competitive={competition} size="settings" comp={competition ? roundCompParts(values, slot.key) : null}
+        onPressHead={() => setOpen(open === slot.key ? null : slot.key)} headHint="Shows this round's settings">
+        {open === slot.key && <View style={styles.roundRows}>
+          <RoundFormat key={slot.key} value={fmt} inComp={inComp} disabled={locked} competition={competition} times={slot.teeTimes} locks={locks} roundNumber={slot.number}
+            onUnlock={(unlocked) => write("unlockedRounds", { ...(values.unlockedRounds as object ?? {}), [slot.key]: unlocked })}
+            onSave={(next, keep, times) => saveWith ? saveWith((latest) => {
+              const patch: Record<string, unknown> = { teeTimes: { ...((latest.teeTimes as object) ?? {}), [slot.key]: times } };
+              if (competition) {
+                const saved = { ...((latest.compFormats as Record<string, RoundCompSettings> | undefined) ?? {}) };
+                if (keep) saved[slot.key] = next; else delete saved[slot.key];
+                patch.compRounds = { ...((latest.compRounds as object) ?? {}), [slot.key]: keep };
+                patch.compFormats = saved;
+              }
+              return patch;
+            }) : Promise.resolve(false)} />
+        </View>}
+      </ScheduleRoundBox>;
+    })}
+  </>;
+}

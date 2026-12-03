@@ -1,6 +1,6 @@
 import { teamDraftSize, teamDraftTeamCount, teamLetter } from "./teamDraft.ts";
 
-export type HomeRosterPlayer = { name: string; avatarUrl?: string | null; username?: string | null };
+export type HomeRosterPlayer = { name: string; avatarUrl?: string | null; username?: string | null; captain?: boolean };
 export type HomeRosterTeam = { name: string; players: HomeRosterPlayer[] };
 
 export function sortHomeRoster<T extends HomeRosterPlayer>(players: T[]): T[] {

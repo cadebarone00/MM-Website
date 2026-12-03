@@ -3,9 +3,12 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { LoadingScreen } from "~/components/LoadingScreen.tsx";
+import { ChristmasLanding } from "~/components/dev/ChristmasLanding.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
+import { APP_ICON_LIBRARY, type AppIconId } from "@/lib/branding/appIconLibrary";
 
 const ICON = require("../../../assets/icon.png");
+const ICONS: Record<AppIconId, number> = { "general-1": ICON, "christmas-1": require("../../../assets/icon-christmas.png") };
 const LOGO_3D = require("../../../assets/brand/balata-3d.png");
 const OTHER_APPS = ["Clock", "Notes", "Music", "Maps", "Mail", null, "Camera", "Wallet"] as const;
 const LAUNCH_MS = 1200;
@@ -16,7 +19,8 @@ const LAUNCH_MS = 1200;
  * page maroon), then the app's LoadingScreen. Tap the icon to play it.
  */
 export function AppLaunchPreview() {
-  const [phase, setPhase] = useState<"off" | "launch" | "loading">("off");
+  const [phase, setPhase] = useState<"off" | "launch" | "loading" | "landing">("off");
+  const [selected, setSelected] = useState<AppIconId>("general-1");
   useEffect(() => {
     if (phase !== "launch") return;
     const timer = setTimeout(() => setPhase("loading"), LAUNCH_MS);
@@ -25,6 +29,12 @@ export function AppLaunchPreview() {
 
   return (
     <View style={styles.wrap}>
+      {(["General", "Christmas"] as const).map((category) => <View key={category} style={styles.group}>
+        <Text style={styles.groupTitle}>{category}</Text>
+        <View style={styles.choices}>{APP_ICON_LIBRARY.filter((item) => item.category === category).map((item) => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={item.label} accessibilityState={{ selected: selected === item.id }} onPress={() => setSelected(item.id)} style={[styles.choice, selected === item.id && styles.choiceActive]}>
+          <Image source={ICONS[item.id]} style={styles.libraryIcon} /><Text style={styles.choiceText}>{item.label}</Text>
+        </Pressable>)}</View>
+      </View>)}
       <LinearGradient colors={["#2a466e", "#4a5a5c", "#626c50"]} style={styles.home}>
         {OTHER_APPS.map((name, i) => name ? (
           <View key={name} style={styles.app}>
@@ -33,19 +43,20 @@ export function AppLaunchPreview() {
           </View>
         ) : (
           <Pressable key="balata" accessibilityRole="button" accessibilityLabel="Open Balata (launch preview)" onPress={() => setPhase("launch")} style={styles.app}>
-            <Image source={ICON} style={styles.tile} />
+            <Image source={ICONS[selected]} style={styles.tile} />
             <Text style={styles.label}>Balata</Text>
           </Pressable>
         ))}
       </LinearGradient>
       <Text style={styles.hint}>Tap the Balata icon to see the app launch.</Text>
+      <Pressable accessibilityRole="button" onPress={() => setPhase("landing")} style={styles.landingButton}><Text style={styles.landingButtonText}>View {selected === "christmas-1" ? "Christmas 1" : "General 1"} landing page</Text></Pressable>
       <View style={styles.sizes}>
-        <View style={styles.size}><Image source={ICON} style={styles.iphone} /><Text style={styles.sizeText}>iPhone</Text></View>
-        <View style={styles.size}><Image source={ICON} style={styles.android} /><Text style={styles.sizeText}>Android</Text></View>
+        <View style={styles.size}><Image source={ICONS[selected]} style={styles.iphone} /><Text style={styles.sizeText}>iPhone</Text></View>
+        <View style={styles.size}><Image source={ICONS[selected]} style={styles.android} /><Text style={styles.sizeText}>Android</Text></View>
       </View>
       <Modal visible={phase !== "off"} animationType="fade" onRequestClose={() => setPhase("off")}>
         <View style={styles.fill}>
-          {phase === "launch" ? <View style={styles.splash}><Image source={LOGO_3D} contentFit="contain" style={styles.logo} /></View> : <LoadingScreen />}
+          {phase !== "off" && selected === "christmas-1" && (phase === "landing" || phase === "loading") ? <ChristmasLanding loading={phase === "loading"} /> : phase === "launch" ? <View style={styles.splash}><Image source={LOGO_3D} contentFit="contain" style={styles.logo} /></View> : <LoadingScreen landing={phase === "landing"} />}
           <Pressable accessibilityRole="button" accessibilityLabel="Close launch preview" onPress={() => setPhase("off")} style={styles.close}>
             <Text style={styles.closeText}>×</Text>
           </Pressable>
@@ -57,11 +68,20 @@ export function AppLaunchPreview() {
 
 const styles = StyleSheet.create({
   wrap: { gap: 10 },
+  group: { gap: 8 },
+  groupTitle: { fontFamily: fonts.semibold, fontSize: 17, color: colors.ink },
+  choices: { flexDirection: "row", gap: 8 },
+  choice: { padding: 6, borderRadius: 14, borderWidth: 2, borderColor: "transparent", gap: 5 },
+  choiceActive: { borderColor: colors.ink },
+  libraryIcon: { width: 100, height: 100, borderRadius: 20 },
+  choiceText: { fontFamily: fonts.semibold, color: colors.ink },
   home: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 18, padding: 20, borderRadius: 24 },
   app: { width: "22%", alignItems: "center", gap: 6 },
   tile: { width: "100%", aspectRatio: 1, borderRadius: 16 },
   label: { fontFamily: fonts.semibold, fontSize: 12, color: "#ffffff" },
   hint: { fontFamily: fonts.regular, fontSize: 14, color: colors.ink, opacity: 0.7 },
+  landingButton: { alignSelf: "flex-start", borderRadius: 18, backgroundColor: colors.ink, paddingHorizontal: 16, paddingVertical: 10 },
+  landingButtonText: { fontFamily: fonts.semibold, color: "#ffffff" },
   sizes: { flexDirection: "row", gap: 24 },
   size: { alignItems: "center", gap: 6 },
   iphone: { width: 88, height: 88, borderRadius: 20 },

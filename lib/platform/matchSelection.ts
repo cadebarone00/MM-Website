@@ -20,6 +20,8 @@ export type SelectionRound = {
 export type SelectionSpot = { match: number; team: Side; slot: number; profileId: string; placedBy: string | null; placedAt: string; submitted: boolean };
 export type SelectionState = {
   startedAt: string;
+  /** Slot layout frozen when this selection starts, so later schedule changes cannot reinterpret picks. */
+  layout?: { matches: number; perSide: number; format: string };
   /** When the current turn (Response) or the ranking window (Ranks) ends; null = no timer. */
   deadline: string | null;
   /** Ranks: when each team locked in. */
@@ -60,15 +62,16 @@ export function responseTurn(round: SelectionRound, spots: SelectionSpot[]): { m
 }
 
 /** Why this round can't start (teams too small for its matches), or null. */
-export function selectionStartError(round: SelectionRound, rosters: SelectionRosters): string | null {
+export function selectionStartError(round: SelectionRound, rosters: SelectionRosters, captains?: [string | null, string | null]): string | null {
   if (!round.matches) return "This round has no matches to set.";
   if (!rosters[0].length && !rosters[1].length) return "Set the teams first (Settings → Teams).";
   for (const team of [0, 1] as const) if (rosters[team].length < total(round)) return `${sideName(team)} needs ${total(round)} players for this round (it has ${rosters[team].length}).`;
+  if (captains && captains.some((captain, team) => !captain || !rosters[team].includes(captain))) return "Assign a captain on each team in Settings → Teams before starting match selection.";
   return null;
 }
 
-/** May this viewer place for that team? The team's captain, or the organizer. */
-export const mayActFor = (viewer: SelectionViewer, team: Side) => viewer.isOrganizer || viewer.captainOf === team;
+/** Only the assigned team captain may make that team's selections. */
+export const mayActFor = (viewer: SelectionViewer, team: Side) => viewer.captainOf === team;
 
 const shuffle = (ids: string[], random: () => number) => {
   const list = [...ids];
@@ -123,7 +126,7 @@ export function catchUpSelection(round: SelectionRound, rosters: SelectionRoster
  * One action, as the server applies it (after catchUpSelection). Returns the new state, or the reason it's refused.
  * `state` null = not started yet.
  */
-export function applySelection(round: SelectionRound, rosters: SelectionRosters, state: SelectionState | null, viewer: SelectionViewer, input: SelectionAction, now: number, random: () => number = Math.random): { state: SelectionState | null; error: string | null; event: string } {
+export function applySelection(round: SelectionRound, rosters: SelectionRosters, state: SelectionState | null, viewer: SelectionViewer, input: SelectionAction, now: number, random: () => number = Math.random, captains?: [string | null, string | null]): { state: SelectionState | null; error: string | null; event: string } {
   const refuse = (error: string) => ({ state, error, event: "" });
   const at = iso(now);
   if (input.action === "reset") {
@@ -140,16 +143,16 @@ export function applySelection(round: SelectionRound, rosters: SelectionRosters,
   if (input.action === "start" || input.action === "randomize") {
     if (!viewer.isOrganizer) return refuse(input.action === "start" ? "Only the organizer can start match selection." : "Only the organizer can randomize the matches.");
     if (state) return refuse(state.completedAt ? "This round's matches are already set." : "Match selection has already started.");
-    const problem = selectionStartError(round, rosters);
+    const problem = selectionStartError(round, rosters, captains);
     if (problem) return refuse(problem);
     if (round.type === "Randomized" ? input.action !== "randomize" : input.action !== "start") return refuse(round.type === "Randomized" ? "Randomized rounds are drawn with Randomize." : "Start match selection first.");
     if (round.type === "Randomized") {
       const spots: SelectionSpot[] = ([0, 1] as const).flatMap(team => shuffle(rosters[team], random).slice(0, total(round))
         .map((profileId, index) => ({ match: Math.floor(index / round.perSide), team, slot: index % round.perSide, profileId, placedBy: viewer.profileId, placedAt: at, submitted: true })));
-      return { state: { startedAt: at, deadline: null, locked: [at, at], completedAt: at, confirmedAt: null, spots }, error: null, event: "Randomized the matches" };
+      return { state: { startedAt: at, layout: { matches: round.matches, perSide: round.perSide, format: round.format }, deadline: null, locked: [at, at], completedAt: at, confirmedAt: null, spots }, error: null, event: "Randomized the matches" };
     }
     const minutes = round.type === "Ranks" ? selectionMinutes(round.rankMinutes) : selectionMinutes(round.putForwardMinutes);
-    return { state: { startedAt: at, deadline: iso(now + minutes * 60000), locked: [null, null], completedAt: null, confirmedAt: null, spots: [] }, error: null, event: `Started match selection (${round.type})` };
+    return { state: { startedAt: at, layout: { matches: round.matches, perSide: round.perSide, format: round.format }, deadline: iso(now + minutes * 60000), locked: [null, null], completedAt: null, confirmedAt: null, spots: [] }, error: null, event: `Started match selection (${round.type})` };
   }
   if (!state) return refuse("Match selection hasn't started yet.");
   if (state.completedAt) return refuse("This round's matches are already set.");
@@ -205,13 +208,13 @@ export function applySelection(round: SelectionRound, rosters: SelectionRosters,
 /** A spot as a viewer sees it: the player, or "hidden" (the other team's unsubmitted Response pick / unrevealed rank). */
 export type VisibleSpot = Omit<SelectionSpot, "profileId" | "placedBy"> & { profileId: string | null; hidden: boolean };
 /**
- * What this viewer may see. Their own team (and the organizer, who runs it) sees everything; everyone else sees only
- * final spots — Response groups once submitted, Ranks once revealed. Hidden spots still show as taken, without the name.
+ * Pending names are visible only to the person who placed them, including when the viewer is a teammate or organizer.
+ * Final spots are visible to everyone: Response groups once submitted, Ranks once revealed. Hidden spots still show as taken.
  */
 export function visibleSpots(state: SelectionState | null, viewer: SelectionViewer): VisibleSpot[] {
   return (state?.spots ?? []).map(full => {
     const spot = { match: full.match, team: full.team, slot: full.slot, placedAt: full.placedAt, submitted: full.submitted };
-    const mine = viewer.isOrganizer || viewer.team === full.team || viewer.captainOf === full.team;
+    const mine = full.placedBy !== null && full.placedBy === viewer.profileId;
     return mine || full.submitted ? { ...spot, profileId: full.profileId, hidden: false } : { ...spot, profileId: null, hidden: true };
   });
 }
@@ -249,7 +252,7 @@ export function selectionResponse(input: { round: SelectionRound; members: Selec
     round: input.round, members: input.members, rosters: input.rosters, captains: input.captains, teamNames: input.teamNames,
     started: !!state, completed: !!state?.completedAt, confirmed: !!state?.confirmedAt, deadline: state?.deadline ?? null, locked: [!!state?.locked[0], !!state?.locked[1]],
     spots: visibleSpots(state, input.viewer), turn: round.type === "Response" && state && !state.completedAt ? responseTurn(round, state.spots) : null,
-    viewer: input.viewer, startError: selectionStartError(round, input.rosters), now: iso(input.now),
+    viewer: input.viewer, startError: selectionStartError(round, input.rosters, input.captains), now: iso(input.now),
   };
 }
 
@@ -265,5 +268,7 @@ export function selectionStateFromJson(value: unknown): SelectionState | null {
     return Number.isInteger(spot.match) && (spot.team === 0 || spot.team === 1) && Number.isInteger(spot.slot) && typeof spot.profileId === "string"
       ? [{ match: spot.match as number, team: spot.team as Side, slot: spot.slot as number, profileId: spot.profileId, placedBy: text(spot.placedBy), placedAt: text(spot.placedAt) ?? "", submitted: spot.submitted === true }] : [];
   }) : [];
-  return { startedAt: raw.startedAt as string, deadline: text(raw.deadline), locked: [text(locked[0]), text(locked[1])], completedAt: text(raw.completedAt), confirmedAt: "confirmedAt" in raw ? text(raw.confirmedAt) : text(raw.completedAt), spots };
+  const l = raw.layout && typeof raw.layout === "object" ? raw.layout as Record<string, unknown> : null;
+  const layout = l && Number.isInteger(l.matches) && (l.matches as number) > 0 && (l.matches as number) <= 128 && (l.perSide === 1 || l.perSide === 2) && typeof l.format === "string" ? { matches: l.matches as number, perSide: l.perSide as number, format: l.format } : undefined;
+  return { startedAt: raw.startedAt as string, layout, deadline: text(raw.deadline), locked: [text(locked[0]), text(locked[1])], completedAt: text(raw.completedAt), confirmedAt: "confirmedAt" in raw ? text(raw.confirmedAt) : text(raw.completedAt), spots };
 }

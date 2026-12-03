@@ -4,7 +4,7 @@ import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { matchDraftRounds } from "@/lib/platform/matchDraft";
 import { applySelection, catchUpSelection, selectionResponse, selectionResults, selectionStateFromJson, type SelectionAction, type SelectionMember, type SelectionState } from "@/lib/platform/matchSelection";
-import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom } from "@/lib/platform/matchSelectionSetup";
+import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRoundWithSavedLayout } from "@/lib/platform/matchSelectionSetup";
 
 /**
  * Saved Match Selection (project_specs.md "Match Selection: rebuilt room, captains, saved and final").
@@ -23,7 +23,8 @@ async function load(tripId: string, roundKey: unknown) {
   const snapshot = await loadSavedTripSetup(view.trip);
   const accepted = view.trip.members.filter(member => member.invitationStatus === "accepted" && member.profileId);
   const memberIds = accepted.map(member => member.profileId!);
-  const draftRound = matchDraftRounds(snapshot.values, snapshot.basis.rounds.map(round => ({ number: round.roundNumber, date: round.playDate ?? "", course: round.courseName ?? "" })), memberIds.length)
+  const basisRounds = snapshot.basis.rounds.map(round => ({ number: round.roundNumber, date: round.playDate ?? "", course: round.courseName ?? "" }));
+  const draftRound = matchDraftRounds(snapshot.values, basisRounds, memberIds.length)
     .find(round => round.key === roundKey);
   const round = draftRound && selectionRoundFrom(draftRound);
   if (!round) return fail("This round isn't set up for match selection.", 404);
@@ -33,11 +34,14 @@ async function load(tripId: string, roundKey: unknown) {
   if (error) return fail(missing(error.code) ? "Match selection storage is not installed yet." : "Couldn't load match selection.", missing(error.code) ? 503 : 500);
   if (!data) return fail("Trip not found.", 404);
   const saved = data as { version: number; state: unknown };
+  const state = selectionStateFromJson(saved.state);
+  const legacyDraft = state && !state.layout ? matchDraftRounds({ ...snapshot.values, teeTimes: undefined }, basisRounds, memberIds.length).find(item => item.key === roundKey) : null;
+  const effectiveRound = selectionRoundWithSavedLayout(round, state, legacyDraft ? selectionRoundFrom(legacyDraft) : null);
   const me = view.viewer.profileId;
   const team = teams.rosters[0].includes(me) ? 0 : teams.rosters[1].includes(me) ? 1 : null;
   const captainOf = teams.captains[0] === me ? 0 : teams.captains[1] === me ? 1 : null;
   const members: SelectionMember[] = accepted.map(member => ({ profileId: member.profileId!, name: member.displayName, avatarUrl: member.avatarUrl ?? null, username: member.username ?? null }));
-  return { tripId, round, memberIds, members, ...teams, version: saved.version, state: selectionStateFromJson(saved.state), viewer: { profileId: me, isOrganizer: view.viewer.isOrganizer, team, captainOf } as const };
+  return { tripId, round: effectiveRound, memberIds, members, ...teams, version: saved.version, state, viewer: { profileId: me, isOrganizer: view.viewer.isOrganizer, team, captainOf } as const };
 }
 type Loaded = Exclude<Awaited<ReturnType<typeof load>>, { response: NextResponse }>;
 
@@ -77,7 +81,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
   if (!["start", "place", "remove", "submit", "lock", "randomize", "reset", "confirm"].includes(String(body.action))) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   const now = Date.now();
   const caught = loaded.state ? catchUpSelection(loaded.round, loaded.rosters, loaded.state, now).state : null;
-  const result = applySelection(loaded.round, loaded.rosters, caught, loaded.viewer, body as unknown as SelectionAction, now);
+  const result = applySelection(loaded.round, loaded.rosters, caught, loaded.viewer, body as unknown as SelectionAction, now, Math.random, loaded.captains);
   if (result.error) return NextResponse.json({ error: result.error }, { status: /Only |turn|captain/.test(result.error) ? 403 : 400 });
   const problem = await save(loaded, result.state);
   return problem ?? answer(loaded, result.state, now);

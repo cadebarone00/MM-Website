@@ -22,6 +22,7 @@ import { NotificationTester } from "~/components/dev/NotificationTester.tsx";
 import { AppLaunchPreview } from "~/components/dev/AppLaunchPreview.tsx";
 import { TripCardSimulator } from "~/components/dev/TripCardSimulator.tsx";
 import { ProfileHeroSimulator } from "~/components/dev/ProfileHeroSimulator.tsx";
+import { TripPlayerCardSimulator } from "~/components/dev/TripPlayerCardSimulator.tsx";
 import { VenuePlaceCard } from "~/components/trips/TripVenue.tsx";
 import { FeedPostCard } from "~/components/play/Feed.tsx";
 import { ScheduleRoundBox, TeeSheet, type ScheduleRound } from "~/components/trips/TripGolfSchedule.tsx";
@@ -29,8 +30,8 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
-const screenSections = new Set(["App icon + launch", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Trip simulator", "Profile top (bio + socials)"]);
+const screenSections = new Set(["App library", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
+const simulatorSections = new Set(["Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -64,7 +65,7 @@ export default function BuildingBlocks() {
       <ScrollView contentContainerStyle={styles.content}>
         {/* Every notification type: tap to send yourself a test (owner request 2026-11-27). */}
         {category === "Notifications" && <NotificationTester />}
-        <Section title="App icon + launch">
+        <Section title="App library">
           <AppLaunchPreview />
         </Section>
         <Section title="Loading screen">
@@ -79,6 +80,15 @@ export default function BuildingBlocks() {
         <Section title="Trip simulator">
           <Text style={styles.body}>The real trip page on a made-up trip: every tab, Golf Schedule, Trip Settings, Start round. Changes are pretend. Tap SIM (top right) for the controls.</Text>
           <Button label="Open Trip simulator" variant="dark" onPress={() => router.push("/dev/trip")} />
+        </Section>
+        <Section title="Match Selection simulator">
+          <Button label="Open Match Selection simulator" variant="dark" onPress={() => router.push("/dev/match-selection")} />
+        </Section>
+        <Section title="Match Selection animation">
+          <Button label="Open Match Selection animation" variant="dark" onPress={() => router.push("/dev/match-selection-animation")} />
+        </Section>
+        <Section title="Trip player cards">
+          <TripPlayerCardSimulator />
         </Section>
         <Section title="Box depth (lifted boxes + lead glow)">
           <Button label="Open box depth samples" variant="dark" onPress={() => router.push("/dev/depth")} />

@@ -10,61 +10,31 @@ import { teeTimeLabel } from "@/lib/platform/codeTournaments";
 import { courseShortName } from "@/lib/platform/courseShortName";
 import { roundDay } from "@/lib/platform/golfTab";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { tripTeeSheet, type RoundCompParts } from "@/lib/platform/tripTeeSheet";
-import { daysWithRoom } from "@/lib/platform/tripRoundSlots";
-import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
-import type { TripRoundScoring } from "@/lib/platform/tripScoring";
-import { useTripSetup } from "~/lib/useTripSetup.ts";
+import { tripTeeSheet, roundCompParts, type RoundCompParts } from "@/lib/platform/tripTeeSheet";
+import { defaultRoundComp, roundPointsAvailable, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 import { TripAreaScreen } from "./TripAreaScreen.tsx";
 import { GoldBox } from "./GoldBox.tsx";
-import { TripRoundScreen } from "./TripRoundScreen.tsx";
 
-/**
- * ☰ Golf Schedule: every round's course, format, tee times and groups, one box per round. The organizer gets ＋ Add Round
- * (top right) and can tap any box to change that round (project_specs.md "Golf Schedule — Add Round + a round screen",
- * 2026-11-29). Everyone else sees the same boxes, read only.
- */
-export function TripGolfSchedule({ tripId, organizer = false, scoring = null, onChanged, values: initial, basis, names, competitive, available, onClose, onEditCompetition }: {
-  tripId?: string; organizer?: boolean; scoring?: TripRoundScoring | null; onChanged?: () => void;
-  /** A round's competition Edit: opens Trip Settings → Team / Individual Competition (where it's changed). */
-  onEditCompetition?: (kind: "team" | "individual") => void;
+/** The trip menu schedule is read-only; organizers edit rounds in Trip Settings. */
+export function TripGolfSchedule({ values, basis, names, competitive, available, onClose }: {
   values: Record<string, unknown>; basis: SetupBasis; names: string[]; competitive: boolean; available: boolean; onClose: () => void;
 }) {
-  const canEdit = organizer && !!tripId && available;
-  const setup = useTripSetup(canEdit ? tripId! : "", initial);
-  const values = canEdit ? setup.values : initial;
-  // null = closed; "new" = Add Round; a slot = that round's screen.
-  const [open, setOpen] = useState<ScheduleSlot | "new" | null>(null);
-  // The 85% Tee sheet slide-up for one round.
   const [teeSheetKey, setTeeSheetKey] = useState<string | null>(null);
   let rounds: ReturnType<typeof tripTeeSheet> = [];
-  let slots: ScheduleSlot[] = [];
   let failed = !available;
-  if (available) { try { rounds = tripTeeSheet(values, basis, names, competitive); slots = tripSchedule(values, basis).slots; } catch { failed = true; } }
-  const canAdd = canEdit && !failed && daysWithRoom(values, basis).length > 0;
-  const addPill = canAdd ? <Pressable accessibilityRole="button" accessibilityLabel="Add round" onPress={() => setOpen("new")} style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
-    <SymbolView name="plus" size={13} weight="bold" tintColor={colors.maroon900} /><Text style={styles.addText}>Add Round</Text>
-  </Pressable> : undefined;
-
+  if (available) { try { rounds = tripTeeSheet(values, basis, names, competitive); } catch { failed = true; } }
   return <>
-    <TripAreaScreen title="Golf Schedule" onClose={onClose} right={addPill}>
+    <TripAreaScreen title="Golf Schedule" onClose={onClose}>
       <ScrollView contentContainerStyle={styles.content}>
-        {failed ? <Text style={styles.muted}>Golf schedule is unavailable right now. Close and try again.</Text> : !rounds.length ? <Text style={styles.muted}>{canEdit ? "No rounds yet. Tap Add Round to plan one." : "No golf rounds scheduled yet."}</Text> : rounds.map((round) => {
-          const slot = slots.find((x) => x.key === round.key);
-          const box = <ScheduleRoundBox round={round} competitive={competitive} onTeeSheet={() => setTeeSheetKey(round.key)} />;
-          return canEdit && slot
-            ? <Pressable key={round.key} accessibilityRole="button" accessibilityLabel={`Round ${round.number}, ${round.course}. Change this round`} onPress={() => setOpen(slot)} style={({ pressed }) => pressed && styles.pressed}>{box}</Pressable>
-            : <View key={round.key}>{box}</View>;
-        })}
+        {failed ? <Text style={styles.muted}>Golf schedule is unavailable right now. Close and try again.</Text> : !rounds.length ? <Text style={styles.muted}>No golf rounds scheduled yet.</Text> : rounds.map((round) =>
+          <Pressable key={round.key} accessibilityRole="button" accessibilityLabel={`Open tee sheet for round ${round.number}, ${round.course}`} onPress={() => setTeeSheetKey(round.key)} style={({ pressed }) => pressed && styles.pressed}>
+            <ScheduleRoundBox round={round} competitive={competitive} size="settings"
+              comp={competitive ? roundCompParts(values, round.key) : null} />
+          </Pressable>)}
       </ScrollView>
     </TripAreaScreen>
-    {(() => {
-      const round = rounds.find((r) => r.key === teeSheetKey);
-      return round ? <TeeSheet round={round} onClose={() => setTeeSheetKey(null)} /> : null;
-    })()}
-    {open && tripId && <TripRoundScreen tripId={tripId} slot={open === "new" ? null : open} values={values} basis={basis} writeMany={setup.writeMany}
-      competitive={competitive} players={names.length} scoring={scoring} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); onChanged?.(); }} onEditCompetition={onEditCompetition} />}
+    {(() => { const round = rounds.find((r) => r.key === teeSheetKey); return round ? <TeeSheet round={round} values={values} playerCount={names.length} onClose={() => setTeeSheetKey(null)} /> : null; })()}
   </>;
 }
 /** One round on the Golf Schedule, as tripTeeSheet gives it. */
@@ -157,21 +127,40 @@ function FitCourseName({ name }: { name: string }) {
 }
 
 /** The 85% slide-up: one round's tee times and who's in each. */
-export function TeeSheet({ round, onClose }: { round: ScheduleRound; onClose: () => void }) {
+export function TeeSheet({ round, values, playerCount = 0, onClose }: { round: ScheduleRound; values?: Record<string, unknown>; playerCount?: number; onClose: () => void }) {
+  const [tab, setTab] = useState<"Tee sheet" | "Team comp" | "Indi comp">("Tee sheet");
+  const parts = values ? roundCompParts(values, round.key) : null;
+  const types = values?.localCompetitionType as { team?: string | null; individual?: string | null } | undefined;
+  const format = ((values?.compFormats as Record<string, RoundCompSettings> | undefined)?.[round.key]) ?? defaultRoundComp(Number(values?.playerTotal) || playerCount);
+  const teamRows = parts?.out ? [["Status", "Not in the competition"]] : parts?.team ? [
+    ["Competition", types?.team ?? "Not set"], ["Format", format.format], ["Match type", format.matchType],
+    ["Scoring", format.scoring], ["Points per match", String(format.pointsPerMatch)], ["Nassau", format.nassau ? "On" : "Off"],
+    ["Total points available", String(roundPointsAvailable(format))],
+  ] : [];
+  const indiRows = parts?.out ? [["Status", "Not in the competition"]] : parts?.indi ? [["Competition", parts.indi]] : [];
+  const rows = tab === "Team comp" ? teamRows : indiRows;
   return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
     <SafeAreaView style={styles.sheet} edges={["bottom"]}>
       <View style={styles.sheetTop}>
         <View style={styles.headLeft}>
-          <Text style={styles.sheetTitle}>Tee sheet</Text>
-          <Text style={styles.date}>Round {round.number} · {round.course} · {roundDay(round.date)}</Text>
+          <Text style={styles.sheetTitle}>Round {round.number}</Text>
+          <Text style={styles.sheetCourse}>{round.course}</Text>
+          <Text style={styles.sheetFormat}>{round.formatLine || "No competition"}</Text>
         </View>
         <SheetClose onPress={onClose} />
       </View>
+      <View style={styles.sheetTabs} accessibilityRole="tablist" accessibilityLabel="Round details">
+        {(["Tee sheet", "Team comp", "Indi comp"] as const).map((name) => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: tab === name }} onPress={() => setTab(name)} style={styles.sheetTab}>
+          <Text style={[styles.sheetTabText, tab === name && styles.sheetTabTextOn]}>{name}</Text>
+          <View style={[styles.sheetTabLine, tab === name && styles.sheetTabLineOn]} />
+        </Pressable>)}
+      </View>
       <ScrollView contentContainerStyle={styles.sheetBody}>
-        {!round.groups.length ? <Text style={styles.muted}>Tee times and groups have not been set.</Text> : round.groups.map((group, index) => <View key={index} style={styles.group}>
+        {tab === "Tee sheet" ? !round.groups.length ? <Text style={styles.muted}>Tee times and groups have not been set.</Text> : round.groups.map((group, index) => <View key={index} style={styles.group}>
           <Text style={styles.time}>{group.time ? teeTimeLabel(group.time) : "Tee time TBD"}</Text>
-          <View style={styles.players}>{group.players.length ? group.players.map((name, i) => <Text key={`${i}-${name}`} style={styles.player}>{name}</Text>) : <Text style={styles.muted}>Players not assigned</Text>}</View>
-        </View>)}
+          {group.players.length > 0 && <View style={styles.players}>{group.players.map((name, i) => <Text key={`${i}-${name}`} style={styles.player}>{name}</Text>)}</View>}
+        </View>) : rows.length ? rows.map(([label, value]) => <View key={label} style={styles.fact}><Text style={styles.muted}>{label}</Text><Text style={styles.player}>{value}</Text></View>)
+          : <Text style={styles.muted}>{tab === "Team comp" ? "No team competition for this round." : "No individual competition for this round."}</Text>}
       </ScrollView>
     </SafeAreaView>
   </Modal>;
@@ -194,7 +183,16 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.maroon900 },
   sheetTop: { flexDirection: "row", alignItems: "center", gap: 10, padding: gutter },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
-  sheetBody: { paddingHorizontal: gutter, paddingBottom: 40, gap: 4 },
+  sheetCourse: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream, marginTop: 2 },
+  sheetFormat: { fontFamily: fonts.regular, fontSize: 14, color: colors.tripGold, marginTop: 2 },
+  sheetTabs: { flexDirection: "row", marginHorizontal: gutter, borderBottomWidth: 2, borderBottomColor: "rgba(251,248,241,0.18)" },
+  sheetTab: { flex: 1, height: 36, alignItems: "center", justifyContent: "space-between" },
+  sheetTabText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.wizardMuted },
+  sheetTabTextOn: { color: colors.cream },
+  sheetTabLine: { height: 2, alignSelf: "stretch", backgroundColor: "transparent" },
+  sheetTabLineOn: { backgroundColor: colors.tripGold },
+  sheetBody: { paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 40, gap: 4 },
+  fact: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 8 },
   format: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 14, textAlign: "right" },
   // Trip Settings size: the same as SettingsParts' row label / detail.
   // Owner 2026-12-01: a bit taller; ROUND + date 4px smaller, course 2px smaller (up to 2 lines), comp info 2px smaller.
@@ -216,5 +214,5 @@ const styles = StyleSheet.create({
   formatSmall: { flexShrink: 1, color: colors.tripGold, fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, textAlign: "right" },
   compTop: { flexDirection: "row", justifyContent: "flex-end" },
   pillSmall: { marginTop: 8, minHeight: 30 },
-  group: { flexDirection: "row", gap: 12, paddingVertical: 8 }, time: { width: 100, color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 15 }, players: { flex: 1, gap: 2 }, player: { color: colors.cream, fontFamily: fonts.regular, fontSize: 16 }, muted: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15 },
+  group: { gap: 4, paddingVertical: 8 }, time: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 15 }, players: { gap: 2 }, player: { color: colors.cream, fontFamily: fonts.regular, fontSize: 16 }, muted: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15 },
 });

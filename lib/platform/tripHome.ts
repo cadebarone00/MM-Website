@@ -181,7 +181,12 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   const savedGroups = teamGroups(setup.submittedTeams as number[][] | undefined, setup.teamPicks as Record<number, number> | undefined);
   const rosterGroups = draftPlayers.some((player) => player.team) ? (["A", "B"] as const).map((side) => draftPlayers.flatMap((player, index) => player.team === side ? [index] : [])) : null;
   const teams = homeTeamRoster({ teamCompetition: !!competitionTypes?.team, players, assignmentNames: rosterNames, groups: savedGroups ?? rosterGroups, teamNames });
-  const slots = homeTeamSlots({ teamType: competitionTypes?.team, total: Number(setup.playerTotal) || allotted || players.length, players, groups: savedGroups ?? rosterGroups, teamNames });
+  const rawSlots = homeTeamSlots({ teamType: competitionTypes?.team, total: Number(setup.playerTotal) || allotted || players.length, players, groups: savedGroups ?? rosterGroups, teamNames });
+  const captains = (setup.draftCaptains as Record<string, string> | undefined) ?? {};
+  const slots = competitionTypes?.team === "2 Teams" ? rawSlots?.map((team, index) => ({ ...team, players: team.players.map(player => {
+    const matching = accepted.filter(member => member.displayName === player.name);
+    return matching.length === 1 && matching[0].profileId === captains[index] ? { ...player, captain: true } : player;
+  }) })) ?? null : rawSlots;
 
   // Competition: everything the trip's competition is, from its real settings.
   const base = competitionTypes ? homeCompetitionSummary({ types: competitionTypes, scoring: match.roundScoring,

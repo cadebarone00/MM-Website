@@ -77,11 +77,9 @@ export default function GolfTrips() {
         ) : (
           <View>
             <Text style={styles.heading}>MY TRIPS</Text>
-            <View style={styles.card}>
-              <StateSlot height={60} state={load.status === "loading" ? { kind: "loading" }
+              <StateSlot height={60} tone="dark" state={load.status === "loading" ? { kind: "loading" }
                 : load.status === "signed-out" ? { kind: "empty", message: "Log in to see your trips" }
                 : { kind: "error", message: "We couldn't load your trips.", onRetry: () => { setLoad({ status: "loading" }); void fetchTrips(); } }} />
-            </View>
           </View>
         )}
       </ScrollView>
@@ -126,7 +124,6 @@ const styles = StyleSheet.create({
   importLink: { alignSelf: "flex-end", marginTop: 4 },
   tripRow: { minHeight: 64, justifyContent: "center", paddingVertical: 10 },
   emptyText: { color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
-  card: { borderRadius: 20, backgroundColor: colors.white, overflow: "hidden" },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   row: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingLeft: 16, paddingRight: 14 },
   rowPressed: { backgroundColor: "#faf7f2" },

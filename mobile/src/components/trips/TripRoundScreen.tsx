@@ -38,8 +38,9 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const timeLabel = (t: string) => { const [h, m] = t.split(":").map(Number); return Number.isFinite(h) ? `${h % 12 || 12}:${pad(m)} ${h < 12 ? "AM" : "PM"}` : t; };
 const bump = (t: string) => { const [h, m] = t.split(":").map(Number); const total = (h * 60 + m + 10) % (24 * 60); return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`; };
 
-export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition }: {
+export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition, saveWith }: {
   tripId: string; slot: ScheduleSlot | null; values: Record<string, unknown>; basis: SetupBasis; writeMany: WriteMany;
+  saveWith?: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>;
   competitive: boolean; players: number; scoring: TripRoundScoring | null; onClose: () => void; onSaved: () => void;
   /** Edit next to a competition: leaves this screen for Trip Settings → Team / Individual Competition, where it's changed. */
   onEditCompetition?: (kind: "team" | "individual") => void;
@@ -153,31 +154,41 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
     setBusy("Saving the round…"); setProblem(null);
     // 1. Where the round goes: a new slot, the same one, or a new day (settings carried).
     let target = key;
-    let patch: Record<string, unknown> = {};
-    if (!key) {
-      const added = addRoundSlot(values, basis, day);
-      if (!added) { setBusy(null); setProblem("That day already has 2 rounds. Pick another day."); return; }
-      target = added.key; patch = added.patch;
-    } else if (day !== slot!.day) {
-      const moved = moveRoundSlot(values, basis, key, day);
-      if (!moved) { setBusy(null); setProblem("That day already has 2 rounds. Pick another day."); return; }
-      target = moved.key; patch = moved.patch;
-    }
-    const merged = { ...values, ...patch };
-    const field = (name: string) => ({ ...((merged[name] as object) ?? {}) });
-    patch.pickedCourses = { ...field("pickedCourses"), [target!]: course.ref ? { ref: course.ref, name: course.name.trim(), place: course.place, par: course.par, ...(tee ? { settings: { tees: tee } } : {}) } : { name: course.name.trim() } };
-    patch.roundTees = { ...field("roundTees"), [target!]: { tee, perHole: false, holeTees: {} } };
-    patch.teeTimes = { ...field("teeTimes"), [target!]: teeTimes };
-    patch.roundStartHoles = { ...field("roundStartHoles"), [target!]: startHole };
-    if (competitive) patch.compFormats = { ...field("compFormats"), [target!]: { ...(comp ?? defaultRoundComp(players)), format } };
-    patch.skinsRounds = { ...field("skinsRounds"), [target!]: skins };
-    if (skins && values.skinsOn !== true) patch.skinsOn = true;
-    if (!(await writeMany(patch))) { setBusy(null); setProblem("Couldn't save the round. Check your connection and try again."); return; }
+    let savedValues = values;
+    let noRoom = false;
+    const build = (latest: Record<string, unknown>) => {
+      let patch: Record<string, unknown> = {};
+      target = key;
+      if (!key) {
+        const added = addRoundSlot(latest, basis, day);
+        if (!added) { noRoom = true; return null; }
+        target = added.key; patch = added.patch;
+      } else if (day !== slot!.day) {
+        const moved = moveRoundSlot(latest, basis, key, day);
+        if (!moved) { noRoom = true; return null; }
+        target = moved.key; patch = moved.patch;
+      }
+      const merged = { ...latest, ...patch };
+      const field = (name: string) => ({ ...((merged[name] as object) ?? {}) });
+      patch.pickedCourses = { ...field("pickedCourses"), [target!]: course.ref ? { ref: course.ref, name: course.name.trim(), place: course.place, par: course.par, ...(tee ? { settings: { tees: tee } } : {}) } : { name: course.name.trim() } };
+      patch.roundTees = { ...field("roundTees"), [target!]: { tee, perHole: false, holeTees: {} } };
+      patch.teeTimes = { ...field("teeTimes"), [target!]: teeTimes };
+      patch.roundStartHoles = { ...field("roundStartHoles"), [target!]: startHole };
+      if (competitive) patch.compFormats = { ...field("compFormats"), [target!]: { ...((latest.compFormats as Record<string, RoundCompSettings> | undefined)?.[key ?? ""] ?? defaultRoundComp(players)), format } };
+      patch.skinsRounds = { ...field("skinsRounds"), [target!]: skins };
+      if (skins && latest.skinsOn !== true) patch.skinsOn = true;
+      savedValues = { ...latest, ...patch };
+      return patch;
+    };
+    const patch = saveWith ? null : build(values);
+    const ok = saveWith ? await saveWith(build) : patch ? await writeMany(patch) : false;
+    if (noRoom) { setBusy(null); setProblem("That day already has 2 rounds. Pick another day."); return; }
+    if (!ok) { setBusy(null); setProblem("Couldn't save the round. Check your connection and try again."); return; }
 
     // 2. Its pars (the round must be saved first: the server checks course pars against the saved course + tees).
     if (!parsSaved) {
       setBusy("Saving the pars…");
-      const number = tripSchedule({ ...values, ...patch }, basis).slots.find((s) => s.key === target)?.number;
+      const number = tripSchedule(savedValues, basis).slots.find((s) => s.key === target)?.number;
       const confirm = (from: "course" | "manual") => apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/round-pars`,
         { method: "POST", body: { action: "confirm", round: number, source: from, pars } });
       let reply = await confirm(course.ref ? source : "manual");

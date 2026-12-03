@@ -9424,7 +9424,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 **Done =** Off hides everything and the trip shows no competition anywhere after Save; On brings back exactly what was set before; Restore to default sets the defaults above; the server accepts `competitionParked` and refuses a bad one; tests for park / unpark / defaults; `tsc` + `npm test` pass.
 
 
-## Feature: "Golf Schedule and Competition" — one organizer page; ☰ Golf Schedule becomes view-only (owner request 2026-12-01) — APPROVED 2026-12-01, NOT BUILT (handed to Codex: full spec in `docs/superpowers/specs/2026-12-01-golf-schedule-and-competition-design.md`)
+## Feature: "Golf Schedule and Competition" — one organizer page; ☰ Golf Schedule becomes view-only (owner request 2026-12-01) — APPROVED + BUILT 2026-12-02, uncommitted, not phone-checked (full spec in `docs/superpowers/specs/2026-12-01-golf-schedule-and-competition-design.md`)
 
 **Side:** App (`mobile/src/components/trips/TripSettings.tsx`, `TripSetupEditors.tsx`, `TripGolfSchedule.tsx`, `TripGolf.tsx`). No server change, no SQL.
 

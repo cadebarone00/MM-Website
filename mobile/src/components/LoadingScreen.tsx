@@ -10,7 +10,7 @@ import { colors } from "~/lib/theme.ts";
 const LOGO_3D = require("../../assets/brand/balata-3d.png");
 
 /** `preview`: drawn inside a box on another page (Building blocks), so it leaves that page's status bar alone. */
-export function LoadingScreen({ preview = false }: { preview?: boolean }) {
+export function LoadingScreen({ preview = false, landing = false }: { preview?: boolean; landing?: boolean }) {
   const shimmer = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const animation = Animated.loop(Animated.sequence([
@@ -28,7 +28,7 @@ export function LoadingScreen({ preview = false }: { preview?: boolean }) {
       <Animated.View pointerEvents="none" style={[styles.glow, { opacity: shimmer.interpolate({ inputRange: [0, 1], outputRange: [0.65, 1] }), transform: [{ translateY: shimmer.interpolate({ inputRange: [0, 1], outputRange: [24, -18] }) }] }]}>
         <LinearGradient colors={["rgba(201,168,110,0)", "rgba(201,168,110,0.10)", "rgba(201,168,110,0.34)"]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
       </Animated.View>
-      <Image source={LOGO_3D} contentFit="contain" accessibilityLabel="Balata" style={styles.logo} />
+      <Image source={LOGO_3D} contentFit="contain" accessibilityLabel="Balata" style={[styles.logo, landing && styles.landingLogo]} />
     </View>
   );
 }
@@ -37,4 +37,5 @@ const styles = StyleSheet.create({
   page: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.darkBackground, overflow: "hidden" },
   glow: { position: "absolute", left: 0, right: 0, bottom: -24, height: "64%" },
   logo: { width: 280, height: 94 },
+  landingLogo: { width: "64%", maxWidth: 260 },
 });

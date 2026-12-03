@@ -77,6 +77,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
   const [tab, setTab] = useState<Tab>("Home");
   const [sheet, setSheet] = useState<"feed" | "chat" | null>(null);
   // Part 2e: the draft rooms open over the trip page.
+  const [selectionRound, setSelectionRound] = useState<string | null>(null);
   const [room, setRoom] = useState<"draft" | "selection" | "robin" | null>(null);
   // Part 2f: my plans (Itinerary, Venue → Add to itinerary), Flights, and a place being added.
   const plans = useTripPlans(id, live?.planSnapshot ?? null);
@@ -89,7 +90,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
   const title = view?.tripName ?? (state.kind === "imported" ? state.name : name || "Golf trip");
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Golf Schedule's competition Edit opens Trip Settings straight on that competition (owner 2026-11-30).
-  const [settingsStart, setSettingsStart] = useState<"Team Competition" | "Individual Competition" | undefined>(undefined);
+  const [settingsStart, setSettingsStart] = useState<"Golf Schedule and Competition" | "Individual Competition" | "Match Selection" | undefined>(undefined);
   const settings = () => { setSettingsStart(undefined); setSettingsOpen(true); };
   // The ☰ app menu replaces the back arrow; Exit trip lives inside it (owner 2026-11-26).
   const [menuOpen, setMenuOpen] = useState(false);
@@ -192,11 +193,12 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
           <TripHome view={view} invite={invite} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} playerStats={live?.setupSnapshot.values.playerStats === true}
             onOpenItinerary={() => setTab("Itinerary")}
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings}
-            onRoom={setRoom} onOpenLive={() => setTab("Golf")} />
+            onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} />
         </ScrollView>
       ) : tab === "Golf" ? (
         <TripGolf match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
           playerStats={live!.setupSnapshot.values.playerStats === true} predict={view.predict} games={view.games} setup={live!.setupSnapshot.values as Record<string, unknown>}
+          selectionRounds={view.drafts?.match?.rounds.map((item) => item.number)} onMatchSelection={(round) => { const selection = view.drafts?.match?.rounds.find((item) => item.number === round); if (selection) { setSelectionRound(selection.key); setRoom("selection"); } }}
           notice={live!.scoring?.profileId === live!.viewer.profileId ? tripScoringNote(live!.scoring.scoring, live!.viewer.profileId) : null} />
       ) : tab === "Venue" ? (
         <TripVenue tripId={id} destination={view.draft.destination ?? ""}
@@ -212,8 +214,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
       </View>
       </TripScrollContext.Provider>
       {live && view && <>
-        {menuArea === "schedule" && <TripGolfSchedule tripId={id} organizer={live.viewer.isOrganizer} scoring={live.scoring?.scoring ?? null} onChanged={() => void reload(true)} values={live.setupSnapshot.values} basis={live.setupSnapshot.basis} names={live.savedTrip.members.filter((member) => member.invitationStatus === "accepted").map((member) => member.displayName)} competitive={view.competitive} available={live.setupSnapshot.available} onClose={returnToMenu}
-          onEditCompetition={(kind) => { setSettingsStart(kind === "team" ? "Team Competition" : "Individual Competition"); setSettingsOpen(true); }} />}
+        {menuArea === "schedule" && <TripGolfSchedule values={live.setupSnapshot.values} basis={live.setupSnapshot.basis} names={live.savedTrip.members.filter((member) => member.invitationStatus === "accepted").map((member) => member.displayName)} competitive={view.competitive} available={live.setupSnapshot.available} onClose={returnToMenu} />}
         {menuArea === "competition" && <TripCompetitionInfo summary={view.competition} note={view.competitionNote} onClose={returnToMenu} />}
         {menuArea === "highlights" && <TripHighlights events={momentum.events} status={momentum.status} onClose={returnToMenu} />}
         <TripFeed open={sheet === "feed"} onClose={() => setSheet(null)} />
@@ -238,8 +239,8 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
         {room === "draft" && <TripDraftRoom tripId={id} teamNames={live.setupSnapshot.values.teamNames} onSettings={() => { setRoom(null); settings(); }}
           when={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.when : null} target={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.target : null}
           onClose={() => { setRoom(null); void reload(true); }} />}
-        {room === "selection" && <TripSelectionRoom tripId={id} rounds={view.drafts?.match?.rounds ?? []} initialRound={view.drafts?.match?.next?.key ?? null}
-          teamNames={live.setupSnapshot.values.teamNames} onSettings={() => { setRoom(null); settings(); }} onGoToMatches={() => { setRoom(null); setTab("Golf"); void reload(true); }}
+        {room === "selection" && <TripSelectionRoom tripId={id} rounds={view.drafts?.match?.rounds ?? []} initialRound={selectionRound ?? view.drafts?.match?.next?.key ?? null}
+          teamNames={live.setupSnapshot.values.teamNames} teamColors={live.setupSnapshot.values.teamColors} onSettings={() => { setRoom(null); setSettingsStart("Match Selection"); setSettingsOpen(true); }} onGoToMatches={() => { setRoom(null); setTab("Golf"); void reload(true); }}
           onClose={() => { setRoom(null); void reload(true); }} />}
         {room === "robin" && view.drafts?.match?.robin?.ready && <TripRoundRobin tripId={id} sides={view.drafts.match.robin.sides} roster={view.drafts.match.robin.roster}
           courses={view.drafts.match.robin.courses} canEdit={view.isOrganizer}
