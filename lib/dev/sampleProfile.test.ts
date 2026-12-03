@@ -21,11 +21,11 @@ test("my sample profile: everything shows, with the edits applied", () => {
   assert.equal(profile.tournaments.status === "ok" && profile.tournaments.value.length, 2);
 });
 
-test("not enough rounds: 2 counting rounds, no handicap yet", () => {
+test("few rounds: 2 counting rounds already give a handicap (owner 2026-12-02)", () => {
   const profile = sampleProfileReadModel("few", DEFAULT_SAMPLE_PROFILE, TODAY);
   assert.equal(profile.modernStats?.roundsPlayed, 2);
   assert.equal(profile.modernStats?.countingRounds, 2);
-  assert.equal(profile.modernStats?.handicapIndex, null);
+  assert.notEqual(profile.modernStats?.handicapIndex, null);
 });
 
 test("no rounds: an empty but whole profile", () => {

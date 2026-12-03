@@ -112,7 +112,7 @@ function EditForm({ initial }: { initial: Initial }) {
     setBusy(null);
     if (reply.ok) setPhotoUrl(null); else setError(reply.error || "Couldn't change your photo. Try again.");
   }
-  const editPicture = () => Alert.alert("Edit photo", photoUrl ? undefined : "Until you add one, your initials show.", [
+  const editPicture = () => Alert.alert("Edit photo", photoUrl ? undefined : "Until you add one, the default picture shows.", [
     ...(initial.photoAvailable ? [{ text: photoUrl ? "Change photo" : "Add a photo", onPress: () => void pickPhoto() }] : []),
     ...(photoUrl ? [{ text: "Remove photo", style: "destructive" as const, onPress: () => void removePhoto() }] : []),
     { text: "Cancel", style: "cancel" as const },
@@ -137,7 +137,7 @@ function EditForm({ initial }: { initial: Initial }) {
           <SaveButton onPress={() => void save()} disabled={!dirty} saving={busy === "save"} />
         </View>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          {/* One circle: your photo, or your initials until you add one. */}
+          {/* One circle: your photo, or the default picture until you add one. */}
           <Pressable accessibilityRole="button" accessibilityLabel="Edit photo" disabled={busy === "photo" || !initial.photoAvailable} onPress={editPicture} style={styles.circles}>
             {photoUrl ? <View style={styles.photoRing}><Image source={{ uri: assetUrl(photoUrl) }} style={styles.photo} contentFit="cover" /></View>
               : <Avatar name={name} size={92} />}

@@ -29,6 +29,7 @@ import { useAuth } from "~/lib/auth.tsx";
 import { PlayersEditor } from "~/components/setup/PlayersEditor.tsx";
 import { Wizard, WizardChoices, WizardField, WizardNote } from "~/components/setup/Wizard.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
+import type { MyProfileReply } from "~/lib/profileTypes.ts";
 import { builtPars, readPhoneRound, savePhoneRound, takePickedCourse, type PhoneRound, type PickedCourse } from "~/lib/roundStore.ts";
 import { dayDate, dayText } from "~/lib/setupHelpers.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
@@ -52,6 +53,14 @@ export default function NewRound() {
   const [live, setLive] = useState<{ id: string; course: string; startedAt: string; host: boolean } | null>(null);
   const [ending, setEnding] = useState(false);
   const [myName, setMyName] = useState("You");
+  const [myPhoto, setMyPhoto] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void apiGet<MyProfileReply>("/api/app/profile").then((reply) => {
+      if (live && reply.ok && reply.data?.page?.status === "ok") setMyPhoto(reply.data.page.profile.identity.avatarSrc ?? null);
+    });
+    return () => { live = false; };
+  }, []);
   const [unfinished, setUnfinished] = useState<PhoneRound | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -304,7 +313,7 @@ export default function NewRound() {
                   </View>
                 </View>
               </View>
-              <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(tee) => set({ tee })} myName={myName} hostNote={form.scoring === "everyone" ? "Host" : "Scorekeeper"} players={form.players} guests={form.guests} onPlayers={(players) => set({ players, teams: [] })} onGuests={(guests) => set({ guests, teams: [] })} />
+              <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(tee) => set({ tee })} myName={myName} myPhoto={myPhoto} hostNote={form.scoring === "everyone" ? "Host" : "Scorekeeper"} players={form.players} guests={form.guests} onPlayers={(players) => set({ players, teams: [] })} onGuests={(guests) => set({ guests, teams: [] })} />
 
               <Text style={styles.label}>Game</Text>
               <GamePicker gameId={form.gameId} onPick={(gameId) => set({ gameId, teams: [], sixesPairs: undefined, ...(gameId !== form.gameId && (gameId === "bbb" || form.gameId === "bbb") ? { nassau: ["", "", ""] as [string, string, string] } : {}), ...(orderMatters(gameId) ? {} : { playerOrder: undefined }) })} />

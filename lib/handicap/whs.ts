@@ -6,8 +6,10 @@
  * Deliberately excludes the Playing Conditions Calculation (PCC) and the
  * official soft-cap/hard-cap rules that limit how fast a real GHIN index
  * can rise — see the design spec's "Out of scope". Everything else here
- * matches the real table: no index is produced with fewer than 3 rounds,
- * and no adjustment is ever positive.
+ * matches the real table, except (owner 2026-12-02) an index starts after
+ * 1 round instead of 3: 1 or 2 rounds use the 3-round row (lowest 1, −2.0),
+ * so the index doesn't jump when the 3rd round arrives. No adjustment is
+ * ever positive.
  */
 
 interface RoundsUsedRow {
@@ -15,10 +17,11 @@ interface RoundsUsedRow {
   adjustment: number;
 }
 
-// Index 0 = 3 rounds used, index 17 = 20 rounds used. Real WHS Rule 5.2a
-// table — fewer than 3 rounds produces no index at all (see
-// calculateHandicapIndex's early return).
+// Index 0 = 1 round, index 19 = 20 rounds. Real WHS Rule 5.2a table from
+// 3 rounds on; 1 and 2 rounds (owner 2026-12-02) reuse the 3-round row.
 const ROUNDS_USED_TABLE: RoundsUsedRow[] = [
+  { use: 1, adjustment: -2.0 }, // 1 round
+  { use: 1, adjustment: -2.0 }, // 2
   { use: 1, adjustment: -2.0 }, // 3 rounds
   { use: 1, adjustment: -1.0 }, // 4
   { use: 1, adjustment: 0 },    // 5
@@ -39,7 +42,7 @@ const ROUNDS_USED_TABLE: RoundsUsedRow[] = [
   { use: 8, adjustment: 0 },    // 20
 ];
 
-const MIN_ROUNDS_FOR_INDEX = 3;
+const MIN_ROUNDS_FOR_INDEX = 1;
 
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
@@ -52,8 +55,7 @@ export function calculateDifferential(totalScore: number, rating: number, slope:
 /**
  * `differentials` must already be limited by the caller to the rounds that
  * should count (most recent ones) — this function only knows counts and
- * values, never dates. Returns null with fewer than 3 rounds — real WHS
- * does not produce a Handicap Index below that minimum. Any entries past
+ * values, never dates. Returns [] with no rounds. Any entries past
  * 20 are dropped defensively.
  */
 export function contributingDifferentialIndexes(differentials: number[]): number[] {
@@ -77,7 +79,7 @@ export function calculateHandicapIndex(differentials: number[]): number | null {
  * oldest first. Replays what the Handicap Index would have been after each
  * round (using only that round and the ones before it, capped at the most
  * recent 20 as of that point) and returns the lowest index ever reached.
- * Returns null until the player has logged at least 3 rounds.
+ * Returns null until the player has logged a round.
  */
 export function calculateLowIndex(differentialsChronological: number[]): number | null {
   let low: number | null = null;

@@ -173,3 +173,16 @@ test("Stableford Change Points (owner 2026-12-01): off = standard; on = the type
   assert.deepEqual(buildRoundSetup(form({ gameId: "stableford", changePoints: true, stablefordPoints: ["6", "4", "2", "", "-1"] })).game?.stablefordPoints, [6, 4, 2, 1, -1]);
   assert.deepEqual(stablefordPointValues(["99", "x", "2", "1", "0"]), [4, 3, 2, 1, 0]);
 });
+
+test("gameConfigFrom / gameFormOf: the options panel builds a whole game and reads it back (owner 2026-12-02)", async () => {
+  const { gameConfigFrom, gameFormOf, gameOptionsOf } = await import("./roundSetupForm.ts");
+  const options = { ...gameOptionsOf(null, "vegas"), vegasEachHole: true, net: true, allowance: 90 };
+  const config = gameConfigFrom("vegas", options, "2", ["", "", ""], { teams: [0, 1, 0, 1], teamNames: ["A", ""] });
+  assert.equal(config.id, "vegas"); assert.equal(config.stake, 2); assert.equal(config.vegasTeams, "hole"); assert.equal(config.allowance, 90);
+  assert.deepEqual(config.teams, [0, 1, 0, 1]);
+  const back = gameFormOf(config, 4);
+  assert.equal(back.stake, "2"); assert.equal(back.options.vegasEachHole, true); assert.deepEqual(back.teams, [0, 1, 0, 1]);
+  const nassau = gameConfigFrom("nassau", gameOptionsOf(null, "nassau"), "", ["5", "5", "10"]);
+  assert.deepEqual(nassau.nassauStakes, [5, 5, 10]);
+  assert.deepEqual(gameFormOf(nassau, 2).nassau, ["5", "5", "10"]);
+});

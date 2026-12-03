@@ -1,3 +1,49 @@
+## No Edit / Delete on a saved round (owner 2026-12-02) — BUILT 2026-12-02
+
+**Side:** App
+
+- Profile → Rounds → a round: the Edit and Delete buttons are gone. A submitted round can't be changed.
+
+## Handicap starts after 1 round (owner 2026-12-02) — BUILT 2026-12-02
+
+**Side:** Server (shared handicap math)
+
+- A handicap index shows from the first counting round (was 3, the WHS minimum). 1 or 2 rounds use the 3-round rule (best differential − 2.0), so nothing jumps at round 3; 3+ rounds are unchanged (`lib/handicap/whs.ts`, tests updated).
+
+## Memorial Park renamed + rated (owner 2026-12-02) — BUILT 2026-12-02
+
+**Side:** Server (course library SQL)
+
+- "Memorial Park Golf Course (Houston)" → "Memorial Park Golf Course"; every tee gets the owner's rating / slope (men + women where given). The screenshot's Red (5,399) = our Green and Pink (4,827) = our Red, matched by length. Run `supabase/course_library_updates/memorial-park-2026-12-02.sql`.
+- Past rounds (owner 2026-12-02): `memorial-park-past-rounds-2026-12-02.sql` gives already-saved Memorial Park rounds whose only reason for not counting was "No course rating for this tee" their tee's men's rating / slope and differential, so they count. Future rounds get it from the library.
+
+## Fix: Import Round "Couldn't save" (owner report 2026-12-02) — BUILT 2026-12-02
+
+**Side:** Server (+ SQL)
+
+- Cause: a Totals import (front + back, no hole scores) counts for handicap, but `player_rounds`' table check still needed 18 hole scores for a counted round, so the save was refused. `supabase/player_rounds_totals_count.sql` lets a counted round have 18 holes or none.
+- Also: a tee whose rating / slope is out of the database's range (e.g. 0 from course data) is saved without them (doesn't count) instead of failing (`importRound.ts` cleanTee, tested).
+
+## Profile pictures instead of initials, everywhere (owner 2026-12-02) — BUILT 2026-12-02
+
+**Side:** App (+ account search returns photos)
+
+- `Avatar` never shows initials: the person's photo, or a default profile picture (gold person) until they add one.
+- Photos now passed where they were missing: Play's Add A Player search (`searchAccounts` returns `photoUrl`), the scorecard's game pick buttons (Wolf partner, Greenie / Longest Drive / Closest), trip scorecard picks, the trip "Your Group" row on Start Round (default picture; no photo data there yet).
+- Photos also wired (owner 2026-12-02, "every circle"): Play setup's my row + invited players (from the search they were picked in), Trip Chat (inbox + people search), trip Travel → Invite people, trip Start Round → Your Group. Only guests (no account) and people without a photo show the default picture.
+
+## Trip games = Play games, exactly (owner 2026-12-02) — BUILT 2026-12-02
+
+**Side:** App + Server
+
+- **Games screen = P&L + game updates.** My total P&L on top, then a card per game: name, round, my $, standings with money. Edit · Remove. Minimal words.
+- **New Game / Edit open right on the Games screen** (no new page): round, players, the game as pills (Play's list; long-press = how it works), then Play's options panel with Team / Bet headings. Edit keeps round and players; Wolf's Order can change until a hole has a pick.
+- **One options panel everywhere:** `mobile/src/components/setup/GameOptionsForm.tsx`, used by Play's Change/Edit Game and the trip. Builds the game with `gameConfigFrom` / reads it back with `gameFormOf` (lib/platform/roundSetupForm.ts, + test).
+- **Picks on the scorecard:** the trip scorecard shows each of my games' hole taps under the score (Wolf card + partner, Vegas Left Pair, Daytona, BBB, 3-putts, Double Bet), with the red square when a pick is missing once my score is in. Same `HoleGame` as Play.
+- **Scoring:** `tripGameResult` (lib/platform/tripGames.ts) = Play's `scoreGame`; Snake From Stats uses trip putts. Older games (no config) still score as before (old Vegas arrows, Snake from putts).
+- **Saved:** the whole config on the game. **SQL to run:** supabase/golf_trip_games_config.sql. Until it's run, new games save without their options.
+- **Still not on trips** (owner rule 2026-10-22): Stroke Play, Stableford (the trip leaderboard already is that) and the team formats (Scramble, Shamble, Alternate Shot, Chapman; the organizer's format decides how the round is played).
+
 ## Your Activity: a personal feed (owner 2026-12-02) — BUILT 2026-12-02
 
 **Side:** App + Server

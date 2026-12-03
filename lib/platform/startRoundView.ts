@@ -16,7 +16,7 @@ export type StartRoundView = {
   alsoOn: string[];
   /** My match: who I play and my team, or null. */
   match: { opponents: string; team: string | null } | null;
-  players: { name: string; initials: string; me: boolean }[];
+  players: { name: string; initials: string; me: boolean; profileId: string }[];
   /** The other card I keep, and who keeps mine. */
   attestee: string | null; attester: string | null;
   /** The round's course + pars are set; until then Start round waits (owner rule 2026-11-29). */
@@ -44,7 +44,7 @@ export function startRoundView(input: { scoring: TripRoundScoring; meId: string;
     format: sameRound ? input.match.formatDef?.label ?? input.match.format ?? null : null, scoring: matchScoring(input.match), startHole: group.startHole ?? 1,
     alsoOn: input.match.skins?.some((s) => s.round === round) ? ["Skins"] : [],
     match: activity?.match && activity.match.opponents.length ? { opponents: activity.match.opponents.join(" & "), team: activity.teams?.mine.name ?? null } : null,
-    players: players.map((p) => ({ name: p.profileId === meId ? "You" : p.displayName, initials: initials(p.displayName), me: p.profileId === meId })),
+    players: players.map((p) => ({ name: p.profileId === meId ? "You" : p.displayName, initials: initials(p.displayName), me: p.profileId === meId, profileId: p.profileId })),
     attestee: scoring.attestationRequired === false ? null : nameOf(players.find((p) => p.attesterProfileId === meId)?.profileId ?? null), attester: scoring.attestationRequired === false ? null : nameOf(mine.attesterProfileId),
     ready: parsReady(scoring),
     started: groupStarted(group) && group.startedAt ? { by: group.startedBy === meId ? "you" : nameOf(group.startedBy ?? null) ?? "the organizer", at: group.startedAt } : null,

@@ -61,7 +61,7 @@ test("Snake from the scorecard: whoever 3-putted holds it; a hole with no 3-putt
   assert.deepEqual(inputs.slice(0, 3), [{ snake: 1 }, { snake: 3 }, {}]);
   const result = scoreGame({ id: "snake", net: false, birdiesDouble: false }, gamePlayers(m, ["Cam", "Drew", "Cade", "Luke"]), gameCourse(m), [0, 18],
     gameStrokes(m, { round: 2, players: ["Cam", "Drew", "Cade", "Luke"] }), inputs);
-  assert.equal(result.note, "Luke has the snake");
+  assert.equal(result.note, "Luke has the snake · 2 3-putts", "Snake shows the count since the pot change (owner 2026-12-01)");
 });
 
 test("Vegas hole by hole: with the same teams all round it matches Play's Vegas exactly; changing teams on a hole changes only that hole", async () => {
@@ -103,4 +103,16 @@ test("games settle only with every participant score and keep their own historic
   assert.equal(tripGameSettled(completed, { ...game, players: [] }), false);
   const corrected = { ...completed, leaderboard: completed.leaderboard.map(r => ({ ...r, holes: [...r.holes.slice(0, 17), null] })) };
   assert.equal(tripGameSettled(corrected, game), false);
+});
+
+test("trip games score like Play (owner 2026-12-02): Skins pot money, my P&L", async () => {
+  const { tripGameResult, myTripMoney } = await import("./tripGames");
+  const m = trip(true);
+  const game = { key: "g", round: 2, players: ["Cam", "Drew", "Cade"], inputs: [], started: true, config: { id: "skins" as const, net: false, birdiesDouble: false, stake: 10 } };
+  const result = tripGameResult(m, game);
+  assert.ok(result?.playerMoney, "money per player");
+  assert.equal(result!.playerMoney!.reduce((a, b) => a + b, 0), 0, "money balances");
+  assert.equal(myTripMoney(result, game.players, "Cade"), result!.playerMoney![2]);
+  assert.equal(myTripMoney(result, game.players, "Nobody"), null);
+  assert.equal(tripGameResult({ ...m, leaderboard: [] }, game), null);
 });

@@ -16,7 +16,8 @@ const TRIP = "trip";
  * The trip header's Chat (website GolfTripChat): Trip Chat pinned, direct chats with group members, search. Memory only,
  * like the website: no delivery or storage, gone when the trip page closes (project_specs.md Golf Trips part 2c).
  */
-export function TripChat({ open, onClose, members }: { open: boolean; onClose: () => void; tripName: string; members: string[] }) {
+export function TripChat({ open, onClose, members, photoOf }: { open: boolean; onClose: () => void; tripName: string; members: string[];
+  /** A member's profile photo by name (owner 2026-12-02: photos, not initials). */ photoOf?: (name: string) => string | null | undefined }) {
   const [threads, setThreads] = useState<Thread[]>([{ id: TRIP, name: "Trip Chat", messages: [] }]);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -46,7 +47,7 @@ export function TripChat({ open, onClose, members }: { open: boolean; onClose: (
       <FullScreenPage style={styles.page}>
         <TripAreaHeader title="Chat" backLabel={active ? "Back to chats" : "Back to trip"} onBack={active ? () => setSelected(null) : close} />
         <View style={styles.chatHeading}>
-          {active && (active.id === TRIP ? <View style={styles.group}><SymbolView name="person.3.fill" size={18} tintColor={colors.avatarGold} /></View> : <Avatar name={active.name} size={42} />)}
+          {active && (active.id === TRIP ? <View style={styles.group}><SymbolView name="person.3.fill" size={18} tintColor={colors.avatarGold} /></View> : <Avatar name={active.name} photoUrl={photoOf?.(active.name)} size={42} />)}
           <Text style={styles.chatName} accessibilityRole="header">{active?.name ?? "Chats"}</Text>
         </View>
         {active ? (
@@ -79,10 +80,10 @@ export function TripChat({ open, onClose, members }: { open: boolean; onClose: (
             <View style={styles.search}><SymbolView name="magnifyingglass" size={16} tintColor={colors.searchMuted} />
               <TextInput style={styles.searchInput} placeholder="Find someone in your group" placeholderTextColor={colors.searchFaint} value={query} onChangeText={setQuery} accessibilityLabel="Find someone in your group" /></View>
             <View style={styles.columns}><Text style={styles.columnLabel}>Conversation</Text><Text style={styles.columnLabel}>Messages</Text></View>
-            {inbox.map((t, i) => <Row key={t.id} title={t.name} sub={t.messages.at(-1)?.text ?? "Your whole group, together"} rank={t.id === TRIP ? null : String(i).padStart(2, "0")} group={t.id === TRIP} onPress={() => setSelected(t.id)} />)}
+            {inbox.map((t, i) => <Row key={t.id} title={t.name} sub={t.messages.at(-1)?.text ?? "Your whole group, together"} rank={t.id === TRIP ? null : String(i).padStart(2, "0")} group={t.id === TRIP} photo={photoOf?.(t.name)} onPress={() => setSelected(t.id)} />)}
             {query.trim() ? <View accessibilityLabel="Group members">
               <Text style={styles.resultsTitle}>In your group</Text>
-              {found.map((name) => <Row key={name} title={name} sub="Start a conversation" onPress={() => start(name)} />)}
+              {found.map((name) => <Row key={name} title={name} sub="Start a conversation" photo={photoOf?.(name)} onPress={() => start(name)} />)}
               {!found.length && <Text style={styles.muted}>No group members match “{query}”.</Text>}
             </View> : inbox.length === 1 && <View style={styles.welcome}>
               <Text style={styles.welcomeTitle}>Your conversations will appear here.</Text><Text style={styles.muted}>Find someone in your group to start a chat.</Text>
@@ -94,11 +95,11 @@ export function TripChat({ open, onClose, members }: { open: boolean; onClose: (
   );
 }
 
-function Row({ title, sub, rank, group = false, onPress }: { title: string; sub: string; rank?: string | null; group?: boolean; onPress: () => void }) {
+function Row({ title, sub, rank, group = false, photo, onPress }: { title: string; sub: string; rank?: string | null; group?: boolean; photo?: string | null; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.row}>
       {rank !== undefined && <View style={{ width: 22 }}>{rank === null ? <SymbolView name="pin.fill" size={14} tintColor={colors.avatarGold} accessibilityLabel="Pinned" /> : <Text style={styles.rank}>{rank}</Text>}</View>}
-      {group ? <View style={styles.group}><SymbolView name="person.3.fill" size={16} tintColor={colors.avatarGold} /></View> : <Avatar name={title} size={42} />}
+      {group ? <View style={styles.group}><SymbolView name="person.3.fill" size={16} tintColor={colors.avatarGold} /></View> : <Avatar name={title} photoUrl={photo} size={42} />}
       <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.rowTitle} numberOfLines={1}>{title}</Text><Text style={styles.muted} numberOfLines={1}>{sub}</Text></View>
       <SymbolView name="chevron.right" size={14} tintColor={colors.searchMuted} />
     </Pressable>

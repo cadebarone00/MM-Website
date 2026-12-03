@@ -105,7 +105,8 @@ export function TripTravelForm({ kind, item, initial, defaultDay, onSave, onClos
 }
 
 /** After Save & Invite: the trip's other members with a tick each. Anyone already invited or going is ticked and locked. */
-export function InvitePeople({ travel, itemId, onSend, onClose }: { travel: TripTravel; itemId: string; onSend: (memberIds: string[]) => void; onClose: () => void }) {
+export function InvitePeople({ travel, itemId, onSend, onClose, photoOf }: { travel: TripTravel; itemId: string; onSend: (memberIds: string[]) => void; onClose: () => void;
+  /** A trip member's profile photo by member id (owner 2026-12-02: photos, not initials). */ photoOf?: (memberId: string) => string | null | undefined }) {
   const [picked, setPicked] = useState<string[]>([]);
   const others = travel.members.filter((m) => m.id !== travel.meId);
   const statusOf = (id: string) => travel.participants.find((p) => p.itemId === itemId && p.memberId === id)?.status;
@@ -119,7 +120,7 @@ export function InvitePeople({ travel, itemId, onSend, onClose }: { travel: Trip
             const status = statusOf(m.id), already = status === "invited" || status === "going", on = already || picked.includes(m.id);
             return <Pressable key={m.id} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: already }} disabled={already}
               onPress={() => setPicked((list) => list.includes(m.id) ? list.filter((x) => x !== m.id) : [...list, m.id])} style={styles.inviteRow}>
-              <Avatar name={m.name} size={34} />
+              <Avatar name={m.name} photoUrl={photoOf?.(m.id)} size={34} />
               <Text style={styles.inviteName}>{m.name}{already ? <Text style={styles.note}>  {status === "going" ? "Going" : "Invited"}</Text> : null}</Text>
               <View style={[styles.box, on && styles.on]}>{on && <Text style={styles.onText}>✓</Text>}</View>
             </Pressable>;

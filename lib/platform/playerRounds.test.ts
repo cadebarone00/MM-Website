@@ -51,11 +51,11 @@ test("card ↔ holes keeps strokes, putts and shot results; par 3s have no fairw
   assert.deepEqual(cardFromHoles(holes), card(80));
 });
 
-test("handicap index needs 3 counting rounds and uses the most recent 20", () => {
+test("handicap index starts after 1 counting round (owner 2026-12-02) and uses the most recent 20", () => {
   const counting = (total: number, date: string, id: string) => buildPlayerRound(input({ id, datePlayed: date, holes: holesFromCard(card(total), PAR) }));
   const scramble = buildPlayerRound(input({ id: "s", format: "Scramble" }));
   const two = [counting(80, "2027-01-01", "a"), counting(85, "2027-01-02", "b"), scramble];
-  assert.deepEqual(handicapSummary(two), { index: null, lowIndex: null, counting: 2 });
+  assert.deepEqual(handicapSummary(two), { index: 6, lowIndex: 6, counting: 2 });
   const three = [...two, counting(88, "2027-01-03", "c")];
   assert.deepEqual(handicapSummary(three), { index: 6, lowIndex: 6, counting: 3 }); // lowest of 8/13/16 = 8, −2.0 for 3 rounds
 });

@@ -18,6 +18,15 @@ export interface ImportRoundInput {
   nines?: number[];
 }
 
+/** The database only keeps a real rating (20–90) and slope (55–155); anything else (e.g. 0 from course data) is dropped. */
+function cleanTee(tee: PlayerRoundTee | null | undefined): PlayerRoundTee | null {
+  const name = typeof tee?.name === "string" ? tee.name.trim().slice(0, 60) : "";
+  if (!name) return null;
+  const rating = typeof tee!.rating === "number" && tee!.rating >= 20 && tee!.rating <= 90 ? tee!.rating : null;
+  const slope = Number.isInteger(tee!.slope) && (tee!.slope as number) >= 55 && (tee!.slope as number) <= 155 ? tee!.slope : null;
+  return { name, rating, slope };
+}
+
 const isScore = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
 
 /** Throws a short message when something's missing or out of range. `today` = YYYY-MM-DD (no future rounds). */
@@ -43,6 +52,6 @@ export function importedRound(profileId: string, input: ImportRoundInput, today:
     id: playerRoundId("personal", profileId, "import", input.importId),
     profileId, source: "personal", datePlayed: input.datePlayed,
     course: { ref: input.course.ref ?? null, name: input.course.name, place: input.course.place ?? "" },
-    tee: input.tee ?? null, holesPlayed: count === 9 ? 9 : 18, format: "Stroke Play", holes, total, enteredBy: "player",
+    tee: cleanTee(input.tee), holesPlayed: count === 9 ? 9 : 18, format: "Stroke Play", holes, total, enteredBy: "player",
   });
 }

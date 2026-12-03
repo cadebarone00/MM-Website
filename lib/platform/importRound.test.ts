@@ -52,3 +52,10 @@ test("no rating on the tee: saved, not counted", () => {
   const r = importedRound("p1", base({ tee: { name: "Red", rating: null, slope: null } }), TODAY);
   assert.equal(r.countsForHandicap, false);
 });
+
+test("a tee with a bad rating or slope (e.g. 0 from course data) saves without them and doesn't count", () => {
+  const r = importedRound("p1", base({ tee: { name: "Gold", rating: 0, slope: 0 } }), TODAY);
+  assert.deepEqual(r.tee, { name: "Gold", rating: null, slope: null });
+  assert.equal(r.countsForHandicap, false);
+  assert.equal(importedRound("p1", base({ tee: { name: " ", rating: 70, slope: 120 } }), TODAY).tee, null);
+});

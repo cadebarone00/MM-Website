@@ -210,7 +210,7 @@ function SharedRoundScreen({ id }: { id: string }) {
         inputs={scoring.inputs} gameFits={view.gameFits} onAction={hostAction} onExit={exit} problem={actionProblem} />
       {canScore && (
         <>
-          <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys] : undefined} meKey={state.me} par={view.par} range={range} stats={statsOff ? false : roundStats(setup)} startHole={setup.startHole}
+          <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} photoOf={(key) => state.photos?.[key]} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys] : undefined} meKey={state.me} par={view.par} range={range} stats={statsOff ? false : roundStats(setup)} startHole={setup.startHole}
             myStatsSwitch={setup.stats ? { on: !statsOff, onChange: (on) => changeStatsOff(!on) } : undefined}
             myName={state.round.players.find((p) => p.profileId === state.me)?.name} parDefault
             myStats={myStats} onMyStats={changeStats} onStrokes={scoring.setStrokes} onFinish={() => {}}

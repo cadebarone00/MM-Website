@@ -206,7 +206,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
           meId={live?.viewer.profileId}
           members={(live?.savedTrip.members ?? []).flatMap((m) => m.profileId && m.invitationStatus === "accepted" ? [{ profileId: m.profileId, name: m.displayName, photoUrl: m.avatarUrl }] : [])} />
       ) : (
-        <TripItinerary tripId={id} plans={plans} rounds={view.rounds} tripDays={tripDates(view.draft.startDate, view.draft.endDate)}
+        <TripItinerary photoOf={(memberId) => live?.savedTrip.members.find((m) => m.id === memberId)?.avatarUrl} tripId={id} plans={plans} rounds={view.rounds} tripDays={tripDates(view.draft.startDate, view.draft.endDate)}
           activeRound={view.roundLive ? view.match.round : undefined} refreshing={refreshing} onRefresh={() => void reload(true)} />
       ))}
       </View>
@@ -218,6 +218,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
         {menuArea === "highlights" && <TripHighlights events={momentum.events} status={momentum.status} onClose={returnToMenu} />}
         <TripFeed open={sheet === "feed"} onClose={() => setSheet(null)} />
         <TripChat open={sheet === "chat"} onClose={() => setSheet(null)} tripName={view.tripName}
+          photoOf={(name) => live.savedTrip.members.find((m) => m.displayName === name)?.avatarUrl}
           members={view.roster.players.map((p) => p.name).filter((n) => n !== live.savedTrip.members.find((m) => m.profileId === live.viewer.profileId)?.displayName)} />
         <TripTips profileId={live.viewer.profileId} isOrganizer={live.viewer.isOrganizer} />
         <RatePlaces tripId={id} visits={view.rateVisits} />
@@ -232,7 +233,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
             addingPlace.done(); setAddingPlace(null);
             if (invite) setInvitingPlan(planId);
           }} />}
-        {invitingPlan && <InvitePeople travel={plans.travel} itemId={invitingPlan} onClose={() => setInvitingPlan(null)}
+        {invitingPlan && <InvitePeople photoOf={(memberId) => live.savedTrip.members.find((m) => m.id === memberId)?.avatarUrl} travel={plans.travel} itemId={invitingPlan} onClose={() => setInvitingPlan(null)}
           onSend={(memberIds) => { plans.change({ type: "invite", id: invitingPlan, memberIds }); setInvitingPlan(null); }} />}
         {room === "draft" && <TripDraftRoom tripId={id} teamNames={live.setupSnapshot.values.teamNames} onSettings={() => { setRoom(null); settings(); }}
           when={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.when : null} target={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.target : null}
@@ -247,9 +248,9 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
         {/* Player & Attest (part 2d slice 3): today's round, for a seated member only; the sheet tucks into the bottom. */}
         {/* Start round: the only way in. Until my group starts, a Start round bar sits where the scorecard goes. */}
         {live.scoring && live.scoring.profileId === live.viewer.profileId && (tab === "Home" || tab === "Golf") && (myGroupStarted
-          ? <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}:${scorecardNow}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={scorecardNow} onSubmitted={(roundId) => void cardSubmitted(roundId)} />
+          ? <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}:${scorecardNow}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={scorecardNow} onSubmitted={(roundId) => void cardSubmitted(roundId)} match={view?.match ?? null} />
           : startView && <StartRoundBar label={`Round ${startView.round} · ${startView.teeClock ? `Tee time ${startView.teeClock}` : startView.groupLabel}`} onPress={() => setStartOpen(true)} />)}
-        {startOpen && startView && <TripStartRound view={startView} tripId={id} onClose={() => setStartOpen(false)} onRefresh={() => reload()}
+        {startOpen && startView && <TripStartRound photoOf={(profileId) => live?.savedTrip.members.find((m) => m.profileId === profileId)?.avatarUrl} view={startView} tripId={id} onClose={() => setStartOpen(false)} onRefresh={() => reload()}
           onOpenScorecard={() => { setStartOpen(false); setScorecardNow(true); }} />}
         <RoundRecapFor roundId={recapRound} extra={recapExtra} onClose={() => setRecapRound(null)} />
       </>}

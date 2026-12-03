@@ -16,7 +16,7 @@ import { colors, fonts } from "~/lib/theme.ts";
 export function Leaderboard({ rows: playerRows, par, range, result, holeMoney: playerHoleMoney, extraMoney: playerExtra, doubled, photoOf, teamRows, teamOnly = false }: {
   rows: { name: string; strokes: (number | null)[] }[]; par: number[]; range: [number, number]; result: GameResult | null;
   holeMoney: (number | null)[][] | null; extraMoney: number[] | null; doubled: boolean[];
-  /** A player's profile photo by their name on the board (guests: none, so their initials show). */
+  /** A player's profile photo by their name on the board (guests: none, so the default picture shows). */
   photoOf?: (name: string) => string | null | undefined;
   /** Team games (owner 2026-11-30): a row per team. `teamOnly` (team formats) = no individual board; else an Individual | Team switch. */
   teamRows?: { name: string; strokes: (number | null)[] }[] | null; teamOnly?: boolean;

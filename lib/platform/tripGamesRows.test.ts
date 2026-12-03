@@ -28,3 +28,21 @@ test("requests are checked before reaching the database", () => {
   assert.equal(tripGameActionFromBody({ action: "update", gameId: G, patch: { teams: [0, 1, 2] } }).ok, false);
   assert.equal(tripGameActionFromBody({ action: "delete", gameId: "nope" }).ok, false);
 });
+
+test("trip games keep Play's whole setup (owner 2026-12-02): config read safely, sent with create / Edit", async () => {
+  const { gameConfigFromJson } = await import("./tripGamesRows.ts");
+  assert.deepEqual(gameConfigFromJson({ stake: 5, vegasTeams: "hole", sixesPairs: [2, 1, 3], nassauStakes: [5, 5, "x"], wolfLast: "bad", evil: true, allowance: 500 }),
+    { stake: 5, vegasTeams: "hole", sixesPairs: [2, 1, 3] });
+  assert.equal(gameConfigFromJson(null), null);
+  const [row] = savedTripGamesFromJson([{ id: G, roundNumber: 1, gameType: "skins", net: false, birdiesDouble: false, teams: null, started: true, mine: true,
+    players: [{ profileId: A, displayName: "Cam" }, { profileId: B, displayName: "Cade" }], picks: {}, pars: null, config: { stake: 10, carryovers: false } }])!;
+  assert.deepEqual(tripGameFromSaved(row).config, { stake: 10, carryovers: false, id: "skins", net: false, birdiesDouble: false });
+  const [old] = savedTripGamesFromJson([{ id: G, roundNumber: 1, gameType: "snake", net: false, birdiesDouble: false, teams: null, started: true, mine: true,
+    players: [{ profileId: A, displayName: "Cam" }, { profileId: B, displayName: "Cade" }], picks: {}, pars: null }])!;
+  assert.equal(tripGameFromSaved(old).config.snakeTrack, "stats", "older Snake games still count 3-putts from putts");
+  const create = tripGameActionFromBody({ action: "create", round: 1, requestId: G, game: { gameType: "wolf", net: true, players: [A, B, A.replace("1111-4", "1112-4"), B.replace("2222-4", "2223-4")], config: { stake: 2, wolfLast: "losing", net: true } } });
+  assert.ok(create.ok && create.value.action === "create" && create.value.game.config?.stake === 2 && create.value.game.config.wolfLast === "losing" && create.value.game.config.net === true);
+  const edit = tripGameActionFromBody({ action: "update", gameId: G, patch: { config: { stake: 3 }, players: [B, A] } });
+  assert.ok(edit.ok && edit.value.action === "update" && edit.value.patch.config?.stake === 3 && edit.value.patch.players?.join() === [B, A].join());
+  assert.equal(tripGameActionFromBody({ action: "update", gameId: G, patch: { config: "nope" } }).ok, false);
+});

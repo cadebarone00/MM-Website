@@ -14,9 +14,9 @@ test("calculateHandicapIndex returns null with no rounds", () => {
   assert.equal(calculateHandicapIndex([]), null);
 });
 
-test("calculateHandicapIndex returns null with fewer than 3 rounds (real WHS minimum)", () => {
-  assert.equal(calculateHandicapIndex([10.0]), null);
-  assert.equal(calculateHandicapIndex([10.0, 5.0]), null);
+test("calculateHandicapIndex starts after 1 round (owner 2026-12-02): 1 or 2 rounds = lowest 1, -2.0", () => {
+  assert.equal(calculateHandicapIndex([10.0]), 8.0);
+  assert.equal(calculateHandicapIndex([10.0, 5.0]), 3.0);
 });
 
 test("calculateHandicapIndex with 3 rounds: lowest 1, adjustment -2.0", () => {
@@ -55,10 +55,8 @@ test("calculateHandicapIndex never applies a positive adjustment (real WHS has n
 });
 
 test("calculateLowIndex tracks the minimum index across round history", () => {
-  // After round 1 ([10]): null (fewer than 3 rounds).
-  // After round 2 ([10,5]): null (fewer than 3 rounds).
-  // After round 3 ([10,5,8]): 3 rounds, lowest 1 (5.0), -2.0 adj -> index 3.0.
-  // Only one non-null value across the replay, so the minimum is 3.0.
+  // After round 1 ([10]): 8.0. After round 2 ([10,5]): 3.0.
+  // After round 3 ([10,5,8]): lowest 1 (5.0), -2.0 adj -> index 3.0. Minimum 3.0.
   assert.equal(calculateLowIndex([10.0, 5.0, 8.0]), 3.0);
 });
 
