@@ -215,12 +215,12 @@ function neededText(on: TrackedStats, holePar: number): string {
   return `${list} ${parts.length > 1 ? "are" : "is"}`;
 }
 
-function Stat({ label: text, value }: { label: string; value: string }) {
+export function Stat({ label: text, value }: { label: string; value: string }) {
   return <View style={styles.stat}><Text style={styles.statLabel}>{text}</Text><Text style={styles.statValue}>{value}</Text></View>;
 }
 
 /** Tap the score to record par; untouched holes remain empty. */
-function ScoreCard({ label: text, strokes, par, step, setPar, disabled, solo = false, parDefault = false }: { label: string; strokes: number | null; par: number; step: (delta: number) => void; setPar: () => void; disabled: boolean; referencePar: boolean; solo?: boolean; parDefault?: boolean }) {
+export function ScoreCard({ label: text, strokes, par, step, setPar, disabled, solo = false, parDefault = false }: { label: string; strokes: number | null; par: number; step: (delta: number) => void; setPar: () => void; disabled: boolean; referencePar: boolean; solo?: boolean; parDefault?: boolean }) {
   return (
     <View style={[styles.scoreCard, solo && styles.scoreCardSolo]}>
       <Text style={styles.scoreLabel} numberOfLines={1}>{text}</Text>
@@ -238,7 +238,7 @@ function ScoreCard({ label: text, strokes, par, step, setPar, disabled, solo = f
 }
 
 /** Where the shot finished (website Compass): ✓ in the middle for a hit, arrows for long / left / right / short. */
-function Compass({ label: text, value, onChange, disabled }: { label: string; value: ShotResult | null; onChange: (value: ShotResult | null) => void; disabled: boolean }) {
+export function Compass({ label: text, value, onChange, disabled }: { label: string; value: ShotResult | null; onChange: (value: ShotResult | null) => void; disabled: boolean }) {
   const button = (direction: ShotResult, mark: string, place: object, name: string, center = false) => (
     <Pressable accessibilityRole="button" accessibilityLabel={`${text} ${name}`} accessibilityState={{ selected: value === direction }} disabled={disabled}
       onPress={() => { pick(); onChange(value === direction ? null : direction); }}
@@ -260,7 +260,7 @@ function Compass({ label: text, value, onChange, disabled }: { label: string; va
   );
 }
 
-function CardRow({ head, cells, total, faint = false }: { head: string; cells: string[]; total: string; faint?: boolean }) {
+export function CardRow({ head, cells, total, faint = false }: { head: string; cells: string[]; total: string; faint?: boolean }) {
   return (
     <View style={styles.cardRow}>
       <Text style={[styles.cardHead, faint && styles.faint]} numberOfLines={1}>{head}</Text>
@@ -271,7 +271,8 @@ function CardRow({ head, cells, total, faint = false }: { head: string; cells: s
 }
 
 const DIAL = 140;
-const styles = StyleSheet.create({
+/** Shared with Import Round's hole-by-hole card (owner 2026-12-03: "a replica of the normal scoring card"). */
+export const scoringStyles = StyleSheet.create({
   body: { paddingHorizontal: 16, paddingBottom: 24, gap: 14 },
   cardPill: { width: 72, height: 34, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
   cardPillOn: { backgroundColor: colors.sheetInk, borderColor: colors.sheetInk },
@@ -339,3 +340,4 @@ const styles = StyleSheet.create({
   cellTotal: { width: 40, fontFamily: fonts.bold },
   faint: { opacity: 0.6 },
 });
+const styles = scoringStyles;

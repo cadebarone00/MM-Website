@@ -59,3 +59,20 @@ test("a tee with a bad rating or slope (e.g. 0 from course data) saves without t
   assert.equal(r.countsForHandicap, false);
   assert.equal(importedRound("p1", base({ tee: { name: " ", rating: 70, slope: 120 } }), TODAY).tee, null);
 });
+
+test("hole by hole with stats (owner 2026-12-03): putts, fairways, greens and penalties saved per hole; bad ones refused", () => {
+  const strokes = PAR.map((p) => p + 1);
+  const stats = {
+    putts: PAR.map(() => 2), fairways: PAR.map(() => "center" as const), greens: PAR.map((_, i) => (i % 2 ? "left" : "center") as "left" | "center"),
+    penalties: PAR.map((_, i) => ({ fairway: i === 0, green: false })),
+  };
+  const r = importedRound("p1", base({ nines: undefined, strokes, stats }), TODAY);
+  assert.deepEqual(r.holes[0], { number: 1, par: 4, strokes: 5, putts: 2, fairway: "center", green: "center", penalties: { fairway: true, green: false } });
+  assert.equal(r.holes[2].fairway, null, "no fairway on a par 3");
+  assert.equal(r.holes[1].green, "left");
+  // Not recorded = null.
+  const partial = importedRound("p1", base({ nines: undefined, strokes, stats: { putts: PAR.map(() => null), fairways: PAR.map(() => null), greens: PAR.map(() => null) } }), TODAY);
+  assert.equal(partial.holes[0].putts, null);
+  assert.throws(() => importedRound("p1", base({ nines: undefined, strokes, stats: { ...stats, putts: PAR.map(() => 9) } }), TODAY), /putts can't be more/);
+  assert.throws(() => importedRound("p1", base({ nines: undefined, strokes, stats: { ...stats, putts: [2] } }), TODAY), /don't match/);
+});
