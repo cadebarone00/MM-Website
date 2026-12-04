@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { noKey, yesNoPool, type Pool } from "@/lib/platform/predictPools";
@@ -22,7 +22,7 @@ const SLOT_MS: Record<string, number> = { "1H": BUCKET, "6H": 6 * BUCKET };
 const white = (a: number) => `rgba(255,255,255,${a})`;
 const cents = (p: number) => `${Math.round(p * 100)}¢`;
 /** What a winning contract pays per coin: 1 ÷ price (29¢ → 3.4×). */
-const multiple = (p: number) => p <= 0 ? "—" : `${(1 / p) >= 10 ? Math.round(1 / p) : (1 / p).toFixed(1)}×`;
+const multiple = (p: number) => p <= 0 ? "—" : `${(1 / p).toFixed(1)}×`; // always one decimal (owner 2026-12-04)
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 /**
@@ -52,12 +52,14 @@ export function notePrices(pools: Iterable<Pool>) {
  * traded under it, then every outcome to buy. Prices are the house's (the model moved by everyone's bets).
  * `items`: the pools this card can chart (e.g. each line or player), picked from the drop-down on the title.
  */
-export function PredictBetSheet({ tripId, title, items, sample, volume = {}, focus, money = "price", onBuy, onClose }: {
+export function PredictBetSheet({ tripId, title, items, sample, volume = {}, focus, money = "price", modelOf, onBuy, onClose }: {
   tripId: string; title: string; items: { label: string; pool: Pool }[]; sample: boolean; volume?: Record<string, number[]>;
   /** Opened from a bet button on the card: start on that pool and outcome. */
   focus?: { key: string; outcome: number };
   /** ¢ or × — set by the switch on the Predict screen (owner 2026-12-04). */
   money?: "price" | "multiple";
+  /** The odds model's own chances for a pool (before betting moves them), shown next to the price (owner 2026-12-04). */
+  modelOf?: (key: string) => number[] | undefined;
   onBuy: (pool: Pool, outcome: number) => void; onClose: () => void;
 }) {
   const [item, setItem] = useState(() => Math.max(0, focus ? items.findIndex((it) => it.pool.key === focus.key) : 0));
@@ -174,9 +176,10 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
             <View style={styles.priceRow}>
               <Text style={styles.price}>{fmt(now)}</Text>
               <Text style={[styles.change, { color: change > 0 ? UP : change < 0 ? DOWN : white(0.55) }]}>{change > 0 ? `▲ ${change}` : change < 0 ? `▼ ${-change}` : "—"}</Text>
+              {(() => { const model = modelOf?.(pool.key)?.[outcome]; return model !== undefined ? <Text style={styles.model}>Model {fmt(model)}</Text> : null; })()}
               {/* Chart toggle level with the big price (owner 2026-12-04). */}
               <View style={{ marginLeft: "auto", alignSelf: "center" }}>
-                <Toggle options={["Candles", "Line"]} value={lineMode ? 1 : 0} onChange={(i) => { setStyle(i ? "line" : "candles"); setPicked(null); }} label="Chart" />
+                <Toggle options={[<CandleIcon key="c" />, <LineIcon key="l" />]} names={["Candles", "Line"]} value={lineMode ? 1 : 0} onChange={(i) => { setStyle(i ? "line" : "candles"); setPicked(null); }} label="Chart" />
               </View>
             </View>
             <Text style={styles.tip}>{lines
@@ -279,13 +282,33 @@ function Dropdown({ label, options, chosen, open, onToggle, onPick, small = fals
 }
 
 /** A small two-way switch. */
-function Toggle({ options, value, onChange, label }: { options: string[]; value: number; onChange: (i: number) => void; label: string }) {
+function Toggle({ options, names, value, onChange, label }: { options: (string | React.ReactElement)[]; names?: string[]; value: number; onChange: (i: number) => void; label: string }) {
   return <View style={styles.toggle} accessibilityRole="tablist" accessibilityLabel={label}>
     {options.map((o, i) => (
-      <Pressable key={o} accessibilityRole="tab" accessibilityState={{ selected: i === value }} onPress={() => onChange(i)} style={[styles.toggleItem, i === value && styles.toggleOn]}>
-        <Text style={[styles.toggleText, i === value && styles.toggleTextOn]}>{o}</Text>
+      <Pressable key={i} accessibilityRole="tab" accessibilityLabel={names?.[i] ?? (typeof o === "string" ? o : undefined)} accessibilityState={{ selected: i === value }} onPress={() => onChange(i)} style={[styles.toggleItem, i === value && styles.toggleOn]}>
+        {typeof o === "string" ? <Text style={[styles.toggleText, i === value && styles.toggleTextOn]}>{o}</Text>
+          : React.cloneElement(o as React.ReactElement<{ color?: string }>, { color: i === value ? colors.maroon900 : ICON })}
       </Pressable>
     ))}
+  </View>;
+}
+
+/** Tiny chart-style icons for the toggle (owner 2026-12-04): two candlesticks, and a rising trend line. */
+const ICON = "#c9b48a";
+function CandleIcon({ color = ICON }: { color?: string }) {
+  return <View style={{ width: 14, height: 14 }}>
+    {[{ x: 2, top: 1, body: [4, 9], wick: [1, 13] }, { x: 8, top: 0, body: [2, 7], wick: [0, 10] }].map((c, i) => (
+      <View key={i}>
+        <View style={{ position: "absolute", left: c.x + 1.5, top: c.wick[0], width: 1, height: c.wick[1] - c.wick[0], backgroundColor: color }} />
+        <View style={{ position: "absolute", left: c.x, top: c.body[0], width: 4, height: c.body[1] - c.body[0], borderRadius: 0.5, backgroundColor: color }} />
+      </View>
+    ))}
+  </View>;
+}
+function LineIcon({ color = ICON }: { color?: string }) {
+  const pts = [[1, 11], [5, 7], [8, 9], [13, 3]];
+  return <View style={{ width: 14, height: 14 }}>
+    {pts.slice(1).map(([x2, y2], i) => <Segment key={i} x1={pts[i][0]} y1={pts[i][1]} x2={x2} y2={y2} color={color} />)}
   </View>;
 }
 
@@ -325,6 +348,7 @@ const styles = StyleSheet.create({
   priceRow: { flexDirection: "row", alignItems: "baseline", gap: 10 },
   price: { fontFamily: fonts.bold, fontSize: 40, color: colors.cream, fontVariant: ["tabular-nums"] },
   change: { fontFamily: fonts.bold, fontSize: 16, fontVariant: ["tabular-nums"] },
+  model: { fontFamily: fonts.semibold, fontSize: 13, color: white(0.5), fontVariant: ["tabular-nums"] },
   tip: { fontFamily: fonts.regular, fontSize: 12, color: white(0.55), fontVariant: ["tabular-nums"] },
   grid: { position: "absolute", left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.12) },
   gridText: { position: "absolute", right: 0, top: -14, fontFamily: fonts.regular, fontSize: 10, color: white(0.4) },

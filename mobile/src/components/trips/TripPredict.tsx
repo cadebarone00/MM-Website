@@ -36,7 +36,7 @@ const white = (alpha: number) => `rgba(255,255,255,${alpha})`;
 // Never "0%" / "100%" for something that can still happen (owner 2026-12-03): tiny chances read "<1%".
 const pct = (p: number) => p > 0 && p < 0.005 ? "<1%" : p < 1 && p > 0.995 ? ">99%" : `${Math.round(p * 100)}%`;
 /** What a winning contract multiplies your coins by: 1 ÷ price (29% → 3.4×). */
-const times = (p: number) => p <= 0 ? "—" : `${1 / p >= 10 ? Math.round(1 / p) : (1 / p).toFixed(1)}×`;
+const times = (p: number) => p <= 0 ? "—" : `${(1 / p).toFixed(1)}×`; // always one decimal (owner 2026-12-04)
 /** The ¢ / × switch on the Predict screen (owner 2026-12-04): every price in Predict shows as a percent or a multiplier. */
 const PriceFormat = createContext<(p: number) => string>(pct);
 const coins = (n: number) => Math.round(n).toLocaleString();
@@ -180,11 +180,13 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
   const book = wallet.book;
   const pools = useMemo(() => new Map([...models].map(([key, p]) => [key, wallet.flow[key] ? { ...p, chances: marketPrices(p.chances, wallet.flow[key], wallet.liquidity) } : p])), [models, wallet.flow, wallet.liquidity]);
   const tradeOf = (key: string) => poolByKey(models, key)?.chances; // the model's chances for a trade (Yes / No pools too)
-  useEffect(() => { notePrices(pools.values()); }, [pools]); // the live candle's opening price
+  useEffect(() => { if (!loading && wallet.mode !== "loading") notePrices(pools.values()); }, [pools, loading, wallet.mode]); // the live candle's opening price (fully loaded prices only)
   const [slips, setSlips] = useState(false);
   const [money, setMoney] = useState<"price" | "multiple">("price");
   const [bet, setBet] = useState<{ title: string; items: { label: string; pool: Pool }[]; focus?: { key: string; outcome: number } } | null>(null);
-  useCandleTicks(sample ? null : tripId, shownOf(markets, off), pools);
+  // Only once the odds and the wallet (everyone's bets) have both loaded (owner 2026-12-04: after a reload the half-loaded
+  // model-only price was sent, then the full price, so the chart showed a rise with no activity).
+  useCandleTicks(sample || loading || wallet.mode === "loading" ? null : tripId, shownOf(markets, off), pools);
   const [tab, setTab] = useState<BetCategory>("Winners");
   const [trade, setTrade] = useState<{ pool: Pool; outcome: number } | null>(null);
   // Tap a player's name (owner 2026-12-02): their scores + stats. Only players with an account (a username).
@@ -260,7 +262,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
         onSell={(index) => { const p = book.positions[index], held = open.find((o) => o.index === index); if (p && !wallet.busy) void wallet.trade({ kind: "sell", index, key: p.key, chance: tradeOf(p.key)?.[p.outcome] ?? 0.5, chances: tradeOf(p.key), price: held && p.shares > 0 ? held.value / p.shares : undefined, oddsAt: loadedAt }); }}
         busy={wallet.busy} />}
       {player && <PredictPlayerSheet name={player} username={usernames.get(player)!} onClose={() => setPlayer(null)} />}
-      {bet && <PredictBetSheet tripId={tripId} sample={sample} title={bet.title} volume={wallet.volume} focus={bet.focus} money={money}
+      {bet && <PredictBetSheet tripId={tripId} sample={sample} title={bet.title} volume={wallet.volume} focus={bet.focus} money={money} modelOf={(key) => poolByKey(models, key)?.chances}
         items={bet.items.map((it) => ({ ...it, pool: pools.get(it.pool.key) ?? it.pool }))}
         onClose={() => setBet(null)} onBuy={(pool, outcome) => { setBet(null); setTimeout(() => setTrade({ pool, outcome }), 450); }} />}
     </View>
