@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { parseBook, parseTrade, type SaveResult } from "@/lib/platform/predictBook";
-import { importWallet, loadWallet, tradeWallet } from "@/lib/platform/predictBookServer";
+import { importWallet, loadWallet, tradeWallet, tripMarket } from "@/lib/platform/predictBookServer";
+import { memberPlaceIds } from "@/lib/platform/predictFromSaved";
+import { liquidity } from "@/lib/platform/predictMarket";
 
 /**
  * My Predict wallet for one trip (play-only Maroon Coins), members only, website or app login:
@@ -9,13 +11,16 @@ import { importWallet, loadWallet, tradeWallet } from "@/lib/platform/predictBoo
  *   PUT /api/golf-trips/<trip>/predict-book  { version, trade }            one buy or sell
  *                                            { version: 0, import: book }  one-time move of this device's wallet
  * 409 { book, version } = changed on another device (show this wallet and try again); 503 = not switched on yet.
+ * Every reply also carries the market (owner 2026-12-04, predictMarket.ts): `flow` = everyone's open shares per pool and
+ * `liquidity`, so the phone shows the house's prices; trades fill at the house's price. `volume` = coins bet on each
+ * outcome (open bets), for the cards' Volume.
  */
 type Params = { params: Promise<{ tripId: string }> };
 const noStore = { "Cache-Control": "private, no-store" };
 async function member(params: Params["params"]) {
   const { tripId } = await params;
   const view = await getGolfTrip(tripId);
-  return view.status === "ok" ? { tripId, profileId: view.viewer.profileId }
+  return view.status === "ok" ? { tripId, profileId: view.viewer.profileId, players: Math.max(2, memberPlaceIds(view.trip.members).length) }
     : { error: NextResponse.json({ error: "Trip not found." }, { status: view.status === "signed-out" ? 401 : 404 }) };
 }
 const offline = () => NextResponse.json({ error: "Predict on the account isn't switched on yet." }, { status: 503, headers: noStore });
@@ -26,7 +31,7 @@ export async function GET(_request: Request, { params }: Params) {
   const wallet = await loadWallet(who.tripId, who.profileId);
   if (wallet === "not_installed") return offline();
   if (wallet === "failed") return NextResponse.json({ error: "Couldn't load your coins. Try again." }, { status: 500, headers: noStore });
-  return NextResponse.json(wallet, { headers: noStore });
+  return NextResponse.json({ ...wallet, ...(await tripMarket(who.tripId)), liquidity: liquidity(who.players) }, { headers: noStore });
 }
 
 export async function PUT(request: Request, { params }: Params) {
@@ -36,6 +41,7 @@ export async function PUT(request: Request, { params }: Params) {
   const version = body?.version;
   if (!Number.isInteger(version) || (version as number) < 0) return NextResponse.json({ error: "Missing wallet version." }, { status: 400 });
   let result: SaveResult;
+  let market: { flow?: Record<string, number[]>; volume?: Record<string, number[]>; liquidity: number } = { liquidity: liquidity(who.players) };
   if (body?.import !== undefined) {
     const book = parseBook(body.import);
     if (!book || version !== 0) return NextResponse.json({ error: "That wallet can't be moved over." }, { status: 400 });
@@ -43,9 +49,11 @@ export async function PUT(request: Request, { params }: Params) {
   } else {
     const trade = parseTrade(body?.trade);
     if (!trade) return NextResponse.json({ error: "That pick isn't valid." }, { status: 400 });
-    result = await tradeWallet(who.tripId, who.profileId, version as number, trade);
+    const traded = await tradeWallet(who.tripId, who.profileId, version as number, trade, who.players);
+    result = traded.result;
+    market = { ...(await tripMarket(who.tripId)), liquidity: traded.liquidity };
   }
-  if (result.ok) return NextResponse.json(result.wallet, { headers: noStore });
+  if (result.ok) return NextResponse.json({ ...result.wallet, ...market }, { headers: noStore });
   if (result.code === "conflict") return NextResponse.json({ error: "Your coins changed on another device.", ...result.wallet }, { status: 409, headers: noStore });
   if (result.code === "refused") return NextResponse.json({ error: result.message }, { status: 400, headers: noStore });
   if (result.code === "not_installed") return offline();

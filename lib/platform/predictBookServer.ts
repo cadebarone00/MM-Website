@@ -1,6 +1,7 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { freshBook, importTo, parseBook, tradeOn, type Book, type Trade, type Wallet, type WalletStore } from "./predictBook";
+import { flowFrom, liquidity, marketPrices, poolChances, volumeFrom, type Flow } from "./predictMarket";
 
 /**
  * Predict wallets on the account (supabase/golf_trip_predict_books.sql, project_specs.md "Predict follows the account").
@@ -36,6 +37,64 @@ function store(tripId: string, profileId: string): WalletStore {
 }
 
 export const loadWallet = (tripId: string, profileId: string): ReturnType<WalletStore["load"]> => store(tripId, profileId).load();
-export const tradeWallet = (tripId: string, profileId: string, version: number, trade: Trade) => tradeOn(store(tripId, profileId), version, trade);
+
+async function tripBooks(tripId: string): Promise<Book[] | null> {
+  const { data, error } = await table().select("positions").eq("golf_trip_id", tripId);
+  if (error) { if (!missing(error.code)) console.error("predict flow load failed:", error.message); return null; }
+  return ((data ?? []) as { positions: unknown }[]).map((row) => parseBook({ balance: 0, positions: row.positions }) ?? { balance: 0, positions: [] });
+}
+/** Everyone's open shares on the trip, per pool and outcome (the house's sold shares). Empty when it can't be read. */
+export async function tripFlow(tripId: string): Promise<Flow> {
+  return flowFrom((await tripBooks(tripId)) ?? []);
+}
+/** The trip's market for a reply: everyone's open shares (`flow`) and the coins bet on each outcome (`volume`). */
+export async function tripMarket(tripId: string): Promise<{ flow: Flow; volume: Flow }> {
+  const books = (await tripBooks(tripId)) ?? [];
+  return { flow: flowFrom(books), volume: volumeFrom(books) };
+}
+
+const BUCKET_MS = 10 * 60_000;
+/** The start of the current 10-minute candle. */
+export const candleBucket = (at = Date.now()) => new Date(Math.floor(at / BUCKET_MS) * BUCKET_MS).toISOString();
+
+/** Adds prices (and coins traded) to the trip's current candles. Never throws: the chart is a nice-to-have. */
+export async function recordCandles(tripId: string, rows: { key: string; outcome: number; price: number; volume?: number }[]): Promise<void> {
+  if (!rows.length) return;
+  const { error } = await createSupabaseServiceRoleClient().rpc("record_predict_candles", { p_trip: tripId, p_bucket: candleBucket(), p_rows: rows });
+  if (error && !missing(error.code) && error.code !== "42883" && error.code !== "PGRST202") console.error("predict candles failed:", error.message); // quiet until the SQL is run
+}
+
+/**
+ * One buy or sell, priced by the house (owner 2026-12-04): the model's chances the phone sent, moved by everyone's open
+ * bets on that pool (`players` sets the liquidity). Afterwards the pool's new prices go on its candle.
+ */
+export async function tradeWallet(tripId: string, profileId: string, version: number, trade: Trade, players: number) {
+  const b = liquidity(players);
+  let flow: Flow = {};
+  const result = await tradeOn(store(tripId, profileId), version, trade, async (t) => {
+    flow = await tripFlow(tripId);
+    return { sold: flow[t.key] ?? [], b };
+  });
+  if (!result.ok) return { result, flow, liquidity: b };
+  const after = await tripFlow(tripId);
+  // The pool's new prices on its candle; a buy adds its coins to the volume. (A sell from an older phone that didn't send
+  // the pool's chances is skipped: its outcome's price can't be worked out.)
+  const chances = trade.kind === "buy" ? poolChances(trade.chance, trade.outcome, trade.chances) : trade.chances;
+  if (chances) {
+    const prices = marketPrices(chances, after[trade.key] ?? [], b);
+    await recordCandles(tripId, prices.map((price, i) => ({ key: trade.key, outcome: i, price, volume: trade.kind === "buy" && i === trade.outcome ? trade.spend : 0 })));
+  }
+  return { result, flow: after, liquidity: b };
+}
 export const importWallet = (tripId: string, profileId: string, book: Book) => importTo(store(tripId, profileId), book);
 export type { Wallet };
+
+export interface Candle { outcome: number; t: string; o: number; h: number; l: number; c: number; v: number }
+/** One pool's candles (every outcome), oldest first. Empty when the table isn't there yet. */
+export async function loadCandles(tripId: string, key: string): Promise<Candle[]> {
+  const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
+    .select("outcome, bucket, open, high, low, close, volume").eq("golf_trip_id", tripId).eq("bet_key", key).order("bucket", { ascending: true }).limit(5000);
+  if (error) { if (!missing(error.code)) console.error("predict candles load failed:", error.message); return []; }
+  return ((data ?? []) as { outcome: number; bucket: string; open: number; high: number; low: number; close: number; volume: number }[])
+    .map((r) => ({ outcome: r.outcome, t: r.bucket, o: r.open, h: r.high, l: r.low, c: r.close, v: r.volume }));
+}

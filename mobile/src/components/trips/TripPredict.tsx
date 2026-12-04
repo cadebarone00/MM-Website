@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
+import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
 import { BET_CATEGORIES, betDef, marketKey, toParText, type BetCategory, type Market, type PlayerLine } from "@/lib/platform/predictBets";
-import { buyPrice, parseBook, STARTING_COINS, type Book, type Trade } from "@/lib/platform/predictBook";
+import { parseBook, STARTING_COINS, type Book, type Trade } from "@/lib/platform/predictBook";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
 import { predictProfilesFromJson, type PredictProfiles } from "@/lib/platform/predictProfiles";
-import { headToHeadKey, poolsFor, rowLines, type Pool } from "@/lib/platform/predictPools";
+import { headlineKeys, headToHeadKey, poolsFor, rowLines, type Pool } from "@/lib/platform/predictPools";
+import { buyShares, marketPrices, sellValue } from "@/lib/platform/predictMarket";
 import { runPredict } from "@/lib/platform/predictRun";
 import { STAT_LABELS, type StatKey } from "@/lib/platform/predictStats";
 import type { CompetitionStructure } from "@/lib/platform/golfTripNavigation";
@@ -18,6 +19,7 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import { useDragToClose } from "~/components/dragToClose.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
+import { PredictBetSheet } from "./PredictBetSheet.tsx";
 import { PredictPlayerSheet } from "./PredictPlayerSheet.tsx";
 
 /**
@@ -92,7 +94,11 @@ function usePredictWallet(tripId: string | null, request: WalletRequest | null, 
   useEffect(() => {
     let live = true;
     void openWallet(request, device).then((next) => { if (live) setState(next); });
-    return () => { live = false; };
+    // Everyone's bets move the prices (owner 2026-12-04): reload the trip's market every minute (a failed reload keeps what's shown).
+    const timer = request ? setInterval(() => void openWallet(request, device).then((next) => {
+      if (live && next.mode === "account" && !next.error) setState((now) => (now.version <= next.version ? next : now));
+    }), 60_000) : null;
+    return () => { live = false; if (timer) clearInterval(timer); };
   }, [tripId, request, device]);
   const trade = useCallback(async (next: Trade) => {
     setBusy(true);
@@ -104,18 +110,72 @@ function usePredictWallet(tripId: string | null, request: WalletRequest | null, 
   return { ...state, busy, trade };
 }
 
+/** The bets this trip shows (off ones left out), for the chart prices. */
+const shownOf = (markets: Market[], off: string[]) => markets.filter((m) => !off.includes(m.bet));
+
+/**
+ * Chart prices (owner 2026-12-04): once a minute, the prices this phone shows for each bet's headline pools go to the trip's
+ * 10-minute candles (only the ones that moved half a cent, plus everything once per candle), so the charts follow live
+ * scores even when nobody bets.
+ */
+function useCandleTicks(tripId: string | null, markets: Market[], pools: Map<string, Pool>) {
+  const latest = useRef({ markets, pools });
+  latest.current = { markets, pools };
+  useEffect(() => {
+    if (!tripId) return;
+    const sent = new Map<string, number>();
+    let bucket = 0;
+    const send = () => {
+      const { markets: list, pools: map } = latest.current;
+      const now = Math.floor(Date.now() / 600_000);
+      if (now !== bucket) { sent.clear(); bucket = now; }
+      const ticks = list.flatMap(headlineKeys).flatMap((key) => {
+        const pool = map.get(key);
+        return pool ? pool.chances.flatMap((price, outcome) => {
+          const id = `${key}#${outcome}`, before = sent.get(id);
+          if (before !== undefined && Math.abs(before - price) < 0.005) return [];
+          sent.set(id, price);
+          return [{ key, outcome, price: Math.round(price * 10000) / 10000 }];
+        }) : [];
+      }).slice(0, 400);
+      if (ticks.length) void apiRaw(`/api/golf-trips/${tripId}/predict-candles`, { method: "POST", body: { ticks } });
+    };
+    const first = setTimeout(send, 3000), timer = setInterval(send, 60_000);
+    return () => { clearTimeout(first); clearInterval(timer); };
+  }, [tripId]);
+}
+
+/** A chart chip's short label: the line, the player or the side, from the pool. */
+function chartLabel(market: Market, pool: Pool, fallback: string): string {
+  switch (market.kind) {
+    case "playerLines": return pool.outcomes[0].split(" over ")[0];
+    case "statLines": return `${pool.outcomes[0].split(" over ")[0]} · ${pool.title.split(" · ").pop()}`;
+    case "playerYesNo": case "matches": return pool.title.split(" · ").pop() ?? fallback;
+    case "ladder": return pool.title.split(": ").pop() ?? fallback;
+    case "spread": return pool.outcomes[0];
+    case "twoSided": return pool.key.endsWith(":most") ? "Most" : "Fewest";
+    default: return fallback;
+  }
+}
+
 export function TripPredict({ tripId, match, structure, off, sample = false }: { tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[]; sample?: boolean }) {
   const { profiles, settled } = usePredictProfiles(tripId, sample);
   const ready = useMarkets(match, structure, profiles, settled);
   const loading = ready === null;
   const markets = useMemo(() => ready ?? [], [ready]);
   const shown = markets.filter((m) => !off.includes(m.bet));
-  const pools = useMemo(() => new Map(markets.flatMap(poolsFor).map((p) => [p.key, p])), [markets]);
+  // The model's chances (sent with every trade), and the house's prices shown everywhere (owner 2026-12-04): the model
+  // moved by everyone's bets on the trip (predictMarket.ts).
+  const models = useMemo(() => new Map(markets.flatMap(poolsFor).map((p) => [p.key, p])), [markets]);
   const device = useMemo(() => deviceFor(tripId), [tripId]);
   // A sample trip (Building blocks) has no server wallet: its coins stay on this phone.
   const request = useMemo<WalletRequest | null>(() => sample ? null : (method, body) => apiRaw<unknown>(`/api/golf-trips/${tripId}/predict-book`, { method, body }), [tripId, sample]);
   const wallet = usePredictWallet(tripId, request, device);
   const book = wallet.book;
+  const pools = useMemo(() => new Map([...models].map(([key, p]) => [key, wallet.flow[key] ? { ...p, chances: marketPrices(p.chances, wallet.flow[key], wallet.liquidity) } : p])), [models, wallet.flow, wallet.liquidity]);
+  const tradeOf = (key: string) => models.get(key)?.chances; // the model's chances for a trade
+  const [bet, setBet] = useState<{ title: string; items: { label: string; pool: Pool }[]; focus?: { key: string; outcome: number } } | null>(null);
+  useCandleTicks(sample ? null : tripId, shownOf(markets, off), pools);
   const [tab, setTab] = useState<BetCategory>("Winners");
   const [trade, setTrade] = useState<{ pool: Pool; outcome: number } | null>(null);
   // Tap a player's name (owner 2026-12-02): their scores + stats. Only players with an account (a username).
@@ -126,7 +186,8 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
 
   const open = book.positions.map((pos, index) => {
     const pool = pools.get(pos.key);
-    return { ...pos, index, pool, value: pool ? pos.shares * pool.chances[pos.outcome] : 0 };
+    const model = models.get(pos.key);
+    return { ...pos, index, pool, value: model ? sellValue(model.chances, wallet.flow[pos.key] ?? [], wallet.liquidity, pos.outcome, pos.shares) : 0 };
   }).filter((p) => p.pool);
   const invested = open.reduce((a, p) => a + p.value, 0);
   const profit = book.balance + invested - STARTING_COINS;
@@ -160,7 +221,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
         </Pressable>)}
       </View>
 
-      {inTab.map((m) => <ScoringCard key={m.bet} market={m} alt={shown.find((x) => x.bet === m.bet && x.variant)} spread={m.bet === "teamWinner" ? shown.find((x) => x.bet === "teamSpread") : undefined} pools={pools} onPick={(pool, outcome) => setTrade({ pool, outcome })} player={{ tappable, onPress: onPlayer }} />)}
+      {inTab.map((m) => <ScoringCard key={m.bet} market={m} alt={shown.find((x) => x.bet === m.bet && x.variant)} spread={m.bet === "teamWinner" ? shown.find((x) => x.bet === "teamSpread") : undefined} pools={pools} onPick={(pool, outcome) => setTrade({ pool, outcome })} player={{ tappable, onPress: onPlayer }} onOpen={(title, items, focus) => setBet({ title, items, focus })} />)}
       {loading && <Text style={styles.empty} accessibilityRole="text">Working out the odds…</Text>}
       {!loading && !inTab.length && <Text style={styles.empty}>No {tab.toLowerCase()} bets are on for this trip.</Text>}
 
@@ -176,23 +237,27 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
             <Text style={styles.small}>paid {coins(p.paid)}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={`Sell ${p.pool!.outcomes[p.outcome]}`} disabled={wallet.busy} style={styles.sell}
-            onPress={() => void wallet.trade({ kind: "sell", index: p.index, key: p.key, chance: p.pool!.chances[p.outcome] })}>
+            onPress={() => void wallet.trade({ kind: "sell", index: p.index, key: p.key, chance: tradeOf(p.key)?.[p.outcome] ?? p.pool!.chances[p.outcome], chances: tradeOf(p.key) })}>
             <Text style={styles.sellText}>Sell</Text>
           </Pressable>
         </View>)}
       </GoldBox>}
 
       {trade && <TradeSheet pool={trade.pool} outcome={trade.outcome} balance={book.balance} busy={wallet.busy} error={wallet.error}
-        onBuy={async (spend) => { if (await wallet.trade({ kind: "buy", key: trade.pool.key, outcome: trade.outcome, chance: trade.pool.chances[trade.outcome], spend })) setTrade(null); }}
+        preview={(spend) => buyShares(tradeOf(trade.pool.key) ?? trade.pool.chances, wallet.flow[trade.pool.key] ?? [], wallet.liquidity, trade.outcome, spend)}
+        onBuy={async (spend) => { const chances = tradeOf(trade.pool.key); if (await wallet.trade({ kind: "buy", key: trade.pool.key, outcome: trade.outcome, chance: chances?.[trade.outcome] ?? trade.pool.chances[trade.outcome], chances, spend })) setTrade(null); }}
         onClose={() => setTrade(null)} />}
       {player && <PredictPlayerSheet name={player} username={usernames.get(player)!} onClose={() => setPlayer(null)} />}
+      {bet && <PredictBetSheet tripId={tripId} sample={sample} title={bet.title} volume={wallet.volume} focus={bet.focus} items={bet.items.map((it) => ({ ...it, pool: pools.get(it.pool.key) ?? it.pool }))}
+        onClose={() => setBet(null)} onBuy={(pool, outcome) => { setBet(null); setTimeout(() => setTrade({ pool, outcome }), 450); }} />}
     </View>
   );
 }
 
 /** Net trip (owner 2026-12-02): a scoring bet's card with a Gross | Net switch when it comes both ways. */
 type PlayerTap = { tappable: (name: string) => boolean; onPress?: (name: string) => void };
-function ScoringCard({ market, alt, ...rest }: { market: Market; alt?: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; player?: PlayerTap }) {
+type OpenBet = (title: string, items: { label: string; pool: Pool }[], focus?: { key: string; outcome: number }) => void;
+function ScoringCard({ market, alt, ...rest }: { market: Market; alt?: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; player?: PlayerTap; onOpen?: OpenBet }) {
   const [choice, setChoice] = useState<"gross" | "net">(market.bet === "individualWinner" ? "net" : "gross");
   if (!alt) return <MarketCard market={market} {...rest} />;
   // The default version is net for Individual Winner (alt = gross) and gross for the rest (alt = net).
@@ -207,7 +272,8 @@ function ScoringCard({ market, alt, ...rest }: { market: Market; alt?: Market; s
 }
 
 /** One bet's card (same layout rules as the website: a moneyline's spread sits under it; long player lists show the top 3). */
-function MarketCard({ market, spread, pools, onPick, toggle, net = false, player }: { market: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap }) {
+function MarketCard({ market, spread, pools, onPick, toggle, net = false, player, onOpen }: { market: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet }) {
+  // A price (a number) opens the bet slip; anywhere else on the card opens the chart page (owner 2026-12-04).
   // A player's name opens their scores + stats; the rest of the row still picks the bet. A tappable Text (iOS gives it the
   // grey pressed imprint), not a button inside the row's button: that crashed Expo (owner 2026-12-02).
   const nameText = (name: string) => {
@@ -297,6 +363,7 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
   })() : null;
 
   let body: ReactNode;
+  let h2hPool: Pool | undefined; // the Head To Head pool on show (for the chart)
   if (market.kind === "outcomes") {
     const pool = pools.get(bet)!;
     body = <>{spreadBody && <Text style={styles.subhead}>Moneyline</Text>}{topThree(pool.outcomes.map((o, i) => row(pool, i, o, i)))}{spreadBody && <><Text style={styles.subhead}>Spread</Text>{spreadBody}</>}</>;
@@ -375,6 +442,7 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
     </Pressable>;
     const chosen = h2h.picking === "a" ? a : b;
     const pool = pairFound && line ? pools.get(headToHeadKey(bet, h2h.scope, pairFound, line.spread)) : undefined;
+    h2hPool = pool;
     body = <>
       <View style={styles.h2hRow}>{select("a", a)}<Text style={styles.small}>vs</Text>{select("b", b)}</View>
       {h2h.picking && <View style={styles.h2hMenu} accessibilityRole="menu">
@@ -394,11 +462,27 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
   }
   else body = pair(pools.get(bet)!, ["Yes", "No"]);
 
+  // Tap the title (owner 2026-12-04): the bet page with its chart. Every pool this card can chart, each with a short label.
+  const cardTitle = spreadBody && market.kind === "outcomes" ? `${def.title} & spread` : def.title;
+  const chartItems = market.kind === "headToHead" ? (h2hPool ? [{ label: h2hPool.title.split(" · ").pop() ?? def.title, pool: h2hPool }] : [])
+    : headlineKeys(market).flatMap((key) => { const pool = pools.get(key); return pool ? [{ label: chartLabel(market, pool, def.title), pool }] : []; });
+  // The whole card opens the bet page (owner 2026-12-04: "the cards don't do anything when I press them"). A plain touch
+  // handler on the card, not a button: the buttons inside answer first (the deepest touch handler wins), and a scroll
+  // takes the touch back, so only a tap on the card itself (title, blurb, gaps) opens it. No button inside a button
+  // (that crashed Expo, owner 2026-12-02).
+  const canOpen = !!onOpen && chartItems.length > 0;
   return <GoldBox style={styles.card} accessibilityLabel={def.title}>
-    <Text style={styles.cardTitle}>{spreadBody && market.kind === "outcomes" ? `${def.title} & spread` : def.title}</Text>
-    <Text style={styles.small}>{def.blurb}{net ? " After handicaps." : ""}</Text>
-    {toggle}
-    <View style={{ gap: 8, marginTop: 6 }}>{body}</View>
+    <View style={styles.cardInner} onStartShouldSetResponder={() => canOpen} onResponderTerminationRequest={() => true}
+      onResponderRelease={() => { if (canOpen) onOpen!(cardTitle, chartItems); }}
+      accessible={false}>
+      <View style={styles.titleRow} accessible accessibilityRole="button" accessibilityLabel={`${cardTitle}: open chart`}
+        onAccessibilityTap={() => { if (canOpen) onOpen!(cardTitle, chartItems); }}>
+        <Text style={[styles.cardTitle, { flex: 1 }]}>{cardTitle}</Text>
+      </View>
+      <Text style={styles.small}>{def.blurb}{net ? " After handicaps." : ""}</Text>
+      {toggle}
+      <View style={{ gap: 8, marginTop: 6 }}>{body}</View>
+    </View>
   </GoldBox>;
 }
 
@@ -474,38 +558,59 @@ function LineWheel({ label, labels, index, onChange }: { label: string; labels: 
   </View>;
 }
 
-function TradeSheet({ pool, outcome, balance, busy, error, onBuy, onClose }: { pool: Pool; outcome: number; balance: number; busy: boolean; error: string | null; onBuy: (spend: number) => void; onClose: () => void }) {
-  const [spend, setSpend] = useState(Math.min(50, Math.floor(balance)));
+/**
+ * The bet slip (owner 2026-12-04: a box to type any amount, refreshed look): the pick and its price at the top, a big
+ * coin box (empty to start) with quick +10 / +25 / +100 / Max, then what the bet gets you at the house's fill, and Buy.
+ */
+function TradeSheet({ pool, outcome, balance, busy, error, preview, onBuy, onClose }: { pool: Pool; outcome: number; balance: number; busy: boolean; error: string | null; preview: (spend: number) => number; onBuy: (spend: number) => void; onClose: () => void }) {
+  const [text, setText] = useState("");
+  const max = Math.floor(balance);
+  const spend = Math.min(max, Number(text) || 0);
+  const over = (Number(text) || 0) > max;
   const now = pool.chances[outcome];
-  const shares = spend / buyPrice(now);
-  const step = (by: number) => setSpend((s) => Math.max(0, Math.min(Math.floor(balance), s + by)));
+  const shares = spend > 0 ? preview(spend) : 0; // the house's fill: the price rises as this bet buys
+  const avg = spend > 0 && shares > 0 ? spend / shares : now;
+  const add = (by: number) => setText(String(Math.min(max, (Number(text) || 0) + by)));
   const drag = useDragToClose(onClose, useWindowDimensions().height, true, true);
+  const ok = !busy && spend > 0 && !over;
   return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-    <View style={styles.overlay}>
-      <Animated.View {...drag.panHandlers} style={{ transform: [{ translateY: drag.y }] }}><SafeAreaView edges={["bottom"]} style={styles.sheet}>
-        <View style={styles.sheetTop}><Text style={styles.small}>{pool.title}</Text><SheetClose onPress={onClose} /></View>
-        <Text style={styles.sheetTitle}>{pool.outcomes[outcome]} <Text style={{ color: colors.goldBright }}>{pct(now)}</Text></Text>
-        <Text style={styles.small}>Odds from the model and the live scores. Buying locks in {pct(buyPrice(now))}; your bet doesn't move the price.</Text>
-        <View style={styles.chips}>
-          {[10, 25, 50, 100, 250].map((n) => <Pressable key={n} accessibilityRole="button" accessibilityState={{ selected: spend === n, disabled: n > balance }} disabled={n > balance} onPress={() => setSpend(n)}
-            style={[styles.chip, spend === n && styles.tabOn, n > balance && { opacity: 0.35 }]}><Text style={[styles.chipText, spend === n && styles.tabTextOn]}>{n}</Text></Pressable>)}
+    <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
+      <Animated.View {...drag.panHandlers} style={{ transform: [{ translateY: drag.y }] }}><SafeAreaView edges={["bottom"]} style={styles.slip}>
+        <View style={styles.slipGrab} />
+        <View style={styles.sheetTop}>
+          <Text style={styles.slipBet} numberOfLines={1}>{pool.title}</Text>
+          <SheetClose onPress={onClose} />
         </View>
-        <View style={styles.stepper} accessibilityLabel={`Spend ${coins(spend)} of ${coins(balance)}`}>
-          <Pressable accessibilityRole="button" accessibilityLabel="5 fewer coins" onPress={() => step(-5)} style={styles.stepButton}><Text style={styles.stepArrow}>−</Text></Pressable>
-          <Text style={styles.stepText}>Spend <Text style={{ fontFamily: fonts.bold }}>{coins(spend)}</Text> of {coins(balance)}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="5 more coins" onPress={() => step(5)} style={styles.stepButton}><Text style={styles.stepArrow}>+</Text></Pressable>
+        <View style={styles.slipPick}>
+          <Text style={styles.slipName} numberOfLines={2}>{pool.outcomes[outcome]}</Text>
+          <View style={styles.slipPrice}><Text style={styles.slipPriceText}>{Math.round(now * 100)}¢</Text></View>
         </View>
-        <View style={styles.walletStats}>
-          <View><Text style={styles.label}>Shares</Text><Text style={styles.value}>{shares.toFixed(1)}</Text></View>
-          <View><Text style={styles.label}>Pays if right</Text><Text style={[styles.value, { color: colors.goldBright }]}>{coins(shares)}</Text></View>
-          <View><Text style={styles.label}>Profit if right</Text><Text style={[styles.value, { color: colors.goldBright }]}>+{coins(shares - spend)}</Text></View>
+
+        <View style={[styles.amountBox, over && styles.amountBoxOver]}>
+          <SymbolView name="circle.fill" size={14} tintColor={TAN} />
+          <TextInput value={text} onChangeText={(t) => setText(t.replace(/\D/g, "").slice(0, 7))} placeholder="0" placeholderTextColor={white(0.3)}
+            keyboardType="number-pad" returnKeyType="done" accessibilityLabel="Coins to bet" style={styles.amountInput} autoFocus={false} />
+          <Text style={styles.amountUnit}>coins</Text>
         </View>
+        <View style={styles.quick}>
+          {[10, 25, 100].map((n) => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`Add ${n} coins`} onPress={() => add(n)} style={styles.quickChip}><Text style={styles.quickText}>+{n}</Text></Pressable>)}
+          <Pressable accessibilityRole="button" accessibilityLabel="Bet all my coins" onPress={() => setText(String(max))} style={styles.quickChip}><Text style={styles.quickText}>Max</Text></Pressable>
+        </View>
+        <Text style={[styles.small, over && { color: colors.errorOnMaroon }]}>{over ? `You have ${coins(balance)} coins.` : `${coins(balance)} coins available`}</Text>
+
+        <View style={styles.slipRows}>
+          <View style={styles.slipRow}><Text style={styles.slipLabel}>Avg price</Text><Text style={styles.slipValue}>{Math.round(avg * 100)}¢</Text></View>
+          <View style={styles.slipRow}><Text style={styles.slipLabel}>Shares</Text><Text style={styles.slipValue}>{shares.toFixed(1)}</Text></View>
+          <View style={styles.slipRow}><Text style={styles.slipLabel}>Payout if right</Text><Text style={[styles.slipValue, { color: UP }]}>{coins(shares)}{spend > 0 ? `  (+${coins(shares - spend)})` : ""}</Text></View>
+        </View>
+        <Text style={styles.small}>Price moves with every bet, including yours.</Text>
         {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
-        <Pressable accessibilityRole="button" disabled={busy || spend <= 0 || spend > balance} onPress={() => onBuy(spend)} style={[styles.buy, (busy || spend <= 0 || spend > balance) && { opacity: 0.4 }]}>
-          <Text style={styles.buyText}>{busy ? "Saving…" : `Buy for ${coins(spend)} coins`}</Text>
+        <Pressable accessibilityRole="button" disabled={!ok} onPress={() => onBuy(spend)} style={[styles.buy, !ok && { opacity: 0.4 }]}>
+          <Text style={styles.buyText}>{busy ? "Saving…" : spend > 0 ? `Buy · ${coins(spend)} coins` : "Enter an amount"}</Text>
         </Pressable>
       </SafeAreaView></Animated.View>
-    </View>
+    </KeyboardAvoidingView>
   </Modal>;
 }
 
@@ -532,6 +637,8 @@ const styles = StyleSheet.create({
   tabLineOn: { backgroundColor: colors.avatarGold },
   card: { marginHorizontal: gutter, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: white(0.12), backgroundColor: white(0.05), gap: 6 },
   cardTitle: { fontFamily: fonts.semibold, fontSize: 19, color: colors.cream },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  cardInner: { gap: 6 },
   small: { fontFamily: fonts.capsSemibold, fontSize: 12, lineHeight: 17, color: white(0.6) },
   subhead: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.1, color: "rgba(220,196,149,0.85)", textTransform: "uppercase", marginTop: 6 },
   outcome: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 40, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: white(0.1), backgroundColor: white(0.03) },
@@ -603,6 +710,24 @@ const styles = StyleSheet.create({
   sheet: { padding: gutter, gap: 12, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, backgroundColor: colors.maroon900 },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
+  slip: { paddingHorizontal: gutter, paddingBottom: gutter, gap: 12, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.maroon900, borderTopWidth: 1, borderColor: white(0.12) },
+  slipGrab: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, marginTop: 8, backgroundColor: white(0.3) },
+  slipBet: { flex: 1, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.8, color: white(0.55) },
+  slipPick: { flexDirection: "row", alignItems: "center", gap: 12 },
+  slipName: { flex: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  slipPrice: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: "rgba(127,211,154,0.14)", borderWidth: 1, borderColor: "rgba(127,211,154,0.5)" },
+  slipPriceText: { fontFamily: fonts.bold, fontSize: 18, color: "#bff0cd", fontVariant: ["tabular-nums"] },
+  amountBox: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 64, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1.5, borderColor: white(0.25), backgroundColor: "rgba(0,0,0,0.25)" },
+  amountBoxOver: { borderColor: colors.errorOnMaroon },
+  amountInput: { flex: 1, fontFamily: fonts.bold, fontSize: 32, color: colors.cream, fontVariant: ["tabular-nums"], paddingVertical: 8 },
+  amountUnit: { fontFamily: fonts.capsSemibold, fontSize: 13, color: white(0.5) },
+  quick: { flexDirection: "row", gap: 8 },
+  quickChip: { flex: 1, minHeight: 38, borderRadius: 10, borderWidth: 1, borderColor: white(0.2), backgroundColor: white(0.05), alignItems: "center", justifyContent: "center" },
+  quickText: { fontFamily: fonts.capsBold, fontSize: 14, color: colors.cream },
+  slipRows: { gap: 6, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: white(0.05) },
+  slipRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  slipLabel: { fontFamily: fonts.regular, fontSize: 14, color: white(0.6) },
+  slipValue: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream, fontVariant: ["tabular-nums"] },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   buy: { minHeight: 50, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center", marginBottom: 8 },
   buyText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },

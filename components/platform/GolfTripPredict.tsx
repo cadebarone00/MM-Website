@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Coins, X } from "lucide-react";
 import { BET_CATEGORIES, betDef, type BetCategory, type Market, type PlayerLine } from "@/lib/platform/predictBets";
-import { buyPrice, parseBook, STARTING_COINS, type Trade } from "@/lib/platform/predictBook";
+import { parseBook, STARTING_COINS, type Trade } from "@/lib/platform/predictBook";
+import { buyShares, marketPrices, sellValue } from "@/lib/platform/predictMarket";
 import { poolsFor, type Pool } from "@/lib/platform/predictPools";
 import { STAT_LABELS, type StatKey } from "@/lib/platform/predictStats";
 import { usePredictSettings } from "@/lib/platform/predictSetting";
@@ -66,28 +67,33 @@ export function GolfTripPredict({ markets: ready }: { markets: Market[] | null }
   // Net trip Gross | Net versions (variant) are app-only (owner 2026-12-02, app-first): the website keeps one card per bet.
   // The app has every bet; the website (desktop companion) leaves out the app-only kinds (Top 3, Head To Head).
   const shown = markets.filter((m) => !m.variant && !settings.off.includes(m.bet) && m.kind !== "playerYesNo" && m.kind !== "headToHead");
-  const pools = useMemo(() => new Map(markets.flatMap(poolsFor).map((p) => [p.key, p])), [markets]);
+  const models = useMemo(() => new Map(markets.flatMap(poolsFor).map((p) => [p.key, p])), [markets]);
   // My wallet on the account (same coins on every device), or this browser's before the account table is installed.
   const tripId = useSavedTripSetup()?.tripId ?? null;
   const request = useMemo(() => tripId ? requestFor(tripId) : null, [tripId]);
   const wallet = usePredictWallet(tripId, request, device);
   const book = wallet.book;
+  // The house's prices (owner 2026-12-04, predictMarket.ts): the model moved by everyone's bets; trades send the model's chances.
+  const pools = useMemo(() => new Map([...models].map(([key, p]) => [key, wallet.flow[key] ? { ...p, chances: marketPrices(p.chances, wallet.flow[key], wallet.liquidity) } : p])), [models, wallet.flow, wallet.liquidity]);
   const priceOf = (pool: Pool) => pool.chances;
   const [tab, setTab] = useState<BetCategory>("Winners");
   const [trade, setTrade] = useState<{ pool: Pool; outcome: number } | null>(null);
 
   async function buy(pool: Pool, outcome: number, spend: number) {
-    if (await wallet.trade({ kind: "buy", key: pool.key, outcome, chance: pool.chances[outcome], spend })) setTrade(null);
+    const chances = models.get(pool.key)?.chances;
+    if (await wallet.trade({ kind: "buy", key: pool.key, outcome, chance: chances?.[outcome] ?? pool.chances[outcome], chances, spend })) setTrade(null);
   }
   /** Cash out at the model's current chance (100% = paid in full, 0% = nothing back). */
   function sell(index: number) {
     const pos = book.positions[index], pool = pools.get(pos.key);
-    if (pool) void wallet.trade({ kind: "sell", index, key: pos.key, chance: pool.chances[pos.outcome] });
+    const chances = models.get(pos.key)?.chances;
+    if (pool) void wallet.trade({ kind: "sell", index, key: pos.key, chance: chances?.[pos.outcome] ?? pool.chances[pos.outcome], chances });
   }
 
   const open = book.positions.map((pos, i) => {
     const pool = pools.get(pos.key);
-    const value = pool ? pos.shares * pool.chances[pos.outcome] : 0;
+    const model = models.get(pos.key);
+    const value = model ? sellValue(model.chances, wallet.flow[pos.key] ?? [], wallet.liquidity, pos.outcome, pos.shares) : 0;
     return { ...pos, index: i, pool, value };
   }).filter((p) => p.pool);
   const invested = open.reduce((a, p) => a + p.value, 0);
@@ -131,6 +137,7 @@ export function GolfTripPredict({ markets: ready }: { markets: Market[] | null }
     </section>}
 
     {trade && <TradeSheet pool={trade.pool} outcome={trade.outcome} balance={book.balance} busy={wallet.busy}
+      preview={(spend) => buyShares(models.get(trade.pool.key)?.chances ?? trade.pool.chances, wallet.flow[trade.pool.key] ?? [], wallet.liquidity, trade.outcome, spend)}
       onBuy={(spend) => buy(trade.pool, trade.outcome, spend)} onClose={() => setTrade(null)} />}
   </div>;
 }
@@ -253,10 +260,10 @@ function MarketCard({ market, spread, pools, priceOf, onPick }: { market: Market
   </section>;
 }
 
-function TradeSheet({ pool, outcome, balance, busy, onBuy, onClose }: { pool: Pool; outcome: number; balance: number; busy: boolean; onBuy: (spend: number) => void; onClose: () => void }) {
+function TradeSheet({ pool, outcome, balance, busy, preview, onBuy, onClose }: { pool: Pool; outcome: number; balance: number; busy: boolean; preview: (spend: number) => number; onBuy: (spend: number) => void; onClose: () => void }) {
   const [spend, setSpend] = useState(Math.min(50, Math.floor(balance)));
   const now = pool.chances[outcome];
-  const shares = spend / buyPrice(now);
+  const shares = preview(spend);
   // The spend wheel: steps of 5 coins up to my balance.
   const amounts = balance >= 5 ? Array.from({ length: Math.floor(balance / 5) }, (_, i) => (i + 1) * 5) : [Math.max(1, Math.floor(balance))];
   return <div className={styles.sheetOverlay} role="dialog" aria-modal="true" aria-label={`Buy ${pool.outcomes[outcome]}`}>
@@ -264,7 +271,7 @@ function TradeSheet({ pool, outcome, balance, busy, onBuy, onClose }: { pool: Po
       <button type="button" className={styles.close} onClick={onClose} aria-label="Close"><X size={18} aria-hidden="true" /></button>
       <p className={styles.sheetKicker}>{pool.title}</p>
       <h3 className={styles.sheetTitle}>{pool.outcomes[outcome]} <span>{pct(now)}</span></h3>
-      <p className={styles.sheetNote}>Odds from the model and the live scores. Buying locks in {pct(buyPrice(now))}; your bet doesn&apos;t move the price.</p>
+      <p className={styles.sheetNote}>Price moves with every bet, including yours. Average {spend > 0 && shares > 0 ? `${Math.round((spend / shares) * 100)}¢` : pct(now)} a share.</p>
       <div className={styles.chips}>{[10, 25, 50, 100, 250].map((n) => <button key={n} type="button" aria-pressed={spend === n} disabled={n > balance} onClick={() => setSpend(n)}>{n}</button>)}</div>
       <div className={styles.slider}><span>Spend <b key={spend}>{coins(spend)}</b> of {coins(balance)}</span>
         <Wheel label="Coins to spend" index={amounts.reduce((best, a, i) => Math.abs(a - spend) < Math.abs(amounts[best] - spend) ? i : best, 0)} onChange={(i) => setSpend(amounts[i])} items={amounts.map(coins)} />

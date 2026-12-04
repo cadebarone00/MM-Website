@@ -5,7 +5,10 @@
  *
  * Buying locks in today's price (the model's chance, kept between 1% and 99%): shares = coins ÷ price, and each share pays
  * 1 coin if it comes true. Selling cashes out at the current chance.
+ * With a market context (owner 2026-12-04, predictMarket.ts) the house prices the trade instead: the model's chances moved
+ * by everyone's bets, and the fill moves the price as it buys / sells. The server always passes one.
  */
+import { buyShares, poolChances, sellValue, type MarketContext } from "./predictMarket";
 
 export const STARTING_COINS = 1000;
 /** Largest wallet we accept (a moved-over device wallet could have grown past 1,000 through good picks). */
@@ -14,9 +17,10 @@ const MAX_POSITIONS = 500;
 
 export type Position = { key: string; outcome: number; shares: number; paid: number };
 export type Book = { balance: number; positions: Position[] };
+/** `chances`: the whole pool's model chances (one per outcome), so the house can price it; older senders only send `chance`. */
 export type Trade =
-  | { kind: "buy"; key: string; outcome: number; chance: number; spend: number }
-  | { kind: "sell"; index: number; key: string; chance: number };
+  | { kind: "buy"; key: string; outcome: number; chance: number; spend: number; chances?: number[] }
+  | { kind: "sell"; index: number; key: string; chance: number; chances?: number[] };
 
 export const freshBook = (): Book => ({ balance: STARTING_COINS, positions: [] });
 
@@ -45,9 +49,10 @@ export function parseBook(value: unknown): Book | null {
 export function parseTrade(value: unknown): Trade | null {
   const t = (value ?? {}) as Record<string, unknown>;
   if (typeof t.key !== "string" || !t.key || t.key.length > 200 || !chanceOk(t.chance)) return null;
+  const chances = Array.isArray(t.chances) && t.chances.length >= 2 && t.chances.length <= 51 && t.chances.every(chanceOk) ? t.chances as number[] : undefined;
   if (t.kind === "buy" && Number.isInteger(t.outcome) && (t.outcome as number) >= 0 && (t.outcome as number) <= 50 && finite(t.spend) && t.spend > 0)
-    return { kind: "buy", key: t.key, outcome: t.outcome as number, chance: t.chance, spend: t.spend };
-  if (t.kind === "sell" && Number.isInteger(t.index) && (t.index as number) >= 0) return { kind: "sell", index: t.index as number, key: t.key, chance: t.chance };
+    return { kind: "buy", key: t.key, outcome: t.outcome as number, chance: t.chance, spend: t.spend, ...(chances ? { chances } : {}) };
+  if (t.kind === "sell" && Number.isInteger(t.index) && (t.index as number) >= 0) return { kind: "sell", index: t.index as number, key: t.key, chance: t.chance, ...(chances ? { chances } : {}) };
   return null;
 }
 
@@ -55,17 +60,19 @@ export function parseTrade(value: unknown): Trade | null {
  * Applies one buy or sell. Returns the new wallet, or an error: you can't spend more coins than you have (a buy spends
  * at most your balance), and you can only sell a position you own.
  */
-export function applyTrade(book: Book, trade: Trade): { ok: true; book: Book } | { ok: false; error: string } {
+export function applyTrade(book: Book, trade: Trade, market?: MarketContext): { ok: true; book: Book } | { ok: false; error: string } {
   if (trade.kind === "buy") {
     const paid = Math.min(trade.spend, book.balance);
     if (paid <= 0) return { ok: false, error: "Not enough coins." };
     if (book.positions.length >= MAX_POSITIONS) return { ok: false, error: "Too many open picks. Sell one first." };
-    const shares = paid / buyPrice(trade.chance);
+    const shares = market ? buyShares(poolChances(trade.chance, trade.outcome, trade.chances), market.sold, market.b, trade.outcome, paid) : paid / buyPrice(trade.chance);
+    if (!(shares > 0) || !Number.isFinite(shares)) return { ok: false, error: "That pick can't be priced right now. Try again." };
     return { ok: true, book: { balance: book.balance - paid, positions: [...book.positions, { key: trade.key, outcome: trade.outcome, shares, paid }] } };
   }
   const position = book.positions[trade.index];
   if (!position || position.key !== trade.key) return { ok: false, error: "That pick isn't in your wallet any more." };
-  return { ok: true, book: { balance: book.balance + position.shares * trade.chance, positions: book.positions.filter((_, i) => i !== trade.index) } };
+  const value = market ? sellValue(poolChances(trade.chance, position.outcome, trade.chances), market.sold, market.b, position.outcome, position.shares) : position.shares * trade.chance;
+  return { ok: true, book: { balance: Math.min(MAX_COINS, book.balance + value), positions: book.positions.filter((_, i) => i !== trade.index) } };
 }
 
 /** True when a wallet is just the untouched starting one (nothing worth moving over from a device). */
@@ -93,11 +100,11 @@ async function saveTo(store: WalletStore, version: number, book: Book): Promise<
 }
 
 /** One buy or sell from the wallet at `version`: refused if another device saved since, or if the maths doesn't allow it. */
-export async function tradeOn(store: WalletStore, version: number, trade: Trade): Promise<SaveResult> {
+export async function tradeOn(store: WalletStore, version: number, trade: Trade, market?: (trade: Trade) => Promise<MarketContext | undefined>): Promise<SaveResult> {
   const current = await store.load();
   if (typeof current === "string") return { ok: false, code: current };
   if (current.version !== version) return { ok: false, code: "conflict", wallet: current };
-  const next = applyTrade(current.book, trade);
+  const next = applyTrade(current.book, trade, await market?.(trade));
   return next.ok ? saveTo(store, version, next.book) : { ok: false, code: "refused", message: next.error };
 }
 

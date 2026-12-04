@@ -1,3 +1,33 @@
+## Predict: a Kalshi-style market — the house prices with betting volume, bet page with candlestick chart (owner 2026-12-04) — BUILT 2026-12-04 (approved: no house cut, no coin limit)
+
+- Built: `predictMarket.ts` (LMSR seeded with the model; liquidity 150 × players; buy / sell fills; flow from every wallet), trades carry the pool's model chances (`Trade.chances`) and the server prices them (`tradeWallet` in predictBookServer), wallet replies carry `flow` + `liquidity` (app and website show the house's price; the app reloads it every minute). Bet page `PredictBetSheet` (tap anywhere on a card that isn't a button; owner 2026-12-04): pool chips, outcome chips, price + move, 10-minute candles with volume (1H / 6H / Trip = since the first bet / All Time = every candle; smaller candles, owner 2026-12-04; tap a candle), Buy rows. Candles: `supabase/golf_trip_predict_candles.sql` (table + `record_predict_candles`), route `/api/golf-trips/[id]/predict-candles` (GET a pool's candles, POST phone prices once a minute for headline pools). Tests: predictMarket.test.ts.
+- Volume (owner 2026-12-04): name pills at the top are drop-downs on the titles (line / player, then outcome); the bet page's option list has Option · Price · Volume (coins bet on each option, everyone's open bets; wallet replies carry `volume`). Not on the cards themselves.
+- Owner 2026-12-04: anywhere on a card opens the chart page, except a price (a number), which opens the bet slip; no › on the card; the page is a pull-down sheet (SlideUp: grab bar, drag down, tap outside); the drop-down names are underlined (no ▾).
+- Bet slip (owner 2026-12-04): an empty coin box to type any amount (number pad), quick +10 / +25 / +100 / Max, the pick with its price badge, Avg price · Shares · Payout if right, Buy · N coins; tap outside or pull down to close.
+- Yes / no bets (any 2-outcome pool, owner 2026-12-04): the chart page shows a line chart instead of candles: the first outcome (Yes / Over) green, the second (No / Under) red, every 10 minutes, a dot on today's price, coins as bars underneath; tap a point for both prices.
+
+**Side:** App + Server (+ SQL to run once). Maroon Coins stay play-only (no money, prizes or cash-out).
+
+**1. The house sets prices (market maker).** Today every bet is bought at the model's chance and nobody else's bets matter. New:
+- **Starts at the model:** each bet opens at the odds model's chance (which still moves hole by hole with live scores).
+- **Moves with the money:** every coin bet on a side pushes that side's price up and the other sides down (a standard market-maker formula, LMSR: it prices from the shares the house has sold). Heavy action on one player = that player gets more expensive for the next bettor, like Kalshi. Selling pushes it back.
+- **Your own bet moves the price as you buy:** a big bet pays a bit more per share than a small one (slippage), so nobody can scoop a mispriced line cheaply.
+- **No house cut and no coin limit** (owner 2026-12-04): you buy and sell at the market price itself, and you can bet as many coins as you have. The house still leans against one-sided action through the volume move (the side the money is on gets pricier for the next bettor).
+- **How strongly volume moves price:** liquidity scales with the trip (≈150 coins × players per bet). In an 8-player trip, 100 coins on a 50% player moves them to ≈55%. Tunable.
+- **Server decides the price:** the phone sends the model's chances (as now); the server adds the volume move from everyone's bets on the trip, and the trade fills at that price. The phone shows the same price (it loads the trip's volume with the wallet).
+
+**2. Tap a Predict card → the bet page** (full screen, slides up):
+- **Top:** the bet's title, then the chosen outcome (e.g. "Cam · Individual Winner") with its price big (54¢ / 54%) and the change today (▲ 6).
+- **Candlestick chart:** one candle per 10 minutes (open, high, low, close of that price), green up / red down, with volume bars underneath (coins bet in those 10 minutes). Range switch: 1H · 6H · Trip. Tap a candle for its numbers.
+- Under it: every outcome of the bet with Buy Yes / Buy No at the house's prices; tapping one opens the usual trade sheet.
+- Outcome switch at the top when a bet has several players (chart follows the one picked).
+
+**3. Price history (new table, SQL to run once):** `golf_trip_predict_candles` (trip, bet key, outcome, 10-minute time, open / high / low / close, coins traded). Filled by every trade and by members' phones as Predict refreshes (about once a minute, only the bets on screen), so candles move with live scores even when nobody bets. Members only; kept for the trip.
+
+**4. Website:** keeps working; trades there fill at the house price too (it may show the model's price until it gets the same update).
+
+- **Done:** prices move with betting volume; tapping a card opens the bet page with 10-minute candles and volume; works in Expo; tests for the pricing (starts at the model, moves with volume, slippage, sells).
+
 ## Import Round: hole-by-hole on the real scoring card (owner 2026-12-03) — BUILT 2026-12-03 (approved: option B, with stats)
 
 - Built: `ImportScorecard` (mobile/src/components/round) reuses the round card's pieces (`ScoreCard`, `Compass`, `CardRow`, `Stat`, `scoringStyles`, now exported from `ScoringSheet`), on the sheet's cream gradient. Next Hole fills par on an empty hole (like Play). Server: `ImportRoundInput.stats` (putts ≤ strokes, no fairway on a par 3, penalties), test in importRound.test.ts. Stats need a push to save (the server checks them).

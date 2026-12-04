@@ -39,7 +39,7 @@ test("first open on the account moves this device's wallet over once", async () 
 
 test("account trade: saved wallet replaces mine; a conflict shows the other device's wallet; offline keeps mine and says so", async () => {
   const { device } = memoryDevice();
-  const start = { book: { balance: 1000, positions: [] }, version: 3, mode: "account" as const, error: null };
+  const start = { book: { balance: 1000, positions: [] }, version: 3, mode: "account" as const, error: null, flow: {}, liquidity: 1200, volume: {} };
   const saved = await walletTrade(start, buy, async () => ({ status: 200, body: { book: { balance: 900, positions: [{ key: "teamWinner", outcome: 0, shares: 200, paid: 100 }] }, version: 4 } }), device);
   assert.ok(saved.ok && saved.state.version === 4 && saved.state.book.balance === 900);
   const conflict = await walletTrade(start, buy, async () => ({ status: 409, body: { error: "x", book: { balance: 500, positions: [] }, version: 7 } }), device);

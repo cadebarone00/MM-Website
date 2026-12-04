@@ -46,3 +46,18 @@ export const rowLines = (row: PlayerLine) => row.lines?.length ? row.lines : [{ 
 
 /** A Head To Head pool's key: the pair (A first), today or the trip, and A's spread. */
 export const headToHeadKey = (bet: string, scope: "today" | "trip", pair: Pick<HeadToHeadPair, "a" | "b">, spread: number) => `${bet}:${scope}:${pair.a}:${pair.b}:${spread}`;
+
+/**
+ * The pools a phone sends prices for, for the bet page's candles (owner 2026-12-04): every pool of the outcome / ladder /
+ * spread / match / yes-no bets, and each player's 50 / 50 line on the over / unders (not every line on the arrows).
+ * Head To Head pairs are charted from trades only (too many pairs).
+ */
+export function headlineKeys(market: Market): string[] {
+  const bet = marketKey(market);
+  switch (market.kind) {
+    case "playerLines": return market.rows.map((row) => `${bet}:${market.round}:${row.id}:${row.line}`);
+    case "statLines": return (Object.keys(market.stats) as StatKey[]).flatMap((stat) => market.stats[stat].map((row) => `${bet}:${stat}:${row.id}:${row.line}`));
+    case "headToHead": return [];
+    default: return poolsFor(market).map((p) => p.key);
+  }
+}

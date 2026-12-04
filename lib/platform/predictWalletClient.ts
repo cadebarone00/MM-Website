@@ -1,4 +1,5 @@
 import { applyTrade, freshBook, parseBook, untouched, type Book, type Trade } from "./predictBook";
+import { liquidity as liquidityFor, parseFlow, volumeFrom, type Flow } from "./predictMarket";
 
 /**
  * Golf → Predict wallet for one trip, on the account (project_specs.md "Predict follows the account"): the loading and
@@ -10,15 +11,18 @@ import { applyTrade, freshBook, parseBook, untouched, type Book, type Trade } fr
  */
 export type WalletRequest = (method: "GET" | "PUT", body?: unknown) => Promise<{ status: number; body: unknown }>;
 export interface DeviceWallet { read(): Book | null; write(book: Book): void; moved(): boolean; markMoved(): void }
-export type WalletState = { book: Book; version: number; mode: "loading" | "account" | "device"; error: string | null };
+/** `flow` / `liquidity`: the trip's market (owner 2026-12-04): everyone's open shares, so prices can show the house's price. */
+export type WalletState = { book: Book; version: number; mode: "loading" | "account" | "device"; error: string | null; flow: Flow; liquidity: number; volume: Flow };
 
-export const loadingWallet = (): WalletState => ({ book: freshBook(), version: 0, mode: "loading", error: null });
-const deviceState = (device: DeviceWallet, error: string | null = null): WalletState => ({ book: device.read() ?? freshBook(), version: 0, mode: "device", error });
+const DEFAULT_LIQUIDITY = liquidityFor(8);
+export const loadingWallet = (): WalletState => ({ book: freshBook(), version: 0, mode: "loading", error: null, flow: {}, liquidity: DEFAULT_LIQUIDITY, volume: {} });
+const deviceState = (device: DeviceWallet, error: string | null = null): WalletState => ({ book: device.read() ?? freshBook(), version: 0, mode: "device", error, flow: {}, liquidity: DEFAULT_LIQUIDITY, volume: {} });
 
-type Body = { book?: unknown; version?: unknown; error?: unknown } | null;
+type Body = { book?: unknown; version?: unknown; error?: unknown; flow?: unknown; liquidity?: unknown; volume?: unknown } | null;
 const walletOf = (body: Body) => {
   const book = parseBook(body?.book);
-  return book && Number.isInteger(body?.version) ? { book, version: body!.version as number } : null;
+  const liquidity = typeof body?.liquidity === "number" && body.liquidity > 0 && body.liquidity < 1e6 ? body.liquidity : DEFAULT_LIQUIDITY;
+  return book && Number.isInteger(body?.version) ? { book, version: body!.version as number, flow: parseFlow(body?.flow), liquidity, volume: parseFlow(body?.volume) } : null;
 };
 /** "No connection" for both callers: a thrown fetch (website) or status 0 (app's apiRaw). */
 const offline = (status: number) => status === 0;
@@ -47,10 +51,11 @@ export async function openWallet(request: WalletRequest | null, device: DeviceWa
 /** One buy or sell. Never pretends: a pick that wasn't saved leaves the wallet as it was and says why. */
 export async function walletTrade(state: WalletState, trade: Trade, request: WalletRequest | null, device: DeviceWallet): Promise<{ state: WalletState; ok: boolean }> {
   if (state.mode === "device") {
-    const result = applyTrade(state.book, trade);
+    // This phone's own coins: the house prices it from just this wallet's bets.
+    const result = applyTrade(state.book, trade, { sold: state.flow[trade.key] ?? [], b: state.liquidity });
     if (!result.ok) return { ok: false, state: { ...state, error: result.error } };
     device.write(result.book);
-    return { ok: true, state: { ...state, book: result.book, error: null } };
+    return { ok: true, state: { ...state, book: result.book, error: null, flow: flowOfBook(result.book), volume: volumeFrom([result.book]) } };
   }
   if (state.mode !== "account" || !request) return { ok: false, state };
   try {
@@ -64,4 +69,11 @@ export async function walletTrade(state: WalletState, trade: Trade, request: Wal
   } catch {
     return { ok: false, state: { ...state, error: "You're offline. Your pick wasn't saved. Try again when you're back online." } };
   }
+}
+
+/** One wallet's open shares per pool (a device wallet's whole market). */
+function flowOfBook(book: Book): Flow {
+  const flow: Flow = {};
+  for (const p of book.positions) { const list = flow[p.key] ?? (flow[p.key] = []); while (list.length <= p.outcome) list.push(0); list[p.outcome] += p.shares; }
+  return flow;
 }
