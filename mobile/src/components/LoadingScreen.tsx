@@ -13,7 +13,7 @@ const LOGO_3D = require("../../assets/brand/balata-3d.png");
 
 /** `preview`: drawn inside a box on another page (Building blocks), so it leaves that page's status bar alone. */
 export function LoadingScreen({ preview = false, landing = false, theme }: { preview?: boolean; landing?: boolean; theme?: "general" | "christmas-1" }) {
-  const christmas = (theme ?? Constants.expoConfig?.extra?.launchTheme) === "christmas-1";
+  const christmas = (theme ?? Constants.expoConfig?.extra?.launchTheme ?? (__DEV__ ? "christmas-1" : "general")) === "christmas-1";
   if (christmas) return <View style={styles.christmas}>{!preview && <StatusBar style="light" />}<ChristmasLanding loading={!landing} /></View>;
   return <GeneralLoadingScreen preview={preview} landing={landing} />;
 }

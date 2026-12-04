@@ -1,4 +1,5 @@
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
+import { formatHandicapIndex } from "@/lib/handicap/format";
 
 /** Small pure helpers for the Profile screens (tested in profileUi.test.ts). Wording copied from the website. */
 
@@ -23,10 +24,14 @@ export function roundOrigin(round: Pick<ProfileHistoryRound, "source" | "sourceL
 }
 
 /**
- * Profile handicap sign (owner 2026-12-02): better than scratch reads "+", worse reads "−" ("-"), scratch "0.0".
- * Used for the index and every round's differential on Profile.
+ * A handicap index uses golf notation: a negative stored index is a plus handicap, a positive index has no sign.
  */
 export function signedHandicap(value: number | null | undefined): string {
+  return formatHandicapIndex(value);
+}
+
+/** Existing Profile round differential presentation; distinct from the handicap index. */
+function signedDifferential(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return "—";
   const rounded = Math.round(value * 10) / 10;
   return rounded === 0 ? "0.0" : rounded < 0 ? `+${Math.abs(rounded).toFixed(1)}` : `-${rounded.toFixed(1)}`;
@@ -36,16 +41,16 @@ type Pair = { differential: number } | "waiting" | undefined;
 
 /** What's under a round's score: its differential, a 9+9 pair's, "Waiting for 9", or "Not counted". */
 export function underScore(round: Pick<ProfileHistoryRound, "countsForHandicap" | "differential">, pair: Pair): string {
-  if (round.countsForHandicap && round.differential !== null) return signedHandicap(round.differential);
+  if (round.countsForHandicap && round.differential !== null) return signedDifferential(round.differential);
   if (pair === "waiting") return "Waiting for 9";
-  if (pair) return `${signedHandicap(pair.differential)} · 9+9`;
+  if (pair) return `${signedDifferential(pair.differential)} · 9+9`;
   return "Not counted";
 }
 
 /** The differential the round sheet shows (one decimal), or "—". */
 export function sheetDifferential(round: Pick<ProfileHistoryRound, "countsForHandicap" | "differential">, pair: Pair): string {
   const d = round.countsForHandicap && round.differential !== null ? round.differential : pair && pair !== "waiting" ? pair.differential : null;
-  return signedHandicap(d);
+  return signedDifferential(d);
 }
 
 /** A round's +/− against par over the holes it scored: "E", "+3", "-1", or "—". */

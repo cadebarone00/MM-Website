@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { roundStats } from "@/lib/profile/roundStats";
+import { formatHandicapIndex } from "@/lib/handicap/format";
 import { Avatar } from "~/components/Avatar.tsx";
 import { apiGet } from "~/lib/api.ts";
 import { statText } from "~/lib/play.ts";
@@ -57,7 +58,7 @@ export function ProfileSnapshot() {
         {([["HDP", snap?.handicap], ["AVG", snap?.average], ["ADJ", snap?.adjusted]] as const).map(([label, value]) => (
           <View key={label} style={styles.stat}>
             <Text style={styles.statLabel}>{label}</Text>
-            <Text style={styles.statValue}>{statText(value)}</Text>
+            <Text style={styles.statValue}>{label === "HDP" ? formatHandicapIndex(value) : statText(value)}</Text>
           </View>
         ))}
       </Pressable>

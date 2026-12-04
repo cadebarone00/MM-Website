@@ -6,6 +6,10 @@ Open **app-workflow.html** for the interactive version. Select a workflow box to
 
 ## What changed
 
+**2026-12-04 - Christmas loading in Expo development (implemented locally; deployment not verified).** Expo Go previously defaulted to the general loading screen even though the production profile selected Christmas 1. Development mode now defaults to the same Christmas loading scene, while an explicitly selected preview theme still takes precedence. The native Expo launch screen can appear first. Updated the Expo loading description and Mermaid annotation; phone verification remains outstanding.
+
+**2026-12-04 - Expo Home handicap notation (presentation implemented locally; deployment not verified).** Play Home displayed the stored handicap sign directly and Profile added a minus sign to positive handicaps. Both Home displays and the Profile index now use the shared golf notation: 8.4 displays as 8.4, a stored -1.3 as +1.3, and scratch as 0.0. Existing round differential display and handicap calculations remain unchanged. Updated the Expo Play and Profile description and Mermaid annotation; phone verification remains outstanding.
+
 **2026-12-03 - Christmas 1 production build (implemented locally; build and deployment not verified).** The Christmas 1 icon and animated landing/loading scene were available only in the app's preview; production used the general icon and loading screen. The EAS production profile now selects the Christmas icon and the existing falling-snow loading scene. The native launch screen still briefly shows the regular static Balata splash before the app loads; the app's Christmas scene then takes over. Development builds remain general unless explicitly configured. Updated the Expo launch description and Mermaid annotation; a real TestFlight build and phone verification are outstanding.
 
 **2026-12-03 - Trip Home open slot alignment (presentation implemented locally; deployment not verified).** Open team slots were centered in their rows. They now align on the left with the player rows; unassigned players remain above the teams. Updated the Expo Trip Home description and Mermaid annotation; phone verification remains outstanding.
@@ -1277,7 +1281,7 @@ flowchart TD
     %% Expo trip Home shows its available watch path and sharing feedback; full 2c remains in progress.
     %% The in-progress Expo trip Home shows saved competition and draft details; later screens remain pending.
     %% Expo Home match selection cards swipe between rounds; Golf shows a boxed selection countdown.
-    %% EAS production selects the Christmas 1 app icon and animated loading scene after the native static splash.
+    %% Expo development and the EAS production profile show the Christmas 1 animated loading scene.
     %% Expo Christmas landing and mock loading draw white falling snowflakes behind the wordmark, disabled with reduced motion.
     %% Expo Golf Trips loading, signed-out and error states use the dark page without a white box; Match Selection team headings glow inward from screen edges.
     %% Expo trip Home also derives teams, competition and upcoming plans from saved trip data; remaining Home features are pending.
@@ -1892,13 +1896,13 @@ The local `supabase/tournament_attestation_setting.sql` adds a per-round setting
 
 **Event profile publication safeguard (local migration):** After `supabase/scoring_profile_atomic.sql` is installed following `rounds_everywhere.sql`, League and code-Tourney submissions roll back if their existing profile publication fails. It has not been deployed. Independent participant scoring, optional attestation, durable queues and detailed League/Tourney stats remain outstanding.
 
-**Expo Play home:** The summary reads the signed-in profile's saved rounds, 18-hole scoring average and available handicap. Achievements currently show a dash because no achievement source is connected. The circular Play button continues an active shared or phone round, or opens course search when there is no active round; a lookup failure offers retry. Stats opens Profile's Stats tab. Round invites and join by code precede the Feed heading, which remains a placeholder. On The Range remains linked from Play.
+**Expo Play home:** The summary reads the signed-in profile's saved rounds, 18-hole scoring average and available handicap. Home and Profile display an ordinary handicap index without a sign and a better-than-scratch index with a plus sign. Achievements currently show a dash because no achievement source is connected. The circular Play button continues an active shared or phone round, or opens course search when there is no active round; a lookup failure offers retry. Stats opens Profile's Stats tab. Round invites and join by code precede the Feed heading, which remains a placeholder. On The Range remains linked from Play.
 
 **Expo account actions:** Account & Security places large Log Out and Delete Account buttons at the bottom. They use the existing sign-out and account-deletion flows.
 
 **Expo settings presentation:** Settings uses unboxed section headings and divided rows, matching Edit Profile; preference selectors retain their existing choice sheets and save behavior.
 
-**Expo loading screen:** While fonts and account state load, the EAS production profile selects the Christmas 1 scene with white falling snow behind the wordmark and hat; reduced motion omits the snow. Other builds use the general Balata logo and gold glow unless configured for Christmas. Building Blocks → Screens can display the scene for inspection. The native launch screen appears first and remains the general static Balata splash.
+**Expo loading screen:** While fonts and account state load, Expo development mode and the EAS production profile select the Christmas 1 scene with white falling snow behind the wordmark and hat; reduced motion omits the snow. Other builds use the general Balata logo and gold glow unless configured for Christmas. Building Blocks → Screens can display the scene for inspection. The native launch screen appears first and remains the general static Balata splash.
 
 **Expo development gallery:** Building Blocks filters its existing examples into Screens, Components and States, or shows all examples. New examples can be added as app areas are built.
 
