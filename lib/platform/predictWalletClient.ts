@@ -1,5 +1,5 @@
 import { applyTrade, freshBook, parseBook, untouched, type Book, type Trade } from "./predictBook";
-import { liquidity as liquidityFor, parseFlow, volumeFrom, type Flow } from "./predictMarket";
+import { flowFrom, liquidity as liquidityFor, parseFlow, volumeFrom, type Flow } from "./predictMarket";
 
 /**
  * Golf → Predict wallet for one trip, on the account (project_specs.md "Predict follows the account"): the loading and
@@ -55,7 +55,7 @@ export async function walletTrade(state: WalletState, trade: Trade, request: Wal
     const result = applyTrade(state.book, trade, { sold: state.flow[trade.key] ?? [], b: state.liquidity });
     if (!result.ok) return { ok: false, state: { ...state, error: result.error } };
     device.write(result.book);
-    return { ok: true, state: { ...state, book: result.book, error: null, flow: flowOfBook(result.book), volume: volumeFrom([result.book]) } };
+    return { ok: true, state: { ...state, book: result.book, error: null, flow: flowFrom([result.book]), volume: volumeFrom([result.book]) } };
   }
   if (state.mode !== "account" || !request) return { ok: false, state };
   try {
@@ -71,9 +71,3 @@ export async function walletTrade(state: WalletState, trade: Trade, request: Wal
   }
 }
 
-/** One wallet's open shares per pool (a device wallet's whole market). */
-function flowOfBook(book: Book): Flow {
-  const flow: Flow = {};
-  for (const p of book.positions) { const list = flow[p.key] ?? (flow[p.key] = []); while (list.length <= p.outcome) list.push(0); list[p.outcome] += p.shares; }
-  return flow;
-}

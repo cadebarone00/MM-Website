@@ -15,14 +15,22 @@ export const STARTING_COINS = 1000;
 const MAX_COINS = 1_000_000;
 const MAX_POSITIONS = 500;
 
-export type Position = { key: string; outcome: number; shares: number; paid: number };
+/** `at` = when it was bought (ms), so its push on the price can fade (predictMarket BET_HALF_LIFE_MS). */
+export type Position = { key: string; outcome: number; shares: number; paid: number; at?: number };
 export type Book = { balance: number; positions: Position[] };
-/** `chances`: the whole pool's model chances (one per outcome), so the house can price it; older senders only send `chance`. */
+/**
+ * `chances`: the whole pool's model chances (one per outcome), so the house can price it; older senders only send `chance`.
+ * `price`: the price the player saw (the safety net, owner 2026-12-04: a fill far from it is refused).
+ */
 export type Trade =
-  | { kind: "buy"; key: string; outcome: number; chance: number; spend: number; chances?: number[] }
-  | { kind: "sell"; index: number; key: string; chance: number; chances?: number[] };
+  | { kind: "buy"; key: string; outcome: number; chance: number; spend: number; chances?: number[]; price?: number }
+  | { kind: "sell"; index: number; key: string; chance: number; chances?: number[]; price?: number };
+
+/** The safety net: a fill whose average price is this far (or further) from the price shown is refused. */
+const PRICE_TOLERANCE = (shown: number) => Math.max(0.05, shown * 0.25);
 
 export const freshBook = (): Book => ({ balance: STARTING_COINS, positions: [] });
+const PRICE_MOVED = "The price changed. Check the new price and try again.";
 
 /** The price you buy at: the chance, kept between 1% and 99% so nothing is free or impossible to buy. */
 export const buyPrice = (chance: number) => Math.min(0.99, Math.max(0.01, chance));
@@ -37,10 +45,10 @@ export function parseBook(value: unknown): Book | null {
   if (!finite(balance) || balance < 0 || balance > MAX_COINS || !Array.isArray(positions) || positions.length > MAX_POSITIONS) return null;
   const clean: Position[] = [];
   for (const p of positions) {
-    const { key, outcome, shares, paid } = (p ?? {}) as Partial<Position>;
+    const { key, outcome, shares, paid, at } = (p ?? {}) as Partial<Position>;
     if (typeof key !== "string" || !key || key.length > 200 || !Number.isInteger(outcome) || (outcome as number) < 0 || (outcome as number) > 50
       || !finite(shares) || shares <= 0 || shares > MAX_COINS * 100 || !finite(paid) || paid <= 0 || paid > MAX_COINS) return null;
-    clean.push({ key, outcome: outcome as number, shares, paid });
+    clean.push({ key, outcome: outcome as number, shares, paid, ...(finite(at) && at > 0 ? { at } : {}) });
   }
   return { balance, positions: clean };
 }
@@ -50,9 +58,10 @@ export function parseTrade(value: unknown): Trade | null {
   const t = (value ?? {}) as Record<string, unknown>;
   if (typeof t.key !== "string" || !t.key || t.key.length > 200 || !chanceOk(t.chance)) return null;
   const chances = Array.isArray(t.chances) && t.chances.length >= 2 && t.chances.length <= 51 && t.chances.every(chanceOk) ? t.chances as number[] : undefined;
+  const price = chanceOk(t.price) ? { price: t.price } : {};
   if (t.kind === "buy" && Number.isInteger(t.outcome) && (t.outcome as number) >= 0 && (t.outcome as number) <= 50 && finite(t.spend) && t.spend > 0)
-    return { kind: "buy", key: t.key, outcome: t.outcome as number, chance: t.chance, spend: t.spend, ...(chances ? { chances } : {}) };
-  if (t.kind === "sell" && Number.isInteger(t.index) && (t.index as number) >= 0) return { kind: "sell", index: t.index as number, key: t.key, chance: t.chance, ...(chances ? { chances } : {}) };
+    return { kind: "buy", key: t.key, outcome: t.outcome as number, chance: t.chance, spend: t.spend, ...(chances ? { chances } : {}), ...price };
+  if (t.kind === "sell" && Number.isInteger(t.index) && (t.index as number) >= 0) return { kind: "sell", index: t.index as number, key: t.key, chance: t.chance, ...(chances ? { chances } : {}), ...price };
   return null;
 }
 
@@ -67,11 +76,13 @@ export function applyTrade(book: Book, trade: Trade, market?: MarketContext): { 
     if (book.positions.length >= MAX_POSITIONS) return { ok: false, error: "Too many open picks. Sell one first." };
     const shares = market ? buyShares(poolChances(trade.chance, trade.outcome, trade.chances), market.sold, market.b, trade.outcome, paid) : paid / buyPrice(trade.chance);
     if (!(shares > 0) || !Number.isFinite(shares)) return { ok: false, error: "That pick can't be priced right now. Try again." };
-    return { ok: true, book: { balance: book.balance - paid, positions: [...book.positions, { key: trade.key, outcome: trade.outcome, shares, paid }] } };
+    if (trade.price !== undefined && Math.abs(paid / shares - trade.price) > PRICE_TOLERANCE(trade.price)) return { ok: false, error: PRICE_MOVED };
+    return { ok: true, book: { balance: book.balance - paid, positions: [...book.positions, { key: trade.key, outcome: trade.outcome, shares, paid, at: Date.now() }] } };
   }
   const position = book.positions[trade.index];
   if (!position || position.key !== trade.key) return { ok: false, error: "That pick isn't in your wallet any more." };
   const value = market ? sellValue(poolChances(trade.chance, position.outcome, trade.chances), market.sold, market.b, position.outcome, position.shares) : position.shares * trade.chance;
+  if (trade.price !== undefined && Math.abs(value / position.shares - trade.price) > PRICE_TOLERANCE(trade.price)) return { ok: false, error: PRICE_MOVED };
   return { ok: true, book: { balance: Math.min(MAX_COINS, book.balance + value), positions: book.positions.filter((_, i) => i !== trade.index) } };
 }
 

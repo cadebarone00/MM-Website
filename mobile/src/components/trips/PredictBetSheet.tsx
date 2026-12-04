@@ -20,15 +20,32 @@ const cents = (p: number) => `${Math.round(p * 100)}¢`;
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 /**
+ * Prices this phone has seen in the current 10 minutes, per pool outcome (owner 2026-12-04: "the contract is worth more
+ * but the candle didn't move"): the live candle opens at the first price seen this window, not at today's price, so a
+ * bet or a score moves it even before the saved history catches up.
+ */
+const seen = new Map<string, { bucket: number; open: number; high: number; low: number }>();
+export function notePrices(pools: Iterable<Pool>) {
+  const bucket = Math.floor(Date.now() / BUCKET) * BUCKET;
+  for (const pool of pools) pool.chances.forEach((price, outcome) => {
+    const id = `${pool.key}#${outcome}`, was = seen.get(id);
+    if (!was || was.bucket !== bucket) seen.set(id, { bucket, open: price, high: price, low: price });
+    else { was.high = Math.max(was.high, price); was.low = Math.min(was.low, price); }
+  });
+}
+
+/**
  * Predict → tap a card (owner 2026-12-04, project_specs.md "Predict: a Kalshi-style market"): the bet at the top with its
  * price, a candlestick chart (one candle per 10 minutes: open / high / low / close, green up, red down) with the coins
  * traded under it, then every outcome to buy. Prices are the house's (the model moved by everyone's bets).
  * `items`: the pools this card can chart (e.g. each line or player), picked from the drop-down on the title.
  */
-export function PredictBetSheet({ tripId, title, items, sample, volume = {}, focus, onBuy, onClose }: {
+export function PredictBetSheet({ tripId, title, items, sample, volume = {}, focus, holdings, onSell, onBuy, onClose }: {
   tripId: string; title: string; items: { label: string; pool: Pool }[]; sample: boolean; volume?: Record<string, number[]>;
   /** Opened from a bet button on the card: start on that pool and outcome. */
   focus?: { key: string; outcome: number };
+  /** My open bets on a pool (index in my wallet, outcome, what it sells for now) and selling one (owner 2026-12-04: Sell next to Buy). */
+  holdings?: (key: string) => { index: number; outcome: number; value: number }[]; onSell?: (index: number) => void;
   onBuy: (pool: Pool, outcome: number) => void; onClose: () => void;
 }) {
   const [item, setItem] = useState(() => Math.max(0, focus ? items.findIndex((it) => it.pool.key === focus.key) : 0));
@@ -61,8 +78,12 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
     const now = price;
     // The live price joins the current candle (or opens one), so the chart always ends at today's price.
     const bucket = Math.floor(Date.now() / BUCKET) * BUCKET, last = own[own.length - 1];
-    if (last && last.t === bucket) Object.assign(last, { h: Math.max(last.h, now), l: Math.min(last.l, now), c: now });
-    else own.push({ t: bucket, o: last?.c ?? now, h: Math.max(now, last?.c ?? now), l: Math.min(now, last?.c ?? now), c: now, v: 0 });
+    const mine = pool ? seen.get(`${pool.key}#${which}`) : undefined, here = mine && mine.bucket === bucket ? mine : undefined;
+    if (last && last.t === bucket) Object.assign(last, { h: Math.max(last.h, now, here?.high ?? 0), l: Math.min(last.l, now, here?.low ?? 1), c: now });
+    else {
+      const open = here?.open ?? last?.c ?? now;
+      own.push({ t: bucket, o: open, h: Math.max(now, open, here?.high ?? 0), l: Math.min(now, open, here?.low ?? 1), c: now, v: 0 });
+    }
     const count = RANGES.find(([r]) => r === range)![1];
     const firstBet = own.find((b) => b.v > 0)?.t;
     const shown = count ? own.filter((b) => b.t > bucket - count * BUCKET)
@@ -159,8 +180,9 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
             <View style={styles.headRow}>
               <Text style={[styles.head, { flex: 1, textAlign: "left" }]}>Option</Text>
               <Text style={[styles.head, { width: 48 }]}>Price</Text>
-              <Text style={[styles.head, { width: 64 }]}>Volume</Text>
-              <View style={{ width: 64 }} />
+              <Text style={[styles.head, { width: 56 }]}>Volume</Text>
+              <View style={{ width: 54 }} />
+              <View style={{ width: 54 }} />
             </View>
             {pool.outcomes.map((name, i) => (
               <View key={i} style={styles.row}>
@@ -170,6 +192,14 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
                 <Pressable accessibilityRole="button" accessibilityLabel={`Buy ${name} at ${cents(pool.chances[i])}`} onPress={() => onBuy(pool, i)} style={styles.buy}>
                   <Text style={styles.buyText}>Buy</Text>
                 </Pressable>
+                {(() => {
+                  // Sell: cash out my bet on this option at today's price (one bet at a time if I have several). Just "Sell" (owner 2026-12-04).
+                  const mine = holdings?.(pool.key).filter((h) => h.outcome === i) ?? [];
+                  return <Pressable accessibilityRole="button" accessibilityLabel={mine.length ? `Sell ${name} for ${Math.round(mine[0].value)} coins` : `Nothing to sell on ${name}`}
+                    disabled={!mine.length || !onSell} onPress={() => onSell?.(mine[0].index)} style={[styles.sell, !mine.length && styles.sellOff]}>
+                    <Text style={styles.sellText}>Sell</Text>
+                  </Pressable>;
+                })()}
               </View>
             ))}
           </View>
@@ -258,10 +288,13 @@ const styles = StyleSheet.create({
   list: { gap: 2, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.15), paddingTop: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46 },
   rowName: { flex: 1, fontFamily: fonts.capsBold, fontSize: 13, color: colors.cream },
-  rowVolume: { width: 64, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: white(0.75), fontVariant: ["tabular-nums"] },
+  rowVolume: { width: 56, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: white(0.75), fontVariant: ["tabular-nums"] },
   headRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 4 },
   head: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: white(0.45), textAlign: "right" },
   rowPrice: { width: 48, textAlign: "right", fontFamily: fonts.bold, fontSize: 15, color: colors.cream, fontVariant: ["tabular-nums"] },
-  buy: { width: 64, height: 34, borderRadius: 8, borderWidth: 1, borderColor: "rgba(127,211,154,0.5)", backgroundColor: "rgba(127,211,154,0.12)", alignItems: "center", justifyContent: "center" },
+  sell: { width: 54, height: 34, borderRadius: 8, borderWidth: 1, borderColor: "rgba(255,154,154,0.45)", backgroundColor: "rgba(255,154,154,0.1)", alignItems: "center", justifyContent: "center" },
+  sellOff: { opacity: 0.3 },
+  sellText: { fontFamily: fonts.capsBold, fontSize: 12, color: "#ffd0d0" },
+  buy: { width: 54, height: 34, borderRadius: 8, borderWidth: 1, borderColor: "rgba(127,211,154,0.5)", backgroundColor: "rgba(127,211,154,0.12)", alignItems: "center", justifyContent: "center" },
   buyText: { fontFamily: fonts.capsBold, fontSize: 13, color: "#bff0cd" },
 });

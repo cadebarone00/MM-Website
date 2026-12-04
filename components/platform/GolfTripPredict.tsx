@@ -81,13 +81,15 @@ export function GolfTripPredict({ markets: ready }: { markets: Market[] | null }
 
   async function buy(pool: Pool, outcome: number, spend: number) {
     const chances = models.get(pool.key)?.chances;
-    if (await wallet.trade({ kind: "buy", key: pool.key, outcome, chance: chances?.[outcome] ?? pool.chances[outcome], chances, spend })) setTrade(null);
+    const shares = buyShares(chances ?? pool.chances, wallet.flow[pool.key] ?? [], wallet.liquidity, outcome, spend);
+    if (await wallet.trade({ kind: "buy", key: pool.key, outcome, chance: chances?.[outcome] ?? pool.chances[outcome], chances, spend, price: shares > 0 ? spend / shares : pool.chances[outcome] })) setTrade(null);
   }
   /** Cash out at the model's current chance (100% = paid in full, 0% = nothing back). */
   function sell(index: number) {
     const pos = book.positions[index], pool = pools.get(pos.key);
     const chances = models.get(pos.key)?.chances;
-    if (pool) void wallet.trade({ kind: "sell", index, key: pos.key, chance: chances?.[pos.outcome] ?? pool.chances[pos.outcome], chances });
+    const value = chances ? sellValue(chances, wallet.flow[pos.key] ?? [], wallet.liquidity, pos.outcome, pos.shares) : 0;
+    if (pool) void wallet.trade({ kind: "sell", index, key: pos.key, chance: chances?.[pos.outcome] ?? pool.chances[pos.outcome], chances, ...(value > 0 ? { price: value / pos.shares } : {}) });
   }
 
   const open = book.positions.map((pos, i) => {

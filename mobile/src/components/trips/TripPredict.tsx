@@ -19,7 +19,7 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import { useDragToClose } from "~/components/dragToClose.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
-import { PredictBetSheet } from "./PredictBetSheet.tsx";
+import { notePrices, PredictBetSheet } from "./PredictBetSheet.tsx";
 import { PredictPlayerSheet } from "./PredictPlayerSheet.tsx";
 
 /**
@@ -174,6 +174,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
   const book = wallet.book;
   const pools = useMemo(() => new Map([...models].map(([key, p]) => [key, wallet.flow[key] ? { ...p, chances: marketPrices(p.chances, wallet.flow[key], wallet.liquidity) } : p])), [models, wallet.flow, wallet.liquidity]);
   const tradeOf = (key: string) => models.get(key)?.chances; // the model's chances for a trade
+  useEffect(() => { notePrices(pools.values()); }, [pools]); // the live candle's opening price
   const [bet, setBet] = useState<{ title: string; items: { label: string; pool: Pool }[]; focus?: { key: string; outcome: number } } | null>(null);
   useCandleTicks(sample ? null : tripId, shownOf(markets, off), pools);
   const [tab, setTab] = useState<BetCategory>("Winners");
@@ -237,7 +238,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
             <Text style={styles.small}>paid {coins(p.paid)}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={`Sell ${p.pool!.outcomes[p.outcome]}`} disabled={wallet.busy} style={styles.sell}
-            onPress={() => void wallet.trade({ kind: "sell", index: p.index, key: p.key, chance: tradeOf(p.key)?.[p.outcome] ?? p.pool!.chances[p.outcome], chances: tradeOf(p.key) })}>
+            onPress={() => void wallet.trade({ kind: "sell", index: p.index, key: p.key, chance: tradeOf(p.key)?.[p.outcome] ?? p.pool!.chances[p.outcome], chances: tradeOf(p.key), price: p.shares > 0 ? p.value / p.shares : undefined })}>
             <Text style={styles.sellText}>Sell</Text>
           </Pressable>
         </View>)}
@@ -245,10 +246,13 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
 
       {trade && <TradeSheet pool={trade.pool} outcome={trade.outcome} balance={book.balance} busy={wallet.busy} error={wallet.error}
         preview={(spend) => buyShares(tradeOf(trade.pool.key) ?? trade.pool.chances, wallet.flow[trade.pool.key] ?? [], wallet.liquidity, trade.outcome, spend)}
-        onBuy={async (spend) => { const chances = tradeOf(trade.pool.key); if (await wallet.trade({ kind: "buy", key: trade.pool.key, outcome: trade.outcome, chance: chances?.[trade.outcome] ?? trade.pool.chances[trade.outcome], chances, spend })) setTrade(null); }}
+        onBuy={async (spend) => { const chances = tradeOf(trade.pool.key); const shown = trade.pool.chances[trade.outcome], shares = buyShares(chances ?? trade.pool.chances, wallet.flow[trade.pool.key] ?? [], wallet.liquidity, trade.outcome, spend);
+          if (await wallet.trade({ kind: "buy", key: trade.pool.key, outcome: trade.outcome, chance: chances?.[trade.outcome] ?? shown, chances, spend, price: shares > 0 ? spend / shares : shown })) setTrade(null); }}
         onClose={() => setTrade(null)} />}
       {player && <PredictPlayerSheet name={player} username={usernames.get(player)!} onClose={() => setPlayer(null)} />}
-      {bet && <PredictBetSheet tripId={tripId} sample={sample} title={bet.title} volume={wallet.volume} focus={bet.focus} items={bet.items.map((it) => ({ ...it, pool: pools.get(it.pool.key) ?? it.pool }))}
+      {bet && <PredictBetSheet tripId={tripId} sample={sample} title={bet.title} volume={wallet.volume} focus={bet.focus}
+        holdings={(key) => open.filter((p) => p.key === key).map((p) => ({ index: p.index, outcome: p.outcome, value: p.value }))}
+        onSell={(index) => { const p = book.positions[index], held = open.find((o) => o.index === index); if (p && !wallet.busy) void wallet.trade({ kind: "sell", index, key: p.key, chance: tradeOf(p.key)?.[p.outcome] ?? 0.5, chances: tradeOf(p.key), price: held && p.shares > 0 ? held.value / p.shares : undefined }); }} items={bet.items.map((it) => ({ ...it, pool: pools.get(it.pool.key) ?? it.pool }))}
         onClose={() => setBet(null)} onBuy={(pool, outcome) => { setBet(null); setTimeout(() => setTrade({ pool, outcome }), 450); }} />}
     </View>
   );
