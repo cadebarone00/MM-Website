@@ -20,6 +20,13 @@ export function startMockTrip(page: LiveTripPage): void {
   store = { page: structuredClone(page), pars: {}, selections: {}, edits: [] };
 }
 export function stopMockTrip(): void { store = null; }
+/** Switch the fictional viewer without discarding the simulator's round selections. */
+export function setMockTripViewer(index: number): void {
+  if (!store) return;
+  const member = store.page.savedTrip.members[index];
+  if (!member?.profileId) return;
+  store.page.viewer = { profileId: member.profileId, memberId: member.id, role: member.role, isOrganizer: member.role === "organizer" };
+}
 
 const json = (status: number, body: unknown): Reply => ({ status, text: JSON.stringify(body) });
 const notYet = (): Reply => json(501, { ok: false, error: "Not in the simulator yet.", code: "simulator", message: "Not in the simulator yet." });
@@ -63,7 +70,7 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
     if (method === "POST") {
       if (!["start", "place", "remove", "submit", "lock", "randomize", "reset", "confirm"].includes(String(input.action))) return json(400, { error: "Invalid request." });
       const result = applySelection(round, teams.rosters, state, viewer, input as unknown as SelectionAction, now, Math.random, teams.captains);
-      if (result.error) return json(/Only |turn|captain/.test(result.error) ? 403 : 400, { error: result.error });
+      if (result.error) return json(/^Only |turn/.test(result.error) ? 403 : 400, { error: result.error });
       state = result.state;
       if (state?.confirmedAt) {
         const results = resultsAsPositions(selectionResults(round, state), ids);

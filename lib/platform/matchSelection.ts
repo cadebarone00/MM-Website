@@ -4,7 +4,7 @@
  * when the round is done. The server route, the Match Selection Room and the simulator's Mock match selection all use it,
  * so they always agree. Pure: no React, no database. Time comes in as `now` (ms); randomness as `random`.
  *
- * Owner decisions (2026-11-12): each team's captain sets their own team (the organizer can step in for either team);
+ * Each team's assigned captain makes its selections; the organizer can select only if assigned as that team's captain.
  * Response groups are shown to the other team once submitted; Ranks stay hidden from the other team until locked;
  * nothing can be undone once submitted / revealed.
  */
@@ -160,7 +160,7 @@ export function applySelection(round: SelectionRound, rosters: SelectionRosters,
   if (input.action === "place" || input.action === "remove") {
     const { match, team, slot } = input;
     if (![0, 1].includes(team) || !Number.isInteger(match) || match < 0 || match >= round.matches || !Number.isInteger(slot) || slot < 0 || slot >= round.perSide) return refuse("That spot doesn't exist.");
-    if (!mayActFor(viewer, team)) return refuse(`Only ${sideName(team)}'s captain (or the organizer) can set ${sideName(team)}.`);
+    if (!mayActFor(viewer, team)) return refuse(`Only ${sideName(team)}'s captain can set ${sideName(team)}.`);
     if (round.type === "Response") {
       const turn = responseTurn(round, state.spots);
       if (!turn || turn.match !== match || turn.team !== team) return refuse(turn ? `It's ${sideName(turn.team)}'s turn on Match ${turn.match + 1}.` : "Every match is set.");
@@ -196,7 +196,7 @@ export function applySelection(round: SelectionRound, rosters: SelectionRosters,
 
   // Lock in ranks.
   if (round.type !== "Ranks") return refuse("Only Ranks rounds lock in.");
-  if (!mayActFor(viewer, input.team)) return refuse(`Only ${sideName(input.team)}'s captain (or the organizer) can lock in ${sideName(input.team)}.`);
+  if (!mayActFor(viewer, input.team)) return refuse(`Only ${sideName(input.team)}'s captain can lock in ${sideName(input.team)}.`);
   if (state.locked[input.team]) return refuse(`${sideName(input.team)} has already locked in.`);
   if (state.spots.filter(spot => spot.team === input.team).length < total(round)) return refuse("Rank every spot first.");
   const locked: [string | null, string | null] = input.team === 0 ? [at, state.locked[1]] : [state.locked[0], at];

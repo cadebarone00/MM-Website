@@ -1,5 +1,4 @@
 import { type ReactNode } from "react";
-import { Image } from "expo-image";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
@@ -35,9 +34,7 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
   const handicap = signedHandicap(profile.modernStats?.handicapIndex);
   const rounds = String(profile.modernStats?.roundsPlayed ?? 0);
   const friendsText = friends === null ? "—" : String(friends);
-  const photo = identity.avatarSrc
-    ? <View style={styles.photoRing}><Image source={{ uri: assetUrl(identity.avatarSrc) }} style={styles.photo} contentFit="cover" /></View>
-    : <Avatar name={identity.displayName || identity.username} size={86} />;
+  const photo = <Avatar name={identity.displayName || identity.username} photoUrl={identity.avatarSrc ? assetUrl(identity.avatarSrc) : null} size={86} />;
   const stat = (label: string, value: string, onPress?: () => void) => (
     <Pressable key={label} disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? "button" : undefined} accessibilityLabel={`${label}: ${value}`} style={styles.stat}>
       <Text style={styles.statValue}>{value}</Text>
@@ -155,8 +152,6 @@ const styles = StyleSheet.create({
   badgeText: { fontFamily: fonts.bold, fontSize: 11, color: colors.white },
   // 8px closer to the top row (owner 2026-12-01): everything under it moves up 8 and the maroon box is 8 shorter.
   row: { flexDirection: "row", alignItems: "center", gap: 20, marginTop: -4 },
-  photoRing: { width: 86, height: 86, borderRadius: 43, borderWidth: 3, borderColor: colors.avatarGold, overflow: "hidden", backgroundColor: colors.cream },
-  photo: { width: "100%", height: "100%" },
   // Centered on the photo's edge at the bottom right, so it sits half on, half off.
   // A see-through white circle with a maroon pencil (owner 2026-12-01).
   editBadge: { position: "absolute", right: -5, bottom: -5, width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center",

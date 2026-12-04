@@ -94,7 +94,7 @@ export type TripHomeView = {
   mom: { travel?: TripTravel; arrivalDay?: string; plans: { startsAt: string }[]; rounds: MomRound[]; afterRound: number };
   /** The Maroon Live link's path, or null when the trip has no watch code. */
   livePath: string | null;
-  roster: { players: HomeRosterPlayer[]; teams: HomeRosterTeam[] | null; /** Home → Teams with Open placeholders (Team Competition on). */ slots: HomeTeamSlots[] | null; allotted: number | null; showInvite: boolean };
+  roster: { players: HomeRosterPlayer[]; teams: HomeRosterTeam[] | null; /** Home → Teams with Open placeholders (Team Competition on). */ slots: HomeTeamSlots[] | null; unassigned: HomeRosterPlayer[]; allotted: number | null; showInvite: boolean };
   competition: HomeCompetitionSummary | null; competitionNote: string;
   /** Drafts (trips with a team or individual competition): Team Draft / Match Selection cards; null = no Drafts section. */
   drafts: HomeDrafts | null;
@@ -182,6 +182,8 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   const rosterGroups = draftPlayers.some((player) => player.team) ? (["A", "B"] as const).map((side) => draftPlayers.flatMap((player, index) => player.team === side ? [index] : [])) : null;
   const teams = homeTeamRoster({ teamCompetition: !!competitionTypes?.team, players, assignmentNames: rosterNames, groups: savedGroups ?? rosterGroups, teamNames });
   const rawSlots = homeTeamSlots({ teamType: competitionTypes?.team, total: Number(setup.playerTotal) || allotted || players.length, players, groups: savedGroups ?? rosterGroups, teamNames });
+  const assigned = new Set(rawSlots?.flatMap(team => team.players) ?? []);
+  const unassigned = rawSlots ? players.filter(player => !assigned.has(player)) : [];
   const captains = (setup.draftCaptains as Record<string, string> | undefined) ?? {};
   const slots = competitionTypes?.team === "2 Teams" ? rawSlots?.map((team, index) => ({ ...team, players: team.players.map(player => {
     const matching = accepted.filter(member => member.displayName === player.name);
@@ -202,7 +204,7 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
     slides: homeSlides(going, now, liveRound, data.flightSummary),
     mom: { travel, arrivalDay: draft.startDate, plans: going ?? [], rounds, afterRound },
     livePath: tapInPath(savedTrip.trip.watch_code),
-    roster: { players, teams, slots, allotted, showInvite: !homeRosterFull(players.length, allotted, !!teams) },
+    roster: { players, teams, slots, unassigned, allotted, showInvite: !homeRosterFull(players.length, allotted, !!teams) },
     drafts: competitionTypes ? homeDrafts({ setup, competitionTypes, team: competitive ? savedTeamDraft(setup, types?.team ?? null) : undefined, players: draftPlayers, rounds: competitive ? rounds : [],
       playedThrough: afterRound, teamNames, now }) : null,
     rateVisits: travel ? placesToRate(travel.items

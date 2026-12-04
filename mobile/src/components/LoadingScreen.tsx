@@ -3,6 +3,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
+import Constants from "expo-constants";
+import { ChristmasLanding } from "~/components/dev/ChristmasLanding.tsx";
 import { colors } from "~/lib/theme.ts";
 
 // The 3D Balata word (owner 2026-11-30: match the app icon's depth look). Same canvas as brand/balata.png, so it sits
@@ -10,7 +12,13 @@ import { colors } from "~/lib/theme.ts";
 const LOGO_3D = require("../../assets/brand/balata-3d.png");
 
 /** `preview`: drawn inside a box on another page (Building blocks), so it leaves that page's status bar alone. */
-export function LoadingScreen({ preview = false, landing = false }: { preview?: boolean; landing?: boolean }) {
+export function LoadingScreen({ preview = false, landing = false, theme }: { preview?: boolean; landing?: boolean; theme?: "general" | "christmas-1" }) {
+  const christmas = (theme ?? Constants.expoConfig?.extra?.launchTheme) === "christmas-1";
+  if (christmas) return <View style={styles.christmas}>{!preview && <StatusBar style="light" />}<ChristmasLanding loading={!landing} /></View>;
+  return <GeneralLoadingScreen preview={preview} landing={landing} />;
+}
+
+function GeneralLoadingScreen({ preview, landing }: { preview: boolean; landing: boolean }) {
   const shimmer = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const animation = Animated.loop(Animated.sequence([
@@ -34,6 +42,7 @@ export function LoadingScreen({ preview = false, landing = false }: { preview?: 
 }
 
 const styles = StyleSheet.create({
+  christmas: { flex: 1, backgroundColor: "#3a0b11" },
   page: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.darkBackground, overflow: "hidden" },
   glow: { position: "absolute", left: 0, right: 0, bottom: -24, height: "64%" },
   logo: { width: 280, height: 94 },
