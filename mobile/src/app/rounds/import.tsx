@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { holeRange, type HolesChoice, type ScoringCourse } from "@/lib/platform/personalRound";
@@ -11,6 +11,8 @@ import { PageHeader } from "~/components/PageHeader.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
 import { SettingsSection } from "~/components/settings/SettingsParts.tsx";
 import { WizardChoices, WizardField, WizardNote } from "~/components/setup/Wizard.tsx";
+import { ImportScorecard } from "~/components/round/ImportScorecard.tsx";
+import { emptyStats, type MyStats } from "~/lib/useRoundScoring.ts";
 import { apiJson } from "~/lib/api.ts";
 import { takePickedCourse, type PickedCourse } from "~/lib/roundStore.ts";
 import { dayDate, dayText } from "~/lib/setupHelpers.ts";
@@ -35,7 +37,10 @@ export default function ImportRound() {
   const [tee, setTee] = useState<string | null>(null);
   const [holes, setHoles] = useState<HolesChoice>("18");
   const [entry, setEntry] = useState<Entry>("holes");
-  const [strokes, setStrokes] = useState<string[]>(() => Array(18).fill(""));
+  const [strokes, setStrokes] = useState<(number | null)[]>(() => Array(18).fill(null));
+  // Hole by hole on the scoring card (owner 2026-12-03), with optional stats like a live round.
+  const [statsOn, setStatsOn] = useState(false);
+  const [stats, setStats] = useState<MyStats>(emptyStats);
   const [nines, setNines] = useState<[string, string]>(["", ""]);
   const [saving, setSaving] = useState(false);
 
@@ -60,7 +65,7 @@ export default function ImportRound() {
   const nineCount = (end - start) / 9;
   const chosenTee = course?.tees.find((t) => t.name === tee) ?? null;
   const total = useMemo(() => {
-    const values = entry === "holes" ? strokes.slice(start, end).map(score) : nines.slice(0, nineCount).map(score);
+    const values = entry === "holes" ? strokes.slice(start, end) : nines.slice(0, nineCount).map(score);
     return values.every((v) => v !== null) ? values.reduce<number>((a, v) => a + (v ?? 0), 0) : null;
   }, [entry, strokes, nines, start, end, nineCount]);
   const ready = Boolean(course) && total !== null;
@@ -71,7 +76,9 @@ export default function ImportRound() {
     const body = {
       importId, datePlayed: date, holes, tee: chosenTee,
       course: { ref: course.ref, name: course.name, place: course.place, par: course.par },
-      ...(entry === "holes" ? { strokes: strokes.slice(start, end).map((s) => score(s)) } : { nines: nines.slice(0, nineCount).map((s) => score(s)) }),
+      ...(entry === "holes" ? { strokes: strokes.slice(start, end),
+        ...(statsOn ? { stats: { putts: stats.putts.slice(start, end), fairways: stats.fairways.slice(start, end), greens: stats.greens.slice(start, end), penalties: stats.penalties.slice(start, end) } } : {}) }
+        : { nines: nines.slice(0, nineCount).map((s) => score(s)) }),
     };
     const reply = await apiJson<{ round?: { countsForHandicap?: boolean } }>("/api/rounds/import", { method: "POST", body });
     setSaving(false);
@@ -121,21 +128,11 @@ export default function ImportRound() {
               <View style={styles.group}>
                 <WizardChoices hideLabel label="Holes" value={holes} options={[["18", "18 Holes"], ["front", "Front 9"], ["back", "Back 9"]]} onChange={setHoles} />
                 <WizardChoices hideLabel label="Enter" value={entry} options={[["holes", "Hole By Hole"], ["totals", "Totals"]]} onChange={setEntry} />
-                {entry === "holes" ? nineLabels.map((label, n) => {
-                  const first = holes === "back" ? 9 : n * 9;
-                  return (
-                    <View key={label} style={styles.nine}>
-                      {Array.from({ length: 9 }, (_, i) => first + i).map((h) => (
-                        <View key={h} style={styles.hole}>
-                          <Text style={styles.holeNum}>{h + 1}</Text>
-                          <TextInput value={strokes[h]} keyboardType="number-pad" maxLength={2} accessibilityLabel={`Hole ${h + 1}, par ${course.par[h]}`}
-                            onChangeText={(text) => setStrokes((all) => all.map((s, i) => (i === h ? text.replace(/\D/g, "") : s)))} style={styles.holeInput} />
-                          <Text style={styles.holePar}>{course.par[h]}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  );
-                }) : (
+                {entry === "holes" ? (
+                  <ImportScorecard par={course.par} range={[start, end]} label="MY SCORE" strokes={strokes}
+                    onStrokes={(h, value) => setStrokes((all) => all.map((x, i) => (i === h ? value : x)))}
+                    statsOn={statsOn} onStatsOn={setStatsOn} stats={stats} onStats={setStats} />
+                ) : (
                   <View style={styles.twoUp}>
                     {nineLabels.map((label, n) => (
                       <View key={label} style={styles.flex}>
@@ -172,11 +169,6 @@ const styles = StyleSheet.create({
   change: { fontFamily: fonts.semibold, fontSize: 14, color: colors.gold, textDecorationLine: "underline" },
   search: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 15, borderWidth: 1, borderColor: colors.paperBorder, borderRadius: radius.control, backgroundColor: colors.paper },
   searchText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.paperInkSoft },
-  nine: { flexDirection: "row", gap: 3 },
-  hole: { flex: 1, alignItems: "center", gap: 3 },
-  holeNum: { fontFamily: fonts.semibold, fontSize: 12, color: colors.wizardMuted },
-  holeInput: { alignSelf: "stretch", height: 40, textAlign: "center", fontFamily: fonts.semibold, fontSize: 17, color: colors.cream, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: 8, backgroundColor: colors.wizardFill },
-  holePar: { fontFamily: fonts.regular, fontSize: 11, color: colors.wizardMuted },
   twoUp: { flexDirection: "row", gap: 8 },
   total: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "right" },
   bottom: { paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.wizardLine },

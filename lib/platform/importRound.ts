@@ -1,5 +1,5 @@
 import { holeRange, type HolesChoice, type ScoringCourse } from "./personalRound.ts";
-import { buildPlayerRound, playerRoundId, type PlayerRound, type PlayerRoundTee } from "./playerRounds.ts";
+import { buildPlayerRound, playerRoundId, type HolePenalties, type PlayerRound, type PlayerRoundTee, type ShotResult } from "./playerRounds.ts";
 
 /**
  * Profile → Rounds → Import Round (owner 2026-11-30): a round already played, posted in one step. Scores are either
@@ -16,7 +16,15 @@ export interface ImportRoundInput {
   holes: HolesChoice;
   strokes?: number[];
   nines?: number[];
+  /**
+   * Hole by hole with the Stats switch on (owner 2026-12-03): one entry per hole played, like a live round's card.
+   * null = not recorded for that hole. No fairway on a par 3; putts can't be more than the hole's strokes.
+   */
+  stats?: { putts: (number | null)[]; fairways: (ShotResult | null)[]; greens: (ShotResult | null)[]; penalties?: (HolePenalties | null)[] };
 }
+
+const SHOTS: ShotResult[] = ["up", "left", "center", "right", "down"];
+const shot = (v: unknown): ShotResult | null => SHOTS.includes(v as ShotResult) ? v as ShotResult : null;
 
 /** The database only keeps a real rating (20–90) and slope (55–155); anything else (e.g. 0 from course data) is dropped. */
 function cleanTee(tee: PlayerRoundTee | null | undefined): PlayerRoundTee | null {
@@ -42,7 +50,17 @@ export function importedRound(profileId: string, input: ImportRoundInput, today:
   let total: number | undefined;
   if (input.strokes) {
     if (input.strokes.length !== count || !input.strokes.every((s) => isScore(s, 1, 20))) throw new Error("Enter a score (1–20) for every hole.");
-    holes = input.strokes.map((strokes, i) => ({ number: start + i + 1, par: input.course.par[start + i], strokes, putts: null, fairway: null, green: null }));
+    const stats = input.stats;
+    if (stats && [stats.putts, stats.fairways, stats.greens].some((list) => !Array.isArray(list) || list.length !== count)) throw new Error("Stats don't match the holes played.");
+    holes = input.strokes.map((strokes, i) => {
+      const par = input.course.par[start + i];
+      if (!stats) return { number: start + i + 1, par, strokes, putts: null, fairway: null, green: null };
+      const putts = stats.putts[i];
+      if (putts != null && (!isScore(putts, 0, 10) || putts > strokes)) throw new Error(`Hole ${start + i + 1}: putts can't be more than the score.`);
+      const pen = stats.penalties?.[i];
+      return { number: start + i + 1, par, strokes, putts: putts ?? null, fairway: par === 3 ? null : shot(stats.fairways[i]), green: shot(stats.greens[i]),
+        ...(stats.penalties ? { penalties: { fairway: par !== 3 && pen?.fairway === true, green: pen?.green === true } } : {}) };
+    });
   } else {
     const nines = input.nines ?? [];
     if (nines.length !== count / 9 || !nines.every((n) => isScore(n, 9, 100))) throw new Error(count === 18 ? "Enter your front and back 9." : "Enter your 9-hole score.");

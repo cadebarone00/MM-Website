@@ -1,3 +1,19 @@
+## Import Round: hole-by-hole on the real scoring card (owner 2026-12-03) — BUILT 2026-12-03 (approved: option B, with stats)
+
+- Built: `ImportScorecard` (mobile/src/components/round) reuses the round card's pieces (`ScoreCard`, `Compass`, `CardRow`, `Stat`, `scoringStyles`, now exported from `ScoringSheet`), on the sheet's cream gradient. Next Hole fills par on an empty hole (like Play). Server: `ImportRoundInput.stats` (putts ≤ strokes, no fairway on a par 3, penalties), test in importRound.test.ts. Stats need a push to save (the server checks them).
+
+**Side:** App (+ Server if stats are included)
+
+- Profile → Import Round → **Hole By Hole**: instead of 18 small boxes, the scores section looks like the live round's scoring card (`ScoringSheet`), shown right on the page (no slide-up sheet):
+  - **Thru · Hole N / Par N · To Par** across the top.
+  - **Hole chips** (1–18, or the 9 played), filled once scored; tap one to jump to it. Swipe the score sideways for next / previous hole.
+  - **One score card** with your name: **− score +**; tap the number to record par.
+  - **Next Hole** button; on the last hole it opens the **Card** view.
+  - **CARD** pill (top right, like a round): Out / In nines with Par and your scores and totals; tap a hole number on the card to go back and fix it.
+- **Stats (choice):** a **Stats** switch (off by default) shows Putts 0–4+, FWY / GIR dials and PEN, exactly like a round, saved with the imported round so they count in the profile Stats tab. *Needs a small server change* (the import accepts putts / fairway / green / penalties per hole). Without it: scores only.
+- **Totals** (front / back 9 numbers) stays as it is. Date, course, tee and Save Round don't change.
+- **Done:** hole by hole looks and works like the live scoring card; saving gives the same round as today (plus stats if on); works in Expo.
+
 ## Fix: signed-out testers stuck on Messages (owner report 2026-12-03) — BUILT 2026-12-03
 
 **Side:** App
