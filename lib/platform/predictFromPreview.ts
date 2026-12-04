@@ -56,8 +56,13 @@ function liveScores(match: GolfMatchPreview, roundCount: number, profiles: Predi
   for (const entry of match.leaderboard) {
     const name = entry.golfer.name;
     const page = entry.holes.some((h) => h !== null) ? entry.holes.slice(0, 18) : null;
-    // Every round's real holes from the server; today's from the page when it has them (it refreshes live).
-    const rounds = Array.from({ length: roundCount }, (_, r) => (r === current && page) || profiles?.rounds[r]?.holes[name] || []);
+    // Every round's real holes from the server; today's merged hole by hole with the page's (owner 2026-12-04: odds live —
+    // whichever copy has a hole wins, so a fresher server copy is never hidden behind an older page copy).
+    const rounds = Array.from({ length: roundCount }, (_, r) => {
+      const server = profiles?.rounds[r]?.holes[name] ?? [];
+      if (r !== current || !page) return server;
+      return Array.from({ length: Math.max(page.length, server.length) }, (_, h) => page[h] ?? server[h] ?? null);
+    });
     if (rounds.some((card) => card.some((h) => h !== null))) holes[name] = rounds;
     const total = toParNumber(entry.total), today = toParNumber(entry.today) ?? 0;
     // Earlier rounds the server didn't send holes for: the page's total to par, split evenly.

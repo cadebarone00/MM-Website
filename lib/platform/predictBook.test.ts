@@ -10,7 +10,7 @@ test("buy locks in the price (1%-99%), spends at most the balance; sell cashes o
   // Each bet remembers when it was bought (its push on the price fades, owner 2026-12-04).
   assert.deepEqual({ ...bought.book, positions: bought.book.positions.map(({ at, ...rest }) => (assert.equal(typeof at, "number"), rest)) },
     { balance: 900, positions: [{ key: "teamWinner", outcome: 0, shares: 200, paid: 100 }] });
-  const sold = applyTrade(bought.book, { kind: "sell", index: 0, key: "teamWinner", chance: 0.75 });
+  const sold = applyTrade(bought.book, { kind: "sell", index: 0, key: "teamWinner", chance: 0.75 }, undefined, Date.now() + 10 * 60_000); // after the hold
   assert.ok(sold.ok);
   assert.deepEqual(sold.book, { balance: 1050, positions: [] });
   const allIn = applyTrade({ balance: 30, positions: [] }, { kind: "buy", key: "x", outcome: 1, chance: 0.5, spend: 100 });

@@ -53,8 +53,10 @@ export async function tripMarket(tripId: string): Promise<{ flow: Flow; volume: 
   return { flow: flowFrom(books), volume: volumeFrom(books) };
 }
 
-const BUCKET_MS = 10 * 60_000;
-/** The start of the current 10-minute candle. */
+// 1-minute candles (owner 2026-12-04: "for the one hour I want the candles to move every 1 minute"); the chart merges
+// them into 10-minute and longer candles for the 6H / Trip / All Time views.
+const BUCKET_MS = 60_000;
+/** The start of the current 1-minute candle. */
 export const candleBucket = (at = Date.now()) => new Date(Math.floor(at / BUCKET_MS) * BUCKET_MS).toISOString();
 
 /** Adds prices (and coins traded) to the trip's current candles. Never throws: the chart is a nice-to-have. */

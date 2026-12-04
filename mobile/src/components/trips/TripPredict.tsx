@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as SecureStore from "expo-secure-store";
@@ -7,7 +7,7 @@ import { BET_CATEGORIES, betDef, marketKey, toParText, type BetCategory, type Ma
 import { parseBook, STARTING_COINS, type Book, type Trade } from "@/lib/platform/predictBook";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
 import { predictProfilesFromJson, type PredictProfiles } from "@/lib/platform/predictProfiles";
-import { headlineKeys, headToHeadKey, poolsFor, rowLines, type Pool } from "@/lib/platform/predictPools";
+import { headlineKeys, headToHeadKey, poolByKey, poolsFor, rowLines, type Pool } from "@/lib/platform/predictPools";
 import { buyShares, marketPrices, sellValue } from "@/lib/platform/predictMarket";
 import { runPredict } from "@/lib/platform/predictRun";
 import { STAT_LABELS, type StatKey } from "@/lib/platform/predictStats";
@@ -20,6 +20,7 @@ import { useDragToClose } from "~/components/dragToClose.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { notePrices, PredictBetSheet } from "./PredictBetSheet.tsx";
+import { PredictSlipsSheet } from "./PredictSlipsSheet.tsx";
 import { PredictPlayerSheet } from "./PredictPlayerSheet.tsx";
 
 /**
@@ -34,6 +35,10 @@ const TAN = "#dcc495", UP = "#7fd39a", DOWN = "#ff9a9a";
 const white = (alpha: number) => `rgba(255,255,255,${alpha})`;
 // Never "0%" / "100%" for something that can still happen (owner 2026-12-03): tiny chances read "<1%".
 const pct = (p: number) => p > 0 && p < 0.005 ? "<1%" : p < 1 && p > 0.995 ? ">99%" : `${Math.round(p * 100)}%`;
+/** What a winning contract multiplies your coins by: 1 ÷ price (29% → 3.4×). */
+const times = (p: number) => p <= 0 ? "—" : `${1 / p >= 10 ? Math.round(1 / p) : (1 / p).toFixed(1)}×`;
+/** The ¢ / × switch on the Predict screen (owner 2026-12-04): every price in Predict shows as a percent or a multiplier. */
+const PriceFormat = createContext<(p: number) => string>(pct);
 const coins = (n: number) => Math.round(n).toLocaleString();
 
 /** This phone's wallet, per trip: only used before the account table is installed (the app never had a device wallet to move). */
@@ -51,8 +56,9 @@ const deviceFor = (tripId: string): DeviceWallet => {
  * Everyone's real handicap + profile and every trip round's scores (owner 2026-12-02), from the server; refreshed each
  * minute. Null until loaded (or offline / a sample trip): the odds then use the page's numbers.
  */
-function usePredictProfiles(tripId: string, sample: boolean): { profiles: PredictProfiles | null; settled: boolean } {
+function usePredictProfiles(tripId: string, sample: boolean): { profiles: PredictProfiles | null; settled: boolean; loadedAt: number } {
   const [profiles, setProfiles] = useState<PredictProfiles | null>(null);
+  const [loadedAt, setLoadedAt] = useState(() => Date.now()); // when the odds' data was last fetched (sent with trades)
   // Settled = the first load answered (or failed / took over 5s). The odds wait for it, so the phone works them out
   // once instead of twice in a row (owner 2026-12-02: Expo closed itself in Predict).
   const [settled, setSettled] = useState(sample);
@@ -64,15 +70,15 @@ function usePredictProfiles(tripId: string, sample: boolean): { profiles: Predic
       const parsed = status === 200 ? predictProfilesFromJson(body) : null;
       if (!live) return;
       // Only a real change re-runs the odds (a fresh but identical reply keeps the same object).
-      if (parsed) setProfiles((old) => (old && JSON.stringify(old) === JSON.stringify(parsed) ? old : parsed));
+      if (parsed) { setProfiles((old) => (old && JSON.stringify(old) === JSON.stringify(parsed) ? old : parsed)); setLoadedAt(Date.now()); }
       setSettled(true);
     };
     void load();
     const giveUp = setTimeout(() => { if (live) setSettled(true); }, 5_000);
-    const timer = setInterval(() => void load(), 60_000);
+    const timer = setInterval(() => void load(), 30_000); // live odds (owner 2026-12-04): every 30 seconds
     return () => { live = false; clearTimeout(giveUp); clearInterval(timer); };
   }, [tripId, sample]);
-  return { profiles, settled };
+  return { profiles, settled, loadedAt };
 }
 
 /** The trip's odds, worked out once after the screen has drawn (the simulation takes a moment), re-run when the scores change. */
@@ -115,8 +121,8 @@ const shownOf = (markets: Market[], off: string[]) => markets.filter((m) => !off
 
 /**
  * Chart prices (owner 2026-12-04): once a minute, the prices this phone shows for each bet's headline pools go to the trip's
- * 10-minute candles (only the ones that moved half a cent, plus everything once per candle), so the charts follow live
- * scores even when nobody bets.
+ * 1-minute candles (only the ones that moved a tenth of a cent since last sent; the first send has them all), so the charts
+ * follow live scores even when nobody bets.
  */
 function useCandleTicks(tripId: string | null, markets: Market[], pools: Map<string, Pool>) {
   const latest = useRef({ markets, pools });
@@ -124,16 +130,16 @@ function useCandleTicks(tripId: string | null, markets: Market[], pools: Map<str
   useEffect(() => {
     if (!tripId) return;
     const sent = new Map<string, number>();
-    let bucket = 0;
     const send = () => {
       const { markets: list, pools: map } = latest.current;
-      const now = Math.floor(Date.now() / 600_000);
-      if (now !== bucket) { sent.clear(); bucket = now; }
+      // Only prices that moved (a tenth of a cent) since this phone last sent them (1-minute candles: quiet minutes carry the last
+      // price forward on the chart, so nothing needs re-sending).
       const ticks = list.flatMap(headlineKeys).flatMap((key) => {
         const pool = map.get(key);
         return pool ? pool.chances.flatMap((price, outcome) => {
           const id = `${key}#${outcome}`, before = sent.get(id);
-          if (before !== undefined && Math.abs(before - price) < 0.005) return [];
+          // A tenth of a cent counts (owner 2026-12-04: no grey candles right after a bet): the fade after a bet shows minute by minute.
+          if (before !== undefined && Math.abs(before - price) < 0.001) return [];
           sent.set(id, price);
           return [{ key, outcome, price: Math.round(price * 10000) / 10000 }];
         }) : [];
@@ -159,7 +165,7 @@ function chartLabel(market: Market, pool: Pool, fallback: string): string {
 }
 
 export function TripPredict({ tripId, match, structure, off, sample = false }: { tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[]; sample?: boolean }) {
-  const { profiles, settled } = usePredictProfiles(tripId, sample);
+  const { profiles, settled, loadedAt } = usePredictProfiles(tripId, sample);
   const ready = useMarkets(match, structure, profiles, settled);
   const loading = ready === null;
   const markets = useMemo(() => ready ?? [], [ready]);
@@ -173,8 +179,10 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
   const wallet = usePredictWallet(tripId, request, device);
   const book = wallet.book;
   const pools = useMemo(() => new Map([...models].map(([key, p]) => [key, wallet.flow[key] ? { ...p, chances: marketPrices(p.chances, wallet.flow[key], wallet.liquidity) } : p])), [models, wallet.flow, wallet.liquidity]);
-  const tradeOf = (key: string) => models.get(key)?.chances; // the model's chances for a trade
+  const tradeOf = (key: string) => poolByKey(models, key)?.chances; // the model's chances for a trade (Yes / No pools too)
   useEffect(() => { notePrices(pools.values()); }, [pools]); // the live candle's opening price
+  const [slips, setSlips] = useState(false);
+  const [money, setMoney] = useState<"price" | "multiple">("price");
   const [bet, setBet] = useState<{ title: string; items: { label: string; pool: Pool }[]; focus?: { key: string; outcome: number } } | null>(null);
   useCandleTicks(sample ? null : tripId, shownOf(markets, off), pools);
   const [tab, setTab] = useState<BetCategory>("Winners");
@@ -186,8 +194,8 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
   const tappable = (name: string) => !sample && usernames.has(name);
 
   const open = book.positions.map((pos, index) => {
-    const pool = pools.get(pos.key);
-    const model = models.get(pos.key);
+    const pool = poolByKey(pools, pos.key);
+    const model = poolByKey(models, pos.key);
     return { ...pos, index, pool, value: model ? sellValue(model.chances, wallet.flow[pos.key] ?? [], wallet.liquidity, pos.outcome, pos.shares) : 0 };
   }).filter((p) => p.pool);
   const invested = open.reduce((a, p) => a + p.value, 0);
@@ -196,8 +204,9 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
   const inTab = shown.filter((m) => !m.variant && betDef(m.bet).category === tab && !(m.bet === "teamSpread" && shown.some((x) => x.bet === "teamWinner")));
 
   return (
+    <PriceFormat.Provider value={money === "price" ? pct : times}>
     <View style={{ gap: 14 }}>
-      {/* TestFlight look: Wallet straight on the page, coins top right, In play and Profit/Loss on one line under it. */}
+      {/* TestFlight look: Wallet straight on the page, coins top right, Slips and Profit/Loss on one line under it. */}
       <View style={styles.wallet} accessibilityLabel="Wallet">
         <View style={styles.walletTop}>
           <Text style={styles.walletTitle}>Wallet</Text>
@@ -208,8 +217,18 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
         </View>
         <Text style={styles.note}>Balata Coins · play only, no cash value</Text>
         <View style={styles.walletStats}>
-          <View style={styles.walletStat}><Text style={styles.label}>In play</Text><Text style={styles.value}>{loading ? "…" : coins(invested)}</Text></View>
+          {/* Slips (owner 2026-12-04): how many bets I hold; tap for each one's cost, value now and P&L. */}
+          <Pressable accessibilityRole="button" accessibilityLabel={`${open.length} slips. Open`} onPress={() => setSlips(true)} style={styles.walletStat}>
+            <Text style={styles.label}>Slips</Text><Text style={styles.value}>{loading ? "…" : open.length}</Text>
+          </Pressable>
           <View style={styles.walletStat}><Text style={styles.label}>Profit/Loss</Text><Text style={[styles.value, { color: profit >= 0 ? UP : DOWN }]}>{loading ? "…" : `${profit >= 0 ? "+" : ""}${coins(profit)}`}</Text></View>
+          <View style={styles.moneySwitch} accessibilityRole="tablist" accessibilityLabel="Prices as percent or multiplier">
+            {(["price", "multiple"] as const).map((m) => (
+              <Pressable key={m} accessibilityRole="tab" accessibilityState={{ selected: money === m }} onPress={() => setMoney(m)} style={[styles.moneyItem, money === m && styles.moneyOn]}>
+                <Text style={[styles.moneyText, money === m && styles.moneyTextOn]}>{m === "price" ? "%" : "×"}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       </View>
       {wallet.error && <Text style={styles.error} accessibilityRole="alert">{wallet.error}</Text>}
@@ -226,35 +245,26 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
       {loading && <Text style={styles.empty} accessibilityRole="text">Working out the odds…</Text>}
       {!loading && !inTab.length && <Text style={styles.empty}>No {tab.toLowerCase()} bets are on for this trip.</Text>}
 
-      {open.length > 0 && <GoldBox style={styles.card} accessibilityLabel="My positions">
-        <Text style={styles.cardTitle}>My positions</Text>
-        {open.map((p) => <View key={p.index} style={styles.position}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.outcomeName}>{p.pool!.outcomes[p.outcome]}</Text>
-            <Text style={styles.small}>{p.pool!.title} · {p.shares.toFixed(1)} shares · pays {coins(p.shares)} if right</Text>
-          </View>
-          <View style={{ alignItems: "flex-end" }}>
-            <Text style={[styles.value, { fontSize: 15, color: p.value >= p.paid ? colors.goldBright : colors.errorOnMaroon }]}>{coins(p.value)}</Text>
-            <Text style={styles.small}>paid {coins(p.paid)}</Text>
-          </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Sell ${p.pool!.outcomes[p.outcome]}`} disabled={wallet.busy} style={styles.sell}
-            onPress={() => void wallet.trade({ kind: "sell", index: p.index, key: p.key, chance: tradeOf(p.key)?.[p.outcome] ?? p.pool!.chances[p.outcome], chances: tradeOf(p.key), price: p.shares > 0 ? p.value / p.shares : undefined })}>
-            <Text style={styles.sellText}>Sell</Text>
-          </Pressable>
-        </View>)}
-      </GoldBox>}
+      {/* My positions moved to the Slips screen (owner 2026-12-04). */}
 
       {trade && <TradeSheet pool={trade.pool} outcome={trade.outcome} balance={book.balance} busy={wallet.busy} error={wallet.error}
+        format={money === "price" ? (p) => `${Math.round(p * 100)}¢` : times}
         preview={(spend) => buyShares(tradeOf(trade.pool.key) ?? trade.pool.chances, wallet.flow[trade.pool.key] ?? [], wallet.liquidity, trade.outcome, spend)}
         onBuy={async (spend) => { const chances = tradeOf(trade.pool.key); const shown = trade.pool.chances[trade.outcome], shares = buyShares(chances ?? trade.pool.chances, wallet.flow[trade.pool.key] ?? [], wallet.liquidity, trade.outcome, spend);
-          if (await wallet.trade({ kind: "buy", key: trade.pool.key, outcome: trade.outcome, chance: chances?.[trade.outcome] ?? shown, chances, spend, price: shares > 0 ? spend / shares : shown })) setTrade(null); }}
+          if (await wallet.trade({ kind: "buy", key: trade.pool.key, outcome: trade.outcome, chance: chances?.[trade.outcome] ?? shown, chances, spend, price: shares > 0 ? spend / shares : shown, oddsAt: loadedAt })) setTrade(null); }}
         onClose={() => setTrade(null)} />}
+      {slips && <PredictSlipsSheet onClose={() => setSlips(false)}
+        slips={open.map((p) => ({ id: `${p.index}`, index: p.index, at: p.at, bet: p.pool!.title, paid: p.paid, bought: p.shares > 0 ? p.paid / p.shares : 0, now: p.pool!.chances[p.outcome], value: p.value,
+          // "Cam · Yes" on a bet with several options (a Yes / No pool's names already say Yes / No; two-sided bets keep their wording).
+          name: p.pool!.outcomes.length > 2 ? `${p.pool!.outcomes[p.outcome]} · Yes` : p.pool!.outcomes[p.outcome] }))}
+        onSell={(index) => { const p = book.positions[index], held = open.find((o) => o.index === index); if (p && !wallet.busy) void wallet.trade({ kind: "sell", index, key: p.key, chance: tradeOf(p.key)?.[p.outcome] ?? 0.5, chances: tradeOf(p.key), price: held && p.shares > 0 ? held.value / p.shares : undefined, oddsAt: loadedAt }); }}
+        busy={wallet.busy} />}
       {player && <PredictPlayerSheet name={player} username={usernames.get(player)!} onClose={() => setPlayer(null)} />}
-      {bet && <PredictBetSheet tripId={tripId} sample={sample} title={bet.title} volume={wallet.volume} focus={bet.focus}
-        holdings={(key) => open.filter((p) => p.key === key).map((p) => ({ index: p.index, outcome: p.outcome, value: p.value }))}
-        onSell={(index) => { const p = book.positions[index], held = open.find((o) => o.index === index); if (p && !wallet.busy) void wallet.trade({ kind: "sell", index, key: p.key, chance: tradeOf(p.key)?.[p.outcome] ?? 0.5, chances: tradeOf(p.key), price: held && p.shares > 0 ? held.value / p.shares : undefined }); }} items={bet.items.map((it) => ({ ...it, pool: pools.get(it.pool.key) ?? it.pool }))}
+      {bet && <PredictBetSheet tripId={tripId} sample={sample} title={bet.title} volume={wallet.volume} focus={bet.focus} money={money}
+        items={bet.items.map((it) => ({ ...it, pool: pools.get(it.pool.key) ?? it.pool }))}
         onClose={() => setBet(null)} onBuy={(pool, outcome) => { setBet(null); setTimeout(() => setTrade({ pool, outcome }), 450); }} />}
     </View>
+    </PriceFormat.Provider>
   );
 }
 
@@ -277,6 +287,7 @@ function ScoringCard({ market, alt, ...rest }: { market: Market; alt?: Market; s
 
 /** One bet's card (same layout rules as the website: a moneyline's spread sits under it; long player lists show the top 3). */
 function MarketCard({ market, spread, pools, onPick, toggle, net = false, player, onOpen }: { market: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet }) {
+  const pct = useContext(PriceFormat); // % or × (the Predict screen's switch)
   // A price (a number) opens the bet slip; anywhere else on the card opens the chart page (owner 2026-12-04).
   // A player's name opens their scores + stats; the rest of the row still picks the bet. A tappable Text (iOS gives it the
   // grey pressed imprint), not a button inside the row's button: that crashed Expo (owner 2026-12-02).
@@ -566,7 +577,7 @@ function LineWheel({ label, labels, index, onChange }: { label: string; labels: 
  * The bet slip (owner 2026-12-04: a box to type any amount, refreshed look): the pick and its price at the top, a big
  * coin box (empty to start) with quick +10 / +25 / +100 / Max, then what the bet gets you at the house's fill, and Buy.
  */
-function TradeSheet({ pool, outcome, balance, busy, error, preview, onBuy, onClose }: { pool: Pool; outcome: number; balance: number; busy: boolean; error: string | null; preview: (spend: number) => number; onBuy: (spend: number) => void; onClose: () => void }) {
+function TradeSheet({ pool, outcome, balance, busy, error, preview, onBuy, onClose, format }: { pool: Pool; outcome: number; balance: number; busy: boolean; error: string | null; preview: (spend: number) => number; onBuy: (spend: number) => void; onClose: () => void; format: (p: number) => string }) {
   const [text, setText] = useState("");
   const max = Math.floor(balance);
   const spend = Math.min(max, Number(text) || 0);
@@ -588,7 +599,7 @@ function TradeSheet({ pool, outcome, balance, busy, error, preview, onBuy, onClo
         </View>
         <View style={styles.slipPick}>
           <Text style={styles.slipName} numberOfLines={2}>{pool.outcomes[outcome]}</Text>
-          <View style={styles.slipPrice}><Text style={styles.slipPriceText}>{Math.round(now * 100)}¢</Text></View>
+          <View style={styles.slipPrice}><Text style={styles.slipPriceText}>{format(now)}</Text></View>
         </View>
 
         <View style={[styles.amountBox, over && styles.amountBoxOver]}>
@@ -604,11 +615,10 @@ function TradeSheet({ pool, outcome, balance, busy, error, preview, onBuy, onClo
         <Text style={[styles.small, over && { color: colors.errorOnMaroon }]}>{over ? `You have ${coins(balance)} coins.` : `${coins(balance)} coins available`}</Text>
 
         <View style={styles.slipRows}>
-          <View style={styles.slipRow}><Text style={styles.slipLabel}>Avg price</Text><Text style={styles.slipValue}>{Math.round(avg * 100)}¢</Text></View>
+          <View style={styles.slipRow}><Text style={styles.slipLabel}>Avg price</Text><Text style={styles.slipValue}>{format(avg)}</Text></View>
           <View style={styles.slipRow}><Text style={styles.slipLabel}>Shares</Text><Text style={styles.slipValue}>{shares.toFixed(1)}</Text></View>
           <View style={styles.slipRow}><Text style={styles.slipLabel}>Payout if right</Text><Text style={[styles.slipValue, { color: UP }]}>{coins(shares)}{spend > 0 ? `  (+${coins(shares - spend)})` : ""}</Text></View>
         </View>
-        <Text style={styles.small}>Price moves with every bet, including yours.</Text>
         {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
         <Pressable accessibilityRole="button" disabled={!ok} onPress={() => onBuy(spend)} style={[styles.buy, !ok && { opacity: 0.4 }]}>
           <Text style={styles.buyText}>{busy ? "Saving…" : spend > 0 ? `Buy · ${coins(spend)} coins` : "Enter an amount"}</Text>
@@ -625,7 +635,12 @@ const styles = StyleSheet.create({
   walletTitle: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 30, color: colors.cream },
   walletCoinsRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   walletCoins: { fontFamily: fonts.bold, fontSize: 22, color: TAN, fontVariant: ["tabular-nums"] },
-  walletStats: { flexDirection: "row", gap: 22 },
+  walletStats: { flexDirection: "row", alignItems: "center", gap: 22 },
+  moneySwitch: { marginLeft: "auto", flexDirection: "row", padding: 2, borderRadius: 999, borderWidth: 1, borderColor: white(0.18) },
+  moneyItem: { minWidth: 30, height: 24, paddingHorizontal: 8, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  moneyOn: { backgroundColor: white(0.85) },
+  moneyText: { fontFamily: fonts.semibold, fontSize: 12, color: white(0.7) },
+  moneyTextOn: { color: colors.maroon900 },
   walletStat: { flexDirection: "row", alignItems: "baseline", gap: 7 },
   label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.9, color: "rgba(220,196,149,0.85)", textTransform: "uppercase" },
   value: { fontFamily: fonts.capsBold, fontSize: 16, color: colors.white, fontVariant: ["tabular-nums"] },

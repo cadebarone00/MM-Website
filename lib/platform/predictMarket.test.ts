@@ -40,7 +40,7 @@ test("market trades in the wallet: shares from the house price; flow adds up eve
   near(flow.individualWinner[0], 50, 0.01, "a fresh bet counts in full");
   near(flow.individualWinner[1], pos!.shares, 0.01, "mine too");
   // Selling it back at once returns the 100 coins (the market only moved because of this bet).
-  const sell = applyTrade(buy.ok ? buy.book : freshBook(), { kind: "sell", index: 0, key: "individualWinner", chance: 0.25, chances: [0.5, 0.25, 0.25] }, { sold: [0, pos!.shares, 0], b });
+  const sell = applyTrade(buy.ok ? buy.book : freshBook(), { kind: "sell", index: 0, key: "individualWinner", chance: 0.25, chances: [0.5, 0.25, 0.25] }, { sold: [0, pos!.shares, 0], b }, Date.now() + 10 * 60_000); // after the 10-minute hold
   assert.ok(sell.ok && Math.abs(sell.book.balance - 1000) < 1e-6, `back to 1000: ${sell.ok && sell.book.balance}`);
   // An older sender with only `chance`: the rest is spread over the other outcomes.
   assert.deepEqual(poolChances(0.4, 0), [0.4, 0.6]);
@@ -63,4 +63,32 @@ test("75/25 with fading + the safety net (owner 2026-12-04)", async () => {
   const off = applyTrade(freshBook(), { kind: "buy", key: "w", outcome: 0, chance: 0.29, chances: [0.29, 0.71], spend: 100, price: 0.03 }, { sold: [], b });
   assert.ok(!off.ok && /price changed/i.test(off.error), "the 3-cent fill that caused a 3,156 value is refused");
   assert.ok(ok.ok && typeof ok.book.positions[0].at === "number", "bets remember when they were bought");
+});
+
+test("Yes / No contracts (owner 2026-12-04): No = 1 − Yes, its own key, found by key", async () => {
+  const { noKey, poolByKey, splitNoKey, yesNoPool } = await import("./predictPools");
+  const winner = { key: "individualWinner", title: "Individual Winner", outcomes: ["Cam", "Jake", "Bo"], chances: [0.29, 0.5, 0.21] };
+  const cam = yesNoPool(winner, 0);
+  assert.equal(cam.key, noKey("individualWinner", 0));
+  assert.deepEqual(cam.outcomes, ["Cam · Yes", "Cam · No"]);
+  near(cam.chances[1], 0.71, 1e-12, "No = 1 − Yes");
+  assert.deepEqual(splitNoKey(cam.key), { base: "individualWinner", option: 0 });
+  assert.equal(splitNoKey("lowRound:71.5"), null);
+  const map = new Map([[winner.key, winner]]);
+  assert.deepEqual(poolByKey(map, cam.key), cam);
+  assert.equal(poolByKey(map, noKey("individualWinner", 9)), undefined);
+});
+
+test("10-minute hold before selling, and fresh odds only (owner 2026-12-04)", async () => {
+  const { SELL_HOLD_MS, ODDS_MAX_AGE_MS } = await import("./predictBook");
+  const b = liquidity(8), t0 = 1_000_000_000_000;
+  const bought = applyTrade(freshBook(), { kind: "buy", key: "w", outcome: 0, chance: 0.4, chances: [0.4, 0.6], spend: 50, oddsAt: t0 }, { sold: [], b }, t0);
+  assert.ok(bought.ok);
+  const book = bought.ok ? bought.book : freshBook();
+  const early = applyTrade(book, { kind: "sell", index: 0, key: "w", chance: 0.4, chances: [0.4, 0.6], oddsAt: t0 + 60_000 }, { sold: [book.positions[0].shares, 0], b }, t0 + 60_000);
+  assert.ok(!early.ok && /sell this in 9 minutes/.test(early.error), early.ok ? "sold" : early.error);
+  const later = applyTrade(book, { kind: "sell", index: 0, key: "w", chance: 0.4, chances: [0.4, 0.6], oddsAt: t0 + SELL_HOLD_MS }, { sold: [book.positions[0].shares, 0], b }, t0 + SELL_HOLD_MS);
+  assert.ok(later.ok, "after 10 minutes it sells");
+  const stale = applyTrade(freshBook(), { kind: "buy", key: "w", outcome: 0, chance: 0.4, chances: [0.4, 0.6], spend: 50, oddsAt: t0 }, { sold: [], b }, t0 + ODDS_MAX_AGE_MS + 1);
+  assert.ok(!stale.ok && /odds are updating/i.test(stale.error), "odds over 2 minutes old are refused");
 });
