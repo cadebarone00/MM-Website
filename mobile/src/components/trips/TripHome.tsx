@@ -54,7 +54,7 @@ export function TripHome({ view, invite, setup, playerStats = false, onOpenItine
         onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} />
       <LiveCard path={view.livePath} tripName={view.tripName} onView={onOpenLive} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.isOrganizer} onSettings={onSettings} onRoom={onRoom} />}
-      <Roster players={view.roster.players} teams={view.roster.slots} allotted={view.roster.allotted} onPick={setPicked}
+      <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked}
         invite={view.roster.showInvite ? <InviteBox state={invite.state} fresh={invite.fresh} /> : null} />
       {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} onClose={() => setPicked(null)} />}
     </View>
@@ -318,13 +318,13 @@ function InviteBox({ state, fresh }: { state: InviteLinkState; fresh: () => Prom
   );
 }
 
-function PlayerRow({ player, index, onPick }: { player: HomeRosterPlayer; index: number; onPick: (name: string) => void }) {
+function PlayerRow({ player, index, onPick, showCaptain = false }: { player: HomeRosterPlayer; index: number; onPick: (name: string) => void; showCaptain?: boolean }) {
   return (
     <Pressable style={({ pressed }) => [styles.player, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`${player.name} trip profile`} onPress={() => onPick(player.name)}>
       <Text style={styles.playerNumber}>{index + 1}</Text>
       <Avatar name={player.name} photoUrl={player.avatarUrl} size={26} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.playerName} numberOfLines={1}>{player.name}</Text>
+        <Text style={styles.playerName} numberOfLines={1}>{player.name}{showCaptain && player.captain ? <Text style={styles.captainMark}>  C</Text> : null}</Text>
         <Text style={styles.playerUsername} numberOfLines={1}>{shownUsername(player.name, player.username)}</Text>
       </View>
     </Pressable>
@@ -349,21 +349,21 @@ function OpenRow({ index }: { index: number }) {
     <View style={styles.player} accessibilityLabel={`Slot ${index + 1}, open`}>
       <Text style={styles.playerNumber}>{index + 1}</Text>
       <View style={styles.openAvatar} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.openName}>Open</Text>
-        <Text style={styles.playerUsername}> </Text>
-      </View>
+      <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.openName}>Open</Text><Text style={styles.playerUsername}> </Text></View>
     </View>
   );
 }
 
-function Roster({ players, teams, allotted, invite, onPick }: { players: HomeRosterPlayer[]; teams: HomeTeamSlots[] | null; allotted: number | null; invite: React.ReactNode; onPick: (name: string) => void }) {
+function Roster({ players, teams, unassigned, allotted, invite, onPick }: { players: HomeRosterPlayer[]; teams: HomeTeamSlots[] | null; unassigned: HomeRosterPlayer[]; allotted: number | null; invite: React.ReactNode; onPick: (name: string) => void }) {
   if (teams) return (
     <Section title="Teams">
       {invite}
+      {unassigned.length > 0 && <View style={{ marginTop: 12 }}><Text style={styles.teamLabel}>Not yet on a team</Text>
+        {sortHomeRoster(unassigned).map((player, index) => <PlayerRow key={`${player.name}:${index}`} player={player} index={index} onPick={onPick} />)}
+      </View>}
       {teams.map((team, i) => <View key={i} style={{ marginTop: 12 }} accessibilityLabel={team.name}>
         <Text style={styles.teamLabel}>{team.name}</Text>
-        {team.players.map((p, n) => <PlayerRow key={p.name} player={p} index={n} onPick={onPick} />)}
+        {team.players.map((p, n) => <PlayerRow key={p.name} player={p} index={n} onPick={onPick} showCaptain />)}
         {Array.from({ length: team.open }, (_, n) => <OpenRow key={`open-${n}`} index={team.players.length + n} />)}
       </View>)}
     </Section>
@@ -460,6 +460,7 @@ const styles = StyleSheet.create({
   unitLabel: { fontFamily: fonts.capsBold, fontSize: 13, letterSpacing: 1.5, color: colors.avatarGold, textTransform: "uppercase" },
   scoreLine: { marginTop: 6, fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk, textAlign: "center" },
   teams: { flexDirection: "row", alignItems: "center", gap: 10 },
+  captainMark: { fontFamily: fonts.bold, fontSize: 12, color: colors.goldBright },
   teamName: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.boardInk },
   points: { fontFamily: fonts.bold, fontSize: 30, color: colors.cream, fontVariant: ["tabular-nums"] },
   toWin: { width: 64, alignItems: "center" },

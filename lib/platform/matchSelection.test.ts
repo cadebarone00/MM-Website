@@ -61,10 +61,21 @@ test("Response: the other team sees a pick only once it's submitted", () => {
 test("organizer sees their own pending pick, but captain and teammate cannot", () => {
   const r = round("Response");
   let s = ok(applySelection(r, rosters, null, org, { action: "start" }, T0));
-  s = ok(applySelection(r, rosters, s, org, { action: "place", match: 0, team: 0, slot: 0, player: "a3" }, T0));
+  s = ok(applySelection(r, rosters, s, { ...org, captainOf: 0 }, { action: "place", match: 0, team: 0, slot: 0, player: "a3" }, T0));
   assert.equal(visibleSpots(s, org)[0].profileId, "a3");
   assert.equal(visibleSpots(s, capA)[0].profileId, null);
   assert.equal(visibleSpots({ ...s, spots: [{ ...s.spots[0], placedBy: null }] }, org)[0].profileId, null);
+});
+
+test("both teams need their own captain to start, and an organizer selects only as captain", () => {
+  const r = round("Response");
+  const start = { action: "start" } as const;
+  assert.match(applySelection(r, rosters, null, org, start, T0, Math.random, ["a1", null]).error!, /captain on each team/);
+  assert.match(applySelection(r, rosters, null, org, start, T0, Math.random, ["b1", "b1"]).error!, /captain on each team/);
+  const s = ok(applySelection(r, rosters, null, org, start, T0, Math.random, ["a1", "b1"]));
+  const pick = { action: "place", match: 0, team: 0, slot: 0, player: "a3" } as const;
+  assert.match(applySelection(r, rosters, s, org, pick, T0).error!, /captain/);
+  assert.equal(applySelection(r, rosters, s, { ...org, captainOf: 0 }, pick, T0).error, null);
 });
 
 test("Response timers: an expired turn is filled at random from that team (keeping a chosen player) at its own deadline", () => {

@@ -40,9 +40,9 @@ test("profile rounds show saved event type, name and format", () => {
   assert.equal(roundOrigin({ source: "personal", format: "Skins" }), "Play · Skins");
 });
 
-test("signedHandicap: better than scratch is +, worse is - (owner 2026-12-02)", () => {
+test("handicap index: better than scratch is +, above scratch has no sign", () => {
   assert.equal(signedHandicap(-1.26), "+1.3");
-  assert.equal(signedHandicap(8.4), "-8.4");
+  assert.equal(signedHandicap(8.4), "8.4");
   assert.equal(signedHandicap(0), "0.0");
   assert.equal(signedHandicap(null), "—");
   assert.equal(underScore({ countsForHandicap: true, differential: -2 }, undefined), "+2.0");

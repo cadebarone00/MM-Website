@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { roundStats } from "@/lib/profile/roundStats";
+import { formatHandicapIndex } from "@/lib/handicap/format";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
 import { readPhoneRound } from "~/lib/roundStore.ts";
@@ -52,7 +53,7 @@ export function ActiveBoard({ header }: { header: ReactNode }) {
       <GoldBox flushTop topGlow={false} outline="none">{header}<View style={styles.summary}>
         {/* Achievements comes later (owner 2026-11-29); Rounds holds its spot until then. */}
         {/* Handicap moved up here from the Play circle (owner 2026-11-30). */}
-        {[["AVG Score", average === null ? "N/A" : average.toFixed(1)], ["Handicap", handicap == null ? "N/A" : handicap.toFixed(1)], ["Rounds", rounds === null ? "N/A" : String(rounds.length)]].map(([label, value]) => (
+        {[["AVG Score", average === null ? "N/A" : average.toFixed(1)], ["Handicap", handicap == null ? "N/A" : formatHandicapIndex(handicap)], ["Rounds", rounds === null ? "N/A" : String(rounds.length)]].map(([label, value]) => (
           <View key={label} style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>
         ))}
       </View></GoldBox>

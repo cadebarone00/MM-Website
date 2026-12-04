@@ -56,7 +56,7 @@ export function AppLaunchPreview() {
       </View>
       <Modal visible={phase !== "off"} animationType="fade" onRequestClose={() => setPhase("off")}>
         <View style={styles.fill}>
-          {phase !== "off" && selected === "christmas-1" && (phase === "landing" || phase === "loading") ? <ChristmasLanding loading={phase === "loading"} /> : phase === "launch" ? <View style={styles.splash}><Image source={LOGO_3D} contentFit="contain" style={styles.logo} /></View> : <LoadingScreen landing={phase === "landing"} />}
+          {phase !== "off" && selected === "christmas-1" && (phase === "landing" || phase === "loading") ? <ChristmasLanding loading={phase === "loading"} /> : phase === "launch" ? <View style={styles.splash}><Image source={LOGO_3D} contentFit="contain" style={styles.logo} /></View> : <LoadingScreen theme="general" landing={phase === "landing"} />}
           <Pressable accessibilityRole="button" accessibilityLabel="Close launch preview" onPress={() => setPhase("off")} style={styles.close}>
             <Text style={styles.closeText}>×</Text>
           </Pressable>

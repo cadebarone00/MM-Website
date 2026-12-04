@@ -20,6 +20,7 @@
     },
     "production": {
       "extends": "base",
+      "env": { "APP_LAUNCH_THEME": "christmas-1" },
       "autoIncrement": true
     }
   },

@@ -82,7 +82,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
   const now = Date.now();
   const caught = loaded.state ? catchUpSelection(loaded.round, loaded.rosters, loaded.state, now).state : null;
   const result = applySelection(loaded.round, loaded.rosters, caught, loaded.viewer, body as unknown as SelectionAction, now, Math.random, loaded.captains);
-  if (result.error) return NextResponse.json({ error: result.error }, { status: /Only |turn|captain/.test(result.error) ? 403 : 400 });
+  if (result.error) return NextResponse.json({ error: result.error }, { status: /^Only |turn/.test(result.error) ? 403 : 400 });
   const problem = await save(loaded, result.state);
   return problem ?? answer(loaded, result.state, now);
 }
