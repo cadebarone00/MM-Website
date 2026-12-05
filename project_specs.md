@@ -9533,3 +9533,16 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 - **Server part needs a deploy** (push + promote) before yards show in the app; until then the row just doesn't appear.
 
 **Done =** the switch shows, On opens every card, it's still On after leaving and reopening a round, Off goes back to tap-to-open; a new round on a library course shows a Yards row with the right tee's numbers and nine totals; no row on a custom course; a test for `holeYards`; `tsc` + `npm test` pass.
+
+## Feature: Wallet: a money tab for games and challenges (owner request 2026-12-05) — APPROVED 2026-12-05, not built
+**Side:** App + Server
+
+Full design: `docs/superpowers/specs/2026-12-05-wallet-design.md` (Part A = build now; Part B = the plan for upgrading to real money + escrow).
+- **Launch (A):** a running, netted tab between each pair of friends, built from finished Play rounds, challenges and trip games with money on them. Settle up through Venmo / Cash App links, then "I paid" → "Got it". The app never holds money.
+- Bet section gets **Pot / Per unit** for Skins (new: $ per skin) and Match Play (new: $ per hole).
+- **Challenges:** 1v1 and 2v2 Play rounds with money: All in, Nassau or Per hole. 3v3 / 4v4 come in the next update (needs two-group Play rounds).
+- **Ledger** table `wallet_entries` (`supabase/wallet_ledger.sql`, NOT run): frozen lines per game, corrections added and never edited, payments confirmed by the receiver.
+- Wallet row in the ☰ menu + a "You're up $X" box on Play home.
+- Predict never touches the Wallet.
+
+**Done =** see section 6.11 of the design doc.
