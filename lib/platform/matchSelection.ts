@@ -10,7 +10,8 @@
  */
 import { teamLetter } from "./teamDraft.ts";
 
-export type SelectionType = "Response" | "Ranks" | "Randomized";
+/** "Manual" only comes from Match Selection boxes (matchSelectionBox.ts): the organizer places everyone, no turns. */
+export type SelectionType = "Response" | "Ranks" | "Randomized" | "Manual";
 export type Side = 0 | 1;
 export type SelectionRound = {
   key: string; number: number; course: string; format: string; type: SelectionType;

@@ -74,6 +74,11 @@ interface FeatureSeed {
 
 const seeds: FeatureSeed[] = [
   {
+    id: "golf-trip-id", name: "Golf Trip ID", scopeRevision: 1,
+    scope: "A stable eight-character identifier is stored with each Golf Trip and shown to its members in General Settings. It is not an invitation or access credential. Privacy, security, retention, platform rules and professional review remain review_required. Review: docs/trip-id-review.md.",
+    attentionCategories: ["privacy", "personal-data", "user-accounts", "security", "retention", "account-deletion", "organizer-responsibility", "platform-rules", "legal-review"],
+  },
+  {
     id: "app-feedback", name: "App feedback and private inbox", scopeRevision: 1,
     scope: "Signed-in users submit bounded text to a private database table through the app API; platform admins can read a limited inbox. No media, new vendors, payments or advertising. Retention, privacy, moderation, security, minors, provider rules and professional review remain review_required. Review: docs/app-feedback-review.md.",
     attentionCategories: ["privacy", "personal-data", "user-accounts", "retention", "account-deletion", "ugc", "security", "minors", "platform-rules", "legal-review"],

@@ -12,22 +12,24 @@ export default function MatchSelectionSimulator() {
   const [format, setFormat] = useState<SimulatorFormat>("Singles");
   const [method, setMethod] = useState<SimulatorMethod>("Response");
   const [reset, setReset] = useState(0);
+  const [grouped, setGrouped] = useState(false);
   const [viewerIndex, setViewerIndex] = useState(0);
   const sample = useMemo(() => {
-    const fixture = sampleMatchSelection(players, format, method, new Date().toLocaleDateString("en-CA"), new Date().toISOString());
+    const fixture = sampleMatchSelection(players, format, method, new Date().toLocaleDateString("en-CA"), new Date().toISOString(), grouped);
     startMockTrip(fixture.page);
     setMockTripViewer(viewerIndex);
     return fixture;
-  }, [players, format, method, reset]);
+  }, [players, format, method, reset, grouped]);
   useEffect(() => () => stopMockTrip(), []);
   return <SimulatorShell title="Match Selection simulator" ownsSafeArea controls={<>
     <SimRow label="Players" items={[4, 8, 12, 16].map(n => [n, String(n)])} value={players} onChange={setPlayers} />
     <SimRow label="Format" items={[["Singles", "Singles"], ["Fourball", "Fourball"], ["Alternate Shot", "Alternate Shot"]]} value={format} onChange={setFormat} />
-    <SimRow label="Method" items={[["Response", "Response"], ["Ranks", "Ranks"], ["Randomized", "Randomized"]]} value={method} onChange={setMethod} />
+    <SimRow label="Method" items={[["Response", "Response"], ["Ranks", "Ranks"], ["Randomized", "Randomized"], ["Manual", "Manual (one box)"]]} value={method} onChange={setMethod} />
+    <SimRow label="Rounds" items={[[false, "One selection per round"], [true, "All rounds in one box"]]} value={grouped} onChange={setGrouped} />
     <SimRow label="View as" items={[[0, "Organizer / Maroon captain"], [1, "White captain"], [3, "Player"]]} value={viewerIndex} onChange={index => { setMockTripViewer(index); setViewerIndex(index); }} />
     <SimButton label="Reset selections" onPress={() => setReset(n => n + 1)} />
   </>}>
-    <TripSelectionRoom key={`${players}:${format}:${method}:${reset}:${viewerIndex}`} embedded tripId={SAMPLE_TRIP_ID} rounds={sample.rounds} initialRound={sample.rounds[0]?.key ?? null}
+    <TripSelectionRoom key={`${players}:${format}:${method}:${reset}:${viewerIndex}:${grouped}`} embedded tripId={SAMPLE_TRIP_ID} rounds={sample.rounds} initialRound={sample.rounds[0]?.key ?? null}
       teamNames={sample.page.setupSnapshot.values.teamNames} teamColors={sample.page.setupSnapshot.values.teamColors} onClose={() => router.back()}
       onSettings={() => Alert.alert("Simulator controls", "Use SIM to change the format or selection method.")}
       onGoToMatches={() => Alert.alert("Matches selected", "The simulated matches are ready.")} />

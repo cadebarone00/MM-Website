@@ -1,6 +1,7 @@
 import { validRoundRobinResults } from "./roundRobin";
 import { COURSE_SHORT_NAME_MAX } from "./courseShortName";
 import { draftScheduleError } from "./draftSchedule";
+import { validBoxes, validStartedBoxes } from "./matchSelectionBoxes";
 import type { SavedGolfTrip } from "./golfTripCreate";
 
 export type SetupValues = Record<string, unknown>;
@@ -16,7 +17,7 @@ export const setupDecode = (_key: string, value: unknown) => value && typeof val
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 export const datePlus = (date: string, days: number) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 const dayDifference = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
-const fields = new Set("allowSittingOut pastTrips scoringFieldsOff playerTotal localCompetitionType lockedComp teamChoiceSaved typePlayers teamNames teamColors teamPicks teamTotalChoice unevenTeams unevenSizes teamTie teamSelection draftDate draftTime draftType draftMethod draftCaptains matchSelectionResults completedMatchDrafts submittedTeams gameSettings dayCount roundsPerDay arrivalShift pickedCourses yardageCorrections roundTees compRounds skinsOn skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections matchPerRound allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames golfOnArrival golfOnDeparture playerStats inAppScoring predictSettings gameRounds skinsScoring unlockedRounds roundStartHoles competitionParked".split(" "));
+const fields = new Set("allowSittingOut pastTrips scoringFieldsOff playerTotal localCompetitionType lockedComp teamChoiceSaved typePlayers teamNames teamColors teamPicks teamTotalChoice unevenTeams unevenSizes teamTie teamSelection draftDate draftTime draftType draftMethod draftCaptains matchSelectionResults completedMatchDrafts submittedTeams gameSettings dayCount roundsPerDay arrivalShift pickedCourses yardageCorrections roundTees compRounds skinsOn skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections matchPerRound allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames golfOnArrival golfOnDeparture playerStats inAppScoring predictSettings gameRounds skinsScoring unlockedRounds roundStartHoles competitionParked matchSelectionBoxes startedMatchBoxes".split(" "));
 const bools = new Set("allowSittingOut teamChoiceSaved unevenTeams skinsOn matchPerRound golfOnArrival golfOnDeparture playerStats inAppScoring".split(" "));
 const arrays = new Set("completedMatchDrafts pastTrips teamNames teamColors unevenSizes".split(" "));
 const records = new Set("matchSelectionResults draftCaptains scoringFieldsOff typePlayers teamPicks lockedComp roundsPerDay pickedCourses yardageCorrections roundTees compRounds skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames gameSettings predictSettings gameRounds unlockedRounds roundStartHoles competitionParked".split(" "));
@@ -55,6 +56,8 @@ const nestedChecks: Record<string, (value: unknown) => boolean> = {
   skinsPlayers: value => mapOf(value, item => setOf(item, player => int(player, 0, 63))),
   compFormats: value => mapOf(value, roundFormat),
   matchSelections: value => mapOf(value, matchChoice), allRoundsMatch: matchChoice,
+  // Match Selection boxes (2026-12-05 spec): the organizer's boxes, and the server-written list of boxes that started.
+  matchSelectionBoxes: validBoxes, startedMatchBoxes: validStartedBoxes,
   roundTees: value => mapOf(value, tees),
   pickedCourses: value => mapOf(value, item => object(item) && text(item.name) && (item.ref === undefined || text(item.ref, 300)) && (item.place === undefined || text(item.place))),
   teePlayers: value => mapOf(value, groups => mapOf(groups, players => Array.isArray(players) && players.length <= 4 && players.every(player => int(player, 0, 63)))),

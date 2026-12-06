@@ -1,5 +1,10 @@
+import Constants from "expo-constants";
+
+/** Build-wide theme selection shared by screens and branding. */
+export const appTheme = Constants.expoConfig?.extra?.appTheme ?? Constants.expoConfig?.extra?.launchTheme ?? "general";
+
 /** Balata's colors and fonts (same values as the website's globals.css). Use these, never hard-coded colors. */
-export const colors = {
+export const maroonMastersColors = {
   // Shared dark page background. Lightened from #2c0407 app-wide (owner 2026-11-29) so it's easier to see and the
   // lifted boxes (`lift`) sit close to it.
   darkBackground: "#3a0b11",
@@ -99,7 +104,7 @@ export const sectionShadow = { shadowColor: "#240001", shadowOpacity: 0.18, shad
  * Lifted box (project_specs.md "Lifted boxes + corner glow"): a lighter maroon box on the deep maroon page.
  * Shine = lighter top → darker bottom; topLight = the thin lit edge along the top; shadows = tight + wide, plus a faint warm glow.
  */
-export const lift = {
+export const maroonMastersLift = {
   // The app's page maroon (same as colors.darkBackground).
   page: "#3a0b11",
   shineTop: "#4a131b",
@@ -125,6 +130,29 @@ export const lift = {
   wideShadow: { shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
   tightShadow: { shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 2.5, shadowOffset: { width: 0, height: 2 } },
 } as const;
+
+/** The Maroon Masters Mod preserves the original shared palette for a future trip-specific treatment. */
+export const maroonMastersMod = { colors: maroonMastersColors, lift: maroonMastersLift } as const;
+
+/** Default app palette. Legacy token names keep existing screens consistent. */
+export const colors = {
+  ...maroonMastersColors,
+  darkBackground: "#123c2d", maroon900: "#123c2d", maroon950: "#123c2d",
+  maroon700: "#174d39", maroon500: "#33745a", ink: "#102a20", inkMuted: "#596a60",
+  gold: "#e2d795", goldBright: "#f1e7a8", avatarGold: "#ede3ad",
+  avatarRing: "rgba(237,227,173,0.5)", avatarFill: "rgba(237,227,173,0.12)",
+  closeFill: "rgba(51,116,90,0.45)", closeRing: "rgba(237,227,173,0.22)",
+  boardBorder: "#c9c18c", boardBorderSoft: "rgba(201,193,140,0.53)",
+  boardGold: "#e7dd9e", boardLink: "#f3eab6", boardTop: "#194b38", boardBottom: "#0d3023",
+  paperInk: "#16372a", paperInkSoft: "#254c39", inviteFill: "#102d22",
+  tripGold: "#f1e7ad", tripBorder: "rgba(226,215,149,0.6)", tripGlow: "rgba(226,215,149,0.3)",
+  tripLineFaint: "rgba(226,215,149,0.45)", tripPillLine: "rgba(237,227,173,0.6)", tripPillFill: "rgba(237,227,173,0.1)",
+  tripTileTop: "#205841", tripTileMid: "#174631", tripTileLow: "#103526",
+  wizardLine: "rgba(226,215,149,0.35)", sheetInk: "#102a20", sheetMuted: "rgba(16,42,32,0.7)",
+  sheetLine: "rgba(16,42,32,0.3)", sheetLineSoft: "rgba(16,42,32,0.22)",
+} as const;
+
+export const lift = { ...maroonMastersLift, page: colors.darkBackground, shineTop: "#205440", shineBottom: "#174330", goldLine: "rgba(237,227,173,0.7)" } as const;
 
 /** Rounded corners used everywhere. */
 export const radius = { card: 16, control: 12, close: 10, pill: 999 } as const;

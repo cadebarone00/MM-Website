@@ -1,4 +1,5 @@
 import type { MatchDraftPlayer } from "./matchDraft";
+import { roundMatchChoice } from "./matchSelectionBoxes";
 import { teamDraftSize } from "./teamDraft";
 import { ROUND_FORMATS, defaultRoundComp, type RoundCompSettings } from "./roundCompetition";
 
@@ -24,14 +25,13 @@ export function homeMatchRounds(setup: Record<string, unknown>, rounds: { number
   const counts = setup.roundsPerDay as Record<string, number> | undefined;
   const formats = setup.compFormats as Record<string, RoundCompSettings> | undefined;
   const enabled = setup.compRounds as Record<string, boolean> | undefined;
-  const choices = setup.matchSelections as Record<string, { method?: string }> | undefined;
   const types = setup.localCompetitionType as HomeCompetitionTypes | undefined;
   const days = [...new Set(rounds.map(round => round.date))];
   return rounds.flatMap((round, index) => {
     let day = 0, slot = index;
     if (counts) { while (day < 64 && slot >= (counts[day] ?? 1)) { slot -= counts[day] ?? 1; day++; } }
     else { day = days.indexOf(round.date); slot = rounds.slice(0, index).filter(item => item.date === round.date).length; }
-    const key = `${day}-${slot}`, choice = setup.matchPerRound ? choices?.[key] : setup.allRoundsMatch as { method?: string } | undefined;
+    const key = `${day}-${slot}`, choice = roundMatchChoice(setup, key);
     const name = round.format === "Best Ball" ? "Fourball" : round.format;
     const format = ROUND_FORMATS.find(item => item.name === name)?.name;
     const scoreOnly = format === "Stroke Play" || format === "Stableford" || !!types && !types.team && types.individual !== "Match Play" && !choice?.method;

@@ -9546,3 +9546,10 @@ Full design: `docs/superpowers/specs/2026-12-05-wallet-design.md` (Part A = buil
 - Predict never touches the Wallet.
 
 **Done =** see section 6.11 of the design doc.
+
+## Match Selection boxes (owner 2026-12-05) — APPROVED; BUILT 2026-12-05 (uncommitted); `golf_trip_match_selection_boxes.sql` NOT run
+**Side:** App + Server. Design: `docs/superpowers/specs/2026-12-05-match-selection-boxes-design.md`. Plan: `docs/superpowers/plans/2026-12-05-match-selection-boxes.md`.
+- Settings → Match Selection = **Create Match Selection** on top, the boxes, then **Not assigned yet**. Each box = one method (Match Selection / Manual / Round Robin), one pick type, its rounds; one selection session for all of them.
+- A player can be placed once per round. Response turns alternate straight through the box; the organizer picks who goes first. Manual: organizer places, then Confirm.
+- Setting `matchSelectionBoxes` (read through `roundMatchChoice`, old keys still work); server writes `startedMatchBoxes`. Route `/api/golf-trips/<id>/match-selection/box?box=`.
+- **Order:** run the SQL → deploy the website/server → then the app build.

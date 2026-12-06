@@ -39,7 +39,10 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   embedded?: boolean;
 }) {
   const [roundKey, setRoundKey] = useState(initialRound ?? rounds[0]?.key ?? null);
-  const live = useAppMatchSelection(tripId, roundKey);
+  // Boxes (2026-12-05 spec): a round in a box loads the whole box once; moving between its rounds just changes the view.
+  const boxId = rounds.find((r) => r.key === roundKey)?.box ?? null;
+  const live = useAppMatchSelection(tripId, roundKey, boxId);
+  const boxData = live.boxData;
   const data: MatchSelectionResponse | null = live.data?.round.key === roundKey ? live.data : null;
   const [target, setTarget] = useState<Target | null>(null);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
@@ -120,7 +123,21 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   const spotAt = (match: number, team: Side, slot: number): VisibleSpot | undefined => data?.spots.find((s) => s.match === match && s.team === team && s.slot === slot);
   const teeFor = (match: number) => { const perGroup = Math.max(1, Math.floor(4 / (2 * (boardRound?.perSide ?? 1)))); const time = source?.teeTimes?.[Math.floor(match / perGroup)]; return time ? teeTimeLabel(time) : "Tee time TBD"; };
   const locked = !!source?.locked && !data?.completed;
-  const active = !!data?.started && !data.completed && !locked;
+  // Manual (boxes): the organizer places everyone; it stays editable until Confirm.
+  const manual = round?.type === "Manual";
+  const active = !!data?.started && (manual ? !data.confirmed : !data.completed) && !locked;
+  // A box's turn moves to its next round: follow it there (once per turn).
+  const followed = useRef<string | null>(null);
+  useEffect(() => {
+    const turn = boxData?.turn;
+    const key = turn ? `${turn.round}:${turn.match}:${turn.team}` : null;
+    if (!turn || key === followed.current) return;
+    followed.current = key;
+    if (turn.round !== roundKey) { setRoundKey(turn.round); setTarget(null); }
+  }, [boxData?.turn, roundKey]);
+  const boxRounds = boxId ? rounds.filter((r) => r.box === boxId) : [];
+  // Where each player is already placed in this box (their own team's picks; hidden picks stay hidden).
+  const placedIn = (profileId: string) => boxRounds.length > 1 ? boxRounds.map((r) => ({ number: r.number, placed: !!boxData?.spots.some((s) => s.round === r.key && s.profileId === profileId) })) : [];
   const lastTurn = useRef<{ round: string; turn: string | null } | null>(null);
   useEffect(() => {
     if (!data) return;
@@ -134,7 +151,9 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
     lastTurn.current = { round: data.round.key, turn };
   }, [data, active, round, viewer]);
   const canTap = (match: number, team: Side, slot: number) => {
-    if (!data || !round || !viewer || !active || live.busy || !mayActFor(viewer, team)) return false;
+    if (!data || !round || !viewer || !active || live.busy) return false;
+    if (manual) return viewer.isOrganizer;
+    if (!mayActFor(viewer, team)) return false;
     if (spotAt(match, team, slot)?.submitted) return false;
     if (round.type === "Response") return data.turn?.match === match && data.turn.team === team;
     return round.type === "Ranks" && !data.locked[team];
@@ -180,7 +199,10 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
     : !data.started ? (data.startError ?? "")
     : "");
   const group = data?.turn ? data.spots.filter((s) => s.match === data.turn!.match && s.team === data.turn!.team) : [];
-  const teamFull = (team: Side) => (data?.spots.filter((s) => s.team === team).length ?? 0) >= (round ? round.matches * round.perSide : Infinity);
+  // Ranks lock covers the whole box: every spot in every round of the box must be ranked.
+  const teamFull = (team: Side) => boxData
+    ? boxData.spots.filter((s) => s.team === team).length >= boxData.rounds.reduce((sum, r) => sum + r.matches * r.perSide, 0)
+    : (data?.spots.filter((s) => s.team === team).length ?? 0) >= (round ? round.matches * round.perSide : Infinity);
 
   const box = (match: number, team: Side, slot: number) => {
     const spot = spotAt(match, team, slot);
@@ -218,7 +240,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
             <Text style={styles.summaryCountdown} accessibilityRole={data?.started || waitingToBegin ? "text" : "timer"} accessibilityLabel={data?.completed ? "Match selection complete" : data?.started ? "Match selection live" : waitingToBegin ? "Waiting to begin match selection" : Number.isFinite(scheduled) ? `Countdown to match selection: ${clock(scheduled - now)}` : "Selection date and time not set"}>
               {data?.completed ? "Complete" : data?.started ? "Live" : waitingToBegin ? "Waiting to begin" : Number.isFinite(scheduled) ? clock(scheduled - now) : "--:--"}
             </Text>
-            {viewer?.isOrganizer && data && !data.started && !locked && round?.type !== "Randomized" && <Pressable accessibilityRole="button" disabled={live.busy || !!data.startError}
+            {viewer?.isOrganizer && data && !data.started && !locked && round?.type !== "Randomized" && !manual && <Pressable accessibilityRole="button" disabled={live.busy || !!data.startError}
               onPress={() => void live.act({ action: "start" })} style={[styles.startNow, (live.busy || !!data.startError) && styles.dim]}><Text style={styles.startNowText}>Start now</Text></Pressable>}
           </View>
           <FadeLine />
@@ -228,6 +250,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
             </Pressable> : <View style={styles.arrow} />}
             <View style={styles.summaryRound}>
               <Text style={styles.summaryRoundTitle}>{source ? `Round ${source.number}` : "No round selected"}</Text>
+              {boxRounds.length > 1 && <Text style={styles.summaryFormat} numberOfLines={1}>{boxRounds.findIndex((r) => r.key === roundKey) + 1} of {boxRounds.length} in this selection</Text>}
               {!!source && <><FitSelectionCourse key={source.course} name={source.course} style={styles.summaryCourse} /><Text style={styles.summaryFormat} numberOfLines={1}>{round?.format ?? source.format}</Text></>}
             </View>
             {roundIndex >= 0 && roundIndex < rounds.length - 1 ? <Pressable accessibilityRole="button" accessibilityLabel="Next round" disabled={live.busy} onPress={() => changeRound(roundIndex + 1)} style={[styles.arrow, live.busy && styles.dim]}>
@@ -286,7 +309,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
           {sheetLevel > 0 && <>
             <View style={styles.teamTabs} accessibilityRole="tablist">{([0, 1] as const).map(team => <Pressable key={team} accessibilityRole="tab" accessibilityLabel={`${label(team)} available players`} accessibilityState={{ selected: playerTeam === team }}
               onPress={() => setPlayerTeam(team)} style={[styles.teamTab, playerTeam === team && { borderColor: paint[team].glow, backgroundColor: "rgba(255,255,255,0.08)" }]}><Text style={styles.columnTitle} numberOfLines={1}>{label(team)}</Text></Pressable>)}</View>
-            {target?.team === playerTeam && spotAt(target.match, target.team, target.slot)?.profileId && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => void live.act({ action: "remove", ...target })}><Text style={styles.link}>Clear this spot</Text></Pressable>}
+            {target?.team === playerTeam && spotAt(target.match, target.team, target.slot)?.profileId && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => void live.act({ action: "remove", round: roundKey, ...target })}><Text style={styles.link}>Clear this spot</Text></Pressable>}
             {target?.team === playerTeam && <Text style={styles.listHead}>Choose a player for {label(target.team)} · {round?.type === "Ranks" ? "Rank" : "Match"} {target.match + 1}</Text>}
             <ScrollView contentContainerStyle={{ paddingBottom: 28 }}>
               <View style={styles.playerColumn}>
@@ -295,8 +318,9 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
                   : available[playerTeam].players.map((m) => <View key={m.profileId} style={styles.playerRow}>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Open ${m.name}'s profile`} onPress={() => setProfile(m)} style={styles.playerIdentity}>
                       <Avatar name={m.name} photoUrl={m.avatarUrl} size={30} /><Text style={styles.rowName} numberOfLines={1}>{m.name}</Text>
+                      {placedIn(m.profileId).map((p) => <Text key={p.number} style={[styles.roundMark, p.placed && styles.roundMarkOn]} accessibilityLabel={`Round ${p.number}: ${p.placed ? "placed" : "open"}`}>R{p.number} {p.placed ? "✓" : "·"}</Text>)}
                     </Pressable>
-                    {nextOpen(playerTeam) && <Pressable accessibilityRole="button" disabled={live.busy} accessibilityLabel={`Select ${m.name}`} onPress={() => { const next = nextOpen(playerTeam); if (next) { setTarget(next); void live.act({ action: "place", ...next, player: m.profileId }); } }} style={styles.pick}><Text style={styles.pickText}>Select</Text></Pressable>}
+                    {nextOpen(playerTeam) && <Pressable accessibilityRole="button" disabled={live.busy} accessibilityLabel={`Select ${m.name}`} onPress={() => { const next = nextOpen(playerTeam); if (next) { setTarget(next); void live.act({ action: "place", round: roundKey, ...next, player: m.profileId }); } }} style={styles.pick}><Text style={styles.pickText}>Select</Text></Pressable>}
                   </View>)}
               </View>
             </ScrollView>
@@ -306,7 +330,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
         {settingsExpanded && <>
           <Pressable accessibilityRole="button" accessibilityLabel="Close match selection settings" onPress={() => setSettingsExpanded(false)} style={styles.settingsBackdrop} />
           <Animated.View style={[styles.settingsDrop, { paddingTop: Math.max(insets.top, 20) + 12, transform: [{ translateY: settingsSlide.interpolate({ inputRange: [0, 1], outputRange: [-screenHeight, 0] }) }] }]}>
-            <View style={styles.settingsHead}><Text style={styles.selectionSettingsTitle}>Round {source?.number ?? "—"} Match Selection</Text><SheetClose onPress={() => setSettingsExpanded(false)} /></View>
+            <View style={styles.settingsHead}><Text style={styles.selectionSettingsTitle}>{boxRounds.length > 1 ? `Rounds ${boxRounds.map((r) => r.number).join(" & ")}` : `Round ${source?.number ?? "—"}`} Match Selection</Text><SheetClose onPress={() => setSettingsExpanded(false)} /></View>
             <Text style={styles.selectionSettingsText}>Method: {round?.type ?? source?.type ?? "Not set"}</Text>
             <Text style={styles.selectionSettingsText}>Date: {source?.when || "Not set"}</Text>
             {round?.type === "Ranks" && <Text style={styles.selectionSettingsText}>Time to select: {round.rankMinutes} min</Text>}
@@ -467,6 +491,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   who: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
   rowName: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  roundMark: { fontFamily: fonts.semibold, fontSize: 11, color: colors.boardInk },
+  roundMarkOn: { color: colors.goldBright },
   pick: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.goldBright, justifyContent: "center" },
   pickText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
   overlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: gutter },

@@ -30,7 +30,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
-const screenSections = new Set(["App library", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
+const screenSections = new Set(["App Skins", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
 const simulatorSections = new Set(["Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
@@ -65,7 +65,7 @@ export default function BuildingBlocks() {
       <ScrollView contentContainerStyle={styles.content}>
         {/* Every notification type: tap to send yourself a test (owner request 2026-11-27). */}
         {category === "Notifications" && <NotificationTester />}
-        <Section title="App library">
+        <Section title="App Skins">
           <AppLaunchPreview />
         </Section>
         <Section title="Loading screen">

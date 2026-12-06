@@ -21,7 +21,12 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onRo
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
   const cardWidth = width - gutter * 2;
-  const rounds = match?.next ? [match.rounds.find((r) => r.key === match.next?.key), ...match.rounds.filter((r) => r.key !== match.next?.key)].filter((r): r is NonNullable<typeof r> => !!r) : [];
+  const ordered = match?.next ? [match.rounds.find((r) => r.key === match.next?.key), ...match.rounds.filter((r) => r.key !== match.next?.key)].filter((r): r is NonNullable<typeof r> => !!r) : [];
+  // Boxes (2026-12-05 spec): one card per Match Selection box, titled with all of its rounds.
+  const seen = new Set<string>();
+  const rounds = ordered.filter((r) => !r.box || (!seen.has(r.box) && !!seen.add(r.box)));
+  const inBox = (r: (typeof ordered)[number]) => r.box ? (match?.rounds ?? []).filter((x) => x.box === r.box) : [r];
+  const boxTitle = (r: (typeof ordered)[number]) => { const all = inBox(r).map((x) => x.number).sort((a, b) => a - b); return all.length > 1 ? `Rounds ${all.slice(0, -1).join(", ")} & ${all[all.length - 1]}` : undefined; };
   return (
     <View accessibilityLabel="Drafts">
       {team && <Block title="Team Draft">
@@ -45,8 +50,8 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onRo
               const target = round.date && round.time ? Date.parse(`${round.date}T${round.time}`) : NaN;
               const canOpen = round.key !== match.next?.key || match.next.canOpen;
               return <View key={round.key} style={{ width: cardWidth, gap: 8 }}>
-                <MatchSelectionBoard outlined number={round.number} course={round.course} format={round.format} when={round.date && round.time ? round.when.replace(" @ ", " · ") : null} target={Number.isFinite(target) ? target : null} onOpen={canOpen ? () => onRoom("selection", round.key) : undefined} />
-                {round.locked && <Text style={styles.muted}>Matches Selected</Text>}
+                <MatchSelectionBoard outlined title={boxTitle(round)} number={round.number} course={round.course} format={round.format} when={round.date && round.time ? round.when.replace(" @ ", " · ") : null} target={Number.isFinite(target) ? target : null} onOpen={canOpen ? () => onRoom("selection", round.key) : undefined} />
+                {inBox(round).every((r) => r.locked) && <Text style={styles.muted}>Matches Selected</Text>}
                 {round.key === match.next?.key && !!match.next.blocked && <Text style={styles.muted}>{match.next.blocked}</Text>}
                 {!round.date && isOrganizer && <Pressable accessibilityRole="button" onPress={onSettings}><Text style={styles.actionText}>Set selection date</Text></Pressable>}
                 <View style={styles.rooms}><Room label="Mock Selection" onPress={() => {}} disabled /><Room label="Selection Room" onPress={() => onRoom("selection", round.key)} disabled={!canOpen} /></View>

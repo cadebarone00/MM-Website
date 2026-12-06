@@ -5,8 +5,8 @@ import { FadeLine, GoldBox } from "./GoldBox.tsx";
 import { FitSelectionCourse } from "./FitSelectionCourse.tsx";
 
 /** The same date/countdown and round details used in the Match Selection room. */
-export function MatchSelectionBoard({ number, course, format, when, target, onOpen, outlined = false }: {
-  number: number; course: string; format: string; when: string | null; target: number | null; onOpen?: () => void; outlined?: boolean;
+export function MatchSelectionBoard({ title, number, course, format, when, target, onOpen, outlined = false }: {
+  /** A box's title ("Rounds 1 & 2"); a single round shows "Round N". */ title?: string; number: number; course: string; format: string; when: string | null; target: number | null; onOpen?: () => void; outlined?: boolean;
 }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => { if (target === null) return; const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, [target]);
@@ -16,7 +16,7 @@ export function MatchSelectionBoard({ number, course, format, when, target, onOp
     <Pressable disabled={!onOpen} onPress={onOpen} accessibilityRole={onOpen ? "button" : undefined} accessibilityLabel={onOpen ? `Open match selection for round ${number}` : undefined}>
       <View style={styles.top}><Text style={styles.date}>{when || "Time not set"}</Text><Text style={styles.countdown} accessibilityRole="timer">{clock}</Text></View>
       <FadeLine />
-      <View style={styles.bottom}><Text style={styles.round}>Round {number}</Text><FitSelectionCourse key={course} name={course} style={styles.course} /><Text style={styles.format} numberOfLines={1}>{format}</Text></View>
+      <View style={styles.bottom}><Text style={styles.round}>{title ?? `Round ${number}`}</Text><FitSelectionCourse key={course} name={course} style={styles.course} /><Text style={styles.format} numberOfLines={1}>{format}</Text></View>
     </Pressable>
   </GoldBox>;
 }

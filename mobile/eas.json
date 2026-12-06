@@ -11,8 +11,12 @@
       "extends": "base",
       "developmentClient": true,
       "distribution": "internal",
-      "env": { "APP_VARIANT": "development" },
-      "ios": { "simulator": false }
+      "env": {
+        "APP_VARIANT": "development"
+      },
+      "ios": {
+        "simulator": false
+      }
     },
     "preview": {
       "extends": "base",
@@ -20,7 +24,6 @@
     },
     "production": {
       "extends": "base",
-      "env": { "APP_LAUNCH_THEME": "christmas-1" },
       "autoIncrement": true
     }
   },

@@ -53,13 +53,15 @@ const setOf = (value: unknown): string[] => Array.isArray(value) ? value.filter(
  * trip's corrections), Predict, Delete Trip. (Golf Schedule lives in the trip's ☰ menu, owner 2026-11-30.) Games, competitions, Skins, Match Selection and History come in
  * slices 2-3. Organizer-only changes; players see read only.
  */
-export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft, startPage }: {
+export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft, startPage, onOpenSelection }: {
   trip: SavedGolfTrip; draft: GolfTripDraft; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; setupValues: Record<string, unknown>; basis: SetupBasis;
   /** Today's round's scoring groups (Start round: who has started, the organizer's Start group). */
   scoring?: TripRoundScoring | null;
   onClose: () => void; onChanged: () => void; onLeft: () => void;
   /** Open straight on one page (Golf Schedule's competition Edit → "Team Competition" / "Individual Competition"). */
   startPage?: "Golf Schedule and Competition" | "Individual Competition" | "Match Selection";
+  /** Match Selection boxes: save, close Settings and open this round's Selection Room (a Manual box's "Make selections"). */
+  onOpenSelection?: (roundKey: string) => void;
 }) {
   const [page, setPage] = useState<Page>(startPage ?? "home");
   const organizer = viewer.isOrganizer;
@@ -131,6 +133,14 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
     if (ok) onChanged();
     return ok;
   };
+  // Open a box's room after the next render, so the save includes the box that was just made.
+  const [openRoom, setOpenRoom] = useState<string | null>(null);
+  useEffect(() => {
+    if (!openRoom || !onOpenSelection) return;
+    const key = openRoom;
+    setOpenRoom(null);
+    void (dirty ? saveAll() : Promise.resolve(true)).then((ok) => { if (ok) onOpenSelection(key); });
+  }, [openRoom]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Leaving Settings with unsaved changes: Save, Discard or stay (the iPhone's own pop-up). */
   const leave = () => {
     if (!dirty) return onClose();
@@ -173,6 +183,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
             {organizer && section === "Scorecards" && <TripScorecards tripId={trip.trip.id} values={setup.values} basis={basis} members={trip.members}
               competitive={!!(lct && (lct.individual || lct.team))} onPlayerScoring={() => setPage("Player Scoring")} />}
           </>}
+          {page === "General Settings" && <Section title="Trip ID"><Text selectable style={styles.code}>{trip.trip.trip_code ?? "Unavailable"}</Text>{trip.trip.trip_code && <Pressable accessibilityRole="button" accessibilityLabel="Copy Trip ID" onPress={() => void Clipboard.setStringAsync(trip.trip.trip_code!)}><Text style={styles.code}>Copy</Text></Pressable>}</Section>}
           {page === "General Settings" && (organizer ? <GeneralEditor {...editorProps} details={details} onDetails={setDetails} /> : <General trip={trip} draft={draft} values={setup.values} />)}
           {page === "General Settings" && organizer && <TripTimeZone tripId={trip.trip.id} />}
           {page === "Games" && <Games {...editorProps} />}
@@ -181,7 +192,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
           {page === "Golf Schedule" && <ScheduleCompetition {...editorProps} competition={false} />}
           {page === "Teams" && <TeamsEditor {...editorProps} />}
           {page === "Skins" && <Skins {...editorProps} />}
-          {page === "Match Selection" && <MatchSelection {...editorProps} />}
+          {page === "Match Selection" && <MatchSelection {...editorProps} onOpenRoom={onOpenSelection ? setOpenRoom : undefined} />}
           {page === "Players" && <Players trip={trip} viewer={viewer} onChanged={onChanged} onLeft={onLeft} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Balata app still sends reminders." />}
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats === true ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}

@@ -1,8 +1,9 @@
 import { defaultRoundComp, matchesPerTeeTime, playersPerSide, roundMatches, ROUND_FORMATS, type RoundCompSettings } from "./roundCompetition";
 import { draftWhenLabel } from "./teamDraft";
+import { roundMatchChoice, savedBoxes } from "./matchSelectionBoxes";
 
 export type MatchDraftPlayer = { id?: string; name: string; team: "A" | "B"; handicap?: number };
-export type MatchDraftRound = { key: string; number: number; course: string; format: string; matches: number; type: string; when: string; date?: string; time?: string; perSide?: number; locked?: boolean; /** Tee time per group ("HH:mm"), from Settings → Golf. */ teeTimes?: string[]; rankMinutes?: number; putForwardMinutes?: number; responseMinutes?: number };
+export type MatchDraftRound = { key: string; number: number; course: string; format: string; matches: number; type: string; when: string; date?: string; time?: string; perSide?: number; locked?: boolean; /** Tee time per group ("HH:mm"), from Settings → Golf. */ teeTimes?: string[]; rankMinutes?: number; putForwardMinutes?: number; responseMinutes?: number; /** The Match Selection box this round belongs to (boxes only). */ box?: string | null; /** Response boxes: who puts forward first. */ firstTeam?: 0 | 1 };
 export type MatchDraftPlacement = { player: string; match: number; team: "A" | "B"; slot: number };
 export const matchDraftPlayerId = (player: MatchDraftPlayer) => player.id ?? player.team + ":" + player.name;
 export const matchDraftSideSize = (round: MatchDraftRound) => round.perSide ?? ROUND_FORMATS.find(item => item.name === round.format)?.perSide ?? 1;
@@ -13,12 +14,11 @@ export function placeMatchDraftPlayer(round: MatchDraftRound, players: MatchDraf
   return [...placements.filter(item => item.player !== player && !(item.match === match && item.team === team && item.slot === slot)), { player, match, team, slot }];
 }
 
-type Choice = { method?: string; draftType?: string; date?: string; time?: string; rankMinutes?: number; putForwardMinutes?: number; responseMinutes?: number };
 type SourceRound = { number: number; date: string; course: string; format?: string };
 /** Same day-slot keys and global/per-round selection precedence as organizer Match Selection. */
 export function matchDraftRounds(setup: Record<string, unknown>, rounds: SourceRound[], playerCount: number, playedThrough = 0): MatchDraftRound[] {
   const counts = setup.roundsPerDay as Record<string, number> | undefined;
-  const choices = setup.matchSelections as Record<string, Choice> | undefined;
+  const boxes = !!savedBoxes(setup);
   const formats = setup.compFormats as Record<string, RoundCompSettings> | undefined;
   const enabled = setup.compRounds as Record<string, boolean> | undefined;
   const days = [...new Set(rounds.map(round => round.date))];
@@ -27,9 +27,10 @@ export function matchDraftRounds(setup: Record<string, unknown>, rounds: SourceR
     if (counts) { while (day < 64 && slot >= (counts[day] ?? 1)) { slot -= counts[day] ?? 1; day++; } }
     else { day = days.indexOf(round.date); slot = rounds.slice(0,index).filter(item => item.date === round.date).length; }
     const key = day + "-" + slot;
-    const own = choices?.[key];
-    const choice = setup.matchPerRound ? own : setup.allRoundsMatch as Choice | undefined;
-    if (choice?.method !== "Match Draft" || enabled?.[key] === false || !round.course || round.course === "Course TBD") return [];
+    const choice = roundMatchChoice(setup, key);
+    // Boxes (2026-12-05): a Manual box's rounds open the Selection Room too, where the organizer places the players.
+    const manual = boxes && choice.method === "Manual";
+    if ((choice.method !== "Match Draft" && !manual) || enabled?.[key] === false || !round.course || round.course === "Course TBD") return [];
     const format = round.format === "Best Ball" ? "Fourball" : round.format;
     if (!formats?.[key] && !ROUND_FORMATS.some(item => item.name === format)) return [];
     // The trip's Player amount (Settings → General) decides the match count when it's set (owner 2026-12-01), so the board
@@ -40,8 +41,8 @@ export function matchDraftRounds(setup: Record<string, unknown>, rounds: SourceR
     const teeTimes = (setup.teeTimes as Record<string, string[]> | undefined)?.[key];
     const matches = teeTimes?.length ? teeTimes.length * matchesPerTeeTime(settings.format) : roundMatches(settings);
     if (settings.matchType !== "Match Play" || !matches || !formats?.[key] && (format === "Stroke Play" || format === "Stableford")) return [];
-    const date = own?.date || choice.date || "", time = own?.time || choice.time || "";
-    return [{ key, number: round.number, course: round.course, format: settings.format, matches, perSide: playersPerSide(settings.format), type: choice.draftType ?? "Not selected", rankMinutes: choice.rankMinutes, putForwardMinutes: choice.putForwardMinutes, responseMinutes: choice.responseMinutes, date, time, teeTimes, when: date ? draftWhenLabel(date,time) : "Draft date not set yet", locked: round.number <= playedThrough || (Array.isArray(setup.completedMatchDrafts) && setup.completedMatchDrafts.includes(key)) }];
+    const date = choice.date, time = choice.time;
+    return [{ key, number: round.number, course: round.course, format: settings.format, matches, perSide: playersPerSide(settings.format), type: manual ? "Manual" : choice.draftType ?? "Not selected", box: choice.box, firstTeam: choice.firstTeam, rankMinutes: choice.rankMinutes, putForwardMinutes: choice.putForwardMinutes, responseMinutes: choice.responseMinutes, date, time, teeTimes, when: date ? draftWhenLabel(date,time) : "Draft date not set yet", locked: round.number <= playedThrough || (Array.isArray(setup.completedMatchDrafts) && setup.completedMatchDrafts.includes(key)) }];
   });
 }
 

@@ -352,9 +352,9 @@ export function TeamSummary({ match, predictOn, showStats, paint }: { match: Gol
   // Tapping the box drops down every player's match points, best first.
   const [open, setOpen] = useState(false);
   const ranking = open ? playerPoints(withHoleStandings(match)) : [];
-  // PPG · FWY · GIR (Player Stats on): empty until a hole has been played, then each team's numbers (blank where there are none yet).
+  // PPG is a placeholder; FWY and GIR show recorded values once play starts.
   const started = match.matches.some((m) => [m.left, m.right].some((c) => c && normalizeCompetitor(c).golfers.some((g) => holesDone(g.thru) > 0)));
-  const teamStats = (side: GolfMatchSide): [string, string | undefined][] => [["PPG", undefined], ["FWY", started ? side.fairwayPct : undefined], ["GIR", started ? side.greenPct : undefined]];
+  const teamStats = (side: GolfMatchSide): [string, string | undefined][] => [["PPG", "0.00"], ["FWY", started ? side.fairwayPct : undefined], ["GIR", started ? side.greenPct : undefined]];
   const score = (i: 0 | 1) => team ? halves(team.points[i]) : match.sides[i].score || "—";
   return (
     <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel="Points by player">
@@ -382,7 +382,7 @@ export function TeamSummary({ match, predictOn, showStats, paint }: { match: Gol
           return <View key={side} style={[styles.teamStatsSide, side === "left" && styles.teamStatsLeft]} accessibilityLabel={`${side === "left" ? left.name : right.name} team stats`}>
             {(side === "right" ? [...stats].reverse() : stats).map(([label, value]) => <View key={label} style={styles.roundStat}>
               <Text style={styles.teamStatLabel}>{label}</Text>
-              <Text style={styles.roundStatValue}>{/^(?:[-—?]|\?%)$/.test(value?.trim() ?? "") ? "" : value ?? ""}</Text>
+              <Text style={styles.roundStatValue}>{!value?.trim() || /^(?:[-\u2014\u2013?]|\?%)$/.test(value.trim()) ? (label === "PPG" ? "0.00" : "0%") : value}</Text>
             </View>)}
           </View>;
         })}

@@ -14,7 +14,7 @@ export default function AppLibraryPage() {
   const [selected, setSelected] = useState<AppIconId>("general-1");
   const current = APP_ICON_LIBRARY.find((icon) => icon.id === selected)!;
   return <main className={styles.page}>
-    <h1>App library</h1>
+    <h1>App Skins</h1>
     {(["General", "Christmas"] as const).map((category) => <section key={category} className={styles.group}>
       <h2>{category}</h2>
       <div className={styles.grid}>{APP_ICON_LIBRARY.filter((icon) => icon.category === category).map((icon) =>

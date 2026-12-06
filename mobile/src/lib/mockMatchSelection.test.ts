@@ -63,3 +63,24 @@ test("Home shows joined unassigned players separately until they join a team", (
   page.setupSnapshot.values.submittedTeams = [[0, 2], [1, 3]];
   assert.deepEqual(tripHomeView(page, "2026-12-02T12:00", []).roster.unassigned, []);
 });
+
+test("boxes: all rounds in one box share one selection; a player goes once per round; confirming sets every round", () => {
+  const { page, rounds } = sampleMatchSelection(4, "Singles", "Randomized", "2026-12-02", "2026-12-02T12:00:00Z", true);
+  assert.ok(rounds.length >= 2 && rounds.every((r) => r.box === "b1"));
+  startMockTrip(page);
+  const route = `/api/golf-trips/${SAMPLE_TRIP_ID}/match-selection`;
+  const call = (method: string, body: unknown, query = "") => { const reply = mockReply(route + query, method, body)!; return { status: reply.status, data: JSON.parse(reply.text) }; };
+  // The old single-round route refuses rounds that belong to a box.
+  assert.equal(call("GET", null, `?round=${rounds[0].key}`).status, 409);
+  const box = (method: string, body: unknown, query = "") => { const reply = mockReply(`${route}/box${query}`, method, body)!; return { status: reply.status, data: JSON.parse(reply.text) }; };
+  assert.equal(box("GET", null, "?box=b1").data.rounds.length, rounds.length);
+  const drawn = box("POST", { box: "b1", action: "randomize" });
+  assert.equal(drawn.status, 200);
+  for (const r of rounds) {
+    const ids = drawn.data.spots.filter((s: { round: string }) => s.round === r.key).map((s: { profileId: string }) => s.profileId);
+    assert.equal(new Set(ids).size, ids.length);
+  }
+  assert.equal(box("POST", { box: "b1", action: "confirm" }).data.confirmed, true);
+  const reloaded = JSON.parse(mockReply(`/api/golf-trips/${SAMPLE_TRIP_ID}/setup`, "GET", null)!.text);
+  assert.deepEqual([...reloaded.values.completedMatchDrafts].sort(), rounds.map((r) => r.key).sort());
+});

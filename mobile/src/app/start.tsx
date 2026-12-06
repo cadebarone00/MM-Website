@@ -3,10 +3,11 @@ import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "~/components/Button.tsx";
 import { BalataLogo } from "~/components/BalataLogo.tsx";
+import { ChristmasLanding } from "~/components/dev/ChristmasLanding.tsx";
 import { useAuth } from "~/lib/auth.tsx";
 import { statusWords } from "~/lib/onboardingFlow.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { appTheme, colors, fonts, gutter } from "~/lib/theme.ts";
 
 /** Welcome (website WelcomeScreen): the M, Sign up, Log in. After an under-13 birthday it says why the account stopped. */
 export default function Welcome() {
@@ -14,8 +15,10 @@ export default function Welcome() {
   const { notice } = useAuth();
   const ineligible = notice === "ineligible" ? statusWords("ineligible") : null;
   return (
-    <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
-      <View style={styles.mark}><BalataLogo light /></View>
+    <View style={styles.container}>
+    {appTheme === "christmas-1" && <View pointerEvents="none" style={StyleSheet.absoluteFill}><ChristmasLanding loading /></View>}
+    <SafeAreaView style={[styles.page, appTheme === "christmas-1" && styles.transparent]} edges={["top", "bottom"]}>
+      <View style={styles.mark}>{appTheme !== "christmas-1" && <BalataLogo light />}</View>
       {ineligible && (
         <View style={styles.notice} accessibilityRole="alert">
           <Text style={styles.noticeTitle}>{ineligible.title}</Text>
@@ -27,11 +30,14 @@ export default function Welcome() {
         <Button label="Log in" variant="secondaryOnDark" onPress={() => router.push("/start/log-in")} />
       </View>
     </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.maroon900 },
   page: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter },
+  transparent: { backgroundColor: "transparent" },
   mark: { flex: 1, alignItems: "center", justifyContent: "center" },
   logo: { width: 120, height: 120 },
   notice: { gap: 4, marginBottom: 20 },

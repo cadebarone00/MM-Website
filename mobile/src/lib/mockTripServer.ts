@@ -4,6 +4,8 @@ import { validTripPars, type TripRoundPars } from "@/lib/platform/tripRoundPars"
 import { matchDraftRounds } from "@/lib/platform/matchDraft";
 import { applySelection, catchUpSelection, selectionResponse, selectionResults, type SelectionAction, type SelectionState } from "@/lib/platform/matchSelection";
 import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRoundWithSavedLayout } from "@/lib/platform/matchSelectionSetup";
+import type { BoxState } from "@/lib/platform/matchSelectionBox";
+import { boxSessionFrom, runBoxRequest } from "@/lib/platform/matchSelectionBoxRun";
 
 /**
  * Trip simulator (project_specs.md "Trip simulator", 2026-11-30): a pretend server INSIDE the app for the made-up trip.
@@ -13,11 +15,11 @@ import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRo
  * Everything else (course search, profiles…) still goes to the real server.
  */
 type Reply = { status: number; text: string };
-type Store = { page: LiveTripPage; pars: Record<number, TripRoundPars>; selections: Record<string, SelectionState | null>; edits: { golferProfileId: string; hole: number; editedAt: string; editedBy: string }[] };
+type Store = { page: LiveTripPage; pars: Record<number, TripRoundPars>; selections: Record<string, SelectionState | null>; boxes: Record<string, { state: BoxState | null; rounds: string[] }>; edits: { golferProfileId: string; hole: number; editedAt: string; editedBy: string }[] };
 let store: Store | null = null;
 
 export function startMockTrip(page: LiveTripPage): void {
-  store = { page: structuredClone(page), pars: {}, selections: {}, edits: [] };
+  store = { page: structuredClone(page), pars: {}, selections: {}, boxes: {}, edits: [] };
 }
 export function stopMockTrip(): void { store = null; }
 /** Switch the fictional viewer without discarding the simulator's round selections. */
@@ -48,6 +50,40 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
   }
 
   const sub = route.slice(site.length);
+  // Match Selection boxes (2026-12-05 spec): the same runner as the real route, with the box's state kept in memory.
+  if (sub === "/match-selection/box" && (method === "GET" || method === "POST")) {
+    const input = (body ?? {}) as Record<string, unknown>;
+    const boxId = method === "GET" ? params.get("box") : input.box;
+    if (typeof boxId !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(boxId)) return json(400, { error: "Pick a match selection." });
+    const { values, basis } = s.page.setupSnapshot;
+    const accepted = s.page.savedTrip.members.filter(member => member.invitationStatus === "accepted" && member.profileId);
+    const ids = accepted.map(member => member.profileId!);
+    const rounds = basis.rounds.map(round => ({ number: round.roundNumber, date: round.playDate ?? "", course: round.courseName ?? "" }));
+    const session = boxSessionFrom(matchDraftRounds(values, rounds, ids.length), boxId);
+    if (!session) return json(404, { error: "This match selection isn't set up yet." });
+    const teams = selectionRoomTeams(values, ids);
+    const me = s.page.viewer.profileId;
+    const saved = s.boxes[boxId] ?? { state: null, rounds: [] };
+    const out = runBoxRequest({ session, savedRounds: saved.state ? saved.rounds : null, ...teams, memberIds: ids, teeMatches: values.teeMatches, state: saved.state,
+      members: accepted.map(member => ({ profileId: member.profileId!, name: member.displayName, avatarUrl: member.avatarUrl, username: member.username })),
+      viewer: { profileId: me, isOrganizer: s.page.viewer.isOrganizer, team: teams.rosters[0].includes(me) ? 0 : teams.rosters[1].includes(me) ? 1 : null, captainOf: teams.captains[0] === me ? 0 : teams.captains[1] === me ? 1 : null },
+      action: method === "POST" ? input as never : null, now: Date.now() });
+    if (!("body" in out)) return json(out.status, { error: out.error });
+    if (out.changed) {
+      const keys = session.rounds.map(round => round.key);
+      s.boxes[boxId] = { state: out.state, rounds: keys };
+      const started = { ...((values.startedMatchBoxes as Record<string, unknown>) ?? {}) };
+      if (out.state) started[boxId] = { rounds: keys, type: session.type }; else delete started[boxId];
+      let next: Record<string, unknown> = { ...values, startedMatchBoxes: started };
+      if (out.results) for (const [key, matches] of Object.entries(out.results)) next = { ...next,
+        teeMatches: { ...(next.teeMatches as object ?? {}), [key]: Object.fromEntries(matches.map((match, index) => [String(index), match])) },
+        matchSelectionResults: { ...(next.matchSelectionResults as object ?? {}), [key]: matches },
+        completedMatchDrafts: [...new Set([...(Array.isArray(next.completedMatchDrafts) ? next.completedMatchDrafts : []), key])] };
+      // Like the database: the setup only changes when the box starts, resets or is confirmed.
+      if (out.results || !!out.state !== boxId in ((values.startedMatchBoxes as object) ?? {})) { s.page.setupSnapshot.values = next; s.page.setupSnapshot.revision++; }
+    }
+    return json(200, out.body);
+  }
   if (sub === "/match-selection" && (method === "GET" || method === "POST")) {
     const input = (body ?? {}) as Record<string, unknown>;
     const key = method === "GET" ? params.get("round") : input.round;
@@ -61,6 +97,8 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
     if (!configured) return json(404, { error: "This round isn't set up for match selection." });
     const teams = selectionRoomTeams(values, ids);
     let state = s.selections[key] ?? null;
+    // Like the real route: a round in a Match Selection box is selected through the box.
+    if (draft?.box && !state) return json(409, { error: "This round is part of a Match Selection box. Open it in the app." });
     const round = selectionRoundWithSavedLayout(configured, state, null);
     const me = s.page.viewer.profileId;
     const viewer = { profileId: me, isOrganizer: s.page.viewer.isOrganizer, team: teams.rosters[0].includes(me) ? 0 as const : teams.rosters[1].includes(me) ? 1 as const : null,

@@ -225,7 +225,8 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
         <RatePlaces tripId={id} visits={view.rateVisits} />
         {settingsOpen && <TripSettings startPage={settingsStart} trip={live.savedTrip} draft={view.draft} viewer={{ profileId: live.viewer.profileId, memberId: live.savedTrip.members.find((m) => m.profileId === live.viewer.profileId)?.id ?? "", isOrganizer: live.viewer.isOrganizer }}
           setupValues={live.setupSnapshot.values as Record<string, unknown>} basis={live.setupSnapshot.basis} scoring={live.scoring?.scoring ?? null} onChanged={() => void reload(true)}
-          onClose={() => { setSettingsOpen(false); void reload(true); }} onLeft={() => { setSettingsOpen(false); router.replace("/(tabs)/golf-trips"); }} />}
+          onClose={() => { setSettingsOpen(false); void reload(true); }} onLeft={() => { setSettingsOpen(false); router.replace("/(tabs)/golf-trips"); }}
+          onOpenSelection={(roundKey) => { setSettingsOpen(false); void reload(true).then(() => { setSelectionRound(roundKey); setRoom("selection"); }); }} />}
         {flightsOpen && <TripFlights tripId={id} onClose={() => setFlightsOpen(false)} />}
         {addingPlace && <TripTravelForm kind="other" initial={{ name: addingPlace.place.name, place: addingPlace.place.address, placeId: addingPlace.place.id }} onClose={() => setAddingPlace(null)}
           onSave={(details, startsAt, endsAt, invite) => {

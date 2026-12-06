@@ -7,6 +7,7 @@ import toggleStyles from "./GolfTripCompetition.module.css";
 import notificationStyles from "./GolfTripNotifications.module.css";
 import { countdownParts } from "@/lib/platform/momNotifications";
 import { draftWhenLabel } from "@/lib/platform/teamDraft";
+import { anyMatchChoice } from "@/lib/platform/matchSelectionBoxes";
 import { homeDraftTeamsReady, homeDraftHasSchedule, homeTeamGroupsReady, homeMatchRounds, homeRoundRobinSides, type HomeCompetitionTypes } from "@/lib/platform/homeDraft";
 import { useMatchSelection } from "@/lib/platform/useMatchSelection";
 import { matchDraftTimeError } from "@/lib/platform/draftSchedule";
@@ -175,9 +176,7 @@ export function TripDraftWidget({ draft, competitionTypes, startAt, editHref: ed
   // OWNER DECISION 2026-11-12 (option A): after the team draft (teams set) the Team Draft section goes away and Home's
   // Players becomes Teams. Don't change this back to "Teams complete · View teams".
   const showTeam = !!teamType && !allTeamsReady;
-  const configuredChoice = setup.matchPerRound
-    ? Object.values(setup.matchSelections as Record<string, { method?: string }> ?? {}).some(choice => !!choice.method)
-    : !!(setup.allRoundsMatch as { method?: string } | undefined)?.method;
+  const configuredChoice = anyMatchChoice(setup);
   const showMatch = applicableRounds.length > 0 || !!next || !rounds.length && (types?.individual === "Match Play" || configuredChoice);
   // A saved trip's team draft is live: picks are saved on the server and final (simulator samples stay in the room).
   const liveTripId = mockPreset ? MOCK_DRAFT_TRIP : !sim && !(process.env.NODE_ENV === "development" && simulator?.state.dualDraftMomentum) && saved?.tripId && team?.selection === "Draft" ? saved.tripId : null;

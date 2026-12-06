@@ -4,6 +4,7 @@ import { homeMatchSelection, matchDraftRounds, type MatchDraftPlayer, type Match
 import type { RoundRobinSide } from "./roundRobin";
 import type { MomRound } from "./momNotifications";
 import { draftBoard, draftWhenLabel, type TeamDraft } from "./teamDraft";
+import { anyMatchChoice } from "./matchSelectionBoxes";
 
 /**
  * Trip Home → Drafts (project_specs.md Golf Trips part 2c), for a saved trip: what the Team Draft and Match Selection
@@ -62,9 +63,7 @@ export function homeDrafts(input: {
   const sides = homeRoundRobinSides(players, teamType, groups, names);
   // Owner 2026-11-12: once the teams are set, Team Draft goes away and Home's Players becomes Teams.
   const showTeam = !!teamType && !allTeamsReady;
-  const configuredChoice = setup.matchPerRound
-    ? Object.values((setup.matchSelections as Record<string, { method?: string }>) ?? {}).some((choice) => !!choice.method)
-    : !!(setup.allRoundsMatch as { method?: string } | undefined)?.method;
+  const configuredChoice = anyMatchChoice(setup);
   const showMatch = applicable.length > 0 || !!next || (!rounds.length && (types?.individual === "Match Play" || configuredChoice));
   const countdown = (date: string, time: string, b: { when: string | null; target: string | null }): DraftCountdown => ({ ...b, scheduled: homeDraftHasSchedule(date, time) });
 

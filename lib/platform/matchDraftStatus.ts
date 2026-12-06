@@ -3,7 +3,7 @@
  * Draft date / time and the seconds left, or null when no Match Draft is set ("No Match Draft has been set. Ask Your Organizer").
  * Pure: the trip's saved settings, the round number and "now" in milliseconds come in.
  */
-type Choice = { method?: string; date?: string; time?: string };
+import { roundMatchChoice } from "./matchSelectionBoxes";
 
 export type MatchDraftStatus = { date: string; time: string; target: number };
 
@@ -12,10 +12,9 @@ export function matchDraftStatus(setup: Record<string, unknown>, round: number):
   const counts = setup.roundsPerDay as Record<string, number> | undefined;
   let remaining = round - 1, day = 0;
   for (; day < 64; day++) { const count = counts?.[day] ?? 1; if (remaining < count) break; remaining -= count; }
-  const own = (setup.matchSelections as Record<string, Choice> | undefined)?.[`${day}-${remaining}`];
-  const choice = setup.matchPerRound ? own : setup.allRoundsMatch as Choice | undefined;
-  const date = own?.date || choice?.date, time = own?.time || choice?.time;
-  const target = choice?.method === "Match Draft" && date && time ? new Date(`${date}T${time}`).getTime() : NaN;
+  const choice = roundMatchChoice(setup, `${day}-${remaining}`);
+  const date = choice.date, time = choice.time;
+  const target = choice.method === "Match Draft" && date && time ? new Date(`${date}T${time}`).getTime() : NaN;
   return Number.isFinite(target) ? { date: date!, time: time!, target } : null;
 }
 

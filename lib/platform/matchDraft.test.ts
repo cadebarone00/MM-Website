@@ -70,3 +70,13 @@ test("tee times set match slots by format independently of the trip player total
   assert.equal(result[0].matches * result[0].perSide, 6);
  }
 });
+
+test("boxes: a box's rounds carry the box id, who goes first, and Manual rounds open the room", () => {
+ const rounds=[1,2,3].map((number,index)=>({number,date:`2027-04-2${index}`,course:"Course",format:"Singles"}));
+ const boxes=[{id:"b1",method:"Match Draft",draftType:"Response",firstTeam:1,rounds:["0-0","1-0"],date:"2027-04-19",time:"18:00"},{id:"b2",method:"Manual",draftType:null,rounds:["2-0"],date:"",time:""}];
+ const result=matchDraftRounds({matchSelectionBoxes:boxes},rounds,8);
+ assert.deepEqual(result.map(r=>[r.key,r.type,r.box,r.firstTeam]),[["0-0","Response","b1",1],["1-0","Response","b1",1],["2-0","Manual","b2",0]]);
+ assert.equal(result[0].date,"2027-04-19");
+ // Old settings: Manual rounds still don't open the room.
+ assert.equal(matchDraftRounds({matchPerRound:true,matchSelections:{"0-0":{method:"Manual",date:"",time:""}}},rounds,8).length,0);
+});

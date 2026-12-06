@@ -61,7 +61,7 @@ export function sampleTripPage(o: SampleTripOptions): LiveTripPage {
     id: SAMPLE_TRIP_ID, name: "Pinehurst Weekend", destination: "Pinehurst, NC", start_date: cal.start, end_date: datePlus(cal.start, cal.days - 1),
     expected_traveler_count: n, golf_days: cal.roundDays.length, planned_rounds: cal.roundDays.length, includes_tournament: o.competition === "none" ? "no" : "yes",
     lodging_plan: "no", flight_plan: "no", transportation_plan: "no", tournament_id: null, status: "planning", created_by: members[0].profileId!,
-    latitude: 35.1955, longitude: -79.4695, watch_code: null,
+    latitude: 35.1955, longitude: -79.4695, watch_code: null, trip_code: "A1B2C3D4",
   };
 
   // The organizer's setup: one round on each round day, tee times in fours, matches pairing team A against team B.

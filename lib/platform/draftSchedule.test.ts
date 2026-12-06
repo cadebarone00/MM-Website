@@ -19,3 +19,10 @@ test("global and per-round effective schedules reject early matches; incomplete 
  assert.equal(draftScheduleError({...invalid,matchPerRound:true,matchSelections:{"0-0":{...choice,method:"Manual",time:"00:04"}}}),null);
  assert.equal(draftScheduleError({...setup,draftTime:""}),null);
 });
+test("boxes: a Match Selection box too close to the team draft is refused; Manual boxes aren't timed",()=>{
+ const base={teamSelection:"Draft",draftDate:"2027-04-20",draftTime:"18:00"};
+ const box=(method:string,time:string)=>({id:"b1",method,draftType:method==="Match Draft"?"Ranks":null,rounds:["0-0"],date:"2027-04-20",time});
+ assert.ok(draftScheduleError({...base,matchSelectionBoxes:[box("Match Draft","18:05")]}));
+ assert.equal(draftScheduleError({...base,matchSelectionBoxes:[box("Match Draft","18:10")]}),null);
+ assert.equal(draftScheduleError({...base,matchSelectionBoxes:[box("Manual","18:05")]}),null);
+});

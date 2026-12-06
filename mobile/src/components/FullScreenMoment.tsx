@@ -19,7 +19,7 @@ export function FullScreenMoment({ visible, eyebrow, title, body, hint, icon, im
 }) {
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={onRequestClose}>
-      <LinearGradient colors={["#5b222a", colors.maroon900, "#160307"]} locations={[0, 0.52, 1]} style={styles.page}>
+      <LinearGradient colors={["#28634a", colors.maroon900, "#09251a"]} locations={[0, 0.52, 1]} style={styles.page}>
         <SafeAreaView style={styles.safe}>
           <View style={styles.art} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {imageUrl ? <Image source={{ uri: imageUrl }} style={styles.image} contentFit="contain" />

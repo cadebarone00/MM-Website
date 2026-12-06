@@ -17,7 +17,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#3a0b11",
+        "backgroundColor": "#123c2d",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -46,7 +46,7 @@
       [
         "expo-notifications",
         {
-          "color": "#500001"
+          "color": "#174d39"
         }
       ],
       "@bacons/apple-targets",

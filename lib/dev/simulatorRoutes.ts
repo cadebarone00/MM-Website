@@ -52,7 +52,7 @@ export function simulatorPages(): SimulatorPage[] {
   );
   const brandStudio = pages.find(page => page.path === "/dev/brand");
   const appLibrary = pages.find(page => page.path === "/dev/app-library");
-  if (appLibrary) Object.assign(appLibrary, { group: "App Launch", label: "App library", conditions: [] });
+  if (appLibrary) Object.assign(appLibrary, { group: "App Launch", label: "App Skins", conditions: [] });
   if (brandStudio) Object.assign(brandStudio, { group: "App Launch", label: "Logo studio", conditions: [] });
   const brandIntro = pages.find(page => page.path === "/dev/brand/intro");
   if (brandIntro) Object.assign(brandIntro, {

@@ -30,7 +30,7 @@ import { PredictPlayerSheet } from "./PredictPlayerSheet.tsx";
  */
 
 /** Website GolfTripPredict colors: tan accent, green "up" / yes, red "down" / no. */
-const TAN = "#dcc495", UP = "#7fd39a", DOWN = "#ff9a9a";
+const TAN = "#ede3ad", UP = "#7fd39a", DOWN = "#ff9a9a";
 const white = (alpha: number) => `rgba(255,255,255,${alpha})`;
 // Never "0%" / "100%" for something that can still happen (owner 2026-12-03): tiny chances read "<1%".
 const pct = (p: number) => p > 0 && p < 0.005 ? "<1%" : p < 1 && p > 0.995 ? ">99%" : `${Math.round(p * 100)}%`;

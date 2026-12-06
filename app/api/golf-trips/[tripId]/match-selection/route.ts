@@ -35,6 +35,8 @@ async function load(tripId: string, roundKey: unknown) {
   if (!data) return fail("Trip not found.", 404);
   const saved = data as { version: number; state: unknown };
   const state = selectionStateFromJson(saved.state);
+  // Boxes (2026-12-05): a round in a box is selected through the box (./box); only an old selection already saved here stays here.
+  if (draftRound.box && !state) return fail("This round is part of a Match Selection box. Open it in the app.", 409);
   const legacyDraft = state && !state.layout ? matchDraftRounds({ ...snapshot.values, teeTimes: undefined }, basisRounds, memberIds.length).find(item => item.key === roundKey) : null;
   const effectiveRound = selectionRoundWithSavedLayout(round, state, legacyDraft ? selectionRoundFrom(legacyDraft) : null);
   const me = view.viewer.profileId;

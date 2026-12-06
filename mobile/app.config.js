@@ -5,7 +5,7 @@
  */
 module.exports = ({ config }) => {
   const christmas = process.env.APP_LAUNCH_THEME === "christmas-1";
-  const themed = christmas ? { ...config, icon: "./assets/icon-christmas.png", extra: { ...config.extra, launchTheme: "christmas-1" } } : config;
+  const themed = christmas ? { ...config, icon: "./assets/icon-christmas.png", extra: { ...config.extra, launchTheme: "christmas-1", appTheme: "christmas-1" } } : config;
   if (process.env.APP_VARIANT !== "development") return themed;
   return {
     ...themed,
