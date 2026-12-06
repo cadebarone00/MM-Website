@@ -6,7 +6,8 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { apiGet } from "~/lib/api.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 type Candle = { outcome: number; t: string; o: number; h: number; l: number; c: number; v: number };
 type Bar = { t: number; o: number; h: number; l: number; c: number; v: number };
@@ -62,6 +63,8 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   modelOf?: (key: string) => number[] | undefined;
   onBuy: (pool: Pool, outcome: number) => void; onClose: () => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [item, setItem] = useState(() => Math.max(0, focus ? items.findIndex((it) => it.pool.key === focus.key) : 0));
   const pool = items[Math.min(item, items.length - 1)]?.pool;
   const [outcome, setOutcome] = useState(() => focus && pool?.key === focus.key ? focus.outcome : topOutcome(pool));
@@ -262,6 +265,8 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
 
 /** A title that opens a list under it: the chosen name with ▾; tap a row to pick it (the pick is ticked). */
 function Dropdown({ label, options, chosen, open, onToggle, onPick, small = false }: { label: string; options: string[]; chosen: number; open: boolean; onToggle: () => void; onPick: (i: number) => void; small?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View>
     <Pressable accessibilityRole="combobox" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}. Change`} onPress={onToggle} style={styles.dropTitle}>
       {/* No arrow: the underlined name says "tap to change" (owner 2026-12-04). */}
@@ -283,6 +288,8 @@ function Dropdown({ label, options, chosen, open, onToggle, onPick, small = fals
 
 /** A small two-way switch. */
 function Toggle({ options, names, value, onChange, label }: { options: (string | React.ReactElement)[]; names?: string[]; value: number; onChange: (i: number) => void; label: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.toggle} accessibilityRole="tablist" accessibilityLabel={label}>
     {options.map((o, i) => (
       <Pressable key={i} accessibilityRole="tab" accessibilityLabel={names?.[i] ?? (typeof o === "string" ? o : undefined)} accessibilityState={{ selected: i === value }} onPress={() => onChange(i)} style={[styles.toggleItem, i === value && styles.toggleOn]}>
@@ -325,7 +332,7 @@ function topOutcome(pool?: Pool): number {
 }
 
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 8 },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
@@ -376,3 +383,6 @@ const styles = StyleSheet.create({
   noButton: { width: 74, height: 38, borderRadius: 9, backgroundColor: "#b8463f", alignItems: "center", justifyContent: "center" },
   noText: { fontFamily: fonts.capsBold, fontSize: 14, color: "#fff", fontVariant: ["tabular-nums"] },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

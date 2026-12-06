@@ -1,3 +1,4 @@
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -8,6 +9,7 @@ import { colors, fonts, gutter } from "~/lib/theme.ts";
 import { apiGet, apiJson } from "~/lib/api.ts";
 
 export function FeedbackForm({ onBack }: { onBack: () => void }) {
+  const tripColors = useTripColors();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -22,7 +24,7 @@ export function FeedbackForm({ onBack }: { onBack: () => void }) {
     if (result.ok) { setMessage(""); setNotice("Thank you for your feedback."); }
     else setNotice(result.error || "Couldn't send feedback. Please try again.");
   }
-  return <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
+  return <SafeAreaView style={[styles.page, { backgroundColor: tripColors.maroon900 }]} edges={["top", "bottom"]}>
     <View style={styles.gutter}><PageHeader title={inbox ? "Feedback Inbox" : "Feedback"} back onBack={inbox ? () => setInbox(false) : onBack} tone="dark" /></View>
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">

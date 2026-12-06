@@ -21,7 +21,23 @@ export interface ItineraryItem {
   /** No tee time yet: the time only places it in the day (morning / afternoon) and shows as "Tee time TBD". */
   timeTbd?: boolean;
   /** Another member's booking I was invited to: who invited me, and my answer so far (invited = not answered yet). */
-  invite?: { itemId: string; from: string; status: "invited" | "going" | "declined" };
+  invite?: { itemId: string; from: string; status: "invited" | "going" | "declined"; /** Save & Assign: locked on, no Accept / Decline. */ assigned?: boolean };
+  /** A plan added from Venue: that place's Venue category (food, bars, golf, coffee, todo), for its icon. */
+  placeCategory?: string;
+}
+
+/** Which icon an itinerary box shows left of its time (owner 2026-12-06). The app turns the key into the icon. */
+export type ItineraryIcon = "flight" | "golf" | "car" | "lodging" | "dining" | "food" | "bars" | "golfPlace" | "coffee" | "todo" | "other";
+
+export function itineraryIcon(item: Pick<ItineraryItem, "kind" | "round" | "placeCategory">): ItineraryIcon {
+  if (item.kind === "flight") return "flight";
+  if (item.kind === "teeTime" || item.round !== undefined) return "golf";
+  if (item.kind === "ride") return "car";
+  if (item.kind === "lodging") return "lodging";
+  if (item.placeCategory === "food" || item.placeCategory === "bars" || item.placeCategory === "coffee" || item.placeCategory === "todo") return item.placeCategory;
+  if (item.placeCategory === "golf") return "golfPlace";
+  if (item.kind === "dining") return "dining";
+  return "other";
 }
 
 export const ITINERARY_KIND_LABEL: Record<ItineraryKind, string> = {

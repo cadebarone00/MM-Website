@@ -16,7 +16,7 @@ type Look = { status: "loading" } | { status: "ready"; preview: JoinPreview | nu
 const openTrip = (tripId: string, name?: string) => router.replace({ pathname: "/trips/[id]", params: { id: tripId, ...(name ? { name } : {}) } });
 
 /**
- * Join a trip with its 6-character code or 30-minute link (website GolfTripJoinLink; GET/POST /api/golf-trips/join/<code>).
+ * Join a trip with its Trip link (spec "Invites cleanup" 2026-12-06; GET/POST /api/golf-trips/join/<TRIPID>-<key>).
  * The page states come from the shared joinPageState (the app is always signed in).
  */
 export default function JoinTrip() {

@@ -35,15 +35,16 @@ test("joinResultFromJson", () => {
   assert.deepEqual(joinResultFromJson("nope"), { status: "not_found" });
 });
 
-test("joinLinkFromJson builds the absolute url", () => {
-  const code = newJoinCode();
-  assert.deepEqual(joinLinkFromJson({ code, expiresAt: "2027-01-01T00:30:00+00:00" }, "https://maroon.app"),
-    { code, url: `https://maroon.app/golf-trips/join/${code}`, expiresAt: "2027-01-01T00:30:00+00:00" });
+test("joinLinkFromJson builds the absolute Trip link url (never expires)", () => {
+  const key = newJoinCode();
+  assert.deepEqual(joinLinkFromJson({ tripCode: "A1B2C3D4", key, link: `A1B2C3D4-${key}` }, "https://maroon.app"),
+    { code: `A1B2C3D4-${key}`, url: `https://maroon.app/golf-trips/join/A1B2C3D4-${key}`, expiresAt: null });
   assert.equal(joinLinkFromJson(null, "https://maroon.app"), null);
-  assert.equal(joinLinkFromJson({ code: "bad", expiresAt: "x" }, "https://maroon.app"), null);
+  assert.equal(joinLinkFromJson({ code: key, expiresAt: "2027-01-01T00:30:00+00:00" }, "https://maroon.app"), null, "an old 30-minute link isn't a Trip link");
+  assert.equal(joinLinkFromJson({ link: "bad" }, "https://maroon.app"), null);
 });
 
-test("linkNeedsRefresh: no link, expired, or 5 minutes or less left", () => {
+test("linkNeedsRefresh: no link, expired, or 5 minutes or less left; the Trip link never", () => {
   const now = Date.parse("2027-01-01T00:00:00Z");
   const at = (minutes: number) => ({ code: newJoinCode(), url: "u", expiresAt: new Date(now + minutes * 60000).toISOString() });
   assert.equal(linkNeedsRefresh(null, now), true);
@@ -51,4 +52,5 @@ test("linkNeedsRefresh: no link, expired, or 5 minutes or less left", () => {
   assert.equal(linkNeedsRefresh(at(5), now), true);
   assert.equal(linkNeedsRefresh(at(6), now), false);
   assert.equal(linkNeedsRefresh({ code: "x", url: "u", expiresAt: "not a date" }, now), true);
+  assert.equal(linkNeedsRefresh({ code: "x", url: "u", expiresAt: null }, now), false);
 });

@@ -3,7 +3,7 @@ import { sendCodeInvites } from "@/lib/platform/joinCodesServer";
 import { emailsFrom, INVITE_KINDS, type InviteKind } from "@/lib/platform/codeInvites";
 import { badRequest, reply, signedOut } from "@/lib/platform/codeTournamentsRequest";
 
-/** POST { kind, id, emails }: the host / organizer emails the round's, trip's, tourney's or league's code. */
+/** POST { kind, id, emails }: the host / organizer emails the round's, tourney's or league's code (trips: refused, they use the Trip link). */
 export async function POST(request: Request) {
   const { data: { user } } = await (await createSupabaseServerClient()).auth.getUser();
   if (!user) return signedOut();

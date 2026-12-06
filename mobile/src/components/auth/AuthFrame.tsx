@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { ChristmasLanding } from "~/components/dev/ChristmasLanding.tsx";
 import { BalataLogo } from "~/components/BalataLogo.tsx";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -6,7 +7,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput,
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { appTheme, colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
 /** Progress line on the sign-up screens, in the order they really come (website onboardingRoutes PROGRESS). */
 const PROGRESS = ["sign-up", "verify", "password", "name", "birthday", "photo", "settings", "created"] as const;
@@ -22,7 +23,9 @@ export function AuthFrame({ title, subtitle, progress, back, children }: {
 }) {
   useLightStatusBar();
   return (
-    <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
+    <View style={styles.page}>
+      {appTheme === "christmas-1" && <View pointerEvents="none" style={StyleSheet.absoluteFill}><ChristmasLanding loading wordmark={false} /></View>}
+    <SafeAreaView style={styles.fill} edges={["top", "bottom"]}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.fill}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.top}>
@@ -45,6 +48,7 @@ export function AuthFrame({ title, subtitle, progress, back, children }: {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </View>
   );
 }
 

@@ -7,7 +7,13 @@
 export const EVENT_KINDS = ["trip", "tourney", "league"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 export type FriendInviteStatus = "none" | "invited" | "joined";
-export type InviteFriend = { id: string; name: string; username: string | null; photoUrl: string | null; status: FriendInviteStatus };
+/** retryAt: when I can send to them again (max 5 sends per friend in 30 minutes; spec "Invites cleanup" 2026-12-06). null / missing = now. */
+export type InviteFriend = { id: string; name: string; username: string | null; photoUrl: string | null; status: FriendInviteStatus; retryAt?: string | null };
+/** Whole minutes until `retryAt` (at least 1), or 0 when I can send now. */
+export function minutesUntilRetry(retryAt: string | null | undefined, now: number): number {
+  const at = retryAt ? Date.parse(retryAt) : NaN;
+  return Number.isFinite(at) && at > now ? Math.max(1, Math.ceil((at - now) / 60_000)) : 0;
+}
 /** The picker: my friends and whether I may invite (organizer, or players allowed). */
 export type FriendInviteList = { canInvite: boolean; playersCanInvite: boolean; isOrganizer: boolean; friends: InviteFriend[] };
 /** One waiting invite on the Invites page. */

@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 
 /** Build-wide theme selection shared by screens and branding. */
-export const appTheme = Constants.expoConfig?.extra?.appTheme ?? Constants.expoConfig?.extra?.launchTheme ?? "general";
+export const appTheme = Constants.expoConfig?.extra?.appTheme ?? Constants.expoConfig?.extra?.launchTheme ?? (__DEV__ ? "christmas-1" : "general");
 
 /** Balata's colors and fonts (same values as the website's globals.css). Use these, never hard-coded colors. */
 export const maroonMastersColors = {

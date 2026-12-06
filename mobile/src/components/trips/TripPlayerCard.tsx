@@ -13,7 +13,8 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { apiGet } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { value as statValue, type TripStatsView } from "./TripStats.tsx";
 
@@ -56,6 +57,8 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
   match: GolfMatchPreview; name: string; avatarUrl?: string | null; username?: string | null; net: boolean; stableford: boolean;
   holes: (number | null)[]; snapshot: Snapshot; tripStats?: TripStatsView; showStats: boolean; sample: boolean; sampleNumbers?: { handicap: number | null; stats: Numbers }; onClose: () => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const round = match.round;
   const [selected, setSelected] = useState(round);
   const loadedNumbers = useProfileNumbers(username, sample);
@@ -127,6 +130,8 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
 
 /** Front nine over back nine, 11 columns each so they line up (OUT, then IN + TOT); birdies circled, bogeys boxed. */
 function Scorecard({ par, holes }: { par: number[]; holes: (number | null)[] }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const sum = (values: (number | null | undefined)[]) => { const played = values.filter((v): v is number => typeof v === "number"); return played.length ? played.reduce((a, b) => a + b, 0) : null; };
   type Column = { label: string; par: number | null; score: number | null; total?: boolean };
   const nine = (start: number): Column[] => Array.from({ length: 9 }, (_, i) => ({ label: String(start + i + 1), par: par[start + i] ?? null, score: holes[start + i] ?? null }));
@@ -153,6 +158,8 @@ function Scorecard({ par, holes }: { par: number[]; holes: (number | null)[] }) 
 }
 
 function SnapshotColumn({ title, cells }: { title: string; cells: [string, string][] }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={{ flex: 1, minWidth: 0 }} accessibilityLabel={`${title} snapshot`}>
     <Text style={styles.snapTitle}>{title}</Text>
     <View style={styles.snapPill}>{cells.map(([label, value]) => <View key={label} style={{ flex: 1, alignItems: "center" }}><Text style={styles.snapLabel}>{label}</Text><Text style={styles.snapValue}>{value}</Text></View>)}</View>
@@ -161,6 +168,8 @@ function SnapshotColumn({ title, cells }: { title: string; cells: [string, strin
 
 /** "This trip": their row of the Stats tab, then every Individual stat with their place on the trip (ties share a place). */
 function TripNumbers({ name, stats }: { name: string; stats?: TripStatsView }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const leaders = useMemo(() => {
     if (!stats?.rounds?.length) return [];
     const names = new Map(stats.players.map((p) => [p.profileId, p.name]));
@@ -189,7 +198,7 @@ function TripNumbers({ name, stats }: { name: string; stats?: TripStatsView }) {
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   headerBox: {},
   header: { flexDirection: "row", alignItems: "center", gap: 44, paddingHorizontal: gutter, paddingVertical: 24 },
@@ -237,3 +246,6 @@ const styles = StyleSheet.create({
   gameCell: { width: "48%", flexGrow: 1, alignItems: "center", gap: 4, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: cream(0.18) },
   note: { marginTop: 8, fontFamily: fonts.capsSemibold, fontSize: 12, color: cream(0.55) },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

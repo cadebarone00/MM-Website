@@ -4,20 +4,23 @@ import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet } from "react-native";
 import { colors, minTap, radius } from "~/lib/theme.ts";
 
+import { useTripColors } from "~/lib/tripModContext.ts";
+
 /**
  * The slide-up sheets' close button (website standard 2026-11-23): see-through maroon rounded square around an X.
  * 36px square, with a 44pt tap area. Closes the sheet by going back unless `onPress` is given.
  */
 export function SheetClose({ onPress }: { onPress?: () => void }) {
+  const tripColors = useTripColors();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Close"
       hitSlop={(minTap - 36) / 2}
       onPress={onPress ?? (() => router.back())}
-      style={({ pressed }) => [styles.box, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.box, { backgroundColor: tripColors.closeFill, borderColor: tripColors.closeRing }, pressed && styles.pressed]}
     >
-      <SymbolView name="xmark" size={16} tintColor={colors.cream} weight="semibold" />
+      <SymbolView name="xmark" size={16} tintColor={tripColors.cream} weight="semibold" />
     </Pressable>
   );
 }

@@ -9,7 +9,8 @@ import { GameOptionsForm, type GameForm } from "~/components/setup/GameOptionsFo
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
 import { useTripGames } from "~/lib/useTripGames.ts";
 import { SymbolView } from "expo-symbols";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 
 /**
@@ -33,6 +34,8 @@ const moneyText = (n: number) => (n === 0 ? "$0" : `${n > 0 ? "+" : "−"}$${Mat
  * group once.
  */
 export function TripGames({ match, rounds, saved }: { match: GolfMatchPreview; rounds: RoundInfo[]; saved: TripGamesContext }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const me = saved.group.find((p) => p.profileId === saved.meId)?.name ?? "You";
   const group = [me, ...saved.group.map((p) => p.name).filter((n) => n !== me)];
   const { games, loaded, error, send } = useTripGames(saved.tripId);
@@ -93,6 +96,8 @@ export function TripGames({ match, rounds, saved }: { match: GolfMatchPreview; r
 
 /** A game: name, my money, the standings. Minimal words. */
 function GameCard({ game, result, me, onEdit, onRemove }: { game: TripGame; result: GameResult | null; me: string; onEdit?: () => void; onRemove?: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const def = gameDef(game.config.id);
   const mine = myTripMoney(result, game.players, me);
   return <GoldBox style={styles.card} accessibilityLabel={def.name}>
@@ -112,6 +117,8 @@ function GameCard({ game, result, me, onEdit, onRemove }: { game: TripGame; resu
 }
 
 function Standings({ result }: { result: GameResult }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.standings} accessibilityLabel={result.title}>
     {result.standings.map((s, i) => <View key={i} style={styles.standingRow}>
       <Text style={styles.standingName} numberOfLines={1}>{s.label}</Text>
@@ -127,6 +134,8 @@ function Standings({ result }: { result: GameResult }) {
  */
 function GameSetup({ group, rounds, current, edit, onCancel, onSave }: { group: string[]; rounds: RoundInfo[]; current: number; edit?: TripGame;
   onCancel: () => void; onSave: (game: TripGame, changed: { order: boolean }) => Promise<void> }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [roundIndex, setRoundIndex] = useState(Math.max(0, rounds.findIndex((r) => r.number === (edit?.round ?? current))));
   const round = rounds[roundIndex] ?? rounds[0];
   const [players, setPlayers] = useState<string[]>(edit?.players ?? group);
@@ -178,6 +187,8 @@ function GameSetup({ group, rounds, current, edit, onCancel, onSave }: { group: 
 }
 
 function Step({ label, value, prev, next, onPrev, onNext, name }: { label: string; value: string; prev: boolean; next: boolean; onPrev: () => void; onNext: () => void; name: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.stepBox}>
     <Pressable accessibilityRole="button" accessibilityLabel={`Previous ${name}`} disabled={!prev} onPress={onPrev} style={styles.stepButton}><Text style={[styles.arrow, !prev && styles.dim]}>‹</Text></Pressable>
     <View style={{ flex: 1, alignItems: "center" }} accessibilityLiveRegion="polite"><Text style={styles.small}>{label}</Text><Text style={styles.cardTitle} numberOfLines={1}>{value}</Text></View>
@@ -185,7 +196,7 @@ function Step({ label, value, prev, next, onPrev, onNext, name }: { label: strin
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 14, minHeight: 56 },
   switch: { flexDirection: "row", marginHorizontal: gutter, borderBottomWidth: 1, borderBottomColor: colors.boardBorderSoft },
@@ -238,3 +249,6 @@ const styles = StyleSheet.create({
   heading: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 28, color: colors.white },
   emptyLine: { marginHorizontal: gutter, fontFamily: fonts.capsSemibold, fontSize: 14, lineHeight: 20, color: colors.cream },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

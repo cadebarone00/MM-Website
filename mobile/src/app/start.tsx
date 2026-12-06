@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "~/components/Button.tsx";
 import { BalataLogo } from "~/components/BalataLogo.tsx";
+import { LaunchBackdrop } from "~/components/LaunchBackdrop.tsx";
 import { ChristmasLanding } from "~/components/dev/ChristmasLanding.tsx";
 import { useAuth } from "~/lib/auth.tsx";
 import { statusWords } from "~/lib/onboardingFlow.ts";
@@ -16,8 +17,8 @@ export default function Welcome() {
   const ineligible = notice === "ineligible" ? statusWords("ineligible") : null;
   return (
     <View style={styles.container}>
-    {appTheme === "christmas-1" && <View pointerEvents="none" style={StyleSheet.absoluteFill}><ChristmasLanding loading /></View>}
-    <SafeAreaView style={[styles.page, appTheme === "christmas-1" && styles.transparent]} edges={["top", "bottom"]}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>{appTheme === "christmas-1" ? <ChristmasLanding loading /> : <LaunchBackdrop />}</View>
+    <SafeAreaView style={[styles.page, styles.transparent]} edges={["top", "bottom"]}>
       <View style={styles.mark}>{appTheme !== "christmas-1" && <BalataLogo light />}</View>
       {ineligible && (
         <View style={styles.notice} accessibilityRole="alert">

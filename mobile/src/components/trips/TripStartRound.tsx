@@ -7,7 +7,8 @@ import type { StartRoundView } from "@/lib/platform/startRoundView";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiRaw } from "~/lib/api.ts";
 import { nudgeMyLiveActivity } from "~/lib/liveActivityNudge.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 /**
  * Start round (project_specs.md "Start round", design claude.ai/artifact/UbAs6YhpdpzjrJPPEteBNP, screens 1 + 2): the only
@@ -20,6 +21,8 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
   view: StartRoundView; tripId: string; onClose: () => void; onRefresh: () => Promise<void> | void; onOpenScorecard: () => void;
   /** A player's profile photo by profile id (owner 2026-12-02: photos, not initials). */ photoOf?: (profileId: string) => string | null | undefined;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const started = view.started;
@@ -113,6 +116,8 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
 }
 
 function Fact({ label, value }: { label: string; value: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>;
 }
 
@@ -121,6 +126,8 @@ export const START_BAR_SPACE = 64 + 24 + 8;
 
 /** Where the scorecard sheet sits until my group starts: one bar that opens the Start round screen. */
 export function StartRoundBar({ label, onPress }: { label: string; onPress: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.barWrap} pointerEvents="box-none">
     <Pressable accessibilityRole="button" style={styles.bar} onPress={onPress}>
       <Text style={styles.buttonText}>Start round</Text>
@@ -129,7 +136,7 @@ export function StartRoundBar({ label, onPress }: { label: string; onPress: () =
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.darkBackground },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 8 },
   kicker: { flex: 1, textAlign: "center", fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.4, color: colors.tripLabel, marginHorizontal: 8 },
@@ -172,3 +179,6 @@ const styles = StyleSheet.create({
   bar: { minHeight: 64, borderRadius: radius.card, backgroundColor: colors.tripGold, alignItems: "center", justifyContent: "center", paddingVertical: 8 },
   barSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.maroon700 },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

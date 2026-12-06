@@ -6,7 +6,8 @@ import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { SymbolView } from "expo-symbols";
 import { Avatar } from "~/components/Avatar.tsx";
 
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 type Message = { id: number; text: string; createdAt: number };
 type Thread = { id: string; name: string; messages: Message[] };
@@ -18,6 +19,8 @@ const TRIP = "trip";
  */
 export function TripChat({ open, onClose, members, photoOf }: { open: boolean; onClose: () => void; tripName: string; members: string[];
   /** A member's profile photo by name (owner 2026-12-02: photos, not initials). */ photoOf?: (name: string) => string | null | undefined }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [threads, setThreads] = useState<Thread[]>([{ id: TRIP, name: "Trip Chat", messages: [] }]);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -96,6 +99,8 @@ export function TripChat({ open, onClose, members, photoOf }: { open: boolean; o
 }
 
 function Row({ title, sub, rank, group = false, photo, onPress }: { title: string; sub: string; rank?: string | null; group?: boolean; photo?: string | null; onPress: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.row}>
       {rank !== undefined && <View style={{ width: 22 }}>{rank === null ? <SymbolView name="pin.fill" size={14} tintColor={colors.avatarGold} accessibilityLabel="Pinned" /> : <Text style={styles.rank}>{rank}</Text>}</View>}
@@ -106,7 +111,7 @@ function Row({ title, sub, rank, group = false, photo, onPress }: { title: strin
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: gutter, paddingTop: 12, minHeight: 56 },
   icon: { width: minTap, height: minTap, justifyContent: "center" },
@@ -134,3 +139,6 @@ const styles = StyleSheet.create({
   rowTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.searchInk },
   resultsTitle: { marginTop: 14, marginBottom: 4, fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

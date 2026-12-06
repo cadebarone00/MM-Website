@@ -4,7 +4,7 @@
     "slug": "the-maroon",
     "version": "1.1.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/icon-green.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
@@ -18,8 +18,7 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#123c2d",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
+        "foregroundImage": "./assets/icon-green.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,

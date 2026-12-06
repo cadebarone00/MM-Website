@@ -42,12 +42,16 @@ export function tripPageState(result: { ok: true; data: TripPageData } | { ok: f
   return { kind: "not-found" };
 }
 
-/** Home's invite box (website TripHomeInvite + useTripJoinLink): the trip's 30-minute link, fetched again on Copy. */
-export type InviteLinkState = { status: "loading" } | { status: "ok"; link: JoinLink } | { status: "off" } | { status: "error"; message: string };
+/**
+ * Home's invite box: the organizer's Trip link (spec "Invites cleanup" 2026-12-06). "hidden" = not the organizer (the
+ * server says 403), so Home shows Invite friends instead (only when players may invite).
+ */
+export type InviteLinkState = { status: "loading" } | { status: "ok"; link: JoinLink } | { status: "off" } | { status: "hidden" } | { status: "error"; message: string };
 
 export function inviteLinkState(status: number, body: (Partial<JoinLink> & { error?: string }) | null): InviteLinkState {
   if (status >= 200 && status < 300 && body?.url && body.code) return { status: "ok", link: body as JoinLink };
   if (status === 503) return { status: "off" };
+  if (status === 403) return { status: "hidden" };
   if (status === 0) return { status: "error", message: "Couldn't reach Balata. Check your connection." };
   return { status: "error", message: body?.error || "Couldn't get the invite link. Try again." };
 }

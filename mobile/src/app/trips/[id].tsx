@@ -49,7 +49,9 @@ import { NoSwipeBack } from "~/components/NoSwipeBack.tsx";
 import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { TripScrollContext, useTripCollapse } from "~/lib/tripScroll.ts";
-import { colors, fonts, gutter, minTap, spectralCapCenter } from "~/lib/theme.ts";
+import { colors, maroonMastersColors, fonts, gutter, minTap, spectralCapCenter } from "~/lib/theme.ts";
+import { TripModContext } from "~/lib/tripModContext.ts";
+import { tripModForCode } from "@/lib/platform/tripMods";
 import { useInviteLink, useTripMomentum, useTripPage } from "~/lib/tripPage.ts";
 import { useTripPlans } from "~/lib/useTripPlans.ts";
 
@@ -72,6 +74,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
   useLightStatusBar();
   const { state, refreshing, reload } = useTripPage(id);
   const live = state.kind === "live" ? state.data : null;
+  const maroonMod = tripModForCode(live?.savedTrip.trip.trip_code) === "maroon-masters";
   const momentum = useTripMomentum(live ? id : null);
   const invite = useInviteLink(live ? id : null);
   const [tab, setTab] = useState<Tab>("Home");
@@ -83,7 +86,8 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
   const plans = useTripPlans(id, live?.planSnapshot ?? null);
   const [flightsOpen, setFlightsOpen] = useState(false);
   const [addingPlace, setAddingPlace] = useState<{ place: Place; done: () => void } | null>(null);
-  const [invitingPlan, setInvitingPlan] = useState<string | null>(null);
+  /** Venue → Add to itinerary → Save & Invite / Save & Assign: the people picker for that plan. */
+  const [invitingPlan, setInvitingPlan] = useState<{ itemId: string; mode: "invite" | "assign" } | null>(null);
   // "Now" is read once, when Home opens (website rule), so plans don't jump while you look at them.
   const [now] = useState(() => localNow(new Date()));
   const view = useMemo(() => live ? tripHomeView(live, now, momentum.events) : null, [live, now, momentum.events]);
@@ -157,7 +161,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
   </SafeAreaView>;
 
   return (
-    <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
+    <TripModContext.Provider value={maroonMod}><SafeAreaView style={[styles.page, maroonMod && { backgroundColor: maroonMastersColors.maroon900 }]} edges={["top"]} {...menuSwipe}>
       {live && <NoSwipeBack />}
       <View style={styles.gutter}>
         {live ? (
@@ -228,15 +232,15 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
           onClose={() => { setSettingsOpen(false); void reload(true); }} onLeft={() => { setSettingsOpen(false); router.replace("/(tabs)/golf-trips"); }}
           onOpenSelection={(roundKey) => { setSettingsOpen(false); void reload(true).then(() => { setSelectionRound(roundKey); setRoom("selection"); }); }} />}
         {flightsOpen && <TripFlights tripId={id} onClose={() => setFlightsOpen(false)} />}
-        {addingPlace && <TripTravelForm kind="other" initial={{ name: addingPlace.place.name, place: addingPlace.place.address, placeId: addingPlace.place.id }} onClose={() => setAddingPlace(null)}
-          onSave={(details, startsAt, endsAt, invite) => {
+        {addingPlace && <TripTravelForm kind="other" initial={{ name: addingPlace.place.name, place: addingPlace.place.address, placeId: addingPlace.place.id, placeCategory: addingPlace.place.category }} canAssign={plans.isOrganizer} onClose={() => setAddingPlace(null)}
+          onSave={(details, startsAt, endsAt, share) => {
             const planId = `tr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
             plans.change({ type: "add", item: { id: planId, kind: "other", details: { ...details, placeId: addingPlace.place.id }, startsAt, endsAt, joinPolicy: "none" } });
             addingPlace.done(); setAddingPlace(null);
-            if (invite) setInvitingPlan(planId);
+            if (share !== "none") setInvitingPlan({ itemId: planId, mode: share });
           }} />}
-        {invitingPlan && <InvitePeople photoOf={(memberId) => live.savedTrip.members.find((m) => m.id === memberId)?.avatarUrl} travel={plans.travel} itemId={invitingPlan} onClose={() => setInvitingPlan(null)}
-          onSend={(memberIds) => { plans.change({ type: "invite", id: invitingPlan, memberIds }); setInvitingPlan(null); }} />}
+        {invitingPlan && <InvitePeople photoOf={(memberId) => live.savedTrip.members.find((m) => m.id === memberId)?.avatarUrl} travel={plans.travel} itemId={invitingPlan.itemId} mode={invitingPlan.mode} onClose={() => setInvitingPlan(null)}
+          onSend={(memberIds) => { void plans.sharePlan(invitingPlan.itemId, memberIds, invitingPlan.mode).then(() => setInvitingPlan(null)); }} />}
         {room === "draft" && <TripDraftRoom tripId={id} teamNames={live.setupSnapshot.values.teamNames} onSettings={() => { setRoom(null); settings(); }}
           when={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.when : null} target={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.target : null}
           onClose={() => { setRoom(null); void reload(true); }} />}
@@ -256,7 +260,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
           onOpenScorecard={() => { setStartOpen(false); setScorecardNow(true); }} />}
         <RoundRecapFor roundId={recapRound} extra={recapExtra} onClose={() => setRecapRound(null)} />
       </>}
-    </SafeAreaView>
+    </SafeAreaView></TripModContext.Provider>
   );
 }
 

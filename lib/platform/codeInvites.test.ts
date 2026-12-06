@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanInviteCode, codeInviteEmail, emailsFrom, isInviteCode, joinPath } from "./codeInvites.ts";
-import { tripJoinValue } from "./golfTripJoinLinks.ts";
+import { tripJoinValue, tripJoinValueFromText } from "./golfTripJoinLinks.ts";
 
 test("each kind's code opens its own Join page", () => {
   assert.equal(joinPath("round", "K7Q4MZ"), "/rounds/join?code=K7Q4MZ");
@@ -31,10 +31,10 @@ test("the email: who invited you, the code in big letters, a Join button to this
   assert.match(codeInviteEmail("round", { name: "Pebble", code: "K7Q4MZ", sender: null }, "https://x.site").subject, /^Someone invited you/);
 });
 
-test("the trip's join page takes the 30-minute link's code or the 6-character code, typed any way", () => {
-  const link = "a".repeat(32);
-  assert.equal(tripJoinValue(link), link);
-  assert.equal(tripJoinValue("k7q-4mz"), "K7Q4MZ");
-  assert.equal(tripJoinValue("K7Q4MZ"), "K7Q4MZ");
-  for (const bad of ["", null, undefined, "short", "O0O0O0"]) assert.equal(tripJoinValue(bad), null, String(bad));
+test("the trip's join page takes only the Trip link (<TRIPID>-<key>); old codes and 30-minute links are refused", () => {
+  const key = "a".repeat(32);
+  assert.equal(tripJoinValue(`a1b2c3d4-${key}`), `A1B2C3D4-${key}`);
+  assert.equal(tripJoinValueFromText(`https://www.balata.app/golf-trips/join/A1B2C3D4-${key}/`), `A1B2C3D4-${key}`);
+  assert.equal(tripJoinValueFromText(`  A1B2C3D4-${key}  `), `A1B2C3D4-${key}`);
+  for (const bad of ["", null, undefined, "short", "K7Q4MZ", "k7q-4mz", key, `ZZZZZZZZ-${key}`, "A1B2C3D4-short"]) assert.equal(tripJoinValue(bad), null, String(bad));
 });

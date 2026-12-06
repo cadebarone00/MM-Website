@@ -37,9 +37,10 @@ export const answerEventInvite = (me: string, kind: EventKind, inviteId: string,
   rpc<string | null>("answer_event_invite", { p_profile: me, p_kind: kind, p_invite: inviteId, p_accept: accept, p_handicap: handicap });
 
 /** Sends the invite, then the friend's notification. Trips get an invite-link secret, like every trip invite. */
-export async function inviteFriend(me: string, kind: EventKind, id: string, friend: string): Promise<Result<{ inviteId: string }>> {
+/** Sending again resends the same invite as a new chat card; at most 5 sends to one friend in 30 minutes (supabase/invites_cleanup.sql). */
+export async function inviteFriend(me: string, kind: EventKind, id: string, friend: string): Promise<Result<{ inviteId: string; retryAt?: string | null }>> {
   const token = kind === "trip" ? randomBytes(24).toString("base64url") : null;
-  const result = await rpc<{ inviteId: string }>("invite_friend", { p_profile: me, p_kind: kind, p_id: id, p_friend: friend, p_token: token });
+  const result = await rpc<{ inviteId: string; retryAt?: string | null }>("invite_friend", { p_profile: me, p_kind: kind, p_id: id, p_friend: friend, p_token: token });
   if (result.ok) pushEventInvite(kind, id, me, friend, token);
   return result;
 }

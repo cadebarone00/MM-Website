@@ -1,6 +1,8 @@
 import * as Haptics from "expo-haptics";
 import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
-import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
+import { colors, maroonMastersColors, fonts, minTap, radius } from "~/lib/theme.ts";
+
+import { useMaroonMastersMod } from "~/lib/tripModContext.ts";
 
 type Variant = "primary" | "secondary" | "secondaryOnDark" | "danger" | "dark";
 
@@ -11,7 +13,7 @@ type Variant = "primary" | "secondary" | "secondaryOnDark" | "danger" | "dark";
 export function Button({ label, onPress, variant = "primary", disabled = false, loading = false, style }: {
   label: string; onPress: () => void; variant?: Variant; disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle>;
 }) {
-  const look = looks[variant];
+  const look = (useMaroonMastersMod() ? maroonLooks : looks)[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -33,10 +35,12 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
 });
 
-const looks: Record<Variant, { box: ViewStyle; text: { color: string } }> = {
+const makeLooks = (colors: typeof import("~/lib/theme.ts").colors): Record<Variant, { box: ViewStyle; text: { color: string } }> => ({
   primary: { box: { backgroundColor: colors.goldBright }, text: { color: colors.maroon900 } },
   secondary: { box: { backgroundColor: "transparent", borderWidth: 1.5, borderColor: colors.maroon700 }, text: { color: colors.maroon700 } },
   secondaryOnDark: { box: { backgroundColor: "transparent", borderWidth: 1.5, borderColor: colors.goldBright }, text: { color: colors.goldBright } },
   danger: { box: { backgroundColor: colors.error }, text: { color: colors.white } },
   dark: { box: { backgroundColor: colors.maroon900 }, text: { color: colors.onMaroon } },
-};
+});
+const looks = makeLooks(colors);
+const maroonLooks = makeLooks(maroonMastersColors as unknown as typeof colors);

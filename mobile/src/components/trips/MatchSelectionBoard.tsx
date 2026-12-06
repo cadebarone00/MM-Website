@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors, fonts, minTap } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, minTap } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { FadeLine, GoldBox } from "./GoldBox.tsx";
 import { FitSelectionCourse } from "./FitSelectionCourse.tsx";
 
@@ -8,6 +9,8 @@ import { FitSelectionCourse } from "./FitSelectionCourse.tsx";
 export function MatchSelectionBoard({ title, number, course, format, when, target, onOpen, outlined = false }: {
   /** A box's title ("Rounds 1 & 2"); a single round shows "Round N". */ title?: string; number: number; course: string; format: string; when: string | null; target: number | null; onOpen?: () => void; outlined?: boolean;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [now, setNow] = useState(Date.now);
   useEffect(() => { if (target === null) return; const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, [target]);
   const seconds = target === null ? null : Math.max(0, Math.ceil((target - now) / 1000));
@@ -21,7 +24,7 @@ export function MatchSelectionBoard({ title, number, course, format, when, targe
   </GoldBox>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   top: { minHeight: 62, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 6, gap: 2 },
   date: { fontFamily: fonts.bold, fontSize: 12, color: colors.cream, textAlign: "center" },
   countdown: { fontFamily: fonts.semibold, fontSize: 17, color: colors.goldBright, fontVariant: ["tabular-nums"] },
@@ -30,3 +33,6 @@ const styles = StyleSheet.create({
   course: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream, textAlign: "center" },
   format: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk, textAlign: "center" },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

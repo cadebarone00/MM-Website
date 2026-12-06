@@ -5,7 +5,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SheetClose } from "./SheetClose.tsx";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 export type SelectOption<T extends string> = { value: T; label: string; detail?: string };
 
@@ -16,6 +18,8 @@ export type SelectOption<T extends string> = { value: T; label: string; detail?:
 export function SelectField<T extends string>({ label, value, options, onChange, placeholder = "Choose", tone = "light", row = false }: {
   label: string; value: T | null; options: SelectOption<T>[]; onChange: (value: T) => void; placeholder?: string; tone?: "light" | "dark"; row?: boolean;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const dark = tone === "dark";
   const [open, setOpen] = useState(false);
   const chosen = options.find((option) => option.value === value);
@@ -52,7 +56,7 @@ export function SelectField<T extends string>({ label, value, options, onChange,
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   field: { minHeight: 56, borderRadius: radius.control, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 14, paddingVertical: 8, justifyContent: "center" },
   plainRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 0, backgroundColor: "transparent", paddingHorizontal: 0 },
   rowLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
@@ -75,3 +79,6 @@ const styles = StyleSheet.create({
   optionLabel: { fontFamily: fonts.semibold, fontSize: 17, color: colors.onMaroon },
   optionDetail: { fontFamily: fonts.regular, fontSize: 14, color: colors.searchMuted },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

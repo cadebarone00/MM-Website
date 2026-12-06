@@ -335,8 +335,8 @@ function Ready({ onInvite }: { onInvite: () => void }) {
 }
 
 /**
- * Invite your crew (website GolfTripInviteDialog): the trip's 30-minute invite link with Copy and Share; before the
- * join-link setup it shows the trip code (Golf Trips → Join a Trip). Done opens the trip.
+ * Invite your crew: the trip's Trip link (spec "Invites cleanup" 2026-12-06) with Copy and Share. It never expires and
+ * lives in Trip Settings → General afterwards. Done opens the trip.
  */
 function InviteCrew({ tripId, tripName, onDone }: { tripId: string; tripName: string; onDone: () => void }) {
   const [link, setLink] = useState<{ url: string } | null>(null);
@@ -348,18 +348,18 @@ function InviteCrew({ tripId, tripName, onDone }: { tripId: string; tripName: st
       else setOff(true);
     });
   }, [tripId]);
-  const shown = off ? tripId : link?.url ?? "Getting your link…";
-  const text = off ? shareUrl(`/golf-trips/trip/?id=${tripId}`) : link?.url ?? "";
+  const shown = off ? "Couldn't get your link right now." : link?.url ?? "Getting your link…";
+  const text = off ? "" : link?.url ?? "";
   return (
     <SafeAreaView style={styles.intro} edges={["top", "bottom"]}>
       <View style={styles.introCopy}>
         <Text style={styles.introTitle}>Invite your crew</Text>
-        <Text style={styles.introBody}>{off ? "Send them this invite code. They paste it in Golf Trips → Join a Trip." : "Anyone with this link can join. It works for 30 minutes."}</Text>
+        <Text style={styles.introBody}>{off ? "You'll find the trip link in Trip Settings → General." : "Anyone with this link can join. It doesn't expire, and it's always in Trip Settings → General."}</Text>
         <View style={styles.codeBox}><Text style={styles.code} selectable numberOfLines={3}>{shown}</Text></View>
         <Text style={styles.note}>{note ?? " "}</Text>
       </View>
       <View style={styles.introActions}>
-        <Button label="Copy" disabled={!text} onPress={async () => { try { await Clipboard.setStringAsync(off ? tripId : text); setNote("Copied"); } catch { setNote("Couldn't copy."); } }} />
+        <Button label="Copy" disabled={!text} onPress={async () => { try { await Clipboard.setStringAsync(text); setNote("Copied"); } catch { setNote("Couldn't copy."); } }} />
         <Button label="Share" variant="secondaryOnDark" disabled={!text} onPress={() => { Share.share({ message: `Join ${tripName} on Balata: ${text}` }).catch(() => {}); }} />
         <Pressable accessibilityRole="button" onPress={onDone} style={styles.skip}><Text style={styles.skipText}>Done</Text></Pressable>
       </View>

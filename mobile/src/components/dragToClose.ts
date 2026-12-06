@@ -1,5 +1,6 @@
 import { createContext, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, PanResponder, useWindowDimensions, type PanResponderGestureState } from "react-native";
+import { sheetHandleAction } from "~/lib/sheetHandle.ts";
 
 /** Points from the top of the sheet that always pull it down (grab bar + title row). */
 const TOP_ZONE = 90;
@@ -48,10 +49,27 @@ export function useDragToClose(onClose: () => void, height: number, visible = tr
       onPanResponderTerminate: () => { settle(); Animated.spring(y, { toValue: 0, useNativeDriver: true }).start(); },
     });
   }, [y, height, screen, anywhere]);
+  // The visible grabber owns its touch, regardless of scroll position or modal geometry.
+  const handlePan = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderGrant: () => { y.stopAnimation(); setDragging(true); },
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_, g) => { y.setValue(Math.max(0, g.dy)); },
+    onPanResponderRelease: (_, g) => {
+      setDragging(false);
+      if (sheetHandleAction(g.dx, g.dy, g.vy, height) === "dismiss") {
+        Animated.timing(y, { toValue: height, duration: 200, useNativeDriver: true }).start(({ finished }) => { if (finished) close.current(); });
+      } else {
+        Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 240 }).start();
+      }
+    },
+    onPanResponderTerminate: () => { setDragging(false); Animated.spring(y, { toValue: 0, useNativeDriver: true }).start(); },
+  }), [y, height]);
   const sheet = useMemo<SheetDrag>(() => ({ report: (id, isScrolled) => { scrolled.current.set(id, isScrolled); }, dragging }), [dragging]);
   /** The dimmed background fades as the sheet goes down. */
   const fade = y.interpolate({ inputRange: [0, Math.max(1, height)], outputRange: [1, 0], extrapolate: "clamp" });
   /** Slide the sheet away, then close it (a tap on the grab bar). */
   const dismiss = () => Animated.timing(y, { toValue: height, duration: 220, useNativeDriver: true }).start(() => close.current());
-  return { y, fade, panHandlers: pan.panHandlers, sheet, dismiss };
+  return { y, fade, panHandlers: pan.panHandlers, handlePanHandlers: handlePan.panHandlers, sheet, dismiss };
 }

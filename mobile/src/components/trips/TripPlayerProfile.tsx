@@ -7,10 +7,13 @@ import { SlideUp } from "~/components/SlideUp.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiGet } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileHistoryRound } from "~/lib/profileTypes.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 type TripPlayer = { name: string; photo?: string | null; tripId: string; total?: string; position?: string; onClose: () => void };
 export function TripPlayerProfile({ name, photo, tripId, total, position, onClose }: TripPlayer) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [profile, setProfile] = useState<MyProfileReply["page"] | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -47,14 +50,19 @@ export function TripPlayerProfile({ name, photo, tripId, total, position, onClos
   </SlideUp>;
 }
 function Scorecard({ round }: { round: ProfileHistoryRound }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const groups = [round.holes.slice(0, 9), round.holes.slice(9, 18)].filter((nine) => nine.length);
   return <View><Text style={styles.section}>{round.course.name}</Text>{!groups.length ? <Text style={styles.muted}>No hole-by-hole scorecard available.</Text> : groups.map((nine, index) => <View key={index} style={styles.nine}>
     {(["HOLE", "PAR", "SCORE"] as const).map((row) => <View key={row} style={styles.scoreRow}><Text style={styles.rowLabel}>{row}</Text>{nine.map((hole) => <Text key={hole.number} style={styles.cell}>{row === "HOLE" ? hole.number : row === "PAR" ? hole.par : hole.strokes}</Text>)}</View>)}
   </View>)}</View>;
 }
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 }, close: { paddingHorizontal: gutter, paddingTop: 12, alignItems: "flex-end" }, content: { paddingHorizontal: gutter, paddingBottom: 48, gap: 20 },
   person: { flexDirection: "row", alignItems: "center", gap: 16 }, grow: { flex: 1, minWidth: 0 }, name: { color: colors.cream, fontFamily: fonts.bold, fontSize: 23 }, metrics: { flexDirection: "row", gap: 6, marginTop: 12 }, metric: { flex: 1, alignItems: "center" }, value: { color: colors.cream, fontFamily: fonts.bold, fontSize: 19 }, label: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 11, textAlign: "center" },
   rounds: { gap: 8 }, pill: { paddingHorizontal: 18, paddingVertical: 9, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: 999 }, pillOn: { borderColor: colors.goldBright }, pillText: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 14 },
   section: { color: colors.tripGold, fontFamily: fonts.bold, fontSize: 18 }, nine: { marginTop: 14, gap: 8 }, scoreRow: { flexDirection: "row", alignItems: "center" }, rowLabel: { color: colors.wizardMuted, width: 50, fontFamily: fonts.semibold, fontSize: 11 }, cell: { flex: 1, textAlign: "center", color: colors.cream, fontFamily: fonts.semibold, fontSize: 13 }, tile: { flex: 1, alignItems: "center", borderWidth: 1, borderColor: colors.wizardLine, borderRadius: 12, paddingVertical: 8 }, muted: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15 },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

@@ -15,7 +15,8 @@ import { useTripCorrections } from "~/lib/useTripCorrections.ts";
 import { useTripScoring } from "~/lib/useTripScoring.ts";
 import { apiRaw } from "~/lib/api.ts";
 import { TripCorrectionsPanel } from "./TripCorrections.tsx";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : `holes ${holes.slice(0, -1).join(", ")} and ${holes.at(-1)}`;
 
@@ -36,6 +37,8 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   /** Start round → Open scorecard: the sheet opens straight away. */
   openAtStart?: boolean;
   /** After-round recap: the card went in (project_specs.md "After-round recap"). */ onSubmitted?: (roundId: string) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [sheetOpen, setSheetOpen] = useState(openAtStart);
   useEffect(() => { onVisibilityChange?.(sheetOpen); return () => onVisibilityChange?.(false); }, [sheetOpen, onVisibilityChange]);
   const [busy, setBusy] = useState(false);
@@ -157,7 +160,7 @@ export function tripScoringNote(scoring: TripRoundScoring | null, profileId: str
   return null;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   notice: { gap: 10 },
   game: { gap: 6 },
   gameName: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: colors.sheetInk, textTransform: "uppercase" },
@@ -169,3 +172,6 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", gap: 20 },
   action: { color: colors.maroon700, fontFamily: fonts.semibold, paddingVertical: 10 },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

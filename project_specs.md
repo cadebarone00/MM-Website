@@ -1,3 +1,77 @@
+## Itinerary: real Invite + organizer Save & Assign (owner 2026-12-06) — PROPOSED
+
+**Side:** App + Server (+ one SQL file to run once in Supabase)
+
+**Why server work:** on a saved trip each person's plans are private to their account (`golf_trip_personal_plans`); the server refuses any plan that includes someone else, and the invite list only holds me. Save & Invite only works in the dev mock today. Invites and assignments need plans that several people share.
+
+**1. Buttons on Add / Edit plan** (every kind: flight incl. connecting, ride, lodging, other; Venue → Add to itinerary too):
+- Everyone: **Save** (just my itinerary) · **Save & Invite**.
+- Organizer only (trip role organizer): a third, gold full-width button under them, **Save & Assign**.
+
+**2. Picking people** (same sheet for both): every trip member who has joined (photo, name, a tick each; me left out). People already on the plan are ticked and locked with their status (Going / Invited / Assigned / Declined: a declined person can be picked again). Button: **Save & Send** (invite) or **Save & Assign** (assign).
+
+**3. What happens:**
+- **Invite:** the plan is on my itinerary; each person picked gets a notification ("Cade invited you to Dinner at Ruth's Chris · Tap to accept or decline") and the plan shows on their itinerary with **Decline / Accept** (as the mock does now). Accept = Going; Decline = greyed, can still accept later.
+- **Assign (organizer):** the plan goes straight onto each picked person's itinerary as Going, **locked**: no Accept / Decline, no Edit / Delete for them, the box says "Assigned by Cade". They get a heads-up ("Cade added Dinner at Ruth's Chris to your itinerary").
+- One plan can have some people invited and others assigned.
+- Connecting flights: invite / assign covers every leg (one notification, not one per leg).
+
+**4. Edits and deletes (only the person who made the plan):**
+- **Edit** changes everyone's copy (one shared plan), and everyone on it (Going, Invited or Assigned, not Declined) gets a notification: "Dinner at Ruth's Chris changed · Cade moved it to Fri 7:30 PM" (what changed: time / place / name).
+- **Delete** takes it off everyone's itinerary, and they get "Cade cancelled Dinner at Ruth's Chris".
+
+**5. Server + data:**
+- New SQL file `supabase/golf_trip_shared_plans.sql`: table `golf_trip_shared_plans` (the plan: trip, owner, kind, details, times) and `golf_trip_shared_plan_people` (plan, person, status invited / going / declined, assigned yes / no). Locked down: only the server reads / writes them.
+- A plan stays private (today's storage) until it's invited / assigned; then it moves to the shared tables.
+- Routes (the app and the website both use them): `POST /api/golf-trips/<trip>/shared-plans` (save + invite / assign; assign only for the organizer, checked on the server), `PATCH` / `DELETE …/shared-plans/<plan>` (owner only), `POST …/shared-plans/<plan>/respond` (Accept / Decline, invitee only; never for an assigned plan).
+- Loading a trip's plans returns my private plans + every shared plan I'm on, with the trip's real members, so the itinerary, Trip Home boxes and website dashboard show them.
+- Notifications: 4 new kinds in the catalog (Plan invite, Plan assigned, Plan changed, Plan cancelled) through the existing phone-notification sender, under the existing Trip invites switch; they open the trip's Itinerary.
+
+**Not included:** invite / assign from the website (it shows shared plans, read-only); reminders before a plan (separate catalog item).
+
+**Done:** in a real trip with 2+ accounts: invite → their notification + Accept / Decline works; organizer assign → appears locked on theirs + heads-up; edit → everyone's copy changes + notification; delete → gone for everyone + notification; a non-organizer can't assign (server says no); private Save works as today; tests for the rules (who can assign / edit / respond, who gets which notification); `npm test` + `npx tsc --noEmit` in `mobile/` pass; SQL run in prod by the owner.
+
+## Itinerary: an icon in every box (owner 2026-12-06) — BUILT 2026-12-06 (approved; uncommitted, not phone-checked)
+
+**Side:** App (+ shared `lib/`; no server, SQL or website change)
+
+- **Where:** each itinerary box's top line, a small gold icon just left of the time (`6:10 AM`), same size for every kind so the times line up.
+- **Which icon** (all already used in the app):
+  - Flight (single or connecting): ✈ `airplane` (the trip tab bar's airplane)
+  - Golf round / tee time: the ☰ menu's **Golf Settings** golf icon (Ionicons `golf-outline`)
+  - Rental car pickup / return, and driving: 🚗 `car`
+  - Lodging check-in / check-out: 🛏 `bed.double` (Trip Home's lodging icon)
+  - Organizer dinners / breakfast / lunch: 🍴 `fork.knife`
+  - Places added from **Venue → Add to itinerary**: the same icon as that place's Venue category (Food `fork.knife`, Bars & Breweries `mug`, Golf `flag`, Coffee `cup.and.saucer`, To Do `ticket`)
+  - Any other plan: ⭐ `star` (Trip Home's activity icon)
+- **Venue category saved:** Venue → Add to itinerary now also saves the place's category on the plan (`details.placeCategory`, text, so the server accepts it). Plans added from Venue **before** this don't have it, so they show ⭐.
+- **Done:** every box kind shows its icon left of the time; Venue-added food / bar / coffee / to-do plans match Venue; old plans still show; lib tests for the icon choice; `npm test` + `npx tsc --noEmit` in `mobile/` pass.
+
+## Flights: tap a flight number for Apple's live flight card (owner 2026-12-06) — BUILT 2026-12-06 (approved; uncommitted, not phone-checked)
+
+**Side:** App
+
+- **What:** On the trip's Flights sheet (`mobile/src/components/trips/TripFlights.tsx`), the flight number (e.g. "AA1234") turns into Apple's built-in flight link on iPhone. Tapping it opens Apple's own flight card: live status, gates, delays, map. Apple provides the data; we don't store or fetch any of it.
+- **How:** show the flight number in a read-only text box with iOS flight detection on (React Native `TextInput`, `editable={false}`, `dataDetectorTypes={["flightNumber"]}`; RN 0.88 supports it). It looks the same as now (same font and colors) and the airline name stays next to it.
+- **Only on the travel day (owner 2026-12-06):** Apple's card can't be given a date (it shows today's flight with that number), so the flight number is tappable only on the day it departs (or lands, for an overnight flight; `isFlightDay` in lib/platform/tripTravel.ts); any other day it's plain text.
+- **Android:** has no matching feature, so tapping the flight number opens a Google search for it (`https://www.google.com/search?q=AA1234`), which shows Google's flight card.
+- **Not included (V2):** flight status inside our app, delay alerts, Live Activities, the website, rental cars. That needs a paid flight-data service (AeroDataBox / FlightAware AeroAPI) and gets its own spec.
+- **Done:** the flight number is tappable on the Flights sheet, opens Apple's card on a real iPhone (TestFlight / dev build: Expo web doesn't support it), opens Google on Android, and the sheet looks unchanged otherwise; `npm test` + `npx tsc --noEmit` in `mobile/` pass.
+
+## Itinerary: connecting flights in one box (owner 2026-12-06) — BUILT 2026-12-06 (approved; uncommitted, not phone-checked)
+
+**Side:** App (+ shared `lib/` logic; no server, SQL or website change)
+
+- **Problem:** Itinerary → Add → Flight saves one leg per box, so RDU → CLT → PHX shows as two separate boxes.
+- **Add / edit form** (`TripTravelForm`, flight kind): the fields become **Flight 1**. Under it, **+ Add connecting flight** adds Flight 2, 3, … (up to 4 legs). A new leg starts with **From** = the last leg's **To** and the same **Airline** (both changeable). Every leg past the first has a **Remove** link. Each leg keeps today's fields (airline, flight number, from, to, departs, lands optional) and checks (`checkTravelInput`). Extra check: each leg must depart after the leg before it departs (and after it lands, if Lands is set): "Departs before your last flight lands."
+- **Saving:** each leg is still its own plan (the server accepts it as is). All legs of one trip share a new text field `details.connectionId`, so the app knows they belong together. A single flight has no `connectionId` and works exactly like today.
+- **Itinerary box:** the grouping happens in the shared `itineraryFor` (`lib/platform/tripTravel.ts`), so the app and the website itinerary both show it. Legs with the same `connectionId` show as **one box** on the day the first leg departs, under Flights: time = first departure; title = `RDU → CLT → PHX`; detail = each flight number + `Lands <time>` of the last leg (e.g. `AA1234 · AA567 · Lands 3:10 PM`).
+- **Tap the box:** the plan sheet lists every leg (flight number tappable to Apple's flight card on iPhone / Google on Android, the same as the Flights sheet; from → to; departs / lands), plus the layover time between legs when known (`Layover 1h 20m in CLT`). **Edit plan** opens the form with all legs. **Delete plan** removes every leg.
+- **Save & Invite:** invites the chosen people to every leg.
+- **Shared tappable flight number:** the `FlightNumber` piece moves out of `TripFlights.tsx` into its own file (`mobile/src/components/trips/FlightNumber.tsx`) so the Flights sheet and the itinerary both use it.
+- **Not included:** the separate **Flights** sheet on Trip Home (it keeps its own Getting There / Heading Home list); adding or editing connections on the website (desktop companion; it shows them, read-only grouping); live flight status (V2).
+- **Done:** add a 2- and a 3-leg flight in one go → one itinerary box; edit adds / removes a leg; delete removes all legs; a single flight is unchanged; old flights still show; `lib` tests for grouping, titles, layovers and the order check; `npm test` + `npx tsc --noEmit` in `mobile/` pass; checked on a real iPhone.
+
 ## Predict: settlement + live rounds from anywhere (owner 2026-12-04) — PROPOSED
 
 **Side:** App + Server (+ SQL to run once)
@@ -9580,3 +9654,47 @@ Full design: `docs/superpowers/specs/2026-12-05-wallet-design.md` (Part A = buil
 - A player can be placed once per round. Response turns alternate straight through the box; the organizer picks who goes first. Manual: organizer places, then Confirm.
 - Setting `matchSelectionBoxes` (read through `roundMatchChoice`, old keys still work); server writes `startedMatchBoxes`. Route `/api/golf-trips/<id>/match-selection/box?box=`.
 - **Order:** run the SQL → deploy the website/server → then the app build.
+
+## Feature: Friends' live rounds + Friends page (owner request 2026-12-06) — APPROVED 2026-12-06, not built
+**Side:** App + Server
+Watch friends' rounds live (Play, Trip, Tourney, League): Friends page (Friends · Playing · Suggested) opened from Friends on my profile; search screen becomes search-only; live round page; "Live now" badge on profiles; pushes for start / eagle-or-ace / finish. Public profile = anyone can watch, Private = friends only; no per-round setting. Full design: `docs/superpowers/specs/2026-12-06-friends-live-rounds-design.md`.
+
+## Feature: Invites cleanup: resend in Messages (max 5 per friend / 30 min) + one Trip link in Settings (owner request 2026-12-06) — DESIGN, awaiting approval, not built
+**Side:** App + Server
+
+**Why:** a trip has four ways in today (30-minute link, 6-character invite code, per-person links made in Players, friend invites). Cut it to two:
+1. **In-app invites → Messages** (friends).
+2. **One Trip link** in Settings that the organizer copies and sends anywhere (text, group chat, email).
+
+### Part 1: In-app invites (Trip / Tourney / League)
+- Every send from the Invite friends sheet = a **new invite card in your chat with that friend** + a push. Each card has its own fresh link.
+- **Resend:** a friend who was invited but hasn't answered shows **Resend** (was a greyed-out "Invited"). Someone who declined shows **Invite** again.
+- **Limit: 5 sends to the same friend in any 30 minutes** (first send + resends together). There's no overall cap across friends. The 6th try shows "Try again in X min". The server enforces it, not just the app.
+- On a resend, the older card for that invite shows **"Resent"** and loses Accept / Decline, so only the newest card works.
+- Server: new table `event_invite_sends` (sender, friend, kind, event, time). `invite_friend` counts the last 30 min and no longer refuses with "Already invited". A trip resend reuses the same member row with a new token. Tourney / league resends reuse the same invite row. The sheet's friend list adds `retryAt` when a friend is maxed out.
+
+### Part 2: The Trip link (trips only)
+- **Trip Settings → General**, next to the Trip ID: a **Trip link** box with **Copy** and **Share** (the phone's share menu). **Organizer only** (co-organizer comes later as its own feature).
+- The link carries the Trip ID plus a hidden key, e.g. `…/trip/A1B2C3D4-<key>`. The **Trip ID never changes**. **Reset link** (organizer, asks to confirm) swaps only the key, so the old link stops working.
+- **It doesn't expire.** Anyone who opens it signs up or logs in, sees the trip preview, taps **Join**, and is in straight away (same as today's join page). It's still refused once scoring has started or the trip has ended.
+- The Trip ID on its own still doesn't let anyone in. The key is what does.
+- Server: new column for the link key on `golf_trips`, a function to read / reset it (organizer only), and the join page + `/api/golf-trips/join/<…>` accept the new link.
+
+### Removed
+- The **30-minute link** (Home's invite box + Trip Settings) and the **6-character invite code** (Players → Invite code, and typing a code into Join a Trip). Links and codes people already have stop working.
+- **Players → add by name/email → make a link**, and each pending player's **New link** button. Pending players keep **Cancel invite**, members keep **Remove**.
+- Home's invite box: the organizer gets a **Copy Trip link** button there instead. Other players see **Invite friends** only if "Players can invite friends" is on.
+- **Join a Trip** screen (typing a code): becomes "Paste a Trip link".
+
+### Not included
+Play round invites (the Invites page), Balata Live watch links, and Tourney / League codes all stay as they are.
+
+### Order
+Run the new SQL (`supabase/invites_cleanup.sql`) in prod → deploy the website/server → app build. Old app builds with the 30-minute link will show "link not found" once this is live.
+
+### Done =
+1. The Invite friends sheet shows Resend. A resend gives a new card + push, and the old card shows "Resent". The 6th send to one friend inside 30 min is refused with the wait time. Another friend still works.
+2. The organizer sees Trip link with Copy / Share in General Settings. Players don't.
+3. Opening the link (signed in or after sign-up) → Join → on the trip. After Reset, the old link says "This link no longer works" and the new one works.
+4. The 30-minute link, the 6-character code and per-person link making are gone from the app. The old routes refuse.
+5. Server tests: send limit (5 OK, 6th refused, OK after 30 min), resend card, link join, reset, non-organizer can't read or reset the link. App type-check + tests pass.

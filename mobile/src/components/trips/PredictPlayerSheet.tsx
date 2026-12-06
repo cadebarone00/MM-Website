@@ -7,7 +7,8 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 type UserReply = { status: "not-found" } | { status: "self" } | { status: "ok"; profile: ProfileModel };
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ok"; profile: ProfileModel };
@@ -19,6 +20,8 @@ const PAGES = ["Scores", "Stats"] as const;
  * then swipe for every stat. The same profile reply (and privacy) as their profile page; my own name loads my profile.
  */
 export function PredictPlayerSheet({ name, username, onClose }: { name: string; username: string; onClose: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
@@ -75,7 +78,7 @@ export function PredictPlayerSheet({ name, username, onClose }: { name: string; 
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 8 },
   name: { flex: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
@@ -87,3 +90,6 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 40, gap: 12 },
   quiet: { marginTop: 40, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: colors.searchMuted },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

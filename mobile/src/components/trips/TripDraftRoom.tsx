@@ -1,6 +1,6 @@
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
-import { useMemo, useState } from "react";
-import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useMemo, useRef, useState } from "react";
+import { Alert, Animated, Modal, PanResponder, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { teamDraftSize, teamLetter } from "@/lib/platform/teamDraft";
 import { teamDraftRoomState } from "@/lib/platform/teamDraftPicks";
@@ -9,7 +9,8 @@ import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { useAppTeamDraft } from "~/lib/useAppTeamDraft.ts";
 import { clockText, useDraftClock } from "~/lib/useDraftClock.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 
 /** The stats row under each player (website statCells); saved trips have none yet, so "—" like the website. */
@@ -23,10 +24,30 @@ const STAT_LABELS = ["HCP", "AVG", "ADJ", "PPG", "FWY%", "GIR%", "BPR"];
  * stays on that team for good.
  */
 export function TripDraftRoom({ tripId, when, target, teamNames, onClose, onSettings }: { tripId: string; when: string | null; target: string | null; /** The trip's saved setup.teamNames. */ teamNames?: unknown; onClose: () => void; onSettings: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const draft = useAppTeamDraft(tripId, true);
   const room = teamDraftRoomState(draft.data);
   const clock = useDraftClock(target);
   const [expanded, setExpanded] = useState(false);
+  const expandedRef = useRef(expanded); expandedRef.current = expanded;
+  const panel = useRef(new Animated.Value(0)).current;
+  const panelStart = useRef(0);
+  const { height: screenHeight } = useWindowDimensions();
+  const travel = Math.max(1, screenHeight * 0.37);
+  const snapPanel = (open: boolean) => { expandedRef.current = open; setExpanded(open); Animated.spring(panel, { toValue: open ? 1 : 0, useNativeDriver: false, damping: 22, stiffness: 240 }).start(); };
+  const panelPan = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderGrant: () => panel.stopAnimation((value) => { panelStart.current = value; }),
+    onPanResponderMove: (_, g) => panel.setValue(Math.max(0, Math.min(1, panelStart.current - g.dy / travel))),
+    onPanResponderRelease: (_, g) => {
+      if (Math.abs(g.dy) < 6 && Math.abs(g.dx) < 6) return snapPanel(!expandedRef.current);
+      if (g.vy > 0.5) return snapPanel(false);
+      if (g.vy < -0.5) return snapPanel(true);
+      snapPanel(panelStart.current - g.dy / travel > 0.5);
+    },
+    onPanResponderTerminate: () => snapPanel(expandedRef.current),
+  }), [panel, travel]);
   const [search, setSearch] = useState("");
   const [profile, setProfile] = useState<string | null>(null);
   const data = draft.data, board = room.board;
@@ -82,11 +103,11 @@ export function TripDraftRoom({ tripId, when, target, teamNames, onClose, onSett
         </ScrollView>
 
         {/* The Players pull-up: rests low with the list showing; tap its bar to raise it. */}
-        <View style={[styles.sheet, { height: expanded ? "75%" : "38%" }]} accessibilityLabel="Draft players">
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.handle}>
+        <Animated.View style={[styles.sheet, { height: panel.interpolate({ inputRange: [0, 1], outputRange: ["38%", "75%"] }) }]} accessibilityLabel="Draft players">
+          <View {...panelPan.panHandlers} accessible accessibilityRole="button" accessibilityState={{ expanded }} accessibilityHint="Tap or drag to change panel height" onAccessibilityTap={() => snapPanel(!expandedRef.current)} style={styles.handle}>
             <View style={styles.grabber} />
             <Text style={styles.handleText}>Players <Text style={styles.small}>{board?.available.length ?? 0} available</Text></Text>
-          </Pressable>
+          </View>
           <TextInput value={search} onChangeText={setSearch} placeholder="Search players" placeholderTextColor={colors.searchFaint} style={styles.search} accessibilityLabel="Search draft players" />
           <Text style={styles.listHead}>{picking ? `${label(turn!).toUpperCase()} PICKS · PLAYER` : "PLAYER"}</Text>
           <ScrollView>
@@ -103,7 +124,7 @@ export function TripDraftRoom({ tripId, when, target, teamNames, onClose, onSett
             </View>)}
             {data && available.length === 0 && <Text style={styles.status}>{search ? "No players match your search." : "No available players."}</Text>}
           </ScrollView>
-        </View>
+        </Animated.View>
 
         {shown && <Modal visible transparent animationType="fade" onRequestClose={() => setProfile(null)}>
           <Pressable style={styles.overlay} onPress={() => setProfile(null)}>
@@ -123,7 +144,7 @@ export function TripDraftRoom({ tripId, when, target, teamNames, onClose, onSett
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: gutter, minHeight: 52 },
   back: { width: minTap, height: minTap, justifyContent: "center" },
@@ -165,3 +186,6 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: gutter },
   profile: { alignItems: "center", gap: 10, padding: 18, borderRadius: radius.card, backgroundColor: colors.maroon900, borderWidth: 1, borderColor: colors.boardBorder },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

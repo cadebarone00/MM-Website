@@ -1,7 +1,8 @@
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import * as Haptics from "expo-haptics";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
-import type { EventKind, FriendInviteList, InviteFriend } from "@/lib/platform/eventInvites";
+import { minutesUntilRetry, type EventKind, type FriendInviteList, type InviteFriend } from "@/lib/platform/eventInvites";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SearchBar, SearchNote, SearchRow } from "~/components/Search.tsx";
@@ -57,20 +58,26 @@ export function InviteFriends({ kind, id, Box = Plain }: { kind: EventKind; id: 
 
 function Plain({ children }: { children: ReactNode }) { return <View style={styles.plain}>{children}</View>; }
 
-/** The 85% slide-up: my friends, a search box, and Invite next to each. */
+/**
+ * The 85% slide-up: my friends, a search box, and Invite / Resend next to each. Every send is a new card in our chat;
+ * at most 5 sends to one friend in 30 minutes (spec "Invites cleanup" 2026-12-06), then "Wait N min".
+ */
 function InviteFriendsSheet({ visible, kind, id, friends, close }: { visible: boolean; kind: EventKind; id: string; friends: InviteFriend[]; close: () => void }) {
+  const tripColors = useTripColors();
   const [query, setQuery] = useState("");
   const [sent, setSent] = useState<Record<string, true>>({});
+  const [retry, setRetry] = useState<Record<string, string | null>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  function finish() { setQuery(""); setSent({}); setErrors({}); close(); }
+  function finish() { setQuery(""); setSent({}); setRetry({}); setErrors({}); close(); }
 
   async function invite(friend: InviteFriend) {
     Haptics.selectionAsync().catch(() => {});
     setSent((s) => ({ ...s, [friend.id]: true }));
     setErrors(({ [friend.id]: _, ...rest }) => rest);
-    const reply = await apiJson("/api/app/invites/friends", { method: "POST", body: { kind, id, friend: friend.id } });
-    if (!reply.ok) {
+    const reply = await apiJson<{ retryAt?: string | null }>("/api/app/invites/friends", { method: "POST", body: { kind, id, friend: friend.id } });
+    if (reply.ok) setRetry((r) => ({ ...r, [friend.id]: reply.body.retryAt ?? null }));
+    else {
       setSent(({ [friend.id]: _, ...rest }) => rest);
       setErrors((e) => ({ ...e, [friend.id]: reply.error || "Couldn't invite. Try again." }));
     }
@@ -80,19 +87,21 @@ function InviteFriendsSheet({ visible, kind, id, friends, close }: { visible: bo
   const shown = words ? friends.filter((f) => f.name.toLowerCase().includes(words) || (f.username ?? "").toLowerCase().includes(words)) : friends;
 
   return <Modal visible={visible} presentationStyle="pageSheet" animationType="slide" onRequestClose={finish}>
-    <View style={styles.page}>
+    <View style={[styles.page, { backgroundColor: tripColors.maroon900 }]}>
       <View style={styles.header}><Text style={styles.title} accessibilityRole="header">Invite friends</Text><SheetClose onPress={finish} /></View>
       {friends.length > 0 && <SearchBar value={query} onChange={setQuery} placeholder="Search your friends" />}
       <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
         {friends.length === 0 ? <SearchNote>No friends yet. Find golfers in Profile → Search.</SearchNote>
           : shown.length === 0 ? <SearchNote>No friends match.</SearchNote>
           : shown.map((f) => {
-            const status = sent[f.id] ? "invited" : f.status;
+            const wait = minutesUntilRetry(f.id in retry ? retry[f.id] : f.retryAt, Date.now());
+            const done = f.status === "joined" ? "Joined" : sent[f.id] ? "Sent" : wait ? `Wait ${wait} min` : null;
+            const label = f.status === "invited" ? "Resend" : "Invite";
             return <View key={f.id}>
               <SearchRow title={f.name} subtitle={f.username ? `@${f.username}` : undefined} person={{ name: f.name, photoUrl: f.photoUrl }}
-                end={status === "none"
-                  ? <Pressable accessibilityRole="button" accessibilityLabel={`Invite ${f.name}`} onPress={() => void invite(f)} style={styles.invite}><Text style={styles.inviteText}>Invite</Text></Pressable>
-                  : <View style={[styles.invite, styles.done]}><Text style={[styles.inviteText, styles.doneText]}>{status === "joined" ? "Joined" : "Invited"}</Text></View>} />
+                end={done
+                  ? <View style={[styles.invite, styles.done]}><Text style={[styles.inviteText, styles.doneText]}>{done}</Text></View>
+                  : <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${f.name}`} onPress={() => void invite(f)} style={styles.invite}><Text style={styles.inviteText}>{label}</Text></Pressable>} />
               {errors[f.id] ? <Text accessibilityRole="alert" style={styles.error}>{errors[f.id]}</Text> : null}
             </View>;
           })}

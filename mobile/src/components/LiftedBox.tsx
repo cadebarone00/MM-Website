@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { lift, radius } from "~/lib/theme.ts";
+import { lift as defaultLift, maroonMastersLift, radius } from "~/lib/theme.ts";
+import { useMaroonMastersMod } from "~/lib/tripModContext.ts";
 
 export type LiftGlow = { color: string; corner: "left" | "right" };
 
@@ -26,15 +27,16 @@ export function LiftedBox({ children, outline = "gold", glow, secondGlow, topSto
   topStop?: number;
   style?: StyleProp<ViewStyle>; contentStyle?: StyleProp<ViewStyle>;
 }) {
+  const lift = useMaroonMastersMod() ? maroonMastersLift : defaultLift;
   const [size, setSize] = useState({ width: 0, height: 0 });
   const onLayout = (e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
   const gold = outline === "gold";
   const round = corner === undefined ? null : { borderRadius: corner };
 
   return (
-    <View style={[styles.shell, round, lift.wideShadow, flushTop && styles.square, style]}>
-      <View style={[styles.layer, round, lift.tightShadow, flushTop && styles.square]}>
-        <View style={[styles.face, round, gold && styles.goldLine, flushTop && styles.square, flushTop && gold && styles.noTopLine]} onLayout={onLayout}>
+    <View style={[styles.shell, { backgroundColor: lift.shineBottom }, round, lift.wideShadow, flushTop && styles.square, style]}>
+      <View style={[styles.layer, { backgroundColor: lift.shineBottom }, round, lift.tightShadow, flushTop && styles.square]}>
+        <View style={[styles.face, round, gold && [styles.goldLine, { borderColor: lift.goldLine }], flushTop && styles.square, flushTop && gold && styles.noTopLine]} onLayout={onLayout}>
           <LinearGradient pointerEvents="none" colors={[lift.shineTop, lift.shineBottom]} style={StyleSheet.absoluteFill} />
           {!(flushTop && !topGlow) && <LinearGradient pointerEvents="none" colors={[lift.innerHighlight, "transparent"]} end={{ x: 0.5, y: 0.4 }} style={StyleSheet.absoluteFill} />}
           {flushTop && topGlow && <LinearGradient pointerEvents="none" colors={[lift.screenGlow, "transparent"]} end={{ x: 0.5, y: 0.7 }} style={StyleSheet.absoluteFill} />}
@@ -47,7 +49,7 @@ export function LiftedBox({ children, outline = "gold", glow, secondGlow, topSto
       </View>
       {/* Pulled down past the top: the box's lit top color keeps going up, so no line shows above it.
           Drawn last so it covers the shadows' edge, and it overlaps the box's top by 1pt (same color there). */}
-      {flushTop && <View pointerEvents="none" style={styles.above}>
+      {flushTop && <View pointerEvents="none" style={[styles.above, { backgroundColor: lift.shineTop }]}>
         {topGlow && <View style={[StyleSheet.absoluteFill, { backgroundColor: lift.innerHighlight }]} />}
         {topGlow && <View style={[StyleSheet.absoluteFill, { backgroundColor: lift.screenGlow }]} />}
       </View>}
@@ -57,6 +59,7 @@ export function LiftedBox({ children, outline = "gold", glow, secondGlow, topSto
 
 /** The leader's corner: a soft glow coming out of the top corner, and its team-color outline (arc + two fading lines). */
 function CornerGlow({ glow, width, height, topStop }: { glow: LiftGlow; width: number; height: number; topStop?: number }) {
+  const lift = useMaroonMastersMod() ? maroonMastersLift : defaultLift;
   const left = glow.corner === "left";
   const r = radius.card;
   const w = lift.cornerWidth;
@@ -84,6 +87,7 @@ function CornerGlow({ glow, width, height, topStop }: { glow: LiftGlow; width: n
   );
 }
 
+const lift = defaultLift;
 const styles = StyleSheet.create({
   // Shadows only draw outside a view that doesn't clip, so the two shadow views stay unclipped and the face clips.
   shell: { borderRadius: radius.card, backgroundColor: lift.shineBottom },

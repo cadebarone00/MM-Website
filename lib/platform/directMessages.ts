@@ -9,7 +9,8 @@ export type DmPerson = { id: string; name: string; username: string | null; phot
 export type DmSummary = { other: DmPerson; box: DmBox; lastText: string; lastAt: string; lastFromMe: boolean; unread: boolean };
 export type DmInviteCard = {
   kind: "trip" | "tourney" | "league"; inviteId: string; eventId: string | null; name: string;
-  status: "waiting" | "accepted" | "declined" | "closed"; needsHandicap: boolean; scoring: "Gross" | "Net" | null;
+  /** resent = sent again later in this chat; only the newest card can be answered (supabase/invites_cleanup.sql). */
+  status: "waiting" | "accepted" | "declined" | "closed" | "resent"; needsHandicap: boolean; scoring: "Gross" | "Net" | null;
 };
 export type DmMessage = { id: string; fromMe: boolean; text: string | null; invite: DmInviteCard | null; createdAt: string };
 export type DmThread = {

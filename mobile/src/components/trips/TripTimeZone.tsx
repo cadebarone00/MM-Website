@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { TRIP_TIME_ZONES, tripTimeZoneLabel } from "@/lib/platform/tripTimeZones";
 import { SelectField } from "~/components/SelectField.tsx";
 import { apiJson } from "~/lib/api.ts";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 /**
  * Trip Settings → General → Time zone (organizer; project_specs.md "Expo app Step 6", part 6c). Tee times and the draft
@@ -11,6 +12,8 @@ import { colors, fonts } from "~/lib/theme.ts";
  * Claude's call: the list suggests the phone's own time zone first when it's one of them.
  */
 export function TripTimeZone({ tripId }: { tripId: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [zone, setZone] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -39,8 +42,11 @@ export function TripTimeZone({ tripId }: { tripId: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   box: { gap: 6, marginTop: 12 },
   note: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.wizardMuted },
   error: { fontFamily: fonts.semibold, fontSize: 13, color: colors.errorOnMaroon },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

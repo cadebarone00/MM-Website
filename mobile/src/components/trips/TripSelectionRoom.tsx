@@ -15,7 +15,8 @@ import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAppMatchSelection } from "~/lib/useAppMatchSelection.ts";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { FadeLine, GoldBox } from "./GoldBox.tsx";
 import { teamPaint } from "./teamPaint.ts";
 import { FitSelectionCourse } from "./FitSelectionCourse.tsx";
@@ -38,6 +39,8 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   onClose: () => void; onSettings: () => void; onGoToMatches: (round: number) => void;
   embedded?: boolean;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [roundKey, setRoundKey] = useState(initialRound ?? rounds[0]?.key ?? null);
   // Boxes (2026-12-05 spec): a round in a box loads the whole box once; moving between its rounds just changes the view.
   const boxId = rounds.find((r) => r.key === roundKey)?.box ?? null;
@@ -377,6 +380,8 @@ export function SelectionReveal({ children, token, team, width, reduceMotion }: 
 }
 
 export function TeamEdgeGlow({ color, side }: { color: string; side: "left" | "right" }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const left = side === "left";
   const start = { x: left ? 0 : 1, y: 0.5 };
   const end = { x: left ? 1 : 0, y: 0.5 };
@@ -387,7 +392,7 @@ export function TeamEdgeGlow({ color, side }: { color: string; side: "left" | "r
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   titleRow: { justifyContent: "center" },
   pageTitle: { position: "absolute", left: 60, right: 60, fontFamily: fonts.bold, fontSize: 24, color: colors.cream, textAlign: "center" },
@@ -498,3 +503,6 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: gutter },
   profile: { alignItems: "center", gap: 10, padding: 18, borderRadius: radius.card, backgroundColor: colors.maroon900, borderWidth: 1, borderColor: colors.boardBorder },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

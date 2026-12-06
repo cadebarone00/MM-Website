@@ -9,7 +9,8 @@ import { colors, fonts, minTap } from "~/lib/theme.ts";
 /**
  * A Trip / Tourney / League invite in a chat (spec "Feature: Messages", 2026-12-01). The friend invited gets Accept /
  * Decline (a Net event without a handicap asks for one first; Accept opens it). The inviter sees "Waiting for an
- * answer". Afterwards both see "Accepted" / "Declined"; a cancelled or finished one says "No longer open".
+ * answer". Afterwards both see "Accepted" / "Declined"; a cancelled or finished one says "No longer open"; an older card
+ * for an invite that was sent again says "Resent" (spec "Invites cleanup" 2026-12-06).
  */
 export function InviteCard({ card, fromMe, onAnswered }: { card: DmInviteCard; fromMe: boolean; onAnswered: () => void }) {
   const [asking, setAsking] = useState(false);
@@ -44,7 +45,7 @@ export function InviteCard({ card, fromMe, onAnswered }: { card: DmInviteCard; f
     { text: "Decline", style: "destructive", onPress: () => void answer(false) },
   ]);
 
-  const status = card.status === "accepted" ? "Accepted" : card.status === "declined" ? "Declined" : card.status === "closed" ? "No longer open" : fromMe ? "Waiting for an answer" : null;
+  const status = card.status === "accepted" ? "Accepted" : card.status === "declined" ? "Declined" : card.status === "closed" ? "No longer open" : card.status === "resent" ? "Resent" : fromMe ? "Waiting for an answer" : null;
   return (
     <View style={styles.card} accessibilityLabel={`${EVENT_KIND_LABEL[card.kind]} invite: ${card.name}`}>
       <Text style={styles.kind}>{EVENT_KIND_LABEL[card.kind].toUpperCase()} INVITE</Text>

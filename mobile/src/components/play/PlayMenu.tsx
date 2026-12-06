@@ -8,7 +8,8 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { FeedbackForm } from "~/components/FeedbackForm.tsx";
 import { apiGet } from "~/lib/api.ts";
 import { supabase } from "~/lib/supabase.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import Settings, { type SettingsArea } from "~/components/settings/SettingsScreen.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 
@@ -16,6 +17,8 @@ type Identity = { displayName: string; username: string; avatarSrc: string | nul
 type Reply = { page?: { status: string; profile?: { identity: Identity } } };
 
 export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { visible: boolean; onClose: () => void; exit?: { label: string; onPress: () => void }; leave?: { label: string; onPress: () => void }; tripShortcuts?: { label: string; icon: React.ComponentProps<typeof Ionicons>["name"]; onPress: () => void }[] }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [settingsArea, setSettingsArea] = useState<SettingsArea | "feedback">("app");
@@ -97,7 +100,7 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   overlay: { flex: 1 },
   backdrop: { backgroundColor: colors.sheetBackdrop },
   drawer: { flex: 1, backgroundColor: colors.darkBackground },
@@ -119,3 +122,6 @@ const styles = StyleSheet.create({
   leave: { marginTop: 10, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 1, borderColor: colors.errorOnMaroon },
   leaveText: { color: colors.errorOnMaroon, fontFamily: fonts.semibold, fontSize: 16 },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

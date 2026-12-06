@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ScoreEdit } from "@/lib/platform/playerRounds";
 import { courseInsights, playerStats, type HoleStat, type PlayerStat, type StretchStat, type TripRound } from "@/lib/platform/tripInsights";
 import type { TripStatsRow, TripStatsTotals } from "@/lib/platform/tripStats";
-import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 
 /**
@@ -29,6 +30,8 @@ const show = (n: number | null, suffix = "") => n === null ? "—" : `${n}${suff
 
 /** `stats`: undefined = the trip has no recorded rounds to show yet (live trips until cards are submitted). */
 export function TripStats({ stats, changes = [], spectator = false }: { stats: TripStatsView | undefined; changes?: ScoreChangeLine[]; spectator?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [view, setView] = useState<"course" | "individual">("course");
   const [openPlayer, setOpenPlayer] = useState<string | null>(null);
   if (!stats) return <Box title="Stats"><Text style={styles.muted}>Stats will show here once players record rounds.</Text></Box>;
@@ -76,10 +79,14 @@ export function TripStats({ stats, changes = [], spectator = false }: { stats: T
 }
 
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <GoldBox style={styles.box}><Text style={styles.title}>{title}</Text>{children}</GoldBox>;
 }
 
 function CourseView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: string) => string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const c = courseInsights(rounds, nameOf);
   const tiles: { label: string; main: string; sub: string; hard: boolean }[] = [
     ...(c.hardestHole ? [{ label: "Hardest hole", main: toPar(c.hardestHole.avgToPar), sub: holeLine(c.hardestHole), hard: true }] : []),
@@ -120,6 +127,8 @@ function CourseView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: stri
 }
 
 function IndividualView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: string) => string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const list = playerStats(rounds, nameOf);
   const [open, setOpen] = useState<string | null>(null);
   if (!list.length) return <Text style={styles.muted}>Individual stats show once players have a few holes recorded.</Text>;
@@ -142,10 +151,12 @@ function IndividualView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: 
 }
 
 function BestWorst({ name, shown, edge }: { name: string; shown: string; edge: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={[styles.bw, { borderLeftColor: edge }]}><Text style={styles.bwName} numberOfLines={1}>{name}</Text><Text style={styles.bwValue}>{shown}</Text></View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // TestFlight look (website GolfTripStats.module.css, compact pass): Spectral title, Barlow everywhere else.
   box: { marginHorizontal: gutter, padding: 16, gap: 10, borderRadius: 20, borderWidth: 1, borderColor: "rgba(201,168,110,0.3)", backgroundColor: "#2d0a0c" },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
@@ -190,3 +201,6 @@ const styles = StyleSheet.create({
   roundRow: { minHeight: 30 },
   roundName: { paddingLeft: 10, fontFamily: fonts.regular, color: colors.boardInk },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

@@ -4,11 +4,11 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { LoadingScreen } from "~/components/LoadingScreen.tsx";
 import { ChristmasLanding } from "~/components/dev/ChristmasLanding.tsx";
-import { colors, fonts } from "~/lib/theme.ts";
+import { appTheme, colors, fonts } from "~/lib/theme.ts";
 import { APP_ICON_LIBRARY, type AppIconId } from "@/lib/branding/appIconLibrary";
 
-const ICON = require("../../../assets/icon.png");
-const ICONS: Record<AppIconId, number> = { "general-1": ICON, "christmas-1": require("../../../assets/icon-christmas.png") };
+const ICON = require("../../../assets/icon-green.png");
+const ICONS: Record<AppIconId, number> = { "general-1": ICON, "christmas-1": require("../../../assets/icon-christmas-green.png") };
 const LOGO_3D = require("../../../assets/brand/balata-3d.png");
 const OTHER_APPS = ["Clock", "Notes", "Music", "Maps", "Mail", null, "Camera", "Wallet"] as const;
 const LAUNCH_MS = 1200;
@@ -20,7 +20,7 @@ const LAUNCH_MS = 1200;
  */
 export function AppLaunchPreview() {
   const [phase, setPhase] = useState<"off" | "launch" | "loading" | "landing">("off");
-  const [selected, setSelected] = useState<AppIconId>("general-1");
+  const [selected, setSelected] = useState<AppIconId>(appTheme === "christmas-1" ? "christmas-1" : "general-1");
   useEffect(() => {
     if (phase !== "launch") return;
     const timer = setTimeout(() => setPhase("loading"), LAUNCH_MS);
@@ -56,7 +56,7 @@ export function AppLaunchPreview() {
       </View>
       <Modal visible={phase !== "off"} animationType="fade" onRequestClose={() => setPhase("off")}>
         <View style={styles.fill}>
-          {phase !== "off" && selected === "christmas-1" && (phase === "landing" || phase === "loading") ? <ChristmasLanding loading={phase === "loading"} /> : phase === "launch" ? <View style={styles.splash}><Image source={LOGO_3D} contentFit="contain" style={styles.logo} /></View> : <LoadingScreen theme="general" landing={phase === "landing"} />}
+          {phase !== "off" && selected === "christmas-1" && (phase === "landing" || phase === "loading") ? <ChristmasLanding loading={phase === "loading"} /> : phase === "launch" ? <View style={styles.splash}><Image source={selected === "christmas-1" ? ICONS[selected] : LOGO_3D} contentFit="contain" style={selected === "christmas-1" ? styles.christmasSplash : styles.logo} /></View> : <LoadingScreen theme="general" landing={phase === "landing"} />}
           <Pressable accessibilityRole="button" accessibilityLabel="Close launch preview" onPress={() => setPhase("off")} style={styles.close}>
             <Text style={styles.closeText}>×</Text>
           </Pressable>
@@ -89,6 +89,7 @@ const styles = StyleSheet.create({
   sizeText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
   fill: { flex: 1 },
   logo: { width: 280, height: 94 },
+  christmasSplash: { width: 280, height: 280 },
   splash: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.darkBackground },
   close: { position: "absolute", top: 55, right: 16, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   closeText: { color: colors.cream, fontSize: 32 },

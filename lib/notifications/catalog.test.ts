@@ -99,3 +99,11 @@ test("direct messages use the Chat messages switch, stay out of the bell, and op
   assert.equal(entry.link, "/messages/{Profile ID}");
   assert.equal(entry.wording?.[0].title, "{Player}");
 });
+
+test("friends' live rounds: one switch turns off all three types, each opening the live round", () => {
+  assert.ok(NOTIFICATION_SWITCHES.some((item) => item.id === "friendRounds"));
+  for (const kind of ["friendRoundStarted", "friendRoundMoment", "friendRoundFinished"] as const) {
+    assert.equal(catalogEntry(kind).switch, "friendRounds", kind);
+    assert.equal(catalogEntry(kind).link, "/live-round/{Profile ID}", kind);
+  }
+});

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 /**
  * The format picker: slide sideways; the format in the see-through pill in the middle is the one picked. Tap a format to
@@ -12,6 +13,8 @@ const FULL_WIDTH = 132, COMPACT_WIDTH = 104;
 export function FormatSlider({ options, value, onChange, disabled, label = "Format", compact = false }: { options: readonly string[]; value: string; onChange: (v: string) => void; disabled: boolean; label?: string;
   /** Smaller and shorter (Trip Settings' round boxes, owner 2026-12-01). */
   compact?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const FORMAT_WIDTH = compact ? COMPACT_WIDTH : FULL_WIDTH;
   const h = compact ? { height: 30 } : null;
   const [width, setWidth] = useState(0);
@@ -44,7 +47,7 @@ export function FormatSlider({ options, value, onChange, disabled, label = "Form
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slider: { height: 44 },
   dim: { opacity: 0.5 },
   pill: { position: "absolute", top: 0, height: 44, borderRadius: 999, backgroundColor: "rgba(220,196,149,0.18)", borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
@@ -53,3 +56,6 @@ const styles = StyleSheet.create({
   textSmall: { fontSize: 12 },
   textOn: { color: colors.cream, fontFamily: fonts.bold },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

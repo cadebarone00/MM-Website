@@ -12,7 +12,8 @@ import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SettingsRow } from "~/components/settings/SettingsParts.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiRaw } from "~/lib/api.ts";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { ScheduleRoundBox, type ScheduleRound } from "./TripGolfSchedule.tsx";
 
 /**
@@ -27,6 +28,8 @@ type Edited = { golferProfileId: string; hole: number };
 export function TripScorecards({ tripId, values, basis, members, competitive, onPlayerScoring }: {
   tripId: string; values: Record<string, unknown>; basis: SetupBasis; members: Member[]; competitive: boolean; onPlayerScoring: () => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const accepted = members.filter((m) => m.invitationStatus === "accepted");
   let rounds: ScheduleRound[] = [];
   try { rounds = tripTeeSheet(values, basis, accepted.map((m) => m.displayName), competitive); } catch { rounds = []; }
@@ -44,6 +47,8 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
 
 /** One round: its tee times with a button for each player; a player → their card. */
 function RoundScorecards({ tripId, round, members, onClose }: { tripId: string; round: ScheduleRound; members: Member[]; onClose: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [player, setPlayer] = useState<Member | null>(null);
   const [scoring, setScoring] = useState<TripRoundScoring | null | "loading" | "none">("loading");
   const [edited, setEdited] = useState<Edited[]>([]);
@@ -88,6 +93,8 @@ function RoundScorecards({ tripId, round, members, onClose }: { tripId: string; 
 /** A player's card for the round: Hole · Par · Score, then Putts, Fairway, Green; front 9 + OUT, back 9 + IN, TOT. */
 function PlayerCard({ tripId, scoring, profileId, edited, onSaved }: { tripId: string; scoring: TripRoundScoring | null; profileId: string | null;
   edited: Edited[]; onSaved: (scoring: TripRoundScoring, hole: number) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [editing, setEditing] = useState<number | null>(null);
   if (!scoring || !profileId) return <Text style={styles.muted}>No scores for this round yet. Scorecards open once the round's groups are set (when it opens for scoring).</Text>;
   const group = scoring.groups.find((g) => g.players.some((p) => p.profileId === profileId));
@@ -144,6 +151,8 @@ function HoleEditor({ tripId, groupId, profileId, hole, entry, par, onClose, onS
   tripId: string; groupId: string; profileId: string; hole: number; entry: HoleScoreEntry | undefined; par: number | null;
   onClose: () => void; onSaved: (scoring: TripRoundScoring) => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [strokes, setStrokes] = useState<number>(entry?.strokes ?? par ?? 4);
   const [putts, setPutts] = useState<number | null>(entry?.putts ?? null);
   const [fairway, setFairway] = useState<string | null>(entry?.fairway ?? null);
@@ -196,7 +205,7 @@ function HoleEditor({ tripId, groupId, profileId, hole, entry, par, onClose, onS
   </NativeModal>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.8 },
   muted: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
@@ -238,3 +247,6 @@ const styles = StyleSheet.create({
   save: { minHeight: 52, borderRadius: radius.control, backgroundColor: colors.gold, alignItems: "center", justifyContent: "center" },
   saveText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.maroon900 },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

@@ -5,7 +5,15 @@
  */
 module.exports = ({ config }) => {
   const christmas = process.env.APP_LAUNCH_THEME === "christmas-1";
-  const themed = christmas ? { ...config, icon: "./assets/icon-christmas.png", extra: { ...config.extra, launchTheme: "christmas-1", appTheme: "christmas-1" } } : config;
+  const themed = christmas ? {
+    ...config,
+    icon: "./assets/icon-christmas-green.png",
+    android: { ...config.android, adaptiveIcon: { ...config.android?.adaptiveIcon, foregroundImage: "./assets/icon-christmas-green.png" } },
+    plugins: config.plugins?.map((plugin) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen"
+      ? [plugin[0], { ...plugin[1], image: "./assets/icon-christmas-green.png", backgroundColor: "#123c2d" }]
+      : plugin),
+    extra: { ...config.extra, launchTheme: "christmas-1", appTheme: "christmas-1" },
+  } : process.env.APP_LAUNCH_THEME === "general" ? { ...config, extra: { ...config.extra, appTheme: "general" } } : config;
   if (process.env.APP_VARIANT !== "development") return themed;
   return {
     ...themed,

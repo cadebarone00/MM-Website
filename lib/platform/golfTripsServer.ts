@@ -4,7 +4,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getCurrentProfile, notGolfer, tripProfileId, type CurrentProfile } from "@/lib/profile/currentProfile";
 import { initializeProfile } from "@/lib/profile/profileInitialization";
 import { acceptResultFromJson, declineResultFromJson, invitationPreviewFromJson, type AcceptInvitationResult, type DeclineInvitationResult, type InvitationPreview, type InviteInput } from "./golfTripInvitations.ts";
-import { isTripInviteCode, joinLinkFromJson, joinPreviewFromJson, joinResultFromJson, newJoinCode, type JoinLink, type JoinPreview, type JoinResult } from "./golfTripJoinLinks.ts";
+import { joinLinkFromJson, joinPreviewFromJson, joinResultFromJson, newJoinCode, type JoinLink, type JoinPreview, type JoinResult } from "./golfTripJoinLinks.ts";
 import { membersForViewer } from "./golfTripMembers.ts";
 import { golfTripSummaries, golfTripViewer, isGolfTripId, type GolfTripSummary, type GolfTripViewer, type SavedGolfTrip } from "./golfTripCreate.ts";
 import { flightsFromRows, type GolfTripFlight } from "./golfTripFlights.ts";
@@ -250,54 +250,36 @@ export async function leaveGolfTrip(tripId: string): Promise<boolean | "signed-o
   return data === true;
 }
 
-// --- Trip Builder: the shareable trip link (supabase/golf_trip_join_links.sql) ------------------------------------
+// --- The Trip link (supabase/invites_cleanup.sql; spec "Invites cleanup" 2026-12-06) -------------------------------
 
 /** The RPC isn't in this database yet (the SQL file hasn't been run). */
 const notInstalled = (error: { code?: string }) => error.code === "PGRST202" || error.code === "42883" || error.code === "42P01";
 
-/** Anyone on the trip: the current 30-minute link (a fresh one when it's missing or nearly expired). */
-export async function getGolfTripJoinLink(tripId: string, origin: string):
-  Promise<{ status: "ok"; link: JoinLink } | { status: "signed-out" | "not-found" | "unavailable" }> {
-  const current = await getCurrentProfile();
-  const profileId = tripProfileId(current);
-  if (current.status === "signed-out" || !profileId) return { status: "signed-out" };
-  if (!isGolfTripId(tripId)) return { status: "not-found" };
-  const { data, error } = await createSupabaseServiceRoleClient().rpc("golf_trip_join_code", { p_profile: profileId, p_trip: tripId, p_new_code: newJoinCode() });
-  if (error) {
-    if (notInstalled(error)) return { status: "unavailable" };
-    throw failure("golf_trip_join_code", error);
-  }
-  const link = joinLinkFromJson(data, origin);
-  return link ? { status: "ok", link } : { status: "not-found" };
-}
+type LinkResult = { status: "ok"; link: JoinLink } | { status: "signed-out" | "forbidden" | "not-found" | "unavailable" };
 
-/** Organizer only: a brand-new link; the old one stops working. */
-export async function resetGolfTripJoinLink(tripId: string, origin: string):
-  Promise<{ status: "ok"; link: JoinLink } | { status: "signed-out" | "forbidden" | "not-found" | "unavailable" }> {
+async function tripLinkRpc(name: "golf_trip_link" | "reset_golf_trip_link", tripId: string, origin: string): Promise<LinkResult> {
   const current = await getCurrentProfile();
   const profileId = tripProfileId(current);
   if (current.status === "signed-out" || !profileId) return { status: "signed-out" };
   if (!isGolfTripId(tripId)) return { status: "not-found" };
-  const { data, error } = await createSupabaseServiceRoleClient().rpc("reset_golf_trip_join_code", { p_profile: profileId, p_trip: tripId, p_new_code: newJoinCode() });
+  const { data, error } = await createSupabaseServiceRoleClient().rpc(name, { p_profile: profileId, p_trip: tripId, p_new_key: newJoinCode() });
   if (error) {
     if (notInstalled(error)) return { status: "unavailable" };
     if (error.code === "42501") return { status: "forbidden" };
-    throw failure("reset_golf_trip_join_code", error);
+    throw failure(name, error);
   }
   const link = joinLinkFromJson(data, origin);
   return link ? { status: "ok", link } : { status: "not-found" };
 }
 
-/** What the join page shows (signed in or not). Null for an unknown/replaced link or when the SQL isn't installed.
- *  A 6-character invite code (supabase/join_codes.sql) shows the same preview; it never expires. */
+/** Organizer only: the trip's one Trip link (made the first time). It doesn't expire. */
+export const getGolfTripJoinLink = (tripId: string, origin: string) => tripLinkRpc("golf_trip_link", tripId, origin);
+/** Organizer only: a new key, so the old link stops working. The Trip ID stays. */
+export const resetGolfTripJoinLink = (tripId: string, origin: string) => tripLinkRpc("reset_golf_trip_link", tripId, origin);
+
+/** What the join page shows (signed in or not). Null for an unknown/reset link or when the SQL isn't installed. */
 export async function getGolfTripJoinPreview(code: string): Promise<JoinPreview | null> {
   const current = await getCurrentProfile();
-  if (isTripInviteCode(code)) {
-    const { data, error } = await createSupabaseServiceRoleClient().rpc("find_golf_trip_by_code", { p_profile: tripProfileId(current), p_code: code });
-    if (error) { if (!notInstalled(error)) console.error("find_golf_trip_by_code failed:", error.message); return null; }
-    const found = data as { tripId: string; tripName: string; destination: string | null; startDate: string | null; endDate: string | null; organizerName: string | null; member: boolean } | null;
-    return found && joinPreviewFromJson({ ...found, destination: found.destination ?? "", startDate: found.startDate ?? "", endDate: found.endDate ?? "", status: found.member ? "member" : "open" });
-  }
   const { data, error } = await createSupabaseServiceRoleClient().rpc("get_golf_trip_join_preview", { p_profile: tripProfileId(current), p_code: code });
   if (error) {
     if (!notInstalled(error)) console.error("get_golf_trip_join_preview failed:", error.message);
@@ -306,7 +288,7 @@ export async function getGolfTripJoinPreview(code: string): Promise<JoinPreview 
   return joinPreviewFromJson(data);
 }
 
-/** The signed-in person joins through the link. A verified account with no profile yet gets one first. */
+/** The signed-in person joins through the Trip link. A verified account with no profile yet gets one first. */
 export async function joinGolfTripByCode(code: string, caller?: CurrentProfile): Promise<JoinResult | { status: "signed-out" | "no-profile" }> {
   const current = caller ?? await getCurrentProfile();
   if (current.status === "signed-out") return { status: "signed-out" };
@@ -315,17 +297,6 @@ export async function joinGolfTripByCode(code: string, caller?: CurrentProfile):
     const initialized = await initializeProfile(current.account.id);
     if (initialized.status !== "ok") return { status: "no-profile" };
     profileId = current.account.id;
-  }
-  // The 6-character invite code adds you straight in, the same as the link (supabase/join_codes.sql).
-  if (isTripInviteCode(code)) {
-    const before = await getGolfTripJoinPreview(code);
-    if (!before) return { status: "not_found" };
-    const { data, error } = await createSupabaseServiceRoleClient().rpc("join_golf_trip_by_invite_code", { p_profile: profileId, p_code: code });
-    if (error) {
-      if (notInstalled(error) || error.code === "22023") return { status: "not_found" };
-      throw failure("join_golf_trip_by_invite_code", error);
-    }
-    return { status: before.status === "member" ? "already_member" : "joined", tripId: data as string };
   }
   const { data, error } = await createSupabaseServiceRoleClient().rpc("join_golf_trip_by_code", { p_profile: profileId, p_code: code });
   if (error) {

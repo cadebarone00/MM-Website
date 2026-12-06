@@ -2,10 +2,12 @@
 import { Animated, BackHandler, PanResponder, StyleSheet, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 
 /** Full-screen trip area: swipe right to return without enabling swipe-to-exit on the trip itself. */
 export function TripAreaScreen({ title, onClose, children, right }: { title: string; onClose: () => void; children: ReactNode; right?: ReactNode }) {
+  const tripColors = useTripColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const x = useRef(new Animated.Value(0)).current;
@@ -26,7 +28,7 @@ export function TripAreaScreen({ title, onClose, children, right }: { title: str
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => { closeRef.current(); return true; });
     return () => subscription.remove();
   }, []);
-  return <Animated.View accessibilityViewIsModal {...pan.panHandlers} style={[styles.page, { paddingTop: insets.top, transform: [{ translateX: x }] }]}>
+  return <Animated.View accessibilityViewIsModal {...pan.panHandlers} style={[styles.page, { backgroundColor: tripColors.maroon900, paddingTop: insets.top, transform: [{ translateX: x }] }]}>
     <TripAreaHeader title={title} onBack={onClose} right={right} />
     {children}
   </Animated.View>;

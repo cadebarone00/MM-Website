@@ -37,7 +37,8 @@ import { glowOf, teamPaint, type TeamPaint } from "./teamPaint.ts";
 import { TripPredict } from "./TripPredict.tsx";
 import { TripStats, type TripStatsView } from "./TripStats.tsx";
 import { useTripScroll } from "~/lib/tripScroll.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 const COLLAPSED_KEY = "golfDayBoardCollapsed";
 const readCollapsed = () => { try { return SecureStore.getItem(COLLAPSED_KEY) === "1"; } catch { return false; } };
@@ -67,6 +68,8 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   onMatchSelection?: (round: number) => void;
   selectionRounds?: number[];
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const predictOn = predict.on && !spectator && !!games;
   const paint = useMemo(() => teamPaint(setup), [setup]);
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
@@ -213,6 +216,8 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
 
 /** Your golf day: you (name, @username, TOT · POS · points earned), the round's date, then each round's tee time @ course and match. */
 function DayBoard({ match, schedule, structure, viewerName, spectator, formatOf, tripStats, showStats, sample }: { match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; spectator: boolean; formatOf: (round: number) => string | null; tripStats?: TripStatsView; showStats: boolean; sample: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [profileOpen, setProfileOpen] = useState(false);
   const rounds = golfDayRounds(match, schedule);
   // An imported past trip (read only): nobody's own day, so no standings line and "See tee sheet" instead of a tee time (website GolfDayBoard).
@@ -254,11 +259,15 @@ function DayBoard({ match, schedule, structure, viewerName, spectator, formatOf,
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={{ alignItems: "center", minWidth: 44 }}><Text style={styles.statLabel}>{label}</Text><Text style={styles.statValue}>{value}</Text></View>;
 }
 
 /** Individual leaderboard: POS · player · (HCP when net) · TOT / PTS · (SKINS) · THRU · TDY, best first; Gross / Net when both count. */
 function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: GolfMatchPreview; byToday: boolean; tripStats?: TripStatsView; showStats: boolean; sample: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [net, setNet] = useState(false);
   const stableford = resolveGolfFormat(match.formatDef?.key ?? match.format).scoringMethod === "stableford";
   const scoring = matchScoring(match);
@@ -297,10 +306,10 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: 
             <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.lbName} numberOfLines={1}>{golfer.name}</Text><Text style={styles.lbUser} numberOfLines={1}>{shownUsername(golfer.name, golfer.username)}</Text></View>
           </Pressable>
           {showNet && <Text style={[styles.lbValue, styles.lbHcp]} accessibilityLabel={`Handicap ${golfer.hcp}`}>{golfer.hcp}</Text>}
-          <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tot))]} accessibilityLabel={`Total ${tot}`}>{tot}</Text>
+          <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tot), colors)]} accessibilityLabel={`Total ${tot}`}>{tot}</Text>
           {skins && <Text style={[styles.lbValue, styles.lbSkins]}>{skins.has(golfer.name) ? skins.get(golfer.name) : "—"}</Text>}
           <Text style={[styles.lbValue, styles.lbNum]} accessibilityLabel={fresh ? "Not started" : `Thru ${thru}`}>{fresh ? "" : thru}</Text>
-          <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tdy))]} accessibilityLabel={`Today ${tdy}`}>{tdy}</Text>
+          <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tdy), colors)]} accessibilityLabel={`Today ${tdy}`}>{tdy}</Text>
         </View>;
       })}
       {card && <TripPlayerCard key={match.round + card.golfer.name} match={match} name={card.golfer.name} avatarUrl={card.golfer.avatarUrl} username={card.golfer.username}
@@ -313,6 +322,8 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: 
 
 /** Gross / Net on the leaderboard (website slidingSelector): gold-edged track, the chosen half outlined in gold. */
 function GrossNetSlider({ net, onNet }: { net: boolean; onNet: (net: boolean) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.slider} accessibilityRole="radiogroup" accessibilityLabel="Scoring">
     {[false, true].map((value) => <Pressable key={String(value)} accessibilityRole="radio" accessibilityState={{ checked: net === value }} onPress={() => onNet(value)}
       style={[styles.sliderTab, net === value && styles.sliderTabOn]}><Text style={[styles.sliderText, net === value && styles.sliderTextOn]}>{value ? "Net" : "Gross"}</Text></Pressable>)}
@@ -321,6 +332,8 @@ function GrossNetSlider({ net, onNet }: { net: boolean; onNet: (net: boolean) =>
 
 /** Gross / Net above the matches (website ScoringSwitch): a small pill, the chosen side filled cream. */
 function GrossNetPill({ net, onNet }: { net: boolean; onNet: (net: boolean) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.pillSwitch} accessibilityRole="radiogroup" accessibilityLabel="Scoring">
     {[false, true].map((value) => <Pressable key={String(value)} accessibilityRole="radio" accessibilityState={{ checked: net === value }} onPress={() => onNet(value)}
       style={[styles.pillSwitchTab, net === value && styles.pillSwitchOn]}><Text style={[styles.pillSwitchText, net === value && styles.pillSwitchTextOn]}>{value ? "NET" : "GROSS"}</Text></Pressable>)}
@@ -328,10 +341,12 @@ function GrossNetPill({ net, onNet }: { net: boolean; onNet: (net: boolean) => v
 }
 
 /** Website leaderboard colors: under par red, E in our gold. */
-const scoreColor = (kind: ReturnType<typeof parColor>) => kind === "under" ? { color: "#ef4444" } : kind === "even" ? { color: colors.avatarGold } : null;
+const scoreColor = (kind: ReturnType<typeof parColor>, colors: typeof defaultColors) => kind === "under" ? { color: "#ef4444" } : kind === "even" ? { color: colors.avatarGold } : null;
 
 /** Team only: the tee sheet — each tee time, its players with handicaps. */
 function TeeSheet({ match }: { match: GolfMatchPreview }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const times = teeSheet(match);
   return (
     <LiftedBox style={styles.boardLifted} contentStyle={styles.boardInside}>
@@ -347,6 +362,8 @@ function TeeSheet({ match }: { match: GolfMatchPreview }) {
 
 /** The two teams, their points (from the organizer's round settings) and TO WIN between them. */
 export function TeamSummary({ match, predictOn, showStats, paint }: { match: GolfMatchPreview; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint] }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [left, right] = match.sides;
   const team = teamPoints(match);
   // Tapping the box drops down every player's match points, best first.
@@ -394,6 +411,8 @@ export function TeamSummary({ match, predictOn, showStats, paint }: { match: Gol
 
 /** Win chance (Predict on): the leader's % and a thin bar filling out from the middle (website WinBar). Also on the My Trips cards. */
 export function WinBar({ left, right, paint, compact = false }: { left: number; right: number; paint: [TeamPaint, TeamPaint]; compact?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const fill = (pct: number) => `${Math.min(Math.max((pct - 50) * 2, 0), 100)}%` as const;
   const leader = left > right ? "left" : right > left ? "right" : null;
   return (
@@ -409,6 +428,8 @@ export function WinBar({ left, right, paint, compact = false }: { left: number; 
 
 /** One side's round stats under a match (website RoundStats): FWY GREEN PUTTS SCORE, mirrored on the right. */
 function RoundStats({ side, align }: { side?: GolfMatchSide; align: "left" | "right" }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const stats: [string, string | undefined][] = [["FWY", side?.fairwayPct], ["GREEN", side?.greenPct], ["PUTTS", side?.putts], ["SCORE", side?.score]];
   return (
     <View style={[styles.roundStats, align === "left" && styles.roundStatsLeft]} accessibilityLabel={`${side?.name ?? "Side"} round stats`}>
@@ -423,6 +444,8 @@ function RoundStats({ side, align }: { side?: GolfMatchSide; align: "left" | "ri
 
 /** The round's matches: Match n, each side and its score, the status (tee time / THRU / final) in the middle. */
 function Matches({ full, match, roundStarted, showStats, predictOn, paint, setup, onMatchSelection }: { full: GolfMatchPreview; match: GolfMatchPreview; roundStarted: boolean; showStats: boolean; predictOn: boolean; paint: [TeamPaint, TeamPaint]; setup?: Record<string, unknown>; onMatchSelection?: (round: number) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [net, setNet] = useState(false);
   const [opened, setOpened] = useState<number | null>(null);
   const scoring = matchScoring(match);
@@ -477,6 +500,8 @@ export function MatchCard({ number, status, leader, paint, left, right, winPct, 
   /** Lifted look (project_specs.md "Lifted boxes + corner glow", owner approved 2026-11-29). false = the old flat box, kept for /dev/depth's comparison. */
   lifted?: boolean;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const body = <MatchCardBody number={number} status={status} leader={leader} paint={paint} left={left} right={right} winPct={winPct} stats={stats} />;
   if (lifted) return (
     <Pressable style={styles.matchCardLifted} accessibilityRole="button" accessibilityLabel={`Open match ${number}`} onPress={onPress}>
@@ -496,6 +521,8 @@ function MatchCardBody({ number, status, leader, paint, left, right, winPct, sta
   number: number; status: ReturnType<typeof pairingStatus>; leader: "left" | "right" | null; paint: [TeamPaint, TeamPaint];
   left: MatchCardSide; right: MatchCardSide; winPct: number | null; stats: [GolfMatchSide | undefined, GolfMatchSide | undefined] | null;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <>
       <Text style={styles.matchNumber}>MATCH {number}</Text>
@@ -521,6 +548,8 @@ function MatchCardBody({ number, status, leader, paint, left, right, winPct, sta
 }
 
 function MatchCardHalf({ side, align, leading }: { side: MatchCardSide; align: "left" | "right"; leading: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const names = side.names.length ? side.names : [side.fallback ?? "TBD"];
   return (
     <View style={[styles.matchHalf, align === "right" && { flexDirection: "row-reverse" }]}>
@@ -534,6 +563,8 @@ function MatchCardHalf({ side, align, leading }: { side: MatchCardSide; align: "
 
 /** No matches in this round yet (website MatchDraftStatus): its Match Draft and a countdown, or "No Match Draft has been set." */
 function MatchDraftLine({ setup, match, onOpen }: { setup: Record<string, unknown>; match: GolfMatchPreview; onOpen?: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const draft = matchDraftStatus(setup, match.round);
   const when = draft ? new Date(draft.target).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
   return <View style={{ marginHorizontal: gutter, marginTop: 14, gap: 10 }}>
@@ -543,10 +574,12 @@ function MatchDraftLine({ setup, match, onOpen }: { setup: Record<string, unknow
 }
 
 function Empty({ text }: { text: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <LiftedBox style={styles.boardLifted} contentStyle={[styles.boardInside, { alignItems: "center", paddingVertical: 28 }]}><Text style={styles.muted}>{text}</Text></LiftedBox>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   scroll: { paddingBottom: 48 },
   section: { marginTop: 14 },
   day: { marginTop: 6, paddingVertical: 8 }, // your golf day sits straight on the tray, no box of its own (owner 2026-11-27)
@@ -685,3 +718,6 @@ const styles = StyleSheet.create({
   draftTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center" },
   draftSub: { fontFamily: fonts.capsSemibold, fontSize: 14, color: colors.avatarGold, textAlign: "center" },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

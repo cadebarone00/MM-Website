@@ -9,4 +9,5 @@ test("a Mod applies only to its assigned Trip ID", () => {
   assert.equal(tripModForCode(null, assignments), null);
   assert.equal(tripModForCode("A1B2-C3D4", assignments), null);
   assert.equal(tripModForCode("A1B2C3D4"), null);
+  assert.equal(tripModForCode("6538AE5A"), "maroon-masters");
 });

@@ -12,7 +12,8 @@ import { roundDay } from "@/lib/platform/golfTab";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { tripTeeSheet, roundCompParts, type RoundCompParts } from "@/lib/platform/tripTeeSheet";
 import { defaultRoundComp, roundPointsAvailable, type RoundCompSettings } from "@/lib/platform/roundCompetition";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { TripAreaScreen } from "./TripAreaScreen.tsx";
 import { GoldBox } from "./GoldBox.tsx";
 
@@ -20,6 +21,8 @@ import { GoldBox } from "./GoldBox.tsx";
 export function TripGolfSchedule({ values, basis, names, competitive, available, onClose }: {
   values: Record<string, unknown>; basis: SetupBasis; names: string[]; competitive: boolean; available: boolean; onClose: () => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [teeSheetKey, setTeeSheetKey] = useState<string | null>(null);
   let rounds: ReturnType<typeof tripTeeSheet> = [];
   let failed = !available;
@@ -58,6 +61,8 @@ export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "
   /** Settings size: tapping the top of the box (Team Competition: open the round's format sliders). */
   onPressHead?: () => void; headHint?: string;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const small = size === "settings";
   if (small) {
     // Compact rectangle (owner 2026-12-01): ROUND n / course / date left; COMP / Team · … / Indi · … right.
@@ -118,6 +123,8 @@ export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "
  * full name measures how many lines it takes, so the box never jumps.
  */
 function FitCourseName({ name }: { name: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [tooLong, setTooLong] = useState(false);
   return <View style={styles.courseWrap}>
     <Text style={styles.courseSmall} numberOfLines={2}>{tooLong ? courseShortName(name) || name : name}</Text>
@@ -128,6 +135,8 @@ function FitCourseName({ name }: { name: string }) {
 
 /** The 85% slide-up: one round's tee times and who's in each. */
 export function TeeSheet({ round, values, playerCount = 0, onClose }: { round: ScheduleRound; values?: Record<string, unknown>; playerCount?: number; onClose: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [tab, setTab] = useState<"Tee sheet" | "Team comp" | "Indi comp">("Tee sheet");
   const parts = values ? roundCompParts(values, round.key) : null;
   const types = values?.localCompetitionType as { team?: string | null; individual?: string | null } | undefined;
@@ -166,7 +175,7 @@ export function TeeSheet({ round, values, playerCount = 0, onClose }: { round: S
   </Modal>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, elevation: 10, backgroundColor: colors.maroon900 }, header: { minHeight: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: gutter },
   back: { width: 44, height: 44, justifyContent: "center" }, backText: { color: colors.cream, fontSize: 36 }, title: { color: colors.cream, fontFamily: fonts.bold, fontSize: 22 },
   content: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 48, gap: 16 }, card: { padding: 16 },
@@ -216,3 +225,6 @@ const styles = StyleSheet.create({
   pillSmall: { marginTop: 8, minHeight: 30 },
   group: { gap: 4, paddingVertical: 8 }, time: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 15 }, players: { gap: 2 }, player: { color: colors.cream, fontFamily: fonts.regular, fontSize: 16 }, muted: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15 },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

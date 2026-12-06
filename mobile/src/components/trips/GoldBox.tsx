@@ -1,3 +1,4 @@
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { colors } from "~/lib/theme.ts";
@@ -42,6 +43,7 @@ function splitBoxStyle(style: ViewStyle) {
 
 /** A hairline that fades out at both ends (website .divider). */
 export function FadeLine({ style }: { style?: StyleProp<ViewStyle> }) {
+  const colors = useTripColors();
   return <LinearGradient pointerEvents="none" colors={["transparent", colors.tripLineFaint, "transparent"]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={[{ height: 1 }, style]} />;
 }
 

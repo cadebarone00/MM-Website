@@ -5,7 +5,8 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { correctionView, type TripCorrections } from "@/lib/platform/tripCorrections";
 import { SheetClose } from "~/components/SheetClose.tsx";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 type Act = (body: Record<string, unknown>) => Promise<{ ok: boolean; message: string }>;
 const holeList = (holes: number[]) => holes.length === 1 ? `Hole ${holes[0]}` : `Holes ${holes.join(", ")}`;
@@ -22,6 +23,8 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-US", { weekday: "
 export function TripCorrectionsPanel({ corrections, profileId, groupId, submitted, act }: {
   corrections: TripCorrections; profileId: string; groupId: string; submitted: boolean; act: Act;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = correctionView(corrections, profileId);
   const [asking, setAsking] = useState(false);
   const [deciding, setDeciding] = useState<{ id: string; name: string; approve: boolean } | null>(null);
@@ -72,6 +75,8 @@ export function TripCorrectionsPanel({ corrections, profileId, groupId, submitte
 }
 
 function RequestSheet({ onClose, onSend }: { onClose: () => void; onSend: (holes: number[], reason: string) => Promise<void> }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [holes, setHoles] = useState<number[]>([]);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -103,6 +108,8 @@ function RequestSheet({ onClose, onSend }: { onClose: () => void; onSend: (holes
 }
 
 function DecideSheet({ name, approve, onClose, onSend }: { name: string; approve: boolean; onClose: () => void; onSend: (note: string | null) => Promise<void> }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const ok = approve || note.trim().length > 0;
@@ -121,7 +128,7 @@ function DecideSheet({ name, approve, onClose, onSend }: { name: string; approve
   </Modal>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   wrap: { gap: 10 },
   box: { gap: 4, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.line },
   title: { fontFamily: fonts.bold, fontSize: 15, color: colors.sheetInk },
@@ -150,3 +157,6 @@ const styles = StyleSheet.create({
   primaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },
   dim: { opacity: 0.4 },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

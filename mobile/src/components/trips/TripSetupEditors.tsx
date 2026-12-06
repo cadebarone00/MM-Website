@@ -9,6 +9,7 @@ import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { teamDraftSize, teamDraftTeamCount, teamLetter } from "@/lib/platform/teamDraft";
 import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
 import { TRIP_GAMES } from "@/lib/platform/tripGames";
+import { matchDraftTimeError } from "@/lib/platform/draftSchedule";
 import { boxesFromLegacy, newBoxId, savedBoxes, startedBoxes, type BoxMethod, type MatchSelectionBox } from "@/lib/platform/matchSelectionBoxes";
 import { roundCompParts } from "@/lib/platform/tripTeeSheet";
 import { daysWithRoom } from "@/lib/platform/tripRoundSlots";
@@ -18,8 +19,10 @@ import { groupStarted, type TripRoundScoring } from "@/lib/platform/tripScoring"
 import { teeClock } from "@/lib/notifications/format";
 import { apiRaw } from "~/lib/api.ts";
 import { SheetClose } from "~/components/SheetClose.tsx";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
+import { useTripSettingsDetail } from "~/lib/tripSettingsDetail.ts";
 import { TripRoundScreen } from "./TripRoundScreen.tsx";
 import { ScheduleRoundBox } from "./TripGolfSchedule.tsx";
 import { FormatSlider } from "./FormatSlider.tsx";
@@ -50,6 +53,8 @@ const locksOf = (slot: ScheduleSlot, values: Record<string, unknown>, scoring: T
  * like the website (rounds by "golfDay-slot", players by their place in the trip's accepted list).
  */
 export function GolfSchedule({ values, write, writeMany, basis, trip, readOnly, scoring, onReload }: Props) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
   // A round's course, tees, pars and the rest: the same round screen as ☰ Golf Schedule (spec "Golf Schedule — Add Round").
   const [picking, setPicking] = useState<ScheduleSlot | null>(null);
@@ -103,6 +108,8 @@ export function RoundUnlock({ unlocked, round, onChange }: { unlocked: boolean; 
 
 /** Today's groups: Started (when, by whom) or Not started; the organizer can start one, or all of them. */
 export function StartGroups({ tripId, scoring, organizer, onStarted }: { tripId: string; scoring: TripRoundScoring; organizer: boolean; onStarted?: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [busy, setBusy] = useState<string | null>(null);
   const names = (id: string | null | undefined) => scoring.groups.flatMap((g) => g.players).find((p) => p.profileId === id)?.displayName ?? "the organizer";
   const start = async (body: Record<string, unknown>, key: string) => {
@@ -136,6 +143,8 @@ export function StartGroups({ tripId, scoring, organizer, onStarted }: { tripId:
 const bump = (t: string) => { const [h, m] = t.split(":").map(Number); const total = Math.min(23 * 60 + 50, h * 60 + m + 10); return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`; };
 
 export function Games({ values, write, basis, readOnly }: Props) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
   const [round, setRound] = useState(view.slots[0]?.number ?? 1);
   const games = (values.gameRounds as Record<string, string[]> | undefined) ?? {};
@@ -155,6 +164,8 @@ export function Games({ values, write, basis, readOnly }: Props) {
 }
 
 export function Competition({ values, write, saveWith, basis, trip, readOnly, scoring, kind }: Props & { kind: "individual" | "team" }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
   const types = (values.localCompetitionType as { individual: string | null; team: string | null } | undefined) ?? { individual: null, team: null };
   const players = acceptedMembers(trip.members);
@@ -199,6 +210,8 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
 
 /** Competition → Specific → Teams (owner 2026-11-30): team names + who's on each team, moved out of Team Comp. Needs a team competition. */
 export function TeamsEditor({ values, write, trip, readOnly }: Props) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const team = (values.localCompetitionType as { team?: string | null } | undefined)?.team ?? null;
   if (!team) return <Box title="Teams"><Text style={styles.muted}>Turn on Team Comp (Competition → Overview) first. Then set the teams here.</Text></Box>;
   return <>
@@ -212,6 +225,8 @@ export function TeamsEditor({ values, write, trip, readOnly }: Props) {
  * "None" (left of Singles) = the round isn't in the competition; the other rows hide.
  */
 function RoundFormat({ value, inComp, onSave, disabled, competition = true, times, locks, onUnlock, roundNumber = 0 }: { value: RoundCompSettings; inComp: boolean; onSave: (v: RoundCompSettings, inComp: boolean, times: string[]) => Promise<boolean>; disabled: boolean; competition?: boolean; times?: string[]; locks?: ReturnType<typeof locksOf>; onUnlock?: (open: boolean) => void; roundNumber?: number }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [draft, setDraft] = useState(value);
   const [on, setOn] = useState(inComp);
   const [busy, setBusy] = useState(false);
@@ -264,6 +279,8 @@ function RoundFormat({ value, inComp, onSave, disabled, competition = true, time
 
 /** Team names (owner 2026-11-30): side-by-side boxes, two to a row. Saved with the Save button. */
 function TeamNames({ values, write, trip, readOnly, teamType }: { values: Record<string, unknown>; write: Write; trip: SavedGolfTrip; readOnly: boolean; teamType: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [pickingColor, setPickingColor] = useState<number | null>(null);
   const count = Math.max(2, teamDraftTeamCount(teamType, Number(values.playerTotal) || acceptedMembers(trip.members).length));
   const names = (values.teamNames as string[] | undefined) ?? [];
@@ -305,6 +322,8 @@ function TeamNames({ values, write, trip, readOnly, teamType }: { values: Record
  * the players not on a team yet; with Draft / Random the slots show who's on each team once that's done.
  */
 function Teams({ values, write, trip, readOnly, teamType }: { values: Record<string, unknown>; write: Write; trip: SavedGolfTrip; readOnly: boolean; teamType: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const players = acceptedMembers(trip.members);
   const total = Number(values.playerTotal) || players.length;
   const count = Math.max(2, teamDraftTeamCount(teamType, total));
@@ -393,6 +412,8 @@ function Teams({ values, write, trip, readOnly, teamType }: { values: Record<str
 }
 
 export function Skins({ values, write, basis, trip, readOnly, scoring }: Props) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
   const on = values.skinsOn === true;
   const rounds = (values.skinsRounds as Record<string, boolean> | undefined) ?? {};
@@ -427,8 +448,10 @@ export function Skins({ values, write, basis, trip, readOnly, scoring }: Props) 
  * yet. Each box = one selection session for all of its rounds. Old trips show their old settings as boxes until saved.
  * A started box keeps its rounds, method and type (only its day, time and timers change); Reset in the room unlocks it.
  */
-const METHOD_LABEL: Record<BoxMethod, string> = { "Match Draft": "Match Selection", Manual: "Manual", "Round Robin": "Round Robin" };
-export function MatchSelection({ values, write, basis, readOnly, scoring, onOpenRoom }: Props & { onOpenRoom?: (roundKey: string) => void }) {
+const METHOD_LABEL: Record<BoxMethod, string> = { "Match Draft": "Selection Room", Manual: "Manual", "Round Robin": "Round Robin" };
+export function MatchSelection({ values, write, saveWith, basis, trip, readOnly, scoring, onOpenRoom }: Props & { onOpenRoom?: (roundKey: string) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
   const compRounds = (values.compRounds as Record<string, boolean> | undefined) ?? {};
   const completed = Array.isArray(values.completedMatchDrafts) ? values.completedMatchDrafts as string[] : [];
@@ -439,6 +462,11 @@ export function MatchSelection({ values, write, basis, readOnly, scoring, onOpen
   const twoTeams = (values.localCompetitionType as { team?: unknown } | undefined)?.team === "2 Teams";
   const names = Array.isArray(values.teamNames) ? values.teamNames as string[] : [];
   const teamLabel = (t: 0 | 1) => names[t]?.trim() || `Team ${teamLetter(t)}`;
+  // Owner 2026-12-06: no setting up or making match selections until both teams are full.
+  const total = Number(values.playerTotal) || acceptedMembers(trip.members).length;
+  const teamsSaved = Array.isArray(values.submittedTeams) ? values.submittedTeams as unknown[][] : [];
+  const teamsFull = twoTeams && total > 0 && teamsSaved.length >= 2 && teamsSaved[0].length > 0 && teamsSaved[1].length > 0 && teamsSaved[0].length + teamsSaved[1].length >= total;
+  const needTeams = () => { Alert.alert("Fill out the teams first", "Match selections can't be set up or made until both teams are full. Set them in Settings → Teams."); };
   // Rounds already played or with their matches set can't go in a box.
   const closed = (slot: ScheduleSlot) => completed.includes(slot.key) || locksOf(slot, values, scoring).round;
   const slotOf = (key: string) => slots.find((s) => s.key === key) ?? view.slots.find((s) => s.key === key);
@@ -448,93 +476,115 @@ export function MatchSelection({ values, write, basis, readOnly, scoring, onOpen
   const canCreate = unassigned.some((s) => !closed(s));
   const [editing, setEditing] = useState<MatchSelectionBox | null>(null);
   const [isNew, setIsNew] = useState(false);
-  const saveBoxes = (next: MatchSelectionBox[]) => write("matchSelectionBoxes", next);
-  const title = (box: MatchSelectionBox) => box.method === "Match Draft" ? `Match Selection ${boxes.filter((b) => b.method === "Match Draft").indexOf(box) + 1}` : METHOD_LABEL[box.method];
-  const create = () => {
-    const open = unassigned.filter((s) => !closed(s)).map((s) => s.key);
+  // Auto save (owner 2026-12-06): every create / edit / delete saves straight away, built on the latest saved settings.
+  const saveBoxes = (change: (list: MatchSelectionBox[]) => MatchSelectionBox[]): Promise<boolean> => saveWith
+    ? saveWith((latest) => ({ matchSelectionBoxes: change(savedBoxes(latest) ?? boxesFromLegacy(latest, slots.map((s) => s.key))) }))
+    : Promise.resolve(write("matchSelectionBoxes", change(boxes))).then((ok) => ok !== false);
+  const title = (box: MatchSelectionBox) => box.method === "Match Draft" ? `Selection Room ${boxes.filter((b) => b.method === "Match Draft").indexOf(box) + 1}` : METHOD_LABEL[box.method];
+  // Owner 2026-12-06: Create Match Selection → tap Unassigned rounds (thicker gold outline) → Select matches opens the
+  // settings with those rounds. Tapping Create again backs out.
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const create = () => { if (!picking && !teamsFull) { needTeams(); return; } setPicked([]); setPicking((on) => !on); };
+  const togglePick = (key: string) => setPicked((now) => now.includes(key) ? now.filter((k) => k !== key) : [...now, key]);
+  const selectMatches = () => {
+    if (!picked.length) return;
     setIsNew(true);
-    setEditing({ id: newBoxId(boxes), method: twoTeams ? "Match Draft" : "Round Robin", draftType: twoTeams ? "Response" : null, firstTeam: 0, rounds: open.slice(0, 1), date: "", time: "" });
+    setEditing({ id: newBoxId(boxes), method: "Match Draft", draftType: "Response", firstTeam: 0, rounds: picked, date: "", time: "", putForwardMinutes: 3 });
+    setPicking(false); setPicked([]);
   };
   const commit = (box: MatchSelectionBox) => {
     if (!box.rounds.length) { Alert.alert("Pick at least one round", "A match selection needs at least one round."); return; }
+    // Owner 2026-12-06: a pop-up instead of the old note — the selection has to come after the team draft.
+    const tooEarly = box.method === "Match Draft" ? matchDraftTimeError({ selection: values.teamSelection, date: values.draftDate, time: values.draftTime }, box.date, box.time) : null;
+    if (tooEarly) { Alert.alert("Too early", `${tooEarly.replace("Match drafts", "Match selections")} Pick a later day or time.`); return; }
     const sorted = { ...box, rounds: [...box.rounds].sort((x, y) => (slotOf(x)?.number ?? 0) - (slotOf(y)?.number ?? 0)) };
-    void saveBoxes(isNew ? [...boxes, sorted] : boxes.map((b) => b.id === box.id ? sorted : b));
+    const adding = isNew;
     setEditing(null);
-    // Manual (owner 2026-12-05): make the box, then go straight in and place the players.
-    if (isNew && sorted.method === "Manual" && onOpenRoom) onOpenRoom(sorted.rounds[0]);
+    void saveBoxes((list) => adding ? [...list.filter((b) => b.id !== sorted.id), sorted] : list.map((b) => b.id === sorted.id ? sorted : b)).then((ok) => {
+      // Manual (owner 2026-12-05): make the box, then go straight in and place the players.
+      if (ok && adding && sorted.method === "Manual" && onOpenRoom) onOpenRoom(sorted.rounds[0]);
+    });
   };
-  const remove = (box: MatchSelectionBox) => Alert.alert(`Delete ${title(box)}?`, "Its rounds go back to Not assigned yet.", [
-    { text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => { void saveBoxes(boxes.filter((b) => b.id !== box.id)); setEditing(null); } },
+  const remove = (box: MatchSelectionBox) => Alert.alert(`Delete ${title(box)}?`, "Its rounds go back to Unassigned.", [
+    { text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => { void saveBoxes((list) => list.filter((b) => b.id !== box.id)); setEditing(null); } },
   ]);
-  const summary = (box: MatchSelectionBox) => {
-    if (box.method !== "Match Draft") return METHOD_LABEL[box.method] + (started[box.id] ? " · Started" : "");
-    const when = box.date ? `${isoDay(box.date)}${box.time ? ` · ${timeLabel(box.time)}` : ""}` : "Day not set";
-    return [box.draftType, box.draftType === "Response" ? `${teamLabel(box.firstTeam ?? 0)} first` : null, when, started[box.id] ? "Started" : null].filter(Boolean).join(" · ");
-  };
+  // Owner 2026-12-06: the header is just "date at time" (Manual / Round Robin have no time: their name).
+  const headerOf = (box: MatchSelectionBox) => box.method !== "Match Draft" ? title(box)
+    : !box.date ? "Day not set" : box.time ? `${isoDay(box.date)} at ${timeLabel(box.time)}` : isoDay(box.date);
 
   return <>
     {!readOnly && <Pressable accessibilityRole="button" onPress={create} disabled={!canCreate} style={[styles.createBox, !canCreate && styles.dim]}>
-      <Text style={styles.createBoxText}>+ Create Match Selection</Text></Pressable>}
-    {boxes.map((box) => <Box key={box.id} title={title(box)}>
-      <Text style={styles.muted}>{summary(box)}</Text>
-      <View style={styles.roundRows}>{box.rounds.map((key) => <Text key={key} style={styles.value}>{roundLine(key)}</Text>)}</View>
-      <View style={styles.row}>
-        {!readOnly && <Small label="Edit" onPress={() => { setIsNew(false); setEditing(box); }} />}
-        {!readOnly && box.method === "Manual" && onOpenRoom && <Small label="Make selections" onPress={() => onOpenRoom(box.rounds[0])} />}
+      <Text style={styles.createBoxText}>{picking ? "Cancel Selection" : "+ Create Match Selection"}</Text></Pressable>}
+    {!readOnly && picking && <Pressable accessibilityRole="button" accessibilityState={{ disabled: !picked.length }} onPress={selectMatches} disabled={!picked.length}
+      style={[styles.selectMatches, !picked.length && styles.selectMatchesOff]}>
+      <Text style={[styles.selectMatchesText, !picked.length && styles.selectMatchesTextOff]}>Select matches{picked.length ? ` (${picked.length})` : ""}</Text></Pressable>}
+    {/* Owner 2026-12-06: each match selection = its rounds (Golf Schedule boxes) under an Itinerary-style header with
+        the selection's day and time; Manual / Round Robin have no time, so their name is the header. */}
+    {boxes.map((box) => <View key={box.id} style={styles.boxGroup}>
+      <View style={[styles.sectionHead, styles.groupHead]}>
+        <Text style={[styles.sectionTitle, styles.groupTitle]} accessibilityRole="header" numberOfLines={1}>{headerOf(box)}</Text>
+        {!readOnly && <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${headerOf(box)}`} onPress={() => { setIsNew(false); setEditing(box); }} hitSlop={10}>
+          <Text style={styles.groupEdit}>Edit</Text></Pressable>}
       </View>
-    </Box>)}
-    <Box title="Not assigned yet">
-      {unassigned.length ? unassigned.map((s) => <Text key={s.key} style={[styles.value, closed(s) && styles.dim]}>{roundLine(s.key)}{closed(s) ? " · played" : ""}</Text>)
-        : <Text style={styles.muted}>Every round is in a match selection.</Text>}
-    </Box>
+      {box.rounds.map((key) => { const s = slotOf(key); return s
+        ? <View key={key} style={styles.pickRing}><ScheduleRoundBox round={{ ...s, formatLine: null }} competitive size="settings" comp={roundCompParts(values, key)} /></View>
+        : <Text key={key} style={styles.muted}>{roundLine(key)}</Text>; })}
+      {!readOnly && box.method === "Manual" && onOpenRoom && <View style={styles.row}><Small label="Make selections" onPress={() => teamsFull ? onOpenRoom(box.rounds[0]) : needTeams()} /></View>}
+    </View>)}
+    {/* Owner 2026-12-06: no box around them — an Itinerary-style header, then each round as its Golf Schedule box. */}
+    <View style={styles.sectionHead} accessibilityRole="header"><Text style={styles.sectionTitle}>Unassigned</Text></View>
+    {unassigned.length ? unassigned.map((s) => {
+      const box = <ScheduleRoundBox round={{ ...s, formatLine: null }} competitive size="settings" comp={roundCompParts(values, s.key)} />;
+      if (!picking || closed(s)) return <View key={s.key} style={[styles.pickRing, closed(s) && styles.dim]}>{box}</View>;
+      const on = picked.includes(s.key);
+      // The ring is always there (clear when not picked) so picking never shifts the boxes.
+      return <Pressable key={s.key} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Round ${s.number}, ${s.course}`}
+        onPress={() => togglePick(s.key)} style={[styles.pickRing, on && styles.pickRingOn]}>{box}</Pressable>;
+    }) : <Text style={styles.muted}>Every round is in a match selection.</Text>}
 
     <Modal visible={!!editing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditing(null)}>
-      {editing && <BoxSheet box={editing} isNew={isNew} started={!!started[editing.id]} twoTeams={twoTeams} teamLabel={teamLabel}
-        choices={slots.filter((s) => editing.rounds.includes(s.key) || (!assigned.has(s.key) && !closed(s)))}
-        roundLine={roundLine} onClose={() => setEditing(null)} onSave={commit} onDelete={() => remove(editing)} />}
+      {editing && <BoxSheet box={editing} isNew={isNew} started={!!started[editing.id]} teamLabel={teamLabel}
+        onClose={() => setEditing(null)} onSave={commit} onDelete={() => remove(editing)} />}
     </Modal>
   </>;
 }
 
-/** The 85% slide-up for one box: method, pick type, who goes first, day and time, timers, and its rounds. */
-function BoxSheet({ box, isNew, started, twoTeams, teamLabel, choices, roundLine, onClose, onSave, onDelete }: {
-  box: MatchSelectionBox; isNew: boolean; started: boolean; twoTeams: boolean; teamLabel: (t: 0 | 1) => string; choices: ScheduleSlot[];
-  roundLine: (key: string) => string; onClose: () => void; onSave: (b: MatchSelectionBox) => void; onDelete: () => void;
+/**
+ * The 85% slide-up for one box (owner 2026-12-06): day and time on top, then Selection Room or Manual, pick type, who puts
+ * forward first, the timers, then Create. The rounds were already picked on the Match Selection screen.
+ */
+function BoxSheet({ box, isNew, started, teamLabel, onClose, onSave, onDelete }: {
+  box: MatchSelectionBox; isNew: boolean; started: boolean; teamLabel: (t: 0 | 1) => string;
+  onClose: () => void; onSave: (b: MatchSelectionBox) => void; onDelete: () => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [draft, setDraft] = useState(box);
   const set = (patch: Partial<MatchSelectionBox>) => setDraft((d) => ({ ...d, ...patch }));
-  const methods: [BoxMethod, string][] = twoTeams ? [["Match Draft", "Match Selection"], ["Manual", "Manual"], ["Round Robin", "Round Robin"]] : [["Round Robin", "Round Robin"]];
-  const allKeys = choices.map((s) => s.key);
-  const all = allKeys.length > 0 && allKeys.every((k) => draft.rounds.includes(k));
-  const toggle = (key: string, on: boolean) => set({ rounds: on ? [...draft.rounds, key] : draft.rounds.filter((k) => k !== key) });
-  const minutes = (key: "rankMinutes" | "putForwardMinutes" | "responseMinutes") => draft[key] ?? 10;
+  const methods: [BoxMethod, string][] = [["Match Draft", "Selection Room"], ["Manual", "Manual"]];
+  const minutes = (key: "rankMinutes" | "responseMinutes") => draft[key] ?? 10;
   return <View style={styles.sheet}>
     <View style={styles.sheetTop}><Text style={styles.sheetTitle}>{isNew ? "Create Match Selection" : "Edit Match Selection"}</Text><SheetClose onPress={onClose} /></View>
     <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 40 }}>
-      {started && <Text style={styles.muted}>This match selection has started. Its rounds, method and pick type are locked; reset it in the Selection Room to change them.</Text>}
+      {started && <Text style={styles.muted}>This match selection has started. Its method and pick type are locked; reset it in the Selection Room to change them.</Text>}
+      {draft.method === "Match Draft" && <>
+        <DateField label="Selection day" value={draft.date} disabled={false} onChange={(date) => set({ date })} />
+        <TimeField label="Selection time" value={draft.time} disabled={false} onChange={(time) => set({ time })} />
+      </>}
       <Text style={styles.label}>Method</Text>
       <Chips items={methods} value={draft.method} disabled={started} onChange={(method) => set({ method, draftType: method === "Match Draft" ? draft.draftType ?? "Response" : null })} />
-      {!twoTeams && <Text style={styles.muted}>Match Selection and Manual need exactly two teams.</Text>}
       {draft.method === "Match Draft" && <>
         <Text style={styles.label}>Pick type</Text>
         <Chips items={[["Response", "Response"], ["Ranks", "Ranks"], ["Randomized", "Randomized"]]} value={draft.draftType ?? "Response"} disabled={started} onChange={(draftType) => set({ draftType })} />
         {draft.draftType === "Response" && <>
           <Text style={styles.label}>Who puts forward first</Text>
           <Chips items={[[0, teamLabel(0)], [1, teamLabel(1)]]} value={draft.firstTeam ?? 0} disabled={started} onChange={(firstTeam) => set({ firstTeam: firstTeam as 0 | 1 })} />
-          <Text style={styles.muted}>Then it takes turns, straight through every round in this selection.</Text>
-          <Stepper label="Put forward (minutes)" value={minutes("putForwardMinutes")} min={1} max={120} onChange={(n) => set({ putForwardMinutes: n })} />
+          <Stepper label="Put forward (minutes)" value={draft.putForwardMinutes ?? 3} min={1} max={10} onChange={(n) => set({ putForwardMinutes: n })} />
           <Stepper label="Response (minutes)" value={minutes("responseMinutes")} min={1} max={120} onChange={(n) => set({ responseMinutes: n })} />
         </>}
         {draft.draftType === "Ranks" && <Stepper label="Time to rank (minutes)" value={minutes("rankMinutes")} min={1} max={120} onChange={(n) => set({ rankMinutes: n })} />}
-        <DateField label="Selection day" value={draft.date} disabled={false} onChange={(date) => set({ date })} />
-        <TimeField label="Selection time" value={draft.time} disabled={false} onChange={(time) => set({ time })} />
-        <Text style={styles.muted}>The selection must come after the team draft (the server checks).</Text>
       </>}
-      <Text style={styles.label}>Rounds</Text>
-      {choices.length ? <>
-        <Toggle label="All remaining rounds" value={all} disabled={started} onChange={(on) => set({ rounds: on ? allKeys : [] })} />
-        {choices.map((s) => <Toggle key={s.key} label={roundLine(s.key)} value={draft.rounds.includes(s.key)} disabled={started} onChange={(on) => toggle(s.key, on)} />)}
-      </> : <Text style={styles.muted}>No rounds are free. Take a round out of another match selection first.</Text>}
       <Pressable accessibilityRole="button" onPress={() => onSave(draft)} style={styles.roundSave}><Text style={styles.roundSaveText}>{isNew ? "Create" : "Done"}</Text></Pressable>
       {!isNew && !started && <Pressable accessibilityRole="button" onPress={onDelete}><Text style={styles.link}>Delete this match selection</Text></Pressable>}
     </ScrollView>
@@ -546,6 +596,8 @@ function BoxSheet({ box, isNew, started, twoTeams, teamLabel, choices, roundLine
  * Name and destination live in Trip Settings so its Save button saves them with everything else.
  */
 export function GeneralEditor({ values, write, basis, trip, readOnly, details, onDetails }: Props & { details: { name: string; destination: string }; onDetails: (d: { name: string; destination: string }) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
   const joined = acceptedMembers(trip.members).length;
   const shift = (days: number) => write("arrivalShift", Number(values.arrivalShift ?? 0) + days);
@@ -584,19 +636,29 @@ export function GeneralEditor({ values, write, basis, trip, readOnly, details, o
 }
 
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const detail = useTripSettingsDetail();
+  if (detail) return <View style={styles.detailSection} accessibilityLabel={title}><Text style={styles.detailTitle}>{title.toUpperCase()}</Text>{children}</View>;
   return <GoldBox style={styles.box} accessibilityLabel={title}><Text style={styles.boxTitle}>{title}</Text>{children}</GoldBox>;
 }
 function Toggle({ label, note, value, onChange, disabled = false }: { label: string; note?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={[styles.toggle, disabled && styles.dim]}><View style={{ flex: 1 }}><Text style={styles.value}>{label}</Text>{note && <Text style={styles.muted}>{note}</Text>}</View>
     <Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: colors.goldBright }} accessibilityLabel={label} /></View>;
 }
 function Chips<T extends string | number>({ items, value, onChange, disabled = false }: { items: [T, string][]; value: T; onChange: (v: T) => void; disabled?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.chips}>{items.map(([v, label]) => <Pressable key={String(v)} accessibilityRole="radio" accessibilityState={{ checked: value === v, disabled }} disabled={disabled} onPress={() => onChange(v)}
     style={[styles.chip, value === v && styles.chipOn, disabled && styles.dim]}><Text style={[styles.chipText, value === v && styles.chipTextOn]}>{label}</Text></Pressable>)}</View>;
 }
 function Stepper({ label, value, min, max, step = 1, onChange, disabled = false, small = false }: { label: string; value: number; min: number; max: number; step?: number; onChange: (n: number) => void; disabled?: boolean;
   /** Smaller − / + (Trip Settings' round format, owner 2026-12-01). */
   small?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const btn = [styles.step, small && styles.stepSmall], txt = [styles.stepText, small && styles.stepTextSmall];
   return <View style={[styles.toggle, disabled && styles.dim]}><Text style={[styles.value, { flex: 1 }]}>{label}</Text>
     <Pressable accessibilityRole="button" accessibilityLabel={`Less ${label}`} disabled={disabled || value <= min} onPress={() => onChange(Math.max(min, value - step))} style={btn}><Text style={txt}>−</Text></Pressable>
@@ -604,9 +666,13 @@ function Stepper({ label, value, min, max, step = 1, onChange, disabled = false,
     <Pressable accessibilityRole="button" accessibilityLabel={`More ${label}`} disabled={disabled || value >= max} onPress={() => onChange(Math.min(max, value + step))} style={btn}><Text style={txt}>+</Text></Pressable></View>;
 }
 function Small({ label, onPress }: { label: string; onPress: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <Pressable accessibilityRole="button" onPress={onPress} style={styles.small}><Text style={styles.smallText}>{label}</Text></Pressable>;
 }
 function TimeField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [h, m] = (value || "08:00").split(":").map(Number);
   const pick = (e: DateTimePickerEvent, d?: Date) => { if (e.type === "set" && d) onChange(`${pad(d.getHours())}:${pad(d.getMinutes())}`); };
   return <View style={[styles.toggle, { flex: 1 }]}><Text style={styles.value}>{label}</Text>
@@ -614,6 +680,8 @@ function TimeField({ label, value, onChange, disabled }: { label: string; value:
       : <DateTimePicker value={new Date(2000, 0, 1, h || 8, m || 0)} mode="time" display="compact" minuteInterval={5} onChange={pick} themeVariant="dark" accentColor={colors.gold} accessibilityLabel={label} />}</View>;
 }
 function DateField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const base = value ? new Date(`${value}T12:00:00`) : new Date();
   const pick = (e: DateTimePickerEvent, d?: Date) => { if (e.type === "set" && d) onChange(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`); };
   return <View style={styles.toggle}><Text style={[styles.value, { flex: 1 }]}>{label}</Text>
@@ -621,11 +689,13 @@ function DateField({ label, value, onChange, disabled }: { label: string; value:
       : <DateTimePicker value={base} mode="date" display="compact" onChange={pick} themeVariant="dark" accentColor={colors.gold} accessibilityLabel={label} />}</View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   scheduleAdd: { alignSelf: "flex-start", minHeight: 34, paddingHorizontal: 14, borderRadius: 999, backgroundColor: colors.tripGold, justifyContent: "center" },
   scheduleAddText: { color: colors.maroon900, fontFamily: fonts.semibold, fontSize: 14 },
   box: { gap: 8, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   boxTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
+  detailSection: { gap: 6, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
+  detailTitle: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.1, color: colors.gold },
   roundRows: { gap: 4, marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   item: { gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   itemTitle: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
@@ -644,7 +714,7 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   chipTextOn: { color: colors.maroon900 },
-  input: { minHeight: 46, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.inputOnMaroon, color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
+  input: { minHeight: 44, paddingHorizontal: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine, color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
   step: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   stepText: { fontFamily: fonts.bold, fontSize: 20, color: colors.goldBright },
   stepSmall: { width: 28, height: 28, borderRadius: 14 }, stepTextSmall: { fontSize: 15 },
@@ -678,11 +748,27 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.maroon900, padding: gutter },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.onMaroon },
+  // The Itinerary day header's look (TripItinerary dayHead/weekday), used as a section title.
+  sectionHead: { alignItems: "center", marginTop: 14, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: "rgba(214,184,121,0.35)" },
+  sectionTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  groupHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
+  groupTitle: { flexShrink: 1 },
+  groupEdit: { fontFamily: fonts.semibold, fontSize: 16, color: colors.goldBright },
+  boxGroup: { gap: 10 },
+  // Picked round (owner 2026-12-06): a gold outline a bit thicker than the normal box line (lift.goldWidth 0.5).
+  pickRing: { borderRadius: 10, borderWidth: 1.5, borderColor: "transparent", padding: 1 },
+  pickRingOn: { borderColor: colors.goldBright },
+  selectMatches: { minHeight: 46, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
+  selectMatchesOff: { borderColor: "rgba(251,248,241,0.2)" },
+  selectMatchesText: { fontFamily: fonts.bold, fontSize: 15, color: colors.goldBright },
+  selectMatchesTextOff: { color: "rgba(251,248,241,0.35)" },
   createBox: { minHeight: 46, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
   createBoxText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
   sheetRow: { minHeight: minTap, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft },
 });/** Organizer schedule and competition editor: round saves are immediate. */
 export function ScheduleCompetition({ values, write, saveWith, basis, trip, readOnly, scoring, onReload, competition }: Props & { competition: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -720,3 +806,6 @@ export function ScheduleCompetition({ values, write, saveWith, basis, trip, read
     })}
   </>;
 }
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

@@ -65,10 +65,10 @@ export function useInviteLink(tripId: string | null) {
     return next;
   }, [tripId]);
   useEffect(() => { void fetchLink(); }, [fetchLink]);
-  /** A fresh link right before copying (links last 30 minutes); falls back to the one on screen. */
+  /** The link right before copying; falls back to the one on screen. */
   const fresh = useCallback(async () => {
     const next = await fetchLink();
     return next.status === "ok" ? next.link : latest.current.status === "ok" ? latest.current.link : null;
   }, [fetchLink]);
-  return { state, fresh };
+  return { state, fresh, tripId };
 }

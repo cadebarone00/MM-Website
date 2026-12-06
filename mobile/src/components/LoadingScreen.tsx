@@ -33,7 +33,7 @@ function GeneralLoadingScreen({ preview, landing }: { preview: boolean; landing:
       {/* Lit from the top like the app icon; the middle is the page green so the launch screen hands over without a jump. */}
       <LinearGradient pointerEvents="none" colors={["#205440", colors.darkBackground, "#0e3023"]} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
       <Animated.View pointerEvents="none" style={[styles.glow, { opacity: shimmer.interpolate({ inputRange: [0, 1], outputRange: [0.65, 1] }), transform: [{ translateY: shimmer.interpolate({ inputRange: [0, 1], outputRange: [24, -18] }) }] }]}>
-        <LinearGradient colors={["rgba(226,215,149,0)", "rgba(226,215,149,0.10)", "rgba(226,215,149,0.34)"]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={["rgba(255,255,255,0)", "rgba(255,255,255,0.10)", "rgba(255,255,255,0.30)"]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
       </Animated.View>
       <Image source={LOGO_3D} contentFit="contain" accessibilityLabel="Balata" style={[styles.logo, landing && styles.landingLogo]} />
     </View>
@@ -41,7 +41,7 @@ function GeneralLoadingScreen({ preview, landing }: { preview: boolean; landing:
 }
 
 const styles = StyleSheet.create({
-  christmas: { flex: 1, backgroundColor: "#3a0b11" },
+  christmas: { flex: 1, backgroundColor: colors.darkBackground },
   page: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.darkBackground, overflow: "hidden" },
   glow: { position: "absolute", left: 0, right: 0, bottom: -24, height: "64%" },
   logo: { width: 280, height: 94 },

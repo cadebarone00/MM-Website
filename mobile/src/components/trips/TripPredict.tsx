@@ -17,7 +17,8 @@ import { loadingWallet, openWallet, walletTrade, type DeviceWallet, type WalletR
 import { apiRaw } from "~/lib/api.ts";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { useDragToClose } from "~/components/dragToClose.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { notePrices, PredictBetSheet } from "./PredictBetSheet.tsx";
 import { PredictSlipsSheet } from "./PredictSlipsSheet.tsx";
@@ -165,6 +166,8 @@ function chartLabel(market: Market, pool: Pool, fallback: string): string {
 }
 
 export function TripPredict({ tripId, match, structure, off, sample = false }: { tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[]; sample?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const { profiles, settled, loadedAt } = usePredictProfiles(tripId, sample);
   const ready = useMarkets(match, structure, profiles, settled);
   const loading = ready === null;
@@ -274,6 +277,8 @@ export function TripPredict({ tripId, match, structure, off, sample = false }: {
 type PlayerTap = { tappable: (name: string) => boolean; onPress?: (name: string) => void };
 type OpenBet = (title: string, items: { label: string; pool: Pool }[], focus?: { key: string; outcome: number }) => void;
 function ScoringCard({ market, alt, ...rest }: { market: Market; alt?: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; player?: PlayerTap; onOpen?: OpenBet }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [choice, setChoice] = useState<"gross" | "net">(market.bet === "individualWinner" ? "net" : "gross");
   if (!alt) return <MarketCard market={market} {...rest} />;
   // The default version is net for Individual Winner (alt = gross) and gross for the rest (alt = net).
@@ -289,6 +294,8 @@ function ScoringCard({ market, alt, ...rest }: { market: Market; alt?: Market; s
 
 /** One bet's card (same layout rules as the website: a moneyline's spread sits under it; long player lists show the top 3). */
 function MarketCard({ market, spread, pools, onPick, toggle, net = false, player, onOpen }: { market: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const pct = useContext(PriceFormat); // % or × (the Predict screen's switch)
   // A price (a number) opens the bet slip; anywhere else on the card opens the chart page (owner 2026-12-04).
   // A player's name opens their scores + stats; the rest of the row still picks the bet. A tappable Text (iOS gives it the
@@ -508,6 +515,8 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
  * side fading out. Tap a line to pick it.
  */
 function Wheel({ label, labels, index, onChange }: { label: string; labels: string[]; index: number; onChange: (i: number) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.wheel} accessibilityRole="adjustable" accessibilityLabel={`${label} ${labels[index]}`}
     accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
     onAccessibilityAction={(e) => onChange(Math.max(0, Math.min(labels.length - 1, index + (e.nativeEvent.actionName === "increment" ? 1 : -1))))}>
@@ -530,6 +539,8 @@ const slotFor = (labels: string[]) => Math.max(76, Math.max(...labels.map((l) =>
  * update once it stops on a line, and it always settles exactly centred.
  */
 function LineWheel({ label, labels, index, onChange }: { label: string; labels: string[]; index: number; onChange: (i: number) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [width, setWidth] = useState(0);
   const SLOT = slotFor(labels);
   const ref = useRef<ScrollViewInstance>(null);
@@ -580,6 +591,8 @@ function LineWheel({ label, labels, index, onChange }: { label: string; labels: 
  * coin box (empty to start) with quick +10 / +25 / +100 / Max, then what the bet gets you at the house's fill, and Buy.
  */
 function TradeSheet({ pool, outcome, balance, busy, error, preview, onBuy, onClose, format }: { pool: Pool; outcome: number; balance: number; busy: boolean; error: string | null; preview: (spend: number) => number; onBuy: (spend: number) => void; onClose: () => void; format: (p: number) => string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [text, setText] = useState("");
   const max = Math.floor(balance);
   const spend = Math.min(max, Number(text) || 0);
@@ -594,7 +607,7 @@ function TradeSheet({ pool, outcome, balance, busy, error, preview, onBuy, onClo
     <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
       <Animated.View {...drag.panHandlers} style={{ transform: [{ translateY: drag.y }] }}><SafeAreaView edges={["bottom"]} style={styles.slip}>
-        <View style={styles.slipGrab} />
+        <View {...drag.handlePanHandlers} accessible accessibilityRole="button" accessibilityLabel="Close sheet" accessibilityHint="Tap or drag down to close" onAccessibilityTap={drag.dismiss} style={{ minHeight: 32, alignItems: "center", justifyContent: "center" }}><View style={styles.slipGrab} /></View>
         <View style={styles.sheetTop}>
           <Text style={styles.slipBet} numberOfLines={1}>{pool.title}</Text>
           <SheetClose onPress={onClose} />
@@ -630,7 +643,7 @@ function TradeSheet({ pool, outcome, balance, busy, error, preview, onBuy, onClo
   </Modal>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // TestFlight look (website GolfTripPredict.module.css, compact pass): Spectral titles, Barlow for everything else.
   wallet: { marginHorizontal: gutter, gap: 6 },
   walletTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
@@ -753,3 +766,6 @@ const styles = StyleSheet.create({
   buy: { minHeight: 50, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center", marginBottom: 8 },
   buyText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

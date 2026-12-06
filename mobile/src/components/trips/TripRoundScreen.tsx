@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { SymbolView } from "expo-symbols";
-import { Alert, Modal as NativeModal, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Alert, Animated, Modal as NativeModal, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -15,12 +15,14 @@ import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
 import { WizardNote } from "~/components/setup/Wizard.tsx";
 import { RoundUnlock, StartGroups } from "./TripSetupEditors.tsx";
+import { useDragToClose } from "~/components/dragToClose.ts";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { SaveButton } from "~/components/SaveButton.tsx";
 import { apiJson, apiRaw } from "~/lib/api.ts";
 import { COURSE_DEBOUNCE_MS, courseLine, coursePlace, courseSearchError, isRecentCourse, RECENT_COURSES_KEY, type CourseResult } from "~/lib/courses.ts";
 import { useRecents } from "~/lib/useRecents.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 /**
  * Golf Schedule → ＋ Add Round, or tap a round's box (project_specs.md "Golf Schedule — Add Round + a round screen",
@@ -45,6 +47,8 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   /** Edit next to a competition: leaves this screen for Trip Settings → Team / Individual Competition, where it's changed. */
   onEditCompetition?: (kind: "team" | "individual") => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const key = slot?.key ?? null;
   const picked = key ? (values.pickedCourses as Record<string, { ref?: string; name?: string; place?: string; par?: number | null; settings?: { tees?: string } }> | undefined)?.[key] : undefined;
   const today = new Date().toLocaleDateString("en-CA");
@@ -335,6 +339,8 @@ function teeColor(name: string | null): string | null {
 function Row({ icon, iconColor, title, subtitle, onPress, placeholder, accent }: {
   icon: "calendar" | "flag" | "square" | "flag.checkered" | "tablecells"; iconColor?: string | null; title: string; subtitle?: string; onPress?: () => void; placeholder?: boolean; accent?: boolean;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <Pressable accessibilityRole={onPress ? "button" : "text"} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
     <View style={styles.rowIcon}>
       {icon === "square" ? <View style={[styles.swatch, iconColor ? { backgroundColor: iconColor } : null]} />
@@ -349,6 +355,8 @@ function Row({ icon, iconColor, title, subtitle, onPress, placeholder, accent }:
 
 /** One competition on the round screen: what it is, and Edit (it's changed in Trip Settings). */
 function CompLine({ title, value, onEdit }: { title: string; value: string; onEdit?: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.sectionRow}>
     <Text style={styles.sectionTitle}>{title}</Text>
     <View style={styles.flex} />
@@ -367,7 +375,10 @@ function ScorecardSheet({ course, tee, pars, yards, confirmed, editing, canEdit,
   course: string; tee: string | null; pars: (number | null)[]; yards: (number | null)[] | null; confirmed: boolean; editing: boolean; canEdit: boolean;
   onEdit: () => void; onPar: (i: number, text: string) => void; onClose: () => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const { height } = useWindowDimensions();
+  const drag = useDragToClose(onClose, height * (editing ? 0.6 : 0.45));
   const sum = (list: (number | null)[], from: number, to: number) => { const part = list.slice(from, to); return part.every((v) => v !== null) ? part.reduce<number>((t, v) => t + (v ?? 0), 0) : null; };
   const hasYards = !!yards && yards.some((y) => y !== null);
   const cells = (list: (number | null)[] | null, from: number, label: string, total: number | null, editRow = false) => <View style={styles.cardLine}>
@@ -387,8 +398,8 @@ function ScorecardSheet({ course, tee, pars, yards, confirmed, editing, canEdit,
   return <NativeModal visible transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.overlay}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
-      <View style={[styles.shortSheet, { minHeight: height * 0.3, maxHeight: height * (editing ? 0.6 : 0.45) }]}>
-        <View style={styles.grabber} />
+      <Animated.View style={[styles.shortSheet, { minHeight: height * 0.3, maxHeight: height * (editing ? 0.6 : 0.45), transform: [{ translateY: drag.y }] }]}>
+        <View {...drag.handlePanHandlers} accessible accessibilityRole="button" accessibilityLabel="Close scorecard" accessibilityHint="Tap or drag down to close" onAccessibilityTap={drag.dismiss} style={{ minHeight: 32, alignItems: "center" }}><View style={styles.grabber} /></View>
         <View style={styles.shortTop}>
           <View style={styles.rowText}>
             <Text style={styles.sheetTitle}>Scorecard</Text>
@@ -402,7 +413,7 @@ function ScorecardSheet({ course, tee, pars, yards, confirmed, editing, canEdit,
           {nine(9, "IN")}
           <Text style={styles.muted}>Total par {sum(pars, 0, 18) ?? "—"}{hasYards ? ` · ${sum(yards!, 0, 18) ?? "—"} yds` : ""}{confirmed ? " · Confirmed" : ""}</Text>
         </ScrollView>
-      </View>
+      </Animated.View>
     </View>
   </NativeModal>;
 }
@@ -411,6 +422,8 @@ function ScorecardSheet({ course, tee, pars, yards, confirmed, editing, canEdit,
 function PickSheet({ title, options, onPick, onClose, empty, note }: {
   title: string; options: { key: string; label: string; on: boolean; detail?: string; swatch?: string | null }[]; onPick: (key: string) => void; onClose: () => void; empty?: string; note?: string;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
     <View style={styles.sheetTop}><Text style={styles.sheetTitle}>{title}</Text><SheetClose onPress={onClose} /></View>
     <ScrollView contentContainerStyle={styles.sheetBody}>
@@ -430,6 +443,8 @@ function PickSheet({ title, options, onPick, onClose, empty, note }: {
 
 /** Course search (standard search look): recents before typing, results after 2 letters, or enter a course by hand. */
 function CourseSearch({ onPick, onByHand, onCancel }: { onPick: (c: CourseResult) => void; onByHand: (name: string) => void; onCancel: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<Search>({ status: "idle" });
   const { recents, remember } = useRecents(RECENT_COURSES_KEY, isRecentCourse);
@@ -464,7 +479,7 @@ function CourseSearch({ onPick, onByHand, onCancel }: { onPick: (c: CourseResult
   </>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   top: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: gutter, minHeight: 64 },
   back: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.wizardFill },
@@ -522,3 +537,6 @@ const styles = StyleSheet.create({
   cardTotal: { width: 44, fontFamily: fonts.bold },
   muted: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

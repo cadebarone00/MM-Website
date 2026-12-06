@@ -5,7 +5,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 /** `paid` = coins bet (the slip's volume), `bought` / `now` = the price of one contract then and now (0–1), `value` = what it sells for now. */
 export interface Slip { id: string; index: number; at?: number; name: string; bet: string; paid: number; bought: number; now: number; value: number }
@@ -21,6 +22,8 @@ const cents = (p: number) => `${Math.round(p * 100)}¢`;
  * pick and its bet, its volume (coins bet), the contract price I bought at → the price now, and the P&L (owner 2026-12-04).
  */
 export function PredictSlipsSheet({ slips, onSell, busy, onClose }: { slips: Slip[]; onSell: (index: number) => void; busy: boolean; onClose: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const pnl = slips.reduce((a, s) => a + s.value - s.paid, 0);
   // The 10-minute hold (owner 2026-12-04): a slip's Sell counts down until it can be sold.
   const [now, setNow] = useState(Date.now());
@@ -77,7 +80,7 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose }: { slips: Sli
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   top: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 10 },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
@@ -96,3 +99,6 @@ const styles = StyleSheet.create({
   bet: { fontFamily: fonts.regular, fontSize: 12, color: white(0.55) },
   cell: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream, fontVariant: ["tabular-nums"] },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

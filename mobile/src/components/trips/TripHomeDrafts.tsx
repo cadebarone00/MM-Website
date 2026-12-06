@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { countdownParts } from "@/lib/platform/momNotifications";
 import type { DraftCountdown, HomeDrafts } from "@/lib/platform/tripHomeDrafts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { MatchSelectionBoard } from "./MatchSelectionBoard.tsx";
 
@@ -17,6 +18,8 @@ const zoneName = () => { try { return new Intl.DateTimeFormat("en-US", { timeZon
 export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onRoom }: {
   drafts: HomeDrafts; hasTeams: boolean; isOrganizer: boolean; onSettings: () => void; onRoom: (which: "draft" | "selection" | "robin", roundKey?: string) => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const { team, match } = drafts;
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
@@ -68,11 +71,15 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onRo
 }
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.block}><Text style={styles.blockTitle} accessibilityRole="header">{title}</Text><View style={{ gap: 10, marginTop: 10 }}>{children}</View></View>;
 }
 
 /** TestFlight look: the gold box with the message centered in gold and a gold outlined pill under it. */
 function Status({ text, action, onPress }: { text: string; action?: string; onPress: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <GoldBox>
       <View style={styles.status}>
@@ -84,6 +91,8 @@ function Status({ text, action, onPress }: { text: string; action?: string; onPr
 }
 
 function Room({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.room, disabled && { opacity: 0.45 }]}>
       <Text style={styles.roomText}>{label}</Text>
@@ -96,6 +105,8 @@ function DraftStrip({ heading, format, countdown, selected = false, blocked = nu
   heading?: string; format?: string; countdown: DraftCountdown; selected?: boolean; blocked?: string | null; canOpen?: boolean;
   canSchedule: boolean; onSettings: () => void; room: "Draft Room" | "Selection Room"; onRoom: () => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [now, setNow] = useState(() => localStamp(new Date()));
   useEffect(() => { const t = setInterval(() => setNow(localStamp(new Date())), 1000); return () => clearInterval(t); }, []);
   const [zone] = useState(zoneName);
@@ -126,7 +137,7 @@ function DraftStrip({ heading, format, countdown, selected = false, blocked = nu
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   block: { paddingHorizontal: gutter, marginTop: 28 },
   blockTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   card: { padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: colors.boardTop, gap: 6 },
@@ -153,3 +164,6 @@ const styles = StyleSheet.create({
   room: { flex: 1, minHeight: minTap, borderRadius: radius.control, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center" },
   roomText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

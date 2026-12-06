@@ -7,7 +7,8 @@ import * as Crypto from "expo-crypto";
 import { roundRobinSchedule, roundRobinStandings, type RoundRobinOutcome, type RoundRobinResults, type RoundRobinSide } from "@/lib/platform/roundRobin";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiRaw } from "~/lib/api.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 
 /**
@@ -19,6 +20,8 @@ import { GoldBox } from "./GoldBox.tsx";
 export function TripRoundRobin({ tripId, sides, roster, courses, initial, canEdit, onClose }: {
   tripId: string; sides: RoundRobinSide[]; roster: string; courses: string[]; initial: RoundRobinResults | undefined; canEdit: boolean; onClose: () => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [results, setResults] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -85,7 +88,7 @@ export function TripRoundRobin({ tripId, sides, roster, courses, initial, canEdi
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 14, minHeight: 56 },
   title: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
@@ -108,3 +111,6 @@ const styles = StyleSheet.create({
   choiceTextOn: { color: colors.maroon900 },
   outcome: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Alert, Modal, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, Share, StyleSheet, Switch, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import * as Clipboard from "expo-clipboard";
 import * as SecureStore from "expo-secure-store";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import type { GolfTripDraft } from "@/lib/platform/golfTripDraft";
-import { golfTripInvitePath } from "@/lib/platform/golfTripInvitations";
+import { golfTripJoinPath, type JoinLink } from "@/lib/platform/golfTripJoinLinks";
 import { acceptedMembers, memberState, type MemberState } from "@/lib/platform/golfTripMembers";
 import { canShareLiveLink, LIVE_VISIBILITIES, LIVE_VISIBILITY_COPY, liveSettingsFrom } from "@/lib/platform/liveVisibility";
 import { BET_CATEGORIES, betAllowed, BETS } from "@/lib/platform/predictBets";
@@ -30,8 +30,9 @@ import { useTripSetup } from "~/lib/useTripSetup.ts";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SettingsRow, SettingsSection } from "~/components/settings/SettingsParts.tsx";
 import { SaveButton } from "~/components/SaveButton.tsx";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
-import { GoldBox } from "./GoldBox.tsx";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
+import { TripSettingsDetailContext } from "~/lib/tripSettingsDetail.ts";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 
 type Member = SavedGolfTrip["members"][number];
@@ -48,7 +49,7 @@ const setOf = (value: unknown): string[] => Array.isArray(value) ? value.filter(
 
 /**
  * Trip Settings in the app (project_specs.md Golf Trips part 2g, slice 1): the website's General / Organizer card grid.
- * Built here: Players (Balata Live, invite code, members, invite / renew / cancel / remove, leave), General Settings
+ * Built here: Players (Balata Live, Invite friends, members, cancel / remove, leave), General Settings (+ the organizer's Trip link)
  * (shown), Notifications and Scorecard View (what the app does), Show tips again, Player Scoring (stats + fields + the
  * trip's corrections), Predict, Delete Trip. (Golf Schedule lives in the trip's ☰ menu, owner 2026-11-30.) Games, competitions, Skins, Match Selection and History come in
  * slices 2-3. Organizer-only changes; players see read only.
@@ -63,6 +64,8 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   /** Match Selection boxes: save, close Settings and open this round's Selection Room (a Manual box's "Make selections"). */
   onOpenSelection?: (roundKey: string) => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [page, setPage] = useState<Page>(startPage ?? "home");
   const organizer = viewer.isOrganizer;
   // Owner 2026-11-30: nothing in Settings saves until the organizer taps Save (top right). Leaving with unsaved changes asks first.
@@ -164,7 +167,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
             style={[styles.tab, section === name && styles.tabOn]}><Text style={[styles.tabText, section === name && styles.tabTextOn]}>{name}</Text></Pressable>)}
         </View>}
         {!!statusText && <Text style={[styles.status, failed && styles.bad]} accessibilityLiveRegion="polite">{statusText}</Text>}
-        <ScrollView contentContainerStyle={{ padding: gutter, gap: 14, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+        <TripSettingsDetailContext.Provider value={page !== "home"}><ScrollView contentContainerStyle={{ padding: gutter, gap: page === "home" ? 14 : 8, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
             {(!organizer || section === "General") && <View>{GENERAL_CARDS.map(card)}</View>}
             {organizer && section === "Competition" && <View style={styles.compToggle}>
@@ -184,6 +187,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
               competitive={!!(lct && (lct.individual || lct.team))} onPlayerScoring={() => setPage("Player Scoring")} />}
           </>}
           {page === "General Settings" && <Section title="Trip ID"><Text selectable style={styles.code}>{trip.trip.trip_code ?? "Unavailable"}</Text>{trip.trip.trip_code && <Pressable accessibilityRole="button" accessibilityLabel="Copy Trip ID" onPress={() => void Clipboard.setStringAsync(trip.trip.trip_code!)}><Text style={styles.code}>Copy</Text></Pressable>}</Section>}
+          {page === "General Settings" && organizer && <TripLink tripId={trip.trip.id} tripName={trip.trip.name} />}
           {page === "General Settings" && (organizer ? <GeneralEditor {...editorProps} details={details} onDetails={setDetails} /> : <General trip={trip} draft={draft} values={setup.values} />)}
           {page === "General Settings" && organizer && <TripTimeZone tripId={trip.trip.id} />}
           {page === "Games" && <Games {...editorProps} />}
@@ -201,7 +205,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
           {page === "History" && <History values={setup.values} write={setup.write} readOnly={!organizer} />}
           {page === "Delete Trip" && <DeleteTrip tripId={trip.trip.id} name={trip.trip.name} onDeleted={onLeft} />}
           {typeof page === "object" && <Note text={`${page.later} comes to the app in the next part of Golf Trips 2g. Until then, change it on the website's Trip Settings (or the current Balata app).`} />}
-        </ScrollView>
+        </ScrollView></TripSettingsDetailContext.Provider>
         {page === "home" && (!organizer || section === "General") && <View style={styles.bottomButtons}>
           <Pressable accessibilityRole="button" onPress={() => setPage("History")} style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.8 }]}><Text style={styles.bottomText}>History</Text></Pressable>
           {organizer && <Pressable accessibilityRole="button" onPress={() => setPage("Delete Trip")} style={({ pressed }) => [styles.bottomButton, styles.bottomDanger, pressed && { opacity: 0.8 }]}><Text style={[styles.bottomText, styles.bottomDangerText]}>Delete Trip</Text></Pressable>}
@@ -222,23 +226,19 @@ function General({ trip, draft, values }: { trip: SavedGolfTrip; draft: GolfTrip
 }
 
 function Players({ trip, viewer, onChanged, onLeft }: { trip: SavedGolfTrip; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; onChanged: () => void; onLeft: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const tripId = trip.trip.id, manage = viewer.isOrganizer;
   const [members, setMembers] = useState<Member[]>(trip.members);
-  const [link, setLink] = useState<{ memberId: string; name: string; url: string } | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const [code, setCode] = useState<string | null>(null);
   const [live, setLive] = useState(liveSettingsFrom(trip.trip.live_visibility, trip.trip.live_players_can_share, "link"));
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   useEffect(() => { setMembers(trip.members); }, [trip.members]);
-  useEffect(() => { void apiRaw<{ ok?: boolean; code?: string | null }>(`/api/golf-trips/${tripId}/invite-code`).then((r) => { if (r.body?.ok && r.body.code) setCode(r.body.code); }); }, [tripId]);
   const watchCode = trip.trip.watch_code;
   const send = async (path: string, method: "POST" | "DELETE" | "PATCH", body?: unknown) => {
-    const r = await apiRaw<{ ok?: boolean; error?: string; inviteToken?: string; memberId?: string }>(path, { method, body });
+    const r = await apiRaw<{ ok?: boolean; error?: string }>(path, { method, body });
     return { ok: r.status >= 200 && r.status < 300 && !!r.body?.ok, body: r.body, offline: r.status === 0 };
   };
-  const showLink = (memberId: string, who: string, token: string) => setLink({ memberId, name: who, url: shareUrl(golfTripInvitePath(token)) });
   const saveLive = async (next: typeof live) => {
     const before = live; setLive(next);
     const r = await send(`/api/golf-trips/${tripId}/live`, "PATCH", next);
@@ -253,15 +253,6 @@ function Players({ trip, viewer, onChanged, onLeft }: { trip: SavedGolfTrip; vie
         if (r.ok) { setMembers((list) => list.filter((x) => x.id !== m.id)); setMessage(unaccepted ? `${m.displayName}'s invitation was cancelled.` : `${m.displayName} was removed from the trip.`); onChanged(); }
         else setMessage(r.body?.error ?? "We couldn't do that. Try again.");
       } }]);
-  };
-  const renew = async (m: Member) => {
-    setBusy(m.id); const r = await send(`/api/golf-trips/${tripId}/members/${m.id}/link`, "POST"); setBusy(null);
-    if (r.ok && r.body?.inviteToken) { showLink(m.id, m.displayName, r.body.inviteToken); onChanged(); } else setMessage(r.body?.error ?? "We couldn't make a new link. Try again.");
-  };
-  const invite = async () => {
-    setBusy("invite"); const r = await send(`/api/golf-trips/${tripId}/members`, "POST", { displayName: name.trim(), email }); setBusy(null);
-    if (r.ok && r.body?.inviteToken && r.body.memberId) { showLink(r.body.memberId, name.trim(), r.body.inviteToken); setName(""); setEmail(""); onChanged(); }
-    else setMessage(r.body?.error ?? "We couldn't send that invite. Try again.");
   };
   const leave = () => Alert.alert("Leave this trip?", "You'll need a new invite to rejoin. Your flights on it are removed; your account and profile stay.", [
     { text: "Stay", style: "cancel" },
@@ -279,10 +270,6 @@ function Players({ trip, viewer, onChanged, onLeft }: { trip: SavedGolfTrip; vie
       {watchCode && canShareLiveLink(live, manage) ? <Pressable accessibilityRole="button" onPress={() => void Share.share({ message: shareUrl(tapInPath(watchCode) ?? "") })} style={styles.button}><Text style={styles.buttonText}>Share the live link</Text></Pressable>
         : !manage && <Text style={styles.muted}>The organizer decides who can share the live link.</Text>}
     </Section>
-    {code && <Section title="Invite code"><Text style={styles.code} selectable>{code}</Text>
-      <Pressable accessibilityRole="button" onPress={() => void Share.share({ message: `Join ${trip.trip.name} on Balata with code ${code}` })} style={styles.button}><Text style={styles.buttonText}>Share code</Text></Pressable>
-      {manage && <Pressable accessibilityRole="button" onPress={async () => { const r = await send(`/api/golf-trips/${tripId}/invite-code`, "POST"); const next = (r.body as { code?: string } | null)?.code; if (r.ok && next) setCode(next); }}><Text style={styles.link}>Make a new code</Text></Pressable>}
-    </Section>}
     <InviteFriends kind="trip" id={tripId} Box={InviteFriendsBox} />
     <Section title="Members">
       <Text style={styles.muted}>{players} {players === 1 ? "player" : "players"}{invited ? ` · ${invited} invited` : ""}</Text>
@@ -292,39 +279,56 @@ function Players({ trip, viewer, onChanged, onLeft }: { trip: SavedGolfTrip; vie
           <View style={styles.memberTop}><Text style={styles.memberName}>{m.displayName}</Text><Text style={styles.badge}>{BADGE[state]}</Text>{isYou && <Text style={styles.muted}>You</Text>}</View>
           {manage && m.email && !isYou && <Text style={styles.muted}>{m.email}</Text>}
           {manage && !isYou && state !== "organizer" && <View style={styles.row}>
-            {unaccepted && <Pressable accessibilityRole="button" disabled={busy === m.id} onPress={() => void renew(m)} style={styles.small}><Text style={styles.smallText}>{state === "declined" ? "Invite again" : "New invite link"}</Text></Pressable>}
             <Pressable accessibilityRole="button" disabled={busy === m.id} onPress={() => remove(m)} style={[styles.small, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.smallText, styles.bad]}>{unaccepted ? "Cancel invite" : "Remove"}</Text></Pressable>
           </View>}
-          {link?.memberId === m.id && <InviteLink name={link.name} url={link.url} />}
         </View>;
       })}
-      {link && !members.some((m) => m.id === link.memberId) && <InviteLink name={link.name} url={link.url} />}
     </Section>
-    {manage && <Section title="Invite member">
-      <TextInput value={name} onChangeText={setName} placeholder="Name" placeholderTextColor={colors.searchFaint} maxLength={120} style={styles.input} accessibilityLabel="Name" />
-      <TextInput value={email} onChangeText={setEmail} placeholder="Email (optional)" placeholderTextColor={colors.searchFaint} maxLength={200} keyboardType="email-address" autoCapitalize="none" style={styles.input} accessibilityLabel="Email (optional)" />
-      <Pressable accessibilityRole="button" disabled={!name.trim() || busy === "invite"} onPress={() => void invite()} style={[styles.button, !name.trim() && styles.dim]}><Text style={styles.buttonText}>{busy === "invite" ? "Creating…" : "Create invite link"}</Text></Pressable>
-    </Section>}
     {!manage && <Section title="Leave trip"><Text style={styles.muted}>Take yourself off this trip. Your flights on it are removed; your account and profile stay.</Text>
       <Pressable accessibilityRole="button" onPress={leave} style={[styles.button, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.buttonText, styles.bad]}>Leave Trip</Text></Pressable></Section>}
     {!!message && <Text style={styles.status} accessibilityRole="alert">{message}</Text>}
   </>;
 }
 
-function InviteLink({ name, url }: { name: string; url: string }) {
-  const [copied, setCopied] = useState(false);
-  return <View style={styles.inviteLink}>
-    <Text style={styles.strong}>Invite link for {name}</Text>
-    <Text style={styles.muted} selectable>{url}</Text>
+/**
+ * The Trip link (spec "Invites cleanup" 2026-12-06), organizer only, under the Trip ID: one link with the Trip ID and a
+ * hidden key. It never expires; Copy / Share send it anywhere; Reset makes a new key so the old link stops working.
+ */
+function TripLink({ tripId, tripName }: { tripId: string; tripName: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const [link, setLink] = useState<JoinLink | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const url = link ? shareUrl(golfTripJoinPath(link.code)) : null;
+  const ask = async (method: "GET" | "POST") => {
+    const r = await apiRaw<Partial<JoinLink> & { error?: string }>(`/api/golf-trips/${tripId}/join-link`, { method });
+    if (r.status >= 200 && r.status < 300 && r.body?.code) { setLink(r.body as JoinLink); return true; }
+    setNote(r.status === 0 ? "Couldn't reach Balata. Check your connection." : r.body?.error ?? "Couldn't get the trip link. Try again.");
+    return false;
+  };
+  useEffect(() => { void ask("GET"); }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const copy = async () => {
+    if (!url) return;
+    try { await Clipboard.setStringAsync(url); setNote("Copied. Send it to anyone you want on the trip."); } catch { setNote("Couldn't copy. Press and hold the link to copy it."); }
+  };
+  const reset = () => Alert.alert("Reset the trip link?", "The old link stops working right away. The Trip ID stays the same.", [
+    { text: "Keep", style: "cancel" },
+    { text: "Reset", style: "destructive", onPress: async () => { setBusy(true); const ok = await ask("POST"); setBusy(false); if (ok) setNote("New link made. The old one stopped working."); } }]);
+  return <Section title="Trip link">
+    <Text style={styles.muted} selectable numberOfLines={2}>{url ?? (note || "Getting your link…")}</Text>
     <View style={styles.row}>
-      <Pressable accessibilityRole="button" onPress={async () => { await Clipboard.setStringAsync(url); setCopied(true); }} style={styles.small}><Text style={styles.smallText}>{copied ? "Copied" : "Copy invite link"}</Text></Pressable>
-      <Pressable accessibilityRole="button" onPress={() => void Share.share({ message: url })} style={styles.small}><Text style={styles.smallText}>Share</Text></Pressable>
+      <Pressable accessibilityRole="button" disabled={!url} onPress={() => void copy()} style={[styles.small, !url && styles.dim]}><Text style={styles.smallText}>Copy</Text></Pressable>
+      <Pressable accessibilityRole="button" disabled={!url} onPress={() => { if (url) Share.share({ message: `Join ${tripName} on Balata: ${url}` }).catch(() => setNote("Couldn't share. Use Copy.")); }} style={[styles.small, !url && styles.dim]}><Text style={styles.smallText}>Share</Text></Pressable>
+      <Pressable accessibilityRole="button" disabled={!link || busy} onPress={reset} style={[styles.small, { borderColor: colors.errorOnMaroon }, (!link || busy) && styles.dim]}><Text style={[styles.smallText, styles.bad]}>{busy ? "Resetting…" : "Reset link"}</Text></Pressable>
     </View>
-    <Text style={styles.muted}>Send this link to them. It's shown only now; if it's lost, make a new one.</Text>
-  </View>;
+    <Text style={styles.muted}>{url && note ? note : "Anyone with this link can join. It doesn't expire."}</Text>
+  </Section>;
 }
 
 function PlayerScoring({ tripId, profileId, values, write }: { tripId: string; profileId: string; values: Record<string, unknown>; write: (field: string, value: unknown) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const stats = values.playerStats === true;
   const off = setOf(values.scoringFieldsOff);
   const [list, setList] = useState<TripCorrectionList | null | "loading">("loading");
@@ -366,6 +370,8 @@ function PlayerScoring({ tripId, profileId, values, write }: { tripId: string; p
 }
 
 function PredictSettings({ values, write, teamEvent }: { values: Record<string, unknown>; write: (field: string, value: unknown) => void; teamEvent: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const settings = predictSettingsFrom(values);
   const save = (next: { on: boolean; off: string[] }) => write("predictSettings", next);
   return <>
@@ -386,6 +392,8 @@ function PredictSettings({ values, write, teamEvent }: { values: Record<string, 
 type PastTrip = { id: string; name: string; place: string; arrival: string; departure: string; players: string[]; rounds: { id: string; number: number; course: { name: string } }[] };
 /** Organizer → History: the past trips saved with this trip (name, place, dates, players, rounds). Remove asks first. */
 function History({ values, write, readOnly }: { values: Record<string, unknown>; write: (field: string, value: unknown) => void; readOnly: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const trips = Array.isArray(values.pastTrips) ? values.pastTrips as PastTrip[] : [];
   return <>
     {trips.length === 0 && <Note text="No past trips yet. Bring one in from Golf Trips → Import past trip." />}
@@ -403,6 +411,8 @@ function History({ values, write, readOnly }: { values: Record<string, unknown>;
 }
 
 function DeleteTrip({ tripId, name, onDeleted }: { tripId: string; name: string; onDeleted: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const remove = () => Alert.alert(`Delete ${name}?`, "Everyone loses the trip: its settings, plans, games, scores and chat. This can't be undone.", [
@@ -421,22 +431,30 @@ function DeleteTrip({ tripId, name, onDeleted }: { tripId: string; name: string;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <GoldBox style={styles.section} accessibilityLabel={title}><Text style={styles.sectionTitle}>{title}</Text>{children}</GoldBox>;
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  return <View style={styles.section} accessibilityLabel={title}><Text style={styles.sectionTitle}>{title}</Text>{children}</View>;
 }
 /** Trip Settings → Players: Invite friends (spec "Invite friends …", 2026-12-01) in the same box as the other sections. */
 function InviteFriendsBox({ children }: { children: React.ReactNode }) { return <Section title="Invite friends">{children}</Section>; }
 function Row({ label, value }: { label: string; value: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.kv}><Text style={styles.muted}>{label}</Text><Text style={styles.kvValue}>{value}</Text></View>;
 }
-function Note({ text }: { text: string }) { return <Text style={styles.note}>{text}</Text>; }
+function Note({ text }: { text: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles; return <Text style={styles.note}>{text}</Text>; }
 function Toggle({ label, note, value, onChange, disabled = false }: { label: string; note?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={[styles.toggle, disabled && styles.dim]}>
     <View style={{ flex: 1 }}><Text style={styles.toggleLabel}>{label}</Text>{note && <Text style={styles.muted}>{note}</Text>}</View>
     <Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: colors.goldBright }} accessibilityLabel={label} />
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   compBoxes: { flexDirection: "row", gap: 12, paddingTop: 4, paddingBottom: 6 },
   compToggle: { paddingTop: 2 },
   restore: { flex: 0, marginTop: 8 },
@@ -467,8 +485,8 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   card: { width: "48%", flexGrow: 1, minHeight: 84, padding: 14, justifyContent: "flex-end", borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
-  section: { gap: 8, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
-  sectionTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
+  section: { gap: 6, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
+  sectionTitle: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.1, color: colors.gold },
   muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
   strong: { fontFamily: fonts.semibold, color: colors.cream },
   note: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.boardInk },
@@ -483,7 +501,7 @@ const styles = StyleSheet.create({
   button: { minHeight: 46, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   buttonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardLink, paddingVertical: 6 },
-  code: { fontFamily: fonts.bold, fontSize: 28, letterSpacing: 4, color: colors.goldBright, textAlign: "center" },
+  code: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 1, color: colors.goldBright },
   member: { gap: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   memberTop: { flexDirection: "row", alignItems: "center", gap: 8 },
   memberName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
@@ -491,6 +509,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   small: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, justifyContent: "center" },
   smallText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
-  input: { minHeight: 46, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.inputOnMaroon, color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
+  input: { minHeight: 44, paddingHorizontal: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine, color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
   inviteLink: { gap: 6, padding: 10, borderRadius: radius.control, borderWidth: 1, borderColor: colors.goldBright },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

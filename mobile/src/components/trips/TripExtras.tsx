@@ -6,7 +6,8 @@ import { coachStops } from "@/lib/platform/coachMarks";
 import { TIPS_SEEN_KEY, hasSeen, markSeen } from "@/lib/platform/tripTour";
 import { RATING_MAX } from "@/lib/platform/venuePlaces";
 import { apiRaw } from "~/lib/api.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 /** The phone's own storage, in the shape the shared seen-flags use (website: localStorage). */
 const store = { getItem: (key: string) => { try { return SecureStore.getItem(key); } catch { return null; } },
@@ -14,6 +15,8 @@ const store = { getItem: (key: string) => { try { return SecureStore.getItem(key
 
 /** First-visit tips on the trip page: once per account (website TripTips + CoachMarks), 600 ms after it settles. */
 export function TripTips({ profileId, isOrganizer }: { profileId: string; isOrganizer: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [step, setStep] = useState<number | null>(null);
   const stops = useMemo(() => coachStops(isOrganizer), [isOrganizer]);
   useEffect(() => {
@@ -72,6 +75,8 @@ export function RatePlaces({ tripId, visits }: { tripId: string; visits: Visit[]
 }
 
 function PromptSheet({ visits, onSubmit, onClose }: { visits: Visit[]; onSubmit: (ratings: Record<string, number>, skips: string[]) => Promise<boolean>; onClose: (notNow: boolean) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [skipped, setSkipped] = useState<string[]>([]);
   const [done, setDone] = useState(false);
@@ -120,7 +125,7 @@ function PromptSheet({ visits, onSubmit, onClose }: { visits: Visit[]; onSubmit:
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   dim: { flex: 1, backgroundColor: colors.sheetBackdrop, justifyContent: "center", padding: gutter },
   tip: { borderRadius: radius.card, backgroundColor: colors.cream, padding: 18, gap: 10 },
   tipCount: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.8, color: colors.inkMuted, textTransform: "uppercase" },
@@ -146,3 +151,6 @@ const styles = StyleSheet.create({
   scoreTextOn: { color: colors.cream },
   error: { fontFamily: fonts.regular, fontSize: 14, color: colors.error },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

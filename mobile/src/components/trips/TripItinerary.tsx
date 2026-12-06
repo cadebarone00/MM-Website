@@ -4,20 +4,36 @@ import { Alert, Linking, Pressable, RefreshControl, StyleSheet, Text, View } fro
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as SecureStore from "expo-secure-store";
-import { SymbolView } from "expo-symbols";
+import { SymbolView, type SFSymbol } from "expo-symbols";
+import { Ionicons } from "@expo/vector-icons";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
-import { itineraryByDay, itineraryCategory, itineraryLongDate, itineraryTime, itineraryWeekday, localNow, withGolfRounds, type ItineraryItem } from "@/lib/platform/golfTripItinerary";
-import { itineraryFor, type TravelItem, type TravelKind } from "@/lib/platform/tripTravel";
+import { itineraryByDay, itineraryCategory, itineraryIcon, itineraryLongDate, itineraryTime, itineraryWeekday, localNow, withGolfRounds, type ItineraryIcon, type ItineraryItem } from "@/lib/platform/golfTripItinerary";
+import { connectionLegs, itineraryFor, layoverLabel, type TravelItem, type TravelKind } from "@/lib/platform/tripTravel";
 import { SheetClose } from "~/components/SheetClose.tsx";
-import type { useTripPlans } from "~/lib/useTripPlans.ts";
+import type { PlanChange, useTripPlans } from "~/lib/useTripPlans.ts";
 import { useTripScroll } from "~/lib/tripScroll.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
-import { AddChoices, InvitePeople, TripTravelForm } from "./TripTravelForm.tsx";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
+import { AddChoices, InvitePeople, TripTravelForm, type SavedLeg, type SaveShare } from "./TripTravelForm.tsx";
+import { FlightNumber } from "./FlightNumber.tsx";
 import { GoldBox } from "./GoldBox.tsx";
 
 type Plans = ReturnType<typeof useTripPlans>;
 type Rsvp = "in" | "out";
 const RSVP_KEY = "golfTripRoundRsvp";
+/**
+ * The icon left of each box's time (owner 2026-12-06), all icons the app already uses: the tab bar's airplane, Trip Home's
+ * car / bed / activity star, Venue's category icons. Golf rounds use the ☰ menu's Golf Settings icon (Ionicons).
+ */
+const BOX_ICONS: Record<Exclude<ItineraryIcon, "golf">, SFSymbol> = {
+  flight: "airplane", car: "car", lodging: "bed.double", dining: "fork.knife", food: "fork.knife", bars: "mug", golfPlace: "flag", coffee: "cup.and.saucer", todo: "ticket", other: "star",
+};
+const BOX_ICON_SIZE = 16;
+function BoxIcon({ icon, color }: { icon: ItineraryIcon; color: string }) {
+  return icon === "golf" ? <Ionicons name="golf-outline" size={BOX_ICON_SIZE + 2} color={color} accessible={false} />
+    : <SymbolView name={BOX_ICONS[icon]} size={BOX_ICON_SIZE} tintColor={color} accessible={false} />;
+}
+const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 /** Play / Sit out per round, on this phone only (the website keeps it on the device too until it's saved with the trip). */
 const readRsvps = (trip: string): Record<string, Rsvp> => { try { return (JSON.parse(SecureStore.getItem(RSVP_KEY) ?? "{}") as Record<string, Record<string, Rsvp>>)[trip] ?? {}; } catch { return {}; } };
 const writeRsvp = (trip: string, round: number, choice: Rsvp) => {
@@ -34,6 +50,8 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
   tripId: string; plans: Plans; rounds: { number: number; date: string; course: string }[]; tripDays: string[]; activeRound?: number; refreshing: boolean; onRefresh: () => void;
   /** A trip member's profile photo by member id (for Invite people). */ photoOf?: (memberId: string) => string | null | undefined;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const { travel, change, status } = plans;
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
   const items = useMemo(() => withGolfRounds(itineraryFor(travel), rounds), [travel, rounds]);
@@ -43,14 +61,51 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
   const [rsvps, setRsvps] = useState(() => readRsvps(tripId));
   const [open, setOpen] = useState<ItineraryItem | null>(null);
   const [choosing, setChoosing] = useState(false);
-  const [form, setForm] = useState<{ kind: TravelKind; item?: TravelItem } | null>(null);
-  const [inviting, setInviting] = useState<string | null>(null);
+  /** `legs`: editing a flight = every leg of its journey (connecting flights, owner 2026-12-06). */
+  const [form, setForm] = useState<{ kind: TravelKind; item?: TravelItem; legs?: TravelItem[] } | null>(null);
+  /** The people picker after Save & Invite / Save & Assign: which plan (any of its items) and which way. */
+  const [inviting, setInviting] = useState<{ itemId: string; mode: "invite" | "assign" } | null>(null);
+  const openPicker = (itemId: string, share: SaveShare) => { if (share !== "none") setInviting({ itemId, mode: share }); };
   const today = days.findIndex(({ day }) => day === now.slice(0, 10));
   const index = days.length ? Math.min(days.length - 1, picked ?? Math.max(0, today)) : 0;
   const day = days[index];
   const mine = (id: string) => travel.items.find((i) => i.id === id.split(":")[0] && i.source === "mine" && i.createdBy === travel.meId);
   const goingWith = (id: string) => travel.participants.filter((p) => p.itemId === id.split(":")[0] && p.status === "going").map((p) => travel.members.find((m) => m.id === p.memberId)?.name ?? "").filter(Boolean);
   const setRsvp = (round: number, choice: Rsvp) => { writeRsvp(tripId, round, choice); setRsvps((r) => ({ ...r, [round]: choice })); };
+  const itemOf = (id: string) => travel.items.find((i) => i.id === id.split(":")[0]);
+  /** Every leg of a flight's journey (just the item for anything else). */
+  const legsOf = (item: TravelItem) => connectionLegs(travel, item);
+  /**
+   * Save a flight journey in one save: legs already saved are updated in order, new legs added, dropped legs removed. 2+ legs
+   * share a connectionId (kept when editing); one leg has none. A leg added while editing is shared with the same people
+   * as the journey's first leg.
+   */
+  const saveFlights = (saved: SavedLeg[], share: SaveShare) => {
+    const old = form?.legs ?? (form?.item ? [form.item] : []);
+    const connectionId = saved.length > 1 ? old.find((l) => l.details.connectionId)?.details.connectionId ?? newId("cx") : undefined;
+    // Already shared: one edit of the shared plan (everyone's copy; everyone on it is told).
+    const planId = old[0]?.sharedPlanId;
+    if (planId) {
+      const items = saved.map(({ details: d, startsAt, endsAt }, i) => ({ id: old[i]?.id ?? newId("tr"), kind: "flight" as const, details: connectionId ? { ...d, connectionId } : d, startsAt, endsAt, joinPolicy: old[i]?.joinPolicy ?? "invite" as const }));
+      setForm(null);
+      void plans.editShared(planId, items).then((ok) => { if (ok) openPicker(items[0].id, share); });
+      return;
+    }
+    const sharedWith = old[0] ? travel.participants.filter((p) => p.itemId === old[0].id && p.memberId !== travel.meId && (p.status === "invited" || p.status === "going")).map((p) => p.memberId) : [];
+    const changes: PlanChange[] = [], ids: string[] = [];
+    saved.forEach(({ details: d, startsAt, endsAt }, i) => {
+      const details = connectionId ? { ...d, connectionId } : d;
+      const existing = old[i];
+      if (existing) { changes.push({ type: "update", id: existing.id, changes: { details, startsAt, endsAt, joinPolicy: existing.joinPolicy } }); ids.push(existing.id); return; }
+      const id = newId("tr");
+      changes.push({ type: "add", item: { id, kind: "flight", details, startsAt, endsAt, joinPolicy: "none" } }); ids.push(id);
+      if (sharedWith.length) changes.push({ type: "invite", id, memberIds: sharedWith });
+    });
+    for (const leg of old.slice(saved.length)) changes.push({ type: "remove", id: leg.id });
+    change(changes.length === 1 ? changes[0] : { type: "batch", changes });
+    setForm(null);
+    openPicker(ids[0], share);
+  };
 
   return (
     <ScrollView onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: 48 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.goldBright} />}>
@@ -60,7 +115,6 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
         <Pressable accessibilityRole="button" accessibilityLabel="Next day" disabled={index >= days.length - 1} onPress={() => setPicked(index + 1)} style={styles.step}><SymbolView name="chevron.right" size={20} weight="semibold" tintColor={colors.cream} style={index >= days.length - 1 ? styles.hidden : undefined} /></Pressable>
       </View> : <GoldBox style={styles.card}><Text style={styles.cardTitle}>Itinerary</Text><Text style={styles.muted}>Nothing on the itinerary yet</Text></GoldBox>}
 
-      {day && day.items.length === 0 && <Text style={[styles.muted, { marginHorizontal: gutter }]}>Nothing planned for today.</Text>}
       {day?.items.map((item, i) => {
         const round = item.round, invite = item.invite;
         const isLive = round !== undefined && round === activeRound;
@@ -74,7 +128,10 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
             onPress={() => setOpen(item)} style={({ pressed }) => pressed && { opacity: 0.9 }}>
             <LiftedBox outline="none" contentStyle={styles.box}>
             <View style={[styles.boxTop, choice !== "out" && styles.boxTopLine]}>
-              <Text style={styles.boxTime}>{item.timeTbd ? "Tee time TBD" : itineraryTime(item.startsAt)}</Text>
+              <View style={styles.boxWhen}>
+                <View style={styles.boxIcon}><BoxIcon icon={itineraryIcon(item)} color={colors.avatarGold} /></View>
+                <Text style={styles.boxTime}>{item.timeTbd ? "Tee time TBD" : itineraryTime(item.startsAt)}</Text>
+              </View>
               {round !== undefined && <View style={styles.rsvp} accessibilityLabel={`Round ${round}: play or sit out`}>
                 <Pressable accessibilityRole="button" accessibilityState={{ selected: choice === "out", disabled: locked }} disabled={locked}
                   onPress={() => { if (choice !== "out") Alert.alert(`Sit out Round ${round}?`, "You'll be taken out of any individual competition for this round. You can change your mind until the tee time.", [
@@ -83,18 +140,19 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
                 <Pressable accessibilityRole="button" accessibilityState={{ selected: choice === "in", disabled: locked }} disabled={locked} onPress={() => setRsvp(round, "in")}
                   style={[styles.rsvpButton, styles.play, choice === "in" && styles.playOn, locked && styles.dim]}><Text style={[styles.rsvpText, styles.playText, choice === "in" && styles.rsvpTextOn]}>Play</Text></Pressable>
               </View>}
-              {invite && <View style={styles.rsvp} accessibilityLabel={`Invite from ${invite.from || "a trip member"}: accept or decline`}>
+              {/* Assigned by the organizer: locked on (no Accept / Decline). */}
+              {invite && !invite.assigned && <View style={styles.rsvp} accessibilityLabel={`Invite from ${invite.from || "a trip member"}: accept or decline`}>
                 <Pressable accessibilityRole="button" accessibilityState={{ selected: choice === "out" }}
-                  onPress={() => { if (choice !== "out") Alert.alert("Decline this invite?", "You can still accept it later.", [{ text: "Cancel", style: "cancel" }, { text: "Decline", style: "destructive", onPress: () => change({ type: "respond", id: invite.itemId, answer: "decline" }) }]); }}
+                  onPress={() => { if (choice !== "out") Alert.alert("Decline this invite?", "You can still accept it later.", [{ text: "Cancel", style: "cancel" }, { text: "Decline", style: "destructive", onPress: () => plans.respond(invite.itemId, "decline") }]); }}
                   style={[styles.rsvpButton, styles.sit, choice === "out" && styles.sitOn]}><Text style={[styles.rsvpText, styles.sitText, choice === "out" && styles.rsvpTextOn]}>Decline</Text></Pressable>
-                <Pressable accessibilityRole="button" accessibilityState={{ selected: choice === "in" }} onPress={() => change({ type: "respond", id: invite.itemId, answer: "accept" })}
+                <Pressable accessibilityRole="button" accessibilityState={{ selected: choice === "in" }} onPress={() => plans.respond(invite.itemId, "accept")}
                   style={[styles.rsvpButton, styles.play, choice === "in" && styles.playOn]}><Text style={[styles.rsvpText, styles.playText, choice === "in" && styles.rsvpTextOn]}>Accept</Text></Pressable>
               </View>}
             </View>
             {choice !== "out" && <>
               <Text style={styles.boxTitle}>{item.title}</Text>
               {item.detail && <Text style={styles.boxDetail}>{item.detail}</Text>}
-              {invite && <Text style={styles.muted}>Invited by {invite.from || "a trip member"}</Text>}
+              {invite && <Text style={styles.muted}>{invite.assigned ? "Assigned by" : "Invited by"} {invite.from || "a trip member"}</Text>}
             </>}
             {choice === "in" && <Text style={[styles.tag, isLive && styles.live]}>{isLive ? "Live" : invite ? "Going" : "Playing"}</Text>}
             </LiftedBox>
@@ -109,25 +167,38 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
       </Pressable>
 
       {open && <PlanSheet item={open} going={goingWith(open.id)} own={mine(open.id)} onClose={() => setOpen(null)}
-        onEdit={(item) => { setOpen(null); setForm({ kind: item.kind, item }); }}
-        onDelete={(id) => { setOpen(null); change({ type: "remove", id }); }} />}
+        legs={itemOf(open.id)?.kind === "flight" ? legsOf(itemOf(open.id)!) : undefined}
+        onEdit={(item) => { setOpen(null); setForm({ kind: item.kind, item, legs: item.kind === "flight" ? legsOf(item) : undefined }); }}
+        onDelete={(id) => { setOpen(null); plans.deletePlan(id); }} />}
       {choosing && <AddChoices onClose={() => setChoosing(false)} onPick={(kind) => { setChoosing(false); setForm({ kind }); }} />}
-      {form && <TripTravelForm kind={form.kind} item={form.item} defaultDay={day?.day} onClose={() => setForm(null)}
+      {form && <TripTravelForm kind={form.kind} item={form.item} legs={form.legs} defaultDay={day?.day} canAssign={plans.isOrganizer} onClose={() => setForm(null)} onSaveFlights={saveFlights}
         onBack={form.item ? undefined : () => { setForm(null); setChoosing(true); }}
-        onSave={(details, startsAt, endsAt, invite) => {
-          const id = form.item?.id ?? `tr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+        onSave={(details, startsAt, endsAt, share) => {
+          const id = form.item?.id ?? newId("tr");
+          setForm(null);
+          // A shared plan: one edit for everyone (they're told what changed).
+          if (form.item?.sharedPlanId) {
+            const edited = { id, kind: form.item.kind, details, startsAt, endsAt, joinPolicy: form.item.joinPolicy };
+            void plans.editShared(form.item.sharedPlanId, [edited]).then((ok) => { if (ok) openPicker(id, share); });
+            return;
+          }
           if (form.item) change({ type: "update", id, changes: { details, startsAt, endsAt, joinPolicy: form.item.joinPolicy } });
           else change({ type: "add", item: { id, kind: form.kind, details, startsAt, endsAt, joinPolicy: "none" } });
-          setForm(null);
-          if (invite) setInviting(id);
+          openPicker(id, share);
         }} />}
-      {inviting && <InvitePeople photoOf={photoOf} travel={travel} itemId={inviting} onClose={() => setInviting(null)} onSend={(memberIds) => { change({ type: "invite", id: inviting, memberIds }); setInviting(null); }} />}
+      {/* Save & Send / Save & Assign: the plan (every leg of a connecting flight) becomes shared; they're notified. */}
+      {inviting && <InvitePeople photoOf={photoOf} travel={travel} itemId={inviting.itemId} mode={inviting.mode} onClose={() => setInviting(null)}
+        onSend={(memberIds) => { void plans.sharePlan(inviting.itemId, memberIds, inviting.mode).then(() => setInviting(null)); }} />}
     </ScrollView>
   );
 }
 
 /** Tap a plan: what it is, when, who's going, Open in Maps, and Edit / Delete for my own plans. */
-function PlanSheet({ item, going, own, onClose, onEdit, onDelete }: { item: ItineraryItem; going: string[]; own: TravelItem | undefined; onClose: () => void; onEdit: (item: TravelItem) => void; onDelete: (id: string) => void }) {
+function PlanSheet({ item, going, own, legs, onClose, onEdit, onDelete }: { item: ItineraryItem; going: string[]; own: TravelItem | undefined;
+  /** A flight: every leg of its journey (each with its tappable flight number, owner 2026-12-06). */ legs?: TravelItem[];
+  onClose: () => void; onEdit: (item: TravelItem) => void; onDelete: (id: string) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const category = itineraryCategory(item);
   const query = encodeURIComponent([own?.details.name ?? item.title, own?.details.place].filter(Boolean).join(", "));
   return (
@@ -137,11 +208,20 @@ function PlanSheet({ item, going, own, onClose, onEdit, onDelete }: { item: Itin
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 12 }}>
           <Text style={styles.sheetTitle}>{item.title}</Text>
           <Tile label="When" value={itineraryWeekday(item.startsAt)} sub={`${itineraryLongDate(item.startsAt)} · ${item.timeTbd ? "Tee time TBD" : itineraryTime(item.startsAt)}${item.endsAt ? ` – ${itineraryTime(item.endsAt)}` : ""}`} />
-          <Tile label="Details" value={item.detail || "No details yet"} />
+          {legs?.length ? legs.map((leg, i) => <View key={leg.id} style={{ gap: 12 }}>
+            {i > 0 && layoverLabel(legs[i - 1], leg) ? <Text style={[styles.muted, { textAlign: "center" }]}>{layoverLabel(legs[i - 1], leg)}</Text> : null}
+            <View style={styles.tile} accessibilityLabel={legs.length > 1 ? `Flight ${i + 1}` : "Flight"}>
+              <Text style={styles.tileLabel}>{legs.length > 1 ? `Flight ${i + 1}` : "Flight"}</Text>
+              <View style={styles.legName}>{leg.details.flightNumber ? <FlightNumber number={leg.details.flightNumber} departs={leg.startsAt} lands={leg.endsAt} style={styles.tileValue} /> : null}
+                {leg.details.airline ? <Text style={styles.tileValue}>{leg.details.flightNumber ? " · " : ""}{leg.details.airline}</Text> : null}</View>
+              <Text style={styles.tileValue}>{[leg.details.from, leg.details.to].filter(Boolean).join(" → ")}</Text>
+              <Text style={styles.muted}>{`Departs ${itineraryTime(leg.startsAt)}${leg.endsAt ? ` · Lands ${itineraryTime(leg.endsAt)}` : ""}`}</Text>
+            </View>
+          </View>) : <Tile label="Details" value={item.detail || "No details yet"} />}
           <Tile label="Who's going" value={going.length ? going.join(", ") : "Just you"} />
           <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`https://maps.apple.com/?q=${query}`)} style={styles.sheetButton}><Text style={styles.sheetButtonText}>Open in Maps</Text></Pressable>
           {own && <Pressable accessibilityRole="button" onPress={() => onEdit(own)} style={styles.sheetButton}><Text style={styles.sheetButtonText}>Edit plan</Text></Pressable>}
-          {own && <Pressable accessibilityRole="button" onPress={() => Alert.alert("Delete this plan?", "It comes off your itinerary.", [{ text: "Keep plan", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => onDelete(own.id) }])}
+          {own && <Pressable accessibilityRole="button" onPress={() => Alert.alert("Delete this plan?", legs && legs.length > 1 ? `All ${legs.length} flights come off your itinerary.` : "It comes off your itinerary.", [{ text: "Keep plan", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => onDelete(own.id) }])}
             style={[styles.sheetButton, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.sheetButtonText, styles.bad]}>Delete plan</Text></Pressable>}
         </ScrollView>
       </SafeAreaView>
@@ -150,10 +230,12 @@ function PlanSheet({ item, going, own, onClose, onEdit, onDelete }: { item: Itin
 }
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.tile}><Text style={styles.tileLabel}>{label}</Text><Text style={styles.tileValue}>{value}</Text>{sub && <Text style={styles.muted}>{sub}</Text>}</View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   dayHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginHorizontal: gutter, marginTop: 14, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: "rgba(214,184,121,0.35)" },
   step: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
   hidden: { opacity: 0 },
@@ -169,6 +251,8 @@ const styles = StyleSheet.create({
   entry: { marginHorizontal: gutter, marginTop: 12 },
   type: { marginTop: 6, marginBottom: 12, paddingBottom: 6, fontFamily: fonts.bold, fontSize: 18, color: colors.cream, borderBottomWidth: 1, borderBottomColor: "rgba(251,248,241,0.35)" },
   box: { gap: 4, paddingVertical: 10, paddingHorizontal: 14 },
+  boxWhen: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 },
+  boxIcon: { width: 20, alignItems: "center" },
   boxTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 24 },
   boxTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   tag: { alignSelf: "flex-end", fontFamily: fonts.bold, fontSize: 13, letterSpacing: 0.5, color: colors.tripPlayInk },
@@ -184,6 +268,7 @@ const styles = StyleSheet.create({
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 14, minHeight: 56 },
   sheetKicker: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardInk },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  legName: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
   tile: { padding: 12, gap: 2, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   tileLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   tileValue: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
@@ -198,3 +283,6 @@ const styles = StyleSheet.create({
   playText: { color: colors.white },
   rsvpTextOn: { color: colors.maroon900 },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

@@ -11,7 +11,8 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import { Avatar } from "~/components/Avatar.tsx";
 import { apiRaw } from "~/lib/api.ts";
 import { useTripScroll } from "~/lib/tripScroll.ts";
-import { colors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 type Center = { latitude: number; longitude: number };
 type Live = { status: "loading" } | { status: "no-destination" } | { status: "off" } | { status: "error" } | { status: "ok"; places: (Place & { savedByMe?: boolean })[]; pending: PlaceCategory[] };
@@ -32,6 +33,8 @@ export function TripVenue({ tripId, destination, center, onAddToItinerary, membe
   /** The trip's accepted members, to show who liked each place (avatars under the heart). */
   members?: VenueLiker[]; meId?: string;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [live, setLive] = useState<Live>({ status: "loading" });
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
   const [saved, setSaved] = useState<string[]>([]);
@@ -139,6 +142,8 @@ export function TripVenue({ tripId, destination, center, onAddToItinerary, membe
 export function VenuePlaceCard({ place: p, origin, saved, added, likers = null, onSave, onAdd }: {
   place: Place; origin: Center; saved: boolean; added: boolean; likers?: VenueLiker[] | null; onSave: () => void; onAdd?: () => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [reviewsOpen, setReviewsOpen] = useState(false);
   // "Your group saved this" is gone (owner 2026-11-30): who liked it shows as avatars under the heart instead.
   const badge = placeBadge({ ...p, savedByGroup: false });
@@ -186,6 +191,8 @@ export type VenueLiker = { profileId: string; name: string; photoUrl?: string | 
 
 /** Under the heart: up to 3 overlapping avatars of the people in the group who liked it, then "+N" for the rest. */
 function LikedBy({ likers }: { likers: VenueLiker[] }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const shown = likers.slice(0, 3), extra = likers.length - shown.length;
   const names = likers.map((l) => l.name);
   const label = names.length <= 3 ? names.join(", ") : `${names.slice(0, 3).join(", ")} and ${extra} more`;
@@ -198,6 +205,8 @@ function LikedBy({ likers }: { likers: VenueLiker[] }) {
 }
 
 function Stars({ rating, size }: { rating: number | null; size: number }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.stars}>{[0, 1, 2, 3, 4].map((i) => <SymbolView key={i} name={(rating ?? 0) - i >= 0.5 ? "star.fill" : "star"} size={size}
     tintColor={(rating ?? 0) - i >= 0.5 ? colors.avatarGold : "rgba(220,196,149,0.45)"} />)}</View>;
 }
@@ -208,6 +217,8 @@ function Stars({ rating, size }: { rating: number | null; size: number }) {
  * the overall rating and count.
  */
 function ReviewsSheet({ place, rating, onClose }: { place: Place; rating: number | null; onClose: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const count = place.ratingCount ?? 0;
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" heightRatio={0.5} onRequestClose={onClose}>
@@ -240,6 +251,8 @@ function ReviewsSheet({ place, rating, onClose }: { place: Place; rating: number
 }
 
 function Filters({ places, placeName, filters, category, onApply, onClose }: { places: Place[]; placeName: string; filters: typeof DEFAULT_FILTERS; category: PlaceCategory | null; onApply: (f: typeof DEFAULT_FILTERS, c: PlaceCategory | null) => void; onClose: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [draft, setDraft] = useState(filters);
   const [cat, setCat] = useState(category);
   const chips = <T extends string>(items: [T, string][], value: T, set: (v: T) => void) => <View style={styles.chips}>
@@ -274,10 +287,12 @@ function Filters({ places, placeName, filters, category, onApply, onClose }: { p
 }
 
 function Message({ title, text }: { title: string; text: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.message}><Text style={styles.name}>{title}</Text>{!!text && <Text style={[styles.line, { textAlign: "center" }]}>{text}</Text>}</View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   searchRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: gutter, marginTop: 14 },
   search: { flex: 1, minWidth: 0, minHeight: 44, color: colors.cream, fontFamily: fonts.capsSemibold, fontSize: 15 },
   filter: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center" },
@@ -340,3 +355,6 @@ const styles = StyleSheet.create({
   reviewAverage: { fontFamily: fonts.bold, fontSize: 40, color: colors.cream, fontVariant: ["tabular-nums"] },
   noReviews: { fontSize: 9 }, // 2px smaller than the "Balata Rating" label (11)
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

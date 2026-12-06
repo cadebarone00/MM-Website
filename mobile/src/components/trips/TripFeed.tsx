@@ -6,7 +6,8 @@ import * as ImagePicker from "expo-image-picker";
 import { SymbolView } from "expo-symbols";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 
 type Photo = { uri: string; name: string };
@@ -21,6 +22,8 @@ const TOO_MANY = "Choose up to 6 JPG, PNG or WebP pictures, 10 MB each.";
  * nothing is uploaded or saved, and posts are gone when the trip page closes (project_specs.md Golf Trips part 2c).
  */
 export function TripFeed({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [posts, setPosts] = useState<Post[]>([]);
   const [composing, setComposing] = useState(false);
   const [text, setText] = useState("");
@@ -86,6 +89,8 @@ export function TripFeed({ open, onClose }: { open: boolean; onClose: () => void
 }
 
 function Action({ icon, label, onPress }: { icon: "camera" | "square.and.pencil"; label: string; onPress: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.action}>
       <SymbolView name={icon} size={16} tintColor={colors.maroon900} /><Text style={styles.actionText}>{label}</Text>
@@ -93,7 +98,7 @@ function Action({ icon, label, onPress }: { icon: "camera" | "square.and.pencil"
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, minHeight: 52 },
   feedHeader: { minHeight: 44 },
@@ -121,3 +126,6 @@ const styles = StyleSheet.create({
   primary: { flex: 1, minHeight: minTap, borderRadius: radius.control, backgroundColor: colors.maroon700, alignItems: "center", justifyContent: "center" },
   primaryText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

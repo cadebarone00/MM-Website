@@ -14,8 +14,10 @@ import { shownUsername } from "@/lib/platform/playerUsername";
 import type { HomeSlide, TripHomeView } from "@/lib/platform/tripHome";
 import type { MomentumEvent } from "@/lib/platform/tripPush";
 import { Avatar } from "~/components/Avatar.tsx";
+import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
 import { shareUrl } from "~/lib/api.ts";
-import { colors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import type { InviteLinkState } from "~/lib/tripPage.ts";
 import { resolveGolfFormat } from "@/lib/platform/formats";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
@@ -35,11 +37,13 @@ export function TripHome({ view, invite, setup, playerStats = false, onOpenItine
   /** The trip's Player Stats setting: the player card shows their trip and game numbers when it's on. */
   playerStats?: boolean;
   /** The trip's saved settings: its team colors light the leading team's corner on the Big Board. */
-  setup?: Record<string, unknown>; invite: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null> };
+  setup?: Record<string, unknown>; invite: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null>; tripId: string | null };
   onOpenItinerary: () => void; onOpenFlights: () => void; onSettings: () => void; onRoom: (which: "draft" | "selection" | "robin", roundKey?: string) => void;
   /** Balata Live → View: the trip's live board in the app (the Golf tab), not the website. */
   onOpenLive: () => void; onCompetitionLayout?: (y: number) => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [picked, setPicked] = useState<string | null>(null);
   return (
     <View>
@@ -55,7 +59,8 @@ export function TripHome({ view, invite, setup, playerStats = false, onOpenItine
       <LiveCard path={view.livePath} tripName={view.tripName} onView={onOpenLive} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.isOrganizer} onSettings={onSettings} onRoom={onRoom} />}
       <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked}
-        invite={view.roster.showInvite ? <InviteBox state={invite.state} fresh={invite.fresh} /> : null} />
+        invite={!view.roster.showInvite ? null : invite.state.status === "hidden" ? (invite.tripId ? <InviteFriends kind="trip" id={invite.tripId} /> : null)
+          : <InviteBox state={invite.state} fresh={invite.fresh} />} />
       {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} onClose={() => setPicked(null)} />}
     </View>
   );
@@ -72,6 +77,8 @@ export function BigBoard({ score, highlights, mom, slides, paint, onOpen }: {
   /** Team colors: the leading team's top corner glows in its color (like Team standings on the Golf tab). */
   paint?: [TeamPaint, TeamPaint];
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const { width } = useWindowDimensions();
   // The box's inside: the screen less the side gutters and the thin gold line on each side.
   const pageWidth = width - gutter * 2 - lift.goldWidth * 2;
@@ -140,6 +147,8 @@ const ICONS: Partial<Record<string, SFSymbol>> = { flights: "airplane", itinerar
 const slideIcon = (slide: HomeSlide): SFSymbol => slide.live ? "flag.fill" : ICONS[slide.icon] ?? "calendar";
 
 function Arrow({ side, disabled, onPress }: { side: "left" | "right"; disabled: boolean; onPress: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={side === "left" ? "Previous plan" : "Next plan"} disabled={disabled} onPress={onPress} hitSlop={6}
       style={[styles.arrow, side === "left" ? { left: 6 } : { right: 6 }, disabled && { opacity: 0.3 }]}>
@@ -161,6 +170,8 @@ function useHighlight(events: MomentumEvent[]) {
 }
 
 function Highlights({ events }: { events: MomentumEvent[] }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const highlight = useHighlight(events);
   if (!highlight) return null;
   return <View style={styles.center} accessibilityLiveRegion="polite">
@@ -170,6 +181,8 @@ function Highlights({ events }: { events: MomentumEvent[] }) {
 
 /** Scores: team points with TO WIN between them, the leader, or (Team & Individual) both side by side. */
 function ScoreTop({ score, highlights }: { score: BigBoardScore; highlights: MomentumEvent[] }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const highlight = useHighlight(highlights);
   const line = <Text style={styles.scoreLine} numberOfLines={2}>{highlight ? <><Text style={styles.bold}>{highlight.title}</Text> {highlight.detail}</> : score.line}</Text>;
   if (score.kind === "both") return (
@@ -221,6 +234,8 @@ const localStamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${p
 
 /** The Mom section: my live notes (rotating every 10 s), else a countdown to arrival, else the next-round reminder, else nothing. */
 function MomSection({ travel, arrivalDay, plans, rounds, afterRound }: TripHomeView["mom"]) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [now, setNow] = useState(() => localStamp(new Date()));
   useEffect(() => { const timer = setInterval(() => setNow(localStamp(new Date())), 1000); return () => clearInterval(timer); }, []);
   const notes = travel ? momNotes(travel, now.slice(0, 16)) : [];
@@ -259,6 +274,8 @@ function MomSection({ travel, arrivalDay, plans, rounds, afterRound }: TripHomeV
 // ——— Balata Live ———
 
 function LiveCard({ path, tripName, onView }: { path: string | null; tripName: string; onView: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [copied, setCopied] = useState(false);
   const [note, setNote] = useState("");
   const url = path ? shareUrl(path) : null;
@@ -289,6 +306,8 @@ function LiveCard({ path, tripName, onView }: { path: string | null; tripName: s
 }
 
 function CopyButton({ label, icon, disabled, onPress, accessibilityLabel }: { label?: string; icon: SFSymbol; disabled?: boolean; onPress: () => void; accessibilityLabel?: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} disabled={disabled} onPress={onPress}
       style={({ pressed }) => [styles.copy, !label && styles.copySquare, disabled && { opacity: 0.45 }, pressed && { opacity: 0.8 }]}>
@@ -301,8 +320,10 @@ function CopyButton({ label, icon, disabled, onPress, accessibilityLabel }: { la
 // ——— Players / Teams + invite link ———
 
 function InviteBox({ state, fresh }: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null> }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [copied, setCopied] = useState<"" | "copied" | "failed">("");
-  const text = state.status === "ok" ? state.link.url : state.status === "loading" ? "Getting your link…" : state.status === "off" ? "Invite links aren't switched on yet" : state.message;
+  const text = state.status === "ok" ? state.link.url : state.status === "loading" ? "Getting your link…" : state.status === "off" ? "The trip link isn't switched on yet" : state.status === "error" ? state.message : "";
   const copy = async () => {
     const link = await fresh();
     if (!link) return;
@@ -312,13 +333,15 @@ function InviteBox({ state, fresh }: { state: InviteLinkState; fresh: () => Prom
   return (
     <View style={[styles.inviteRow, styles.inviteBox]} accessibilityLabel="Invite players">
       <Text style={styles.inviteLink} numberOfLines={1} selectable>{text}</Text>
-      <CopyButton label={copied === "copied" ? "Copied" : copied === "failed" ? "Hold link to copy" : "Copy link"} icon={copied === "copied" ? "checkmark" : "doc.on.doc"}
+      <CopyButton label={copied === "copied" ? "Copied" : copied === "failed" ? "Hold link to copy" : "Copy Trip link"} icon={copied === "copied" ? "checkmark" : "doc.on.doc"}
         disabled={state.status !== "ok"} onPress={() => void copy()} />
     </View>
   );
 }
 
 function PlayerRow({ player, index, onPick, showCaptain = false }: { player: HomeRosterPlayer; index: number; onPick: (name: string) => void; showCaptain?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <Pressable style={({ pressed }) => [styles.player, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`${player.name} trip profile`} onPress={() => onPick(player.name)}>
       <Text style={styles.playerNumber}>{index + 1}</Text>
@@ -345,6 +368,8 @@ function HomePlayerCard({ match, name, showStats, onClose }: { match: GolfMatchP
 
 /** An empty team slot (owner 2026-12-01): the same height as a player row so the list never jumps when someone fills it. */
 function OpenRow({ index }: { index: number }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <View style={styles.player} accessibilityLabel={`Slot ${index + 1}, open`}>
       <Text style={styles.playerNumber}>{index + 1}</Text>
@@ -355,6 +380,8 @@ function OpenRow({ index }: { index: number }) {
 }
 
 function Roster({ players, teams, unassigned, allotted, invite, onPick }: { players: HomeRosterPlayer[]; teams: HomeTeamSlots[] | null; unassigned: HomeRosterPlayer[]; allotted: number | null; invite: React.ReactNode; onPick: (name: string) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   if (teams) return (
     <Section title="Teams">
       {invite}
@@ -382,6 +409,8 @@ function Roster({ players, teams, unassigned, allotted, invite, onPick }: { play
 // ——— Competition ———
 
 export function CompetitionCard({ summary }: { summary: HomeCompetitionSummary }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const facts: [string, string][] = [
     ["Type", summary.type],
     ...(summary.teamFormat ? [["Team format", summary.teamFormat], [summary.teamFormat === "2 Teams" ? "Your team" : "Teammates", summary.yourTeam || "Not on a team yet"]] as [string, string][] : []),
@@ -419,6 +448,8 @@ export function CompetitionCard({ summary }: { summary: HomeCompetitionSummary }
 }
 
 function Section({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <View style={styles.section}>
       <View style={styles.sectionTop}><Text style={styles.heading} accessibilityRole="header">{title}</Text>{right}</View>
@@ -427,7 +458,7 @@ function Section({ title, right, children }: { title: string; right?: React.Reac
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   head: { paddingHorizontal: gutter, paddingTop: 23 },
   label: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 31, color: colors.cream },
   destination: {},
@@ -520,3 +551,6 @@ const styles = StyleSheet.create({
   unsetFormat: { color: "rgba(251,248,241,0.5)" },
   pointsCell: { flex: 1, alignItems: "center", gap: 6, paddingVertical: 10, paddingHorizontal: 6, borderRadius: radius.control, backgroundColor: "rgba(251,248,241,0.06)" },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

@@ -6,9 +6,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { FLIGHT_DIRECTIONS, flightInputFromBody, flightTime, groupFlights, type FlightDirection, type GolfTripFlight } from "@/lib/platform/golfTripFlights";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiRaw } from "~/lib/api.ts";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { Field, WhenField } from "./TripTravelForm.tsx";
 import { GoldBox } from "./GoldBox.tsx";
+import { FlightNumber } from "./FlightNumber.tsx";
 
 type Load = { status: "loading" } | { status: "off" } | { status: "error"; message: string } | { status: "ok" };
 
@@ -19,6 +21,8 @@ type Load = { status: "loading" } | { status: "off" } | { status: "error"; messa
  * see them. Manual data only (no flight-status provider yet).
  */
 export function TripFlights({ tripId, onClose }: { tripId: string; onClose: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [flights, setFlights] = useState<GolfTripFlight[]>([]);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [editing, setEditing] = useState<{ flight: GolfTripFlight | null; direction: FlightDirection } | null>(null);
@@ -53,7 +57,7 @@ export function TripFlights({ tripId, onClose }: { tripId: string; onClose: () =
               <Text style={styles.cardTitle}>{label}</Text>
               {groups[value].length === 0 && <Text style={styles.muted}>{value === "arrival" ? "Add the flights that get you there" : "Add the flights that bring you home"}</Text>}
               {groups[value].map((f) => <View key={f.id} style={styles.flight} accessibilityLabel={`${f.flightNumber} ${f.departureAirport} to ${f.arrivalAirport}`}>
-                <Text style={styles.flightName}>{f.flightNumber} · {f.airline}</Text>
+                <View style={styles.flightNameRow}><FlightNumber number={f.flightNumber} departs={f.departureLocal} lands={f.arrivalLocal} style={styles.flightName} /><Text style={styles.flightName}> · {f.airline}</Text></View>
                 <Text style={styles.route}>{f.departureAirport} → {f.arrivalAirport}</Text>
                 <Row label="Departs" value={flightTime(f.departureLocal)} /><Row label="Arrives" value={flightTime(f.arrivalLocal)} />
                 {f.confirmationNumber && <Row label="Confirmation" value={f.confirmationNumber} />}
@@ -74,6 +78,8 @@ export function TripFlights({ tripId, onClose }: { tripId: string; onClose: () =
 }
 
 function FlightForm({ tripId, editing, onSaved, onCancel }: { tripId: string; editing: { flight: GolfTripFlight | null; direction: FlightDirection }; onSaved: (f: GolfTripFlight) => void; onCancel: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const f = editing.flight;
   const [v, setV] = useState({ direction: editing.direction, airline: f?.airline ?? "", flightNumber: f?.flightNumber ?? "", departureAirport: f?.departureAirport ?? "", arrivalAirport: f?.arrivalAirport ?? "",
     departureLocal: f?.departureLocal ?? "", arrivalLocal: f?.arrivalLocal ?? "", confirmationNumber: f?.confirmationNumber ?? "", notes: f?.notes ?? "" });
@@ -117,10 +123,12 @@ function FlightForm({ tripId, editing, onSaved, onCancel }: { tripId: string; ed
 }
 
 function Row({ label, value }: { label: string; value: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.row}><Text style={styles.muted}>{label}</Text><Text style={styles.rowValue}>{value}</Text></View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 14, minHeight: 56 },
   title: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
@@ -131,6 +139,7 @@ const styles = StyleSheet.create({
   muted: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
   flight: { gap: 4, paddingTop: 10, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   flightName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardInk },
+  flightNameRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
   route: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   row: { flexDirection: "row", justifyContent: "space-between" },
   rowValue: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
@@ -149,3 +158,6 @@ const styles = StyleSheet.create({
   on: { backgroundColor: colors.goldBright },
   onText: { color: colors.maroon900, fontFamily: fonts.bold },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { APP_ICON_LIBRARY, type AppIconId } from "@/lib/branding/appIconLibrary";
-import general from "@/mobile/assets/icon.png";
-import christmas from "@/mobile/assets/icon-christmas.png";
-import christmasLanding from "@/mobile/assets/landing-christmas-1.png";
+import general from "@/mobile/assets/icon-green.png";
+import christmas from "@/mobile/assets/icon-christmas-green.png";
+import christmasSnowbank from "@/mobile/assets/landing-christmas-snowbank.png";
+import christmasWordmark from "@/mobile/assets/landing-christmas-wordmark.png";
 import generalLogo from "@/mobile/assets/brand/balata-3d.png";
 import styles from "./library.module.css";
 
@@ -28,7 +29,7 @@ export default function AppLibraryPage() {
     </section>
     <section className={styles.preview}>
       <h2>{current.label} landing page</h2>
-      {selected === "christmas-1" ? <div className={styles.snowScene}><img className={styles.landing} src={christmasLanding.src} alt="Christmas 1 Balata landing page, with a Santa hat and snow" /><div aria-hidden="true" className={styles.snowfall}>{Array.from({ length: 10 }, (_, i) => <span key={i} style={{ left: `${5 + i * 10}%`, animationDelay: `${-i * 1.7}s` }} />)}</div></div> : <div className={styles.generalLanding}><img src={generalLogo.src} alt="Balata" /></div>}
+      {selected === "christmas-1" ? <div className={styles.snowScene}><div aria-hidden="true" className={styles.snowfall}>{Array.from({ length: 10 }, (_, i) => <span key={i} style={{ left: `${5 + i * 10}%`, animationDelay: `${-i * 1.7}s` }} />)}</div><img aria-hidden="true" className={styles.snowbank} src={christmasSnowbank.src} alt="" /><img className={styles.wordmark} src={christmasWordmark.src} alt="Balata with a Santa hat" /></div> : <div className={styles.generalLanding}><img src={generalLogo.src} alt="Balata" /></div>}
     </section>
   </main>;
 }

@@ -7,7 +7,8 @@ import { holesDone } from "@/lib/platform/golfTab";
 import { normalizeCompetitor, type GolfMatchPairing, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { matchCard, winCurve } from "@/lib/platform/matchCenter";
 import { SheetClose } from "~/components/SheetClose.tsx";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import type { TeamPaint } from "./teamPaint.ts";
 
 /**
@@ -23,6 +24,8 @@ export function TripMatchDetail({ match, pairing, number, round, net, teamNames,
   match: GolfMatchPreview; pairing: GolfMatchPairing; number: number; round: number; net: boolean; teamNames: [string, string]; showStats: boolean;
   paint: [TeamPaint, TeamPaint]; onClose: () => void;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const scored = (pairing.round ?? match.round) === match.round;
   const card = useMemo(() => matchCard(scored ? match : { ...match, leaderboard: [] }, pairing, net), [match, pairing, net, scored]);
   // The chance-to-win curve runs Predict's model (about a third of a second), so the sheet slides up first and the
@@ -117,6 +120,8 @@ export function TripMatchDetail({ match, pairing, number, round, net, teamNames,
 
 /** Birdie = circle, eagle or better = double circle, bogey = box, double bogey or worse = double box (website scoreMark). */
 function ScoreMark({ strokes, toPar }: { strokes: number; toPar: number }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const round = toPar < 0, double = Math.abs(toPar) >= 2;
   const inner = <Text style={styles.score}>{strokes}</Text>;
   if (toPar === 0) return inner;
@@ -131,6 +136,8 @@ function ScoreMark({ strokes, toPar }: { strokes: number; toPar: number }) {
  * and below in the right's, a gold line with dots, the last dot larger. Drawn with plain views (no chart library).
  */
 function WinChart({ curve, holes, teamNames, paint }: { curve: Curve; holes: number; teamNames: [string, string]; paint: [TeamPaint, TeamPaint] }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [width, setWidth] = useState(0);
   const H = 140, padX = 10, padY = 14;
   const x = (hole: number) => padX + (hole / holes) * (width - padX * 2);
@@ -167,10 +174,12 @@ function WinChart({ curve, holes, teamNames, paint }: { curve: Curve; holes: num
 }
 
 function Chance({ label, value, narrow = false }: { label: string; value: number; narrow?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={[styles.chanceBox, narrow ? { paddingHorizontal: 12 } : { flex: 1 }]}><Text style={styles.chanceLabel} numberOfLines={1}>{label}</Text><Text style={styles.chance}>{Math.round(value * 100)}%</Text></View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 8, minHeight: 56 },
   topText: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.avatarGold, textTransform: "uppercase" },
@@ -208,3 +217,6 @@ const styles = StyleSheet.create({
   statValue: { flex: 1, textAlign: "center", fontFamily: fonts.capsBold, fontSize: 16, color: colors.white },
   statLabel: { width: 110, textAlign: "center", fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: white(0.6), textTransform: "uppercase" },
 });
+
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);
