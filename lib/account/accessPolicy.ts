@@ -51,6 +51,7 @@ export const API_RULES: readonly AccessRule[] = [
   { pattern: /^\/api\/app\/(play|golf-trips|profile|tourneys|tournament|code-tournaments|live-activity)(\/|$)/, category: "active", why: "the app's Play, Golf Trips, Profile and Tourneys screens (and its code tournaments), and the trip round Live Activity" },
   { pattern: /^\/api\/app\/invites(\/|$)/, category: "active", why: "friends' Trip / Tourney / League invites: send, list, answer, and the organizer's setting (spec \"Invite friends …\")" },
   { pattern: /^\/api\/app\/messages(\/|$)/, category: "active", why: "Messages: one-on-one chats, Message Requests, block and report (spec \"Feature: Messages\")" },
+  { pattern: /^\/api\/app\/live-rounds(\/|$)/, category: "active", why: "friends' live rounds: the Playing tab and one player's live round page (spec 2026-12-06 friends live rounds)" },
   { pattern: /^\/api\/app\/version$/, category: "public", why: "the oldest app build the server still supports, checked before sign-in" },
   { pattern: /^\/api\/app\/(push-devices|push-test)$/, category: "active", why: "the app turns phone notifications on / off and sends itself a test (Expo app Step 6)" },
   { pattern: /^\/api\/app\/announcements(\/seen)?$/, category: "active", why: "scheduled full-screen announcements shown in the app (Feature: Announcements)" },

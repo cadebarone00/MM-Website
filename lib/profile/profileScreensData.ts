@@ -5,6 +5,7 @@ import { friendCount } from "./friendsServer";
 import { getMyProfileForm } from "./profileEditServer";
 import { myPhotoPath, profilePhotoUrl } from "./profilePhoto";
 import { getMyRoundsVisibility } from "@/lib/platform/playerRoundsServer";
+import { watchPlayer } from "@/lib/platform/liveRoundsServer";
 import { getMyPreferences } from "./preferencesServer";
 import type { Preferences } from "./preferences";
 import { myOrganizerOffers } from "@/lib/account/accountDeletion";
@@ -93,7 +94,8 @@ export async function loadFriends(): Promise<FriendsData> {
 
 /** Someone else's profile by username. "self" = it's the viewer's own (the page shows /profile instead). */
 export type PublicProfileData = { status: "not-found" } | { status: "self" }
-  | { status: "ok"; profile: ProfileReadModel; friends: number | null; friendship?: { profileId: string; relation: Relation; tripMate: boolean } };
+  | { status: "ok"; profile: ProfileReadModel; friends: number | null; friendship?: { profileId: string; relation: Relation; tripMate: boolean };
+    /** In a round right now and I may watch it (friends live rounds spec 6d). */ liveNow?: boolean };
 export async function loadPublicProfile(username: string): Promise<PublicProfileData> {
   const subjectId = await profileIdForUsername(username);
   if (!subjectId) return { status: "not-found" };
@@ -105,7 +107,8 @@ export async function loadPublicProfile(username: string): Promise<PublicProfile
   const friends = await friendCount(subjectId).catch(() => null);
   // Signed in: the friend button in the corner shows (and switches) where we stand.
   const friendship = viewerId ? { profileId: subjectId, ...await friendshipWith(viewerId, subjectId).catch(() => ({ relation: "none" as const, tripMate: false })) } : undefined;
-  return { status: "ok", profile, friends, friendship };
+  const liveNow = viewerId ? (await watchPlayer(viewerId, subjectId).catch(() => ({ status: "not-live" as const }))).status === "live" : false;
+  return { status: "ok", profile, friends, friendship, liveNow };
 }
 
 /**
