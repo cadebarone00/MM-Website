@@ -22,10 +22,12 @@ const TABS: { key: ProfileTab; label: string }[] = [{ key: "overview", label: "O
  * on the right (owner 2026-11-30; the old measured column could squeeze the bio to nothing). The strip is always 4 lines tall, so the
  * top of every profile is the same height whatever is filled in. Then the tabs (greyed out on a Private profile).
  */
-export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFriends, actions, nameAction, onBack, topInset = 0 }: {
+export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFriends, actions, nameAction, onBack, onLive, topInset = 0 }: {
   profile: ProfileModel; friends: number | null; requests?: number; tab: ProfileTab; onTab: (tab: ProfileTab) => void; onFriends?: () => void; actions?: ReactNode; onBack?: () => void;
   /** Someone else's profile: a box on the right of the name line, under the top row's last box (the Friends box, owner 2026-12-01). */
   nameAction?: ReactNode;
+  /** Someone else's profile, in a round I may watch: a small "Live now" pill on the @username line (friends live rounds spec). */
+  onLive?: () => void;
   /** The clock's height: the head runs up behind it. */
   topInset?: number;
 }) {
@@ -93,6 +95,7 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
             </View>
             <View style={[styles.usernameLine, styles.down]}>
               <Text style={[styles.username, styles.flex, { marginTop: 0 }]} numberOfLines={1}>@{identity.username}</Text>
+              {onLive && <Pressable accessibilityRole="button" accessibilityLabel="Live now: follow their round" hitSlop={8} onPress={onLive} style={styles.livePill}><Text style={styles.livePillText}>● LIVE NOW</Text></Pressable>}
             </View>
             <View style={styles.stats}>{[stat("Friends", isPrivate ? "—" : friendsText, isPrivate ? undefined : onFriends), stat("Rounds", rounds), stat("Handicap", handicap)]}</View>
           </View>
@@ -167,6 +170,8 @@ const styles = StyleSheet.create({
   // 4px closer still (owner 2026-12-01).
   usernameLine: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: -4 },
   username: { marginTop: -4, fontFamily: fonts.semibold, fontSize: 13, color: colors.avatarGold },
+  livePill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.goldBright },
+  livePillText: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.maroon900 },
   stats: { flexDirection: "row", marginTop: 10 },
   stat: { flex: 1, alignItems: "center", gap: 2 },
   statValue: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },

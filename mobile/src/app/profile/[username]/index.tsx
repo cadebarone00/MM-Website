@@ -16,7 +16,7 @@ import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
 import { MessageButton } from "~/components/messages/MessagesIcon.tsx";
 
-type Reply = { status: "not-found" } | { status: "self" } | { status: "ok"; profile: ProfileModel; friends: number | null; friendship?: { profileId: string; relation: Relation; tripMate: boolean } };
+type Reply = { status: "not-found" } | { status: "self" } | { status: "ok"; profile: ProfileModel; friends: number | null; friendship?: { profileId: string; relation: Relation; tripMate: boolean }; liveNow?: boolean };
 type Load = { status: "loading" } | { status: "error"; message: string } | Reply;
 
 /**
@@ -75,7 +75,8 @@ export default function UserProfile() {
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <ProfileHero profile={profile} friends={friends} tab={tab} onTab={setTab} actions={actions}
           nameAction={friendship ? <FriendToggle compact profileId={friendship.profileId} initial={friendship.relation} tripMate={friendship.tripMate} style={{ width: compareWidth ?? 96 }} /> : undefined}
-          onFriends={isPrivate ? undefined : () => router.push({ pathname: "/profile/[username]/friends", params: { username: profile.identity.username } })} />
+          onFriends={isPrivate ? undefined : () => router.push({ pathname: "/profile/[username]/friends", params: { username: profile.identity.username } })}
+          onLive={load.liveNow && friendship ? () => router.push({ pathname: "/live-round/[profileId]", params: { profileId: friendship.profileId } }) : undefined} />
         <View style={styles.body}>
           {isPrivate ? (
             <View style={styles.private}><Text style={styles.privateText}>Private Profile</Text></View>
