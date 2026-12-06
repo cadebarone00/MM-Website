@@ -19,6 +19,7 @@ test("invite link box: the link, switched off, offline, or the server's message"
   assert.deepEqual(inviteLinkState(200, link), { status: "ok", link });
   assert.deepEqual(inviteLinkState(503, { error: "Invite links aren't switched on yet." }), { status: "off" });
   assert.equal(inviteLinkState(0, null).status, "error");
+  assert.deepEqual(inviteLinkState(403, { error: "Only the organizer can see the trip link." }), { status: "hidden" }, "players don't see the Trip link");
   assert.deepEqual(inviteLinkState(404, { error: "Trip not found." }), { status: "error", message: "Trip not found." });
   assert.deepEqual(inviteLinkState(500, null), { status: "error", message: "Couldn't get the invite link. Try again." });
 });

@@ -6,6 +6,8 @@ Open **app-workflow.html** for the interactive version. Select a workflow box to
 
 ## What changed
 
+**2026-12-06 - Golf Trip co-organizers (implemented locally; migration, deployment and phone verification not verified).** Previously only the organizer could assign itinerary plans. The organizer can now grant or remove co-organizer status for accepted members in Trip Settings; co-organizers retain player access and can also assign their own itinerary plans. Invites still require a response; assignments appear directly and use the existing notifications. Captain permissions remain the existing team draft and match selection rules. Updated Expo trip settings and itinerary, and Mermaid annotation. Review: docs/golf-trip-co-organizers-review.md, review_required.
+
 **2026-12-06 - Christmas 1 in Expo Go (implemented locally; deployment and phone verification not verified).** Expo Go previously defaulted to the general loading and welcome screens while the production build selected Christmas 1. Expo development now defaults to Christmas 1 as well, and the Building Blocks App Skins preview starts with the active skin selected. An explicit general theme setting still takes precedence. Updated Expo loading and preview descriptions and the Mermaid annotation.
 
 **2026-12-06 - Christmas 1 for the next TestFlight build (implemented locally; build and deployment not verified).** Production builds previously defaulted to the general launch and icon even though Christmas artwork was available. The production EAS profile now selects Christmas 1: the green seasonal icon and static native splash, Christmas loading and welcome scenes, seasonal shared logos and authentication backgrounds. The App Skins launch preview reflects the Christmas native splash. Development and other builds remain general unless explicitly configured. Updated Expo launch, theme and branding descriptions and the Mermaid annotation. No build, submission or phone verification has been performed.
@@ -1261,6 +1263,7 @@ V1, V2, marketing and Player Dashboard inherit the same locally hosted brand fam
     %% On iOS a rightward swipe returns from ordinary stack pages; main tabs and event pages open their menu from the left edge. Event exit is through the menu and overlays retain their own close behavior.
     %% Expo Play shows profile round statistics and handicap, continues or starts a round, links to Profile Stats, and places invites before the placeholder Feed.
 flowchart TD
+    %% Trip organizers can designate co-organizers, who can assign itinerary plans; captains use existing team selection permissions.
     %% Expo Profile has no Settings gear; account and app settings are accessed through their existing menu sections.
     %% Expo main tabs and member event pages can open the account menu with a rightward swipe from the left edge.
     %% Signed-in Profile Overview shows an account-derived getting-started checklist; importing rounds and linking a handicap are unavailable.
@@ -1971,6 +1974,8 @@ The local `supabase/tournament_attestation_setting.sql` adds a per-round setting
 **Expo Trip Home teams:** Joined players not yet assigned to a team appear under Not yet on a team after the invitation link and before team sections. Team rows retain assigned players and left-aligned Open placeholders for unfilled slots. Assigning a player moves them into their team on the next Home update.
 
 **Expo slide-up heights:** The trip profile and Golf player card use borderless 85% slide-ups; the scoring pull-up opens to approximately 85% of the window. Routed sheets already use an 85% detent, and system page sheets now use the same height and borderless top. In-place sheets invoke their existing close action from the backdrop or top-handle swipe.
+
+**Golf Trip co-organizers:** The organizer grants or removes the role for accepted members in Trip Settings ? Players. A co-organizer has ordinary player permissions plus Save & Assign on their own itinerary plans. Save & Invite sends a response-required invitation; Save & Assign puts the plan on selected members? itineraries. Both use existing push notifications. Requires the shared plans and co-organizer migrations; removing the role does not remove existing assignments. Review: docs/golf-trip-co-organizers-review.md, review_required.
 
 **Expo Golf personal profile:** Golf overview shows TOT for individual or team competition, POS for individual and PTS ERN for team; noncompetitive trips show no standings. The identity opens the same player card as the leaderboard, using the current leaderboard card and available round standings and trip stats. Career numbers come from the signed-in account profile; unavailable rounds and unrecorded stats remain empty. Review: docs/trip-personal-profile-review.md, review_required.
 

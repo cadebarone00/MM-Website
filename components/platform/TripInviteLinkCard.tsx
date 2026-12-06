@@ -11,7 +11,7 @@ type Status = "" | "copied" | "shared" | "failed" | "reset";
 const SAMPLE: JoinLink = { code: "sample-link-0123456789abcdefghij", url: "https://maroon.app/golf-trips/join/sample-link", expiresAt: "2999-01-01T00:00:00Z" };
 
 /**
- * Settings → General → Players, at the very top: the trip's invite link (lasts 30 minutes) with Copy and Share for
+ * Settings → General → Players, at the very top: the organizer's Trip link (never expires) with Copy and Share for
  * everyone, and Reset link for the organizer. `tripId` null = the /dev preview (sample link, nothing is sent).
  * Always the same height, whatever state it's in.
  */
@@ -42,8 +42,9 @@ export function TripInviteLinkCard({ tripId, tripName, canReset }: { tripId: str
   const off = state.status === "off";
   const line = off ? "Invite links aren't switched on yet." : state.status === "error" ? state.message
     : status === "copied" ? "Link copied" : status === "shared" ? "Shared" : status === "reset" ? "New link made. The old one stopped working."
-    : status === "failed" ? "Couldn't copy. Press and hold the link to copy it." : "Works for 30 minutes. Copy again any time for a fresh one.";
+    : status === "failed" ? "Couldn't copy. Press and hold the link to copy it." : "Anyone with this link can join. It doesn't expire.";
 
+  if (state.status === "hidden") return null;
   return <section className={styles.card} aria-label="Invite link">
     <h2 className={styles.title}>Invite link</h2>
     <p className={styles.link} aria-busy={state.status === "loading"}>{state.link ? state.link.url : state.status === "loading" ? "Getting your link…" : "—"}</p>

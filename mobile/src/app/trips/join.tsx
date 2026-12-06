@@ -52,7 +52,6 @@ export default function JoinTrip() {
 
   const preview = look.status === "ready" ? look.preview : null;
   const shown = expired ? "expired" : look.status === "ready" ? joinPageState(preview, true) : null;
-  const typedCode = code?.length === 6;
   const dates = preview ? tripDateRange(preview.startDate, preview.endDate) : null;
 
   return (
@@ -72,14 +71,14 @@ export default function JoinTrip() {
             : look.status === "error" ? <Text style={styles.error}>{look.message}</Text>
             : shown === "invalid" ? (
               <>
-                <Text style={styles.cardTitle}>{typedCode ? "That code isn't working" : "This invite link isn't working"}</Text>
-                <Text style={styles.note}>{typedCode ? "No trip has that code. Check it with the organizer, who can also make a new one." : "It may have been replaced by a newer link. Ask the organizer for a new one."}</Text>
+                <Text style={styles.cardTitle}>This trip link isn&apos;t working</Text>
+                <Text style={styles.note}>The organizer may have reset it. Ask them to send you the new trip link.</Text>
                 <Button label="Go to Golf Trips" variant="secondaryOnDark" onPress={() => router.navigate("/golf-trips")} style={styles.gap} />
               </>
             ) : shown === "expired" ? (
               <>
-                <Text style={styles.cardTitle}>This invite link expired</Text>
-                <Text style={styles.note}>Invite links last 30 minutes. Ask anyone on the trip to send you a new one.</Text>
+                <Text style={styles.cardTitle}>This trip isn&apos;t taking new players</Text>
+                <Text style={styles.note}>Ask the organizer if they can still add you.</Text>
                 <Button label="Go to Golf Trips" variant="secondaryOnDark" onPress={() => router.navigate("/golf-trips")} style={styles.gap} />
               </>
             ) : shown === "member" && preview ? (

@@ -8,7 +8,9 @@
 --      supabase/golf_presets.sql's copy with only 'friendRounds' added to the list of notification switches.
 -- Nothing else changes; live rounds themselves are read from the existing round tables (no copy of any score).
 -- Access: RLS on, no policies; the server calls the function with the service-role key.
--- Prerequisites: profile_preferences.sql, golf_presets.sql. Safe to run more than once.
+--   3. friends_live_candidates(...): who of my friends might be playing (the Playing tab), found in the database.
+-- Prerequisites: profile_preferences.sql, golf_presets.sql, profile_suggestions.sql, direct_messages.sql, shared_rounds.sql,
+--   golf_trip_start_round.sql, tournament_codes.sql, leagues.sql. Safe to run more than once.
 
 create table if not exists public.friend_round_pushes_sent (
   source text not null check (source in ('play', 'trip', 'tourney', 'league')),
@@ -88,5 +90,33 @@ $$;
 revoke all on function public.set_my_preference(uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.set_my_preference(uuid, jsonb) to service_role;
 
--- Undo: drop function public.claim_friend_round_push(text, text, uuid, text); drop table public.friend_round_pushes_sent;
+-- friends_live_candidates(viewer, since, from, to): the viewer's friends (profile_friend_ids, minus blocks either way)
+-- who might be in a round right now, found inside the database so the Playing tab never sends long id lists:
+-- a joined Play round or a started Trip group since `since`, or a live Tourney round / live League dated from..to.
+-- The server then loads only these people's rounds (lib/platform/liveRoundsServer.ts friendsLive).
+create or replace function public.friends_live_candidates(p_viewer uuid, p_since timestamptz, p_from date, p_to date)
+returns setof uuid
+language sql stable security definer set search_path = public as $
+  with friends as (
+    select f.id from profile_friend_ids(p_viewer) as f(id)
+    where not exists (select 1 from profile_blocks b where (b.blocker = p_viewer and b.blocked = f.id) or (b.blocker = f.id and b.blocked = p_viewer))
+  )
+  select p.profile_id from shared_round_players p join shared_rounds r on r.id = p.round_id
+    where p.profile_id in (select id from friends) and p.status = 'joined' and r.started_at >= p_since
+  union
+  select gp.profile_id from scoring_group_players gp join scoring_groups g on g.id = gp.group_id
+    where gp.profile_id in (select id from friends) and g.started_at >= p_since
+  union
+  select tp.profile_id from code_tournament_players tp join code_tournaments t on t.id = tp.tournament_id
+    where tp.profile_id in (select id from friends) and t.status = 'live'
+      and exists (select 1 from code_tournament_rounds cr where cr.tournament_id = t.id and cr.round_date between p_from and p_to)
+  union
+  select lp.profile_id from league_players lp join leagues l on l.id = lp.league_id
+    where lp.profile_id in (select id from friends) and l.status = 'live' and l.round_date between p_from and p_to;
+$;
+revoke all on function public.friends_live_candidates(uuid, timestamptz, date, date) from public, anon, authenticated;
+grant execute on function public.friends_live_candidates(uuid, timestamptz, date, date) to service_role;
+
+-- Undo: drop function public.friends_live_candidates(uuid, timestamptz, date, date);
+--       drop function public.claim_friend_round_push(text, text, uuid, text); drop table public.friend_round_pushes_sent;
 --       then run supabase/golf_presets.sql again (puts set_my_preference back without friendRounds).

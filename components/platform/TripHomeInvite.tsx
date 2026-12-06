@@ -10,7 +10,7 @@ import styles from "./GolfTripHome.module.css";
 const SAMPLE: JoinLink = { code: "sample-link-0123456789abcdefghij", url: "https://maroon.app/golf-trips/join/sample-link", expiresAt: "2999-01-01T00:00:00Z" };
 
 /**
- * Trip Home → Invite link (below the Players heading, above the roster): the trip's invite link (lasts 30 minutes, same link as Settings → Players)
+ * Trip Home → Invite link (below the Players heading, above the roster): the organizer's Trip link (never expires, same link as Settings → Players)
  * and a Copy link button. `tripId` null = a preview (sample link). `stage` = a simulator Conditional forcing one state.
  * Always the same height, whatever state it's in.
  */
@@ -34,6 +34,7 @@ export function TripHomeInvite({ tripId, stage }: { tripId: string | null; stage
   const boxText = link ? link.url : status === "loading" ? "Getting your link…" : status === "unsaved" ? "Link shows once the trip is saved"
     : status === "off" ? "Invite links aren't switched on yet" : status === "error" ? state.message : "—";
 
+  if (!stage && state.status === "hidden") return null;
   return <section className={styles.homeInvite} aria-label="Invite players">
     <div className={styles.homeInviteRow}>
       <span className={styles.homeInviteLink} aria-busy={status === "loading"} title={boxText}>{boxText}</span>

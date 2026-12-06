@@ -144,6 +144,11 @@ const seeds: FeatureSeed[] = [
     attentionCategories: ["privacy", "personal-data", "retention", "security", "intellectual-property", "open-source", "media-rights", "platform-rules", "legal-review"],
   },
   {
+    id: "golf-trip-co-organizers", name: "Golf Trip co-organizers",
+    scope: "Organizer grants accepted members limited authority to assign their own shared itinerary plans. Existing notifications are reused. Implemented locally; SQL and deployment unverified. Findings: docs/golf-trip-co-organizers-review.md.",
+    attentionCategories: ["privacy", "personal-data", "security", "retention", "ugc", "organizer-responsibility", "platform-rules", "legal-review"],
+  },
+  {
     id: "development-team-captains",
     scopeRevision: 2, name: "Development player roles and captain handoff",
     scope: "Dev Players labels and source-scoped browser captain assignments by stable roster key. Fixed organizer identity; organizer assigns or replaces captains and the current holder can hand off to an eligible teammate. Combined and team-name labels, protected dev removal and bounded actor conditionals. No server captain authority, saved-trip membership change, team-draft seeding, picking permission, messaging or new vendor. Findings and unresolved privacy/security/retention/organizer/IP/provider/legal follow-ups: docs/team-captains-review.md. Implemented locally; deployment not verified.",

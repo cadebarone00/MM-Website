@@ -8,6 +8,8 @@ import type { ShotResult } from "./playerRounds.ts";
 export type LiveRoundKind = "play" | "trip" | "tourney" | "league";
 /** A finished round stays up ("Final") this long after the player submits (same as the Live Activity's OVER_MINUTES). */
 export const FINAL_MINUTES = 60;
+/** A round left open (never submitted or ended) stops counting as live this long after it started. */
+export const STALE_HOURS = 16;
 
 export interface LiveRoundPlayer { profileId: string; name: string; username: string | null; photoUrl: string | null }
 export interface LiveRoundHole { hole: number; par: number; yards: number | null; strokes: number | null; putts: number | null; fairway: ShotResult | null; green: ShotResult | null }
@@ -28,6 +30,8 @@ export interface LiveRoundInput {
   scores: { hole: number; strokes: number | null; putts?: number | null; fairway?: ShotResult | null; green?: ShotResult | null }[];
   tracked: { putts: boolean; fairways: boolean; greens: boolean };
   startedAt: string; finishedAt: string | null; event: LiveRoundEvent | null;
+  /** false = the pars are a guess (a trip round with no confirmed pars): no eagle pushes. Missing = known. */
+  parsKnown?: boolean;
 }
 
 export interface LiveRound {
@@ -43,6 +47,7 @@ export interface LiveRound {
   /** null = not tracked. Fairways / greens as "hit/possible". */
   stats: { fairways: string | null; greens: string | null; putts: number | null };
   status: "live" | "final"; startedAt: string; finishedAt: string | null; event: LiveRoundEvent | null;
+  parsKnown: boolean;
 }
 
 export interface LiveRoundCard {
@@ -81,6 +86,7 @@ export function buildLiveRound(input: LiveRoundInput): LiveRound {
     toPar: strokes - parSoFar, thru: scored.length, pace: scored.length && parSoFar ? Math.round((strokes / parSoFar) * totalPar) : null,
     currentHole: next ? { hole: next.hole, yards: next.yards } : null, stats,
     status: input.finishedAt ? "final" : "live", startedAt: input.startedAt, finishedAt: input.finishedAt, event: input.event,
+    parsKnown: input.parsKnown !== false,
   };
 }
 

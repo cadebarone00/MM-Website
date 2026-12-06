@@ -22,7 +22,6 @@ const TRIP_WINDOW_MS = 16 * 60 * 60_000;
 const day = (now: Date, offset: number) => new Date(now.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
 /** "Today" in any time zone: yesterday through tomorrow in UTC. */
 const aroundToday = (date: string | null | undefined, now: Date) => !!date && date >= day(now, -1) && date <= day(now, 1);
-const DEFAULT_PAR = Array.from({ length: 18 }, () => 4);
 
 type ProfileRow = { id: string; display_name: string | null; username: string | null; avatar_path: string | null; rounds_visibility?: string | null };
 
@@ -89,7 +88,7 @@ async function tripCandidates(player: LiveRoundPlayer, now: Date): Promise<LiveR
     if (!scoring || scoring === "failed") continue;
     const input = fromTripScoring({
       tripId: meta.tripId, tripName: meta.tripName, scoring, player, course: meta.course, tee: null,
-      par: scoring.pars?.pars?.length === 18 ? scoring.pars.pars : DEFAULT_PAR, yards: null, match: null, team: null,
+      par: scoring.pars?.pars?.length === 18 ? scoring.pars.pars : null, yards: null, match: null, team: null,
     });
     if (input) out.push(input);
   }
@@ -211,41 +210,20 @@ export async function watchPlayer(viewerId: string, playerId: string, now = new 
   return { status: "live", round: stripEventExtra(round, await extraAllowed(viewerId, round.kind, round.sourceId)) };
 }
 
-/** Friends who might be live right now: a cheap first pass over the four sources before loading anyone's round. */
-async function liveCandidates(ids: string[], now: Date): Promise<Set<string>> {
-  const out = new Set<string>();
-  if (!ids.length) return out;
-  const [play, trip, tourney, league] = await Promise.all([
-    db().from("shared_round_players").select("profile_id, round_id").in("profile_id", ids).eq("status", "joined"),
-    db().from("scoring_group_players").select("profile_id, group_id").in("profile_id", ids),
-    db().from("code_tournament_players").select("profile_id, tournament_id").in("profile_id", ids),
-    db().from("league_players").select("profile_id, league_id").in("profile_id", ids),
-  ]);
-  type Rows = { profile_id: string; [key: string]: string }[] | null;
-  // query(keys) reads which of those rounds/events are live right now.
-  const check = async (rows: Rows, key: string, query: (keys: string[]) => PromiseLike<{ data: unknown; error: unknown }>) => {
-    if (!rows?.length) return;
-    const { data, error } = await query([...new Set(rows.map((r) => r[key]))]);
-    if (error) return;
-    const liveKeys = new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
-    for (const r of rows) if (liveKeys.has(r[key])) out.add(r.profile_id);
-  };
-  const since = new Date(now.getTime() - TRIP_WINDOW_MS).toISOString();
-  await Promise.all([
-    check(play.data as Rows, "round_id", (keys) => db().from("shared_rounds").select("id").in("id", keys).gte("started_at", since)),
-    check(trip.data as Rows, "group_id", (keys) => db().from("scoring_groups").select("id").in("id", keys).gte("started_at", since)),
-    check(tourney.data as Rows, "tournament_id", (keys) => db().from("code_tournaments").select("id").in("id", keys).eq("status", "live")),
-    check(league.data as Rows, "league_id", (keys) => db().from("leagues").select("id").in("id", keys).eq("status", "live").gte("round_date", day(now, -1)).lte("round_date", day(now, 1))),
-  ]);
-  return out;
+/** Friends who might be live right now (supabase/friend_live_rounds.sql friends_live_candidates): one query in the
+ *  database, so no long id lists. Not installed / failed = nobody. */
+async function liveCandidates(viewerId: string, now: Date): Promise<string[]> {
+  const { data, error } = await db().rpc("friends_live_candidates", {
+    p_viewer: viewerId, p_since: new Date(now.getTime() - TRIP_WINDOW_MS).toISOString(), p_from: day(now, -1), p_to: day(now, 1),
+  });
+  if (error || !Array.isArray(data)) return [];
+  return (data as unknown[]).map((row) => (typeof row === "string" ? row : (row as { friends_live_candidates?: string }).friends_live_candidates ?? "")).filter(Boolean);
 }
 
 /** The Playing tab: my friends in a round right now (or Final in the last hour), furthest along first. */
 export async function friendsLive(viewerId: string, now = new Date()): Promise<LiveRoundCard[]> {
-  const [friends, blocked] = await Promise.all([friendIds(viewerId), blockedWith(viewerId)]);
-  const ids = [...friends].filter((id) => !blocked.has(id));
-  const candidates = await liveCandidates(ids, now);
-  const people = await players([...candidates]);
+  // Friends + blocks are applied inside friends_live_candidates.
+  const people = await players(await liveCandidates(viewerId, now));
   const cards: LiveRoundCard[] = [];
   await Promise.all([...people.values()].map(async (p) => {
     const input = await currentInput(stripVisibility(p), now).catch(() => null);

@@ -111,3 +111,10 @@ test("fromLeague: scores carry the place; shotgun start hole sets the order", ()
   assert.equal(r?.event?.extra?.kind, "league");
   assert.equal(r?.order[0], 10);
 });
+
+test("fromTripScoring: unconfirmed pars are flagged so no eagle is guessed", () => {
+  const r = fromTripScoring({ ...tripInput(trip("2026-12-06T15:00:00Z")), par: null });
+  assert.equal(r?.parsKnown, false);
+  assert.equal(r?.par.length, 18);
+  assert.equal(fromTripScoring(tripInput(trip("2026-12-06T15:00:00Z")))?.parsKnown, true);
+});

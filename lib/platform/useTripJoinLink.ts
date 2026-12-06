@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { linkNeedsRefresh, type JoinLink } from "./golfTripJoinLinks";
 
-export type JoinLinkState = { status: "loading" | "ok" | "off" | "error"; link: JoinLink | null; message: string };
+/** hidden = not the organizer (403): the Trip link is organizer only (spec "Invites cleanup" 2026-12-06). */
+export type JoinLinkState = { status: "loading" | "ok" | "off" | "hidden" | "error"; link: JoinLink | null; message: string };
 
 /**
- * The trip's 30-minute invite link for the card / pop-up. `fresh()` re-asks the server right before a Copy or Share
- * when the shown link is nearly expired, so nobody hands out a dead link. `tripId` null = a preview with `sample`.
+ * The trip's Trip link (organizer only; never expires) for the card / pop-up. `fresh()` re-asks the server only for a
+ * timed link that's nearly expired. `tripId` null = a preview with `sample`.
  */
 export function useTripJoinLink(tripId: string | null, sample?: JoinLink) {
   const [state, setState] = useState<JoinLinkState>(sample ? { status: "ok", link: sample, message: "" } : { status: "loading", link: null, message: "" });
@@ -23,7 +24,7 @@ export function useTripJoinLink(tripId: string | null, sample?: JoinLink) {
         setState({ status: "ok", link: linkRef.current, message: "" });
         return linkRef.current;
       }
-      setState(current => ({ status: response.status === 503 ? "off" : "error", link: current.link, message: body?.error ?? "Couldn't get the invite link." }));
+      setState(current => ({ status: response.status === 503 ? "off" : response.status === 403 ? "hidden" : "error", link: current.link, message: body?.error ?? "Couldn't get the invite link." }));
     } catch {
       setState(current => ({ status: "error", link: current.link, message: "We couldn't reach the server." }));
     }

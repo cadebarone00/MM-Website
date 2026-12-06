@@ -36,3 +36,10 @@ test("placeLabel: ordinals", () => {
   assert.deepEqual(["1", "2", "3", "4", "11", "12", "13", "21", "22"].map((id) => placeLabel(field, id)),
     ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"]);
 });
+
+test("pickCurrent: a round left open for more than 16 hours is not live (abandoned, never ended)", () => {
+  const stale = { ...base, sourceId: "stale", startedAt: "2026-12-06T03:00:00Z" }; // 17h before now
+  assert.equal(pickCurrent([stale], now), null);
+  const fresh = { ...base, sourceId: "fresh", startedAt: "2026-12-06T05:00:00Z" }; // 15h
+  assert.equal(pickCurrent([fresh], now)?.sourceId, "fresh");
+});

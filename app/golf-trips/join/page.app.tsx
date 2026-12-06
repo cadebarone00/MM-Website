@@ -7,7 +7,7 @@ import { joinPageState } from "@/lib/platform/joinPageState";
 import { useAppData } from "@/components/app/useAppData";
 import { AppStatus } from "@/components/app/AppStatus";
 
-/** App → a trip's join link or 6-character code (/golf-trips/join/?code=…): the website's join screen, with its preview from the server. */
+/** App → a trip's Trip link (/golf-trips/join/?code=<TRIPID>-<key>): the website's join screen, with its preview from the server. */
 function AppJoinTrip() {
   const code = tripJoinValue(useSearchParams().get("code"));
   const valid = code !== null;

@@ -128,6 +128,6 @@ export function useTripPlans(tripId: string, loaded: SavedTravelSnapshot | null)
   }, [sendShared, change]);
 
   /** The organizer can Save & Assign (trip role organizer). */
-  const isOrganizer = travel.members.find((m) => m.id === travel.meId)?.role === "organizer";
+  const isOrganizer = snapshot.canAssign ?? (travel.members.find((m) => m.id === travel.meId)?.role === "organizer");
   return { travel, change, status, available: snapshot.available, isOrganizer, sharePlan, editShared, deletePlan, respond };
 }

@@ -44,7 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     case "groups": return reply(await setLeagueGroups(user.id, id, change.groups), () => ({}));
     case "strokes": {
       const saved = await setLeagueStrokes(user.id, id, change.player, change.hole, change.strokes);
-      if (saved.ok) pushFriendRoundScore(change.player, change.hole, change.strokes); // friends' live rounds
+      if (saved.ok) pushFriendRoundScore(change.player, change.hole, change.strokes, true); // friends' live rounds (first score = started)
       return reply(saved, () => ({}));
     }
     case "game": return reply(await setLeagueGroupGame(user.id, id, change.group, change.game, change.inputs), () => ({}));

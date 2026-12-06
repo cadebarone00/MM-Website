@@ -44,14 +44,12 @@ export function GolfTripJoinLink({ code, preview, state, signupHref, loginHref }
   const goToTrips = <div className={styles.actions}><Link className={styles.secondary} href="/golf-trips">Go to Golf Trips</Link></div>;
   let body;
   if (shown === "invalid") {
-    // A 6-character trip code (supabase/join_codes.sql) or the 30-minute link.
-    const typedCode = code?.length === 6;
-    body = <Card title={typedCode ? "That code isn't working" : "This invite link isn't working"}>
-      <p className={home.settingsNote}>{typedCode ? "No trip has that code. Check it with the organizer, who can also make a new one." : "It may have been replaced by a newer link. Ask the organizer for a new one."}</p>{goToTrips}
+    body = <Card title="This trip link isn't working">
+      <p className={home.settingsNote}>The organizer may have reset it. Ask them to send you the new trip link.</p>{goToTrips}
     </Card>;
   } else if (shown === "expired") {
-    body = <Card title="This invite link expired">
-      <p className={home.settingsNote}>Invite links last 30 minutes. Ask anyone on the trip to send you a new one.</p>{goToTrips}
+    body = <Card title="This trip isn't taking new players">
+      <p className={home.settingsNote}>Ask the organizer if they can still add you.</p>{goToTrips}
     </Card>;
   } else if (shown === "member" && preview) {
     body = <Card title="You're already in this trip">

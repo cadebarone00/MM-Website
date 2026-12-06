@@ -1,4 +1,4 @@
-## Itinerary: real Invite + organizer Save & Assign (owner 2026-12-06) — PROPOSED
+## Itinerary: real Invite + organizer Save & Assign (owner 2026-12-06) — BUILT 2026-12-06 (approved; uncommitted; SQL not run; needs website deploy; not phone-checked)
 
 **Side:** App + Server (+ one SQL file to run once in Supabase)
 
@@ -9659,7 +9659,7 @@ Full design: `docs/superpowers/specs/2026-12-05-wallet-design.md` (Part A = buil
 **Side:** App + Server
 Watch friends' rounds live (Play, Trip, Tourney, League): Friends page (Friends · Playing · Suggested) opened from Friends on my profile; search screen becomes search-only; live round page; "Live now" badge on profiles; pushes for start / eagle-or-ace / finish. Public profile = anyone can watch, Private = friends only; no per-round setting. Full design: `docs/superpowers/specs/2026-12-06-friends-live-rounds-design.md`.
 
-## Feature: Invites cleanup: resend in Messages (max 5 per friend / 30 min) + one Trip link in Settings (owner request 2026-12-06) — DESIGN, awaiting approval, not built
+## Feature: Invites cleanup: resend in Messages (max 5 per friend / 30 min) + one Trip link in Settings (owner request 2026-12-06) — APPROVED + BUILT 2026-12-06, uncommitted, not phone-checked; `golf_trip_codes.sql` + `supabase/invites_cleanup.sql` RUN in prod 2026-12-06. Link path kept as /golf-trips/join/<TRIPID>-<key> so existing join pages work
 **Side:** App + Server
 
 **Why:** a trip has four ways in today (30-minute link, 6-character invite code, per-person links made in Players, friend invites). Cut it to two:

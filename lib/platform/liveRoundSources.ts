@@ -41,7 +41,8 @@ export function fromSharedRound(round: SharedRound, player: LiveRoundPlayer): Li
 /** Trip round: live once the player's group pressed Start round. The caller supplies course details and match/team. */
 export function fromTripScoring(input: {
   tripId: string; tripName: string; scoring: TripRoundScoring; player: LiveRoundPlayer; course: string; tee: string | null;
-  par: number[]; yards: (number | null)[] | null; match: string | null; team: string | null;
+  /** null = the round has no confirmed pars yet (par 4s are shown, no eagle is guessed). */
+  par: number[] | null; yards: (number | null)[] | null; match: string | null; team: string | null;
 }): LiveRoundInput | null {
   const group = input.scoring.groups.find((g) => g.players.some((p) => p.profileId === input.player.profileId));
   if (!group || !group.startedAt) return null;
@@ -55,7 +56,7 @@ export function fromTripScoring(input: {
   }
   return {
     kind: "trip", sourceId: `${input.tripId}:${input.scoring.roundNumber}`, player: input.player, course: input.course, tee: input.tee,
-    order: aroundFrom(group.startHole), par: input.par, yards: input.yards,
+    order: aroundFrom(group.startHole), par: input.par ?? ALL_18.map(() => 4), parsKnown: input.par !== null, yards: input.yards,
     scores: [...byHole.values()].map((e) => ({ hole: e.hole, strokes: e.strokes, putts: e.putts, fairway: e.fairway, green: e.green })),
     tracked: { putts: true, fairways: true, greens: true },
     startedAt: group.startedAt, finishedAt: me.submittedAt, event: { name: input.tripName, extra: { kind: "trip", match: input.match, team: input.team } },

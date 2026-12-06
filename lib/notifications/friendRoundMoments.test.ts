@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { finishedWords, momentFor, momentWords, pushEventKey } from "./friendRoundMoments.ts";
+import { finishedWords, momentAllowed, momentFor, momentWords, pushEventKey } from "./friendRoundMoments.ts";
 
 test("momentFor: hole-in-one, eagle or better, otherwise nothing", () => {
   assert.equal(momentFor(3, 1), "ace");
@@ -26,4 +26,10 @@ test("momentWords: the approved copy", () => {
 test("finishedWords values: total strokes and score to par", () => {
   assert.deepEqual(finishedWords([4, 5, 3], [4, 4, 4]), { Score: "12", ToPar: "E" });
   assert.deepEqual(finishedWords([5, 5], [4, 4]), { Score: "10", ToPar: "+2" });
+});
+
+test("momentAllowed: an ace always counts; an eagle only when the pars are known", () => {
+  assert.equal(momentAllowed("ace", false), true);
+  assert.equal(momentAllowed("eagle", false), false);
+  assert.equal(momentAllowed("eagle", true), true);
 });

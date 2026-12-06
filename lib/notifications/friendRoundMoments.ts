@@ -10,6 +10,11 @@ export function momentFor(par: number, strokes: number | null): Moment | null {
   return strokes <= par - 2 ? "eagle" : null;
 }
 
+/** An ace always counts; an eagle only when the pars are real (not a trip round's par-4 guess). */
+export function momentAllowed(moment: Moment, parsKnown: boolean): boolean {
+  return moment === "ace" || parsKnown;
+}
+
 /** The dedupe key saved in friend_round_pushes_sent.event. */
 export function pushEventKey(kind: "start" | "finish" | { hole: number }): string {
   return typeof kind === "string" ? kind : `moment:${kind.hole}`;

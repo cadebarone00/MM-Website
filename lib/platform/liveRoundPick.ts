@@ -1,10 +1,12 @@
-import { isLive, type LiveRoundInput } from "./liveRounds.ts";
+import { isLive, STALE_HOURS, type LiveRoundInput } from "./liveRounds.ts";
 
 /** Pure helpers for liveRoundsServer.ts (kept apart so they can be tested without the server). */
 
-/** A player in more than one live round (rare): the most recently started one still showing. */
+/** A player in more than one live round (rare): the most recently started one still showing. A round left open
+ *  for more than STALE_HOURS (never ended) doesn't count. */
 export function pickCurrent(candidates: LiveRoundInput[], now: Date): LiveRoundInput | null {
-  return candidates.filter((c) => isLive(c, now)).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null;
+  const fresh = (c: LiveRoundInput) => !!c.finishedAt || now.getTime() - new Date(c.startedAt).getTime() <= STALE_HOURS * 3_600_000;
+  return candidates.filter((c) => isLive(c, now) && fresh(c)).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null;
 }
 
 const ordinal = (n: number) => {

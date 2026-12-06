@@ -230,6 +230,8 @@ function Players({ trip, viewer, onChanged, onLeft }: { trip: SavedGolfTrip; vie
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const tripId = trip.trip.id, manage = viewer.isOrganizer;
   const [members, setMembers] = useState<Member[]>(trip.members);
+  const [coOrganizers, setCoOrganizers] = useState<string[] | null>(null);
+  useEffect(() => { void apiRaw<{ memberIds?: string[] }>(`/api/golf-trips/${tripId}/co-organizers`).then(r => setCoOrganizers(r.body?.memberIds ?? null)); }, [tripId]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [live, setLive] = useState(liveSettingsFrom(trip.trip.live_visibility, trip.trip.live_players_can_share, "link"));
@@ -276,7 +278,7 @@ function Players({ trip, viewer, onChanged, onLeft }: { trip: SavedGolfTrip; vie
       {members.map((m) => {
         const state = memberState(m), isYou = m.id === viewer.memberId, unaccepted = state === "pending" || state === "declined";
         return <View key={m.id} style={styles.member}>
-          <View style={styles.memberTop}><Text style={styles.memberName}>{m.displayName}</Text><Text style={styles.badge}>{BADGE[state]}</Text>{isYou && <Text style={styles.muted}>You</Text>}</View>
+          <View style={styles.memberTop}><Text style={styles.memberName}>{m.displayName}</Text><Text style={styles.badge}>{coOrganizers?.includes(m.id) ? "Co-organizer" : BADGE[state]}</Text>{isYou && <Text style={styles.muted}>You</Text>}</View>
           {manage && m.email && !isYou && <Text style={styles.muted}>{m.email}</Text>}
           {manage && !isYou && state !== "organizer" && <View style={styles.row}>
             <Pressable accessibilityRole="button" disabled={busy === m.id} onPress={() => remove(m)} style={[styles.small, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.smallText, styles.bad]}>{unaccepted ? "Cancel invite" : "Remove"}</Text></Pressable>

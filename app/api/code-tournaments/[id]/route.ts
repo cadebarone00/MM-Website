@@ -56,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (!whole(body.round, 1, 10) || !whole(body.hole, 1, 18) || !(body.strokes === null || whole(body.strokes, 1, 20))) return badRequest();
     {
       const saved = await setCodeTournamentStrokes(user.id, id, body.round, body.hole, body.strokes);
-      if (saved.ok) pushFriendRoundScore(user.id, body.hole, body.strokes as number | null); // friends' live rounds
+      if (saved.ok) pushFriendRoundScore(user.id, body.hole, body.strokes as number | null, true); // friends' live rounds (first score = started)
       return reply(saved, () => ({}));
     }
     case "attest": {

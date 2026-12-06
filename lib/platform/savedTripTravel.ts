@@ -1,6 +1,6 @@
 import type { SavedGolfTrip, GolfTripViewer } from "./golfTripCreate";
 import type { TravelItem, TripTravel } from "./tripTravel";
-export type SavedTravelSnapshot = { travel: TripTravel; revision: number; available: boolean };
+export type SavedTravelSnapshot = { travel: TripTravel; revision: number; available: boolean; canAssign?: boolean };
 /** My empty travel on a trip: me plus everyone who has joined (with an account), so I can invite / assign them. */
 export function privateTripTravel(trip: SavedGolfTrip, viewer: GolfTripViewer): TripTravel {
   const joined = trip.members.filter(member => member.id === viewer.memberId || (member.invitationStatus === "accepted" && member.profileId));

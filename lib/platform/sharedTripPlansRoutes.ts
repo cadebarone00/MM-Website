@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { pushPlanCancelled, pushPlanChanged, pushPlanShared } from "@/lib/notifications/planPushes";
+import { coOrganizerIds } from "./golfTripCoOrganizersServer";
 import { getGolfTrip } from "./golfTripsServer";
 import { addPeople, changeSummary, cleanPlanItems, peopleToTell, respondToPlan, samePlanItems, validPlanId, type SharedPlan } from "./sharedTripPlans";
 import { deleteSharedPlan, getSharedPlan, saveSharedPlan } from "./sharedTripPlansServer";
@@ -45,7 +46,8 @@ export async function sharePlan(request: Request, tripId: string) {
   if ("refusal" in found) return found.refusal;
   const me = t.view.viewer.memberId;
   if (found.plan && found.plan.ownerMemberId !== me) return fail(403, "Only the person who made this plan can share it.");
-  const added = addPeople(found.plan?.people ?? [], { memberIds: input.memberIds, mode: input.mode, ownerMemberId: me, isOrganizer: t.view.viewer.isOrganizer, eligible: t.eligible });
+  const coOrganizers = input.mode === "assign" && !t.view.viewer.isOrganizer ? await coOrganizerIds(tripId) : [];
+  const added = addPeople(found.plan?.people ?? [], { memberIds: input.memberIds, mode: input.mode, ownerMemberId: me, isOrganizer: t.view.viewer.isOrganizer || !!coOrganizers?.includes(me), eligible: t.eligible });
   if (!added.ok) return fail(added.status, added.error);
   const plan: SharedPlan = { id: input.planId, ownerMemberId: me, items, people: added.people };
   if (!(await saveSharedPlan(tripId, plan, t.view.viewer.profileId, t.profileOf))) return fail(500, "Couldn't share that plan. Try again.");

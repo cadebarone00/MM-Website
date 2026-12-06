@@ -9,8 +9,8 @@ import { getCurrentProfile } from "@/lib/profile/currentProfile";
 export const metadata: Metadata = { title: "Join this trip | The Maroon", robots: { index: false, follow: false } };
 
 /**
- * Trip Builder's shareable trip link: /golf-trips/join/<code> (lasts 30 minutes), or the trip's 6-character invite code
- * (supabase/join_codes.sql; doesn't expire). Shows the trip; signed out → sign up
+ * The Trip link: /golf-trips/join/<TRIPID>-<key> (organizer shares it; never expires; spec "Invites cleanup" 2026-12-06).
+ * Shows the trip; signed out → sign up
  * (or log in) and come back here; signed in → Join trip, added straight away. Expired / unknown links say so.
  */
 export default async function GolfTripJoinPage({ params }: { params: Promise<{ code: string }> }) {
