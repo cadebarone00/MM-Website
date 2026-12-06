@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { Pool } from "@/lib/platform/predictPools";
+import { noKey, yesNoPool, type Pool } from "@/lib/platform/predictPools";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
@@ -11,12 +11,18 @@ import { colors, fonts, gutter } from "~/lib/theme.ts";
 type Candle = { outcome: number; t: string; o: number; h: number; l: number; c: number; v: number };
 type Bar = { t: number; o: number; h: number; l: number; c: number; v: number };
 
-const UP = "#7fd39a", DOWN = "#ff9a9a", BUCKET = 10 * 60_000;
+// Saved candles are 1 minute (owner 2026-12-04); 1H shows them as they are, the longer ranges merge them.
+const UP = "#7fd39a", DOWN = "#ff9a9a", FLAT = "rgba(255,255,255,0.4)", BUCKET = 60_000;
 // Ranges (owner 2026-12-04): 1H / 6H, Trip = since the first bet on this pool, All Time = every candle on file (odds
 // moving with profile rounds before anyone bet, too). 0 = no fixed length.
-const RANGES = [["1H", 6], ["6H", 36], ["Trip", 0], ["All Time", 0]] as const;
+// 60 candles on every range (owner 2026-12-04): 1H = 1 minute each, 6H = 6 minutes, Trip / All Time = an even share.
+const CANDLES = 60;
+const RANGES = [["1H", 60], ["6H", 60], ["Trip", 0], ["All Time", 0]] as const;
+const SLOT_MS: Record<string, number> = { "1H": BUCKET, "6H": 6 * BUCKET };
 const white = (a: number) => `rgba(255,255,255,${a})`;
 const cents = (p: number) => `${Math.round(p * 100)}¢`;
+/** What a winning contract pays per coin: 1 ÷ price (29¢ → 3.4×). */
+const multiple = (p: number) => p <= 0 ? "—" : `${(1 / p).toFixed(1)}×`; // always one decimal (owner 2026-12-04)
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 /**
@@ -24,13 +30,19 @@ const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric
  * but the candle didn't move"): the live candle opens at the first price seen this window, not at today's price, so a
  * bet or a score moves it even before the saved history catches up.
  */
-const seen = new Map<string, { bucket: number; open: number; high: number; low: number }>();
+// Every 10-minute window this phone has seen while the app is open (owner 2026-12-04: "the candle resets after a few
+// minutes"), per pool outcome: past windows stay on the chart even when the saved history hasn't got them.
+type Seen = { bucket: number; open: number; high: number; low: number; close: number };
+const seen = new Map<string, Seen[]>();
 export function notePrices(pools: Iterable<Pool>) {
   const bucket = Math.floor(Date.now() / BUCKET) * BUCKET;
   for (const pool of pools) pool.chances.forEach((price, outcome) => {
-    const id = `${pool.key}#${outcome}`, was = seen.get(id);
-    if (!was || was.bucket !== bucket) seen.set(id, { bucket, open: price, high: price, low: price });
-    else { was.high = Math.max(was.high, price); was.low = Math.min(was.low, price); }
+    const id = `${pool.key}#${outcome}`, list = seen.get(id) ?? [], last = list[list.length - 1];
+    if (!last || last.bucket !== bucket) {
+      list.push({ bucket, open: last?.close ?? price, high: Math.max(price, last?.close ?? price), low: Math.min(price, last?.close ?? price), close: price });
+      if (list.length > 120) list.shift(); // the last 2 hours of 1-minute windows
+      seen.set(id, list);
+    } else { last.high = Math.max(last.high, price); last.low = Math.min(last.low, price); last.close = price; }
   });
 }
 
@@ -40,12 +52,14 @@ export function notePrices(pools: Iterable<Pool>) {
  * traded under it, then every outcome to buy. Prices are the house's (the model moved by everyone's bets).
  * `items`: the pools this card can chart (e.g. each line or player), picked from the drop-down on the title.
  */
-export function PredictBetSheet({ tripId, title, items, sample, volume = {}, focus, holdings, onSell, onBuy, onClose }: {
+export function PredictBetSheet({ tripId, title, items, sample, volume = {}, focus, money = "price", modelOf, onBuy, onClose }: {
   tripId: string; title: string; items: { label: string; pool: Pool }[]; sample: boolean; volume?: Record<string, number[]>;
   /** Opened from a bet button on the card: start on that pool and outcome. */
   focus?: { key: string; outcome: number };
-  /** My open bets on a pool (index in my wallet, outcome, what it sells for now) and selling one (owner 2026-12-04: Sell next to Buy). */
-  holdings?: (key: string) => { index: number; outcome: number; value: number }[]; onSell?: (index: number) => void;
+  /** ¢ or × — set by the switch on the Predict screen (owner 2026-12-04). */
+  money?: "price" | "multiple";
+  /** The odds model's own chances for a pool (before betting moves them), shown next to the price (owner 2026-12-04). */
+  modelOf?: (key: string) => number[] | undefined;
   onBuy: (pool: Pool, outcome: number) => void; onClose: () => void;
 }) {
   const [item, setItem] = useState(() => Math.max(0, focus ? items.findIndex((it) => it.pool.key === focus.key) : 0));
@@ -77,35 +91,70 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
     const own = candles.filter((c) => c.outcome === which).map((c) => ({ t: Date.parse(c.t), o: c.o, h: c.h, l: c.l, c: c.c, v: c.v }));
     const now = price;
     // The live price joins the current candle (or opens one), so the chart always ends at today's price.
-    const bucket = Math.floor(Date.now() / BUCKET) * BUCKET, last = own[own.length - 1];
-    const mine = pool ? seen.get(`${pool.key}#${which}`) : undefined, here = mine && mine.bucket === bucket ? mine : undefined;
+    const bucket = Math.floor(Date.now() / BUCKET) * BUCKET;
+    // Windows this phone saw that the saved history doesn't have (or has without the moves) fill in.
+    const local = pool ? seen.get(`${pool.key}#${which}`) ?? [] : [];
+    for (const w of local) {
+      if (w.bucket === bucket) continue;
+      const saved = own.find((b) => b.t === w.bucket);
+      if (saved) { saved.h = Math.max(saved.h, w.high); saved.l = Math.min(saved.l, w.low); }
+      else own.push({ t: w.bucket, o: w.open, h: w.high, l: w.low, c: w.close, v: 0 });
+    }
+    own.sort((a, b) => a.t - b.t);
+    const last = own[own.length - 1];
+    const mineNow = local[local.length - 1], here = mineNow && mineNow.bucket === bucket ? mineNow : undefined;
     if (last && last.t === bucket) Object.assign(last, { h: Math.max(last.h, now, here?.high ?? 0), l: Math.min(last.l, now, here?.low ?? 1), c: now });
     else {
       const open = here?.open ?? last?.c ?? now;
       own.push({ t: bucket, o: open, h: Math.max(now, open, here?.high ?? 0), l: Math.min(now, open, here?.low ?? 1), c: now, v: 0 });
     }
+    // Fill the whole chart with 60 candles (owner 2026-12-04): 1H = 1 minute each, 6H = 6 minutes, Trip (since the first
+    // bet) and All Time = an even share (whole minutes) — with a flat grey candle wherever nothing moved.
     const count = RANGES.find(([r]) => r === range)![1];
     const firstBet = own.find((b) => b.v > 0)?.t;
-    const shown = count ? own.filter((b) => b.t > bucket - count * BUCKET)
-      : range === "Trip" && firstBet !== undefined ? own.filter((b) => b.t >= firstBet) : own;
-    return group(shown, 60); // at most 60 candles across (a long range merges them into 20-, 30-minute … candles)
+    const fixed = SLOT_MS[range];
+    const end = fixed ? Math.floor(Date.now() / fixed) * fixed + fixed : bucket + BUCKET;
+    const from = fixed ? end - count * fixed : (range === "Trip" ? firstBet : undefined) ?? own[0]?.t ?? bucket;
+    const span = end - from;
+    const slots = CANDLES;
+    const size = fixed ?? Math.max(BUCKET, Math.ceil(span / slots / BUCKET) * BUCKET);
+    const start = end - size * slots;
+    const out: Bar[] = [];
+    let prev = own.filter((b) => b.t < start).pop()?.c ?? own.find((b) => b.t >= start)?.o ?? now;
+    for (let i = 0; i < slots; i++) {
+      const t0 = start + i * size, part = own.filter((b) => b.t >= t0 && b.t < t0 + size);
+      if (!part.length) { out.push({ t: t0, o: prev, h: prev, l: prev, c: prev, v: 0 }); continue; }
+      const bar = { t: t0, o: part[0].o, c: part[part.length - 1].c, h: Math.max(...part.map((b) => b.h)), l: Math.min(...part.map((b) => b.l)), v: part.reduce((a, b) => a + b.v, 0) };
+      out.push(bar);
+      prev = bar.c;
+    }
+    return out;
   };
   const bars = useMemo(() => barsFor(outcome, now), [candles, outcome, now, range]);
   // A yes / no bet (two outcomes, owner 2026-12-04): a line chart, Yes (the first outcome) green and No red.
   const binary = (pool?.outcomes.length ?? 0) === 2;
-  const lines = useMemo(() => binary && pool ? [barsFor(0, pool.chances[0]), barsFor(1, pool.chances[1])] : null, [candles, binary, pool?.chances[0], pool?.chances[1], range]);
+  // Two small toggles (owner 2026-12-04): Candles / Line (a yes / no bet opens as lines: Yes green, No red; others as
+  // candles; a line on a bet with several options follows the picked option) and ¢ / × (price, or what a winning
+  // contract multiplies your coins by: 1 ÷ price).
+  const [style, setStyle] = useState<"candles" | "line" | null>(null);
+  const lineMode = (style ?? (binary ? "line" : "candles")) === "line";
+  const fmt = (p: number) => money === "price" ? cents(p) : multiple(p);
+  const lines = useMemo(() => !lineMode || !pool ? null : binary ? [barsFor(0, pool.chances[0]), barsFor(1, pool.chances[1])] : [bars],
+    [candles, lineMode, binary, pool?.chances[0], pool?.chances[1], range, bars]);
+  const lineColors = lines && lines.length === 2 ? [UP, DOWN] : [((bars[bars.length - 1]?.c ?? 0) >= (bars[0]?.o ?? 0)) ? UP : DOWN];
 
   if (!pool) return null;
   const first = bars[0]?.o ?? now, change = Math.round((now - first) * 100);
-  const spanOf = lines ? [...lines[0], ...lines[1]].map((b) => b.c) : bars.flatMap((b) => [b.l, b.h]);
+  const spanOf = lines ? lines.flat().map((b) => b.c) : bars.flatMap((b) => [b.l, b.h]);
   const lo = Math.max(0, Math.min(...spanOf) - 0.02), hi = Math.min(1, Math.max(...spanOf) + 0.02);
   const span = Math.max(0.04, hi - lo), topV = Math.max(1, ...bars.map((b) => b.v));
   // Smaller candles (owner 2026-12-04): a shorter chart, and room for at least 30 candles across.
-  const H = 130, VOL = 24, count = lines ? Math.max(lines[0].length, lines[1].length) : bars.length;
-  const slot = width && count ? width / Math.max(count, 30) : 0;
+  const H = 130, VOL = 24, count = lines ? Math.max(...lines.map((l) => l.length)) : bars.length;
+  const slot = width && count ? width / count : 0; // the candles fill the chart's width
+  const body = Math.max(1, slot - 1); // candles touch, no gaps between them (owner 2026-12-04)
   const y = (p: number) => (1 - (p - lo) / span) * H;
   const tip = picked !== null ? bars[picked] : null;
-  const lineTip = lines && picked !== null ? { t: (lines[0][picked] ?? lines[1][picked])?.t ?? 0, yes: lines[0][picked]?.c, no: lines[1][picked]?.c, v: (lines[0][picked]?.v ?? 0) + (lines[1][picked]?.v ?? 0) } : null;
+  const lineTip = lines && picked !== null ? { t: lines[0][picked]?.t ?? 0, prices: lines.map((l) => l[picked]?.c), v: lines.reduce((a, l) => a + (l[picked]?.v ?? 0), 0) } : null;
 
   return (
     // A pull-down sheet (owner 2026-12-04: "easier to slide down to get out of"): drag the grab bar, the title, or the
@@ -125,81 +174,83 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
             <Dropdown label={pool.outcomes[outcome]} open={menu === "outcome"} onToggle={() => setMenu(menu === "outcome" ? null : "outcome")}
               options={pool.outcomes} chosen={outcome} onPick={(i) => { setOutcome(i); setPicked(null); setMenu(null); }} />
             <View style={styles.priceRow}>
-              <Text style={styles.price}>{cents(now)}</Text>
+              <Text style={styles.price}>{fmt(now)}</Text>
               <Text style={[styles.change, { color: change > 0 ? UP : change < 0 ? DOWN : white(0.55) }]}>{change > 0 ? `▲ ${change}` : change < 0 ? `▼ ${-change}` : "—"}</Text>
+              {(() => { const model = modelOf?.(pool.key)?.[outcome]; return model !== undefined ? <Text style={styles.model}>Model {fmt(model)}</Text> : null; })()}
+              {/* Chart toggle level with the big price (owner 2026-12-04). */}
+              <View style={{ marginLeft: "auto", alignSelf: "center" }}>
+                <Toggle options={[<CandleIcon key="c" />, <LineIcon key="l" />]} names={["Candles", "Line"]} value={lineMode ? 1 : 0} onChange={(i) => { setStyle(i ? "line" : "candles"); setPicked(null); }} label="Chart" />
+              </View>
             </View>
             <Text style={styles.tip}>{lines
-              ? lineTip ? `${clock(lineTip.t)} · ${pool.outcomes[0]} ${lineTip.yes !== undefined ? cents(lineTip.yes) : "—"} · ${pool.outcomes[1]} ${lineTip.no !== undefined ? cents(lineTip.no) : "—"} · ${Math.round(lineTip.v)} coins` : `Green ${pool.outcomes[0]} · Red ${pool.outcomes[1]} · tap for numbers`
-              : tip ? `${clock(tip.t)} · O ${cents(tip.o)}  H ${cents(tip.h)}  L ${cents(tip.l)}  C ${cents(tip.c)} · ${Math.round(tip.v)} coins` : "10-minute candles · tap one for its numbers"}</Text>
+              ? lineTip ? `${clock(lineTip.t)} · ${lineTip.prices.map((p) => (p !== undefined ? fmt(p) : "—")).join(" · ")} · ${Math.round(lineTip.v)} coins` : " "
+              : tip ? `${clock(tip.t)} · O ${fmt(tip.o)}  H ${fmt(tip.h)}  L ${fmt(tip.l)}  C ${fmt(tip.c)} · ${Math.round(tip.v)} coins` : " "}</Text>
           </View>
 
           {/* Candlestick chart + volume bars. */}
-          <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: H + VOL + 22 }} accessibilityLabel={`Price chart, now ${cents(now)}`}>
+          <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: H + VOL + 6 }} accessibilityLabel={`Price chart, now ${fmt(now)}`}>
             {width > 0 && <>
-              {[hi, (hi + lo) / 2, lo].map((p, i) => <View key={i} style={[styles.grid, { top: y(p) }]}><Text style={styles.gridText}>{cents(p)}</Text></View>)}
+              {[hi, (hi + lo) / 2, lo].map((p, i) => <View key={i} style={[styles.grid, { top: y(p) }]}><Text style={styles.gridText}>{fmt(p)}</Text></View>)}
               {lines ? <>
                 {/* Yes (green) and No (red) lines, a dot on today's price; tap a column for its numbers; coins as bars. */}
                 {lines.map((series, which) => series.slice(1).map((b, i) => (
-                  <Segment key={`${which}-${b.t}`} x1={i * slot + slot / 2} y1={y(series[i].c)} x2={(i + 1) * slot + slot / 2} y2={y(b.c)} color={which ? DOWN : UP} />
+                  <Segment key={`${which}-${b.t}`} x1={i * slot + slot / 2} y1={y(series[i].c)} x2={(i + 1) * slot + slot / 2} y2={y(b.c)} color={lineColors[which]} />
                 )))}
-                {lines.map((series, which) => { const last = series[series.length - 1]; return last ? <View key={which} style={[styles.dot, { left: (series.length - 1) * slot + slot / 2 - 4, top: y(last.c) - 4, backgroundColor: which ? DOWN : UP }]} /> : null; })}
+                {lines.map((series, which) => { const last = series[series.length - 1]; return last ? <View key={which} style={[styles.dot, { left: (series.length - 1) * slot + slot / 2 - 4, top: y(last.c) - 4, backgroundColor: lineColors[which] }]} /> : null; })}
                 {Array.from({ length: count }, (_, i) => {
-                  const v = (lines[0][i]?.v ?? 0) + (lines[1][i]?.v ?? 0);
-                  const topVol = Math.max(1, ...Array.from({ length: count }, (_, j) => (lines[0][j]?.v ?? 0) + (lines[1][j]?.v ?? 0)));
+                  const v = lines.reduce((a, l) => a + (l[i]?.v ?? 0), 0);
+                  const topVol = Math.max(1, ...Array.from({ length: count }, (_, j) => lines.reduce((a, l) => a + (l[j]?.v ?? 0), 0)));
                   return <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Point ${i + 1}`} onPress={() => setPicked(picked === i ? null : i)}
                     style={[styles.column, { left: i * slot, width: slot, height: H + VOL }, picked === i && styles.columnOn]}>
-                    <View style={{ position: "absolute", left: slot * 0.3, width: slot * 0.4, bottom: 0, height: (v / topVol) * (VOL - 4), backgroundColor: white(0.22) }} />
+                    <View style={{ position: "absolute", left: (slot - body) / 2, width: body, bottom: 0, height: (v / topVol) * (VOL - 4), backgroundColor: white(0.22) }} />
                   </Pressable>;
                 })}
               </> : bars.map((b, i) => {
-                const x = i * slot, up = b.c >= b.o, color = up ? UP : DOWN;
+                // No movement (open = close): a flat grey line (owner 2026-12-04).
+                const x = i * slot, flat = Math.abs(b.c - b.o) < 0.0005, color = flat ? FLAT : b.c > b.o ? UP : DOWN;
                 const bodyTop = y(Math.max(b.o, b.c)), bodyH = Math.max(2, Math.abs(y(b.o) - y(b.c)));
                 return (
-                  <Pressable key={b.t} accessibilityRole="button" accessibilityLabel={`${clock(b.t)}: closed ${cents(b.c)}`} onPress={() => setPicked(picked === i ? null : i)}
+                  <Pressable key={b.t} accessibilityRole="button" accessibilityLabel={`${clock(b.t)}: closed ${fmt(b.c)}`} onPress={() => setPicked(picked === i ? null : i)}
                     style={[styles.column, { left: x, width: slot, height: H + VOL }, picked === i && styles.columnOn]}>
                     <View style={{ position: "absolute", left: slot / 2 - 0.5, top: y(b.h), width: 1, height: Math.max(1, y(b.l) - y(b.h)), backgroundColor: color }} />
-                    <View style={{ position: "absolute", left: slot * 0.3, width: slot * 0.4, top: bodyTop, height: bodyH, backgroundColor: color, borderRadius: 1 }} />
-                    <View style={{ position: "absolute", left: slot * 0.3, width: slot * 0.4, bottom: 0, height: (b.v / topV) * (VOL - 4), backgroundColor: white(0.22) }} />
+                    <View style={{ position: "absolute", left: (slot - body) / 2, width: body, top: bodyTop, height: bodyH, backgroundColor: color, borderRadius: 1 }} />
+                    <View style={{ position: "absolute", left: (slot - body) / 2, width: body, bottom: 0, height: (b.v / topV) * (VOL - 4), backgroundColor: white(0.22) }} />
                   </Pressable>
                 );
               })}
-              <Text style={[styles.axis, { left: 0, top: H + VOL + 4 }]}>{bars[0] ? clock(bars[0].t) : ""}</Text>
-              <Text style={[styles.axis, { right: 0, top: H + VOL + 4 }]}>Now</Text>
             </>}
           </View>
           <View style={styles.ranges}>
             {RANGES.map(([r]) => (
               <Pressable key={r} accessibilityRole="tab" accessibilityState={{ selected: r === range }} onPress={() => { setRange(r); setPicked(null); }} style={[styles.range, r === range && styles.chipOn]}>
-                <Text style={[styles.chipText, r === range && styles.chipTextOn]}>{r}</Text>
+                <Text style={[styles.rangeText, r === range && styles.chipTextOn]}>{r}</Text>
               </Pressable>
             ))}
           </View>
 
-          {/* Every outcome at the house's price, with the coins bet on it (Volume, owner 2026-12-04). */}
+          {/* Kalshi wording (owner 2026-12-04): every bet is a buy — Yes or No, No = 100¢ − Yes. A two-sided bet is one row;
+              a bet with several options gets a row per option. Volume = coins bet on that row (Yes and No). Sell is on Slips. */}
           <View style={styles.list}>
             <View style={styles.headRow}>
               <Text style={[styles.head, { flex: 1, textAlign: "left" }]}>Option</Text>
-              <Text style={[styles.head, { width: 48 }]}>Price</Text>
               <Text style={[styles.head, { width: 56 }]}>Volume</Text>
-              <View style={{ width: 54 }} />
-              <View style={{ width: 54 }} />
+              <View style={{ width: 2 * 74 + 10 }} />
             </View>
-            {pool.outcomes.map((name, i) => (
+            {(pool.outcomes.length === 2
+              ? [{ name: pool.outcomes[0] === "Yes" ? items[Math.min(item, items.length - 1)].label : pool.outcomes[0], yes: () => onBuy(pool, 0), no: () => onBuy(pool, 1), price: pool.chances[0],
+                coins: (volume[pool.key]?.[0] ?? 0) + (volume[pool.key]?.[1] ?? 0) }]
+              : pool.outcomes.map((name, i) => ({ name, yes: () => onBuy(pool, i), no: () => onBuy(yesNoPool(pool, i), 1), price: pool.chances[i],
+                coins: (volume[pool.key]?.[i] ?? 0) + (volume[noKey(pool.key, i)]?.[0] ?? 0) + (volume[noKey(pool.key, i)]?.[1] ?? 0) }))
+            ).map((row, i) => (
               <View key={i} style={styles.row}>
-                <Text style={styles.rowName} numberOfLines={1}>{name}</Text>
-                <Text style={styles.rowPrice}>{cents(pool.chances[i])}</Text>
-                <Text style={styles.rowVolume}>{Math.round(volume[pool.key]?.[i] ?? 0).toLocaleString()}</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Buy ${name} at ${cents(pool.chances[i])}`} onPress={() => onBuy(pool, i)} style={styles.buy}>
-                  <Text style={styles.buyText}>Buy</Text>
+                <Text style={styles.rowName} numberOfLines={1}>{row.name}</Text>
+                <Text style={styles.rowVolume}>{Math.round(row.coins).toLocaleString()}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Buy Yes on ${row.name} at ${fmt(row.price)}`} onPress={row.yes} style={styles.yesButton}>
+                  <Text style={styles.yesText}>{fmt(row.price)}</Text>
                 </Pressable>
-                {(() => {
-                  // Sell: cash out my bet on this option at today's price (one bet at a time if I have several). Just "Sell" (owner 2026-12-04).
-                  const mine = holdings?.(pool.key).filter((h) => h.outcome === i) ?? [];
-                  return <Pressable accessibilityRole="button" accessibilityLabel={mine.length ? `Sell ${name} for ${Math.round(mine[0].value)} coins` : `Nothing to sell on ${name}`}
-                    disabled={!mine.length || !onSell} onPress={() => onSell?.(mine[0].index)} style={[styles.sell, !mine.length && styles.sellOff]}>
-                    <Text style={styles.sellText}>Sell</Text>
-                  </Pressable>;
-                })()}
+                <Pressable accessibilityRole="button" accessibilityLabel={`Buy No on ${row.name} at ${fmt(1 - row.price)}`} onPress={row.no} style={styles.noButton}>
+                  <Text style={styles.noText}>{fmt(1 - row.price)}</Text>
+                </Pressable>
               </View>
             ))}
           </View>
@@ -230,6 +281,37 @@ function Dropdown({ label, options, chosen, open, onToggle, onPick, small = fals
   </View>;
 }
 
+/** A small two-way switch. */
+function Toggle({ options, names, value, onChange, label }: { options: (string | React.ReactElement)[]; names?: string[]; value: number; onChange: (i: number) => void; label: string }) {
+  return <View style={styles.toggle} accessibilityRole="tablist" accessibilityLabel={label}>
+    {options.map((o, i) => (
+      <Pressable key={i} accessibilityRole="tab" accessibilityLabel={names?.[i] ?? (typeof o === "string" ? o : undefined)} accessibilityState={{ selected: i === value }} onPress={() => onChange(i)} style={[styles.toggleItem, i === value && styles.toggleOn]}>
+        {typeof o === "string" ? <Text style={[styles.toggleText, i === value && styles.toggleTextOn]}>{o}</Text>
+          : React.cloneElement(o as React.ReactElement<{ color?: string }>, { color: i === value ? colors.maroon900 : ICON })}
+      </Pressable>
+    ))}
+  </View>;
+}
+
+/** Tiny chart-style icons for the toggle (owner 2026-12-04): two candlesticks, and a rising trend line. */
+const ICON = "#c9b48a";
+function CandleIcon({ color = ICON }: { color?: string }) {
+  return <View style={{ width: 14, height: 14 }}>
+    {[{ x: 2, top: 1, body: [4, 9], wick: [1, 13] }, { x: 8, top: 0, body: [2, 7], wick: [0, 10] }].map((c, i) => (
+      <View key={i}>
+        <View style={{ position: "absolute", left: c.x + 1.5, top: c.wick[0], width: 1, height: c.wick[1] - c.wick[0], backgroundColor: color }} />
+        <View style={{ position: "absolute", left: c.x, top: c.body[0], width: 4, height: c.body[1] - c.body[0], borderRadius: 0.5, backgroundColor: color }} />
+      </View>
+    ))}
+  </View>;
+}
+function LineIcon({ color = ICON }: { color?: string }) {
+  const pts = [[1, 11], [5, 7], [8, 9], [13, 3]];
+  return <View style={{ width: 14, height: 14 }}>
+    {pts.slice(1).map(([x2, y2], i) => <Segment key={i} x1={pts[i][0]} y1={pts[i][1]} x2={x2} y2={y2} color={color} />)}
+  </View>;
+}
+
 /** One straight piece of a line chart, from (x1, y1) to (x2, y2): a thin bar turned to the right angle. */
 function Segment({ x1, y1, x2, y2, color }: { x1: number; y1: number; x2: number; y2: number; color: string }) {
   const length = Math.hypot(x2 - x1, y2 - y1), angle = Math.atan2(y2 - y1, x2 - x1);
@@ -242,16 +324,6 @@ function topOutcome(pool?: Pool): number {
   return pool.chances.reduce((best, c, i) => (c > pool.chances[best] ? i : best), 0);
 }
 
-/** Merges neighbouring candles so at most `max` show (a long trip gets 20-, 30-minute … candles). */
-function group(bars: Bar[], max: number): Bar[] {
-  if (bars.length <= max) return bars;
-  const size = Math.ceil(bars.length / max), out: Bar[] = [];
-  for (let i = 0; i < bars.length; i += size) {
-    const part = bars.slice(i, i + size);
-    out.push({ t: part[0].t, o: part[0].o, c: part[part.length - 1].c, h: Math.max(...part.map((b) => b.h)), l: Math.min(...part.map((b) => b.l)), v: part.reduce((a, b) => a + b.v, 0) });
-  }
-  return out;
-}
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
@@ -276,6 +348,7 @@ const styles = StyleSheet.create({
   priceRow: { flexDirection: "row", alignItems: "baseline", gap: 10 },
   price: { fontFamily: fonts.bold, fontSize: 40, color: colors.cream, fontVariant: ["tabular-nums"] },
   change: { fontFamily: fonts.bold, fontSize: 16, fontVariant: ["tabular-nums"] },
+  model: { fontFamily: fonts.semibold, fontSize: 13, color: white(0.5), fontVariant: ["tabular-nums"] },
   tip: { fontFamily: fonts.regular, fontSize: 12, color: white(0.55), fontVariant: ["tabular-nums"] },
   grid: { position: "absolute", left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.12) },
   gridText: { position: "absolute", right: 0, top: -14, fontFamily: fonts.regular, fontSize: 10, color: white(0.4) },
@@ -283,18 +356,23 @@ const styles = StyleSheet.create({
   columnOn: { backgroundColor: white(0.06) },
   dot: { position: "absolute", width: 8, height: 8, borderRadius: 4 },
   axis: { position: "absolute", fontFamily: fonts.regular, fontSize: 11, color: white(0.45) },
-  ranges: { flexDirection: "row", gap: 8, justifyContent: "center" },
-  range: { minWidth: 52, paddingHorizontal: 10, minHeight: 32, borderRadius: 999, borderWidth: 1, borderColor: white(0.2), alignItems: "center", justifyContent: "center" },
+  ranges: { flexDirection: "row", gap: 6, justifyContent: "center" },
+  rangeText: { fontFamily: fonts.semibold, fontSize: 11, color: white(0.7) },
+  toggle: { flexDirection: "row", padding: 2, borderRadius: 999, borderWidth: 1, borderColor: white(0.18) },
+  toggleItem: { minWidth: 34, height: 26, paddingHorizontal: 10, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  toggleOn: { backgroundColor: white(0.85) },
+  toggleText: { fontFamily: fonts.semibold, fontSize: 12, color: white(0.7) },
+  toggleTextOn: { color: colors.maroon900 },
+  range: { minWidth: 40, paddingHorizontal: 8, height: 24, borderRadius: 999, borderWidth: 1, borderColor: white(0.18), alignItems: "center", justifyContent: "center" }, // small time pills (owner 2026-12-04)
   list: { gap: 2, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.15), paddingTop: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46 },
   rowName: { flex: 1, fontFamily: fonts.capsBold, fontSize: 13, color: colors.cream },
   rowVolume: { width: 56, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: white(0.75), fontVariant: ["tabular-nums"] },
   headRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 4 },
   head: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: white(0.45), textAlign: "right" },
-  rowPrice: { width: 48, textAlign: "right", fontFamily: fonts.bold, fontSize: 15, color: colors.cream, fontVariant: ["tabular-nums"] },
-  sell: { width: 54, height: 34, borderRadius: 8, borderWidth: 1, borderColor: "rgba(255,154,154,0.45)", backgroundColor: "rgba(255,154,154,0.1)", alignItems: "center", justifyContent: "center" },
-  sellOff: { opacity: 0.3 },
-  sellText: { fontFamily: fonts.capsBold, fontSize: 12, color: "#ffd0d0" },
-  buy: { width: 54, height: 34, borderRadius: 8, borderWidth: 1, borderColor: "rgba(127,211,154,0.5)", backgroundColor: "rgba(127,211,154,0.12)", alignItems: "center", justifyContent: "center" },
-  buyText: { fontFamily: fonts.capsBold, fontSize: 13, color: "#bff0cd" },
+  // Solid boxes with just the price (owner 2026-12-04: no words): Yes green, No red.
+  yesButton: { width: 74, height: 38, borderRadius: 9, backgroundColor: "#2f8f55", alignItems: "center", justifyContent: "center" },
+  yesText: { fontFamily: fonts.capsBold, fontSize: 14, color: "#fff", fontVariant: ["tabular-nums"] },
+  noButton: { width: 74, height: 38, borderRadius: 9, backgroundColor: "#b8463f", alignItems: "center", justifyContent: "center" },
+  noText: { fontFamily: fonts.capsBold, fontSize: 14, color: "#fff", fontVariant: ["tabular-nums"] },
 });

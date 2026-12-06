@@ -61,3 +61,32 @@ export function headlineKeys(market: Market): string[] {
     default: return poolsFor(market).map((p) => p.key);
   }
 }
+
+/**
+ * Yes / No contracts (owner 2026-12-04, Kalshi wording: everyone buys — Yes or No; No = 1 − Yes). On a bet with several
+ * options (e.g. Individual Winner), "No" on one option is its own two-sided pool: [that option, not that option], keyed
+ * "<pool>|no:<option>", so a No buy has its own contracts and price. On a two-sided bet (Yes / No, Over / Under) Yes is
+ * the first outcome and No the second, no extra pool needed.
+ */
+const NO_SEP = "|no:";
+export const noKey = (key: string, option: number) => `${key}${NO_SEP}${option}`;
+/** The pool and option behind a "No" key, or null for an ordinary key. */
+export function splitNoKey(key: string): { base: string; option: number } | null {
+  const at = key.lastIndexOf(NO_SEP);
+  if (at < 0) return null;
+  const option = Number(key.slice(at + NO_SEP.length));
+  return Number.isInteger(option) && option >= 0 ? { base: key.slice(0, at), option } : null;
+}
+/** One option of a pool as a Yes / No pool: Yes = the option's price, No = 1 − Yes. */
+export function yesNoPool(pool: Pool, option: number): Pool {
+  const yes = pool.chances[option] ?? 0;
+  return { key: noKey(pool.key, option), title: pool.title, outcomes: [`${pool.outcomes[option]} · Yes`, `${pool.outcomes[option]} · No`], chances: [yes, 1 - yes] };
+}
+/** A pool by key, including the Yes / No pools made from an option. */
+export function poolByKey(pools: Map<string, Pool>, key: string): Pool | undefined {
+  const direct = pools.get(key);
+  if (direct) return direct;
+  const split = splitNoKey(key);
+  const base = split ? pools.get(split.base) : undefined;
+  return base && split && split.option < base.outcomes.length ? yesNoPool(base, split.option) : undefined;
+}

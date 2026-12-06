@@ -7,7 +7,7 @@ import { inviteLinkState, tripPageState, type InviteLinkState, type TripPageData
 
 export type { InviteLinkState, TripPageState };
 
-/** The trip page: loads now, again on pull-to-refresh and whenever the app comes back to the front. */
+/** The trip page: loads now, again on pull-to-refresh, whenever the app comes back to the front, and every 20 seconds while open (owner 2026-12-04: live odds and scores). */
 export function useTripPage(tripId: string) {
   const [state, setState] = useState<TripPageState>({ kind: "loading" });
   const [refreshing, setRefreshing] = useState(false);
@@ -21,7 +21,9 @@ export function useTripPage(tripId: string) {
   useEffect(() => {
     void load();
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") void load(); });
-    return () => sub.remove();
+    // Live: quietly reload every 20 seconds while the app is in front, so scores (and Predict's odds) keep up.
+    const timer = setInterval(() => { if (AppState.currentState === "active") void load(); }, 20_000);
+    return () => { sub.remove(); clearInterval(timer); };
   }, [load]);
   return { state, refreshing, reload: load };
 }
