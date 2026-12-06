@@ -1,0 +1,108 @@
+import type { ShotResult } from "./playerRounds.ts";
+
+/**
+ * Friends' live rounds (docs/superpowers/specs/2026-12-06-friends-live-rounds-design.md): one shape for a player's
+ * round being played right now, whatever kind it is (Play, Trip, Tourney, League). Each source is turned into a
+ * LiveRoundInput (liveRoundSources.ts) and built here. Pure: the server, the website and the app all use it.
+ */
+export type LiveRoundKind = "play" | "trip" | "tourney" | "league";
+/** A finished round stays up ("Final") this long after the player submits (same as the Live Activity's OVER_MINUTES). */
+export const FINAL_MINUTES = 60;
+
+export interface LiveRoundPlayer { profileId: string; name: string; username: string | null; photoUrl: string | null }
+export interface LiveRoundHole { hole: number; par: number; yards: number | null; strokes: number | null; putts: number | null; fairway: ShotResult | null; green: ShotResult | null }
+export type LiveRoundExtra =
+  | { kind: "trip"; match: string | null; team: string | null }
+  | { kind: "tourney"; place: string | null }
+  | { kind: "league"; place: string | null };
+/** `extra` is null when the viewer isn't allowed inside the event (liveRoundWatch.ts stripEventExtra). */
+export interface LiveRoundEvent { name: string; extra: LiveRoundExtra | null }
+
+export interface LiveRoundInput {
+  kind: LiveRoundKind; sourceId: string; player: LiveRoundPlayer;
+  course: string; tee: string | null;
+  /** Hole numbers in the order they're played (9 holes, or 10→18 then 1→9). */
+  order: number[];
+  /** Index 0 = hole 1. */
+  par: number[]; yards: (number | null)[] | null;
+  scores: { hole: number; strokes: number | null; putts?: number | null; fairway?: ShotResult | null; green?: ShotResult | null }[];
+  tracked: { putts: boolean; fairways: boolean; greens: boolean };
+  startedAt: string; finishedAt: string | null; event: LiveRoundEvent | null;
+}
+
+export interface LiveRound {
+  kind: LiveRoundKind; sourceId: string; player: LiveRoundPlayer; course: string; tee: string | null;
+  totalYards: number | null;
+  /** In play order. */
+  holes: LiveRoundHole[];
+  toPar: number; thru: number;
+  /** Projected total strokes at this pace; null before the first hole. */
+  pace: number | null;
+  /** The first unscored hole in play order; null once every hole is scored. */
+  currentHole: { hole: number; yards: number | null } | null;
+  /** null = not tracked. Fairways / greens as "hit/possible". */
+  stats: { fairways: string | null; greens: string | null; putts: number | null };
+  status: "live" | "final"; startedAt: string; finishedAt: string | null; event: LiveRoundEvent | null;
+}
+
+export interface LiveRoundCard {
+  kind: LiveRoundKind; player: LiveRoundPlayer; course: string; tee: string | null; toPar: number; thru: number;
+  currentHole: LiveRound["currentHole"]; status: LiveRound["status"]; eventName: string | null;
+}
+
+export function buildLiveRound(input: LiveRoundInput): LiveRound {
+  const byHole = new Map(input.scores.map((s) => [s.hole, s]));
+  const holes: LiveRoundHole[] = input.order.map((hole) => {
+    const s = byHole.get(hole);
+    return {
+      hole, par: input.par[hole - 1] ?? 4, yards: input.yards?.[hole - 1] ?? null, strokes: s?.strokes ?? null,
+      putts: s?.putts ?? null, fairway: s?.fairway ?? null, green: s?.green ?? null,
+    };
+  });
+  const scored = holes.filter((h) => h.strokes !== null);
+  const strokes = scored.reduce((sum, h) => sum + (h.strokes ?? 0), 0);
+  const parSoFar = scored.reduce((sum, h) => sum + h.par, 0);
+  const totalPar = holes.reduce((sum, h) => sum + h.par, 0);
+  const next = holes.find((h) => h.strokes === null);
+  const known = holes.map((h) => h.yards);
+  const totalYards = input.yards && known.some((y) => y !== null) ? known.reduce<number>((sum, y) => sum + (y ?? 0), 0) : null;
+
+  const fairwayHoles = scored.filter((h) => h.par >= 4 && h.fairway !== null);
+  const greenHoles = scored.filter((h) => h.green !== null);
+  const puttHoles = scored.filter((h) => h.putts !== null);
+  const stats = {
+    fairways: input.tracked.fairways && fairwayHoles.length ? `${fairwayHoles.filter((h) => h.fairway === "center").length}/${fairwayHoles.length}` : null,
+    greens: input.tracked.greens && greenHoles.length ? `${greenHoles.filter((h) => h.green === "center").length}/${greenHoles.length}` : null,
+    putts: input.tracked.putts && puttHoles.length ? puttHoles.reduce((sum, h) => sum + (h.putts ?? 0), 0) : null,
+  };
+
+  return {
+    kind: input.kind, sourceId: input.sourceId, player: input.player, course: input.course, tee: input.tee, totalYards, holes,
+    toPar: strokes - parSoFar, thru: scored.length, pace: scored.length && parSoFar ? Math.round((strokes / parSoFar) * totalPar) : null,
+    currentHole: next ? { hole: next.hole, yards: next.yards } : null, stats,
+    status: input.finishedAt ? "final" : "live", startedAt: input.startedAt, finishedAt: input.finishedAt, event: input.event,
+  };
+}
+
+/** Still shown: playing, or finished less than FINAL_MINUTES ago. */
+export function isLive(input: Pick<LiveRoundInput, "finishedAt">, now: Date): boolean {
+  if (!input.finishedAt) return true;
+  return now.getTime() - new Date(input.finishedAt).getTime() < FINAL_MINUTES * 60_000;
+}
+
+export function liveCard(round: LiveRound): LiveRoundCard {
+  return {
+    kind: round.kind, player: round.player, course: round.course, tee: round.tee, toPar: round.toPar, thru: round.thru,
+    currentHole: round.currentHole, status: round.status, eventName: round.event?.name ?? null,
+  };
+}
+
+/** Playing tab order: live before final, furthest along first, then by name. */
+export function sortCards(cards: LiveRoundCard[]): LiveRoundCard[] {
+  return [...cards].sort((a, b) =>
+    (a.status === b.status ? 0 : a.status === "live" ? -1 : 1) || b.thru - a.thru || a.player.name.localeCompare(b.player.name));
+}
+
+export function toParLabel(toPar: number): string {
+  return toPar === 0 ? "E" : toPar > 0 ? `+${toPar}` : String(toPar);
+}
