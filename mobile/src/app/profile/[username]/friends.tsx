@@ -26,7 +26,7 @@ export default function UserFriends() {
   useEffect(() => {
     apiGet<Reply>(`/api/app/profile?view=user-friends&username=${encodeURIComponent(username)}`).then((r) => {
       if (!r.ok) { setError(r.error); return; }
-      if (r.data.status === "self") { router.replace({ pathname: "/profile/search", params: { tab: "friends" } }); return; }
+      if (r.data.status === "self") { router.replace({ pathname: "/profile/friends", params: { tab: "friends" } }); return; }
       setReply(r.data);
       if (r.data.status === "ok") setFriends(r.data.friends);
     });

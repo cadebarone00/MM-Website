@@ -62,7 +62,7 @@ export default function Profile() {
     <View style={[styles.page, { paddingTop: top }]}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
         <ProfileHero profile={load.profile} friends={load.friends} requests={requests} onBack={() => router.canGoBack() ? router.back() : router.replace("/")} tab={tab} onTab={setTab}
-          onFriends={() => router.push({ pathname: "/profile/search", params: { tab: "friends" } })} />
+          onFriends={() => router.push({ pathname: "/profile/friends", params: { tab: "friends" } })} />
         <View style={styles.body}>
           {/* Overview = just the Get started box; the Tournaments / Golf Trips list was removed (owner 2026-11-30). */}
           {tab === "overview" && <ProfileChecklist profile={load.profile} friends={load.friends} />}

@@ -9,7 +9,10 @@ test("notification links open the matching app screen", () => {
   assert.deepEqual(pushRoute("/golf-trips"), { pathname: "/golf-trips" });
   assert.deepEqual(pushRoute("/golf-trips/invite/AbC_123-xyz456"), { pathname: "/trips/invite", params: { token: "AbC_123-xyz456" } });
   assert.deepEqual(pushRoute("/golf-trips/invite/"), { pathname: "/golf-trips" });
-  assert.deepEqual(pushRoute("/profile/friends"), { pathname: "/profile/search", params: { tab: "search" } });
+  assert.deepEqual(pushRoute("/profile/friends"), { pathname: "/profile/friends", params: { tab: "friends" } });
+  assert.deepEqual(pushRoute("/profile/search"), { pathname: "/profile/search", params: { tab: "search" } });
+  assert.deepEqual(pushRoute("/live-round/00000000-0000-4000-8000-000000000002"), { pathname: "/live-round/[profileId]", params: { profileId: "00000000-0000-4000-8000-000000000002" } });
+  assert.deepEqual(pushRoute("/live-round/"), { pathname: "/profile/friends", params: { tab: "playing" } });
   assert.deepEqual(pushRoute("/profile"), { pathname: "/profile" });
   assert.deepEqual(pushRoute("/leagues/L1"), { pathname: "/leagues/[id]", params: { id: "L1" } });
   assert.deepEqual(pushRoute("/leagues/join?code=ABC123"), { pathname: "/leagues" });

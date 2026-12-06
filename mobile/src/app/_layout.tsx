@@ -52,6 +52,9 @@ function Screens() {
           <Stack.Screen name="profile/index" />
           <Stack.Screen name="profile/edit" />
           <Stack.Screen name="profile/search" />
+          {/* My Friends page + a friend's live round (spec 2026-12-06 friends live rounds). */}
+          <Stack.Screen name="profile/friends" />
+          <Stack.Screen name="live-round/[profileId]" />
           <Stack.Screen name="profile/[username]/index" />
           <Stack.Screen name="profile/[username]/friends" />
           <Stack.Screen name="profile/[username]/compare" />

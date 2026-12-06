@@ -8,7 +8,9 @@ export type PushRoute =
   | { pathname: "/trips/invite"; params: { token: string } }
   | { pathname: "/leagues/[id]"; params: { id: string } }
   | { pathname: "/messages/[id]"; params: { id: string } }
-  | { pathname: "/profile/search"; params: { tab: "search" | "friends" } }
+  | { pathname: "/profile/search"; params: { tab: "search" } }
+  | { pathname: "/profile/friends"; params: { tab: "friends" | "playing" } }
+  | { pathname: "/live-round/[profileId]"; params: { profileId: string } }
   | { pathname: "/golf-trips" | "/profile" | "/tourneys" | "/leagues" | "/invites" | "/messages" | "/" };
 
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -25,7 +27,10 @@ export function pushRoute(link: unknown): PushRoute {
   if (parts[0] === "golf-trips" && parts[2] === "round" && parts[1] && ID.test(parts[1])) return { pathname: "/trips/[id]", params: { id: parts[1], round: "1" } };
   if (parts[0] === "golf-trips") return parts[1] && ID.test(parts[1]) ? { pathname: "/trips/[id]", params: { id: parts[1] } } : { pathname: "/golf-trips" };
   if (parts[0] === "leagues") return parts[1] && ID.test(parts[1]) && parts[1] !== "join" && parts[1] !== "new" ? { pathname: "/leagues/[id]", params: { id: parts[1] } } : { pathname: "/leagues" };
-  if (parts[0] === "profile") return parts[1] === "friends" || parts[1] === "search" ? { pathname: "/profile/search", params: { tab: "search" } } : { pathname: "/profile" };
+  // My Friends page (requests on top, spec 2026-12-06 friends live rounds); search stays search.
+  if (parts[0] === "profile") return parts[1] === "friends" ? { pathname: "/profile/friends", params: { tab: "friends" } } : parts[1] === "search" ? { pathname: "/profile/search", params: { tab: "search" } } : { pathname: "/profile" };
+  // A friend started a round / eagle / finished: their live round page.
+  if (parts[0] === "live-round") return parts[1] && ID.test(parts[1]) ? { pathname: "/live-round/[profileId]", params: { profileId: parts[1] } } : { pathname: "/profile/friends", params: { tab: "playing" } };
   if (parts[0] === "tournaments" || parts[0] === "tourneys") return { pathname: "/tourneys" };
   // A friend's Tourney / League invite (spec "Invite friends …"): the Invites page, with Accept / Decline.
   // A Play round invite (owner 2026-11-30): the Invites page (Join / Decline).
