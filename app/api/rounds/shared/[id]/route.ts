@@ -1,4 +1,5 @@
 import { pushRoundInvites, roundCourseName } from "@/lib/notifications/roundPushes";
+import { pushFriendRoundScore, pushFriendRoundStarted } from "@/lib/notifications/friendRoundPushes";
 import { NextResponse } from "next/server";
 import { sharedRoundInviteCode } from "@/lib/platform/joinCodesServer";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -49,7 +50,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   let result: rounds.Result<null> | null = null;
   switch (body?.action) {
     case "strokes":
-      if (isHole(body.hole) && isStrokes(body.strokes)) result = await rounds.setSharedStrokes(user.id, id, body.player, body.hole, body.strokes);
+      if (isHole(body.hole) && isStrokes(body.strokes)) {
+        result = await rounds.setSharedStrokes(user.id, id, body.player, body.hole, body.strokes);
+        if (result.ok && typeof body.player === "string") pushFriendRoundScore(body.player, body.hole, body.strokes); // friends' live rounds
+      }
       break;
     case "guestStrokes":
       if (isHole(body.hole) && isStrokes(body.strokes) && typeof body.guest === "string") result = await rounds.setGuestStrokes(user.id, id, body.guest, body.hole, body.strokes);
@@ -77,7 +81,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
     case "delete": result = await rounds.deleteSharedRound(user.id, id); break;
     case "leave": result = await rounds.leaveSharedRound(user.id, id); break;
-    case "join": case "decline": result = await rounds.answerRoundInvite(user.id, id, body.action === "join"); break;
+    case "join": case "decline":
+      result = await rounds.answerRoundInvite(user.id, id, body.action === "join");
+      if (result.ok && body.action === "join") pushFriendRoundStarted(user.id); // friends' live rounds
+      break;
   }
   if (!result) return NextResponse.json({ ok: false, code: "bad_request" }, { status: 400 });
   return result.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ ok: false, code: result.code, message: result.message }, { status: status(result.code) });

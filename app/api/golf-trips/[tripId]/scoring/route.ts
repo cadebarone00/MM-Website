@@ -6,6 +6,7 @@ import { checkTripScoringWriteScope, getTripRoundScoring, saveTripHoleOps, saveT
 import { pushHighlights } from "@/lib/notifications/highlightPushes";
 import { pushMoments } from "@/lib/notifications/tripPushes";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
+import { pushFriendRoundScore } from "@/lib/notifications/friendRoundPushes";
 import { refreshTripCardOddsAfter } from "@/lib/platform/tripCardOddsServer";
 
 /**
@@ -61,6 +62,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     }
     pushHighlights(tripId, saved.scoring, current.profile.profileId); pushMoments(tripId); pushIslands(tripId); // Live Activities (S4) + big moments: the Highlights engine + early match wins (Step 6d/6e; never waits)
       refreshTripCardOddsAfter(tripId, true); // My Trips card odds, once per score (after the reply)
+    for (const entry of parsed.entries) pushFriendRoundScore(parsed.scoredProfileId, entry.hole, entry.strokes ?? null); // friends' live rounds
     return NextResponse.json({ ok: true, scoring: saved.scoring });
   } catch {
     return NextResponse.json({ ok: false, error: "Couldn't save the score. Try again." }, { status: 500 });

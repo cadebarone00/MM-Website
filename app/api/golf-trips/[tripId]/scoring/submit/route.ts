@@ -5,6 +5,7 @@ import { checkTripScoringWriteScope, submitTripScorecard } from "@/lib/platform/
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { pushCardMismatch, pushCardSubmitted } from "@/lib/notifications/tripPushes";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
+import { pushFriendRoundFinished } from "@/lib/notifications/friendRoundPushes";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -54,7 +55,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       return NextResponse.json({ ok: false, error: submitted.error }, { status: submitted.status });
     }
     // Phone notifications (Expo app Step 6b): sent without waiting; they never change this answer.
-    if (submitted.result.status === "submitted") { pushCardSubmitted(groupId, golferProfileId); pushIslands(tripId); }
+    if (submitted.result.status === "submitted") { pushCardSubmitted(groupId, golferProfileId); pushIslands(tripId); pushFriendRoundFinished(golferProfileId); }
     else if (submitted.result.status === "rejected" && submitted.result.reason === "mismatch") pushCardMismatch(groupId, golferProfileId, submitted.result.holes);
     return NextResponse.json({ ok: true, ...submitted.result });
   } catch {

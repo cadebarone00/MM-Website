@@ -7,6 +7,7 @@ import { saveMyPlayerRound } from "@/lib/platform/playerRoundsServer";
 import type { PlayerRound, ScoredCard } from "@/lib/platform/playerRounds";
 import { submitSharedCard } from "@/lib/platform/sharedRoundsServer";
 import { loadSharedRound, saveMembersRounds, saveRoundMoney } from "@/lib/platform/sharedRoundSave";
+import { pushFriendRoundFinished } from "@/lib/notifications/friendRoundPushes";
 
 /**
  * Play a round → Submit & Save: saves the signed-in player's own card (player_rounds, source "personal"). In a shared
@@ -32,6 +33,13 @@ export async function POST(request: Request) {
   try {
     const saved = await saveMyPlayerRound(user.id, round, null);
     const shared = await loadSharedRound(user.id, startedAt);
+    // Friends' live rounds: "finished" for me (and, for a scorekeeper's round, everyone whose card it saves).
+    const finished = (profileId: string) => {
+      const holes = shared?.holes.filter((h) => h.profileId === profileId && h.strokes !== null) ?? [];
+      pushFriendRoundFinished(profileId, shared ? { kind: "play", sourceId: shared.id, course: shared.setup.course.name, strokes: holes.map((h) => h.strokes!), pars: holes.map((h) => shared.setup.course.par[h.hole - 1] ?? 4) } : undefined);
+    };
+    finished(user.id);
+    if (shared && shared.setup.scoring !== "everyone" && shared.host === user.id) for (const p of shared.players) if (p.status === "joined" && p.profileId !== user.id && !p.submittedAt) finished(p.profileId);
     if (shared?.setup.scoring === "everyone") {
       const marked = await submitSharedCard(user.id, startedAt);
       if (!marked.ok) console.error("Marking a shared round card submitted failed:", marked.code);

@@ -4,6 +4,7 @@ import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { scoringFailure, startRoundReady, startTripGroup, startTripRoundAll } from "@/lib/platform/tripScoringServer";
 import { NO_COURSE_YET } from "@/lib/platform/tripScoring";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
+import { pushTripGroupStarted } from "@/lib/notifications/friendRoundPushes";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -48,6 +49,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     const { data, error } = await startTripGroup(me, tripId, groupId);
     if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
     const started = data as { startedAt: string; startedBy: string };
+    pushTripGroupStarted(groupId); // friends' live rounds: "started a round" (once each)
     pushIslands(tripId); // the island goes live on the group's phones, even closed (S4)
     return NextResponse.json({ ok: true, startedAt: started.startedAt, startedBy: started.startedBy });
   } catch (error) {

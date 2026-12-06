@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { copyLeague, deleteLeague, endLeague, getLeague, setLeagueGroupGame, setLeagueGroups, setLeagueSettings, setLeagueStrokes, setLeagueLive, submitLeagueGroup, withLeagueLive } from "@/lib/platform/leaguesServer";
 import { liveSettingsFromBody } from "@/lib/platform/liveVisibility";
 import { changeFrom, dateFrom } from "@/lib/platform/leaguesRequest";
+import { pushFriendRoundScore, pushLeagueGroupFinished } from "@/lib/notifications/friendRoundPushes";
 import { badRequest, reply, signedOut } from "@/lib/platform/codeTournamentsRequest";
 
 /** GET: the whole league (members only). */
@@ -41,9 +42,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   switch (change.action) {
     case "settings": return reply(await setLeagueSettings(user.id, id, change.scoring, change.skins, change.pairs), () => ({}));
     case "groups": return reply(await setLeagueGroups(user.id, id, change.groups), () => ({}));
-    case "strokes": return reply(await setLeagueStrokes(user.id, id, change.player, change.hole, change.strokes), () => ({}));
+    case "strokes": {
+      const saved = await setLeagueStrokes(user.id, id, change.player, change.hole, change.strokes);
+      if (saved.ok) pushFriendRoundScore(change.player, change.hole, change.strokes); // friends' live rounds
+      return reply(saved, () => ({}));
+    }
     case "game": return reply(await setLeagueGroupGame(user.id, id, change.group, change.game, change.inputs), () => ({}));
-    case "submit": return reply(await submitLeagueGroup(user.id, id, change.group), () => ({}));
+    case "submit": {
+      const submitted = await submitLeagueGroup(user.id, id, change.group);
+      if (submitted.ok) pushLeagueGroupFinished(user.id, id, change.group); // friends' live rounds
+      return reply(submitted, () => ({}));
+    }
     case "end": return reply(await endLeague(user.id, id), () => ({}));
   }
 }

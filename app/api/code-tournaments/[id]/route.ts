@@ -4,6 +4,7 @@ import { addCodeTournamentRound, deleteCodeTournament, endCodeTournament, getCod
 import { attestAgrees, attestPairs, type TeeSheet } from "@/lib/platform/codeTournaments";
 import { liveSettingsFrom, liveSettingsFromBody } from "@/lib/platform/liveVisibility";
 import { badRequest, cutFrom, reply, roundFrom, signedOut } from "@/lib/platform/codeTournamentsRequest";
+import { pushFriendRoundFinished, pushFriendRoundScore } from "@/lib/notifications/friendRoundPushes";
 
 const whole = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
 /** A tee sheet as sent: up to 50 groups, each a "HH:MM" time (or "" = TBD), a starting hole and 1–6 player ids. */
@@ -53,7 +54,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   switch (body?.action) {
     case "strokes":
       if (!whole(body.round, 1, 10) || !whole(body.hole, 1, 18) || !(body.strokes === null || whole(body.strokes, 1, 20))) return badRequest();
-      return reply(await setCodeTournamentStrokes(user.id, id, body.round, body.hole, body.strokes), () => ({}));
+    {
+      const saved = await setCodeTournamentStrokes(user.id, id, body.round, body.hole, body.strokes);
+      if (saved.ok) pushFriendRoundScore(user.id, body.hole, body.strokes as number | null); // friends' live rounds
+      return reply(saved, () => ({}));
+    }
     case "attest": {
       if (!whole(body.round, 1, 10) || !whole(body.hole, 1, 18) || typeof body.player !== "string" || !(body.strokes === null || whole(body.strokes, 1, 20))) return badRequest();
       // Only the player this round's tee sheet gives me to keep score for.
@@ -71,7 +76,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const attester = attestPairs(t.value, body.round).attesterOf(user.id);
       if (!attester && t.value.rounds.find(r => r.number === body.round)?.attestationRequired !== false) return reply({ ok: false, code: "refused", message: "An attester must be assigned before you can submit. Contact your organizer; group changes are only available before scoring starts." }, () => ({}));
       if (!attestAgrees(t.value, user.id, body.round)) return reply({ ok: false, code: "refused", message: "Your attester's scores don't match yours yet. Check the red holes on your card." }, () => ({}));
-      return reply(await submitCodeTournamentCard(user.id, id, body.round, attester, t.value), () => ({}));
+      const submitted = await submitCodeTournamentCard(user.id, id, body.round, attester, t.value);
+      if (submitted.ok) pushFriendRoundFinished(user.id); // friends' live rounds
+      return reply(submitted, () => ({}));
     }
     case "addRound": {
       const round = roundFrom({ setup: body.setup, date: body.date });
