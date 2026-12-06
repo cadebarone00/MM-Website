@@ -9655,7 +9655,7 @@ Full design: `docs/superpowers/specs/2026-12-05-wallet-design.md` (Part A = buil
 - Setting `matchSelectionBoxes` (read through `roundMatchChoice`, old keys still work); server writes `startedMatchBoxes`. Route `/api/golf-trips/<id>/match-selection/box?box=`.
 - **Order:** run the SQL → deploy the website/server → then the app build.
 
-## Feature: Friends' live rounds + Friends page (owner request 2026-12-06) — APPROVED 2026-12-06, not built
+## Feature: Friends' live rounds + Friends page (owner request 2026-12-06) — APPROVED + BUILT 2026-12-06 (committed, not pushed, not phone-checked); `supabase/friend_live_rounds.sql` NOT run (needed for the friend-round pushes and the "Friends' rounds" switch)
 **Side:** App + Server
 Watch friends' rounds live (Play, Trip, Tourney, League): Friends page (Friends · Playing · Suggested) opened from Friends on my profile; search screen becomes search-only; live round page; "Live now" badge on profiles; pushes for start / eagle-or-ace / finish. Public profile = anyone can watch, Private = friends only; no per-round setting. Full design: `docs/superpowers/specs/2026-12-06-friends-live-rounds-design.md`.
 

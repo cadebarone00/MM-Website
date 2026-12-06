@@ -22,6 +22,7 @@ import { NotificationTester } from "~/components/dev/NotificationTester.tsx";
 import { AppLaunchPreview } from "~/components/dev/AppLaunchPreview.tsx";
 import { TripCardSimulator } from "~/components/dev/TripCardSimulator.tsx";
 import { ProfileHeroSimulator } from "~/components/dev/ProfileHeroSimulator.tsx";
+import { LiveRoundSimulator } from "~/components/dev/LiveRoundSimulator.tsx";
 import { TripPlayerCardSimulator } from "~/components/dev/TripPlayerCardSimulator.tsx";
 import { VenuePlaceCard } from "~/components/trips/TripVenue.tsx";
 import { FeedPostCard } from "~/components/play/Feed.tsx";
@@ -31,7 +32,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["App Skins", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)"]);
+const simulatorSections = new Set(["Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -98,6 +99,9 @@ export default function BuildingBlocks() {
         </Section>
         <Section title="Profile top (bio + socials)">
           <ProfileHeroSimulator />
+        </Section>
+        <Section title="Friends' live rounds">
+          <LiveRoundSimulator />
         </Section>
         <Section title="Golf Schedule round box">
           <GolfScheduleBoxSample />
