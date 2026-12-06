@@ -120,6 +120,29 @@ export const NOTIFICATION_CATALOG = [
     { title: "Past rounds found", body: "{Trip} has {Count} rounds of yours. Add them to your profile?" },
     { title: "Link your history", body: "Accept to add {Count} rounds from {Trip} to your profile." },
   ] },
+  // Shared itinerary plans (project_specs.md "Itinerary: real Invite + organizer Save & Assign", approved 2026-12-06):
+  // someone invites me to a plan (Accept / Decline on my itinerary), the organizer assigns me one (already on it), the
+  // person who made it changes or cancels it (everyone still on it hears). All open the trip's Itinerary.
+  { kind: "planInvite", name: "Plan invite", switch: "tripInvites", icon: "mail", audience: "The trip members invited", trigger: "Someone invites me to a plan on the trip itinerary (Save & Invite)", link: `${TRIP}#itinerary`, surfaces: ALL, approved: true, wording: [
+    { title: "{Player} invited you", body: "{Plan} · {Trip}. Tap to accept or decline." },
+    { title: "New plan invite", body: "{Player} wants you at {Plan}." },
+    { title: "Join {Plan}?", body: "{Player} invited you on {Trip}. Accept or decline in your itinerary." },
+  ] },
+  { kind: "planAssigned", name: "Plan assigned", switch: "tripInvites", icon: "calendarClock", audience: "The trip members the organizer assigned", trigger: "The organizer puts a plan on my itinerary (Save & Assign)", link: `${TRIP}#itinerary`, surfaces: ALL, approved: true, wording: [
+    { title: "Added to your itinerary", body: "{Player} added {Plan} to your {Trip} itinerary." },
+    { title: "{Plan} is on your itinerary", body: "{Player} put you down for it on {Trip}." },
+    { title: "New on your itinerary", body: "{Player} assigned you {Plan}." },
+  ] },
+  { kind: "planChanged", name: "Plan changed", switch: "tripInvites", icon: "calendarClock", audience: "Everyone still on the plan (going, invited or assigned)", trigger: "The person who made a shared plan edits it", link: `${TRIP}#itinerary`, surfaces: ALL, approved: true, wording: [
+    { title: "{Plan} changed", body: "{Player} {Change}." },
+    { title: "Update: {Plan}", body: "{Player} {Change}. Check your itinerary." },
+    { title: "Heads-up on {Plan}", body: "{Player} {Change} on {Trip}." },
+  ] },
+  { kind: "planCancelled", name: "Plan cancelled", switch: "tripInvites", icon: "x", audience: "Everyone still on the plan (going, invited or assigned)", trigger: "The person who made a shared plan deletes it", link: `${TRIP}#itinerary`, surfaces: ALL, approved: true, wording: [
+    { title: "{Plan} cancelled", body: "{Player} cancelled it. It's off your itinerary." },
+    { title: "Plan cancelled", body: "{Player} cancelled {Plan}." },
+    { title: "{Plan} is off", body: "{Player} took it off the {Trip} itinerary." },
+  ] },
   // Invite friends to a Tourney or League (project_specs.md, approved 2026-12-01): opens the chat with the inviter, where
   // the invite is a card with Accept / Decline (spec "Feature: Messages").
   { kind: "tourneyInvited", name: "Tourney invite", switch: "tripInvites", icon: "mail", audience: "The friend invited", trigger: "A friend invites me to a tourney", link: "/messages/{Profile ID}", surfaces: ALL, approved: true, wording: [
@@ -212,11 +235,13 @@ export function blanksIn(text: string): string[] {
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
   Time: "2:10 PM", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", ToPar: "+5",
+  Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
 };
 /** Worst cases (long names) for the push length check. */
 export const CATALOG_LONG_VALUES: Record<string, string> = {
   ...CATALOG_SAMPLE_VALUES, Player: "Christopher Montgomery-Wellington", Trip: "Annual Scottsdale Spring Classic 2027", Course: "PGA West Jack Nicklaus",
   Tourney: "Annual Club Championship 2027", League: "Thursday Evening Men's League",
+  Plan: "Dinner at Ruth's Chris Steak House Old Town", Change: "changed the place to Old Town Scottsdale Waterfront",
   Message: "Running ten minutes late, save me a seat and order the wings. Also, does anyone have an extra sleeve of balls? Lost mine on 14.",
 };
 
