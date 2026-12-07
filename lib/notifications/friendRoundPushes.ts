@@ -5,11 +5,11 @@ import { friendRoundAudience, loadPlayerLiveRound } from "@/lib/platform/liveRou
 import type { LiveRoundKind } from "@/lib/platform/liveRounds";
 import { getLeague } from "@/lib/platform/leaguesServer";
 import { sendPush } from "./pushServer.ts";
-import { finishedWords, momentAllowed, momentFor, momentWords, pushEventKey } from "./friendRoundMoments.ts";
+import { finishedWords, pushEventKey } from "./friendRoundMoments.ts";
 
 /**
- * Friends' live rounds pushes (spec 2026-12-06 friends live rounds, 6e): "started a round", "eagle / ace on hole N",
- * "finished". Called after a save, without waiting (a failure never changes what the player sees). The player's current
+ * Friends' live rounds pushes (spec 2026-12-06 friends live rounds, 6e): "started a round" and "finished" (the eagle /
+ * hole-in-one push was removed by the owner 2026-12-06). Called after a save, without waiting (a failure never changes what the player sees). The player's current
  * live round says which round it is; each push goes out once per round + player + event
  * (supabase/friend_live_rounds.sql claim_friend_round_push; without that file nothing is sent). Only the player's
  * friends (minus blocks) hear about it, and sendPush checks each one's "Friends' rounds" switch.
@@ -37,23 +37,6 @@ export function pushFriendRoundStarted(playerId: string) {
     const round = await loadPlayerLiveRound(playerId);
     if (!round || round.status !== "live" || !(await claim(round.kind, round.sourceId, playerId, pushEventKey("start")))) return;
     await sendPush({ to, kind: "friendRoundStarted", values: { Player: round.player.name, Course: round.course, "Profile ID": playerId } });
-  });
-}
-
-/** A saved score: for an eagle or ace, a moment push (once per hole). `alsoStart`: rounds with no Start step (Tourney,
- *  League) send "started" from their scores (deduped, so only the first one goes out). */
-export function pushFriendRoundScore(playerId: string, hole: number, strokes: number | null, alsoStart = false) {
-  if (alsoStart) pushFriendRoundStarted(playerId);
-  if (strokes === null || strokes > 4) return; // eagle needs par - 2 or better, and pars stop at 6
-  later(async () => {
-    const to = await friendRoundAudience(playerId);
-    if (!to.length) return;
-    const round = await loadPlayerLiveRound(playerId);
-    const par = round?.holes.find((h) => h.hole === hole)?.par;
-    const moment = par ? momentFor(par, strokes) : null;
-    if (!round || !moment || !momentAllowed(moment, round.parsKnown) || !(await claim(round.kind, round.sourceId, playerId, pushEventKey({ hole })))) return;
-    await sendPush({ to, kind: "friendRoundMoment", values: { Player: round.player.name, Course: round.course, Hole: hole, "Profile ID": playerId },
-      words: momentWords(moment, round.player.name, hole, round.course) });
   });
 }
 

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PillToggle } from "~/components/PillToggle.tsx";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
+import { SymbolView } from "expo-symbols";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Alert, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { playOrder, trackedStats, type TrackedStats } from "@/lib/platform/personalRound";
@@ -9,6 +12,7 @@ import type { GameConfig, HoleInput } from "@/lib/platform/roundGames";
 import { cardNines, nineTotal } from "@/lib/platform/roundBoard";
 import { cardDone, holeStatsDone, nextHoleLabel, nextPar, PUTT_CHOICES, puttLabel, stepStrokes, thruAndToPar, toParText } from "@/lib/platform/roundScoring";
 import type { SideGames } from "@/lib/platform/sideGames";
+import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
 import { HoleGame } from "./HoleGame.tsx";
 import { TuckSheet } from "./TuckSheet.tsx";
 import { allScoresEntered, inconsistentPuttHoles } from "~/lib/scoringCompleteness.ts";
@@ -34,9 +38,11 @@ const myLabel = (name?: string) => {
  * Scoring view: Thru · Hole + Par · To Par, hole chips, a 2-across grid of score cards (label, − number +), Putts
  * 0–4+, FWY / GIR dials with PEN, the hole's game taps, Next hole. Card view: everyone's nines and Submit & Save.
  * Only the stats the round tracks show (round setup's Stats switches); a round started on 10 plays 10→18, then 1→9.
+ * The Scoring page IS a full page (owner 2026-12-06): Play / Trips / Tourneys / Leagues pull it up to the full screen
+ * and tuck it away (TuckSheet); `page` shows the same page plainly, no tuck (Import Round: you're "in a round").
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = false, cardPeople, wolves, holeExtra, photoOf }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = false, cardPeople, wolves, holeExtra, photoOf, page }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
@@ -58,7 +64,10 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   cardPeople?: Person[];
   /** Wolf: the Wolf on each hole (by hole index), when it isn't the plain rotation. */
   wolves?: number[];
+  /** Show it as a plain full page (no tuck-away), with a back arrow top left (Import Round, owner 2026-12-06). */
+  page?: { onBack: () => void };
 }) {
+  const insets = useSafeAreaInsets();
   const me = people.find((p) => p.key === meKey);
   const on = trackedStats(stats);
   const anyStat = on.putts || on.fairways || on.greens || on.penalties;
@@ -99,15 +108,17 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   const holePar = par[hole];
   const pen = myStats.penalties[hole] ?? { fairway: false, green: false };
 
-  return (
-    <TuckSheet open={open} onOpenChange={onOpenChange} label="Scoring" onOpenTap={() => { if (view !== "card") return false; pick(); setView("scoring"); return true; }} peek={parDefault ? PLAY_PEEK : 0} tuckedMeta={!parDefault && thru > 0 && toPar !== null ? `${toParText(toPar)}  •  Thru ${thru}` : null}
-      topRight={(
-        <Pressable accessibilityRole="button" accessibilityLabel={view === "card" ? "Back to scoring" : "Open Card"} onPress={() => { pick(); setView(view === "card" ? "scoring" : "card"); }}
-          style={[styles.cardPill, view === "card" && styles.cardPillOn]}>
-          <Text style={[styles.cardPillText, view === "card" && styles.cardPillTextOn]}>CARD</Text>
-        </Pressable>
-      )}>
-      {view === "scoring" ? (
+  // The simulators' SIM pill sits beside CARD (shows nothing in the real app), so it never floats over the page.
+  const cardPill = (
+    <View style={styles.topRight}>
+      <SimPillSlot />
+      <Pressable accessibilityRole="button" accessibilityLabel={view === "card" ? "Back to scoring" : "Open Card"} onPress={() => { pick(); setView(view === "card" ? "scoring" : "card"); }}
+      style={[styles.cardPill, view === "card" && styles.cardPillOn]}>
+        <Text style={[styles.cardPillText, view === "card" && styles.cardPillTextOn]}>CARD</Text>
+      </Pressable>
+    </View>
+  );
+  const content = view === "scoring" ? (
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <View style={styles.holeHeader}>
             <Stat label="THRU" value={String(thru)} />
@@ -203,7 +214,29 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
             <Text style={styles.nextText}>{submitting ? "Submitting…" : "Submit & Save"}</Text>
           </Pressable>
         </ScrollView>
-      )}
+      );
+
+  if (page) {
+    return (
+      <View style={styles.page}>
+        <LinearGradient colors={[colors.sheetTop, colors.sheetBottom]} style={StyleSheet.absoluteFill} />
+        <View style={[styles.pageHead, { paddingTop: insets.top + 8 }]}>
+          <View style={styles.pageSide}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => { pick(); page.onBack(); }} style={styles.pageBack}>
+              <SymbolView name="chevron.left" size={18} tintColor={colors.sheetInk} />
+            </Pressable>
+          </View>
+          <View style={styles.pagePill}><Text style={styles.cardPillText}>SCORING</Text></View>
+          <View style={[styles.pageSide, styles.pageRight]}>{cardPill}</View>
+        </View>
+        <View style={[styles.page, { paddingBottom: insets.bottom }]}>{content}</View>
+      </View>
+    );
+  }
+  return (
+    <TuckSheet open={open} onOpenChange={onOpenChange} label="Scoring" onOpenTap={() => { if (view !== "card") return false; pick(); setView("scoring"); return true; }} peek={parDefault ? PLAY_PEEK : 0} tuckedMeta={!parDefault && thru > 0 && toPar !== null ? `${toParText(toPar)}  •  Thru ${thru}` : null}
+      topRight={cardPill}>
+      {content}
     </TuckSheet>
   );
 }
@@ -271,9 +304,16 @@ export function CardRow({ head, cells, total, faint = false }: { head: string; c
 }
 
 const DIAL = 140;
-/** Shared with Import Round's hole-by-hole card (owner 2026-12-03: "a replica of the normal scoring card"). */
+/** The scoring sheet's styles (Import Round now uses ScoringSheet itself, owner 2026-12-06). */
 export const scoringStyles = StyleSheet.create({
   body: { paddingHorizontal: 16, paddingBottom: 24, gap: 14 },
+  page: { flex: 1 },
+  topRight: { flexDirection: "row", alignItems: "center" },
+  pageHead: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingBottom: 10 },
+  pageSide: { flex: 1 },
+  pageRight: { alignItems: "flex-end" },
+  pageBack: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
+  pagePill: { width: 119, height: 40, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
   cardPill: { width: 72, height: 34, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
   cardPillOn: { backgroundColor: colors.sheetInk, borderColor: colors.sheetInk },
   cardPillText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.7, color: colors.sheetInk },

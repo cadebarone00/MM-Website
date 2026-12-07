@@ -3,10 +3,23 @@
  * the round's settings, the two teams' players, the captains and team names, and the finished matches back into the
  * setup's member positions. Teams come from the team draft / Settings → Teams (submittedTeams, member positions).
  */
+import { savedTripAsDraft, type SavedGolfTrip } from "./golfTripCreate.ts";
+import { plannedRounds } from "./golfTripDraft.ts";
 import type { MatchDraftRound } from "./matchDraft.ts";
 import { selectionMinutes, type SelectionRosters, type SelectionRound, type SelectionState } from "./matchSelection.ts";
 
 const TYPES = ["Response", "Ranks", "Randomized"] as const;
+
+/**
+ * The trip's rounds for Match Selection, built exactly like the trip page (tripHome.ts): from the trip's saved rounds.
+ * Not setup.basis.rounds: that copy can be empty or stale (2026-12-06, The Maroon Masters had 8 rounds but an empty
+ * basis), which made the server find no rounds, refuse the box, and leave the room on "Loading players…".
+ */
+export function selectionSourceRounds(trip: SavedGolfTrip): { number: number; date: string; course: string; format?: string }[] {
+  const draft = savedTripAsDraft(trip);
+  return plannedRounds(draft).map(round => ({ number: round.number, date: round.date, course: draft[`round${round.number}Course`] || "Course TBD",
+    format: draft[`round${round.number}Format`] || undefined }));
+}
 
 /** A Match Draft round from Settings as a Match Selection round; null when its type isn't picked yet. */
 export function selectionRoundFrom(round: MatchDraftRound): SelectionRound | null {

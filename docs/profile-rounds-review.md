@@ -1,5 +1,11 @@
 # Profile Rounds review
 
+## 2026-12-06: Profile event statistics
+
+**Side:** App
+
+**Status:** review_required. The app groups already privacy-filtered profile rounds by stable trip, tournament or league source identifiers and computes event-specific statistics in a full-screen view. Events without identifiable recorded rounds are not listed; unclassifiable rounds remain in Overall. Handicap index remains an overall measure and is not recalculated or displayed as an event handicap. Existing server privacy, account and removed-round rules apply. No new data collection, storage, sharing, provider, UGC, IP, payments, subscriptions, advertising or sponsorship is added. Confirm identifiers and results across imported/legacy records, account access and real devices. Privacy, personal data, retention/deletion, data rights, platform/provider rules, minors, security and professional legal review remain review_required. Deployment is unverified.
+
 2026-10-05. Implemented locally; deployment not verified. Release review remains `review_required` under the existing player-profiles registry entry.
 
 Rounds replaces event lists with the existing My Handicap read-only score history: submitted personal rounds and eligible 18-hole tournament archives, score sorting, differential, course/tee and rating/slope. No new submissions, index formula, storage, export, vendor or public endpoint is introduced.

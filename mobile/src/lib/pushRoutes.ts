@@ -11,6 +11,9 @@ export type PushRoute =
   | { pathname: "/profile/search"; params: { tab: "search" } }
   | { pathname: "/profile/friends"; params: { tab: "friends" | "playing" } }
   | { pathname: "/live-round/[profileId]"; params: { profileId: string } }
+  | { pathname: "/profile/[username]"; params: { username: string } }
+  | { pathname: "/rounds/[id]"; params: { id: string } }
+  | { pathname: "/tourneys"; params: { open: string } }
   | { pathname: "/golf-trips" | "/profile" | "/tourneys" | "/leagues" | "/invites" | "/messages" | "/" };
 
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -28,9 +31,15 @@ export function pushRoute(link: unknown): PushRoute {
   if (parts[0] === "golf-trips") return parts[1] && ID.test(parts[1]) ? { pathname: "/trips/[id]", params: { id: parts[1] } } : { pathname: "/golf-trips" };
   if (parts[0] === "leagues") return parts[1] && ID.test(parts[1]) && parts[1] !== "join" && parts[1] !== "new" ? { pathname: "/leagues/[id]", params: { id: parts[1] } } : { pathname: "/leagues" };
   // My Friends page (requests on top, spec 2026-12-06 friends live rounds); search stays search.
-  if (parts[0] === "profile") return parts[1] === "friends" ? { pathname: "/profile/friends", params: { tab: "friends" } } : parts[1] === "search" ? { pathname: "/profile/search", params: { tab: "search" } } : { pathname: "/profile" };
+  if (parts[0] === "profile") return parts[1] === "friends" ? { pathname: "/profile/friends", params: { tab: "friends" } } : parts[1] === "search" ? { pathname: "/profile/search", params: { tab: "search" } }
+    // Friend request accepted: the new friend's profile (/profile/<username>).
+    : parts[1] && parts.length === 2 && /^[A-Za-z0-9_.]{1,40}$/.test(parts[1]) ? { pathname: "/profile/[username]", params: { username: parts[1] } } : { pathname: "/profile" };
+  // Play invite accepted: the host's round.
+  if (parts[0] === "rounds") return parts[1] && ID.test(parts[1]) && !["new", "join", "import"].includes(parts[1]) ? { pathname: "/rounds/[id]", params: { id: parts[1] } } : { pathname: "/" };
   // A friend started a round / eagle / finished: their live round page.
   if (parts[0] === "live-round") return parts[1] && ID.test(parts[1]) ? { pathname: "/live-round/[profileId]", params: { profileId: parts[1] } } : { pathname: "/profile/friends", params: { tab: "playing" } };
+  // Tourney invite accepted: that tourney (/tourneys/<id> → the Tourneys tab with it open).
+  if (parts[0] === "tourneys" && parts[1] && ID.test(parts[1])) return { pathname: "/tourneys", params: { open: parts[1] } };
   if (parts[0] === "tournaments" || parts[0] === "tourneys") return { pathname: "/tourneys" };
   // A friend's Tourney / League invite (spec "Invite friends …"): the Invites page, with Accept / Decline.
   // A Play round invite (owner 2026-11-30): the Invites page (Join / Decline).

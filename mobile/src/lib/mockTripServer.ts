@@ -3,7 +3,7 @@ import { setupPlan, validSetup } from "@/lib/platform/savedTripSetup";
 import { validTripPars, type TripRoundPars } from "@/lib/platform/tripRoundPars";
 import { matchDraftRounds } from "@/lib/platform/matchDraft";
 import { applySelection, catchUpSelection, selectionResponse, selectionResults, type SelectionAction, type SelectionState } from "@/lib/platform/matchSelection";
-import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRoundWithSavedLayout } from "@/lib/platform/matchSelectionSetup";
+import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRoundWithSavedLayout, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
 import type { BoxState } from "@/lib/platform/matchSelectionBox";
 import { boxSessionFrom, runBoxRequest } from "@/lib/platform/matchSelectionBoxRun";
 
@@ -55,10 +55,10 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
     const input = (body ?? {}) as Record<string, unknown>;
     const boxId = method === "GET" ? params.get("box") : input.box;
     if (typeof boxId !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(boxId)) return json(400, { error: "Pick a match selection." });
-    const { values, basis } = s.page.setupSnapshot;
+    const { values } = s.page.setupSnapshot;
     const accepted = s.page.savedTrip.members.filter(member => member.invitationStatus === "accepted" && member.profileId);
     const ids = accepted.map(member => member.profileId!);
-    const rounds = basis.rounds.map(round => ({ number: round.roundNumber, date: round.playDate ?? "", course: round.courseName ?? "" }));
+    const rounds = selectionSourceRounds(s.page.savedTrip);
     const session = boxSessionFrom(matchDraftRounds(values, rounds, ids.length), boxId);
     if (!session) return json(404, { error: "This match selection isn't set up yet." });
     const teams = selectionRoomTeams(values, ids);
@@ -88,10 +88,10 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
     const input = (body ?? {}) as Record<string, unknown>;
     const key = method === "GET" ? params.get("round") : input.round;
     if (typeof key !== "string" || !/^[0-9]{1,2}-[0-9]$/.test(key)) return json(400, { error: "Pick a round." });
-    const { values, basis } = s.page.setupSnapshot;
+    const { values } = s.page.setupSnapshot;
     const accepted = s.page.savedTrip.members.filter(member => member.invitationStatus === "accepted" && member.profileId);
     const ids = accepted.map(member => member.profileId!);
-    const rounds = basis.rounds.map(round => ({ number: round.roundNumber, date: round.playDate ?? "", course: round.courseName ?? "" }));
+    const rounds = selectionSourceRounds(s.page.savedTrip);
     const draft = matchDraftRounds(values, rounds, ids.length).find(round => round.key === key);
     const configured = draft && selectionRoundFrom(draft);
     if (!configured) return json(404, { error: "This round isn't set up for match selection." });

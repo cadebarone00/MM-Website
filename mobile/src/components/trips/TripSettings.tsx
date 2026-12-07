@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Modal, Pressable, Share, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, Modal, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { SymbolView } from "expo-symbols";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import * as Clipboard from "expo-clipboard";
 import * as SecureStore from "expo-secure-store";
@@ -32,6 +33,7 @@ import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { TripTimeZone } from "./TripTimeZone.tsx";
 import { apiRaw, shareUrl } from "~/lib/api.ts";
 import { useTripSetup } from "~/lib/useTripSetup.ts";
+import type { useInviteLink } from "~/lib/tripPage.ts";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SettingsRow, SettingsSection } from "~/components/settings/SettingsParts.tsx";
 import { SaveButton } from "~/components/SaveButton.tsx";
@@ -61,7 +63,7 @@ const setOf = (value: unknown): string[] => Array.isArray(value) ? value.filter(
  * trip's corrections), Predict, Delete Trip. (Golf Schedule lives in the trip's ☰ menu, owner 2026-11-30.) Games, competitions, Skins, Match Selection and History come in
  * slices 2-3. Organizer-only changes; players see read only.
  */
-export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft, startPage, onOpenSelection }: {
+export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft, startPage, onOpenSelection }: {
   trip: SavedGolfTrip; draft: GolfTripDraft; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; setupValues: Record<string, unknown>; basis: SetupBasis;
   /** Today's round's scoring groups (Start round: who has started, the organizer's Start group). */
   scoring?: TripRoundScoring | null;
@@ -70,6 +72,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   startPage?: "Golf Schedule and Competition" | "Individual Competition" | "Match Selection";
   /** Match Selection boxes: save, close Settings and open this round's Selection Room (a Manual box's "Make selections"). */
   onOpenSelection?: (roundKey: string) => void;
+  invite: ReturnType<typeof useInviteLink>;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -219,7 +222,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
               competitive={!!(lct && (lct.individual || lct.team))} onPlayerScoring={() => setPage("Player Scoring")} />}
           </>}
           {page === "General Settings" && <Section title="Trip ID"><Text selectable style={styles.code}>{trip.trip.trip_code ?? "Unavailable"}</Text>{trip.trip.trip_code && <Pressable accessibilityRole="button" accessibilityLabel="Copy Trip ID" onPress={() => void Clipboard.setStringAsync(trip.trip.trip_code!)}><Text style={styles.code}>Copy</Text></Pressable>}</Section>}
-          {page === "General Settings" && organizer && <TripLink tripId={trip.trip.id} tripName={trip.trip.name} />}
+          {page === "General Settings" && organizer && <TripLink tripId={trip.trip.id} tripName={trip.trip.name} onReset={() => void invite.fresh()} />}
           {page === "General Settings" && (organizer ? <GeneralEditor {...editorProps} details={details} onDetails={setDetails} /> : <General trip={trip} draft={draft} values={setup.values} />)}
           {page === "General Settings" && organizer && <TripTimeZone tripId={trip.trip.id} />}
           {page === "Games" && <Games {...editorProps} />}
@@ -229,7 +232,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
           {page === "Teams" && <TeamsEditor {...editorProps} />}
           {page === "Skins" && <Skins {...editorProps} />}
           {page === "Match Selection" && <MatchSelection {...editorProps} onOpenRoom={onOpenSelection ? setOpenRoom : undefined} />}
-          {page === "Players" && <Players trip={trip} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} />}
+          {page === "Players" && <Players trip={trip} inviteLink={invite} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} />}
           {page === "Balata Live" && organizer && <BalataLiveSettings trip={trip} onChanged={onChanged} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Balata app still sends reminders." />}
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats === true ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
@@ -258,10 +261,17 @@ function General({ trip, draft, values }: { trip: SavedGolfTrip; draft: GolfTrip
   </>;
 }
 
-function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft, invitePermission }: { trip: SavedGolfTrip; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; onChanged: () => void; onLeft: () => void; invitePermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
+function Players({ trip, inviteLink, viewer, values, writeMany, saveWith, onChanged, onLeft, invitePermission }: { trip: SavedGolfTrip; inviteLink: ReturnType<typeof useInviteLink>; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; onChanged: () => void; onLeft: () => void; invitePermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const tripId = trip.trip.id, manage = viewer.isOrganizer;
+  const [linkNote, setLinkNote] = useState("");
+  const [linkCopied, setLinkCopied] = useState(false);
+  useEffect(() => {
+    if (!linkCopied) return;
+    const timer = setTimeout(() => setLinkCopied(false), 2500);
+    return () => clearTimeout(timer);
+  }, [linkCopied]);
   const [members, setMembers] = useState<Member[]>(trip.members);
   const [coOrganizers, setCoOrganizers] = useState<string[] | null>(null);
   const [coCaptains, setCoCaptains] = useState<{ team: number; profileId: string }[]>([]);
@@ -296,6 +306,7 @@ function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft,
   const submitted = Array.isArray(values.submittedTeams) ? values.submittedTeams as number[][] : [];
   const groups = teamGroups(submitted, values.teamPicks as Record<number, number> | undefined);
   const [addingTeam, setAddingTeam] = useState<number | null>(null);
+  const [editingTeam, setEditingTeam] = useState<number | null>(null);
   const manualTeams = values.teamSelection === "Manual" || !values.teamSelection;
   const assignedIndexes = new Set((groups ?? []).flat());
   const unassigned = joined.filter((_, index) => !assignedIndexes.has(index));
@@ -309,13 +320,38 @@ function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft,
   };
   const draftBoard = draftRoom ? draftBoardFor(draftRoom.members, Object.fromEntries(draftRoom.captains.flatMap((id, i) => id ? [[String(i), id]] : [])), draftRoom.settings, draftRoom.draft.picks) : null;
   const teamFor = (profileId: string | null, team: number) => !!profileId && (values.teamSelection === "Draft" && draftRoom?.draft.startedAt && !draftRoom.draft.completedAt ? !!draftBoard?.teams[team]?.includes(profileId) : !!submitted[team]?.some(i => joined[i]?.profileId === profileId));
-  const players = joined.length, invited = members.filter((m) => memberState(m) === "pending").length;
+  const players = joined.length;
+  const playerTotal = Number(values.playerTotal) || trip.trip.expected_traveler_count || null;
   const teamsSaved = teamsAreSaved(values);
+  const inviteUrl = inviteLink.state.status === "ok" ? inviteLink.state.link.url : null;
+  const shareInvite = async (share: boolean) => {
+    const link = await inviteLink.fresh();
+    if (!link) { setLinkNote("Couldn't load the trip link. Try again."); return; }
+    const url = link.url;
+    try {
+      if (share) await Share.share({ message: `Join ${trip.trip.name} on Balata: ${url}` });
+      else { await Clipboard.setStringAsync(url); setLinkNote(""); setLinkCopied(true); }
+    } catch { setLinkNote(share ? "Couldn't share the link. Try Copy link." : "Couldn't copy the link."); }
+  };
 
   return <>
-    <InviteFriends kind="trip" id={tripId} Box={InviteFriendsBox} stagedPermission={invitePermission} />
-    <Section title="Members">
-      <Text style={styles.muted}>{players} {players === 1 ? "player" : "players"}{invited ? ` · ${invited} invited` : ""}</Text>
+    <LiftedBox contentStyle={styles.playersOverview}>
+      {manage && <>
+        <Text style={styles.sectionTitle}>Invite link</Text>
+        <View style={styles.inviteLinkRow}>
+          <Text style={[styles.muted, styles.inviteLinkText]} selectable numberOfLines={1} ellipsizeMode="tail">{inviteUrl ?? (inviteLink.state.status === "loading" ? "Getting your link…" : "Trip link unavailable.")}</Text>
+          <Pressable accessibilityRole="button" disabled={!inviteUrl} onPress={() => void shareInvite(false)} style={[styles.small, styles.invitePill, linkCopied && styles.invitePillCopied, !inviteUrl && styles.dim]}><Text style={[styles.smallText, linkCopied && styles.invitePillCopiedText]}>{linkCopied ? "Copied" : "Copy"}</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={!inviteUrl} onPress={() => void shareInvite(true)} style={[styles.small, styles.invitePill, !inviteUrl && styles.dim]}><Text style={styles.smallText}>Share</Text></Pressable>
+        </View>
+        {!!linkNote && <Text style={styles.muted} accessibilityRole="alert">{linkNote}</Text>}
+      </>}
+      <InviteFriends kind="trip" id={tripId} Box={InviteFriendsBox} stagedPermission={invitePermission} />
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, styles.membersHeading]}>Members</Text>
+        <Text style={styles.memberCount} accessibilityLabel={playerTotal ? `${players} of ${playerTotal} players joined` : `${players} players joined`}>{playerTotal ? `${players}/${playerTotal}` : players}</Text>
+      </View>
+    </LiftedBox>
+    <View style={[styles.section, styles.borderless]}>
       {(() => {
       const renderMember = (m: Member) => {
         const state = memberState(m), isYou = m.id === viewer.memberId, unaccepted = state === "pending" || state === "declined";
@@ -363,10 +399,10 @@ function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft,
           {/* Every row is one size (organizer too): name, @username 4px below, small Remove pill centered on the right. */}
           <View style={styles.memberLine}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: expandedMember === m.id, disabled: !canOpen }} disabled={!canOpen} onPress={() => { setMessage(""); setExpandedMember(expandedMember === m.id ? null : m.id); }} style={styles.memberInfo}>
-              <View style={styles.memberTop}><Text style={styles.memberName} numberOfLines={1}>{m.displayName}</Text><Text style={styles.badge} numberOfLines={1}>{role}</Text>{isYou && <Text style={styles.muted}>You</Text>}</View>
+              <View style={styles.memberTop}><Text style={styles.memberName} numberOfLines={1}>{m.displayName}</Text><Text style={styles.badge} numberOfLines={1}>{role}</Text></View>
               <Text style={styles.memberUsername} numberOfLines={1}>{m.username ? `@${m.username}` : " "}</Text>
             </Pressable>
-            {manage && !isYou && state !== "organizer" && <Pressable accessibilityRole="button" accessibilityLabel={`${unaccepted ? "Cancel invite for" : "Remove"} ${m.displayName}`} disabled={busy === m.id} onPress={() => remove(m)} hitSlop={8} style={[styles.removePill, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.removePillText, styles.bad]}>{unaccepted ? "Cancel invite" : "Remove"}</Text></Pressable>}
+            {isYou ? <Text style={[styles.muted, styles.memberYou]}>You</Text> : manage && state !== "organizer" && <Pressable accessibilityRole="button" accessibilityLabel={`${unaccepted ? "Cancel invite for" : "Remove"} ${m.displayName}`} disabled={busy === m.id} onPress={() => remove(m)} hitSlop={8} style={[styles.removePill, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.removePillText, styles.bad]}>{unaccepted ? "Cancel invite" : "Remove"}</Text></Pressable>}
           </View>
           {options.length > 0 && <View style={styles.dropdown}>
             {options.map((o, i) => <Pressable key={o.key} accessibilityRole={o.onPress ? "button" : "text"} disabled={!!busy || !o.onPress} onPress={o.onPress} style={({ pressed }) => [styles.dropdownRow, i > 0 && styles.dropdownDivider, pressed && { opacity: 0.7 }]}><Text style={o.onPress ? styles.dropdownText : styles.muted}>{o.label}</Text></Pressable>)}
@@ -379,23 +415,33 @@ function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft,
       const roster = joined.map(m => ({ name: m.displayName, member: m, captain: Object.values(captainMap).includes(m.profileId ?? ""), coCaptain: coCaptains.some(c => c.profileId === m.profileId) }));
       const slots = homeTeamSlots({ teamType, total: Number(values.playerTotal) || trip.trip.expected_traveler_count || joined.length, players: roster, groups, teamNames: teamNames as string[] }) ?? [];
       return <>
-        <Text style={styles.sectionTitle}>Unassigned</Text>
-        {unassigned.length ? unassigned.map(renderMember) : <Text style={styles.muted}>No unassigned players.</Text>}
+        {unassigned.length > 0 && <>
+          <Text style={[styles.teamName, { marginTop: 12 }]}>Unassigned</Text>
+          {unassigned.map(renderMember)}
+        </>}
         {slots.map((team, t) => <View key={t}>
-          <Text style={styles.sectionTitle}>{team.name}</Text>
+          {editingTeam === t && manage ? <TextInput autoFocus maxLength={120} value={typeof teamNames[t] === "string" ? teamNames[t] : ""} placeholder={`Team ${String.fromCharCode(65 + t)}`} placeholderTextColor={colors.boardInk} accessibilityLabel={`Edit ${team.name} name`} style={styles.teamNameInput}
+            onChangeText={name => void writeMany({ teamNames: Array.from({ length: 2 }, (_, i) => i === t ? name : typeof teamNames[i] === "string" ? teamNames[i] : "") })}
+            onBlur={() => { void writeMany({ teamNames: Array.from({ length: 2 }, (_, i) => typeof teamNames[i] === "string" ? teamNames[i].trim() : "") }); setEditingTeam(null); }} />
+            : <Pressable accessibilityRole={manage ? "button" : undefined} accessibilityLabel={manage ? `Edit ${team.name} name` : team.name} disabled={!manage} onPress={() => setEditingTeam(t)} style={styles.teamHeading}>
+              <Text style={styles.teamName}>{team.name}</Text>{manage && <SymbolView name="pencil" size={15} tintColor={colors.avatarGold} />}
+            </Pressable>}
+          <View style={styles.teamDivider} />
           {sortHomeTeamLeaders(team.players as typeof roster).map(player => renderMember(player.member))}
-          {Array.from({ length: team.open }, (_, i) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Add player to ${team.name}`} disabled={!manage || !manualTeams} onPress={() => setAddingTeam(t)} style={styles.member}><Text style={styles.muted}>＋ Open</Text></Pressable>)}
+          {Array.from({ length: team.open }, (_, i) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Slot ${team.players.length + i + 1}, open on ${team.name}`} accessibilityState={{ disabled: !manage || !manualTeams }} disabled={!manage || !manualTeams} onPress={() => setAddingTeam(t)} style={styles.member}>
+            <View style={styles.openSlot}><Text style={styles.slotNumber}>{team.players.length + i + 1}</Text><View style={styles.openAvatar} /><Text style={styles.openName}>Open</Text></View>
+          </Pressable>)}
         </View>)}
         {!manualTeams && manage && <Text style={styles.muted}>Change team selection to Manual in Teams to edit these slots.</Text>}
         {members.filter(m => memberState(m) === "pending" || memberState(m) === "declined").map(renderMember)}
         <Modal visible={addingTeam !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAddingTeam(null)}>
           <FullScreenPage><TripAreaHeader title={addingTeam === null ? "Add player" : `Add to ${teamName(addingTeam)}`} onBack={() => setAddingTeam(null)} backLabel="Close" />
-            <ScrollView>{unassigned.length ? unassigned.map(m => <Pressable key={m.id} accessibilityRole="button" style={styles.member} onPress={() => { const index = joined.findIndex(p => p.id === m.id); if (index >= 0 && addingTeam !== null) changeTeam(index, addingTeam); setAddingTeam(null); }}><Text style={styles.memberName}>{m.displayName}</Text></Pressable>) : <Text style={styles.muted}>No unassigned players.</Text>}</ScrollView>
+            <ScrollView>{unassigned.length ? unassigned.map(m => <Pressable key={m.id} accessibilityRole="button" style={styles.member} onPress={() => { const index = joined.findIndex(p => p.id === m.id); if (index >= 0 && addingTeam !== null) changeTeam(index, addingTeam); setAddingTeam(null); }}><Text style={styles.memberName}>{m.displayName}</Text></Pressable>) : <Text style={styles.muted}>All joined players are on teams.</Text>}</ScrollView>
           </FullScreenPage>
         </Modal>
       </>;
       })()}
-    </Section>
+    </View>
     {!manage && <Section title="Leave trip"><Text style={styles.muted}>Take yourself off this trip. Your flights on it are removed; your account and profile stay.</Text>
       <Pressable accessibilityRole="button" onPress={leave} style={[styles.button, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.buttonText, styles.bad]}>Leave Trip</Text></Pressable></Section>}
     {!!message && !expandedMember && <Text style={styles.status} accessibilityRole="alert">{message}</Text>}
@@ -435,7 +481,7 @@ function BalataLiveSettings({ trip, onChanged }: { trip: SavedGolfTrip; onChange
  * The Trip link (spec "Invites cleanup" 2026-12-06), organizer only, under the Trip ID: one link with the Trip ID and a
  * hidden key. It never expires; Copy / Share send it anywhere; Reset makes a new key so the old link stops working.
  */
-function TripLink({ tripId, tripName }: { tripId: string; tripName: string }) {
+function TripLink({ tripId, tripName, onReset }: { tripId: string; tripName: string; onReset: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [link, setLink] = useState<JoinLink | null>(null);
@@ -455,7 +501,7 @@ function TripLink({ tripId, tripName }: { tripId: string; tripName: string }) {
   };
   const reset = () => Alert.alert("Reset the trip link?", "The old link stops working right away. The Trip ID stays the same.", [
     { text: "Keep", style: "cancel" },
-    { text: "Reset", style: "destructive", onPress: async () => { setBusy(true); const ok = await ask("POST"); setBusy(false); if (ok) setNote("New link made. The old one stopped working."); } }]);
+    { text: "Reset", style: "destructive", onPress: async () => { setBusy(true); const ok = await ask("POST"); setBusy(false); if (ok) { onReset(); setNote("New link made. The old one stopped working."); } } }]);
   return <Section title="Trip link">
     <Text style={styles.muted} selectable numberOfLines={2}>{url ?? (note || "Getting your link…")}</Text>
     <View style={styles.row}>
@@ -571,16 +617,16 @@ function DeleteTrip({ tripId, name, onDeleted }: { tripId: string; name: string;
   </Section>;
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children, right, borderless = false }: { title: string; children: React.ReactNode; right?: React.ReactNode; borderless?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  return <View style={styles.section} accessibilityLabel={title}><Text style={styles.sectionTitle}>{title}</Text>{children}</View>;
+  return <View style={[styles.section, borderless && styles.borderless]} accessibilityLabel={title}>{right ? <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{title}</Text>{right}</View> : <Text style={styles.sectionTitle}>{title}</Text>}{children}</View>;
 }
 /** Trip Settings → Players: Invite friends (spec "Invite friends …", 2026-12-01) in the same box as the other sections. */
 function InviteFriendsBox({ children }: { children: React.ReactNode }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  return <View style={styles.section}>{children}</View>;
+  return <View style={[styles.section, styles.borderless]}>{children}</View>;
 }
 function Row({ label, value }: { label: string; value: string }) {
   const colors = useTripColors();
@@ -631,7 +677,21 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   card: { width: "48%", flexGrow: 1, minHeight: 84, padding: 14, justifyContent: "flex-end", borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   section: { gap: 6, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
+  borderless: { borderBottomWidth: 0 },
+  playersOverview: { padding: 16, gap: 8 },
+  inviteLinkRow: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 6, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.3)" },
+  inviteLinkText: { flex: 1, minWidth: 0 },
+  invitePill: { width: 76, alignItems: "center", paddingHorizontal: 0 },
+  invitePillCopied: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
+  invitePillCopiedText: { color: colors.maroon900 },
   sectionTitle: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.1, color: colors.gold },
+  membersHeading: { fontSize: 14 },
+  teamHeading: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 8, marginTop: 12 },
+  teamDivider: { height: 1, backgroundColor: "rgba(255,255,255,0.3)", marginTop: 6 },
+  teamName: { fontFamily: fonts.bold, fontSize: 19, color: colors.avatarGold },
+  teamNameInput: { fontFamily: fonts.bold, fontSize: 19, color: colors.avatarGold, borderBottomWidth: 1, borderBottomColor: colors.avatarGold, paddingVertical: 2, marginTop: 12 },
+  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  memberCount: { fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
   strong: { fontFamily: fonts.semibold, color: colors.cream },
   note: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.boardInk },
@@ -647,8 +707,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   buttonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardLink, paddingVertical: 6 },
   code: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 1, color: colors.goldBright },
-  member: { gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  member: { gap: 6, paddingVertical: 8 },
+  openSlot: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 42 },
+  slotNumber: { width: 18, fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
+  openAvatar: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.3)" },
+  openName: { fontFamily: fonts.bold, fontSize: 15, color: "rgba(255,255,255,0.4)" },
   memberLine: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 42 },
+  memberYou: { textAlign: "right", paddingHorizontal: 8 },
   memberInfo: { flex: 1, gap: 4 },
   memberTop: { flexDirection: "row", alignItems: "center", gap: 8 },
   memberUsername: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 14, color: colors.boardInk },

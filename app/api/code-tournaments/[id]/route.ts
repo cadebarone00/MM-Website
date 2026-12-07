@@ -4,7 +4,7 @@ import { addCodeTournamentRound, deleteCodeTournament, endCodeTournament, getCod
 import { attestAgrees, attestPairs, type TeeSheet } from "@/lib/platform/codeTournaments";
 import { liveSettingsFrom, liveSettingsFromBody } from "@/lib/platform/liveVisibility";
 import { badRequest, cutFrom, reply, roundFrom, signedOut } from "@/lib/platform/codeTournamentsRequest";
-import { pushFriendRoundFinished, pushFriendRoundScore } from "@/lib/notifications/friendRoundPushes";
+import { pushFriendRoundFinished, pushFriendRoundStarted } from "@/lib/notifications/friendRoundPushes";
 
 const whole = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
 /** A tee sheet as sent: up to 50 groups, each a "HH:MM" time (or "" = TBD), a starting hole and 1–6 player ids. */
@@ -56,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (!whole(body.round, 1, 10) || !whole(body.hole, 1, 18) || !(body.strokes === null || whole(body.strokes, 1, 20))) return badRequest();
     {
       const saved = await setCodeTournamentStrokes(user.id, id, body.round, body.hole, body.strokes);
-      if (saved.ok) pushFriendRoundScore(user.id, body.hole, body.strokes as number | null, true); // friends' live rounds (first score = started)
+      if (saved.ok) pushFriendRoundStarted(user.id); // friends' live rounds (first score = started; sent once)
       return reply(saved, () => ({}));
     }
     case "attest": {

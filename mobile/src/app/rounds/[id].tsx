@@ -225,27 +225,34 @@ function SharedRoundScreen({ id }: { id: string }) {
   );
 }
 
-/** The round kept only on this phone (rounds with friends not set up in the database): just me, scored on the phone. */
-function PhoneRoundScreen() {
-  const [round, setRound] = useState<PhoneRound | null | undefined>(undefined);
-  const roundRef = useRef<PhoneRound | null>(null);
-  const [myStats, setMyStats] = useState<MyStats>(emptyStats);
+/** Building blocks → Play simulator: the round to start on (kept in memory only, never on this phone's real round). */
+export type PhoneRoundSim = { round: PhoneRound; stats: MyStats; onDone: () => void };
+
+/**
+ * The round kept only on this phone (rounds with friends not set up in the database): just me, scored on the phone.
+ * `sim` (Play simulator): starts on that round and keeps everything in memory, so the phone's real round is never touched.
+ */
+export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
+  const [round, setRound] = useState<PhoneRound | null | undefined>(sim?.round);
+  const roundRef = useRef<PhoneRound | null>(sim?.round ?? null);
+  const [myStats, setMyStats] = useState<MyStats>(() => sim?.stats ?? emptyStats());
   const [sheetOpen, setSheetOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  useEffect(() => { readPhoneRound().then(value => { roundRef.current = value; setRound(value); }); readMyStats("phone").then(setMyStats); }, []);
+  useEffect(() => { if (sim) return; readPhoneRound().then(value => { roundRef.current = value; setRound(value); }); readMyStats("phone").then(setMyStats); }, [sim]);
   const [myName, setMyName] = useState<string | undefined>(undefined);
   useEffect(() => { apiGet<{ name?: string | null }>("/api/app/profile?view=settings").then((r) => { if (r.ok && r.data.name) setMyName(r.data.name); }); }, []);
   const [statsOff, setStatsOff] = useState(false);
-  useEffect(() => { AsyncStorage.getItem("balata-my-stats-off:phone").then((v) => setStatsOff(v === "1")).catch(() => {}); }, []);
+  useEffect(() => { if (sim) return; AsyncStorage.getItem("balata-my-stats-off:phone").then((v) => setStatsOff(v === "1")).catch(() => {}); }, [sim]);
   const changeStatsOff = (off: boolean) => {
     setStatsOff(off);
+    if (sim) return;
     (off ? AsyncStorage.setItem("balata-my-stats-off:phone", "1") : AsyncStorage.removeItem("balata-my-stats-off:phone")).catch(() => {});
   };
   const strokes = useMemo(() => round?.strokes ?? Array.from({ length: 18 }, () => null as number | null), [round]);
   const people = useMemo<BoardPerson[]>(() => round ? [{ key: "me", name: initialLast(myName) ?? "You", handicap: round.setup.myHandicap ?? null, strokes }] : [], [round, strokes, myName]);
-  const recap = saved ? <RoundRecapFor roundId={null} saved={saved.round} /> : null;
+  const recap = saved ? <RoundRecapFor roundId={null} saved={saved.round} onClose={sim?.onDone} /> : null;
 
   if (round === undefined) return <Shell><ActivityIndicator color={colors.goldBright} /></Shell>;
   if (!round && !saved) {
@@ -260,7 +267,7 @@ function PhoneRoundScreen() {
   }
   if (!round) return <Shell><ScrollView contentContainerStyle={styles.content}>{saved && <SavedPanel saved={saved} />}</ScrollView>{recap}</Shell>;
 
-  const update = (next: PhoneRound) => { roundRef.current = next; setRound(next); void savePhoneRound(next).then(() => setSaveError(null)).catch(() => setSaveError("Could not save the latest score on this device. Check device storage and try again.")); };
+  const update = (next: PhoneRound) => { roundRef.current = next; setRound(next); if (sim) return; void savePhoneRound(next).then(() => setSaveError(null)).catch(() => setSaveError("Could not save the latest score on this device. Check device storage and try again.")); };
   const setStroke = (_key: string, hole: number, value: number) => {
     const current = roundRef.current;
     if (!current) return;
@@ -274,8 +281,8 @@ function PhoneRoundScreen() {
     const result = await submitRound(statsOff ? { ...round.setup, stats: false, playerStats: undefined, statsTracked: undefined } : round.setup, strokes, myStats, round.startedAt);
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
-    void saveMyStats("phone", null);
-    void savePhoneRound(null).catch(() => Alert.alert("Round Saved", "Your round is saved to your profile, but this device could not clear its local copy."));
+    if (!sim) void saveMyStats("phone", null);
+    if (!sim) void savePhoneRound(null).catch(() => Alert.alert("Round Saved", "Your round is saved to your profile, but this device could not clear its local copy."));
     setSheetOpen(false);
     setSaved(result.saved);
     roundRef.current = null;
@@ -289,12 +296,12 @@ function PhoneRoundScreen() {
           <>
             {saveError && <Text style={styles.error} accessibilityRole="alert">{saveError}</Text>}
             <Text style={styles.note}>{submitting ? "Saving Your Round…" : "Pull up Scoring to enter each hole. Submit & Save is on the Card once every hole is in."}</Text>
-            <Button label="Delete This Round" variant="secondaryOnDark" style={styles.gap} onPress={() => { void savePhoneRound(null).then(() => router.navigate("/")).catch(() => setSaveError("Could not delete the round from this device. Try again.")); }} />
+            <Button label="Delete This Round" variant="secondaryOnDark" style={styles.gap} onPress={() => { if (sim) { sim.onDone(); return; } void savePhoneRound(null).then(() => router.navigate("/")).catch(() => setSaveError("Could not delete the round from this device. Try again.")); }} />
           </>
         )} />
       <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey="me" par={round.setup.course.par} range={holeRange(round.setup.holes)} stats={statsOff ? false : roundStats(round.setup)} startHole={round.setup.startHole}
         myStatsSwitch={round.setup.stats ? { on: !statsOff, onChange: (on) => changeStatsOff(!on) } : undefined} myName={myName} parDefault
-        myStats={myStats} onMyStats={(next) => { setMyStats(next); void saveMyStats("phone", next); }} onStrokes={setStroke}
+        myStats={myStats} onMyStats={(next) => { setMyStats(next); if (!sim) void saveMyStats("phone", next); }} onStrokes={setStroke}
         onFinish={() => {}} holeAlert={() => false}
         game={null} gameFits sideGames={undefined} inputs={Array.from({ length: 18 }, () => ({}))} onPick={() => {}}
         onParChange={round.setup.course.custom ? (hole, value) => {

@@ -1,0 +1,9 @@
+# Golf Trip invitations to app users
+
+**Side:** App + Server
+
+**Status:** review_required. Implemented locally; production migration, deployment, abuse controls and multi-account device verification remain unverified.
+
+Trip organizers and members permitted to invite can search existing discoverable profiles and send trip invitations to users who are not their friends. Matching friends appear first; the Friends tab lists existing friends. Search uses the existing signed-in, active-profile search. The invite RPC uses the existing profile, trip membership, sender, recipient, invite token, message and notification data. A non-friend's invite enters their message requests. The existing server checks organizer/member authority, blocks in either direction, recipient activity when account-activation checks are installed, event state and five sends per sender/recipient in 30 minutes. Tournament and league invitations remain friends-only. The SQL migration must follow invites_cleanup.sql; rerunning that earlier migration overwrites this change.
+
+Privacy and personal data: broader contact and discovery increase exposure and unsolicited-contact risk. Security: verify enumeration protections, per-sender aggregate abuse controls, blocking and simultaneous sends, and ensure the recipient can decline/report. Retention and deletion: review invitation rows, messages, notifications, rate-limit logs, backups and account deletion. UGC and IP: existing display names, avatars and message cards are reused; provenance and moderation remain under review. Payments, subscriptions, advertising and sponsorship are not added, though product-wide obligations remain unresolved. Review minors, organizer responsibilities, platform/provider notification policies, jurisdiction, legal bases and qualified professional review. Unknown items remain review_required; this is not release approval.

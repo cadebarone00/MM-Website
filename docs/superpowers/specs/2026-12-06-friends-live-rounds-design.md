@@ -128,10 +128,9 @@ a Link-only event. Otherwise the page shows only the player's own score and the 
 Fired by the server where scores/starts are already saved (Play: shared round start, hole score save, submit; Trip:
 Start round + score + submit; Tourney/League: first score of the day + score + submit):
 
-- **Started:** "Cade started a round at Pebble Beach" → opens the live page.
-- **Eagle or better / Ace:** "Cade made eagle on 7!" / "Hole-in-one! Cade aced 12" — once per hole (re-saving the same
-  score doesn't re-send).
-- **Finished:** "Cade shot 77 (+5) at Pebble Beach."
+- **Started:** "Cade just teed off" with "Follow along" underneath (+ 2 variations in the catalog) → opens the live page.
+- ~~Eagle or better / Ace~~ — removed by owner 2026-12-06 (no per-hole pushes).
+- **Finished:** "Cade just carded a 76 (+4)" with "Check out their round" underneath (+ 2 variations in the catalog). Wording updated by owner 2026-12-06.
 
 Sent to every person who may watch **and** is friends with the player (strangers never get pushes) and hasn't turned
 off "Friends' rounds" in Settings. Add the three to the notification catalog. One switch in Settings covers all three.

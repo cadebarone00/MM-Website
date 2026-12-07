@@ -5,7 +5,7 @@ import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { matchDraftRounds } from "@/lib/platform/matchDraft";
 import { applySelection, catchUpSelection, selectionResponse, selectionResults, selectionStateFromJson, type SelectionAction, type SelectionMember, type SelectionState } from "@/lib/platform/matchSelection";
-import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRoundWithSavedLayout } from "@/lib/platform/matchSelectionSetup";
+import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRoundWithSavedLayout, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
 
 /**
  * Saved Match Selection (project_specs.md "Match Selection: rebuilt room, captains, saved and final").
@@ -24,7 +24,8 @@ async function load(tripId: string, roundKey: unknown) {
   const snapshot = await loadSavedTripSetup(view.trip);
   const accepted = view.trip.members.filter(member => member.invitationStatus === "accepted" && member.profileId);
   const memberIds = accepted.map(member => member.profileId!);
-  const basisRounds = snapshot.basis.rounds.map(round => ({ number: round.roundNumber, date: round.playDate ?? "", course: round.courseName ?? "" }));
+  // The same rounds as the trip page (not setup.basis, which can be empty): see selectionSourceRounds.
+  const basisRounds = selectionSourceRounds(view.trip);
   const draftRound = matchDraftRounds(snapshot.values, basisRounds, memberIds.length)
     .find(round => round.key === roundKey);
   const round = draftRound && selectionRoundFrom(draftRound);

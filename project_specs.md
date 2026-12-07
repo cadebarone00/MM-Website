@@ -1,4 +1,56 @@
-## Mock Selection + Round Robin removed (owner 2026-12-06) — APPROVED 2026-12-06, not built
+## Scoring page = a full page everywhere (owner 2026-12-06, correction) — APPROVED + BUILT 2026-12-06 (uncommitted, not phone-checked; Import save → Profile → Rounds, no recap popup)
+
+**Side:** App. No server, no SQL. Replaces the "Pulling the card down" / slide-up part of "Import Round uses THE scorecard" below.
+
+**Owner rule:** the Scoring page IS a full page. On Play / Trips / Tourneys / Leagues the tuck-away + slide-up is just how you pull that full page up and put it away: it slides up **all the way to the full page** (not 85%), and from there you tuck it away (grab handle / drag down) like today. Import Round has no tuck at all: you're "in a round" on the full page.
+
+- **Play / Trips / Tourneys / Leagues:** the scoring slide-up (`TuckSheet`, used only by the scoring page) opens to the full screen: top of the page just under the phone's status bar / Dynamic Island, full width, square top corners when open, no dimmed page peeking above. Tucked look (handle, Play's hole + par peek, "+2 • Thru 7") doesn't change. Drag / flick / tap the handle to tuck, same as now.
+
+- **Flow:**
+  1. Profile → **Import Round** → **settings page**: Date · Course · Tee · Holes (18 / Front 9 / Back 9) · **Totals / Hole By Hole / Hole By Hole With Stats** → **Start Import**.
+  2. **Hole By Hole (± stats):** Start Import takes you to the **Scoring page, full screen** (not a slide-up, no grab handle, no tucking). Same insides as the round's scoring page: Thru · Hole + Par · To Par, hole chips, swipe, − score +, stats (with stats choice), Next Hole, CARD pill.
+  3. Fill all 9 or 18 → Next Hole on the last hole opens the **Card** → **Submit & Save** → "Are You Sure?" → saved → **Profile → Rounds**, where the round shows.
+  4. **Totals:** Start Import shows the simple front / back 9 boxes + Save (its own nicer page later, as decided).
+- **Back arrow on the Scoring page:** goes back to the settings page with your scores kept (Start Import again picks up where you left off). Leaving Import throws them away, like today.
+- **How:** the scoring page's insides move into one shared piece. The tuck-away (Play / Trips / Tourneys / Leagues) wraps that piece and now opens to full page; Import shows the same piece as a plain full page. One scoring page, two ways to get to it.
+- **Import Round simulator:** gets a **Screen** control (Settings · Scoring) to jump straight onto the full Scoring page. The other controls stay.
+- **Done:** Import's Hole By Hole choices open a full-page Scoring page (no slide-up); Submit & Save lands on Profile → Rounds; on Play / Trips / Tourneys / Leagues the scoring page slides up to the full screen and still tucks away; Play and Trip simulators checked; type check + tests + app-first check pass.
+
+## Scoring simulators: Import Round + Play (owner 2026-12-06) — APPROVED + BUILT 2026-12-06 (uncommitted, not phone-checked; tests: mobile/src/lib/mockScoringServer.test.ts)
+
+**Side:** App (dev only: Profile → Building blocks → Simulators). No server, no SQL.
+
+Two new simulators, built like the Trip simulator: the **real** screens inside `SimulatorShell` (SIM pill top right for the controls, Exit simulator), with a pretend server inside the app (new `mobile/src/lib/mockScoringServer.ts`, hooked into `api.ts` next to the trip one) so **nothing is saved to the real server or to this phone's real round**.
+
+- **Import Round simulator** (`/dev/import-round`): the real Import Round page with a sample course already picked (18 holes, pars + tees, no course search needed).
+  - SIM controls: **Type** Totals · Hole By Hole · Hole By Hole With Stats · **Holes** 18 · Front 9 · Back 9 · **Start at** Empty · Half done · All holes in · **Save** Works · Fails · **New round** (clears everything).
+  - Covers all three types. Totals is today's front / back boxes until its own page is built.
+  - Submit & Save → pretend save → the real final card. "Fails" shows the real "Couldn't Save" message.
+- **Play simulator** (`/dev/play-round`): the real Play round screen (solo round kept on the phone) with the real scorecard tucked at the bottom, on the same sample course.
+  - SIM controls: **Stats** Off · On (the two Play types) · **Holes** 18 · Front 9 · Back 9 · **Start at** Hole 1 · Half done · Last hole · **Save** Works · Fails · **New round**.
+  - Submit & Save → pretend save → the real final card. It never touches the phone's real round in progress.
+  - Starts on the round screen (not the Play setup page). The scorecard is what's being tested.
+- **Small changes to the real screens so they can run in a simulator:** Import Round and the Play phone round screen take an optional "simulator" starting state (course / round, choices, scores). Without it they work exactly as today.
+- **Building blocks:** two new entries under Simulators: **Import Round simulator** and **Play simulator**, each with an Open button.
+- **Done:** both open from Building blocks; every control works; all types reach the final card; no real server calls for saving or loading the course; the phone's real Play round is untouched; mobile type check + tests + app-first check pass.
+
+## Import Round uses THE scorecard (owner 2026-12-06) — APPROVED + BUILT 2026-12-06 (uncommitted, no SQL, not phone-checked; Totals page later)
+
+**Side:** App. No server changes, no SQL (POST /api/rounds/import already takes strokes + stats and returns the saved round).
+
+**Rule (owner):** there is ONE scorecard: Trips, Tourneys, Leagues, Play and Import Round all use it. It's a full-screen card that goes hole to hole, has a CARD button for the summary, and ends on the final card after the last hole (18, or 9 if 9 are played). Import's separate copy (`ImportScorecard`, 2026-12-03) replaces the spec just below and gets deleted.
+
+- **Import Round = setup page + the real scorecard.** The setup page keeps Date · Course · Tee · Holes (18 / Front 9 / Back 9), then **How do you want to enter it?** with three choices:
+  - **Totals:** stays the current front / back 9 boxes for now; becomes its own simple page **later** (not in this task).
+  - **Hole By Hole:** **Start Scoring** opens `ScoringSheet` (the same file Trips / Tourneys / Leagues / Play use), with just me on it, open full screen. Scores only.
+  - **Hole By Hole With Stats:** same, with Putts / FWY / GIR / PEN on, following the same rules as a Play round with stats on (Putts, GIR and FWY needed on every hole to submit; penalties optional; no FWY on par 3s).
+- **On the card:** works like Play: an empty hole shows par, and Next Hole records par; "CAM L." label; chips + swipe; CARD pill; the last hole goes to CARD → **Submit & Save** → "Are You Sure?" → saves (same POST and data as today).
+- **After saving:** the same **final card** (`RoundRecapFor` with the saved round) a real round shows, then back to Profile.
+- **Pulling the card down** returns to the setup page (scores kept); Start Scoring again reopens it on the first empty hole.
+- **Removed:** `mobile/src/components/round/ImportScorecard.tsx` and the page-bottom Save Round button for the two Hole By Hole choices (Totals keeps its Save button until its own page is built).
+- **Done:** both Hole By Hole choices open the real scorecard and save the same round as today (with stats on the stats choice); the final card shows; ImportScorecard is gone and nothing else imports it; mobile type check + tests + app-first check pass; checked in Expo.
+
+## Mock Selection + Round Robin removed (owner 2026-12-06) — BUILT 2026-12-06 (approved; uncommitted; no SQL; not phone-checked)
 
 **Side:** App (main) + Website / shared lib cleanup for Round Robin. No server routes, no SQL.
 
@@ -9709,7 +9761,7 @@ Run the new SQL (`supabase/invites_cleanup.sql`) in prod → deploy the website/
 4. The 30-minute link, the 6-character code and per-person link making are gone from the app. The old routes refuse.
 5. Server tests: send limit (5 OK, 6th refused, OK after 30 min), resend card, link join, reset, non-organizer can't read or reset the link. App type-check + tests pass.
 
-## Feature: Save Teams (lock teams) + captain / co-captain only on saved teams (owner request 2026-12-06) — APPROVED + BUILT 2026-12-06, uncommitted, not phone-checked; needs website deploy + co-captain files committed + `golf_trip_co_captains.sql` run (tests: `lib/platform/teamsSaved.test.ts`)
+## Feature: Save Teams (lock teams) + captain / co-captain only on saved teams (owner request 2026-12-06) — APPROVED + BUILT 2026-12-06, uncommitted, not phone-checked; needs website deploy + co-captain files committed; `golf_trip_co_captains.sql` RUN in prod 2026-12-06 (tests: `lib/platform/teamsSaved.test.ts`)
 
 **Side:** App (Trip Settings → Teams, Players) + Server (one new saved setting, co-captain cleanup)
 
@@ -9732,3 +9784,11 @@ Run the new SQL (`supabase/invites_cleanup.sql`) in prod → deploy the website/
 **Not included:** locking teams on the website; notifications when teams are saved.
 
 **Done =** Save Teams works for Manual / Draft / Random; captain and co-captain options appear only for saved teams; removing a player unsaves the teams and clears their co-captain / captain role; the app type-checks, and the server rule has a test.
+
+## Feature: Friends' round wording + "Accepted" notifications (owner request 2026-12-06) — APPROVED + BUILT 2026-12-06, uncommitted, not phone-checked; no SQL; needs website deploy (the server sends pushes)
+**Side:** Server (+ App tap routing in `mobile/src/lib/pushRoutes.ts`)
+- **Friends' rounds wording:** Started = "{Player} just teed off" / "Follow along" (+2 variants); Finished = "{Player} just carded a 76 (+4)" / "Check out their round" (+2 variants; `{A Score}` picks "a"/"an"). The eagle / hole-in-one friend push is removed.
+- **Already sent (in-app only):** friend request, Trip / Tourney / League / Play invites.
+- **New — "accepted", to whoever sent it** (`lib/notifications/acceptPushes.ts`, catalog kinds `friendRequestAccepted`, `tripInviteAccepted`, `tourneyInviteAccepted`, `leagueInviteAccepted`, `roundInviteAccepted`): accepting a friend request (or "Add friend" on someone who'd already asked) → opens the new friend's profile; accepting a Trip / Tourney / League invite (Invites page, chat card, or a friend trip invite's screen) → opens that trip / tourney / league; joining a Play round from an invite → opens the round. Declines send nothing; share-link joins send nothing (separate messaging service).
+- Switches: friend accepted = Friend requests; the four invite accepted = Invites & requests.
+- Done = the five types in the catalog with owner wording, sent from each accept path, tap opens the right app screen, tests pass (catalog, pushRoutes), notifications artifact updated.

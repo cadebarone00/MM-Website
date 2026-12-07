@@ -8,6 +8,7 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SearchBar, SearchNote, SearchRow } from "~/components/Search.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import type { GolferResult } from "~/lib/friendsUi.ts";
 
 /**
  * Invite friends (project_specs.md "Invite friends to a Trip, Tourney or League from the app", approved 2026-12-01), used
@@ -41,7 +42,7 @@ export function InviteFriends({ kind, id, Box = Plain, stagedPermission }: { kin
   if (!list || (!list.canInvite && !list.isOrganizer)) return null;
   return <Box>
     {list.canInvite && <Pressable accessibilityRole="button" onPress={() => { Haptics.selectionAsync().catch(() => {}); setOpen(true); }} style={styles.button}>
-      <Text style={styles.buttonText}>{kind === "trip" ? "Invite players" : "Invite friends"}</Text>
+      <Text style={styles.buttonText}>{kind === "trip" ? "Invite in the app" : "Invite friends"}</Text>
     </Pressable>}
     {list.isOrganizer && (kind !== "trip" || stagedPermission) && <View style={styles.toggle}>
       <View style={{ flex: 1 }}>
@@ -67,6 +68,21 @@ function InviteFriendsSheet({ visible, kind, id, friends, close }: { visible: bo
   const [sent, setSent] = useState<Record<string, true>>({});
   const [retry, setRetry] = useState<Record<string, string | null>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [tab, setTab] = useState<"Users" | "Friends">("Users");
+  const [users, setUsers] = useState<GolferResult[]>([]);
+  const [searchError, setSearchError] = useState("");
+  const words = query.trim().toLowerCase().replace(/^@/, "");
+  useEffect(() => {
+    if (!visible || kind !== "trip" || tab !== "Users" || words.length < 2) { setUsers([]); setSearchError(""); return; }
+    setUsers([]);
+    setSearchError("");
+    const controller = new AbortController();
+    const timer = setTimeout(() => { void apiJson<{ golfers?: GolferResult[] }>(`/api/profile/search?q=${encodeURIComponent(words)}`, { signal: controller.signal }).then(reply => {
+      if (reply.ok) { setUsers(reply.body.golfers ?? []); setSearchError(""); }
+      else if (reply.code !== "aborted") { setUsers([]); setSearchError(reply.error || "Couldn't search players."); }
+    }); }, 200);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [visible, kind, tab, words]);
 
   function finish() { setQuery(""); setSent({}); setRetry({}); setErrors({}); close(); }
 
@@ -82,16 +98,22 @@ function InviteFriendsSheet({ visible, kind, id, friends, close }: { visible: bo
     }
   }
 
-  const words = query.trim().toLowerCase().replace(/^@/, "");
-  const shown = words ? friends.filter((f) => f.name.toLowerCase().includes(words) || (f.username ?? "").toLowerCase().includes(words)) : friends;
+  const filteredFriends = words ? friends.filter((f) => f.name.toLowerCase().includes(words) || (f.username ?? "").toLowerCase().includes(words)) : friends;
+  const shown: InviteFriend[] = kind !== "trip" || tab === "Friends" ? filteredFriends : words.length < 2 ? [] : [
+    ...filteredFriends,
+    ...users.filter(user => !friends.some(friend => friend.id === user.id)).map(user => ({ id: user.id, name: user.name, username: user.username, photoUrl: user.photoUrl, status: "none" as const })),
+  ];
 
   return <Modal visible={visible} presentationStyle="pageSheet" animationType="slide" onRequestClose={finish}>
     <View style={[styles.page, { backgroundColor: tripColors.maroon900 }]}>
-      <View style={styles.header}><Text style={styles.title} accessibilityRole="header">Invite friends</Text></View>
-      {friends.length > 0 && <SearchBar value={query} onChange={setQuery} placeholder="Search your friends" />}
+      <View style={styles.header}><Text style={styles.title} accessibilityRole="header">{kind === "trip" ? "Invite players" : "Invite friends"}</Text></View>
+      {kind === "trip" && <View style={styles.tabs}>{(["Users", "Friends"] as const).map(name => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: tab === name }} onPress={() => setTab(name)} style={[styles.tab, tab === name && styles.tabSelected]}><Text style={styles.tabText}>{name}</Text></Pressable>)}</View>}
+      {(kind === "trip" || friends.length > 0) && <SearchBar value={query} onChange={setQuery} placeholder={kind === "trip" && tab === "Users" ? "Search players" : "Search your friends"} />}
       <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
-        {friends.length === 0 ? <SearchNote>No friends yet. Find golfers in Profile → Search.</SearchNote>
-          : shown.length === 0 ? <SearchNote>No friends match.</SearchNote>
+        {kind === "trip" && tab === "Users" && words.length < 2 ? <SearchNote>Search by name or username.</SearchNote>
+          : searchError && kind === "trip" && tab === "Users" ? <SearchNote>{searchError}</SearchNote>
+          : (kind !== "trip" || tab === "Friends") && friends.length === 0 ? <SearchNote>No friends yet. Find golfers in Profile → Search.</SearchNote>
+          : shown.length === 0 ? <SearchNote>{kind === "trip" && tab === "Users" ? "No players found." : "No friends match."}</SearchNote>
           : shown.map((f) => {
             const wait = minutesUntilRetry(f.id in retry ? retry[f.id] : f.retryAt, Date.now());
             const done = f.status === "joined" ? "Joined" : sent[f.id] ? "Sent" : wait ? `Wait ${wait} min` : null;
@@ -120,6 +142,10 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter, paddingTop: gutter },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingBottom: 12 },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  tabs: { flexDirection: "row", gap: 8, paddingBottom: 12 },
+  tab: { flex: 1, alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.15)" },
+  tabSelected: { borderBottomWidth: 2, borderBottomColor: colors.goldBright },
+  tabText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   list: { paddingVertical: 12, paddingBottom: 48 },
   invite: { minWidth: 84, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.goldBright, paddingHorizontal: 12 },
   inviteText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },

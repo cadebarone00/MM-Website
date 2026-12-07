@@ -100,6 +100,13 @@ export const NOTIFICATION_CATALOG = [
     { title: "New trip invite ⛳", body: "{Player} wants you on {Trip}." },
     { title: "Join {Trip}?", body: "{Player} sent you an invite." },
   ] },
+  // "Accepted" notifications (owner-approved wording 2026-12-06; lib/notifications/acceptPushes.ts): to whoever sent the
+  // request or in-app invite. Declines and share-link joins send nothing.
+  { kind: "tripInviteAccepted", name: "Trip invite accepted", switch: "tripInvites", icon: "check", audience: "The person who sent the invite", trigger: "Someone accepts my in-app trip invite", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "{Player} is in for {Trip}", body: "They accepted your invite" },
+    { title: "{Player} accepted your invite", body: "{Trip}" },
+    { title: "{Player} joined {Trip}", body: "Check out the trip" },
+  ] },
   { kind: "joinRequest", name: "Join request", switch: "tripInvites", icon: "userPlus", audience: "The trip organizer", trigger: "Someone asks to join the trip", link: `${TRIP}/settings`, surfaces: ALL, approved: true, wording: [
     { title: "{Player} wants to join", body: "{Trip} · tap to accept or decline" },
     { title: "New join request", body: "{Player} asked to join {Trip}." },
@@ -150,10 +157,20 @@ export const NOTIFICATION_CATALOG = [
     { title: "New tourney invite ⛳", body: "{Player} wants you in {Tourney}." },
     { title: "Join {Tourney}?", body: "{Player} sent you an invite." },
   ] },
+  { kind: "tourneyInviteAccepted", name: "Tourney invite accepted", switch: "tripInvites", icon: "check", audience: "The person who sent the invite", trigger: "Someone accepts my in-app tourney invite", link: "/tourneys/{Tourney ID}", surfaces: ALL, approved: true, wording: [
+    { title: "{Player} is in for {Tourney}", body: "They accepted your invite" },
+    { title: "{Player} accepted your invite", body: "{Tourney}" },
+    { title: "{Player} joined {Tourney}", body: "Check out the tourney" },
+  ] },
   { kind: "leagueInvited", name: "League invite", switch: "tripInvites", icon: "mail", audience: "The friend invited", trigger: "A friend invites me to a league", link: "/messages/{Profile ID}", surfaces: ALL, approved: true, wording: [
     { title: "You're invited to {League}", body: "{Player} invited you. Tap to accept or decline." },
     { title: "New league invite ⛳", body: "{Player} wants you in {League}." },
     { title: "Join {League}?", body: "{Player} sent you an invite." },
+  ] },
+  { kind: "leagueInviteAccepted", name: "League invite accepted", switch: "tripInvites", icon: "check", audience: "The person who sent the invite", trigger: "Someone accepts my in-app league invite", link: "/leagues/{League ID}", surfaces: ALL, approved: true, wording: [
+    { title: "{Player} is in for {League}", body: "They accepted your invite" },
+    { title: "{Player} accepted your invite", body: "{League}" },
+    { title: "{Player} joined {League}", body: "Check out the league" },
   ] },
   // ---------- Play rounds ----------
   { kind: "roundInvite", name: "Round invite", switch: "tripInvites", icon: "mail", audience: "The person invited", trigger: "Someone invites me to their Play round (at the start, from Round Settings or from my profile)", link: "/invites", surfaces: ALL, approved: true, personal: true, wording: [
@@ -161,28 +178,35 @@ export const NOTIFICATION_CATALOG = [
     { title: "Round invite ⛳", body: "{Player} wants you in their round at {Course}." },
     { title: "Join {Player}'s round?", body: "{Course} · tap to join or decline" },
   ] },
+  { kind: "roundInviteAccepted", name: "Play invite accepted", switch: "tripInvites", icon: "check", audience: "The round's host", trigger: "Someone joins my Play round from my invite", link: "/rounds/{Round ID}", surfaces: ALL, approved: true, personal: true, wording: [
+    { title: "{Player} is in", body: "Joined your round at {Course}" },
+    { title: "{Player} accepted your invite", body: "{Course}" },
+    { title: "{Player} joined your round", body: "{Course}" },
+  ] },
   // Friends' live rounds (docs/superpowers/specs/2026-12-06-friends-live-rounds-design.md, approved 2026-12-06): only to
   // the player's friends who may watch; each sent once per round (supabase/friend_live_rounds.sql). Opens the live round.
+  // Started + Finished wording: owner's V1 ("just teed off" + "Follow along" / "just carded a 76 (+4)" + "Check out their round"), 2026-12-06.
+  // Eagle / hole-in-one push removed by owner 2026-12-06. {A Score} = "a 76" / "an 82" (scores starting with an "eight" sound take "an").
   { kind: "friendRoundStarted", name: "Friend started a round", switch: "friendRounds", icon: "users", audience: "The player's friends", trigger: "A friend starts a round (Play, Trip, Tourney or League)", link: "/live-round/{Profile ID}", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
-    { title: "{Player} started a round", body: "{Course} · tap to follow along" },
-    { title: "{Player} is on the course", body: "{Course} · follow along live" },
-    { title: "{Player} teed off", body: "{Course} · tap to watch the round" },
-  ] },
-  { kind: "friendRoundMoment", name: "Friend's eagle or ace", switch: "friendRounds", icon: "flame", audience: "The player's friends", trigger: "A friend makes eagle or better, or a hole-in-one (ace wording is sent instead for a 1)", link: "/live-round/{Profile ID}", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
-    { title: "{Player} made eagle on {Hole}!", body: "{Course}" },
-    { title: "Eagle for {Player} on {Hole}!", body: "{Course}" },
-    { title: "{Player} eagled {Hole}!", body: "{Course}" },
+    { title: "{Player} just teed off", body: "Follow along" },
+    { title: "{Player} is on the course", body: "Follow along" },
+    { title: "{Player}'s round is underway", body: "Follow along" },
   ] },
   { kind: "friendRoundFinished", name: "Friend finished a round", switch: "friendRounds", icon: "trophy", audience: "The player's friends", trigger: "A friend submits their card", link: "/live-round/{Profile ID}", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
-    { title: "{Player} shot {Score} ({ToPar})", body: "{Course}" },
-    { title: "{Player} finished at {ToPar}", body: "{Score} at {Course}" },
-    { title: "Final: {Player} {Score} ({ToPar})", body: "{Course}" },
+    { title: "{Player} just carded {A Score} ({ToPar})", body: "Check out their round" },
+    { title: "{Player} signed for {A Score} ({ToPar})", body: "Check out their round" },
+    { title: "{Player} posted {A Score} ({ToPar})", body: "Check out their round" },
   ] },
   // ---------- Friends ----------
   { kind: "friendRequest", name: "Friend request", switch: "friendRequests", icon: "users", audience: "The person asked", trigger: "Someone sends me a friend request", link: "/profile/friends", surfaces: ALL, approved: true, personal: true, wording: [
     { title: "{Player} sent you a friend request", body: "Tap to accept or decline." },
     { title: "New friend request", body: "{Player} wants to be friends on Balata." },
     { title: "{Player} wants to connect", body: "Accept to see each other's rounds." },
+  ] },
+  { kind: "friendRequestAccepted", name: "Friend request accepted", switch: "friendRequests", icon: "userPlus", audience: "The person who sent the request", trigger: "Someone accepts my friend request", link: "/profile/{Username}", surfaces: ALL, approved: true, personal: true, wording: [
+    { title: "{Player} accepted your friend request", body: "You're now friends" },
+    { title: "You and {Player} are now friends", body: "Check out their profile" },
+    { title: "{Player} is now your friend", body: "Check out their profile" },
   ] },
   // ---------- Drafts ----------
   { kind: "draftStarting", name: "Draft starting", switch: "draftStarting", icon: "listOrdered", audience: "Everyone in the draft", trigger: "15 minutes before the scheduled draft", link: `${TRIP}#draft`, surfaces: ALL, approved: true, wording: [
@@ -234,7 +258,7 @@ export function blanksIn(text: string): string[] {
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
-  Time: "2:10 PM", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", ToPar: "+5",
+  Time: "2:10 PM", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross",
   Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
 };
 /** Worst cases (long names) for the push length check. */

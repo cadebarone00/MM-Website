@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import { friendRequestCount, myFriendRequests, removeFriend, respondFriendRequest, sendFriendRequest } from "@/lib/profile/friendRequestsServer";
+import { pushFriendRequestAccepted, pushFriendRequestAcceptedFrom } from "@/lib/notifications/acceptPushes";
 
 const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 
@@ -37,6 +38,9 @@ export async function POST(request: Request) {
     : uuid(body?.request) && typeof body.accept === "boolean" ? await respondFriendRequest(me, body.request, body.accept)
     : null;
   if (!result) return NextResponse.json({ ok: false, message: "Bad request." }, { status: 400 });
+  // "Accepted" notification to whoever sent the request (an accept, or "Add friend" on someone who'd already asked).
+  if (result.ok && uuid(body?.request) && body.accept === true) pushFriendRequestAccepted(me, body.request);
+  if (result.ok && uuid(body?.to) && result.value === "friends") pushFriendRequestAcceptedFrom(me, body.to);
   return result.ok ? NextResponse.json({ ok: true, relation: result.value })
     : NextResponse.json(result, { status: result.code === "refused" ? 400 : result.code === "not_installed" ? 503 : 500 });
 }

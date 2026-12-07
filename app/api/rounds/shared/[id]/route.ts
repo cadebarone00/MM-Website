@@ -1,5 +1,6 @@
 import { pushRoundInvites, roundCourseName } from "@/lib/notifications/roundPushes";
-import { pushFriendRoundScore, pushFriendRoundStarted } from "@/lib/notifications/friendRoundPushes";
+import { pushFriendRoundStarted } from "@/lib/notifications/friendRoundPushes";
+import { pushRoundInviteAccepted } from "@/lib/notifications/acceptPushes";
 import { NextResponse } from "next/server";
 import { sharedRoundInviteCode } from "@/lib/platform/joinCodesServer";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -52,7 +53,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     case "strokes":
       if (isHole(body.hole) && isStrokes(body.strokes)) {
         result = await rounds.setSharedStrokes(user.id, id, body.player, body.hole, body.strokes);
-        if (result.ok && typeof body.player === "string") pushFriendRoundScore(body.player, body.hole, body.strokes); // friends' live rounds
       }
       break;
     case "guestStrokes":
@@ -83,7 +83,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     case "leave": result = await rounds.leaveSharedRound(user.id, id); break;
     case "join": case "decline":
       result = await rounds.answerRoundInvite(user.id, id, body.action === "join");
-      if (result.ok && body.action === "join") pushFriendRoundStarted(user.id); // friends' live rounds
+      if (result.ok && body.action === "join") { pushFriendRoundStarted(user.id); pushRoundInviteAccepted(user.id, id); } // friends' live rounds + "accepted" to the host
       break;
   }
   if (!result) return NextResponse.json({ ok: false, code: "bad_request" }, { status: 400 });

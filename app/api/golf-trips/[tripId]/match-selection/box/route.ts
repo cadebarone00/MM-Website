@@ -7,7 +7,7 @@ import { matchDraftRounds } from "@/lib/platform/matchDraft";
 import type { SelectionMember } from "@/lib/platform/matchSelection";
 import { boxStateFromJson, type BoxState } from "@/lib/platform/matchSelectionBox";
 import { boxSessionFrom, runBoxRequest } from "@/lib/platform/matchSelectionBoxRun";
-import { selectionRoomTeams } from "@/lib/platform/matchSelectionSetup";
+import { selectionRoomTeams, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
 
 /**
  * Match Selection boxes (docs/superpowers/specs/2026-12-05-match-selection-boxes-design.md): one saved selection that
@@ -28,7 +28,8 @@ async function load(tripId: string, boxId: unknown) {
   const snapshot = await loadSavedTripSetup(view.trip);
   const accepted = view.trip.members.filter(member => member.invitationStatus === "accepted" && member.profileId);
   const memberIds = accepted.map(member => member.profileId!);
-  const basisRounds = snapshot.basis.rounds.map(round => ({ number: round.roundNumber, date: round.playDate ?? "", course: round.courseName ?? "" }));
+  // The same rounds as the trip page (not setup.basis, which can be empty): see selectionSourceRounds.
+  const basisRounds = selectionSourceRounds(view.trip);
   const session = boxSessionFrom(matchDraftRounds(snapshot.values, basisRounds, memberIds.length), boxId);
   if (!session) return fail("This match selection isn't set up yet.", 404);
   const teams = selectionRoomTeams(snapshot.values, memberIds);

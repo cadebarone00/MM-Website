@@ -2,7 +2,7 @@
 
 # Mock Selection + Round Robin removed
 
-**Status:** approved by the owner 2026-12-06. Not built.
+**Status:** approved by the owner 2026-12-06; built 2026-12-06 (uncommitted, not phone-checked). Builder call: the compliance registry entry `trip-round-robin` was kept (it also covers the Home competition headings).
 
 ## 1. Why
 

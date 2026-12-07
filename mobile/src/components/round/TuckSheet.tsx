@@ -11,7 +11,8 @@ export const TUCKED_HEIGHT = 64;
 /**
  * A sheet that lives tucked into the bottom of the page and slides up over it (owner 2026-11-24: "like Kalshi's swipe
  * up"). Drag the handle up to open, down (or flick) to tuck it away; tap the handle to toggle. Tucked, it's 94% wide and
- * shows `tuckedMeta` (e.g. "+2 • Thru 7"); open, it grows to full width and dims the page behind (website GolfTripScoring).
+ * shows `tuckedMeta` (e.g. "+2 • Thru 7"); open, it is the FULL page (owner 2026-12-06: the Scoring page is a page; this
+ * is only how it's pulled up and tucked away): top of the screen, full width, square corners, clear of the status bar.
  */
 export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, children, peek = 0, onOpenTap }: {
   open: boolean; onOpenChange: (open: boolean) => void; label: string; tuckedMeta?: string | null; topRight?: ReactNode; children: ReactNode;
@@ -22,7 +23,7 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
 }) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const openTop = Math.max(height * 0.15, insets.top);
+  const openTop = 0; // open = the full page (owner 2026-12-06), no longer 85%
   const closedTop = height - TUCKED_HEIGHT - peek - insets.bottom;
   const travel = Math.max(1, closedTop - openTop);
   const y = useRef(new Animated.Value(open ? 0 : travel)).current;
@@ -64,13 +65,17 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
 
   const progress = y.interpolate({ inputRange: [0, travel], outputRange: [1, 0], extrapolate: "clamp" });
   const sideInset = progress.interpolate({ inputRange: [0, 1], outputRange: ["3%", "0%"] });
+  // Open, the page reaches the top of the screen: square corners, and its content starts below the status bar / island.
+  const corner = progress.interpolate({ inputRange: [0, 1], outputRange: [22, 0] });
+  const statusGap = progress.interpolate({ inputRange: [0, 1], outputRange: [0, insets.top] });
   return (
     <>
       <Animated.View pointerEvents={open ? "auto" : "none"} style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]}>
         <Pressable accessibilityLabel={`Tuck ${label} away`} style={StyleSheet.absoluteFill} onPress={() => snap(false)} />
       </Animated.View>
-      <Animated.View style={[styles.sheet, { top: openTop, height: height - openTop, left: sideInset, right: sideInset, transform: [{ translateY: y }] }]}>
+      <Animated.View style={[styles.sheet, { top: openTop, height: height - openTop, left: sideInset, right: sideInset, borderTopLeftRadius: corner, borderTopRightRadius: corner, transform: [{ translateY: y }] }]}>
         <LinearGradient colors={[colors.sheetTop, colors.sheetBottom]} style={StyleSheet.absoluteFill} />
+        <Animated.View style={{ height: statusGap }} />
         <View {...pan.panHandlers} style={styles.handle} accessibilityRole="button" accessibilityLabel={open ? `Tuck ${label} away` : `Open ${label}`} accessibilityState={{ expanded: open }}>
           <View style={styles.grabber} />
           <View style={styles.handleRow}>

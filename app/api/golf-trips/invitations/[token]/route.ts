@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { golfTripUrl } from "@/lib/platform/golfTripCreate";
 import { isInviteToken } from "@/lib/platform/golfTripInvitations";
 import { acceptGolfTripInvitation, getGolfTripInvitation } from "@/lib/platform/golfTripsServer";
+import { pushTripLinkInviteAccepted } from "@/lib/notifications/acceptPushes";
+import { tripProfileId } from "@/lib/profile/currentProfile";
 import { enforcementEnabled } from "@/lib/account/accessPolicy";
 import { getAccountLifecycleForRequest } from "@/lib/profile/currentProfile";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
@@ -59,6 +61,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     if (result.status === "no-profile") return privateJson({ ok: false, error: "Finish setting up your profile first." }, 409);
     if (result.status === "claimed") return privateJson({ ok: false, error: "Someone else already accepted this invitation." }, 409);
     if (result.status !== "accepted" && result.status !== "already_member") return notFound();
+    const accepter = tripProfileId(caller.current);
+    if (result.status === "accepted" && accepter) pushTripLinkInviteAccepted(accepter, result.tripId); // in-app friend invites only
     return privateJson({ ok: true, status: result.status, tripId: result.tripId, url: golfTripUrl(result.tripId) });
   } catch (error) {
     const code = (error as { code?: string }).code;

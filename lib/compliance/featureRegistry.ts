@@ -246,12 +246,12 @@ const seeds: FeatureSeed[] = [
   },
   {
     id: "player-profiles", name: "Player profiles",
-    scope: "Review names, photos, bios, handicap/history, cross-tournament linking, audience visibility, corrections and deletion. Profile Rounds reuses authenticated own-player submitted and archived handicap history in a read-only view; findings and unresolved follow-ups: docs/profile-rounds-review.md.",
+    scope: "Profile rounds and stats use existing privacy-filtered saved rounds. Expo Stats groups identifiable trip, tournament and league rounds by event and shows event-specific read-only statistics. No new storage or audience; grouping and event labels remain subject to privacy, identity, retention, IP, platform and professional review. Local implementation and deployment unverified; findings: docs/profile-rounds-review.md.",
     attentionCategories: ["privacy", "personal-data", "ugc", "media-rights", "retention", "account-deletion", "minors", "legal-review"],
   },
   {
     id: "invitations", name: "Invitations",
-    scope: "Review organizer-supplied recipient details, authority to contact, service versus marketing purpose, token security, suppression and expired invitations.",
+    scope: "Trip in-app invitations can target discoverable users beyond friends, subject to existing invite permissions, blocks and per-recipient limits; non-friends receive message requests. Existing trip invitation identifiers, messages and notification delivery are reused. Local migration and deployment unverified. Privacy, personal data, contact permissions, abuse controls, minors, retention, IP, platform rules and professional review remain review_required; see docs/trip-user-invitations-review.md.",
     attentionCategories: ["privacy", "personal-data", "security", "retention", "advertising", "organizer-responsibility", "legal-review"],
   },
   {

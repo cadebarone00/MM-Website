@@ -44,6 +44,22 @@ const friendRow = async (db: PGlite, me: string, trip: string, friend: string) =
   (await one<{ friends: { id: string; status: string; retryAt: string | null }[] }>(db, "select friend_invite_list($1, 'trip', $2) as r", [me, trip]))
     .friends.find((f) => f.id === friend)!;
 
+test("trip invitations reach non-friends as message requests while permissions, blocks and rate limits remain enforced", async () => {
+  const { db, ann, bob, cal } = await setup();
+  await db.exec(sqlFile("golf_trip_invite_users.sql"));
+  await db.exec(sqlFile("golf_trip_invite_users.sql"));
+  const trip = await makeTrip(db, ann);
+  const made = await invite(db, ann, trip, bob);
+  assert.ok(made.inviteId);
+  const request = await db.query<{ state: string }>("select state from dm_members where profile_id=$1", [bob]);
+  assert.equal(request.rows[0].state, "request");
+  await rejects(invite(db, cal, trip, bob), "can't invite people");
+  await db.query("select dm_block($1, $2)", [cal, ann]);
+  await rejects(invite(db, ann, trip, cal), "can't invite this golfer");
+  for (let i = 0; i < 4; i++) await invite(db, ann, trip, bob);
+  await rejects(invite(db, ann, trip, bob), "5 invites in the last 30 minutes");
+});
+
 test("resending an open invite reuses it, posts a new card, and the older card says resent", async () => {
   const { db, ann, bob } = await setup();
   await befriend(db, ann, bob);

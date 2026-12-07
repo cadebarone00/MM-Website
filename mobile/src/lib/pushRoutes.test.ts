@@ -38,6 +38,15 @@ test("a tapped Live Activity opens that trip round; other app links are left alo
   for (const other of ["themaroon://trips/invite?token=x", "/settings", "themaroon://golf-trips/abc/start", "https://evil.example/golf-trips/abc/round/x"]) assert.equal(islandLinkPath(other), other);
 });
 
+test("accepted notifications open the new friend, the round, the tourney or the league", () => {
+  assert.deepEqual(pushRoute("/profile/collin.ross_2"), { pathname: "/profile/[username]", params: { username: "collin.ross_2" } });
+  assert.deepEqual(pushRoute("/profile/bad name!"), { pathname: "/profile" });
+  assert.deepEqual(pushRoute("/rounds/00000000-0000-4000-8000-000000000005"), { pathname: "/rounds/[id]", params: { id: "00000000-0000-4000-8000-000000000005" } });
+  assert.deepEqual(pushRoute("/rounds/new"), { pathname: "/" });
+  assert.deepEqual(pushRoute("/tourneys/T1"), { pathname: "/tourneys", params: { open: "T1" } });
+  assert.deepEqual(pushRoute("/leagues/L2"), { pathname: "/leagues/[id]", params: { id: "L2" } });
+});
+
 test("friend invites to a tourney or league open the Invites page", () => {
   assert.deepEqual(pushRoute("/invites"), { pathname: "/invites" });
 });

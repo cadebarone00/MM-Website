@@ -10,6 +10,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { nineHolePairs } from "@/lib/platform/playerRounds";
 import { scoreMark } from "@/lib/platform/roundBoard";
 import { roundStats } from "@/lib/profile/roundStats";
+import { statsEvents, type StatsEvent, type StatsEventKind } from "@/lib/profile/statsEvents";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { Compare } from "./Compare.tsx";
 import { TrendCard } from "./TrendCard.tsx";
@@ -225,19 +226,41 @@ function Snap({ title, items }: { title: string; items: [string, string][] }) {
 /** Profile → Stats (website ProfileStats, numbers from the shared roundStats). Mine also gets Compare (`compareWith` = start with them). */
 export function StatsTab({ profile, compareWith = null, gameMoney = null }: { profile: ProfileModel; compareWith?: string | null; gameMoney?: TrendMoney[] | null }) {
   const rounds = profile.rounds.status === "ok" ? profile.rounds.value : [];
+  const [filter, setFilter] = useState<"Overall" | StatsEventKind>("Overall");
+  const [selected, setSelected] = useState<StatsEvent | null>(null);
+  const events = useMemo(() => filter === "Overall" ? [] : statsEvents(rounds, filter), [rounds, filter]);
+  return <View style={styles.stats}>
+    <View style={styles.statsFilters} accessibilityRole="tablist" accessibilityLabel="Stats category">
+      {(["Overall", "Trips", "Tourneys", "Leagues"] as const).map(item => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)} style={[styles.statsFilter, filter === item && styles.statsFilterOn]}><Text style={[styles.statsFilterText, filter === item && styles.statsFilterTextOn]}>{item}</Text></Pressable>)}
+    </View>
+    {profile.rounds.status === "unavailable" ? <Text style={styles.muted}>Couldn't load rounds. Try again.</Text>
+      : profile.rounds.status === "hidden" ? <Text style={styles.muted}>These rounds are private.</Text>
+      : filter === "Overall" ? <StatsContent profile={profile} rounds={rounds} compareWith={compareWith} gameMoney={gameMoney} />
+      : events.length ? events.map(event => <Pressable key={event.key} accessibilityRole="button" accessibilityLabel={`View ${event.name} stats`} onPress={() => setSelected(event)} style={styles.statsEvent}><Text style={styles.rowTitle}>{event.name}</Text><Text style={styles.rowSub}>{roundsLabel(event.rounds.length)} · {event.latest}  ›</Text></Pressable>)
+      : <Text style={styles.muted}>No recorded {filter.toLowerCase()} rounds yet.</Text>}
+    <Modal visible={selected !== null} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setSelected(null)}>
+      <SafeAreaView style={styles.statsDetailPage}>
+        <View style={styles.statsDetailHeader}><Pressable accessibilityRole="button" accessibilityLabel="Back to stats" onPress={() => setSelected(null)}><Text style={styles.statsDetailBack}>‹ Back</Text></Pressable><Text style={styles.statsDetailTitle} numberOfLines={1}>{selected?.name}</Text><View style={{ width: 55 }} /></View>
+        <ScrollView contentContainerStyle={styles.statsDetailContent}>{selected && <StatsContent profile={profile} rounds={selected.rounds} event />}</ScrollView>
+      </SafeAreaView>
+    </Modal>
+  </View>;
+}
+
+function StatsContent({ profile, rounds, compareWith = null, gameMoney = null, event = false }: { profile: ProfileModel; rounds: ProfileHistoryRound[]; compareWith?: string | null; gameMoney?: TrendMoney[] | null; event?: boolean }) {
   const stats = useMemo(() => { try { return roundStats(rounds); } catch { return null; } }, [rounds]);
   if (!stats) return <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>{profile.isOwner ? "Stats will show here once you finish rounds." : "No stats to show yet."}</Text></GoldBox>;
   const holeStats = stats.putting || stats.driving || stats.approach || stats.scrambling;
   return (
     <View style={styles.stats}>
       <GoldBox outline="none" style={styles.darkSection}>
-        <StatRow items={[["Handicap", signedHandicap(stats.handicapIndex)], ["Scoring Avg.", stats.average18 === null ? "—" : stats.average18.toFixed(1)], ["Low Score", stats.best18 ? String(stats.best18.total) : "—"]]} />
+        <StatRow items={event ? [["Rounds", String(stats.rounds)], ["Scoring Avg.", stats.average18 === null ? "—" : stats.average18.toFixed(1)], ["Low Score", stats.best18 ? String(stats.best18.total) : "—"]] : [["Handicap", signedHandicap(stats.handicapIndex)], ["Scoring Avg.", stats.average18 === null ? "—" : stats.average18.toFixed(1)], ["Low Score", stats.best18 ? String(stats.best18.total) : "—"]]} />
         <View style={styles.divider} />
         <StatRow items={([3, 4, 5] as const).map((par) => { const p = stats.byPar.find((e) => e.par === par); return [`Par ${par}s`, p ? p.average.toFixed(2) : "—"] as [string, string]; })} />
       </GoldBox>
       {/* Trends (owner 2026-11-30): a line per stat over the last 5 / 10 / 20 / all rounds; P&L only on my own profile. */}
       <TrendCard rounds={rounds} gameMoney={profile.isOwner && gameMoney?.length ? gameMoney : null} />
-      {profile.isOwner && <Compare mine={stats} initial={compareWith} />}
+      {profile.isOwner && !event && <Compare mine={stats} initial={compareWith} />}
       {holeStats && (
         <GoldBox outline="none" style={styles.whiteCard}>
           <Text style={styles.cardHeading}>TEE TO GREEN</Text>
@@ -338,6 +361,17 @@ const styles = StyleSheet.create({
   snapLabel: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.7)" },
   snapValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   stats: { gap: 12 },
+  statsFilters: { flexDirection: "row", gap: 6, marginHorizontal: gutter },
+  statsFilter: { flex: 1, height: 34, borderRadius: radius.control, borderWidth: 1.5, borderColor: "rgba(220,196,149,0.25)", alignItems: "center", justifyContent: "center" },
+  statsFilterOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.08)" },
+  statsFilterText: { fontFamily: fonts.capsBold, fontSize: 12, color: "rgba(251,248,241,0.6)" },
+  statsFilterTextOn: { color: colors.avatarGold },
+  statsEvent: { paddingHorizontal: 14, paddingVertical: 14, borderWidth: 1, borderColor: colors.boardBorder, borderRadius: radius.control, gap: 4 },
+  statsDetailPage: { flex: 1, backgroundColor: colors.maroon900 },
+  statsDetailHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, minHeight: 48, gap: 8 },
+  statsDetailBack: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
+  statsDetailTitle: { flex: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 19, color: colors.cream },
+  statsDetailContent: { padding: gutter, paddingBottom: 40 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: "rgba(251,248,241,0.15)" },
   statRow: { flexDirection: "row", paddingVertical: 12 },
   statItem: { flex: 1, alignItems: "center", gap: 4 },
