@@ -1,4 +1,5 @@
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
+import { SCORE_TYPE_LABELS } from "@/lib/platform/playerRounds";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 
 /** Small pure helpers for the Profile screens (tested in profileUi.test.ts). Wording copied from the website. */
@@ -17,10 +18,11 @@ export const ROUND_LETTER: Partial<Record<ProfileHistoryRound["source"], { lette
 export const NAMED_SOURCES = new Set<ProfileHistoryRound["source"]>(["trip", "league", "tourney", "tournament"]);
 
 /** Describe only the event and format actually stored on a profile round. */
-export function roundOrigin(round: Pick<ProfileHistoryRound, "source" | "sourceLabel" | "format">): string {
+export function roundOrigin(round: Pick<ProfileHistoryRound, "source" | "sourceLabel" | "format" | "scoreType">): string {
   const kind = ROUND_LETTER[round.source]?.name ?? (round.source === "history" ? "Past round" : "Imported round");
   const event = NAMED_SOURCES.has(round.source) ? round.sourceLabel?.trim() : null;
-  return [kind, event || null, round.format?.trim() || null].filter(Boolean).join(" · ");
+  // Home / Away / Competition when the round has one (Round Setup, 2026-12-06).
+  return [kind, event || null, round.format?.trim() || null, round.scoreType ? SCORE_TYPE_LABELS[round.scoreType] : null].filter(Boolean).join(" · ");
 }
 
 /**

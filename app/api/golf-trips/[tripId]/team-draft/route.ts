@@ -5,6 +5,7 @@ import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { draftBoardFor, draftCaptainsFor, draftPickError, draftSetupFrom, draftTeamsAsSetup, hasManualTeamPlacements, savedDraftFromJson, type DraftMember, type TeamDraftResponse } from "@/lib/platform/teamDraftPicks";
 import { pushYourPick } from "@/lib/notifications/tripPushes";
+import { pushTeamsSet } from "@/lib/notifications/eventPushes";
 
 /**
  * The saved Team Draft (project_specs.md "Team Draft: picks are saved and final").
@@ -72,7 +73,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     const board = draftBoardFor(loaded.members, loaded.setup.captains, loaded.setup.settings, loaded.draft.picks);
     if (body.action === "confirm" && !board.done) return NextResponse.json({ error: "Complete all selections first." }, { status: 400 });
     const { data, error } = body.action === "reset" ? await db.rpc("reset_golf_trip_team_draft", { p_profile: loaded.viewer.profileId, p_trip: loaded.tripId }) : await db.rpc("complete_golf_trip_team_draft", { p_profile: loaded.viewer.profileId, p_trip: loaded.tripId, p_teams: draftTeamsAsSetup(board, loaded.members) });
-    return error ? refused(error) : answer(loaded, savedDraftFromJson(data) ?? loaded.draft);
+    if (error) return refused(error);
+    // "Teams are set" (owner 2026-12-06): the organizer confirmed the finished draft; read the teams it just saved.
+    if (body.action === "confirm") {
+      const { data: setup } = await db.from("golf_trip_setup").select("settings").eq("golf_trip_id", loaded.tripId).maybeSingle();
+      const values = (setup as { settings?: Record<string, unknown> } | null)?.settings;
+      if (values) pushTeamsSet(loaded.tripId, values, loaded.members.map(member => member.profileId));
+    }
+    return answer(loaded, savedDraftFromJson(data) ?? loaded.draft);
   }
 
   if (body.action === "start") {

@@ -8,6 +8,7 @@ import type { SelectionMember } from "@/lib/platform/matchSelection";
 import { boxStateFromJson, type BoxState } from "@/lib/platform/matchSelectionBox";
 import { boxSessionFrom, runBoxRequest } from "@/lib/platform/matchSelectionBoxRun";
 import { selectionRoomTeams, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
+import { pushMatchesSet } from "@/lib/notifications/eventPushes";
 
 /**
  * Match Selection boxes (docs/superpowers/specs/2026-12-05-match-selection-boxes-design.md): one saved selection that
@@ -56,6 +57,9 @@ async function handle(loaded: Loaded, action: Record<string, unknown> | null) {
     // A plain look that only caught up a timer: someone else saving the same catch-up first is fine.
     if (error && !(action === null && error.code === "40001")) return NextResponse.json({ error: ["40001", "42501", "22023"].includes(error.code ?? "") ? error.message : "Couldn't save match selection." },
       { status: error.code === "40001" ? 409 : error.code === "42501" ? 403 : error.code === "22023" ? 400 : missing(error.code) ? 503 : 500 });
+    // "Your match(es) are set" (owner 2026-12-06): the organizer's final Confirm (Manual or a finished selection).
+    const confirmed = out.state as BoxState | null;
+    if (!error && action?.action === "confirm" && confirmed?.confirmedAt) pushMatchesSet(loaded.tripId, loaded.session.rounds.map(round => ({ key: round.key, number: round.number, spots: confirmed.spots.filter(spot => spot.round === round.key) })));
   }
   return NextResponse.json(out.body, { headers: { "Cache-Control": "no-store" } });
 }

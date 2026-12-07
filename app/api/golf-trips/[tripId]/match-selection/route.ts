@@ -5,6 +5,7 @@ import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { matchDraftRounds } from "@/lib/platform/matchDraft";
 import { applySelection, catchUpSelection, selectionResponse, selectionResults, selectionStateFromJson, type SelectionAction, type SelectionMember, type SelectionState } from "@/lib/platform/matchSelection";
+import { pushMatchesSet } from "@/lib/notifications/eventPushes";
 import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRoundWithSavedLayout, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
 
 /**
@@ -89,5 +90,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
   const result = applySelection(loaded.round, loaded.rosters, caught, loaded.viewer, body as unknown as SelectionAction, now, Math.random, loaded.captains);
   if (result.error) return NextResponse.json({ error: result.error }, { status: /^Only |turn/.test(result.error) ? 403 : 400 });
   const problem = await save(loaded, result.state);
+  // "Your match is set" (owner 2026-12-06): the organizer's final Confirm, for every placed player.
+  if (!problem && body.action === "confirm" && result.state?.confirmedAt) pushMatchesSet(loaded.tripId, [{ key: loaded.round.key, number: loaded.round.number, spots: result.state.spots }]);
   return problem ?? answer(loaded, result.state, now);
 }

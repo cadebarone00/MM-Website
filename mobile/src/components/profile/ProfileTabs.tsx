@@ -1,16 +1,20 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { useMemo, useState } from "react";
-import { router } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { ownerCanEditStrokes } from "@/lib/platform/playerRoundOwnerEdits";
-import { apiJson } from "~/lib/api.ts";
+import { apiGet, apiJson } from "~/lib/api.ts";
 import { Button } from "~/components/Button.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { nineHolePairs } from "@/lib/platform/playerRounds";
 import { scoreMark } from "@/lib/platform/roundBoard";
 import { roundStats } from "@/lib/profile/roundStats";
-import { statsEvents, type StatsEvent, type StatsEventKind } from "@/lib/profile/statsEvents";
+import { catalogStatsEvents, type StatsCatalogItem, type StatsEvent, type StatsEventKind } from "@/lib/profile/statsEvents";
+import type { GolfTripSummary } from "@/lib/platform/golfTripCreate";
+import type { MyCodeTournament } from "@/lib/platform/codeTournaments";
+import type { MyLeague } from "@/lib/platform/leagues";
+import type { PastTournament } from "@/lib/platform/pastTournaments";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { Compare } from "./Compare.tsx";
 import { TrendCard } from "./TrendCard.tsx";
@@ -86,8 +90,8 @@ export function RoundsTab({ profile, mine = false, onChanged }: { profile: Profi
       <Text style={styles.heading}>GOLF ROUNDS</Text>
       {mine && (
         <View style={styles.roundPills}>
-          <Pressable accessibilityRole="button" onPress={() => router.push("/rounds/new")} style={styles.roundPill}><Text style={styles.roundPillText}>Play Golf</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => router.push("/rounds/import")} style={styles.roundPill}><Text style={styles.roundPillText}>Import Round</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/courses/search", params: { for: "play" } })} style={styles.roundPill}><Text style={styles.roundPillText}>Play Golf</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/courses/search", params: { for: "import-new" } })} style={styles.roundPill}><Text style={styles.roundPillText}>Import Round</Text></Pressable>
         </View>
       )}
       {rounds.length === 0 ? <Text style={styles.muted}>Rounds you finish will show here.</Text> : rounds.map((round) => {
@@ -228,16 +232,56 @@ export function StatsTab({ profile, compareWith = null, gameMoney = null }: { pr
   const rounds = profile.rounds.status === "ok" ? profile.rounds.value : [];
   const [filter, setFilter] = useState<"Overall" | StatsEventKind>("Overall");
   const [selected, setSelected] = useState<StatsEvent | null>(null);
-  const events = useMemo(() => filter === "Overall" ? [] : statsEvents(rounds, filter), [rounds, filter]);
+  const [catalog, setCatalog] = useState<{ kind: StatsEventKind; items: StatsCatalogItem[] } | null>(null);
+  const [catalogState, setCatalogState] = useState<"loading" | "ready" | "error">("loading");
+  useFocusEffect(useCallback(() => {
+    if (filter === "Overall" || !profile.isOwner) return;
+    let active = true;
+    setCatalogState("loading");
+    const load = async () => {
+      let items: StatsCatalogItem[] | null = null;
+      if (filter === "Trips") {
+        const result = await apiJson<{ trips?: GolfTripSummary[] }>("/api/golf-trips");
+        if (result.ok && Array.isArray(result.body.trips)) items = result.body.trips.map(t => ({ key: `trip:${t.id}`, name: t.name, date: t.startDate, endDate: t.endDate }));
+      } else if (filter === "Leagues") {
+        const result = await apiJson<{ leagues?: MyLeague[] }>("/api/leagues");
+        if (result.ok && Array.isArray(result.body.leagues)) items = result.body.leagues.map(l => ({ key: `league:${l.id}`, name: l.name, date: l.date }));
+      } else {
+        type History = { signedIn: boolean; ok?: boolean; tournaments?: PastTournament[] };
+        const [home, playing, editions] = await Promise.all([apiGet<{ past: History; codeTournaments: MyCodeTournament[] }>("/api/app/tourneys?view=join"), apiGet<History>("/api/app/tourneys?view=mine"), apiJson<{ editions?: { id: string; year: number; slug: string }[] }>("/api/app/profile/stats-editions")]);
+        if (home.ok && playing.ok && editions.ok && home.data.past.ok && playing.data.ok && Array.isArray(home.data.codeTournaments) && Array.isArray(editions.body.editions)) {
+          const coded = home.data.codeTournaments.map(t => ({ key: `tourney:${t.id}`, name: t.name, date: t.firstDate, endDate: t.lastDate }));
+          const history = [...(home.data.past.tournaments ?? []), ...(playing.data.tournaments ?? [])].map(t => {
+            const slug = /^\/(?:play|t)\/([^/]+)\//.exec(t.href)?.[1];
+            const edition = editions.body.editions!.find(e => encodeURIComponent(e.slug) === slug && e.year === t.year);
+            return { key: t.statsSourceKey ?? (edition ? `tournament:${edition.id}` : `edition:${t.href}`), name: t.name, date: t.startDate, endDate: t.endDate, year: t.year };
+          });
+          items = [...coded, ...new Map(history.map(t => [t.key, t])).values()];
+        }
+      }
+      if (!active) return;
+      if (items) { setCatalog({ kind: filter, items }); setSelected(current => current && !items!.some(item => item.key === current.key) ? null : current); setCatalogState("ready"); }
+      else setCatalogState("error");
+    };
+    void load();
+    const timer = setInterval(() => void load(), 20_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [filter, profile.isOwner]));
+  const events = useMemo(() => filter === "Overall" || !profile.isOwner ? [] : catalog?.kind === filter ? catalogStatsEvents(catalog.items, rounds, filter) : [], [rounds, filter, profile.isOwner, catalog]);
   return <View style={styles.stats}>
     <View style={styles.statsFilters} accessibilityRole="tablist" accessibilityLabel="Stats category">
       {(["Overall", "Trips", "Tourneys", "Leagues"] as const).map(item => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)} style={[styles.statsFilter, filter === item && styles.statsFilterOn]}><Text style={[styles.statsFilterText, filter === item && styles.statsFilterTextOn]}>{item}</Text></Pressable>)}
     </View>
-    {profile.rounds.status === "unavailable" ? <Text style={styles.muted}>Couldn't load rounds. Try again.</Text>
+    {profile.rounds.status === "unavailable" && filter === "Overall" ? <Text style={styles.muted}>Couldn't load rounds. Try again.</Text>
       : profile.rounds.status === "hidden" ? <Text style={styles.muted}>These rounds are private.</Text>
       : filter === "Overall" ? <StatsContent profile={profile} rounds={rounds} compareWith={compareWith} gameMoney={gameMoney} />
-      : events.length ? events.map(event => <Pressable key={event.key} accessibilityRole="button" accessibilityLabel={`View ${event.name} stats`} onPress={() => setSelected(event)} style={styles.statsEvent}><Text style={styles.rowTitle}>{event.name}</Text><Text style={styles.rowSub}>{roundsLabel(event.rounds.length)} · {event.latest}  ›</Text></Pressable>)
-      : <Text style={styles.muted}>No recorded {filter.toLowerCase()} rounds yet.</Text>}
+      : !profile.isOwner ? <Text style={styles.statsEmpty}>Event lists are available on your own profile.</Text>
+      : profile.isOwner && (catalogState === "loading" || catalog?.kind !== filter) && catalogState !== "error" ? <Text style={styles.statsEmpty}>Loading…</Text>
+      : profile.isOwner && catalogState === "error" ? <Text style={styles.statsEmpty}>Couldn't load events. Open this tab again to retry.</Text>
+      : events.length ? <View style={styles.statsEvents}>{events.map((event, index) => <View key={event.key}>
+        {(index === 0 || (event.year ?? event.latest.slice(0, 4)) !== (events[index - 1].year ?? events[index - 1].latest.slice(0, 4))) && <Text style={styles.statsYear}>{event.year ?? (/^\d{4}/.test(event.latest) ? event.latest.slice(0, 4) : "Date TBD")}</Text>}
+        <Pressable accessibilityRole="button" accessibilityLabel={`View ${event.name} stats`} onPress={() => setSelected(event)}><GoldBox outline="none" corner={8} style={styles.statsEvent}><Text style={styles.statsEventName}>{event.name}</Text><Text style={styles.statsEventDate}>{event.latest ? profileDay(event.latest) : "Date TBD"}</Text></GoldBox></Pressable>
+      </View>)}</View> : <Text style={styles.statsEmpty}>None yet.</Text>}
     <Modal visible={selected !== null} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setSelected(null)}>
       <SafeAreaView style={styles.statsDetailPage}>
         <View style={styles.statsDetailHeader}><Pressable accessibilityRole="button" accessibilityLabel="Back to stats" onPress={() => setSelected(null)}><Text style={styles.statsDetailBack}>‹ Back</Text></Pressable><Text style={styles.statsDetailTitle} numberOfLines={1}>{selected?.name}</Text><View style={{ width: 55 }} /></View>
@@ -249,7 +293,7 @@ export function StatsTab({ profile, compareWith = null, gameMoney = null }: { pr
 
 function StatsContent({ profile, rounds, compareWith = null, gameMoney = null, event = false }: { profile: ProfileModel; rounds: ProfileHistoryRound[]; compareWith?: string | null; gameMoney?: TrendMoney[] | null; event?: boolean }) {
   const stats = useMemo(() => { try { return roundStats(rounds); } catch { return null; } }, [rounds]);
-  if (!stats) return <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>{profile.isOwner ? "Stats will show here once you finish rounds." : "No stats to show yet."}</Text></GoldBox>;
+  if (!stats) return <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>{event && profile.rounds.status === "unavailable" ? "Couldn't load recorded rounds. Try again." : event ? "No recorded rounds yet." : profile.isOwner ? "Stats will show here once you finish rounds." : "No stats to show yet."}</Text></GoldBox>;
   const holeStats = stats.putting || stats.driving || stats.approach || stats.scrambling;
   return (
     <View style={styles.stats}>
@@ -366,7 +410,12 @@ const styles = StyleSheet.create({
   statsFilterOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.08)" },
   statsFilterText: { fontFamily: fonts.capsBold, fontSize: 12, color: "rgba(251,248,241,0.6)" },
   statsFilterTextOn: { color: colors.avatarGold },
-  statsEvent: { paddingHorizontal: 14, paddingVertical: 14, borderWidth: 1, borderColor: colors.boardBorder, borderRadius: radius.control, gap: 4 },
+  statsEvents: { marginHorizontal: gutter, gap: 10 },
+  statsYear: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, marginTop: 10, marginBottom: 8 },
+  statsEvent: { paddingHorizontal: 14, paddingVertical: 14, gap: 4 },
+  statsEventName: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
+  statsEventDate: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
+  statsEmpty: { marginHorizontal: gutter, fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk },
   statsDetailPage: { flex: 1, backgroundColor: colors.maroon900 },
   statsDetailHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, minHeight: 48, gap: 8 },
   statsDetailBack: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },

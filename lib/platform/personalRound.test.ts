@@ -87,3 +87,10 @@ test("a game's name is the format; team formats never count", () => {
   assert.equal(personalRound("p1", setup({ game: { id: "wolf", net: false, birdiesDouble: false } }), card, "t4").format, "Wolf");
   assert.equal(personalRound("p1", setup({ game: { id: "scramble", net: false, birdiesDouble: false } }), card, "t5").countsForHandicap, false);
 });
+
+test("Round Setup score type (Home / Away / Competition) is saved on the round, even a practice round", () => {
+  assert.equal(personalRound("p1", setup({ scoreType: "away" }), card, "t3").scoreType, "away");
+  assert.equal(personalRound("p1", setup({ scoreType: "competition", countForHandicap: false }), card, "t3").scoreType, "competition");
+  assert.equal(personalRound("p1", setup({ scoreType: "junk" as never }), card, "t3").scoreType, undefined);
+  assert.equal("scoreType" in personalRound("p1", setup(), card, "t3"), false);
+});

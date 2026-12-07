@@ -135,6 +135,17 @@ function roundScore(t: CodeTournament, player: CodeTournament["players"][number]
   return { played, gross, net, holes, done: submitted(t, player.profileId, round.number) || played === par.length };
 }
 
+/** Final standings for the results notification: each player with a score, total strokes and score to par (net for a
+ *  Net tourney), over every round. */
+export function finalStandingRows(t: CodeTournament): { profileId: string; strokes: number; toPar: number }[] {
+  return t.players.flatMap((player) => {
+    const scores = t.rounds.map((r) => roundScore(t, player, r));
+    if (!scores.some((s) => s.played > 0)) return [];
+    const strokes = scores.reduce((sum, s) => sum + s.holes.reduce<number>((a, h) => a + (h ?? 0), 0), 0);
+    return [{ profileId: player.profileId, strokes, toPar: scores.reduce((sum, s) => sum + (t.scoring === "Net" ? s.net : s.gross), 0) }];
+  });
+}
+
 /** Every player's row for one round shown: totals over all rounds, Today / Thru / card for the shown round. */
 function rows(t: CodeTournament, shown: number, upTo = Infinity): GolfLeaderboardEntry[] {
   const round = t.rounds.find((r) => r.number === shown);

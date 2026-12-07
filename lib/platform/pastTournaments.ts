@@ -14,6 +14,8 @@ export interface PastTournament {
   endDate: string | null;
   /** Where tapping the row goes. */
   href: string;
+  /** Stable saved-round grouping for legacy adapters, when one exists. */
+  statsSourceKey?: string;
 }
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;

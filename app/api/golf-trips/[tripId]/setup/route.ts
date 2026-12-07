@@ -3,6 +3,9 @@ import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { setupForViewer, setupPlan, validSetup } from "@/lib/platform/savedTripSetup";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { teamsAreSaved } from "@/lib/platform/teamsSaved";
+import { pushTeamRole, pushTeamsSet } from "@/lib/notifications/eventPushes";
+import { newCaptains } from "@/lib/notifications/eventPushPlans";
 
 export async function PUT(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const { tripId } = await params;
@@ -23,8 +26,17 @@ export async function PUT(request: Request, { params }: { params: Promise<{ trip
       p_basis: snapshot.basis, p_arrival: plan.arrival, p_departure: plan.departure, p_capacity: plan.capacity, p_rounds: plan.rounds,
     });
     if (error) return NextResponse.json({ error: ["40001", "42501", "22023"].includes(error.code) ? error.message : "Couldn't save trip settings." }, { status: error.code === "40001" ? 409 : error.code === "42501" ? 403 : 400 });
+    notifyTeams(tripId, view.trip.members, snapshot.values as Record<string, unknown> | null, body.values);
     return NextResponse.json({ ok: true, revision: data.revision });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid settings." }, { status: 400 }); }
+}
+
+/** "Teams are set" when this save made the teams saved; "You're the captain" for a new captain of a saved team (owner 2026-12-06). */
+function notifyTeams(tripId: string, members: { invitationStatus: string; profileId: string | null }[], before: Record<string, unknown> | null, after: Record<string, unknown>) {
+  if (!teamsAreSaved(after)) return;
+  const memberIds = members.filter(member => member.invitationStatus === "accepted" && member.profileId).map(member => member.profileId!);
+  if (!teamsAreSaved(before)) pushTeamsSet(tripId, after, memberIds);
+  for (const captain of newCaptains(before, after)) pushTeamRole(tripId, captain.profileId, captain.team, "captain", after);
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ tripId: string }> }) {

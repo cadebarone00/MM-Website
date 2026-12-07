@@ -4,6 +4,7 @@ import { copyLeague, deleteLeague, endLeague, getLeague, setLeagueGroupGame, set
 import { liveSettingsFromBody } from "@/lib/platform/liveVisibility";
 import { changeFrom, dateFrom } from "@/lib/platform/leaguesRequest";
 import { pushFriendRoundStarted, pushLeagueGroupFinished } from "@/lib/notifications/friendRoundPushes";
+import { pushLeagueResults } from "@/lib/notifications/eventPushes";
 import { badRequest, reply, signedOut } from "@/lib/platform/codeTournamentsRequest";
 
 /** GET: the whole league (members only). */
@@ -53,7 +54,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (submitted.ok) pushLeagueGroupFinished(user.id, id, change.group); // friends' live rounds
       return reply(submitted, () => ({}));
     }
-    case "end": return reply(await endLeague(user.id, id), () => ({}));
+    case "end": {
+      const ended = await endLeague(user.id, id);
+      if (ended.ok) pushLeagueResults(user.id, id); // "Final: you finished 3rd" (owner 2026-12-06)
+      return reply(ended, () => ({}));
+    }
   }
 }
 

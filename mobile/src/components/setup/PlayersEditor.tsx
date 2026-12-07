@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -15,7 +15,9 @@ type Account = { id: string; name: string; username: string; photoUrl?: string |
  * Who's playing (website Players page): You (scorekeeper), friends with the app (search Maroon accounts → they get an
  * invite in the app) and guests by name (you keep their score). Up to 5 in all.
  */
-export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scorekeeper", players, guests, onPlayers, onGuests, tees, myTee = 0, onMyTee }: {
+export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scorekeeper", players, guests, onPlayers, onGuests, tees, myTee = 0, onMyTee, beforePlayer }: {
+  /** Something shown between me and each player / guest I add (Round Setup: the Attest switch, owner 2026-12-06). */
+  beforePlayer?: (who: { key: string; name: string }) => ReactNode;
   myName?: string; /** My profile photo (owner 2026-12-02: photos, not initials). */ myPhoto?: string | null;
   hostNote?: string; players: RoundPlayer[]; guests: RoundGuest[]; onPlayers: (next: RoundPlayer[]) => void; onGuests: (next: RoundGuest[]) => void;
   /** The course's tees (owner 2026-11-30: a tee chip on every row). None = no chips (no course yet, or a built scorecard). */
@@ -33,12 +35,18 @@ export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scor
       <View style={styles.list}>
         <Row name={myName} photo={myPhoto} note={hostNote} tee={chip(myTee, (i) => onMyTee?.(i), myName)} />
         {players.map((player, i) => (
-          <Row key={player.profileId ?? i} name={player.name} photo={player.profileId ? photos[player.profileId] : null} note="Invited"
+          <Fragment key={player.profileId ?? i}>
+          {beforePlayer?.({ key: player.profileId ?? `p${i}`, name: player.name })}
+          <Row name={player.name} photo={player.profileId ? photos[player.profileId] : null} note="Invited"
             tee={chip(teeAt(player.tee), (t) => onPlayers(players.map((p, j) => (j === i ? { ...p, tee: teeOf(t) } : p))), player.name)} onRemove={() => onPlayers(players.filter((_, j) => j !== i))} removeLabel={`Don't invite ${player.name}`} />
+          </Fragment>
         ))}
         {guests.map((guest, i) => (
-          <Row key={guest.id} name={guest.name} note="Guest"
+          <Fragment key={guest.id}>
+          {beforePlayer?.({ key: guest.id, name: guest.name })}
+          <Row name={guest.name} note="Guest"
             tee={chip(teeAt(guest.tee), (t) => onGuests(guests.map((g, j) => (j === i ? { ...g, tee: teeOf(t) } : g))), guest.name)} onRemove={() => onGuests(guests.filter((_, j) => j !== i))} removeLabel={`Remove ${guest.name}`} />
+          </Fragment>
         ))}
       </View>
       {size < MAX_ROUND_PLAYERS ? (

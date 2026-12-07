@@ -241,12 +241,12 @@ const seeds: FeatureSeed[] = [
   },
   {
     id: "live-scoring", name: "Live scoring",
-    scope: "Review participant identity, shared scoring records, authorization, corrections, public results, archives and audit evidence without changing scoring implementation.",
+    scope: "Shared in-round scorecard summary shows entered player scores, progress and the scorer's recorded optional stats across app round types; tournament submission now goes through the card and confirmation while retaining existing server checks. No new storage or providers. Privacy, personal data, security, retention, IP, platform and professional review remain required; see docs/shared-scorecard-summary-review.md. Local implementation and deployment unverified.",
     attentionCategories: ["privacy", "personal-data", "security", "retention", "audit-logging", "organizer-responsibility", "legal-review"],
   },
   {
     id: "player-profiles", name: "Player profiles",
-    scope: "Profile rounds and stats use existing privacy-filtered saved rounds. Expo Stats groups identifiable trip, tournament and league rounds by event and shows event-specific read-only statistics. No new storage or audience; grouping and event labels remain subject to privacy, identity, retention, IP, platform and professional review. Local implementation and deployment unverified; findings: docs/profile-rounds-review.md.",
+    scope: "Profile rounds and stats use existing privacy-filtered saved rounds. Owner Expo Stats lists current, upcoming and past event memberships and groups identifiable rounds by event; a member-scoped app endpoint resolves tournament edition IDs. Removed event cards do not remove saved rounds. No new storage; privacy, identity, retention, security, IP, platform and professional review remain required. Local implementation and deployment unverified; findings: docs/profile-rounds-review.md.",
     attentionCategories: ["privacy", "personal-data", "ugc", "media-rights", "retention", "account-deletion", "minors", "legal-review"],
   },
   {

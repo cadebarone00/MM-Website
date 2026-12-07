@@ -22,6 +22,12 @@ export interface PlayerRoundHole { number: number; par: number; strokes: number;
 /** Snapshot at submit time; rating / slope are null when the course data has none. */
 export interface PlayerRoundTee { name: string; rating: number | null; slope: number | null }
 
+/** The handicap score type (owner 2026-12-06, Round Setup): what kind of round it was for the handicap record. */
+export type ScoreType = "home" | "away" | "competition";
+export const SCORE_TYPE_LABELS: Record<ScoreType, string> = { home: "Home", away: "Away", competition: "Competition" };
+/** A score type from untrusted input (a phone, a database row); anything else = none. */
+export const scoreTypeFrom = (value: unknown): ScoreType | null => value === "home" || value === "away" || value === "competition" ? value : null;
+
 export interface PlayerRound {
   id: string;
   profileId: string;
@@ -53,6 +59,8 @@ export interface PlayerRound {
   total: number;
   countsForHandicap: boolean;
   notCountedReason: string | null;
+  /** Home / Away / Competition, picked on Round Setup (Play, Import); missing on older rounds and other sources. */
+  scoreType?: ScoreType;
   differential: number | null;
   enteredBy: "player" | "organizer";
   status: "submitted";

@@ -1,6 +1,8 @@
 import { privateJson, selfServiceCaller } from "@/lib/account/selfServiceRequest";
 import { tripJoinValue } from "@/lib/platform/golfTripJoinLinks";
 import { getGolfTripJoinPreview, joinGolfTripByCode } from "@/lib/platform/golfTripsServer";
+import { pushEventJoined } from "@/lib/notifications/eventPushes";
+import { tripProfileId } from "@/lib/profile/currentProfile";
 
 /** The join link's preview (trip name and status), the same one the website's join page shows. Private, never cached. */
 export async function GET(_request: Request, { params }: { params: Promise<{ code: string }> }) {
@@ -19,6 +21,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
     const result = await joinGolfTripByCode(code, caller.current);
     if (result.status === "signed-out") return privateJson({ error: "Log in to join this trip." }, 401);
     if (result.status === "no-profile") return privateJson({ error: "Finish setting up your profile first." }, 409);
+    const joiner = tripProfileId(caller.current);
+    if (result.status === "joined" && joiner) pushEventJoined("trip", result.tripId, joiner); // the organizers hear who joined
     return privateJson(result);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);

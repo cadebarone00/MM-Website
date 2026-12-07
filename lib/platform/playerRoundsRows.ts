@@ -1,4 +1,4 @@
-import type { PlayerRound, PlayerRoundHole, RoundProvenance, RoundSource } from "./playerRounds";
+import { scoreTypeFrom, type PlayerRound, type PlayerRoundHole, type RoundProvenance, type RoundSource } from "./playerRounds";
 
 /**
  * Player rounds ↔ the database (supabase/player_rounds.sql). The payload is what save_player_round takes; the round's
@@ -9,6 +9,8 @@ export function playerRoundPayload(round: PlayerRound, sourceLabel: string | nul
     source: round.source, sourceKey: round.id, sourceLabel, datePlayed: round.datePlayed, course: round.course, tee: round.tee,
     holesPlayed: round.holesPlayed, format: round.format, holes: round.holes, total: round.total,
     countsForHandicap: round.countsForHandicap, notCountedReason: round.notCountedReason, differential: round.differential, enteredBy: round.enteredBy,
+    // supabase/player_round_score_type.sql stores it; before that file runs the database just ignores it.
+    scoreType: round.scoreType ?? null,
   };
 }
 export type PlayerRoundPayload = ReturnType<typeof playerRoundPayload>;
@@ -30,6 +32,7 @@ function fromRow(row: unknown): PlayerRound | null {
     .flatMap((key) => text(row[key]) ? [[key, text(row[key]) as string]] : []));
   const revision = num(row.submissionRevision);
   const visibility = row.visibility === "public" || row.visibility === "private" ? row.visibility : null;
+  const scoreType = scoreTypeFrom(row.scoreType);
   const p = isObject(row.provenance) && text(row.provenance.system) ? row.provenance : null;
   const provenance: RoundProvenance | null = p ? { system: text(p.system) as string, ...(num(p.seasonYear) !== null && { seasonYear: num(p.seasonYear) as number }),
     ...(num(p.round) !== null && { round: num(p.round) as number }), ...(text(p.tournamentSlug) && { tournamentSlug: text(p.tournamentSlug) as string }) } : null;
@@ -40,6 +43,7 @@ function fromRow(row: unknown): PlayerRound | null {
     countsForHandicap: row.countsForHandicap === true, notCountedReason: text(row.notCountedReason), differential: num(row.differential),
     enteredBy: row.enteredBy === "organizer" ? "organizer" : "player", status: "submitted",
     ...(revision !== null && { submissionRevision: revision }), ...(visibility && { visibility }), ...(row.removedFromProfile === true && { removedFromProfile: true }), ...(provenance && { provenance }),
+    ...(scoreType && { scoreType }),
   };
 }
 

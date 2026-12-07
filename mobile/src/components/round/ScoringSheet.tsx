@@ -9,11 +9,11 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { playOrder, trackedStats, type TrackedStats } from "@/lib/platform/personalRound";
 import type { HolePenalties, ShotResult } from "@/lib/platform/playerRounds";
 import type { GameConfig, HoleInput } from "@/lib/platform/roundGames";
-import { cardNines, nineTotal } from "@/lib/platform/roundBoard";
 import { cardDone, holeStatsDone, nextHoleLabel, nextPar, PUTT_CHOICES, puttLabel, stepStrokes, thruAndToPar, toParText } from "@/lib/platform/roundScoring";
 import type { SideGames } from "@/lib/platform/sideGames";
 import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
 import { HoleGame } from "./HoleGame.tsx";
+import { ScorecardSummary } from "./ScorecardSummary.tsx";
 import { TuckSheet } from "./TuckSheet.tsx";
 import { allScoresEntered, inconsistentPuttHoles } from "~/lib/scoringCompleteness.ts";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
@@ -42,7 +42,7 @@ const myLabel = (name?: string) => {
  * and tuck it away (TuckSheet); `page` shows the same page plainly, no tuck (Import Round: you're "in a round").
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = false, cardPeople, wolves, holeExtra, photoOf, page }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = false, cardPeople, wolves, holeExtra, photoOf, page, initialView = "scoring" }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
@@ -66,6 +66,8 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   wolves?: number[];
   /** Show it as a plain full page (no tuck-away), with a back arrow top left (Import Round, owner 2026-12-06). */
   page?: { onBack: () => void };
+  /** Starting screen for a freshly mounted sheet, including the development scorecard simulator. */
+  initialView?: "scoring" | "card";
 }) {
   const insets = useSafeAreaInsets();
   const me = people.find((p) => p.key === meKey);
@@ -74,7 +76,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   const order = useMemo(() => playOrder(range, startHole), [range, startHole]);
   const firstOpen = useMemo(() => order.find((h) => me?.strokes[h] == null) ?? order[order.length - 1], [me, order]);
   const [hole, setHole] = useState(firstOpen);
-  const [view, setView] = useState<"scoring" | "card">("scoring");
+  const [view, setView] = useState<"scoring" | "card">(initialView);
   // Closing the sheet always goes back to scoring (owner 2026-11-30: it stayed on Card and the tucked peek broke).
   useEffect(() => { if (!open) setView("scoring"); }, [open]);
   const holes = order;
@@ -195,18 +197,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={styles.body}>
-          {cardNines(range).map((nine, i) => (
-            <ScrollView key={i} horizontal showsHorizontalScrollIndicator={false} style={styles.card}>
-              <View>
-                <CardRow head={i === 0 && range[0] === 0 ? "Out" : "In"} cells={nine.map((h) => String(h + 1))} total="Tot" faint />
-                <CardRow head="Par" cells={nine.map((h) => String(par[h]))} total={String(nine.reduce((t, h) => t + par[h], 0))} faint />
-                {(cardPeople ?? people).map((p) => (
-                  <CardRow key={p.key} head={p.name} cells={nine.map((h) => String(p.strokes[h] ?? ""))}
-                    total={String(nineTotal(nine, p.strokes) ?? "")} />
-                ))}
-              </View>
-            </ScrollView>
-          ))}
+          <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); }} />
           {cardNotice}
           <Text style={styles.hint}>{inconsistent.length ? `Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.` : done ? "Every score and required stat is entered." : "Enter every score and required stat before submitting."}</Text>
           <Pressable accessibilityRole="button" disabled={!done || !canSubmit || submitting || locked} onPress={confirmSubmit}

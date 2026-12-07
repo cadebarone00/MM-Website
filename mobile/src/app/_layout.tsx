@@ -86,6 +86,7 @@ function Screens() {
             <Stack.Screen name="dev/match-selection-animation" />
             <Stack.Screen name="dev/import-round" />
             <Stack.Screen name="dev/play-round" />
+            <Stack.Screen name="dev/scorecard" />
           </Stack.Protected>
         </Stack.Protected>
         {/* Sign up + onboarding (project_specs.md "Expo app Step 4"). */}

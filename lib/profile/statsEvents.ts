@@ -1,7 +1,15 @@
 import type { ProfileHistoryRound } from "../platform/playerRoundsRows";
 
 export type StatsEventKind = "Trips" | "Tourneys" | "Leagues";
-export type StatsEvent = { key: string; name: string; latest: string; rounds: ProfileHistoryRound[] };
+export type StatsEvent = { key: string; name: string; latest: string; rounds: ProfileHistoryRound[]; endDate?: string | null; year?: number };
+export type StatsCatalogItem = { key: string; name: string; date: string | null; endDate?: string | null; year?: number };
+
+/** The current event catalog controls which cards exist; saved rounds are matched only by stable event key. */
+export function catalogStatsEvents(catalog: StatsCatalogItem[], rounds: ProfileHistoryRound[], kind: StatsEventKind): StatsEvent[] {
+  const recorded = new Map(statsEvents(rounds, kind).map(event => [event.key, event]));
+  return catalog.map(item => ({ key: item.key, name: item.name, latest: item.date ?? "", endDate: item.endDate, year: item.year, rounds: recorded.get(item.key)?.rounds ?? [] }))
+    .sort((a, b) => (b.year ?? (Number(b.latest.slice(0, 4)) || 0)) - (a.year ?? (Number(a.latest.slice(0, 4)) || 0)) || b.latest.localeCompare(a.latest) || a.name.localeCompare(b.name));
+}
 
 /** Group only rounds with an identifiable shared event; never merge unrelated events by name. */
 export function statsEvents(rounds: ProfileHistoryRound[], kind: StatsEventKind): StatsEvent[] {

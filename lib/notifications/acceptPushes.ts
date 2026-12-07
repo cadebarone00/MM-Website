@@ -2,6 +2,7 @@ import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import type { EventKind } from "@/lib/platform/eventInvites";
 import { sendPush } from "./pushServer.ts";
+import { pushEventJoined } from "./eventPushes.ts";
 
 /**
  * "Accepted" notifications (owner 2026-12-06): when someone accepts a friend request or an in-app invite (Trip, Tourney,
@@ -47,6 +48,7 @@ export function pushEventInviteAccepted(me: string, kind: EventKind, inviteId: s
       const { data } = await db().from("golf_trip_members").select("golf_trip_id, invited_by").eq("id", inviteId).maybeSingle();
       const row = data as { golf_trip_id: string; invited_by: string | null } | null;
       if (row?.invited_by) await sendTripAccepted(me, row.invited_by, row.golf_trip_id);
+      if (row) pushEventJoined("trip", row.golf_trip_id, me, row.invited_by); // the organizers, unless they sent it
       return;
     }
     const table = kind === "tourney" ? "code_tournament_invites" : "league_invites";
@@ -54,6 +56,7 @@ export function pushEventInviteAccepted(me: string, kind: EventKind, inviteId: s
     const { data } = await db().from(table).select(`${eventColumn}, invited_by`).eq("id", inviteId).maybeSingle();
     const row = data as Record<string, string | null> | null;
     const eventId = row?.[eventColumn], inviter = row?.invited_by;
+    if (eventId) pushEventJoined(kind, eventId, me, inviter ?? null); // the organizer, unless they sent it
     if (!eventId || !inviter || inviter === me) return;
     const [{ data: event }, who] = await Promise.all([
       db().from(kind === "tourney" ? "code_tournaments" : "leagues").select("name").eq("id", eventId).maybeSingle(),
@@ -66,13 +69,15 @@ export function pushEventInviteAccepted(me: string, kind: EventKind, inviteId: s
   });
 }
 
-/** A trip invite accepted from its invite screen (token link). Only a friend invite sent in the app (it names the
- *  person: invited_profile) notifies; a share-link or email invite doesn't. */
+/** A trip invite accepted from its invite screen (token link). "Accepted" only for a friend invite sent in the app (it
+ *  names the person: invited_profile); a share-link or email invite doesn't. Either way the organizers hear "joined"
+ *  (unless one of them already heard "accepted"). */
 export function pushTripLinkInviteAccepted(me: string, tripId: string) {
   run(async () => {
     const { data } = await db().from("golf_trip_members").select("invited_by").eq("golf_trip_id", tripId).eq("profile_id", me).eq("invited_profile", me).maybeSingle();
-    const inviter = (data as { invited_by: string | null } | null)?.invited_by;
+    const inviter = (data as { invited_by: string | null } | null)?.invited_by ?? null;
     if (inviter) await sendTripAccepted(me, inviter, tripId);
+    pushEventJoined("trip", tripId, me, inviter);
   });
 }
 

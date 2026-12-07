@@ -123,6 +123,11 @@ alter table public.profiles add constraint profiles_rounds_visibility_check chec
 alter table public.player_rounds enable row level security;
 revoke all on public.player_rounds from anon, authenticated;
 
+-- Handicap score type (Round Setup, owner 2026-12-06; also in supabase/player_round_score_type.sql).
+alter table public.player_rounds add column if not exists score_type text;
+alter table public.player_rounds drop constraint if exists player_rounds_score_type_check;
+alter table public.player_rounds add constraint player_rounds_score_type_check check (score_type is null or score_type in ('home', 'away', 'competition'));
+
 -- One row as the app reads it (camelCase, the shape lib/platform/playerRoundsRows.ts checks).
 create or replace function public.player_round_json(r public.player_rounds)
 returns jsonb
@@ -138,7 +143,8 @@ language sql immutable set search_path = public as $$
     'tripId', r.golf_trip_id, 'tripRoundId', r.golf_trip_round_id, 'editionId', r.edition_id, 'editionRoundId', r.edition_round_id,
     'tournamentPlayerId', r.tournament_player_id, 'personalRoundId', r.personal_round_id,
     'scorecardSubmissionId', r.scorecard_submission_id, 'submissionRevision', r.submission_revision,
-    'visibility', r.visibility, 'updatedAt', r.updated_at, 'provenance', r.provenance, 'importedAt', r.imported_at));
+    'visibility', r.visibility, 'updatedAt', r.updated_at, 'provenance', r.provenance, 'importedAt', r.imported_at,
+    'scoreType', r.score_type));
 $$;
 
 -- The round rules both doors share. Raises if p_round breaks one.
@@ -185,16 +191,17 @@ declare
   v_slope integer := (p_round->'tee'->>'slope')::integer;
   v_counts boolean := coalesce((p_round->>'countsForHandicap')::boolean, false);
   v_differential numeric := (p_round->>'differential')::numeric;
+  v_score_type text := case when p_round->>'scoreType' in ('home', 'away', 'competition') then p_round->>'scoreType' end;
   v_row public.player_rounds;
 begin
   perform assert_player_round(p_profile, p_round);
 
   insert into player_rounds (profile_id, source, source_key, source_label, date_played, course_ref, course_name, course_place,
-    tee_name, tee_rating, tee_slope, holes_played, format, holes, total, counts_for_handicap, not_counted_reason, differential, entered_by)
+    tee_name, tee_rating, tee_slope, holes_played, format, holes, total, counts_for_handicap, not_counted_reason, differential, entered_by, score_type)
   values (p_profile, p_round->>'source', p_round->>'sourceKey', nullif(trim(p_round->>'sourceLabel'), ''), (p_round->>'datePlayed')::date,
     nullif(p_round->'course'->>'ref', ''), trim(p_round->'course'->>'name'), coalesce(p_round->'course'->>'place', ''),
     nullif(trim(p_round->'tee'->>'name'), ''), v_rating, v_slope, (p_round->>'holesPlayed')::integer, trim(p_round->>'format'),
-    v_holes, v_total, v_counts, p_round->>'notCountedReason', v_differential, p_round->>'enteredBy')
+    v_holes, v_total, v_counts, p_round->>'notCountedReason', v_differential, p_round->>'enteredBy', v_score_type)
   on conflict (profile_id, source_key) do nothing
   returning * into v_row;
 

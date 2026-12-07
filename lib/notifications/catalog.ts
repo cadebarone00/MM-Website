@@ -89,6 +89,47 @@ export const NOTIFICATION_CATALOG = [
     { title: "That's a wrap on Round {Round} 🏁", body: "Results are in for {Course}." },
     { title: "Final scores are in", body: "Round {Round} at {Course} is locked. Check the standings." },
   ] },
+  // More notifications (owner-approved 2026-12-06, project_specs.md "More notifications"; lib/notifications/eventPushes.ts).
+  { kind: "cardReminder", name: "Submit your card", switch: "scoresPosted", icon: "clipboardCheck", audience: "A player whose card is full but not submitted", trigger: "30 minutes after every hole has a score, if the card still isn't submitted (Trip, Tourney, League scorer, Play)", link: `${TRIP}/round`, surfaces: ALL, approved: true, personal: true, wording: [
+    { title: "Don't forget to submit your card", body: "{Course} · tap to submit" },
+    { title: "Your card isn't in yet", body: "Submit your score from {Course}" },
+    { title: "Your {Course} card is still open", body: "Tap to submit it" },
+  ] },
+  { kind: "leagueTeeTime", name: "League tee time soon", switch: "scoresPosted", icon: "calendarClock", audience: "Players in a league group with a tee time", trigger: "30 minutes before my league group's tee time (Central time)", link: "/leagues/{League ID}", surfaces: ALL, approved: true, personal: true, wording: [
+    { title: "Tee time in 30 minutes", body: "{League} · {Course} · {Time}" },
+    { title: "Almost go time ⛳", body: "You tee off at {Time} at {Course}." },
+    { title: "Head to the first tee", body: "{League} starts at {Time}. Good luck!" },
+  ] },
+  { kind: "matchSet", name: "Your match is set", switch: "scoresPosted", icon: "listOrdered", audience: "Every player placed in the confirmed round", trigger: "The organizer confirms Match Selection for one round (made by hand or by the selection)", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "Your match is set", body: "Round {Round}: {Matchup}" },
+    { title: "Round {Round} matchups are in", body: "{Matchup}" },
+    { title: "You've got your Round {Round} match", body: "{Matchup}" },
+  ] },
+  { kind: "matchesSet", name: "Your matches are set", switch: "scoresPosted", icon: "listOrdered", audience: "Every player placed in the confirmed rounds", trigger: "The organizer confirms a Match Selection that covers several rounds", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "Your matches are set", body: "Rounds {Rounds} · tap to see who you're playing" },
+    { title: "Matchups are in for {Trip}", body: "Rounds {Rounds} · see who you're playing" },
+    { title: "Your Rounds {Rounds} matches are set", body: "{Trip}" },
+  ] },
+  { kind: "teamsSet", name: "Teams are set", switch: "scoresPosted", icon: "users", audience: "Every player on a saved team", trigger: "The organizer saves the teams (Save Teams, or confirms the Team Draft)", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "You're on {Team}", body: "{Trip} teams are set" },
+    { title: "Teams are set for {Trip}", body: "You're on {Team}" },
+    { title: "Welcome to {Team}", body: "Check out your teammates" },
+  ] },
+  { kind: "teamRole", name: "Captain or co-captain", switch: "scoresPosted", icon: "users", audience: "The player given the role", trigger: "I'm made a saved team's captain or co-captain", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "You're the {Role} of {Team}", body: "{Trip}" },
+    { title: "You're now {Team}'s {Role}", body: "{Trip}" },
+    { title: "{Team} named you {Role}", body: "{Trip}" },
+  ] },
+  { kind: "tourneyResults", name: "Tourney results", switch: "scoresPosted", icon: "trophy", audience: "Every player with a score", trigger: "The organizer ends the tourney", link: "/tourneys/{Tourney ID}", surfaces: ALL, approved: true, personal: true, wording: [
+    { title: "Final: you finished {Place}", body: "{Tourney} · {Score} ({ToPar})" },
+    { title: "{Tourney} results are in", body: "You finished {Place} · {Score} ({ToPar})" },
+    { title: "That's a wrap on {Tourney}", body: "You finished {Place}. See the leaderboard" },
+  ] },
+  { kind: "leagueResults", name: "League results", switch: "scoresPosted", icon: "trophy", audience: "Every player with a score", trigger: "The organizer ends the league round", link: "/leagues/{League ID}", surfaces: ALL, approved: true, personal: true, wording: [
+    { title: "Final: you finished {Place}", body: "{League} · {Score} ({ToPar})" },
+    { title: "{League} results are in", body: "You finished {Place} · {Score} ({ToPar})" },
+    { title: "That's a wrap on {League}", body: "You finished {Place}. See the leaderboard" },
+  ] },
   // ---------- Big moments (Highlights sheet) ----------
   { kind: "highlight", name: "Big moment", switch: "bigMoments", icon: "flame", audience: "Everyone on the trip (per rule)", trigger: "A Highlights rule fires during live scoring (birdie streaks, match swings, team leads …)", link: `${TRIP}#momentum`, surfaces: ALL, approved: false, wording: null, sheetCategories: GOLF_SHEET_CATEGORIES },
   // ---------- Travel (Highlights sheet, travel tab) ----------
@@ -106,6 +147,11 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} is in for {Trip}", body: "They accepted your invite" },
     { title: "{Player} accepted your invite", body: "{Trip}" },
     { title: "{Player} joined {Trip}", body: "Check out the trip" },
+  ] },
+  { kind: "tripJoined", name: "Someone joined your trip", switch: "tripInvites", icon: "userPlus", audience: "The trip's organizer and co-organizers", trigger: "Anyone joins the trip (invite, share link or code); not sent when the organizer already got \"accepted\" for them", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "{Player} joined {Trip}", body: "Check out who's coming" },
+    { title: "New player in {Trip}", body: "{Player} just joined" },
+    { title: "{Player} is in", body: "{Trip}" },
   ] },
   { kind: "joinRequest", name: "Join request", switch: "tripInvites", icon: "userPlus", audience: "The trip organizer", trigger: "Someone asks to join the trip", link: `${TRIP}/settings`, surfaces: ALL, approved: true, wording: [
     { title: "{Player} wants to join", body: "{Trip} · tap to accept or decline" },
@@ -162,6 +208,11 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} accepted your invite", body: "{Tourney}" },
     { title: "{Player} joined {Tourney}", body: "Check out the tourney" },
   ] },
+  { kind: "tourneyJoined", name: "Someone joined your tourney", switch: "tripInvites", icon: "userPlus", audience: "The tourney's organizer", trigger: "Anyone joins the tourney (invite, share link or code)", link: "/tourneys/{Tourney ID}", surfaces: ALL, approved: true, personal: true, wording: [
+    { title: "{Player} joined {Tourney}", body: "Check out who's coming" },
+    { title: "New player in {Tourney}", body: "{Player} just joined" },
+    { title: "{Player} is in", body: "{Tourney}" },
+  ] },
   { kind: "leagueInvited", name: "League invite", switch: "tripInvites", icon: "mail", audience: "The friend invited", trigger: "A friend invites me to a league", link: "/messages/{Profile ID}", surfaces: ALL, approved: true, wording: [
     { title: "You're invited to {League}", body: "{Player} invited you. Tap to accept or decline." },
     { title: "New league invite ⛳", body: "{Player} wants you in {League}." },
@@ -171,6 +222,11 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} is in for {League}", body: "They accepted your invite" },
     { title: "{Player} accepted your invite", body: "{League}" },
     { title: "{Player} joined {League}", body: "Check out the league" },
+  ] },
+  { kind: "leagueJoined", name: "Someone joined your league", switch: "tripInvites", icon: "userPlus", audience: "The league's organizer", trigger: "Anyone joins the league (invite, share link or code)", link: "/leagues/{League ID}", surfaces: ALL, approved: true, personal: true, wording: [
+    { title: "{Player} joined {League}", body: "Check out who's coming" },
+    { title: "New player in {League}", body: "{Player} just joined" },
+    { title: "{Player} is in", body: "{League}" },
   ] },
   // ---------- Play rounds ----------
   { kind: "roundInvite", name: "Round invite", switch: "tripInvites", icon: "mail", audience: "The person invited", trigger: "Someone invites me to their Play round (at the start, from Round Settings or from my profile)", link: "/invites", surfaces: ALL, approved: true, personal: true, wording: [
@@ -258,7 +314,7 @@ export function blanksIn(text: string): string[] {
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
-  Time: "2:10 PM", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross",
+  Time: "2:10 PM", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Rounds: "1–3", Team: "Team Maroon", Role: "captain", Place: "3rd",
   Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
 };
 /** Worst cases (long names) for the push length check. */
@@ -267,6 +323,7 @@ export const CATALOG_LONG_VALUES: Record<string, string> = {
   Tourney: "Annual Club Championship 2027", League: "Thursday Evening Men's League",
   Plan: "Dinner at Ruth's Chris Steak House Old Town", Change: "changed the place to Old Town Scottsdale Waterfront",
   Message: "Running ten minutes late, save me a seat and order the wings. Also, does anyone have an extra sleeve of balls? Lost mine on 14.",
+  Matchup: "you & Christopher Montgomery-Wellington vs Alexander Fitzgerald & Benjamin Hartley", Team: "The Thursday Night Sandbaggers", Role: "co-captain",
 };
 
 /**

@@ -23,7 +23,8 @@ type Result = { status: "loading" } | { status: "done"; courses: CourseResult[];
  */
 export default function CourseSearch() {
   useLightStatusBar();
-  const { for: purpose } = useLocalSearchParams<{ for?: string }>();
+  // Invite → Play round (a friend's profile) passes them along so they start in the group (Round Setup flow, 2026-12-06).
+  const { for: purpose, inviteId, inviteName, inviteHcp } = useLocalSearchParams<{ for?: string; inviteId?: string; inviteName?: string; inviteHcp?: string }>();
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<Result>({ status: "loading" });
   const { recents, remember, forget } = useRecents(RECENT_COURSES_KEY, isRecentCourse);
@@ -47,11 +48,13 @@ export default function CourseSearch() {
   const forRound = purpose === "play" || purpose === "setup";
   function chooseForRound(course: { ref: string; name: string; place: string; par?: number | null }) {
     if (purpose === "setup" || purpose === "import") { setPickedCourse(course); router.back(); return; }
-    router.replace({ pathname: "/rounds/new", params: { ref: course.ref, name: course.name, place: course.place } });
+    // Import Round starts here (page 1 of its setup): the pick opens Round details.
+    if (purpose === "import-new") { router.replace({ pathname: "/rounds/import", params: { ref: course.ref, name: course.name, place: course.place } }); return; }
+    router.replace({ pathname: "/rounds/new", params: { ref: course.ref, name: course.name, place: course.place, ...(inviteId && inviteName ? { inviteId, inviteName, inviteHcp: inviteHcp ?? "" } : {}) } });
   }
   function pick(course: CourseResult) {
     remember({ id: course.ref, ref: course.ref, name: course.name, city: course.city, state: course.state, par: course.par });
-    if (forRound || purpose === "import") {
+    if (forRound || purpose === "import" || purpose === "import-new") {
       chooseForRound({ ref: course.ref, name: course.name, place: coursePlace(course), par: course.par });
     } else {
       router.push({ pathname: "/courses/[ref]", params: { ref: course.ref, name: course.name, city: course.city ?? "", state: course.state ?? "", par: course.par === null ? "" : String(course.par) } });

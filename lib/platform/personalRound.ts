@@ -1,6 +1,6 @@
 import type { SideGames } from "./sideGames.ts";
 import type { GolfCourse } from "./golfGps/domain";
-import { buildPlayerRound, holesFromCard, playerRoundId, type PlayerRound, type PlayerRoundTee, type ScoredCard } from "./playerRounds.ts";
+import { buildPlayerRound, holesFromCard, playerRoundId, scoreTypeFrom, type PlayerRound, type PlayerRoundTee, type ScoredCard, type ScoreType } from "./playerRounds.ts";
 import { gameDef, type GameConfig } from "./roundGames.ts";
 
 /**
@@ -67,6 +67,8 @@ export interface PersonalRoundSetup {
   sideGames?: SideGames;
   /** 18 holes only: start on hole 10 and go around (10→18, then 1→9). Missing = hole 1 (older rounds). */
   startHole?: 1 | 10;
+  /** Home / Away / Competition (Round Setup, owner 2026-12-06): saved on every player's round. Missing = not picked (older rounds). */
+  scoreType?: ScoreType;
   /** With stats on: which ones this round asks for. Missing = all four (older rounds). */
   statsTracked?: TrackedStats;
 }
@@ -148,6 +150,8 @@ export function personalRound(profileId: string, setup: PersonalRoundSetup, card
     course: { ref: setup.course.ref, name: setup.course.name, place: setup.course.place },
     tee: setup.tee, holesPlayed: end - start === 9 ? 9 : 18, format: setup.game ? gameDef(setup.game.id).name : "Stroke Play", holes, enteredBy: "player",
   });
-  return setup.countForHandicap ? round : { ...round, countsForHandicap: false, differential: null, notCountedReason: "Practice round" };
+  const scoreType = scoreTypeFrom(setup.scoreType);
+  const typed = scoreType ? { ...round, scoreType } : round;
+  return setup.countForHandicap ? typed : { ...typed, countsForHandicap: false, differential: null, notCountedReason: "Practice round" };
 }
 

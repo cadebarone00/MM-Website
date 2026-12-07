@@ -48,7 +48,8 @@ export function InviteButton({ person, compact = false }: { person: Person; /** 
 
   async function toRound(openRound: string | null) {
     if (!openRound) {
-      router.push({ pathname: "/rounds/new", params: { inviteId: person.profileId, inviteName: person.name, inviteHcp: person.handicap == null ? "" : String(person.handicap) } });
+      // Round Setup flow (2026-12-06): course search first; the invited friend is carried into the group.
+      router.push({ pathname: "/courses/search", params: { for: "play", inviteId: person.profileId, inviteName: person.name, inviteHcp: person.handicap == null ? "" : String(person.handicap) } });
       return;
     }
     setBusy(true);

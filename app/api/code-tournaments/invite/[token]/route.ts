@@ -4,6 +4,7 @@ import { initializeProfile } from "@/lib/profile/profileInitialization";
 import { isTournamentInviteToken } from "@/lib/platform/inviteImport";
 import { acceptTournamentInvite, getTournamentInvite } from "@/lib/platform/tournamentInvites";
 import { handicapFrom } from "@/lib/platform/codeTournamentsRequest";
+import { pushEventJoined } from "@/lib/notifications/eventPushes";
 
 /** GET: the invite link's preview (the tournament it's for), the same one the website's invite page shows. */
 export async function GET(_request: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -26,5 +27,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   }
   const body = await request.json().catch(() => null) as { handicap?: unknown } | null;
   const result = await acceptTournamentInvite(profileId, token, handicapFrom(body?.handicap));
+  if (result.ok && result.id) pushEventJoined("tourney", result.id, profileId); // the organizer hears who joined
   return result.ok ? NextResponse.json({ ok: true, id: result.id }) : NextResponse.json({ ok: false, message: result.message }, { status: 400 });
 }

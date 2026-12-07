@@ -142,7 +142,8 @@ async function loadMaroonEditionRows(viewerId: string, which: "playing" | "past"
       beginDate: row.begin_date, endDate: row.end_date, datesLocked: row.dates_locked === true,
     })),
   };
-  return which === "playing" ? maroonPlayingEditions(input) : maroonPastEditions(input);
+  const rows = which === "playing" ? maroonPlayingEditions(input) : maroonPastEditions(input);
+  return rows.map(row => ({ ...row, statsSourceKey: `legacy:maroon:${row.year}` }));
 }
 
 /** My Tournaments rows (unfinished years the viewer plays in). */

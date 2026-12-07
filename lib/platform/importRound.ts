@@ -1,5 +1,5 @@
 import { holeRange, type HolesChoice, type ScoringCourse } from "./personalRound.ts";
-import { buildPlayerRound, playerRoundId, type HolePenalties, type PlayerRound, type PlayerRoundTee, type ShotResult } from "./playerRounds.ts";
+import { buildPlayerRound, playerRoundId, scoreTypeFrom, type HolePenalties, type PlayerRound, type PlayerRoundTee, type ScoreType, type ShotResult } from "./playerRounds.ts";
 
 /**
  * Profile → Rounds → Import Round (owner 2026-11-30): a round already played, posted in one step. Scores are either
@@ -21,6 +21,8 @@ export interface ImportRoundInput {
    * null = not recorded for that hole. No fairway on a par 3; putts can't be more than the hole's strokes.
    */
   stats?: { putts: (number | null)[]; fairways: (ShotResult | null)[]; greens: (ShotResult | null)[]; penalties?: (HolePenalties | null)[] };
+  /** Home / Away / Competition (Round Setup, owner 2026-12-06). Anything else is dropped. */
+  scoreType?: ScoreType;
 }
 
 const SHOTS: ShotResult[] = ["up", "left", "center", "right", "down"];
@@ -66,10 +68,12 @@ export function importedRound(profileId: string, input: ImportRoundInput, today:
     if (nines.length !== count / 9 || !nines.every((n) => isScore(n, 9, 100))) throw new Error(count === 18 ? "Enter your front and back 9." : "Enter your 9-hole score.");
     total = nines.reduce((a, b) => a + b, 0);
   }
-  return buildPlayerRound({
+  const scoreType = scoreTypeFrom(input.scoreType);
+  const round = buildPlayerRound({
     id: playerRoundId("personal", profileId, "import", input.importId),
     profileId, source: "personal", datePlayed: input.datePlayed,
     course: { ref: input.course.ref ?? null, name: input.course.name, place: input.course.place ?? "" },
     tee: cleanTee(input.tee), holesPlayed: count === 9 ? 9 : 18, format: "Stroke Play", holes, total, enteredBy: "player",
   });
+  return scoreType ? { ...round, scoreType } : round;
 }

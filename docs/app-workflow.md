@@ -6,6 +6,12 @@ Open **app-workflow.html** for the interactive version. Select a workflow box to
 
 ## What changed
 
+**2026-12-06 - Scorecard simulator (implemented locally; deployment and phone verification not verified).** Building Blocks previously had no standalone scorecard simulator. Simulators now opens the shared scoring card with generated sample scores; SIM turns stats and a second player's scorecard on or off and generates fresh scores. Hole edits and the submit confirmation operate on the in-memory sample only. The second player illustrates the attesting layout; it does not exercise server attestation checks. Updated the Expo simulator description and Mermaid annotation; review: docs/shared-scorecard-summary-review.md, review_required.
+
+**2026-12-06 - Shared in-round scorecard (implemented locally; deployment and phone verification not verified).** Play, trip, league and hole-by-hole import previously showed a basic nines table in Card; tournament scoring used its own per-hole list and direct submission. They now share a scorecard summary showing entered scores and progress for available players, front/back par and scores, and the scorer's own recorded stats when enabled. Tapping a hole returns to scoring. Tournament Card is full-screen and is also reached from the last hole; Submit & Save asks for confirmation and preserves existing completeness and attestation checks, while unsaved input blocks submission. The post-submit recap remains separate. Updated Expo scoring and tournament descriptions and Mermaid annotation; review: docs/shared-scorecard-summary-review.md, review_required.
+
+**2026-12-06 - Profile Stats event catalog (implemented locally; deployment and phone verification not verified).** Event tabs previously listed only events with identifiable recorded rounds. On the owner's profile they now use the current trip, tournament and league lists, including upcoming, current and past events, with year headings and dated Golf Schedule-style cards; empty lists say “None yet.” Tapping an event opens its recorded-round stats or an empty state. Removing an event from the live catalog removes its card on refresh, while existing saved rounds remain in Rounds and Overall. A member-scoped app endpoint matches platform tournament editions by ID; legacy adapter keys match archived seasons. Event lists on another person's profile are unavailable. Updated Expo Profile Stats and Mermaid annotation; review: docs/profile-rounds-review.md, review_required.
+
 **2026-12-06 - Profile event stats (implemented locally; deployment and phone verification not verified).** Profile Stats previously showed only overall recorded-round statistics. It now offers Overall, Trips, Tourneys and Leagues selectors. The event lists group identifiable recorded rounds by event, and tapping one opens full-screen statistics calculated from those rounds. Events without identifiable saved rounds are not listed; Overall continues to include all available recorded rounds. Event details show round count in place of a handicap index. Updated Expo Profile Stats and Mermaid annotation; review: docs/profile-rounds-review.md, review_required.
 
 **2026-12-06 - Hide empty Unassigned section (implemented locally; deployment and phone verification not verified).** Players settings previously showed an Unassigned heading and empty message even when everyone had a team. It now shows that section only when a joined player is unassigned. Updated the Expo Players team roster description and Mermaid annotation.
@@ -1303,6 +1309,7 @@ flowchart TD
     %% Trip organizers can designate co-organizers, who can assign itinerary plans; captains use existing team selection permissions.
     %% Expo Profile has no Settings gear; account and app settings are accessed through their existing menu sections.
   %% Expo Profile Stats filters recorded rounds by trip, tournament or league and opens an event's stats full-screen.
+  %% Owner Profile Stats lists current event catalogs by year; event deletion removes its card but retains saved rounds in Overall.
     %% Expo main tabs and member event pages can open the account menu with a rightward swipe from the left edge.
     %% Signed-in Profile Overview shows an account-derived getting-started checklist; importing rounds and linking a handicap are unavailable.
     %% Expo trip profile and Golf player cards use borderless 85-percent slide-ups; scoring opens to approximately 85 percent.
@@ -1319,6 +1326,7 @@ flowchart TD
     %% Expo loading screen shows a white Balata logo on maroon with an animated gold glow from below.
     %% Development Building Blocks filters existing examples into screens, components and states.
     %% Development Building Blocks can open the round recap with sample data without changing saved rounds or dismissal state.
+    %% Building Blocks opens the shared scorecard with fictional scores and SIM controls for stats and a second player.
     %% Expo Play may show a once-per-device recap of the signed-in player round played yesterday; it links to Profile Rounds.
     %% Expo dark page backgrounds share the Help screen maroon; light content surfaces retain their existing colors.
     %% Expo settings shows unboxed section headings and divided rows, retaining existing settings actions.
@@ -1350,6 +1358,7 @@ flowchart TD
     %% Expo organizers can edit player groups, times and starting holes through the existing tee-sheet handler.
     %% Expo organizers can share codes, control visibility, set cuts and end code tournaments.
     %% Expo tournament scoring saves one hole at a time through the existing server handler; no offline queue.
+    %% Play, Trips, Leagues, Tourneys and hole-by-hole Import share the in-round card summary; tournament submission moves to Card.
     %% Expo code tournament creation reuses existing course and tournament handlers.
     %% Expo public tournament discovery uses existing public search and sanitized spectator data.
     %% Expo code tournament details show shared leaderboard and tee-sheet rules with manual refresh.
@@ -1986,7 +1995,9 @@ The local `supabase/tournament_attestation_setting.sql` adds a per-round setting
 
 **Expo Play home:** The summary reads the signed-in profile's saved rounds, 18-hole scoring average and available handicap. Home and Profile display an ordinary handicap index without a sign and a better-than-scratch index with a plus sign. Achievements currently show a dash because no achievement source is connected. The circular Play button continues an active shared or phone round, or opens course search when there is no active round; a lookup failure offers retry. Stats opens Profile's Stats tab. Round invites and join by code precede the Feed heading, which remains a placeholder. On The Range remains linked from Play.
 
-**Expo Profile Stats:** Overall displays the existing statistics for all available recorded rounds. Trips, Tourneys and Leagues list events with identifiable recorded rounds, grouped by their source identifiers; tapping an event opens full-screen stats for its rounds. Imported trips and identified legacy tournament seasons are included when their source keys identify the event. Unidentified rounds remain in Overall; events without recorded rounds are not listed. Event-specific views show round count instead of an event handicap index, and reuse existing profile round visibility.
+**Expo in-round scorecard:** Play, Golf Trips, Leagues, Tourneys and hole-by-hole Import share a scorecard summary with entered scores, progress, to-par and per-nine hole rows. Tapping a hole returns to scoring; optional recorded stats are shown only for the scorer's own card when tracked. Existing score and required-stat completeness gates still control Submit & Save. Tournament scoring retains its current per-hole and attestation flow but opens the shared full-screen Card for review and confirmed submission; unsaved typed scores block submission and hole changes from the card. Tournament and league stat entry is not newly implemented. The existing post-submit recap is separate.
+
+**Expo Profile Stats:** Overall displays the existing statistics for all available recorded rounds. On the owner's profile, Trips, Tourneys and Leagues use existing current event lists, including upcoming, current and past entries, grouped under the event year; tapping opens full-screen stats for matched recorded rounds or an empty state. Cards use event identifiers, including a roster-scoped edition lookup and legacy adapter keys. Event cards disappear when the refreshed event catalog no longer contains them; saved rounds remain in Rounds and Overall. Event lists on other profiles are unavailable. Event-specific views show round count instead of an event handicap index, and reuse existing profile round visibility. The trip, tournament and league loaders have their existing availability and membership limits; event sources that lack a stable round association cannot show matching event stats.
 
 **Expo account actions:** Account & Security places large Log Out and Delete Account buttons at the bottom. They use the existing sign-out and account-deletion flows.
 
@@ -1997,6 +2008,8 @@ The local `supabase/tournament_attestation_setting.sql` adds a per-round setting
 **Expo loading screen:** While fonts and account state load, the production profile selects the Christmas 1 scene with white falling snow behind the wordmark and hat; reduced motion omits the snow. Expo development defaults to Christmas 1 unless explicitly configured for general. Building Blocks → Screens can display the scene for inspection. The native launch screen appears first; a Christmas production build uses the green seasonal icon artwork on green as its static splash. Shared in-app colors use green and soft yellow; seasonal artwork retains its own colors.
 
 **Expo development gallery:** Building Blocks filters its existing examples into Screens, Components and States, or shows all examples. New examples can be added as app areas are built.
+
+**Expo scorecard simulator:** Profile → Building blocks → Simulators → Scorecard simulator opens the shared scoring sheet directly on Card with generated scores. SIM switches stats and a second player for the attesting layout on or off and can generate new scores. Tapping a hole opens scoring; changes and submission use only in-memory fictional data. This layout simulator does not run the server's attestation verification.
 
 **Expo recap development sample:** Profile → Building blocks → Full-screen notifications opens the actual recap design with sample data. Both actions return to the gallery and do not alter recap state.
 

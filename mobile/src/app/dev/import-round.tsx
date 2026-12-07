@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { HolesChoice } from "@/lib/platform/personalRound";
 import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
-import { ImportRoundPage, type ImportEntry } from "~/app/rounds/import.tsx";
+import { ImportRoundPage, type ImportEntry, type ImportScreen } from "~/app/rounds/import.tsx";
 import { startMockScoring, stopMockScoring } from "~/lib/mockScoringServer.ts";
 import { SAMPLE_SCORING_COURSE, sampleStats, sampleStrokes, type SampleStart } from "~/lib/scoringSamples.ts";
 import { emptyStats } from "~/lib/useRoundScoring.ts";
@@ -9,16 +9,17 @@ import { emptyStats } from "~/lib/useRoundScoring.ts";
 /**
  * Dev only (Building blocks → Simulators → Import Round simulator, project_specs.md "Scoring simulators", 2026-12-06):
  * the REAL Import Round page on a sample course, its saves answered by the pretend server inside the app
- * (lib/mockScoringServer.ts), so nothing is saved. SIM picks the screen (settings / the full Scoring page), the type,
+ * (lib/mockScoringServer.ts), so nothing is saved. SIM picks the page (Round details / How you'll enter it / the full
+ * Scoring page), the type,
  * holes, how far in it starts, and whether Save works.
  */
 const TYPES: [ImportEntry, string][] = [["totals", "Totals"], ["holes", "Hole By Hole"], ["stats", "Hole By Hole With Stats"]];
 const HOLES: [HolesChoice, string][] = [["18", "18"], ["front", "Front 9"], ["back", "Back 9"]];
-const SCREENS: ["settings" | "scoring", string][] = [["settings", "Settings"], ["scoring", "Scoring"]];
+const SCREENS: [ImportScreen, string][] = [["details", "Details"], ["enter", "Enter"], ["scoring", "Scoring"]];
 const STARTS: [SampleStart, string][] = [["empty", "Empty"], ["half", "Half done"], ["all", "All holes in"]];
 
 export default function ImportRoundSimulator() {
-  const [screen, setScreen] = useState<"settings" | "scoring">("settings");
+  const [screen, setScreen] = useState<ImportScreen>("details");
   const [entry, setEntry] = useState<ImportEntry>("holes");
   const [holes, setHoles] = useState<HolesChoice>("18");
   const [start, setStart] = useState<SampleStart>("empty");

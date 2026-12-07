@@ -47,3 +47,8 @@ test("handicap index: better than scratch is +, above scratch has no sign", () =
   assert.equal(signedHandicap(null), "—");
   assert.equal(underScore({ countsForHandicap: true, differential: -2 }, undefined), "+2.0");
 });
+
+test("roundOrigin ends with the score type when the round has one", () => {
+  assert.equal(roundOrigin({ source: "personal", format: "Stroke Play", scoreType: "home" }), "Play · Stroke Play · Home");
+  assert.equal(roundOrigin({ source: "personal", format: "Stroke Play", scoreType: "competition" }), "Play · Stroke Play · Competition");
+});

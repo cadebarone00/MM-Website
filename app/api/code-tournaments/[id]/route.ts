@@ -5,6 +5,7 @@ import { attestAgrees, attestPairs, type TeeSheet } from "@/lib/platform/codeTou
 import { liveSettingsFrom, liveSettingsFromBody } from "@/lib/platform/liveVisibility";
 import { badRequest, cutFrom, reply, roundFrom, signedOut } from "@/lib/platform/codeTournamentsRequest";
 import { pushFriendRoundFinished, pushFriendRoundStarted } from "@/lib/notifications/friendRoundPushes";
+import { pushTourneyResults } from "@/lib/notifications/eventPushes";
 
 const whole = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
 /** A tee sheet as sent: up to 50 groups, each a "HH:MM" time (or "" = TBD), a starting hole and 1–6 player ids. */
@@ -110,7 +111,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (typeof body.isPublic !== "boolean") return badRequest();
       return reply(await setCodeTournamentPublic(user.id, id, body.isPublic), () => ({}));
     case "end":
-      return reply(await endCodeTournament(user.id, id), () => ({}));
+      { const ended = await endCodeTournament(user.id, id);
+        if (ended.ok) pushTourneyResults(user.id, id); // "Final: you finished 3rd" (owner 2026-12-06)
+        return reply(ended, () => ({})); }
     default:
       return badRequest();
   }

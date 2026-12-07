@@ -62,7 +62,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     if (result.status === "claimed") return privateJson({ ok: false, error: "Someone else already accepted this invitation." }, 409);
     if (result.status !== "accepted" && result.status !== "already_member") return notFound();
     const accepter = tripProfileId(caller.current);
-    if (result.status === "accepted" && accepter) pushTripLinkInviteAccepted(accepter, result.tripId); // in-app friend invites only
+    if (result.status === "accepted" && accepter) pushTripLinkInviteAccepted(accepter, result.tripId); // "accepted" (in-app friend invites) + "joined" to the organizers
     return privateJson({ ok: true, status: result.status, tripId: result.tripId, url: golfTripUrl(result.tripId) });
   } catch (error) {
     const code = (error as { code?: string }).code;

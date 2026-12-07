@@ -1,7 +1,11 @@
 ﻿import { useState } from "react";
 import { RoundRecapFor } from "~/components/RoundRecap.tsx";
 import { recapIds } from "~/lib/roundRecap.ts";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { ScrollView } from "~/components/ScrollView.tsx";
+import { ScorecardSummary } from "~/components/round/ScorecardSummary.tsx";
 import { attestAgrees, attestCard, attestPairs, cardFor, currentRound, cutFrom, submitted, type CodeTournament } from "@/lib/platform/codeTournaments";
 import { apiJson } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
@@ -18,6 +22,7 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
   const [mode, setMode] = useState<"own" | "attest">("own"); const [busy, setBusy] = useState(false); const [message, setMessage] = useState("");
   // After-round recap (project_specs.md "After-round recap"): opens once my card is submitted.
   const [recapRound, setRecapRound] = useState<string | null>(null);
+  const [cardOpen, setCardOpen] = useState(false);
   if (!me || tournament.status !== "live" || !tournament.players.some(p => p.profileId === me) || !tournament.rounds.length) return null;
   const round = currentRound(tournament, me, new Date().toLocaleDateString("en-CA"));
   const setup = tournament.rounds.find(r => r.number === round); if (!setup) return null;
@@ -31,6 +36,7 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
   const own = cardFor(tournament, me, round); const attested = target ? attestCard(tournament, me, target, round) : [];
   const attesterCard = attester ? attestCard(tournament, attester, me, round) : [];
   const targetOwn = target ? cardFor(tournament, target, round) : [];
+  const hasUnsavedScore = value.trim().length > 0;
   const count = setup.setup.course.par.length; const shownHole = Math.min(hole, count);
   const scope = tournamentEntryScope(tournament.id, round, shownHole, mode, mode === "own" ? me : target);
   const saved = mode === "own" ? own[shownHole - 1] : attested[shownHole - 1];
@@ -59,9 +65,28 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
     if (mode === "attest" && !target) return;
     void send(mode === "own" ? { action: "strokes", round, hole: shownHole, strokes: n } : { action: "attest", round, hole: shownHole, player: target, strokes: n });
   }
+  const submitCard = () => Alert.alert("Are You Sure?", undefined, [
+    { text: "Keep Editing", style: "cancel" },
+    { text: "Submit Score", onPress: () => { void send({ action: "submit", round }).then(ok => { if (ok) { setCardOpen(false); setRecapRound(recapIds.tourney(tournament.id, round)); } }); } },
+  ]);
   return <View style={styles.panel}><RoundRecapFor roundId={recapRound} onClose={() => setRecapRound(null)} /><Text style={styles.heading}>Score · Round {round}</Text>
+    <Button label="Card" disabled={busy} onPress={() => setCardOpen(true)} />
+    <Modal visible={cardOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setCardOpen(false)}>
+      <SafeAreaView style={styles.cardPage}><LinearGradient colors={[colors.sheetTop, colors.sheetBottom]} style={StyleSheet.absoluteFill} />
+        <View style={styles.cardHeader}><Pressable accessibilityRole="button" onPress={() => setCardOpen(false)}><Text style={styles.cardBack}>‹ Back to scoring</Text></Pressable></View>
+        <ScrollView contentContainerStyle={styles.cardBody}>
+          <ScorecardSummary people={[{ key: me, name: tournament.players.find(p => p.profileId === me)?.name ?? "Your score", strokes: own }, ...(attestationRequired && target ? [{ key: target, name: targetName ?? "Player", strokes: attested }] : [])]} meKey={me} par={setup.setup.course.par} range={[0, count]} onHole={h => { if (hasUnsavedScore) { setMessage("Return to scoring and save or clear your entered score first."); return; } setHole(h + 1); setMessage(""); setCardOpen(false); }} />
+          {needsRefresh && <Pressable accessibilityRole="button" disabled={busy} onPress={() => void refreshScores()} style={styles.cardAction}><Text style={styles.cardActionText}>Refresh scores</Text></Pressable>}
+          {locked ? <Text style={styles.cardHint}>Your card has been submitted.</Text> : <>
+            <Text style={styles.cardHint}>{hasUnsavedScore ? "Return to scoring and save or clear your entered score before submitting." : !attestationRequired ? "Submit when every hole has a score." : !attester ? "An attester is required to submit. Contact your organizer." : attestAgrees(tournament, me, round) ? "Attestation matches." : "Your attester's scores don't match yours yet."}</Text>
+            <Pressable accessibilityRole="button" disabled={busy || needsRefresh || hasUnsavedScore || own.some(s => s == null) || !attestAgrees(tournament, me, round)} onPress={submitCard} style={[styles.cardAction, (busy || needsRefresh || hasUnsavedScore || own.some(s => s == null) || !attestAgrees(tournament, me, round)) && { opacity: 0.4 }]}><Text style={styles.cardActionText}>{busy ? "Submitting…" : "Submit & Save"}</Text></Pressable>
+          </>}
+          {!!message && <Text accessibilityRole="alert" style={styles.cardHint}>{message}</Text>}
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
     <View style={styles.row}><Button label="My card" disabled={busy} onPress={() => { setMode("own"); setValue(""); setMessage(""); }} />{target && <Button label={`Attest ${targetName ?? "player"}`} disabled={busy} onPress={() => { setMode("attest"); setValue(""); setMessage(""); }} />}</View>
-    <View style={styles.row}><Button label="Previous" disabled={busy || shownHole <= 1} onPress={() => { setHole(shownHole - 1); setValue(""); setMessage(""); }} /><Text style={styles.text}>Hole {shownHole} · Par {setup.setup.course.par[shownHole - 1]}</Text><Button label="Next" disabled={busy || shownHole >= count} onPress={() => { setHole(shownHole + 1); setValue(""); setMessage(""); }} /></View>
+    <View style={styles.row}><Button label="Previous" disabled={busy || shownHole <= 1} onPress={() => { setHole(shownHole - 1); setValue(""); setMessage(""); }} /><Text style={styles.text}>Hole {shownHole} · Par {setup.setup.course.par[shownHole - 1]}</Text><Button label={shownHole >= count ? "Scorecard" : "Next"} disabled={busy} onPress={() => { if (shownHole >= count) setCardOpen(true); else { setHole(shownHole + 1); setValue(""); setMessage(""); } }} /></View>
     <Text style={styles.text}>Saved score: {saved ?? "—"}</Text>
     {mode === "attest" && !target && <Text style={styles.text}>Your attestation assignment changed. Choose My card to continue.</Text>}
     {value && draftScope !== scope ? <Text accessibilityRole="alert" style={styles.problem}>The round or assignment changed. Check the player and re-enter the score.</Text> : null}
@@ -77,9 +102,11 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
     })}</View>
     {needsRefresh && <Button label="Refresh scores" disabled={busy} onPress={() => void refreshScores()} />}
     {mode === "own" && locked ? <Text style={styles.text}>Your card has been submitted.</Text> : <><TextInput accessibilityLabel="Strokes" value={value} onChangeText={text => { setValue(text); setDraftScope(scope); }} keyboardType="number-pad" placeholder="Strokes" style={styles.input} /><View style={styles.row}><Button label="Save score" disabled={busy || needsRefresh || (mode === "attest" && !target)} onPress={save} /><Button label="Clear score" disabled={busy || needsRefresh || saved == null || (mode === "attest" && !target)} onPress={() => void send(mode === "own" ? { action: "strokes", round, hole: shownHole, strokes: null } : { action: "attest", round, hole: shownHole, player: target, strokes: null })} /></View></>}
-    {mode === "own" && !locked && <><Text style={styles.text}>{!attestationRequired ? "Submit when every hole has a score." : !attester ? "An attester is required to submit. Contact your organizer; group changes are only available before scoring starts." : attestAgrees(tournament, me, round) ? "Attestation matches." : "Your attester's scores don't match yours yet."}</Text><Button label="Submit my card" disabled={busy || needsRefresh || own.some(s => s == null) || !attestAgrees(tournament, me, round)} onPress={() => void send({ action: "submit", round }).then((ok) => { if (ok) setRecapRound(recapIds.tourney(tournament.id, round)); })} /></>}
+    {mode === "own" && !locked && <Text style={styles.text}>Open Card to review and submit your score.</Text>}
     {message ? <Text accessibilityRole="alert" style={styles.text}>{message}</Text> : null}
   </View>;
 }
 function Button({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) { return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, disabled && { opacity: 0.4 }]}><Text style={styles.text}>{label}</Text></Pressable>; }
-const styles = StyleSheet.create({ cards: { gap: 6 }, holeCard: { padding: 9, borderWidth: 1, borderColor: colors.line, borderRadius: 8 }, activeHole: { borderColor: colors.avatarGold, backgroundColor: colors.maroon700 }, muted: { fontFamily: fonts.regular, color: colors.cream, opacity: 0.75 }, problem: { fontFamily: fonts.bold, color: colors.errorOnMaroon }, panel: { gap: 12, marginTop: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.avatarGold }, heading: { fontFamily: fonts.bold, fontSize: 20, color: colors.avatarGold }, text: { fontFamily: fonts.regular, color: colors.cream, fontSize: 15 }, row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }, button: { padding: 10, borderWidth: 1, borderColor: colors.avatarGold, borderRadius: 10 }, input: { backgroundColor: colors.white, color: colors.maroon900, fontSize: 18, borderRadius: 10, padding: 12 } });
+const styles = StyleSheet.create({ cards: { gap: 6 }, holeCard: { padding: 9, borderWidth: 1, borderColor: colors.line, borderRadius: 8 }, activeHole: { borderColor: colors.avatarGold, backgroundColor: colors.maroon700 }, muted: { fontFamily: fonts.regular, color: colors.cream, opacity: 0.75 }, problem: { fontFamily: fonts.bold, color: colors.errorOnMaroon }, panel: { gap: 12, marginTop: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.avatarGold }, heading: { fontFamily: fonts.bold, fontSize: 20, color: colors.avatarGold }, text: { fontFamily: fonts.regular, color: colors.cream, fontSize: 15 }, row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }, button: { padding: 10, borderWidth: 1, borderColor: colors.avatarGold, borderRadius: 10 }, input: { backgroundColor: colors.white, color: colors.maroon900, fontSize: 18, borderRadius: 10, padding: 12 },
+  cardPage: { flex: 1, backgroundColor: colors.sheetTop }, cardHeader: { paddingHorizontal: 16, paddingVertical: 12 }, cardBack: { fontFamily: fonts.bold, fontSize: 16, color: colors.sheetInk }, cardBody: { paddingHorizontal: 16, paddingBottom: 30, gap: 14 }, cardHint: { fontFamily: fonts.regular, fontSize: 13, color: colors.sheetMuted }, cardAction: { alignSelf: "center", width: "74%", height: 46, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.sheetInk }, cardActionText: { fontFamily: fonts.bold, fontSize: 16, color: colors.sheetTop },
+});

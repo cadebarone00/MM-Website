@@ -1,3 +1,71 @@
+## Scorecard simulator (owner 2026-12-06) — implemented locally, not phone-checked
+
+**Side:** App. Building Blocks → Simulators opens the shared scorecard with generated sample scores. SIM toggles stats and a second player for the attesting layout and can regenerate scores. Editing and submission affect only the in-memory sample; actual server attestation is not simulated.
+
+## Shared in-round scorecard summary (owner 2026-12-06) — implemented locally, not phone-checked
+
+**Side:** App. No server or SQL changes.
+
+One reusable scorecard summary is available in Play, Golf Trips, Leagues, Tourneys and hole-by-hole Import. During a round it shows available players' entered scores, progress and to-par, front/back hole scores and par; tapping a hole returns to scoring. When the scorer's own stats are tracked, the card shows their recorded putts, fairway, green and penalty entries. Other players' unrecorded stats are not invented. The card stays available before completion, and Submit & Save remains subject to each round's existing completeness, permissions and attestation rules. Tournament scoring uses the same summary in a full-screen Card, keeps its current per-hole saves and attestation checks, opens Card from the final hole's Scorecard button, and asks before submitting. Unsaved tournament input blocks submission and hole changes from the card until reviewed. The existing post-submit recap remains separate. Real-device multi-mode and multi-account verification remain outstanding.
+
+## Round Setup flow: search → details → group (Play + Import) (owner 2026-12-06) — APPROVED; Phase 1 BUILT 2026-12-06 (uncommitted, not phone-checked; score type picked but not saved yet = Phase 2; Count Toward Handicap kept on Group page)
+
+**Side:** App (Phase 1) + Server + SQL (Phases 2–3). Replaces the one-page layout in "Round Setup look" just below (its row style, header, slide-ups and `RoundSetupTop` pieces are reused).
+
+**Owner decisions (2026-12-06):** holes = **18 / 9 / 10–17** (10–17 = a partial round of 10 to 17 holes that can still count for handicap; built out later); **score type = the handicap kind: Home / Away / Competition**; betting games (Skins, Nassau, Wolf…) **dropped from Play setup for now** (code kept, just not shown); stats = today's four: **Putts, Fairways, Greens, Penalties**; Import gets the same flow minus players.
+
+### Phase 1 — the new pages (App only, no server)
+- **Page 1: Course search.** Play → set up a round opens straight on course search (the standard search look). Picking a course → page 2. (Import Round: same.)
+- **Page 2: Round details**, top to bottom:
+  1. **Course** at the top (name + place; tap to go back and pick another).
+  2. **Date** (today by default; ✎ calendar, no future dates).
+  3. **Holes:** 18 · 9 · 10–17. (10–17 shows as "Coming soon" until it's built.)
+  4. **Starting hole:** Hole 1 · Hole 10 (18 holes: where you tee off; 9 holes: 1 = front nine, 10 = back nine).
+  5. **Score type:** Home · Away · Competition (Phase 1: picked and kept on the round setup; saved with the round in Phase 2).
+  6. **Tee:** the course's tees (name + yards + rating / slope).
+  - **Next** at the bottom.
+- **Page 3 (Play): Group**
+  - **Card** at the top: course · tee with yardage, rating / slope · number of holes.
+  - **Stats** On / Off (Putts, Fairways, Greens, Penalties, scored like today).
+  - **Your name**, then **Add Player** (friends + guests, like today's Who's Playing). Scorekeeper / Everyone stays as today.
+  - **Attest switch** between you and each player you add (Phase 1: shown greyed "Coming soon"; works in Phase 3).
+  - **Start Round** → the round (as today).
+- **Page 3 (Import): How you'll enter it** — the same Card at the top, then Totals / Hole By Hole / Hole By Hole With Stats → **Start Import** → scoring (as built).
+- Back arrow on each page goes to the previous page; choices are kept.
+- Golf Settings presets still fill in the defaults (tee, holes, stats).
+
+### Phase 2 — Score type saved (Server + SQL)
+- The round saves **Home / Away / Competition** (new `score_type` on player rounds: `supabase/player_round_score_type.sql`, run once in Supabase). Shown on the round in Profile → Rounds. Import and Play both send it.
+
+### Phase 3 — Attesting in Play (Server + SQL + App)
+- Turning **Attest** on between you and a player means you two attest each other: on the Scoring page you enter **your score and theirs** (two across, like Trips' Player & Attest), and both cards must match to submit.
+- **Start Round** with any attest on → a screen: **"You're scoring for: [names]"** → **Begin Round**.
+- Details (what happens on a mismatch, players without the app) get their own short spec before Phase 3 starts.
+
+- **Done (Phase 1):** Play and Import both run search → details → group / enter; every choice reaches the round; the Play + Import simulators open on the new pages; type check + tests + app-first check pass.
+
+## Round Setup look: Play + Import the same (owner 2026-12-06) — APPROVED + BUILT 2026-12-06 (uncommitted, not phone-checked; shared mobile/src/components/setup/RoundSetupTop.tsx; Play date keeps ✎ since Play already let you change it)
+
+**Side:** App. No server, no SQL. Reference: owner's screenshot of a golf app's "Round Setup" (layout only; our colors, fonts and words).
+
+**Rule:** Play's setup page and Import Round's settings page are the same page layout. Same top block, same rows, same order; only the rows below it and the button differ.
+
+- **Shared top block** (one new shared piece in `mobile/src/components/setup/`, used by both pages):
+  - **Header:** round back button + title in caps (**ROUND SETUP** on Play, **IMPORT ROUND** on Import).
+  - **Band:** small caps **GOLF COURSE** on the left; the **date** on the right (Import: date + ✎, tap to change, no future dates; Play: today, no ✎).
+  - **Course row:** flag icon + course name (tap → course search). No course yet: "Search For A Course".
+  - **Tee row:** a small square in the tee's color + tee name, and under it **Par 71 / 6,317 yds / 71.4 / 131**. Tap → tee list slide-up. Built scorecard (no tees on file): tap → Course Rating / Slope boxes.
+  - **Holes row:** flag icon + **18 Holes | Starting Hole 1** (or "Front 9" / "Back 9"). Tap → slide-up: 18 Holes / Front 9 / Back 9, and Starting Hole 1 / 10 for 18 (same rules as today).
+  - Rows: full width, thin divider lines, 16px gutter, our maroon page / slightly lighter maroon band, cream text, gold icons, Spectral (Barlow only for the small caps labels).
+- **Import Round below the top block:** one more row: icon + **Totals / Hole By Hole / Hole By Hole With Stats** (tap → slide-up with the three choices). Button at the bottom, full width: **Start Import**.
+- **Play below the top block:** a band of chevron rows, each opening a slide-up with that section's current controls (nothing removed or changed inside):
+  - **WHO'S PLAYING ›** (players, guests, each player's tee, Scorekeeper / Everyone)
+  - **COMPETITION ›** (game, teams, stakes, side games: everything in today's Competition section)
+  - Button at the bottom, full width: **Start Round** (same as today).
+- Slide-ups follow our sheet standard (grab line + X bottom-right).
+- **Simulators:** the Import Round simulator shows the new page as-is.
+- **Done:** both pages show the same top block and row style; every setting that's there today can still be set; Start Round / Start Import work as now; type check + tests + app-first check pass.
+
 ## Scoring page = a full page everywhere (owner 2026-12-06, correction) — APPROVED + BUILT 2026-12-06 (uncommitted, not phone-checked; Import save → Profile → Rounds, no recap popup)
 
 **Side:** App. No server, no SQL. Replaces the "Pulling the card down" / slide-up part of "Import Round uses THE scorecard" below.
@@ -9792,3 +9860,13 @@ Run the new SQL (`supabase/invites_cleanup.sql`) in prod → deploy the website/
 - **New — "accepted", to whoever sent it** (`lib/notifications/acceptPushes.ts`, catalog kinds `friendRequestAccepted`, `tripInviteAccepted`, `tourneyInviteAccepted`, `leagueInviteAccepted`, `roundInviteAccepted`): accepting a friend request (or "Add friend" on someone who'd already asked) → opens the new friend's profile; accepting a Trip / Tourney / League invite (Invites page, chat card, or a friend trip invite's screen) → opens that trip / tourney / league; joining a Play round from an invite → opens the round. Declines send nothing; share-link joins send nothing (separate messaging service).
 - Switches: friend accepted = Friend requests; the four invite accepted = Invites & requests.
 - Done = the five types in the catalog with owner wording, sent from each accept path, tap opens the right app screen, tests pass (catalog, pushRoutes), notifications artifact updated.
+
+## Feature: More notifications — card reminder, league tee time, matches set, teams set, results, someone joined (owner request 2026-12-06) — APPROVED + BUILT 2026-12-06, uncommitted, not phone-checked; no SQL (uses push_reminders_sent); needs website deploy + the 5-minute Supabase Cron calling /api/internal/push-reminders
+**Side:** Server
+- **Submit your card** (`cardReminder`): 30 min after every hole has a score and the card isn't submitted (Trip, Tourney, League scorer, Play). Timer notes the full card (`card:…:seen`), sends 30 min later once (`…:sent`). `lib/notifications/cardRemindersServer.ts`.
+- **League tee time** (`leagueTeeTime`): 30 min before a league group's tee time, Central time (leagues save no time zone). Trips already had this; Tourneys have tee sheets but no reminder yet (owner to decide); Play rounds have no tee time.
+- **Your match is set** (`matchSet` one round / `matchesSet` a box of rounds): the organizer's final Confirm in Match Selection (single round or box, Manual or a finished selection).
+- **Teams are set** (`teamsSet`): setup save that makes teams saved (Save Teams / Random) or Team Draft Confirm; **captain / co-captain** (`teamRole`): new captain on saved teams, or a co-captain set.
+- **Results** (`tourneyResults`, `leagueResults`): organizer ends the tourney / league round; each player with a score gets place + score (net for Net).
+- **Someone joined** (`tripJoined`, `tourneyJoined`, `leagueJoined`): to the organizer(s) for any join (in-app invite, share link, code); skipped for whoever already got "accepted".
+- Each is claimed once in push_reminders_sent. Code: `lib/notifications/eventPushes.ts`, `eventPushPlans.ts` (+ tests).
