@@ -6,8 +6,7 @@ import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { AuthFrame, AuthMessage } from "~/components/auth/AuthFrame.tsx";
 import { Button } from "~/components/Button.tsx";
-import { apiUpload } from "~/lib/api.ts";
-import { shrinkPhoto } from "~/lib/shrinkPhoto.ts";
+import { uploadProfilePhoto } from "~/lib/shrinkPhoto.ts";
 import { colors, fonts, radius } from "~/lib/theme.ts";
 
 type Picked = { uri: string; name: string; type: string };
@@ -28,7 +27,7 @@ export default function Photo() {
   async function next() {
     if (!photo) { router.replace("/onboarding/settings"); return; }
     setBusy(true); setError(null);
-    const r = await apiUpload("/api/account/photo", await shrinkPhoto(photo.uri));
+    const r = await uploadProfilePhoto(photo.uri);
     setBusy(false);
     if (!r.ok) { setError(r.error); return; }
     router.replace("/onboarding/settings");

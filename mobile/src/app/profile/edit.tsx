@@ -17,8 +17,8 @@ import { PillToggle } from "~/components/PillToggle.tsx";
 import { SocialIcon } from "~/components/profile/SocialIcon.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
-import { apiGet, apiJson, apiUpload, assetUrl } from "~/lib/api.ts";
-import { shrinkPhoto } from "~/lib/shrinkPhoto.ts";
+import { apiGet, apiJson, assetUrl } from "~/lib/api.ts";
+import { uploadProfilePhoto } from "~/lib/shrinkPhoto.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
@@ -62,6 +62,8 @@ function EditForm({ initial }: { initial: Initial }) {
   const [gender, setGender] = useState<Gender | "">(initial.gender);
   const [links, setLinks] = useState(initial.links);
   const [photoUrl, setPhotoUrl] = useState(initial.photoUrl);
+  // The photo just picked, shown (dimmed, spinner on top) while it uploads; cleared when the upload ends.
+  const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
   const [visibility, setVisibility] = useState(initial.visibility);
   const [panel, setPanel] = useState<null | "links" | "gender">(null);
   const [busy, setBusy] = useState<null | "save" | "photo" | "visibility">(null);
@@ -100,11 +102,11 @@ function EditForm({ initial }: { initial: Initial }) {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
     if (result.canceled || !result.assets[0]) return;
     const asset = result.assets[0];
-    setBusy("photo"); setError("");
-    const reply = await apiUpload<{ url?: string }>("/api/account/photo", await shrinkPhoto(asset.uri));
-    setBusy(null);
-    if (reply.ok) setPhotoUrl(typeof reply.body.url === "string" ? reply.body.url : asset.uri);
-    else setError(reply.error || "Couldn't change your photo. Try again.");
+    setBusy("photo"); setError(""); setPendingPhoto(asset.uri);
+    const reply = await uploadProfilePhoto(asset.uri);
+    setBusy(null); setPendingPhoto(null);
+    if (reply.ok) setPhotoUrl(reply.url ?? asset.uri);
+    else { setError(reply.error); Alert.alert("Photo didn't upload", reply.error); }
   }
   async function removePhoto() {
     setBusy("photo"); setError("");
@@ -139,8 +141,9 @@ function EditForm({ initial }: { initial: Initial }) {
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           {/* One circle: your photo, or the default picture until you add one. */}
           <Pressable accessibilityRole="button" accessibilityLabel="Edit photo" disabled={busy === "photo" || !initial.photoAvailable} onPress={editPicture} style={styles.circles}>
-            {photoUrl ? <View style={styles.photoRing}><Image source={{ uri: assetUrl(photoUrl) }} style={styles.photo} contentFit="cover" /></View>
+            {pendingPhoto || photoUrl ? <View style={styles.photoRing}><Image source={{ uri: pendingPhoto ?? assetUrl(photoUrl ?? "") }} style={styles.photo} contentFit="cover" /></View>
               : <Avatar name={name} size={92} />}
+            {busy === "photo" && <View style={styles.photoBusy}><ActivityIndicator color={colors.cream} /></View>}
           </Pressable>
           <Pressable accessibilityRole="button" disabled={busy === "photo" || !initial.photoAvailable} onPress={editPicture} style={styles.editPicture}>
             {busy === "photo" ? <ActivityIndicator color={colors.goldBright} /> : <Text style={[styles.editPictureText, !initial.photoAvailable && styles.off]}>Edit photo</Text>}
@@ -298,6 +301,7 @@ const styles = StyleSheet.create({
   typedRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   photoRing: { width: 92, height: 92, borderRadius: 46, borderWidth: 3, borderColor: colors.avatarGold, overflow: "hidden" },
   photo: { width: "100%", height: "100%" },
+  photoBusy: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 46, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.45)" },
   editPicture: { alignSelf: "center", minHeight: minTap, justifyContent: "center", marginVertical: 4 },
   editPictureText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   row: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
