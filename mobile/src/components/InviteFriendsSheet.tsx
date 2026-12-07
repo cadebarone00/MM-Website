@@ -6,7 +6,6 @@ import { minutesUntilRetry, type EventKind, type FriendInviteList, type InviteFr
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SearchBar, SearchNote, SearchRow } from "~/components/Search.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
 
@@ -16,7 +15,7 @@ import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
  * organizer turns "Players can invite friends" on). The organizer also gets that switch; it saves straight away.
  * `Box` wraps what shows (each Settings screen's own section look), so nothing empty is drawn for players who can't invite.
  */
-export function InviteFriends({ kind, id, Box = Plain }: { kind: EventKind; id: string; Box?: (props: { children: ReactNode }) => ReactNode }) {
+export function InviteFriends({ kind, id, Box = Plain, stagedPermission }: { kind: EventKind; id: string; Box?: (props: { children: ReactNode }) => ReactNode; stagedPermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
   const [list, setList] = useState<FriendInviteList | null>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,14 +41,14 @@ export function InviteFriends({ kind, id, Box = Plain }: { kind: EventKind; id: 
   if (!list || (!list.canInvite && !list.isOrganizer)) return null;
   return <Box>
     {list.canInvite && <Pressable accessibilityRole="button" onPress={() => { Haptics.selectionAsync().catch(() => {}); setOpen(true); }} style={styles.button}>
-      <Text style={styles.buttonText}>Invite friends</Text>
+      <Text style={styles.buttonText}>{kind === "trip" ? "Invite players" : "Invite friends"}</Text>
     </Pressable>}
-    {list.isOrganizer && <View style={styles.toggle}>
+    {list.isOrganizer && (kind !== "trip" || stagedPermission) && <View style={styles.toggle}>
       <View style={{ flex: 1 }}>
-        <Text style={styles.toggleLabel}>Players can invite friends</Text>
-        <Text style={styles.muted}>{list.playersCanInvite ? "Everyone in it can invite their friends." : "Only you can invite."}</Text>
+        <Text style={styles.toggleLabel}>{kind === "trip" ? "Players can invite other players" : "Players can invite friends"}</Text>
+        {kind !== "trip" && <Text style={styles.muted}>{list.playersCanInvite ? "Everyone in it can invite their friends." : "Only you can invite."}</Text>}
       </View>
-      <Switch value={list.playersCanInvite} disabled={saving} onValueChange={(on) => void setPlayers(on)} trackColor={{ true: colors.goldBright }} accessibilityLabel="Players can invite friends" />
+      <Switch value={stagedPermission?.value ?? list.playersCanInvite} disabled={saving || (stagedPermission != null && stagedPermission.value === null)} onValueChange={(on) => stagedPermission ? stagedPermission.onChange(on) : void setPlayers(on)} trackColor={{ true: colors.goldBright }} accessibilityLabel={kind === "trip" ? "Players can invite other players" : "Players can invite friends"} />
     </View>}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     <InviteFriendsSheet visible={open} kind={kind} id={id} friends={list.friends} close={() => { setOpen(false); void load(); }} />
@@ -88,7 +87,7 @@ function InviteFriendsSheet({ visible, kind, id, friends, close }: { visible: bo
 
   return <Modal visible={visible} presentationStyle="pageSheet" animationType="slide" onRequestClose={finish}>
     <View style={[styles.page, { backgroundColor: tripColors.maroon900 }]}>
-      <View style={styles.header}><Text style={styles.title} accessibilityRole="header">Invite friends</Text><SheetClose onPress={finish} /></View>
+      <View style={styles.header}><Text style={styles.title} accessibilityRole="header">Invite friends</Text></View>
       {friends.length > 0 && <SearchBar value={query} onChange={setQuery} placeholder="Search your friends" />}
       <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
         {friends.length === 0 ? <SearchNote>No friends yet. Find golfers in Profile → Search.</SearchNote>

@@ -1,4 +1,14 @@
-## Itinerary: real Invite + organizer Save & Assign (owner 2026-12-06) — BUILT 2026-12-06 (approved; uncommitted; SQL not run; needs website deploy; not phone-checked)
+## Mock Selection + Round Robin removed (owner 2026-12-06) — APPROVED 2026-12-06, not built
+
+**Side:** App (main) + Website / shared lib cleanup for Round Robin. No server routes, no SQL.
+
+Full design: `docs/superpowers/specs/2026-12-06-mock-selection-design.md`.
+
+- **Part 1:** Round Robin is no longer a Match Selection method anywhere (only Manual or Match Selection: Response / Ranks / Randomized). Its Trip Home card, results screen and rules file are removed. Old saved Round Robin data still loads (rounds go back to Not assigned yet); nothing is deleted. The Round Robin / Sixes scoring game stays.
+- **Part 2:** every trip player can open **Mock Selection** for any round in a box (before, during or after the real one). It opens the real Selection Room in mock mode: Mock Selection label, their own Start top right, picks for both teams, every pick visible, organizer's settings view-only. **Pills under the big box: Manual · Response · Ranks · Random** pick how the mock runs (start on the organizer's type; switching clears the board). Runs entirely on the phone with the shared rules; nothing saved; closing throws it away. Mock Draft stays greyed out.
+- **Done:** Round Robin can't be picked and old trips load; a mock runs to Confirm in all 4 types with no server writes; type checks + tests + app-first check pass; mock in the /dev simulator.
+
+## Itinerary: real Invite + organizer Save & Assign (owner 2026-12-06) — BUILT 2026-12-06 (approved; uncommitted; golf_trip_shared_plans.sql RUN in prod 2026-12-06; needs website deploy; not phone-checked)
 
 **Side:** App + Server (+ one SQL file to run once in Supabase)
 
@@ -9698,3 +9708,27 @@ Run the new SQL (`supabase/invites_cleanup.sql`) in prod → deploy the website/
 3. Opening the link (signed in or after sign-up) → Join → on the trip. After Reset, the old link says "This link no longer works" and the new one works.
 4. The 30-minute link, the 6-character code and per-person link making are gone from the app. The old routes refuse.
 5. Server tests: send limit (5 OK, 6th refused, OK after 30 min), resend card, link join, reset, non-organizer can't read or reset the link. App type-check + tests pass.
+
+## Feature: Save Teams (lock teams) + captain / co-captain only on saved teams (owner request 2026-12-06) — APPROVED + BUILT 2026-12-06, uncommitted, not phone-checked; needs website deploy + co-captain files committed + `golf_trip_co_captains.sql` run (tests: `lib/platform/teamsSaved.test.ts`)
+
+**Side:** App (Trip Settings → Teams, Players) + Server (one new saved setting, co-captain cleanup)
+
+**What it does:** The organizer fills out teams (Manual: assign players to each team; Draft / Random: the draft or draw fills them), then taps **Save Teams** to lock them. Only players on a saved team can be made that team's captain or co-captain. If a player is later taken off a saved team, the teams become unsaved again and, if that player was the co-captain, the co-captain role is taken off them.
+
+**Who uses it:** the trip organizer (Save Teams, captains, co-organizer); team captains (their one co-captain).
+
+**Rules**
+1. Trip Settings → Competition → Teams gets a **Save Teams** button under the team slots. It saves straight away (not waiting for the top Save) and shows "Teams saved". The button is dimmed until every team has at least one player.
+2. Draft: when the draft finishes, the teams count as saved automatically. Random: once the draw is saved, the same applies.
+3. Players → a player's drop-down shows **Assign {Team} Captain** (organizer) and **Assign {Team} Co-captain** (that team's captain) only when teams are saved and the player is on that team.
+4. Taking a player off a saved team (Manual → Remove): the teams become unsaved straight away. If they were that team's co-captain, the co-captain is removed. If they were the captain, the captain (and that team's co-captain) is removed too.
+5. While teams are unsaved, people who already have a role keep it; nobody new can be assigned until the teams are saved again.
+6. Limits stay: 1 captain per team, 1 co-captain per team, 1 co-organizer per trip.
+
+**Data:** new saved trip setting `teamsSaved` (true / false) in the trip's setup (`golf_trip_setup.settings`, Supabase). Co-captains stay in `golf_trip_co_captains`. The server's setup save allows the new field.
+
+**Also needed to work on phones at all (found 2026-12-06):** the co-captain server code (`app/api/golf-trips/[tripId]/co-captains`, `app/api/app/golf-trips/[tripId]/co-captains` + `co-organizers`, `lib/platform/golfTripCoCaptainsServer.ts`) exists only on this computer: not committed, not deployed. `supabase/golf_trip_co_captains.sql` is not run in prod. The app talks to the live site, so co-captain buttons fail today.
+
+**Not included:** locking teams on the website; notifications when teams are saved.
+
+**Done =** Save Teams works for Manual / Draft / Random; captain and co-captain options appear only for saved teams; removing a player unsaves the teams and clears their co-captain / captain role; the app type-checks, and the server rule has a test.

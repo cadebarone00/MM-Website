@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Alert, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -7,6 +7,7 @@ import { acceptedMembers } from "@/lib/platform/golfTripMembers";
 import { defaultRoundComp, ROUND_FORMATS, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { teamDraftSize, teamDraftTeamCount, teamLetter } from "@/lib/platform/teamDraft";
+import { removeFromTeamPatch, teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
 import { TRIP_GAMES } from "@/lib/platform/tripGames";
 import { matchDraftTimeError } from "@/lib/platform/draftSchedule";
@@ -36,7 +37,8 @@ type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis;
   /** Several settings in one save (the round screen). */
   writeMany?: (patch: Record<string, unknown>) => Promise<boolean>;
   /** Save now, built from the latest saved settings (one round's format, owner 2026-12-01). */
-  saveWith?: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean> };
+  saveWith?: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>;
+  onDraftSwitchConfirmed?: (confirmed: boolean) => void };
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -209,14 +211,14 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
 }
 
 /** Competition → Specific → Teams (owner 2026-11-30): team names + who's on each team, moved out of Team Comp. Needs a team competition. */
-export function TeamsEditor({ values, write, trip, readOnly }: Props) {
+export function TeamsEditor({ values, write, saveWith, trip, readOnly, onDraftSwitchConfirmed }: Props) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const team = (values.localCompetitionType as { team?: string | null } | undefined)?.team ?? null;
   if (!team) return <Box title="Teams"><Text style={styles.muted}>Turn on Team Comp (Competition → Overview) first. Then set the teams here.</Text></Box>;
   return <>
     <TeamNames values={values} write={write} trip={trip} readOnly={readOnly} teamType={team} />
-    <Teams values={values} write={write} trip={trip} readOnly={readOnly} teamType={team} />
+    <Teams values={values} write={write} saveWith={saveWith} trip={trip} readOnly={readOnly} teamType={team} onDraftSwitchConfirmed={onDraftSwitchConfirmed} />
   </>;
 }
 
@@ -321,10 +323,14 @@ function TeamNames({ values, write, trip, readOnly, teamType }: { values: Record
  * Manual), Draft's order / type / captains. Then each team's slots: with Manual, an empty slot's Add opens a slide-up of
  * the players not on a team yet; with Draft / Random the slots show who's on each team once that's done.
  */
-function Teams({ values, write, trip, readOnly, teamType }: { values: Record<string, unknown>; write: Write; trip: SavedGolfTrip; readOnly: boolean; teamType: string }) {
+function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitchConfirmed }: { values: Record<string, unknown>; write: Write; saveWith?: Props["saveWith"]; trip: SavedGolfTrip; readOnly: boolean; teamType: string; onDraftSwitchConfirmed?: (confirmed: boolean) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const players = acceptedMembers(trip.members);
+  const [coOrganizers, setCoOrganizers] = useState<string[]>([]);
+  const [coCaptains, setCoCaptains] = useState<{ team: number; profileId: string }[]>([]);
+  useEffect(() => { let active = true; void apiRaw<{ memberIds?: string[] }>(`/api/app/golf-trips/${trip.trip.id}/co-organizers`).then(r => { if (active) setCoOrganizers(r.body?.memberIds ?? []); }); return () => { active = false; }; }, [trip.trip.id]);
+  useEffect(() => { let active = true; void apiRaw<{ roles?: { team: number; profileId: string }[] }>(`/api/app/golf-trips/${trip.trip.id}/co-captains`).then(r => { if (active) setCoCaptains(r.body?.roles ?? []); }); return () => { active = false; }; }, [trip.trip.id]);
   const total = Number(values.playerTotal) || players.length;
   const count = Math.max(2, teamDraftTeamCount(teamType, total));
   const size = teamDraftSize(teamType) ?? Math.max(1, Math.ceil(total / count));
@@ -340,16 +346,60 @@ function Teams({ values, write, trip, readOnly, teamType }: { values: Record<str
   const unassigned = players.flatMap((p, i) => picks[i] === undefined || picks[i] < 0 || picks[i] >= count ? [{ p, i }] : []);
   const [adding, setAdding] = useState<number | null>(null);
   // Manual teams also save as submittedTeams: Match Selection, Trip Home and Predict read the teams from there.
+  const teamsFrom = (next: Record<string, number>) => Array.from({ length: count }, (_, t) => players.flatMap((_, i) => next[i] === t ? [i] : []));
+  // Save Teams (owner 2026-12-06): any change to the teams unsaves them until Save Teams is tapped again.
+  const saved = teamsAreSaved(values);
+  const [teamNote, setTeamNote] = useState("");
   const savePicks = (next: Record<string, number>) => {
     write("teamPicks", next);
-    write("submittedTeams", Array.from({ length: count }, (_, t) => players.flatMap((_, i) => next[i] === t ? [i] : [])));
+    write("submittedTeams", teamsFrom(next));
+    if (values.teamsSaved === true) write("teamsSaved", false);
   };
-  const remove = (i: number) => { const next = { ...picks }; delete next[i]; savePicks(next); };
+  const clearCoCaptain = async (team: number) => {
+    const r = await apiRaw<{ ok?: boolean; error?: string }>(`/api/app/golf-trips/${trip.trip.id}/co-captains`, { method: "POST", body: { team, profileId: null } });
+    if (r.status === 200 && r.body?.ok) { setCoCaptains((list) => list.filter((c) => c.team !== team)); return true; }
+    setTeamNote(r.body?.error ?? "Couldn't take off the co-captain. Try again."); return false;
+  };
+  /** Taking a player off: their co-captain role goes; if they were the captain, the captain (and that team's co-captain) goes too. */
+  const remove = async (i: number) => {
+    const t = picks[i], id = players[i]?.profileId ?? null;
+    setTeamNote("");
+    const wasCaptain = !!id && captains[String(t)] === id;
+    if (t !== undefined && (coCaptains.some((c) => c.team === t && c.profileId === id) || (wasCaptain && coCaptains.some((c) => c.team === t)))) {
+      if (!(await clearCoCaptain(t))) return;
+    }
+    // Saved teams: save straight away (teams become unsaved). Unsaved teams: change on screen until Save, as before.
+    if (saved && saveWith) {
+      const ok = await saveWith((latest) => removeFromTeamPatch(latest, i, count, id));
+      setTeamNote(ok ? "Teams aren't saved anymore. Tap Save Teams when they're ready." : "Couldn't save that change. Try again.");
+      return;
+    }
+    const next = { ...picks }; delete next[i]; savePicks(next);
+    if (wasCaptain) { const c = { ...captains }; delete c[String(t)]; write("draftCaptains", c); }
+  };
+  const everyTeamFilled = Array.from({ length: count }, (_, t) => t).every((t) => players.some((_, i) => picks[i] === t));
+  const saveTeams = async () => {
+    if (!saveWith) return;
+    setTeamNote("");
+    const ok = await saveWith(() => ({ teamPicks: picks, submittedTeams: teamsFrom(picks), teamsSaved: true }));
+    setTeamNote(ok ? "Teams saved. You can now choose captains and co-captains." : "Couldn't save the teams. Try again.");
+  };
   const emptyWord = selection === "Draft" ? "Picked in the draft" : selection === "Random" ? "Drawn at random" : manual ? "" : "Pick how teams are made";
 
   return <>
     <Box title="The Team Draft">
-      <Chips items={[["Draft", "Draft"], ["Random", "Random"], ["Manual", "Manual"]]} value={selection ?? ""} disabled={readOnly} onChange={(v) => { write("teamSelection", v); if (v === "Manual") savePicks(picks); }} />
+      <Chips items={[["Draft", "Draft"], ["Random", "Random"], ["Manual", "Manual"]]} value={selection ?? ""} disabled={readOnly} onChange={(v) => {
+        if (v === "Draft" && selection !== "Draft") {
+          Alert.alert("Switch to Team Draft?", "Switching to Team Draft will remove all players from the teams they are currently on when you save. Continue?", [
+            { text: "No", style: "cancel" },
+            { text: "Yes", onPress: () => { onDraftSwitchConfirmed?.(true); void write("teamSelection", "Draft"); } },
+          ]);
+          return;
+        }
+        if (v !== "Draft") onDraftSwitchConfirmed?.(false);
+        if (values.teamsSaved === true) void write("teamsSaved", false);
+        void write("teamSelection", v); if (v === "Manual") savePicks(picks);
+      }} />
       <View style={manual && styles.dim} accessibilityState={{ disabled: manual }}>
         <DateField label="Date" value={(values.draftDate as string) ?? ""} disabled={readOnly || manual} onChange={(v) => write("draftDate", v)} />
         <TimeField label="Time" value={(values.draftTime as string) ?? ""} disabled={readOnly || manual} onChange={(v) => write("draftTime", v)} />
@@ -374,14 +424,14 @@ function Teams({ values, write, trip, readOnly, teamType }: { values: Record<str
         return <View key={t} style={styles.teamBlock}>
           <Text style={styles.label}>{teamName(t)}</Text>
           {teamType === "2 Teams" && <><Text style={styles.muted}>Team captain</Text>
-            {on.length ? <Chips items={on.flatMap(i => players[i]?.profileId ? [[players[i].profileId!, players[i].displayName] as [string, string]] : [])}
+            {!saved ? <Text style={styles.muted}>Save the teams to choose a captain.</Text> : on.length ? <Chips items={on.flatMap(i => players[i]?.profileId ? [[players[i].profileId!, players[i].displayName] as [string, string]] : [])}
               value={on.some(i => players[i]?.profileId === captains[t]) ? captains[t] : ""} disabled={readOnly}
               onChange={(id) => write("draftCaptains", { ...captains, [t]: id })} /> : <Text style={styles.muted}>Add players to this team to choose a captain.</Text>}</>}
           {Array.from({ length: Math.max(size, on.length) }, (_, slot) => {
             const i = on[slot];
             if (i !== undefined) return <View key={slot} style={styles.slot}>
-              <Text style={[styles.value, { flex: 1 }]} numberOfLines={1}>{players[i].displayName}</Text>
-              {manual && !readOnly && <Pressable accessibilityRole="button" accessibilityLabel={`Take ${players[i].displayName} off ${teamName(t)}`} onPress={() => remove(i)} hitSlop={8}>
+              <Text style={[styles.value, { flex: 1 }]} numberOfLines={1}>{players[i].displayName} - {[players[i].role === "organizer" ? "Organizer" : coOrganizers.includes(players[i].id) ? "Co-organizer" : null, players[i].profileId === captains[t] ? "Captain" : null, coCaptains.some(c => c.team === t && c.profileId === players[i].profileId) ? "Co-captain" : null].filter(Boolean).join(" & ") || "Player"}</Text>
+              {manual && !readOnly && <Pressable accessibilityRole="button" accessibilityLabel={`Take ${players[i].displayName} off ${teamName(t)}`} onPress={() => void remove(i)} hitSlop={8}>
                 <Text style={styles.slotRemove}>Remove</Text></Pressable>}
             </View>;
             return manual && !readOnly
@@ -391,6 +441,12 @@ function Teams({ values, write, trip, readOnly, teamType }: { values: Record<str
           })}
         </View>;
       })}
+      {manual && !readOnly && saveWith && <Pressable accessibilityRole="button" disabled={saved || !everyTeamFilled} onPress={() => void saveTeams()}
+        style={({ pressed }) => [styles.saveTeams, (saved || !everyTeamFilled) && styles.dim, pressed && { opacity: 0.8 }]}>
+        <Text style={styles.saveTeamsText}>{saved ? "Teams saved" : "Save Teams"}</Text></Pressable>}
+      {manual && !saved && !everyTeamFilled && !readOnly && <Text style={styles.muted}>Put at least one player on every team to save the teams.</Text>}
+      {!manual && !saved && selection && <Text style={styles.muted}>The teams save when the {selection === "Draft" ? "draft finishes" : "draw is saved"}.</Text>}
+      {!!teamNote && <Text style={styles.muted} accessibilityLiveRegion="polite">{teamNote}</Text>}
     </Box>
 
     {/* The 85% slide-up: the players who aren't on a team yet. Tap one to put them on this team. */}
@@ -448,8 +504,8 @@ export function Skins({ values, write, basis, trip, readOnly, scoring }: Props) 
  * yet. Each box = one selection session for all of its rounds. Old trips show their old settings as boxes until saved.
  * A started box keeps its rounds, method and type (only its day, time and timers change); Reset in the room unlocks it.
  */
-const METHOD_LABEL: Record<BoxMethod, string> = { "Match Draft": "Selection Room", Manual: "Manual", "Round Robin": "Round Robin" };
-export function MatchSelection({ values, write, saveWith, basis, trip, readOnly, scoring, onOpenRoom }: Props & { onOpenRoom?: (roundKey: string) => void }) {
+const METHOD_LABEL: Record<BoxMethod, string> = { "Match Draft": "Selection Room", Manual: "Manual" };
+export function MatchSelection({ values, write, saveWith, basis, readOnly, scoring, onOpenRoom }: Props & { onOpenRoom?: (roundKey: string) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
@@ -462,11 +518,8 @@ export function MatchSelection({ values, write, saveWith, basis, trip, readOnly,
   const twoTeams = (values.localCompetitionType as { team?: unknown } | undefined)?.team === "2 Teams";
   const names = Array.isArray(values.teamNames) ? values.teamNames as string[] : [];
   const teamLabel = (t: 0 | 1) => names[t]?.trim() || `Team ${teamLetter(t)}`;
-  // Owner 2026-12-06: no setting up or making match selections until both teams are full.
-  const total = Number(values.playerTotal) || acceptedMembers(trip.members).length;
-  const teamsSaved = Array.isArray(values.submittedTeams) ? values.submittedTeams as unknown[][] : [];
-  const teamsFull = twoTeams && total > 0 && teamsSaved.length >= 2 && teamsSaved[0].length > 0 && teamsSaved[1].length > 0 && teamsSaved[0].length + teamsSaved[1].length >= total;
-  const needTeams = () => { Alert.alert("Fill out the teams first", "Match selections can't be set up or made until both teams are full. Set them in Settings → Teams."); };
+  // Owner 2026-12-06: match selections can be set up any time; they just can't run until the teams and both captains are
+  // picked. The Selection Room enforces that (boxStartError: Start / Manual's first placement show why).
   // Rounds already played or with their matches set can't go in a box.
   const closed = (slot: ScheduleSlot) => completed.includes(slot.key) || locksOf(slot, values, scoring).round;
   const slotOf = (key: string) => slots.find((s) => s.key === key) ?? view.slots.find((s) => s.key === key);
@@ -485,7 +538,7 @@ export function MatchSelection({ values, write, saveWith, basis, trip, readOnly,
   // settings with those rounds. Tapping Create again backs out.
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
-  const create = () => { if (!picking && !teamsFull) { needTeams(); return; } setPicked([]); setPicking((on) => !on); };
+  const create = () => { setPicked([]); setPicking((on) => !on); };
   const togglePick = (key: string) => setPicked((now) => now.includes(key) ? now.filter((k) => k !== key) : [...now, key]);
   const selectMatches = () => {
     if (!picked.length) return;
@@ -509,7 +562,7 @@ export function MatchSelection({ values, write, saveWith, basis, trip, readOnly,
   const remove = (box: MatchSelectionBox) => Alert.alert(`Delete ${title(box)}?`, "Its rounds go back to Unassigned.", [
     { text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => { void saveBoxes((list) => list.filter((b) => b.id !== box.id)); setEditing(null); } },
   ]);
-  // Owner 2026-12-06: the header is just "date at time" (Manual / Round Robin have no time: their name).
+  // Owner 2026-12-06: the header is just "date at time" (Manual has no time: its name).
   const headerOf = (box: MatchSelectionBox) => box.method !== "Match Draft" ? title(box)
     : !box.date ? "Day not set" : box.time ? `${isoDay(box.date)} at ${timeLabel(box.time)}` : isoDay(box.date);
 
@@ -520,7 +573,7 @@ export function MatchSelection({ values, write, saveWith, basis, trip, readOnly,
       style={[styles.selectMatches, !picked.length && styles.selectMatchesOff]}>
       <Text style={[styles.selectMatchesText, !picked.length && styles.selectMatchesTextOff]}>Select matches{picked.length ? ` (${picked.length})` : ""}</Text></Pressable>}
     {/* Owner 2026-12-06: each match selection = its rounds (Golf Schedule boxes) under an Itinerary-style header with
-        the selection's day and time; Manual / Round Robin have no time, so their name is the header. */}
+        the selection's day and time; Manual has no time, so its name is the header. */}
     {boxes.map((box) => <View key={box.id} style={styles.boxGroup}>
       <View style={[styles.sectionHead, styles.groupHead]}>
         <Text style={[styles.sectionTitle, styles.groupTitle]} accessibilityRole="header" numberOfLines={1}>{headerOf(box)}</Text>
@@ -530,7 +583,7 @@ export function MatchSelection({ values, write, saveWith, basis, trip, readOnly,
       {box.rounds.map((key) => { const s = slotOf(key); return s
         ? <View key={key} style={styles.pickRing}><ScheduleRoundBox round={{ ...s, formatLine: null }} competitive size="settings" comp={roundCompParts(values, key)} /></View>
         : <Text key={key} style={styles.muted}>{roundLine(key)}</Text>; })}
-      {!readOnly && box.method === "Manual" && onOpenRoom && <View style={styles.row}><Small label="Make selections" onPress={() => teamsFull ? onOpenRoom(box.rounds[0]) : needTeams()} /></View>}
+      {!readOnly && box.method === "Manual" && onOpenRoom && <View style={styles.row}><Small label="Make selections" onPress={() => onOpenRoom(box.rounds[0])} /></View>}
     </View>)}
     {/* Owner 2026-12-06: no box around them — an Itinerary-style header, then each round as its Golf Schedule box. */}
     <View style={styles.sectionHead} accessibilityRole="header"><Text style={styles.sectionTitle}>Unassigned</Text></View>
@@ -745,6 +798,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slotEmpty: { borderStyle: "dashed" },
   slotAdd: { fontFamily: fonts.semibold, fontSize: 14, color: colors.goldBright },
   slotRemove: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardLink },
+  saveTeams: { minHeight: minTap, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardGold, alignItems: "center", justifyContent: "center", marginTop: 4 },
+  saveTeamsText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.boardGold },
   sheet: { flex: 1, backgroundColor: colors.maroon900, padding: gutter },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.onMaroon },

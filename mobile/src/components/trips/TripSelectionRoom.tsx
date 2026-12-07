@@ -14,6 +14,9 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAppMatchSelection } from "~/lib/useAppMatchSelection.ts";
+import { useMockMatchSelection } from "~/lib/useMockMatchSelection.ts";
+import { MOCK_PILLS } from "@/lib/platform/mockSelection";
+import { boxRoundView } from "@/lib/platform/matchSelectionBox";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -27,6 +30,9 @@ const clock = (ms: number) => {
   return `${d ? `${d}d ` : ""}${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}`;
 };
 type Target = { match: number; team: Side; slot: number };
+/** "Round 1", "Round 1 & 2", "Round 3, 4, 5, & 6" (owner 2026-12-06). */
+export const roundsTitle = (numbers: number[]) => numbers.length <= 1 ? `Round ${numbers[0] ?? "—"}`
+  : numbers.length === 2 ? `Round ${numbers[0]} & ${numbers[1]}` : `Round ${numbers.slice(0, -1).join(", ")}, & ${numbers[numbers.length - 1]}`;
 
 /**
  * The Match Selection Room in the app (website TripMatchDraftRoom with a saved trip, project_specs.md Golf Trips part
@@ -34,17 +40,22 @@ type Target = { match: number; team: Side; slot: number };
  * Submit (Response rounds) / Lock in (Ranks rounds), the organizer's Start now / Randomize / Reset / Confirm Selections,
  * and the Players pull-up for the box being filled. Every rule is the shared lib's; the server decides each action.
  */
-export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, teamColors, onClose, onSettings, onGoToMatches, embedded = false }: {
+export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, teamColors, onClose, onSettings, onGoToMatches, embedded = false, mock = false }: {
   tripId: string; rounds: MatchDraftRound[]; initialRound: string | null; /** The trip's saved setup.teamNames. */ teamNames?: unknown; teamColors?: unknown;
   onClose: () => void; onSettings: () => void; onGoToMatches: (round: number) => void;
   embedded?: boolean;
+  /** Mock Selection (2026-12-06 spec): the player runs it on their own phone as organizer + both captains; nothing is saved. */
+  mock?: boolean;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [roundKey, setRoundKey] = useState(initialRound ?? rounds[0]?.key ?? null);
   // Boxes (2026-12-05 spec): a round in a box loads the whole box once; moving between its rounds just changes the view.
   const boxId = rounds.find((r) => r.key === roundKey)?.box ?? null;
-  const live = useAppMatchSelection(tripId, roundKey, boxId);
+  // Both hooks always run (rules of hooks); the unused one gets no round, so it loads nothing.
+  const realLive = useAppMatchSelection(tripId, mock ? null : roundKey, mock ? null : boxId);
+  const mockLive = useMockMatchSelection(tripId, mock ? roundKey : null, mock ? boxId : null);
+  const live = mock ? mockLive : realLive;
   const boxData = live.boxData;
   const data: MatchSelectionResponse | null = live.data?.round.key === roundKey ? live.data : null;
   const [target, setTarget] = useState<Target | null>(null);
@@ -111,6 +122,8 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   const source = rounds.find((r) => r.key === roundKey);
   const paint = teamPaint({ teamColors });
   const round = data?.round, viewer = data?.viewer;
+  // Settings always show the organizer's setup (in a mock too, whatever pill is picked).
+  const settingsType = mock ? mockLive.organizerType : round?.type ?? source?.type;
   useEffect(() => {
     if (!viewer || choseInitialTeam.current) return;
     setPlayerTeam(viewer.captainOf ?? viewer.team ?? 0);
@@ -122,10 +135,21 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
     const saved = Array.isArray(teamNames) ? teamNames[team] : null;
     return typeof saved === "string" && saved.trim() ? saved.trim() : data?.teamNames[team] || `Team ${team ? "B" : "A"}`;
   };
+  // One page per match selection (owner 2026-12-06): a box shows all its rounds on one page; a lone round is its own page.
+  const pages = useMemo(() => {
+    const out: MatchDraftRound[][] = [];
+    for (const r of rounds) { const same = r.box ? out.find((page) => page[0].box === r.box) : undefined; if (same) same.push(r); else out.push([r]); }
+    return out.map((page) => [...page].sort((x, y) => x.number - y.number));
+  }, [rounds]);
+  const pageIndex = pages.findIndex((page) => page.some((r) => r.key === roundKey));
+  const pageRounds = pages[pageIndex] ?? [];
+  const views: Record<string, MatchSelectionResponse | null> = Object.fromEntries(pageRounds.map((r) => [r.key, r.key === roundKey ? data : boxData ? boxRoundView(boxData, r.key) : null]));
   const member = (id: string | null) => data?.members.find((m) => m.profileId === id);
-  const spotAt = (match: number, team: Side, slot: number): VisibleSpot | undefined => data?.spots.find((s) => s.match === match && s.team === team && s.slot === slot);
-  const teeFor = (match: number) => { const perGroup = Math.max(1, Math.floor(4 / (2 * (boardRound?.perSide ?? 1)))); const time = source?.teeTimes?.[Math.floor(match / perGroup)]; return time ? teeTimeLabel(time) : "Tee time TBD"; };
-  const locked = !!source?.locked && !data?.completed;
+  const spotAt = (match: number, team: Side, slot: number, key = roundKey ?? ""): VisibleSpot | undefined => views[key]?.spots.find((s) => s.match === match && s.team === team && s.slot === slot);
+  const teeFor = (match: number, key = roundKey ?? "") => { const src = rounds.find((r) => r.key === key); const perGroup = Math.max(1, Math.floor(4 / (2 * (src?.perSide ?? 1)))); const time = src?.teeTimes?.[Math.floor(match / perGroup)]; return time ? teeTimeLabel(time) : "Tee time TBD"; };
+  const locked = !mock && !!source?.locked && !data?.completed;
+  // The mock player acts for both teams.
+  const canActFor = (team: Side) => mock || (!!viewer && mayActFor(viewer, team));
   // Manual (boxes): the organizer places everyone; it stays editable until Confirm.
   const manual = round?.type === "Manual";
   const active = !!data?.started && (manual ? !data.confirmed : !data.completed) && !locked;
@@ -144,22 +168,24 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   const lastTurn = useRef<{ round: string; turn: string | null } | null>(null);
   useEffect(() => {
     if (!data) return;
-    const mine = active && viewer && (round?.type === "Response" && data.turn && mayActFor(viewer, data.turn.team)
+    const mine = active && viewer && (round?.type === "Response" && data.turn && canActFor(data.turn.team)
       ? `response:${data.turn.match}:${data.turn.team}`
-      : round?.type === "Ranks" && ([0, 1] as const).some(team => mayActFor(viewer, team) && !data.locked[team]) ? "ranks" : null);
+      : round?.type === "Ranks" && ([0, 1] as const).some(team => canActFor(team) && !data.locked[team]) ? "ranks" : null);
     const turn = mine || null;
     const previous = lastTurn.current;
     if (previous?.round === data.round.key && turn && previous.turn !== turn && AppState.currentState === "active")
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     lastTurn.current = { round: data.round.key, turn };
   }, [data, active, round, viewer]);
-  const canTap = (match: number, team: Side, slot: number) => {
-    if (!data || !round || !viewer || !active || live.busy) return false;
+  const activeIn = (key: string) => { const v = views[key]; return !!v?.started && (manual ? !v.confirmed : !v.completed) && !(rounds.find((r) => r.key === key)?.locked && !v.completed); };
+  const canTap = (match: number, team: Side, slot: number, key = roundKey ?? "") => {
+    const v = views[key];
+    if (!v || !viewer || !activeIn(key) || live.busy) return false;
     if (manual) return viewer.isOrganizer;
-    if (!mayActFor(viewer, team)) return false;
-    if (spotAt(match, team, slot)?.submitted) return false;
-    if (round.type === "Response") return data.turn?.match === match && data.turn.team === team;
-    return round.type === "Ranks" && !data.locked[team];
+    if (!canActFor(team)) return false;
+    if (spotAt(match, team, slot, key)?.submitted) return false;
+    if (v.round.type === "Response") return v.turn?.match === match && v.turn.team === team;
+    return v.round.type === "Ranks" && !v.locked[team];
   };
   const available = data ? [selectionAvailability(data, 0), selectionAvailability(data, 1)] as const : null;
 
@@ -185,10 +211,9 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   const waitingToBegin = !!data && !data.started && Number.isFinite(scheduled) && scheduled <= now;
   const countdown = remaining !== null ? clock(remaining) : !data?.started && Number.isFinite(scheduled) ? clock(scheduled - now) : "--:--";
   const whenParts = source?.when?.includes(" @ ") ? [source.when.slice(0, source.when.indexOf(" @ ")), source.when.slice(source.when.indexOf(" @ ") + 3).replace(/^0/, "")] : [source?.when || "Time not set"];
-  const roundIndex = rounds.findIndex((r) => r.key === roundKey);
   const changeRound = (index: number) => {
-    if (live.busy || index < 0 || index >= rounds.length) return;
-    setRoundKey(rounds[index].key);
+    if (live.busy || index < 0 || index >= pages.length) return;
+    setRoundKey(pages[index][0].key);
     setSettingsExpanded(false);
     setTarget(null);
     snapSheet(0);
@@ -201,20 +226,20 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
     : !data ? "Loading match selection…"
     : !data.started ? (data.startError ?? "")
     : "");
-  const group = data?.turn ? data.spots.filter((s) => s.match === data.turn!.match && s.team === data.turn!.team) : [];
   // Ranks lock covers the whole box: every spot in every round of the box must be ranked.
   const teamFull = (team: Side) => boxData
     ? boxData.spots.filter((s) => s.team === team).length >= boxData.rounds.reduce((sum, r) => sum + r.matches * r.perSide, 0)
     : (data?.spots.filter((s) => s.team === team).length ?? 0) >= (round ? round.matches * round.perSide : Infinity);
 
-  const box = (match: number, team: Side, slot: number) => {
-    const spot = spotAt(match, team, slot);
+  const box = (match: number, team: Side, slot: number, key = roundKey ?? "") => {
+    const spot = spotAt(match, team, slot, key);
     const who = spot?.profileId ? member(spot.profileId) : undefined;
-    const tappable = canTap(match, team, slot);
-    const body = spot ? <SelectionReveal token={revealState.tokens[selectionSpotKey(spot)]} team={team} width={screenWidth} reduceMotion={reduceMotion}><GoldBox outline="none" style={team === 0 ? styles.playerBoxLeft : styles.playerBoxRight}><View style={[styles.selectedPlayer, team === 0 ? styles.playerBoxLeftInside : styles.playerBoxRightInside]}><TeamEdgeGlow color={paint[team].glow} side={team === 0 ? "left" : "right"} /><Text style={[styles.boxName, team === 0 ? styles.boxNameLeft : styles.boxNameRight]} numberOfLines={1}>{who?.name ?? (spot.hidden ? "Selected" : "Player")}</Text></View></GoldBox></SelectionReveal> : null;
-    return <Pressable key={`${roundKey}:${slot}`} disabled={!tappable} accessibilityRole={tappable ? "button" : "text"}
-      accessibilityLabel={`${label(team)} ${round?.type === "Ranks" ? "rank" : "match"} ${match + 1}${round && round.perSide > 1 ? `, player ${slot + 1}` : ""}: ${who ? who.name : tappable ? "tap to place" : "open"}`}
-      onPress={() => { setTarget({ match, team, slot }); setPlayerTeam(team); snapSheet(2); }}
+    const tappable = canTap(match, team, slot, key);
+    const v = views[key];
+    const body = spot ? <SelectionReveal token={key === roundKey ? revealState.tokens[selectionSpotKey(spot)] : undefined} team={team} width={screenWidth} reduceMotion={reduceMotion}><GoldBox outline="none" style={team === 0 ? styles.playerBoxLeft : styles.playerBoxRight}><View style={[styles.selectedPlayer, team === 0 ? styles.playerBoxLeftInside : styles.playerBoxRightInside]}><TeamEdgeGlow color={paint[team].glow} side={team === 0 ? "left" : "right"} /><Text style={[styles.boxName, team === 0 ? styles.boxNameLeft : styles.boxNameRight]} numberOfLines={1}>{who?.name ?? (spot.hidden ? "Selected" : "Player")}</Text></View></GoldBox></SelectionReveal> : null;
+    return <Pressable key={`${key}:${slot}`} disabled={!tappable} accessibilityRole={tappable ? "button" : "text"}
+      accessibilityLabel={`${label(team)} ${v?.round.type === "Ranks" ? "rank" : "match"} ${match + 1}${v && v.round.perSide > 1 ? `, player ${slot + 1}` : ""}: ${who ? who.name : tappable ? "tap to place" : "open"}`}
+      onPress={() => { if (key !== roundKey) setRoundKey(key); setTarget({ match, team, slot }); setPlayerTeam(team); snapSheet(2); }}
       style={styles.box}>{body}</Pressable>;
   };
   const nextOpen = (team: Side): Target | null => {
@@ -229,7 +254,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
       <FullScreenPage style={styles.page}>
         <View style={styles.titleRow}>
           <TripAreaHeader title="" onBack={onClose} right={embedded ? <SimPillSlot /> : undefined} />
-          <Text pointerEvents="none" accessibilityRole="header" style={styles.pageTitle}>Match Selection</Text>
+          <Text pointerEvents="none" accessibilityRole="header" style={styles.pageTitle}>{mock ? "Mock Selection" : "Match Selection"}</Text>
         </View>
 
         <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: screenHeight * 0.30 + 16, flexGrow: 1, gap: 10 }} accessibilityLabel="Match selection board">
@@ -248,20 +273,28 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
           </View>
           <FadeLine />
           <View style={styles.summaryBottom}>
-            {roundIndex > 0 ? <Pressable accessibilityRole="button" accessibilityLabel="Previous round" disabled={live.busy} onPress={() => changeRound(roundIndex - 1)} style={[styles.arrow, live.busy && styles.dim]}>
+            {pageIndex > 0 ? <Pressable accessibilityRole="button" accessibilityLabel="Previous match selection" disabled={live.busy} onPress={() => changeRound(pageIndex - 1)} style={[styles.arrow, live.busy && styles.dim]}>
               <SymbolView name="chevron.left" size={15} weight="semibold" tintColor={colors.tripGold} />
             </Pressable> : <View style={styles.arrow} />}
             <View style={styles.summaryRound}>
-              <Text style={styles.summaryRoundTitle}>{source ? `Round ${source.number}` : "No round selected"}</Text>
-              {boxRounds.length > 1 && <Text style={styles.summaryFormat} numberOfLines={1}>{boxRounds.findIndex((r) => r.key === roundKey) + 1} of {boxRounds.length} in this selection</Text>}
-              {!!source && <><FitSelectionCourse key={source.course} name={source.course} style={styles.summaryCourse} /><Text style={styles.summaryFormat} numberOfLines={1}>{round?.format ?? source.format}</Text></>}
+              {/* Owner 2026-12-06: "Round 1 & 2" (every round in this selection), then its course(s) and format(s); 3 lines. */}
+              <Text style={styles.summaryRoundTitle}>{pageRounds.length ? roundsTitle(pageRounds.map((r) => r.number)) : "No round selected"}</Text>
+              {pageRounds.length === 1 && !!source && <><FitSelectionCourse key={source.course} name={source.course} style={styles.summaryCourse} /><Text style={styles.summaryFormat} numberOfLines={1}>{round?.format ?? source.format}</Text></>}
+              {pageRounds.length > 1 && (() => { const courses = [...new Set(pageRounds.map((r) => r.course))].join(" · "); return <>
+                <FitSelectionCourse key={courses} name={courses} style={styles.summaryCourse} />
+                <Text style={styles.summaryFormat} numberOfLines={1}>{[...new Set(pageRounds.map((r) => views[r.key]?.round.format ?? r.format))].join(" · ")}</Text></>; })()}
             </View>
-            {roundIndex >= 0 && roundIndex < rounds.length - 1 ? <Pressable accessibilityRole="button" accessibilityLabel="Next round" disabled={live.busy} onPress={() => changeRound(roundIndex + 1)} style={[styles.arrow, live.busy && styles.dim]}>
+            {pageIndex >= 0 && pageIndex < pages.length - 1 ? <Pressable accessibilityRole="button" accessibilityLabel="Next match selection" disabled={live.busy} onPress={() => changeRound(pageIndex + 1)} style={[styles.arrow, live.busy && styles.dim]}>
               <SymbolView name="chevron.right" size={15} weight="semibold" tintColor={colors.tripGold} />
             </Pressable> : <View style={styles.arrow} />}
           </View>
         </GoldBox>
         </View>
+        {mock && <View style={styles.mockPills} accessibilityRole="tablist" accessibilityLabel="How the mock runs">
+          {MOCK_PILLS.map((pill) => { const on = mockLive.type === pill.type; return <Pressable key={pill.type} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            onPress={() => { if (!on) { mockLive.setType(pill.type); setTarget(null); snapSheet(0); } }} style={[styles.mockPill, on && styles.mockPillOn]}>
+            <Text style={[styles.mockPillText, on && styles.mockPillTextOn]}>{pill.label}</Text></Pressable>; })}
+        </View>}
 
         <View style={[styles.controls, active && styles.controlsActive]} accessibilityLabel="Selection controls">
           {showSelectionMade ? <Text style={styles.clockTitle} accessibilityLiveRegion="polite">Selection made</Text>
@@ -278,24 +311,30 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
 
 
 
-          <View style={styles.matchList}>{boardRound && Array.from({ length: boardRound.matches }, (_, match) => <Fragment key={match}>
-            <GoldBox outline="none" corner={0} style={styles.vsRow}>
-            <View style={styles.vsMatchHead}><Text style={styles.vsLabel}>Match {match + 1}</Text><Text style={styles.matchTeeTime}>{teeFor(match)}</Text>
-              {active && round?.type === "Response" && data?.turn?.match === match && viewer && mayActFor(viewer, data.turn.team) &&
-                <Pressable accessibilityRole="button" accessibilityLabel={round.perSide === 1 ? "Submit single" : "Submit pairing"} disabled={live.busy || group.length < round.perSide}
+          <View style={styles.matchList}>{(pageRounds.length ? pageRounds.map((r) => r.key) : roundKey ? [roundKey] : []).map((key) => {
+            const v = views[key], src = rounds.find((r) => r.key === key);
+            const board = v?.round ?? (src ? { matches: src.matches, perSide: src.perSide ?? 1, type: src.type } : key === roundKey ? boardRound : null);
+            if (!board) return null;
+            const turnGroup = v?.turn ? v.spots.filter((s) => s.match === v.turn!.match && s.team === v.turn!.team) : [];
+            return <Fragment key={key}>
+            {pageRounds.length > 1 && <Text style={styles.roundSection} accessibilityRole="header">Round {src?.number}</Text>}
+            {Array.from({ length: board.matches }, (_, match) => <GoldBox key={match} outline="none" corner={0} style={styles.vsRow}>
+            <View style={styles.vsMatchHead}><Text style={styles.vsLabel}>Match {match + 1}</Text><Text style={styles.matchTeeTime}>{teeFor(match, key)}</Text>
+              {activeIn(key) && v?.round.type === "Response" && v.turn?.match === match && viewer && canActFor(v.turn.team) &&
+                <Pressable accessibilityRole="button" accessibilityLabel={v.round.perSide === 1 ? "Submit single" : "Submit pairing"} disabled={live.busy || turnGroup.length < v.round.perSide}
                   onPress={() => { setTarget(null); snapSheet(0); void live.act({ action: "submit" }); }}
-                  style={[styles.matchSubmit, data.turn.team === 0 ? styles.matchSubmitLeft : styles.matchSubmitRight, (live.busy || group.length < round.perSide) && styles.dim]}><Text style={styles.matchSubmitText}>Submit</Text></Pressable>}
+                  style={[styles.matchSubmit, v.turn.team === 0 ? styles.matchSubmitLeft : styles.matchSubmitRight, (live.busy || turnGroup.length < v.round.perSide) && styles.dim]}><Text style={styles.matchSubmitText}>Submit</Text></Pressable>}
             </View>
             <View style={styles.vsLine}>
-              <View style={styles.vsSide}>{Array.from({ length: boardRound.perSide }, (_, slot) => box(match, 0, slot))}</View>
+              <View style={styles.vsSide}>{Array.from({ length: board.perSide }, (_, slot) => box(match, 0, slot, key))}</View>
               <GoldBox outline="none" style={styles.vsBox}><View style={styles.vsBoxInside}><Text style={styles.vs}>VS</Text></View></GoldBox>
-              <View style={styles.vsSide}>{Array.from({ length: boardRound.perSide }, (_, slot) => box(match, 1, slot))}</View>
+              <View style={styles.vsSide}>{Array.from({ length: board.perSide }, (_, slot) => box(match, 1, slot, key))}</View>
             </View>
-          </GoldBox></Fragment>)}</View>
-          {!showSelectionMade && data?.confirmed && <Pressable accessibilityRole="button" onPress={() => onGoToMatches(data.round.number)} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Go To Matches</Text></Pressable>}
+          </GoldBox>)}</Fragment>; })}</View>
+          {!showSelectionMade && data?.confirmed && !mock && <Pressable accessibilityRole="button" onPress={() => onGoToMatches(data.round.number)} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Go To Matches</Text></Pressable>}
           {!showSelectionMade && data?.completed && !data.confirmed && viewer?.isOrganizer && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => void live.act({ action: "confirm" })} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Confirm Selections</Text></Pressable>}
           {!showSelectionMade && data?.completed && !data.confirmed && !viewer?.isOrganizer && <Text style={styles.status}>Waiting for Organizer</Text>}
-          {active && round?.type === "Ranks" && viewer && ([0, 1] as const).filter((team) => mayActFor(viewer, team) && !data?.locked[team]).map((team) =>
+          {active && round?.type === "Ranks" && viewer && ([0, 1] as const).filter((team) => canActFor(team) && !data?.locked[team]).map((team) =>
             <Pressable key={team} accessibilityRole="button" disabled={live.busy || !teamFull(team)} onPress={() => { setTarget(null); snapSheet(0); void live.act({ action: "lock", team }); }}
               accessibilityLabel={`Submit ${label(team)} selections`} style={[styles.confirm, { alignSelf: "center" }, (live.busy || !teamFull(team)) && styles.dim]}><Text style={styles.confirmText}>Submit{viewer.isOrganizer ? ` ${label(team)}` : ""}</Text></Pressable>)}
         </ScrollView>
@@ -333,13 +372,14 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
         {settingsExpanded && <>
           <Pressable accessibilityRole="button" accessibilityLabel="Close match selection settings" onPress={() => setSettingsExpanded(false)} style={styles.settingsBackdrop} />
           <Animated.View style={[styles.settingsDrop, { paddingTop: Math.max(insets.top, 20) + 12, transform: [{ translateY: settingsSlide.interpolate({ inputRange: [0, 1], outputRange: [-screenHeight, 0] }) }] }]}>
-            <View style={styles.settingsHead}><Text style={styles.selectionSettingsTitle}>{boxRounds.length > 1 ? `Rounds ${boxRounds.map((r) => r.number).join(" & ")}` : `Round ${source?.number ?? "—"}`} Match Selection</Text><SheetClose onPress={() => setSettingsExpanded(false)} /></View>
-            <Text style={styles.selectionSettingsText}>Method: {round?.type ?? source?.type ?? "Not set"}</Text>
+            <View style={styles.settingsHead}><Text style={styles.selectionSettingsTitle}>{roundsTitle(pageRounds.length ? pageRounds.map((r) => r.number) : [source?.number ?? 0])} Match Selection</Text><SheetClose onPress={() => setSettingsExpanded(false)} /></View>
+            <Text style={styles.selectionSettingsText}>Method: {settingsType ?? "Not set"}</Text>
             <Text style={styles.selectionSettingsText}>Date: {source?.when || "Not set"}</Text>
-            {round?.type === "Ranks" && <Text style={styles.selectionSettingsText}>Time to select: {round.rankMinutes} min</Text>}
-            {round?.type === "Response" && <><Text style={styles.selectionSettingsText}>Put forward: {round.putForwardMinutes} min</Text><Text style={styles.selectionSettingsText}>Response: {round.responseMinutes} min</Text></>}
-            {viewer?.isOrganizer && <Pressable accessibilityRole="button" onPress={onSettings}><Text style={styles.link}>Edit Match Selection settings</Text></Pressable>}
-            {viewer?.isOrganizer && data?.started && !data.confirmed && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => Alert.alert("Reset this round's selection?", "This deletes all selection progress for this round. You will need to start again.", [
+            {settingsType === "Ranks" && round && <Text style={styles.selectionSettingsText}>Time to select: {round.rankMinutes} min</Text>}
+            {settingsType === "Response" && round && <><Text style={styles.selectionSettingsText}>Put forward: {round.putForwardMinutes} min</Text><Text style={styles.selectionSettingsText}>Response: {round.responseMinutes} min</Text></>}
+            {mock && <Text style={styles.selectionSettingsText}>Set by the organizer. Your mock runs the way you pick below the board.</Text>}
+            {viewer?.isOrganizer && !mock && <Pressable accessibilityRole="button" onPress={onSettings}><Text style={styles.link}>Edit Match Selection settings</Text></Pressable>}
+            {viewer?.isOrganizer && data?.started && !data.confirmed && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => mock ? void live.act({ action: "reset" }).then((ok) => { if (ok) { setTarget(null); snapSheet(0); setSettingsExpanded(false); } }) : Alert.alert("Reset this round's selection?", "This deletes all selection progress for this round. You will need to start again.", [
               { text: "Cancel", style: "cancel" }, { text: "Reset selection", style: "destructive", onPress: async () => { if (await live.act({ action: "reset" })) { setTarget(null); snapSheet(0); setSettingsExpanded(false); } } },
             ])}><Text style={[styles.link, live.busy && styles.dim]}>Reset selection</Text></Pressable>}
           </Animated.View>
@@ -398,6 +438,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pageTitle: { position: "absolute", left: 60, right: 60, fontFamily: fonts.bold, fontSize: 24, color: colors.cream, textAlign: "center" },
   summaryTop: { minHeight: 62, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 6, gap: 2 },
   startNow: { position: "absolute", right: 8, top: 8, minHeight: 32, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.goldBright },
+  mockPills: { flexDirection: "row", gap: 8, justifyContent: "center", flexWrap: "wrap" },
+  mockPill: { minHeight: minTap, paddingHorizontal: 14, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.tripPillLine, backgroundColor: colors.tripPillFill },
+  mockPillOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
+  mockPillText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.tripGold },
+  mockPillTextOn: { color: colors.maroon900 },
   startNowText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.maroon900 },
   selectionGear: { position: "absolute", left: 8, top: 6, width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   settingsBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.45)" },
@@ -410,6 +455,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   summaryBottom: { minHeight: 76, flexDirection: "row", alignItems: "center" },
   summaryRound: { flex: 1, alignItems: "center", justifyContent: "center", gap: 1 },
   summaryRoundTitle: { fontFamily: fonts.bold, fontSize: 13, color: colors.cream },
+  roundSection: { fontFamily: fonts.semibold, fontSize: 13, color: colors.tripGold, marginBottom: -6 },
   summaryCourse: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream, textAlign: "center" },
   summaryFormat: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk, textAlign: "center" },
   arrow: { width: minTap, minHeight: minTap, alignItems: "center", justifyContent: "center" },

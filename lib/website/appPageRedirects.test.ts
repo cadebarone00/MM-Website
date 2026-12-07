@@ -21,7 +21,7 @@ test("links people are sent, sign-in, Balata Live, organizer tools, the website 
   for (const path of ["/", "/website", "/website/features", "/dashboard", "/dashboard/stats", "/login/email", "/signup", "/start", "/onboarding", "/auth/callback",
     "/golf-trips/join", "/golf-trips/join/ABC123", "/golf-trips/invite", "/golf-trips/invite/xyz",
     "/tournaments/join", "/tournaments/invite/abc", "/tournaments/code", "/tournaments/request-access", "/tournaments/studio", "/tournaments/studio/abc", "/tournaments/create", "/tournaments/mine",
-    "/leagues/join", "/leagues/join/CODE", "/tap-in/WSNZBF", "/t/the-maroon", "/watch", "/watch-live", "/broadcast", "/admin", "/portal/admin",
+    "/leagues/join", "/leagues/join/CODE", "/tap-in/WSNZBF", "/balata-live/WSNZBF", "/t/the-maroon", "/watch", "/watch-live", "/broadcast", "/admin", "/portal/admin",
     "/api/app/profile", "/api/golf-trips/abc/places", "/dev", "/contact", "/schedule", "/the-maroon", "/playground", "/profiles"]) {
     assert.equal(redirected(path), false, path);
   }

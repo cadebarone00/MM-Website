@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { loadCoCaptains } from "@/lib/platform/golfTripCoCaptainsServer";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
-import { draftBoardFor, draftCaptainsFor, draftPickError, draftSetupFrom, draftTeamsAsSetup, savedDraftFromJson, type DraftMember, type TeamDraftResponse } from "@/lib/platform/teamDraftPicks";
+import { draftBoardFor, draftCaptainsFor, draftPickError, draftSetupFrom, draftTeamsAsSetup, hasManualTeamPlacements, savedDraftFromJson, type DraftMember, type TeamDraftResponse } from "@/lib/platform/teamDraftPicks";
 import { pushYourPick } from "@/lib/notifications/tripPushes";
 
 /**
@@ -13,7 +14,7 @@ import { pushYourPick } from "@/lib/notifications/tripPushes";
  * Whose turn it is comes from lib/platform/teamDraftPicks.ts; supabase/golf_trip_team_draft.sql checks again. The last
  * pick saves the teams into the trip setup. Picks are never changed or removed.
  */
-type Loaded = { error: NextResponse } | { tripId: string; viewer: TeamDraftResponse["viewer"]; members: DraftMember[]; setup: ReturnType<typeof draftSetupFrom>; draft: NonNullable<ReturnType<typeof savedDraftFromJson>> };
+type Loaded = { error: NextResponse } | { tripId: string; viewer: TeamDraftResponse["viewer"]; members: DraftMember[]; setup: ReturnType<typeof draftSetupFrom>; placements: boolean; draft: NonNullable<ReturnType<typeof savedDraftFromJson>> };
 const missing = (code?: string) => code === "PGRST202" || code === "42883" || code === "42P01";
 const fail = (message: string, status: number) => ({ error: NextResponse.json({ error: message }, { status }) });
 
@@ -31,8 +32,11 @@ async function load(tripId: string): Promise<Loaded> {
   const draft = savedDraftFromJson(data);
   if (!draft) return fail("Trip not found.", 404);
   const teamCount = draftBoardFor(members, setup.captains, setup.settings, draft.picks).teamCount;
-  const captainOf = draftCaptainsFor(setup.captains, members, teamCount).indexOf(view.viewer.profileId);
-  return { tripId, members, setup, draft, viewer: { profileId: view.viewer.profileId, isOrganizer: view.viewer.isOrganizer, captainOf: captainOf < 0 ? null : captainOf } };
+  const primary = draftCaptainsFor(setup.captains, members, teamCount).indexOf(view.viewer.profileId);
+  const coCaptains = await loadCoCaptains(tripId);
+  const deputy = coCaptains?.find(c => c.profileId === view.viewer.profileId)?.team ?? -1;
+  const captainOf = primary >= 0 ? primary : deputy;
+  return { tripId, members, setup, placements: hasManualTeamPlacements(snapshot.values), draft, viewer: { profileId: view.viewer.profileId, isOrganizer: view.viewer.isOrganizer, captainOf: captainOf < 0 ? null : captainOf } };
 }
 
 /** "You're on the clock": a phone notification for the captain whose turn it now is (Expo app Step 6b; never waits). */
@@ -73,6 +77,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
 
   if (body.action === "start") {
     if (!loaded.viewer.isOrganizer) return NextResponse.json({ error: "Only the organizer can start the draft." }, { status: 403 });
+    if (!loaded.draft.startedAt && loaded.placements) return NextResponse.json({ error: "Remove the existing team placements by saving the team draft in Settings before starting." }, { status: 409 });
     if (loaded.setup.settings.method !== "Captain's Picks") return NextResponse.json({ error: "This draft type doesn't use picks." }, { status: 400 });
     // Everyone on a team, every team the same size: the wrong number of players can't be drafted.
     const countError = draftBoardFor(loaded.members, loaded.setup.captains, loaded.setup.settings, loaded.draft.picks).countError;
@@ -87,7 +92,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
   if (body.action !== "pick" || typeof body.player !== "string" || !Number.isInteger(body.pickNumber)) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   const board = draftBoardFor(loaded.members, loaded.setup.captains, loaded.setup.settings, loaded.draft.picks);
   const problem = draftPickError(board, loaded.setup.captains, loaded.members, {
-    viewer: loaded.viewer.profileId, isOrganizer: loaded.viewer.isOrganizer, started: !!loaded.draft.startedAt, completed: !!loaded.draft.completedAt,
+    viewer: loaded.viewer.profileId, isOrganizer: loaded.viewer.isOrganizer, coCaptainOf: loaded.viewer.captainOf, started: !!loaded.draft.startedAt, completed: !!loaded.draft.completedAt,
     settings: loaded.setup.settings, player: body.player, pickNumber: body.pickNumber as number, picksSoFar: loaded.draft.picks.length,
   });
   if (problem) return NextResponse.json({ error: problem }, { status: problem === "That pick was already made." ? 409 : problem === "It's not your pick." ? 403 : 400 });

@@ -1,10 +1,12 @@
 ﻿import { type ReactNode } from "react";
-import { Animated, Modal, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Animated, Modal, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SheetDragContext, useDragToClose } from "~/components/dragToClose.ts";
+import { SheetClose } from "~/components/SheetClose.tsx";
+import { GRABBER_SPACE, SheetGrabber } from "~/components/SheetGrabber.tsx";
 import { colors } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
-/** Standard 85% slide-up for in-place content, with a dimmed background and no top outline. Pull down to close (follows the thumb). */
+/** Standard 85% slide-up for in-place content, with a dimmed background and no top outline. Closes only from the grab line (tap or pull; it follows the thumb) or the X at the bottom-right (owner 2026-12-06). */
 export function SlideUp({ children, onClose, flushTop = false }: { children: ReactNode; onClose: () => void;
   /** The content runs right up to the sheet's top edge (a full-width top box, Profile look); the grabber sits on top of it and a press on it slides the sheet down. */
   flushTop?: boolean }) {
@@ -15,12 +17,11 @@ export function SlideUp({ children, onClose, flushTop = false }: { children: Rea
   return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.overlay}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: drag.fade }]} />
-      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
-      <Animated.View {...drag.panHandlers} style={[styles.sheet, { backgroundColor: tripColors.maroon900, height: sheetHeight, transform: [{ translateY: drag.y }] }]} accessibilityViewIsModal>
-        {!flushTop && <View {...drag.handlePanHandlers} accessible accessibilityRole="button" accessibilityLabel="Close sheet" accessibilityHint="Tap or drag down to close" onAccessibilityTap={drag.dismiss} style={styles.handle}><View style={[styles.grabber, { backgroundColor: tripColors.wizardMuted }]} /></View>}
+      <Animated.View style={[styles.sheet, { backgroundColor: tripColors.maroon900, height: sheetHeight, transform: [{ translateY: drag.y }] }]} accessibilityViewIsModal>
+        {!flushTop && <View style={styles.handleSpace} />}
         <View style={styles.body}><SheetDragContext.Provider value={drag.sheet}>{children}</SheetDragContext.Provider></View>
-        {flushTop && <View {...drag.handlePanHandlers} accessible accessibilityRole="button" accessibilityLabel="Close sheet" accessibilityHint="Tap or drag down to close" onAccessibilityTap={drag.dismiss}
-          style={styles.handleOver}><View style={[styles.grabber, { backgroundColor: tripColors.wizardMuted }]} /></View>}
+        <SheetGrabber drag={drag} />
+        <SheetClose corner onPress={onClose} />
       </Animated.View>
     </View>
   </Modal>;
@@ -29,9 +30,6 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: "flex-end" },
   backdrop: { backgroundColor: colors.sheetBackdrop },
   sheet: { backgroundColor: colors.maroon900, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: "hidden" },
-  handle: { height: 32, alignItems: "center", justifyContent: "center" },
-  // The grab bar on a full-width top box: a 44pt-tall strip in the middle you can press or pull.
-  handleOver: { position: "absolute", top: 0, left: "50%", marginLeft: -60, width: 120, height: 44, alignItems: "center", paddingTop: 8 },
-  grabber: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.wizardMuted },
+  handleSpace: { height: GRABBER_SPACE },
   body: { flex: 1 },
 });

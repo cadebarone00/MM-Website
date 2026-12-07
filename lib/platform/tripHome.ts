@@ -5,8 +5,7 @@ import { plannedRounds, type GolfTripDraft } from "./golfTripDraft";
 import { ITINERARY_KIND_LABEL, itineraryDay, itineraryTime, withGolfRounds, type ItineraryItem, type ItineraryKind } from "./golfTripItinerary";
 import { normalizeCompetitor } from "./golfTripPreviewFixture";
 import { homeCompetitionSummary, teamGroups, yourTeam, type HomeCompetitionSummary } from "./homeCompetition";
-import { homeMatchRounds } from "./homeDraft";
-import { homeTeamRoster, homeTeamSlots, type HomeRosterPlayer, type HomeRosterTeam, type HomeTeamSlots } from "./homeRoster";
+import { homeTeamRoster, homeTeamSlots, sortHomeTeamLeaders, type HomeRosterPlayer, type HomeRosterTeam, type HomeTeamSlots } from "./homeRoster";
 import { homeRosterFull } from "./tapIn";
 import type { MomRound } from "./momNotifications";
 import type { RoundCompSettings } from "./roundCompetition";
@@ -143,7 +142,7 @@ export function tripGolfView(savedTrip: SavedGolfTrip, setup: Record<string, unk
 }
 
 /** Everything on Home, from the trip page data. `now` = "YYYY-MM-DDTHH:mm" (device local, read once when Home opens). */
-export function tripHomeView(data: TripHomeData, now: string, momentum: MomentumEvent[]): TripHomeView {
+export function tripHomeView(data: TripHomeData, now: string, momentum: MomentumEvent[], coCaptains: { team: number; profileId: string }[] = []): TripHomeView {
   const { savedTrip, viewer } = data;
   const draft = savedTripAsDraft(savedTrip);
   const setup = data.setupSnapshot.values as Record<string, unknown>;
@@ -185,14 +184,14 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   const assigned = new Set(rawSlots?.flatMap(team => team.players) ?? []);
   const unassigned = rawSlots ? players.filter(player => !assigned.has(player)) : [];
   const captains = (setup.draftCaptains as Record<string, string> | undefined) ?? {};
-  const slots = competitionTypes?.team === "2 Teams" ? rawSlots?.map((team, index) => ({ ...team, players: team.players.map(player => {
+  const slots = competitionTypes?.team === "2 Teams" ? rawSlots?.map((team, index) => ({ ...team, players: sortHomeTeamLeaders(team.players.map(player => {
     const matching = accepted.filter(member => member.displayName === player.name);
-    return matching.length === 1 && matching[0].profileId === captains[index] ? { ...player, captain: true } : player;
-  }) })) ?? null : rawSlots;
+    const profileId = matching.length === 1 ? matching[0].profileId : null;
+    return { ...player, captain: !!profileId && profileId === captains[index], coCaptain: !!profileId && coCaptains.some(role => role.team === index && role.profileId === profileId) };
+  })) })) ?? null : rawSlots;
 
   // Competition: everything the trip's competition is, from its real settings.
   const base = competitionTypes ? homeCompetitionSummary({ types: competitionTypes, scoring: match.roundScoring,
-    recordStandings: homeMatchRounds({ ...setup, localCompetitionType: competitionTypes }, rounds, draftPlayers.length).some((round) => round.method === "Round Robin"),
     rounds: plannedRounds(draft).map((round) => { const planned = rounds.find((r) => r.number === round.number); return { number: round.number, dayNumber: round.dayNumber, format: planned?.format, course: planned?.course }; }) }) : null;
   const competition = base && { ...base, yourTeam: yourTeam({ teamFormat: base.teamFormat, me: viewerName, players: rosterNames,
     groups: savedGroups ?? (base.teamFormat === "2 Teams" ? rosterGroups : null), teamNames }) };

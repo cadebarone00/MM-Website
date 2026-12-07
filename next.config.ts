@@ -27,7 +27,12 @@ const nextConfig: NextConfig = appBuild ? appConfig : {
   // Our domains show the real website: old app pages go to the website home (lib/website/appPageRedirects.ts). Live site
   // only; `next dev` keeps them so the /dev simulator's phone frames still work.
   async redirects() {
-    return process.env.NODE_ENV === "production" ? appPageRedirects() : [];
+    // Balata Live links used to say /tap-in (owner 2026-12-06): old shared links, and links from older app builds, keep working.
+    const balataLive = [
+      { source: "/tap-in", destination: "/balata-live", permanent: false },
+      { source: "/tap-in/:path*", destination: "/balata-live/:path*", permanent: false },
+    ];
+    return [...balataLive, ...(process.env.NODE_ENV === "production" ? appPageRedirects() : [])];
   },
   async headers() {
     return [

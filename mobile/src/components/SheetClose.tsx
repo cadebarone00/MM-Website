@@ -1,7 +1,8 @@
 import type { ComponentProps } from "react";
 import { router, type Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, minTap, radius } from "~/lib/theme.ts";
 
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -9,8 +10,15 @@ import { useTripColors } from "~/lib/tripModContext.ts";
 /**
  * The slide-up sheets' close button (website standard 2026-11-23): see-through maroon rounded square around an X.
  * 36px square, with a 44pt tap area. Closes the sheet by going back unless `onPress` is given.
+ * Every 85% slide-up shows it at the bottom-right (`corner`, owner 2026-12-06); AppModal and SlideUp add it for you.
  */
-export function SheetClose({ onPress }: { onPress?: () => void }) {
+export function SheetClose({ onPress, corner = false }: { onPress?: () => void; /** Float it at the sheet's bottom-right corner. */ corner?: boolean }) {
+  const { bottom } = useSafeAreaInsets();
+  if (corner) return <View pointerEvents="box-none" style={[styles.corner, { bottom: 16 + bottom }]}><SheetCloseBox onPress={onPress} /></View>;
+  return <SheetCloseBox onPress={onPress} />;
+}
+
+function SheetCloseBox({ onPress }: { onPress?: () => void }) {
   const tripColors = useTripColors();
   return (
     <Pressable
@@ -42,4 +50,5 @@ export const sheetOptions: ScreenOptions = {
 const styles = StyleSheet.create({
   box: { width: 36, height: 36, borderRadius: radius.close, borderWidth: 1, borderColor: colors.closeRing, backgroundColor: colors.closeFill, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.8 },
+  corner: { position: "absolute", right: 24 },
 });

@@ -6,7 +6,6 @@ import type { PastTournament } from "@/lib/platform/pastTournaments";
 import { toSiteData, type PublicTournament } from "@/lib/platform/publicSite";
 import { findYourMatch, formatPostedAt, positionLabel, splitFeed, type TournamentHome } from "@/lib/platform/tournamentHome";
 import type { TournamentSiteData } from "@/components/platform/tournament-site/types";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiGet } from "~/lib/api.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
@@ -36,7 +35,7 @@ export function TournamentHistory({ item, close }: { item: PastTournament | null
   const yourMatch = home ? findYourMatch(home) : null;
   const feed = home?.feed ? splitFeed(home.feed) : null;
   const playerName = (id: string) => site?.players.find(p => p.id === id)?.name ?? "Player";
-  return <Modal visible={item !== null} presentationStyle="pageSheet" animationType="slide" onRequestClose={close}><View style={styles.page}><View style={styles.header}><Text style={styles.title}>{site?.branding.name ?? `${item?.name ?? "Tournament"} ${item?.year ?? ""}`}</Text><SheetClose onPress={close} /></View><ScrollView contentContainerStyle={styles.content}>
+  return <Modal visible={item !== null} presentationStyle="pageSheet" animationType="slide" onRequestClose={close}><View style={styles.page}><View style={styles.header}><Text style={styles.title}>{site?.branding.name ?? `${item?.name ?? "Tournament"} ${item?.year ?? ""}`}</Text></View><ScrollView contentContainerStyle={styles.content}>
     {load.status === "loading" ? <Text style={styles.text}>Loading tournament…</Text> : load.status === "error" ? <><Text accessibilityRole="alert" style={styles.text}>{load.message}</Text><Pressable accessibilityRole="button" onPress={() => setRetry(n => n + 1)}><Text style={styles.link}>Try again</Text></Pressable></> : <>
       <View style={styles.tabs}>{(["Overview", "Leaderboard", "Matches", "Players", ...(load.site.teams.length ? ["Teams" as const] : []), "Schedule"] as const).map(name => <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === name }} key={name} onPress={() => setTab(name)} style={[styles.pill, tab === name && styles.selected]}><Text style={styles.text}>{name}</Text></Pressable>)}</View>
       {tab === "Overview" && <><Text style={styles.heading}>{load.site.branding.name}</Text><Text style={styles.text}>{load.site.dates} · {load.site.destination}</Text>{load.site.description ? <Text style={styles.text}>{load.site.description}</Text> : null}{load.site.results && <><Text style={styles.heading}>{load.site.results.headline}</Text><Text style={styles.text}>{load.site.results.detail}</Text></>}

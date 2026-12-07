@@ -4,7 +4,6 @@ import { router } from "expo-router";
 import { AppState, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { publicSection, type CodeTournament, type PublicCodeTournament } from "@/lib/platform/codeTournaments";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { TournamentDetail } from "~/components/tourneys/TournamentDetail.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
@@ -58,7 +57,7 @@ export function PublicTournaments() {
       const items = results.kind === "ready" ? results.items.filter(t => publicSection(t, today) === section) : [];
       return <View key={section} style={styles.group}><Text style={styles.subheading}>{section} Tournaments</Text>{results.kind === "loading" ? <Text style={styles.text}>Loading…</Text> : !items.length ? <Text style={styles.text}>No {section.toLowerCase()} public tournaments found.</Text> : items.map(t => <Pressable accessibilityRole="button" key={t.id} onPress={() => { setSelected(t.id); void open(t.id); }} style={styles.row}><Text style={styles.name}>{t.name}</Text><Text style={styles.meta}>{[t.course, t.place, t.firstDate, `${t.playerCount} players`, t.scoring].filter(Boolean).join(" · ")}</Text></Pressable>)}</View>;
     })}
-    <Modal visible={selected !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}><View style={styles.sheet}><View style={styles.header}><Text style={styles.title}>{detail?.name ?? "Tournament"}</Text><SheetClose onPress={close} /></View><ScrollView contentContainerStyle={styles.sheetContent}>{busy && <Text style={styles.text}>Loading…</Text>}{detailError ? <><Text style={styles.text}>{detailError}</Text>{selected && <Pressable accessibilityRole="button" onPress={() => void open(selected)}><Text style={styles.link}>Try again</Text></Pressable>}</> : null}{detail && selected && <TournamentDetail tournament={detail} spectator busy={busy} refresh={() => void open(selected)} onOpenProfile={username => { close(); setTimeout(() => router.push({ pathname: "/profile/[username]", params: { username } }), 500); }} />}</ScrollView></View></Modal>
+    <Modal visible={selected !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}><View style={styles.sheet}><View style={styles.header}><Text style={styles.title}>{detail?.name ?? "Tournament"}</Text></View><ScrollView contentContainerStyle={styles.sheetContent}>{busy && <Text style={styles.text}>Loading…</Text>}{detailError ? <><Text style={styles.text}>{detailError}</Text>{selected && <Pressable accessibilityRole="button" onPress={() => void open(selected)}><Text style={styles.link}>Try again</Text></Pressable>}</> : null}{detail && selected && <TournamentDetail tournament={detail} spectator busy={busy} refresh={() => void open(selected)} onOpenProfile={username => { close(); setTimeout(() => router.push({ pathname: "/profile/[username]", params: { username } }), 500); }} />}</ScrollView></View></Modal>
   </View>;
 }
 const styles = StyleSheet.create({

@@ -6,7 +6,6 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { gameDef, type GameId } from "@/lib/platform/roundGames";
 import { GAME_GROUPS, playersLabel } from "@/lib/platform/roundSetupForm";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
 /** "Choose a game" + the game list in a native sheet, grouped as on the website (Points · Match & stroke · Team formats). */
@@ -66,7 +65,6 @@ export function GamePicker({ gameId, onPick, playerCount, startOpen = false, emp
         <SafeAreaView style={styles.sheet} edges={["bottom"]}>
           <View style={styles.sheetTop}>
             <Text style={styles.sheetTitle}>Choose A Game</Text>
-            <SheetClose onPress={() => setOpen(false)} />
           </View>
           <ScrollView contentContainerStyle={styles.list}>
             {GAME_GROUPS.map((group) => (

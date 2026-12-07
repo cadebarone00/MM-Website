@@ -13,7 +13,6 @@ import { TripCard } from "~/components/trips/TripCard.tsx";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
 import { ActionBox } from "~/components/ActionBox.tsx";
 import { AppHeader } from "~/components/AppHeader.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
@@ -86,7 +85,7 @@ export default function GolfTrips() {
 
       <Modal visible={joining} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setJoining(false)}>
         <View style={styles.sheet}>
-          <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Join a Trip</Text><SheetClose onPress={() => setJoining(false)} /></View>
+          <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Join a Trip</Text></View>
           <JoinCodeCard kind="trip" onJoin={() => setJoining(false)} />
         </View>
       </Modal>

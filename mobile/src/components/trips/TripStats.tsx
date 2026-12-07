@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ScoreEdit } from "@/lib/platform/playerRounds";
-import { courseInsights, playerStats, type HoleStat, type PlayerStat, type StretchStat, type TripRound } from "@/lib/platform/tripInsights";
+import { courseInsights, playerStats, PLAYER_STAT_DEFS, type HoleStat, type PlayerStat, type StretchStat, type TripRound } from "@/lib/platform/tripInsights";
 import type { TripStatsRow, TripStatsTotals } from "@/lib/platform/tripStats";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -28,22 +28,26 @@ const ink = (alpha: number) => `rgba(251,248,241,${alpha})`;
 const one = (n: number | null) => n === null ? "—" : n.toFixed(1);
 const show = (n: number | null, suffix = "") => n === null ? "—" : `${n}${suffix}`;
 
-/** `stats`: undefined = the trip has no recorded rounds to show yet (live trips until cards are submitted). */
-export function TripStats({ stats, changes = [], spectator = false }: { stats: TripStatsView | undefined; changes?: ScoreChangeLine[]; spectator?: boolean }) {
+/** A trip's stats before any round is submitted: every player listed, every number blank (owner 2026-12-06). */
+export function emptyTripStats(players: { profileId: string; name: string }[]): TripStatsView {
+  return { players: players.map((p) => ({ ...p, rounds: 0, scoringAvg: 0, puttsAvg: null, fairwayPct: null, greenPct: null })), trip: null, rounds: [] };
+}
+
+/** The whole Stats layout always shows; numbers are "—" until rounds are submitted (`stats` undefined or no totals yet). */
+export function TripStats({ stats: given, changes = [], spectator = false }: { stats: TripStatsView | undefined; changes?: ScoreChangeLine[]; spectator?: boolean }) {
+  const stats = given ?? emptyTripStats([]);
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [view, setView] = useState<"course" | "individual">("course");
   const [openPlayer, setOpenPlayer] = useState<string | null>(null);
-  if (!stats) return <Box title="Stats"><Text style={styles.muted}>Stats will show here once players record rounds.</Text></Box>;
-  if (!stats.trip) return <Box title={spectator ? "Round Stats" : "Trip Stats"}><Text style={styles.muted}>Trip stats show once the first card is submitted.</Text></Box>;
   const names = new Map(stats.players.map((p) => [p.profileId, p.name]));
   const nameOf = (id: string) => names.get(id) ?? id;
   const rounds = stats.rounds ?? [];
-  const totalsRow = (key: string, name: string, s: TripStatsTotals, total = false) => (
+  const totalsRow = (key: string, name: string, s: TripStatsTotals | null, total = false) => (
     <Pressable key={key} accessibilityRole={total ? "text" : "button"} accessibilityState={total ? undefined : { expanded: openPlayer === key }} disabled={total}
       onPress={() => setOpenPlayer(openPlayer === key ? null : key)} style={[styles.tr, total && styles.totalRow]}>
       <Text style={[styles.th, total && { color: colors.goldBright }]} numberOfLines={1}>{name}</Text>
-      {[String(s.rounds), one(s.scoringAvg), one(s.puttsAvg), show(s.fairwayPct, "%"), show(s.greenPct, "%")].map((cell, i) => <Text key={i} style={styles.td}>{cell}</Text>)}
+      {(s && s.rounds > 0 ? [String(s.rounds), one(s.scoringAvg), one(s.puttsAvg), show(s.fairwayPct, "%"), show(s.greenPct, "%")] : ["0", "—", "—", "—", "—"]).map((cell, i) => <Text key={i} style={styles.td}>{cell}</Text>)}
     </Pressable>
   );
   const roundsOf = (id: string) => rounds.filter((r) => r.profileId === id).map((r, i) => {
@@ -131,7 +135,11 @@ function IndividualView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: 
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const list = playerStats(rounds, nameOf);
   const [open, setOpen] = useState<string | null>(null);
-  if (!list.length) return <Text style={styles.muted}>Individual stats show once players have a few holes recorded.</Text>;
+  // Nothing recorded yet: every stat still listed, blank.
+  if (!list.length) return <View style={{ gap: 4 }}>{PLAYER_STAT_DEFS.map((def) => <View key={def.id} style={styles.leader}><View style={styles.leaderHead}>
+    <Text style={[styles.leaderLabel, { flex: 1.1 }]} numberOfLines={1}>{def.label}</Text>
+    <BestWorst name="—" shown="—" edge={EASY} /><BestWorst name="—" shown="—" edge={HARD} />
+  </View></View>)}</View>;
   return <View style={{ gap: 4 }}>
     {list.map((s) => {
       const best = s.ranking[0], worst = s.ranking.at(-1)!, expanded = open === s.id;

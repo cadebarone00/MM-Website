@@ -171,7 +171,7 @@ function EditForm({ initial }: { initial: Initial }) {
 
       <Modal visible={panel === "gender"} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setPanel(null)}>
         <View style={styles.sheet}>
-          <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Gender</Text><SheetClose onPress={() => setPanel(null)} /></View>
+          <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Gender</Text></View>
           <Text style={styles.hintBig}>This won&apos;t be part of your public profile. Only you can see it. It saves when you tap Save.</Text>
           {GENDERS.map((option) => (
             <Pressable key={option.value} accessibilityRole="button" accessibilityState={{ selected: gender === option.value }} onPress={() => { setGender(option.value); setPanel(null); }} style={styles.option}>
@@ -181,7 +181,7 @@ function EditForm({ initial }: { initial: Initial }) {
           ))}
         </View>
       </Modal>
-      <Modal visible={panel === "links"} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setPanel(null)}>
+      <Modal visible={panel === "links"} animationType="slide" presentationStyle="pageSheet" closeButton={false} onRequestClose={() => setPanel(null)}>
         <SocialsPanel initial={links} onClose={(saved) => { if (saved) setLinks(saved); setPanel(null); }} />
       </Modal>
     </SafeAreaView>
@@ -226,7 +226,7 @@ function SocialsPanel({ initial, onClose }: { initial: ProfileSocial[]; onClose:
         <Text style={[styles.sheetTitle, styles.flex]}>{title}</Text>
         {step !== "list" && step !== "pick"
           ? <Pressable accessibilityRole="button" disabled={saving || !handle} onPress={() => add(step)}><Text style={[styles.save, (saving || !handle) && styles.off]}>{saving ? "Saving…" : "Save"}</Text></Pressable>
-          : <SheetClose onPress={() => onClose(socials)} />}
+          : null}
       </View>
       {step === "list" && (
         <>
@@ -264,6 +264,7 @@ function SocialsPanel({ initial, onClose }: { initial: ProfileSocial[]; onClose:
         </View>
       )}
       {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
+      {(step === "list" || step === "pick") && <SheetClose corner onPress={() => onClose(socials)} />}
     </View>
   );
 }

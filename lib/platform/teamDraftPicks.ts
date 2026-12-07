@@ -64,7 +64,7 @@ export function draftBoardFor(members: DraftMember[], captains: DraftCaptains | 
  * for whichever team is on the clock; a captain only for their own team.
  */
 export function draftPickError(board: DraftBoard, captains: DraftCaptains | undefined, members: DraftMember[], input: {
-  viewer: string; isOrganizer: boolean; started: boolean; completed: boolean; settings: DraftSettings; player: string; pickNumber: number; picksSoFar: number;
+  viewer: string; isOrganizer: boolean; coCaptainOf?: number | null; started: boolean; completed: boolean; settings: DraftSettings; player: string; pickNumber: number; picksSoFar: number;
 }): string | null {
   if (input.settings.method !== "Captain's Picks") return "This draft type doesn't use picks.";
   if (board.countError) return board.countError;
@@ -74,7 +74,7 @@ export function draftPickError(board: DraftBoard, captains: DraftCaptains | unde
   if (input.pickNumber !== input.picksSoFar + 1) return "That pick was already made.";
   if (!board.available.includes(input.player)) return "That player is already on a team.";
   const captainOfTurn = draftCaptainsFor(captains, members, board.teamCount)[board.turn];
-  if (!input.isOrganizer && captainOfTurn !== input.viewer) return "It's not your pick.";
+  if (!input.isOrganizer && captainOfTurn !== input.viewer && input.coCaptainOf !== board.turn) return "It's not your pick.";
   return null;
 }
 
@@ -108,6 +108,14 @@ export function draftSetupFrom(values: Record<string, unknown>): { isDraft: bool
     settings: { teamType: typeof types?.team === "string" ? types.team : "2 Teams", order: values.draftType === "Straight" ? "Straight" : "Snake", method: values.draftMethod === "Duck Race" ? "Duck Race" : "Captain's Picks" },
     captains,
   };
+}
+
+/** Manual selections can exist as either staged picks or submitted teams. */
+export function hasManualTeamPlacements(values: Record<string, unknown>): boolean {
+  const picks = values.teamPicks;
+  const teams = values.submittedTeams;
+  return (!!picks && typeof picks === "object" && !Array.isArray(picks) && Object.values(picks).some(v => Number.isInteger(v) && (v as number) >= 0))
+    || (Array.isArray(teams) && teams.some(team => Array.isArray(team) && team.length > 0));
 }
 
 /** What GET / POST /api/golf-trips/[tripId]/team-draft answer with (and what the Draft Room shows). */

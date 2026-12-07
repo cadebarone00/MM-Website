@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { emptyTripStats } from "~/components/trips/TripStats.tsx";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { AccessibilityInfo, Animated, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
@@ -8,7 +9,6 @@ import { localNow } from "@/lib/platform/golfTripItinerary";
 import { GOLF_TRIP_TABS } from "@/lib/platform/golfTripNavigation";
 import { tripDates } from "@/lib/platform/golfTripDraft";
 import type { Place } from "@/lib/platform/venuePlaces";
-import type { RoundRobinResults } from "@/lib/platform/roundRobin";
 import { tripHomeView } from "@/lib/platform/tripHome";
 import { tripGameRecaps, tripMatchRecap } from "@/lib/platform/roundRecap";
 import { resolveGolfFormat } from "@/lib/platform/formats";
@@ -34,7 +34,6 @@ import { TripItinerary } from "~/components/trips/TripItinerary.tsx";
 import { InvitePeople, TripTravelForm } from "~/components/trips/TripTravelForm.tsx";
 import { TripSettings } from "~/components/trips/TripSettings.tsx";
 import { TripVenue } from "~/components/trips/TripVenue.tsx";
-import { TripRoundRobin } from "~/components/trips/TripRoundRobin.tsx";
 import { TripSelectionRoom } from "~/components/trips/TripSelectionRoom.tsx";
 import { TripScoringSheet, tripScoringNote } from "~/components/trips/TripScoringSheet.tsx";
 import { StartRoundBar, TripStartRound } from "~/components/trips/TripStartRound.tsx";
@@ -81,7 +80,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
   const [sheet, setSheet] = useState<"feed" | "chat" | null>(null);
   // Part 2e: the draft rooms open over the trip page.
   const [selectionRound, setSelectionRound] = useState<string | null>(null);
-  const [room, setRoom] = useState<"draft" | "selection" | "robin" | null>(null);
+  const [room, setRoom] = useState<"draft" | "selection" | "mock" | null>(null);
   // Part 2f: my plans (Itinerary, Venue → Add to itinerary), Flights, and a place being added.
   const plans = useTripPlans(id, live?.planSnapshot ?? null);
   const [flightsOpen, setFlightsOpen] = useState(false);
@@ -90,9 +89,21 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
   const [invitingPlan, setInvitingPlan] = useState<{ itemId: string; mode: "invite" | "assign" } | null>(null);
   // "Now" is read once, when Home opens (website rule), so plans don't jump while you look at them.
   const [now] = useState(() => localNow(new Date()));
-  const view = useMemo(() => live ? tripHomeView(live, now, momentum.events) : null, [live, now, momentum.events]);
-  const title = view?.tripName ?? (state.kind === "imported" ? state.name : name || "Golf trip");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [coCaptains, setCoCaptains] = useState<{ team: number; profileId: string }[]>([]);
+  useEffect(() => {
+    if (!live || settingsOpen) return;
+    let active = true;
+    void apiRaw<{ roles?: { team: number; profileId: string }[] }>(`/api/app/golf-trips/${id}/co-captains`).then(reply => {
+      if (active && reply.status === 200) setCoCaptains(reply.body?.roles ?? []);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [id, live, settingsOpen]);
+  const view = useMemo(() => live ? tripHomeView(live, now, momentum.events, coCaptains) : null, [live, now, momentum.events, coCaptains]);
+  // Stats are part of every trip from the start (owner 2026-12-06): everyone listed, blank until rounds are submitted.
+  // Player Stats counts as on unless the organizer turned it off (same as the website).
+  const tripStats = useMemo(() => live ? emptyTripStats(live.savedTrip.members.flatMap((m) => m.profileId && m.invitationStatus === "accepted" ? [{ profileId: m.profileId, name: m.displayName }] : [])) : undefined, [live]);
+  const title = view?.tripName ?? (state.kind === "imported" ? state.name : name || "Golf trip");
   // Golf Schedule's competition Edit opens Trip Settings straight on that competition (owner 2026-11-30).
   const [settingsStart, setSettingsStart] = useState<"Golf Schedule and Competition" | "Individual Competition" | "Match Selection" | undefined>(undefined);
   const settings = () => { setSettingsStart(undefined); setSettingsOpen(true); };
@@ -194,14 +205,14 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
       <View style={{ flex: 1, marginBottom: bottomBar }}>
       {view && (tab === "Home" ? (
         <ScrollView contentContainerStyle={styles.scroll} onScroll={collapse.onScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload(true)} tintColor={colors.goldBright} />}>
-          <TripHome view={view} invite={invite} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} playerStats={live?.setupSnapshot.values.playerStats === true}
+          <TripHome view={view} invite={invite} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} playerStats={live?.setupSnapshot.values.playerStats !== false} tripStats={tripStats}
             onOpenItinerary={() => setTab("Itinerary")}
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings}
             onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} />
         </ScrollView>
       ) : tab === "Golf" ? (
         <TripGolf match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
-          playerStats={live!.setupSnapshot.values.playerStats === true} predict={view.predict} games={view.games} setup={live!.setupSnapshot.values as Record<string, unknown>}
+          playerStats={live!.setupSnapshot.values.playerStats !== false} tripStats={tripStats} predict={view.predict} games={view.games} setup={live!.setupSnapshot.values as Record<string, unknown>}
           selectionRounds={view.drafts?.match?.rounds.map((item) => item.number)} onMatchSelection={(round) => { const selection = view.drafts?.match?.rounds.find((item) => item.number === round); if (selection) { setSelectionRound(selection.key); setRoom("selection"); } }}
           notice={live!.scoring?.profileId === live!.viewer.profileId ? tripScoringNote(live!.scoring.scoring, live!.viewer.profileId) : null} />
       ) : tab === "Venue" ? (
@@ -244,12 +255,8 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
         {room === "draft" && <TripDraftRoom tripId={id} teamNames={live.setupSnapshot.values.teamNames} onSettings={() => { setRoom(null); settings(); }}
           when={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.when : null} target={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.target : null}
           onClose={() => { setRoom(null); void reload(true); }} />}
-        {room === "selection" && <TripSelectionRoom tripId={id} rounds={view.drafts?.match?.rounds ?? []} initialRound={selectionRound ?? view.drafts?.match?.next?.key ?? null}
+        {(room === "selection" || room === "mock") && <TripSelectionRoom key={room} mock={room === "mock"} tripId={id} rounds={view.drafts?.match?.rounds ?? []} initialRound={selectionRound ?? view.drafts?.match?.next?.key ?? null}
           teamNames={live.setupSnapshot.values.teamNames} teamColors={live.setupSnapshot.values.teamColors} onSettings={() => { setRoom(null); setSettingsStart("Match Selection"); setSettingsOpen(true); }} onGoToMatches={() => { setRoom(null); setTab("Golf"); void reload(true); }}
-          onClose={() => { setRoom(null); void reload(true); }} />}
-        {room === "robin" && view.drafts?.match?.robin?.ready && <TripRoundRobin tripId={id} sides={view.drafts.match.robin.sides} roster={view.drafts.match.robin.roster}
-          courses={view.drafts.match.robin.courses} canEdit={view.isOrganizer}
-          initial={live.setupSnapshot.values.roundRobinResults as RoundRobinResults | undefined}
           onClose={() => { setRoom(null); void reload(true); }} />}
         {/* Player & Attest (part 2d slice 3): today's round, for a seated member only; the sheet tucks into the bottom. */}
         {/* Start round: the only way in. Until my group starts, a Start round bar sits where the scorecard goes. */}

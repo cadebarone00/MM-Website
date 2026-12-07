@@ -9,6 +9,8 @@ import { accessDecision, classifyPath, enforcementEnabled, STATUS_PAGE, type Acc
 test("Maroon Live directory and watch links are public while authenticated display data stays protected", () => {
   assert.equal(classifyPath("/tap-in").category, "public");
   assert.equal(classifyPath("/tap-in/W4K9PZ").category, "public");
+  assert.equal(classifyPath("/balata-live").category, "public");
+  assert.equal(classifyPath("/balata-live/W4K9PZ").category, "public");
   assert.equal(classifyPath("/api/tap-in/display").category, "active");
   assert.equal(classifyPath("/golf-trips/private-trip").category, "active");
 });

@@ -1,12 +1,16 @@
 /**
  * Match Selection boxes (docs/superpowers/specs/2026-12-05-match-selection-boxes-design.md): the organizer groups rounds
- * into boxes. Each box has one method (Manual / Match Selection / Round Robin), one pick type for Match Selection, and the
+ * into boxes. Each box has one method (Manual / Match Selection), one pick type for Match Selection, and the
  * rounds it covers. Saved as setup.matchSelectionBoxes. Every screen and the server read a round's choice through
  * roundMatchChoice, which falls back to the old allRoundsMatch / matchPerRound / matchSelections keys when there are no
  * boxes, so old trips behave exactly as before. Pure: no React, no database.
+ *
+ * Round Robin was removed as a method on 2026-12-06 (docs/superpowers/specs/2026-12-06-mock-selection-design.md). Saved
+ * Round Robin boxes / old choices still validate (nothing in the database breaks) but are read as "no method", so their
+ * rounds show as Not assigned yet.
  */
 
-export type BoxMethod = "Manual" | "Match Draft" | "Round Robin";
+export type BoxMethod = "Manual" | "Match Draft";
 export type BoxDraftType = "Response" | "Ranks" | "Randomized";
 export type MatchSelectionBox = {
   id: string;
@@ -23,7 +27,11 @@ export type MatchSelectionBox = {
 /** Boxes that have started (written by the server when a box's selection is first saved): box id → its rounds and type then. */
 export type StartedBoxes = Record<string, { rounds: string[]; type: string }>;
 
-const METHODS: readonly string[] = ["Manual", "Match Draft", "Round Robin"];
+const METHODS: readonly string[] = ["Manual", "Match Draft"];
+/** What may be stored (old trips can still hold Round Robin). */
+const STORED_METHODS: readonly string[] = [...METHODS, "Round Robin"];
+/** A saved method as the app uses it: Round Robin (removed) reads as none. */
+const liveMethod = (method: unknown): string | null => typeof method === "string" && METHODS.includes(method) ? method : null;
 const TYPES: readonly string[] = ["Response", "Ranks", "Randomized"];
 const ROUND_KEY = /^[0-9]{1,2}-[0-9]$/;
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
@@ -34,7 +42,7 @@ function validBox(value: unknown): value is MatchSelectionBox {
   if (!object(value)) return false;
   const { id, method, draftType, firstTeam, rounds, date, time } = value;
   return typeof id === "string" && id.length >= 1 && id.length <= 40 && /^[A-Za-z0-9_-]+$/.test(id)
-    && METHODS.includes(method as string)
+    && STORED_METHODS.includes(method as string)
     && (method === "Match Draft" ? TYPES.includes(draftType as string) : draftType === null || draftType === undefined)
     && (firstTeam === undefined || firstTeam === 0 || firstTeam === 1)
     && Array.isArray(rounds) && rounds.length >= 1 && rounds.length <= 64 && rounds.every(key => typeof key === "string" && ROUND_KEY.test(key)) && new Set(rounds).size === rounds.length
@@ -59,7 +67,7 @@ export function validStartedBoxes(value: unknown): value is StartedBoxes {
 
 /** The trip's boxes, or null when it still uses the old settings. */
 export function savedBoxes(setup: Record<string, unknown>): MatchSelectionBox[] | null {
-  return validBoxes(setup.matchSelectionBoxes) ? setup.matchSelectionBoxes : null;
+  return validBoxes(setup.matchSelectionBoxes) ? setup.matchSelectionBoxes.filter(box => liveMethod(box.method)) : null;
 }
 export function startedBoxes(setup: Record<string, unknown>): StartedBoxes {
   return validStartedBoxes(setup.startedMatchBoxes) ? setup.startedMatchBoxes : {};
@@ -85,7 +93,7 @@ export function roundMatchChoice(setup: Record<string, unknown>, key: string): R
   }
   const own = (setup.matchSelections as Record<string, LegacyChoice> | undefined)?.[key];
   const choice = setup.matchPerRound ? own : setup.allRoundsMatch as LegacyChoice | undefined;
-  return { method: choice?.method ?? null, draftType: choice?.draftType ?? null, date: own?.date || choice?.date || "", time: own?.time || choice?.time || "",
+  return { method: liveMethod(choice?.method), draftType: choice?.draftType ?? null, date: own?.date || choice?.date || "", time: own?.time || choice?.time || "",
     rankMinutes: choice?.rankMinutes, putForwardMinutes: choice?.putForwardMinutes, responseMinutes: choice?.responseMinutes, box: null, firstTeam: 0 };
 }
 
@@ -94,8 +102,8 @@ export function anyMatchChoice(setup: Record<string, unknown>): boolean {
   const boxes = savedBoxes(setup);
   if (boxes) return boxes.length > 0;
   return setup.matchPerRound
-    ? Object.values((setup.matchSelections as Record<string, LegacyChoice>) ?? {}).some(choice => !!choice?.method)
-    : !!(setup.allRoundsMatch as LegacyChoice | undefined)?.method;
+    ? Object.values((setup.matchSelections as Record<string, LegacyChoice>) ?? {}).some(choice => !!liveMethod(choice?.method))
+    : !!liveMethod((setup.allRoundsMatch as LegacyChoice | undefined)?.method);
 }
 
 /** The old settings shown as boxes (nothing is saved until the organizer saves): all-rounds = one box, per-round = one each. */
@@ -109,14 +117,14 @@ export function boxesFromLegacy(setup: Record<string, unknown>, keys: string[]):
   };
   if (!setup.matchPerRound) {
     const all = setup.allRoundsMatch as LegacyChoice | undefined;
-    if (!all?.method || !keys.length) return [];
+    if (!liveMethod(all?.method) || !keys.length) return [];
     const merged = keys.map(key => roundMatchChoice(setup, key));
     const sameTime = merged.every(choice => choice.date === merged[0].date && choice.time === merged[0].time);
     return sameTime ? [box("b1", keys, { ...all, date: merged[0].date, time: merged[0].time })]
       : keys.map((key, index) => box(`b${index + 1}`, [key], { ...all, date: merged[index].date, time: merged[index].time }));
   }
   const choices = (setup.matchSelections as Record<string, LegacyChoice>) ?? {};
-  return keys.filter(key => !!choices[key]?.method).map((key, index) => box(`b${index + 1}`, [key], choices[key]));
+  return keys.filter(key => !!liveMethod(choices[key]?.method)).map((key, index) => box(`b${index + 1}`, [key], choices[key]));
 }
 
 /** A new box id that isn't used yet. */

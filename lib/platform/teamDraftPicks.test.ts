@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { draftBoardFor, draftCaptainsFor, draftPickError, draftTeamsAsSetup, type DraftMember, type DraftPick, type DraftSettings } from "./teamDraftPicks.ts";
+import { draftBoardFor, draftCaptainsFor, draftPickError, draftTeamsAsSetup, hasManualTeamPlacements, type DraftMember, type DraftPick, type DraftSettings } from "./teamDraftPicks.ts";
+
+test("existing team placements are detected in either saved representation", () => {
+  assert.equal(hasManualTeamPlacements({ teamPicks: { 0: 1 } }), true);
+  assert.equal(hasManualTeamPlacements({ submittedTeams: [[], [0]] }), true);
+  assert.equal(hasManualTeamPlacements({ teamPicks: {}, submittedTeams: [[], []] }), false);
+});
 
 const members: DraftMember[] = ["a", "b", "c", "d", "e", "f", "g", "h"].map(id => ({ profileId: id, name: id.toUpperCase() }));
 const snake: DraftSettings = { teamType: "2 Teams", order: "Snake", method: "Captain's Picks" };
@@ -93,4 +99,12 @@ test("the room's player list from a saved draft: captains, then picks in order, 
     draft: { startedAt: "t", completedAt: null, picks: [pick(2, "d", 1), pick(1, "h", 0)] } });
   assert.deepEqual(players.map(p => [p.id, p.teamIndex ?? "-", p.captain ?? "-"]),
     [["a", 0, true], ["h", 0, false], ["b", 1, true], ["d", 1, false], ["c", "-", "-"], ["e", "-", "-"], ["f", "-", "-"], ["g", "-", "-"]]);
+});
+
+test("a co-captain may pick only when their team is on the clock", () => {
+  const captains = { 0: "a", 1: "b" };
+  const board = draftBoardFor(members, captains, snake, []);
+  const input = { ...ok, viewer: "c", isOrganizer: false, player: "d", pickNumber: 1, picksSoFar: 0 };
+  assert.equal(draftPickError(board, captains, members, { ...input, coCaptainOf: 0 }), null);
+  assert.equal(draftPickError(board, captains, members, { ...input, coCaptainOf: 1 }), "It's not your pick.");
 });

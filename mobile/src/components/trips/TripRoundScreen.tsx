@@ -305,7 +305,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
         options={(tees ?? []).map((name) => { const t = teeInfo[name]; return { key: name, label: name, on: tee === name, detail: [t?.yards ? `${t.yards} yds` : null, t?.rating != null ? t.rating.toFixed(1) : null, t?.slope != null ? String(t.slope) : null].filter(Boolean).join(" / ") || undefined, swatch: teeColor(name) }; })}
         onPick={(name) => { setTee(name); if (card[name] && source === "course") { setPars(card[name]); setParsSaved(false); } setSheet(null); }} />}
       {sheet === "holes" && <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSheet(null)}>
-        <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Holes</Text><SheetClose onPress={() => setSheet(null)} /></View>
+        <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Holes</Text></View>
         <ScrollView contentContainerStyle={styles.sheetBody}>
           <Text style={styles.sheetLabel}>HOW MANY HOLES</Text>
           <Pressable accessibilityRole="radio" accessibilityState={{ checked: true }} style={[styles.option, styles.optionOn]}>
@@ -425,7 +425,7 @@ function PickSheet({ title, options, onPick, onClose, empty, note }: {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-    <View style={styles.sheetTop}><Text style={styles.sheetTitle}>{title}</Text><SheetClose onPress={onClose} /></View>
+    <View style={styles.sheetTop}><Text style={styles.sheetTitle}>{title}</Text></View>
     <ScrollView contentContainerStyle={styles.sheetBody}>
       {note && <WizardNote>{note}</WizardNote>}
       {!options.length && empty && <WizardNote>{empty}</WizardNote>}

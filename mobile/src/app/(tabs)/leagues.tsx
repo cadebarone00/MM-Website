@@ -10,7 +10,6 @@ import { leagueSection, type MyLeague } from "@/lib/platform/leagues";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
 import { ActionBox } from "~/components/ActionBox.tsx";
 import { AppHeader } from "~/components/AppHeader.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { dayLabel, playersText } from "~/lib/leaguesUi.ts";
@@ -90,7 +89,7 @@ export default function Leagues() {
 
       <Modal visible={joining} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setJoining(false)}>
         <View style={styles.sheet}>
-          <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Join a League</Text><SheetClose onPress={() => setJoining(false)} /></View>
+          <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Join a League</Text></View>
           <JoinCodeCard kind="league" onJoin={() => setJoining(false)} />
         </View>
       </Modal>

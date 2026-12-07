@@ -1,4 +1,11 @@
-import { validRoundRobinResults } from "./roundRobin";
+/** Old trips' Round Robin results (Round Robin removed 2026-12-06): still accepted so saved setups keep validating; never shown. */
+function validRoundRobinResults(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  return Object.keys(v).every(key => ["roster", "outcomes"].includes(key)) && typeof v.roster === "string" && v.roster.length <= 16000
+    && !!v.outcomes && typeof v.outcomes === "object" && !Array.isArray(v.outcomes) && Object.keys(v.outcomes).length <= 2016
+    && Object.entries(v.outcomes).every(([key, result]) => key.length <= 300 && ["home", "away", "tie"].includes(String(result)));
+}
 import { COURSE_SHORT_NAME_MAX } from "./courseShortName";
 import { draftScheduleError } from "./draftSchedule";
 import { validBoxes, validStartedBoxes } from "./matchSelectionBoxes";
@@ -17,8 +24,8 @@ export const setupDecode = (_key: string, value: unknown) => value && typeof val
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 export const datePlus = (date: string, days: number) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 const dayDifference = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
-const fields = new Set("allowSittingOut pastTrips scoringFieldsOff playerTotal localCompetitionType lockedComp teamChoiceSaved typePlayers teamNames teamColors teamPicks teamTotalChoice unevenTeams unevenSizes teamTie teamSelection draftDate draftTime draftType draftMethod draftCaptains matchSelectionResults completedMatchDrafts submittedTeams gameSettings dayCount roundsPerDay arrivalShift pickedCourses yardageCorrections roundTees compRounds skinsOn skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections matchPerRound allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames golfOnArrival golfOnDeparture playerStats inAppScoring predictSettings gameRounds skinsScoring unlockedRounds roundStartHoles competitionParked matchSelectionBoxes startedMatchBoxes".split(" "));
-const bools = new Set("allowSittingOut teamChoiceSaved unevenTeams skinsOn matchPerRound golfOnArrival golfOnDeparture playerStats inAppScoring".split(" "));
+const fields = new Set("teamsSaved allowSittingOut pastTrips scoringFieldsOff playerTotal localCompetitionType lockedComp teamChoiceSaved typePlayers teamNames teamColors teamPicks teamTotalChoice unevenTeams unevenSizes teamTie teamSelection draftDate draftTime draftType draftMethod draftCaptains matchSelectionResults completedMatchDrafts submittedTeams gameSettings dayCount roundsPerDay arrivalShift pickedCourses yardageCorrections roundTees compRounds skinsOn skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections matchPerRound allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames golfOnArrival golfOnDeparture playerStats inAppScoring predictSettings gameRounds skinsScoring unlockedRounds roundStartHoles competitionParked matchSelectionBoxes startedMatchBoxes".split(" "));
+const bools = new Set("teamsSaved allowSittingOut teamChoiceSaved unevenTeams skinsOn matchPerRound golfOnArrival golfOnDeparture playerStats inAppScoring".split(" "));
 const arrays = new Set("completedMatchDrafts pastTrips teamNames teamColors unevenSizes".split(" "));
 const records = new Set("matchSelectionResults draftCaptains scoringFieldsOff typePlayers teamPicks lockedComp roundsPerDay pickedCourses yardageCorrections roundTees compRounds skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames gameSettings predictSettings gameRounds unlockedRounds roundStartHoles competitionParked".split(" "));
 const enums: Record<string, readonly unknown[]> = {

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { GolfTripHeader } from "./GolfTripHeader";
 import { TripTapInInvite } from "./TripTapInInvite";
 import { homeRosterFull } from "@/lib/platform/tapIn";
-import { homeMatchRounds } from "@/lib/platform/homeDraft";
 import { TripHomeRoster } from "./TripHomeRoster";
 import { homeTeamRoster } from "@/lib/platform/homeRoster";
 import type { MatchDraftPlayer } from "@/lib/platform/matchDraft";
@@ -985,7 +984,7 @@ function InfoAccount({ onGoToMatches, tripId, tapInCode, spectator = false, matc
   const savedSetup = useSavedTripSetup();
   const justCreatedVersion = useJustCreatedVersion();
   const setup = savedSetup?.values ?? (draftScope === "empty" ? readJustCreatedAll(justCreatedVersion) : devSetup);
-  const baseSummary = summaryTypes ? homeCompetitionSummary({ types: summaryTypes, scoring: match?.roundScoring, recordStandings: homeMatchRounds({ ...setup, localCompetitionType: summaryTypes }, rounds ?? [], draftPlayers.length).some(round => round.method === "Round Robin"),
+  const baseSummary = summaryTypes ? homeCompetitionSummary({ types: summaryTypes, scoring: match?.roundScoring, 
     rounds: plannedRounds(draft).map(round => { const planned = rounds?.find(r => r.number === round.number); return { number: round.number, dayNumber: round.dayNumber, format: planned?.format, course: planned?.course }; }) }) : null;
   // Your team: Settings' teams (submitted, or the organizer's picks); with 2 Teams and none saved yet, the roster's A / B split.
   const rosterNames = draftPlayers.map(player => player.name);

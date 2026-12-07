@@ -10,7 +10,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { nineHolePairs } from "@/lib/platform/playerRounds";
 import { scoreMark } from "@/lib/platform/roundBoard";
 import { roundStats } from "@/lib/profile/roundStats";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { Compare } from "./Compare.tsx";
 import { TrendCard } from "./TrendCard.tsx";
@@ -145,7 +144,6 @@ export function RoundSheet({ round, name, pair, onClose, canChange, onChanged }:
       <SafeAreaView style={styles.sheet} edges={["bottom"]}>
         <View style={styles.sheetTop}>
           <View style={styles.flex}><Text style={styles.sheetTitle}>{name}</Text><Text style={styles.rowSub}>{[round.course.name, round.course.place, profileDay(round.datePlayed)].filter(Boolean).join(" · ")}</Text><Text style={styles.rowSub}>{roundOrigin(round)}</Text></View>
-          <SheetClose onPress={onClose} />
         </View>
         <ScrollView contentContainerStyle={styles.sheetBody}>
           {nines.length === 0 ? <Text style={styles.muted}>This round was saved as a total only.</Text> : nines.map((nine, i) => (

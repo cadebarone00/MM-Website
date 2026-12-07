@@ -6,12 +6,6 @@ import { ROUND_FORMATS, defaultRoundComp, type RoundCompSettings } from "./round
 export type HomeCompetitionTypes = { individual: string | null; team: string | null };
 export type HomeMatchRound = { key: string; number: number; course: string; settings: RoundCompSettings; method: string | null };
 
-export function homeRoundRobinSides(players: { id?: string; name: string }[], teamType: string | null, groups: number[][] | null | undefined, names: string[]) {
-  if (!teamType) return players.map((player, index) => ({ id: `side-${index}`, name: player.name }));
-  if (!homeTeamGroupsReady(players.length, groups, teamType)) return [];
-  return groups!.map((group, index) => ({ id: `side-${index}`, name: names[index]?.trim() || group.map(player => players[player].name).join(" & ") }));
-}
-
 /** All assigned sides, including pairs/3-ball/4-ball, must cover the roster exactly once. */
 export function homeTeamGroupsReady(count: number, groups: number[][] | null | undefined, teamType: string | null): boolean {
   if (!teamType || !groups || groups.length < 2 || count < 2) return false;

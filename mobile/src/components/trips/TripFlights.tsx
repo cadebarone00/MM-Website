@@ -4,7 +4,6 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-nativ
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FLIGHT_DIRECTIONS, flightInputFromBody, flightTime, groupFlights, type FlightDirection, type GolfTripFlight } from "@/lib/platform/golfTripFlights";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiRaw } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -45,7 +44,7 @@ export function TripFlights({ tripId, onClose }: { tripId: string; onClose: () =
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <View style={styles.top}><Text style={styles.title}>Flights</Text><SheetClose onPress={onClose} /></View>
+        <View style={styles.top}><Text style={styles.title}>Flights</Text></View>
         <Text style={styles.note}>Only you can see your flights. Times are the local times on your ticket.</Text>
         {editing ? <FlightForm tripId={tripId} editing={editing} onCancel={() => setEditing(null)}
           onSaved={(flight) => { setFlights((list) => [...list.filter((f) => f.id !== flight.id), flight]); setEditing(null); }} />

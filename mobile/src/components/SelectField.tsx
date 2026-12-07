@@ -36,7 +36,6 @@ export function SelectField<T extends string>({ label, value, options, onChange,
         <SafeAreaView style={styles.sheet} edges={["bottom"]}>
           <View style={styles.sheetTop}>
             <Text style={styles.sheetTitle}>{label}</Text>
-            <SheetClose onPress={() => setOpen(false)} />
           </View>
           <ScrollView contentContainerStyle={styles.list}>
             {options.map((option) => (

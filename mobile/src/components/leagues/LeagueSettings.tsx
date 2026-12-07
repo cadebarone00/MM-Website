@@ -11,7 +11,6 @@ import { Button } from "~/components/Button.tsx";
 import { CodeCard } from "~/components/CodeCard.tsx";
 import { DateField } from "~/components/DateField.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { WizardChoices, WizardNote } from "~/components/setup/Wizard.tsx";
 import { cleanGroups, movePlayer, timeDate, timeText } from "~/lib/leaguesUi.ts";
 import { dayDate, dayText } from "~/lib/setupHelpers.ts";
@@ -47,7 +46,7 @@ export function LeagueSettings({ open, onClose, league, problem, onSettings, act
   return (
     <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <View style={styles.top}><Text style={styles.title} accessibilityRole="header">League Settings</Text><SheetClose onPress={onClose} /></View>
+        <View style={styles.top}><Text style={styles.title} accessibilityRole="header">League Settings</Text></View>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {problem && <WizardNote tone="error">{problem}</WizardNote>}
           <CodeCard kind="league" code={league.code} name={league.name} />

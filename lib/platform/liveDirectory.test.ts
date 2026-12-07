@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { liveEventDetail, liveEventsFrom, liveSection, type LiveEvent } from "./liveDirectory.ts";
 
-const event = (over: Partial<LiveEvent> = {}): LiveEvent => ({ kind: "trip", name: "Pinehurst", href: "/tap-in/W4K9PZ", firstDate: "2026-11-20", lastDate: "2026-11-23", ended: false, course: "Pinehurst No. 2", playerCount: 8, place: "Pinehurst, NC", ...over });
+const event = (over: Partial<LiveEvent> = {}): LiveEvent => ({ kind: "trip", name: "Pinehurst", href: "/balata-live/W4K9PZ", firstDate: "2026-11-20", lastDate: "2026-11-23", ended: false, course: "Pinehurst No. 2", playerCount: 8, place: "Pinehurst, NC", ...over });
 
 test("rows become events with a working live link; broken rows are dropped", () => {
   const rows = [
@@ -12,7 +12,7 @@ test("rows become events with a working live link; broken rows are dropped", () 
   ];
   assert.deepEqual(liveEventsFrom(rows), [
     event(),
-    { kind: "tournament", name: "Open", href: "/tap-in/WABCDE", firstDate: null, lastDate: null, ended: true, course: null, playerCount: 3, place: null },
+    { kind: "tournament", name: "Open", href: "/balata-live/WABCDE", firstDate: null, lastDate: null, ended: true, course: null, playerCount: 3, place: null },
   ]);
   assert.deepEqual(liveEventsFrom({ not: "a list" }), []);
 });

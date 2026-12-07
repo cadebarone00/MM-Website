@@ -6,7 +6,6 @@ import * as Clipboard from "expo-clipboard";
 import type { CodeRoundSetup } from "@/lib/platform/codeTournaments";
 import type { ScoringCourse } from "@/lib/platform/personalRound";
 import { TournamentInvites } from "~/components/tourneys/TournamentInvites.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { courseLine, type CourseResult } from "~/lib/courses.ts";
 import { shownJoinCode } from "~/lib/play.ts";
@@ -57,7 +56,7 @@ export function CreateTournament({ visible, close, onOpen }: { visible: boolean;
   }
   function finish() { if (busy) return; setName(""); setScoring("Gross"); setPlays(true); setHandicap(""); setRounds([]); setQuery(""); setCourse(null); setError(""); setMade(null); setCopyMessage(""); close(); }
   return <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={finish}><View style={styles.page}>
-    <View style={styles.header}><Text style={styles.title}>{made ? "Tournament created" : "Create a Tournament"}</Text><SheetClose onPress={finish} /></View>
+    <View style={styles.header}><Text style={styles.title}>{made ? "Tournament created" : "Create a Tournament"}</Text></View>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {made ? <><Text style={styles.text}>{name}</Text><Text style={styles.title}>{shownJoinCode(made.code)}</Text><Button label="Copy code" disabled={busy} onPress={() => { void Clipboard.setStringAsync(shownJoinCode(made.code)).then(() => setCopyMessage("Code copied."), () => setCopyMessage("Couldn't copy code.")); }} /><Button label="Share code" disabled={busy} onPress={() => { void Share.share({ message: `Join ${name} on Balata: open Tourneys and enter code ${shownJoinCode(made.code)}` }).catch(() => setCopyMessage("Couldn't share code.")); }} />{copyMessage ? <Text style={styles.text}>{copyMessage}</Text> : null}<TournamentInvites tournamentId={made.id} net={scoring === "Net"} /><Button label="Open tournament" disabled={busy} onPress={() => { const id = made.id; finish(); onOpen(id); }} /></> : <>
         <Text style={styles.text}>Tournament name</Text><TextInput accessibilityLabel="Tournament name" value={name} onChangeText={setName} maxLength={60} placeholder="Tournament name" style={styles.input} />

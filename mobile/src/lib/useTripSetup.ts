@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Crypto from "expo-crypto";
 import { rebaseTripSetting } from "@/lib/platform/rebaseTripSettings";
+import { hasManualTeamPlacements } from "@/lib/platform/teamDraftPicks";
 import { apiRaw } from "./api.ts";
 
 /**
@@ -46,11 +47,15 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
         setStatus({ text: latest.status === 0 ? "You're offline. Your changes weren't saved." : latest.body?.error ?? "Couldn't load the trip's settings.", failed: true }); return;
       }
       const patch = typeof given === "function" ? given(latest.body.values) : given;
-      if (!patch) { setStatus(null); return; }
+      if (!patch) return;
       const next = { ...latest.body.values, ...patch };
       const reply = await apiRaw<{ ok?: boolean; error?: string }>(path, { method: "PUT", body: { values: next, revision: latest.body.revision, writeId: Crypto.randomUUID() } });
       if (reply.status === 200 && reply.body?.ok) {
         ok = true;
+        if (patch.teamSelection === "Draft" && Array.isArray(patch.submittedTeams) && patch.submittedTeams.length === 0) {
+          delete pending.current.teamPicks;
+          delete pending.current.submittedTeams;
+        }
         // Rebase pending map edits onto immediate saves to preserve other round entries.
         for (const key of Object.keys(patch)) {
           const staged = pending.current[key];
@@ -82,9 +87,23 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
   const write = useCallback((field: string, value: unknown): Promise<boolean> => writeMany({ [field]: value }), [writeMany]);
 
   /** Manual save: sends every unsaved change in one save. True when there was nothing to save or it saved. */
-  const save = useCallback(async (): Promise<boolean> => {
+  const hasManualPicks = (v: Record<string, unknown>) => hasManualTeamPlacements({ teamPicks: v.teamPicks });
+  const needsDraftConfirmation = values.teamSelection === "Draft" && ((saved.current.teamSelection !== "Draft" && (hasManualTeamPlacements(saved.current) || hasManualTeamPlacements(values))) || hasManualPicks(saved.current) || hasManualPicks(values));
+  const save = useCallback(async (confirmedDraftReset = false): Promise<boolean> => {
     if (!changed()) { pending.current = {}; setDirty(false); return true; }
-    return send({ ...pending.current });
+    const staged = { ...pending.current };
+    return send(latest => {
+      const target = { ...latest, ...staged };
+      const switching = target.teamSelection === "Draft" && (latest.teamSelection !== "Draft" || hasManualPicks(latest) || hasManualPicks(target));
+      const hasPlayers = hasManualTeamPlacements(latest) || hasManualTeamPlacements(target);
+      if (switching && hasPlayers && !confirmedDraftReset) {
+        saved.current = latest;
+        setValues({ ...latest, ...pending.current });
+        setStatus({ text: "Teams changed. Review your team draft and save again to confirm removing players.", failed: true });
+        return null;
+      }
+      return switching && hasPlayers ? { ...staged, teamSelection: "Draft", teamPicks: {}, submittedTeams: [] } : staged;
+    });
   }, [send]);
 
   /** Manual save: drops the unsaved changes and shows the saved settings again. */
@@ -99,5 +118,5 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
    */
   const saveWith = useCallback((build: (latest: Record<string, unknown>) => Record<string, unknown> | null): Promise<boolean> => send(build), [send]);
 
-  return { values, write, writeMany, status, dirty, save, discard, saveWith };
+  return { values, write, writeMany, status, dirty, save, discard, saveWith, needsDraftConfirmation };
 }

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Watch Live | The Maroon Live", robots: { index: false, follow: false } };
 export default async function BroadcastPage() {
   const player = await loadWebsitePlayer();
-  if (!player) redirect("/login/email?next=%2Ftap-in");
+  if (!player) redirect("/login/email?next=%2Fbalata-live");
   if (!player.complete) redirect("/profile");
   return <TapInDisplay initial={await loadTapInDisplay()} />;
 }

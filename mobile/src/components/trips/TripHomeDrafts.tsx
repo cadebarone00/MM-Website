@@ -16,7 +16,7 @@ const zoneName = () => { try { return new Intl.DateTimeFormat("en-US", { timeZon
  * lib/platform/tripHomeDrafts.ts. The Draft / Selection rooms open Golf Trips part 2e; organizer links open Settings (2g).
  */
 export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onRoom }: {
-  drafts: HomeDrafts; hasTeams: boolean; isOrganizer: boolean; onSettings: () => void; onRoom: (which: "draft" | "selection" | "robin", roundKey?: string) => void;
+  drafts: HomeDrafts; hasTeams: boolean; isOrganizer: boolean; onSettings: () => void; onRoom: (which: "draft" | "selection" | "mock", roundKey?: string) => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -39,14 +39,6 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onRo
       </Block>}
       {match && <Block title="Match Selection">
         {match.noRounds && <Status text="Add match-play rounds to set up match selection." action={isOrganizer ? "Set up rounds" : undefined} onPress={onSettings} />}
-        {match.robin && (match.robin.ready
-          ? <GoldBox style={styles.card}>
-              <Text style={styles.heading}>Round robin</Text>
-              {match.robin.sides.map((side) => <Text key={side.name} style={styles.line}>{side.name}</Text>)}
-              <Text style={styles.muted}>{match.robin.courses.join(" · ")}</Text>
-              <Room label={isOrganizer ? "Enter results" : "View results"} onPress={() => onRoom("robin")} />
-            </GoldBox>
-          : <Status text={match.robin.message} action={isOrganizer ? "Set up players" : undefined} onPress={onSettings} />)}
         {match.next && <View>
           <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / cardWidth))} accessibilityLabel="Match selection rounds">
             {rounds.map((round) => {
@@ -57,7 +49,7 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onRo
                 {inBox(round).every((r) => r.locked) && <Text style={styles.muted}>Matches Selected</Text>}
                 {round.key === match.next?.key && !!match.next.blocked && <Text style={styles.muted}>{match.next.blocked}</Text>}
                 {!round.date && isOrganizer && <Pressable accessibilityRole="button" onPress={onSettings}><Text style={styles.actionText}>Set selection date</Text></Pressable>}
-                <View style={styles.rooms}><Room label="Mock Selection" onPress={() => {}} disabled /><Room label="Selection Room" onPress={() => onRoom("selection", round.key)} disabled={!canOpen} /></View>
+                <View style={styles.rooms}><Room label="Mock Selection" onPress={() => onRoom("mock", round.key)} /><Room label="Selection Room" onPress={() => onRoom("selection", round.key)} disabled={!canOpen} /></View>
               </View>;
             })}
           </ScrollView>

@@ -7,7 +7,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ITINERARY_KIND_LABEL } from "@/lib/platform/golfTripItinerary";
 import { checkLegOrder, checkTravelInput, cleanDetails, MAX_FLIGHT_LEGS, type TravelDetails, type TravelItem, type TravelKind, type TripTravel } from "@/lib/platform/tripTravel";
 import { Avatar } from "~/components/Avatar.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
@@ -96,7 +95,7 @@ export function TripTravelForm({ kind, item, legs, initial, defaultDay, canAssig
         <View style={styles.top}>
           {onBack ? <Pressable accessibilityRole="button" accessibilityLabel="Back to add choices" onPress={onBack} style={styles.back}><Text style={styles.backText}>‹</Text></Pressable> : <View style={styles.back} />}
           <Text style={styles.title}>{title}</Text>
-          <SheetClose onPress={onClose} />
+          <View style={styles.back} />
         </View>
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 14 }} keyboardShouldPersistTaps="handled">
           {kind === "flight" && <>
@@ -177,7 +176,7 @@ export function InvitePeople({ travel, itemId, mode = "invite", onSend, onClose,
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <View style={styles.top}><View style={styles.back} /><Text style={styles.title}>{mode === "assign" ? "Assign people" : "Invite people"}</Text><SheetClose onPress={onClose} /></View>
+        <View style={styles.top}><View style={styles.back} /><Text style={styles.title}>{mode === "assign" ? "Assign people" : "Invite people"}</Text><View style={styles.back} /></View>
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 6 }}>
           {others.length === 0 && <Text style={styles.note}>No one else is on this trip yet.</Text>}
           {others.map((m) => {

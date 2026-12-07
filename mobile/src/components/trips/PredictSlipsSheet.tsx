@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SELL_HOLD_MS } from "@/lib/platform/predictBook";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -37,7 +36,6 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose }: { slips: Sli
             <Text style={styles.pnlLabel}>P&L</Text>
             <Text style={[styles.pnlValue, { color: pnl >= 0 ? UP : DOWN }]}>{signed(pnl)}</Text>
           </View>
-          <SheetClose onPress={onClose} />
         </View>
         {slips.length === 0 ? <Text style={styles.empty}>No bets yet.</Text> : (
           <ScrollView contentContainerStyle={styles.list}>

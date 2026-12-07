@@ -54,7 +54,7 @@ export function WatchPage({ code, sample, toolbar }: { code: string; sample?: Wa
 /** The top of every live page: back to The Maroon Live directory, and the brand. */
 function LiveTopBar() {
   return <nav className={tapStyles.topBar} aria-label="The Maroon Live">
-    <Link href="/tap-in" prefetch={false} className={tapStyles.topBack}><ChevronLeft size={18} aria-hidden="true" /> All events</Link>
+    <Link href="/balata-live" prefetch={false} className={tapStyles.topBack}><ChevronLeft size={18} aria-hidden="true" /> All events</Link>
     <span className={tapStyles.pill}>The Maroon Live</span>
   </nav>;
 }

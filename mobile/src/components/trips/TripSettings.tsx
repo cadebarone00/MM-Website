@@ -7,6 +7,11 @@ import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import type { GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { golfTripJoinPath, type JoinLink } from "@/lib/platform/golfTripJoinLinks";
 import { acceptedMembers, memberState, type MemberState } from "@/lib/platform/golfTripMembers";
+import { draftBoardFor, type TeamDraftResponse } from "@/lib/platform/teamDraftPicks";
+import { teamsAreSaved } from "@/lib/platform/teamsSaved";
+import { teamDraftTeamCount } from "@/lib/platform/teamDraft";
+import { teamGroups } from "@/lib/platform/homeCompetition";
+import { homeTeamSlots, sortHomeTeamLeaders } from "@/lib/platform/homeRoster";
 import { canShareLiveLink, LIVE_VISIBILITIES, LIVE_VISIBILITY_COPY, liveSettingsFrom } from "@/lib/platform/liveVisibility";
 import { BET_CATEGORIES, betAllowed, BETS } from "@/lib/platform/predictBets";
 import { tapInPath } from "@/lib/platform/tapIn";
@@ -40,7 +45,9 @@ const APP_SECTIONS = ["General", "Competition", "Scorecards"] as const;
 // Competition tab (owner 2026-11-30): Overview = Individual Comp + Team Comp boxes side by side; Specific = these rows.
 const SPECIFIC_CARDS = ["Teams", "Match Selection", "Skins", "Predict", "Games"];
 const EDITORS = ["Games", "Individual Competition", "Golf Schedule and Competition", "Teams", "Skins", "Match Selection"] as const;
-type Page = "Golf Schedule" | "home" | "General Settings" | "Players" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "History" | (typeof EDITORS)[number] | { later: string };
+// Balata Live is its own General row in the app, organizer only, right under Players (owner 2026-12-06). The website keeps its shared list.
+const APP_GENERAL_CARDS = GENERAL_CARDS.flatMap((name) => name === "Players" ? [name, "Balata Live"] : [name]);
+type Page = "Golf Schedule" | "home" | "General Settings" | "Players" | "Balata Live" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "History" | (typeof EDITORS)[number] | { later: string };
 const BADGE: Record<MemberState, string> = { organizer: "Organizer", accepted: "Member", pending: "Invited", declined: "Declined" };
 const SCORING_FIELDS = ["Opponent's score", "Putts", "Fairway", "Greens in regulation"];
 const tipsStore = { getItem: (k: string) => { try { return SecureStore.getItem(k); } catch { return null; } }, setItem: (k: string, v: string) => { try { SecureStore.setItem(k, v); } catch { /* this visit only */ } } };
@@ -49,7 +56,7 @@ const setOf = (value: unknown): string[] => Array.isArray(value) ? value.filter(
 
 /**
  * Trip Settings in the app (project_specs.md Golf Trips part 2g, slice 1): the website's General / Organizer card grid.
- * Built here: Players (Balata Live, Invite friends, members, cancel / remove, leave), General Settings (+ the organizer's Trip link)
+ * Built here: Players (Invite friends, members, cancel / remove, leave), Balata Live (organizer only), General Settings (+ the organizer's Trip link)
  * (shown), Notifications and Scorecard View (what the app does), Show tips again, Player Scoring (stats + fields + the
  * trip's corrections), Predict, Delete Trip. (Golf Schedule lives in the trip's ☰ menu, owner 2026-11-30.) Games, competitions, Skins, Match Selection and History come in
  * slices 2-3. Organizer-only changes; players see read only.
@@ -73,21 +80,34 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   const savedDetails = { name: trip.trip.name, destination: trip.trip.destination ?? "" };
   const [details, setDetails] = useState(savedDetails);
   const [detailsBase, setDetailsBase] = useState(savedDetails);
+  const [inviteBase, setInviteBase] = useState<boolean | null>(null);
+  const [invitePermission, setInvitePermission] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!organizer) return;
+    let active = true;
+    void apiRaw<{ list?: { playersCanInvite: boolean } }>(`/api/app/invites/friends?kind=trip&id=${encodeURIComponent(trip.trip.id)}`).then(r => {
+      if (active && r.status === 200 && r.body?.list) { setInviteBase(r.body.list.playersCanInvite); setInvitePermission(r.body.list.playersCanInvite); }
+    });
+    return () => { active = false; };
+  }, [organizer, trip.trip.id]);
   const detailsDirty = details.name !== detailsBase.name || details.destination !== detailsBase.destination;
-  const dirty = organizer && (setup.dirty || detailsDirty);
+  const inviteDirty = invitePermission !== null && inviteBase !== null && invitePermission !== inviteBase;
+  const dirty = organizer && (setup.dirty || detailsDirty || inviteDirty);
   const [saving, setSaving] = useState(false);
   const [detailsError, setDetailsError] = useState("");
   const back = () => setPage("home");
   const title = typeof page === "string" ? (page === "home" ? "Trip Settings" : page) : page.later;
-  const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, saveWith: setup.saveWith, basis, trip, readOnly: !organizer, scoring, onReload: onChanged };
+  const [draftSwitchConfirmed, setDraftSwitchConfirmed] = useState(false);
+  const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, saveWith: setup.saveWith, basis, trip, readOnly: !organizer, scoring, onReload: onChanged, onDraftSwitchConfirmed: setDraftSwitchConfirmed };
 
   const card = (name: string) => {
     const open = () => {
       if (name === "Show tips again") { clearSeen(TIPS_SEEN_KEY, viewer.profileId, tipsStore); Alert.alert("Tips are back", "They'll show the next time you open the trip page."); return; }
-      if (["General Settings", "Players", "Notifications", "Scorecard View", "Player Scoring", "Predict", "Delete Trip", "History", "Golf Schedule", ...EDITORS].includes(name)) setPage(name as Page);
+      if (["General Settings", "Players", "Balata Live", "Notifications", "Scorecard View", "Player Scoring", "Predict", "Delete Trip", "History", "Golf Schedule", ...EDITORS].includes(name)) setPage(name as Page);
       else setPage({ later: name });
     };
     if (name === "Watch the Golf Trips tour") return null;
+    if (name === "Balata Live" && !organizer) return null;
     // In the app Golf Schedule lives in the trip's ☰ menu (owner 2026-11-30); the shared list keeps it for the website.
     if (name === "Golf Schedule" && (!organizer || compOn)) return null;
     return <SettingsRow key={name} label={name} danger={name === "Delete Trip"} onPress={open} />;
@@ -121,6 +141,13 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
   /** Save (top right): the trip's name / destination (if changed) and every changed setting. True when it all saved. */
   const saveAll = async (): Promise<boolean> => {
     if (saving) return false;
+    if (setup.needsDraftConfirmation && !draftSwitchConfirmed) {
+      const confirmed = await new Promise<boolean>(resolve => Alert.alert("Create team draft?", "Creating this team draft will remove players already placed on teams. Continue?", [
+        { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+        { text: "Create draft", style: "destructive", onPress: () => resolve(true) },
+      ], { cancelable: false }));
+      if (!confirmed) return false;
+    }
     setSaving(true); setDetailsError("");
     let ok = true;
     if (detailsDirty) {
@@ -131,9 +158,14 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
       if (r.status === 200 && r.body?.ok) setDetailsBase(details);
       else { ok = false; setDetailsError(r.status === 0 ? "You're offline. The trip name and destination weren't saved." : r.body?.error ?? "Couldn't save the trip name and destination."); }
     }
-    if (!(await setup.save())) ok = false;
+    if (!(await setup.save(draftSwitchConfirmed || setup.needsDraftConfirmation))) ok = false;
+    if (inviteDirty && invitePermission !== null) {
+      const r = await apiRaw<{ error?: string }>("/api/app/invites/setting", { method: "POST", body: { kind: "trip", id: trip.trip.id, on: invitePermission } });
+      if (r.status === 200) setInviteBase(invitePermission);
+      else { ok = false; setDetailsError(r.body?.error ?? "Couldn't save who can invite players. Try again."); }
+    }
     setSaving(false);
-    if (ok) onChanged();
+    if (ok) { setDraftSwitchConfirmed(false); onChanged(); }
     return ok;
   };
   // Open a box's room after the next render, so the save includes the box that was just made.
@@ -149,7 +181,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
     if (!dirty) return onClose();
     Alert.alert("Save your changes?", "You've made changes that aren't saved yet.", [
       { text: "Save", onPress: () => { void saveAll().then((ok) => { if (ok) onClose(); }); } },
-      { text: "Exit Without Saving", style: "destructive", onPress: () => { setup.discard(); setDetails(detailsBase); onClose(); } },
+      { text: "Exit Without Saving", style: "destructive", onPress: () => { setup.discard(); setDetails(detailsBase); setInvitePermission(inviteBase); onClose(); } },
       { text: "Cancel", style: "cancel" },
     ]);
   };
@@ -169,7 +201,7 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
         {!!statusText && <Text style={[styles.status, failed && styles.bad]} accessibilityLiveRegion="polite">{statusText}</Text>}
         <TripSettingsDetailContext.Provider value={page !== "home"}><ScrollView contentContainerStyle={{ padding: gutter, gap: page === "home" ? 14 : 8, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
-            {(!organizer || section === "General") && <View>{GENERAL_CARDS.map(card)}</View>}
+            {(!organizer || section === "General") && <View>{APP_GENERAL_CARDS.map(card)}</View>}
             {organizer && section === "Competition" && <View style={styles.compToggle}>
               <FormatSlider key={`comp-${compOn}-${sliderKey}`} compact label="Competition" options={["Off", "On"]} value={compOn ? "On" : "Off"} disabled={false} onChange={slideComp} />
             </View>}
@@ -197,7 +229,8 @@ export function TripSettings({ trip, draft, viewer, setupValues, basis, scoring,
           {page === "Teams" && <TeamsEditor {...editorProps} />}
           {page === "Skins" && <Skins {...editorProps} />}
           {page === "Match Selection" && <MatchSelection {...editorProps} onOpenRoom={onOpenSelection ? setOpenRoom : undefined} />}
-          {page === "Players" && <Players trip={trip} viewer={viewer} onChanged={onChanged} onLeft={onLeft} />}
+          {page === "Players" && <Players trip={trip} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} />}
+          {page === "Balata Live" && organizer && <BalataLiveSettings trip={trip} onChanged={onChanged} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Balata app still sends reminders." />}
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats === true ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
           {page === "Player Scoring" && <><PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />{organizer && <TripAttesterSettings tripId={trip.trip.id} profileId={viewer.profileId} rounds={trip.rounds} scoring={scoring ?? null} onChanged={onChanged} />}</>}
@@ -225,27 +258,22 @@ function General({ trip, draft, values }: { trip: SavedGolfTrip; draft: GolfTrip
   </>;
 }
 
-function Players({ trip, viewer, onChanged, onLeft }: { trip: SavedGolfTrip; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; onChanged: () => void; onLeft: () => void }) {
+function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft, invitePermission }: { trip: SavedGolfTrip; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; onChanged: () => void; onLeft: () => void; invitePermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const tripId = trip.trip.id, manage = viewer.isOrganizer;
   const [members, setMembers] = useState<Member[]>(trip.members);
   const [coOrganizers, setCoOrganizers] = useState<string[] | null>(null);
-  useEffect(() => { void apiRaw<{ memberIds?: string[] }>(`/api/golf-trips/${tripId}/co-organizers`).then(r => setCoOrganizers(r.body?.memberIds ?? null)); }, [tripId]);
+  const [coCaptains, setCoCaptains] = useState<{ team: number; profileId: string }[]>([]);
+  const [draftRoom, setDraftRoom] = useState<TeamDraftResponse | null>(null);
+  const refreshRoles = () => { void apiRaw<{ roles?: { team: number; profileId: string }[] }>(`/api/app/golf-trips/${tripId}/co-captains`).then(r => setCoCaptains(r.body?.roles ?? [])); };
+  useEffect(() => { refreshRoles(); if (values.teamSelection === "Draft") void apiRaw<TeamDraftResponse>(`/api/golf-trips/${tripId}/team-draft`).then(r => { if (r.status === 200 && r.body?.draft) setDraftRoom(r.body); }); }, [tripId, values.teamSelection]);
+  const [expandedMember, setExpandedMember] = useState<string | null>(null);
+  useEffect(() => { void apiRaw<{ memberIds?: string[] }>(`/api/app/golf-trips/${tripId}/co-organizers`).then(r => setCoOrganizers(r.body?.memberIds ?? null)); }, [tripId]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const [live, setLive] = useState(liveSettingsFrom(trip.trip.live_visibility, trip.trip.live_players_can_share, "link"));
   useEffect(() => { setMembers(trip.members); }, [trip.members]);
-  const watchCode = trip.trip.watch_code;
-  const send = async (path: string, method: "POST" | "DELETE" | "PATCH", body?: unknown) => {
-    const r = await apiRaw<{ ok?: boolean; error?: string }>(path, { method, body });
-    return { ok: r.status >= 200 && r.status < 300 && !!r.body?.ok, body: r.body, offline: r.status === 0 };
-  };
-  const saveLive = async (next: typeof live) => {
-    const before = live; setLive(next);
-    const r = await send(`/api/golf-trips/${tripId}/live`, "PATCH", next);
-    if (!r.ok) { setLive(before); setMessage(r.offline ? "Couldn't save. Check your connection." : r.body?.error ?? "Couldn't save. Try again."); } else onChanged();
-  };
+  const send = sendJson;
   const remove = (m: Member) => {
     const unaccepted = ["pending", "declined"].includes(memberState(m));
     Alert.alert(unaccepted ? `Cancel ${m.displayName}'s invitation?` : `Remove ${m.displayName}?`, unaccepted ? "Their link will stop working." : "Their flights on this trip are removed too.", [
@@ -259,35 +287,146 @@ function Players({ trip, viewer, onChanged, onLeft }: { trip: SavedGolfTrip; vie
   const leave = () => Alert.alert("Leave this trip?", "You'll need a new invite to rejoin. Your flights on it are removed; your account and profile stay.", [
     { text: "Stay", style: "cancel" },
     { text: "Leave", style: "destructive", onPress: async () => { const r = await send(`/api/golf-trips/${tripId}/leave`, "POST"); if (r.ok) onLeft(); else setMessage(r.body?.error ?? "We couldn't take you off the trip. Try again."); } }]);
-  const players = acceptedMembers(members).length, invited = members.filter((m) => memberState(m) === "pending").length;
+  const captainMap = values.draftCaptains && typeof values.draftCaptains === "object" && !Array.isArray(values.draftCaptains) ? values.draftCaptains as Record<string, string> : {};
+  const teamNames = Array.isArray(values.teamNames) ? values.teamNames : [];
+  const teamName = (i: number) => typeof teamNames[i] === "string" && teamNames[i].trim() ? teamNames[i].trim() : `Team ${String.fromCharCode(65 + i)}`;
+  const joined = acceptedMembers(members);
+  const teamType = (values.localCompetitionType as { team?: string } | undefined)?.team ?? null;
+  const teamCount = teamType ? Math.max(2, teamDraftTeamCount(teamType, Number(values.playerTotal) || joined.length)) : 0;
+  const submitted = Array.isArray(values.submittedTeams) ? values.submittedTeams as number[][] : [];
+  const groups = teamGroups(submitted, values.teamPicks as Record<number, number> | undefined);
+  const [addingTeam, setAddingTeam] = useState<number | null>(null);
+  const manualTeams = values.teamSelection === "Manual" || !values.teamSelection;
+  const assignedIndexes = new Set((groups ?? []).flat());
+  const unassigned = joined.filter((_, index) => !assignedIndexes.has(index));
+  const changeTeam = (index: number, team: number | null) => {
+    const next = Array.from({ length: 2 }, (_, t) => (groups?.[t] ?? []).filter(i => i !== index));
+    if (team !== null) next[team].push(index);
+    const picks = Object.fromEntries(next.flatMap((group, t) => group.map(i => [String(i), t])));
+    const captains = { ...captainMap };
+    if (team === null) for (const key of Object.keys(captains)) if (captains[key] === joined[index]?.profileId) delete captains[key];
+    void writeMany({ teamSelection: "Manual", submittedTeams: next, teamPicks: picks, draftCaptains: captains });
+  };
+  const draftBoard = draftRoom ? draftBoardFor(draftRoom.members, Object.fromEntries(draftRoom.captains.flatMap((id, i) => id ? [[String(i), id]] : [])), draftRoom.settings, draftRoom.draft.picks) : null;
+  const teamFor = (profileId: string | null, team: number) => !!profileId && (values.teamSelection === "Draft" && draftRoom?.draft.startedAt && !draftRoom.draft.completedAt ? !!draftBoard?.teams[team]?.includes(profileId) : !!submitted[team]?.some(i => joined[i]?.profileId === profileId));
+  const players = joined.length, invited = members.filter((m) => memberState(m) === "pending").length;
+  const teamsSaved = teamsAreSaved(values);
 
   return <>
-    <Section title="Balata Live">
-      {manage && <>
-        <Text style={styles.muted}>Who can watch: <Text style={styles.strong}>{LIVE_VISIBILITY_COPY[live.visibility].label}</Text></Text>
-        {LIVE_VISIBILITIES.map((v) => <Pressable key={v} accessibilityRole="radio" accessibilityState={{ checked: live.visibility === v }} onPress={() => void saveLive({ ...live, visibility: v })} style={[styles.option, live.visibility === v && styles.optionOn]}>
-          <Text style={styles.optionTitle}>{LIVE_VISIBILITY_COPY[v].label}</Text><Text style={styles.muted}>{LIVE_VISIBILITY_COPY[v].detail}</Text></Pressable>)}
-        <Toggle label="Players can share the link" value={live.playersCanShare} onChange={(playersCanShare) => void saveLive({ ...live, playersCanShare })} disabled={live.visibility === "private"} />
-      </>}
-      {watchCode && canShareLiveLink(live, manage) ? <Pressable accessibilityRole="button" onPress={() => void Share.share({ message: shareUrl(tapInPath(watchCode) ?? "") })} style={styles.button}><Text style={styles.buttonText}>Share the live link</Text></Pressable>
-        : !manage && <Text style={styles.muted}>The organizer decides who can share the live link.</Text>}
-    </Section>
-    <InviteFriends kind="trip" id={tripId} Box={InviteFriendsBox} />
+    <InviteFriends kind="trip" id={tripId} Box={InviteFriendsBox} stagedPermission={invitePermission} />
     <Section title="Members">
       <Text style={styles.muted}>{players} {players === 1 ? "player" : "players"}{invited ? ` · ${invited} invited` : ""}</Text>
-      {members.map((m) => {
+      {(() => {
+      const renderMember = (m: Member) => {
         const state = memberState(m), isYou = m.id === viewer.memberId, unaccepted = state === "pending" || state === "declined";
+        const captainTeam = Object.entries(captainMap).find(([, id]) => id === m.profileId)?.[0];
+        const coTeam = coCaptains.find(c => c.profileId === m.profileId)?.team;
+        const role = [state === "organizer" ? "Organizer" : coOrganizers?.includes(m.id) ? "Co-organizer" : null, captainTeam !== undefined ? `${teamName(Number(captainTeam))} Captain` : null, coTeam !== undefined ? `${teamName(coTeam)} Co-captain` : null].filter(Boolean).join(" & ") || (unaccepted ? BADGE[state] : "Player");
+        // The little drop-down under a row (owner 2026-12-06): Assign {Team} Captain / Co-captain / Co-Organizer.
+        const canOpen = (manage || Object.values(captainMap).includes(viewer.profileId)) && !unaccepted;
+        const options: { key: string; label: string; onPress?: () => void }[] = [];
+        if (expandedMember === m.id && !unaccepted && m.profileId) {
+          const assignedTeam = teamType === "2 Teams" ? [0, 1].find(t => teamFor(m.profileId, t)) : undefined;
+          if (manage && manualTeams && assignedTeam !== undefined) options.push({ key: "remove-team", label: "Remove from team", onPress: () => { const index = joined.findIndex(p => p.id === m.id); if (index >= 0) changeTeam(index, null); setExpandedMember(null); } });
+          if (manage) for (let team = 0; team < teamCount; team++) {
+            const current = captainMap[String(team)] === m.profileId;
+            const draftLocked = values.teamSelection === "Draft" && (!draftRoom || (!!draftRoom.draft.startedAt && !draftRoom.draft.completedAt));
+            const beforeDraft = values.teamSelection === "Draft" && !!draftRoom && !draftRoom.draft.startedAt;
+            // One captain per team (owner 2026-12-06): Assign only while the team has none; the captain sees Remove.
+            if (!current && captainMap[String(team)]) continue;
+            // Someone who's already a captain only gets Remove (no "Assign" for another team).
+            if (!current && Object.values(captainMap).includes(m.profileId)) continue;
+            // Save Teams (owner 2026-12-06): only players on saved teams (before a draft, captains are picked to run it).
+            if (draftLocked || !(beforeDraft || (teamsSaved && teamFor(m.profileId, team)) || current)) continue;
+            options.push({ key: `cap-${team}`, label: `${current ? "Remove" : "Assign"} ${teamName(team)} Captain`, onPress: async () => { setBusy(m.id); const ok = await saveWith(latest => { const old = latest.draftCaptains && typeof latest.draftCaptains === "object" ? latest.draftCaptains as Record<string, string> : {}; const next = Object.fromEntries(Object.entries(old).filter(([key, id]) => key !== String(team) && id !== m.profileId)); if (old[String(team)] !== m.profileId) next[String(team)] = m.profileId!; return { draftCaptains: next }; }); setBusy(null); if (!ok) setMessage("Could not update captain. Try again."); else { onChanged(); refreshRoles(); } } });
+          }
+          for (let team = 0; team < teamCount; team++) {
+            const current = coCaptains.some(c => c.team === team && c.profileId === m.profileId);
+            // Only that team's captain picks its one co-captain (owner 2026-12-06); Assign only while the team has none.
+            if (captainMap[String(team)] !== viewer.profileId || (!teamFor(m.profileId, team) && !current) || captainMap[String(team)] === m.profileId) continue;
+            if (!current && (coCaptains.some(c => c.team === team) || !teamsSaved)) continue;
+            options.push({ key: `co-${team}`, label: `${current ? "Remove" : "Assign"} ${teamName(team)} Co-captain`, onPress: async () => { setBusy(m.id); const r = await send(`/api/app/golf-trips/${tripId}/co-captains`, "POST", { team, profileId: current ? null : m.profileId }); setBusy(null); if (r.ok) { refreshRoles(); onChanged(); } else setMessage(r.body?.error ?? "Could not update co-captain."); } });
+          }
+          // One co-organizer per trip (owner 2026-12-06): Assign only while there's none; the co-organizer sees Remove.
+          // A captain whose team has nobody else yet (e.g. before the draft): say when a co-captain can be picked (owner 2026-12-06).
+          for (let team = 0; team < teamCount; team++) {
+            if (m.profileId !== viewer.profileId || captainMap[String(team)] !== viewer.profileId || coCaptains.some(c => c.team === team)) continue;
+            if (!teamsSaved) options.push({ key: `co-wait-${team}`, label: `Pick your ${teamName(team)} co-captain once the teams are saved.` });
+            else if (!joined.some(p => p.profileId !== viewer.profileId && teamFor(p.profileId, team))) options.push({ key: `co-wait-${team}`, label: `Pick your ${teamName(team)} co-captain once your team has players.` });
+          }
+          if (manage && state !== "organizer" && coOrganizers && (coOrganizers.length === 0 || coOrganizers.includes(m.id))) {
+            const isCo = coOrganizers.includes(m.id);
+            options.push({ key: "coorg", label: isCo ? "Remove Co-Organizer" : "Assign Co-Organizer", onPress: async () => { const enabled = !isCo; setBusy(m.id); const result = await send(`/api/app/golf-trips/${tripId}/co-organizers`, "POST", { memberId: m.id, enabled }); setBusy(null); if (result.ok) setCoOrganizers(ids => enabled ? [...(ids ?? []), m.id] : (ids ?? []).filter(id => id !== m.id)); else setMessage(result.body?.error ?? "Could not update co-organizer."); } });
+          }
+        }
         return <View key={m.id} style={styles.member}>
-          <View style={styles.memberTop}><Text style={styles.memberName}>{m.displayName}</Text><Text style={styles.badge}>{coOrganizers?.includes(m.id) ? "Co-organizer" : BADGE[state]}</Text>{isYou && <Text style={styles.muted}>You</Text>}</View>
-          {manage && m.email && !isYou && <Text style={styles.muted}>{m.email}</Text>}
-          {manage && !isYou && state !== "organizer" && <View style={styles.row}>
-            <Pressable accessibilityRole="button" disabled={busy === m.id} onPress={() => remove(m)} style={[styles.small, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.smallText, styles.bad]}>{unaccepted ? "Cancel invite" : "Remove"}</Text></Pressable>
+          {/* Every row is one size (organizer too): name, @username 4px below, small Remove pill centered on the right. */}
+          <View style={styles.memberLine}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: expandedMember === m.id, disabled: !canOpen }} disabled={!canOpen} onPress={() => { setMessage(""); setExpandedMember(expandedMember === m.id ? null : m.id); }} style={styles.memberInfo}>
+              <View style={styles.memberTop}><Text style={styles.memberName} numberOfLines={1}>{m.displayName}</Text><Text style={styles.badge} numberOfLines={1}>{role}</Text>{isYou && <Text style={styles.muted}>You</Text>}</View>
+              <Text style={styles.memberUsername} numberOfLines={1}>{m.username ? `@${m.username}` : " "}</Text>
+            </Pressable>
+            {manage && !isYou && state !== "organizer" && <Pressable accessibilityRole="button" accessibilityLabel={`${unaccepted ? "Cancel invite for" : "Remove"} ${m.displayName}`} disabled={busy === m.id} onPress={() => remove(m)} hitSlop={8} style={[styles.removePill, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.removePillText, styles.bad]}>{unaccepted ? "Cancel invite" : "Remove"}</Text></Pressable>}
+          </View>
+          {options.length > 0 && <View style={styles.dropdown}>
+            {options.map((o, i) => <Pressable key={o.key} accessibilityRole={o.onPress ? "button" : "text"} disabled={!!busy || !o.onPress} onPress={o.onPress} style={({ pressed }) => [styles.dropdownRow, i > 0 && styles.dropdownDivider, pressed && { opacity: 0.7 }]}><Text style={o.onPress ? styles.dropdownText : styles.muted}>{o.label}</Text></Pressable>)}
           </View>}
+          {/* Errors show right under the row you tapped, not at the bottom of the list where they were easy to miss. */}
+          {expandedMember === m.id && !!message && <Text style={[styles.muted, styles.bad]} accessibilityRole="alert">{message}</Text>}
         </View>;
-      })}
+      };
+      if (teamType !== "2 Teams") return members.map(renderMember);
+      const roster = joined.map(m => ({ name: m.displayName, member: m, captain: Object.values(captainMap).includes(m.profileId ?? ""), coCaptain: coCaptains.some(c => c.profileId === m.profileId) }));
+      const slots = homeTeamSlots({ teamType, total: Number(values.playerTotal) || trip.trip.expected_traveler_count || joined.length, players: roster, groups, teamNames: teamNames as string[] }) ?? [];
+      return <>
+        <Text style={styles.sectionTitle}>Unassigned</Text>
+        {unassigned.length ? unassigned.map(renderMember) : <Text style={styles.muted}>No unassigned players.</Text>}
+        {slots.map((team, t) => <View key={t}>
+          <Text style={styles.sectionTitle}>{team.name}</Text>
+          {sortHomeTeamLeaders(team.players as typeof roster).map(player => renderMember(player.member))}
+          {Array.from({ length: team.open }, (_, i) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Add player to ${team.name}`} disabled={!manage || !manualTeams} onPress={() => setAddingTeam(t)} style={styles.member}><Text style={styles.muted}>＋ Open</Text></Pressable>)}
+        </View>)}
+        {!manualTeams && manage && <Text style={styles.muted}>Change team selection to Manual in Teams to edit these slots.</Text>}
+        {members.filter(m => memberState(m) === "pending" || memberState(m) === "declined").map(renderMember)}
+        <Modal visible={addingTeam !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAddingTeam(null)}>
+          <FullScreenPage><TripAreaHeader title={addingTeam === null ? "Add player" : `Add to ${teamName(addingTeam)}`} onBack={() => setAddingTeam(null)} backLabel="Close" />
+            <ScrollView>{unassigned.length ? unassigned.map(m => <Pressable key={m.id} accessibilityRole="button" style={styles.member} onPress={() => { const index = joined.findIndex(p => p.id === m.id); if (index >= 0 && addingTeam !== null) changeTeam(index, addingTeam); setAddingTeam(null); }}><Text style={styles.memberName}>{m.displayName}</Text></Pressable>) : <Text style={styles.muted}>No unassigned players.</Text>}</ScrollView>
+          </FullScreenPage>
+        </Modal>
+      </>;
+      })()}
     </Section>
     {!manage && <Section title="Leave trip"><Text style={styles.muted}>Take yourself off this trip. Your flights on it are removed; your account and profile stay.</Text>
       <Pressable accessibilityRole="button" onPress={leave} style={[styles.button, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.buttonText, styles.bad]}>Leave Trip</Text></Pressable></Section>}
+    {!!message && !expandedMember && <Text style={styles.status} accessibilityRole="alert">{message}</Text>}
+  </>;
+}
+
+async function sendJson(path: string, method: "POST" | "DELETE" | "PATCH", body?: unknown) {
+  const r = await apiRaw<{ ok?: boolean; error?: string }>(path, { method, body });
+  return { ok: r.status >= 200 && r.status < 300 && !!r.body?.ok, body: r.body, offline: r.status === 0 };
+}
+
+/** General → Balata Live (organizer only, owner 2026-12-06): who can watch, whether players can share, and Share the live link. */
+function BalataLiveSettings({ trip, onChanged }: { trip: SavedGolfTrip; onChanged: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const [live, setLive] = useState(liveSettingsFrom(trip.trip.live_visibility, trip.trip.live_players_can_share, "link"));
+  const [message, setMessage] = useState("");
+  const watchCode = trip.trip.watch_code;
+  const saveLive = async (next: typeof live) => {
+    const before = live; setLive(next); setMessage("");
+    const r = await sendJson(`/api/golf-trips/${trip.trip.id}/live`, "PATCH", next);
+    if (!r.ok) { setLive(before); setMessage(r.offline ? "Couldn't save. Check your connection." : r.body?.error ?? "Couldn't save. Try again."); } else onChanged();
+  };
+  return <>
+    <Section title="Balata Live">
+      <Text style={styles.muted}>Who can watch: <Text style={styles.strong}>{LIVE_VISIBILITY_COPY[live.visibility].label}</Text></Text>
+      {LIVE_VISIBILITIES.map((v) => <Pressable key={v} accessibilityRole="radio" accessibilityState={{ checked: live.visibility === v }} onPress={() => void saveLive({ ...live, visibility: v })} style={[styles.option, live.visibility === v && styles.optionOn]}>
+        <Text style={styles.optionTitle}>{LIVE_VISIBILITY_COPY[v].label}</Text><Text style={styles.muted}>{LIVE_VISIBILITY_COPY[v].detail}</Text></Pressable>)}
+      <Toggle label="Players can share the link" value={live.playersCanShare} onChange={(playersCanShare) => void saveLive({ ...live, playersCanShare })} disabled={live.visibility === "private"} />
+      {watchCode && canShareLiveLink(live, true) && <Pressable accessibilityRole="button" onPress={() => void Share.share({ message: shareUrl(tapInPath(watchCode) ?? "") })} style={styles.button}><Text style={styles.buttonText}>Share the live link</Text></Pressable>}
+    </Section>
     {!!message && <Text style={styles.status} accessibilityRole="alert">{message}</Text>}
   </>;
 }
@@ -438,7 +577,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return <View style={styles.section} accessibilityLabel={title}><Text style={styles.sectionTitle}>{title}</Text>{children}</View>;
 }
 /** Trip Settings → Players: Invite friends (spec "Invite friends …", 2026-12-01) in the same box as the other sections. */
-function InviteFriendsBox({ children }: { children: React.ReactNode }) { return <Section title="Invite friends">{children}</Section>; }
+function InviteFriendsBox({ children }: { children: React.ReactNode }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  return <View style={styles.section}>{children}</View>;
+}
 function Row({ label, value }: { label: string; value: string }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -504,8 +647,17 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   buttonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardLink, paddingVertical: 6 },
   code: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 1, color: colors.goldBright },
-  member: { gap: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  member: { gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  memberLine: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 42 },
+  memberInfo: { flex: 1, gap: 4 },
   memberTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  memberUsername: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 14, color: colors.boardInk },
+  removePill: { minHeight: 24, paddingHorizontal: 8, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
+  removePillText: { fontFamily: fonts.semibold, fontSize: 9 },
+  dropdown: { alignSelf: "flex-start", borderRadius: 6, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: "rgba(0,0,0,0.18)", overflow: "hidden" },
+  dropdownRow: { paddingVertical: 8, paddingHorizontal: 12 },
+  dropdownDivider: { borderTopWidth: 1, borderTopColor: colors.boardBorder },
+  dropdownText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   memberName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   badge: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   row: { flexDirection: "row", gap: 8, flexWrap: "wrap" },

@@ -71,7 +71,6 @@ function RoundScorecards({ tripId, round, members, onClose }: { tripId: string; 
           <Text style={styles.sheetTitle} numberOfLines={1}>{player ? player.displayName : `Round ${round.number}`}</Text>
           <Text style={styles.sub} numberOfLines={1}>{player ? `Round ${round.number} · ${round.course}` : `${round.course} · ${roundDay(round.date)}`}</Text>
         </View>
-        <SheetClose onPress={onClose} />
       </View>
       <ScrollView contentContainerStyle={styles.body}>
         {!player ? (!round.groups.length ? <Text style={styles.muted}>Tee times and groups have not been set.</Text> : round.groups.map((group, i) => <View key={i} style={styles.group}>

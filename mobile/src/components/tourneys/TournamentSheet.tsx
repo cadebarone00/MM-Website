@@ -9,7 +9,6 @@ import type { CodeTournament, CodeTournamentLookup } from "@/lib/platform/codeTo
 import { TournamentSettings } from "~/components/tourneys/TournamentSettings.tsx";
 import { TournamentScoring } from "~/components/tourneys/TournamentScoring.tsx";
 import { TournamentDetail } from "~/components/tourneys/TournamentDetail.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
@@ -85,12 +84,11 @@ export function TournamentSheet({ visible, onClose, selectedId }: { visible: boo
       })() }]);
   }
   const leaveOption = screen.kind === "detail" && session?.user.id !== screen.tournament.organizer ? { label: "Leave Tournament", onPress: () => leave(screen.tournament.id) } : undefined;
-  return <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={screen.kind === "detail" ? () => {} /* inside a tourney: out only through ☰ → Exit (owner 2026-11-26); iPhone can't swipe this sheet away */ : close}>
+  return <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" closeButton={screen.kind !== "detail"} onRequestClose={screen.kind === "detail" ? () => {} /* inside a tourney: out only through ☰ → Exit (owner 2026-11-26); iPhone can't swipe this sheet away */ : close}>
     <View style={styles.page} {...menuSwipe}><View style={styles.header}>
       {screen.kind === "detail" && <Pressable accessibilityRole="button" accessibilityLabel="Open Menu" onPress={() => setMenuOpen(true)} style={styles.icon}><SymbolView name="line.3.horizontal" size={20} tintColor={colors.cream} /></Pressable>}
       <Text numberOfLines={1} style={styles.title}>{screen.kind === "code" ? "Join a Tournament" : screen.tournament.name}</Text>
       {screen.kind === "detail" && session?.user.id === screen.tournament.organizer && <Pressable accessibilityRole="button" accessibilityLabel="Tournament Settings" onPress={() => scroll.current?.scrollToEnd({ animated: true })} style={styles.icon}><SymbolView name="gearshape" size={22} tintColor={colors.cream} /></Pressable>}
-      {screen.kind !== "detail" && <SheetClose onPress={close} />}
     </View>
       <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit Tournament", onPress: () => { setMenuOpen(false); close(); } }} leave={leaveOption} />
       <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">

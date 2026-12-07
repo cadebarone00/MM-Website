@@ -13,7 +13,7 @@ const baselinePath = join(root, "scripts", "app-first-baseline.json");
 
 /** Top-level app/ folders that are website (desktop companion) on purpose. New pages here are fine. */
 const COMPANION = new Set([
-  "admin", "portal", "dashboard", "dev", "dev-v1", "dev-website", "broadcast", "tap-in", "t", "watch", "watch-live",
+  "admin", "portal", "dashboard", "dev", "dev-v1", "dev-website", "broadcast", "tap-in", "balata-live", "t", "watch", "watch-live",
   "website", "auth", "login", "signup", "forgot-password", "reset-password", "account", "contact", "sponsorship",
   "merchandise", "videos", "the-maroon", "schedule", "api",
 ]);

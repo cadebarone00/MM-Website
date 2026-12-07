@@ -262,7 +262,7 @@ function Filters({ places, placeName, filters, category, onApply, onClose }: { p
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Filters</Text><SheetClose onPress={onClose} /></View>
+        <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Filters</Text></View>
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 16 }} keyboardShouldPersistTaps="handled">
           <Text style={styles.label}>Location</Text>
           {chips<string>([["", `Trip area · ${placeName.split(",")[0]}`], ...places.slice(0, 12).map((p): [string, string] => [p.id, `Near ${p.name}`])], draft.location, (location) => setDraft({ ...draft, location }))}

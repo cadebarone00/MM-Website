@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { loadCoCaptains } from "@/lib/platform/golfTripCoCaptainsServer";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
@@ -40,8 +41,9 @@ async function load(tripId: string, roundKey: unknown) {
   const legacyDraft = state && !state.layout ? matchDraftRounds({ ...snapshot.values, teeTimes: undefined }, basisRounds, memberIds.length).find(item => item.key === roundKey) : null;
   const effectiveRound = selectionRoundWithSavedLayout(round, state, legacyDraft ? selectionRoundFrom(legacyDraft) : null);
   const me = view.viewer.profileId;
+  const coCaptain = (await loadCoCaptains(tripId))?.find(c => c.profileId === me && c.team < 2 && teams.rosters[c.team].includes(me))?.team;
   const team = teams.rosters[0].includes(me) ? 0 : teams.rosters[1].includes(me) ? 1 : null;
-  const captainOf = teams.captains[0] === me ? 0 : teams.captains[1] === me ? 1 : null;
+  const captainOf = teams.captains[0] === me || coCaptain === 0 ? 0 : teams.captains[1] === me || coCaptain === 1 ? 1 : null;
   const members: SelectionMember[] = accepted.map(member => ({ profileId: member.profileId!, name: member.displayName, avatarUrl: member.avatarUrl ?? null, username: member.username ?? null }));
   return { tripId, round: effectiveRound, memberIds, members, ...teams, version: saved.version, state, viewer: { profileId: me, isOrganizer: view.viewer.isOrganizer, team, captainOf } as const };
 }

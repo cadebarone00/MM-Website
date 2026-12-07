@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { homeRosterFull, tapInPath } from "./tapIn";
 
 test("Tap In uses only a valid read-only watch code", () => {
-  assert.equal(tapInPath("w4k-9pz"), "/tap-in/W4K9PZ");
+  assert.equal(tapInPath("w4k-9pz"), "/balata-live/W4K9PZ");
   for (const code of [null, undefined, "", "sample-link", "K7Q4MZ", "W4K9PZ?x=1", "https://evil.test/W4K9PZ"]) assert.equal(tapInPath(code), null);
 });
 test("full rosters or complete teams hide the player invite; unknown capacity does not imply full", () => {

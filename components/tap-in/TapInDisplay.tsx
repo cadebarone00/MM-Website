@@ -86,7 +86,7 @@ export function TapInDisplay({ initial }: { initial: Display }) {
 
   return <main className={styles.display} ref={stage}>
     <header className={styles.controls}>
-      <Link href="/tap-in">The Maroon Live</Link>
+      <Link href="/balata-live">The Maroon Live</Link>
       <div role="group" aria-label="Leaderboard display">
         <button type="button" aria-pressed={board === "individual"} onClick={() => setBoard("individual")}>Leaderboard</button>
         <button type="button" aria-pressed={board === "matches"} onClick={() => setBoard("matches")}>Match Play</button>
@@ -95,7 +95,7 @@ export function TapInDisplay({ initial }: { initial: Display }) {
       </div>
     </header>
     {message && <p className={styles.status} role="status">{message}</p>}
-    {locked ? <div className={styles.locked}><Link href="/login/email?next=%2Ftap-in">Sign In</Link></div> : <div className={styles.viewport} ref={viewport} tabIndex={0} aria-label="TV leaderboard">
+    {locked ? <div className={styles.locked}><Link href="/login/email?next=%2Fbalata-live">Sign In</Link></div> : <div className={styles.viewport} ref={viewport} tabIndex={0} aria-label="TV leaderboard">
       <div className={styles.canvas}>{board === "individual" ? <IndividualLeaderboardScene standings={data.leaderboard.standings} final={data.leaderboard.final} /> : <MatchPlayScene matchPlay={data.matchPlay} />}</div>
     </div>}
   </main>;

@@ -144,6 +144,11 @@ const seeds: FeatureSeed[] = [
     attentionCategories: ["privacy", "personal-data", "retention", "security", "intellectual-property", "open-source", "media-rights", "platform-rules", "legal-review"],
   },
   {
+    id: "golf-trip-co-captains", name: "Golf Trip co-captains",
+    scope: "One co-captain per team appointed by the organizer or current captain from accepted teammates; team-specific draft and match selection authority. Local implementation; migration and deployment unverified. Findings: docs/golf-trip-co-captains-review.md.",
+    attentionCategories: ["privacy", "personal-data", "user-accounts", "security", "retention", "account-deletion", "ugc", "organizer-responsibility", "platform-rules", "audit-logging", "legal-review"],
+  },
+  {
     id: "golf-trip-co-organizers", name: "Golf Trip co-organizers",
     scope: "Organizer grants accepted members limited authority to assign their own shared itinerary plans. Existing notifications are reused. Implemented locally; SQL and deployment unverified. Findings: docs/golf-trip-co-organizers-review.md.",
     attentionCategories: ["privacy", "personal-data", "security", "retention", "ugc", "organizer-responsibility", "platform-rules", "legal-review"],

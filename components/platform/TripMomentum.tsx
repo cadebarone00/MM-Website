@@ -8,7 +8,7 @@ import notificationStyles from "./GolfTripNotifications.module.css";
 import { countdownParts } from "@/lib/platform/momNotifications";
 import { draftWhenLabel } from "@/lib/platform/teamDraft";
 import { anyMatchChoice } from "@/lib/platform/matchSelectionBoxes";
-import { homeDraftTeamsReady, homeDraftHasSchedule, homeTeamGroupsReady, homeMatchRounds, homeRoundRobinSides, type HomeCompetitionTypes } from "@/lib/platform/homeDraft";
+import { homeDraftTeamsReady, homeDraftHasSchedule, homeTeamGroupsReady, homeMatchRounds, type HomeCompetitionTypes } from "@/lib/platform/homeDraft";
 import { useMatchSelection } from "@/lib/platform/useMatchSelection";
 import { matchDraftTimeError } from "@/lib/platform/draftSchedule";
 import { draftBoard, teamDraftSize, type TeamDraft } from "@/lib/platform/teamDraft";
@@ -28,8 +28,6 @@ import { MOCK_DRAFT_PRESETS, MOCK_DRAFT_TRIP, mockDraftTransport } from "@/lib/d
 import { MOCK_MATCH_PRESETS, mockMatchTransport, newMockMatch } from "@/lib/dev/mockMatchSelection";
 import { routeMatchSelectionTransport } from "@/lib/platform/useMatchSelection";
 import { draftRoomPlayersFrom, teamDraftRoomState } from "@/lib/platform/teamDraftPicks";
-import { TripRoundRobin } from "./TripRoundRobin";
-import type { RoundRobinResults } from "@/lib/platform/roundRobin";
 
 // A one-second clock; the server has no clock (null), so nothing time-based flashes a placeholder while loading.
 const subscribe = (tick: () => void) => { const id = window.setInterval(tick, 1000); return () => window.clearInterval(id); };
@@ -167,11 +165,6 @@ export function TripDraftWidget({ draft, competitionTypes, startAt, editHref: ed
   const teamGroups = simGroups ?? submitted ?? (assignments ? Array.from({ length: Math.max(-1, ...Object.values(assignments)) + 1 }, (_, index) => players.flatMap((_, player) => assignments[player] === index ? [player] : [])) : teamsReady ? (["A", "B"] as const).map(side => players.flatMap((player, index) => matchPlayers.some(picked => picked.team === side && (picked.id === String(index) || picked.name === player.name)) ? [index] : [])) : null);
   const allTeamsReady = teamType === "2 Teams" ? teamsReady || homeTeamGroupsReady(players.length, teamGroups, teamType) : homeTeamGroupsReady(players.length, teamGroups, teamType);
   const applicableRounds = homeMatchRounds({ ...setup, localCompetitionType: types ?? { individual: null, team: teamType } }, rounds, players.length);
-  const robinRounds = applicableRounds.filter(round => round.method === "Round Robin");
-  const sides = homeRoundRobinSides(players, teamType, teamGroups, names);
-  const robinRoster = JSON.stringify([teamType, players.map(player => player.id ?? player.name), teamGroups, robinRounds.map(round => [round.key, round.settings])]);
-  const canWrite = !!editHref && (!saved || !saved.readOnly && saved.available);
-  const writeRobin = canWrite ? (value: RoundRobinResults) => { if (saved) saved.write("roundRobinResults", value); else writeDevSetup(scope, "roundRobinResults", value); } : undefined;
   // Keep the applicable heading after completion; the card changes to its completed state.
   // OWNER DECISION 2026-11-12 (option A): after the team draft (teams set) the Team Draft section goes away and Home's
   // Players becomes Teams. Don't change this back to "Teams complete · View teams".
@@ -188,8 +181,7 @@ export function TripDraftWidget({ draft, competitionTypes, startAt, editHref: ed
     {showTeam && <section aria-label="Team draft"><h2 className={headingClassName}>Team Draft</h2><div className={styles.draftWidget}>{board && team && !allTeamsReady ? <DraftStrip canEdit={!!editHref && !saved?.readOnly} draft={team} board={board} now={now} editHref={editHref} players={roomPlayers} onComplete={team.teamType === "2 Teams" ? result => { setCompleted({ key: sourceKey, players: result }); onTeamsComplete?.(result); } : undefined} simRoomKey={simulator?.state.draftSim === "team" ? sim?.roomKey : mockPreset ? `mock:${mockPreset}` : null} keepKey={simulator?.state.draftSim === "team" ? sim?.sampleKey : undefined} liveTripId={liveTripId} liveTransport={mockTransport}/> : <div className={styles.sectionStatus}><p>{allTeamsReady ? "Teams complete" : "Set up team selection"}</p>{editHref && <Link className={styles.scheduleButton} href={editHref}>{allTeamsReady ? "View teams" : "Set up teams"}</Link>}</div>}</div></section>}
     {showMatch && <section aria-label="Match selection"><h2 className={headingClassName}>Match Selection</h2><div className={styles.draftWidget}>
       {!rounds.length && <div className={styles.sectionStatus}><p>Add match-play rounds to set up match selection.</p>{editHref && <Link className={styles.scheduleButton} href={editHref}>Set up rounds</Link>}</div>}
-      {robinRounds.length > 0 ? sides.length >= 2 ? <TripRoundRobin sides={sides} roster={robinRoster} results={setup.roundRobinResults as RoundRobinResults | undefined} onChange={writeRobin} courses={robinRounds.map(round => round.course)}/> : <div className={styles.sectionStatus}><p>{teamType ? "Complete team assignments first." : "Add at least two players first."}</p>{editHref && <Link className={styles.scheduleButton} href={editHref}>Set up players</Link>}</div> : null}
-      {next && teamType === "2 Teams" ? <DraftStrip matchesSelected={!!next.locked} draft={{teamType:"2 Teams",selection:"Draft",date:next.date||"",time:next.time||"",type:"Snake"}} board={{when:next.when,target:next.date ? next.date+"T"+(next.time||"00:00") : null}} now={now} editHref={editHref} players={players} matchRound={next.number} matchLabel={next.course} matchFormat={next.format} blockedReason={blockedReason} onOpen={()=>{ if (!blockedReason) setOpenRound(next.key); }}/> : applicableRounds.some(round => round.method !== "Round Robin") ? <div className={styles.sectionStatus}><p>{applicableRounds.every(round => round.number <= playedThrough || Array.isArray(setup.completedMatchDrafts) && setup.completedMatchDrafts.includes(round.key)) ? "Match selection complete" : teamType && !allTeamsReady ? "Complete team assignments first." : "Set up match selection"}</p>{editHref && <Link className={styles.scheduleButton} href={editHref}>Match settings</Link>}</div> : null}
+      {next && teamType === "2 Teams" ? <DraftStrip matchesSelected={!!next.locked} draft={{teamType:"2 Teams",selection:"Draft",date:next.date||"",time:next.time||"",type:"Snake"}} board={{when:next.when,target:next.date ? next.date+"T"+(next.time||"00:00") : null}} now={now} editHref={editHref} players={players} matchRound={next.number} matchLabel={next.course} matchFormat={next.format} blockedReason={blockedReason} onOpen={()=>{ if (!blockedReason) setOpenRound(next.key); }}/> : applicableRounds.length ? <div className={styles.sectionStatus}><p>{applicableRounds.every(round => round.number <= playedThrough || Array.isArray(setup.completedMatchDrafts) && setup.completedMatchDrafts.includes(round.key)) ? "Match selection complete" : teamType && !allTeamsReady ? "Complete team assignments first." : "Set up match selection"}</p>{editHref && <Link className={styles.scheduleButton} href={editHref}>Match settings</Link>}</div> : null}
     </div></section>}
     {!showTeam && !showMatch && fallback}
     {openRound && teamsReady && !blockedReason && <TripMatchDraftRoom key={seenSimRoom ?? openRound} modal transport={matchTransport} editGolfHref={editHref ? (() => { const url = new URL(editHref, "http://localhost"); url.searchParams.set("view", "schedule"); return url.pathname + url.search; })() : undefined} onGoToMatches={round => { setOpenRound(null); onGoToMatches?.(round); }} onConfirmed={data => {

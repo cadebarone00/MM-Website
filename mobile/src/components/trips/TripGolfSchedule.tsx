@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 
 import { teeTimeLabel } from "@/lib/platform/codeTournaments";
 import { courseShortName } from "@/lib/platform/courseShortName";
@@ -156,7 +155,6 @@ export function TeeSheet({ round, values, playerCount = 0, onClose }: { round: S
           <Text style={styles.sheetCourse}>{round.course}</Text>
           <Text style={styles.sheetFormat}>{round.formatLine || "No competition"}</Text>
         </View>
-        <SheetClose onPress={onClose} />
       </View>
       <View style={styles.sheetTabs} accessibilityRole="tablist" accessibilityLabel="Round details">
         {(["Tee sheet", "Team comp", "Indi comp"] as const).map((name) => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: tab === name }} onPress={() => setTab(name)} style={styles.sheetTab}>

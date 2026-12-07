@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { parLabel } from "@/lib/platform/golfTab";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
@@ -9,12 +9,12 @@ import { nonIndividualRound } from "@/lib/platform/nonIndividualRound";
 import { PLAYER_STAT_DEFS, playerStats } from "@/lib/platform/tripInsights";
 import { roundStats } from "@/lib/profile/roundStats";
 import { Avatar } from "~/components/Avatar.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { apiGet } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
-import { useTripColors } from "~/lib/tripModContext.ts";
+import { colors as defaultColors, lift as defaultLift, maroonMastersColors, maroonMastersLift, fonts, gutter } from "~/lib/theme.ts";
+import { useMaroonMastersMod, useTripColors } from "~/lib/tripModContext.ts";
+import { useTripCollapse } from "~/lib/tripScroll.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { value as statValue, type TripStatsView } from "./TripStats.tsx";
 
@@ -27,6 +27,10 @@ import { value as statValue, type TripStatsView } from "./TripStats.tsx";
 type Numbers = ReturnType<typeof roundStats>;
 type Snapshot = { position: string; total: string; roundScore: string; thru: string };
 const cream = (alpha: number) => `rgba(251,248,241,${alpha})`;
+/** The pinned bar's height once the big top has tucked away. */
+const SLIM_BAR = 64;
+/** Room under the top boxes for their drop shadow (the box's wide shadow reaches ~24pt down), so the clip doesn't cut it off. */
+const SHADOW_ROOM = 28;
 const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
 
 /** Their profile numbers from the server (someone else's public profile, or mine). Nothing on sample trips (no username). */
@@ -72,11 +76,32 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
   const top: [string, string][] = [["Handicap", numbers?.handicap == null ? "—" : String(numbers.handicap)],
     ["Sc. Avg.", numbers?.stats?.average18 == null ? "—" : String(numbers.stats.average18)], ["Career Low", numbers?.stats?.best18 ? String(numbers.stats.best18.total) : "—"]];
   const roundCount = Math.max(match.roundCount, round);
-  const { bottom } = useSafeAreaInsets();
+  // Scroll down: the big top (photo, name, numbers) tucks away and a slim bar (small photo + name, left) stays pinned;
+  // scroll all the way back to the top: the big top comes back (owner 2026-12-06).
+  const [topHeight, setTopHeight] = useState(0);
+  const outlineLift = useMaroonMastersMod() ? maroonMastersLift : defaultLift;
+  // The big top comes back only at the very top of the list, not on a small scroll up (owner 2026-12-06).
+  const collapse = useTripCollapse({ revealAtTop: true, minRange: topHeight });
+  const bigTop = topHeight ? { height: collapse.progress.interpolate({ inputRange: [0, 1], outputRange: [topHeight + SHADOW_ROOM, SHADOW_ROOM] }),
+    opacity: collapse.progress.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: "clamp" }) } : null;
+  const slimBar = { height: collapse.progress.interpolate({ inputRange: [0, 1], outputRange: [SHADOW_ROOM, SLIM_BAR + SHADOW_ROOM] }),
+    opacity: collapse.progress.interpolate({ inputRange: [0.4, 1], outputRange: [0, 1], extrapolate: "clamp" }) };
 
   return (
     <SlideUp onClose={onClose} flushTop>
-      <SafeAreaView style={styles.page} edges={["bottom"]}>
+      <SafeAreaView style={styles.page} edges={[]}>
+        <Animated.View style={[styles.clip, slimBar]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <GoldBox flushTop topGlow={false} outline="none" corner={0} /* tucked bar: square corners (owner 2026-12-06) */ style={styles.slimBox}>
+            <View style={styles.slim}>
+              <Avatar name={name} photoUrl={avatarUrl} size={36} />
+              <Text style={styles.slimName} numberOfLines={1}>{name}</Text>
+            </View>
+            {/* Tucked bar's bottom edge: the same thin gold line as the box outlines (owner 2026-12-06). */}
+            <View pointerEvents="none" style={[styles.slimLine, { backgroundColor: outlineLift.goldLine, height: outlineLift.goldWidth }]} />
+          </GoldBox>
+        </Animated.View>
+        <Animated.View style={[styles.clip, bigTop]}>
+        <View onLayout={(e) => { if (!topHeight) setTopHeight(e.nativeEvent.layout.height); }}>
         <GoldBox flushTop topGlow={false} outline="none" style={styles.headerBox}>
           <View style={styles.header}>
             <Avatar name={name} photoUrl={avatarUrl} size={120} />
@@ -88,7 +113,9 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
             </View>
           </View>
         </GoldBox>
-        <ScrollView contentContainerStyle={{ paddingTop: 12, paddingBottom: 88, gap: 12 }}>
+        </View>
+        </Animated.View>
+        <ScrollView onScroll={collapse.onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: 12, paddingBottom: 40 /* scrolled all the way: the stats box ends 40px above the screen bottom (owner 2026-12-06) */, gap: 12 }}>
           <GoldBox outline="none" style={styles.scorecardBox}>
             <ScrollView horizontal style={styles.roundTabsRow} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roundTabs} accessibilityRole="tablist" accessibilityLabel="Player rounds">
               {Array.from({ length: roundCount }, (_, i) => i + 1).map((n) => <Pressable key={n} accessibilityRole="tab" accessibilityState={{ selected: selected === n }} onPress={() => setSelected(n)}
@@ -122,7 +149,6 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
           </View>}
           </GoldBox>
         </ScrollView>
-        <View style={[styles.close, { bottom: 16 + bottom }]}><SheetClose onPress={onClose} /></View>
       </SafeAreaView>
     </SlideUp>
   );
@@ -201,12 +227,18 @@ function TripNumbers({ name, stats }: { name: string; stats?: TripStatsView }) {
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   headerBox: {},
+  // Clips the tucking box but leaves room below it for its shadow; the negative margin keeps the room out of the layout.
+  clip: { overflow: "hidden", paddingBottom: SHADOW_ROOM, marginBottom: -SHADOW_ROOM },
+  slimBox: { height: SLIM_BAR, justifyContent: "flex-end" },
+  // Left-aligned: small photo, then the name. Sits low enough to clear the grab line at the top.
+  slim: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: gutter, paddingBottom: 10 },
+  slimLine: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  slimName: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   header: { flexDirection: "row", alignItems: "center", gap: 44, paddingHorizontal: gutter, paddingVertical: 24 },
   name: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   topStats: { flexDirection: "row", gap: 22, marginTop: 8 },
   topValue: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 22, color: colors.cream },
   topLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.avatarGold },
-  close: { position: "absolute", right: gutter },
   roundTabs: { gap: 10, paddingHorizontal: gutter, paddingBottom: 16 },
   roundTabsRow: { marginHorizontal: -10 },
   roundTab: { minHeight: 32, paddingHorizontal: 15, borderRadius: 999, borderWidth: 1, borderColor: "rgba(220,196,149,0.55)", justifyContent: "center" },

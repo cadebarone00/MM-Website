@@ -14,7 +14,6 @@ import { CodeCard } from "~/components/CodeCard.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
 import { GameOptionsForm } from "~/components/setup/GameOptionsForm.tsx";
 import { AddPlayer } from "~/components/setup/PlayersEditor.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { newGuestId } from "~/lib/setupHelpers.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
@@ -97,7 +96,6 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
       <SafeAreaView style={styles.sheet} edges={["bottom"]}>
         <View style={styles.top}>
           <Text style={styles.title}>Round Settings</Text>
-          <SheetClose onPress={onClose} />
         </View>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Text style={styles.label}>{active.length + guests.length} players</Text>

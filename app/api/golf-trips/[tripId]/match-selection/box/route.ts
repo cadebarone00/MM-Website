@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { loadCoCaptains } from "@/lib/platform/golfTripCoCaptainsServer";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
@@ -36,10 +37,11 @@ async function load(tripId: string, boxId: unknown) {
   if (!data) return fail("Trip not found.", 404);
   const saved = data as { version: number; state: unknown; roundKeys: string[] | null };
   const me = view.viewer.profileId;
+  const coCaptain = (await loadCoCaptains(tripId))?.find(c => c.profileId === me && c.team < 2 && teams.rosters[c.team].includes(me))?.team;
   const members: SelectionMember[] = accepted.map(member => ({ profileId: member.profileId!, name: member.displayName, avatarUrl: member.avatarUrl ?? null, username: member.username ?? null }));
   return {
     tripId, session, memberIds, members, ...teams, teeMatches: snapshot.values.teeMatches, version: saved.version, savedRounds: saved.roundKeys, state: boxStateFromJson(saved.state),
-    viewer: { profileId: me, isOrganizer: view.viewer.isOrganizer, team: teams.rosters[0].includes(me) ? 0 : teams.rosters[1].includes(me) ? 1 : null, captainOf: teams.captains[0] === me ? 0 : teams.captains[1] === me ? 1 : null } as const,
+    viewer: { profileId: me, isOrganizer: view.viewer.isOrganizer, team: teams.rosters[0].includes(me) ? 0 : teams.rosters[1].includes(me) ? 1 : null, captainOf: teams.captains[0] === me || coCaptain === 0 ? 0 : teams.captains[1] === me || coCaptain === 1 ? 1 : null } as const,
   };
 }
 type Loaded = Exclude<Awaited<ReturnType<typeof load>>, { response: NextResponse }>;

@@ -3,7 +3,6 @@ import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { isTournamentInviteToken } from "@/lib/platform/inviteImport";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
@@ -30,7 +29,7 @@ export function TournamentInvite({ visible, close, onOpen }: { visible: boolean;
     if (result.ok && result.body.id) { const id = result.body.id; finish(); onOpen(id); } else setError(result.ok ? "Couldn't open the tournament." : result.error);
   }
   function finish() { generation.current++; setInput(""); setInvite(null); setToken(""); setHandicap(""); setBusy(false); setError(""); close(); }
-  return <Modal visible={visible} presentationStyle="pageSheet" animationType="slide" onRequestClose={finish}><View style={styles.page}><View style={styles.header}><Text style={styles.title}>Tournament invitation</Text><SheetClose onPress={finish} /></View><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+  return <Modal visible={visible} presentationStyle="pageSheet" animationType="slide" onRequestClose={finish}><View style={styles.page}><View style={styles.header}><Text style={styles.title}>Tournament invitation</Text></View><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
     {!invite ? <><Text style={styles.text}>Paste the invitation link you received.</Text><TextInput accessibilityLabel="Tournament invitation link" value={input} onChangeText={setInput} autoCapitalize="none" autoCorrect={false} placeholder="Invitation link" style={styles.input} /><Button label={busy ? "Looking up…" : "Open invitation"} disabled={busy} onPress={() => void lookup()} /></> : <><Text style={styles.title}>Join {invite.tournamentName}</Text><Text style={styles.text}>{invite.organizerName ? `${invite.organizerName} invited ${invite.invitedName}` : `For ${invite.invitedName}`} · {invite.scoring}</Text>{invite.status === "ended" ? <Text style={styles.text}>This tournament has ended.</Text> : <>{invite.scoring === "Net" && invite.handicap === null && <><Text style={styles.text}>Your handicap index</Text><TextInput accessibilityLabel="Handicap index" value={handicap} onChangeText={setHandicap} keyboardType="numbers-and-punctuation" style={styles.input} placeholder="e.g. 12.3" /></>}<Button label={busy ? "Joining…" : "Join tournament"} disabled={busy} onPress={() => void accept()} /></>}</>}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
   </ScrollView></View></Modal>;

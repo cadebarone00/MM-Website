@@ -6,7 +6,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { holesDone } from "@/lib/platform/golfTab";
 import { normalizeCompetitor, type GolfMatchPairing, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { matchCard, winCurve } from "@/lib/platform/matchCenter";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import type { TeamPaint } from "./teamPaint.ts";
@@ -66,7 +65,7 @@ export function TripMatchDetail({ match, pairing, number, round, net, teamNames,
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <View style={styles.top}><Text style={styles.topText}>Match {number} · Round {round}{net ? " · Net" : ""}</Text><SheetClose onPress={onClose} /></View>
+        <View style={styles.top}><Text style={styles.topText}>Match {number} · Round {round}{net ? " · Net" : ""}</Text></View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 28 }}>
           <View style={styles.head}>
             <View style={styles.headSide}><Text style={styles.team} numberOfLines={1}>{teamNames[0]}</Text>{names("left").map((n) => <Text key={n} style={styles.player} numberOfLines={1}>{n}</Text>)}</View>

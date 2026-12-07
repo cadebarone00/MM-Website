@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { noKey, yesNoPool, type Pool } from "@/lib/platform/predictPools";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { apiGet } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
@@ -166,7 +165,6 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <View style={styles.top}>
           <Text style={styles.title} numberOfLines={1}>{title}</Text>
-          <SheetClose onPress={onClose} />
         </View>
         <ScrollView contentContainerStyle={styles.content}>
           {/* The bet at the top: the outcome, its price and the move over the range. */}

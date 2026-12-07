@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { homeTeamRoster, sortHomeRoster } from "./homeRoster";
+import { homeTeamRoster, sortHomeRoster, sortHomeTeamLeaders } from "./homeRoster";
+
+test("team leaders appear before alphabetical teammates", () => {
+  const players = [{ name: "Ann" }, { name: "Zoe", captain: true }, { name: "Yale", coCaptain: true }, { name: "Ben" }];
+  assert.deepEqual(sortHomeTeamLeaders(players).map(p => p.name), ["Zoe", "Yale", "Ann", "Ben"]);
+  assert.deepEqual(sortHomeTeamLeaders(players.filter(p => !p.captain)).map(p => p.name), ["Yale", "Ann", "Ben"]);
+});
 
 const players = [{ name: "Zoe Adams", username: "zoe" }, { name: "Ben Young" }, { name: "alex Smith", avatarUrl: "/alex.jpg" }, { name: "Ben Adams" }];
 const base = { teamCompetition: true, players, assignmentNames: players.map(p => p.name), groups: [[0, 2], [1, 3]], teamNames: ["Maroon", "White"] };

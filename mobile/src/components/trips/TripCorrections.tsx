@@ -4,7 +4,6 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-nativ
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { correctionView, type TripCorrections } from "@/lib/platform/tripCorrections";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
@@ -83,7 +82,7 @@ function RequestSheet({ onClose, onSend }: { onClose: () => void; onSend: (holes
   const ok = holes.length > 0 && reason.trim().length >= 3 && reason.trim().length <= 500;
   return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
     <SafeAreaView style={styles.page} edges={["bottom"]}>
-      <View style={styles.top}><Text style={styles.pageTitle}>Request a correction</Text><SheetClose onPress={onClose} /></View>
+      <View style={styles.top}><Text style={styles.pageTitle}>Request a correction</Text></View>
       <ScrollView contentContainerStyle={{ padding: gutter, gap: 14 }} keyboardShouldPersistTaps="handled">
         <Text style={styles.onDark}>Pick the holes that are wrong. The organizer decides; if they approve, only those holes reopen.</Text>
         <View style={styles.holes}>
@@ -115,7 +114,7 @@ function DecideSheet({ name, approve, onClose, onSend }: { name: string; approve
   const ok = approve || note.trim().length > 0;
   return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
     <SafeAreaView style={styles.page} edges={["bottom"]}>
-      <View style={styles.top}><Text style={styles.pageTitle}>{approve ? "Approve" : "Deny"} {name}'s request</Text><SheetClose onPress={onClose} /></View>
+      <View style={styles.top}><Text style={styles.pageTitle}>{approve ? "Approve" : "Deny"} {name}'s request</Text></View>
       <View style={{ padding: gutter, gap: 12 }}>
         <Text style={styles.onDark}>{approve ? "Approving reopens only those holes of their card. Their attester enters them again before they resubmit." : "Their submitted card stays as it is. Say why."}</Text>
         <Text style={styles.label}>{approve ? "Note (optional)" : "Reason"}</Text>

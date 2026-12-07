@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { RoundGuest, RoundPlayer } from "@/lib/platform/personalRound";
@@ -85,7 +84,6 @@ function TeeChip({ tees, value, onPick, who }: { tees: TeeOption[]; value: numbe
         <View style={styles.sheet}>
           <View style={styles.sheetTop}>
             <Text style={styles.sheetTitle}>{who}</Text>
-            <SheetClose onPress={() => setOpen(false)} />
           </View>
           {tees.map((t, i) => (
             <Pressable key={`${t.name}-${i}`} accessibilityRole="button" accessibilityState={{ selected: i === value }} onPress={() => { onPick(i); setOpen(false); }}

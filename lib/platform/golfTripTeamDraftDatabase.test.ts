@@ -110,3 +110,41 @@ test("the browser can't touch the tables directly; members may only read (for Re
   const published = (await db.query<{ tablename: string }>("select tablename from pg_publication_tables where pubname = 'supabase_realtime' and tablename like 'golf_trip_team_draft%' order by 1")).rows.map(r => r.tablename);
   assert.deepEqual(published, ["golf_trip_team_draft", "golf_trip_team_draft_picks"]);
 });
+
+test("co-captain: captain or organizer assigns a drafted teammate, who can pick only for that team; revocation and captain replacement take effect", async () => {
+  const { db, trip, org, capA, capB, p1, p2, p3 } = await setup();
+  await db.exec(sqlFile("golf_trip_co_captains.sql"));
+  await db.exec(sqlFile("golf_trip_co_captains.sql"));
+  const assign = (actor: string, team: number, target: string | null) => db.query("select set_golf_trip_co_captain($1,$2,$3,$4)", [actor,trip,team,target]);
+  await start(db, org, trip);
+  await assert.rejects(assign(capA, 0, p1), /already on this team/);
+  await pick(db, capA, trip, 1, p1, 0);
+  await assert.rejects(assign(p1, 0, p1), /Only the organizer/);
+  await assert.rejects(assign(capB, 0, p1), /Only the organizer/);
+  await assign(capA, 0, p1);
+  await assert.rejects(pick(db, p1, trip, 2, p2, 1), /not your pick/);
+  await pick(db, capB, trip, 2, p2, 1);
+  await pick(db, p1, trip, 3, p3, 0);
+  await assign(org, 0, null);
+  await assert.rejects(pick(db, p1, trip, 4, org, 0), /not your pick/);
+  await assign(capA, 0, p1);
+  await db.query("update golf_trip_setup set settings=jsonb_set(settings,'{draftCaptains,0}',to_jsonb($2::text)) where golf_trip_id=$1", [trip, org]);
+  assert.equal((await db.query<{ valid: boolean }>("select golf_trip_valid_co_captain($1,0,$2) valid", [trip,p1])).rows[0].valid, false);
+  await db.close();
+});
+
+test("co-captain requires the current accepted team roster and only a current captain or organizer can manage it", async () => {
+  const { db, trip, org, capA, capB, p1, p2 } = await setup();
+  await db.exec(sqlFile("golf_trip_co_captains.sql"));
+  const view = (await db.query<{ r: { members: { profileId: string | null; invitationStatus: string }[] } }>("select get_golf_trip($1,$2) r", [org,trip])).rows[0].r;
+  const members = view.members.filter(m => m.profileId && m.invitationStatus === "accepted").map(m => m.profileId);
+  await db.query("update golf_trip_setup set settings = settings || $2::jsonb where golf_trip_id=$1", [trip, JSON.stringify({ teamSelection: "Manual", submittedTeams: [[members.indexOf(capA),members.indexOf(p1)],[members.indexOf(capB),members.indexOf(p2)]] })]);
+  const set = (actor: string, team: number, target: string | null) => db.query("select set_golf_trip_co_captain($1,$2,$3,$4)", [actor,trip,team,target]);
+  await assert.rejects(set(capA,0,p2), /already on this team/);
+  await set(capA,0,p1);
+  assert.equal((await db.query<{ valid: boolean }>("select golf_trip_valid_co_captain($1,0,$2) valid", [trip,p1])).rows[0].valid, true);
+  await db.query("update golf_trip_members set invitation_status='declined' where golf_trip_id=$1 and profile_id=$2", [trip,p1]);
+  assert.equal((await db.query<{ valid: boolean }>("select golf_trip_valid_co_captain($1,0,$2) valid", [trip,p1])).rows[0].valid, false);
+  await assert.rejects(set(p1,0,p2), /Only the organizer/);
+  await db.close();
+});

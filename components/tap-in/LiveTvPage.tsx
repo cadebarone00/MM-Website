@@ -72,7 +72,7 @@ export function LiveTvPage({ code, show, interactive = false, sample, layout = "
   </div>;
   const sheet = preview && selected && <PublicTripProfileSheet match={preview} name={selected} tripStats={view?.kind === "trip" ? tapInStats(view.trip) : undefined} onClose={() => setSelected(null)} />;
   return <>
-    <LiveTvBoard data={board.data} show={show} surface={surface} homeHref={interactive ? "/tap-in" : undefined}
+    <LiveTvBoard data={board.data} show={show} surface={surface} homeHref={interactive ? "/balata-live" : undefined}
       player={preview ? { has: (name) => names.has(name), open: setSelected } : undefined} controls={controls} stats={stats ?? undefined} statsStartOpen={start?.statsOpen} />
     {/* A trip's profile sheet follows the trip's own settings (e.g. player stats on / off), like the live page. */}
     {sheet && view?.kind === "trip" ? <SavedTripSetupProvider tripId={view.trip.savedTrip.trip.id} snapshot={view.trip.setup} editable={false}>{sheet}</SavedTripSetupProvider> : sheet}

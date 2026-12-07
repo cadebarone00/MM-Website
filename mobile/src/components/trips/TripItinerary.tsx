@@ -9,7 +9,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { itineraryByDay, itineraryCategory, itineraryIcon, itineraryLongDate, itineraryTime, itineraryWeekday, localNow, withGolfRounds, type ItineraryIcon, type ItineraryItem } from "@/lib/platform/golfTripItinerary";
 import { connectionLegs, itineraryFor, layoverLabel, type TravelItem, type TravelKind } from "@/lib/platform/tripTravel";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import type { PlanChange, useTripPlans } from "~/lib/useTripPlans.ts";
 import { useTripScroll } from "~/lib/tripScroll.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
@@ -204,7 +203,7 @@ function PlanSheet({ item, going, own, legs, onClose, onEdit, onDelete }: { item
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <View style={styles.sheetTop}><Text style={styles.sheetKicker}>{category} · {item.timeTbd ? "Tee time TBD" : itineraryTime(item.startsAt)}</Text><SheetClose onPress={onClose} /></View>
+        <View style={styles.sheetTop}><Text style={styles.sheetKicker}>{category} · {item.timeTbd ? "Tee time TBD" : itineraryTime(item.startsAt)}</Text></View>
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 12 }}>
           <Text style={styles.sheetTitle}>{item.title}</Text>
           <Tile label="When" value={itineraryWeekday(item.startsAt)} sub={`${itineraryLongDate(item.startsAt)} · ${item.timeTbd ? "Tee time TBD" : itineraryTime(item.startsAt)}${item.endsAt ? ` – ${itineraryTime(item.endsAt)}` : ""}`} />

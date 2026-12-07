@@ -20,6 +20,12 @@ export async function POST(request: Request, { params }: Context) {
   if (!view.viewer.isOrganizer) return NextResponse.json({ error: "Only the organizer can manage co-organizers." }, { status: 403 });
   const input = await request.json().catch(() => null);
   if (!input || typeof input.memberId !== "string" || typeof input.enabled !== "boolean" || !view.trip.members.some(m => m.id === input.memberId && m.role === "member" && m.profileId && m.invitationStatus === "accepted")) return NextResponse.json({ error: "Choose an accepted trip member." }, { status: 400 });
+  // One co-organizer per trip (owner 2026-12-06).
+  if (input.enabled) {
+    const current = await coOrganizerIds(tripId);
+    if (!current) return NextResponse.json({ error: "Co-organizers are not available yet." }, { status: 503 });
+    if (current.some(id => id !== input.memberId)) return NextResponse.json({ error: "This trip already has a co-organizer. Remove them first." }, { status: 409 });
+  }
   const { error } = await createSupabaseServiceRoleClient().rpc("set_golf_trip_co_organizer", { p_profile: view.viewer.profileId, p_trip: tripId, p_member: input.memberId, p_enabled: input.enabled });
   return error ? NextResponse.json({ error: "Couldn't update co-organizer. Try again." }, { status: 500 }) : NextResponse.json({ ok: true });
 }

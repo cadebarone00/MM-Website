@@ -1,12 +1,18 @@
 import { teamDraftSize, teamDraftTeamCount, teamLetter } from "./teamDraft.ts";
 
-export type HomeRosterPlayer = { name: string; avatarUrl?: string | null; username?: string | null; captain?: boolean };
+export type HomeRosterPlayer = { name: string; avatarUrl?: string | null; username?: string | null; captain?: boolean; coCaptain?: boolean };
 export type HomeRosterTeam = { name: string; players: HomeRosterPlayer[] };
 
 export function sortHomeRoster<T extends HomeRosterPlayer>(players: T[]): T[] {
   const first = (name: string) => name.trim().split(/\s+/)[0];
   return [...players].sort((a, b) => first(a.name).localeCompare(first(b.name), "en", { sensitivity: "base" })
     || a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+}
+
+/** Keep the alphabetical order within each role, with team leaders first. */
+export function sortHomeTeamLeaders<T extends HomeRosterPlayer>(players: T[]): T[] {
+  const rank = (player: T) => player.captain ? 0 : player.coCaptain ? 1 : 2;
+  return sortHomeRoster(players).sort((a, b) => rank(a) - rank(b));
 }
 
 /** Only replace Players once both teams uniquely cover the entire loaded roster. */

@@ -25,6 +25,7 @@ import { parLabel } from "@/lib/platform/golfTab";
 import { matchScoring, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { TripHomeDrafts } from "./TripHomeDrafts.tsx";
 import { TripPlayerCard } from "./TripPlayerCard.tsx";
+import type { TripStatsView } from "./TripStats.tsx";
 import { FadeLine, GoldBox } from "./GoldBox.tsx";
 import { teamPaint, type TeamPaint } from "./teamPaint.ts";
 
@@ -32,13 +33,14 @@ import { teamPaint, type TeamPaint } from "./teamPaint.ts";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, setup, playerStats = false, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout }: {
+export function TripHome({ view, invite, setup, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout }: {
   view: TripHomeView;
   /** The trip's Player Stats setting: the player card shows their trip and game numbers when it's on. */
   playerStats?: boolean;
+  /** The trip's stats (blank until rounds are submitted), for the player card. */ tripStats?: TripStatsView;
   /** The trip's saved settings: its team colors light the leading team's corner on the Big Board. */
   setup?: Record<string, unknown>; invite: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null>; tripId: string | null };
-  onOpenItinerary: () => void; onOpenFlights: () => void; onSettings: () => void; onRoom: (which: "draft" | "selection" | "robin", roundKey?: string) => void;
+  onOpenItinerary: () => void; onOpenFlights: () => void; onSettings: () => void; onRoom: (which: "draft" | "selection" | "mock", roundKey?: string) => void;
   /** Balata Live → View: the trip's live board in the app (the Golf tab), not the website. */
   onOpenLive: () => void; onCompetitionLayout?: (y: number) => void;
 }) {
@@ -61,7 +63,7 @@ export function TripHome({ view, invite, setup, playerStats = false, onOpenItine
       <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked}
         invite={!view.roster.showInvite ? null : invite.state.status === "hidden" ? (invite.tripId ? <InviteFriends kind="trip" id={invite.tripId} /> : null)
           : <InviteBox state={invite.state} fresh={invite.fresh} />} />
-      {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} onClose={() => setPicked(null)} />}
+      {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} tripStats={tripStats} onClose={() => setPicked(null)} />}
     </View>
   );
 }
@@ -347,7 +349,7 @@ function PlayerRow({ player, index, onPick, showCaptain = false }: { player: Hom
       <Text style={styles.playerNumber}>{index + 1}</Text>
       <Avatar name={player.name} photoUrl={player.avatarUrl} size={26} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.playerName} numberOfLines={1}>{player.name}{showCaptain && player.captain ? <Text style={styles.captainMark}>  C</Text> : null}</Text>
+        <Text style={styles.playerName} numberOfLines={1}>{player.name}{showCaptain && (player.captain || player.coCaptain) ? <Text style={styles.captainMark}>  {player.captain ? "Captain" : "Co-Captain"}</Text> : null}</Text>
         <Text style={styles.playerUsername} numberOfLines={1}>{shownUsername(player.name, player.username)}</Text>
       </View>
     </Pressable>
@@ -355,13 +357,13 @@ function PlayerRow({ player, index, onPick, showCaptain = false }: { player: Hom
 }
 
 /** The same trip profile card the Golf tab's leaderboard opens, with this round's numbers when they have any. */
-function HomePlayerCard({ match, name, showStats, onClose }: { match: GolfMatchPreview; name: string; showStats: boolean; onClose: () => void }) {
+function HomePlayerCard({ match, name, showStats, tripStats, onClose }: { match: GolfMatchPreview; name: string; showStats: boolean; tripStats?: TripStatsView; onClose: () => void }) {
   const stableford = resolveGolfFormat(match.formatDef?.key ?? match.format).scoringMethod === "stableford";
   const net = matchScoring(match) === "Net";
   const row = rankLeaderboard(match.leaderboard, { net, stableford }).find((r) => r.golfer.name === name);
   const golfer = row?.golfer ?? match.leaderboard.find((r) => r.golfer.name === name)?.golfer;
   return <TripPlayerCard match={match} name={name} avatarUrl={golfer?.avatarUrl} username={golfer?.username} net={net} stableford={stableford}
-    holes={row?.holes ?? Array<null>(18).fill(null)} showStats={showStats} sample={false} onClose={onClose}
+    holes={row?.holes ?? Array<null>(18).fill(null)} tripStats={tripStats} showStats={showStats} sample={false} onClose={onClose}
     snapshot={row ? { position: row.position, total: stableford && row.pointsTotal !== undefined ? `${row.pointsTotal} PTS` : parLabel(net ? row.netTotal : row.total),
       roundScore: parLabel(net ? row.netToday : row.today), thru: row.thru } : { position: "", total: "", roundScore: "", thru: "" }} />;
 }
@@ -417,7 +419,6 @@ export function CompetitionCard({ summary }: { summary: HomeCompetitionSummary }
     ...(summary.individualFormat ? [["Individual", summary.individualFormat]] as [string, string][] : []),
     ["Days", String(summary.days)],
     ["Rounds", String(summary.rounds.length)],
-    ...(summary.recordStandings ? [["Round robin standings", "W-L-T / winning percentage"]] as [string, string][] : []),
   ];
   // TestFlight look: no box; small letter-spaced caps labels, values on the right, fading lines, two points tiles.
   const [italicReady] = useFonts({ Spectral_500Medium_Italic });
@@ -531,7 +532,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   playerName: { fontFamily: fonts.bold, fontSize: 15, color: colors.white },
   playerUsername: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(255,255,255,0.6)" },
   openAvatar: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.3)" },
-  openName: { fontFamily: fonts.bold, fontSize: 15, color: "rgba(255,255,255,0.4)" },
+  openName: { fontFamily: fonts.bold, fontSize: 15, color: "rgba(255,255,255,0.4)", transform: [{ translateY: 7 }] },
   compCard: { marginTop: 12, gap: 8 },
   fact: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 12 },
   factLabel: { fontFamily: fonts.capsBold, fontSize: 12, lineHeight: 16, letterSpacing: 1.4, textTransform: "uppercase", color: colors.tripLabel },

@@ -16,8 +16,12 @@ export const useTripScroll = () => useContext(TripScrollContext);
 const MOVE = 6; // points of scrolling in one direction before the header reacts (ignores tiny jitters)
 const TOP = 24; // within this much of the top the header is always out
 
-/** 0 = header out, 1 = tucked away. */
-export function useTripCollapse() {
+/**
+ * 0 = header out, 1 = tucked away. `revealAtTop`: scrolling up doesn't bring it back, only reaching the very top does
+ * (a player's trip profile, owner 2026-12-06); `minRange` = how far the list must be able to scroll before it tucks,
+ * so a short list doesn't flicker as the header shrinks and grows.
+ */
+export function useTripCollapse({ revealAtTop = false, minRange = 0 }: { revealAtTop?: boolean; minRange?: number } = {}) {
   const [progress] = useState(() => new Animated.Value(0));
   const tucked = useRef(false);
   const lastY = useRef(0);
@@ -38,12 +42,19 @@ export function useTripCollapse() {
     const bottom = Math.max(0, contentSize.height - layoutMeasurement.height);
     if (y > bottom) { lastY.current = bottom; return; }
     const dy = y - lastY.current;
+    if (revealAtTop) {
+      if (y <= 1) go(false);
+      else if (dy > MOVE && y > TOP && bottom > minRange) go(true);
+      else if (Math.abs(dy) <= MOVE) return;
+      lastY.current = y;
+      return;
+    }
     if (y <= TOP) go(false);
     else if (dy > MOVE) go(true);
     else if (dy < -MOVE) go(false);
     else return; // keep comparing against the last point where we decided
     lastY.current = y;
-  }, [go]);
+  }, [go, revealAtTop, minRange]);
 
   /** Bring the header back (switching tabs). */
   const expand = useCallback(() => { lastY.current = 0; go(false); }, [go]);

@@ -8,9 +8,9 @@ export default function SampleSheet() {
     <View style={styles.page}>
       <View style={styles.top}>
         <Text style={styles.title}>Sample slide-up</Text>
-        <SheetClose />
       </View>
       <Text style={styles.body}>Every 85% slide-up in the app looks like this. Swipe down or tap the X to close.</Text>
+      <SheetClose corner />
     </View>
   );
 }
