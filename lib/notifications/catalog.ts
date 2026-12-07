@@ -20,6 +20,7 @@ export const NOTIFICATION_SWITCHES = [
   { id: "yourPick", label: "Your turn to pick", email: false },
   { id: "chat", label: "Chat messages", email: false },
   { id: "friendRounds", label: "Friends' rounds", email: false },
+  { id: "liveEngagement", label: "Reactions & comments", email: false },
 ] as const;
 export type NotificationSwitch = (typeof NOTIFICATION_SWITCHES)[number]["id"];
 
@@ -240,18 +241,32 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} joined your round", body: "{Course}" },
   ] },
   // Friends' live rounds (docs/superpowers/specs/2026-12-06-friends-live-rounds-design.md, approved 2026-12-06): only to
-  // the player's friends who may watch; each sent once per round (supabase/friend_live_rounds.sql). Opens the live round.
+  // the player's friends who may watch; each sent once per round (supabase/friend_live_rounds.sql). Opens the player's
+  // profile with their live round slid up (owner 2026-12-07); no username → the old /live-round/<id> link.
   // Started + Finished wording: owner's V1 ("just teed off" + "Follow along" / "just carded a 76 (+4)" + "Check out their round"), 2026-12-06.
   // Eagle / hole-in-one push removed by owner 2026-12-06. {A Score} = "a 76" / "an 82" (scores starting with an "eight" sound take "an").
-  { kind: "friendRoundStarted", name: "Friend started a round", switch: "friendRounds", icon: "users", audience: "The player's friends", trigger: "A friend starts a round (Play, Trip, Tourney or League)", link: "/live-round/{Profile ID}", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+  { kind: "friendRoundStarted", name: "Friend started a round", switch: "friendRounds", icon: "users", audience: "The player's friends", trigger: "A friend starts a round (Play, Trip, Tourney or League)", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
     { title: "{Player} just teed off", body: "Follow along" },
     { title: "{Player} is on the course", body: "Follow along" },
     { title: "{Player}'s round is underway", body: "Follow along" },
   ] },
-  { kind: "friendRoundFinished", name: "Friend finished a round", switch: "friendRounds", icon: "trophy", audience: "The player's friends", trigger: "A friend submits their card", link: "/live-round/{Profile ID}", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+  { kind: "friendRoundFinished", name: "Friend finished a round", switch: "friendRounds", icon: "trophy", audience: "The player's friends", trigger: "A friend submits their card", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
     { title: "{Player} just carded {A Score} ({ToPar})", body: "Check out their round" },
     { title: "{Player} signed for {A Score} ({ToPar})", body: "Check out their round" },
     { title: "{Player} posted {A Score} ({ToPar})", body: "Check out their round" },
+  ] },
+  // Live round reactions + comments (docs/superpowers/specs/2026-12-07-live-round-reactions-comments-design.md): the golfer's
+  // bundled summary, never one push per reaction / comment. Due when it's gone quiet after activity, 45+ min apart, max 3;
+  // then one final wrap-up after they finish (lib/platform/liveRoundEngagement.ts summaryDue). Opens their own round.
+  { kind: "engagementSummary", name: "Reactions & comments on my round", switch: "liveEngagement", icon: "messageCircle", audience: "The golfer playing", trigger: "People reacted or commented on my live round, then it went quiet (at most 3 per round, 45+ minutes apart)", link: "/live-round/{Profile ID}/mine", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "Your round is getting love 🔥", body: "{Activity} · tap to see" },
+    { title: "People are following your round", body: "{Activity} so far" },
+    { title: "People are watching 👀", body: "{Activity} on your round" },
+  ] },
+  { kind: "engagementFinal", name: "Round wrap-up: reactions & comments", switch: "liveEngagement", icon: "messageCircle", audience: "The golfer who just finished", trigger: "After I finish, anything people added that a summary didn't cover yet", link: "/live-round/{Profile ID}/mine", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "Your round got some love 🔥", body: "{Activity} · tap to see them" },
+    { title: "Round wrap-up", body: "{Activity} on your round" },
+    { title: "People followed your round", body: "{Activity} · see what they said" },
   ] },
   // ---------- Friends ----------
   { kind: "friendRequest", name: "Friend request", switch: "friendRequests", icon: "users", audience: "The person asked", trigger: "Someone sends me a friend request", link: "/profile/friends", surfaces: ALL, approved: true, personal: true, wording: [
@@ -314,7 +329,7 @@ export function blanksIn(text: string): string[] {
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
-  Time: "2:10 PM", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Rounds: "1–3", Team: "Team Maroon", Role: "captain", Place: "3rd",
+  Time: "2:10 PM", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", Role: "captain", Place: "3rd",
   Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
 };
 /** Worst cases (long names) for the push length check. */

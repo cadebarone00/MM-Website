@@ -1,4 +1,4 @@
-import type { LiveRound } from "./liveRounds.ts";
+import type { LiveRound, LiveRoundKind } from "./liveRounds.ts";
 
 /**
  * Who may watch a player's live round (docs/superpowers/specs/2026-12-06-friends-live-rounds-design.md 6b). The
@@ -7,7 +7,9 @@ import type { LiveRound } from "./liveRounds.ts";
 export interface WatchFacts { viewerId: string; playerId: string; visibility: "public" | "private"; friends: boolean; blocked: boolean }
 
 /** The answer for "show me this player's round": "not-live" covers both "not playing" and "not allowed". */
-export type WatchReply = { status: "live"; round: LiveRound } | { status: "not-live" };
+/** `open`: the round's Trip / Tourney / League the viewer may look inside (member, or a Public event), for the live
+ *  sheet's event profile (owner 2026-12-07); absent for Play rounds and events the viewer can't see. */
+export type WatchReply = { status: "live"; round: LiveRound; open?: { kind: LiveRoundKind; id: string } | null } | { status: "not-live" };
 
 export function canWatch(f: WatchFacts): boolean {
   if (f.viewerId === f.playerId) return true;

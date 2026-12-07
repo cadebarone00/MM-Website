@@ -5,8 +5,10 @@ import { AppState, Pressable, RefreshControl, StyleSheet, Text, View } from "rea
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { LiveRoundCard } from "@/lib/platform/liveRounds";
+import { dayBadge } from "@/lib/platform/liveRoundDay";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { PlayingCard } from "~/components/friends/PlayingCard.tsx";
+import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
 import { RowFriendButton } from "~/components/profile/FriendButtons.tsx";
 import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
@@ -29,6 +31,8 @@ export default function FriendsPage() {
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(params.tab === "playing" || params.tab === "suggested" ? params.tab : "friends");
   const [query, setQuery] = useState("");
+  // Whose live round is slid up (owner 2026-12-07: the standard slide-up, not a separate page).
+  const [watching, setWatching] = useState<string | null>(null);
   const [friends, setFriends] = useState<FriendListItem[] | null>(null);
   const [incoming, setIncoming] = useState<FriendRequest[]>([]);
   const [suggested, setSuggested] = useState<GolferResult[] | null>(null);
@@ -46,13 +50,16 @@ export default function FriendsPage() {
   }, []);
 
   const loadPlaying = useCallback(async () => {
-    const r = await apiGet<{ status: string; cards?: LiveRoundCard[] }>("/api/app/live-rounds/friends");
+    // ?day=1: finished friends stay (gold FINAL) for the rest of the day (spec 2026-12-07 live final day status); a
+    // round from before midnight on this phone drops off.
+    const r = await apiGet<{ status: string; cards?: LiveRoundCard[] }>("/api/app/live-rounds/friends?day=1");
     // A failed refresh keeps the last list on screen with a note.
-    if (r.ok) { setPlaying(r.data.cards ?? []); setPlayingProblem(null); } else { setPlaying((list) => list ?? []); setPlayingProblem(r.error); }
+    if (r.ok) { setPlaying((r.data.cards ?? []).filter((c) => dayBadge({ status: c.status, finishedAt: c.finishedAt ?? null, day: c.day }) !== null)); setPlayingProblem(null); } else { setPlaying((list) => list ?? []); setPlayingProblem(r.error); }
   }, []);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   useFocusEffect(useCallback(() => {
-    if (tab !== "playing") return;
+    // Friends tab polls too, so friends who are live float to the top with a LIVE tag (owner 2026-12-07).
+    if (tab === "suggested") return;
     void loadPlaying();
     const start = () => { if (!timer.current) timer.current = setInterval(() => void loadPlaying(), PLAYING_POLL_MS); };
     const stop = () => { if (timer.current) clearInterval(timer.current); timer.current = null; };
@@ -88,7 +95,13 @@ export default function FriendsPage() {
     <SearchRow key={g.id} title={g.name} subtitle={[g.username ? `@${g.username}` : null, note].filter(Boolean).join(" · ") || undefined} goldSubtitle
       person={{ name: g.name, photoUrl: g.photoUrl }} onPress={() => openProfile(g.username)} end={end} />
   );
-  const shownFriends = friends?.filter((f) => matchesFriend(f, words)) ?? null;
+  // Red LIVE friends first (playing or between rounds), then gold FINAL (done for the day), then everyone else; A–Z
+  // inside each group (owner 2026-12-07).
+  const badges = new Map((playing ?? []).map((c) => [c.player.profileId, dayBadge({ status: c.status, finishedAt: c.finishedAt ?? null, day: c.day })]));
+  const rank = (id: string) => badges.get(id) === "live" ? 0 : badges.get(id) === "final" ? 1 : 2;
+  const shownFriends = friends?.filter((f) => matchesFriend(f, words)).sort((a, b) => rank(a.id) - rank(b.id)) ?? null;
+  const liveTag = <Text style={styles.liveTag} accessibilityLabel="Playing now">● LIVE</Text>;
+  const finalTag = <Text style={styles.finalTag} accessibilityLabel="Finished a round today">FINAL</Text>;
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
@@ -127,7 +140,7 @@ export default function FriendsPage() {
               : (
                 <>
                   <Text style={styles.heading}>{words ? "Friends" : friendsCountLabel(friends.length)}</Text>
-                  {shownFriends.map((f) => row(f))}
+                  {shownFriends.map((f) => row(f, undefined, badges.get(f.id) === "live" ? liveTag : badges.get(f.id) === "final" ? finalTag : undefined))}
                 </>
               )}
           </>
@@ -137,7 +150,7 @@ export default function FriendsPage() {
             {playing === null ? <SearchNote>Checking who's playing…</SearchNote>
               : !playing.length ? <SearchNote>None of your friends are playing right now.</SearchNote>
               : playing.map((card) => (
-                <PlayingCard key={card.player.profileId} card={card} onPress={() => router.push({ pathname: "/live-round/[profileId]", params: { profileId: card.player.profileId } })} />
+                <PlayingCard key={card.player.profileId} card={card} onPress={() => setWatching(card.player.profileId)} />
               ))}
           </>
         ) : (
@@ -150,6 +163,7 @@ export default function FriendsPage() {
           </>
         )}
       </ScrollView>
+      {watching && <LiveRoundSheet profileId={watching} onClose={() => setWatching(null)} />}
     </SafeAreaView>
   );
 }
@@ -162,6 +176,8 @@ const styles = StyleSheet.create({
   tabOn: { borderBottomColor: colors.avatarGold },
   tabText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.searchMuted },
   tabTextOn: { color: colors.searchInk },
+  liveTag: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.liveRed },
+  finalTag: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.goldBright },
   content: { paddingHorizontal: gutter, paddingBottom: 140 },
   heading: { marginTop: 18, marginBottom: 6, fontFamily: fonts.bold, fontSize: 16, color: colors.searchInk },
   answers: { flexDirection: "row", alignItems: "center", gap: 6 },

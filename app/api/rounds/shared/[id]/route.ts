@@ -7,6 +7,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import * as rounds from "@/lib/platform/sharedRoundsServer";
 import { profilePhotos } from "@/lib/profile/profilePhoto";
 import { loadSharedRound, saveMembersRounds } from "@/lib/platform/sharedRoundSave";
+import { validAttestPairs } from "@/lib/platform/playAttest";
 import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import type { ShotResult } from "@/lib/platform/playerRounds";
@@ -30,6 +31,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
 type Action =
   | { action: "strokes"; player: string; hole: number; strokes: number | null }
+  | { action: "attest"; player: string; hole: number; strokes: number | null }
   | { action: "guestStrokes"; guest: string; hole: number; strokes: number | null }
   | { action: "stats"; hole: number; putts: number | null; fairway: ShotResult | null; green: ShotResult | null }
   | { action: "pick"; hole: number; pick: HoleInput }
@@ -55,6 +57,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         result = await rounds.setSharedStrokes(user.id, id, body.player, body.hole, body.strokes);
       }
       break;
+    case "attest":
+      // My copy of my attest partner's score (supabase/shared_round_attest.sql checks we're a pair).
+      if (isHole(body.hole) && isStrokes(body.strokes) && typeof body.player === "string") result = await rounds.setAttestStrokes(user.id, id, body.player, body.hole, body.strokes);
+      break;
     case "guestStrokes":
       if (isHole(body.hole) && isStrokes(body.strokes) && typeof body.guest === "string") result = await rounds.setGuestStrokes(user.id, id, body.guest, body.hole, body.strokes);
       break;
@@ -69,7 +75,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       break;
     }
     case "remove": result = await rounds.removeFromSharedRound(user.id, id, body.profileId); break;
-    case "setup": if (body.setup?.course?.par) result = await rounds.updateSharedRound(user.id, id, body.setup, false); break;
+    case "setup": {
+      if (!body.setup?.course?.par) break;
+      // Attest pairs stay valid when the host changes the setup (app players in the round, one pair each, Everyone scoring).
+      if (body.setup.attestPairs?.length) {
+        const shared = await loadSharedRound(user.id, id);
+        const members = shared?.players.filter((p) => p.status === "invited" || p.status === "joined").map((p) => p.profileId) ?? [];
+        try { body.setup.attestPairs = validAttestPairs(body.setup.attestPairs, members); }
+        catch (error) { result = { ok: false, code: "refused", message: error instanceof Error ? error.message : "Check the attest pairs." }; break; }
+        if (body.setup.scoring !== "everyone") { result = { ok: false, code: "refused", message: "Attesting needs everyone scoring." }; break; }
+      }
+      result = await rounds.updateSharedRound(user.id, id, body.setup, false);
+      break;
+    }
     case "end": result = await rounds.updateSharedRound(user.id, id, null, true); break;
     // Everyone round, host: Finish round saves the cards nobody submitted (complete ones) and ends it.
     case "finish": {

@@ -3,7 +3,8 @@ import { useCallback, useMemo, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { ownerCanEditStrokes } from "@/lib/platform/playerRoundOwnerEdits";
-import { apiGet, apiJson } from "~/lib/api.ts";
+import { apiGet, apiJson, assetUrl } from "~/lib/api.ts";
+import { SavedRoundSheet } from "~/components/friends/SavedRoundSheet.tsx";
 import { Button } from "~/components/Button.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -113,8 +114,10 @@ export function RoundsTab({ profile, mine = false, onChanged }: { profile: Profi
           </Pressable>
         );
       })}
-      {open && <RoundSheet round={open} name={profile.identity.displayName} pair={pairs.get(open.id)} onClose={() => setOpen(null)}
-        canChange={false /* owner 2026-12-02: a submitted round can't be edited or deleted */} onChanged={() => { setOpen(null); onChanged?.(); }} />}
+      {/* Round posts (owner 2026-12-07): every round opens the live round page (scorecard, stats, comments, reactions),
+          replacing the old plain pop-up. My own round: Private round + Comments & reactions on it. */}
+      {open && <SavedRoundSheet round={open} owner={{ name: profile.identity.displayName, username: profile.identity.username, photoUrl: profile.identity.avatarSrc ? assetUrl(profile.identity.avatarSrc) : null }}
+        onClose={() => { setOpen(null); if (mine) onChanged?.(); }} />}
     </GoldBox>
   );
 }

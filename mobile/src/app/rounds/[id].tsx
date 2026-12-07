@@ -21,6 +21,9 @@ import { LiveRecap, RoundRecapFor, type RecapExtra } from "~/components/RoundRec
 import { recapIds } from "~/lib/roundRecap.ts";
 import { RoundSettings } from "~/components/round/RoundSettings.tsx";
 import { PLAY_PEEK, ScoringSheet } from "~/components/round/ScoringSheet.tsx";
+import { StartRoundPage } from "~/components/round/StartRoundPage.tsx";
+import { playStartRoundData } from "~/lib/startRoundData.ts";
+import { attestCheck, attestPartner } from "@/lib/platform/playAttest";
 import { TUCKED_HEIGHT } from "~/components/round/TuckSheet.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import { readPhoneRound, saveBuiltPars, savePhoneRound, type PhoneRound } from "~/lib/roundStore.ts";
@@ -64,10 +67,16 @@ async function submitRound(setup: PersonalRoundSetup, strokes: (number | null)[]
   const card = submitCard({ par: setup.course.par, holes: setup.holes, strokes, ...stats, stats: roundStats(setup) });
   const reply = await apiJson<{ round?: PlayerRound; members?: Saved["members"] }>("/api/rounds/personal", { method: "POST", body: { setup, card, startedAt }, messages: SUBMIT_ERRORS });
   if (reply.ok && reply.body.round) return { ok: true, saved: { round: reply.body.round, members: reply.body.members ?? [] } };
-  return { ok: false, message: !reply.ok && reply.code === null ? "No connection. Your scores are kept; try again when you're back online." : !reply.ok && reply.code === "not_installed" ? reply.error : "Couldn't save the round. Your scores are kept; try again." };
+  // attest_mismatch (owner 2026-12-07): the server says which holes don't match the partner's card.
+  return { ok: false, message: !reply.ok && reply.code === null ? "No connection. Your scores are kept; try again when you're back online." : !reply.ok && (reply.code === "not_installed" || reply.code === "attest_mismatch") ? reply.error : "Couldn't save the round. Your scores are kept; try again." };
 }
 
-function SharedRoundScreen({ id }: { id: string }) {
+/** A round with friends (exported for the Play simulator's pretend round, project_specs.md Phase 3). */
+export function SharedRoundScreen({ id, localKey }: { id: string;
+  /** Name for what this phone keeps about the round (my stats, stats off). Default: the round id. The two-player
+   *  simulator gives each pretend player their own, since both play on one phone. */
+  localKey?: string }) {
+  const local = localKey ?? id;
   const { state } = useLiveRound(id);
   const round = state.status === "ready" ? state.round : null;
   const me = state.status === "ready" ? state.me : null;
@@ -85,15 +94,21 @@ function SharedRoundScreen({ id }: { id: string }) {
   const othersExtra = useMemo<RecapExtra | undefined>(() => (endedForMe && state.status === "ready" ? { match: playMatchRecap(state.round, state.me), games: [playGameRecap(state.round, state.me)].filter((g) => g !== null) } : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [endedForMe]);
-  useEffect(() => { readMyStats(id).then(setMyStats); }, [id]);
+  useEffect(() => { readMyStats(local).then(setMyStats); }, [local]);
   // My stats off (owner 2026-11-30): my own card is strokes only, whatever the round tracks. Kept on this phone.
   const [statsOff, setStatsOff] = useState(false);
-  useEffect(() => { AsyncStorage.getItem(`balata-my-stats-off:${id}`).then((v) => setStatsOff(v === "1")).catch(() => {}); }, [id]);
+  useEffect(() => { AsyncStorage.getItem(`balata-my-stats-off:${local}`).then((v) => setStatsOff(v === "1")).catch(() => {}); }, [local]);
   const changeStatsOff = useCallback((off: boolean) => {
     setStatsOff(off);
-    (off ? AsyncStorage.setItem(`balata-my-stats-off:${id}`, "1") : AsyncStorage.removeItem(`balata-my-stats-off:${id}`)).catch(() => {});
-  }, [id]);
-  const changeStats = useCallback((next: MyStats) => { setMyStats(next); void saveMyStats(id, next); }, [id]);
+    (off ? AsyncStorage.setItem(`balata-my-stats-off:${local}`, "1") : AsyncStorage.removeItem(`balata-my-stats-off:${local}`)).catch(() => {});
+  }, [local]);
+  const changeStats = useCallback((next: MyStats) => { setMyStats(next); void saveMyStats(local, next); }, [local]);
+  // Attesting (owner 2026-12-07): my copy of my partner's score, as I enter it (sent to the round; the server's copy otherwise).
+  const [copyEdits, setCopyEdits] = useState<Record<number, number | null>>({});
+  // You're Scoring For: shown once per round on this phone (the host already saw it on Round Setup).
+  const [seenScoringFor, setSeenScoringFor] = useState<boolean | null>(null);
+  // Per round and player (the two-player simulator shows both players on one phone).
+  useEffect(() => { if (!me) return; AsyncStorage.getItem(`balata-start-round:${id}:${me}`).then((v) => setSeenScoringFor(v === "1")).catch(() => setSeenScoringFor(true)); }, [id, me]);
 
   if (state.status === "loading") return <Shell><View style={styles.center}><ActivityIndicator color={colors.goldBright} /><Text style={styles.note}>Loading The Round…</Text></View></Shell>;
   if (state.status === "gone" || state.status === "error") {
@@ -128,8 +143,40 @@ function SharedRoundScreen({ id }: { id: string }) {
   const iSubmitted = !!state.round.players.find((p) => p.profileId === state.me)?.submittedAt;
   const canScore = !ended && !saved && !iSubmitted && (isHost || everyone);
   const guestKeys = (setup.guests ?? []).map((g) => g.id);
-  const sheetPeople = !everyone ? people : people.filter((p) => p.key === state.me || (isHost && guestKeys.includes(p.key)));
+  // Attesting: in my pair I also keep my partner's score (a second column, "attest:<id>"); both cards must match to submit.
+  const partner = everyone ? attestPartner(setup, state.me) : null;
+  const partnerName = partner ? fullNames.get(partner) ?? "Your partner" : "";
+  const attestKey = partner ? `attest:${partner}` : null;
+  const serverCopy = (h: number) => state.round.attestHoles?.find((a) => a.attesterId === state.me && a.playerId === partner && a.hole === h + 1)?.strokes ?? null;
+  const copyStrokes = Array.from({ length: 18 }, (_, h) => (h in copyEdits ? copyEdits[h] : serverCopy(h)));
+  const mergedAttest = [...(state.round.attestHoles ?? []).filter((a) => a.attesterId !== state.me),
+    ...(partner ? copyStrokes.map((strokes, h) => ({ attesterId: state.me, playerId: partner, hole: h + 1, strokes })) : [])];
+  const attest = partner ? attestCheck({ setup, holes: state.round.holes, attestHoles: mergedAttest }, state.me, scoring.strokesOf(state.me)) : null;
+  const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name;
+  const setCopy = (hole: number, strokes: number | null) => {
+    if (!partner) return;
+    setCopyEdits((all) => ({ ...all, [hole]: strokes }));
+    void apiJson(`/api/rounds/shared/${encodeURIComponent(id)}`, { method: "POST", body: { action: "attest", player: partner, hole: hole + 1, strokes } })
+      .then((reply) => setActionProblem(reply.ok ? null : reply.error || "Your copy of the score didn't save. Try again."));
+  };
+  const attestLines = attest ? attest.mismatched.map((hole) => {
+    const h = hole - 1;
+    const mine = scoring.strokesOf(state.me)[h], theirCopy = state.round.attestHoles?.find((a) => a.attesterId === partner && a.playerId === state.me && a.hole === hole)?.strokes;
+    const theirs = state.round.holes.find((x) => x.profileId === partner && x.hole === hole)?.strokes, myCopy = copyStrokes[h];
+    const parts = [mine !== theirCopy ? `You ${mine} · ${firstOf(partnerName)} has you at ${theirCopy}` : null,
+      theirs !== myCopy ? `${firstOf(partnerName)} ${theirs} · you have ${myCopy}` : null].filter(Boolean);
+    return `Hole ${hole}: ${parts.join(" · ")}`;
+  }) : [];
+  const attestBlocked = !!attest && (attest.missing.length > 0 || attest.mismatched.length > 0);
+  const basePeople = !everyone ? people : people.filter((p) => p.key === state.me || (isHost && guestKeys.includes(p.key)));
+  const sheetPeople = partner && attestKey ? [...basePeople, { key: attestKey, name: partnerName, handicap: null, strokes: copyStrokes }] : basePeople;
   const waitingOn = state.round.players.filter((p) => p.status === "joined" && !p.submittedAt && p.profileId !== state.me).map((p) => firstName(p.name));
+  // The first time I open a round I didn't start here (a friend's): the Start Round page, then the round (owner 2026-12-07).
+  if (seenScoringFor === false && !ended && !iSubmitted) {
+    return <StartRoundPage onStart={() => { setSeenScoringFor(true); void AsyncStorage.setItem(`balata-start-round:${id}:${state.me}`, "1").catch(() => {}); }}
+      data={playStartRoundData({ setup, me: { id: state.me, name: fullNames.get(state.me) ?? "You", photo: state.photos?.[state.me], host: isHost },
+        partner: partner ? { id: partner, name: partnerName, photo: state.photos?.[partner], host: partner === state.round.host } : null })} />;
+  }
   const finishRound = () => Alert.alert("Finish Round?", "Unsubmitted cards are saved as they are.", [
     { text: "Cancel", style: "cancel" },
     { text: "Finish", onPress: () => void hostAction({ action: "finish" }) },
@@ -143,7 +190,7 @@ function SharedRoundScreen({ id }: { id: string }) {
     const result = await submitRound(statsOff ? { ...mine, stats: false, playerStats: undefined, statsTracked: undefined } : mine, scoring.strokesOf(state.status === "ready" ? state.me : ""), myStats, id);
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
-    void saveMyStats(id, null);
+    void saveMyStats(local, null);
     setSheetOpen(false);
     setSaved(result.saved);
     const me = people.findIndex((p) => p.key === meKey);
@@ -158,7 +205,7 @@ function SharedRoundScreen({ id }: { id: string }) {
     setActionProblem(body.action === "delete" && reply.code === "not_installed" ? "Deleting rounds isn't set up in this database yet." : reply.error || "That didn't work. Try again.");
     return false;
   }
-  const exit = (clear: boolean) => { setSettingsOpen(false); if (clear) void saveMyStats(id, null); router.navigate("/"); };
+  const exit = (clear: boolean) => { setSettingsOpen(false); if (clear) void saveMyStats(local, null); router.navigate("/"); };
   const changePar = setup.course.custom && !ended ? (hole: number, value: number) => {
     const next = { ...setup, course: { ...setup.course, par: setup.course.par.map((p, h) => h === hole ? value : p) } };
     void saveBuiltPars(next.course.ref, next.course.par);
@@ -210,13 +257,17 @@ function SharedRoundScreen({ id }: { id: string }) {
         inputs={scoring.inputs} gameFits={view.gameFits} onAction={hostAction} onExit={exit} problem={actionProblem} />
       {canScore && (
         <>
-          <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} photoOf={(key) => state.photos?.[key]} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys] : undefined} meKey={state.me} par={view.par} range={range} stats={statsOff ? false : roundStats(setup)} startHole={setup.startHole}
+          <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} photoOf={(key) => state.photos?.[key]} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys, ...(attestKey ? [attestKey] : [])] : undefined} meKey={state.me} par={view.par} yardage={holeYardsFor(setup, state.me)} range={range} stats={statsOff ? false : roundStats(setup)} startHole={setup.startHole}
             myStatsSwitch={setup.stats ? { on: !statsOff, onChange: (on) => changeStatsOff(!on) } : undefined}
             myName={state.round.players.find((p) => p.profileId === state.me)?.name} parDefault
-            myStats={myStats} onMyStats={changeStats} onStrokes={scoring.setStrokes} onFinish={() => {}}
-            holeAlert={(h) => isHost && view.gameFits && holePickMissing(setup.game, scoring.inputs[h]) && people.every((p) => p.strokes[h] != null)}
+            myStats={myStats} onMyStats={changeStats} onStrokes={(key, hole, strokes) => (key === attestKey ? setCopy(hole, strokes) : scoring.setStrokes(key, hole, strokes))} onFinish={() => {}}
+            holeAlert={(h) => (isHost && view.gameFits && holePickMissing(setup.game, scoring.inputs[h]) && people.every((p) => p.strokes[h] != null)) || !!attest?.mismatched.includes(h + 1)}
             game={isHost ? setup.game ?? null : null} gameFits={isHost && view.gameFits} sideGames={isHost ? setup.sideGames : undefined} inputs={scoring.inputs} onPick={scoring.setPick}
-            onParChange={isHost ? changePar : undefined} onSubmit={() => void submit()} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem} cardNotice={scoring.hasPending ? <Text style={styles.note}>Waiting for score changes to be confirmed.</Text> : undefined} />
+            onParChange={isHost ? changePar : undefined} onSubmit={() => void submit()} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem && !attestBlocked}
+            cardNotice={scoring.hasPending ? <Text style={styles.note}>Waiting for score changes to be confirmed.</Text>
+              : attest && attestLines.length ? <View>{[`Your card and ${firstOf(partnerName)}'s don't match yet.`, ...attestLines].map((line) => <Text key={line} style={styles.attestMismatch}>{line}</Text>)}</View>
+              : attest && attest.missing.length ? <Text style={styles.note}>{`Waiting until you and ${firstOf(partnerName)} both have every score in.`}</Text>
+              : attest ? <Text style={styles.note}>{`Your card and ${firstOf(partnerName)}'s match on every hole.`}</Text> : undefined} />
         </>
       )}
       {recap ? <RoundRecapFor roundId={null} saved={recap.saved} extra={recap.extra} />
@@ -299,7 +350,7 @@ export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
             <Button label="Delete This Round" variant="secondaryOnDark" style={styles.gap} onPress={() => { if (sim) { sim.onDone(); return; } void savePhoneRound(null).then(() => router.navigate("/")).catch(() => setSaveError("Could not delete the round from this device. Try again.")); }} />
           </>
         )} />
-      <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey="me" par={round.setup.course.par} range={holeRange(round.setup.holes)} stats={statsOff ? false : roundStats(round.setup)} startHole={round.setup.startHole}
+      <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey="me" par={round.setup.course.par} yardage={holeYardsFor(round.setup, null)} range={holeRange(round.setup.holes)} stats={statsOff ? false : roundStats(round.setup)} startHole={round.setup.startHole}
         myStatsSwitch={round.setup.stats ? { on: !statsOff, onChange: (on) => changeStatsOff(!on) } : undefined} myName={myName} parDefault
         myStats={myStats} onMyStats={(next) => { setMyStats(next); if (!sim) void saveMyStats("phone", next); }} onStrokes={setStroke}
         onFinish={() => {}} holeAlert={() => false}
@@ -414,6 +465,7 @@ function Shell({ children, subtitle = "Your round", onSettings }: { children: Re
 }
 
 const styles = StyleSheet.create({
+  attestMismatch: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: "#b42318" },
   page: { flex: 1, backgroundColor: colors.maroon950 },
   gutter: { paddingHorizontal: gutter },
   body: { flex: 1, paddingHorizontal: gutter },

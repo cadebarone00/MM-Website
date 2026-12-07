@@ -8,6 +8,7 @@ import type { PlayerRound, ScoredCard } from "@/lib/platform/playerRounds";
 import { submitSharedCard } from "@/lib/platform/sharedRoundsServer";
 import { loadSharedRound, saveMembersRounds, saveRoundMoney } from "@/lib/platform/sharedRoundSave";
 import { pushFriendRoundFinished } from "@/lib/notifications/friendRoundPushes";
+import { attestCheck, attestProblem } from "@/lib/platform/playAttest";
 
 /**
  * Play a round → Submit & Save: saves the signed-in player's own card (player_rounds, source "personal"). In a shared
@@ -21,8 +22,9 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ ok: false, code: "signed_out" }, { status: 401 });
   let round: PlayerRound;
   let startedAt = "";
+  let body: { setup: PersonalRoundSetup; card: ScoredCard; startedAt: string };
   try {
-    const body = await request.json() as { setup: PersonalRoundSetup; card: ScoredCard; startedAt: string };
+    body = await request.json() as { setup: PersonalRoundSetup; card: ScoredCard; startedAt: string };
     if (typeof body?.startedAt !== "string" || !body.setup?.course?.par || !Array.isArray(body.card?.strokes)) throw new Error("Missing round data.");
     if (!personalCardComplete(body.setup, body.card)) throw new Error("Enter every score and required stat before submitting.");
     round = personalRound(user.id, body.setup, body.card, body.startedAt);
@@ -31,8 +33,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: "bad_round", message: error instanceof Error ? error.message : "Bad round." }, { status: 400 });
   }
   try {
-    const saved = await saveMyPlayerRound(user.id, round, null);
     const shared = await loadSharedRound(user.id, startedAt);
+    // Attesting (owner 2026-12-07): my card and my partner's must match on every hole, both ways, before anything saves.
+    if (shared?.setup.scoring === "everyone") {
+      const check = attestCheck(shared, user.id, body.card.strokes);
+      const partnerName = shared.players.find((p) => p.profileId === check?.partner)?.name ?? "your partner";
+      const problem = attestProblem(check, partnerName);
+      if (problem) return NextResponse.json({ ok: false, code: "attest_mismatch", message: problem }, { status: 409 });
+    }
+    const saved = await saveMyPlayerRound(user.id, round, null);
     // Friends' live rounds: "finished" for me (and, for a scorekeeper's round, everyone whose card it saves).
     const finished = (profileId: string) => {
       const holes = shared?.holes.filter((h) => h.profileId === profileId && h.strokes !== null) ?? [];

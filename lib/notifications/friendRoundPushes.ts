@@ -30,13 +30,16 @@ const later = (work: () => Promise<unknown>) => {
   try { after(task); } catch { void task(); }
 };
 
+/** Their profile with the live round slid up (owner 2026-12-07); no username yet → the live round link, which still works. */
+const openLink = (playerId: string, username: string | null | undefined) => username ? `/profile/${username}/live` : `/live-round/${playerId}`;
+
 export function pushFriendRoundStarted(playerId: string) {
   later(async () => {
     const to = await friendRoundAudience(playerId);
     if (!to.length) return;
     const round = await loadPlayerLiveRound(playerId);
     if (!round || round.status !== "live" || !(await claim(round.kind, round.sourceId, playerId, pushEventKey("start")))) return;
-    await sendPush({ to, kind: "friendRoundStarted", values: { Player: round.player.name, Course: round.course, "Profile ID": playerId } });
+    await sendPush({ to, kind: "friendRoundStarted", values: { Player: round.player.name, Course: round.course, "Profile ID": playerId, Username: round.player.username ?? "" }, link: openLink(playerId, round.player.username) });
   });
 }
 
@@ -53,7 +56,7 @@ export function pushFriendRoundFinished(playerId: string, fallback?: FinishedSum
     if (!summary || !summary.strokes.length || !(await claim(summary.kind, summary.sourceId, playerId, pushEventKey("finish")))) return;
     const { data } = await db().from("profiles").select("display_name, username").eq("id", playerId).maybeSingle();
     const who = data as { display_name?: string | null; username?: string | null } | null;
-    await sendPush({ to, kind: "friendRoundFinished", values: { Player: who?.display_name?.trim() || who?.username || "A friend", Course: summary.course, "Profile ID": playerId, ...finishedWords(summary.strokes, summary.pars) } });
+    await sendPush({ to, kind: "friendRoundFinished", values: { Player: who?.display_name?.trim() || who?.username || "A friend", Course: summary.course, "Profile ID": playerId, Username: who?.username ?? "", ...finishedWords(summary.strokes, summary.pars) }, link: openLink(playerId, who?.username) });
   });
 }
 

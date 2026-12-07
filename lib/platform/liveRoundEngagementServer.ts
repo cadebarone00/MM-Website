@@ -1,0 +1,205 @@
+import "server-only";
+import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { profilePhotoUrl } from "@/lib/profile/profilePhoto";
+import { canWatchFacts, loadPlayerLiveRound } from "./liveRoundsServer.ts";
+import { savedRoundForKey } from "./roundPostsServer.ts";
+import {
+  COMMENT_MAX, activityLine, canEngage, effectiveSetting, isEngagementSetting, isReaction, isReactionTarget, roundKey, settingChoices, summarize, summaryDue, withRoundSwitch,
+  type Engagement, type EngagementSetting, type LiveComment, type Reaction,
+} from "./liveRoundEngagement.ts";
+
+/**
+ * Live round reactions + comments (docs/superpowers/specs/2026-12-07-live-round-reactions-comments-design.md). Every read
+ * and write checks canEngage (the live round watch rules + blocks + the golfer's setting) first; the tables are service
+ * role only (supabase/live_round_engagement.sql). Before that file is run everything answers "not installed" / off.
+ */
+const db = () => createSupabaseServiceRoleClient();
+const MISSING = new Set(["42P01", "PGRST205", "42703", "PGRST204"]);
+export type EngagementResult<T> = { ok: true; value: T } | { ok: false; code: "not_installed" | "refused" | "failed"; message?: string };
+const refused = (message: string): EngagementResult<never> => ({ ok: false, code: "refused", message });
+const failed = (error: { code?: string; message?: string } | null): { ok: false; code: "not_installed" | "failed" } =>
+  MISSING.has(error?.code ?? "") ? { ok: false, code: "not_installed" } : { ok: false, code: "failed" };
+
+/** The golfer's setting and profile level. */
+async function settingOf(playerId: string): Promise<{ visibility: "public" | "private"; setting: EngagementSetting } | null> {
+  const { data, error } = await db().from("profiles").select("rounds_visibility, live_engagement").eq("id", playerId).maybeSingle();
+  if (error && MISSING.has(error.code ?? "")) {
+    const plain = await db().from("profiles").select("rounds_visibility").eq("id", playerId).maybeSingle();
+    const v = (plain.data as { rounds_visibility?: string } | null)?.rounds_visibility === "public" ? "public" : "private";
+    return plain.data ? { visibility: v, setting: "off" } : null; // not installed yet: off for everyone
+  }
+  if (!data) return null;
+  const row = data as { rounds_visibility?: string | null; live_engagement?: string | null };
+  const visibility = row.rounds_visibility === "public" ? "public" : "private";
+  return { visibility, setting: effectiveSetting(row.live_engagement, visibility) };
+}
+
+/**
+ * Is this round's switch on (owner 2026-12-07)? A Play round: its setup's `engagement` (Start Round, preloaded from Golf
+ * Settings). A Trip / Tourney / League round (no player setup): the golfer's Golf Settings default. Missing = on.
+ */
+async function roundSwitchOn(playerId: string, key: string): Promise<{ on: boolean; private: boolean }> {
+  // A saved round (round posts, §5b): its owner's switches on the round page win.
+  const saved = await savedRoundForKey(playerId, key).catch(() => null);
+  if (saved) return { on: !saved.engagement_off, private: !!saved.round_private };
+  if (key.startsWith("saved:")) return { on: false, private: true };
+  return { on: await liveSwitchOn(playerId, key), private: false };
+}
+async function liveSwitchOn(playerId: string, key: string): Promise<boolean> {
+  if (key.startsWith("play:")) {
+    const { data } = await db().from("shared_rounds").select("setup").eq("id", key.slice(5)).maybeSingle();
+    return (data as { setup?: { engagement?: boolean } } | null)?.setup?.engagement !== false;
+  }
+  const { data } = await db().from("profile_preferences").select("golf_presets").eq("profile_id", playerId).maybeSingle();
+  return (data as { golf_presets?: { engagement?: boolean } | null } | null)?.golf_presets?.engagement !== false;
+}
+
+/** May the viewer join in on the player's round? Also the effective setting (who, or "off" when this round's switch is off). */
+export async function engagementAccess(viewerId: string, playerId: string, key: string): Promise<{ allowed: boolean; setting: EngagementSetting }> {
+  const [facts, setting, round] = await Promise.all([canWatchFacts(viewerId, playerId), settingOf(playerId), roundSwitchOn(playerId, key).catch(() => ({ on: true, private: false }))]);
+  if (!facts || !setting) return { allowed: false, setting: "off" };
+  // A Private round: only its owner (owner 2026-12-07).
+  if (round.private && viewerId !== playerId) return { allowed: false, setting: "off" };
+  const effective = withRoundSwitch(setting.setting, round.on);
+  return { allowed: canEngage(facts, effective), setting: effective };
+}
+
+/** Reactions + comments on one of the player's rounds, as this viewer sees them. */
+export async function loadEngagement(viewerId: string, playerId: string, key: string): Promise<EngagementResult<Engagement>> {
+  const access = await engagementAccess(viewerId, playerId, key);
+  const off: Engagement = { on: false, setting: access.setting, reactions: {}, comments: [] };
+  if (!access.allowed) return { ok: true, value: off };
+  const [reactions, comments] = await Promise.all([
+    db().from("live_round_reactions").select("target, reactor, emoji").eq("round_key", key).eq("player", playerId),
+    db().from("live_round_comments").select("id, author, body, created_at").eq("round_key", key).eq("player", playerId).is("deleted_at", null).order("created_at").limit(200),
+  ]);
+  if (reactions.error || comments.error) {
+    const result = failed(reactions.error ?? comments.error);
+    return result.code === "not_installed" ? { ok: true, value: off } : result;
+  }
+  const rows = (comments.data ?? []) as { id: string; author: string; body: string; created_at: string }[];
+  const people = await authors([...new Set(rows.map((r) => r.author))]);
+  const list: LiveComment[] = rows.map((r) => {
+    const who = people.get(r.author);
+    return { id: r.id, authorId: r.author, name: who?.name ?? "A golfer", username: who?.username ?? null, photoUrl: who?.photoUrl ?? null, body: r.body, at: r.created_at,
+      mine: r.author === viewerId, canDelete: r.author === viewerId || playerId === viewerId };
+  });
+  // The golfer keeps reactions / comments even when Off (their own sheet); everyone else only while it's on.
+  return { ok: true, value: { on: access.setting !== "off" || viewerId === playerId, setting: access.setting, reactions: summarize(reactions.data ?? [], viewerId), comments: list } };
+}
+
+async function authors(ids: string[]) {
+  if (!ids.length) return new Map<string, { name: string; username: string | null; photoUrl: string | null }>();
+  // The same columns the live round reads (liveRoundsServer players()).
+  const { data } = await db().from("profiles").select("id, display_name, username, avatar_path").in("id", ids);
+  return new Map(((data ?? []) as { id: string; display_name?: string | null; username?: string | null; avatar_path?: string | null }[])
+    .map((p) => [p.id, { name: p.display_name?.trim() || p.username || "A golfer", username: p.username ?? null, photoUrl: profilePhotoUrl(p.avatar_path ?? null) }]));
+}
+
+/** Writes only go on the player's current (or just-finished) round, so nobody posts on a made-up round key. */
+async function checkWrite(viewerId: string, playerId: string, key: string): Promise<EngagementResult<null>> {
+  const access = await engagementAccess(viewerId, playerId, key);
+  if (!access.allowed || (access.setting === "off" && viewerId !== playerId)) return refused("Reactions and comments are off for this round.");
+  // The live round now, or one of their saved rounds (round posts: comments keep going after the round, owner 2026-12-07).
+  const round = await loadPlayerLiveRound(playerId);
+  if (round && roundKey(round) === key) return { ok: true, value: null };
+  if (await savedRoundForKey(playerId, key).catch(() => null)) return { ok: true, value: null };
+  return refused("This round isn't live anymore.");
+}
+
+/** One emoji per person per spot: a new pick replaces the old one; `emoji` null removes it. */
+export async function react(viewerId: string, playerId: string, key: string, target: unknown, emoji: unknown): Promise<EngagementResult<null>> {
+  if (!isReactionTarget(target) || (emoji !== null && !isReaction(emoji))) return refused("Pick one of the reactions.");
+  const ok = await checkWrite(viewerId, playerId, key);
+  if (!ok.ok) return ok;
+  const match = { round_key: key, player: playerId, target, reactor: viewerId };
+  const { error } = emoji === null
+    ? await db().from("live_round_reactions").delete().match(match)
+    : await db().from("live_round_reactions").upsert({ ...match, emoji: emoji as Reaction, created_at: new Date().toISOString() }, { onConflict: "round_key,player,target,reactor" });
+  return error ? failed(error) : { ok: true, value: null };
+}
+
+export async function comment(viewerId: string, playerId: string, key: string, body: unknown): Promise<EngagementResult<null>> {
+  const text = typeof body === "string" ? body.trim() : "";
+  if (!text) return refused("Write something first.");
+  if (text.length > COMMENT_MAX) return refused(`Comments are ${COMMENT_MAX} characters or less.`);
+  const ok = await checkWrite(viewerId, playerId, key);
+  if (!ok.ok) return ok;
+  const { error } = await db().from("live_round_comments").insert({ round_key: key, player: playerId, author: viewerId, body: text });
+  return error ? failed(error) : { ok: true, value: null };
+}
+
+/** The golfer can delete any comment on their round; everyone can delete their own. */
+export async function deleteComment(viewerId: string, playerId: string, id: unknown): Promise<EngagementResult<null>> {
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return refused("That comment wasn't found.");
+  const { data, error } = await db().from("live_round_comments").select("author, player").eq("id", id).maybeSingle();
+  if (error) return failed(error);
+  const row = data as { author: string; player: string } | null;
+  if (!row || row.player !== playerId || (row.author !== viewerId && row.player !== viewerId)) return refused("You can't delete that comment.");
+  const done = await db().from("live_round_comments").update({ deleted_at: new Date().toISOString() }).eq("id", id);
+  return done.error ? failed(done.error) : { ok: true, value: null };
+}
+
+/** Report a comment (like Messages): saved for review; anyone who can see it may report it once. */
+export async function reportComment(viewerId: string, playerId: string, id: unknown): Promise<EngagementResult<null>> {
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return refused("That comment wasn't found.");
+  const found = await db().from("live_round_comments").select("round_key").eq("id", id).eq("player", playerId).maybeSingle();
+  const key = (found.data as { round_key?: string } | null)?.round_key;
+  if (!key) return refused("That comment wasn't found.");
+  const access = await engagementAccess(viewerId, playerId, key);
+  if (!access.allowed) return refused("You can't see that comment.");
+  const { error } = await db().from("live_round_comment_reports").upsert({ comment_id: id, reporter: viewerId }, { onConflict: "comment_id,reporter" });
+  return error ? failed(error) : { ok: true, value: null };
+}
+
+/** Settings: the golfer's own setting and the choices their profile allows. */
+export async function myEngagementSetting(me: string): Promise<{ setting: EngagementSetting; choices: EngagementSetting[] } | null> {
+  const found = await settingOf(me);
+  return found ? { setting: found.setting, choices: settingChoices(found.visibility) } : null;
+}
+export async function setMyEngagementSetting(me: string, value: unknown): Promise<EngagementResult<EngagementSetting>> {
+  const found = await settingOf(me);
+  if (!found || !isEngagementSetting(value) || !settingChoices(found.visibility).includes(value)) return refused(found?.visibility === "private" ? "Choose Friends only or Off." : "Choose Everyone, Friends only or Off.");
+  const { error } = await db().from("profiles").update({ live_engagement: value }).eq("id", me);
+  return error ? failed(error) : { ok: true, value };
+}
+
+/**
+ * The 5-minute timer: each golfer's bundled summary (summaryDue). Looks at rounds with activity in the last 12 hours;
+ * the golfer's own reactions / comments don't count. Claimed in live_round_engagement_pushes before sending.
+ */
+export async function sendEngagementSummaries(send: (to: string, kind: "engagementSummary" | "engagementFinal", activity: string) => Promise<number>, now = new Date()): Promise<number> {
+  const since = new Date(now.getTime() - 12 * 3_600_000).toISOString();
+  const [reactions, comments] = await Promise.all([
+    db().from("live_round_reactions").select("round_key, player, reactor, created_at").gte("created_at", since).limit(5000),
+    db().from("live_round_comments").select("round_key, player, author, created_at").gte("created_at", since).is("deleted_at", null).limit(5000),
+  ]);
+  if (reactions.error || comments.error) return 0;
+  type Activity = { key: string; player: string; at: number; comment: boolean };
+  const all: Activity[] = [
+    ...((reactions.data ?? []) as { round_key: string; player: string; reactor: string; created_at: string }[]).filter((r) => r.reactor !== r.player).map((r) => ({ key: r.round_key, player: r.player, at: Date.parse(r.created_at), comment: false })),
+    ...((comments.data ?? []) as { round_key: string; player: string; author: string; created_at: string }[]).filter((c) => c.author !== c.player).map((c) => ({ key: c.round_key, player: c.player, at: Date.parse(c.created_at), comment: true })),
+  ];
+  const rounds = new Map<string, Activity[]>();
+  for (const a of all) rounds.set(`${a.player}|${a.key}`, [...(rounds.get(`${a.player}|${a.key}`) ?? []), a]);
+  let sent = 0;
+  for (const [id, list] of rounds) {
+    const [player, key] = id.split("|");
+    const pushes = await db().from("live_round_engagement_pushes").select("kind, sent_at").eq("round_key", key).eq("player", player);
+    if (pushes.error) return sent;
+    const rows = (pushes.data ?? []) as { kind: string; sent_at: string }[];
+    const lastSentAt = rows.length ? Math.max(...rows.map((r) => Date.parse(r.sent_at))) : null;
+    const fresh = list.filter((a) => lastSentAt === null || a.at > lastSentAt);
+    const live = await loadPlayerLiveRound(player, now).catch(() => null);
+    const finished = !live || roundKey(live) !== key || live.status === "final";
+    const due = summaryDue({ finished, now: now.getTime(), newComments: fresh.filter((a) => a.comment).length, newReactions: fresh.filter((a) => !a.comment).length,
+      lastActivityAt: fresh.length ? Math.max(...fresh.map((a) => a.at)) : null, sentDuring: rows.filter((r) => r.kind === "during").length, lastSentAt, finalSent: rows.some((r) => r.kind === "final") });
+    if (!due) continue;
+    // The final wrap-up covers the whole round; a summary during it covers what's new.
+    const counted = due === "final" ? list : fresh;
+    const claim = await db().from("live_round_engagement_pushes").insert({ round_key: key, player, kind: due, sent_at: now.toISOString() });
+    if (claim.error) continue;
+    sent += await send(player, due === "final" ? "engagementFinal" : "engagementSummary", activityLine(counted.filter((a) => !a.comment).length, counted.filter((a) => a.comment).length));
+  }
+  return sent;
+}

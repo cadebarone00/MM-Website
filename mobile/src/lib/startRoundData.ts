@@ -1,0 +1,70 @@
+import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
+import { SCORE_TYPE_LABELS } from "@/lib/platform/playerRounds";
+import { gameDef } from "@/lib/platform/roundGames";
+import type { StartRoundData, StartRoundKind, StartRoundPlayer } from "~/components/round/StartRoundPage.tsx";
+
+/**
+ * What the Start Round page shows (project_specs.md "Start Round page", owner 2026-12-07). `playStartRoundData` fills it
+ * in for a Play round from its setup; `sampleStartRoundData` makes made-up Trip / Tourney / League / Play versions for the
+ * Building blocks sample. Pure functions, so they're tested without a phone.
+ */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-12-07" → "Dec 7, 2026" (the date as typed, no time zone shifting). */
+export function dayWords(day: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(day);
+  return m ? `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : day;
+}
+export const firstNameOf = (name?: string | null) => (name?.trim().split(/\s+/)[0] || "there");
+const holesWords = (holes: PersonalRoundSetup["holes"]) => (holes === "18" ? "18 Holes" : holes === "front" ? "Front 9" : "Back 9");
+/** Where this player tees off: hole 10 on a back nine or a round started on 10, otherwise hole 1. */
+const startHole = (setup: Pick<PersonalRoundSetup, "holes" | "startHole">) => (setup.holes === "back" || (setup.holes === "18" && setup.startHole === 10) ? "10" : "1");
+
+/**
+ * A Play round's Start Round page. `me` / `partner` = who's holding the phone and (attesting on) the player they mark.
+ * A player's own tee comes from the setup's players list (tees per player), the host's from setup.tee.
+ */
+export function playStartRoundData({ setup, me, partner }: {
+  setup: PersonalRoundSetup;
+  me: { id: string; name: string; photo?: string | null; host: boolean };
+  partner?: { id: string; name: string; photo?: string | null; host?: boolean } | null;
+}): StartRoundData {
+  const teeFor = (id: string, host: boolean) => (host ? setup.tee : setup.players?.find((p) => p.profileId === id)?.tee ?? setup.tee);
+  const myTee = teeFor(me.id, me.host);
+  const yards = myTee ? setup.course.tees.find((t) => t.name === myTee.name)?.yards ?? null : null;
+  const format = setup.game ? gameDef(setup.game.id).name : "Stroke Play";
+  const chips = [format, holesWords(setup.holes), ...(setup.scoreType ? [SCORE_TYPE_LABELS[setup.scoreType]] : []), ...(partner ? ["Attesting"] : [])];
+  const hole = startHole(setup);
+  const card = (name: string, photo: string | null | undefined, line: string): StartRoundPlayer => ({ name, photo: photo ?? null, line, teeTime: "Now", hole });
+  const teeLine = (id: string, host: boolean) => { const t = teeFor(id, host); return t ? `${t.name} tees` : ""; };
+  return {
+    firstName: firstNameOf(me.name),
+    kind: "play",
+    snapshot: {
+      title: setup.course.name,
+      subtitle: setup.course.place || null,
+      lines: [{ icon: "calendar", text: dayWords(setup.datePlayed) }, { icon: "person.2.fill", text: `${1 + (setup.players?.length ?? 0) + (setup.guests?.length ?? 0)} playing` }],
+      chips,
+    },
+    round: { type: "stroke", course: setup.course.name, place: setup.course.place || null, tee: myTee ? { name: myTee.name, yards, rating: myTee.rating, slope: myTee.slope } : null, holes: holesWords(setup.holes) },
+    me: card(me.name, me.photo, [me.host ? "Host" : null, teeLine(me.id, me.host)].filter(Boolean).join(" · ")),
+    marking: partner ? card(partner.name, partner.photo, ["Your attest partner", teeLine(partner.id, !!partner.host)].filter(Boolean).join(" · ")) : null,
+  };
+}
+
+/** Building blocks sample: every kind × stroke / match × attesting on / off, on made-up events. */
+export function sampleStartRoundData(kind: StartRoundKind, match: boolean, attesting: boolean): StartRoundData {
+  const me: StartRoundPlayer = { name: "Cade Barone", line: kind === "play" ? "Host · Blue tees" : "Maroon · Blue tees", teeTime: kind === "play" ? "Now" : "8:30", hole: "1", color: "#500001" };
+  const marking: StartRoundPlayer = { name: "Cam Latto", line: kind === "play" ? "Your attest partner · Blue tees" : "White · Blue tees", teeTime: kind === "play" ? "Now" : "8:30", hole: "1" };
+  const snapshot: StartRoundData["snapshot"] =
+    kind === "play" ? { title: "Simulator Sample Links", subtitle: "Pretend City, TX", lines: [{ icon: "calendar", text: "Dec 7, 2026" }, { icon: "person.2.fill", text: "2 playing" }], chips: ["Stroke Play", "18 Holes", "Home"] }
+    : kind === "trip" ? { title: "The Maroon Masters", subtitle: "Myrtle Beach, SC", lines: [{ icon: "calendar", text: "Apr 9 – 12, 2027" }, { icon: "mappin.and.ellipse", text: "Round 2 of 4" }], chips: ["Team", "4 Rounds"] }
+    : kind === "tourney" ? { title: "Club Championship", subtitle: "Hosted by Eagle Pointe GC", lines: [{ icon: "mappin.and.ellipse", text: "Eagle Pointe Golf Club" }, { icon: "calendar", text: "Jun 23, 2027 · 8:30" }], chips: ["Stroke Play", "3 Rounds", "Individual"], band: "Championship Flight" }
+    : { title: "Tuesday Night League", subtitle: "Hosted by Cedar Ridge", lines: [{ icon: "mappin.and.ellipse", text: "Cedar Ridge CC" }, { icon: "calendar", text: "Week 6 · Dec 8, 2026" }], chips: ["Match Play", "12 Weeks", "2 v 2"], band: "A Flight" };
+  const round: StartRoundData["round"] = match
+    ? { type: "match", title: kind === "league" ? "Week 6 Match" : "Best Ball Match", sides: [
+      { name: kind === "trip" ? "Maroon" : "Side A", color: "#500001", players: [{ name: "Cade Barone" }, { name: "Jack Morgan" }] },
+      { name: kind === "trip" ? "White" : "Side B", color: "#f5f2ea", players: [{ name: "Cam Latto" }, { name: "Will Hayes" }] }] }
+    : { type: "stroke", course: kind === "trip" ? "Caledonia Golf & Fish Club" : "Simulator Sample Links", place: kind === "trip" ? "Pawleys Island, SC" : "Pretend City, TX",
+      tee: { name: "Blue", yards: 6557, rating: 71.8, slope: 129 }, holes: "18 Holes", roundLabel: kind === "trip" ? "Round 2" : kind === "tourney" ? "Round 1" : null };
+  return { firstName: "Cade", kind, snapshot: attesting ? { ...snapshot, chips: [...snapshot.chips, "Attesting"] } : snapshot, round, me, marking: attesting ? marking : null };
+}

@@ -13,6 +13,7 @@ test("notification links open the matching app screen", () => {
   assert.deepEqual(pushRoute("/profile/search"), { pathname: "/profile/search", params: { tab: "search" } });
   assert.deepEqual(pushRoute("/live-round/00000000-0000-4000-8000-000000000002"), { pathname: "/live-round/[profileId]", params: { profileId: "00000000-0000-4000-8000-000000000002" } });
   assert.deepEqual(pushRoute("/live-round/"), { pathname: "/profile/friends", params: { tab: "playing" } });
+  assert.deepEqual(pushRoute("/live-round/00000000-0000-4000-8000-000000000002/mine"), { pathname: "/live-round/[profileId]", params: { profileId: "00000000-0000-4000-8000-000000000002", mine: "1" } });
   assert.deepEqual(pushRoute("/profile"), { pathname: "/profile" });
   assert.deepEqual(pushRoute("/leagues/L1"), { pathname: "/leagues/[id]", params: { id: "L1" } });
   assert.deepEqual(pushRoute("/leagues/join?code=ABC123"), { pathname: "/leagues" });
@@ -41,6 +42,8 @@ test("a tapped Live Activity opens that trip round; other app links are left alo
 test("accepted notifications open the new friend, the round, the tourney or the league", () => {
   assert.deepEqual(pushRoute("/profile/collin.ross_2"), { pathname: "/profile/[username]", params: { username: "collin.ross_2" } });
   assert.deepEqual(pushRoute("/profile/bad name!"), { pathname: "/profile" });
+  assert.deepEqual(pushRoute("/profile/cadebarone/live"), { pathname: "/profile/[username]", params: { username: "cadebarone", live: "1" } });
+  assert.deepEqual(pushRoute("/profile/cadebarone/other"), { pathname: "/profile" });
   assert.deepEqual(pushRoute("/rounds/00000000-0000-4000-8000-000000000005"), { pathname: "/rounds/[id]", params: { id: "00000000-0000-4000-8000-000000000005" } });
   assert.deepEqual(pushRoute("/rounds/new"), { pathname: "/" });
   assert.deepEqual(pushRoute("/tourneys/T1"), { pathname: "/tourneys", params: { open: "T1" } });

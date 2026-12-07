@@ -29,9 +29,11 @@ export interface GolfPresets {
   holes: HolesChoice; startHole: 1 | 10; stats: TrackedStats;
   gameId: GameId | ""; net: boolean; allowance: 100 | 90 | 80;
   greenies: boolean; longest: boolean; closest: boolean; countForHandicap: boolean;
+  /** Comments & reactions on my live rounds (owner 2026-12-07): my default, preloaded into Start Round. */
+  engagement: boolean;
 }
 export const DEFAULT_GOLF_PRESETS: GolfPresets = {
-  holes: "18", startHole: 1, stats: { ...ALL_STATS }, gameId: "", net: false, allowance: 100, greenies: false, longest: false, closest: false, countForHandicap: true,
+  holes: "18", startHole: 1, stats: { ...ALL_STATS }, gameId: "", net: false, allowance: 100, greenies: false, longest: false, closest: false, countForHandicap: true, engagement: true,
 };
 export const ALLOWANCES = [100, 90, 80] as const;
 
@@ -49,6 +51,7 @@ export function golfPresetsFrom(value: unknown): GolfPresets {
     net: bool(r.net, d.net), allowance: ALLOWANCES.includes(r.allowance as 100) ? r.allowance as GolfPresets["allowance"] : d.allowance,
     greenies: bool(r.greenies, d.greenies), longest: bool(r.longest, d.longest), closest: bool(r.closest, d.closest),
     countForHandicap: bool(r.countForHandicap, d.countForHandicap),
+    engagement: bool(r.engagement, d.engagement),
   };
 }
 

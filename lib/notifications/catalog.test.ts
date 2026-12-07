@@ -106,6 +106,6 @@ test("friends' live rounds: one switch turns off both types, each opening the li
   assert.ok(NOTIFICATION_SWITCHES.some((item) => item.id === "friendRounds"));
   for (const kind of ["friendRoundStarted", "friendRoundFinished"] as const) {
     assert.equal(catalogEntry(kind).switch, "friendRounds", kind);
-    assert.equal(catalogEntry(kind).link, "/live-round/{Profile ID}", kind);
+    assert.equal(catalogEntry(kind).link, "/profile/{Username}/live", kind);
   }
 });

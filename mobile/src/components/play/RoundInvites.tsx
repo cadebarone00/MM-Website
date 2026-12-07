@@ -46,7 +46,8 @@ export function useRoundInviteCount(): number | null {
 }
 
 /** `onCount`: how many round invites are waiting (the Invites page keeps the Play tab badge equal to it). */
-export function RoundInvites({ onCount }: { onCount: (n: number) => void }) {
+export function RoundInvites({ onCount, onJoined }: { onCount: (n: number) => void;
+  /** Instead of opening the round (the two-player simulator stays on its own screen). */ onJoined?: (roundId: string) => void }) {
   const [invites, setInvites] = useState<InviteSummary[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +75,7 @@ export function RoundInvites({ onCount }: { onCount: (n: number) => void }) {
     if (!reply.ok && BUSY.test(reply.error)) { setError(reply.error); return; }
     if (!reply.ok) { setError("That invite is no longer open."); show(rest); return; }
     show(rest);
-    if (join) router.push({ pathname: "/rounds/[id]", params: { id: roundId } });
+    if (join) { if (onJoined) onJoined(roundId); else router.push({ pathname: "/rounds/[id]", params: { id: roundId } }); }
   }
 
   if (!invites.length && !error) return <Text style={styles.empty}>No round invites yet.</Text>;

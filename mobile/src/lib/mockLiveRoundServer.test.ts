@@ -1,0 +1,114 @@
+/// <reference types="node" />
+import assert from "node:assert/strict";
+import test from "node:test";
+import { SIM_PLAYER, mockLiveRoundReply, mockLiveRoundWrite, startMockLiveRounds, stopMockLiveRounds } from "./mockLiveRoundServer.ts";
+
+const body = (reply: { status: number; text: string } | null) => JSON.parse(reply!.text);
+
+test("closed simulator answers nothing; other calls always go to the real server", () => {
+  stopMockLiveRounds();
+  assert.equal(mockLiveRoundReply("/api/app/live-rounds/friends", "GET"), null);
+  startMockLiveRounds({ kind: "play", mode: "mid", state: "live", friends: 2, access: "member" });
+  assert.equal(mockLiveRoundReply("/api/app/profile?view=friends", "GET"), null);
+  assert.equal(mockLiveRoundReply("/api/app/live-rounds/someone-real", "GET"), null);
+  assert.equal(mockLiveRoundReply("/api/app/live-rounds/friends", "POST"), null);
+  stopMockLiveRounds();
+});
+
+test("Playing list, live round and profile for the made-up friend", () => {
+  startMockLiveRounds({ kind: "tourney", mode: "mid", state: "live", friends: 2, access: "member" });
+  assert.equal(body(mockLiveRoundReply("/api/app/live-rounds/friends", "GET")).data.cards.length, 2);
+  const live = body(mockLiveRoundReply(`/api/app/live-rounds/${SIM_PLAYER.id}`, "GET"));
+  assert.equal(live.data.status, "live");
+  assert.equal(live.data.round.kind, "tourney");
+  assert.equal(live.data.round.player.username, SIM_PLAYER.username);
+  const profile = body(mockLiveRoundReply(`/api/app/profile?view=user&username=${SIM_PLAYER.username}`, "GET"));
+  assert.equal(profile.data.friendship.profileId, SIM_PLAYER.id);
+  assert.equal(profile.data.liveNow, true);
+  startMockLiveRounds({ kind: "play", mode: "mid", state: "live", friends: 0, access: "member" });
+  assert.equal(body(mockLiveRoundReply("/api/app/live-rounds/friends", "GET")).data.cards.length, 0);
+  stopMockLiveRounds();
+});
+
+test("sheet states: not live, can't view, and can't refresh (first look works, refreshes fail)", () => {
+  const url = `/api/app/live-rounds/${SIM_PLAYER.id}`;
+  startMockLiveRounds({ kind: "play", mode: "mid", state: "notLive", friends: 2, access: "member" });
+  assert.equal(body(mockLiveRoundReply(url, "GET")).data.status, "not-live");
+  startMockLiveRounds({ kind: "play", mode: "mid", state: "cantView", friends: 2, access: "member" });
+  assert.equal(mockLiveRoundReply(url, "GET")!.status, 403);
+  startMockLiveRounds({ kind: "play", mode: "mid", state: "refresh", friends: 2, access: "member" });
+  assert.equal(mockLiveRoundReply(url, "GET")!.status, 200);
+  assert.equal(mockLiveRoundReply(url, "GET")!.status, 500);
+  stopMockLiveRounds();
+});
+
+test("event access: member / Public open the event; Link only / Private don't (same rule as the server)", () => {
+  const url = `/api/app/live-rounds/${SIM_PLAYER.id}`;
+  for (const [access, opens] of [["member", true], ["public", true], ["link", false], ["private", false]] as const) {
+    startMockLiveRounds({ kind: "trip", mode: "mid", state: "live", friends: 2, access });
+    const reply = body(mockLiveRoundReply(url, "GET")).data;
+    assert.equal(!!reply.open, opens, access);
+    if (opens) {
+      const event = mockLiveRoundReply(`/api/app/live-events/trip/${reply.open.id}`, "GET")!;
+      assert.equal(JSON.parse(event.text).data.kind, "trip");
+    } else assert.equal(reply.round.event.extra, null, access);
+  }
+  startMockLiveRounds({ kind: "play", mode: "mid", state: "live", friends: 2, access: "member" });
+  assert.equal(body(mockLiveRoundReply(url, "GET")).data.open, null);
+  stopMockLiveRounds();
+});
+
+test("reactions & comments: the real rule decides what each viewer sees; writes stay in memory", () => {
+  const url = `/api/app/live-rounds/${SIM_PLAYER.id}/engagement?key=play:x`;
+  const base = { kind: "play" as const, mode: "mid" as const, state: "live" as const, friends: 2 as const, access: "member" as const };
+  stopMockLiveRounds();
+  startMockLiveRounds({ ...base, engage: "everyone", viewer: "stranger" });
+  const seen = body(mockLiveRoundReply(url, "GET")).data;
+  assert.equal(seen.on, true);
+  assert.equal(seen.comments.length, 2);
+  startMockLiveRounds({ ...base, engage: "friends", viewer: "stranger" });
+  assert.equal(body(mockLiveRoundReply(url, "GET")).data.on, false);
+  startMockLiveRounds({ ...base, engage: "off", viewer: "friend" });
+  assert.equal(body(mockLiveRoundReply(url, "GET")).data.on, false);
+  assert.equal(mockLiveRoundWrite(url, "POST", { action: "comment", body: "hi" })!.status, 403);
+  startMockLiveRounds({ ...base, engage: "off", viewer: "golfer" });
+  assert.equal(body(mockLiveRoundReply(url, "GET")).data.on, true);                 // the golfer still sees their own
+  startMockLiveRounds({ ...base, engage: "everyone", viewer: "friend" });
+  assert.equal(mockLiveRoundWrite(url, "POST", { action: "react", target: "card", emoji: "😭" })!.status, 200);
+  assert.equal(mockLiveRoundWrite(url, "POST", { action: "comment", body: "Let's go" })!.status, 200);
+  const after = body(mockLiveRoundReply(url, "GET")).data;
+  assert.equal(after.reactions.card.mine, "😭");
+  assert.equal(after.comments.at(-1).body, "Let's go");
+  assert.equal(after.comments.at(-1).canDelete, true);
+  stopMockLiveRounds();
+});
+
+test("round posts: the sample round's page, owner switches, Private hides it from others", () => {
+  const base = { kind: "play" as const, mode: "mid" as const, state: "live" as const, friends: 2 as const, access: "member" as const, engage: "everyone" as const };
+  stopMockLiveRounds();
+  startMockLiveRounds({ ...base, viewer: "golfer" });
+  const page = body(mockLiveRoundReply("/api/app/rounds/r1/post", "GET")).data;
+  assert.deepEqual([page.key, page.isOwner, page.private, page.engagementOn], ["saved:r1", true, false, true]);
+  assert.equal(mockLiveRoundWrite("/api/app/rounds/r1/post", "PATCH", { engagement: false })!.status, 200);
+  assert.equal(body(mockLiveRoundReply(`/api/app/live-rounds/${SIM_PLAYER.id}/engagement?key=saved:r1`, "GET")).data.on, true); // the golfer still sees theirs
+  assert.equal(mockLiveRoundWrite("/api/app/rounds/r1/post", "PATCH", { private: true })!.status, 200);
+  startMockLiveRounds({ ...base, viewer: "friend" });
+  assert.equal(mockLiveRoundReply("/api/app/rounds/r1/post", "GET")!.status, 404);
+  assert.equal(mockLiveRoundWrite("/api/app/rounds/r2/post", "PATCH", { private: true })!.status, 403);
+  stopMockLiveRounds();
+});
+
+test("Today (spec 2026-12-07 live final day status): between rounds, done for the day, and the made-up Friends list", () => {
+  startMockLiveRounds({ kind: "tourney", mode: "mid", state: "live", friends: 2, access: "member", day: "between" });
+  const card = body(mockLiveRoundReply("/api/app/live-rounds/friends", "GET")).data.cards.find((c: { player: { username: string } }) => c.player.username === SIM_PLAYER.username);
+  assert.equal(card.status, "final");
+  assert.equal(card.day.state, "between");
+  assert.deepEqual(card.day.rounds.map((r: { status: string }) => r.status), ["final", "upcoming"]);
+  startMockLiveRounds({ kind: "tourney", mode: "mid", state: "live", friends: 2, access: "member", day: "done" });
+  const profile = body(mockLiveRoundReply(`/api/app/profile?view=user&username=${SIM_PLAYER.username}`, "GET"));
+  assert.equal(profile.data.liveDay.day.state, "final");
+  assert.equal(mockLiveRoundReply("/api/app/profile?view=friends", "GET"), null);
+  startMockLiveRounds({ kind: "tourney", mode: "mid", state: "live", friends: 2, access: "member", fakeFriends: true });
+  assert.equal(body(mockLiveRoundReply("/api/app/profile?view=friends", "GET")).data.friends.length, 5);
+  stopMockLiveRounds();
+});

@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { toParLabel, type LiveRoundCard } from "@/lib/platform/liveRounds";
+import { dayLine } from "@/lib/platform/liveRoundDay";
 import { Avatar } from "~/components/Avatar.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
@@ -13,21 +14,24 @@ import { colors, fonts } from "~/lib/theme.ts";
  */
 export function PlayingCard({ card, onPress }: { card: LiveRoundCard; onPress: () => void }) {
   const live = card.status === "live";
+  // Between two rounds the same day they stay red LIVE (spec 2026-12-07 live final day status).
+  const red = card.day ? card.day.state !== "final" : live;
+  const today = dayLine(card.day);
   const where = [card.course, card.tee ? `${card.tee} tees` : null].filter(Boolean).join(" · ");
   const now = card.currentHole ? `Now on: ${card.currentHole.hole}${card.currentHole.yards ? ` · ${card.currentHole.yards}y` : ""}` : null;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${card.player.name}, ${live ? "playing now" : "final"}, ${toParLabel(card.toPar)} thru ${card.thru}`} onPress={onPress}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${card.player.name}, ${live ? "playing now" : today ?? "final"}, ${toParLabel(card.toPar)} thru ${card.thru}`} onPress={onPress}>
       <GoldBox style={styles.card}>
         <View style={styles.row}>
           <Avatar name={card.player.name} photoUrl={card.player.photoUrl} size={36} />
           <Text style={styles.name} numberOfLines={1}>{card.player.name}</Text>
-          <Text style={[styles.status, live && styles.live]}>{live ? "● LIVE" : "FINAL"}</Text>
+          <Text style={[styles.status, red && styles.live]}>{red ? "● LIVE" : "FINAL"}</Text>
         </View>
         {card.eventName && <Text style={styles.event} numberOfLines={1}>{card.eventName}</Text>}
         <Text style={styles.where} numberOfLines={1}>{where}</Text>
         <View style={styles.row}>
           <Text style={styles.score}>{toParLabel(card.toPar)}</Text>
-          <Text style={styles.thru}>{card.thru === 0 ? "Teeing off" : `thru ${card.thru}`}</Text>
+          <Text style={styles.thru} numberOfLines={1}>{today ?? (card.thru === 0 ? "Teeing off" : `thru ${card.thru}`)}</Text>
           {live && now && <Text style={styles.now}>{now}</Text>}
         </View>
       </GoldBox>

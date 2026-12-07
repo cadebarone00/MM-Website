@@ -33,7 +33,7 @@ export default function ScorecardSimulator() {
       <ScoringSheet
         open onOpenChange={() => {}} initialView="card" page={{ onBack: () => router.back() }}
         people={[{ key: "me", name: "Alex Morgan", strokes: mine }, ...(attesting ? [{ key: "other", name: "Jordan Ellis", strokes: other }] : [])]}
-        meKey="me" myName="Alex Morgan" par={par} range={[0, 18]} stats={stats} myStats={myStats} onMyStats={setMyStats}
+        meKey="me" myName="Alex Morgan" par={par} yardage={SAMPLE_SCORING_COURSE.tees[0].holeYards} range={[0, 18]} stats={stats} myStats={myStats} onMyStats={setMyStats}
         onStrokes={(key, hole, value) => {
           const update = (previous: number[]) => previous.map((score, index) => index === hole ? value : score);
           if (key === "me") setMine(update); else if (key === "other") setOther(update);

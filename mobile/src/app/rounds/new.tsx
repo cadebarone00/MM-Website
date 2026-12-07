@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -23,6 +24,9 @@ import { StablefordPoints } from "~/components/setup/StablefordPoints.tsx";
 import { orderMatters } from "@/lib/platform/roundBoard";
 import { useAuth } from "~/lib/auth.tsx";
 import { PlayersEditor } from "~/components/setup/PlayersEditor.tsx";
+import { StartRoundPage } from "~/components/round/StartRoundPage.tsx";
+import { playStartRoundData } from "~/lib/startRoundData.ts";
+import { attestPartner, type AttestPair } from "@/lib/platform/playAttest";
 import { Wizard, WizardChoices, WizardField, WizardNote } from "~/components/setup/Wizard.tsx";
 import { DateRow, holesFrom, RoundCard, SCORE_TYPES, Segments, SetupHeader, SetupIcon, SetupRow, SetupSection, SetupSheet, TeeOptions, type ScoreType } from "~/components/setup/RoundSetupTop.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
@@ -37,7 +41,9 @@ type CourseLoad = { status: "none" } | { status: "loading" } | { status: "ready"
 const SHOW_GAMES = false;
 const withoutGames = (f: RoundSetupForm): RoundSetupForm => ({ ...f, gameId: "", teams: [], greenies: { on: false, value: "" }, longest: { on: false, value: "", holes: null }, closest: { on: false, value: "", holes: null } });
 /** Building blocks → Play simulator: start on Round details / Group with this course; Start Round hands the setup back. */
-export type PlaySetupSim = { course: ScoringCourse; page: "details" | "group"; onStart: (setup: PersonalRoundSetup) => void };
+export type PlaySetupSim = { course: ScoringCourse; page: "details" | "group"; onStart: (setup: PersonalRoundSetup) => void;
+  /** Pretend friends already in the group (Play simulator: a sample friend to attest with). */
+  players?: RoundSetupForm["players"] };
 
 /**
  * Play → Start a round (project_specs.md "Round setup as one settings page + Golf Settings presets", 2026-11-28): one
@@ -56,10 +62,14 @@ export default function NewRound() {
 export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   useLightStatusBar();
   const params = useLocalSearchParams<{ ref?: string; name?: string; place?: string; inviteId?: string; inviteName?: string; inviteHcp?: string }>();
-  const [form, setForm] = useState<RoundSetupForm>(() => ({ ...emptyRoundSetupForm(dayText(new Date())), startHole: 1, statsTracked: { ...ALL_STATS }, ...(sim ? { course: sim.course } : {}) }));
+  const [form, setForm] = useState<RoundSetupForm>(() => ({ ...emptyRoundSetupForm(dayText(new Date())), startHole: 1, statsTracked: { ...ALL_STATS }, ...(sim ? { course: sim.course, players: sim.players ?? [] } : {}) }));
   const [picked, setPicked] = useState<PickedCourse | null>(sim ? { ref: sim.course.ref, name: sim.course.name, place: sim.course.place } : null);
   const [load, setLoad] = useState<CourseLoad>(sim ? { status: "ready" } : { status: "none" });
-  const [page, setPage] = useState<"details" | "group">(sim?.page ?? "details");
+  const [page, setPage] = useState<"details" | "group" | "start">(sim?.page ?? "details");
+  // Attesting (owner 2026-12-07): pairs who attest each other, set with the switches between people on the Group page.
+  const [pairs, setPairs] = useState<AttestPair[]>([]);
+  // Whether the server has attesting set up (supabase/shared_round_attest.sql); the simulator always does.
+  const [attestReady, setAttestReady] = useState(Boolean(sim));
   // Home / Away / Competition (handicap score type): saved on every player's round.
   const [scoreType, setScoreType] = useState<ScoreType>("home");
   // My live round with friends (one open round at a time): course, start day, and whether I keep score.
@@ -155,7 +165,8 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
 
   // A live round with friends (offer to rejoin) or an unfinished round kept on this phone (ask before starting over).
   const findLive = useCallback(async () => {
-    const mine = await apiJson<{ id?: string | null }>("/api/rounds/shared");
+    const mine = await apiJson<{ id?: string | null; attestReady?: boolean }>("/api/rounds/shared");
+    setAttestReady(mine.ok && mine.body.attestReady === true);
     if (!mine.ok || !mine.body.id) { setLive(null); return; }
     const id = mine.body.id;
     const reply = await apiJson<{ round?: SharedRound; me?: string }>(`/api/rounds/shared/${encodeURIComponent(id)}`);
@@ -186,17 +197,31 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
     ]);
   }
 
+  /** The round as it will start (also what the Start Round page shows). */
+  function finalSetup(): PersonalRoundSetup | null {
+    if (!built.setup) return null;
+    // Stats On / Off on the Group page (owner 2026-12-06): on = every player can enter putts / fairways / greens / penalties.
+    // Attest pairs (only people still in the group) make it an Everyone round: each player enters their own score.
+    return { ...built.setup, stats: form.stats, playerStats: form.stats, statsTracked: undefined, scoreType,
+      ...(livePairs.length ? { attestPairs: livePairs, scoring: "everyone" as const } : {}) };
+  }
+
   async function start() {
-    if (!built.setup) return;
+    const setup = finalSetup();
+    if (!setup) return;
     setStarting(true);
     setStartError(null);
     // Every round starts in the database, so there's always a code to share and friends can join any time.
-    // Stats On / Off on the Group page (owner 2026-12-06): on = every player can enter putts / fairways / greens / penalties.
-    const setup = { ...built.setup, stats: form.stats, playerStats: form.stats, statsTracked: undefined, scoreType };
     if (sim) { setStarting(false); sim.onStart(setup); return; }
     const reply = await apiJson<{ id?: string }>("/api/rounds/shared", { method: "POST", body: { setup, invites: form.players.flatMap((p) => p.profileId ? [p.profileId] : []) } });
     setStarting(false);
-    if (reply.ok && reply.body.id) { router.replace({ pathname: "/rounds/[id]", params: { id: reply.body.id } }); return; }
+    if (reply.ok && reply.body.id) {
+      // I already saw You're Scoring For here, so the round screen doesn't show it again.
+      // I started from the Start Round page here, so the round screen doesn't show it again.
+      await AsyncStorage.setItem(`balata-start-round:${reply.body.id}:${myId}`, "1").catch(() => {});
+      router.replace({ pathname: "/rounds/[id]", params: { id: reply.body.id } });
+      return;
+    }
     // Rounds with friends not set up in this database yet: a round on my own still works (kept on this phone).
     if (!reply.ok && reply.code === "not_installed" && !form.players.length && !form.guests.length) {
       await savePhoneRound({ setup, startedAt: new Date().toISOString() });
@@ -242,6 +267,28 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   }
 
   const tee = course && !course.custom && course.tees.length ? form.tee : null;
+  // Attest switches sit between people with the app, in list order (me, then invited players; never guests).
+  const appPeople = [{ key: myId, name: myName }, ...form.players.flatMap((p) => p.profileId ? [{ key: p.profileId, name: p.name }] : [])];
+  const livePairs = pairs.filter(([a, b]) => appPeople.some((x) => x.key === a) && appPeople.some((x) => x.key === b));
+  const inPair = (key: string) => livePairs.some((pair) => pair.includes(key));
+  const myPartnerKey = attestPartner({ attestPairs: livePairs }, myId);
+  const myPartner = myPartnerKey ? appPeople.find((x) => x.key === myPartnerKey) ?? null : null;
+  const attestSwitch = (who: { key: string; name: string }) => {
+    const at = appPeople.findIndex((x) => x.key === who.key);
+    if (at <= 0) return null; // a guest (or me): no switch
+    const prev = appPeople[at - 1];
+    const on = livePairs.some(([a, b]) => (a === prev.key && b === who.key) || (a === who.key && b === prev.key));
+    const busy = !on && (inPair(prev.key) || inPair(who.key));
+    const first = (name: string) => name.trim().split(/\s+/)[0] || name;
+    return (
+      <PillToggle tone="dark" label={`Attest: ${first(prev.name)} & ${first(who.name)}`} value={on} disabled={!attestReady || busy}
+        note={!attestReady ? "Coming soon" : on ? "You keep each other's score" : busy ? "Already attesting with someone" : null}
+        onChange={(next) => {
+          setPairs(next ? [...livePairs, [prev.key, who.key]] : livePairs.filter(([a, b]) => !((a === prev.key && b === who.key) || (a === who.key && b === prev.key))));
+          if (next) set({ scoring: "everyone" });
+        }} />
+    );
+  };
   const holesCount = form.holes === "18" ? "18" : "9";
   const startShown: 1 | 10 = form.holes === "18" ? (form.startHole === 10 ? 10 : 1) : form.holes === "back" ? 10 : 1;
   const tap = () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
@@ -309,6 +356,14 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
     );
   }
 
+  // Group → Next → the Start Round page (owner 2026-12-07): what I'm playing, my round, my card (+ who I'm marking) → Start Round.
+  const startSetup = page === "start" ? finalSetup() : null;
+  if (page === "start" && startSetup) {
+    return <StartRoundPage busy={starting} onBack={() => setPage("group")} onStart={() => void start()}
+      problem={startError === "signed_out" ? "Sign in again to start a round." : startError}
+      data={playStartRoundData({ setup: startSetup, me: { id: myId, name: myName, photo: myPhoto, host: true }, partner: myPartner ? { id: myPartner.key, name: myPartner.name } : null })} />;
+  }
+
   // Page 3 · Group: the round card · Stats · me + Add Player (Attest between us: Phase 3) · Start Round.
   return (
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
@@ -326,18 +381,24 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
                 {([["keeper", "Scorekeeper"], ["everyone", "Everyone"]] as const).map(([value, text]) => {
                   const on = (form.scoring ?? "keeper") === value;
                   return (
-                    <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => set({ scoring: value })} style={[styles.scoringOption, on && styles.scoringOn]}>
+                    <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: value === "keeper" && livePairs.length > 0 }} disabled={value === "keeper" && livePairs.length > 0}
+                      onPress={() => set({ scoring: value })} style={[styles.scoringOption, on && styles.scoringOn, value === "keeper" && livePairs.length > 0 && styles.startOff]}>
                       <Text style={[styles.scoringText, on && styles.scoringTextOn]}>{text}</Text>
                     </Pressable>
                   );
                 })}
               </View>
             </View>
+            {livePairs.length > 0 && <WizardNote>Attesting needs everyone scoring.</WizardNote>}
             <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(t) => set({ tee: t })} myName={myName} myPhoto={myPhoto} hostNote={form.scoring === "everyone" ? "Host" : "Scorekeeper"} players={form.players} guests={form.guests} onPlayers={(players) => set({ players, teams: [] })} onGuests={(guests) => set({ guests, teams: [] })}
-              beforePlayer={(who) => <PillToggle tone="dark" label={`Attest With ${who.name}`} note="Coming soon" value={false} onChange={() => {}} disabled />} />
+              beforePlayer={attestSwitch} />
           </SetupSection>
           <SetupSection title="Handicap">
             <PillToggle tone="dark" label="Count Toward Handicap" note={course && handicapNote !== "Counts once you submit" ? handicapNote : null} value={form.countForHandicap && !teamFormat} onChange={(countForHandicap) => set({ countForHandicap })} disabled={teamFormat} />
+          </SetupSection>
+          {/* Owner 2026-12-07: from Golf Settings, change it for this round. */}
+          <SetupSection title="Live round">
+            <PillToggle tone="dark" label="Comments & Reactions" note="People watching can react and comment" value={form.engagement !== false} onChange={(engagement) => set({ engagement })} />
           </SetupSection>
           {SHOW_GAMES && def && !fits && <View style={styles.notes}><WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}. You have {size}: change who&apos;s playing, or pick another game.</WizardNote></View>}
 
@@ -474,6 +535,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
 
               <Text style={styles.label}>Round</Text>
               <PillToggle tone="dark" label="Count Toward Handicap" note={course && handicapNote !== "Counts once you submit" ? handicapNote : null} value={form.countForHandicap && !teamFormat} onChange={(countForHandicap) => set({ countForHandicap })} disabled={teamFormat} />
+              <PillToggle tone="dark" label="Comments & Reactions" note="People watching can react and comment" value={form.engagement !== false} onChange={(engagement) => set({ engagement })} />
               </View>
             </SetupSheet>
           )}
@@ -484,9 +546,9 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
 
         <View style={styles.bottom}>
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: !built.setup || !fits || starting, busy: starting }} disabled={!built.setup || !fits || starting}
-            onPress={() => { tap(); void start(); }}
+            onPress={() => { tap(); setPage("start"); }}
             style={({ pressed }) => [styles.start, (!built.setup || !fits) && styles.startOff, pressed && styles.pressed]}>
-            {starting ? <ActivityIndicator color={colors.maroon900} /> : <Text style={[styles.startText, (!built.setup || !fits) && styles.startTextOff]}>Start Round</Text>}
+            {starting ? <ActivityIndicator color={colors.maroon900} /> : <Text style={[styles.startText, (!built.setup || !fits) && styles.startTextOff]}>Next</Text>}
           </Pressable>
         </View>
       </KeyboardAvoidingView>

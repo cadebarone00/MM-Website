@@ -18,6 +18,7 @@ import { TuckSheet } from "./TuckSheet.tsx";
 import { allScoresEntered, inconsistentPuttHoles } from "~/lib/scoringCompleteness.ts";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
 import { colors, fonts, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 type Person = { key: string; name: string; strokes: (number | null)[] };
 const tap = () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
@@ -42,7 +43,7 @@ const myLabel = (name?: string) => {
  * and tuck it away (TuckSheet); `page` shows the same page plainly, no tuck (Import Round: you're "in a round").
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = false, cardPeople, wolves, holeExtra, photoOf, page, initialView = "scoring" }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = false, cardPeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
@@ -68,8 +69,10 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   page?: { onBack: () => void };
   /** Starting screen for a freshly mounted sheet, including the development scorecard simulator. */
   initialView?: "scoring" | "card";
+  yardage?: (number | null)[] | null;
 }) {
   const insets = useSafeAreaInsets();
+  const tripColors = useTripColors();
   const me = people.find((p) => p.key === meKey);
   const on = trackedStats(stats);
   const anyStat = on.putts || on.fairways || on.greens || on.penalties;
@@ -196,13 +199,13 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
           </Pressable>
         </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={styles.body}>
-          <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); }} />
-          {cardNotice}
-          <Text style={styles.hint}>{inconsistent.length ? `Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.` : done ? "Every score and required stat is entered." : "Enter every score and required stat before submitting."}</Text>
+        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>
+          <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} yardage={yardage} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); }} />
+          {cardNotice && <View style={{ backgroundColor: colors.cream, borderRadius: 12, padding: 12 }}>{cardNotice}</View>}
+          <Text style={[styles.hint, { color: colors.cream }]}>{inconsistent.length ? `Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.` : done ? "Every score and required stat is entered." : "Enter every score and required stat before submitting."}</Text>
           <Pressable accessibilityRole="button" disabled={!done || !canSubmit || submitting || locked} onPress={confirmSubmit}
-            style={({ pressed }) => [styles.next, (!done || !canSubmit || submitting || locked) && styles.off, pressed && styles.pressed]}>
-            <Text style={styles.nextText}>{submitting ? "Submitting…" : "Submit & Save"}</Text>
+            style={({ pressed }) => [styles.next, { backgroundColor: colors.gold }, (!done || !canSubmit || submitting || locked) && styles.off, pressed && styles.pressed]}>
+            <Text style={[styles.nextText, { color: colors.ink }]}>{submitting ? "Submitting…" : "Submit & Save"}</Text>
           </Pressable>
         </ScrollView>
       );
@@ -210,22 +213,22 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   if (page) {
     return (
       <View style={styles.page}>
-        <LinearGradient colors={[colors.sheetTop, colors.sheetBottom]} style={StyleSheet.absoluteFill} />
-        <View style={[styles.pageHead, { paddingTop: insets.top + 8 }]}>
+        {view === "card" ? <View style={[StyleSheet.absoluteFill, { backgroundColor: tripColors.darkBackground }]} /> : <LinearGradient colors={[colors.sheetTop, colors.sheetBottom]} style={StyleSheet.absoluteFill} />}
+        <View style={[styles.pageHead, { paddingTop: insets.top + 8 }, view === "card" && { backgroundColor: tripColors.boardTop }]}>
           <View style={styles.pageSide}>
             <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => { pick(); page.onBack(); }} style={styles.pageBack}>
-              <SymbolView name="chevron.left" size={18} tintColor={colors.sheetInk} />
+              <SymbolView name="chevron.left" size={18} tintColor={view === "card" ? colors.cream : colors.sheetInk} />
             </Pressable>
           </View>
-          <View style={styles.pagePill}><Text style={styles.cardPillText}>SCORING</Text></View>
+          <View style={styles.pagePill}><Text style={[styles.cardPillText, view === "card" && { color: colors.cream }]}>SCORING</Text></View>
           <View style={[styles.pageSide, styles.pageRight]}>{cardPill}</View>
         </View>
-        <View style={[styles.page, { paddingBottom: insets.bottom }]}>{content}</View>
+        <View style={[styles.page, { paddingBottom: view === "card" ? 0 : insets.bottom }]}>{content}</View>
       </View>
     );
   }
   return (
-    <TuckSheet open={open} onOpenChange={onOpenChange} label="Scoring" onOpenTap={() => { if (view !== "card") return false; pick(); setView("scoring"); return true; }} peek={parDefault ? PLAY_PEEK : 0} tuckedMeta={!parDefault && thru > 0 && toPar !== null ? `${toParText(toPar)}  •  Thru ${thru}` : null}
+    <TuckSheet open={open} onOpenChange={onOpenChange} label="Scoring" darkBackground={view === "card" ? tripColors.darkBackground : undefined} cardHeaderBackground={view === "card" ? tripColors.boardTop : undefined} onOpenTap={() => { if (view !== "card") return false; pick(); setView("scoring"); return true; }} peek={parDefault ? PLAY_PEEK : 0} tuckedMeta={!parDefault && thru > 0 && toPar !== null ? `${toParText(toPar)}  •  Thru ${thru}` : null}
       topRight={cardPill}>
       {content}
     </TuckSheet>

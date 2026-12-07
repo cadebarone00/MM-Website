@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
-import type { LiveRound } from "@/lib/platform/liveRounds";
+import type { LiveRound, LiveRoundKind } from "@/lib/platform/liveRounds";
 import type { WatchReply } from "@/lib/platform/liveRoundWatch";
+import { stillToday } from "@/lib/platform/liveRoundDay";
 import { apiGet } from "./api.ts";
 import { POLL_MS } from "./useLiveRound.ts";
 
 export type WatchState =
   | { status: "loading" }
-  | { status: "live"; round: LiveRound; problem: string | null }
+  | { status: "live"; round: LiveRound; problem: string | null; /** The event the viewer may look inside (owner 2026-12-07). */ open?: { kind: LiveRoundKind; id: string } | null }
   | { status: "not-live" }
   | { status: "error"; message: string };
 
@@ -22,8 +23,10 @@ export function useWatchRound(profileId: string): WatchState {
   last.current = state;
 
   const load = useCallback(async () => {
-    const reply = await apiGet<WatchReply>(`/api/app/live-rounds/${encodeURIComponent(profileId)}`);
-    if (reply.ok) { setState(reply.data.status === "live" ? { status: "live", round: reply.data.round, problem: null } : { status: "not-live" }); return; }
+    // ?day=1: a round finished earlier today still opens (spec 2026-12-07 live final day status); one from before
+    // midnight on this phone counts as not live.
+    const reply = await apiGet<WatchReply>(`/api/app/live-rounds/${encodeURIComponent(profileId)}?day=1`);
+    if (reply.ok) { setState(reply.data.status === "live" && stillToday(reply.data.round) ? { status: "live", round: reply.data.round, problem: null, open: reply.data.open ?? null } : { status: "not-live" }); return; }
     const before = last.current;
     setState(before.status === "live" ? { ...before, problem: "Can't refresh right now. Showing the last scores." } : { status: "error", message: reply.error });
   }, [profileId]);

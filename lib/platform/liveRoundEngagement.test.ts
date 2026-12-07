@@ -1,0 +1,68 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { activityLine, canEngage, effectiveSetting, isReactionTarget, settingChoices, summarize, summaryDue, topReactions, withRoundSwitch, type SummaryFacts } from "./liveRoundEngagement.ts";
+
+const facts = (over: Partial<{ viewerId: string; visibility: "public" | "private"; friends: boolean; blocked: boolean }> = {}) =>
+  ({ viewerId: "v", playerId: "p", visibility: "public" as const, friends: false, blocked: false, ...over });
+
+test("setting: Public starts Everyone, Private starts Friends only and never Everyone", () => {
+  assert.equal(effectiveSetting(null, "public"), "everyone");
+  assert.equal(effectiveSetting(null, "private"), "friends");
+  assert.equal(effectiveSetting("everyone", "private"), "friends");
+  assert.equal(effectiveSetting("friends", "public"), "friends");
+  assert.equal(effectiveSetting("off", "public"), "everyone"); // on / off moved to the round (owner 2026-12-07)
+  assert.equal(effectiveSetting("junk", "public"), "everyone");
+  assert.deepEqual(settingChoices("public"), ["everyone", "friends"]);
+  assert.deepEqual(settingChoices("private"), ["friends"]);
+  assert.equal(withRoundSwitch("everyone", false), "off");
+  assert.equal(withRoundSwitch("friends", true), "friends");
+});
+
+test("who may react / comment (each row of the spec)", () => {
+  assert.equal(canEngage(facts(), "everyone"), true);                                  // Public, stranger, Everyone
+  assert.equal(canEngage(facts(), "friends"), false);                                  // Public, stranger, Friends only
+  assert.equal(canEngage(facts({ friends: true }), "friends"), true);                  // friend
+  assert.equal(canEngage(facts({ friends: true }), "off"), false);                     // Off
+  assert.equal(canEngage(facts({ visibility: "private" }), "everyone"), false);        // can't even watch
+  assert.equal(canEngage(facts({ visibility: "private", friends: true }), "friends"), true);
+  assert.equal(canEngage(facts({ friends: true, blocked: true }), "everyone"), false); // blocked
+  assert.equal(canEngage(facts({ viewerId: "p" }), "off"), true);                      // the golfer sees their own
+});
+
+test("targets: the scorecard or a stat row only", () => {
+  assert.equal(isReactionTarget("card"), true);
+  assert.equal(isReactionTarget("stat:par4"), true);
+  assert.equal(isReactionTarget("stat:"), false);
+  assert.equal(isReactionTarget("stat:a b"), false);
+  assert.equal(isReactionTarget("hole:7"), false);
+});
+
+test("summarize + topReactions: counts, my pick, most used first", () => {
+  const out = summarize([{ target: "card", reactor: "a", emoji: "🔥" }, { target: "card", reactor: "b", emoji: "🔥" }, { target: "card", reactor: "v", emoji: "😬" },
+    { target: "stat:par4", reactor: "a", emoji: "👏" }, { target: "card", reactor: "c", emoji: "💩" }], "v");
+  assert.deepEqual(out.card, { counts: { "🔥": 2, "😬": 1 }, total: 3, mine: "😬" });
+  assert.deepEqual(topReactions(out.card), ["🔥", "😬"]);
+  assert.equal(out["stat:par4"].total, 1);
+  assert.deepEqual(topReactions(undefined), []);
+});
+
+test("summary timing: quiet 10 min, 45 min apart, max 3, final wrap-up", () => {
+  const m = 60_000;
+  const base: SummaryFacts = { finished: false, now: 100 * m, newComments: 1, newReactions: 0, lastActivityAt: 85 * m, sentDuring: 0, lastSentAt: null, finalSent: false };
+  assert.equal(summaryDue(base), "during");
+  assert.equal(summaryDue({ ...base, lastActivityAt: 95 * m }), null);                    // still busy (5 min ago)
+  assert.equal(summaryDue({ ...base, newComments: 0, newReactions: 2 }), null);           // not enough yet
+  assert.equal(summaryDue({ ...base, newComments: 0, newReactions: 3 }), "during");
+  assert.equal(summaryDue({ ...base, lastSentAt: 70 * m }), null);                        // 30 min since the last
+  assert.equal(summaryDue({ ...base, lastSentAt: 50 * m }), "during");                    // 50 min
+  assert.equal(summaryDue({ ...base, sentDuring: 3 }), null);                             // max 3
+  assert.equal(summaryDue({ ...base, finished: true, lastActivityAt: 99 * m }), "final"); // after the round, no quiet wait
+  assert.equal(summaryDue({ ...base, finished: true, finalSent: true }), null);
+  assert.equal(summaryDue({ ...base, finished: true, newComments: 0 }), null);
+});
+
+test("activityLine", () => {
+  assert.equal(activityLine(12, 4), "12 reactions and 4 comments");
+  assert.equal(activityLine(1, 0), "1 reaction");
+  assert.equal(activityLine(0, 1), "1 comment");
+});

@@ -27,8 +27,29 @@ export async function loadWatch(code: string, today = new Date().toISOString().s
   }
   const found = data as { kind: "tournament" | "trip" | "league"; id: string; organizer: string | null } | null;
   if (!found?.organizer) return { status: "missing" };
-  const watchId = `watch-${code.toUpperCase().replace(/[^A-Z0-9]/g, "")}`;
+  return viewFor({ kind: found.kind, id: found.id, organizer: found.organizer }, `watch-${code.toUpperCase().replace(/[^A-Z0-9]/g, "")}`, today);
+}
 
+/**
+ * The same stripped view by event id, for a signed-in viewer the caller already checked may see the event (the live
+ * round sheet, project_specs.md "Live round profile", owner 2026-12-07). No watch code is involved or returned.
+ */
+export async function loadEventView(kind: "trip" | "tourney" | "league", id: string, today = new Date().toISOString().slice(0, 10)): Promise<WatchLoad> {
+  const db = createSupabaseServiceRoleClient();
+  let organizer: string | null = null;
+  if (kind === "trip") {
+    const { data } = await db.from("golf_trip_members").select("profile_id").eq("golf_trip_id", id).eq("role", "organizer").limit(1).maybeSingle();
+    organizer = (data as { profile_id?: string | null } | null)?.profile_id ?? null;
+  } else {
+    const { data } = await db.from(kind === "tourney" ? "code_tournaments" : "leagues").select("organizer").eq("id", id).maybeSingle();
+    organizer = (data as { organizer?: string | null } | null)?.organizer ?? null;
+  }
+  if (!organizer) return { status: "missing" };
+  return viewFor({ kind: kind === "tourney" ? "tournament" : kind, id, organizer }, `event-${kind}`, today);
+}
+
+async function viewFor(found: { kind: "tournament" | "trip" | "league"; id: string; organizer: string }, watchId: string, today: string): Promise<WatchLoad> {
+  const db = createSupabaseServiceRoleClient();
   if (found.kind === "tournament") {
     const result = await getCodeTournament(found.organizer, found.id);
     if (!result.ok) return { status: result.code === "not_installed" ? "not_installed" : "failed" };

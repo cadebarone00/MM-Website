@@ -44,6 +44,8 @@ export interface PersonalRoundSetup {
   stats: boolean;
   /** Off = practice round: saved, but never counts toward the handicap. */
   countForHandicap: boolean;
+  /** Comments & reactions on this live round (owner 2026-12-07). Missing = on. */
+  engagement?: boolean;
   /** YYYY-MM-DD */
   datePlayed: string;
   /** Players invited at setup (up to 4); empty / missing = just me (a round kept only on this phone). */
@@ -69,6 +71,8 @@ export interface PersonalRoundSetup {
   startHole?: 1 | 10;
   /** Home / Away / Competition (Round Setup, owner 2026-12-06): saved on every player's round. Missing = not picked (older rounds). */
   scoreType?: ScoreType;
+  /** Attest pairs (profile ids): two people who attest each other; Everyone rounds only (lib/platform/playAttest.ts). */
+  attestPairs?: [string, string][];
   /** With stats on: which ones this round asks for. Missing = all four (older rounds). */
   statsTracked?: TrackedStats;
 }

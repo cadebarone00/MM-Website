@@ -2,12 +2,13 @@ import { StyleSheet, Text, View } from "react-native";
 import { toParLabel, type LiveRound } from "@/lib/platform/liveRounds";
 import { Avatar } from "~/components/Avatar.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
+import { PlayerCard } from "~/components/round/Leaderboard.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
 
 /**
  * One player's live round (spec 2026-12-06 friends live rounds; approved layout): name + LIVE, course · tees · yards,
- * score to par with pace and thru, the event block for Trip / Tourney / League, the scorecard, then the stats they
- * track. Used by the live round page and the Building blocks simulator.
+ * score to par with pace and thru, the event block for Trip / Tourney / League, the standard scorecard, then the stats
+ * they track. Used by the live round sheet and the Building blocks simulator.
  */
 export function LiveRoundView({ round }: { round: LiveRound }) {
   const live = round.status === "live";
@@ -18,7 +19,7 @@ export function LiveRoundView({ round }: { round: LiveRound }) {
     round.stats.greens ? `Greens ${round.stats.greens}` : null,
     round.stats.putts !== null ? `Putts ${round.stats.putts}` : null,
   ].filter(Boolean) as string[];
-  const hasYards = round.holes.some((h) => h.yards !== null);
+  const card = scorecardArrays(round.holes);
 
   return (
     <>
@@ -48,22 +49,8 @@ export function LiveRoundView({ round }: { round: LiveRound }) {
       )}
 
       <Text style={styles.heading}>Scorecard</Text>
-      <View style={styles.card}>
-        <View style={[styles.cardRow, styles.cardHead]}>
-          <Text style={styles.cell}>Hole</Text><Text style={styles.cell}>Par</Text>{hasYards && <Text style={styles.cell}>Yds</Text>}<Text style={styles.cell}>Score</Text>
-        </View>
-        {round.holes.map((h) => {
-          const diff = h.strokes === null ? null : h.strokes - h.par;
-          return (
-            <View key={h.hole} style={[styles.cardRow, round.currentHole?.hole === h.hole && styles.current]}>
-              <Text style={styles.cell}>{h.hole}</Text>
-              <Text style={styles.cell}>{h.par}</Text>
-              {hasYards && <Text style={styles.cell}>{h.yards ?? "—"}</Text>}
-              <Text style={[styles.cell, styles.bold, diff !== null && diff < 0 && styles.under]}>{h.strokes ?? "—"}</Text>
-            </View>
-          );
-        })}
-      </View>
+      {/* The standard read-only scorecard (owner 2026-12-07): Out / In nines, Par, Yards, Score with circles and squares. */}
+      <PlayerCard strokes={card.strokes} par={card.par} yards={card.yards} range={card.range} pnl={null} doubled={[]} />
 
       {stats.length > 0 && (
         <>
@@ -73,6 +60,15 @@ export function LiveRoundView({ round }: { round: LiveRound }) {
       )}
     </>
   );
+}
+
+/** The round's holes as the standard card reads them: arrays by hole index (hole 1 = 0) and the nines to show. */
+export function scorecardArrays(holes: LiveRound["holes"]): { strokes: (number | null)[]; par: number[]; yards: (number | null)[] | null; range: [number, number] } {
+  const strokes: (number | null)[] = Array(18).fill(null), par: number[] = Array(18).fill(4), yards: (number | null)[] = Array(18).fill(null);
+  for (const h of holes) { strokes[h.hole - 1] = h.strokes; par[h.hole - 1] = h.par; yards[h.hole - 1] = h.yards; }
+  const numbers = holes.map((h) => h.hole);
+  const range: [number, number] = numbers.every((n) => n <= 9) ? [0, 9] : numbers.every((n) => n >= 10) ? [9, 18] : [0, 18];
+  return { strokes, par, yards: holes.some((h) => h.yards !== null) ? yards : null, range };
 }
 
 const styles = StyleSheet.create({
@@ -88,12 +84,5 @@ const styles = StyleSheet.create({
   eventBox: { marginTop: 10, padding: 14, gap: 2 },
   eventName: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
   heading: { marginTop: 20, marginBottom: 6, fontFamily: fonts.bold, fontSize: 16, color: colors.searchInk },
-  card: { borderTopWidth: 1, borderTopColor: colors.searchLine },
-  cardRow: { flexDirection: "row", paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: colors.searchLine },
-  cardHead: { paddingVertical: 6 },
-  current: { backgroundColor: "rgba(227,194,127,0.12)" },
-  cell: { flex: 1, textAlign: "center", fontFamily: fonts.regular, fontSize: 14, color: colors.searchInk },
-  bold: { fontFamily: fonts.bold },
-  under: { color: colors.goldBright },
   statsLine: { fontFamily: fonts.semibold, fontSize: 14, color: colors.searchInk },
 });

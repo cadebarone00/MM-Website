@@ -1,4 +1,5 @@
 import { profilePhotoUrl } from "./profilePhoto";
+import { privateRoundIds } from "@/lib/platform/roundPostsServer";
 import { getProfileLinks } from "./profileEditServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getPlayerSlug } from "@/lib/data/players";
@@ -104,7 +105,9 @@ const SOURCES: ProfileSources = {
     const linked = profileHistoryFromJson(Array.isArray(historical) ? historical : []);
     // The superseded legacy import (source 'legacy', DEV test data) holds copies of the same real rounds; once linked
     // history exists it is the record, so the old copies never show twice.
-    const own = profileHistoryFromJson(data).filter((round) => !linked.length || round.source !== "legacy");
+    // Private rounds (round posts, owner 2026-12-07): only the owner sees them.
+    const hidden = viewerId === subjectId ? new Set<string>() : await privateRoundIds(subjectId).catch(() => new Set<string>());
+    const own = profileHistoryFromJson(data).filter((round) => (!linked.length || round.source !== "legacy") && !hidden.has(round.id));
     return [...own, ...linked]
       .sort((a, b) => b.datePlayed.localeCompare(a.datePlayed) || a.id.localeCompare(b.id));
   },

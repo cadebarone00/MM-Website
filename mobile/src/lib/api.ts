@@ -3,6 +3,8 @@ import { NETWORK_ERROR, parseApiReply, type ApiResult } from "./apiReply.ts";
 import { absoluteUrl, parseJsonReply, type JsonResult } from "./jsonReply.ts";
 import { mockReply } from "./mockTripServer.ts";
 import { mockScoringReply } from "./mockScoringServer.ts";
+import { mockTwoPlayerReply } from "./mockTwoPlayer.ts";
+import { mockLiveRoundReply, mockLiveRoundWrite } from "./mockLiveRoundServer.ts";
 
 // The www address: themaroon.site redirects there, and a redirect drops the Authorization header.
 const apiUrl = (process.env.EXPO_PUBLIC_API_URL ?? "https://www.themaroon.site").replace(/\/$/, "");
@@ -25,7 +27,8 @@ async function token(expectedAccount?: string): Promise<string | null> {
 async function send(path: string, init: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown }, auth: string, signal?: AbortSignal) {
   // Trip simulator: calls for its made-up trip are answered inside the app, never by the real server.
   // Scoring simulators (Import Round / Play): their saves are answered inside the app too.
-  const pretend = mockReply(path, init.method ?? "GET", init.body) ?? mockScoringReply(path, init.method ?? "GET", init.body);
+  // Live round simulator: its made-up friends' live rounds and profiles are answered inside the app too.
+  const pretend = mockReply(path, init.method ?? "GET", init.body) ?? mockTwoPlayerReply(path, init.method ?? "GET", init.body) ?? mockScoringReply(path, init.method ?? "GET", init.body) ?? mockLiveRoundReply(path, init.method ?? "GET") ?? mockLiveRoundWrite(path, init.method ?? "GET", init.body);
   if (pretend) return pretend;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);

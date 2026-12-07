@@ -1,4 +1,5 @@
 import type { ShotResult } from "./playerRounds.ts";
+import type { DaySchedule, LiveRoundDay } from "./liveRoundDay.ts";
 
 /**
  * Friends' live rounds (docs/superpowers/specs/2026-12-06-friends-live-rounds-design.md): one shape for a player's
@@ -32,6 +33,8 @@ export interface LiveRoundInput {
   startedAt: string; finishedAt: string | null; event: LiveRoundEvent | null;
   /** false = the pars are a guess (a trip round with no confirmed pars): no eagle pushes. Missing = known. */
   parsKnown?: boolean;
+  /** Trip / Tourney / League: the event's rounds on this round's date (liveRoundDay.ts). */
+  schedule?: DaySchedule | null;
 }
 
 export interface LiveRound {
@@ -48,11 +51,14 @@ export interface LiveRound {
   stats: { fairways: string | null; greens: string | null; putts: number | null };
   status: "live" | "final"; startedAt: string; finishedAt: string | null; event: LiveRoundEvent | null;
   parsKnown: boolean;
+  /** The player's day (live / between rounds / final), sent when the app asks for the whole day (liveRoundDay.ts). */
+  day?: LiveRoundDay;
 }
 
 export interface LiveRoundCard {
   kind: LiveRoundKind; player: LiveRoundPlayer; course: string; tee: string | null; toPar: number; thru: number;
   currentHole: LiveRound["currentHole"]; status: LiveRound["status"]; eventName: string | null;
+  finishedAt?: string | null; day?: LiveRoundDay;
 }
 
 export function buildLiveRound(input: LiveRoundInput): LiveRound {
@@ -100,6 +106,7 @@ export function liveCard(round: LiveRound): LiveRoundCard {
   return {
     kind: round.kind, player: round.player, course: round.course, tee: round.tee, toPar: round.toPar, thru: round.thru,
     currentHole: round.currentHole, status: round.status, eventName: round.event?.name ?? null,
+    ...(round.day ? { finishedAt: round.finishedAt, day: round.day } : {}),
   };
 }
 

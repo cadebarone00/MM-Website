@@ -14,12 +14,14 @@ export const TUCKED_HEIGHT = 64;
  * shows `tuckedMeta` (e.g. "+2 • Thru 7"); open, it is the FULL page (owner 2026-12-06: the Scoring page is a page; this
  * is only how it's pulled up and tucked away): top of the screen, full width, square corners, clear of the status bar.
  */
-export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, children, peek = 0, onOpenTap }: {
+export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, children, peek = 0, onOpenTap, darkBackground, cardHeaderBackground }: {
   open: boolean; onOpenChange: (open: boolean) => void; label: string; tuckedMeta?: string | null; topRight?: ReactNode; children: ReactNode;
   /** Extra points the tucked sheet shows above its handle (Play: the hole and par, owner 2026-11-30). */
   peek?: number;
   /** A tap on the handle while open: return true to handle it here instead of tucking (Scoring: Card → back to scoring). */
   onOpenTap?: () => boolean;
+  darkBackground?: string;
+  cardHeaderBackground?: string;
 }) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -74,17 +76,17 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
         <Pressable accessibilityLabel={`Tuck ${label} away`} style={StyleSheet.absoluteFill} onPress={() => snap(false)} />
       </Animated.View>
       <Animated.View style={[styles.sheet, { top: openTop, height: height - openTop, left: sideInset, right: sideInset, borderTopLeftRadius: corner, borderTopRightRadius: corner, transform: [{ translateY: y }] }]}>
-        <LinearGradient colors={[colors.sheetTop, colors.sheetBottom]} style={StyleSheet.absoluteFill} />
-        <Animated.View style={{ height: statusGap }} />
-        <View {...pan.panHandlers} style={styles.handle} accessibilityRole="button" accessibilityLabel={open ? `Tuck ${label} away` : `Open ${label}`} accessibilityState={{ expanded: open }}>
-          <View style={styles.grabber} />
+        {darkBackground ? <View style={[StyleSheet.absoluteFill, { backgroundColor: darkBackground }]} /> : <LinearGradient colors={[colors.sheetTop, colors.sheetBottom]} style={StyleSheet.absoluteFill} />}
+        <Animated.View style={{ height: statusGap, backgroundColor: cardHeaderBackground }} />
+        <View {...pan.panHandlers} style={[styles.handle, cardHeaderBackground && { backgroundColor: cardHeaderBackground }]} accessibilityRole="button" accessibilityLabel={open ? `Tuck ${label} away` : `Open ${label}`} accessibilityState={{ expanded: open }}>
+          <View style={[styles.grabber, darkBackground && { backgroundColor: colors.cream }]} />
           <View style={styles.handleRow}>
             <Text style={styles.meta} numberOfLines={1}>{!open && tuckedMeta ? tuckedMeta : ""}</Text>
-            <View style={styles.pill}><Text style={styles.pillText}>{label.toUpperCase()}</Text></View>
+            <View style={[styles.pill, darkBackground && { backgroundColor: "transparent", borderColor: colors.gold }]}><Text style={[styles.pillText, darkBackground && { color: colors.cream }]}>{label.toUpperCase()}</Text></View>
             <View style={styles.right}>{open ? topRight : null}</View>
           </View>
         </View>
-        <View style={[styles.body, { paddingBottom: insets.bottom }]} pointerEvents={open ? "auto" : "none"}>{children}</View>
+        <View style={[styles.body, { paddingBottom: darkBackground ? 0 : insets.bottom }]} pointerEvents={open ? "auto" : "none"}>{children}</View>
       </Animated.View>
     </>
   );

@@ -135,7 +135,7 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
   if (step === "scoring" && course) {
     return (
       <ScoringSheet page={{ onBack: () => setStep("enter") }} key={`${holes}:${start18}`} open onOpenChange={() => {}} people={[{ key: "me", name: cardName(myName), strokes }]} meKey="me"
-        par={course.par} range={[start, end]} stats={statsOn} myStats={stats} onMyStats={setStats}
+        par={course.par} yardage={chosenTee?.holeYards} range={[start, end]} stats={statsOn} myStats={stats} onMyStats={setStats}
         onStrokes={(_key, h, value) => setStrokes((all) => all.map((x, i) => (i === h ? value : x)))}
         onFinish={() => {}} holeAlert={() => false} game={null} gameFits sideGames={undefined} inputs={Array.from({ length: 18 }, () => ({}))} onPick={() => {}}
         startHole={holes === "18" ? start18 : undefined} onSubmit={() => void save()} submitting={saving} locked={false} myName={myName} parDefault />

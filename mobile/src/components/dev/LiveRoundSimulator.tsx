@@ -1,45 +1,42 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { buildLiveRound, liveCard, sortCards, type LiveRoundInput, type LiveRoundKind } from "@/lib/platform/liveRounds";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { buildLiveRound, liveCard, sortCards, type LiveRoundKind } from "@/lib/platform/liveRounds";
+import { KINDS, MODES, sample, type Mode } from "~/lib/liveRoundSamples.ts";
 import { stripEventExtra } from "@/lib/platform/liveRoundWatch";
 import { LiveRoundView } from "~/components/friends/LiveRoundView.tsx";
 import { PlayingCard } from "~/components/friends/PlayingCard.tsx";
+import { LiveRoundSheetView } from "~/components/friends/LiveRoundSheet.tsx";
+import { Avatar } from "~/components/Avatar.tsx";
+import type { WatchState } from "~/lib/useWatchRound.ts";
 import { colors, fonts } from "~/lib/theme.ts";
 
 /**
  * Building blocks → Friends' live rounds (spec 2026-12-06): the real Playing card and live round page on made-up rounds,
  * switched through each kind (Play / Trip / Tourney / League), each state (teeing off, mid-round, final, no yardages,
- * event hidden from a non-member) and the Playing tab (empty / two friends). Nothing here talks to the server.
+ * event hidden from a non-member) and the Playing tab (empty / two friends). The live round sheet (owner 2026-12-07)
+ * opens for real in every state, and a pretend notification shows the tap flow: their profile, then the sheet slides
+ * up. Nothing here talks to the server.
  */
-const PAR = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 5, 4];
-const YARDS = PAR.map((p, i) => (p === 3 ? 165 : p === 4 ? 395 : 540) + (i % 4) * 12);
-const ALL = Array.from({ length: 18 }, (_, i) => i + 1);
-const SCORES = [5, 4, 3, 4, 4, 5, 2, 5, 4, 3, 5]; // 11 holes: +1 with a birdie and an eagle
+type SheetState = "live" | "loading" | "notLive" | "cantView" | "refresh";
+const SHEET_STATES: [SheetState, string][] = [["live", "Live"], ["refresh", "Can't refresh"], ["loading", "Loading"], ["notLive", "Not live anymore"], ["cantView", "Can't view"]];
 
-type Mode = "teeing" | "mid" | "final" | "noYards" | "hidden";
-const MODES: [Mode, string][] = [["teeing", "Teeing off"], ["mid", "Thru 11"], ["final", "Final"], ["noYards", "No yardages"], ["hidden", "Event hidden"]];
-const KINDS: [LiveRoundKind, string][] = [["play", "Play"], ["trip", "Trip"], ["tourney", "Tourney"], ["league", "League"]];
-
-function sample(kind: LiveRoundKind, mode: Mode, name = "Cade Barone", id = "p1"): LiveRoundInput {
-  const played = mode === "teeing" ? 0 : mode === "final" ? 18 : SCORES.length;
-  const strokes = (i: number) => SCORES[i] ?? PAR[i] + (i % 5 === 0 ? 1 : 0);
-  const event = kind === "play" ? null : kind === "trip" ? { name: "Myrtle Beach Trip", extra: { kind: "trip" as const, match: "Cade & Cam vs Jack & Will", team: "Maroon" } }
-    : kind === "tourney" ? { name: "Club Championship", extra: { kind: "tourney" as const, place: "T3" } } : { name: "Tuesday Night League", extra: { kind: "league" as const, place: "2nd" } };
-  return {
-    kind, sourceId: `${kind}-sample`, player: { profileId: id, name, username: "cadebarone", photoUrl: null }, course: "Pebble Beach Golf Links", tee: kind === "play" ? "Blue" : null,
-    order: ALL, par: PAR, yards: mode === "noYards" || kind !== "play" ? null : YARDS,
-    scores: Array.from({ length: played }, (_, i) => ({ hole: i + 1, strokes: strokes(i), putts: 2, fairway: i % 3 ? "center" as const : "left" as const, green: i % 2 ? "center" as const : "down" as const })),
-    tracked: { putts: kind === "play", fairways: kind === "play", greens: kind === "play" },
-    startedAt: "2026-12-06T15:00:00Z", finishedAt: mode === "final" ? "2026-12-06T19:10:00Z" : null, event,
-  };
-}
 
 export function LiveRoundSimulator() {
   const [kind, setKind] = useState<LiveRoundKind>("play");
   const [mode, setMode] = useState<Mode>("mid");
   const [friends, setFriends] = useState<0 | 2>(2);
+  const [sheetState, setSheetState] = useState<SheetState>("live");
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileSheet, setProfileSheet] = useState(false);
   const round = buildLiveRound(sample(kind, mode));
   const shown = mode === "hidden" ? stripEventExtra(round, false) : round;
+  const watch: WatchState = sheetState === "loading" ? { status: "loading" } : sheetState === "notLive" ? { status: "not-live" }
+    : sheetState === "cantView" ? { status: "error", message: "You can't view this round." }
+    : { status: "live", round: shown, problem: sheetState === "refresh" ? "Can't refresh right now. Showing the last scores." : null };
+  // The notification flow: land on their profile, then the live round slides up a moment later.
+  const tapNotification = () => { setProfileOpen(true); setTimeout(() => setProfileSheet(true), 350); };
   const cards = sortCards([liveCard(buildLiveRound(sample("play", "mid"))), liveCard(buildLiveRound(sample("trip", "teeing", "Cam Latto", "p2")))]);
   return (
     <View style={styles.wrap}>
@@ -52,9 +49,43 @@ export function LiveRoundSimulator() {
       <Chips items={KINDS} value={kind} onChange={setKind} />
       <Chips items={MODES} value={mode} onChange={setMode} />
       <View style={styles.page}>
-        <PlayingCard card={liveCard(shown)} onPress={() => undefined} />
+        <PlayingCard card={liveCard(shown)} onPress={() => setSheetOpen(true)} />
         <LiveRoundView round={shown} />
       </View>
+
+      <Text style={styles.title}>Live round sheet</Text>
+      <Text style={styles.hint}>Uses the kind and state picked above. Tap the card above or Slide up.</Text>
+      <Chips items={SHEET_STATES} value={sheetState} onChange={setSheetState} />
+      <Pressable accessibilityRole="button" onPress={() => setSheetOpen(true)} style={styles.button}><Text style={styles.buttonText}>Slide up</Text></Pressable>
+
+      <Text style={styles.title}>From a notification</Text>
+      <Text style={styles.hint}>Tap it: their profile opens, then the live round slides up.</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Cade Barone just teed off. Follow along" onPress={tapNotification} style={styles.notification}>
+        <View style={styles.appIcon}><Text style={styles.appIconText}>B</Text></View>
+        <View style={styles.notificationText}>
+          <Text style={styles.notificationTitle}>Cade Barone just teed off</Text>
+          <Text style={styles.notificationBody}>Follow along</Text>
+        </View>
+        <Text style={styles.notificationTime}>now</Text>
+      </Pressable>
+
+      {sheetOpen && <LiveRoundSheetView state={watch} event={null} onClose={() => setSheetOpen(false)} />}
+      <Modal visible={profileOpen} animationType="slide" onRequestClose={() => setProfileOpen(false)}>
+        <SafeAreaView style={styles.profile}>
+          <Pressable accessibilityRole="button" onPress={() => { setProfileSheet(false); setProfileOpen(false); }} style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>
+          <View style={styles.profileHead}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Cade Barone is live. Follow their round" onPress={() => setProfileSheet(true)}>
+              <View pointerEvents="none" style={styles.liveRing} />
+              <Avatar name="Cade Barone" photoUrl={null} size={84} />
+              <View pointerEvents="none" style={styles.liveBadge}><Text style={styles.liveBadgeText}>LIVE</Text></View>
+            </Pressable>
+            <Text style={styles.profileName}>Cade Barone</Text>
+            <Text style={styles.profileUser}>@cadebarone</Text>
+          </View>
+          <Text style={styles.hintLight}>Pretend profile. Close the sheet and tap the photo to open it again.</Text>
+          {profileSheet && <LiveRoundSheetView state={watch} event={null} onClose={() => setProfileSheet(false)} />}
+        </SafeAreaView>
+      </Modal>
     </View>
   );
 }
@@ -73,6 +104,34 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
   page: { padding: 16, borderRadius: 16, backgroundColor: colors.maroon900 },
   note: { fontFamily: fonts.regular, fontSize: 14, color: colors.searchMuted },
+  hint: { fontFamily: fonts.regular, fontSize: 13, color: colors.ink, opacity: 0.7 },
+  button: { alignSelf: "flex-start", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, backgroundColor: colors.maroon900 },
+  buttonText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  notification: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 16, backgroundColor: "#ffffff", borderWidth: 1, borderColor: "rgba(0,0,0,0.08)" },
+  appIcon: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon900 },
+  appIconText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
+  notificationText: { flex: 1 },
+  notificationTitle: { fontFamily: fonts.semibold, fontSize: 15, color: "#151515" },
+  notificationBody: { fontFamily: fonts.regular, fontSize: 14, color: "#4c4c4c" },
+  notificationTime: { fontFamily: fonts.regular, fontSize: 12, color: "#4c4c4c", alignSelf: "flex-start" },
+  profile: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: 16 },
+  back: { paddingVertical: 10 },
+  backText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
+  profileHead: { alignItems: "center", gap: 6, marginTop: 12 },
+  profileName: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
+  profileUser: { fontFamily: fonts.regular, fontSize: 14, color: colors.searchMuted },
+  // Same live look as the real profile (ProfileHero, owner 2026-12-07).
+  liveRing: { position: "absolute", top: -5, left: -5, right: -5, bottom: -5, borderRadius: 47, borderWidth: 3, borderColor: colors.liveRed },
+  // 8px further right (owner 2026-12-07); fixed height + centered both ways so LIVE sits dead center in the box.
+  liveBadge: { position: "absolute", right: -20, bottom: -4, height: 24, paddingHorizontal: 9, borderRadius: 7, alignItems: "center", justifyContent: "center",
+    backgroundColor: colors.liveRed, borderWidth: 2, borderColor: colors.maroon900 },
+  // Centered for real (owner 2026-12-07): no lineHeight (a short one pushed the word to the top), so Spectral Bold's
+  // natural 19.8pt line (1059 up / 463 down per 1000 at 13pt) fills the box's 20pt inside; its capitals (660 tall) then
+  // sit 0.4pt above the middle, so a half-point nudge puts LIVE dead center. No letter spacing (it adds space after the
+  // last letter and pulls the word left); no font padding (Android).
+  liveBadgeText: { fontFamily: fonts.bold, fontSize: 13, textAlign: "center", includeFontPadding: false, textAlignVertical: "center", color: colors.cream,
+    transform: [{ translateY: 0.5 }] },
+  hintLight: { marginTop: 24, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.searchMuted },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.maroon900 },
   chipOn: { backgroundColor: colors.maroon900 },

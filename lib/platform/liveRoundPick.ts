@@ -1,12 +1,18 @@
 import { isLive, STALE_HOURS, type LiveRoundInput } from "./liveRounds.ts";
+import { DAY_FINAL_HOURS } from "./liveRoundDay.ts";
 
 /** Pure helpers for liveRoundsServer.ts (kept apart so they can be tested without the server). */
 
 /** A player in more than one live round (rare): the most recently started one still showing. A round left open
  *  for more than STALE_HOURS (never ended) doesn't count. */
-export function pickCurrent(candidates: LiveRoundInput[], now: Date): LiveRoundInput | null {
+export function pickCurrent(candidates: LiveRoundInput[], now: Date, opts: { wholeDay?: boolean } = {}): LiveRoundInput | null {
   const fresh = (c: LiveRoundInput) => !!c.finishedAt || now.getTime() - new Date(c.startedAt).getTime() <= STALE_HOURS * 3_600_000;
-  return candidates.filter((c) => isLive(c, now) && fresh(c)).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null;
+  // Whole day (liveRoundDay.ts): finished rounds stay DAY_FINAL_HOURS (the phone trims them to its own midnight), and a
+  // round being played wins over one finished earlier that day.
+  const shown = (c: LiveRoundInput) => opts.wholeDay
+    ? !c.finishedAt || now.getTime() - new Date(c.finishedAt).getTime() < DAY_FINAL_HOURS * 3_600_000 : isLive(c, now);
+  const playingFirst = (a: LiveRoundInput, b: LiveRoundInput) => opts.wholeDay ? Number(!!a.finishedAt) - Number(!!b.finishedAt) : 0;
+  return candidates.filter((c) => shown(c) && fresh(c)).sort((a, b) => playingFirst(a, b) || b.startedAt.localeCompare(a.startedAt))[0] ?? null;
 }
 
 const ordinal = (n: number) => {

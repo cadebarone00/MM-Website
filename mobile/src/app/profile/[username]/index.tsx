@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -15,8 +15,12 @@ import type { ProfileModel } from "~/lib/profileTypes.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
 import { MessageButton } from "~/components/messages/MessagesIcon.tsx";
+import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
+import { dayBadge, type LiveRoundDay } from "@/lib/platform/liveRoundDay";
 
-type Reply = { status: "not-found" } | { status: "self" } | { status: "ok"; profile: ProfileModel; friends: number | null; friendship?: { profileId: string; relation: Relation; tripMate: boolean }; liveNow?: boolean };
+type Reply = { status: "not-found" } | { status: "self" } | { status: "ok"; profile: ProfileModel; friends: number | null; friendship?: { profileId: string; relation: Relation; tripMate: boolean }; liveNow?: boolean;
+  /** Their round today: red LIVE / gold FINAL until midnight (spec 2026-12-07 live final day status). Older servers: missing. */
+  liveDay?: { status: "live" | "final"; finishedAt: string | null; day?: LiveRoundDay } };
 type Load = { status: "loading" } | { status: "error"; message: string } | Reply;
 
 /**
@@ -25,8 +29,17 @@ type Load = { status: "loading" } | { status: "error"; message: string } | Reply
  */
 export default function UserProfile() {
   useLightStatusBar();
-  const { username } = useLocalSearchParams<{ username: string }>();
+  const { username, live } = useLocalSearchParams<{ username: string; live?: string }>();
   const [load, setLoad] = useState<Load>({ status: "loading" });
+  // Their live round, slid up (owner 2026-12-07): from the Live now badge, or straight away when a friend-round
+  // notification opened this profile (/profile/<username>/live → live=1).
+  const [watching, setWatching] = useState<string | null>(null);
+  const subject = load.status === "ok" ? load.friendship?.profileId ?? null : null;
+  useEffect(() => {
+    if (live !== "1" || !subject) return;
+    setWatching(subject);
+    router.setParams({ live: undefined });
+  }, [live, subject]);
   const [tab, setTab] = useState<ProfileTab>("overview");
   // The Friends box on the name line is as wide as the Compare box right above it (owner 2026-12-01).
   const [compareWidth, setCompareWidth] = useState<number | null>(null);
@@ -56,6 +69,8 @@ export default function UserProfile() {
   }
 
   const { profile, friends, friendship } = load;
+  // Red LIVE (playing / between rounds) or gold FINAL (done for the day); an older server only says liveNow.
+  const badge = load.liveDay ? dayBadge(load.liveDay) : load.liveNow ? "live" : null;
   const isPrivate = profile.access === "private";
   const actions = (friendship || !isPrivate) ? (
     <>
@@ -76,7 +91,7 @@ export default function UserProfile() {
         <ProfileHero profile={profile} friends={friends} tab={tab} onTab={setTab} actions={actions}
           nameAction={friendship ? <FriendToggle compact profileId={friendship.profileId} initial={friendship.relation} tripMate={friendship.tripMate} style={{ width: compareWidth ?? 96 }} /> : undefined}
           onFriends={isPrivate ? undefined : () => router.push({ pathname: "/profile/[username]/friends", params: { username: profile.identity.username } })}
-          onLive={load.liveNow && friendship ? () => router.push({ pathname: "/live-round/[profileId]", params: { profileId: friendship.profileId } }) : undefined} />
+          onLive={badge && friendship ? () => setWatching(friendship.profileId) : undefined} liveFinal={badge === "final"} />
         <View style={styles.body}>
           {isPrivate ? (
             <View style={styles.private}><Text style={styles.privateText}>Private Profile</Text></View>
@@ -89,6 +104,7 @@ export default function UserProfile() {
           )}
         </View>
       </ScrollView>
+      {watching && <LiveRoundSheet profileId={watching} onClose={() => setWatching(null)} />}
     </View>
   );
 }

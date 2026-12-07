@@ -41,6 +41,11 @@ export const setGuestStrokes = (me: string, round: string, guest: string, hole: 
   rpc<null>("set_shared_round_guest_strokes", { p_profile: me, p_round: round, p_guest: guest, p_hole: hole, p_strokes: strokes });
 export const setSharedStats = (me: string, round: string, hole: number, stats: { putts: number | null; fairway: ShotResult | null; green: ShotResult | null }) =>
   rpc<null>("set_shared_round_stats", { p_profile: me, p_round: round, p_hole: hole, p_putts: stats.putts, p_fairway: stats.fairway, p_green: stats.green });
+/** Attesting (supabase/shared_round_attest.sql): my copy of my attest partner's score on a hole (null clears it). */
+export const setAttestStrokes = (me: string, round: string, player: string, hole: number, strokes: number | null) =>
+  rpc<null>("set_shared_round_attest", { p_profile: me, p_round: round, p_player: player, p_hole: hole, p_strokes: strokes });
+/** Whether shared_round_attest.sql has been run (the Attest switch stays "Coming soon" until it is). */
+export const attestReady = async () => (await rpc<boolean>("shared_round_attest_ready", {})).ok;
 /** Whether shared_round_scorekeeper.sql has been run (guests and player stats need it). */
 export const scorekeeperReady = async () => (await rpc<boolean>("shared_round_guests_ready", {})).ok;
 export const setSharedPick = (me: string, round: string, hole: number, pick: HoleInput) => rpc<null>("set_shared_round_pick", { p_profile: me, p_round: round, p_hole: hole, p_pick: pick });

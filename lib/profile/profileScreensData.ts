@@ -6,6 +6,8 @@ import { getMyProfileForm } from "./profileEditServer";
 import { myPhotoPath, profilePhotoUrl } from "./profilePhoto";
 import { getMyRoundsVisibility } from "@/lib/platform/playerRoundsServer";
 import { watchPlayer } from "@/lib/platform/liveRoundsServer";
+import { FINAL_MINUTES } from "@/lib/platform/liveRounds";
+import type { LiveRoundDay } from "@/lib/platform/liveRoundDay";
 import { getMyPreferences } from "./preferencesServer";
 import type { Preferences } from "./preferences";
 import { myOrganizerOffers } from "@/lib/account/accountDeletion";
@@ -95,7 +97,9 @@ export async function loadFriends(): Promise<FriendsData> {
 /** Someone else's profile by username. "self" = it's the viewer's own (the page shows /profile instead). */
 export type PublicProfileData = { status: "not-found" } | { status: "self" }
   | { status: "ok"; profile: ProfileReadModel; friends: number | null; friendship?: { profileId: string; relation: Relation; tripMate: boolean };
-    /** In a round right now and I may watch it (friends live rounds spec 6d). */ liveNow?: boolean };
+    /** In a round right now and I may watch it (friends live rounds spec 6d). */ liveNow?: boolean;
+    /** Their round today, for red LIVE / gold FINAL until midnight (spec 2026-12-07 live final day status). */
+    liveDay?: { status: "live" | "final"; finishedAt: string | null; day?: LiveRoundDay } };
 export async function loadPublicProfile(username: string): Promise<PublicProfileData> {
   const subjectId = await profileIdForUsername(username);
   if (!subjectId) return { status: "not-found" };
@@ -107,8 +111,13 @@ export async function loadPublicProfile(username: string): Promise<PublicProfile
   const friends = await friendCount(subjectId).catch(() => null);
   // Signed in: the friend button in the corner shows (and switches) where we stand.
   const friendship = viewerId ? { profileId: subjectId, ...await friendshipWith(viewerId, subjectId).catch(() => ({ relation: "none" as const, tripMate: false })) } : undefined;
-  const liveNow = viewerId ? (await watchPlayer(viewerId, subjectId).catch(() => ({ status: "not-live" as const }))).status === "live" : false;
-  return { status: "ok", profile, friends, friendship, liveNow };
+  const watch = viewerId ? await watchPlayer(viewerId, subjectId, new Date(), { wholeDay: true }).catch(() => ({ status: "not-live" as const })) : { status: "not-live" as const };
+  const round = watch.status === "live" ? watch.round : null;
+  // liveNow keeps its old meaning for older app builds: playing, or finished in the last hour.
+  const liveNow = !!round && (!round.finishedAt || Date.now() - new Date(round.finishedAt).getTime() < FINAL_MINUTES * 60_000);
+  // liveDay: the photo's red LIVE / gold FINAL for the rest of the day (the phone checks "today" against its own clock).
+  const liveDay = round ? { status: round.status, finishedAt: round.finishedAt, day: round.day } : undefined;
+  return { status: "ok", profile, friends, friendship, liveNow, liveDay };
 }
 
 /**

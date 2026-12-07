@@ -15,7 +15,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ prof
   const headers = { "Cache-Control": "no-store" };
   if (!UUID.test(profileId)) return NextResponse.json({ ok: true, data: { status: "not-live" } }, { headers });
   try {
-    return NextResponse.json({ ok: true, data: await watchPlayer(current.profile.profileId, profileId) }, { headers });
+    // ?day=1 (newer app builds): a round finished earlier today still opens (spec 2026-12-07 live final day status).
+    const wholeDay = new URL(request.url).searchParams.get("day") === "1";
+    return NextResponse.json({ ok: true, data: await watchPlayer(current.profile.profileId, profileId, new Date(), { wholeDay }) }, { headers });
   } catch {
     return NextResponse.json({ ok: true, data: { status: "not-live" } }, { headers });
   }

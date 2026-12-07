@@ -43,3 +43,13 @@ test("pickCurrent: a round left open for more than 16 hours is not live (abandon
   const fresh = { ...base, sourceId: "fresh", startedAt: "2026-12-06T05:00:00Z" }; // 15h
   assert.equal(pickCurrent([fresh], now)?.sourceId, "fresh");
 });
+
+test("pickCurrent whole day: a round finished hours ago still shows, and a round being played wins over it", () => {
+  const morning = { ...base, sourceId: "t:3", kind: "tourney" as const, startedAt: "2026-12-06T13:00:00Z", finishedAt: "2026-12-06T17:00:00Z" };
+  assert.equal(pickCurrent([morning], now)?.sourceId, undefined);
+  assert.equal(pickCurrent([morning], now, { wholeDay: true })?.sourceId, "t:3");
+  const playing = { ...base, sourceId: "t:4", kind: "tourney" as const, startedAt: "2026-12-06T12:00:00Z" };
+  assert.equal(pickCurrent([morning, playing], now, { wholeDay: true })?.sourceId, "t:4");
+  const yesterday = { ...morning, finishedAt: "2026-12-05T17:00:00Z" };
+  assert.equal(pickCurrent([yesterday], now, { wholeDay: true }), null);
+});

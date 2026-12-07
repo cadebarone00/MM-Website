@@ -22,12 +22,16 @@ const TABS: { key: ProfileTab; label: string }[] = [{ key: "overview", label: "O
  * on the right (owner 2026-11-30; the old measured column could squeeze the bio to nothing). The strip is always 4 lines tall, so the
  * top of every profile is the same height whatever is filled in. Then the tabs (greyed out on a Private profile).
  */
-export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFriends, actions, nameAction, onBack, onLive, topInset = 0 }: {
+export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFriends, actions, nameAction, onBack, onLive, liveFinal = false, topInset = 0 }: {
   profile: ProfileModel; friends: number | null; requests?: number; tab: ProfileTab; onTab: (tab: ProfileTab) => void; onFriends?: () => void; actions?: ReactNode; onBack?: () => void;
   /** Someone else's profile: a box on the right of the name line, under the top row's last box (the Friends box, owner 2026-12-01). */
   nameAction?: ReactNode;
-  /** Someone else's profile, in a round I may watch: a small "Live now" pill on the @username line (friends live rounds spec). */
+  /** Someone else's profile, in a round I may watch: a red ring around the photo and a red LIVE box where my own
+   *  profile has the edit pencil (owner 2026-12-07); tapping the photo slides their live round up. */
   onLive?: () => void;
+  /** Done for the day (spec 2026-12-07 live final day status): the ring turns thicker gold and the box says FINAL in gold
+   *  until midnight. Between two rounds the same day it stays red LIVE. */
+  liveFinal?: boolean;
   /** The clock's height: the head runs up behind it. */
   topInset?: number;
 }) {
@@ -86,7 +90,14 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
         </View>
       ) : (
         <View style={styles.row}>
-          {photo}
+          {onLive ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={liveFinal ? `${identity.displayName} finished a round today. See their round` : `${identity.displayName} is live. Follow their round`} onPress={onLive} style={({ pressed }) => pressed && { opacity: 0.8 }}>
+              {/* The ring sits outside the photo (absolute), so the top is the same size live or not (fixed layout rule). */}
+              <View pointerEvents="none" style={[styles.liveRing, liveFinal && styles.finalRing]} />
+              {photo}
+              <View pointerEvents="none" style={[styles.liveBadge, liveFinal && styles.finalBadge]}><Text style={[styles.liveBadgeText, liveFinal && styles.finalBadgeText]}>{liveFinal ? "FINAL" : "LIVE"}</Text></View>
+            </Pressable>
+          ) : photo}
           <View style={styles.flex}>
             <View style={styles.nameLine}>
               <Text style={[styles.name, styles.flex, styles.down]} numberOfLines={1}>{identity.displayName}</Text>
@@ -95,7 +106,6 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
             </View>
             <View style={[styles.usernameLine, styles.down]}>
               <Text style={[styles.username, styles.flex, { marginTop: 0 }]} numberOfLines={1}>@{identity.username}</Text>
-              {onLive && <Pressable accessibilityRole="button" accessibilityLabel="Live now: follow their round" hitSlop={8} onPress={onLive} style={styles.livePill}><Text style={styles.livePillText}>● LIVE NOW</Text></Pressable>}
             </View>
             <View style={styles.stats}>{[stat("Friends", isPrivate ? "—" : friendsText, isPrivate ? undefined : onFriends), stat("Rounds", rounds), stat("Handicap", handicap)]}</View>
           </View>
@@ -170,8 +180,22 @@ const styles = StyleSheet.create({
   // 4px closer still (owner 2026-12-01).
   usernameLine: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: -4 },
   username: { marginTop: -4, fontFamily: fonts.semibold, fontSize: 13, color: colors.avatarGold },
-  livePill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.goldBright },
-  livePillText: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.maroon900 },
+  // Live (owner 2026-12-07): a red ring just outside the 86pt photo, and a filled red rounded box saying LIVE in our
+  // font, in cream, where my own profile's edit pencil sits (half over the photo's bottom right).
+  liveRing: { position: "absolute", top: -5, left: -5, right: -5, bottom: -5, borderRadius: 48, borderWidth: 3, borderColor: colors.liveRed },
+  // 8px further right (owner 2026-12-07); fixed height + centered both ways so LIVE sits dead center in the box.
+  liveBadge: { position: "absolute", right: -20, bottom: -4, height: 24, paddingHorizontal: 9, borderRadius: 7, alignItems: "center", justifyContent: "center",
+    backgroundColor: colors.liveRed, borderWidth: 2, borderColor: colors.maroon900 },
+  // Centered for real (owner 2026-12-07): no lineHeight (a short one pushed the word to the top), so Spectral Bold's
+  // natural 19.8pt line (1059 up / 463 down per 1000 at 13pt) fills the box's 20pt inside; its capitals (660 tall) then
+  // sit 0.4pt above the middle, so a half-point nudge puts LIVE dead center. No letter spacing (it adds space after the
+  // last letter and pulls the word left); no font padding (Android).
+  liveBadgeText: { fontFamily: fonts.bold, fontSize: 13, textAlign: "center", includeFontPadding: false, textAlignVertical: "center", color: colors.cream,
+    transform: [{ translateY: 0.5 }] },
+  // Final for the day (spec 2026-12-07 live final day status): thicker gold ring, gold box, maroon FINAL.
+  finalRing: { top: -6, left: -6, right: -6, bottom: -6, borderRadius: 49, borderWidth: 4, borderColor: colors.goldBright },
+  finalBadge: { backgroundColor: colors.goldBright },
+  finalBadgeText: { color: colors.maroon900 },
   stats: { flexDirection: "row", marginTop: 10 },
   stat: { flex: 1, alignItems: "center", gap: 2 },
   statValue: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },

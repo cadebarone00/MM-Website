@@ -9,6 +9,7 @@ import { buildLiveRound, liveCard, sortCards, type LiveRound, type LiveRoundCard
 import { fromCodeTournament, fromLeague, fromSharedRound, fromTripScoring } from "./liveRoundSources.ts";
 import { canWatch, eventExtraAllowed, stripEventExtra, type WatchFacts, type WatchReply } from "./liveRoundWatch.ts";
 import { pickCurrent, placeLabel } from "./liveRoundPick.ts";
+import { DAY_FINAL_HOURS, roundDay } from "./liveRoundDay.ts";
 
 /**
  * Friends' live rounds, server side (docs/superpowers/specs/2026-12-06-friends-live-rounds-design.md 6c/6d). Reads the
@@ -16,9 +17,12 @@ import { pickCurrent, placeLabel } from "./liveRoundPick.ts";
  * watch rule. Anything missing (an SQL file not run, a failed read) counts as "not live", never an error.
  */
 const db = () => createSupabaseServiceRoleClient();
-const FINAL_MS = 60 * 60_000;
-/** Trip groups started within this long can still be live (a long round + the 60-minute Final). */
-const TRIP_WINDOW_MS = 16 * 60 * 60_000;
+/** Finished rounds are looked up this far back; pickCurrent then keeps 60 minutes (or the whole day, liveRoundDay.ts). */
+const FINAL_MS = DAY_FINAL_HOURS * 60 * 60_000;
+/** Trip groups started within this long can still be showing (a long round + a whole day of Final). */
+const TRIP_WINDOW_MS = (16 + DAY_FINAL_HOURS) * 60 * 60_000;
+/** Whole day = Final stays the rest of the day + "between rounds" (the app asks with ?day=1). */
+export type LiveRoundOptions = { wholeDay?: boolean };
 const day = (now: Date, offset: number) => new Date(now.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
 /** "Today" in any time zone: yesterday through tomorrow in UTC. */
 const aroundToday = (date: string | null | undefined, now: Date) => !!date && date >= day(now, -1) && date <= day(now, 1);
@@ -81,16 +85,35 @@ async function tripRoundsFor(playerId: string, now: Date): Promise<TripMeta[]> {
   return rows.map((r) => ({ tripId: r.golf_trip_id, tripName: nameOf.get(r.golf_trip_id) ?? "Golf Trip", roundNumber: r.round_number, course: r.course_name ?? "Golf course" }));
 }
 
+/** Each trip's rounds by date, for "Round 3 Final, Round 4 Upcoming" (liveRoundDay.ts). Failed read = no schedule. */
+async function tripSchedules(tripIds: string[]): Promise<Map<string, { number: number; date: string | null }[]>> {
+  const out = new Map<string, { number: number; date: string | null }[]>();
+  if (!tripIds.length) return out;
+  const { data, error } = await db().from("golf_trip_rounds").select("golf_trip_id, round_number, play_date").in("golf_trip_id", tripIds);
+  if (error) return out;
+  for (const r of (data ?? []) as { golf_trip_id: string; round_number: number; play_date: string | null }[]) {
+    out.set(r.golf_trip_id, [...(out.get(r.golf_trip_id) ?? []), { number: r.round_number, date: r.play_date }]);
+  }
+  return out;
+}
+
 async function tripCandidates(player: LiveRoundPlayer, now: Date): Promise<LiveRoundInput[]> {
   const out: LiveRoundInput[] = [];
-  for (const meta of await tripRoundsFor(player.profileId, now)) {
+  const metas = await tripRoundsFor(player.profileId, now);
+  const schedules = await tripSchedules([...new Set(metas.map((m) => m.tripId))]);
+  const scheduleFor = (tripId: string, roundNumber: number) => {
+    const rounds = schedules.get(tripId) ?? [];
+    const date = rounds.find((r) => r.number === roundNumber)?.date ?? null;
+    return date ? { date, numbers: rounds.filter((r) => r.date === date).map((r) => r.number) } : null;
+  };
+  for (const meta of metas) {
     const scoring = await getTripRoundScoring(player.profileId, meta.tripId, meta.roundNumber);
     if (!scoring || scoring === "failed") continue;
     const input = fromTripScoring({
       tripId: meta.tripId, tripName: meta.tripName, scoring, player, course: meta.course, tee: null,
       par: scoring.pars?.pars?.length === 18 ? scoring.pars.pars : null, yards: null, match: null, team: null,
     });
-    if (input) out.push(input);
+    if (input) out.push({ ...input, schedule: scheduleFor(meta.tripId, meta.roundNumber) });
   }
   return out;
 }
@@ -108,7 +131,8 @@ async function tourneyCandidates(player: LiveRoundPlayer, now: Date): Promise<Li
       const place = placeLabel(field(round.setup.course.par, holes), player.profileId);
       const submittedAt = tourney.cards.find((c) => c.profileId === player.profileId && c.round === round.number)?.submittedAt ?? null;
       const input = fromCodeTournament(tourney, round.number, player, place, submittedAt);
-      if (input) out.push(input);
+      const sameDay = tourney.rounds.filter((r) => r.date === round.date).map((r) => r.number);
+      if (input) out.push({ ...input, schedule: { date: round.date ?? null, numbers: sameDay } });
     }
   }
   return out;
@@ -125,23 +149,26 @@ async function leagueCandidates(player: LiveRoundPlayer, now: Date): Promise<Liv
     // A submitted group has no submit time saved, so it stops showing once submitted.
     if (league.groups.find((g) => g.players.includes(player.profileId))?.submitted) continue;
     const input = fromLeague(league, player, placeLabel(field(league.course.par, league.holes), player.profileId), null);
-    if (input) out.push(input);
+    if (input) out.push({ ...input, schedule: { date: league.date ?? null, numbers: [] } });
   }
   return out;
 }
 
-async function currentInput(player: LiveRoundPlayer, now: Date): Promise<LiveRoundInput | null> {
+async function currentRound(player: LiveRoundPlayer, now: Date, opts: LiveRoundOptions = {}): Promise<LiveRound | null> {
   const lists = await Promise.all([playCandidates, tripCandidates, tourneyCandidates, leagueCandidates]
     .map((load) => load(player, now).catch(() => [] as LiveRoundInput[])));
-  return pickCurrent(lists.flat(), now);
+  const all = lists.flat();
+  const input = pickCurrent(all, now, opts);
+  if (!input) return null;
+  const round = buildLiveRound(input);
+  return opts.wholeDay ? { ...round, day: roundDay(input, all) } : round;
 }
 
-/** This player's live round (no permission check), or null. */
-export async function loadPlayerLiveRound(playerId: string, now = new Date()): Promise<LiveRound | null> {
+/** This player's live round (no permission check), or null. `wholeDay` adds the day (live / between / final). */
+export async function loadPlayerLiveRound(playerId: string, now = new Date(), opts: LiveRoundOptions = {}): Promise<LiveRound | null> {
   const player = (await players([playerId])).get(playerId);
   if (!player) return null;
-  const input = await currentInput(stripVisibility(player), now);
-  return input ? buildLiveRound(input) : null;
+  return currentRound(stripVisibility(player), now, opts);
 }
 
 function stripVisibility(p: LiveRoundPlayer & { visibility?: unknown }): LiveRoundPlayer {
@@ -174,8 +201,8 @@ export async function canWatchFacts(viewerId: string, playerId: string): Promise
   return { viewerId, playerId, visibility: player.visibility, friends: friends.has(viewerId), blocked: blocked.has(viewerId) };
 }
 
-/** Is the viewer allowed inside this round's event (match, team, place)? Play rounds have no event. */
-async function extraAllowed(viewerId: string, kind: LiveRoundKind, sourceId: string): Promise<boolean> {
+/** Is the viewer allowed inside this round's event (match, team, place, its other rounds)? Play rounds have no event. */
+export async function extraAllowed(viewerId: string, kind: LiveRoundKind, sourceId: string): Promise<boolean> {
   const id = sourceId.split(":")[0];
   const read = async (table: string, idColumn: string, memberTable: string, memberId: string, organizer: string | null) => {
     const event = await db().from(table).select(organizer ? `live_visibility, ${organizer}` : "live_visibility").eq("id", id).maybeSingle();
@@ -201,13 +228,16 @@ async function extraAllowed(viewerId: string, kind: LiveRoundKind, sourceId: str
 }
 
 /** "Show me this player's round": the round (event inside only if allowed), or "not-live" for not playing / not allowed. */
-export async function watchPlayer(viewerId: string, playerId: string, now = new Date()): Promise<WatchReply> {
+export async function watchPlayer(viewerId: string, playerId: string, now = new Date(), opts: LiveRoundOptions = {}): Promise<WatchReply> {
   const facts = await canWatchFacts(viewerId, playerId);
   if (!facts || !canWatch(facts)) return { status: "not-live" };
-  const round = await loadPlayerLiveRound(playerId, now);
+  const round = await loadPlayerLiveRound(playerId, now, opts);
   if (!round) return { status: "not-live" };
-  if (!round.event || viewerId === playerId) return { status: "live", round };
-  return { status: "live", round: stripEventExtra(round, await extraAllowed(viewerId, round.kind, round.sourceId)) };
+  if (!round.event) return { status: "live", round };
+  const allowed = viewerId === playerId || await extraAllowed(viewerId, round.kind, round.sourceId);
+  // The event profile on the live sheet (owner 2026-12-07): only for an event the viewer may see.
+  const open = allowed && round.kind !== "play" ? { kind: round.kind, id: round.sourceId.split(":")[0] } : null;
+  return { status: "live", round: stripEventExtra(round, allowed), open };
 }
 
 /** Friends who might be live right now (supabase/friend_live_rounds.sql friends_live_candidates): one query in the
@@ -221,13 +251,13 @@ async function liveCandidates(viewerId: string, now: Date): Promise<string[]> {
 }
 
 /** The Playing tab: my friends in a round right now (or Final in the last hour), furthest along first. */
-export async function friendsLive(viewerId: string, now = new Date()): Promise<LiveRoundCard[]> {
+export async function friendsLive(viewerId: string, now = new Date(), opts: LiveRoundOptions = {}): Promise<LiveRoundCard[]> {
   // Friends + blocks are applied inside friends_live_candidates.
   const people = await players(await liveCandidates(viewerId, now));
   const cards: LiveRoundCard[] = [];
   await Promise.all([...people.values()].map(async (p) => {
-    const input = await currentInput(stripVisibility(p), now).catch(() => null);
-    if (input) cards.push(liveCard(buildLiveRound(input)));
+    const round = await currentRound(stripVisibility(p), now, opts).catch(() => null);
+    if (round) cards.push(liveCard(round));
   }));
   return sortCards(cards);
 }

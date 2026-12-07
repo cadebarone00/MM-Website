@@ -2,7 +2,6 @@
 import { RoundRecapFor } from "~/components/RoundRecap.tsx";
 import { recapIds } from "~/lib/roundRecap.ts";
 import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { ScorecardSummary } from "~/components/round/ScorecardSummary.tsx";
@@ -72,9 +71,9 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
   return <View style={styles.panel}><RoundRecapFor roundId={recapRound} onClose={() => setRecapRound(null)} /><Text style={styles.heading}>Score · Round {round}</Text>
     <Button label="Card" disabled={busy} onPress={() => setCardOpen(true)} />
     <Modal visible={cardOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setCardOpen(false)}>
-      <SafeAreaView style={styles.cardPage}><LinearGradient colors={[colors.sheetTop, colors.sheetBottom]} style={StyleSheet.absoluteFill} />
+      <SafeAreaView style={styles.cardPage} edges={["top"]}>
         <View style={styles.cardHeader}><Pressable accessibilityRole="button" onPress={() => setCardOpen(false)}><Text style={styles.cardBack}>‹ Back to scoring</Text></Pressable></View>
-        <ScrollView contentContainerStyle={styles.cardBody}>
+        <ScrollView style={{ backgroundColor: colors.darkBackground }} contentContainerStyle={styles.cardBody}>
           <ScorecardSummary people={[{ key: me, name: tournament.players.find(p => p.profileId === me)?.name ?? "Your score", strokes: own }, ...(attestationRequired && target ? [{ key: target, name: targetName ?? "Player", strokes: attested }] : [])]} meKey={me} par={setup.setup.course.par} range={[0, count]} onHole={h => { if (hasUnsavedScore) { setMessage("Return to scoring and save or clear your entered score first."); return; } setHole(h + 1); setMessage(""); setCardOpen(false); }} />
           {needsRefresh && <Pressable accessibilityRole="button" disabled={busy} onPress={() => void refreshScores()} style={styles.cardAction}><Text style={styles.cardActionText}>Refresh scores</Text></Pressable>}
           {locked ? <Text style={styles.cardHint}>Your card has been submitted.</Text> : <>
@@ -108,5 +107,5 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
 }
 function Button({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) { return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, disabled && { opacity: 0.4 }]}><Text style={styles.text}>{label}</Text></Pressable>; }
 const styles = StyleSheet.create({ cards: { gap: 6 }, holeCard: { padding: 9, borderWidth: 1, borderColor: colors.line, borderRadius: 8 }, activeHole: { borderColor: colors.avatarGold, backgroundColor: colors.maroon700 }, muted: { fontFamily: fonts.regular, color: colors.cream, opacity: 0.75 }, problem: { fontFamily: fonts.bold, color: colors.errorOnMaroon }, panel: { gap: 12, marginTop: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.avatarGold }, heading: { fontFamily: fonts.bold, fontSize: 20, color: colors.avatarGold }, text: { fontFamily: fonts.regular, color: colors.cream, fontSize: 15 }, row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }, button: { padding: 10, borderWidth: 1, borderColor: colors.avatarGold, borderRadius: 10 }, input: { backgroundColor: colors.white, color: colors.maroon900, fontSize: 18, borderRadius: 10, padding: 12 },
-  cardPage: { flex: 1, backgroundColor: colors.sheetTop }, cardHeader: { paddingHorizontal: 16, paddingVertical: 12 }, cardBack: { fontFamily: fonts.bold, fontSize: 16, color: colors.sheetInk }, cardBody: { paddingHorizontal: 16, paddingBottom: 30, gap: 14 }, cardHint: { fontFamily: fonts.regular, fontSize: 13, color: colors.sheetMuted }, cardAction: { alignSelf: "center", width: "74%", height: 46, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.sheetInk }, cardActionText: { fontFamily: fonts.bold, fontSize: 16, color: colors.sheetTop },
+  cardPage: { flex: 1, backgroundColor: colors.boardTop }, cardHeader: { paddingHorizontal: 16, paddingVertical: 12 }, cardBack: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream }, cardBody: { paddingHorizontal: 16, paddingBottom: 40, gap: 14 }, cardHint: { fontFamily: fonts.regular, fontSize: 13, color: colors.cream }, cardAction: { alignSelf: "center", width: "74%", height: 46, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.gold }, cardActionText: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
 });

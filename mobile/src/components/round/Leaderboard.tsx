@@ -106,8 +106,9 @@ export function Leaderboard({ rows: playerRows, par, range, result, holeMoney: p
   );
 }
 
-/** One player's scorecard (website PlayerCard): front / back nine, Par, Yards (when known), Score with marks, and a $ row when there's money. */
-function PlayerCard({ strokes, par, yards, range, pnl, doubled }: { strokes: (number | null)[]; par: number[]; yards: (number | null)[] | null; range: [number, number]; pnl: (number | null)[] | null; doubled: boolean[] }) {
+/** One player's scorecard (website PlayerCard): front / back nine, Par, Yards (when known), Score with marks, and a $ row when there's money.
+ *  Also the read-only card on someone's live round sheet (owner 2026-12-07: the standard scorecard). */
+export function PlayerCard({ strokes, par, yards, range, pnl, doubled }: { strokes: (number | null)[]; par: number[]; yards: (number | null)[] | null; range: [number, number]; pnl: (number | null)[] | null; doubled: boolean[] }) {
   return (
     <View style={styles.card}>
       {cardNines(range).map((holes, i) => (

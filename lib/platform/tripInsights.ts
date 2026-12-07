@@ -88,7 +88,10 @@ export function courseInsights(rounds: TripRound[], nameOf: (id: string) => stri
  * Per-player stats, best first. Minimums so one lucky hole doesn't top a list: 3 chances for bounce back / fall off /
  * scrambling, 3 holes of a par type, 5 tracked holes for fairways / greens, one round with every putt for putts.
  */
-export function playerStats(rounds: TripRound[], nameOf: (id: string) => string): PlayerStat[] {
+/** `anySample`: show a number from the first hole on (a live round's "Today", owner 2026-12-07) instead of waiting for
+ *  enough holes to rank players fairly. */
+export function playerStats(rounds: TripRound[], nameOf: (id: string) => string, { anySample = false }: { anySample?: boolean } = {}): PlayerStat[] {
+  const need = (n: number) => anySample ? 1 : n;
   const byPlayer = new Map<string, TripRound[]>();
   for (const r of rounds) byPlayer.set(r.profileId, [...(byPlayer.get(r.profileId) ?? []), r]);
   type Row = { name: string; value: number | null };
@@ -98,7 +101,7 @@ export function playerStats(rounds: TripRound[], nameOf: (id: string) => string)
     const name = nameOf(profileId);
     const holes = list.flatMap((r) => r.holes);
     const per18 = (count: number) => holes.length ? count / holes.length * 18 : null;
-    for (const par of [3, 4, 5] as const) { const of = holes.filter((h) => h.par === par); add(`par${par}`, name, of.length >= 3 ? avg(of.map(toPar)) : null); }
+    for (const par of [3, 4, 5] as const) { const of = holes.filter((h) => h.par === par); add(`par${par}`, name, of.length >= need(3) ? avg(of.map(toPar)) : null); }
     // Bounce back: birdie or better right after a bogey or worse. Fall off: bogey or worse right after a birdie or better.
     let bbChances = 0, bb = 0, foChances = 0, fo = 0, scrChances = 0, scr = 0;
     for (const r of list) r.holes.forEach((h, i) => {
@@ -107,19 +110,19 @@ export function playerStats(rounds: TripRound[], nameOf: (id: string) => string)
       if (next && isBirdieOrBetter(toPar(h))) { foChances++; if (isBogeyOrWorse(toPar(next))) fo++; }
       if (h.green && h.green !== "center") { scrChances++; if (isParOrBetter(toPar(h))) scr++; }
     });
-    add("bounceBack", name, bbChances >= 3 ? bb / bbChances * 100 : null);
-    add("fallOff", name, foChances >= 3 ? fo / foChances * 100 : null);
-    add("scrambling", name, scrChances >= 3 ? scr / scrChances * 100 : null);
+    add("bounceBack", name, bbChances >= need(3) ? bb / bbChances * 100 : null);
+    add("fallOff", name, foChances >= need(3) ? fo / foChances * 100 : null);
+    add("scrambling", name, scrChances >= need(3) ? scr / scrChances * 100 : null);
     const fw = holes.filter((h) => h.par !== 3 && h.fairway), gir = holes.filter((h) => h.green);
-    add("fairways", name, fw.length >= 5 ? fw.filter((h) => h.fairway === "center").length / fw.length * 100 : null);
-    add("gir", name, gir.length >= 5 ? gir.filter((h) => h.green === "center").length / gir.length * 100 : null);
+    add("fairways", name, fw.length >= need(5) ? fw.filter((h) => h.fairway === "center").length / fw.length * 100 : null);
+    add("gir", name, gir.length >= need(5) ? gir.filter((h) => h.green === "center").length / gir.length * 100 : null);
     const puttRounds = list.filter((r) => r.holes.length > 0 && r.holes.every((h) => h.putts !== null));
     add("putts", name, puttRounds.length ? avg(puttRounds.map((r) => r.holes.reduce((a, h) => a + (h.putts ?? 0), 0) / r.holes.length * 18)) : null);
     const puttHoles = holes.filter((h) => h.putts !== null);
-    add("threePutts", name, puttHoles.length >= 9 ? puttHoles.filter((h) => (h.putts ?? 0) >= 3).length / puttHoles.length * 18 : null);
+    add("threePutts", name, puttHoles.length >= need(9) ? puttHoles.filter((h) => (h.putts ?? 0) >= 3).length / puttHoles.length * 18 : null);
     add("birdies", name, per18(holes.filter((h) => isBirdieOrBetter(toPar(h))).length));
     add("parOrBetter", name, holes.length ? holes.filter((h) => isParOrBetter(toPar(h))).length / holes.length * 100 : null);
-    add("scoring", name, holes.length >= 9 ? avg(holes.map(toPar))! * 18 : null);
+    add("scoring", name, holes.length >= need(9) ? avg(holes.map(toPar))! * 18 : null);
   }
   return PLAYER_STAT_DEFS.flatMap((d) => {
     const ranking = (rows[d.id] ?? []).filter((r): r is { name: string; value: number } => r.value !== null)

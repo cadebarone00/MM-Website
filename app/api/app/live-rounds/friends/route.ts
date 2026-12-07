@@ -7,7 +7,9 @@ export async function GET(request: Request) {
   const current = await getCurrentProfileForRequest(request);
   if (current.status !== "ok") return NextResponse.json({ ok: false, code: "signed_out", error: "Log in to see who's playing." }, { status: 401 });
   try {
-    const cards = await friendsLive(current.profile.profileId);
+    // ?day=1 (newer app builds): Final stays the rest of the day + "between rounds" (spec 2026-12-07 live final day status).
+    const wholeDay = new URL(request.url).searchParams.get("day") === "1";
+    const cards = await friendsLive(current.profile.profileId, new Date(), { wholeDay });
     return NextResponse.json({ ok: true, data: { status: "ok", cards } }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ ok: true, data: { status: "ok", cards: [] } }, { headers: { "Cache-Control": "no-store" } });

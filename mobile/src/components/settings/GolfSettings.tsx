@@ -47,6 +47,8 @@ export function GolfSettings({ prefs, error, change }: { prefs: Preferences | nu
           <PillToggle tone="dark" label="Longest drive" value={golf.longest} onChange={(longest) => setGolf({ longest })} />
           <PillToggle tone="dark" label="Closest to the pin" value={golf.closest} onChange={(closest) => setGolf({ closest })} />
           <PillToggle tone="dark" label="Count toward handicap" value={golf.countForHandicap} onChange={(countForHandicap) => setGolf({ countForHandicap })} />
+          {/* Owner 2026-12-07: my default for live rounds; Start Round preloads it and I can change it per round. Who can join in is in Edit profile. */}
+          <PillToggle tone="dark" label="Comments & reactions" note="On your live rounds. Who can join in is set in Edit profile." value={golf.engagement} onChange={(engagement) => setGolf({ engagement })} />
         </View>
       </SettingsSection>
 

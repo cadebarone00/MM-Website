@@ -11,6 +11,8 @@ export const maroonMastersColors = {
   maroon900: "#3a0b11",
   maroon700: "#500001",
   cream: "#fbf8f1",
+  /** Someone is playing right now: the red ring + LIVE box on their profile photo (owner 2026-12-07). */
+  liveRed: "#d32f2f",
   card: "#ffffff",
   ink: "#240001",
   inkMuted: "#6b5552",

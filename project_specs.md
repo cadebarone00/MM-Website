@@ -1,3 +1,63 @@
+## Start Round page: one page before every round (owner 2026-12-07) — APPROVED; part A (Play + sample) BUILT 2026-12-07 (uncommitted, not phone-checked; StartRoundPage.tsx + lib/startRoundData.ts + test; /dev/start-round); B Trips + C Tourneys/Leagues next
+
+**Look update (owner 2026-12-07) — SPEC, awaiting approval:**
+- **Boxes = our match boxes:** `LiftedBox` with **no outline**, with the depth (shadow, lighter top) — every box and card on the page.
+- **One screen, always:** no scrolling for Play, Trip, Tourney or League. A static page that fits the phone with the Start Round button at the bottom (sizes tighten so it always fits).
+- **Removed:** the "Here's what you're playing…" line under Hi {name}.
+- **Play:** Hi {name} → the "Today's Round" box right under it (closer) → **no** separate Your Round box (the snapshot already says the course) → your card → (attesting) **Marking For** + their card → Start Round.
+- **Trip / Tourney / League:** Hi {name} → the snapshot box **24px below**, **no header** above it → **Your Round** + its box → your card → (attesting) **Marking For** + their card → Start Round.
+- "The player you're marking is" is renamed **Marking For**.
+
+**Side:** App. No server, no SQL (uses what each round already knows). Reference: owner's screenshot of a tournament app's start screen (layout only; our maroon / cream / gold, Spectral, our words).
+
+**Owner rule:** this is our **Start Round page** — where you begin a round in Play, Trips, Tourneys and Leagues. **Attesting is a part of it** only when the round / trip / tourney / league has attesting on: then it also shows who you're marking. One shared page, filled in for each.
+
+- **Layout, top to bottom (one shared piece, `mobile/src/components/round/StartRoundPage.tsx`):**
+  1. **Hi {first name}** — centered, top middle. Under it, centered and small: "Here's what you're playing" (+ "and who you're marking" when attesting is on).
+  2. **Snapshot** — a section label ("Today's Round" · "The Trip" · "The Tourney" · "The League") and a box with what you're playing in:
+     - **Play:** course name + place, date, chips: format (Stroke Play / game), holes (18 / Front 9 / Back 9), score type (Home / Away / Competition).
+     - **Trip:** trip name + destination, dates, chips: competition (Team / Individual / Both), number of rounds.
+     - **Tourney / League:** name + host / club, date, chips: format, rounds / weeks, division or flight if there is one.
+     - An **Attesting** chip joins the others when attesting is on.
+  3. **Your Round** — a label and a box with this round:
+     - **Match play (2 v 2 / 1 v 1):** the two sides facing each other — each player's photo + name, team color, "vs" between.
+     - **Stroke play:** course, tee (color square) with yards · rating / slope, holes, round number when there's more than one.
+  4. **Your card** — me: photo, name, team / club line, then **Tee Time** and **Hole** (Play: tee time = "Now" until a time is set; Hole = the starting hole).
+  5. **Attesting only — "The player you're marking is"** and that person's card (same look). Not shown when attesting is off.
+  6. **Start Round** — full-width gold button at the bottom.
+- **Where it shows (in this order):**
+  - **A — Play (this task):** every Play round. Round Setup's button becomes **Next** → the Start Round page → **Start Round** starts it (attesting on or off). A friend who joins sees it the first time they open the round, then Start Round. It replaces "You're Scoring For". Both simulators (Play, Play: 2 Players) show it.
+  - **A — Building blocks sample:** one page with SIM picks **Play · Trip · Tourney · League** × **Stroke · Match** × **Attesting on / off** so every version can be seen.
+  - **B — Trips (next task):** a trip round's Start round uses this page (The Maroon Masters shows the marking section).
+  - **C — Tourneys / Leagues (after).**
+- **Done (A):** every Play round (host + joiner) begins from the Start Round page; the marking section shows only with attesting on; the sample shows all versions; type check + tests + app-first check pass.
+
+## Two-player Play simulator: be Cade or Cam (owner 2026-12-07) — APPROVED + BUILT 2026-12-07 (uncommitted, not phone-checked; /dev/play-two; mobile/src/lib/mockTwoPlayer.ts + test; components/dev/PlayerSwitcher.tsx)
+
+**Side:** App (dev only: Profile → Building blocks → Simulators). No server, no SQL.
+
+**Goal (owner):** test a Play round with two players end to end from one phone: create the round, attesting on / off, every screen each player sees, entering scores on both sides, mismatches, submitting.
+
+- **New simulator: "Play: 2 Players"** (`/dev/play-two`), next to the Play simulator. Same frame (SIM pill, Exit simulator), same sample course, same pretend server idea: **nothing reaches the real server or a real round**.
+- **Floating player switcher** (like Expo's blue gear): a small round button showing who you are (**CADE** / **CAM**, with their avatar).
+  - Tap it → it opens to two choices, **Cade** · **Cam**; pick one and the whole screen becomes that player's phone.
+  - **Drag it anywhere** on the screen; let go near a side and it snaps to that edge.
+  - **Tuck it away:** drag it into the edge and it shrinks to a thin tab; tap the tab to bring it back.
+  - Remembers where you left it (this phone only).
+- **Cade's phone** (the host): the real Play setup pages (Round details → Group, with Cam already in the group) → Attest on or off → Start Round → You're Scoring For (if attesting) → the real round screen and scoring page.
+- **Cam's phone** (the invited friend): before Cade starts, "No invites yet". After Cade starts: the **real invite card** ("Cade invited you to play …") → **Join** → You're Scoring For (if attesting) → the real round screen and scoring page.
+- **One shared pretend round:** whatever Cade enters, Cam sees (and the other way round), through the same refresh the real round uses. So with attesting on you can make the copies disagree on purpose, see the red Card on both phones, fix one side, and submit both cards. Without attesting: each enters their own score (Everyone) or Cade keeps score for both (Scorekeeper), exactly like a real round.
+- **Each phone keeps its place:** switching to Cam and back leaves Cade on the page he was on (choices kept); the round itself lives in the pretend server.
+- **SIM controls:** Save Works · Fails, **Reset round** (back to the start for both), Exit simulator.
+- **The existing Play simulator stays** (solo round + the one-sided Cam). This one is for the full two-phone run-through.
+- **Done:** start a round as Cade, join as Cam, play holes on both sides with attesting on and off, see matching and mismatched Cards on both phones, both submit and the round ends; the switcher drags, snaps and tucks; type check + tests + app-first check pass.
+
+## Vertical scorecard (owner 2026-12-07) — implemented locally, not phone-checked
+
+**Side:** App. The shared card lists holes down the page, with hole, selected-tee yardage where available, and par before the scorer's score, enabled stats and other players' scores. Wider tables scroll sideways; tapping a hole returns to scoring and submission remains below the card. Trip, league and tournament scoring currently have no per-hole yardage in their scoring data.
+
+The owner-provided scoreboard reference informs the app-colored dark grid, player headers, distinct hole cells and score tiles. Under-par scores use circles, over-par scores use outlined squares, and scores two or more strokes from par receive a second outline. Existing score and submission behavior remains unchanged.
+
 ## Scorecard simulator (owner 2026-12-06) — implemented locally, not phone-checked
 
 **Side:** App. Building Blocks → Simulators opens the shared scorecard with generated sample scores. SIM toggles stats and a second player for the attesting layout and can regenerate scores. Editing and submission affect only the in-memory sample; actual server attestation is not simulated.
@@ -34,13 +94,23 @@ One reusable scorecard summary is available in Play, Golf Trips, Leagues, Tourne
 - Back arrow on each page goes to the previous page; choices are kept.
 - Golf Settings presets still fill in the defaults (tee, holes, stats).
 
-### Phase 2 — Score type saved (Server + SQL)
+### Phase 2 — Score type saved (Server + SQL) — BUILT 2026-12-07 (uncommitted; `supabase/player_round_score_type.sql` RUN in prod 2026-12-07; needs website deploy + app build)
+- Built: `PlayerRound.scoreType` + `scoreTypeFrom` (lib/platform/playerRounds.ts); Play (`setup.scoreType`, every player in a group) and Import (`scoreType`) save it; payload + row parser carry it; Profile → Rounds detail shows "Play · Stroke Play · Home". Safe in any order: before the SQL runs the database ignores the field. Tests: lib/platform/playerRoundScoreType.test.ts, personalRound.test.ts, mobile profileUi.test.ts.
 - The round saves **Home / Away / Competition** (new `score_type` on player rounds: `supabase/player_round_score_type.sql`, run once in Supabase). Shown on the round in Profile → Rounds. Import and Play both send it.
 
-### Phase 3 — Attesting in Play (Server + SQL + App)
-- Turning **Attest** on between you and a player means you two attest each other: on the Scoring page you enter **your score and theirs** (two across, like Trips' Player & Attest), and both cards must match to submit.
-- **Start Round** with any attest on → a screen: **"You're scoring for: [names]"** → **Begin Round**.
-- Details (what happens on a mismatch, players without the app) get their own short spec before Phase 3 starts.
+### Phase 3 — Attesting in Play (Server + SQL + App) — APPROVED + BUILT 2026-12-07 (uncommitted, not phone-checked; `supabase/shared_round_attest.sql` RUN in prod 2026-12-07; needs website deploy + app build). 3a server: lib/platform/playAttest.ts (+test), create/setup/attest/submit/finish routes. 3b app: Group Attest switches (ready flag from GET /api/rounds/shared), ScoringForScreen (host on setup, joiners once per round), partner column "attest:<id>", red chips + mismatch lines + Submit blocked. 3c: Play simulator Friend (Cam) + Partner's copy Matches / Hole 4 off, pretend round in lib/mockScoringServer.ts
+**Owner decisions (2026-12-07):** an Attest switch makes a **pair: two people attest each other**; scores **must match to submit**; **no attesting for guests** (people without the app).
+
+- **Group page:** an **Attest** switch sits between two people who have the app, in list order (you · Cam · Jack · Will → switches between you–Cam, Cam–Jack, Jack–Will). Each person can be in **one pair**: turning on you–Cam greys out Cam–Jack. A foursome = up to two pairs. No switch next to a guest.
+  - Any pair on → scoring becomes **Everyone** (each person enters their own score); the Scorekeeper choice is greyed with "Attesting needs everyone scoring". Guests are still scored by the host.
+- **Start Round** (host) with any pair on → **"You're Scoring For"** screen: **You** (your own score) + **[partner]** (your attest partner) → **Begin Round** → the round. A player who joins sees the same screen the first time they open the round.
+- **Scoring page (in a pair):** two across, like Trips: **your score** and **your partner's**. Your column is your real score; your partner's column is your copy of theirs (kept separately). Not in a pair: just your own score, as today.
+- **Card:** your row and your partner's row. A hole turns **red** when the two copies disagree (your score vs. their copy of it, or their score vs. your copy), with both numbers shown ("You 5 · Cam has 4"). Either of you fixes it; it clears when they match. Updates come in every few seconds, like the rest of the round.
+- **Submit & Save** only when every hole has your score + your copy of your partner's, and **every hole matches both ways**. The server checks again; a mismatch can't be saved.
+- **Server + SQL** (`supabase/shared_round_attest.sql`, run once): the round's setup keeps the pairs; a new table holds each attester's copy of their partner's score (round · attester · player · hole · strokes); only the paired partner can write their copy, only while the round is live; the round read includes both copies; the save step refuses a card that doesn't match. Before the SQL runs, the Attest switch stays greyed "Coming soon" (the app asks the server whether attesting is set up).
+- **Play simulator:** turn Attest on with a sample friend on the Group page → "You're Scoring For" → two-across round. SIM control **Partner's copy: Matches · One hole off** to see the red Card and the blocked Submit.
+- **Order:** 3a server + SQL + tests → 3b app (Group switches, You're Scoring For, two-across, red Card, Submit rule) → 3c simulator. Needs the website deploy and an app build.
+- **Done:** pairs can be set on the Group page; both partners see You're Scoring For; each enters both scores; mismatches show red and block Submit on the phone and on the server; guests and unpaired players work as today; tests + type check + app-first check pass; simulator shows match + mismatch.
 
 - **Done (Phase 1):** Play and Import both run search → details → group / enter; every choice reaches the round; the Play + Import simulators open on the new pages; type check + tests + app-first check pass.
 
@@ -9870,3 +9940,23 @@ Run the new SQL (`supabase/invites_cleanup.sql`) in prod → deploy the website/
 - **Results** (`tourneyResults`, `leagueResults`): organizer ends the tourney / league round; each player with a score gets place + score (net for Net).
 - **Someone joined** (`tripJoined`, `tourneyJoined`, `leagueJoined`): to the organizer(s) for any join (in-app invite, share link, code); skipped for whoever already got "accepted".
 - Each is claimed once in push_reminders_sent. Code: `lib/notifications/eventPushes.ts`, `eventPushPlans.ts` (+ tests).
+
+## Feature: Live round sheet (owner request 2026-12-07) — APPROVED 2026-12-07 (owner answers), building
+**Side:** App (+ Server: notification link)
+- Tapping someone's live round opens the **standard 85% slide-up** (grab line, X bottom-right), not a full page: from the Friends → Playing tab and from the Live now badge on a profile. It refreshes every few seconds while open.
+- Inside: name + LIVE / FINAL, course · tees · yards, score box (to par, thru, pace, now on), the event box (Trip / Tourney / League), the **standard read-only scorecard** (Out / In nines, Par, Yards, Score with birdie circles / bogey squares, totals — the same card as the Play leaderboard), then stats. States: loading, not live anymore, can't view, "can't refresh" note.
+- **Live on a profile** (owner 2026-12-07): no "Live now" pill. Their photo gets a **red ring**, and a **filled red rounded box saying LIVE** (Spectral, cream, centered) sits where my own profile has the edit pencil (bottom right of the photo, 8px further right). Tapping the photo slides the live round up.
+- **Notification tap** (friend teed off / finished): opens that player's **profile, then the live round slides up** (link `/profile/<username>/live`; old `/live-round/<id>` links still work).
+- **Simulators:** Building blocks → Friends' live rounds (the sheet in every kind and state); and the full-screen **Live round simulator** (`/dev/live-round`): a pretend lock screen notification → the REAL profile with the sheet sliding up, plus the REAL Friends → Playing tab, with a pretend server in the app (`mobile/src/lib/mockLiveRoundServer.ts`) answering only those live round + profile calls (owner 2026-12-07).
+
+## Feature: Live round profile + Balata Live in the app (owner request 2026-12-07) — APPROVED 2026-12-07; Phase 1 BUILT (uncommitted), Phase 2 next
+**Side:** App (+ Server: one read endpoint). Full design: `docs/superpowers/specs/2026-12-07-live-round-profile-and-app-balata-live-design.md`.
+- Live sheet takes the Trip player card look. Play = one round; Trip / Tourney / League the viewer may see = that event's player profile + **Open Balata Live**; Private event the viewer isn't in = just their round (owner 2026-12-07).
+- New app Balata Live event page (like the website's `/balata-live/<code>`, same data + rules); the app's Balata Live list becomes tappable. TV mode stays website-only.
+- Phase 1: sheet + event endpoint. Phase 2: app Balata Live page. Full-screen simulators for both.
+
+## Feature: Live round reactions + comments (owner request 2026-12-07) — APPROVED + BUILT 2026-12-07 (uncommitted); `supabase/live_round_engagement.sql` RUN in prod 2026-12-07; round posts (saved-round page) BUILT 2026-12-07, `supabase/round_posts.sql` NOT run; on/off = Golf Settings default → Start Round switch → owner's switch on the round page; Edit profile = who only
+**Side:** App (+ Server + one SQL file). Full design: `docs/superpowers/specs/2026-12-07-live-round-reactions-comments-design.md`.
+- Emoji reactions (fixed 6: 🔥 👏 🤩 😭 😰 😬) on the scorecard (bottom right, under 15–TOT) and on each stat row (between the stat and Overall); a short comments box between the top snapshot and the scorecard.
+- Setting "Live reactions & comments": Public profile starts Everyone (→ Friends only / Off); Private starts Friends only (→ Off). Off = no box, no spots.
+- Golfer gets a bundled summary push (activity + ~10 min quiet + 45 min apart, max 3) and a final wrap-up; never one per comment. Stays attached to the round afterwards. Golfer can delete comments; block/report like Messages.

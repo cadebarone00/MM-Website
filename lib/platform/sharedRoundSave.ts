@@ -2,6 +2,7 @@ import { personalRound } from "@/lib/platform/personalRound";
 import { saveMyPlayerRound } from "@/lib/platform/playerRoundsServer";
 import { getSharedRound, updateSharedRound } from "@/lib/platform/sharedRoundsServer";
 import { memberCard, memberSetup } from "@/lib/platform/sharedRoundCards";
+import { attestCheck } from "@/lib/platform/playAttest";
 import { roundMoneyByPlayer } from "@/lib/platform/roundBoard";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
@@ -28,6 +29,9 @@ export async function saveMembersRounds(me: string, id: string): Promise<MemberS
   const results = await Promise.all(members.map(async (member): Promise<MemberSave> => {
     const card = memberCard(shared, member.profileId);
     if (!card) return { name: member.name, saved: false };
+    // Attesting: a card that doesn't match its partner's on every hole is never saved for them.
+    const check = attestCheck(shared, member.profileId, card.strokes);
+    if (check && (check.missing.length || check.mismatched.length)) return { name: member.name, saved: false };
     try {
       await saveMyPlayerRound(member.profileId, personalRound(member.profileId, memberSetup(shared.setup, member.profileId), card, id), null);
       return { name: member.name, saved: true };

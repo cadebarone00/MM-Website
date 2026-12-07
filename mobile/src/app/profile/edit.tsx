@@ -11,6 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { RoundsVisibility } from "@/lib/platform/playerRoundsPrivacy";
 import { BIO_MAX, bioProblem, GENDERS, genderLabel, limitBio, NAME_MAX, nameProblem, USERNAME_RULE, usernameProblem, type ProfileEditInput } from "@/lib/profile/profileEdit";
 import { PRIVACY_EXPLAIN } from "@/lib/profile/privacyExplain";
+import type { EngagementSetting } from "@/lib/platform/liveRoundEngagement";
 import { SOCIAL_PLATFORMS, SOCIALS_MAX, socialDisplay, socialFromInput, socialLabel, type ProfileSocial, type SocialPlatform } from "@/lib/profile/profileSocials";
 import { Avatar } from "~/components/Avatar.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
@@ -166,6 +167,7 @@ function EditForm({ initial }: { initial: Initial }) {
           {visibility && (
             <View style={styles.privacy}>
               <PillToggle tone="dark" label="Private profile" note={PRIVACY_EXPLAIN[visibility]} value={visibility === "private"} disabled={busy === "visibility"} onChange={() => void toggleVisibility()} />
+              <LiveEngagementChoice visibility={visibility} />
             </View>
           )}
           {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
@@ -286,6 +288,43 @@ function NavRow({ label, value, onPress }: { label: string; value: string; onPre
   );
 }
 
+/**
+ * Live reactions & comments (owner 2026-12-07): WHO can react and comment on my live rounds. Public profile = Everyone /
+ * Friends only; Private = Friends only (the server enforces it too). On / off is per round: Golf Settings → Start Round.
+ */
+const ENGAGE_LABEL: Record<EngagementSetting, string> = { everyone: "Everyone", friends: "Friends only", off: "Off" };
+function LiveEngagementChoice({ visibility }: { visibility: RoundsVisibility }) {
+  const [setting, setSetting] = useState<EngagementSetting | null>(null);
+  const [choices, setChoices] = useState<EngagementSetting[]>([]);
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    let live = true;
+    void apiJson<{ liveEngagement?: EngagementSetting; choices?: EngagementSetting[] }>("/api/account/privacy").then((reply) => {
+      if (!live || !reply.ok) return;
+      setSetting(reply.body.liveEngagement ?? null); setChoices(reply.body.choices ?? []);
+    });
+    return () => { live = false; };
+  }, [visibility]);
+  if (!setting || !choices.length) return null;
+  const pick = async (next: EngagementSetting) => {
+    if (next === setting) return;
+    const previous = setting;
+    setSetting(next); setNote("");
+    const reply = await apiJson("/api/account/privacy", { method: "PUT", body: { liveEngagement: next } });
+    if (!reply.ok) { setSetting(previous); setNote(reply.error || "We couldn't save that. Try again."); }
+  };
+  return (
+    <View style={styles.engage}>
+      <Text style={styles.engageLabel}>Live reactions & comments</Text>
+      {choices.length > 1 && <View style={styles.engageRow} accessibilityRole="radiogroup" accessibilityLabel="Live reactions and comments">
+        {choices.map((choice) => <Pressable key={choice} accessibilityRole="radio" accessibilityState={{ checked: setting === choice }} onPress={() => void pick(choice)}
+          style={[styles.engagePill, setting === choice && styles.engagePillOn]}><Text style={[styles.engagePillText, setting === choice && styles.engagePillTextOn]}>{ENGAGE_LABEL[choice]}</Text></Pressable>)}
+      </View>}
+      <Text style={styles.engageNote}>{note || `${setting === "everyone" ? "Anyone who can watch your live round" : choices.length > 1 ? "Only your friends" : "Your profile is private, so only your friends"} can react and comment. Turn them on or off in Golf Settings, or for each round when you start it.`}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   page: { flex: 1, backgroundColor: colors.maroon900 },
@@ -312,6 +351,14 @@ const styles = StyleSheet.create({
   hint: { marginTop: 4, fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
   hintBig: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.wizardMuted, marginBottom: 8 },
   privacy: { marginTop: 16 },
+  engage: { marginTop: 18, gap: 8 },
+  engageLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  engageRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  engagePill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: "rgba(251,248,241,0.3)" },
+  engagePillOn: { backgroundColor: colors.cream, borderColor: colors.cream },
+  engagePillText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  engagePillTextOn: { color: colors.maroon900 },
+  engageNote: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.6)" },
   error: { marginTop: 12, fontFamily: fonts.regular, fontSize: 14, color: colors.errorOnMaroon },
   sheet: { flex: 1, padding: gutter, gap: 6, backgroundColor: colors.maroon900 },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },

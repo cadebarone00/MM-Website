@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -6,7 +6,8 @@ import { parLabel } from "@/lib/platform/golfTab";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { nonIndividualRound } from "@/lib/platform/nonIndividualRound";
-import { PLAYER_STAT_DEFS, playerStats } from "@/lib/platform/tripInsights";
+import { PLAYER_STAT_DEFS, playerStats, type TripRound } from "@/lib/platform/tripInsights";
+import { compareStats, type StatComparison } from "@/lib/platform/liveRoundProfile";
 import { roundStats } from "@/lib/profile/roundStats";
 import { Avatar } from "~/components/Avatar.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
@@ -35,14 +36,15 @@ const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th
 
 /** Their profile numbers from the server (someone else's public profile, or mine). Nothing on sample trips (no username). */
 function useProfileNumbers(username: string | null | undefined, sample: boolean) {
-  const [numbers, setNumbers] = useState<{ handicap: number | null; stats: Numbers } | null>(null);
+  const [numbers, setNumbers] = useState<{ handicap: number | null; stats: Numbers; rounds?: TripRound[] } | null>(null);
   useEffect(() => {
     if (!username || sample) return;
     let live = true;
     const fromProfile = (profile: ProfileModel) => {
       const rounds = profile.rounds.status === "ok" ? profile.rounds.value : [];
       const stats = rounds.length ? roundStats(rounds) : null;
-      if (live) setNumbers({ handicap: profile.modernStats?.handicapIndex ?? stats?.handicapIndex ?? null, stats });
+      // Their saved rounds too, for a Play round's Overall vs Today (owner 2026-12-07).
+      if (live) setNumbers({ handicap: profile.modernStats?.handicapIndex ?? stats?.handicapIndex ?? null, stats, rounds: rounds.map((r) => ({ ...r, profileId: "me" })) });
     };
     void apiGet<{ status: string; profile?: ProfileModel }>(`/api/app/profile?view=user&username=${encodeURIComponent(username)}`).then(async (reply) => {
       if (!reply.ok) return;
@@ -57,10 +59,32 @@ function useProfileNumbers(username: string | null | undefined, sample: boolean)
   return numbers;
 }
 
-export function TripPlayerCard({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, onClose }: {
+type CardProps = {
   match: GolfMatchPreview; name: string; avatarUrl?: string | null; username?: string | null; net: boolean; stableford: boolean;
-  holes: (number | null)[]; snapshot: Snapshot; tripStats?: TripStatsView; showStats: boolean; sample: boolean; sampleNumbers?: { handicap: number | null; stats: Numbers }; onClose: () => void;
-}) {
+  holes: (number | null)[]; snapshot: Snapshot; tripStats?: TripStatsView; showStats: boolean; sample: boolean; sampleNumbers?: { handicap: number | null; stats: Numbers };
+  /** One round on its own (a friend's Play round, or an event the viewer can't see): no round pills, no Overall column (owner 2026-12-07). */
+  solo?: boolean;
+  /** Under the name: a live round's LIVE / FINAL · thru · pace line (the live round sheet, owner 2026-12-07). */
+  liveLine?: ReactNode;
+  /** Under the snapshot box (the live round sheet's Open Balata Live). */
+  footer?: ReactNode;
+  /** A Play round in progress (solo): "{Name}'s Stats" = their saved rounds Overall vs this round Today (owner 2026-12-07). */
+  today?: TripRound | null;
+  /** Live reactions + comments (owner 2026-12-07): a box between the top and the scorecard, a reaction spot at the
+   *  scorecard's bottom right (under 15–TOT), and one on each stat row between the stat and Overall. */
+  aboveScorecard?: ReactNode;
+  cardReaction?: ReactNode;
+  statReaction?: (statId: string, label: string) => ReactNode;
+  /** The Play stats table's second column: "Today" while live, "This round" on a saved round (owner 2026-12-07). */
+  todayLabel?: string;
+};
+
+export function TripPlayerCard({ onClose, ...card }: CardProps & { onClose: () => void }) {
+  return <SlideUp onClose={onClose} flushTop><TripPlayerCardBody {...card} /></SlideUp>;
+}
+
+/** The card itself, for a sheet that's already open (the live round sheet keeps one slide-up while it loads). */
+export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, cardReaction, statReaction, todayLabel = "Today" }: CardProps) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const round = match.round;
@@ -88,7 +112,6 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
     opacity: collapse.progress.interpolate({ inputRange: [0.4, 1], outputRange: [0, 1], extrapolate: "clamp" }) };
 
   return (
-    <SlideUp onClose={onClose} flushTop>
       <SafeAreaView style={styles.page} edges={[]}>
         <Animated.View style={[styles.clip, slimBar]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <GoldBox flushTop topGlow={false} outline="none" corner={0} /* tucked bar: square corners (owner 2026-12-06) */ style={styles.slimBox}>
@@ -110,17 +133,19 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
               <View style={styles.topStats} accessibilityLabel="Player numbers">
                 {top.map(([label, value]) => <View key={label} style={{ alignItems: "center", gap: 3 }}><Text style={styles.topValue}>{value}</Text><Text style={styles.topLabel}>{label}</Text></View>)}
               </View>
+              {liveLine}
             </View>
           </View>
         </GoldBox>
         </View>
         </Animated.View>
         <ScrollView onScroll={collapse.onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: 12, paddingBottom: 40 /* scrolled all the way: the stats box ends 40px above the screen bottom (owner 2026-12-06) */, gap: 12 }}>
+          {aboveScorecard}
           <GoldBox outline="none" style={styles.scorecardBox}>
-            <ScrollView horizontal style={styles.roundTabsRow} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roundTabs} accessibilityRole="tablist" accessibilityLabel="Player rounds">
+            {!solo && <ScrollView horizontal style={styles.roundTabsRow} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roundTabs} accessibilityRole="tablist" accessibilityLabel="Player rounds">
               {Array.from({ length: roundCount }, (_, i) => i + 1).map((n) => <Pressable key={n} accessibilityRole="tab" accessibilityState={{ selected: selected === n }} onPress={() => setSelected(n)}
                 style={[styles.roundTab, selected === n && styles.roundTabOn]}><Text style={[styles.roundTabText, selected === n && styles.roundTabTextOn]}>Round {n}</Text></Pressable>)}
-            </ScrollView>
+            </ScrollView>}
             {teamRound ? <View accessibilityLabel="Team round summary" style={{ gap: 8 }}>
               <Text style={styles.empty}>No Individual data due to {teamRound.format}</Text>
               <View style={styles.teamRow}><Text style={styles.snapLabel}>Partner</Text><Text style={styles.teamValue}>{teamRound.partners.join(" & ") || "Not assigned"}</Text></View>
@@ -130,14 +155,16 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
               <Scorecard par={selected === round ? match.par : past?.par ?? match.par} holes={selected === round ? holes : pastRow?.holes ?? Array<null>(18).fill(null)} />
               {!available && <Text style={styles.empty}>Scores for this round are not available.</Text>}
             </>}
+            {/* The round's reaction spot: bottom right, under holes 15–TOT; the box grows a little to hold it. */}
+            {cardReaction ? <View style={styles.cardReaction}>{cardReaction}</View> : null}
           </GoldBox>
           <GoldBox outline="none" style={styles.restBox}>
           <View style={styles.snapshot} accessibilityLabel="Round snapshot">
-            <SnapshotColumn title={`Round ${selected}`} cells={[["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
-            <View style={styles.snapDivider} />
-            <SnapshotColumn title="Overall" cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />
+            <SnapshotColumn title={solo ? "This round" : `Round ${selected}`} cells={[["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
+            {!solo && <View style={styles.snapDivider} />}
+            {!solo && <SnapshotColumn title="Overall" cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />}
           </View>
-          {showStats && <TripNumbers name={name} stats={tripStats} />}
+          {showStats && (solo && today !== undefined ? <TodayNumbers name={name} numbers={numbers} today={today} statReaction={statReaction} label={todayLabel} /> : <TripNumbers name={name} stats={tripStats} statReaction={statReaction} />)}
           {showStats && <View style={styles.section} accessibilityLabel="Fairways, greens and putts">
             <Text style={styles.sectionTitle}>Their game</Text>
             <View style={styles.gameGrid}>
@@ -148,9 +175,9 @@ export function TripPlayerCard({ match, name, avatarUrl, username, net, stablefo
             <Text style={styles.note}>From their rounds on Balata.</Text>
           </View>}
           </GoldBox>
+          {footer}
         </ScrollView>
       </SafeAreaView>
-    </SlideUp>
   );
 }
 
@@ -192,8 +219,70 @@ function SnapshotColumn({ title, cells }: { title: string; cells: [string, strin
   </View>;
 }
 
+/**
+ * A Play round's "{Name}'s Stats" (owner 2026-12-07): the 5 boxes from their saved rounds, then every stat as Overall
+ * (saved rounds) · Today (this round so far) · effect: ▼ / ▲ by how much, green when today beats their average, red when
+ * it's worse. Par 3s / 4s / 5s in strokes (4.87).
+ */
+function TodayNumbers({ name, numbers, today, statReaction, label = "Today" }: { name: string; numbers: { stats: Numbers; rounds?: TripRound[] } | null; today: TripRound | null; statReaction?: (statId: string, label: string) => ReactNode; label?: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const rows = useMemo(() => compareStats(numbers?.rounds ?? [], today), [numbers, today]);
+  const stats = numbers?.stats;
+  const boxes: [string, string | null][] = [["Rounds", stats ? String(stats.rounds) : null], ["Avg", stats?.average18 == null ? null : String(stats.average18)],
+    ["Putts", stats?.putting ? stats.putting.perRound.toFixed(1) : null], ["FWY", stats?.driving ? `${stats.driving.fairwayPct}%` : null], ["GIR", stats?.approach ? `${stats.approach.girPct}%` : null]];
+  const first = name.trim().split(/\s+/)[0] || name;
+  return <View style={styles.section} accessibilityLabel={`${first}'s stats`}>
+    <Text style={styles.sectionTitle}>{`${first}'s Stats`}</Text>
+    <View style={styles.tripTop}>
+      {boxes.map(([label, shown]) => <View key={label} style={styles.tripTopCell}><Text style={styles.cellLabel}>{label}</Text><Text style={styles.cellValue}>{shown ?? "—"}</Text></View>)}
+    </View>
+    <View style={[styles.statRow, styles.todayHead]}>
+      <Text style={[styles.statName, styles.headText]}>Stat</Text>
+      {statReaction ? <View style={styles.reactionCell} /> : null}
+      <Text style={[styles.todayCell, styles.headText]}>Overall</Text>
+      <Text style={[styles.todayCell, styles.headText]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
+      <Text style={[styles.effectCell, styles.headText]} accessibilityLabel="Effect"> </Text>
+    </View>
+    {rows.map((row) => <View key={row.id} style={styles.statRow} accessibilityLabel={`${row.label}: overall ${shownStat(row, row.overall)}, today ${shownStat(row, row.today)}`}>
+      <Text style={styles.statName} numberOfLines={1}>{row.label}</Text>
+      {statReaction ? <View style={styles.reactionCell}>{statReaction(row.id, row.label)}</View> : null}
+      <Text style={styles.todayCell}>{shownStat(row, row.overall)}</Text>
+      <Text style={styles.todayCell}>{shownStat(row, row.today)}</Text>
+      <Text style={[styles.effectCell, row.better === true && { color: EFFECT_GOOD }, row.better === false && { color: EFFECT_BAD }]}>{effectText(row)}</Text>
+    </View>)}
+    <Text style={styles.note}>{label === "Today" ? "Overall from their rounds on Balata · Today from this round so far." : "Overall from their rounds on Balata · This round from this card."}</Text>
+  </View>;
+}
+
+/** Green = better than their average, red = worse (the Stats tab's tones). */
+const EFFECT_GOOD = "#8fd0a5", EFFECT_BAD = "#e08a8a";
+function shownStat(row: StatComparison, n: number | null): string {
+  if (n === null) return "—";
+  if (row.par) return n.toFixed(2);
+  return statValue(row.unit, n);
+}
+/** "▼ .89" / "▲ 1.20" / "▲ 12%": which way today moved from their average, and by how much. */
+function effectText(row: StatComparison): string {
+  if (row.diff === null || row.diff === 0) return "";
+  const size = Math.abs(row.diff);
+  // The same decimal places as the stat itself (owner 2026-12-07): par 3s / 4s / 5s 2 (4.87 → .89), scoring average 1
+  // (+8.4 → .4), percents whole numbers.
+  const places = statDecimals(row);
+  const text = size.toFixed(places);
+  const amount = row.unit === "pct" ? `${text}%` : size < 1 ? text.replace(/^0/, "") : text;
+  return Number(text) === 0 ? "" : `${row.diff < 0 ? "▼" : "▲"} ${amount}`;
+}
+/** How many decimals the stat shows (shownStat / the Stats tab's value): to par uses 1 once it's 3 or more, like the Overall. */
+function statDecimals(row: StatComparison): number {
+  if (row.par) return 2;
+  if (row.unit === "pct") return 0;
+  if (row.unit === "num") return 1;
+  return Math.abs(row.overall ?? row.today ?? 0) >= 3 ? 1 : 2;
+}
+
 /** "This trip": their row of the Stats tab, then every Individual stat with their place on the trip (ties share a place). */
-function TripNumbers({ name, stats }: { name: string; stats?: TripStatsView }) {
+function TripNumbers({ name, stats, statReaction }: { name: string; stats?: TripStatsView; statReaction?: (statId: string, label: string) => ReactNode }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const leaders = useMemo(() => {
@@ -216,6 +305,7 @@ function TripNumbers({ name, stats }: { name: string; stats?: TripStatsView }) {
       const place = mine ? 1 + ranking.filter((r) => def.higher ? r.value > mine.value : r.value < mine.value).length : null;
       return <View key={def.id} style={styles.statRow}>
         <Text style={styles.statName} numberOfLines={1}>{def.label}</Text>
+        {statReaction ? <View style={styles.reactionCell}>{statReaction(def.id, def.label)}</View> : null}
         <Text style={styles.statMine}>{mine ? statValue(def.unit, mine.value) : "—"}</Text>
         <Text style={styles.statPlace}>{place ? `${ordinal(place)} of ${ranking.length}` : ""}</Text>
       </View>;
@@ -274,6 +364,14 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   statName: { flex: 1, fontFamily: fonts.capsSemibold, fontSize: 13, color: colors.cream },
   statMine: { width: 64, textAlign: "right", fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   statPlace: { width: 64, textAlign: "right", fontFamily: fonts.capsSemibold, fontSize: 11, color: cream(0.6) },
+  // A Play round's Overall · Today · effect columns (owner 2026-12-07).
+  todayHead: { paddingTop: 14, borderBottomColor: cream(0.25) },
+  // Reactions (owner 2026-12-07): the spot under holes 15–TOT, and the little column between a stat and Overall.
+  cardReaction: { flexDirection: "row", justifyContent: "flex-end", marginTop: 10 },
+  reactionCell: { minWidth: 52, alignItems: "flex-end", alignSelf: "center" },
+  headText: { fontFamily: fonts.capsSemibold, fontSize: 11, color: cream(0.6) },
+  todayCell: { width: 58, textAlign: "right", fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
+  effectCell: { width: 58, textAlign: "right", fontFamily: fonts.bold, fontSize: 13, color: cream(0.6) },
   gameGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   gameCell: { width: "48%", flexGrow: 1, alignItems: "center", gap: 4, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: cream(0.18) },
   note: { marginTop: 8, fontFamily: fonts.capsSemibold, fontSize: 12, color: cream(0.55) },

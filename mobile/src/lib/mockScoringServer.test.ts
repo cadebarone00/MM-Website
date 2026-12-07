@@ -76,3 +76,32 @@ test("sample starts fill the right holes", () => {
   const stats = sampleStats(sampleStrokes("18", "all"));
   assert.equal(stats.fairways[2], null); // hole 3 is a par 3: no fairway
 });
+
+test("pretend round with friends: Cam copies my scores, a mismatch blocks Submit, matching cards save", async () => {
+  const { SIM_ROUND_ID, setMockPartnerOff, startMockSharedRound } = await import("./mockScoringServer.ts");
+  startMockScoring({ saveFails: false });
+  const setup = { course, tee, holes: "front" as const, stats: false, countForHandicap: true, datePlayed: today, scoring: "everyone" as const, attestPairs: [["me", "cam"]] as [string, string][] };
+  const camScores = [5, 4, 4, 5, 4, 5, 3, 5, 4];
+  startMockSharedRound({
+    id: SIM_ROUND_ID, host: "me", status: "live", setup, startedAt: "2026-12-07T15:00:00Z",
+    players: [{ profileId: "me", name: "You", position: 0, status: "joined" }, { profileId: "cam", name: "Cam Latto", position: 1, status: "joined" }],
+    holes: camScores.map((strokes, i) => ({ profileId: "cam", hole: i + 1, strokes })), guestHoles: [], picks: [], attestHoles: [],
+  }, "me", null);
+  const post = (body: unknown) => mockScoringReply(`/api/rounds/shared/${SIM_ROUND_ID}`, "POST", body);
+  const mine = [4, 5, 3, 5, 4, 4, 3, 6, 4];
+  mine.forEach((strokes, i) => { post({ action: "strokes", player: "me", hole: i + 1, strokes }); post({ action: "attest", player: "cam", hole: i + 1, strokes: camScores[i] }); });
+  const got = JSON.parse(mockScoringReply(`/api/rounds/shared/${SIM_ROUND_ID}`, "GET", undefined)!.text) as { round: { attestHoles: { attesterId: string; hole: number; strokes: number }[] }; me: string };
+  assert.equal(got.me, "me");
+  assert.deepEqual(got.round.attestHoles.filter((a) => a.attesterId === "cam").sort((a, b) => a.hole - b.hole).map((a) => a.strokes), mine, "Cam copies what I enter");
+
+  const card = { strokes: [...mine, ...course.par.slice(9)], putts: Array(18).fill(null), fairways: Array(18).fill(null), greens: Array(18).fill(null) };
+  const submit = () => mockScoringReply("/api/rounds/personal", "POST", { setup, card, startedAt: SIM_ROUND_ID })!;
+  setMockPartnerOff(4);
+  const refused = submit();
+  assert.equal(refused.status, 409);
+  assert.match(JSON.parse(refused.text).message, /don't match on hole 4/);
+  setMockPartnerOff(null);
+  const ok = submit();
+  assert.equal(ok.status, 200);
+  assert.equal(JSON.parse(ok.text).ok, true);
+});

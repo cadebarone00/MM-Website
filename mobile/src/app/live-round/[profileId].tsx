@@ -1,25 +1,42 @@
-import { useLocalSearchParams } from "expo-router";
+import { useEffect } from "react";
+import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LiveRoundView } from "~/components/friends/LiveRoundView.tsx";
+import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { useWatchRound } from "~/lib/useWatchRound.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
-/** A friend's live round (spec 2026-12-06 friends live rounds): refreshes every few seconds; "Final" after they submit. */
+/**
+ * Old live round link (/live-round/<profile id>, from notifications sent before 2026-12-07). The live round is now a
+ * slide-up on the player's profile (owner 2026-12-07), so once the round says whose profile it is, this hands off to
+ * /profile/<username> with the sheet up. Without a username it shows the round here as before.
+ * `mine` (/live-round/<me>/mine, the reactions & comments summary, owner 2026-12-07): my own round's sheet right here.
+ */
 export default function LiveRoundPage() {
   useLightStatusBar();
-  const { profileId } = useLocalSearchParams<{ profileId: string }>();
+  const { profileId, mine } = useLocalSearchParams<{ profileId: string; mine?: string }>();
+  if (mine === "1") return <View style={styles.page}><LiveRoundSheet profileId={profileId} onClose={() => router.back()} /></View>;
+  return <FriendRound profileId={profileId} />;
+}
+
+function FriendRound({ profileId }: { profileId: string }) {
   const state = useWatchRound(profileId);
+  const username = state.status === "live" ? state.round.player.username : null;
+
+  useEffect(() => {
+    if (username) router.replace({ pathname: "/profile/[username]", params: { username, live: "1" } });
+  }, [username]);
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.gutter}><PageHeader title="Live round" back tone="dark" /></View>
-      {state.status !== "live" ? (
-        <StateSlot height={240} tone="dark" state={state.status === "loading" ? { kind: "loading" }
+      {state.status !== "live" || username ? (
+        <StateSlot height={240} tone="dark" state={state.status === "live" || state.status === "loading" ? { kind: "loading" }
           : state.status === "not-live" ? { kind: "empty", message: "This round isn't live anymore." }
           : { kind: "error", message: state.message }} />
       ) : (

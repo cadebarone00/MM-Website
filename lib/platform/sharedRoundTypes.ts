@@ -15,5 +15,7 @@ export interface SharedRound {
   /** Missing until shared_round_scorekeeper.sql is run. */
   guestHoles?: { guestId: string; hole: number; strokes: number | null }[];
   picks: { hole: number; pick: HoleInput }[];
+  /** Each attest partner's copy of the other's score (supabase/shared_round_attest.sql; missing before it). */
+  attestHoles?: { attesterId: string; playerId: string; hole: number; strokes: number | null }[];
 }
 export interface RoundInvite { roundId: string; hostName: string; setup: PersonalRoundSetup; startedAt: string }

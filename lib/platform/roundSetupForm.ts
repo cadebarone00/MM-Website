@@ -49,6 +49,8 @@ export interface RoundSetupForm {
   holes: HolesChoice;
   stats: boolean;
   countForHandicap: boolean;
+  /** Comments & reactions on this live round (owner 2026-12-07); preloaded from Golf Settings. Missing = on. */
+  engagement?: boolean;
   datePlayed: string;
   players: RoundPlayer[];
   guests: RoundGuest[];
@@ -119,7 +121,7 @@ export function roundSetupFormFromPresets(datePlayed: string, golf: GolfPresets)
   const anyStat = STAT_TYPES.some(({ id }) => golf.stats[id]);
   return {
     ...base, holes: golf.holes, startHole: golf.startHole, stats: anyStat, statsTracked: anyStat ? { ...golf.stats } : { ...NO_STATS },
-    countForHandicap: golf.countForHandicap, gameId: golf.gameId, net: golf.net, allowance: golf.allowance,
+    countForHandicap: golf.countForHandicap, engagement: golf.engagement, gameId: golf.gameId, net: golf.net, allowance: golf.allowance,
     greenies: { ...base.greenies, on: golf.greenies }, longest: { ...base.longest, on: golf.longest }, closest: { ...base.closest, on: golf.closest },
   };
 }
@@ -193,7 +195,7 @@ export function buildRoundSetup(form: RoundSetupForm) {
     myHandicap: handicapValue(form.myHandicap), game, ...(guests.length ? { guests } : {}), ...(statsOn ? { playerStats: true } : {}),
     ...(statsOn && !allStats ? { statsTracked: { ...tracked } } : {}), ...(holes === "18" && form.startHole === 10 ? { startHole: 10 as const } : {}),
     ...(Object.keys(sideGames).length ? { sideGames } : {}), ...(form.scoring === "everyone" ? { scoring: "everyone" as const } : {}),
-    ...(form.playerOrder?.length ? { playerOrder: [...form.playerOrder] } : {}) } : null;
+    ...(form.playerOrder?.length ? { playerOrder: [...form.playerOrder] } : {}), ...(form.engagement === false ? { engagement: false } : {}) } : null;
   const canNext = (page: SetupPage) => page === "round" ? Boolean(course) : page === "game" ? fits : true;
   return { setup, game, def, size, fits, names, teamOf, teamFormat, chosenTee, rated, handicapNote, longestHoles, closestHoles, canNext };
 }
