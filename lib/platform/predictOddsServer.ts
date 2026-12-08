@@ -1,7 +1,8 @@
 import "server-only";
 import { after } from "next/server";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
-import { getGolfTrip } from "@/lib/platform/golfTripsServer";
+import { getGolfTripForProfile, type GolfTripLoad } from "@/lib/platform/golfTripsServer";
+import type { CurrentProfile } from "@/lib/profile/currentProfile";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { predictSettingsFrom, tripGolfView } from "@/lib/platform/tripHome";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
@@ -30,25 +31,29 @@ const waiting = new Set<string>();
 /** `startOfDay`: the phone's local midnight + date, so a trip with no saved history yet starts from the odds as of then. */
 type StartOfDay = { asOf: Date; day: string };
 
-export async function refreshPredictOdds(tripId: string, force: boolean, startOfDay: StartOfDay | null = null, noWait = false): Promise<"recorded" | "skipped"> {
+/**
+ * `load` gives the trip as the signed-in caller sees it. It's worked out while the request is still open (the background
+ * part after the reply can't always tell who's signed in), so callers pass `tripLoader(tripId, current)`.
+ */
+export async function refreshPredictOdds(tripId: string, load: () => Promise<GolfTripLoad>, force: boolean, startOfDay: StartOfDay | null = null, noWait = false): Promise<string> {
   const wait = SPACING_MS - (Date.now() - (lastRun.get(tripId) ?? 0));
-  if (!force && wait > 0 && noWait) return "skipped";
+  if (!force && wait > 0 && noWait) return "skipped: refreshed in the last 30 seconds";
   if (!force && wait > 0) {
     // Every hole counts (owner 2026-12-07: "a new candle for that minute the new info was added"): instead of dropping this
     // save, run once when the 30 seconds are up (one wait per trip; later saves in the meantime ride along).
-    if (waiting.has(tripId)) return "skipped";
+    if (waiting.has(tripId)) return "skipped: a refresh is already waiting";
     waiting.add(tripId);
     await new Promise((resolve) => setTimeout(resolve, wait));
     waiting.delete(tripId);
   }
   lastRun.set(tripId, Date.now());
-  const view = await getGolfTrip(tripId); // the signed-in caller must be on the trip
-  if (view.status !== "ok" || view.trip.trip.imported) return "skipped";
+  const view = await load(); // the signed-in caller must be on the trip
+  if (view.status !== "ok") return `skipped: trip ${view.status}`;
+  if (view.trip.trip.imported) return "skipped: imported trip";
   const snapshot = await loadSavedTripSetup(view.trip);
   const values = snapshot.values as Record<string, unknown>;
-  if (!predictSettingsFrom(values).on) return "skipped";
+  if (!predictSettingsFrom(values).on) return "skipped: Predict is off";
   const golf = tripGolfView(view.trip, values, null, view.viewer.profileId);
-  if (!golf.competitive) return "skipped";
   const profiles = await loadPredictProfiles(view.trip, tripId);
   const saved = savedTripMatchesByName(values, snapshot.basis, view.trip.members);
   const markets = runPredict(tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved));
@@ -75,13 +80,16 @@ export async function refreshPredictOdds(tripId: string, force: boolean, startOf
   for (let i = 0; i < before.length; i += 400) await recordCandles(tripId, before.slice(i, i + 400));
   const after = changed.map((r) => ({ ...r, volume: REAL_MOVE }));
   for (let i = 0; i < after.length; i += 400) await recordCandles(tripId, after.slice(i, i + 400));
-  return "recorded";
+  return `recorded ${changed.length} changed prices`;
 }
 
+/** The trip as this caller sees it, loaded later with the service role only (no request needed). */
+export const tripLoader = (tripId: string, current: CurrentProfile) => () => getGolfTripForProfile(tripId, current);
+
 /** After the reply (Next's `after`): never slows down or breaks the save that triggered it. */
-export function refreshPredictOddsAfter(tripId: string, force: boolean, startOfDay: StartOfDay | null = null, noWait = false) {
+export function refreshPredictOddsAfter(tripId: string, load: () => Promise<GolfTripLoad>, force: boolean, startOfDay: StartOfDay | null = null, noWait = false) {
   const task = async () => {
-    try { await refreshPredictOdds(tripId, force, startOfDay, noWait); }
+    try { console.log(`predict odds refresh ${tripId}: ${await refreshPredictOdds(tripId, load, force, startOfDay, noWait)}`); }
     catch (e) { console.error("predict odds refresh failed:", e instanceof Error ? e.message : e); }
   };
   try { after(task); } catch { void task(); }
@@ -89,11 +97,16 @@ export function refreshPredictOddsAfter(tripId: string, force: boolean, startOfD
 
 /** A saved round (Play, import, league…): refresh the odds of every trip this golfer is on (their form changed). */
 export function refreshPredictOddsForPlayerAfter(profileId: string) {
+  // The saver's verified profile id (saveMyPlayerRound's callers take it from the signed-in session): loads the trip as them.
+  const current = { status: "incomplete", account: null, profileId, displayName: null } as unknown as CurrentProfile;
   const task = async () => {
     try {
       const { data } = await createSupabaseServiceRoleClient().from("golf_trip_members").select("golf_trip_id")
         .eq("profile_id", profileId).or("invitation_status.eq.accepted,role.eq.organizer").limit(50);
-      for (const row of (data ?? []) as { golf_trip_id: string }[]) await refreshPredictOdds(row.golf_trip_id, true).catch(() => "skipped");
+      for (const row of (data ?? []) as { golf_trip_id: string }[]) {
+        const result = await refreshPredictOdds(row.golf_trip_id, tripLoader(row.golf_trip_id, current), true).catch((e) => `failed: ${e instanceof Error ? e.message : e}`);
+        console.log(`predict odds refresh ${row.golf_trip_id} (round saved): ${result}`);
+      }
     } catch (e) { console.error("predict odds refresh (player) failed:", e instanceof Error ? e.message : e); }
   };
   try { after(task); } catch { void task(); }

@@ -18,7 +18,7 @@ export async function POST(request: Request, { params }: Params) {
   const at = typeof body?.asOf === "string" ? Date.parse(body.asOf) : NaN;
   const day = typeof body?.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.day) ? body.day : null;
   const startOfDay = Number.isFinite(at) && at <= Date.now() && Date.now() - at < 36 * 3600_000 && day ? { asOf: new Date(at), day } : null;
-  refreshPredictOddsAfter(tripId, false, startOfDay, true);
+  refreshPredictOddsAfter(tripId, async () => view, false, startOfDay, true);
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
