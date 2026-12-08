@@ -7,6 +7,11 @@ import { pushHighlights } from "@/lib/notifications/highlightPushes";
 import { pushMoments } from "@/lib/notifications/tripPushes";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
 import { refreshTripCardOddsAfter } from "@/lib/platform/tripCardOddsServer";
+import { refreshPredictOddsAfter } from "@/lib/platform/predictOddsServer";
+
+/** A golfer's card is finished (18 of their own holes in): Predict refreshes now, not on its once-a-minute spacing. */
+const cardDone = (scoring: { entries: { scoredProfileId: string; enteredByProfileId: string; strokes: number | null }[] } | null, who: string) =>
+  !!scoring && scoring.entries.filter((e) => e.scoredProfileId === who && e.enteredByProfileId === who && e.strokes != null).length >= 18;
 
 /**
  * Saved-trip scoring: save hole entries the signed-in golfer typed, for themselves (strokes + stats) or for the one
@@ -45,6 +50,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       }
       pushHighlights(tripId, saved.scoring, current.profile.profileId); pushMoments(tripId); pushIslands(tripId); // Live Activities (S4) + big moments: the Highlights engine + early match wins (Step 6d/6e; never waits)
       refreshTripCardOddsAfter(tripId, true); // My Trips card odds, once per score (after the reply)
+      refreshPredictOddsAfter(tripId, cardDone(saved.scoring, ops.scoredProfileId)); // Predict odds + charts (owner 2026-12-07)
       return NextResponse.json({ ok: true, results: saved.results, scoring: saved.scoring });
     }
 
@@ -61,6 +67,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     }
     pushHighlights(tripId, saved.scoring, current.profile.profileId); pushMoments(tripId); pushIslands(tripId); // Live Activities (S4) + big moments: the Highlights engine + early match wins (Step 6d/6e; never waits)
       refreshTripCardOddsAfter(tripId, true); // My Trips card odds, once per score (after the reply)
+    refreshPredictOddsAfter(tripId, cardDone(saved.scoring, parsed.scoredProfileId)); // Predict odds + charts (owner 2026-12-07)
     return NextResponse.json({ ok: true, scoring: saved.scoring });
   } catch {
     return NextResponse.json({ ok: false, error: "Couldn't save the score. Try again." }, { status: 500 });

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
-import { BET_CATEGORIES, betDef, marketKey, marketRound, TEAM_SCORING_LABEL, toParText, type BetId, type BetCategory, type Market, type PlayerLine, type TripMatch } from "@/lib/platform/predictBets";
+import { BET_CATEGORIES, betDef, marketKey, marketRound, TEAM_SCORING_LABEL, toParText, type BetId, type BetCategory, type Market, type PlayerLine, type TripMatch, type TripSetup } from "@/lib/platform/predictBets";
 import { parseBook, STARTING_COINS, type Book, type Trade } from "@/lib/platform/predictBook";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
 import { predictProfilesFromJson, type PredictProfiles } from "@/lib/platform/predictProfiles";
@@ -91,6 +91,8 @@ function usePredictProfiles(tripId: string, sample: boolean): { profiles: Predic
  */
 const oddsCache = new Map<string, Market[]>();
 const oddsStore = (tripId: string) => `predict-odds:${tripId}`;
+/** The scores and players' form behind a set of odds (from its inputs), to tell a real change from a layout difference. */
+const scoresOf = (key: string) => { try { const setup = JSON.parse(key) as TripSetup; return JSON.stringify([setup.live ?? null, setup.players.map((p) => [p.id, p.handicapIndex, p.model ?? null])]); } catch { return key; } };
 function useMarkets(tripId: string, match: GolfMatchPreview, structure: CompetitionStructure, profiles: PredictProfiles | null, settled: boolean, saved: Record<number, TripMatch[]> | null): { markets: Market[] | null; changedAt: { current: number } } {
   const key = useMemo(() => settled ? JSON.stringify(tripSetupFromPreview(match, structure, {}, profiles, saved)) : "", [match, structure, profiles, settled, saved]);
   const [result, setResult] = useState<{ key: string; markets: Market[] } | null>(null);
@@ -113,6 +115,10 @@ function useMarkets(tripId: string, match: GolfMatchPreview, structure: Competit
   useEffect(() => {
     if (!key || stored === undefined) return;
     if (lastKey.current && lastKey.current !== key) changedAt.current = Date.now();
+    // Opening Predict after scores came in (owner 2026-12-07: "rounds were entered" but Biggest Movers was empty): new scores
+    // or rounds since this phone's saved odds count as a real change too. Only the scores and players are compared, so a
+    // different app version's layout doesn't count.
+    else if (!lastKey.current && stored && stored.key !== key && scoresOf(stored.key) !== scoresOf(key)) changedAt.current = Date.now();
     lastKey.current = key;
     const cached = oddsCache.get(key) ?? (stored?.key === key ? stored.markets : undefined);
     if (cached) { setResult({ key, markets: cached }); return; }
@@ -307,7 +313,10 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const sections = SECTIONS[tab].map(([title, bets]) => ({ title, cards: bets.flatMap((b) => inTab.filter((m) => m.bet === b)) })).filter((x) => x.cards.length);
   // Biggest Movers for this tab: the hour's biggest price moves among this tab's bets (the Round tab: its round).
   const poolOwner = useMemo(() => new Map(markets.flatMap((m) => poolsFor(m).map((p) => [p.key, m] as const))), [markets]);
-  const tabMovers = movers.flatMap((mv) => {
+  // Biggest Movers come from the server (owner 2026-12-07): what each bet moved since the first real change — a round, a
+  // score or a bet — in the last 12 hours (lib/platform/predictBookServer.ts loadMovers).
+  const allMovers = movers;
+  const tabMovers = allMovers.flatMap((mv) => {
     const m = poolOwner.get(mv.key), pool = poolByKey(pools, mv.key);
     // A yes / no bet shows once (owner 2026-12-07): its Yes side only — not its No, and not the separate "No" pools.
     const yesOnly = pool && pool.outcomes.length === 2 ? mv.outcome === 0 : true;

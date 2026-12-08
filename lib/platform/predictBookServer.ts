@@ -1,6 +1,7 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { freshBook, importTo, parseBook, tradeOn, type Book, type Trade, type Wallet, type WalletStore } from "./predictBook";
+import { moversFrom, MOVER_WINDOW_MS, type CandleRow, type Mover } from "./predictMovers";
 import { flowFrom, liquidity, marketPrices, poolChances, volumeFrom, type Flow } from "./predictMarket";
 
 /**
@@ -60,9 +61,9 @@ const BUCKET_MS = 60_000;
 export const candleBucket = (at = Date.now()) => new Date(Math.floor(at / BUCKET_MS) * BUCKET_MS).toISOString();
 
 /** Adds prices (and coins traded) to the trip's current candles. Never throws: the chart is a nice-to-have. */
-export async function recordCandles(tripId: string, rows: { key: string; outcome: number; price: number; volume?: number }[]): Promise<void> {
+export async function recordCandles(tripId: string, rows: { key: string; outcome: number; price: number; volume?: number }[], at = Date.now()): Promise<void> {
   if (!rows.length) return;
-  const { error } = await createSupabaseServiceRoleClient().rpc("record_predict_candles", { p_trip: tripId, p_bucket: candleBucket(), p_rows: rows });
+  const { error } = await createSupabaseServiceRoleClient().rpc("record_predict_candles", { p_trip: tripId, p_bucket: candleBucket(at), p_rows: rows });
   if (error && !missing(error.code) && error.code !== "42883" && error.code !== "PGRST202") console.error("predict candles failed:", error.message); // quiet until the SQL is run
 }
 
@@ -102,27 +103,18 @@ export async function loadCandles(tripId: string, key: string): Promise<Candle[]
     .map((r) => ({ outcome: r.outcome, t: r.bucket, o: r.open, h: r.high, l: r.low, c: r.close, v: r.volume }));
 }
 
-export interface Mover { key: string; outcome: number; from: number; to: number }
 /**
- * Biggest Movers (owner 2026-12-07): the bet outcomes whose price moved most in the last hour, from the trip's candles —
- * the first price in the hour against the latest. Biggest move (up or down) first. Empty when there's no history.
- * Only real moves (owner 2026-12-07: "no round added and no money executed" but a player showed +2%): a pool counts only
- * if in the hour it had a bet (coins traded) or a score / round change a phone reported (a tick saved with a tiny
- * volume) — not drift between phones on different app versions, or a bet's push fading.
+ * Biggest Movers (owner 2026-12-07: "Biggest Movers after each new round is added"): for every bet outcome that had a real
+ * change in the last 12 hours — a bet (coins traded) or a score / round (the server's own odds, `refreshPredictOdds`, or a
+ * phone's marked report) — its price now against its price just before the first of those changes. Biggest move first.
+ * Prices that only drifted (phones on different app versions, a bet's push fading) don't count.
  */
-export async function loadMovers(tripId: string, limit = 40): Promise<Mover[]> { // 40: the phone keeps one side of each yes / no bet and its tab's bets
-  const since = new Date(Date.now() - 60 * 60_000).toISOString();
+export async function loadMovers(tripId: string, limit = 40): Promise<Mover[]> {
+  const since = new Date(Date.now() - MOVER_WINDOW_MS - 60 * 60_000).toISOString(); // an hour more, for the price just before
   const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
-    .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).gte("bucket", since).order("bucket", { ascending: true }).limit(20000);
+    .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).gte("bucket", since).order("bucket", { ascending: true }).limit(50000);
   if (error) { if (!missing(error.code)) console.error("predict movers load failed:", error.message); return []; }
-  const seen = new Map<string, Mover>();
-  const rows = (data ?? []) as { bet_key: string; outcome: number; bucket: string; open: number; close: number; volume: number | null }[];
-  const real = new Set(rows.filter((r) => (r.volume ?? 0) > 0).map((r) => r.bet_key));
-  for (const r of rows) {
-    if (!real.has(r.bet_key)) continue;
-    const id = `${r.bet_key}#${r.outcome}`, was = seen.get(id);
-    if (!was) seen.set(id, { key: r.bet_key, outcome: r.outcome, from: r.open, to: r.close });
-    else was.to = r.close;
-  }
-  return [...seen.values()].filter((m) => Math.abs(m.to - m.from) >= 0.005).sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from)).slice(0, limit);
+  return moversFrom((data ?? []) as CandleRow[], Date.now()).slice(0, limit);
 }
+
+export { REAL_MOVE, type Mover } from "./predictMovers";
