@@ -69,3 +69,14 @@ export async function loadPredictProfiles(trip: SavedGolfTrip, tripId: string, a
   const net = Object.entries(formats).some(([key, f]) => included[key] !== false && f?.scoring && f.scoring !== "Gross");
   return { players, rounds, net };
 }
+
+/** Each trip player's newest saved round date (for the server's Predict log line; owner 2026-12-07 debugging). */
+export async function newestRoundDates(trip: SavedGolfTrip): Promise<string[]> {
+  const placeIds = memberPlaceIds(trip.members);
+  const members = trip.members.filter((m): m is typeof m & { profileId: string } => !!m.profileId && placeIds.includes(m.profileId));
+  const history = await Promise.all(members.map((m) => publicHistory(m.profileId)));
+  return members.flatMap((m, i) => {
+    const newest = history[i].rounds.map((r) => r.datePlayed).sort().pop();
+    return newest ? [`${m.displayName.split(" ")[0]} ${newest}`] : [];
+  });
+}

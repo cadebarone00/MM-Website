@@ -324,12 +324,14 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   // Biggest Movers come from the server (owner 2026-12-07): what each bet moved since the first real change — a round, a
   // score or a bet — in the last 12 hours (lib/platform/predictBookServer.ts loadMovers).
   const allMovers = movers;
-  const tabMovers = allMovers.flatMap((mv) => {
+  const moverCards = allMovers.flatMap((mv) => {
     const m = poolOwner.get(mv.key), pool = poolByKey(pools, mv.key);
     // A yes / no bet shows once (owner 2026-12-07): its Yes side only — not its No, and not the separate "No" pools.
     const yesOnly = pool && pool.outcomes.length === 2 ? mv.outcome === 0 : true;
-    return m && pool && !splitNoKey(mv.key) && yesOnly && !m.variant && betDef(m.bet).category === tab && (tab !== "Round" || marketRound(m) === round) && mv.outcome < pool.outcomes.length ? [{ ...mv, market: m, pool }] : [];
-  }).slice(0, 5);
+    return m && pool && !splitNoKey(mv.key) && yesOnly && !m.variant && mv.outcome < pool.outcomes.length ? [{ ...mv, market: m, pool, here: betDef(m.bet).category === tab && (tab !== "Round" || marketRound(m) === round) }] : [];
+  });
+  // Five on the row (owner 2026-12-07): this tab's movers first, then the biggest from the rest of Predict.
+  const tabMovers = [...moverCards.filter((m) => m.here), ...moverCards.filter((m) => !m.here)].slice(0, 5);
 
   // The card a pick belongs to (one leg per card), from its pool key ("No" picks: their Yes pool's card).
   const cardOf = (key: string) => { const m = poolOwner.get(splitNoKey(key)?.base ?? key); return m ? marketKey(m) : key; };

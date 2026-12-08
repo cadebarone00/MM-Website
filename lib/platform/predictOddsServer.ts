@@ -10,8 +10,8 @@ import { memberPlaceIds, savedTripMatchesByName } from "@/lib/platform/predictFr
 import { runPredict } from "@/lib/platform/predictRun";
 import { headlineKeys, poolsFor } from "@/lib/platform/predictPools";
 import { liquidity, marketPrices } from "@/lib/platform/predictMarket";
-import { loadPredictProfiles } from "@/lib/platform/predictProfilesServer";
-import { hasRealPriceBefore, lastRealPrices, recordCandles, tripFlow, REAL_MOVE } from "@/lib/platform/predictBookServer";
+import { loadPredictProfiles, newestRoundDates } from "@/lib/platform/predictProfilesServer";
+import { lastRealPrices, recordCandles, tripFlow, REAL_MOVE } from "@/lib/platform/predictBookServer";
 
 /**
  * The server's own Predict odds (owner 2026-12-07: "the odds need to change after every round is entered … Biggest Movers
@@ -27,6 +27,8 @@ const SPACING_MS = 30_000;
 
 /** A hole saved within 30 seconds of the last refresh waits for them to pass, then runs once for everything saved meanwhile. */
 const waiting = new Set<string>();
+/** When each trip's midnight odds were last worked out (at most once an hour). */
+const morningRun = new Map<string, number>();
 
 /** `startOfDay`: the phone's local midnight + date, so a trip with no saved history yet starts from the odds as of then. */
 type StartOfDay = { asOf: Date; day: string };
@@ -64,16 +66,24 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   // saved as a real candle at midnight, so the charts and Biggest Movers show what today's rounds moved.
   const errors: string[] = [];
   let morningSaved = 0;
-  if (startOfDay && !(await hasRealPriceBefore(tripId, startOfDay.asOf))) {
+  const fresh = markets.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
+    marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000 })));
+  // Worked out on opening Predict at most once an hour per trip (re-saving the same midnight prices is harmless), and
+  // logged: the day it counts as "today", the newest round it sees, and how many bets differ from now.
+  let morningNote = "";
+  if (startOfDay && Date.now() - (morningRun.get(tripId) ?? 0) > 60 * 60_000) {
+    morningRun.set(tripId, Date.now());
     const morning = await loadPredictProfiles(view.trip, tripId, startOfDay.asOf, startOfDay.day);
     const early = runPredict(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved));
     const rows = early.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
       marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000, volume: REAL_MOVE })));
+    const nowOf = new Map(fresh.map((r) => [`${r.key}#${r.outcome}`, r.price]));
+    const diffs = rows.map((r) => Math.abs((nowOf.get(`${r.key}#${r.outcome}`) ?? r.price) - r.price));
+    const newest = (await newestRoundDates(view.trip)).join(", ");
+    morningNote = `; morning day ${startOfDay.day}, newest rounds ${newest || "none"}, ${diffs.filter((d) => d >= 0.005).length} bets differ (max ${(Math.max(0, ...diffs) * 100).toFixed(1)} pts)`;
     for (let i = 0; i < rows.length; i += 400) { const e = await recordCandles(tripId, rows.slice(i, i + 400), startOfDay.asOf.getTime()); if (e) errors.push(`midnight: ${e}`); }
     morningSaved = rows.length;
   }
-  const fresh = markets.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
-    marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000 })));
   // Only prices that changed (a quarter of a cent or more) since the last real price saved, each with the price before it
   // (so the candle opens at the old price and closes at the new one: the chart shows the jump, Biggest Movers reads it).
   // A first-ever price is saved as it is. Keeps the history small during a live round (owner 2026-12-07: "slow down?").
@@ -84,7 +94,7 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   const after = changed.map((r) => ({ ...r, volume: REAL_MOVE }));
   for (let i = 0; i < after.length; i += 400) { const e = await recordCandles(tripId, after.slice(i, i + 400)); if (e) errors.push(`after: ${e}`); }
   // One log line with everything needed to see what happened (owner 2026-12-07: charts / movers not showing).
-  return `recorded ${changed.length} changed prices (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;
+  return `recorded ${changed.length} changed prices (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;
 }
 
 /** The trip as this caller sees it, loaded later with the service role only (no request needed). */

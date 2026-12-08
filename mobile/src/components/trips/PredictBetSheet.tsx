@@ -67,7 +67,8 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   const [item, setItem] = useState(() => Math.max(0, focus ? items.findIndex((it) => it.pool.key === focus.key) : 0));
   const pool = items[Math.min(item, items.length - 1)]?.pool;
   const [outcome, setOutcome] = useState(() => focus && pool?.key === focus.key ? focus.outcome : topOutcome(pool));
-  const [range, setRange] = useState<(typeof RANGES)[number][0]>("6H");
+  // Opened from Biggest Movers (a focus): the Trip view, so the move (up to a day back) is on the chart.
+  const [range, setRange] = useState<(typeof RANGES)[number][0]>(focus ? "Trip" : "6H");
   const [candles, setCandles] = useState<Candle[]>([]);
   const [width, setWidth] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
@@ -126,7 +127,10 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
     for (let i = 0; i < slots; i++) {
       const t0 = start + i * size, part = own.filter((b) => b.t >= t0 && b.t < t0 + size);
       if (!part.length) { out.push({ t: t0, o: prev, h: prev, l: prev, c: prev, v: 0 }); continue; }
-      const bar = { t: t0, o: part[0].o, c: part[part.length - 1].c, h: Math.max(...part.map((b) => b.h)), l: Math.min(...part.map((b) => b.l)), v: part.reduce((a, b) => a + b.v, 0) };
+      // Each candle starts where the last one ended (owner 2026-12-07: a round's jump between two quiet minutes showed as two
+      // flat candles at different heights, easy to miss): the move draws as a tall candle in the minute it landed.
+      const bar = { t: t0, o: prev, c: part[part.length - 1].c, h: Math.max(...part.map((b) => b.h)), l: Math.min(...part.map((b) => b.l)), v: part.reduce((a, b) => a + b.v, 0) };
+      bar.h = Math.max(bar.h, prev); bar.l = Math.min(bar.l, prev);
       out.push(bar);
       prev = bar.c;
     }
