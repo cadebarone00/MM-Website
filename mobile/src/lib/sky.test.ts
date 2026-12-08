@@ -37,9 +37,10 @@ test("colors blend smoothly between key moments", () => {
 
 test("the sun shows near the frame (low in the northwest in summer) and not when it's behind you", () => {
   const summerSunset = skyLook({ azimuth: 300, elevation: 3 });
-  assert.ok(summerSunset.sun, "peeks in at the left edge");
-  assert.ok(summerSunset.sun!.x <= 0);
-  assert.equal(skyLook({ azimuth: 240, elevation: 2 }).sun, null, "winter sunset is too far round: glow only");
+  assert.ok(summerSunset.sun && summerSunset.sun.x > 0 && summerSunset.sun.x < 0.3, "wide sky: in view on the left");
+  const winterSunset = skyLook({ azimuth: 247, elevation: 2 });
+  assert.ok(winterSunset.sun && winterSunset.sun.x <= 0, "winter sunset peeks in at the left edge");
+  assert.equal(skyLook({ azimuth: 230, elevation: 2 }).sun, null, "too far round: glow only");
   assert.equal(skyLook({ azimuth: 180, elevation: 40 }).sun, null);
 });
 

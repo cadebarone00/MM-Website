@@ -5,8 +5,8 @@ import { cloudSpeed } from "~/lib/weatherScene.ts";
 
 /**
  * The moving parts of the live sky (project_specs.md "Live sky + real weather on the Play box", part A, owner 2026-12-08):
- * clouds that are different every time and drift (near ones faster), stars scattered fresh that twinkle, and the odd
- * shooting star. `paused` (tab not showing) stops motion where it is; `still` (Reduce Motion) never moves at all.
+ * clouds that are different every time and drift (near ones faster), and the odd shooting star. (The stars themselves are
+ * real now — SkyBodies.tsx.) `paused` (tab not showing) stops motion where it is; `still` (Reduce Motion) never moves at all.
  */
 
 type Puff = { x: number; y: number; w: number; h: number };
@@ -125,40 +125,8 @@ function DriftingCloud({ cloud, width, horizonY, speed, dir, along, side, paused
   );
 }
 
-type Star = { x: number; y: number; size: number; base: number; period: number; delay: number };
-
-export function LiveStars({ amount, width, horizonY, paused, still }: { amount: number; width: number; horizonY: number; paused: boolean; still: boolean }) {
-  // Scattered fresh each time the sky is drawn.
-  const stars = useMemo<Star[]>(() => Array.from({ length: 48 }, () => {
-    const big = Math.random();
-    return { x: Math.random(), y: Math.random() * 0.8, size: big > 0.9 ? 2.2 : big > 0.55 ? 1.5 : 1, base: 0.45 + Math.random() * 0.55, period: 1200 + Math.random() * 2600, delay: Math.random() * 2000 };
-  }), []);
-  if (amount <= 0.01 || !width) return null;
-  return (
-    <View pointerEvents="none" style={[styles.veil, { height: horizonY, opacity: amount }]}>
-      {stars.map((s, i) => <TwinkleStar key={i} star={s} width={width} horizonY={horizonY} moving={!paused && !still} />)}
-      {!paused && !still && amount > 0.5 && <ShootingStar width={width} horizonY={horizonY} />}
-    </View>
-  );
-}
-
-function TwinkleStar({ star, width, horizonY, moving }: { star: Star; width: number; horizonY: number; moving: boolean }) {
-  const glow = useRef(new Animated.Value(star.base)).current;
-  useEffect(() => {
-    if (!moving) return;
-    const loop = Animated.loop(Animated.sequence([
-      Animated.delay(star.delay),
-      Animated.timing(glow, { toValue: star.base * 0.3, duration: star.period / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      Animated.timing(glow, { toValue: star.base, duration: star.period / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [moving, glow, star]);
-  return <Animated.View style={[styles.star, { left: star.x * width, top: star.y * horizonY, width: star.size, height: star.size, borderRadius: star.size, opacity: glow }]} />;
-}
-
 /** Every 8–20 s a streak flashes across the upper sky. */
-function ShootingStar({ width, horizonY }: { width: number; horizonY: number }) {
+export function ShootingStar({ width, horizonY }: { width: number; horizonY: number }) {
   const run = useRef(new Animated.Value(0)).current;
   const [path, setPath] = useState({ x: 0, y: 0 });
   useEffect(() => {

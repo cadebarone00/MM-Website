@@ -39,7 +39,10 @@ const KEYS: Key[] = [
 ];
 
 /** How wide the photo sees, in degrees, looking north (for placing the sun near the frame). */
-const VIEW_DEGREES = 70;
+export const VIEW_DEGREES = 70;
+/** The drawn sky spans east edge to west edge (owner 2026-12-08 "wide sky, keep north"); a sun just past an edge peeks in. */
+const SKY_DEGREES = 180;
+const PEEK = 115;
 
 export function skyLook(sun: SunPosition): SkyLook {
   const e = Math.min(KEYS[KEYS.length - 1].e, Math.max(KEYS[0].e, sun.elevation));
@@ -51,10 +54,10 @@ export function skyLook(sun: SunPosition): SkyLook {
   const c = (a: string, b: string) => mixColor(a, b, t);
   // Relative to straight ahead (north): east is to the right.
   const ahead = ((sun.azimuth + 540) % 360) - 180;
-  const x = 0.5 + ahead / VIEW_DEGREES;
+  const x = 0.5 + ahead / SKY_DEGREES;
   // A summer sunrise / sunset sits just outside the frame: let it peek in at the edge (half a disc) when it's close.
   // Further round (winter, midday behind you) only the glow shows.
-  const sunShows = sun.elevation > -3 && x > -0.5 && x < 1.5;
+  const sunShows = sun.elevation > -3 && Math.abs(ahead) <= PEEK;
   const drawX = Math.min(1.04, Math.max(-0.04, x));
   return {
     gradient: [c(lo.grad[0], hi.grad[0]), c(lo.grad[1], hi.grad[1]), c(lo.grad[2], hi.grad[2])],

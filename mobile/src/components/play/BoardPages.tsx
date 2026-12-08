@@ -24,10 +24,10 @@ export function BoardPage({ id, data }: { id: PageId; data: BoardData }) {
     case "leaderboard": {
       const board = data.leaderboard;
       return (
-        <View style={[styles.page, styles.list]}>
-          <Text style={styles.label}>{board?.team ? "TEAM STANDINGS" : "LEADERBOARD"}</Text>
+        <View style={[styles.page, styles.list, styles.standings]}>
+          <Text style={[styles.label, styles.standingsLabel]}>{board?.team ? "TEAM STANDINGS" : "LEADERBOARD"}</Text>
           {(board?.rows ?? []).slice(0, 3).map(row => (
-            <View key={`${row.place}-${row.name}`} style={[styles.row, row.me && styles.meRow]}>
+            <View key={`${row.place}-${row.name}`} style={[styles.row, styles.standingsRow, row.me && styles.meRow]}>
               <Text style={styles.place}>{row.place}</Text>
               <Text style={[styles.name, row.me && styles.meText]} numberOfLines={1}>{row.me ? `${row.name} (You)` : row.name}</Text>
               <Text style={[styles.score, row.me && styles.meText]}>{row.score}</Text>
@@ -183,7 +183,10 @@ const styles = StyleSheet.create({
   done: { color: "#9be7a5", textShadowColor: "rgba(155,231,165,0.5)" },
   // Lists (leaderboard, live now)
   list: { alignItems: "stretch", gap: 5, paddingHorizontal: 12 },
+  standings: { gap: 0 },
+  standingsLabel: { paddingBottom: 5, borderBottomWidth: 1, borderBottomColor: "#9b8752" },
   row: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4, borderRadius: 3 },
+  standingsRow: { minHeight: 24, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: "#303a34" },
   meRow: { backgroundColor: "rgba(241,231,168,0.14)" },
   meText: { color: colors.goldBright },
   place: { width: 22, fontFamily: fonts.bold, fontSize: 13, color: "#c9d3cc" },

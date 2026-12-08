@@ -10405,3 +10405,52 @@ Provide a separate Building blocks simulator for the player perspective with Pla
 - **Sky to the top of the phone (owner 2026-12-08, "the sky extends upwards all the way, not moving the picture"):** the stats box and the scene are now one box that starts at the very top of the screen. The live sky (colors, glow, clouds, stars, sun / moon, rain / snow / lightning) fills all of it, up behind the clock; the photo layers (mountains, palms, fairway), board and buttons stay pinned exactly where they were. The logo, Balata Live and stats float on the sky with text shadows for readability (a top dark shade was tried and removed — it left a visible crease line, owner 2026-12-08).
 - **Pull-down shows sky (owner 2026-12-08):** pulling the Play tab down used to reveal the box's green "keep going up" color. That space now uses the exact color at the top of the sky (`skyTopColor`: top sky color + the overcast veil; new LiftedBox / GoldBox `aboveColor`; other boxes unchanged). The sun-side glow now rises from the horizon and fades out before the top edge, so the top of the sky is one clean color that blends right into the pulled-down area.
 - **Pull-down gap = sky (owner 2026-12-08, second try):** the gap that opens when the Play tab is pulled down was the scroll area's own green background, not the box's `aboveColor`. Now the scroll area is see-through and a sky-colored backdrop sits behind it (top half of the page), fed the sky's exact top color by the Play box (`onSkyTop`); the content keeps its own dark background, so only the pull-down gap shows sky. Same in the simulator.
+
+
+## Feature: Earth-sky simulator on the Play box (owner request 2026-12-08) — APPROVED + BUILT 2026-12-08 (uncommitted, not phone-checked): `lib/astro.ts` (moon position + phase, star positions; + tests), `lib/starCatalog.ts` (~110 real bright stars + 160 fixed faint ones), `lib/skyView.ts` (+ tests), `components/play/SkyBodies.tsx` (real stars turning around the North Star, real moon with phase), sun on its real arc, clock ticks every 20 s; simulator Time speed (Real / 1 min / 10 min / 1 hr per sec) + Date (Today / Full moon / New moon / Summer / Winter)
+
+**Side:** App only (no server, no new permissions, no new build).
+
+**Owner ask:** "clouds move because of the wind, but stars, sun and moon move with the earth's natural rotation… there isn't scenes necessarily, literally like an earth simulator where the colors change, the sun and moon slowly rotate…"
+
+**What changes**
+- **One continuous clock**, not 5-minute steps: the sky re-reads the time every ~20 s, so colors, light, shadows, sun, moon and stars drift smoothly all day and night (the sun moves about 1° every 4 minutes).
+- **The sun** is placed exactly where it is in the sky for the phone's place and time (already calculated) and **slides along its real arc**; the sunrise / sunset glow sits where the sun actually is, not just "left / right".
+- **The real moon:** position *and* phase (new moon → crescent → half → full) from the standard moon formulas, rising and setting on its own schedule (often in daylight, like the real one).
+- **Real stars:** ~200 of the brightest real stars (with the constellations you'd recognize — Big Dipper, Orion, Cassiopeia…) placed for your place and time, **turning slowly with the earth** (15° an hour). They fade in at dusk by brightness (brightest first) and out at dawn; twinkle + the odd shooting star stay.
+- **The camera direction:** which way the photo "faces" decides what's in view (see question). Shadows, glow, sun, moon and stars all follow that one direction.
+- **Clouds** keep moving with the wind (unchanged).
+- **Simulator:** a **Time speed** switch (Real time / 1 min per sec / 10 min per sec / 1 hour per sec) so you can watch a whole day and night turn, plus a **Date** switch (tonight / full moon / new moon / summer / winter).
+
+**Owner answer 2026-12-08: the photo keeps facing NORTH** (sun mostly behind you, peeking in at summer sunrise / sunset; at night the stars turn in circles around the North Star — which sits due north, above the horizon by your latitude). Options that were offered:
+- **South (recommended):** the sun rises on the left, arcs across the sky every day and sets on the right; the moon crosses the same way; the stars wheel left → right. Shadows fall toward you at midday. (Flips today's "east = right".)
+- **North (today):** the sun is behind you most of the day (only peeks in at summer sunrise / sunset); at night the stars turn in circles around the North Star.
+
+**Done =** typecheck + tests pass (sun, moon position + phase checked against known dates; stars against a known sky); a full day / night plays correctly in the simulator at speed; real Play tab drifts on its own; owner phone check.
+
+## Feature: Maroon Masters board video + Play Tab Leaderboard Sim (owner request 2026-12-08) — APPROVED (hosting A = private Supabase Storage) + BUILT 2026-12-08, uncommitted, not phone-checked; video UPLOADED to prod bucket `board-videos` 2026-12-08; needs website deploy + new TestFlight build
+**Side:** App (plus one small Server endpoint)
+
+**What it does:** Members of The Maroon Masters 2027 (Trip ID `6538AE5A`, owner-confirmed) get the "MM 2024 Hype" video on the Play tab's course video board. Nobody else sees the video or its controls.
+
+**Owner rules (2026-12-08):**
+- **First time:** the next time a member opens the app, it plays by itself on the board. For the first 2 minutes Pause and Stop are locked (greyed, with a countdown); the sound control works the whole time.
+- **After that:** it never auto-plays again. Above the board, right-aligned, sits a **▶ Play Video** button.
+- **While playing:** above the board, right-aligned: **⏸ Pause** and **■ Stop**, plus the sound control (speaker mute/unmute + volume slider).
+- **While paused:** ⏸ turns into **▶ Resume**; ■ Stop stays.
+- Stop (or the video ending) = back to the normal board pages + the Play Video button.
+- "Already auto-played" is remembered per account on the phone.
+
+**How it works:**
+- Server: new `GET /api/app/board-video` (signed in). If you're a member of a trip with the `maroon-masters` Mod, it returns a short-lived link to the video; otherwise nothing. Needs a website deploy.
+- Video hosting: the original file is 851 MB / 11 min 48 s / 1080p — too big for the app or GitHub (100 MB limit). It must be shrunk (the board screen is tiny) and hosted online — see open question.
+- App: `expo-video` + `@react-native-community/slider` (both installed). Needs a new TestFlight build.
+- Hosting (owner chose A): 360p copy (37 MB) in PRIVATE Supabase bucket `board-videos` at `maroon-masters/mm-2024-hype.mp4`, made + uploaded by `scripts/upload-board-video.mjs`. Public link refused (checked).
+- **Owner changes 2026-12-08 (after first look):** buttons moved under the board, over its legs (feet); added a video slider with time (locked + gold unlock countdown during the first 2 min); added a hide / show button next to Stop that tucks all video settings away except itself.
+- **Play Tab Leaderboard Sim** (owner 2026-12-08, separate from the Play tab simulator): Building blocks → `/dev/leaderboard-sim`. Switches: Video (Off / 20 s sample clip bundled at `mobile/assets/video/board-sim-sample.mp4` / Real from server), First play (auto vs already seen), Lock (2 min / 10 s demo / none), Start over, Sponsors (blank / words / color panels), Ticker (off / scores / sponsor / long), Point, Page.
+- Files: `lib/platform/boardVideo.ts` (+test), `app/api/app/board-video/route.ts`, `mobile/src/lib/boardVideo.ts` (+test), `mobile/src/components/play/BoardVideo.tsx`, board changes in `GrassLeaderboard.tsx` (screen + sponsor slots) and `ActiveBoard.tsx`.
+
+**Done =** typecheck + tests pass (member = video; not a member / no trips / server down = normal board; 2-minute lock; pause/resume/stop); simulator check; normal board unchanged for others; owner phone check after deploy + build.
+- **Wide sky, keep north (owner 2026-12-08, after "I didn't see a moon"):** facing north, the moon and sun travel across the southern sky behind you, so an honest 70° view almost never shows them. The drawn sky is now a wide panorama — the box's width spans east edge → west edge (180°) — while the photo stays the same; up / down keeps the photo's real scale. Moonrise appears on the right, moonset on the left, and a sun / moon just past an edge (up to 115° round) peeks in half-on at that edge. Stars still circle the North Star (slightly squeezed sideways). Checked for Dallas, Dec 24 2026 full moon: in view ~6–9 PM rising on the right and ~3–6 AM setting on the left; overhead (behind you) around midnight.
+- **Believable palm wind (owner 2026-12-08: "each tree does the same exact thing on a loop… make a human think wow, wind is blowing those trees for real"):** the single rocking palm layer is gone. `scripts/split-palm-trees.py` cuts the palm layer into 16 separate trees (touching pixels = one tree; loose frond bits join the nearest tree; overlapping crowns stay one piece) → `mobile/assets/images/palms/tree-NN.webp` + `mobile/src/lib/palmTrees.generated.ts`. `lib/palmWind.ts` (+ tests) gives every tree: a steady lean from the wind, **gusts that roll across** from the upwind side (upwind trees hit first), its **own pockets of air**, and a **spring** (overshoots and springs back; taller trees bend further and swing slower). `components/play/PalmTrees.tsx` bends each tree in two parts — trunk a little, crown more — so it curves; runs ~30×/s while showing, holds a still lean with Reduce Motion / tab hidden. Speed and strength follow the wind's mph.
+- **Living fronds (owner 2026-12-08: "the leaves look alive too… react slightly different than the tree since they are lighter"):** each palm is now drawn in three parts — lower trunk, upper trunk, crown. The crown rides on top of the bent trunk and has its **own quicker, bouncier spring** (`frondTarget`, `FROND_SPRING`): it catches a gust a moment **before** the trunk, flings further downwind, keeps flicking after the trunk settles, and **thrashes** (a quick stretch / squeeze, `flutterAt`) more as the wind and gusts grow. Calm air = a faint stir. Tests check fronds move faster and react sooner than trunks.

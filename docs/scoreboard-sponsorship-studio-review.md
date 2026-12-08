@@ -1,0 +1,9 @@
+﻿# Scoreboard sponsorship studio
+
+**Side:** Website
+
+Platform-admin website creative and daily lineup simulator. The studio composes text, colors and a browser-selected image into the existing scoreboard side-panel proportions. Each date has independently ordered left and right rotations with per-item durations. It stores creative data and schedules in browser localStorage; it does not publish, export artwork, upload to a server, or control the Expo scoreboard. Future production scheduling, shared storage, authorization, time zones, image delivery, and app integration require a separate design and review.
+
+## Feature compliance review — 2026-12-08
+
+Scope and audience: platform-admin website accounts; markets, owner and release channels remain unassigned. Privacy and personal data: uploaded images and text can contain personal information and are stored in the browser; avoid sensitive content and establish a deletion and retention policy before wider use. Security: The server page requires the existing platform-admin check; browser data is accessible to scripts on the same origin and remains on the device after sign-out. Verify admin access in the deployed environment and establish shared-device handling. UGC and intellectual property/media rights: confirm ownership, license, likeness and sponsor-logo permissions before use; no rights are inferred. Advertising and sponsorship: contracts, placement, disclosure, claims, audience and editorial independence need review. Payments/subscriptions/tax: no payment or subscription processing is implemented; commercial arrangements need separate review. Platform/provider rules: no new provider is used; browser quota and storage clearing affect availability. Professional legal review and all unresolved categories remain **review_required**. No production or legal approval is implied.
