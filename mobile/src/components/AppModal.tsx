@@ -17,7 +17,7 @@ export function AppModal({ presentationStyle, children, onRequestClose, heightRa
   const { height } = useWindowDimensions();
   const sheetHeight = height * heightRatio;
   const dismiss = () => onRequestClose?.({} as Parameters<NonNullable<ModalProps["onRequestClose"]>>[0]);
-  const drag = useDragToClose(dismiss, sheetHeight, props.visible !== false, dragAnywhere);
+  const drag = useDragToClose(dismiss, sheetHeight, props.visible !== false, dragAnywhere, heightRatio === 0.85);
   // An 85% sheet closes only from its grab line or its X (owner 2026-12-06): no pulling the body, no tapping outside.
   const tall = heightRatio === 0.85;
   if (presentationStyle !== "pageSheet") return <NativeModal {...props} presentationStyle={presentationStyle} onRequestClose={onRequestClose}>{children}</NativeModal>;
@@ -25,7 +25,8 @@ export function AppModal({ presentationStyle, children, onRequestClose, heightRa
     <View style={styles.overlay}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: drag.fade }]} />
       {!tall && <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} style={StyleSheet.absoluteFill} />}
-      <Animated.View {...(tall ? {} : drag.panHandlers)} style={[styles.sheet, { backgroundColor: tripColors.maroon900, height: sheetHeight, transform: [{ translateY: drag.y }] }]} accessibilityViewIsModal>
+      {/* The 85% sheets slide down from anywhere too, with a long pull (owner 2026-12-07). */}
+      <Animated.View {...drag.panHandlers} style={[styles.sheet, { backgroundColor: tripColors.maroon900, height: sheetHeight, transform: [{ translateY: drag.y }] }]} accessibilityViewIsModal>
         <View style={styles.handleSpace} />
         <View style={styles.body}><SheetDragContext.Provider value={drag.sheet}>{children}</SheetDragContext.Provider></View>
         <SheetGrabber drag={drag} />

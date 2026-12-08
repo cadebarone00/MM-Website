@@ -1,3 +1,7 @@
+## 85% slide-ups close with a long slide anywhere (owner 2026-12-07: "hard to slide the tab down") — BUILT 2026-12-07
+**Side:** App
+- `SlideUp` and the 85% `AppModal` now let a drag anywhere on the sheet move it (they only took the grab line and X since 2026-12-06). Only a long pull (about a third of the sheet) or a quick flick closes it; a shorter drag springs back. A list scrolled down scrolls first; at its top, pulling down moves the sheet. The real iOS sheets (Expo Router `formSheet`) already swipe down natively.
+
 ## Predict: the server updates odds, charts and Biggest Movers after every score / round (owner 2026-12-07) — BUILT 2026-12-07
 **Side:** Server (+ App)
 - Owner: "the odds need to change after every round is entered … Biggest Movers after each new round … the charts need to change accordingly, or there is no point." Before, charts and movers only moved when someone had Predict open.
