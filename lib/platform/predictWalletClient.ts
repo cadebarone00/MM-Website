@@ -52,7 +52,7 @@ export async function openWallet(request: WalletRequest | null, device: DeviceWa
 export async function walletTrade(state: WalletState, trade: Trade, request: WalletRequest | null, device: DeviceWallet): Promise<{ state: WalletState; ok: boolean }> {
   if (state.mode === "device") {
     // This phone's own coins: the house prices it from just this wallet's bets.
-    const result = applyTrade(state.book, trade, { sold: state.flow[trade.key] ?? [], b: state.liquidity });
+    const result = applyTrade(state.book, trade, { sold: trade.kind === "parlay" || trade.kind === "settle" ? [] : state.flow[trade.key] ?? [], b: state.liquidity, flow: state.flow });
     if (!result.ok) return { ok: false, state: { ...state, error: result.error } };
     device.write(result.book);
     return { ok: true, state: { ...state, book: result.book, error: null, flow: flowFrom([result.book]), volume: volumeFrom([result.book]) } };

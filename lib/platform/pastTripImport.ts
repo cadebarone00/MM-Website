@@ -47,7 +47,7 @@ function dateOf(value: Cell): string | null {
 }
 const formatOf = (value: Cell): PastFormat | null => {
   const raw = text(value).toLowerCase();
-  if (raw === "fourball (best ball)" || raw === "fourball" || raw === "best ball") return "Fourball";
+  if (raw === "fourball (best ball)" || raw === "fourball (bestball)" || raw === "fourball" || raw === "best ball" || raw === "bestball") return "Fourball";
   return [...TEAM_FORMATS, ...SOLO_FORMATS].find((f) => f.toLowerCase() === raw) ?? null;
 };
 

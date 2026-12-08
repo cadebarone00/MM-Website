@@ -45,3 +45,28 @@ export function ticketOutcomes(messages: Pick<ExpoMessage, "to">[], reply: unkno
     return { token: message.to, outcome: "failed" };
   });
 }
+
+/**
+ * Expo refuses a whole request when its phones belong to different app builds (e.g. Expo Go and a test build: owner
+ * 2026-12-08, Cade's messages never arrived while his three phones were sent together). Its answer lists the phones per
+ * build; this splits the messages that way so each group can be sent on its own. Null = not that problem.
+ */
+export function splitByBuild<T extends { to: string }>(messages: T[], reply: unknown): T[][] | null {
+  const errors = reply && typeof reply === "object" && Array.isArray((reply as { errors?: unknown }).errors) ? (reply as { errors: unknown[] }).errors : [];
+  const mixed = errors.find((e) => (e as { code?: unknown } | null)?.code === "PUSH_TOO_MANY_EXPERIENCE_IDS") as { details?: unknown } | undefined;
+  if (!mixed || !mixed.details || typeof mixed.details !== "object") return null;
+  const groups = Object.values(mixed.details as Record<string, unknown>).map((tokens) => new Set(Array.isArray(tokens) ? tokens.filter((t): t is string => typeof t === "string") : []));
+  const split = groups.map((set) => messages.filter((m) => set.has(m.to))).filter((g) => g.length);
+  const placed = new Set(split.flat().map((m) => m.to));
+  const rest = messages.filter((m) => !placed.has(m.to));
+  return [...split, ...(rest.length ? [rest] : [])];
+}
+
+/** A short reason for the server log when a send fails (Expo's error code / message), never the phone address. */
+export function failureReason(reply: unknown): string {
+  if (!reply || typeof reply !== "object") return "no answer from Expo";
+  const r = reply as { errors?: { code?: string; message?: string }[]; data?: { status?: string; message?: string; details?: { error?: string } }[] };
+  if (r.errors?.length) return r.errors.map((e) => e.code ?? e.message ?? "error").join(", ");
+  const bad = (r.data ?? []).filter((t) => t?.status !== "ok").map((t) => t?.details?.error ?? t?.message ?? "error");
+  return bad.length ? [...new Set(bad)].join(", ") : "ok";
+}

@@ -45,12 +45,13 @@ const myLabel = (name?: string) => {
  * and tuck it away (TuckSheet); `page` shows the same page plainly, no tuck (Import Round: you're "in a round").
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = true, cardPeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = true, cardPeople, gamePeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
   inputs: HoleInput[]; onPick: (hole: number, next: HoleInput) => void; onParChange?: (hole: number, par: number) => void;
-  onSubmit: () => void; submitting: boolean; locked: boolean; referencePar?: boolean; canSubmit?: boolean; cardNotice?: ReactNode; startHole?: number;
+  /** `withoutStats`: Submit Without Stats (owner 2026-12-07): my optional stats were left out. */
+  onSubmit: (opts?: { withoutStats?: boolean }) => void; submitting: boolean; locked: boolean; referencePar?: boolean; canSubmit?: boolean; cardNotice?: ReactNode; startHole?: number;
   /** More on each hole under the game taps: a trip's games (owner 2026-12-02: picks are made where scores go in). */
   holeExtra?: (hole: number) => ReactNode;
   /** A person's profile photo by key, for the game's pick buttons (none = the default picture). */
@@ -59,6 +60,8 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   mustScore?: string[];
   /** My stats on / off for my own card (owner 2026-11-30); only passed when the round tracks stats. */
   myStatsSwitch?: { on: boolean; onChange: (on: boolean) => void };
+  /** The whole group in playing order, for game / side-game picks (owner 2026-12-07: greenies when everyone scores their own card); default `people`. */
+  gamePeople?: { key: string; name: string }[];
   /** My full name, shown on my score as "CAM L." (owner 2026-11-30); "MY SCORE" when not known. */
   myName?: string;
   /** Empty scores show par and Submit Score records it. */
@@ -107,7 +110,19 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   })).current;
 
   const inconsistent = on.putts ? inconsistentPuttHoles(me?.strokes ?? [], myStats.putts, range) : [];
-  const done = cardDone({ range, par, ...myStats, stats }) && allScoresEntered(mustScore ? people.filter((p) => mustScore.includes(p.key)) : people, range) && inconsistent.length === 0;
+  const scoresIn = allScoresEntered(mustScore ? people.filter((p) => mustScore.includes(p.key)) : people, range);
+  const statsIn = cardDone({ range, par, ...myStats, stats });
+  const done = statsIn && scoresIn && inconsistent.length === 0;
+  // Stats are optional when I can turn mine off (owner 2026-12-07: "a way to submit a round without entering stats"): with
+  // every score in, Submit becomes Submit Without Stats. Required stats (no switch) still block Submit.
+  const statsOptional = !!myStatsSwitch;
+  const skipStats = statsOptional && scoresIn && !statsIn && inconsistent.length === 0;
+  const missingStats = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i).filter((h) => !holeStatsDone({ hole: h, par, ...myStats, stats }));
+  const anyStats = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i)
+    .some((h) => myStats.putts[h] != null || myStats.fairways[h] != null || myStats.greens[h] != null);
+  // Fill In Remaining Stats (owner 2026-12-07): the holes still missing stats get a yellow rim until they're filled in.
+  const [fillStats, setFillStats] = useState(false);
+  const fillRemaining = () => { setFillStats(true); if (missingStats.length) { go(missingStats[0]); setView("scoring"); } };
   const setStat = (part: { putts?: number | null; fairway?: ShotResult | null; green?: ShotResult | null; penalty?: keyof HolePenalties }) => {
     const next: MyStats = { putts: [...myStats.putts], fairways: [...myStats.fairways], greens: [...myStats.greens], penalties: [...myStats.penalties] };
     if ("putts" in part) next.putts[hole] = part.putts ?? null;
@@ -116,9 +131,11 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     if (part.penalty) { const now = next.penalties[hole] ?? { fairway: false, green: false }; next.penalties[hole] = { ...now, [part.penalty]: !now[part.penalty] }; }
     onMyStats(next);
   };
-  const confirmSubmit = () => Alert.alert("Are You Sure?", undefined, [
+  // Only asked at the end (owner 2026-12-07): no stats → Submit Round Without Stats; some → Submit Without Stats or Fill In
+  // Remaining Stats; all → Submit Round.
+  const confirmSubmit = (withoutStats = false) => Alert.alert("Are You Sure?", undefined, [
     { text: "Keep Editing", style: "cancel" },
-    { text: "Submit Score", onPress: onSubmit },
+    { text: "Submit Score", onPress: () => { if (withoutStats) { myStatsSwitch?.onChange(false); onSubmit({ withoutStats: true }); } else onSubmit(); } },
   ]);
   const holePar = par[hole];
   const pen = myStats.penalties[hole] ?? { fairway: false, green: false };
@@ -169,7 +186,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
               const filled = me?.strokes[h] != null;
               return (
                 <Pressable key={h} accessibilityRole="button" accessibilityLabel={`Hole ${h + 1}${holeAlert(h) ? ", game pick missing" : ""}`} accessibilityState={{ selected: h === hole }}
-                  onPress={() => go(h)} style={[styles.chip, filled && styles.chipFilled, h === hole && styles.chipActive, holeAlert(h) && styles.chipAlert]}>
+                  onPress={() => go(h)} style={[styles.chip, filled && styles.chipFilled, h === hole && styles.chipActive, fillStats && h !== hole && missingStats.includes(h) && styles.chipStats, holeAlert(h) && styles.chipAlert]}>
                   <Text style={[styles.chipText, filled && styles.chipTextFilled]}>{h + 1}</Text>
                 </Pressable>
               );
@@ -205,11 +222,11 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
                   ))}
                 </View>
               </View>}
-              {!holeStatsDone({ hole, par, ...myStats, stats }) && <Text style={styles.hint}>{neededText(on, holePar)} needed for this hole to submit.</Text>}
+              {!statsOptional && !holeStatsDone({ hole, par, ...myStats, stats }) && <Text style={styles.hint}>{neededText(on, holePar)} needed for this hole to submit.</Text>}
             </View>
           )}
 
-          <View style={{ backgroundColor: "#f8f3ea", borderRadius: 12 }}><HoleGame wolf={wolves?.[hole]} photos={people.map((p) => photoOf?.(p.key))} game={game} gameFits={gameFits} sideGames={sideGames} hole={hole} range={range} par={par} names={people.map((p) => p.name)} input={inputs[hole] ?? {}}
+          <View style={{ backgroundColor: "#f8f3ea", borderRadius: 12 }}><HoleGame wolf={wolves?.[hole]} photos={(gamePeople ?? people).map((p) => photoOf?.(p.key))} game={game} gameFits={gameFits} sideGames={sideGames} hole={hole} range={range} par={par} names={(gamePeople ?? people).map((p) => p.name)} input={inputs[hole] ?? {}}
             onChange={(next) => onPick(hole, next)} locked={locked} /></View>
           {holeExtra && <View style={{ backgroundColor: "#f8f3ea", borderRadius: 12 }}>{holeExtra(hole)}</View>}
 
@@ -218,7 +235,14 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
         <ScrollView contentContainerStyle={[styles.body, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>
           <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} yardage={yardage} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); }} />
           {cardNotice && <View style={{ backgroundColor: colors.cream, borderRadius: 12, padding: 12 }}>{cardNotice}</View>}
-          <Text style={[styles.hint, { color: colors.cream }]}>{inconsistent.length ? `Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.` : done ? "Every score and required stat is entered." : "Enter every score and required stat before submitting."}</Text>
+          {(() => {
+            const note = inconsistent.length ? `Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.` : !scoresIn ? "Enter every score before submitting." : !done && !skipStats ? "Stats required on every hole." : null;
+            return note && <Text style={[styles.hint, { color: colors.cream }]}>{note}</Text>;
+          })()}
+          {skipStats && anyStats && <Pressable accessibilityRole="button" disabled={submitting || locked} onPress={fillRemaining}
+            style={({ pressed }) => [styles.next, { backgroundColor: "transparent", borderWidth: 2, borderColor: STATS_RIM }, (submitting || locked) && styles.off, pressed && styles.pressed]}>
+            <Text style={[styles.nextText, { color: STATS_RIM }]}>Fill In Remaining Stats</Text>
+          </Pressable>}
         </ScrollView>
       );
 
@@ -230,16 +254,16 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     if (next !== undefined) setHole(next);
   };
   const holeStatsReady = holeStatsDone({ hole, par, ...myStats, stats });
-  const scoreDisabled = locked || view === "card" || !holeStatsReady;
-  const finishDisabled = !done || !canSubmit || submitting || locked;
+  const scoreDisabled = locked || view === "card" || (!statsOptional && !holeStatsReady);
+  const finishDisabled = !(done || skipStats) || !canSubmit || submitting || locked;
   const actions = <View style={[styles.actions, view === "card" && { paddingBottom: Math.max(12, insets.bottom) }]}>
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: scoreDisabled }} disabled={scoreDisabled} onPress={completeHole}
       style={({ pressed }) => [styles.next, scoreDisabled && styles.finishDisabled, pressed && styles.pressed]}>
       <Text style={styles.nextText}>Submit Score</Text>
     </Pressable>
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={confirmSubmit}
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={() => confirmSubmit(skipStats)}
       style={({ pressed }) => [styles.next, finishDisabled && styles.finishDisabled, pressed && styles.pressed]}>
-      <Text style={styles.nextText}>{submitting ? "Submitting..." : "Finish Round"}</Text>
+      <Text style={styles.nextText}>{submitting ? "Submitting..." : skipStats ? (anyStats ? "Submit Without Stats" : "Submit Round Without Stats") : "Finish Round"}</Text>
     </Pressable>
   </View>;
   const screen = <View style={styles.page}>{content}{actions}</View>;
@@ -355,6 +379,7 @@ export function CardRow({ head, cells, total, faint = false }: { head: string; c
 
 const DIAL = 140;
 /** The scoring sheet's styles (Import Round now uses ScoringSheet itself, owner 2026-12-06). */
+const STATS_RIM = "#facc15";
 const makeScoringStyles = (theme: typeof colors) => {
   const colors = { ...theme, sheetTop: theme.boardTop, sheetBottom: theme.darkBackground, sheetInk: theme.cream, sheetMuted: theme.tripMuted, sheetLine: theme.tripBorder, sheetLineSoft: theme.tripLineFaint, sheetGlass: theme.maroon700 };
   return StyleSheet.create({
@@ -400,6 +425,7 @@ const makeScoringStyles = (theme: typeof colors) => {
   chipFilled: { backgroundColor: colors.gold, borderColor: colors.gold },
   chipActive: { borderWidth: 2, borderColor: colors.gold },
   chipAlert: { borderWidth: 2, borderColor: "#ef4444" },
+  chipStats: { borderWidth: 2, borderColor: STATS_RIM },
   chipText: { fontFamily: fonts.bold, fontSize: 15, color: colors.sheetInk },
   chipTextFilled: { color: colors.ink },
   scoreSplit: { flexDirection: "column", rowGap: 18, alignSelf: "center", width: "100%", paddingVertical: 4 },

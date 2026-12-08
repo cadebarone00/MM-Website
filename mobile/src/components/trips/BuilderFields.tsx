@@ -30,7 +30,8 @@ export function TripChoice({ question, options, value, onChange }: { question: s
  * Destination (website DestinationSearch): type 3+ letters, Google Places suggestions drop down a moment later; picking
  * one keeps its place id and map position with the trip. A typed destination that wasn't picked still saves as text.
  */
-export function DestinationField({ value, onChange }: { value: string; onChange: (text: string, place: PlaceLocation | null) => void }) {
+/** `label` / `details` (Import past trip's "Where", owner 2026-12-08): its own label; `details: false` = just the text, no map lookup. */
+export function DestinationField({ value, onChange, label = "Destination", details = true }: { value: string; onChange: (text: string, place: PlaceLocation | null) => void; label?: string; details?: boolean }) {
   const [text, setText] = useState(value);
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [picked, setPicked] = useState(false);
@@ -64,15 +65,16 @@ export function DestinationField({ value, onChange }: { value: string; onChange:
     onChange(suggestion.text, null);
     const token = session.current;
     session.current = "";
+    if (!details) return;
     const reply = await apiJson<{ place?: PlaceLocation }>(`/api/places/details?placeId=${encodeURIComponent(suggestion.placeId)}&session=${token}`);
     if (reply.ok && reply.body.place) onChange(suggestion.text, reply.body.place);
   }
 
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>Destination</Text>
+      <Text style={styles.label}>{label}</Text>
       <TextInput value={text} onChangeText={type} placeholder="Pinehurst, North Carolina" placeholderTextColor={colors.wizardDisabledInk}
-        autoCorrect={false} accessibilityLabel="Destination" style={styles.input} />
+        autoCorrect={false} accessibilityLabel={label} style={styles.input} />
       {suggestions.length > 0 && (
         <View style={styles.suggestions}>
           {suggestions.map((s) => (
@@ -91,8 +93,9 @@ export function DestinationField({ value, onChange }: { value: string; onChange:
 }
 
 /** Start and End in one calendar (website DateRangePicker): tap the first day, then the last; swipe months with ‹ ›. */
-export function DateRangeCalendar({ start, end, onChange }: { start: string; end: string; onChange: (range: DayRange) => void }) {
-  const base = start ? new Date(`${start}T12:00:00`) : new Date();
+/** `max` (Import past trip, owner 2026-12-08): the last day that can be picked; later days are faded. */
+export function DateRangeCalendar({ start, end, onChange, max }: { start: string; end: string; onChange: (range: DayRange) => void; max?: string }) {
+  const base = start ? new Date(`${start}T12:00:00`) : max ? new Date(`${max}T12:00:00`) : new Date();
   const [month, setMonth] = useState({ year: base.getFullYear(), month: base.getMonth() });
   const range: DayRange = { start: start || null, end: end || null };
   const shift = (delta: number) => setMonth(({ year, month: m }) => { const d = new Date(year, m + delta, 1); return { year: d.getFullYear(), month: d.getMonth() }; });
@@ -115,9 +118,10 @@ export function DateRangeCalendar({ start, end, onChange }: { start: string; end
             if (!day) return <View key={i} style={styles.cell} />;
             const isEdge = day === range.start || day === range.end;
             const inside = range.start && range.end && day > range.start && day < range.end;
+            const late = !!max && day > max;
             return (
-              <Pressable key={i} accessibilityRole="button" accessibilityLabel={shortTripDate(day)} accessibilityState={{ selected: Boolean(isEdge || inside) }}
-                onPress={() => { tick(); onChange(rangeTap(range, day)); }} style={styles.cell}>
+              <Pressable key={i} accessibilityRole="button" accessibilityLabel={shortTripDate(day)} accessibilityState={{ selected: Boolean(isEdge || inside), disabled: late }}
+                disabled={late} onPress={() => { tick(); onChange(rangeTap(range, day)); }} style={[styles.cell, late && { opacity: 0.3 }]}>
                 <View style={[styles.dayDot, inside && styles.dayInside, isEdge && styles.dayEdge]}>
                   <Text style={[styles.dayText, isEdge && styles.dayTextEdge]}>{Number(day.slice(8))}</Text>
                 </View>

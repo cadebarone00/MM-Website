@@ -1,6 +1,7 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { sendPush } from "./pushServer.ts";
+import { inBackground } from "./background.ts";
 
 /**
  * Play round invite notification (owner 2026-11-30: invites sent no notification). Sent after the invite saved, without
@@ -10,13 +11,16 @@ import { sendPush } from "./pushServer.ts";
 const db = () => createSupabaseServiceRoleClient();
 
 export function pushRoundInvites(hostId: string, inviteeIds: string[], courseName: string) {
+  inBackground(() => sendRoundInvites(hostId, inviteeIds, courseName));
+}
+
+/** The same, waited on (for a caller already running in the background). */
+export async function sendRoundInvites(hostId: string, inviteeIds: string[], courseName: string): Promise<void> {
   const to = [...new Set(inviteeIds)].filter((id) => id && id !== hostId);
   if (!to.length) return;
-  void (async () => {
-    const { data } = await db().from("profiles").select("display_name").eq("id", hostId).maybeSingle();
-    const player = (data as { display_name?: string | null } | null)?.display_name?.trim() || "A golfer";
-    await sendPush({ to, kind: "roundInvite", values: { Player: player, Course: courseName || "their course" }, link: "/invites" });
-  })().catch(() => undefined);
+  const { data } = await db().from("profiles").select("display_name").eq("id", hostId).maybeSingle();
+  const player = (data as { display_name?: string | null } | null)?.display_name?.trim() || "A golfer";
+  await sendPush({ to, kind: "roundInvite", values: { Player: player, Course: courseName || "their course" }, link: "/invites" });
 }
 
 /** The round's course name, for an invite sent after the round started. */

@@ -10,7 +10,7 @@ import type { PlayerRound, ShotResult } from "@/lib/platform/playerRounds";
 import { wolvesFor, type HoleInput } from "@/lib/platform/roundGames";
 import { orderPeople, picksByHole, roundGameView, roundPeople, type BoardPerson, snakeStatsInputs } from "@/lib/platform/roundBoard";
 import { submitCard, holePickMissing } from "@/lib/platform/roundScoring";
-import { gameMatchOutcome, gameRecap, playGameRecap, playMatchRecap } from "@/lib/platform/roundRecap";
+import { gameMatchOutcome, gameRecap, playGamesRecap, playMatchRecap, sideGamesRecap } from "@/lib/platform/roundRecap";
 import { firstName } from "@/lib/platform/roundSetupForm";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { Button } from "~/components/Button.tsx";
@@ -93,7 +93,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   // After-round recap: the scorekeeper's from the submit (with the match as it stood); everyone else's when the round ends.
   const [recap, setRecap] = useState<{ saved: PlayerRound; extra: RecapExtra } | null>(null);
   const endedForMe = state.status === "ready" && state.round.status === "ended" && state.round.host !== state.me;
-  const othersExtra = useMemo<RecapExtra | undefined>(() => (endedForMe && state.status === "ready" ? { match: playMatchRecap(state.round, state.me), games: [playGameRecap(state.round, state.me)].filter((g) => g !== null) } : undefined),
+  const othersExtra = useMemo<RecapExtra | undefined>(() => (endedForMe && state.status === "ready" ? { match: playMatchRecap(state.round, state.me), games: playGamesRecap(state.round, state.me) } : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [endedForMe]);
   useEffect(() => { readMyStats(local).then(setMyStats); }, [local]);
@@ -184,12 +184,12 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
     { text: "Finish", onPress: () => void hostAction({ action: "finish" }) },
   ]);
 
-  async function submit() {
+  async function submit(withoutStats = false) {
     setSubmitting(true);
     setSaveError(null);
     // My own tee on my card (tees per player); the host's is setup.tee.
     const mine = isHost ? setup : { ...setup, tee: setup.players?.find((p) => p.profileId === meKey)?.tee ?? setup.tee };
-    const result = await submitRound(statsOff ? { ...mine, stats: false, playerStats: undefined, statsTracked: undefined } : mine, scoring.strokesOf(state.status === "ready" ? state.me : ""), myStats, id);
+    const result = await submitRound(statsOff || withoutStats ? { ...mine, stats: false, playerStats: undefined, statsTracked: undefined } : mine, scoring.strokesOf(state.status === "ready" ? state.me : ""), myStats, id);
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
     void saveMyStats(local, null);
@@ -198,7 +198,8 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
     const me = people.findIndex((p) => p.key === meKey);
     const strokes = people.map((p) => p.strokes);
     const game = view.gameFits && setup.game ? gameRecap(setup.game, view.gamePlayers, view.gameCourse, view.range, strokes, inputs, me) : null;
-    setRecap({ saved: result.saved.round, extra: { match: view.gameFits ? gameMatchOutcome(setup.game, view.gamePlayers, view.gameCourse, view.range, strokes, me) : null, games: game ? [game] : [] } });
+    const side = sideGamesRecap(setup.sideGames, view.sideMoney, view.par, view.range, inputs, me);
+    setRecap({ saved: result.saved.round, extra: { match: view.gameFits ? gameMatchOutcome(setup.game, view.gamePlayers, view.gameCourse, view.range, strokes, me) : null, games: [game, side].filter((g) => g !== null) } });
   }
   /** A Round settings change (remove, invite, setup, delete, leave). Leave works without the drop-out SQL (leaves this phone). */
   async function hostAction(body: { action: string } & Record<string, unknown>): Promise<boolean> {
@@ -227,12 +228,13 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   // Wolf with Who's Losing (owner 2026-11-30): the Wolf on each hole, so the sheet names the right one on the last holes.
   const wolves = setup.game?.id === "wolf" && view.gameFits ? wolvesFor(setup.game, view.gamePlayers, view.gameCourse, view.range, liveStrokes, inputs) : undefined;
   const liveGame = view.gameFits && setup.game && meIndex >= 0 ? gameRecap(setup.game, view.gamePlayers, view.gameCourse, view.range, liveStrokes, inputs, meIndex) : null;
+  const liveSide = sideGamesRecap(setup.sideGames, view.sideMoney, view.par, view.range, inputs, meIndex);
   const liveMatch = view.gameFits && meIndex >= 0 ? gameMatchOutcome(setup.game, view.gamePlayers, view.gameCourse, view.range, liveStrokes, meIndex) : null;
 
   return (
     <>
       <RoundBody setup={setup} people={people} inputs={inputs} subtitle="" ended={ended} photos={state.photos}
-        live={<LiveRecap holes={liveHoles} seed={id} games={liveGame ? [liveGame] : []} match={liveMatch} />}
+        live={<LiveRecap holes={liveHoles} seed={id} games={[liveGame, liveSide].filter((g) => g !== null)} match={liveMatch} />}
         problem={actionProblem ?? scoring.problem ?? state.problem} onSettings={() => setSettingsOpen(true)}
         footer={everyone && (saved || iSubmitted) ? (
             <>
@@ -261,13 +263,13 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
         inputs={scoring.inputs} gameFits={view.gameFits} onAction={hostAction} onExit={exit} problem={actionProblem} />
       {canScore && (
         <>
-          <ScoringSheet liveProfile={{ profileId: state.me, expectedKey: `play:${state.round.id}` }} open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} photoOf={(key) => state.photos?.[key]} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys, ...(attestKey ? [attestKey] : [])] : undefined} meKey={state.me} par={view.par} yardage={holeYardsFor(setup, state.me)} range={range} stats={statsOff ? false : roundStats(setup)} startHole={setup.startHole}
+          <ScoringSheet liveProfile={{ profileId: state.me, expectedKey: `play:${state.round.id}` }} open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} gamePeople={people} photoOf={(key) => state.photos?.[key]} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys, ...(attestKey ? [attestKey] : [])] : undefined} meKey={state.me} par={view.par} yardage={holeYardsFor(setup, state.me)} range={range} stats={statsOff ? false : roundStats(setup)} startHole={setup.startHole}
             myStatsSwitch={setup.stats ? { on: !statsOff, onChange: (on) => changeStatsOff(!on) } : undefined}
             myName={state.round.players.find((p) => p.profileId === state.me)?.name} parDefault
             myStats={myStats} onMyStats={changeStats} onStrokes={(key, hole, strokes) => (key === attestKey ? setCopy(hole, strokes) : scoring.setStrokes(key, hole, strokes))} onFinish={() => {}}
             holeAlert={(h) => (isHost && view.gameFits && holePickMissing(setup.game, scoring.inputs[h]) && people.every((p) => p.strokes[h] != null)) || !!attest?.mismatched.includes(h + 1)}
             game={isHost ? setup.game ?? null : null} gameFits={isHost && view.gameFits} sideGames={isHost ? setup.sideGames : undefined} inputs={scoring.inputs} onPick={scoring.setPick}
-            onParChange={isHost ? changePar : undefined} onSubmit={() => void submit()} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem && !attestBlocked}
+            onParChange={isHost ? changePar : undefined} onSubmit={(opts) => void submit(!!opts?.withoutStats)} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem && !attestBlocked}
             cardNotice={scoring.hasPending ? <Text style={styles.note}>Waiting for score changes to be confirmed.</Text>
               : attest && attestLines.length ? <View>{[`Your card and ${firstOf(partnerName)}'s don't match yet.`, ...attestLines].map((line) => <Text key={line} style={styles.attestMismatch}>{line}</Text>)}</View>
               : attest && attest.missing.length ? <Text style={styles.note}>{`Waiting until you and ${firstOf(partnerName)} both have every score in.`}</Text>
@@ -329,11 +331,11 @@ export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
     const currentStrokes = current.strokes ?? Array.from({ length: 18 }, () => null);
     update({ ...current, strokes: currentStrokes.map((score, h) => h === hole ? value : score) });
   };
-  async function submit() {
+  async function submit(withoutStats = false) {
     if (!round) return;
     setSubmitting(true);
     setSaveError(null);
-    const result = await submitRound(statsOff ? { ...round.setup, stats: false, playerStats: undefined, statsTracked: undefined } : round.setup, strokes, myStats, round.startedAt);
+    const result = await submitRound(statsOff || withoutStats ? { ...round.setup, stats: false, playerStats: undefined, statsTracked: undefined } : round.setup, strokes, myStats, round.startedAt);
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
     if (!sim) void saveMyStats("phone", null);
@@ -364,7 +366,7 @@ export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
           void saveBuiltPars(next.setup.course.ref, next.setup.course.par);
           update(next);
         } : undefined}
-        onSubmit={() => void submit()} submitting={submitting} locked={false} />
+        onSubmit={(opts) => void submit(!!opts?.withoutStats)} submitting={submitting} locked={false} />
     </>
   );
 }

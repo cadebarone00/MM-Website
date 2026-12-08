@@ -19,8 +19,10 @@ export const SheetDragContext = createContext<SheetDrag | null>(null);
  * enough → it slides away and closes; otherwise it springs back. The top strip and empty space move the sheet; a list
  * at its top moves the sheet when pulled down. `height` = the sheet's height (it sits at the bottom of the screen).
  * `anywhere` = no scrolling list inside, so a drag on a button moves the sheet too.
+ * `long` (the 85% sheets, owner 2026-12-07: "slide super easily"): a pull down anywhere on the sheet follows the thumb
+ * (taken from a list at its top), and a pull of about a sixth of the sheet or a light flick closes it.
  */
-export function useDragToClose(onClose: () => void, height: number, visible = true, anywhere = false) {
+export function useDragToClose(onClose: () => void, height: number, visible = true, anywhere = false, long = false) {
   const { height: screen } = useWindowDimensions();
   const y = useRef(new Animated.Value(0)).current;
   const close = useRef(onClose);
@@ -34,13 +36,16 @@ export function useDragToClose(onClose: () => void, height: number, visible = tr
     return PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => downward(g) && !listScrolled(),
       // Buttons hold on to a touch, so take the drag first on the top strip, or anywhere in a sheet with no list.
-      onMoveShouldSetPanResponderCapture: (_, g) => downward(g) && (anywhere || g.y0 - (screen - height) < TOP_ZONE),
+      // The 85% sheets (`long`, owner 2026-12-07: "slips doesn't work"): a list holds on to the touch, so with every list at
+      // its top a pull down is taken from it here; a list scrolled down keeps scrolling.
+      onMoveShouldSetPanResponderCapture: (_, g) => downward(g) && (anywhere || g.y0 - (screen - height) < TOP_ZONE || (long && !listScrolled())),
       onPanResponderGrant: () => setDragging(true),
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => { y.setValue(Math.max(0, g.dy)); },
       onPanResponderRelease: (_, g) => {
         settle();
-        if (g.dy > Math.min(140, height * 0.25) || g.vy > 0.8) {
+        // The 85% sheets close "super easily" (owner 2026-12-07): a pull of about a sixth of the sheet, or a light flick.
+        if (long ? g.dy > height * 0.16 || g.vy > 0.5 : g.dy > Math.min(140, height * 0.25) || g.vy > 0.8) {
           Animated.timing(y, { toValue: height, duration: 180, useNativeDriver: true }).start(() => close.current());
         } else {
           Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 240 }).start();
@@ -48,7 +53,7 @@ export function useDragToClose(onClose: () => void, height: number, visible = tr
       },
       onPanResponderTerminate: () => { settle(); Animated.spring(y, { toValue: 0, useNativeDriver: true }).start(); },
     });
-  }, [y, height, screen, anywhere]);
+  }, [y, height, screen, anywhere, long]);
   // The visible grabber owns its touch, regardless of scroll position or modal geometry.
   const handlePan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,

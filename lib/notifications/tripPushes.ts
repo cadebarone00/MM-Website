@@ -3,6 +3,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { golfTripInvitePath } from "@/lib/platform/golfTripInvitations";
 import { MOMENTUM_RESPONSES, momentumHeadline, momentumSubheading, type MomentumCause } from "@/lib/platform/momentumCopy";
 import { sendPush } from "./pushServer.ts";
+import { inBackground } from "./background.ts";
 
 /**
  * Golf Trip phone notifications (project_specs.md "Expo app Step 6", part 6b): each one is sent right after its change
@@ -10,7 +11,7 @@ import { sendPush } from "./pushServer.ts";
  * the master list says (lib/notifications/catalog.ts). Nothing goes out before supabase/push_devices.sql is run.
  */
 const db = () => createSupabaseServiceRoleClient();
-const quietly = (task: () => Promise<unknown>) => { void task().catch(() => undefined); };
+const quietly = inBackground; // kept running until sent
 
 async function names(ids: string[]): Promise<Map<string, string>> {
   if (!ids.length) return new Map();

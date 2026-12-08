@@ -1,3 +1,4 @@
+import { savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { emptyTripStats } from "~/components/trips/TripStats.tsx";
 import { router, useLocalSearchParams } from "expo-router";
@@ -100,6 +101,11 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
     return () => { active = false; };
   }, [id, live, settingsOpen]);
   const view = useMemo(() => live ? tripHomeView(live, now, momentum.events, coCaptains) : null, [live, now, momentum.events, coCaptains]);
+  // Predict's match bets (owner 2026-12-07): the trip's saved matches by round. Keyed on the setup so the odds don't re-run on every refresh.
+  const setupJson = live ? JSON.stringify([live.setupSnapshot.values, live.setupSnapshot.basis, live.savedTrip.members.map((m) => [m.profileId, m.displayName, m.role, m.invitationStatus])]) : "";
+  const predictMatches = useMemo(() => live ? savedTripMatchesByName(live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis, live.savedTrip.members) : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [setupJson]);
   // Stats are part of every trip from the start (owner 2026-12-06): everyone listed, blank until rounds are submitted.
   // Player Stats counts as on unless the organizer turned it off (same as the website).
   const tripStats = useMemo(() => live ? emptyTripStats(live.savedTrip.members.flatMap((m) => m.profileId && m.invitationStatus === "accepted" ? [{ profileId: m.profileId, name: m.displayName }] : [])) : undefined, [live]);
@@ -212,7 +218,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
         </ScrollView>
       ) : tab === "Golf" ? (
         <TripGolf match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
-          playerStats={live!.setupSnapshot.values.playerStats !== false} tripStats={tripStats} predict={view.predict} games={view.games} setup={live!.setupSnapshot.values as Record<string, unknown>}
+          playerStats={live!.setupSnapshot.values.playerStats !== false} tripStats={tripStats} predict={view.predict} games={view.games} setup={live!.setupSnapshot.values as Record<string, unknown>} predictMatches={predictMatches}
           selectionRounds={view.drafts?.match?.rounds.map((item) => item.number)} onMatchSelection={(round) => { const selection = view.drafts?.match?.rounds.find((item) => item.number === round); if (selection) { setSelectionRound(selection.key); setRoom("selection"); } }}
           notice={live!.scoring?.profileId === live!.viewer.profileId ? tripScoringNote(live!.scoring.scoring, live!.viewer.profileId) : null} />
       ) : tab === "Venue" ? (

@@ -18,7 +18,8 @@ export const liquidity = (players: number) => LIQUIDITY_PER_PLAYER * Math.max(2,
 /** Net shares the house has sold on each outcome of each pool, from every wallet on the trip: flow[poolKey][outcome]. */
 export type Flow = Record<string, number[]>;
 /** The market context a trade needs: the pool's sold shares and the trip's liquidity. */
-export interface MarketContext { sold: number[]; b: number }
+/** `flow`: every pool's open shares, for parlays (each leg priced on its own pool). */
+export interface MarketContext { sold: number[]; b: number; flow?: Flow }
 
 /** The model's chances as the market maker's starting point: each kept between 1% and 99%, then scaled to add up to 1. */
 function prior(chances: number[]): number[] {
@@ -88,9 +89,10 @@ export function sellValue(chances: number[], sold: number[], b: number, outcome:
 }
 
 /** Everyone's open shares per pool and outcome, from the trip's wallets, each faded by its age (BET_HALF_LIFE_MS). */
-export function flowFrom(books: { positions: { key: string; outcome: number; shares: number; at?: number }[] }[], now = Date.now()): Flow {
+export function flowFrom(books: { positions: { key: string; outcome: number; shares: number; at?: number; settled?: unknown }[] }[], now = Date.now()): Flow {
   const flow: Flow = {};
   for (const book of books) for (const p of book.positions) {
+    if (p.key.startsWith("parlay:") || p.settled) continue; // parlays and paid-out bets don't move any bet's price
     const list = flow[p.key] ?? (flow[p.key] = []);
     while (list.length <= p.outcome) list.push(0);
     const age = typeof p.at === "number" ? Math.max(0, now - p.at) : Infinity;
@@ -100,9 +102,10 @@ export function flowFrom(books: { positions: { key: string; outcome: number; sha
 }
 
 /** Coins bet on each outcome of each pool (open bets, every wallet on the trip): the cards' Volume (owner 2026-12-04). */
-export function volumeFrom(books: { positions: { key: string; outcome: number; paid: number }[] }[]): Flow {
+export function volumeFrom(books: { positions: { key: string; outcome: number; paid: number; settled?: unknown }[] }[]): Flow {
   const volume: Flow = {};
   for (const book of books) for (const p of book.positions) {
+    if (p.key.startsWith("parlay:") || p.settled) continue;
     const list = volume[p.key] ?? (volume[p.key] = []);
     while (list.length <= p.outcome) list.push(0);
     list[p.outcome] += p.paid;

@@ -18,6 +18,7 @@ import type { LeaderboardInput, LeaderboardRound } from "@/lib/highlights/detect
 import type { TripMomentsInput } from "@/lib/highlights/detect/tripMoments";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { sendPush } from "./pushServer.ts";
+import { inBackground } from "./background.ts";
 
 /**
  * The Highlights engine, LIVE (project_specs.md "Expo app Step 6", part 6e; owner decision 2026-11-27: switch now, no
@@ -130,5 +131,5 @@ async function sendHighlights(tripId: string, scoring: TripRoundScoring, profile
 /** profileId: the golfer who saved (team highlights load the trip's other rounds as them). */
 export function pushHighlights(tripId: string, scoring: TripRoundScoring | null | undefined, profileId: string | null = null) {
   if (!scoring) return;
-  void sendHighlights(tripId, scoring, profileId).catch(() => undefined);
+  inBackground(() => sendHighlights(tripId, scoring, profileId));
 }

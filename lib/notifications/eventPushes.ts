@@ -9,6 +9,7 @@ import { toParLabel } from "@/lib/platform/liveRounds";
 import type { EventKind } from "@/lib/platform/eventInvites";
 import { finalPlaces, planMatchPushes, roundList, savedTeams, type PlacedSpot } from "./eventPushPlans.ts";
 import { sendPush } from "./pushServer.ts";
+import { inBackground } from "./background.ts";
 
 /**
  * More notifications (owner-approved 2026-12-06, project_specs.md "More notifications"): matches set, teams set,
@@ -17,7 +18,7 @@ import { sendPush } from "./pushServer.ts";
  * so a repeated tap or two paths for the same event never send it twice.
  */
 const db = () => createSupabaseServiceRoleClient();
-const run = (work: () => Promise<unknown>) => { void work().catch(() => undefined); };
+const run = inBackground; // kept running until sent
 const short = (text: string) => createHash("sha1").update(text).digest("hex").slice(0, 16);
 
 /** True only the first time (push_reminders_sent). Not installed = never claimed = nothing sent. */

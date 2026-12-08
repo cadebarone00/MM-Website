@@ -1,7 +1,7 @@
 import { normalizeCompetitor, type GolfMatchPreview } from "./golfTripPreviewFixture";
 import type { CompetitionStructure } from "./golfTripNavigation";
 import type { ProfileHistoryRound } from "./playerRoundsRows";
-import type { TripLive, TripMatch, TripPlayer, TripSetup } from "./predictBets";
+import { roundCountsForHandicap, type TripLive, type TripMatch, type TripPlayer, type TripSetup } from "./predictBets";
 import type { PredictProfiles } from "./predictProfiles";
 
 /**
@@ -13,7 +13,7 @@ import type { PredictProfiles } from "./predictProfiles";
  * `profiles` (owner 2026-12-02, from the server): each player's real handicap + profile from all their rounds, and every
  * trip round's pars, rating / slope and real holes. They win over the page's numbers (live trips send handicap 0).
  */
-export function tripSetupFromPreview(match: GolfMatchPreview, structure: CompetitionStructure, history: Record<string, ProfileHistoryRound[]> = {}, profiles: PredictProfiles | null = null): TripSetup {
+export function tripSetupFromPreview(match: GolfMatchPreview, structure: CompetitionStructure, history: Record<string, ProfileHistoryRound[]> = {}, profiles: PredictProfiles | null = null, saved: Record<number, TripMatch[]> | null = null): TripSetup {
   const players = new Map<string, TripPlayer>();
   const add = (name: string, hcp: number, team: 0 | 1 | null) => {
     const existing = players.get(name);
@@ -33,15 +33,26 @@ export function tripSetupFromPreview(match: GolfMatchPreview, structure: Competi
     const round = pairing.round ?? match.round;
     // Net when the round plays with handicaps (Net, or Both — the match box defaults to net then).
     const net = match.scoring ? match.scoring !== "Gross" : match.handicap;
-    byRound.set(round, [...(byRound.get(round) ?? []), { left: left.golfers.map((g) => g.name), right: right.golfers.map((g) => g.name), points: 1, nassau: false, net }]);
+    // The round's format sets how a side's team score works (owner 2026-12-07); earlier rounds keep theirs.
+    const format = match.roundStandings?.find((x) => x.round === round)?.format ?? match.format;
+    byRound.set(round, [...(byRound.get(round) ?? []), { left: left.golfers.map((g) => g.name), right: right.golfers.map((g) => g.name), points: 1, nassau: false, net, format }]);
   }
   for (const entry of match.leaderboard) add(entry.golfer.name, entry.golfer.hcp, null);
   // A round without its own matchups reuses the current round's (the preview only knows one round's pairings).
   const current = byRound.get(match.round) ?? [];
+  // A real trip (owner 2026-12-07): its matches come from the setup instead (savedTripMatchesByName), round by round, no reuse.
+  const fromSaved = !byRound.size && saved && Object.keys(saved).length ? saved : null;
+  if (fromSaved) for (const list of Object.values(fromSaved)) for (const m of list) { m.left.forEach((n) => add(n, 0, 0)); m.right.forEach((n) => add(n, 0, 1)); }
+  // Each round's format: the saved trip's (its matches), the page's round standings, or the page's format for this round.
+  const roundFormat = (round: number) => saved?.[round]?.[0]?.format ?? match.roundStandings?.find((x) => x.round === round)?.format ?? (round === match.round ? match.format : undefined);
   const fallbackPar = match.par.length === 18 ? match.par : [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
   const rounds = Array.from({ length: Math.max(1, match.roundCount) }, (_, i) => ({
     course: { par: profiles?.rounds[i]?.par ?? fallbackPar, rating: profiles?.rounds[i]?.rating ?? null, slope: profiles?.rounds[i]?.slope ?? null, strokeIndex: profiles?.rounds[i]?.strokeIndex ?? undefined },
-    matches: structure.team ? byRound.get(i + 1) ?? current : [],
+    matches: !structure.team ? [] : fromSaved ? (fromSaved[i + 1] ?? []).filter((m) => !m.open) : byRound.get(i + 1) ?? current,
+    // The round's unpaired players (owner 2026-12-08), paired at random by the model on every run.
+    ...(() => { const open = structure.team && fromSaved ? fromSaved[i + 1]?.find((m) => m.open) : undefined; return open ? { fill: { ...open, open: open.open! } } : {}; })(),
+    // A shared-ball round (scramble, alternate shot…) can't count for handicap: no individual bets (owner 2026-12-07).
+    ownBall: roundCountsForHandicap(roundFormat(i + 1)),
   }));
   return { players: [...players.values()], rounds, teamNames: [match.sides[0]?.name ?? "Team 1", match.sides[1]?.name ?? "Team 2"], teamEvent: structure.team, live: liveScores(match, rounds.length, profiles), net: profiles?.net ?? (match.scoring ? match.scoring !== "Gross" : match.handicap), currentRound: Math.min(Math.max(match.round, 1), rounds.length) - 1 };
 }

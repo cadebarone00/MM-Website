@@ -20,7 +20,7 @@ const KINDS: { kind: PastTripKind; label: string; about: string; icon: typeof Us
   { kind: "team", label: "Team", about: "Two teams play matches.", icon: Users },
   { kind: "both", label: "Both", about: "Team matches plus an individual champion.", icon: Trophy },
 ];
-const FORMAT_LABEL: Record<PastFormat, string> = { Fourball: "Fourball (best ball)", Singles: "Singles", "Alternate Shot": "Alternate Shot", Chapman: "Chapman",
+const FORMAT_LABEL: Record<PastFormat, string> = { Fourball: "Fourball (Bestball)", Singles: "Singles", "Alternate Shot": "Alternate Shot", Chapman: "Chapman",
   Scramble: "Scramble", Shamble: "Shamble", "Stroke Play": "Stroke Play", Stableford: "Stableford" };
 const subscribeNever = () => () => {};
 const newId = () => crypto.randomUUID().slice(0, 12);

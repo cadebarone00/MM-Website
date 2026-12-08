@@ -70,7 +70,7 @@ test("Yes / No contracts (owner 2026-12-04): No = 1 − Yes, its own key, found 
   const winner = { key: "individualWinner", title: "Individual Winner", outcomes: ["Cam", "Jake", "Bo"], chances: [0.29, 0.5, 0.21] };
   const cam = yesNoPool(winner, 0);
   assert.equal(cam.key, noKey("individualWinner", 0));
-  assert.deepEqual(cam.outcomes, ["Cam · Yes", "Cam · No"]);
+  assert.deepEqual(cam.outcomes, ["Cam Yes", "Cam No"]);
   near(cam.chances[1], 0.71, 1e-12, "No = 1 − Yes");
   assert.deepEqual(splitNoKey(cam.key), { base: "individualWinner", option: 0 });
   assert.equal(splitNoKey("lowRound:71.5"), null);

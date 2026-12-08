@@ -94,3 +94,74 @@ test("not installed is passed on; a device wallet moves over only when nothing i
   const again = await importTo(memoryStore(state), freshBook());
   assert.ok(!again.ok && again.code === "conflict" && again.wallet.book.balance === 640);
 });
+
+test("parlays (owner 2026-12-07): placed at the leg prices multiplied, don't move prices, sell at today's prices", async () => {
+  const { applyTrade, freshBook, parseBook, parseTrade } = await import("./predictBook");
+  const { flowFrom } = await import("./predictMarket");
+  const legs = [
+    { key: "teamWinner", outcome: 0, chance: 0.5, chances: [0.5, 0.5], price: 0.5 },
+    { key: "individualWinner", outcome: 2, chance: 0.4, chances: [0.3, 0.3, 0.4], price: 0.4 },
+  ];
+  const trade = parseTrade({ kind: "parlay", legs, spend: 100, oddsAt: 1 })!;
+  assert.equal(trade.kind, "parlay");
+  const placed = applyTrade(freshBook(), trade, { sold: [], b: 1e9, flow: {} }, 1000);
+  assert.ok(placed.ok);
+  if (!placed.ok) return;
+  const slip = placed.book.positions[0];
+  assert.ok(slip.key.startsWith("parlay:"));
+  assert.ok(Math.abs(slip.shares - 100 / (0.5 * 0.4)) < 1, "payout = stake ÷ (0.5 × 0.4) ≈ 500");
+  assert.equal(placed.book.balance, 900);
+  assert.deepEqual(flowFrom([placed.book]), {}, "a parlay doesn't move any bet's price");
+  assert.deepEqual(parseBook(JSON.parse(JSON.stringify(placed.book)))?.positions[0].legs?.length, 2, "legs survive saving");
+  // Refused: the same bet twice, a leg out of range, a stale price.
+  assert.equal(applyTrade(freshBook(), { ...trade, legs: [legs[0], legs[0]] } as never, { sold: [], b: 1e9, flow: {} }).ok, false);
+  assert.equal(applyTrade(freshBook(), { ...trade, legs: [legs[0], { ...legs[1], chance: 0.01, chances: [0.495, 0.495, 0.01], price: 0.01 }] } as never, { sold: [], b: 1e9, flow: {} }).ok, false);
+  assert.equal(applyTrade(freshBook(), { ...trade, legs: [legs[0], { ...legs[1], price: 0.2 }] } as never, { sold: [], b: 1e9, flow: {} }).ok, false);
+  assert.equal(parseTrade({ kind: "parlay", legs: [legs[0]], spend: 100 }), null, "needs 2+ legs");
+  // Sell after the hold: value = payout × today's prices multiplied (leg 1 now 0.6 → 500 × 0.6 × 0.4 = 120).
+  const now = [{ ...legs[0], chance: 0.6, chances: [0.6, 0.4], price: 0.6 }, legs[1]];
+  const early = applyTrade(placed.book, { kind: "sell", index: 0, key: slip.key, chance: 0.24, legs: now, price: 0.24 }, { sold: [], b: 1e9, flow: {} }, 2000);
+  assert.equal(early.ok, false, "10-minute hold");
+  const sold = applyTrade(placed.book, { kind: "sell", index: 0, key: slip.key, chance: 0.24, legs: now, price: 0.24 }, { sold: [], b: 1e9, flow: {} }, 1000 + 11 * 60_000);
+  assert.ok(sold.ok && Math.abs(sold.book.balance - (900 + slip.shares * 0.24)) < 1 && sold.book.positions.length === 0);
+  assert.equal(applyTrade(placed.book, { kind: "sell", index: 0, key: slip.key, chance: 0.24, price: 0.24 }, { sold: [], b: 1e9, flow: {} }, 1000 + 11 * 60_000).ok, false, "a parlay sell needs its legs' prices");
+});
+
+test("parlay conflicts (owner 2026-12-07): same player and round, same pick, or a nameless line on the same card", async () => {
+  const { legsConflict, namesIn } = await import("./predictParlay");
+  const people = ["Ace", "Bo", "Cy", "Di", "Maroon", "Gold", "Cam", "Cam Jr"];
+  assert.deepEqual(namesIn("Round 2 Ace & Bo vs Cy & Di Margin Ace +1.5", people).sort(), ["Ace", "Bo", "Cy", "Di"]);
+  assert.deepEqual(namesIn("Cam Jr over 72.5", people), ["Cam Jr"], "a longer name isn't also the shorter one");
+  assert.deepEqual(namesIn("Camden over 72.5", people), [], "whole words only");
+  const leg = (key: string, card: string, scope: string, names: string[]) => ({ key, card, scope, names });
+  const aceLowR2 = leg("lowRoundToday:1", "lowRoundToday:r1", "r1", ["Ace"]);
+  assert.ok(legsConflict(aceLowR2, leg("roundScore:1:a:72.5", "roundScore:r1", "r1", ["Ace"])), "Ace low round + Ace's score, same round");
+  assert.ok(!legsConflict(aceLowR2, leg("roundScore:0:a:72.5", "roundScore:r0", "r0", ["Ace"])), "different rounds are fine");
+  assert.ok(legsConflict(leg("todayMatches:1:0", "m:r1", "r1", ["Ace", "Bo", "Cy", "Di"]), leg("todayMatches:1:0:m1.5", "m:r1", "r1", ["Ace", "Bo", "Cy", "Di"])), "match winner + its margin");
+  assert.ok(!legsConflict(leg("todayMatches:1:0", "m:r1", "r1", ["Ace", "Cy"]), leg("todayMatches:1:1", "m:r1", "r1", ["Bo", "Di"])), "Match 1 + Match 2");
+  assert.ok(legsConflict(leg("teamWinner", "tw", "trip", ["Maroon"]), leg("teamSpread:-1.5", "ts", "trip", ["Maroon", "Gold"])), "team winner + team spread");
+  assert.ok(legsConflict(leg("lowRound:68", "lowRound", "trip", []), leg("lowRound:70", "lowRound", "trip", [])), "two lines of one ladder");
+  assert.ok(!legsConflict(leg("holeInOne", "holeInOne", "trip", []), leg("lowRound:68", "lowRound", "trip", [])));
+});
+
+test("settlement (owner 2026-12-07): decided slips pay by themselves, once, and stay as receipts", async () => {
+  const { applyTrade, parseBook, parseTrade } = await import("./predictBook");
+  const { flowFrom } = await import("./predictMarket");
+  const book = { balance: 500, positions: [
+    { key: "teamWinner", outcome: 0, shares: 200, paid: 100, at: 1 },
+    { key: "individualWinner", outcome: 1, shares: 300, paid: 100, at: 1 },
+    { key: "lowRoundToday:r0", outcome: 2, shares: 100, paid: 50, at: 1 },
+  ] };
+  const trade = parseTrade({ kind: "settle", items: [{ index: 0, key: "teamWinner", rate: 1 }, { index: 1, key: "individualWinner", rate: 0 }, { index: 2, key: "lowRoundToday:r0", rate: 0.5 }] })!;
+  const paid = applyTrade(book, trade, undefined, 5000);
+  assert.ok(paid.ok);
+  if (!paid.ok) return;
+  assert.equal(paid.book.balance, 500 + 200 + 0 + 50, "won pays 1 a contract, lost 0, a two-way tie half");
+  assert.deepEqual(paid.book.positions.map((p) => p.settled?.pays), [200, 0, 50]);
+  assert.deepEqual(flowFrom([paid.book]), {}, "paid-out bets don't move prices");
+  const again = applyTrade(paid.book, trade, undefined, 6000);
+  assert.ok(again.ok && again.book.balance === paid.book.balance, "settling twice pays nothing more");
+  assert.equal(applyTrade(paid.book, { kind: "sell", index: 0, key: "teamWinner", chance: 1 }, undefined, 1e9).ok, false, "can't sell a paid-out bet");
+  assert.equal(parseBook(JSON.parse(JSON.stringify(paid.book)))?.positions[0].settled?.pays, 200, "receipts survive saving");
+  assert.equal(parseTrade({ kind: "settle", items: [{ index: 0, key: "x", rate: 1.5 }] }), null);
+});

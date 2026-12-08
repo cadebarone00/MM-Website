@@ -1,6 +1,6 @@
 import type { ProfileHistoryRound } from "./playerRoundsRows";
-import type { TripLive, TripMatch, TripRound, TripSetup } from "./predictBets";
-import { defaultRoundComp, type RoundCompSettings } from "./roundCompetition";
+import { roundCountsForHandicap, type TripLive, type TripMatch, type TripRound, type TripSetup } from "./predictBets";
+import { defaultRoundComp, playersPerSide, type RoundCompSettings } from "./roundCompetition";
 import { selectionTeamsFrom } from "./matchSelectionSetup";
 import type { SavedGolfTrip } from "./golfTripCreate";
 import type { TripSetupSnapshot } from "./savedTripSetup";
@@ -16,6 +16,17 @@ import { tripSchedule } from "./tripScheduleView";
  * id; `history` adds their profile rounds (Predict's player profiles); none = a typical profile for their handicap.
  * Null when there's no two-team competition yet.
  */
+
+/**
+ * A Match Play round's players with no pairing yet (owner 2026-12-08: "all of the pairings won't be confirmed prior to the
+ * event"), per team, when there are enough on both teams for one more match of the round's size; null otherwise.
+ */
+export function unpairedOf(comp: RoundCompSettings, rosters: [string[], string[]], paired: string[][]): { left: string[]; right: string[]; open: number } | null {
+  if (comp.matchType !== "Match Play") return null;
+  const taken = new Set(paired.flat()), open = Math.max(1, playersPerSide(comp.format));
+  const left = rosters[0].filter((id) => !taken.has(id)), right = rosters[1].filter((id) => !taken.has(id));
+  return Math.min(left.length, right.length) >= open ? { left, right, open } : null;
+}
 
 /** A standard par 72 for rounds whose course pars aren't confirmed yet. */
 const DEFAULT_PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
@@ -58,6 +69,7 @@ export function tripSetupFromSaved(input: SavedTripPredictInput): TripSetup | nu
     const comp = formats[slot.key] ?? defaultRoundComp(0);
     const matches: TripMatch[] = included[slot.key] === false ? [] : tripRoundMatches(values, setupSnapshot.basis, slot.number, placeIds)
       .map((m) => ({ left: m.a, right: m.b, points: comp.pointsPerMatch > 0 ? comp.pointsPerMatch : 1, nassau: !!comp.nassau, net: comp.scoring !== "Gross" }));
+    const open = included[slot.key] === false ? null : unpairedOf(comp, teams.rosters, matches.flatMap((m) => [m.left, m.right]));
     // Real holes: each golfer's own entry (the same reading as the trip leaderboard).
     if (played) {
       for (const p of players) {
@@ -67,10 +79,39 @@ export function tripSetupFromSaved(input: SavedTripPredictInput): TripSetup | nu
     }
     // The current round: the last one with any scores (or the first one before anything is played).
     if (played?.entries.some((e) => e.strokes !== null)) currentRound = r;
-    return { course: { par, rating: null, slope: null }, matches };
+    return { course: { par, rating: null, slope: null }, matches, ownBall: roundCountsForHandicap(comp.format),
+      ...(open ? { fill: { ...open, points: comp.pointsPerMatch > 0 ? comp.pointsPerMatch : 1, nassau: !!comp.nassau, net: comp.scoring !== "Gross", format: comp.format } } : {}) };
   });
   for (const id of Object.keys(live.holes)) live.holes[id] = Array.from({ length: rounds.length }, (_, r) => live.holes[id][r] ?? []);
 
-  if (!rounds.some((r) => r.matches.length)) return null;
+  if (!rounds.some((r) => r.matches.length || r.fill)) return null;
   return { players, rounds, teamNames: teams.teamNames, teamEvent: true, live, currentRound: Math.max(0, currentRound) };
+}
+
+/**
+ * A real trip's matches for the phone's Predict (owner 2026-12-07: "not seeing a matches section"): the trip page's match data
+ * has no pairings for saved trips, so the matches come from the setup (Match Selection's `teeMatches`), by round number
+ * (1-based), as player names (the leaderboard's names), with the round's format and net setting. Rounds left out of the
+ * competition or played as stroke play have none.
+ */
+export function savedTripMatchesByName(values: Record<string, unknown>, basis: TripSetupSnapshot["basis"], members: SavedGolfTrip["members"]): Record<number, TripMatch[]> {
+  const placeIds = memberPlaceIds(members);
+  const names = new Map(members.flatMap((m) => (m.profileId ? [[m.profileId, m.displayName] as const] : [])));
+  const formats = (values.compFormats ?? {}) as Record<string, RoundCompSettings>;
+  const included = (values.compRounds ?? {}) as Record<string, boolean>;
+  const teams = selectionTeamsFrom(values, placeIds.map((id) => id ?? ""));
+  const name = (id: string) => names.get(id) ?? id;
+  const out: Record<number, TripMatch[]> = {};
+  for (const slot of tripSchedule(values, basis).slots) {
+    if (included[slot.key] === false) continue;
+    const comp = formats[slot.key] ?? defaultRoundComp(0);
+    const how = { points: comp.pointsPerMatch > 0 ? comp.pointsPerMatch : 1, nassau: !!comp.nassau, net: comp.scoring !== "Gross", format: comp.format };
+    const real = tripRoundMatches(values, basis, slot.number, placeIds);
+    const matches: TripMatch[] = real.map((m) => ({ left: m.a.map(name), right: m.b.map(name), ...how }));
+    // Everyone on a team without a pairing yet, as one `open` entry after the real matches (paired at random by the model).
+    const open = teams ? unpairedOf(comp, teams.rosters, real.flatMap((m) => [m.a, m.b])) : null;
+    if (open) matches.push({ left: open.left.map(name), right: open.right.map(name), ...how, open: open.open });
+    if (matches.length) out[slot.number] = matches;
+  }
+  return out;
 }

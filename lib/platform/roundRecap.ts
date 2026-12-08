@@ -6,6 +6,7 @@ import { cardOf, gameCourse, groupOrder, type League } from "./leagues";
 import { gameCourse as tripGameCourse, gamePlayers as tripGamePlayers, gameStrokes, snakeFromPutts, type TripGame } from "./tripGames";
 import { gameInputs, orderPeople, roundGameView, roundPeople } from "./roundBoard";
 import type { SharedRound } from "./sharedRoundTypes";
+import type { SideGames, SideMoney } from "./sideGames";
 
 /**
  * The after-round recap (project_specs.md "After-round recap", approved 2026-11-29): what the full-screen recap shows
@@ -341,7 +342,7 @@ export function recapHighlights(holes: PlayerRoundHole[], seed: string, limit = 
  * $ for the game (null without money). `bestHole`: the hole that paid you the most. `standing`: where the game left
  * you ("2 UP", "+3", "38 pts").
  */
-export interface GameRecap { name: string; holesWon: number; pnl: number | null; bestHole: { hole: number; amount: number } | null; standing: string | null }
+export interface GameRecap { name: string; holesWon: number; /** The count's label (side games: "GREENIES" / "WON"); default HOLES WON. */ wonLabel?: string; pnl: number | null; bestHole: { hole: number; amount: number } | null; standing: string | null }
 
 export function gameRecap(config: GameConfig, players: GamePlayer[], course: GameCourse, range: [number, number],
   strokes: (number | null)[][], inputs: HoleInput[], me: number): GameRecap | null {
@@ -376,6 +377,27 @@ export function gameRecap(config: GameConfig, players: GamePlayer[], course: Gam
   return { name: def.name, holesWon, pnl, bestHole, standing };
 }
 
+/**
+ * Side games in the recap (owner 2026-12-07: "selected greenies but the app didn't calculate the dollar value for the
+ * round"): greenies, longest drive and closest to the pin as their own recap card — how many I won, my $ (when they have a
+ * value) and my best hole. Null with no side games or when I'm not in the round.
+ */
+export function sideGamesRecap(side: SideGames | undefined, money: SideMoney | null, par: number[], range: [number, number], inputs: HoleInput[], me: number): GameRecap | null {
+  if (!side || !(side.greenies || side.longestDrive || side.closestPin) || me < 0) return null;
+  let won = 0;
+  for (let h = range[0]; h < range[1]; h++) {
+    const input = inputs[h] ?? {};
+    if (side.greenies && par[h] === 3 && input.greenie === me) won++;
+    if (side.longestDrive?.holes.includes(h + 1) && input.longestDrive === me) won++;
+    if (side.closestPin?.holes.includes(h + 1) && input.closestPin === me) won++;
+  }
+  const priced = !!money && [side.greenies?.value, side.longestDrive?.value, side.closestPin?.value].some((v) => (v ?? 0) > 0);
+  let bestHole: GameRecap["bestHole"] = null;
+  if (priced) money!.byHole[me]?.forEach((amount, h) => { if (amount != null && amount > 0 && (!bestHole || amount > bestHole.amount)) bestHole = { hole: h + 1, amount }; });
+  const onlyGreenies = !side.longestDrive && !side.closestPin;
+  return { name: onlyGreenies ? "Greenies" : "Side Games", holesWon: won, wonLabel: onlyGreenies ? "GREENIES" : "WON", pnl: priced ? money!.total[me] ?? 0 : null, bestHole, standing: null };
+}
+
 /** Play: the round's game for `me` (profile id), with the same players, course and picks as the leaderboard. */
 export function playGameRecap(round: SharedRound, me: string): GameRecap | null {
   if (!round.setup.game) return null;
@@ -383,6 +405,15 @@ export function playGameRecap(round: SharedRound, me: string): GameRecap | null 
   const view = roundGameView(round.setup, people, gameInputs(round, people));
   if (!view.gameFits) return null;
   return gameRecap(round.setup.game, view.gamePlayers, view.gameCourse, view.range, people.map((p) => p.strokes), gameInputs(round, people), people.findIndex((p) => p.key === me));
+}
+
+/** Play: every recap card for `me`: the round's game, then its side games (greenies etc.). */
+export function playGamesRecap(round: SharedRound, me: string): GameRecap[] {
+  const people = orderPeople(roundPeople(round, me), round.setup.playerOrder);
+  const inputs = gameInputs(round, people);
+  const view = roundGameView(round.setup, people, inputs);
+  const side = sideGamesRecap(round.setup.sideGames, view.sideMoney, view.par, view.range, inputs, people.findIndex((p) => p.key === me));
+  return [playGameRecap(round, me), side].filter((g): g is GameRecap => g !== null);
 }
 
 /** League: my group's game (scorer = player 0, as on the league page). */

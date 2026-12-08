@@ -1,4 +1,5 @@
 import { PlayerRoundSaveError } from "./playerRoundSaveError";
+import { refreshPredictOddsForPlayerAfter } from "./predictOddsServer";
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import type { ProfileId } from "@/lib/profile/profileIdentity";
@@ -48,6 +49,8 @@ export async function saveMyPlayerRound(profileId: ProfileId, round: PlayerRound
   if (error) throw new PlayerRoundSaveError(`save_player_round failed: ${error.message}`, error.code);
   const [stored] = playerRoundsFromJson([(data as { round?: unknown } | null)?.round]);
   if (!stored) throw new Error("save_player_round returned no round.");
+  // A new round changes this golfer's form: their trips' Predict odds and charts update now (owner 2026-12-07).
+  refreshPredictOddsForPlayerAfter(profileId);
   return { saved: Boolean((data as { saved?: boolean }).saved), round: stored };
 }
 

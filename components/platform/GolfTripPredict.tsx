@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Coins, X } from "lucide-react";
-import { BET_CATEGORIES, betDef, type BetCategory, type Market, type PlayerLine } from "@/lib/platform/predictBets";
+import { marketRound, BET_CATEGORIES, betDef, type BetCategory, type Market, type PlayerLine } from "@/lib/platform/predictBets";
 import { parseBook, STARTING_COINS, type Trade } from "@/lib/platform/predictBook";
 import { buyShares, marketPrices, sellValue } from "@/lib/platform/predictMarket";
-import { poolsFor, type Pool } from "@/lib/platform/predictPools";
+import { poolsFor, type Pool, statRound } from "@/lib/platform/predictPools";
 import { STAT_LABELS, type StatKey } from "@/lib/platform/predictStats";
 import { usePredictSettings } from "@/lib/platform/predictSetting";
 import { loadingWallet, openWallet, walletTrade, type DeviceWallet, type WalletRequest, type WalletState } from "@/lib/platform/predictWalletClient";
@@ -66,7 +66,8 @@ export function GolfTripPredict({ markets: ready }: { markets: Market[] | null }
   const markets = useMemo(() => ready ?? [], [ready]);
   // Net trip Gross | Net versions (variant) are app-only (owner 2026-12-02, app-first): the website keeps one card per bet.
   // The app has every bet; the website (desktop companion) leaves out the app-only kinds (Top 3, Head To Head).
-  const shown = markets.filter((m) => !m.variant && !settings.off.includes(m.bet) && m.kind !== "playerYesNo" && m.kind !== "headToHead");
+  // Round bets: the website shows the current round's only (the app has a round drop-down, owner 2026-12-07).
+  const shown = markets.filter((m) => !m.variant && !settings.off.includes(m.bet) && m.kind !== "playerYesNo" && m.kind !== "headToHead" && (marketRound(m) === null || m.current));
   const models = useMemo(() => new Map(markets.flatMap(poolsFor).map((p) => [p.key, p])), [markets]);
   // My wallet on the account (same coins on every device), or this browser's before the account table is installed.
   const tripId = useSavedTripSetup()?.tripId ?? null;
@@ -97,7 +98,7 @@ export function GolfTripPredict({ markets: ready }: { markets: Market[] | null }
     const model = models.get(pos.key);
     const value = model ? sellValue(model.chances, wallet.flow[pos.key] ?? [], wallet.liquidity, pos.outcome, pos.shares) : 0;
     return { ...pos, index: i, pool, value };
-  }).filter((p) => p.pool);
+  }).filter((p) => p.pool && !p.settled); // paid-out bets aren't open (their coins are in the balance)
   const invested = open.reduce((a, p) => a + p.value, 0);
   const profit = book.balance + invested - STARTING_COINS;
 
@@ -109,7 +110,7 @@ export function GolfTripPredict({ markets: ready }: { markets: Market[] | null }
         <h2 className={styles.walletTitle}>Wallet</h2>
         <b className={styles.walletCoins} aria-label={`${coins(book.balance)} Maroon Coins`}><Coins size={16} aria-hidden="true" />{coins(book.balance)}</b>
       </div>
-      <p className={styles.cardBlurb}>Maroon Coins · play only, no cash value</p>
+      <p className={styles.cardBlurb}>Play only Maroon Coins, no cash value</p>
       <dl className={styles.walletStats}>
         <div><dt>In play</dt><dd>{loading ? "…" : coins(invested)}</dd></div>
         <div><dt>Profit/Loss</dt>{loading ? <dd>…</dd> : <dd className={profit >= 0 ? styles.up : styles.down}>{profit >= 0 ? "+" : ""}{coins(profit)}</dd>}</div>
@@ -132,7 +133,7 @@ export function GolfTripPredict({ markets: ready }: { markets: Market[] | null }
     {open.length > 0 && <section className={styles.positions} aria-label="My positions">
       <h3 className={styles.sectionTitle}>My positions</h3>
       {open.map((p) => <div key={p.index} className={styles.positionRow}>
-        <span><b>{p.pool!.outcomes[p.outcome]}</b><small>{p.pool!.title} · {p.shares.toFixed(1)} shares · pays {coins(p.shares)} if right</small></span>
+        <span><b>{p.pool!.outcomes[p.outcome]}</b><small>{p.pool!.title}, {p.shares.toFixed(1)} shares, pays {coins(p.shares)} if right</small></span>
         <span className={styles.positionValue}><b className={p.value >= p.paid ? styles.up : styles.down}>{coins(p.value)}</b><small>paid {coins(p.paid)}</small></span>
         <button type="button" className={styles.sell} disabled={wallet.busy} onClick={() => sell(p.index)}>Sell</button>
       </div>)}
@@ -159,7 +160,7 @@ function MarketCard({ market, spread, pools, priceOf, onPick }: { market: Market
   const lineRows = (rows: PlayerLine[], keyOf: (r: PlayerLine) => string) => rows.map((r) => {
     const pool = pools.get(keyOf(r))!, [over] = priceOf(pool);
     return <div key={r.id} className={styles.lineRow}>
-      <span className={styles.outcomeName}>{r.name}<small>{r.count > 0 ? `${r.count} so far · ` : ""}O/U {r.line}</small></span>
+      <span className={styles.outcomeName}>{r.name}<small>{r.count > 0 ? `${r.count} so far, ` : ""}O/U {r.line}</small></span>
       <button type="button" className={styles.yes} onClick={() => onPick(pool, 0)}>Over {pct(over)}</button>
       <button type="button" className={styles.no} onClick={() => onPick(pool, 1)}>Under {pct(1 - over)}</button>
     </div>;
@@ -225,18 +226,18 @@ function MarketCard({ market, spread, pools, priceOf, onPick }: { market: Market
   }
   else if (market.kind === "spread") body = spreadBody;
   else if (market.kind === "playerLines") body = <>
-    <p className={styles.roundNote}>{market.round === null ? "Whole trip" : `Round ${market.round + 1}`} · updates hole by hole</p>
+    <p className={styles.roundNote}>{market.round === null ? "Whole trip" : `Round ${market.round + 1}`}, updates hole by hole</p>
     {topThree(lineRows(market.rows, (r) => `${market.bet}:${market.round}:${r.id}:${r.line}`))}
   </>;
   else if (market.kind === "statLines") body = <>
     <div className={`${styles.switch} ${styles.switch3}`} role="group" aria-label="Stat">
       {(Object.keys(STAT_LABELS) as StatKey[]).map((s) => <button key={s} type="button" aria-pressed={stat === s} onClick={() => setStat(s)}>{STAT_LABELS[s]}</button>)}
     </div>
-    <p className={styles.roundNote}>{market.round === null ? "Whole trip" : `Round ${market.round + 1}`} · updates hole by hole</p>
-    {topThree(lineRows(market.stats[stat], (r) => `${market.bet}:${stat}:${r.id}:${r.line}`))}
+    <p className={styles.roundNote}>{market.round === null ? "Whole trip" : `Round ${market.round + 1}`}, updates hole by hole</p>
+    {topThree(lineRows(market.stats[stat], (r) => `${market.bet}${statRound(market.round)}:${stat}:${r.id}:${r.line}`))}
   </>;
   else if (market.kind === "matches") body = <>
-    <p className={styles.roundNote}>Round {market.round + 1} · odds update hole by hole</p>
+    <p className={styles.roundNote}>Round {market.round + 1}, odds update hole by hole</p>
     {market.matches.map((m, i) => {
       const pool = pools.get(`${market.bet}:${market.round}:${i}`)!, [l, h, r] = priceOf(pool);
       const done = m.status.includes(" won ") || m.status === "Halved";
