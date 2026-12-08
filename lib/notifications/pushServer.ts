@@ -2,7 +2,7 @@ import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { wantsNotification } from "@/lib/profile/preferencesServer";
 import { catalogEntry, fillBlanks, pickWording, type NotificationKind } from "./catalog.ts";
-import { batches, expoMessage, EXPO_PUSH_URL, ticketOutcomes, type ExpoMessage, type PushContent } from "./expoPush.ts";
+import { batches, expoMessage, EXPO_PUSH_URL, failureReason, splitByBuild, ticketOutcomes, type ExpoMessage, type PushContent } from "./expoPush.ts";
 
 /**
  * Sends phone notifications to the iPhone / Android app (project_specs.md "Expo app Step 6"). Each person: their Settings
@@ -24,20 +24,31 @@ async function devicesFor(profileIds: string[]): Promise<Device[] | "not_install
   return (data ?? []) as Device[];
 }
 
+const post = (batch: ExpoMessage[]) => fetch(EXPO_PUSH_URL, {
+  method: "POST",
+  headers: { Accept: "application/json", "Content-Type": "application/json", ...(process.env.EXPO_ACCESS_TOKEN ? { Authorization: `Bearer ${process.env.EXPO_ACCESS_TOKEN}` } : {}) },
+  body: JSON.stringify(batch),
+  signal: AbortSignal.timeout(10_000),
+}).then((r) => r.json()).catch(() => null);
+
 async function deliver(messages: ExpoMessage[]): Promise<{ sent: number; failed: number }> {
   let sent = 0, failed = 0;
   const forget: string[] = [];
-  for (const batch of batches(messages)) {
-    const reply = await fetch(EXPO_PUSH_URL, {
-      method: "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json", ...(process.env.EXPO_ACCESS_TOKEN ? { Authorization: `Bearer ${process.env.EXPO_ACCESS_TOKEN}` } : {}) },
-      body: JSON.stringify(batch),
-      signal: AbortSignal.timeout(10_000),
-    }).then((r) => r.json()).catch(() => null);
-    for (const t of ticketOutcomes(batch, reply)) {
+  const count = (batch: ExpoMessage[], reply: unknown) => {
+    const outcomes = ticketOutcomes(batch, reply);
+    for (const t of outcomes) {
       if (t.outcome === "sent") sent++;
       else { failed++; if (t.outcome === "forget") forget.push(t.token); }
     }
+    // One log line per failed send, so the Vercel logs say why (owner 2026-12-08: notifications not arriving).
+    if (outcomes.some((t) => t.outcome !== "sent")) console.error(`push: ${outcomes.filter((t) => t.outcome !== "sent").length} of ${batch.length} not sent: ${failureReason(reply)}`);
+  };
+  for (const batch of batches(messages)) {
+    const reply = await post(batch);
+    // Phones from different app builds in one request: Expo refuses it all, so send each build's phones on their own.
+    const groups = splitByBuild(batch, reply);
+    if (groups) for (const group of groups) count(group, await post(group));
+    else count(batch, reply);
   }
   if (forget.length) await db().from("push_devices").delete().in("token", forget);
   return { sent, failed };

@@ -1,5 +1,6 @@
 ## Notifications arrive every time (owner 2026-12-08: "not receiving consistent notifs") — BUILT 2026-12-08
 **Side:** Server
+- **Phones from different app builds** (same day: Cade has three phone addresses and never got Cam's messages): Expo refuses a whole send when its phones belong to different builds (`PUSH_TOO_MANY_EXPERIENCE_IDS`); the server now splits those per build and sends each group (`splitByBuild`). Every failed send logs one line with Expo's reason (`push: N of M not sent: <reason>`), never the phone address.
 - Cause: most notifications were sent fire-and-forget after the reply, and Vercel can stop the function once the reply is out, so sends were cut off at random (the Settings test waited, so it always worked). Now every one runs through `inBackground` (lib/notifications/background.ts: Next's `after`, which keeps the server running until it's done; outside a request it just runs): messages, friend requests / accepts, trip / round / event invites and accepts, joins, teams, matches, captains, results, shared plans, round final / opponent submitted / card mismatch, highlights, your pick, big moments. Friends' live rounds and Live Activities already used `after`. Who gets what and the wording are unchanged.
 
 ## Import past trip: "Where" suggests places while typing (owner 2026-12-08) — BUILT 2026-12-08

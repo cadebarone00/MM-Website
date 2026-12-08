@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { batches, expoMessage, isExpoPushToken, isPushPlatform, ticketOutcomes } from "./expoPush.ts";
+import { batches, expoMessage, failureReason, isExpoPushToken, isPushPlatform, splitByBuild, ticketOutcomes } from "./expoPush.ts";
 
 const TOKEN = "ExponentPushToken[abcdefghij1234567890]";
 
@@ -37,4 +37,18 @@ test("tickets: sent, forget a removed phone, anything else failed", () => {
     { token: "a", outcome: "sent" }, { token: "b", outcome: "forget" }, { token: "c", outcome: "failed" },
   ]);
   assert.deepEqual(ticketOutcomes([{ to: "a" }], null), [{ token: "a", outcome: "failed" }]);
+});
+
+test("phones from different app builds: split per build so each group is sent on its own", () => {
+  const messages = [{ to: "a" }, { to: "b" }, { to: "c" }];
+  const reply = { errors: [{ code: "PUSH_TOO_MANY_EXPERIENCE_IDS", message: "mixed", details: { "@x/go": ["a", "c"], "@x/dev": ["b"] } }] };
+  assert.deepEqual(splitByBuild(messages, reply), [[{ to: "a" }, { to: "c" }], [{ to: "b" }]]);
+  assert.equal(splitByBuild(messages, { data: [] }), null);
+  assert.deepEqual(splitByBuild(messages, { errors: [{ code: "PUSH_TOO_MANY_EXPERIENCE_IDS", details: { "@x/go": ["a"] } }] }), [[{ to: "a" }], [{ to: "b" }, { to: "c" }]], "phones not listed still go");
+});
+
+test("failure reasons for the log", () => {
+  assert.equal(failureReason(null), "no answer from Expo");
+  assert.equal(failureReason({ errors: [{ code: "PUSH_TOO_MANY_EXPERIENCE_IDS" }] }), "PUSH_TOO_MANY_EXPERIENCE_IDS");
+  assert.equal(failureReason({ data: [{ status: "ok" }, { status: "error", details: { error: "InvalidCredentials" } }] }), "InvalidCredentials");
 });
