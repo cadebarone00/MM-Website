@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { noKey, yesNoPool, type Pool } from "@/lib/platform/predictPools";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
-import { apiGet } from "~/lib/api.ts";
+import { apiRaw } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
@@ -23,6 +23,21 @@ const white = (a: number) => `rgba(255,255,255,${a})`;
 const cents = (p: number) => `${Math.round(p * 100)}¢`;
 /** What a winning contract pays per coin: 1 ÷ price (29¢ → 3.4×). */
 const multiple = (p: number) => p <= 0 ? "—" : `${(1 / p).toFixed(1)}×`; // always one decimal (owner 2026-12-04)
+
+/**
+ * A price move in the unit on show (owner 2026-12-07): cents ("▲ 4¢") on %, or the multiplier's own change on ×
+ * ("▼ 0.6×": a price going up makes the multiplier go down). `dir` follows the number shown: up = green, down = red.
+ */
+export function moveLabel(from: number, to: number, money: "price" | "multiple"): { text: string; dir: number } {
+  if (money === "price") {
+    // Whole cents, or one decimal under a cent ("▲ 0.4¢"), so small moves still read.
+    const raw = (to - from) * 100, d = Math.abs(raw) >= 1 ? Math.round(raw) : Math.round(raw * 10) / 10;
+    return { dir: Math.sign(d), text: d === 0 ? "—" : `${d > 0 ? "▲" : "▼"} ${Math.abs(d)}¢` };
+  }
+  if (from <= 0 || to <= 0) return { dir: 0, text: "—" };
+  const raw = 1 / to - 1 / from, d = Math.abs(raw) >= 0.1 ? Math.round(raw * 10) / 10 : Math.round(raw * 100) / 100;
+  return { dir: Math.sign(d), text: d === 0 ? "—" : `${d > 0 ? "▲" : "▼"} ${Math.abs(d) >= 0.1 ? Math.abs(d).toFixed(1) : Math.abs(d).toFixed(2)}×` };
+}
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 /**
@@ -78,8 +93,10 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   useEffect(() => {
     if (!pool || sample) { setCandles([]); return; }
     let live = true;
-    const load = () => void apiGet<{ candles?: Candle[] }>(`/api/golf-trips/${tripId}/predict-candles?key=${encodeURIComponent(pool.key)}`)
-      .then((reply) => { if (live && reply.ok) setCandles(Array.isArray(reply.data.candles) ? reply.data.candles : []); });
+    // apiRaw, not apiGet (owner 2026-12-07: charts never showed saved history): the route answers { candles } without the
+    // { ok, data } wrapper apiGet expects, so apiGet threw the history away and charts drew only what this phone saw.
+    const load = () => void apiRaw<{ candles?: Candle[] }>(`/api/golf-trips/${tripId}/predict-candles?key=${encodeURIComponent(pool.key)}`)
+      .then(({ status, body }) => { if (live && status === 200) setCandles(Array.isArray(body?.candles) ? body.candles : []); });
     load();
     const timer = setInterval(load, 60_000);
     return () => { live = false; clearInterval(timer); };
@@ -150,7 +167,7 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   const lineColors = lines && lines.length === 2 ? [UP, DOWN] : [((bars[bars.length - 1]?.c ?? 0) >= (bars[0]?.o ?? 0)) ? UP : DOWN];
 
   if (!pool) return null;
-  const first = bars[0]?.o ?? now, change = Math.round((now - first) * 100);
+  const first = bars[0]?.o ?? now, move = moveLabel(first, now, money);
   const spanOf = lines ? lines.flat().map((b) => b.c) : bars.flatMap((b) => [b.l, b.h]);
   const lo = Math.max(0, Math.min(...spanOf) - 0.02), hi = Math.min(1, Math.max(...spanOf) + 0.02);
   const span = Math.max(0.04, hi - lo), topV = Math.max(1, ...bars.map((b) => b.v));
@@ -180,7 +197,7 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
               options={pool.outcomes} chosen={outcome} onPick={(i) => { setOutcome(i); setPicked(null); setMenu(null); }} />
             <View style={styles.priceRow}>
               <Text style={styles.price}>{fmt(now)}</Text>
-              <Text style={[styles.change, { color: change > 0 ? UP : change < 0 ? DOWN : white(0.55) }]}>{change > 0 ? `▲ ${change}` : change < 0 ? `▼ ${-change}` : "—"}</Text>
+              <Text style={[styles.change, { color: move.dir > 0 ? UP : move.dir < 0 ? DOWN : white(0.55) }]}>{move.text}</Text>
               {(() => { const model = modelOf?.(pool.key)?.[outcome]; return model !== undefined ? <Text style={styles.model}>Model {fmt(model)}</Text> : null; })()}
               {/* Chart toggle level with the big price (owner 2026-12-04). */}
               <View style={{ marginLeft: "auto", alignSelf: "center" }}>

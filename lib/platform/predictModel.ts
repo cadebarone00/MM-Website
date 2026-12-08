@@ -248,6 +248,10 @@ export function simulateTrip(models: PlayerModel[], courses: CourseSetup[], sims
   };
   const form = courses.map((course, r) => tuned[r].map((m, p) => todayForm(m, course, live.holes?.[p]?.[r] ?? [], holeShift[r][p])));
   const average = models.map((m) => { const [lo, hi] = blowUpRange(m.handicapIndex ?? 18); return BLOW_UP_CHANCE * (lo + hi) / 2; });
+  // Each player draws from their own random numbers (owner 2026-12-07: a player who hadn't played showed a big move):
+  // with one shared stream, another player's new rounds changed how many numbers were used before them and shifted their
+  // draws. The day's shared conditions keep the main stream.
+  const playerRand = models.map((_, p) => seeded(seed * 7919 + (p + 1) * 104729));
   const results: SimRound[][][] = [];
   for (let s = 0; s < sims; s++) {
     const perPlayer: SimRound[][] = models.map(() => []);
@@ -255,6 +259,7 @@ export function simulateTrip(models: PlayerModel[], courses: CourseSetup[], sims
       const holeScores: number[][] = onRound ? models.map(() => []) : [];
       const shared = normal(rand) * SHARED_DAY_SD;
       models.forEach((m, p) => {
+        const rand = playerRand[p];
         let total = 0, birdies = 0, doubles = 0, front = 0;
         const known = live.holes?.[p]?.[r];
         const f = form[r][p], rest = 1 - f.played;

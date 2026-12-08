@@ -1,7 +1,7 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { freshBook, importTo, parseBook, tradeOn, type Book, type Trade, type Wallet, type WalletStore } from "./predictBook";
-import { moversFrom, MOVER_WINDOW_MS, type CandleRow, type Mover } from "./predictMovers";
+import { MODEL_KEY, moversFrom, MOVER_WINDOW_MS, type CandleRow, type Mover } from "./predictMovers";
 import { flowFrom, liquidity, marketPrices, poolChances, volumeFrom, type Flow } from "./predictMarket";
 
 /**
@@ -139,6 +139,14 @@ export async function hasRealPriceBefore(tripId: string, at: Date): Promise<bool
   return !!error || (data ?? []).length > 0; // can't tell: act as if there is (never re-saves the morning)
 }
 
+/** The odds model version last saved for the trip (its marker row), or null. */
+export async function savedModelVersion(tripId: string): Promise<number | null> {
+  const { data } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
+    .select("close").eq("golf_trip_id", tripId).eq("bet_key", MODEL_KEY).order("bucket", { ascending: false }).limit(1);
+  const row = (data ?? [])[0] as { close: number } | undefined;
+  return row ? Math.round(row.close * 100) : null;
+}
+
 /** The last real price saved for each bet outcome on the trip (the server's own odds or a bet), newest first. */
 export async function lastRealPrices(tripId: string): Promise<Map<string, number>> {
   const last = new Map<string, number>();
@@ -148,11 +156,12 @@ export async function lastRealPrices(tripId: string): Promise<Map<string, number
   return last;
 }
 
-export async function loadMovers(tripId: string, limit = 40): Promise<Mover[]> {
+export async function loadMovers(tripId: string, limit = 400): Promise<Mover[]> { // every tab's movers (the phone shows its tab's top 5)
   const since = new Date(Date.now() - MOVER_WINDOW_MS - 60 * 60_000).toISOString(); // an hour more, for the price just before
   const rows = await allRows<CandleRow>((from, to) => createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
     .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).gt("volume", 0).gte("bucket", since).order("bucket", { ascending: true }).range(from, to), 50);
-  return moversFrom(rows, Date.now()).slice(0, limit);
+  const marker = rows.filter((r) => r.bet_key === MODEL_KEY).pop();
+  return moversFrom(rows, Date.now(), marker ? Date.parse(marker.bucket) : 0).slice(0, limit);
 }
 
 export { REAL_MOVE, type Mover } from "./predictMovers";

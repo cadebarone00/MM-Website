@@ -19,7 +19,7 @@ import { apiRaw } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
-import { notePrices, PredictBetSheet } from "./PredictBetSheet.tsx";
+import { moveLabel, notePrices, PredictBetSheet } from "./PredictBetSheet.tsx";
 import { PredictSlipsSheet, type Slip } from "./PredictSlipsSheet.tsx";
 import { PredictKeypadSheet } from "./PredictKeypadSheet.tsx";
 import { PredictParlayBar, useParlayBarHeight } from "./PredictParlayBar.tsx";
@@ -235,6 +235,41 @@ function useMovers(tripId: string | null): { key: string; outcome: number; from:
   return movers;
 }
 
+/** Short bet names for the Biggest Movers cards (owner 2026-12-07: the full names didn't fit; card size stays). */
+const SHORT_BET: Record<BetId, string> = {
+  teamWinner: "Team Win", teamSpread: "Team Spread", individualWinner: "Winner", winMargin: "Win Margin", topThree: "Top 3",
+  lastPlace: "Last Place", headToHead: "H2H", topPointEarner: "Most Points", bottomPointEarner: "Fewest Points",
+  lowTotal: "Low Total", lowRound: "Low Round", highTotal: "High Total", highRound: "High Round", tripScore: "Trip Score",
+  birdies: "Birdies", doubles: "Doubles+", holeInOne: "Ace", matchMargin: "Match Margin", tripStats: "Trip Stats",
+  todayMatches: "Match", roundBirdies: "Birdies", roundDoubles: "Doubles+", lowRoundToday: "Low Round", frontNine: "Front 9",
+  backNine: "Back 9", roundScore: "Score", roundStats: "Stats",
+};
+const cap = (w: string) => w ? w[0].toUpperCase() + w.slice(1) : w;
+/**
+ * A Biggest Movers card's words (owner 2026-12-07, idea 1): the short bet name (with "R2" for a round's bet), then the pick
+ * on two lines — who, then what ("Over 72.5", "+1.5", "Most", "Yes"…).
+ */
+function moverWords(market: Market, pool: Pool, outcome: number): { bet: string; who: string; what: string } {
+  // A Head To Head trip line has no round (its card's round is for its round lines).
+  const r = market.kind === "headToHead" && pool.key.includes(":trip:") ? null : market.kind === "headToHead" ? (market.scoreRound ?? market.round) : marketRound(market);
+  const bet = `${r === null ? "" : `R${r + 1} `}${SHORT_BET[market.bet]}${market.variant === "net" ? " Net" : ""}`;
+  const pick = pool.outcomes[outcome] ?? "";
+  const overUnder = pick.match(/^(.*) (over|under) (.+)$/);
+  if (overUnder) return { bet, who: overUnder[1], what: `${cap(overUnder[2])} ${overUnder[3]}` };
+  switch (market.kind) {
+    case "twoSided": return { bet, who: pick, what: pool.key.endsWith(":most") ? "Most" : "Fewest" };
+    case "ladder": return { bet, who: pool.title.split(": ").pop() ?? pick, what: pick };
+    case "playerYesNo": return { bet, who: pool.title.slice(betDef(market.bet).title.length).trim(), what: pick };
+    case "yesNo": return { bet, who: betDef(market.bet).title, what: pick };
+    case "spread": case "headToHead": case "matches": {
+      const m = pick.match(/^(.*) ([+-]\d+(\.\d+)?)$/);
+      if (m) return { bet, who: m[1], what: market.kind === "headToHead" ? `${m[2]} strokes` : market.kind === "matches" ? `${m[2]} holes` : m[2] };
+      return { bet, who: pick, what: market.kind === "matches" ? (pick === "Halved" ? "Match" : "To win") : "" };
+    }
+    default: return { bet, who: pick, what: market.kind === "outcomes" ? "To win" : "" };
+  }
+}
+
 /** A price in the Predict screen's format (% or ×). */
 function PriceText({ p, style }: { p: number; style: object }) {
   const fmt = useContext(PriceFormat);
@@ -330,8 +365,8 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
     const yesOnly = pool && pool.outcomes.length === 2 ? mv.outcome === 0 : true;
     return m && pool && !splitNoKey(mv.key) && yesOnly && !m.variant && mv.outcome < pool.outcomes.length ? [{ ...mv, market: m, pool, here: betDef(m.bet).category === tab && (tab !== "Round" || marketRound(m) === round) }] : [];
   });
-  // Five on the row (owner 2026-12-07): this tab's movers first, then the biggest from the rest of Predict.
-  const tabMovers = [...moverCards.filter((m) => m.here), ...moverCards.filter((m) => !m.here)].slice(0, 5);
+  // Only this tab's movers (owner 2026-12-07: "only do the biggest movers for that tab"; the Round tab: its round), up to 5.
+  const tabMovers = moverCards.filter((m) => m.here).slice(0, 5);
 
   // The card a pick belongs to (one leg per card), from its pool key ("No" picks: their Yes pool's card).
   const cardOf = (key: string) => { const m = poolOwner.get(splitNoKey(key)?.base ?? key); return m ? marketKey(m) : key; };
@@ -469,14 +504,17 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
         <Text style={styles.section}>Biggest Movers</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.movers}>
           {tabMovers.map((mv) => {
-            const now = mv.pool.chances[mv.outcome], change = Math.round((now - mv.from) * 100);
-            return <Pressable key={`${mv.key}#${mv.outcome}`} accessibilityRole="button" accessibilityLabel={`${betDef(mv.market.bet).title}: ${mv.pool.outcomes[mv.outcome]}, ${change > 0 ? "up" : "down"} ${Math.abs(change)}`}
+            const now = mv.pool.chances[mv.outcome], move = moveLabel(mv.from, now, money);
+            return <Pressable key={`${mv.key}#${mv.outcome}`} accessibilityRole="button" accessibilityLabel={`${betDef(mv.market.bet).title}: ${mv.pool.outcomes[mv.outcome]}, ${move.dir > 0 ? "up" : "down"} ${move.text.slice(2)}`}
               onPress={() => setBet({ title: betDef(mv.market.bet).title, items: [{ label: mv.pool.title, pool: mv.pool }], focus: { key: mv.pool.key, outcome: mv.outcome } })} style={styles.mover}>
-              <Text style={styles.moverBet} numberOfLines={1}>{betDef(mv.market.bet).title}</Text>
-              <Text style={styles.moverName} numberOfLines={1}>{mv.pool.outcomes[mv.outcome]}</Text>
+              {(() => { const w = moverWords(mv.market, mv.pool, mv.outcome); return <>
+                <Text style={styles.moverBet} numberOfLines={1}>{w.bet}</Text>
+                <Text style={styles.moverName} numberOfLines={1}>{w.who}</Text>
+                <Text style={styles.moverWhat} numberOfLines={1}>{w.what || " "}</Text>
+              </>; })()}
               <View style={styles.moverRow}>
                 <PriceText p={now} style={styles.moverPrice} />
-                <Text style={[styles.moverChange, { color: change >= 0 ? UP : DOWN }]}>{change >= 0 ? "▲" : "▼"} {Math.abs(change)}</Text>
+                <Text style={[styles.moverChange, { color: move.dir > 0 ? UP : move.dir < 0 ? DOWN : white(0.55) }]}>{move.text}</Text>
               </View>
             </Pressable>;
           })}
@@ -900,6 +938,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   mover: { width: 150, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: white(0.14), backgroundColor: white(0.06), gap: 2 },
   moverBet: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.4, color: white(0.55) },
   moverName: { fontFamily: fonts.capsBold, fontSize: 14, color: colors.cream },
+  moverWhat: { fontFamily: fonts.capsSemibold, fontSize: 12, color: white(0.75) },
   moverRow: { flexDirection: "row", alignItems: "baseline", gap: 8, marginTop: 2 },
   moverPrice: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream, fontVariant: ["tabular-nums"] },
   moverChange: { fontFamily: fonts.bold, fontSize: 13, fontVariant: ["tabular-nums"] },

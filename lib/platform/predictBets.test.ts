@@ -304,3 +304,14 @@ test("decided bets (owner 2026-12-07, settlement): a finished round's bets are m
   const r0Matches = markets.find((m) => m.bet === "todayMatches" && "round" in m && m.round === 0) as Extract<Market, { kind: "matches" }>;
   assert.ok(r0Matches.done && r0Matches.matches.every((m) => m.chances.some((c) => c === 1)), "finished matches are 1 / 0");
 });
+
+test("one player's new rounds don't move another player's own bets (owner 2026-12-07: own random numbers each)", () => {
+  const before = priceTrip(teamTrip, 800, 3);
+  const changed: TripSetup = { ...teamTrip, players: teamTrip.players.map((p) => p.id === "a" ? { ...p, rounds: history([3, 4, 2, 5, 3, 4]), handicapIndex: 12 } : p) };
+  const after = priceTrip(changed, 800, 3);
+  const diRow = (markets: Market[]) => (markets.find((m) => m.bet === "roundScore" && "round" in m && m.round === 0 && !m.variant) as Extract<Market, { kind: "playerLines" }>).rows.find((r) => r.id === "d")!;
+  assert.equal(diRow(after).line, diRow(before).line);
+  assert.equal(diRow(after).over, diRow(before).over, "Di's own score odds are exactly the same");
+  const aceRow = (markets: Market[]) => (markets.find((m) => m.bet === "roundScore" && "round" in m && m.round === 0 && !m.variant) as Extract<Market, { kind: "playerLines" }>).rows.find((r) => r.id === "a")!;
+  assert.notEqual(aceRow(after).line, aceRow(before).line, "Ace's own odds did move");
+});

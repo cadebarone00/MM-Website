@@ -11,7 +11,8 @@ import { runPredict } from "@/lib/platform/predictRun";
 import { headlineKeys, poolsFor } from "@/lib/platform/predictPools";
 import { liquidity, marketPrices } from "@/lib/platform/predictMarket";
 import { loadPredictProfiles, newestRoundDates } from "@/lib/platform/predictProfilesServer";
-import { lastRealPrices, recordCandles, tripFlow, REAL_MOVE } from "@/lib/platform/predictBookServer";
+import { lastRealPrices, recordCandles, savedModelVersion, tripFlow, REAL_MOVE } from "@/lib/platform/predictBookServer";
+import { MODEL_KEY } from "@/lib/platform/predictMovers";
 
 /**
  * The server's own Predict odds (owner 2026-12-07: "the odds need to change after every round is entered … Biggest Movers
@@ -23,6 +24,12 @@ import { lastRealPrices, recordCandles, tripFlow, REAL_MOVE } from "@/lib/platfo
  * always lands); a finished card or a saved round refreshes straight away.
  */
 const lastRun = new Map<string, number>();
+/**
+ * The odds model's version: raise it whenever a change to the model shifts prices on its own (2 = each player's own random
+ * numbers, owner 2026-12-07). The first refresh on a new version resets the charts' starting point instead of counting the
+ * shift as moves; today's moves are re-worked with the new model (midnight → now) when the phone sends its midnight.
+ */
+const MODEL_VERSION = 2;
 const SPACING_MS = 30_000;
 
 /** A hole saved within 30 seconds of the last refresh waits for them to pass, then runs once for everything saved meanwhile. */
@@ -83,6 +90,23 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
     morningNote = `; morning day ${startOfDay.day}, newest rounds ${newest || "none"}, ${diffs.filter((d) => d >= 0.005).length} bets differ (max ${(Math.max(0, ...diffs) * 100).toFixed(1)} pts)`;
     for (let i = 0; i < rows.length; i += 400) { const e = await recordCandles(tripId, rows.slice(i, i + 400), startOfDay.asOf.getTime()); if (e) errors.push(`midnight: ${e}`); }
     morningSaved = rows.length;
+  }
+  // A new model version: save today's prices fresh (with the new model's midnight odds before them when known) and the
+  // version marker, so Biggest Movers starts over from here instead of showing the model's one-time shift.
+  if ((await savedModelVersion(tripId)) !== MODEL_VERSION) {
+    let starts = 0;
+    if (startOfDay) {
+      const morning = await loadPredictProfiles(view.trip, tripId, startOfDay.asOf, startOfDay.day);
+      const early = runPredict(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved));
+      const rows = early.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
+        marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000, volume: 0 })));
+      for (let i = 0; i < rows.length; i += 400) { const e = await recordCandles(tripId, rows.slice(i, i + 400)); if (e) errors.push(`model start: ${e}`); }
+      starts = rows.length;
+    }
+    for (let i = 0; i < fresh.length; i += 400) { const e = await recordCandles(tripId, fresh.slice(i, i + 400).map((r) => ({ ...r, volume: REAL_MOVE }))); if (e) errors.push(`model: ${e}`); }
+    const e = await recordCandles(tripId, [{ key: MODEL_KEY, outcome: 0, price: MODEL_VERSION / 100, volume: REAL_MOVE }]);
+    if (e) errors.push(`marker: ${e}`);
+    return `model updated to v${MODEL_VERSION}: saved ${fresh.length} prices (${starts} midnight starts)${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;
   }
   // Only prices that changed (a quarter of a cent or more) since the last real price saved, each with the price before it
   // (so the candle opens at the old price and closes at the new one: the chart shows the jump, Biggest Movers reads it).
