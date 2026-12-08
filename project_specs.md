@@ -1,3 +1,107 @@
+## Predict: parlays, keypad bet screen, receipt slips (owner 2026-12-07) — BUILT 2026-12-07 (not phone-checked)
+**Side:** App + Server (+ shared lib)
+- **Bet screen** (PredictKeypadSheet.tsx): the pick and odds on top, the coins typed on a keypad (1–9, Max, 0, ⌫), "available" and the **Payout**, then **+ Parlay** and **Place Bet**. + Parlay says why when it can't add ("In parlay" = a leg from that card is already in, "5 legs max", "Odds out of range" = outside 3%–97%).
+- **Parlay mode** (owner 2026-12-07): once the slip has a leg, every pick tapped (cards or the bet page) goes straight onto it, no keypad; tapping a pick that's on it takes it off; a pick that can't join shows why on the slip for a moment ("Conflicts", "5 legs max", "Odds out of range"). Clear ends parlay mode.
+- **Parlay slip** (PredictParlayBar.tsx; legs as a plain list, not cards: pick, its bet in grey, odds, ×): docked over the bottom 15% of the screen (iOS FullWindowOverlay, so it stays put while Predict scrolls) while legs are picked: "Parlay · N legs", the combined odds, Clear, **Place** (2+ legs), and each leg's pick, bet and odds with ×. Hidden while a sheet is open. Kept per trip while the app is open. Place → the keypad with every leg listed → **Place Parlay**.
+- **Rules** (lib/platform/predictParlay.ts): 2–5 legs, one per bet card (server: different pool keys), each 3%–97%. Payout = stake ÷ (leg house prices multiplied), locked when placed; the server re-prices every leg (price tolerance + 2-minute odds age like single bets). Parlays don't move prices (skipped in flow / volume / candles).
+- **Storage:** a slip in the same wallet, `{ key: "parlay:<id>", outcome: 0, shares: payout, paid: stake, at, legs: [{ key, outcome, price }] }`; no SQL. Older app builds and the website skip it (they don't show it yet).
+- **Value / sell:** payout × each leg's house price now, multiplied; Sell after the 10-minute hold (trade `sell` with each leg's chances).
+- **Slips = receipt cards** (PredictSlipsSheet.tsx), newest first: Bet / Parlay · N legs, time placed, each pick with its bought odds (a parlay lists every leg), Odds (parlay), Wager, Payout, Worth now (+/−), Sell (countdown during the hold).
+- **Conflicting legs blocked** (owner 2026-12-07; `legsConflict` / `namesIn`): the same pick; two legs naming the same player or team in the same round (or both trip-long), e.g. Ace low round + Ace's score, a match's winner + its margin, Team Winner + Team Spread; or a leg naming nobody on the same card as another (two lines of one ladder). Match 1 + Match 2 are fine. The button reads "Conflicts". App-side check; the server still refuses the same pool twice.
+- **No dots or dashes between words** on Predict (owner 2026-12-07): bet titles are plain words ("Round 2 Cam vs Bo Margin", "Cam Yes"), "3-Leg Parlay", "Sell 120", "Match 1  Best Ball" (format in small grey type), "Thru 9, Cam 1 UP"; the website notes use commas.
+- **Coin icon:** the wallet's coin is the ₿ in a circle (SF Symbol `bitcoinsign.circle`; owner: "a dollar looking icon with a b in the middle").
+- **Settlement:** built (see "Predict: settlement"): winners are paid automatically.
+
+## Predict: no individual odds for rounds that can't count for handicap (owner 2026-12-07) — BUILT 2026-12-07
+**Side:** Shared lib (+ App label)
+- A round played as **Scramble, Shamble or Alternate Shot** (also Foursomes, Chapman, Greensome) can't count for handicap (`roundCountsForHandicap`, the same team-only formats as Play). Its round has no individual bets (Player Score, Low Round, Front / Back 9, Birdies, Doubles, Stats); its **match bets stay**.
+- It's left out of the trip's individual totals: Individual Winner, Trip Scores (par = the counting rounds only), trip ladders, Most / Fewest birdies and doubles, Trip Stats, Winning Margin, Last Place, Top 3, Head To Head (its round lines use the last round that counts; the switch says which).
+- Every round shared-ball → no individual bets at all; team bets stay.
+- Round tab: a round with no bets left (shared-ball, no matches) isn't in the drop-down; it opens on the next round that has bets.
+- `TripRound.ownBall` set from each round's format (trip page: saved matches' format, round standings, or the page format; saved trips: `compFormats`).
+
+## Play: greenies $ in the recap + Submit Without Stats (owner 2026-12-07, a user's report) — BUILT 2026-12-07
+**Side:** App (+ shared lib)
+- **Greenies $:** the live leaderboard already added side-game $, but the recap only showed the main game, and nothing at all when there was no main game. The recap (live, after submit, after the round ends, catch-up) now has a **Greenies** card (or **Side Games** with longest drive / closest to the pin): how many I won, P&L and best hole (`sideGamesRecap` / `playGamesRecap`, lib/platform/roundRecap.ts). No $ per greenie set = the count only.
+- **Greenie picks when everyone scores their own card:** the pick row listed only the people on my card, so the winner's number didn't match the group's order and the $ went to the wrong player or nowhere. Picks now always list the whole group (`gamePeople` on ScoringSheet).
+- **Stats optional (only asked at the end, owner 2026-12-07):** when I can turn my stats off (the host turned stats on for the round), the hole pages say nothing about stats. On the card, with every score in: no stats → **Submit Round Without Stats**; some holes missing stats → **Fill In Remaining Stats** (goes to the first one; the holes still missing stats get a yellow rim in the hole row) or **Submit Without Stats**; all stats in → **Submit Round**. Each still asks "Are You Sure?". Required stats (no switch) still block Submit: "Stats required on every hole."
+
+## Predict: real trips' matches, LIVE tag, underlined Stats, saved odds (owner 2026-12-07) — BUILT 2026-12-07
+**Side:** App (+ shared lib)
+- **Matches on real trips:** the trip page's match data has no pairings for saved trips, so Round → Matches never showed. The phone now reads each round's matches from the setup (`teeMatches`, Match Selection) with `savedTripMatchesByName` (lib/platform/predictFromSaved.ts), passed trips/[id] → TripGolf → TripPredict → `tripSetupFromPreview(…, saved)`. Rounds left out or played as stroke play have none.
+- **Round drop-down:** the current round says **LIVE** in red (was "· Now").
+- **Stats picker:** no pill; the chosen stat is underlined. Later the same day (owner): every switch on every Predict card is underlined, no pills (Gross / Net, Most / Fewest, Round / Trip on Head To Head, Stats), and the Team Winner spread's line is underlined text, not a pill.
+- **Odds load:** the last odds are saved on the phone per trip (`predict-odds:<tripId>`, AsyncStorage) with their inputs. Opening Predict shows them at once; the odds are worked out again only when the inputs change (a new round or live score from someone on the trip, or a profile change).
+
+## Predict: match bets for every round, by format (owner 2026-12-07) — BUILT 2026-12-07 (scramble / shamble given more edge)
+
+- Built: `TripMatch.format` (from the round's format on the trip page), `teamScoring()` + `SCRAMBLE_EDGE` 4.5 / `SHAMBLE_EDGE` 2.25 / `ALTERNATE_PENALTY` 2 per 18 holes to play; each match in the Round tab's Matches card shows Match N · format · live status, Winner (3 buttons), Margin (‹ › holes-up spread, .5 lines) and Team score (or Team points for Stableford) rows per side; pools `<match>:m<spread>` and `<match>:t<side>:<line>`. Tests: "match bets by format".
+
+**Side:** App (+ shared odds)
+
+Only on trips with team matches (no matches in a round = no match bets for it). They live in the **Round tab → Matches** section at the top, so they sit with that round (any round, via the Round drop-down).
+
+```
+ MATCHES  · Round 2 · Best Ball (net)
+ ┌ Match 1 ─────────────────────────────────────┐
+ │ Cam & Jake  vs  Bo & Ty               1 UP thru 6 │
+ │ Winner        Cam & Jake 58%  Halve 9%  Bo & Ty 33% │
+ │ Margin        ‹ Cam & Jake −1.5 ›   48%   52%   │
+ │ Team score    Cam & Jake  O/U 69.5   51%   49%  │
+ │               Bo & Ty     O/U 71.5   47%   53%  │
+ └──────────────────────────────────────────────┘
+ ┌ Match 2 … ┐
+```
+
+- **One card per match** (replaces today's single "Matches" card), headed by the two sides, the round's format and the live standing ("1 UP thru 6").
+- **Three bets per match:**
+  1. **Winner:** side A / Halved / side B (as now, hole by hole).
+  2. **Margin:** holes up at the end, as a spread with the ‹ › arrows (e.g. "Cam & Jake −1.5" = win by 2+), every line .5 so there's no push.
+  3. **Team score:** each side's score for the round under that round's format, Over / Under on the arrows:
+     - **Best Ball / Fourball:** the lower of the two players' scores on each hole, added up (net strokes off on a net round) — the pair's expected best-ball score.
+     - **Scramble:** one team ball — modelled as the best-ball score less about a stroke every 4 holes (≈4.5 over 18; owner: more edge than best ball).
+     - **Shamble:** best ball after a shared drive — about half a stroke every 4 holes better than best ball (≈2.3 over 18).
+     - **Alternate Shot / Foursomes / Chapman:** one ball, shots shared — modelled from the two players' average, plus about a stroke every 9 holes (no second chance).
+     - **Singles:** each player's own score.
+     - **Stableford:** each side's points, Over / Under.
+- Tap a match card → its bet page (chart, every line, green Yes / red No), like other bets.
+- Net when the round plays net; gross otherwise. Odds update hole by hole like everything else.
+
+- **Done:** every round with matches shows a card per match with Winner, Margin and Team score that follow the round's format; no match bets on trips without matches; tests for each format's team score.
+
+## Predict: a cleaner market list (owner 2026-12-07: "better organization … rather than a bet on top of a bet") — BUILT 2026-12-07 (approved v2)
+
+- Built: categories Round · Winners · Scoring · Props (`BET_CATEGORIES`; "Today" bets are now Round bets, renamed Matches / Low Round / Player Score / Front 9 / Back 9 / Birdies / Doubles Or Worse / Greens, Fairways & Putts); priceTrip makes every round-scoped bet for every round (`current` marks today's; Low Round keyed `lowRoundToday:r<round>`, round stats `roundStats:<round>:…`); the Round tab reads "Round N ▾" — tap again for the round drop-down (a list, one row per round, the chosen one ticked; owner 2026-12-07: not pills); `SECTIONS` groups cards under headings; Biggest Movers strip from `GET predict-candles?movers=1` (`loadMovers`: biggest move in the last hour); tighter cards with one-line descriptions; odds cached by their inputs (`oddsCache`) so leaving and returning to Predict doesn't re-run them. Website shows the current round's bets only. 10 players × 3 rounds ≈ 1.7 s (was 1.4 s).
+
+**Side:** App (+ shared odds for other rounds)
+
+```
+ Wallet  1,000          Slips 3   P&L +42    [%|×]
+ [ Round 2 ▾ ] [ Winners ] [ Scoring ] [ Props ]   ← Round tab first while the trip is on
+ ─────────────────────────────────────────────
+ BIGGEST MOVERS                                    ← swipe sideways
+ ┌─────────────┐ ┌─────────────┐ ┌───────────
+ │Ind. Winner  │ │Low Round    │ │Cam O 85.5
+ │Cam  34% ▲6  │ │Under 71.5   │ │52% ▲3
+ └─────────────┘ └─────────────┘ └───────────
+ MATCHES                                           ← section heading
+ ┌ card ───────────────────────────────────┐
+ │ Today's Matches                          │
+ └──────────────────────────────────────────┘
+ ROUND SCORES
+ ┌ Low Round · Player Score · Front 9 · Back 9 (cards) ┐
+ ROUND PROPS
+ ┌ Birdies · Doubles · Greens, Fairways & Putts (cards) ┐
+```
+
+- **Round tab** (replaces "Today"): every bet for one round — its matches, Low Round, Player Score, Front / Back 9, Birdies, Doubles, Greens / Fairways / Putts. It opens on the upcoming or current round; **"Round 2 ▾"** is a drop-down to pick any other round (bet on Round 5 while playing Round 1). Each round's bets are their own (a Round 5 Player Score is separate from Round 1's).
+- **Biggest Movers** (instead of Trending) at the top of each tab: the 5 bets whose price moved most in the last hour, as small swipeable cards; tap one → its bet page.
+- **Cards stay**, but grouped under small section headings and tidied: Winners → Who wins · Head to head · Points (teams); Scoring → Trip scores · Rounds of the trip; Props → Birdies & doubles · Stats · Aces & margins. Cards are tighter (less padding, one line of description, top options first with "Show all").
+- Everything else (pricing, Slips, charts, Gross | Net) unchanged.
+- **Cost:** working out every round's bets adds about half a second to the odds on a phone.
+
+- **Done:** Round tab with the round drop-down and all of that round's bets; Biggest Movers strip; cards grouped under headings in every tab; works in Expo.
+
 ## Start Round page: one page before every round (owner 2026-12-07) — APPROVED; part A (Play + sample) BUILT 2026-12-07 (uncommitted, not phone-checked; StartRoundPage.tsx + lib/startRoundData.ts + test; /dev/start-round); B Trips + C Tourneys/Leagues next
 
 **Look update (owner 2026-12-07) — SPEC, awaiting approval:**
@@ -272,7 +376,10 @@ Full design: `docs/superpowers/specs/2026-12-06-mock-selection-design.md`.
 - **Not included:** the separate **Flights** sheet on Trip Home (it keeps its own Getting There / Heading Home list); adding or editing connections on the website (desktop companion; it shows them, read-only grouping); live flight status (V2).
 - **Done:** add a 2- and a 3-leg flight in one go → one itinerary box; edit adds / removes a leg; delete removes all legs; a single flight is unchanged; old flights still show; `lib` tests for grouping, titles, layovers and the order check; `npm test` + `npx tsc --noEmit` in `mobile/` pass; checked on a real iPhone.
 
-## Predict: settlement + live rounds from anywhere (owner 2026-12-04) — PROPOSED
+## Predict: settlement + live rounds from anywhere (owner 2026-12-04) — part 1 (settlement) BUILT 2026-12-07 (owner: "payouts should go to winner, the users shouldn't have to sell"); part 2 still PROPOSED
+
+**Settlement as built (2026-12-07, simpler than the plan below: no new table, no SQL):** `roundsDone` marks a round decided when every trip player has finished it (a trip bet: every round); decided markets / pools carry `done` (Head To Head: `done` for its round lines, `tripDone` for its trip lines; Hole In One Yes as soon as an ace is in), and a finished round's bets drop the upset slice so their chances are the result. When Predict opens, my phone pays out my own decided slips with one `settle` trade: full value, nothing, or a push (owner 2026-12-07): 1 coin a contract if it came true, 0 if not; a tie is a push — the coins bet come back, no profit (Yes and No alike). A parlay: any leg lost → 0; pushed legs drop out and the rest pay at their own locked-in odds (every leg pushed → the stake back). Receipts stamp Won / Lost / Push. Selling before the bet is decided still works. The server marks them `settled: { pays, at }` and adds the coins once (a paid slip can't be sold or paid again; paid-out bets don't move prices; the newest 150 are kept). Slips: open receipts first, then paid ones with a Won / Lost stamp and no Sell. Website and older app builds hide / skip settled slips. Trust is the same as trading (the phone's odds model decides; it can only pay its own wallet).
+
 
 **Side:** App + Server (+ SQL to run once)
 

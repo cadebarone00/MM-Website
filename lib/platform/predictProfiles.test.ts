@@ -79,7 +79,8 @@ test("net trip: scoring bets also come net, with their own pools; a gross trip d
   const gross = priceTrip(solo(players), 2000);
   assert.ok(!gross.some((m) => m.variant), "gross trip: one version of each bet");
   const net = priceTrip({ ...solo(players), net: true }, 2000);
-  const variants = net.filter((m) => m.variant).map((m) => `${m.bet}@${m.variant}`).sort();
+  // One net Player Score per round now (owner 2026-12-07: a Round tab for every round).
+  const variants = [...new Set(net.filter((m) => m.variant).map((m) => `${m.bet}@${m.variant}`))].sort();
   assert.deepEqual(variants, ["highRound@net", "highTotal@net", "individualWinner@gross", "lowRound@net", "lowTotal@net", "roundScore@net", "tripScore@net"]);
   const keys = net.flatMap(poolsFor).map((p) => p.key);
   assert.equal(new Set(keys).size, keys.length, "every pool has its own key");

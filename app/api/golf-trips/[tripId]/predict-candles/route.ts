@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
-import { loadCandles, recordCandles } from "@/lib/platform/predictBookServer";
+import { loadCandles, loadMovers, recordCandles } from "@/lib/platform/predictBookServer";
 
 /**
  * Golf Trip → Predict price history (owner 2026-12-04, project_specs.md "Predict: a Kalshi-style market"), members only:
- *   GET  ?key=<pool key>             → { candles: [{ outcome, t, o, h, l, c, v }] }  (10-minute candles, oldest first)
+ *   GET  ?key=<pool key>             → { candles: [{ outcome, t, o, h, l, c, v }] }  (1-minute candles, oldest first)
+ *   GET  ?movers=1                   → { movers: [{ key, outcome, from, to }] }  Biggest Movers: most moved in the last hour
  *   POST { ticks: [{ key, outcome, price }] }  the prices this phone is showing, added to the current candles
  */
 type Params = { params: Promise<{ tripId: string }> };
@@ -20,7 +21,9 @@ async function member(params: Params["params"]) {
 export async function GET(request: Request, { params }: Params) {
   const who = await member(params);
   if ("error" in who) return who.error;
-  const key = new URL(request.url).searchParams.get("key") ?? "";
+  const query = new URL(request.url).searchParams;
+  if (query.get("movers")) return NextResponse.json({ movers: await loadMovers(who.tripId) }, { headers: noStore });
+  const key = query.get("key") ?? "";
   if (!key || key.length > 200) return NextResponse.json({ error: "Missing bet." }, { status: 400 });
   return NextResponse.json({ candles: await loadCandles(who.tripId, key) }, { headers: noStore });
 }

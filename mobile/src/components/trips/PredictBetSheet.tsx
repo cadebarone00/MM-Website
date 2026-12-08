@@ -184,8 +184,8 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
               </View>
             </View>
             <Text style={styles.tip}>{lines
-              ? lineTip ? `${clock(lineTip.t)} · ${lineTip.prices.map((p) => (p !== undefined ? fmt(p) : "—")).join(" · ")} · ${Math.round(lineTip.v)} coins` : " "
-              : tip ? `${clock(tip.t)} · O ${fmt(tip.o)}  H ${fmt(tip.h)}  L ${fmt(tip.l)}  C ${fmt(tip.c)} · ${Math.round(tip.v)} coins` : " "}</Text>
+              ? lineTip ? `${clock(lineTip.t)}   ${lineTip.prices.map((p) => (p !== undefined ? fmt(p) : "—")).join("  ")}   ${Math.round(lineTip.v)} coins` : " "
+              : tip ? `${clock(tip.t)}   O ${fmt(tip.o)}  H ${fmt(tip.h)}  L ${fmt(tip.l)}  C ${fmt(tip.c)}   ${Math.round(tip.v)} coins` : " "}</Text>
           </View>
 
           {/* Candlestick chart + volume bars. */}

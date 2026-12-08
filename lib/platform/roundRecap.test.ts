@@ -278,3 +278,22 @@ test("live highlights (Play leaderboard): worded as the round goes", () => {
   assert.ok(done.includes("Bogey-free round"));
   assert.ok(done.includes("Birdie on 5 to finish"));
 });
+
+test("side games in the recap: greenies won and their $ (owner 2026-12-07)", async () => {
+  const { sideGamesRecap } = await import("./roundRecap");
+  const { sideGameMoney } = await import("./sideGames");
+  const par = [4, 3, 4, 3, 4, 5, 3, 4, 4, 4, 3, 4, 5, 4, 3, 4, 4, 5];
+  const inputs = par.map(() => ({})) as import("./roundGames").HoleInput[];
+  inputs[1] = { greenie: 0 }; inputs[3] = { greenie: null }; inputs[6] = { greenie: 0 }; inputs[10] = { greenie: 1 };
+  const side = { greenies: { value: 5 } };
+  const money = sideGameMoney(side, 3, par, [0, 18], inputs);
+  const mine = sideGamesRecap(side, money, par, [0, 18], inputs, 0)!;
+  assert.equal(mine.name, "Greenies");
+  assert.equal(mine.holesWon, 2);
+  assert.equal(mine.pnl, 5 * 2 + 10 * 2 - 5, "hole 2 $5 from each of 2, hole 7 carried $10 from each, paid $5 on hole 11");
+  assert.deepEqual(mine.bestHole, { hole: 7, amount: 20 });
+  const free = sideGamesRecap({ greenies: { value: 0 } }, sideGameMoney({ greenies: { value: 0 } }, 3, par, [0, 18], inputs), par, [0, 18], inputs, 0)!;
+  assert.equal(free.holesWon, 2, "no $ set: still counts the greenies");
+  assert.equal(free.pnl, null);
+  assert.equal(sideGamesRecap(undefined, null, par, [0, 18], inputs, 0), null);
+});

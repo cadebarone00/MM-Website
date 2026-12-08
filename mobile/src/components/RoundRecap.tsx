@@ -8,7 +8,7 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { captureRef } from "react-native-view-shot";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import type { League } from "@/lib/platform/leagues";
-import { leagueGameRecap, leagueMatchRecap, playGameRecap, playMatchRecap, recapCaption, recapPlace, recapSummary, parAverages, recapHighlights, toParText, toParTimeline, type GameRecap, type MatchOutcome, type RecapSummary, type RecapWinCurve } from "@/lib/platform/roundRecap";
+import { leagueGameRecap, leagueMatchRecap, playGamesRecap, playMatchRecap, recapCaption, recapPlace, recapSummary, parAverages, recapHighlights, toParText, toParTimeline, type GameRecap, type MatchOutcome, type RecapSummary, type RecapWinCurve } from "@/lib/platform/roundRecap";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { BalataLogo } from "~/components/BalataLogo.tsx";
 import { ScoreMark } from "~/components/round/Leaderboard.tsx";
@@ -133,8 +133,7 @@ async function catchUpExtra(id: string): Promise<RecapExtra> {
     if (source?.kind === "personal") {
       const reply = await apiJson<{ round?: SharedRound; me?: string }>(`/api/rounds/shared/${encodeURIComponent(source.roundId)}`);
       if (reply.ok && reply.body.round && reply.body.me) {
-        const game = playGameRecap(reply.body.round, reply.body.me);
-        return { match: playMatchRecap(reply.body.round, reply.body.me), games: game ? [game] : [] };
+        return { match: playMatchRecap(reply.body.round, reply.body.me), games: playGamesRecap(reply.body.round, reply.body.me) };
       }
     }
     if (source?.kind === "league") {
@@ -441,7 +440,7 @@ function GamePage({ games }: { games: GameRecap[] }) {
             <Text style={styles.gameName}>{g.name}</Text>
           </View>
           <View style={styles.gauges}>
-            <View style={styles.gauge}><Text style={styles.gaugeLabel}>HOLES WON</Text><Text style={styles.gaugeValue}>{g.holesWon}</Text></View>
+            <View style={styles.gauge}><Text style={styles.gaugeLabel}>{g.wonLabel ?? "HOLES WON"}</Text><Text style={styles.gaugeValue}>{g.holesWon}</Text></View>
             {g.pnl !== null && <View style={styles.gauge}><Text style={styles.gaugeLabel}>P&amp;L</Text>
               <Text style={[styles.gaugeValue, g.pnl > 0 && styles.won, g.pnl < 0 && styles.lost]}><Money n={g.pnl} /></Text></View>}
             {g.pnl !== null && <View style={styles.gauge}><Text style={styles.gaugeLabel}>BEST HOLE</Text>

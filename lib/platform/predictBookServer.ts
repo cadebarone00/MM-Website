@@ -75,12 +75,13 @@ export async function tradeWallet(tripId: string, profileId: string, version: nu
   let flow: Flow = {};
   const result = await tradeOn(store(tripId, profileId), version, trade, async (t) => {
     flow = await tripFlow(tripId);
-    return { sold: flow[t.key] ?? [], b };
+    return { sold: t.kind === "parlay" || t.kind === "settle" ? [] : flow[t.key] ?? [], b, flow };
   });
   if (!result.ok) return { result, flow, liquidity: b };
   const after = await tripFlow(tripId);
   // The pool's new prices on its candle; a buy adds its coins to the volume. (A sell from an older phone that didn't send
   // the pool's chances is skipped: its outcome's price can't be worked out.)
+  if (trade.kind === "parlay" || trade.kind === "settle" || (trade.kind === "sell" && trade.legs)) return { result, flow: after, liquidity: b }; // parlays don't move prices: no candle
   const chances = trade.kind === "buy" ? poolChances(trade.chance, trade.outcome, trade.chances) : trade.chances;
   if (chances) {
     const prices = marketPrices(chances, after[trade.key] ?? [], b);
@@ -99,4 +100,23 @@ export async function loadCandles(tripId: string, key: string): Promise<Candle[]
   if (error) { if (!missing(error.code)) console.error("predict candles load failed:", error.message); return []; }
   return ((data ?? []) as { outcome: number; bucket: string; open: number; high: number; low: number; close: number; volume: number }[])
     .map((r) => ({ outcome: r.outcome, t: r.bucket, o: r.open, h: r.high, l: r.low, c: r.close, v: r.volume }));
+}
+
+export interface Mover { key: string; outcome: number; from: number; to: number }
+/**
+ * Biggest Movers (owner 2026-12-07): the bet outcomes whose price moved most in the last hour, from the trip's candles —
+ * the first price in the hour against the latest. Biggest move (up or down) first. Empty when there's no history.
+ */
+export async function loadMovers(tripId: string, limit = 10): Promise<Mover[]> {
+  const since = new Date(Date.now() - 60 * 60_000).toISOString();
+  const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
+    .select("bet_key, outcome, bucket, open, close").eq("golf_trip_id", tripId).gte("bucket", since).order("bucket", { ascending: true }).limit(20000);
+  if (error) { if (!missing(error.code)) console.error("predict movers load failed:", error.message); return []; }
+  const seen = new Map<string, Mover>();
+  for (const r of (data ?? []) as { bet_key: string; outcome: number; bucket: string; open: number; close: number }[]) {
+    const id = `${r.bet_key}#${r.outcome}`, was = seen.get(id);
+    if (!was) seen.set(id, { key: r.bet_key, outcome: r.outcome, from: r.open, to: r.close });
+    else was.to = r.close;
+  }
+  return [...seen.values()].filter((m) => Math.abs(m.to - m.from) >= 0.005).sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from)).slice(0, limit);
 }

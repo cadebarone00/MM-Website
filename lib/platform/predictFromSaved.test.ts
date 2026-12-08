@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { tripSetupFromSaved, type SavedTripPredictInput } from "./predictFromSaved";
+import { savedTripMatchesByName, tripSetupFromSaved, type SavedTripPredictInput } from "./predictFromSaved";
+import { tripSetupFromPreview } from "./predictFromPreview";
+import { savedTripPresentation } from "./savedTripPresentation";
+import { priceTrip } from "./predictBets";
 import { tripCardFromSaved, cardForViewer } from "./tripCard";
 import type { TripRoundScoring } from "./tripScoring";
 
@@ -59,4 +62,17 @@ test("the saved card: team odds add up, matches named, my next match from my sid
   assert.equal(cy.next?.format, "Singles");
   assert.deepEqual(built.card.matches.map((m) => m.worth), [1, 1, 6], "18-hole Nassau = 3 × 2 points");
   assert.deepEqual(cy.points, [0, 0], "nothing finished yet");
+});
+
+test("the phone's Predict: a real trip's matches by round, as names, with format → match bets every round", () => {
+  const byName = savedTripMatchesByName(values, (setupSnapshot as { basis: never }).basis, (savedTrip as { members: never }).members);
+  assert.deepEqual(byName[1].map((m) => [m.left, m.right, m.format]), [[["Ace"], ["Cy"], "Singles"], [["Bo"], ["Di"], "Singles"]]);
+  assert.deepEqual(byName[2].map((m) => [m.left, m.right, m.format, m.net]), [[["Ace", "Bo"], ["Cy", "Di"], "Fourball", true]]);
+  const preview = savedTripPresentation(savedTrip, null, "2027-04-22");
+  assert.equal(preview.matches.length, 0, "the trip page's match data has no pairings");
+  const setup = tripSetupFromPreview(preview, { individual: true, team: true }, {}, null, byName);
+  assert.deepEqual(setup.rounds.map((r) => r.matches.length), [2, 1]);
+  assert.deepEqual(setup.players.filter((p) => p.team !== null).map((p) => [p.name, p.team]), [["Ace", 0], ["Bo", 0], ["Cy", 1], ["Di", 1]]);
+  const bets = priceTrip(setup, 300, 1).filter((m) => m.kind === "matches");
+  assert.deepEqual(bets.map((m) => m.kind === "matches" && [m.round, m.matches.length]), [[0, 2], [1, 1]]);
 });

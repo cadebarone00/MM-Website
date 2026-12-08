@@ -102,7 +102,7 @@ test("today's matches: odds per match that follow the live holes", () => {
   // Bo (14) v Di (28): Di leads 3 up through 9 → Di's chance jumps.
   const bo = PAR.map((p, i) => i < 9 ? p + 1 : null), di = PAR.map((p, i) => i < 9 ? (i < 3 ? p : p + 1) : null);
   const live = priceTrip({ ...teamTrip, live: { holes: { b: [bo], d: [di] } } }, 3000, 10).find((m) => m.bet === "todayMatches") as Matches;
-  assert.equal(live.matches[1].status, "Thru 9 · Di 3 UP");
+  assert.equal(live.matches[1].status, "Thru 9, Di 3 UP");
   assert.ok(live.matches[1].chances[2] > start.matches[1].chances[2] + 0.05, `${start.matches[1].chances[2]} → ${live.matches[1].chances[2]}`);
   // Net match play: handicap strokes make the 28 a real chance against the 14 from the first tee.
   const netTrip = { ...teamTrip, rounds: teamTrip.rounds.map((r) => ({ ...r, matches: r.matches.map((m) => ({ ...m, net: true })) })) };
@@ -224,4 +224,83 @@ test("Player Score (Trip) reads to par (owner 2026-12-03): same strokes lines an
   assert.equal(trip.par, 144, "two par-72 rounds");
   const pool = poolsFor(trip).find((p) => p.key === `tripScore:null:a:${trip.rows.find((r) => r.id === "a")!.line}`)!;
   assert.match(pool.outcomes[0], /^Ace over [+-]\d+\.5$/);
+});
+
+test("Round tab (owner 2026-12-07): every round has its own round bets; today's are marked current; keys never clash", async () => {
+  const { poolsFor } = await import("./predictPools");
+  const { marketRound, marketKey } = await import("./predictBets");
+  const markets = priceTrip({ ...teamTrip, currentRound: 1 }, 1500, 5);
+  for (const bet of ["lowRoundToday", "roundScore", "roundBirdies", "frontNine", "roundStats", "todayMatches"]) {
+    const rounds = markets.filter((m) => m.bet === bet && !m.variant).map(marketRound).sort();
+    assert.deepEqual(rounds, [0, 1], `${bet} for both rounds`);
+  }
+  assert.ok(markets.filter((m) => m.current).every((m) => marketRound(m) === 1), "current = today's round");
+  assert.notEqual(marketKey(markets.find((m) => m.bet === "lowRoundToday" && marketRound(m) === 0)!), marketKey(markets.find((m) => m.bet === "lowRoundToday" && marketRound(m) === 1)!));
+  const keys = markets.flatMap(poolsFor).map((p) => p.key);
+  assert.equal(new Set(keys).size, keys.length, "every pool has its own key");
+});
+
+test("match bets by format (owner 2026-12-07): margin spreads and team scores that follow the round's format", async () => {
+  const { poolsFor } = await import("./predictPools");
+  const { SCRAMBLE_EDGE, SHAMBLE_EDGE, teamScoring } = await import("./predictBets");
+  const pairs = (format: string): TripSetup => ({ ...teamTrip, rounds: teamTrip.rounds.map((r) => ({ ...r, matches: [{ left: ["a", "b"], right: ["c", "d"], points: 1, nassau: false, format }] })) });
+  const team = (format: string) => {
+    const m = get<"matches">(priceTrip(pairs(format), 2500, 9), "todayMatches").matches[0];
+    return { m, left: m.teams![0].line, right: m.teams![1].line };
+  };
+  const bb = team("Best Ball"), scr = team("Scramble"), sham = team("Shamble"), alt = team("Alternate Shot"), sf = team("Stableford");
+  assert.equal(bb.m.format, "bestball"); assert.equal(scr.m.format, "scramble"); assert.equal(alt.m.format, "alternate"); assert.equal(sf.m.format, "stableford");
+  assert.ok(bb.left < bb.right, "the better pair has the lower best-ball line");
+  assert.ok(Math.abs(bb.left - scr.left - SCRAMBLE_EDGE) <= 1.5, `scramble ≈ best ball − ${SCRAMBLE_EDGE}: ${bb.left} vs ${scr.left}`);
+  assert.ok(scr.left < sham.left && sham.left < bb.left, `scramble < shamble < best ball: ${scr.left} ${sham.left} ${bb.left}`);
+  assert.ok(Math.abs(bb.left - sham.left - SHAMBLE_EDGE) <= 1.5);
+  assert.ok(alt.left > bb.left + 2, `alternate shot plays well above best ball: ${alt.left} vs ${bb.left}`);
+  assert.ok(sf.left > sf.right, "Stableford: the better pair scores more points");
+  assert.equal(teamScoring("Best Ball", 1), "singles", "one player a side = singles");
+  // Margin lines are .5, the left (better) side gives holes, and every pool key is unique.
+  assert.ok(bb.m.margins!.every((l) => Math.abs(l.spread % 1) === 0.5));
+  assert.ok(bb.m.defaultMargin! < 0, "the better pair is the margin favourite");
+  const keys = priceTrip(pairs("Scramble"), 1500, 3).flatMap(poolsFor).map((p) => p.key);
+  assert.equal(new Set(keys).size, keys.length);
+});
+
+test("a round that can't count for handicap has no individual bets and stays out of the trip's totals (owner 2026-12-07)", async () => {
+  const { roundCountsForHandicap } = await import("./predictBets");
+  assert.deepEqual(["Singles", "Fourball", "Best Ball", "Stableford", "Stroke Play", undefined].map(roundCountsForHandicap), [true, true, true, true, true, true]);
+  assert.deepEqual(["Scramble", "Shamble", "Alternate Shot", "Foursomes", "Chapman", "Greensome"].map(roundCountsForHandicap), [false, false, false, false, false, false]);
+  const scramble: TripSetup = { ...teamTrip, currentRound: 1,
+    rounds: [teamTrip.rounds[0], { ...teamTrip.rounds[1], matches: [{ left: ["a", "b"], right: ["c", "d"], points: 2, nassau: false, format: "Scramble" }], ownBall: false }] };
+  const markets = priceTrip(scramble, 600, 1);
+  const individualRound = new Set(["roundScore", "roundBirdies", "roundDoubles", "roundStats", "lowRoundToday", "frontNine", "backNine"]);
+  const r2 = markets.filter((m) => "round" in m && m.round === 1 && m.bet !== "headToHead");
+  assert.deepEqual(r2.map((m) => m.bet), ["todayMatches"], "round 2 keeps only its match bets");
+  assert.ok(markets.some((m) => individualRound.has(m.bet) && "round" in m && m.round === 0), "round 1 still has them");
+  // Trip totals are round 1 only: every Player Score (Trip) line sits near one round's score, not two.
+  const trip = markets.find((m) => m.bet === "tripScore" && !m.variant) as Extract<Market, { kind: "playerLines" }>;
+  assert.equal(trip.par, 72);
+  assert.ok(trip.rows.every((r) => r.line < 110), "one round's strokes");
+  const h2h = get<"headToHead">(markets, "headToHead");
+  assert.equal(h2h.round, 1, "still today's card");
+  assert.equal(h2h.scoreRound, 0, "today's lines are the last round that counts");
+  // Every round shared-ball: no individual bets at all.
+  const allTeam = priceTrip({ ...scramble, rounds: scramble.rounds.map((r) => ({ ...r, ownBall: false })) }, 300, 1);
+  for (const bet of ["individualWinner", "lowTotal", "tripScore", "tripStats", "winMargin", "lastPlace", "headToHead", "topThree", "birdies", "doubles", "lowRound"]) assert.ok(!allTeam.some((m) => m.bet === bet), bet);
+  assert.ok(allTeam.some((m) => m.bet === "teamWinner"));
+});
+
+test("decided bets (owner 2026-12-07, settlement): a finished round's bets are marked done with exact chances", async () => {
+  const { roundsDone } = await import("./predictBets");
+  const { poolsFor } = await import("./predictPools");
+  const card = (over: number) => PAR.map((p) => p + over);
+  const live = { holes: { a: [card(0), []], b: [card(1), []], c: [card(2), []], d: [card(3), []] } };
+  const trip: TripSetup = { ...teamTrip, live, currentRound: 1 };
+  assert.deepEqual(roundsDone(trip), [true, false]);
+  const markets = priceTrip(trip, 400, 1);
+  const low = markets.find((m) => m.bet === "lowRoundToday" && "round" in m && m.round === 0) as Extract<Market, { kind: "outcomes" }>;
+  assert.ok(low.done, "round 1 is decided");
+  assert.equal(low.outcomes.find((o) => o.id === "a")!.chance, 1, "no upset slice once it's decided: Ace won it");
+  assert.ok(poolsFor(low).every((p) => p.done));
+  assert.ok(!markets.find((m) => m.bet === "individualWinner")!.done, "the trip isn't over");
+  const r0Matches = markets.find((m) => m.bet === "todayMatches" && "round" in m && m.round === 0) as Extract<Market, { kind: "matches" }>;
+  assert.ok(r0Matches.done && r0Matches.matches.every((m) => m.chances.some((c) => c === 1)), "finished matches are 1 / 0");
 });

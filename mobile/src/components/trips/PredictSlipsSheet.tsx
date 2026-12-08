@@ -7,24 +7,31 @@ import { SlideUp } from "~/components/SlideUp.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
-/** `paid` = coins bet (the slip's volume), `bought` / `now` = the price of one contract then and now (0–1), `value` = what it sells for now. */
-export interface Slip { id: string; index: number; at?: number; name: string; bet: string; paid: number; bought: number; now: number; value: number }
+/** One pick on a receipt: the pick, its bet and the price it was bought at (0–1). */
+export interface SlipLine { name: string; bet: string; price: number }
+/**
+ * A bet slip: one line for a single bet, one per leg for a parlay. `paid` = coins bet, `payout` = what it pays if it all
+ * comes true, `value` = what it sells for now. `canSell` false = it can't be priced right now (a leg's bet isn't showing).
+ */
+/** `settled`: paid out (`pays` coins at `at`); shown as Won / Lost with no Sell. */
+export interface Slip { id: string; index: number; at?: number; lines: SlipLine[]; paid: number; payout: number; value: number; canSell: boolean; settled?: { pays: number; at: number } }
 
-const UP = "#7fd39a", DOWN = "#ff9a9a";
+const UP = "#2f8a4c", DOWN = "#b3261e", INK = "#2a1d17", PAPER = "#f6f1e4";
+const ink = (a: number) => `rgba(42,29,23,${a})`;
 const white = (a: number) => `rgba(255,255,255,${a})`;
 const coins = (n: number) => Math.round(n).toLocaleString();
 const signed = (n: number) => `${Math.round(n) >= 0 ? "+" : ""}${coins(n)}`;
-const cents = (p: number) => `${Math.round(p * 100)}¢`;
+const when = (at?: number) => at ? new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—";
 
 /**
- * Predict → Wallet → Slips (owner 2026-12-04): every bet I hold on this trip, with my total P&L top right. Each slip: the
- * pick and its bet, its volume (coins bet), the contract price I bought at → the price now, and the P&L (owner 2026-12-04).
+ * Predict → Slips (owner 2026-12-07: receipt cards): every open bet as a receipt — when it was placed, each pick with the
+ * odds it was bought at (a parlay lists every leg, like a grocery receipt), the wager, the payout if it all comes true,
+ * what it's worth now, and Sell (after the 10-minute hold). My total P&L top right.
  */
-export function PredictSlipsSheet({ slips, onSell, busy, onClose }: { slips: Slip[]; onSell: (index: number) => void; busy: boolean; onClose: () => void }) {
+export function PredictSlipsSheet({ slips, onSell, busy, onClose, format }: { slips: Slip[]; onSell: (index: number) => void; busy: boolean; onClose: () => void; format: (p: number) => string }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const pnl = slips.reduce((a, s) => a + s.value - s.paid, 0);
-  // The 10-minute hold (owner 2026-12-04): a slip's Sell counts down until it can be sold.
+  const pnl = slips.reduce((a, s) => a + s.value - s.paid, 0); // open: worth now; paid out: what it paid
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   return (
@@ -34,40 +41,48 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose }: { slips: Sli
           <Text style={styles.title}>Slips</Text>
           <View style={styles.pnl} accessibilityLabel={`Profit and loss ${signed(pnl)} coins`}>
             <Text style={styles.pnlLabel}>P&L</Text>
-            <Text style={[styles.pnlValue, { color: pnl >= 0 ? UP : DOWN }]}>{signed(pnl)}</Text>
+            <Text style={[styles.pnlValue, { color: pnl >= 0 ? "#7fd39a" : "#ff9a9a" }]}>{signed(pnl)}</Text>
           </View>
         </View>
         {slips.length === 0 ? <Text style={styles.empty}>No bets yet.</Text> : (
           <ScrollView contentContainerStyle={styles.list}>
-            <View style={styles.headRow}>
-              <Text style={[styles.head, { flex: 1, textAlign: "left" }]}>Bet</Text>
-              <Text style={[styles.head, styles.col]}>Volume</Text>
-              <Text style={[styles.head, styles.col]}>Bought</Text>
-              <Text style={[styles.head, styles.col]}>Now</Text>
-              <Text style={[styles.head, styles.col]}>P&L</Text>
-              <View style={{ width: 48 }} />
-            </View>
-            {slips.map((s) => {
-              const diff = s.value - s.paid;
+            {[...slips].sort((a, b) => Number(!!a.settled) - Number(!!b.settled) || (b.settled?.at ?? b.at ?? 0) - (a.settled?.at ?? a.at ?? 0)).map((s) => {
+              const diff = s.value - s.paid, parlay = s.lines.length > 1;
+              const wait = s.at !== undefined ? s.at + SELL_HOLD_MS - now : 0, locked = wait > 0;
+              const clock = `${Math.floor(wait / 60_000)}:${String(Math.floor((wait % 60_000) / 1000)).padStart(2, "0")}`;
+              const odds = s.lines.reduce((a, l) => a * l.price, 1);
               return (
-                <View key={s.id} style={styles.row} accessibilityLabel={`${s.name}, ${s.bet}: ${coins(s.paid)} coins, bought at ${cents(s.bought)}, now ${cents(s.now)}, ${signed(diff)}`}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.name} numberOfLines={1}>{s.name}</Text>
-                    <Text style={styles.bet} numberOfLines={1}>{s.bet}</Text>
+                <View key={s.id} style={styles.receipt} accessibilityLabel={`${parlay ? `Parlay, ${s.lines.length} legs` : "Bet"}: ${s.lines.map((l) => l.name).join(", ")}. Wager ${coins(s.paid)}, payout ${coins(s.payout)}, worth ${coins(s.value)}`}>
+                  <View style={styles.receiptHead}>
+                    <Text style={styles.kind}>{parlay ? `${s.lines.length}-Leg Parlay` : "Bet"}</Text>
+                    <Text style={styles.time}>{when(s.at)}</Text>
                   </View>
-                  <Text style={[styles.cell, styles.col]}>{coins(s.paid)}</Text>
-                  <Text style={[styles.cell, styles.col]}>{cents(s.bought)}</Text>
-                  <Text style={[styles.cell, styles.col, { color: s.now >= s.bought ? UP : DOWN }]}>{cents(s.now)}</Text>
-                  <Text style={[styles.cell, styles.col, { color: diff >= 0 ? UP : DOWN }]}>{signed(diff)}</Text>
-                  {/* Sell (owner 2026-12-04: moved here from the bet page): cash this slip out at today's price. */}
-                  {(() => {
-                    const wait = s.at !== undefined ? s.at + SELL_HOLD_MS - now : 0, locked = wait > 0;
-                    const clock = `${Math.floor(wait / 60_000)}:${String(Math.floor((wait % 60_000) / 1000)).padStart(2, "0")}`;
-                    return <Pressable accessibilityRole="button" accessibilityLabel={locked ? `Can sell in ${clock}` : `Sell ${s.name} for ${coins(s.value)} coins`} disabled={busy || locked}
-                      onPress={() => onSell(s.index)} style={[styles.sell, (busy || locked) && { opacity: 0.45 }]}>
-                      <Text style={styles.sellText}>{locked ? clock : "Sell"}</Text>
-                    </Pressable>;
-                  })()}
+                  <View style={styles.dash} />
+                  {s.lines.map((l, i) => <View key={i} style={styles.line}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.lineName} numberOfLines={1}>{l.name}</Text>
+                      <Text style={styles.lineBet} numberOfLines={1}>{l.bet}</Text>
+                    </View>
+                    <Text style={styles.linePrice}>{format(l.price)}</Text>
+                  </View>)}
+                  <View style={styles.dash} />
+                  {parlay && <Row label="Odds" value={format(odds)} styles={styles} />}
+                  <Row label="Wager" value={coins(s.paid)} styles={styles} />
+                  <Row label="Payout" value={coins(s.payout)} styles={styles} bold />
+                  {s.settled ? (() => {
+                    // A push (a tie) gives the stake back; a win pays more than the stake.
+                    const push = Math.abs(s.settled.pays - s.paid) < 0.5, won = !push && s.settled.pays > 0, tone = push ? ink(0.6) : won ? UP : DOWN;
+                    return <View style={[styles.stamp, { borderColor: tone }]}>
+                      <Text style={[styles.stampText, { color: tone }]}>{push ? "Push" : won ? `Won ${coins(s.settled.pays)}` : "Lost"}</Text>
+                    </View>;
+                  })() : <>
+                  <Row label="Worth now" value={`${coins(s.value)}  (${signed(diff)})`} styles={styles} color={diff >= 0 ? UP : DOWN} />
+                  <Pressable accessibilityRole="button" accessibilityLabel={locked ? `Can sell in ${clock}` : `Sell for ${coins(s.value)} coins`} disabled={busy || locked || !s.canSell}
+                    onPress={() => onSell(s.index)} style={[styles.sell, (busy || locked || !s.canSell) && { opacity: 0.45 }]}>
+                    <Text style={styles.sellText}>{locked ? `Sell in ${clock}` : `Sell ${coins(s.value)}`}</Text>
+                  </Pressable></>}
+                  {/* The torn bottom edge. */}
+                  <View style={styles.tear} pointerEvents="none">{Array.from({ length: 24 }, (_, i) => <View key={i} style={styles.tooth} />)}</View>
                 </View>
               );
             })}
@@ -78,6 +93,13 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose }: { slips: Sli
   );
 }
 
+function Row({ label, value, styles, bold = false, color }: { label: string; value: string; styles: typeof defaultStyles; bold?: boolean; color?: string }) {
+  return <View style={styles.row}>
+    <Text style={styles.rowLabel}>{label}</Text>
+    <Text style={[styles.rowValue, bold && { fontFamily: fonts.bold }, color ? { color } : null]}>{value}</Text>
+  </View>;
+}
+
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   top: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 10 },
@@ -86,16 +108,25 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pnlLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: white(0.5) },
   pnlValue: { fontFamily: fonts.bold, fontSize: 20, fontVariant: ["tabular-nums"] },
   empty: { marginTop: 40, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: white(0.55) },
-  list: { paddingHorizontal: gutter, paddingBottom: 40 },
-  headRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: white(0.15) },
-  head: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: white(0.45), textAlign: "right" },
-  col: { width: 46, textAlign: "right" },
-  sell: { width: 48, height: 32, borderRadius: 8, borderWidth: 1, borderColor: "rgba(255,154,154,0.45)", backgroundColor: "rgba(255,154,154,0.1)", alignItems: "center", justifyContent: "center" },
-  sellText: { fontFamily: fonts.capsBold, fontSize: 12, color: "#ffd0d0" },
-  row: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: white(0.08) },
-  name: { fontFamily: fonts.capsBold, fontSize: 13, color: colors.cream },
-  bet: { fontFamily: fonts.regular, fontSize: 12, color: white(0.55) },
-  cell: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream, fontVariant: ["tabular-nums"] },
+  list: { paddingHorizontal: gutter, paddingBottom: 40, gap: 22 },
+  receipt: { backgroundColor: PAPER, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 22, borderTopLeftRadius: 4, borderTopRightRadius: 4, overflow: "hidden" },
+  receiptHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  kind: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: INK },
+  time: { fontFamily: fonts.regular, fontSize: 13, color: ink(0.6) },
+  dash: { height: 0, borderTopWidth: 1, borderStyle: "dashed", borderColor: ink(0.35), marginVertical: 10 },
+  line: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 },
+  lineName: { fontFamily: fonts.semibold, fontSize: 15, color: INK },
+  lineBet: { fontFamily: fonts.regular, fontSize: 12, color: ink(0.6) },
+  linePrice: { fontFamily: fonts.bold, fontSize: 15, color: INK, fontVariant: ["tabular-nums"] },
+  row: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2 },
+  rowLabel: { fontFamily: fonts.regular, fontSize: 14, color: ink(0.7) },
+  rowValue: { fontFamily: fonts.semibold, fontSize: 14, color: INK, fontVariant: ["tabular-nums"] },
+  sell: { marginTop: 12, minHeight: 40, borderRadius: 8, borderWidth: 1.5, borderColor: INK, alignItems: "center", justifyContent: "center" },
+  sellText: { fontFamily: fonts.bold, fontSize: 14, color: INK },
+  stamp: { alignSelf: "center", marginTop: 12, paddingHorizontal: 16, paddingVertical: 6, borderWidth: 2, borderRadius: 6, transform: [{ rotate: "-4deg" }] },
+  stampText: { fontFamily: fonts.capsBold, fontSize: 16, letterSpacing: 1.5 },
+  tear: { position: "absolute", left: 0, right: 0, bottom: -6, flexDirection: "row", justifyContent: "space-between" },
+  tooth: { width: 12, height: 12, transform: [{ rotate: "45deg" }], backgroundColor: colors.maroon900 },
 });
 
 const defaultStyles = createStyles(defaultColors);

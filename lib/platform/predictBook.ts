@@ -8,7 +8,8 @@
  * With a market context (owner 2026-12-04, predictMarket.ts) the house prices the trade instead: the model's chances moved
  * by everyone's bets, and the fill moves the price as it buys / sells. The server always passes one.
  */
-import { buyShares, poolChances, sellValue, type MarketContext } from "./predictMarket";
+import { buyShares, poolChances, sellValue, type Flow, type MarketContext } from "./predictMarket";
+import { isParlayKey, legPrice, LEG_MAX, LEG_MIN, newParlayKey, parlayPrice, parseLegs, parseLegTrades, type ParlayLeg, type ParlayLegTrade } from "./predictParlay";
 
 export const STARTING_COINS = 1000;
 /** Largest wallet we accept (a moved-over device wallet could have grown past 1,000 through good picks). */
@@ -16,7 +17,9 @@ const MAX_COINS = 1_000_000;
 const MAX_POSITIONS = 500;
 
 /** `at` = when it was bought (ms), so its push on the price can fade (predictMarket BET_HALF_LIFE_MS). */
-export type Position = { key: string; outcome: number; shares: number; paid: number; at?: number };
+/** `legs`: a parlay (key `parlay:<id>`, outcome 0, shares = its payout): its picks and their locked-in prices (predictParlay.ts). */
+/** `settled` (owner 2026-12-07: "payouts should go to winner"): paid out when its bet was decided — `pays` coins credited at `at`; kept as history. */
+export type Position = { key: string; outcome: number; shares: number; paid: number; at?: number; legs?: ParlayLeg[]; settled?: { pays: number; at: number } };
 export type Book = { balance: number; positions: Position[] };
 /**
  * `chances`: the whole pool's model chances (one per outcome), so the house can price it; older senders only send `chance`.
@@ -24,7 +27,11 @@ export type Book = { balance: number; positions: Position[] };
  */
 export type Trade =
   | { kind: "buy"; key: string; outcome: number; chance: number; spend: number; chances?: number[]; price?: number; oddsAt?: number }
-  | { kind: "sell"; index: number; key: string; chance: number; chances?: number[]; price?: number; oddsAt?: number };
+  | { kind: "sell"; index: number; key: string; chance: number; chances?: number[]; price?: number; oddsAt?: number; legs?: ParlayLegTrade[] }
+  /** A parlay (owner 2026-12-07): `price` on each leg = the price the player saw. */
+  | { kind: "parlay"; legs: ParlayLegTrade[]; spend: number; oddsAt?: number }
+  /** Settlement (owner 2026-12-07): decided slips pay `rate` coins per contract (1 won, 0 lost, a tie's share). */
+  | { kind: "settle"; items: { index: number; key: string; rate: number }[]; oddsAt?: undefined };
 
 /** A bet can be sold 10 minutes after it was bought (owner 2026-12-04: stops quick buy-then-sell flips with a friend). */
 export const SELL_HOLD_MS = 10 * 60_000;
@@ -50,10 +57,13 @@ export function parseBook(value: unknown): Book | null {
   if (!finite(balance) || balance < 0 || balance > MAX_COINS || !Array.isArray(positions) || positions.length > MAX_POSITIONS) return null;
   const clean: Position[] = [];
   for (const p of positions) {
-    const { key, outcome, shares, paid, at } = (p ?? {}) as Partial<Position>;
+    const { key, outcome, shares, paid, at, legs, settled } = (p ?? {}) as Partial<Position>;
     if (typeof key !== "string" || !key || key.length > 200 || !Number.isInteger(outcome) || (outcome as number) < 0 || (outcome as number) > 50
       || !finite(shares) || shares <= 0 || shares > MAX_COINS * 100 || !finite(paid) || paid <= 0 || paid > MAX_COINS) return null;
-    clean.push({ key, outcome: outcome as number, shares, paid, ...(finite(at) && at > 0 ? { at } : {}) });
+    const parlay = isParlayKey(key) ? parseLegs(legs) : null;
+    if (isParlayKey(key) && !parlay) return null;
+    const done = settled && finite(settled.pays) && settled.pays >= 0 && settled.pays <= MAX_COINS * 100 && finite(settled.at) ? { pays: settled.pays, at: settled.at } : null;
+    clean.push({ key, outcome: outcome as number, shares, paid, ...(finite(at) && at > 0 ? { at } : {}), ...(parlay ? { legs: parlay } : {}), ...(done ? { settled: done } : {}) });
   }
   return { balance, positions: clean };
 }
@@ -61,12 +71,25 @@ export function parseBook(value: unknown): Book | null {
 /** A trade sent to the server, if well formed. */
 export function parseTrade(value: unknown): Trade | null {
   const t = (value ?? {}) as Record<string, unknown>;
+  if (t.kind === "settle") {
+    const items = Array.isArray(t.items) && t.items.length > 0 && t.items.length <= MAX_POSITIONS ? t.items.map((i) => (i ?? {}) as Record<string, unknown>) : null;
+    if (!items || items.some((i) => !Number.isInteger(i.index) || (i.index as number) < 0 || typeof i.key !== "string" || !i.key || !chanceOk(i.rate))) return null;
+    return { kind: "settle", items: items.map((i) => ({ index: i.index as number, key: i.key as string, rate: i.rate as number })) };
+  }
+  if (t.kind === "parlay") {
+    const legs = parseLegTrades(t.legs);
+    return legs && finite(t.spend) && t.spend > 0 ? { kind: "parlay", legs, spend: t.spend, ...(finite(t.oddsAt) && t.oddsAt > 0 ? { oddsAt: t.oddsAt } : {}) } : null;
+  }
   if (typeof t.key !== "string" || !t.key || t.key.length > 200 || !chanceOk(t.chance)) return null;
   const chances = Array.isArray(t.chances) && t.chances.length >= 2 && t.chances.length <= 51 && t.chances.every(chanceOk) ? t.chances as number[] : undefined;
   const price = { ...(chanceOk(t.price) ? { price: t.price } : {}), ...(finite(t.oddsAt) && t.oddsAt > 0 ? { oddsAt: t.oddsAt } : {}) };
   if (t.kind === "buy" && Number.isInteger(t.outcome) && (t.outcome as number) >= 0 && (t.outcome as number) <= 50 && finite(t.spend) && t.spend > 0)
     return { kind: "buy", key: t.key, outcome: t.outcome as number, chance: t.chance, spend: t.spend, ...(chances ? { chances } : {}), ...price };
-  if (t.kind === "sell" && Number.isInteger(t.index) && (t.index as number) >= 0) return { kind: "sell", index: t.index as number, key: t.key, chance: t.chance, ...(chances ? { chances } : {}), ...price };
+  if (t.kind === "sell" && Number.isInteger(t.index) && (t.index as number) >= 0) {
+    const legs = t.legs === undefined ? undefined : parseLegTrades(t.legs, 1);
+    if (legs === null) return null;
+    return { kind: "sell", index: t.index as number, key: t.key, chance: t.chance, ...(chances ? { chances } : {}), ...price, ...(legs ? { legs } : {}) };
+  }
   return null;
 }
 
@@ -77,6 +100,8 @@ export function parseTrade(value: unknown): Trade | null {
 export function applyTrade(book: Book, trade: Trade, market?: MarketContext, now = Date.now()): { ok: true; book: Book } | { ok: false; error: string } {
   // Fresh odds (server): a trade priced from odds over 2 minutes old is refused (older phones that don't send a time pass).
   if (market && trade.oddsAt !== undefined && now - trade.oddsAt > ODDS_MAX_AGE_MS) return { ok: false, error: "The odds are updating. Try again in a moment." };
+  if (trade.kind === "settle") return settle(book, trade, now);
+  if (trade.kind === "parlay") return placeParlay(book, trade, market, now);
   if (trade.kind === "buy") {
     const paid = Math.min(trade.spend, book.balance);
     if (paid <= 0) return { ok: false, error: "Not enough coins." };
@@ -88,11 +113,55 @@ export function applyTrade(book: Book, trade: Trade, market?: MarketContext, now
   }
   const position = book.positions[trade.index];
   if (!position || position.key !== trade.key) return { ok: false, error: "That pick isn't in your wallet any more." };
+  if (position.settled) return { ok: false, error: "That bet has already paid out." };
   if (position.at !== undefined && now - position.at < SELL_HOLD_MS) {
     const left = Math.ceil((SELL_HOLD_MS - (now - position.at)) / 60_000);
     return { ok: false, error: `You can sell this in ${left} minute${left === 1 ? "" : "s"}.` };
   }
+  if (position.legs) return sellParlay(book, trade, position, market);
   const value = market ? sellValue(poolChances(trade.chance, position.outcome, trade.chances), market.sold, market.b, position.outcome, position.shares) : position.shares * trade.chance;
+  if (trade.price !== undefined && Math.abs(value / position.shares - trade.price) > PRICE_TOLERANCE(trade.price)) return { ok: false, error: PRICE_MOVED };
+  return { ok: true, book: { balance: Math.min(MAX_COINS, book.balance + value), positions: book.positions.filter((_, i) => i !== trade.index) } };
+}
+
+/** Settled slips kept as history, newest first; older ones drop off so the wallet stays under its size limit. */
+const SETTLED_KEEP = 150;
+function settle(book: Book, trade: Extract<Trade, { kind: "settle" }>, now: number): { ok: true; book: Book } | { ok: false; error: string } {
+  let balance = book.balance;
+  const positions = book.positions.map((p) => ({ ...p }));
+  for (const item of trade.items) {
+    const p = positions[item.index];
+    if (!p || p.key !== item.key || p.settled) continue; // already paid, or the wallet changed: skip it
+    const pays = p.shares * item.rate;
+    balance += pays;
+    p.settled = { pays, at: now };
+  }
+  const settled = positions.filter((p) => p.settled).sort((a, b) => b.settled!.at - a.settled!.at).slice(SETTLED_KEEP);
+  return { ok: true, book: { balance: Math.min(MAX_COINS, balance), positions: positions.filter((p) => !settled.includes(p)) } };
+}
+
+/** A leg's price for a trade: the house's (server, with everyone's bets) or, without a market, the model's chance. */
+const priceOf = (leg: ParlayLegTrade, market?: MarketContext & { flow?: Flow }) => market?.flow ? legPrice(leg, market.flow, market.b) : buyPrice(leg.chance);
+
+function placeParlay(book: Book, trade: Extract<Trade, { kind: "parlay" }>, market: (MarketContext & { flow?: Flow }) | undefined, now: number): { ok: true; book: Book } | { ok: false; error: string } {
+  const paid = Math.min(trade.spend, book.balance);
+  if (paid <= 0) return { ok: false, error: "Not enough coins." };
+  if (book.positions.length >= MAX_POSITIONS) return { ok: false, error: "Too many open picks. Sell one first." };
+  if (new Set(trade.legs.map((l) => l.key)).size !== trade.legs.length) return { ok: false, error: "Each leg has to be a different bet." };
+  const prices = trade.legs.map((l) => priceOf(l, market));
+  if (prices.some((p) => !(p >= LEG_MIN && p <= LEG_MAX))) return { ok: false, error: "A leg's odds are out of range. Remove it and try again." };
+  if (trade.legs.some((l, i) => Math.abs(prices[i] - l.price) > PRICE_TOLERANCE(l.price))) return { ok: false, error: PRICE_MOVED };
+  const shares = paid / parlayPrice(prices);
+  if (!(shares > 0) || !Number.isFinite(shares)) return { ok: false, error: "That parlay can't be priced right now. Try again." };
+  const legs = trade.legs.map((l, i) => ({ key: l.key, outcome: l.outcome, price: prices[i] }));
+  return { ok: true, book: { balance: book.balance - paid, positions: [...book.positions, { key: newParlayKey(now), outcome: 0, shares, paid, at: now, legs }] } };
+}
+
+function sellParlay(book: Book, trade: Extract<Trade, { kind: "sell" }>, position: Position, market: (MarketContext & { flow?: Flow }) | undefined): { ok: true; book: Book } | { ok: false; error: string } {
+  const legs = position.legs ?? [];
+  const now = trade.legs;
+  if (!now || now.length !== legs.length || now.some((l, i) => l.key !== legs[i].key || l.outcome !== legs[i].outcome)) return { ok: false, error: "That parlay can't be priced right now. Try again." };
+  const value = position.shares * parlayPrice(now.map((l) => priceOf(l, market)));
   if (trade.price !== undefined && Math.abs(value / position.shares - trade.price) > PRICE_TOLERANCE(trade.price)) return { ok: false, error: PRICE_MOVED };
   return { ok: true, book: { balance: Math.min(MAX_COINS, book.balance + value), positions: book.positions.filter((_, i) => i !== trade.index) } };
 }

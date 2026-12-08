@@ -7,6 +7,7 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
+import type { TripMatch } from "@/lib/platform/predictBets";
 import { halves } from "@/lib/platform/bigBoard";
 import { matchDraftStatus } from "@/lib/platform/matchDraftStatus";
 import { competitionMatchOffset } from "@/lib/platform/competitionMatchNumber";
@@ -52,9 +53,11 @@ type Slot = GolfTripSection | "Predict";
  * Everything is worked out by the website's shared lib/ code. Match details, player and team cards: slice 1b; Games,
  * Stats and Predict (Predict's wallet on the account): slice 2.
  */
-export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds }: {
+export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches }: {
   match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; roundLive: boolean;
   playerStats: boolean; predict: { on: boolean; off: string[] }; games: TripGamesContext | null;
+  /** A real trip's matches by round, for Predict's match bets (savedTripMatchesByName). */
+  predictMatches?: Record<number, TripMatch[]> | null;
   /** Why today's scoring sheet isn't open yet (no confirmed pars, no attestee), or null. */
   notice?: string | null;
   /** Read only (an imported past trip): no Games or Predict; Stats shows the trip's recorded stats. */
@@ -209,7 +212,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
         rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined }))} /></View>}
       {/* Live trips have no recorded-round stats yet (same as the website); imported trips bring theirs in part 2g. */}
       {active === "Stats" && <View style={styles.section}><TripStats stats={tripStats} spectator={spectator} /></View>}
-      {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} match={source} structure={structure} off={predict.off} sample={sample} /></View>}
+      {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} match={source} structure={structure} off={predict.off} sample={sample} saved={predictMatches ?? null} /></View>}
     </ScrollView>
   );
 }
