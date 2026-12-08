@@ -12,6 +12,11 @@
 - **Coin icon:** the wallet's coin is the ₿ in a circle (SF Symbol `bitcoinsign.circle`; owner: "a dollar looking icon with a b in the middle").
 - **Settlement:** built (see "Predict: settlement"): winners are paid automatically.
 
+## Predict: Biggest Movers shows yes / no bets once (owner 2026-12-07) — BUILT 2026-12-07
+**Side:** App (+ server limit)
+- A two-sided bet (Yes / No, Over / Under, a spread) shows only its first side (Yes / Over) in Biggest Movers; the separate "No" pools on multi-option bets are left out. The server now sends the hour's top 40 moves (was 10) so the strip still fills after the phone filters.
+- **Only real moves** (owner 2026-12-07: a player showed +2% with no round added and no bets): a pool counts in Biggest Movers only if in the hour it had a bet (coins traded) or a score / round change. Phones mark price reports sent within 90 seconds of their odds' inputs changing (`real: true`, saved as a tiny candle volume, 1e-6, which rounds to 0 on the chart); `loadMovers` skips pools with no such row. Drift between phones on different app versions and a bet's push fading no longer show.
+
 ## Predict: no individual odds for rounds that can't count for handicap (owner 2026-12-07) — BUILT 2026-12-07
 **Side:** Shared lib (+ App label)
 - A round played as **Scramble, Shamble or Alternate Shot** (also Foursomes, Chapman, Greensome) can't count for handicap (`roundCountsForHandicap`, the same team-only formats as Play). Its round has no individual bets (Player Score, Low Round, Front / Back 9, Birdies, Doubles, Stats); its **match bets stay**.

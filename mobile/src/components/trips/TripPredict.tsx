@@ -91,9 +91,13 @@ function usePredictProfiles(tripId: string, sample: boolean): { profiles: Predic
  */
 const oddsCache = new Map<string, Market[]>();
 const oddsStore = (tripId: string) => `predict-odds:${tripId}`;
-function useMarkets(tripId: string, match: GolfMatchPreview, structure: CompetitionStructure, profiles: PredictProfiles | null, settled: boolean, saved: Record<number, TripMatch[]> | null): Market[] | null {
+function useMarkets(tripId: string, match: GolfMatchPreview, structure: CompetitionStructure, profiles: PredictProfiles | null, settled: boolean, saved: Record<number, TripMatch[]> | null): { markets: Market[] | null; changedAt: { current: number } } {
   const key = useMemo(() => settled ? JSON.stringify(tripSetupFromPreview(match, structure, {}, profiles, saved)) : "", [match, structure, profiles, settled, saved]);
   const [result, setResult] = useState<{ key: string; markets: Market[] } | null>(null);
+  // When the odds' inputs last changed while Predict was open (a score, a round, a profile): the price reports that follow
+  // count as real moves for Biggest Movers (owner 2026-12-07). The first odds after opening don't.
+  const lastKey = useRef<string | null>(null);
+  const changedAt = useRef(0);
   // The phone's saved odds for this trip (null = none / not read yet).
   const [stored, setStored] = useState<{ key: string; markets: Market[] } | null | undefined>(undefined);
   useEffect(() => {
@@ -108,6 +112,8 @@ function useMarkets(tripId: string, match: GolfMatchPreview, structure: Competit
   }, [tripId]);
   useEffect(() => {
     if (!key || stored === undefined) return;
+    if (lastKey.current && lastKey.current !== key) changedAt.current = Date.now();
+    lastKey.current = key;
     const cached = oddsCache.get(key) ?? (stored?.key === key ? stored.markets : undefined);
     if (cached) { setResult({ key, markets: cached }); return; }
     const timer = setTimeout(() => {
@@ -119,7 +125,7 @@ function useMarkets(tripId: string, match: GolfMatchPreview, structure: Competit
     }, 50);
     return () => clearTimeout(timer);
   }, [key, stored, tripId]);
-  return result?.markets ?? null;
+  return { markets: result?.markets ?? null, changedAt };
 }
 
 /** My wallet for this trip (lib/platform/predictWalletClient.ts does the work). `device` must be the same object every render. */
@@ -153,7 +159,7 @@ const shownOf = (markets: Market[], off: string[]) => markets.filter((m) => !off
  * 1-minute candles (only the ones that moved a tenth of a cent since last sent; the first send has them all), so the charts
  * follow live scores even when nobody bets.
  */
-function useCandleTicks(tripId: string | null, markets: Market[], pools: Map<string, Pool>) {
+function useCandleTicks(tripId: string | null, markets: Market[], pools: Map<string, Pool>, changedAt: { current: number }) {
   const latest = useRef({ markets, pools });
   latest.current = { markets, pools };
   useEffect(() => {
@@ -161,6 +167,7 @@ function useCandleTicks(tripId: string | null, markets: Market[], pools: Map<str
     const sent = new Map<string, number>();
     const send = () => {
       const { markets: list, pools: map } = latest.current;
+      const real = Date.now() - changedAt.current < 90_000; // a score / round change within the last minute and a half
       // Only prices that moved (a tenth of a cent) since this phone last sent them (1-minute candles: quiet minutes carry the last
       // price forward on the chart, so nothing needs re-sending).
       const ticks = list.flatMap(headlineKeys).flatMap((key) => {
@@ -170,14 +177,14 @@ function useCandleTicks(tripId: string | null, markets: Market[], pools: Map<str
           // A tenth of a cent counts (owner 2026-12-04: no grey candles right after a bet): the fade after a bet shows minute by minute.
           if (before !== undefined && Math.abs(before - price) < 0.001) return [];
           sent.set(id, price);
-          return [{ key, outcome, price: Math.round(price * 10000) / 10000 }];
+          return [{ key, outcome, price: Math.round(price * 10000) / 10000, ...(real ? { real: true } : {}) }];
         }) : [];
       }).slice(0, 400);
       if (ticks.length) void apiRaw(`/api/golf-trips/${tripId}/predict-candles`, { method: "POST", body: { ticks } });
     };
     const first = setTimeout(send, 3000), timer = setInterval(send, 60_000);
     return () => { clearTimeout(first); clearInterval(timer); };
-  }, [tripId]);
+  }, [tripId, changedAt]);
 }
 
 /** A bet title without its leading "Round 2" / "Trip". */
@@ -231,7 +238,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const { profiles, settled, loadedAt } = usePredictProfiles(tripId, sample);
-  const ready = useMarkets(tripId, match, structure, profiles, settled, saved);
+  const { markets: ready, changedAt } = useMarkets(tripId, match, structure, profiles, settled, saved);
   const loading = ready === null;
   const markets = useMemo(() => ready ?? [], [ready]);
   const shown = markets.filter((m) => !off.includes(m.bet));
@@ -254,7 +261,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const [bet, setBet] = useState<{ title: string; items: { label: string; pool: Pool }[]; focus?: { key: string; outcome: number } } | null>(null);
   // Only once the odds and the wallet (everyone's bets) have both loaded (owner 2026-12-04: after a reload the half-loaded
   // model-only price was sent, then the full price, so the chart showed a rise with no activity).
-  useCandleTicks(sample || loading || wallet.mode === "loading" ? null : tripId, shownOf(markets, off), pools);
+  useCandleTicks(sample || loading || wallet.mode === "loading" ? null : tripId, shownOf(markets, off), pools, changedAt);
   const [tab, setTab] = useState<BetCategory>("Round");
   // The Round tab's round (owner 2026-12-07): the current / next round unless one is picked from the drop-down.
   const roundNumbers = useMemo(() => [...new Set(markets.map(marketRound).filter((r): r is number => r !== null && markets.some((m) => betDef(m.bet).category === "Round" && marketRound(m) === r)))].sort((a, b) => a - b), [markets]);
@@ -302,7 +309,9 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const poolOwner = useMemo(() => new Map(markets.flatMap((m) => poolsFor(m).map((p) => [p.key, m] as const))), [markets]);
   const tabMovers = movers.flatMap((mv) => {
     const m = poolOwner.get(mv.key), pool = poolByKey(pools, mv.key);
-    return m && pool && !m.variant && betDef(m.bet).category === tab && (tab !== "Round" || marketRound(m) === round) && mv.outcome < pool.outcomes.length ? [{ ...mv, market: m, pool }] : [];
+    // A yes / no bet shows once (owner 2026-12-07): its Yes side only — not its No, and not the separate "No" pools.
+    const yesOnly = pool && pool.outcomes.length === 2 ? mv.outcome === 0 : true;
+    return m && pool && !splitNoKey(mv.key) && yesOnly && !m.variant && betDef(m.bet).category === tab && (tab !== "Round" || marketRound(m) === round) && mv.outcome < pool.outcomes.length ? [{ ...mv, market: m, pool }] : [];
   }).slice(0, 5);
 
   // The card a pick belongs to (one leg per card), from its pool key ("No" picks: their Yes pool's card).

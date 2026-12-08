@@ -106,14 +106,20 @@ export interface Mover { key: string; outcome: number; from: number; to: number 
 /**
  * Biggest Movers (owner 2026-12-07): the bet outcomes whose price moved most in the last hour, from the trip's candles —
  * the first price in the hour against the latest. Biggest move (up or down) first. Empty when there's no history.
+ * Only real moves (owner 2026-12-07: "no round added and no money executed" but a player showed +2%): a pool counts only
+ * if in the hour it had a bet (coins traded) or a score / round change a phone reported (a tick saved with a tiny
+ * volume) — not drift between phones on different app versions, or a bet's push fading.
  */
-export async function loadMovers(tripId: string, limit = 10): Promise<Mover[]> {
+export async function loadMovers(tripId: string, limit = 40): Promise<Mover[]> { // 40: the phone keeps one side of each yes / no bet and its tab's bets
   const since = new Date(Date.now() - 60 * 60_000).toISOString();
   const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
-    .select("bet_key, outcome, bucket, open, close").eq("golf_trip_id", tripId).gte("bucket", since).order("bucket", { ascending: true }).limit(20000);
+    .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).gte("bucket", since).order("bucket", { ascending: true }).limit(20000);
   if (error) { if (!missing(error.code)) console.error("predict movers load failed:", error.message); return []; }
   const seen = new Map<string, Mover>();
-  for (const r of (data ?? []) as { bet_key: string; outcome: number; bucket: string; open: number; close: number }[]) {
+  const rows = (data ?? []) as { bet_key: string; outcome: number; bucket: string; open: number; close: number; volume: number | null }[];
+  const real = new Set(rows.filter((r) => (r.volume ?? 0) > 0).map((r) => r.bet_key));
+  for (const r of rows) {
+    if (!real.has(r.bet_key)) continue;
     const id = `${r.bet_key}#${r.outcome}`, was = seen.get(id);
     if (!was) seen.set(id, { key: r.bet_key, outcome: r.outcome, from: r.open, to: r.close });
     else was.to = r.close;
