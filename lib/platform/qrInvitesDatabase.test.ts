@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
 import { golfTripPayloadFromBody, type CreateGolfTripPayload } from "./golfTripCreate.ts";
 import { database, profile, sqlFile } from "./testDatabase.ts";
+import { newJoinCode } from "./golfTripJoinLinks.ts";
 
 // --- Database: supabase/qr_invites.sql --------------------------------------------------------------------------
 // QR Invites (docs/superpowers/specs/2026-12-08-qr-invites-design.md): who can show an event's QR, my events list with
@@ -14,7 +15,7 @@ const TRIP_DRAFT = {
   playerCount: "8", yourName: "Cade", yourEmail: "cade@example.com", golfDays: "1", day1Date: "2027-04-23", day1Rounds: "1", round1Course: "",
   includesTournament: "no", knowsLodging: "no", knowsFlights: "yes", knowsTransportation: "no",
 };
-const KEY = () => `qrkey${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+const KEY = () => newJoinCode();
 type Ev = { kind: string; id: string; name: string; canInvite: boolean; reason: string | null };
 
 async function setup() {
@@ -23,7 +24,7 @@ async function setup() {
     "profile_friends.sql", "profile_suggestions.sql", "tournament_codes.sql", "tournament_invites.sql", "leagues.sql", "leave_tourney.sql",
     "leave_league.sql", "shared_rounds.sql", "join_codes.sql", "event_friend_invites.sql", "direct_messages.sql", "invites_cleanup.sql",
     "qr_invites.sql", "qr_invites.sql"]) {
-    await db.exec(sqlFile(file));
+    await db.exec(sqlFile(file).replace(/^﻿/, "")); // golf_trip_codes.sql starts with a BOM
   }
   const [cade, cam, jake] = [await profile(db, "cade"), await profile(db, "cam"), await profile(db, "jake")];
   return { db, cade, cam, jake };
@@ -41,7 +42,7 @@ async function trip() {
   const p = golfTripPayloadFromBody({ ...TRIP_DRAFT, requestId: randomUUID() }) as { ok: true; payload: CreateGolfTripPayload };
   const id = (await s.db.query<{ r: { tripId: string } }>("select create_golf_trip($1, $2) as r", [s.cade, JSON.stringify(p.payload)])).rows[0].r.tripId;
   for (const [who, name] of [[s.cam, "Cam"], [s.jake, "Jake"]]) {
-    await s.db.query("insert into golf_trip_members (golf_trip_id, profile_id, display_name, role, invitation_status) values ($1, $2, $3, 'player', 'accepted')", [id, who, name]);
+    await s.db.query("insert into golf_trip_members (golf_trip_id, profile_id, display_name, role, invitation_status) values ($1, $2, $3, 'member', 'accepted')", [id, who, name]);
   }
   return { ...s, trip: id };
 }

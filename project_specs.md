@@ -10336,4 +10336,72 @@ Provide a separate Building blocks simulator for the player perspective with Pla
 
 *Simulator switches added:* Page (auto-rotate / pin one page), Team colors (two sample pairs), No-round content (friends live on/off, has last round, has upcoming, brand-new player), Ticker on/off.
 - **Play + Import on the grass (owner 2026-12-08):** the two buttons are now paint on the fairway (`GrassButton.tsx`), tipped back to lie flat: **Play** = gold painted block with dark letters (Start Round / Continue / View Round as before), **Import** = white painted outline with white letters. The photo's fade into the box green is cut to the last few points so real grass shows under them. Same spot and tap size.
-- **Layout tweak (owner 2026-12-08):** Play + Import now share one tipped-back patch of grass, so the two painted buttons lie parallel side by side. The video board moved farther down the hole: higher up the fairway toward the green and drawn at 80% size (shrinks around its middle; feet ~206pt down). First try used a "scale from its feet" setting that hid the board on the phone, replaced 2026-12-08.
+- **Layout tweak (owner 2026-12-08):** Play + Import now share one tipped-back patch of grass, so the two painted buttons lie parallel side by side. The video board moved farther down the hole: higher up the fairway toward the green and drawn at 96% size (shrinks around its middle; feet ~238pt down; 80% too far, 92% a touch far, owner 2026-12-08). First try used a "scale from its feet" setting that hid the board on the phone, replaced 2026-12-08.
+- **3D painted buttons (owner 2026-12-08):** Play + Import a little taller (62pt face) and raised like match boxes while still lying on the grass: lit top face, darker front edge showing thickness, shadow on the turf; pressing sinks the face. Colors back to the approved pair: Play gold / dark letters, Import lighter green / white letters.
+- **Hovering 3D buttons (owner 2026-12-08, "make it really look like a 3D hovering button"):** each button is a solid slab (lit face with bright rim, shaded side wall darker toward the bottom, crisp line where the face ends) floating over the grass: a soft blurred shadow sits on the turf with a gap under it, no motion (owner said no bobbing), and pressing pushes it down toward its shadow. Buttons sit ~24pt above the box bottom.
+- **Side-wall fix + lower (owner 2026-12-08):** the side wall lay in the tipped plane, so perspective drew it wider (and pushed outward) than the face's front edge — the bottom corners looked flared. It's now shrunk back by exactly that amount around the row's middle so it drops straight down like a real box side; the soft shadow is tucked in so its blur no longer spills past the corners. Buttons moved down (bottom edge ~14pt above the box line).
+
+
+## Feature: Living sky + sun shadows on the Play box (owner request 2026-12-08) — APPROVED 2026-12-08; Phase 1 BUILT (uncommitted, not phone-checked): `mobile/src/lib/sun.ts` (+ tests), `useClock.ts`, shadows on board + buttons, simulator Time of day; Phase 2 BUILT 2026-12-08 (uncommitted, not phone-checked): `scripts/make-play-sky-layers.py` → `fairway-ground.webp` + `fairway-mountains.webp` (mountains hand-traced), `mobile/src/lib/sky.ts` (+ tests), `components/play/LivingSky.tsx`, board screen glows at night. Notes: the photo faces north so the sun only peeks in at the frame edge on summer sunrises / sunsets (winter = glow only); the moon sits in a fixed spot (decorative). Phase 3 (clouds) next
+
+**Side:** App (no server, no SQL, no new permissions).
+
+**Owner ask:** "light and shadows… make the sky look dark, make the clouds move, evening have a sunset… bring this play screen to life." Shadows follow the real sun (east → west) for the user's time of day.
+
+**How it works**
+- **Sun math (on the phone, no service):** the standard NOAA sun formula gives the sun's direction + height from the date, time and an approximate place. Place = **the phone's time zone** (owner didn't pick; my recommended Option A — no permission pop-up, sunrise/sunset within ~30–45 min). The photo is treated as **facing north** (east = right side of the photo, west = left).
+- **Photo split into layers** (made once by a script from the photo — test cut done, clean around the palms): **ground layer** (fairway, palms, clubhouse, sky cut out) over a **live sky**. The far mountains came out with the sky in the test; they get their own layer so they stay (tinted with the light).
+- **Live sky** behind the palms, by time of day:
+  - **Dawn:** deep blue → pink / orange glow low on the right (east). **Day:** blue sky with the photo's own clouds. **Sunset:** orange / red / purple glow low on the left (west), sun disc sinking. **Night:** dark navy with faint twinkling stars and a moon.
+  - **Clouds drift** slowly right → left (the photo's real clouds, looping seamlessly), lit warm at sunrise / sunset and grey at night.
+- **Light on the ground:** a soft tint over the ground layer — warm gold at golden hour, normal at midday, darker / cooler blue at night. The video board's screen glows brighter at night.
+- **Shadows** (board + Play / Import): direction from the sun (morning → fall left, evening → fall right, midday → short and under), longer + softer when the sun is low, faint at night.
+- **Updates** when the Play tab opens and every 5 min; animations pause when you leave the tab; **Reduce Motion** on = clouds and stars hold still.
+
+**Simulator:** `/dev/play-tab` gets **Time of day** (Live / dawn / morning / midday / golden hour / sunset / dusk / night + an hour-by-hour row) so the whole day can be watched without waiting.
+
+**Phases** (each checked in the simulator before the next):
+1. Sun math (+ tests) and sun-driven shadows on the board and buttons; Time of day switch.
+2. Photo layers (script) + live sky gradient + ground light tint + sun / moon + sunset glow + stars.
+3. Moving clouds + Reduce Motion + pause off-screen.
+
+**Done =** typecheck + tests pass; every time of day looks right in the simulator; real Play tab follows the clock; owner phone check.
+
+
+## Feature: Live sky + real weather on the Play box (owner request 2026-12-08) — APPROVED 2026-12-08 (location yes); part A BUILT (uncommitted, not phone-checked): `components/play/LiveSkyParts.tsx` (drifting clouds, twinkling + shooting stars), `lib/motion.ts` (pause off-tab, Reduce Motion), photo sky dropped, sim Clouds + Wind. Part C BUILT 2026-12-08 (uncommitted, not phone-checked): `lib/weatherScene.ts` (+ tests: NWS condition → kind, wind mph + direction → drift / palm sway, shadow dimming), `components/play/WeatherEffects.tsx` (rain, snow, lightning, far / near fog), palms cut to `fairway-palms.webp` and sway from the roofline, gloom greys sky / clouds / light, sim Weather + Wind + Wind from. Part B BUILT 2026-12-08 (uncommitted): `app/api/app/weather/route.ts` (signed-in, rounds to ~10 km, existing NWS reader; checked live: Dallas "Mostly Sunny" → few clouds, London → not-covered → default sky), `mobile/src/lib/useLiveWeather.ts` (asks once, rough location, 15-min refresh, also makes the sun exact; old builds without the location module skip it safely), `expo-location` added + iOS "approximate location for weather" wording in app.json. **To go live: website deploy (then promote) + a new TestFlight build.** **Weather source DECIDED 2026-12-08 (owner): our existing free NWS reader (US only) via a small server endpoint — Open-Meteo dropped (free tier is non-commercial only). Outside the US = time-of-day sky with a few clouds. Needs a website deploy + the new app build (location).**
+
+**Side:** App (+ one new native module, so a new app build). Replaces the old "Phase 3 (clouds)" of Living sky.
+
+**Owner ask:** "the sky needs to be live… randomized stars and clouds… moving like normal… link to real weather… the weather where the phone is, real time… trees blow if windy, raining if rainy, etc."
+
+**A. Live sky engine (no weather yet)**
+- The photo's own sky goes away for good: the whole sky is drawn live — the time-of-day colors (Phase 2) plus **generated clouds** (soft, layered, different every time) that **drift** across, near ones faster than far ones.
+- **Stars** are scattered fresh each time and **twinkle**; now and then a **shooting star** at night.
+- Cloud amount / darkness, drift speed + direction are knobs the weather will turn later.
+- Motion pauses when you leave the Play tab; **Reduce Motion** on = everything holds still (clouds placed, no drift, no twinkle).
+
+**B. Real weather where the phone is**
+- **Location:** ask once ("Show the weather where you are?"), approximate only, and reuse it for the sun too (exact sunrise / sunset). Needs `expo-location` → **a new app build (TestFlight)** before it works on phones. Say no → time-zone sun + a clear sky, never asks again unless turned on in Settings.
+- **Weather source (my pick): Open-Meteo, straight from the phone** — free, worldwide, no account or key. Only a rounded location (~10 km) is sent. Refresh every 15 min while the Play tab is open. (Alternative: our server's existing NWS reader — US only, needs a website deploy.)
+- What we read: cloud cover, rain / snow and how hard, thunder, fog, wind speed + direction.
+
+**C. Weather on screen**
+- **Clear / partly cloudy / overcast:** cloud amount + greyness; overcast also dims the sun's shadows (soft and faint) and greys the light.
+- **Rain:** falling streaks (light → heavy), slanted by the wind, a wet darker sky. **Thunderstorm:** heavy rain + lightning flashes. **Snow:** drifting flakes. **Fog / haze:** a soft white veil that hides the far mountains first.
+- **Wind:** clouds move faster, rain slants more, and the **palms sway** (palms cut into their own layer by the script, bending from the trunk; stronger wind = bigger sway).
+- **Simulator:** Weather (Live / Clear / Partly cloudy / Overcast / Rain / Heavy rain / Thunderstorm / Snow / Fog) + Wind (calm → gusty), on top of Time of day.
+
+**Steps:** A (build + simulator check) → C with pretend weather in the simulator → B (location + Open-Meteo, new app build).
+**Done =** typecheck + tests pass; every weather × time of day looks right in the simulator; on a new build the Play tab shows the real weather; owner phone check.
+
+## Feature: Fairway Background + QR Invites on Friends (owner request 2026-12-08) — APPROVED 2026-12-08; BUILT 2026-12-08 (uncommitted, not phone-checked)
+**Side:** App (+ Server: `supabase/qr_invites.sql` RUN in prod 2026-12-08, `/api/app/qr/*`, website `/f/<token>`, `/tourneys/join`, `/.well-known/*`)
+- **Fairway Background:** reusable slow, blurred, green-tinted drone fairway video behind pages (`mobile/src/components/FairwayBackground.tsx`). Spec `docs/superpowers/specs/2026-12-08-fairway-background-design.md`.
+- **QR Invites:** Join / Add Friends / camera buttons above the Friends card. Join = Play/Trip/Tourney/League tabs, every event listed (greyed + reason when you can't invite), tap → QR. Add Friends = my 5-minute friend QR (scan = instant friends). Camera = in-app scanner; the phone Camera works via Universal/App Links. Spec `docs/superpowers/specs/2026-12-08-qr-invites-design.md`, plan `docs/superpowers/plans/2026-12-08-qr-invites.md`.
+- **Before it works for real:** Vercel env `FRIEND_QR_SECRET`, `ANDROID_CERT_SHA256`, `NEXT_PUBLIC_GET_APP_URL` → website deploy → new native build (expo-video, expo-camera, react-native-svg, associated domains).
+**Done =** tests + typecheck pass (done); owner phone check on the new build.
+- **Clouds toward / away (owner 2026-12-08):** clouds now travel along the view too — a wind blowing away from you (a **south** wind, since the photo looks north) sends them shrinking and fading into the horizon; a **north** wind brings them from the horizon growing up over you; mixed winds slide sideways a little while they go. Simulator switch renamed **Clouds move** (Away / Toward / Right / Left / Away + right / Toward + left), labeled by where the clouds go (weather reports name where wind comes from).
+- **Cloud speed = wind speed (owner 2026-12-08):** clouds were too fast even when calm. Speed now comes straight from the wind in mph (`cloudSpeed`: ~0.4 pt/s calm → ~1.2 at 6 mph → ~2.4 at 15 → ~3.7 at 25 → ~5.3 at 38; near clouds ×1.35), so how fast they move shows how windy it is.
+- **Sky to the top of the phone (owner 2026-12-08, "the sky extends upwards all the way, not moving the picture"):** the stats box and the scene are now one box that starts at the very top of the screen. The live sky (colors, glow, clouds, stars, sun / moon, rain / snow / lightning) fills all of it, up behind the clock; the photo layers (mountains, palms, fairway), board and buttons stay pinned exactly where they were. The logo, Balata Live and stats float on the sky with text shadows for readability (a top dark shade was tried and removed — it left a visible crease line, owner 2026-12-08).
+- **Pull-down shows sky (owner 2026-12-08):** pulling the Play tab down used to reveal the box's green "keep going up" color. That space now uses the exact color at the top of the sky (`skyTopColor`: top sky color + the overcast veil; new LiftedBox / GoldBox `aboveColor`; other boxes unchanged). The sun-side glow now rises from the horizon and fades out before the top edge, so the top of the sky is one clean color that blends right into the pulled-down area.
+- **Pull-down gap = sky (owner 2026-12-08, second try):** the gap that opens when the Play tab is pulled down was the scroll area's own green background, not the box's `aboveColor`. Now the scroll area is see-through and a sky-colored backdrop sits behind it (top half of the page), fed the sky's exact top color by the Play box (`onSkyTop`); the content keeps its own dark background, so only the pull-down gap shows sky. Same in the simulator.

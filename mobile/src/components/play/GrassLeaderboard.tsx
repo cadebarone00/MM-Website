@@ -4,6 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { boardHeader, boardPages, type BoardData, type PageId } from "~/lib/boardPages.ts";
 import { BoardPage } from "~/components/play/BoardPages.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
+import { NOON_SHADOW, type Shadow } from "~/lib/sun.ts";
 
 const CENTER_W = 248;
 const SCREEN_W = CENTER_W - 12;
@@ -17,7 +18,11 @@ const PAGE_MS = 6000;
  * out of the grass when it first shows. `notice` (loading / error) replaces the pages. `pin` holds one page (simulator).
  * Always the same size.
  */
-export function GrassLeaderboard({ data, pin = null, notice = null, far = 1 }: { data: BoardData; pin?: PageId | null; notice?: ReactNode;
+export function GrassLeaderboard({ data, pin = null, notice = null, far = 1, shadow = NOON_SHADOW, night = 0 }: { data: BoardData; pin?: PageId | null; notice?: ReactNode;
+  /** Where the sun throws the board's shadow (sun.ts). */
+  shadow?: Shadow;
+  /** 0 day .. 1 night (sky.ts): the screen glows more as it gets dark. */
+  night?: number;
   /** Draw smaller (e.g. 0.8) so it looks farther down the hole; shrinks around its middle. */
   far?: number }) {
   const rise = useRef(new Animated.Value(0)).current;
@@ -37,7 +42,8 @@ export function GrassLeaderboard({ data, pin = null, notice = null, far = 1 }: {
             <Text style={styles.headerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{header.title}</Text>
             {header.status && <View style={styles.status}><StatusLight status={header.status} /></View>}
           </LinearGradient>
-          <View style={styles.screen}>
+          <View style={[styles.screen, night > 0.05 && { shadowColor: "#dff3ff", shadowOpacity: 0.55 * night, shadowRadius: 14, shadowOffset: { width: 0, height: 0 }, overflow: "visible" }]}>
+            <View style={styles.screenClip}>
             {notice ? <View style={styles.notice}>{notice}</View> : <>
               {previous && <View style={StyleSheet.absoluteFill}><BoardPage id={previous} data={data} /></View>}
               {/* Wipe: the new page is revealed left → right over the old one. */}
@@ -50,6 +56,7 @@ export function GrassLeaderboard({ data, pin = null, notice = null, far = 1 }: {
             </>}
             {/* Screen sheen: a faint lighter top, like a lit LED panel seen outdoors. */}
             <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0.07)", "rgba(255,255,255,0)"]} locations={[0, 0.5]} style={StyleSheet.absoluteFill} />
+            </View>
           </View>
           <Ticker items={data.ticker ?? []} />
         </View>
@@ -58,7 +65,11 @@ export function GrassLeaderboard({ data, pin = null, notice = null, far = 1 }: {
       {/* The stand: two legs and a cross bar on the turf, and the board's shadow on the grass. */}
       <View style={styles.legs}><View style={styles.leg} /><View style={styles.leg} /></View>
       <View style={styles.crossBar} />
-      <View style={styles.shadow} />
+      {/* The sun decides it (owner 2026-12-08): it slides away from the sun and stretches when the sun is low; faint at night. */}
+      <View style={[styles.shadow, { opacity: Math.min(1, shadow.opacity * 1.6), transform: [
+        { translateX: shadow.dx * shadow.length * 30 }, { translateY: -shadow.away * shadow.length * 2 },
+        { scaleX: 1 + Math.abs(shadow.dx) * shadow.length * 0.22 }, { scaleY: 1 + shadow.length * 0.5 },
+      ] }]} />
     </Animated.View>
   );
 }
@@ -145,7 +156,9 @@ const styles = StyleSheet.create({
   statusText: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1.5 },
   live: { color: "#ff5a5a" },
   final: { color: colors.goldBright },
-  screen: { height: 128, marginHorizontal: 5, backgroundColor: "#060807", overflow: "hidden" },
+  screen: { height: 128, marginHorizontal: 5, backgroundColor: "#060807" },
+  // The pages clip inside here, so the screen itself can glow at night (a glow needs an unclipped view).
+  screenClip: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden" },
   clip: { overflow: "hidden" },
   full: { width: SCREEN_W, flex: 1 },
   notice: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, gap: 6 },
@@ -158,5 +171,5 @@ const styles = StyleSheet.create({
   legs: { width: 200, height: 16, flexDirection: "row", justifyContent: "space-between" },
   leg: { width: 6, height: 16, backgroundColor: "#262826" },
   crossBar: { width: 220, height: 4, marginTop: -6, backgroundColor: "#2f3230", borderRadius: 2 },
-  shadow: { width: 290, height: 10, marginTop: -4, borderRadius: 100, backgroundColor: "rgba(0,0,0,0.3)", zIndex: -1 },
+  shadow: { width: 290, height: 10, marginTop: -4, borderRadius: 100, backgroundColor: "#000", zIndex: -1 },
 });

@@ -16,8 +16,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Row = { id: string; profile_id: string; source_key: string; round_private?: boolean | null; engagement_off?: boolean | null };
 
-async function savedRow(roundId: string): Promise<Row | null> {
-  if (!UUID.test(roundId)) return null;
+async function savedRow(roundId: string, viewerId: string): Promise<Row | null> {
+  if (!UUID.test(roundId)) {
+    // History identifies rounds by source key; resolve only the signed-in owner?s own record.
+    const found = await db().from("player_rounds").select("id, profile_id, source_key, round_private, engagement_off").eq("profile_id", viewerId).eq("source_key", roundId).maybeSingle();
+    if (!found.error) return found.data as Row | null;
+    if (!MISSING.has(found.error.code ?? "")) return null;
+    const plain = await db().from("player_rounds").select("id, profile_id, source_key").eq("profile_id", viewerId).eq("source_key", roundId).maybeSingle();
+    return plain.data as Row | null;
+  }
   const full = await db().from("player_rounds").select("id, profile_id, source_key, round_private, engagement_off").eq("id", roundId).maybeSingle();
   if (!full.error) return full.data as Row | null;
   if (!MISSING.has(full.error.code ?? "")) return null;
@@ -72,7 +79,7 @@ export type RoundPost = { roundId: string; ownerId: string; key: string; isOwner
 
 /** What the round page needs: the key and the owner's switches, or null when the viewer may not see this round. */
 export async function loadRoundPost(viewerId: string, roundId: string): Promise<RoundPost | null> {
-  const row = await savedRow(roundId);
+  const row = await savedRow(roundId, viewerId);
   if (!row) return null;
   const isOwner = row.profile_id === viewerId;
   if (!isOwner) {
@@ -85,13 +92,13 @@ export async function loadRoundPost(viewerId: string, roundId: string): Promise<
 
 /** The owner's switches on their round page. */
 export async function setRoundPost(viewerId: string, roundId: string, change: { private?: unknown; engagement?: unknown }): Promise<"ok" | "refused" | "not_installed" | "failed"> {
-  const row = await savedRow(roundId);
+  const row = await savedRow(roundId, viewerId);
   if (!row || row.profile_id !== viewerId) return "refused";
   const patch: Record<string, boolean> = {};
   if (typeof change.private === "boolean") patch.round_private = change.private;
   if (typeof change.engagement === "boolean") patch.engagement_off = !change.engagement;
   if (!Object.keys(patch).length) return "refused";
-  const { error } = await db().from("player_rounds").update(patch).eq("id", roundId).eq("profile_id", viewerId);
+  const { error } = await db().from("player_rounds").update(patch).eq("id", row.id).eq("profile_id", viewerId);
   return !error ? "ok" : MISSING.has(error.code ?? "") ? "not_installed" : "failed";
 }
 

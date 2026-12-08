@@ -90,6 +90,14 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   const firstOpen = useMemo(() => order.find((h) => me?.strokes[h] == null) ?? order[order.length - 1], [me, order]);
   const [hole, setHole] = useState(firstOpen);
   const [view, setView] = useState<"scoring" | "card">(initialView);
+  const [expandedStat, setExpandedStat] = useState<"Fairway" | "Green" | null>(null);
+  const touchedCompass = useRef(false);
+  const closeStatChoices = () => {
+    if (!expandedStat) return;
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpandedStat(null);
+  };
+  useEffect(() => { setExpandedStat(null); }, [hole, open, view]);
   // LIVE (owner 2026-12-08): my live round in the standard 85% slide-up — the same sheet as watching someone else's
   // (top part and all, grab line top middle, X bottom right) — over everything; tuck it away to keep scoring.
   const [liveOpen, setLiveOpen] = useState(false);
@@ -205,11 +213,11 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
             <View style={[styles.statsRows, !myStatsSwitch && styles.statsRowsNoSwitch]}>
               {(on.fairways || on.penalties) && <View style={styles.statRow}>
                 <Text style={styles.statRowLabel}>Fairway</Text>
-                <Compass key={`fairway-${hole}`} label="Fairway" value={myStats.fairways[hole]} enabled={on.fairways} disabled={locked || holePar === 3} onChange={(fairway) => setStat({ fairway })} penalty={on.penalties ? { selected: pen.fairway, onToggle: () => setStat({ penalty: "fairway" }) } : undefined} />
+                <Compass key={`fairway-${hole}`} label="Fairway" expanded={expandedStat === "Fairway"} onExpandedChange={(expanded) => setExpandedStat(expanded ? "Fairway" : null)} onTouch={() => { touchedCompass.current = true; if (expandedStat === "Green") closeStatChoices(); }} value={myStats.fairways[hole]} enabled={on.fairways} disabled={locked || holePar === 3} onChange={(fairway) => setStat({ fairway })} penalty={on.penalties ? { selected: pen.fairway, onToggle: () => setStat({ penalty: "fairway" }) } : undefined} />
               </View>}
               {(on.greens || on.penalties) && <View style={styles.statRow}>
                 <Text style={styles.statRowLabel}>Green</Text>
-                <Compass key={`green-${hole}`} label="Green" value={myStats.greens[hole]} enabled={on.greens} disabled={locked} onChange={(green) => setStat({ green })} penalty={on.penalties ? { selected: pen.green, onToggle: () => setStat({ penalty: "green" }) } : undefined} />
+                <Compass key={`green-${hole}`} label="Green" expanded={expandedStat === "Green"} onExpandedChange={(expanded) => setExpandedStat(expanded ? "Green" : null)} onTouch={() => { touchedCompass.current = true; if (expandedStat === "Fairway") closeStatChoices(); }} value={myStats.greens[hole]} enabled={on.greens} disabled={locked} onChange={(green) => setStat({ green })} penalty={on.penalties ? { selected: pen.green, onToggle: () => setStat({ penalty: "green" }) } : undefined} />
               </View>}
               {on.putts && <View style={styles.statRow}>
                 <Text style={styles.statRowLabel}>Putts</Text>
@@ -222,7 +230,6 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
                   ))}
                 </View>
               </View>}
-              {!statsOptional && !holeStatsDone({ hole, par, ...myStats, stats }) && <Text style={styles.hint}>{neededText(on, holePar)} needed for this hole to submit.</Text>}
             </View>
           )}
 
@@ -266,7 +273,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
       <Text style={styles.nextText}>{submitting ? "Submitting..." : skipStats ? (anyStats ? "Submit Without Stats" : "Submit Round Without Stats") : "Finish Round"}</Text>
     </Pressable>
   </View>;
-  const screen = <View style={styles.page}>{content}{actions}</View>;
+  const screen = <View style={styles.page} onTouchStartCapture={() => { touchedCompass.current = false; }} onTouchEndCapture={() => { if (!touchedCompass.current) closeStatChoices(); }}>{content}{actions}</View>;
   const summary = <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} yardage={yardage} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); setLiveOpen(false); }} />;
   const liveSheet = liveOpen && hasLive ? (
     <SlideUp onClose={() => setLiveOpen(false)} flushTop>
@@ -305,13 +312,6 @@ function shotAbbr(value: ShotResult | null | undefined): string {
   return value ? ({ center: "HIT", left: "L", right: "R", up: "LONG", down: "SHORT" } as const)[value] : "-";
 }
 
-/** "Putts, GIR and FWY are" for the hint, from the stats this round tracks (no FWY on a par 3; penalties are never required). */
-function neededText(on: TrackedStats, holePar: number): string {
-  const parts = [on.putts && "Putts", on.greens && "GIR", on.fairways && holePar !== 3 && "FWY"].filter(Boolean) as string[];
-  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] ?? "Stats";
-  return `${list} ${parts.length > 1 ? "are" : "is"}`;
-}
-
 export function Stat({ label: text, value }: { label: string; value: string }) {
   const styles = useScoringStyles();
   return <View style={styles.stat}><Text style={styles.statLabel}>{text}</Text><Text style={styles.statValue}>{value}</Text></View>;
@@ -337,33 +337,33 @@ export function ScoreCard({ label: text, strokes, par, step, setPar, disabled, s
 }
 
 /** Choose a hit or expand the miss button to choose its direction. */
-export function Compass({ label: text, value, onChange, disabled, enabled = true, penalty }: { label: string; value: ShotResult | null; onChange: (value: ShotResult | null) => void; disabled: boolean; enabled?: boolean; penalty?: { selected: boolean; onToggle: () => void } }) {
+export function Compass({ label: text, value, onChange, disabled, enabled = true, penalty, expanded, onExpandedChange, onTouch }: { label: string; value: ShotResult | null; onChange: (value: ShotResult | null) => void; disabled: boolean; enabled?: boolean; penalty?: { selected: boolean; onToggle: () => void }; expanded: boolean; onExpandedChange: (expanded: boolean) => void; onTouch: () => void }) {
   const styles = useScoringStyles();
-  const [expanded, setExpanded] = useState(false);
+  const setExpanded = onExpandedChange;
   const animate = () => LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
   const arrows: { direction: Exclude<ShotResult, "center">; symbol: string; name: string }[] = [
     { direction: "left", symbol: "\u2190", name: "left" }, { direction: "right", symbol: "\u2192", name: "right" },
     { direction: "up", symbol: "\u2191", name: "long" }, { direction: "down", symbol: "\u2193", name: "short" },
   ];
   const miss = value !== null && value !== "center";
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.shotScroll} contentContainerStyle={styles.shotChoices}>
-    {enabled && <Pressable accessibilityRole="button" accessibilityLabel={text + " hit"} accessibilityState={{ selected: value === "center", disabled }} disabled={disabled}
+  return <View onTouchStart={onTouch} style={styles.shotScroll}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shotChoices}>
+    {!expanded && enabled && <Pressable accessibilityRole="button" accessibilityLabel={text + " hit"} accessibilityState={{ selected: value === "center", disabled }} disabled={disabled}
       onPress={() => { pick(); animate(); setExpanded(false); onChange(value === "center" ? null : "center"); }} style={[styles.putt, value === "center" && styles.puttOn, disabled && styles.off]}>
       <Text style={[styles.puttText, value === "center" && styles.puttTextOn]}>{"\u2713"}</Text>
     </Pressable>}
-    <Pressable accessibilityRole="button" accessibilityLabel={text + (miss ? " missed " + arrows.find(item => item.direction === value)?.name : " missed") + ", choose direction"} accessibilityState={{ selected: miss, expanded, disabled }} disabled={disabled}
+    {!expanded && <Pressable accessibilityRole="button" accessibilityLabel={text + (miss ? " missed " + arrows.find(item => item.direction === value)?.name : " missed") + ", choose direction"} accessibilityState={{ selected: miss, expanded, disabled }} disabled={disabled}
       onPress={() => { pick(); animate(); setExpanded(!expanded); }} style={[styles.putt, (miss || penalty?.selected) && styles.shotMiss, disabled && styles.off]}>
       <Text style={[styles.puttText, (miss || penalty?.selected) && styles.shotMissText]}>{miss ? arrows.find(item => item.direction === value)?.symbol : "X"}</Text>
-    </Pressable>
+    </Pressable>}
     {enabled && expanded && arrows.map(item => <Pressable key={item.direction} accessibilityRole="button" accessibilityLabel={text + " missed " + item.name} accessibilityState={{ selected: value === item.direction, disabled }} disabled={disabled}
       onPress={() => { pick(); animate(); onChange(item.direction); setExpanded(false); }} style={[styles.putt, value === item.direction && styles.shotMiss, disabled && styles.off]}>
       <Text style={[styles.puttText, value === item.direction && styles.shotMissText]}>{item.symbol}</Text>
     </Pressable>)}
     {expanded && penalty && <Pressable accessibilityRole="button" accessibilityLabel={text + " penalty"} accessibilityState={{ selected: penalty.selected, disabled }} disabled={disabled}
-      onPress={() => { pick(); penalty.onToggle(); }} style={[styles.putt, penalty.selected && styles.shotMiss, disabled && styles.off]}>
+      onPress={() => { pick(); animate(); penalty.onToggle(); setExpanded(false); }} style={[styles.putt, penalty.selected && styles.shotMiss, disabled && styles.off]}>
       <Text style={[styles.penText, penalty.selected && styles.shotMissText]}>PEN</Text>
     </Pressable>}
-  </ScrollView>;
+  </ScrollView></View>;
 }
 
 export function CardRow({ head, cells, total, faint = false }: { head: string; cells: string[]; total: string; faint?: boolean }) {
@@ -443,9 +443,9 @@ const makeScoringStyles = (theme: typeof colors) => {
   statRow: { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   statRowLabel: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 21, color: colors.sheetInk },
   smallCaps: { fontFamily: fonts.bold, fontSize: 13, letterSpacing: 1, color: colors.sheetMuted },
-  putts: { flexDirection: "row", justifyContent: "flex-end", gap: 4 },
+  putts: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
   shotScroll: { flexShrink: 1, flexGrow: 0 },
-  shotChoices: { flexDirection: "row", justifyContent: "flex-end", gap: 4 },
+  shotChoices: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
   shotMiss: { backgroundColor: "#b52b2b", borderColor: "#b52b2b" },
   shotMissText: { color: "#ffffff" },
   putt: { width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.maroon500 },

@@ -8,6 +8,8 @@ import type { LiveRoundCard } from "@/lib/platform/liveRounds";
 import { dayBadge } from "@/lib/platform/liveRoundDay";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { FairwayBackground } from "~/components/FairwayBackground.tsx";
+import { CARD_SIDE, CARD_TOP, cardFrame, cardStyles } from "~/components/qr/cardFrame.ts";
+import { JoinCard } from "~/components/qr/JoinCard.tsx";
 import { PlayingCard } from "~/components/friends/PlayingCard.tsx";
 import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
 import { RowFriendButton } from "~/components/profile/FriendButtons.tsx";
@@ -31,6 +33,7 @@ export default function FriendsPage() {
   useLightStatusBar();
   const { height: screenHeight } = useWindowDimensions();
   const params = useLocalSearchParams<{ tab?: string }>();
+  const [mode, setMode] = useState<"friends" | "join">("friends");
   const [tab, setTab] = useState<Tab>(params.tab === "playing" || params.tab === "suggested" ? params.tab : "friends");
   const [query, setQuery] = useState("");
   // Whose live round is slid up (owner 2026-12-07: the standard slide-up, not a separate page).
@@ -108,7 +111,20 @@ export default function FriendsPage() {
   return (
     <FairwayBackground>
       <SafeAreaView edges={["top"]} style={styles.header}><PageHeader title="Friends" back tone="dark" /></SafeAreaView>
-      <View style={[styles.card, { top: screenHeight * CARD_TOP, height: screenHeight * CARD_HEIGHT }]}>
+      {/* QR Invites (spec 2026-12-08): Join swaps the card to my events' QR codes; Add Friends = my friend QR; camera = scan. */}
+      <View style={[styles.actions, { top: screenHeight * CARD_TOP - ACTION_GAP - minTap }]}>
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "join" }} onPress={() => setMode((m) => m === "join" ? "friends" : "join")} style={[styles.action, mode === "join" && styles.actionOn]}>
+          <Text style={[styles.actionText, mode === "join" && styles.actionTextOn]}>Join</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => router.push("/profile/qr")} style={styles.action}>
+          <Text style={styles.actionText}>Add Friends</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Scan a code" onPress={() => router.push("/qr-scan")} style={styles.camera}>
+          <SymbolView name="camera.viewfinder" size={20} tintColor={colors.goldBright} />
+        </Pressable>
+      </View>
+      <View style={[cardStyles.card, cardFrame(screenHeight)]}>
+      {mode === "join" ? <JoinCard /> : <>
       <View style={styles.top}>
         {tab === "friends" && <SearchBar value={query} onChange={setQuery} onCancel={query ? () => setQuery("") : undefined} placeholder="Search friends" />}
         <View style={styles.tabs} accessibilityRole="tablist">
@@ -166,6 +182,7 @@ export default function FriendsPage() {
           </>
         )}
       </ScrollView>
+      </>}
       </View>
       {watching && <LiveRoundSheet profileId={watching} onClose={() => setWatching(null)} />}
     </FairwayBackground>
@@ -174,15 +191,17 @@ export default function FriendsPage() {
 
 /** Space inside the Friends card. */
 const CARD_PAD = 14;
-/** Friends card fills the middle 60% of the screen (top 20% → 80%), 24 px from each side (owner 2026-12-08). */
-const CARD_TOP = 0.2;
-const CARD_HEIGHT = 0.6;
-const CARD_SIDE = 24;
+/** Space between the Join / Add Friends / camera buttons and the card under them. */
+const ACTION_GAP = 8;
 
 const styles = StyleSheet.create({
   header: { paddingHorizontal: gutter },
-  // Fixed size, so it never grows or shrinks with what's loaded.
-  card: { position: "absolute", left: CARD_SIDE, right: CARD_SIDE, borderRadius: radius.card, backgroundColor: "rgba(18,60,45,0.88)", borderWidth: 1, borderColor: colors.tripBorder, overflow: "hidden" },
+  actions: { position: "absolute", left: CARD_SIDE, right: CARD_SIDE, height: minTap, flexDirection: "row", gap: 8 },
+  action: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: "rgba(18,60,45,0.88)", borderWidth: 1, borderColor: colors.tripBorder },
+  actionOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
+  actionText: { fontFamily: fonts.bold, fontSize: 15, color: colors.searchInk },
+  actionTextOn: { color: colors.maroon900 },
+  camera: { width: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: "rgba(18,60,45,0.88)", borderWidth: 1, borderColor: colors.tripBorder },
   top: { paddingHorizontal: CARD_PAD, paddingTop: CARD_PAD },
   tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.searchLine },
   tab: { flex: 1, minHeight: minTap, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderBottomColor: "transparent", marginBottom: -1 },

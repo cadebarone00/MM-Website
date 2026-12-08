@@ -26,14 +26,20 @@ export default function Tourneys() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), !menuOpen);
   const [load, setLoad] = useState<Load>({ status: "loading" });
-  const [sheet, setSheet] = useState<{ visible: boolean; id: string | null }>({ visible: false, id: null });
+  const [sheet, setSheet] = useState<{ visible: boolean; id: string | null; code?: string | null }>({ visible: false, id: null });
   // An accepted friend invite (Invites page) opens that tourney: /tourneys?open=<id> (spec "Invite friends …").
-  const { open: openId } = useLocalSearchParams<{ open?: string }>();
+  const { open: openId, code: scannedCode } = useLocalSearchParams<{ open?: string; code?: string }>();
   useEffect(() => {
     if (!openId) return;
     setSheet({ visible: true, id: openId });
     router.setParams({ open: undefined });
   }, [openId]);
+  // A scanned tourney QR (spec "QR Invites" 2026-12-08): /tourneys?code=<code> opens Join at that tourney.
+  useEffect(() => {
+    if (!scannedCode) return;
+    setSheet({ visible: true, id: null, code: scannedCode });
+    router.setParams({ code: undefined });
+  }, [scannedCode]);
   const [history, setHistory] = useState<PastTournament | null>(null);
   const [playing, setPlaying] = useState<History | null>(null);
   const [creating, setCreating] = useState(false);
@@ -84,7 +90,7 @@ export default function Tourneys() {
     </ScrollView>
     <TournamentHistory item={history} close={() => setHistory(null)} />
     <CreateTournament visible={creating} close={() => { setCreating(false); void fetchHome(); }} onOpen={id => setSheet({ visible: true, id })} />
-    <TournamentSheet visible={sheet.visible} selectedId={sheet.id} onClose={() => { setSheet({ visible: false, id: null }); void fetchHome(); }} />
+    <TournamentSheet visible={sheet.visible} selectedId={sheet.id} joinCode={sheet.code ?? null} onClose={() => { setSheet({ visible: false, id: null }); void fetchHome(); }} />
   </SafeAreaView>;
 }
 function Row({ name, detail, onPress }: { name: string; detail: string; onPress?: () => void }) {

@@ -26,11 +26,16 @@ export default function PlayHome() {
   // The top part sits 10pt closer to the clock than the safe area (owner 2026-11-29).
   const top = Math.max(0, useSafeAreaInsets().top - 10);
   const waiting = invites === null ? " " : invites === 0 ? "None Yet" : `${invites} waiting`;
+  // The live sky's top color (from the Play box): fills the gap that opens above the page when you pull it down.
+  const [skyTop, setSkyTop] = useState<string>(lift.shineTop);
   return (
-    <View style={[styles.page, { paddingTop: top }]} {...menuSwipe}>
+    <View style={styles.page} {...menuSwipe}>
+      {/* Sky backdrop behind the see-through scroll area: pulling down shows sky, not a green gap (owner 2026-12-08). */}
+      <View pointerEvents="none" style={[styles.skyBackdrop, { backgroundColor: skyTop }]} />
       <RoundRecap />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-        <ActiveBoard header={<AppHeader onBox menuOpen={menuOpen} onMenuChange={setMenuOpen} />} />
+        {/* The live sky runs up to the very top of the phone; the header starts below the clock (owner 2026-12-08). */}
+        <ActiveBoard topInset={top} onSkyTop={setSkyTop} header={<AppHeader onBox menuOpen={menuOpen} onMenuChange={setMenuOpen} />} />
         <View style={styles.pair}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Invites: ${waiting.trim() || "loading"}`} onPress={() => router.push("/invites")} style={({ pressed }) => [styles.half, pressed && styles.pressed]}>
             <GoldBox outline="none" style={styles.halfBox}>
@@ -53,8 +58,10 @@ export default function PlayHome() {
 
 const styles = StyleSheet.create({
   // Maroon page (owner 2026-11-29). The strip under the clock is the top board's flat top color (the board has no white glow here), so no line.
-  page: { flex: 1, backgroundColor: lift.shineTop },
-  scroll: { backgroundColor: colors.darkBackground },
+  page: { flex: 1, backgroundColor: colors.darkBackground },
+  // See-through so the sky backdrop shows above the content when pulled down; the content keeps its own dark background.
+  scroll: { backgroundColor: "transparent" },
+  skyBackdrop: { position: "absolute", top: 0, left: 0, right: 0, height: "50%" },
   content: { paddingBottom: 32, backgroundColor: colors.darkBackground },
   // Two half-width boxes, 16pt from the screen edges, always the same height.
   pair: { flexDirection: "row", gap: 8, paddingHorizontal: gutter },
