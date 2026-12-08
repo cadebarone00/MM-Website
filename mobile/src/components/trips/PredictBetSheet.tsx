@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView as NativeScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { noKey, yesNoPool, type Pool } from "@/lib/platform/predictPools";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -105,6 +105,8 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   // A different line / player picked: start on its favourite (the opening pool keeps the outcome it was opened on).
   useEffect(() => { if (pool?.key !== firstKey) { setOutcome(topOutcome(pool)); setPicked(null); } }, [pool?.key]);
 
+  // Two-sided bets always show their first side (Yes / Over).
+  useEffect(() => { if ((pool?.outcomes.length ?? 0) === 2 && outcome !== 0) setOutcome(0); }, [pool?.key, outcome]);
   const now = pool?.chances[outcome] ?? 0;
   // One outcome's candles over the range, ending at its live price.
   const barsFor = (which: number, price: number) => {
@@ -162,9 +164,9 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   const [style, setStyle] = useState<"candles" | "line" | null>(null);
   const lineMode = (style ?? (binary ? "line" : "candles")) === "line";
   const fmt = (p: number) => money === "price" ? cents(p) : multiple(p);
-  const lines = useMemo(() => !lineMode || !pool ? null : binary ? [barsFor(0, pool.chances[0]), barsFor(1, pool.chances[1])] : [bars],
-    [candles, lineMode, binary, pool?.chances[0], pool?.chances[1], range, bars]);
-  const lineColors = lines && lines.length === 2 ? [UP, DOWN] : [((bars[bars.length - 1]?.c ?? 0) >= (bars[0]?.o ?? 0)) ? UP : DOWN];
+  // A two-sided bet charts its Yes / Over price only (owner 2026-12-07), green when up over the range, red when down.
+  const lines = useMemo(() => !lineMode || !pool ? null : [bars], [lineMode, pool, bars]);
+  const lineColors = [((bars[bars.length - 1]?.c ?? 0) >= (bars[0]?.o ?? 0)) ? UP : DOWN];
 
   if (!pool) return null;
   const first = bars[0]?.o ?? now, move = moveLabel(first, now, money);
@@ -189,12 +191,16 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
         </View>
         <ScrollView contentContainerStyle={styles.content}>
           {/* The bet at the top: the outcome, its price and the move over the range. */}
-          {/* Drop-downs on the titles (owner 2026-12-04: instead of rows of name pills): which line / player, then which outcome. */}
+          {/* Picking (owner 2026-12-07: "a player row + side switch", not two drop-downs): the lines / players as a row of
+              names, then the options (Over | Under, Yes | No, or the players of a pick-one bet) as an underlined switch.
+              One tap on either changes the chart. */}
           <View style={{ gap: 6 }}>
-            {items.length > 1 && <Dropdown label={items[Math.min(item, items.length - 1)].label} small open={menu === "item"} onToggle={() => setMenu(menu === "item" ? null : "item")}
-              options={items.map((it) => it.label)} chosen={item} onPick={(i) => { setItem(i); setMenu(null); }} />}
-            <Dropdown label={pool.outcomes[outcome]} open={menu === "outcome"} onToggle={() => setMenu(menu === "outcome" ? null : "outcome")}
-              options={pool.outcomes} chosen={outcome} onPick={(i) => { setOutcome(i); setPicked(null); setMenu(null); }} />
+            {items.length > 1 && <PickRow options={items.map((it) => it.label)} chosen={item} onPick={(i) => { setItem(i); setMenu(null); }} label="Line or player" />}
+            {/* A two-sided bet has no switch (owner 2026-12-07): just its line ("O/U 72.5") and the Yes / Over price. */}
+            {binary ? <Text style={styles.outcome} numberOfLines={1}>{sidesLabel(pool)}</Text> : <>
+              <PickRow options={pool.outcomes} chosen={outcome} onPick={(i) => { setOutcome(i); setPicked(null); setMenu(null); }} label="Option" />
+              <Text style={styles.outcome} numberOfLines={2}>{pool.outcomes[outcome]}</Text>
+            </>}
             <View style={styles.priceRow}>
               <Text style={styles.price}>{fmt(now)}</Text>
               <Text style={[styles.change, { color: move.dir > 0 ? UP : move.dir < 0 ? DOWN : white(0.55) }]}>{move.text}</Text>
@@ -283,6 +289,27 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
 }
 
 /** A title that opens a list under it: the chosen name with ▾; tap a row to pick it (the pick is ticked). */
+/** A two-sided bet's line in a few words: "O/U 72.5", "O/U 9.5 GIR", a spread ("Maroon -1.5"), or "Yes". */
+function sidesLabel(pool: Pool): string {
+  const first = pool.outcomes[0] ?? "";
+  const ou = first.match(/ over (.+)$/i);
+  if (ou) return `O/U ${ou[1].replace(/\b(gir|fairways|putts|3-putts)\b/gi, (w) => w.toUpperCase())}`;
+  if (/(^|\s)Yes$/.test(first)) return "Yes";
+  return first;
+}
+
+/** A row of names to pick from, the chosen one underlined; scrolls sideways when it doesn't fit. */
+function PickRow({ options, chosen, onPick, label }: { options: string[]; chosen: number; onPick: (i: number) => void; label: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  return <NativeScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pickRow} accessibilityRole="tablist" accessibilityLabel={label}>
+    {options.map((name, i) => <Pressable key={i} accessibilityRole="tab" accessibilityState={{ selected: i === chosen }} onPress={() => onPick(i)} style={styles.pickItem}>
+      <Text style={[styles.pickText, i === chosen && styles.pickTextOn]} numberOfLines={1}>{name}</Text>
+      <View style={[styles.pickLine, i === chosen && styles.pickLineOn]} />
+    </Pressable>)}
+  </NativeScrollView>;
+}
+
 function Dropdown({ label, options, chosen, open, onToggle, onPick, small = false }: { label: string; options: string[]; chosen: number; open: boolean; onToggle: () => void; onPick: (i: number) => void; small?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -352,6 +379,12 @@ function topOutcome(pool?: Pool): number {
 
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
+  pickRow: { gap: 18, paddingRight: gutter },
+  pickItem: { minHeight: 34, justifyContent: "center", paddingBottom: 4 },
+  pickText: { fontFamily: fonts.capsBold, fontSize: 14, letterSpacing: 0.3, color: white(0.55) },
+  pickTextOn: { color: colors.cream },
+  pickLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
+  pickLineOn: { backgroundColor: colors.avatarGold },
   page: { flex: 1, backgroundColor: colors.maroon900 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 8 },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 20, color: colors.cream },

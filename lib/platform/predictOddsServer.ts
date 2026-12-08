@@ -29,7 +29,7 @@ const lastRun = new Map<string, number>();
  * numbers, owner 2026-12-07). The first refresh on a new version resets the charts' starting point instead of counting the
  * shift as moves; today's moves are re-worked with the new model (midnight → now) when the phone sends its midnight.
  */
-const MODEL_VERSION = 2;
+const MODEL_VERSION = 3; // 3 = the stats bets' own random numbers too
 const SPACING_MS = 30_000;
 
 /** A hole saved within 30 seconds of the last refresh waits for them to pass, then runs once for everything saved meanwhile. */

@@ -315,3 +315,14 @@ test("one player's new rounds don't move another player's own bets (owner 2026-1
   const aceRow = (markets: Market[]) => (markets.find((m) => m.bet === "roundScore" && "round" in m && m.round === 0 && !m.variant) as Extract<Market, { kind: "playerLines" }>).rows.find((r) => r.id === "a")!;
   assert.notEqual(aceRow(after).line, aceRow(before).line, "Ace's own odds did move");
 });
+
+test("one player's new rounds don't move another player's stat odds either", async () => {
+  const { statLines } = await import("./predictStats");
+  const before = statLines(teamTrip, 0, 600, 3);
+  // Ace plays 9 holes: his draws change (fewer holes left), which used to shift everyone after him.
+  const changed: TripSetup = { ...teamTrip, live: { holes: { a: [PAR.map((p, h) => (h < 9 ? p + 1 : null))] } } };
+  const after = statLines(changed, 0, 600, 3);
+  const di = (lines: typeof before) => lines.gir.find((r) => r.id === "d")!;
+  assert.equal(di(after).over, di(before).over);
+  assert.equal(di(after).line, di(before).line);
+});

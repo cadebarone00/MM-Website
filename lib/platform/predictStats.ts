@@ -57,12 +57,13 @@ export function playerRates(rounds: ProfileHistoryRound[], index: number | null)
 
 /** Each player's over / under on a stat, for round `round` (0-based) or the whole trip. */
 export function statLines(setup: TripSetup, scope: number | "trip", sims = 4000, seed = 3): Record<StatKey, PlayerLine[]> {
-  const rand = seeded(seed);
   // The trip's stats leave out rounds that can't count for handicap (owner 2026-12-07: shared-ball formats).
   const rounds = scope === "trip" ? setup.rounds.map((_, i) => i).filter((i) => setup.rounds[i].ownBall !== false) : [scope];
   const out: Record<StatKey, PlayerLine[]> = { gir: [], fairways: [], putts: [], threePutts: [] };
   const keys = Object.keys(out) as StatKey[];
-  for (const player of setup.players) {
+  for (const [index, player] of setup.players.entries()) {
+    // Each player's own random numbers (owner 2026-12-07): another player's holes can't shift their stat odds.
+    const rand = seeded(seed * 7919 + (index + 1) * 104729);
     const rates = player.rates ?? playerRates(player.rounds, player.handicapIndex);
     // Holes already played count as real (estimated from the score: par or better usually means a green hit).
     const known: Record<StatKey, number> = { gir: 0, fairways: 0, putts: 0, threePutts: 0 };
