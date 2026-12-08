@@ -1,5 +1,5 @@
 import type { ProfileHistoryRound } from "./playerRoundsRows";
-import { buildPlayerModel, simulateTrip, type CourseSetup, type LiveScores, type PlayerModel, type SimResult } from "./predictModel";
+import { buildPlayerModel, seeded, simulateTrip, type CourseSetup, type LiveScores, type PlayerModel, type SimResult } from "./predictModel";
 import { courseHandicap, strokesReceived } from "./roundGames";
 import { countAbove, evenLine as nearMiddleLine, lineRange, statLines, type Rates, type StatKey } from "./predictStats";
 
@@ -68,7 +68,9 @@ export const betAllowed = (id: BetId, teamEvent: boolean) => teamEvent || !betDe
 export interface TripPlayer { id: string; name: string; team: 0 | 1 | null; rounds: ProfileHistoryRound[]; handicapIndex: number | null; model?: PlayerModel; rates?: Rates }
 /** `net`: handicap strokes come off on the hardest holes before holes are compared (net match play). */
 /** `format`: the round's team format ("Best Ball", "Scramble", "Alternate Shot" …) — sets how a side's team score is worked out. */
-export interface TripMatch { left: string[]; right: string[]; points: number; nassau: boolean; net?: boolean; format?: string }
+/** `open` (owner 2026-12-08): not a real match but a round's unpaired players (left = team 1, right = team 2), paired at
+ *  random on every run, `open` players a side (see TripRound.fill). */
+export interface TripMatch { left: string[]; right: string[]; points: number; nassau: boolean; net?: boolean; format?: string; open?: number }
 
 /** How a team format turns two players' holes into one team score (owner 2026-12-07). */
 export type TeamScoring = "bestball" | "scramble" | "shamble" | "alternate" | "singles" | "stableford";
@@ -99,6 +101,9 @@ export interface TripRound {
   /** false = a shared-ball format (scramble, alternate shot…) that can't count for handicap (owner 2026-12-07): no
    *  individual bets for the round, and it's left out of the trip's individual totals. Unset = counts. */
   ownBall?: boolean;
+  /** Players on each team without a pairing yet (owner 2026-12-08: "the model needs to put random pairings together"):
+   *  shuffled into `open`-a-side matches on every run; they count for the team / points bets, not the Matches card. */
+  fill?: TripMatch & { open: number };
 }
 /** Real scores so far, by player id: `holes[id][round][hole]` (null = not played) and finished rounds' totals. */
 export interface TripLive { holes?: Record<string, (number | null)[][]>; roundTotals?: Record<string, (number | null)[]> }
@@ -280,6 +285,10 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   const matchLeads = rounds.map((r) => r.matches.map(() => [] as number[]));
   const teamScores = rounds.map((r) => r.matches.map(() => [[], []] as [number[], number[]]));
   let simTeam = [0, 0], simPlayer = players.map(() => 0), simLead = 0;
+  // Random pairings for players without one: their own seeded numbers, so the phone and the server agree and no player's
+  // scores change because of them.
+  const pairRand = seeded(seed * 31337 + 17);
+  const shuffled = (list: number[]) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(pairRand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   const live: LiveScores = {
     holes: players.map((p) => setup.live?.holes?.[p.id] ?? []),
@@ -304,9 +313,15 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   };
   const sim: SimResult = simulateTrip(models, rounds.map((r) => r.course), sims, seed, (s, r, holes) => {
     if (r === 0) { simTeam = [0, 0]; simPlayer = players.map(() => 0); simLead = 0; }
-    for (const match of rounds[r].matches) {
-      const side = (ids: string[]) => ids.map((id) => index.get(id)!).filter((i) => i !== undefined);
-      const left = side(match.left), right = side(match.right);
+    const side = (ids: string[]) => ids.map((id) => index.get(id)!).filter((i) => i !== undefined);
+    // The real matches (index = their place on the Matches card), then this run's random ones (no card: index -1).
+    const games: { match: TripMatch; left: number[]; right: number[]; at: number }[] = rounds[r].matches.map((match, at) => ({ match, left: side(match.left), right: side(match.right), at }));
+    const fill = rounds[r].fill;
+    if (fill) {
+      const a = shuffled(side(fill.left)), b = shuffled(side(fill.right)), per = Math.max(1, fill.open);
+      for (let m = 0; m < Math.floor(Math.min(a.length, b.length) / per); m++) games.push({ match: fill, left: a.slice(m * per, m * per + per), right: b.slice(m * per, m * per + per), at: -1 });
+    }
+    for (const { match, left, right, at } of games) {
       if (!left.length || !right.length) continue;
       const leftTeam = players[left[0]].team ?? 0;
       const segments = match.nassau ? [[0, 9], [9, 18], [0, 18]] : [[0, 18]];
@@ -318,9 +333,9 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
           lead += l < rr ? 1 : l > rr ? -1 : 0;
           if (closed === null && Math.abs(lead) > to - h - 1) closed = Math.abs(lead);
         }
-        if (from === 0 && to === 18) {
-          simLead = Math.max(simLead, closed ?? Math.abs(lead));
-          const index = rounds[r].matches.indexOf(match);
+        if (from === 0 && to === 18) simLead = Math.max(simLead, closed ?? Math.abs(lead));
+        if (from === 0 && to === 18 && at >= 0) {
+          const index = at;
           roundResults[r][index][lead > 0 ? 0 : lead < 0 ? 2 : 1]++;
           matchLeads[r][index].push(lead);
           const how = teamScoring(match.format, Math.max(left.length, right.length));
@@ -354,7 +369,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   const done = roundsDone(setup), tripDone = done.every(Boolean);
   const outcomes = (wins: number[], decided = false): Outcome[] => players.map((p, i) => ({ id: p.id, label: p.name, chance: decided ? wins[i] / n : (1 - upset) * (wins[i] / n) + upset / players.length })).sort((a, b) => b.chance - a.chance);
   const markets: Market[] = [];
-  const hasMatches = rounds.some((r) => r.matches.length > 0);
+  const hasMatches = rounds.some((r) => r.matches.length > 0 || !!r.fill);
 
   if (setup.teamEvent && hasMatches) {
     let a = 0, b = 0, tie = 0;

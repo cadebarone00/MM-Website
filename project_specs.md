@@ -1,3 +1,53 @@
+## Notifications arrive every time (owner 2026-12-08: "not receiving consistent notifs") — BUILT 2026-12-08
+**Side:** Server
+- Cause: most notifications were sent fire-and-forget after the reply, and Vercel can stop the function once the reply is out, so sends were cut off at random (the Settings test waited, so it always worked). Now every one runs through `inBackground` (lib/notifications/background.ts: Next's `after`, which keeps the server running until it's done; outside a request it just runs): messages, friend requests / accepts, trip / round / event invites and accepts, joins, teams, matches, captains, results, shared plans, round final / opponent submitted / card mismatch, highlights, your pick, big moments. Friends' live rounds and Live Activities already used `after`. Who gets what and the wording are unchanged.
+
+## Import past trip: "Where" suggests places while typing (owner 2026-12-08) — BUILT 2026-12-08
+**Side:** App
+- The Where box on Basics is now the trip builder's destination search (`DestinationField`, new `label` and `details` options): after 3 letters, Google Places suggestions drop down; tapping one fills it in. Only the text is kept (`details: false`, no map lookup); a typed place that wasn't picked still saves as typed.
+
+## Import past trip: course from the library sets the pars; "Fourball (Bestball)" (owner 2026-12-08) — BUILT 2026-12-08
+**Side:** App (+ the website's import label and the sheet reader)
+- Each round's Course is a search of the course library (`/api/app/courses/search`, as tournaments use); picking one loads its scorecard (`/api/app/rounds/course/<ref>`) and fills every hole's par and the total, so the Par box and the 18 hole-par boxes are gone. The picked course shows with its par and **Change**. A course not in the library: **Use “<typed>”**, and only then a single Par box shows (individual trips, as before). + Add round copies the last round's course and pars.
+- Fourball reads **Fourball (Bestball)** in the app and on the website's import screen; the spreadsheet reader also takes "Fourball (Bestball)" / "Bestball" (the downloadable templates still say "Fourball (best ball)", which still works).
+
+## Import past trip: round Date and Format as drop-downs (owner 2026-12-08: no pills) — BUILT 2026-12-08
+**Side:** App
+- Each round's Date and Format pills are now drop-downs (`Dropdown` in mobile/src/app/trips/import.tsx): a box with the pick (or "Not sure" / "Pick a format") and ▾; a tap opens the ticked list (same look as "Individual winner decided by"), a tap on a row picks it and closes. Other pickers on the screen unchanged.
+
+## Import past trip: one calendar for the dates (owner 2026-12-08) — BUILT 2026-12-08
+**Side:** App
+- The two Start / End date pickers are replaced by the trip builder's calendar (`DateRangeCalendar`): tap the first day, then the last, and the days between are highlighted; a one-day trip = tap the same day twice. New `max` option: days after yesterday are faded and can't be tapped; with no dates yet it opens on yesterday's month.
+
+## Import past trip: "Individual winner decided by" as a list (owner 2026-12-08: no pills, better UI) — BUILT 2026-12-08
+**Side:** App
+- The four ways to decide the winner are now one boxed list: a full-width row each, thin lines between, the chosen one bright with a gold ✓ (`ChoiceList` in mobile/src/app/trips/import.tsx). The other pickers on the screen are unchanged.
+
+## Predict: the % / × choice is remembered (owner 2026-12-08) — BUILT 2026-12-08
+**Side:** App
+- Switching between percent and multiplier saves the choice on the phone (AsyncStorage `predict-money`); Predict (and the chart page, which follows it) opens with the last choice next time, on every trip. Nothing saved yet = %.
+
+## Predict: team spreads use the swipe line wheel (owner 2026-12-08: "same look and mechanics of the individual sliders for the spreads") — BUILT 2026-12-08
+**Side:** App
+- Team Winner's spread (was five tap boxes) and each match's Margin (was ‹ › arrows) now use the Head To Head spread's swipe wheel: a small label above ("Maroon spread", "Cam & Bo margin"), the wheel snapping to a line, and the two price boxes below. The old box wheel is removed.
+
+## Predict: Winners tab splits Team | Individual (owner 2026-12-08: "two tabs in winners section to differentiate the team and individual bets") — BUILT 2026-12-08
+**Side:** App
+- On Winners only (and only when the trip has team bets), below Biggest Movers: a **Team | Individual** switch as two big headings split by a thin line, the chosen one bright, the other faded (owner, same day: not underlined, the tabs already are). Team = Team Winner (with its spread), Highest / Lowest Point Earner; Individual = Individual Winner, Top 3, Last Place, Winning Margin, Head To Head. Biggest Movers above it show the whole Winners tab. Starts on Team.
+
+## Predict: random pairings until the real ones are set (owner 2026-12-08) — BUILT 2026-12-08
+**Side:** Server + App (shared lib: the model runs the same on both)
+- Owner: "for most team competitions, all of the pairings won't be confirmed prior to the event. The model needs to put random pairings together and run the simulations with whatever players are in the trip." Today a round's matches only exist once Match Selection has its pairings, so a trip without them has no team bets at all.
+- **Which rounds:** every round set to Match Play and in the competition (Stroke Play rounds still have no matches).
+- **Each simulation run** (of the 4,000), per round: the pairings already set are kept; everyone else on each team (from the trip's team rosters, accepted members only) is shuffled and paired by the round's format: Singles 1 v 1, two-man formats 2 v 2. As many matches as both teams can fill; anyone left over sits out that run (a different person each time). The shuffle is seeded, so the phone and the server get the same odds.
+- **Bets that use them:** Team Winner, Team Winner Spread, Highest / Lowest Point Earner and Largest Match Margin, so these show as soon as the teams are picked.
+- **The round's Matches card** shows only the pairings that are set (a match with unknown players can't be bet on); it appears once a round's first pairing is saved.
+- **When real pairings are saved** the odds move to match them (that counts as a real move: charts + Biggest Movers). Bets are settled on the real matches, as now.
+- **Model version 4:** the one-time shift resets the Biggest Movers starting point (as v2 / v3 did).
+- **Teams not picked yet** (owner chose (a)): no team bets until they are.
+- **How:** `unpairedOf` (predictFromSaved.ts) finds each Match Play round's unpaired team players; `savedTripMatchesByName` adds them as one `open` entry after the real matches, `tripSetupFromPreview` moves it to the round's `fill`, and `priceTrip` shuffles it into matches each run with its own seeded numbers (players' scores untouched). `MODEL_VERSION` 4.
+- **Done when:** a trip with teams but no pairings shows the team bets with sensible odds; partly set pairings keep the set ones; phone and server odds match; tests cover the shuffle (kept pairings, uneven teams, 2 v 2 rounds); mobile tsc + tests, predict tests, root tsc and the app-first check pass.
+
 ## 85% slide-ups close with a long slide anywhere (owner 2026-12-07: "hard to slide the tab down") — BUILT 2026-12-07
 **Side:** App
 - `SlideUp` and the 85% `AppModal` now let a drag anywhere on the sheet move it (they only took the grab line and X since 2026-12-06). A pull of about a sixth of the sheet or a light flick closes it (owner, same day: "slide super easily"); a shorter drag springs back. A list scrolled down scrolls first; at its top, a pull down is taken from the list (it held on to the touch, so Slips couldn't be slid down). The real iOS sheets (Expo Router `formSheet`) already swipe down natively.

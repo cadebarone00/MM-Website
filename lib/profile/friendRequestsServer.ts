@@ -5,6 +5,7 @@ import { emailConfigured, escapeHtml, sendEmail } from "@/lib/email/sendEmail";
 import { friendIds, tripFriendIds } from "./friendsServer";
 import { wantsNotification } from "./preferencesServer";
 import { sendPush } from "@/lib/notifications/pushServer";
+import { inBackground } from "@/lib/notifications/background";
 
 /**
  * Find Golfers and friend requests (supabase/profile_friends.sql). The signed-in profile id always comes from the
@@ -62,7 +63,7 @@ export async function suggestGolfers(me: string): Promise<FriendsResult<GolferRe
 export async function sendFriendRequest(me: string, to: string, origin: string): Promise<FriendsResult<Relation>> {
   const result = await rpc<Relation>("send_friend_request", { p_from: me, p_to: to });
   if (result.ok && result.value === "requested" && emailConfigured()) void emailFriendRequest(me, to, origin).catch(() => {});
-  if (result.ok && result.value === "requested") void pushFriendRequest(me, to).catch(() => {});
+  if (result.ok && result.value === "requested") inBackground(() => pushFriendRequest(me, to)); // kept running until sent
   return result;
 }
 

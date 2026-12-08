@@ -3,6 +3,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import type { EventKind } from "@/lib/platform/eventInvites";
 import { sendPush } from "./pushServer.ts";
 import { pushEventJoined } from "./eventPushes.ts";
+import { inBackground } from "./background.ts";
 
 /**
  * "Accepted" notifications (owner 2026-12-06): when someone accepts a friend request or an in-app invite (Trip, Tourney,
@@ -10,7 +11,7 @@ import { pushEventJoined } from "./eventPushes.ts";
  * through a separate messaging service). Fired without waiting: a failure never changes what the accepter sees.
  */
 const db = () => createSupabaseServiceRoleClient();
-const run = (work: () => Promise<unknown>) => { void work().catch(() => undefined); };
+const run = inBackground; // kept running until sent
 
 type Who = { display_name?: string | null; username?: string | null };
 async function profile(id: string): Promise<Who | null> {

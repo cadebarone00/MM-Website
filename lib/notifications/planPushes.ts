@@ -2,13 +2,14 @@ import "server-only";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { planName, type SharedPlan } from "@/lib/platform/sharedTripPlans";
 import { sendPush } from "./pushServer.ts";
+import { inBackground } from "./background.ts";
 
 /**
  * Shared itinerary plan notifications (project_specs.md "Itinerary: real Invite + organizer Save & Assign"): Plan invite,
  * Plan assigned, Plan changed, Plan cancelled. Sent right after the change saved, without waiting (a failure never
  * changes what the sender sees). People are trip member ids; their accounts come from the trip.
  */
-const quietly = (task: () => Promise<unknown>) => { void task().catch(() => undefined); };
+const quietly = inBackground; // kept running until sent
 
 function context(trip: SavedGolfTrip, ownerMemberId: string, plan: Pick<SharedPlan, "items">) {
   const owner = trip.members.find((m) => m.id === ownerMemberId);

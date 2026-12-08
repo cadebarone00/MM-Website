@@ -1,4 +1,4 @@
-import { pushRoundInvites, roundCourseName } from "@/lib/notifications/roundPushes";
+import { roundCourseName, sendRoundInvites } from "@/lib/notifications/roundPushes";
 import { pushFriendRoundStarted } from "@/lib/notifications/friendRoundPushes";
 import { pushRoundInviteAccepted } from "@/lib/notifications/acceptPushes";
 import { NextResponse } from "next/server";
@@ -11,6 +11,7 @@ import { validAttestPairs } from "@/lib/platform/playAttest";
 import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import type { ShotResult } from "@/lib/platform/playerRounds";
+import { inBackground } from "@/lib/notifications/background";
 
 const status = (code: string) => code === "not_installed" ? 503 : code === "refused" ? 400 : 500;
 async function signedIn() { return (await (await createSupabaseServerClient()).auth.getUser()).data.user; }
@@ -71,7 +72,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     case "pick": if (isHole(body.hole) && body.pick && typeof body.pick === "object") result = await rounds.setSharedPick(user.id, id, body.hole, body.pick); break;
     case "invite": {
       result = await rounds.inviteToSharedRound(user.id, id, body.profileId);
-      if (result.ok) { const invitee = body.profileId; void roundCourseName(id).then((course) => pushRoundInvites(user.id, [invitee], course)).catch(() => undefined); }
+      if (result.ok) { const invitee = body.profileId; inBackground(async () => sendRoundInvites(user.id, [invitee], await roundCourseName(id))); }
       break;
     }
     case "remove": result = await rounds.removeFromSharedRound(user.id, id, body.profileId); break;

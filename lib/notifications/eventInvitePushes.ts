@@ -3,6 +3,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import type { EventKind } from "@/lib/platform/eventInvites";
 import { pushTripInviteTo } from "./tripPushes.ts";
 import { sendPush } from "./pushServer.ts";
+import { inBackground } from "./background.ts";
 
 /**
  * Friend invites (project_specs.md "Invite friends …", approved 2026-12-01): the friend gets a phone notification right
@@ -14,7 +15,7 @@ export function pushEventInvite(kind: EventKind, eventId: string, inviterId: str
     if (tripToken) pushTripInviteTo(eventId, inviterId, inviteeId, tripToken);
     return;
   }
-  void (async () => {
+  inBackground(async () => {
     const db = createSupabaseServiceRoleClient();
     const [{ data: who }, { data: event }] = await Promise.all([
       db.from("profiles").select("display_name").eq("id", inviterId).maybeSingle(),
@@ -25,5 +26,5 @@ export function pushEventInvite(kind: EventKind, eventId: string, inviterId: str
     await sendPush(kind === "tourney"
       ? { to: [inviteeId], kind: "tourneyInvited", values: { Player: player, Tourney: name, "Profile ID": inviterId }, groupId: eventId }
       : { to: [inviteeId], kind: "leagueInvited", values: { Player: player, League: name, "Profile ID": inviterId }, groupId: eventId });
-  })().catch(() => undefined);
+  });
 }

@@ -48,7 +48,9 @@ export function tripSetupFromPreview(match: GolfMatchPreview, structure: Competi
   const fallbackPar = match.par.length === 18 ? match.par : [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
   const rounds = Array.from({ length: Math.max(1, match.roundCount) }, (_, i) => ({
     course: { par: profiles?.rounds[i]?.par ?? fallbackPar, rating: profiles?.rounds[i]?.rating ?? null, slope: profiles?.rounds[i]?.slope ?? null, strokeIndex: profiles?.rounds[i]?.strokeIndex ?? undefined },
-    matches: !structure.team ? [] : fromSaved ? fromSaved[i + 1] ?? [] : byRound.get(i + 1) ?? current,
+    matches: !structure.team ? [] : fromSaved ? (fromSaved[i + 1] ?? []).filter((m) => !m.open) : byRound.get(i + 1) ?? current,
+    // The round's unpaired players (owner 2026-12-08), paired at random by the model on every run.
+    ...(() => { const open = structure.team && fromSaved ? fromSaved[i + 1]?.find((m) => m.open) : undefined; return open ? { fill: { ...open, open: open.open! } } : {}; })(),
     // A shared-ball round (scramble, alternate shot…) can't count for handicap: no individual bets (owner 2026-12-07).
     ownBall: roundCountsForHandicap(roundFormat(i + 1)),
   }));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { savedTripMatchesByName, tripSetupFromSaved, type SavedTripPredictInput } from "./predictFromSaved";
+import { savedTripMatchesByName, tripSetupFromSaved, unpairedOf, type SavedTripPredictInput } from "./predictFromSaved";
 import { tripSetupFromPreview } from "./predictFromPreview";
 import { savedTripPresentation } from "./savedTripPresentation";
 import { priceTrip } from "./predictBets";
@@ -43,9 +43,9 @@ test("real scores: each golfer's own entries, in the right round; current round 
   assert.equal(setup.currentRound, 0);
 });
 
-test("no two teams or no matches yet → no setup; Predict off → no card", () => {
+test("no two teams → no setup; Predict off → no card", () => {
   assert.equal(tripSetupFromSaved(input({}, { submittedTeams: undefined })), null);
-  assert.equal(tripSetupFromSaved(input({}, { teeMatches: {} })), null);
+  assert.equal(tripSetupFromSaved(input({}, { teeMatches: {}, compFormats: { "0-0": comp("Singles", { matchType: "Stroke Play" }), "1-0": comp("Fourball", { matchType: "Stroke Play" }) } })), null, "stroke play only: no matches");
   assert.equal(tripCardFromSaved(input({}, { predictSettings: { on: false, off: [] } })), null);
 });
 
@@ -75,4 +75,45 @@ test("the phone's Predict: a real trip's matches by round, as names, with format
   assert.deepEqual(setup.players.filter((p) => p.team !== null).map((p) => [p.name, p.team]), [["Ace", 0], ["Bo", 0], ["Cy", 1], ["Di", 1]]);
   const bets = priceTrip(setup, 300, 1).filter((m) => m.kind === "matches");
   assert.deepEqual(bets.map((m) => m.kind === "matches" && [m.round, m.matches.length]), [[0, 2], [1, 1]]);
+});
+
+test("no pairings yet (owner 2026-12-08): every team player is paired at random, team bets show, no Matches card", () => {
+  const setup = tripSetupFromSaved(input({}, { teeMatches: {} }))!;
+  assert.deepEqual(setup.rounds.map((r) => r.matches.length), [0, 0]);
+  assert.deepEqual(setup.rounds.map((r) => r.fill && [r.fill.left, r.fill.right, r.fill.open]), [[["pA", "pB"], ["pC", "pD"], 1], [["pA", "pB"], ["pC", "pD"], 2]]);
+  const bets = priceTrip(setup, 400, 1);
+  const team = bets.find((m) => m.bet === "teamWinner");
+  assert.ok(team && team.kind === "outcomes" && Math.abs(team.outcomes.reduce((a, o) => a + o.chance, 0) - 1) < 1e-9);
+  assert.ok(bets.some((m) => m.bet === "topPointEarner") && bets.some((m) => m.bet === "matchMargin"));
+  assert.equal(bets.filter((m) => m.kind === "matches").length, 0, "nobody can bet on a match with unknown players");
+  const points = bets.find((m) => m.bet === "topPointEarner");
+  assert.ok(points && points.kind === "outcomes" && points.outcomes.every((o) => o.chance > 0), "everyone plays some runs");
+  assert.deepEqual(JSON.stringify(priceTrip(setup, 400, 1)), JSON.stringify(bets), "same odds every time (phone = server)");
+});
+
+test("some pairings set: those stay, the rest are paired at random", () => {
+  const setup = tripSetupFromSaved(input({}, { teeMatches: { "0-0": { 0: { a: [0], b: [3] } } } }))!;
+  assert.deepEqual(setup.rounds[0].matches.map((m) => [m.left, m.right]), [[["pA"], ["pC"]]]);
+  assert.deepEqual(setup.rounds[0].fill && [setup.rounds[0].fill.left, setup.rounds[0].fill.right], [["pB"], ["pD"]]);
+  assert.equal(tripSetupFromSaved(input())!.rounds.some((r) => r.fill), false, "all paired: nothing random");
+  assert.equal(priceTrip(setup, 300, 1).filter((m) => m.kind === "matches").length, 1, "only the set match has a card");
+});
+
+test("unpaired: uneven teams and two-a-side rounds; stroke play has none", () => {
+  const rosters: [string[], string[]] = [["a", "b", "c"], ["x", "y"]];
+  assert.deepEqual(unpairedOf(comp("Singles") as never, rosters, []), { left: ["a", "b", "c"], right: ["x", "y"], open: 1 });
+  assert.deepEqual(unpairedOf(comp("Fourball") as never, rosters, []), { left: ["a", "b", "c"], right: ["x", "y"], open: 2 });
+  assert.equal(unpairedOf(comp("Fourball") as never, rosters, [["a"], ["x"]]), null, "one a side left: not enough for 2 v 2");
+  assert.equal(unpairedOf(comp("Singles", { matchType: "Stroke Play" }) as never, rosters, []), null);
+});
+
+test("the phone's Predict without pairings: unpaired players reach the model, not the Matches card", () => {
+  const byName = savedTripMatchesByName({ ...values, teeMatches: { "0-0": { 0: { a: [0], b: [3] } } } }, (setupSnapshot as { basis: never }).basis, (savedTrip as { members: never }).members);
+  assert.deepEqual(byName[1].map((m) => [m.left, m.right, m.open ?? 0]), [[["Ace"], ["Cy"], 0], [["Bo"], ["Di"], 1]]);
+  assert.deepEqual(byName[2].map((m) => [m.left, m.right, m.open]), [[["Ace", "Bo"], ["Cy", "Di"], 2]]);
+  const setup = tripSetupFromPreview(savedTripPresentation(savedTrip, null, "2027-04-22"), { individual: true, team: true }, {}, null, byName);
+  assert.deepEqual(setup.rounds.map((r) => [r.matches.length, r.fill?.open ?? 0]), [[1, 1], [0, 2]]);
+  const bets = priceTrip(setup, 300, 1);
+  assert.ok(bets.some((m) => m.bet === "teamWinner"));
+  assert.deepEqual(bets.filter((m) => m.kind === "matches").map((m) => m.kind === "matches" && [m.round, m.matches.length]), [[0, 1]]);
 });

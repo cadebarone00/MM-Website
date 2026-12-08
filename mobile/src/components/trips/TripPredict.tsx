@@ -218,6 +218,12 @@ const SECTIONS: Record<BetCategory, [string, BetId[]][]> = {
   Props: [["Birdies & Doubles", ["birdies", "doubles"]], ["Stats", ["tripStats"]], ["Aces & Margins", ["holeInOne", "matchMargin"]]],
 };
 
+/** Where the phone keeps the % / × choice. */
+const MONEY_STORE = "predict-money";
+
+/** Winners' team bets (owner 2026-12-08: "two tabs in winners to differentiate the team and individual bets"). */
+const TEAM_WINNERS = new Set<BetId>(["teamWinner", "teamSpread", "topPointEarner", "bottomPointEarner"]);
+
 /** Biggest Movers (owner 2026-12-07): the trip's biggest price moves in the last hour, refreshed every minute. */
 function useMovers(tripId: string | null): { key: string; outcome: number; from: number; to: number }[] {
   const [movers, setMovers] = useState<{ key: string; outcome: number; from: number; to: number }[]>([]);
@@ -299,12 +305,16 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const headline = useMemo(() => [...new Set(markets.flatMap(headlineKeys))], [markets]);
   useEffect(() => { if (!loading && wallet.mode !== "loading") notePrices(headline.flatMap((k) => { const p = pools.get(k); return p ? [p] : []; })); }, [pools, headline, loading, wallet.mode]);
   const [slips, setSlips] = useState(false);
-  const [money, setMoney] = useState<"price" | "multiple">("price");
+  // % or × (owner 2026-12-08): the last choice is kept on the phone and used next time, on every trip.
+  const [money, setMoneyNow] = useState<"price" | "multiple">("price");
+  useEffect(() => { void AsyncStorage.getItem(MONEY_STORE).then((v) => { if (v === "price" || v === "multiple") setMoneyNow(v); }).catch(() => { /* not read: % */ }); }, []);
+  const setMoney = (v: "price" | "multiple") => { setMoneyNow(v); void AsyncStorage.setItem(MONEY_STORE, v).catch(() => { /* not saved: % next time */ }); };
   const [bet, setBet] = useState<{ title: string; items: { label: string; pool: Pool }[]; focus?: { key: string; outcome: number } } | null>(null);
   // Only once the odds and the wallet (everyone's bets) have both loaded (owner 2026-12-04: after a reload the half-loaded
   // model-only price was sent, then the full price, so the chart showed a rise with no activity).
   useCandleTicks(sample || loading || wallet.mode === "loading" ? null : tripId, shownOf(markets, off), pools, changedAt);
   const [tab, setTab] = useState<BetCategory>("Round");
+  const [winners, setWinners] = useState<"team" | "solo">("team");
   // The Round tab's round (owner 2026-12-07): the current / next round unless one is picked from the drop-down.
   const roundNumbers = useMemo(() => [...new Set(markets.map(marketRound).filter((r): r is number => r !== null && markets.some((m) => betDef(m.bet).category === "Round" && marketRound(m) === r)))].sort((a, b) => a - b), [markets]);
   const nowMarket = markets.find((m) => m.current);
@@ -350,8 +360,11 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const invested = open.reduce((a, p) => a + p.value, 0);
   const profit = book.balance + invested - STARTING_COINS;
   // Net trip: a bet's other-way version (variant) isn't its own card; the card switches Gross | Net.
+  // Winners: Team | Individual, when the trip has team bets.
+  const teamWinners = shown.some((m) => TEAM_WINNERS.has(m.bet));
+  const winnersSide = (m: Market) => tab !== "Winners" || !teamWinners || TEAM_WINNERS.has(m.bet) === (winners === "team");
   const inTab = shown.filter((m) => !m.variant && betDef(m.bet).category === tab && !(m.bet === "teamSpread" && shown.some((x) => x.bet === "teamWinner"))
-    && (tab !== "Round" || marketRound(m) === round));
+    && (tab !== "Round" || marketRound(m) === round) && winnersSide(m));
   // Cards grouped under small headings (owner 2026-12-07), in this order within each tab.
   const sections = SECTIONS[tab].map(([title, bets]) => ({ title, cards: bets.flatMap((b) => inTab.filter((m) => m.bet === b)) })).filter((x) => x.cards.length);
   // Biggest Movers for this tab: the hour's biggest price moves among this tab's bets (the Round tab: its round).
@@ -521,6 +534,16 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
         </ScrollView>
       </View>}
 
+      {/* Winners: Team | Individual (owner 2026-12-08), below Biggest Movers; big headings, not underlines (the tabs have those). */}
+      {tab === "Winners" && teamWinners && <View style={styles.sideSwitch} accessibilityRole="tablist" accessibilityLabel="Team or individual">
+        {([["team", "Team"], ["solo", "Individual"]] as const).map(([id, text], i) => <View key={id} style={styles.sideItem}>
+          {i > 0 && <View style={styles.sideDivider} />}
+          <Pressable accessibilityRole="tab" accessibilityState={{ selected: winners === id }} onPress={() => setWinners(id)} hitSlop={8}>
+            <Text style={[styles.sideText, winners === id && styles.sideTextOn]}>{text}</Text>
+          </Pressable>
+        </View>)}
+      </View>}
+
       {sections.map((sec) => <View key={sec.title} style={{ gap: 10 }}>
         <Text style={styles.section}>{sec.title}</Text>
         {sec.cards.map((m) => <ScoringCard key={marketKey(m)} market={m} alt={shown.find((x) => x.bet === m.bet && x.variant && marketRound(x) === marketRound(m))} spread={m.bet === "teamWinner" ? shown.find((x) => x.bet === "teamSpread") : undefined} pools={pools} onPick={pick} player={{ tappable, onPress: onPlayer }} onOpen={(title, items, focus) => setBet({ title, items, focus })} />)}
@@ -671,8 +694,9 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
     const index = Math.min(spreadIndex, spreadLines.length - 1), line = spreadLines[index];
     const pool = pools.get(`${spreadMarket.bet}:${line.spread}`)!;
     return <>
-      <View style={styles.spreadHead}><Text style={styles.spreadLabel}>Spread</Text><Text style={styles.spreadPick}>{pool.outcomes[0]}</Text></View>
-      <Wheel label="Spread" labels={spreadLines.map((l) => l.spread > 0 ? `+${l.spread}` : String(l.spread))} index={index} onChange={setSpreadIndex} />
+      {/* Same swipe wheel as Head To Head's spread (owner 2026-12-08). */}
+      <Text style={styles.wheelWord}>{spreadMarket.teams[0]} spread</Text>
+      <LineWheel label={`${spreadMarket.teams[0]} spread`} labels={spreadLines.map((l) => l.spread > 0 ? `+${l.spread}` : String(l.spread))} index={index} onChange={setSpreadIndex} />
       {pair(pool, [pool.outcomes[0], pool.outcomes[1]])}
     </>;
   })() : null;
@@ -716,7 +740,6 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
       const mIndex = Math.max(0, margins.findIndex((l) => l.spread === (marginLine[id] ?? m.defaultMargin)));
       const margin = margins[mIndex], marginPool = margin ? pools.get(`${base}:m${margin.spread}`) : undefined;
       const sign = (n: number) => n > 0 ? `+${n}` : String(n);
-      const moveMargin = (step: number) => { const next = margins[mIndex + step]; if (next) setMarginLine((x) => ({ ...x, [id]: next.spread })); };
       const teamRows: PlayerLine[] = (m.teams ?? []).map((t, side) => ({ id: `t${side}`, name: t.name, line: t.line, over: t.over, count: 0, lines: t.lines }));
       return <View key={i} style={styles.matchBox}>
         <View style={styles.matchHead}>
@@ -728,19 +751,12 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
             <Text style={styles.pairLabel} numberOfLines={2}>{label}</Text><Text style={styles.price}>{pct(pool.chances[o])}</Text>
           </Pressable>)}
         </View>
-        {margin && marginPool && <View style={styles.lineRow}>
-          <View style={styles.lineName}><Text style={styles.outcomeName} numberOfLines={1}>Margin</Text></View>
-          <View style={[styles.lineCell, styles.lineStep, { width: 116 }]} accessible accessibilityRole="adjustable" accessibilityLabel={`${m.left} ${sign(margin.spread)}`}
-            accessibilityActions={[{ name: "increment" }, { name: "decrement" }]} onAccessibilityAction={(e) => moveMargin(e.nativeEvent.actionName === "increment" ? 1 : -1)}>
-            <Pressable hitSlop={8} disabled={mIndex <= 0} onPress={() => moveMargin(-1)} importantForAccessibility="no"><Text style={[styles.lineArrow, mIndex <= 0 && styles.lineArrowOff]}>‹</Text></Pressable>
-            <Text style={styles.lineValue} numberOfLines={1}>{(m.left.split(" ")[0] ?? m.left)} {sign(margin.spread)}</Text>
-            <Pressable hitSlop={8} disabled={mIndex >= margins.length - 1} onPress={() => moveMargin(1)} importantForAccessibility="no"><Text style={[styles.lineArrow, mIndex >= margins.length - 1 && styles.lineArrowOff]}>›</Text></Pressable>
-          </View>
-          {[0, 1].map((o) => <Pressable key={o} accessibilityRole="button" accessibilityLabel={`${marginPool.outcomes[o]} ${pct(marginPool.chances[o])}`} onPress={() => onPick(marginPool, o)}
-            style={[styles.priceCell, styles.priceChip, o ? styles.no : styles.yes]}>
-            <Text style={[styles.priceText, { color: o ? "#ffd0d0" : "#bff0cd" }]}>{pct(marginPool.chances[o])}</Text>
-          </Pressable>)}
-        </View>}
+        {/* Margin: the same swipe wheel as Head To Head's spread (owner 2026-12-08). */}
+        {margin && marginPool && <>
+          <Text style={styles.wheelWord}>{m.left} margin</Text>
+          <LineWheel label={`${m.left} margin`} labels={margins.map((l) => sign(l.spread))} index={mIndex} onChange={(k) => setMarginLine((x) => ({ ...x, [id]: margins[k].spread }))} />
+          {pair(marginPool, [marginPool.outcomes[0], marginPool.outcomes[1]])}
+        </>}
         {teamRows.length > 0 && <>
           {lineHeader(m.format === "stableford" ? "Team points" : "Team score")}
           {lineRows(teamRows, (r, line) => `${base}:${r.id}:${line}`, `m${id}`)}
@@ -826,25 +842,6 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
       <View style={{ gap: 8, marginTop: 6 }}>{body}</View>
     </View>
   </GoldBox>;
-}
-
-/**
- * The spread wheel (TestFlight look): a dark strip showing the chosen line boxed in gold in the middle, two lines either
- * side fading out. Tap a line to pick it.
- */
-function Wheel({ label, labels, index, onChange }: { label: string; labels: string[]; index: number; onChange: (i: number) => void }) {
-  const colors = useTripColors();
-  const styles = colors === defaultColors ? defaultStyles : modStyles;
-  return <View style={styles.wheel} accessibilityRole="adjustable" accessibilityLabel={`${label} ${labels[index]}`}
-    accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-    onAccessibilityAction={(e) => onChange(Math.max(0, Math.min(labels.length - 1, index + (e.nativeEvent.actionName === "increment" ? 1 : -1))))}>
-    {[-2, -1, 0, 1, 2].map((offset) => {
-      const i = index + offset, text = labels[i];
-      return <Pressable key={offset} disabled={text === undefined || offset === 0} onPress={() => onChange(i)} style={[styles.wheelSlot, offset === 0 && styles.wheelOn]} importantForAccessibility="no">
-        <Text style={[styles.wheelText, { opacity: offset === 0 ? 1 : Math.abs(offset) === 1 ? 0.6 : 0.3 }, offset === 0 && styles.wheelTextOn]}>{text ?? ""}</Text>
-      </Pressable>;
-    })}
-  </View>;
 }
 
 // One number's width on the line wheel: room for the longest label ("+12.5") plus clear space either side (owner 2026-12-03).
@@ -959,14 +956,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   no: { borderColor: "rgba(255,154,154,0.45)", backgroundColor: "rgba(255,154,154,0.1)" },
   pairLabel: { flexShrink: 1, fontFamily: fonts.capsBold, fontSize: 12, color: colors.cream, textAlign: "center" },
   pairPrice: { fontFamily: fonts.capsBold, fontSize: 16, fontVariant: ["tabular-nums"] },
-  spreadHead: { flexDirection: "row", alignItems: "center", gap: 10 },
-  spreadLabel: { fontFamily: fonts.capsSemibold, fontSize: 14, color: white(0.75) },
-  spreadPick: { fontFamily: fonts.capsBold, fontSize: 14, color: "#f3e3c0", textDecorationLine: "underline", textDecorationColor: colors.avatarGold },
-  wheel: { flexDirection: "row", alignItems: "center", padding: 6, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.25)" },
-  wheelSlot: { flex: 1, minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: 10 },
-  wheelOn: { borderWidth: 1.5, borderColor: "rgba(220,196,149,0.7)", backgroundColor: "rgba(220,196,149,0.12)" },
-  wheelText: { fontFamily: fonts.capsBold, fontSize: 15, color: colors.white, fontVariant: ["tabular-nums"] },
-  wheelTextOn: { fontSize: 18 },
   lineRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40 },
   h2hRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   h2hSelect: { flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: white(0.25), backgroundColor: "rgba(0,0,0,0.2)" },
@@ -1003,6 +992,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   chip: { minHeight: 36, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   switch: { flexDirection: "row", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorderSoft, padding: 3 },
+  sideSwitch: { flexDirection: "row", alignItems: "center", marginHorizontal: gutter },
+  sideItem: { flexDirection: "row", alignItems: "center" },
+  sideDivider: { width: 1.5, height: 22, marginHorizontal: 14, backgroundColor: white(0.3) },
+  sideText: { fontFamily: fonts.bold, fontSize: 22, color: white(0.35) },
+  sideTextOn: { color: colors.cream },
   underTabs: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.boardBorderSoft },
   underTab: { flex: 1, minHeight: 34, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },
   liveTag: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 0.6, color: "#ff4d4d" },

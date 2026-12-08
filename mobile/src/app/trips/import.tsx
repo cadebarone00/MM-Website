@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
-import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -8,10 +7,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import { WINNER_METHODS, checkDraft, emptyDraft, formatsFor, importSummary, isMatchRound, ownBall, playersPerSide,
   type DraftStep, type ImportSummary, type PastFormat, type PastTripKind, type TripDraft, type WinnerMethod } from "@/lib/platform/pastTripModel";
-import { apiRaw } from "~/lib/api.ts";
+import { apiJson, apiRaw } from "~/lib/api.ts";
+import { COURSE_DEBOUNCE_MS, courseLine, type CourseResult } from "~/lib/courses.ts";
+import type { ScoringCourse } from "@/lib/platform/personalRound";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
+import { DateRangeCalendar, DestinationField } from "~/components/trips/BuilderFields.tsx";
 
 type Step = DraftStep | "review";
 const STEP_LABELS: Record<Step, string> = { kind: "Kind", basics: "Basics", rounds: "Rounds", players: "Players", matches: "Matches", scores: "Scores", review: "Review" };
@@ -20,7 +22,7 @@ const KINDS: { kind: PastTripKind; label: string; about: string }[] = [
   { kind: "team", label: "Team", about: "Two teams play matches." },
   { kind: "both", label: "Both", about: "Team matches plus an individual champion." },
 ];
-const FORMAT_LABEL: Record<PastFormat, string> = { Fourball: "Fourball (best ball)", Singles: "Singles", "Alternate Shot": "Alternate Shot", Chapman: "Chapman", Scramble: "Scramble", Shamble: "Shamble", "Stroke Play": "Stroke Play", Stableford: "Stableford" };
+const FORMAT_LABEL: Record<PastFormat, string> = { Fourball: "Fourball (Bestball)", Singles: "Singles", "Alternate Shot": "Alternate Shot", Chapman: "Chapman", Scramble: "Scramble", Shamble: "Shamble", "Stroke Play": "Stroke Play", Stableford: "Stableford" };
 const STORAGE = "maroon.pastTripDraft.v1";
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -94,11 +96,12 @@ export default function ImportTrip() {
 
           {step === "basics" && <>
             <Field label="Trip name" value={draft.name} placeholder="Spring Golf Trip" onChange={(v) => update((d) => { d.name = v; })} />
-            <Field label="Where" value={draft.place} placeholder="Pinehurst, NC" onChange={(v) => update((d) => { d.place = v; })} />
-            <DateRow label="Start date" value={draft.startDate} max={dayBefore(today())} onChange={(v) => update((d) => { d.startDate = v; if (!d.endDate || d.endDate < v) d.endDate = v; })} />
-            <DateRow label="End date" value={draft.endDate} min={draft.startDate || undefined} max={dayBefore(today())} onChange={(v) => update((d) => { d.endDate = v; })} />
+            {/* Cities drop down while typing (owner 2026-12-08), the trip builder's destination search. */}
+            <DestinationField label="Where" details={false} value={draft.place} onChange={(v) => update((d) => { d.place = v; })} />
+            {/* One calendar (owner 2026-12-08): tap the first day, then the last; the days between are highlighted. */}
+            <DateRangeCalendar start={draft.startDate} end={draft.endDate} max={dayBefore(today())} onChange={(r) => update((d) => { d.startDate = r.start ?? ""; d.endDate = r.end ?? ""; })} />
             {kind !== "team" && <><Text style={styles.label}>Individual winner decided by</Text>
-              <Chips items={WINNER_METHODS.map((m) => [m, m] as [string, string])} value={draft.method ?? ""} onChange={(m) => update((d) => { d.method = m as WinnerMethod; })} /></>}
+              <ChoiceList label="Individual winner decided by" items={[...WINNER_METHODS]} value={draft.method ?? ""} onChange={(m) => update((d) => { d.method = m as WinnerMethod; })} /></>}
           </>}
 
           {step === "rounds" && kind && <>
@@ -106,15 +109,16 @@ export default function ImportTrip() {
               <View style={styles.cardHead}><Text style={styles.cardTitle}>Round {r.number}</Text>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Remove round ${r.number}`} onPress={() => update((d) => { d.rounds.splice(i, 1); d.matches = d.matches.filter((m) => m.round !== r.number); d.scores = d.scores.filter((s) => s.round !== r.number); })}><Text style={styles.bad}>Remove</Text></Pressable></View>
               <Text style={styles.label}>Date</Text>
-              <Chips items={[["", "Not sure"], ...days.map((day) => [day, dayLabel(day)] as [string, string])]} value={r.date ?? ""} onChange={(v) => update((d) => { d.rounds[i].date = v || null; })} />
-              <Field label="Course" value={r.course} placeholder="Course name" onChange={(v) => update((d) => { d.rounds[i].course = v; })} />
+              <Dropdown label={`Round ${r.number} date`} items={[["", "Not sure"], ...days.map((day) => [day, dayLabel(day)] as [string, string])]} value={r.date ?? ""} onChange={(v) => update((d) => { d.rounds[i].date = v || null; })} />
+              {/* The course from the library (owner 2026-12-08): its scorecard gives every hole's par, so no par boxes. */}
+              <CourseField round={r.number} name={r.course} pars={r.holePars ?? null} onPick={(c) => update((d) => { const full = c.par.length === 18; d.rounds[i].course = c.name; d.rounds[i].holePars = full ? c.par : null; d.rounds[i].par = c.par.length ? c.par.reduce((a, b) => a + b, 0) : null; })}
+                onTyped={(name) => update((d) => { d.rounds[i].course = name; d.rounds[i].holePars = null; d.rounds[i].par = null; })} />
               <Text style={styles.label}>Format</Text>
-              <Chips items={formatsFor(kind).map((f) => [f, FORMAT_LABEL[f]] as [string, string])} value={r.format ?? ""} onChange={(f) => update((d) => { d.rounds[i].format = f as PastFormat; })} />
-              {kind !== "team" && <Field label="Par" value={r.par === null ? "" : String(r.par)} placeholder="72" number onChange={(v) => update((d) => { d.rounds[i].par = numberOrNull(v); })} />}
-              {kind !== "team" && r.format && ownBall(r.format) && <HolePars label={`Round ${r.number}`} pars={r.holePars ?? null}
-                onChange={(pars) => update((d) => { d.rounds[i].holePars = pars; const known = pars.filter((x): x is number => x !== null); if (known.length === 18) d.rounds[i].par = known.reduce((a, b) => a + b, 0); })} />}
+              <Dropdown label={`Round ${r.number} format`} placeholder="Pick a format" items={formatsFor(kind).map((f) => [f, FORMAT_LABEL[f]] as [string, string])} value={r.format ?? ""} onChange={(f) => update((d) => { d.rounds[i].format = f as PastFormat; })} />
+              {/* Only a course typed in (not in the library) asks for its par. */}
+              {kind !== "team" && r.course && (r.holePars ?? []).filter((h) => h !== null).length < 18 && <Field label="Par" value={r.par === null ? "" : String(r.par)} placeholder="72" number onChange={(v) => update((d) => { d.rounds[i].par = numberOrNull(v); })} />}
             </GoldBox>)}
-            <Pressable accessibilityRole="button" onPress={() => update((d) => { const n = Math.max(0, ...d.rounds.map((x) => x.number)) + 1; const last = d.rounds.at(-1); d.rounds.push({ number: n, date: null, course: last?.course ?? "", format: last?.format ?? null, par: last?.par ?? null }); })} style={styles.add}><Text style={styles.addText}>+ Add round</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => update((d) => { const n = Math.max(0, ...d.rounds.map((x) => x.number)) + 1; const last = d.rounds.at(-1); d.rounds.push({ number: n, date: null, course: last?.course ?? "", format: last?.format ?? null, par: last?.par ?? null, holePars: last?.holePars ?? null }); })} style={styles.add}><Text style={styles.addText}>+ Add round</Text></Pressable>
           </>}
 
           {step === "players" && <>
@@ -219,34 +223,98 @@ function ScoreRound({ round, format, par, players, draft, update }: { round: num
   </GoldBox>;
 }
 
-function HolePars({ label, pars, onChange }: { label: string; pars: (number | null)[] | null; onChange: (p: (number | null)[]) => void }) {
-  const [open, setOpen] = useState(false);
-  const known = (pars ?? []).filter((h) => h !== null).length;
-  return <View style={{ gap: 6 }}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}><Text style={styles.link}>{known === 18 ? "Hole pars: all 18 set · Edit" : known ? `Hole pars: ${known} of 18 set · Edit` : "Add hole pars (for hole-by-hole stats)"}</Text></Pressable>
-    {open && <View style={styles.holes}>{Array.from({ length: 18 }, (_, h) => <View key={h} style={styles.hole}>
-      <Text style={styles.holeLabel}>{h + 1}</Text>
-      <TextInput value={pars?.[h] == null ? "" : String(pars[h])} keyboardType="number-pad" style={styles.holeInput} accessibilityLabel={`${label} hole ${h + 1} par`}
-        onChangeText={(v) => { const next = [...(pars ?? Array(18).fill(null))]; next[h] = numberOrNull(v); onChange(next); }} />
-    </View>)}</View>}
-  </View>;
-}
 
 function Field({ label, value, onChange, placeholder, number = false }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; number?: boolean }) {
   return <View style={{ gap: 4 }}><Text style={styles.label}>{label}</Text>
     <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.searchFaint} keyboardType={number ? "number-pad" : "default"} maxLength={200} style={styles.input} accessibilityLabel={label} /></View>;
 }
-function DateRow({ label, value, onChange, min, max }: { label: string; value: string; onChange: (v: string) => void; min?: string; max?: string }) {
-  const [show, setShow] = useState(false);
-  const base = value ? new Date(`${value}T12:00:00`) : new Date(`${max ?? today()}T12:00:00`);
-  const pick = (e: DateTimePickerEvent, d?: Date) => { if (Platform.OS !== "ios") setShow(false); if (e.type === "set" && d) onChange(iso(d)); };
-  return <View style={styles.dateRow}><Text style={[styles.value, { flex: 1 }]}>{label}</Text>
-    {Platform.OS === "ios" ? (value ? <DateTimePicker value={base} mode="date" display="compact" onChange={pick} minimumDate={min ? new Date(`${min}T00:00:00`) : undefined} maximumDate={max ? new Date(`${max}T23:59:00`) : undefined} themeVariant="dark" accentColor={colors.gold} accessibilityLabel={label} />
-      : <Pressable accessibilityRole="button" onPress={() => onChange(iso(base))} style={styles.small}><Text style={styles.smallText}>Pick a date</Text></Pressable>)
-      : <><Pressable accessibilityRole="button" onPress={() => setShow(true)} style={styles.small}><Text style={styles.smallText}>{value ? dayLabel(value) : "Pick a date"}</Text></Pressable>
-        {show && <DateTimePicker value={base} mode="date" onChange={pick} minimumDate={min ? new Date(`${min}T00:00:00`) : undefined} maximumDate={max ? new Date(`${max}T23:59:00`) : undefined} />}</>}
+/**
+ * A round's course (owner 2026-12-08: "the course picker should select the scorecard affiliated with that course"): search
+ * the course library; picking one loads its scorecard (every hole's par). A course that isn't there can be used as typed.
+ */
+function CourseField({ round, name, pars, onPick, onTyped }: { round: number; name: string; pars: (number | null)[] | null; onPick: (c: ScoringCourse) => void; onTyped: (name: string) => void }) {
+  const [editing, setEditing] = useState(!name);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<CourseResult[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!editing || query.trim().length < 2) { setResults([]); return; }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void apiJson<{ courses?: CourseResult[] }>(`/api/app/courses/search?q=${encodeURIComponent(query.trim())}`, { signal: controller.signal }).then((r) => {
+        if (controller.signal.aborted) return;
+        if (r.ok && Array.isArray(r.body.courses)) { setResults(r.body.courses); setError(""); } else { setResults([]); setError(r.ok ? "Couldn't search courses." : r.error); }
+      });
+    }, COURSE_DEBOUNCE_MS);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query, editing]);
+  const pick = async (c: CourseResult) => {
+    setBusy(true); setError("");
+    const r = await apiJson<{ course?: ScoringCourse }>(`/api/app/rounds/course/${encodeURIComponent(c.ref)}`);
+    setBusy(false);
+    if (!r.ok || !r.body.course) { setError(r.ok ? "Couldn't load that scorecard." : r.error); return; }
+    onPick(r.body.course); setEditing(false); setQuery(""); setResults([]);
+  };
+  const known = (pars ?? []).filter((h): h is number => h !== null);
+  if (!editing && name) return <View style={{ gap: 4 }}><Text style={styles.label}>Course</Text>
+    <View style={[styles.input, styles.dropdown]}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.value} numberOfLines={1}>{name}</Text>
+        {known.length === 18 && <Text style={styles.muted}>Par {known.reduce((a, b) => a + b, 0)}</Text>}
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Change round ${round} course`} hitSlop={8} onPress={() => { setEditing(true); setQuery(""); }}><Text style={styles.changeText}>Change</Text></Pressable>
+    </View>
+  </View>;
+  return <View style={{ gap: 6 }}><Text style={styles.label}>Course</Text>
+    <TextInput value={query} onChangeText={setQuery} placeholder="Search course or city" placeholderTextColor={colors.searchFaint} autoCorrect={false} maxLength={120} style={styles.input} accessibilityLabel={`Round ${round} course`} />
+    {(results.length > 0 || query.trim().length >= 2) && <View style={styles.choices} accessibilityRole="menu">
+      {results.map((c, i) => <Pressable key={c.ref} accessibilityRole="menuitem" disabled={busy} onPress={() => void pick(c)}
+        style={({ pressed }) => [styles.choice, styles.courseRow, i > 0 && styles.choiceLine, pressed && styles.choicePressed]}>
+        <Text style={styles.choiceTextOn} numberOfLines={1}>{c.name}</Text>
+        <Text style={styles.muted} numberOfLines={1}>{courseLine(c)}</Text>
+      </Pressable>)}
+      {query.trim().length >= 2 && <Pressable accessibilityRole="menuitem" disabled={busy} onPress={() => { onTyped(query.trim()); setEditing(false); setQuery(""); setResults([]); }}
+        style={({ pressed }) => [styles.choice, results.length > 0 && styles.choiceLine, pressed && styles.choicePressed]}>
+        <Text style={styles.choiceText} numberOfLines={1}>Use “{query.trim()}”</Text>
+      </Pressable>}
+    </View>}
+    {busy && <Text style={styles.muted}>Loading scorecard…</Text>}
+    {error ? <Text style={styles.bad} accessibilityRole="alert">{error}</Text> : null}
+    {name ? <Pressable accessibilityRole="button" onPress={() => setEditing(false)} hitSlop={8}><Text style={styles.changeText}>Keep {name}</Text></Pressable> : null}
   </View>;
 }
+
+/** A pick-one list (owner 2026-12-08: no pills): a row per option, the chosen one ticked. */
+function ChoiceList({ label, items, value, onChange }: { label: string; items: string[]; value: string; onChange: (v: string) => void }) {
+  return <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel={label}>
+    {items.map((item, i) => <Pressable key={item} accessibilityRole="radio" accessibilityState={{ checked: value === item }} onPress={() => onChange(item)}
+      style={({ pressed }) => [styles.choice, i > 0 && styles.choiceLine, pressed && styles.choicePressed]}>
+      <Text style={[styles.choiceText, value === item && styles.choiceTextOn]}>{item}</Text>
+      {value === item && <Text style={styles.choiceCheck}>✓</Text>}
+    </Pressable>)}
+  </View>;
+}
+
+/** A drop-down (owner 2026-12-08: no pills): the pick with ▾; tap for a ticked list, a tap on a row picks it and closes. */
+function Dropdown({ label, items, value, onChange, placeholder = "Pick one" }: { label: string; items: [string, string][]; value: string; onChange: (v: string) => void; placeholder?: string }) {
+  const [open, setOpen] = useState(false);
+  const shown = items.find(([v]) => v === value)?.[1];
+  return <View style={{ gap: 6 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${shown ?? placeholder}`} accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={[styles.input, styles.dropdown]}>
+      <Text style={[styles.value, !shown && { color: colors.boardInk }]} numberOfLines={1}>{shown ?? placeholder}</Text>
+      <Text style={styles.dropdownArrow}>{open ? "▴" : "▾"}</Text>
+    </Pressable>
+    {open && <View style={styles.choices} accessibilityRole="menu">
+      {items.map(([v, text], i) => <Pressable key={v || "none"} accessibilityRole="menuitem" accessibilityState={{ selected: value === v }} onPress={() => { onChange(v); setOpen(false); }}
+        style={({ pressed }) => [styles.choice, i > 0 && styles.choiceLine, pressed && styles.choicePressed]}>
+        <Text style={[styles.choiceText, value === v && styles.choiceTextOn]}>{text}</Text>
+        {value === v && <Text style={styles.choiceCheck}>✓</Text>}
+      </Pressable>)}
+    </View>}
+  </View>;
+}
+
 function Chips<T extends string | number>({ items, value, onChange }: { items: [T, string][]; value: T; onChange: (v: T) => void }) {
   return <View style={styles.chips}>{items.map(([v, label]) => <Pressable key={String(v)} accessibilityRole="radio" accessibilityState={{ checked: value === v }} onPress={() => onChange(v)} style={[styles.chip, value === v && styles.chipOn]}>
     <Text style={[styles.chipText, value === v && styles.chipTextOn]}>{label}</Text></Pressable>)}</View>;
@@ -271,6 +339,17 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   bad: { fontFamily: fonts.semibold, fontSize: 13, color: colors.errorOnMaroon },
   input: { minHeight: 46, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.inputOnMaroon, color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
+  courseRow: { flexDirection: "column", alignItems: "flex-start", justifyContent: "center", gap: 2, paddingVertical: 8 },
+  changeText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.goldBright },
+  dropdown: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  dropdownArrow: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
+  choices: { borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom, overflow: "hidden" },
+  choice: { minHeight: minTap + 4, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  choiceLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.boardBorderSoft },
+  choicePressed: { backgroundColor: "rgba(255,255,255,0.06)" },
+  choiceText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.boardInk },
+  choiceTextOn: { fontFamily: fonts.bold, color: colors.cream },
+  choiceCheck: { fontFamily: fonts.bold, fontSize: 17, color: colors.goldBright },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorderSoft, justifyContent: "center" },
   chipOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
