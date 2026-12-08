@@ -10,7 +10,7 @@ import { runPredict } from "@/lib/platform/predictRun";
 import { headlineKeys, poolsFor } from "@/lib/platform/predictPools";
 import { liquidity, marketPrices } from "@/lib/platform/predictMarket";
 import { loadPredictProfiles } from "@/lib/platform/predictProfilesServer";
-import { lastRealPrices, recordCandles, tripFlow, REAL_MOVE } from "@/lib/platform/predictBookServer";
+import { hasRealPriceBefore, lastRealPrices, recordCandles, tripFlow, REAL_MOVE } from "@/lib/platform/predictBookServer";
 
 /**
  * The server's own Predict odds (owner 2026-12-07: "the odds need to change after every round is entered … Biggest Movers
@@ -27,8 +27,12 @@ const SPACING_MS = 30_000;
 /** A hole saved within 30 seconds of the last refresh waits for them to pass, then runs once for everything saved meanwhile. */
 const waiting = new Set<string>();
 
-export async function refreshPredictOdds(tripId: string, force: boolean): Promise<"recorded" | "skipped"> {
+/** `startOfDay`: the phone's local midnight + date, so a trip with no saved history yet starts from the odds as of then. */
+type StartOfDay = { asOf: Date; day: string };
+
+export async function refreshPredictOdds(tripId: string, force: boolean, startOfDay: StartOfDay | null = null, noWait = false): Promise<"recorded" | "skipped"> {
   const wait = SPACING_MS - (Date.now() - (lastRun.get(tripId) ?? 0));
+  if (!force && wait > 0 && noWait) return "skipped";
   if (!force && wait > 0) {
     // Every hole counts (owner 2026-12-07: "a new candle for that minute the new info was added"): instead of dropping this
     // save, run once when the 30 seconds are up (one wait per trip; later saves in the meantime ride along).
@@ -50,6 +54,16 @@ export async function refreshPredictOdds(tripId: string, force: boolean): Promis
   const markets = runPredict(tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved));
   const heads = new Set(markets.flatMap(headlineKeys));
   const flow = await tripFlow(tripId), b = liquidity(Math.max(2, memberPlaceIds(view.trip.members).length));
+  // Today's earlier changes (owner 2026-12-07: "why can't we see the changes from rounds from today"): with nothing saved
+  // from before today, the odds as of the phone's midnight (rounds played before today, holes entered before then) are
+  // saved as a real candle at midnight, so the charts and Biggest Movers show what today's rounds moved.
+  if (startOfDay && !(await hasRealPriceBefore(tripId, startOfDay.asOf))) {
+    const morning = await loadPredictProfiles(view.trip, tripId, startOfDay.asOf, startOfDay.day);
+    const early = runPredict(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved));
+    const rows = early.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
+      marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000, volume: REAL_MOVE })));
+    for (let i = 0; i < rows.length; i += 400) await recordCandles(tripId, rows.slice(i, i + 400), startOfDay.asOf.getTime());
+  }
   const fresh = markets.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
     marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000 })));
   // Only prices that changed (a quarter of a cent or more) since the last real price saved, each with the price before it
@@ -65,9 +79,9 @@ export async function refreshPredictOdds(tripId: string, force: boolean): Promis
 }
 
 /** After the reply (Next's `after`): never slows down or breaks the save that triggered it. */
-export function refreshPredictOddsAfter(tripId: string, force: boolean) {
+export function refreshPredictOddsAfter(tripId: string, force: boolean, startOfDay: StartOfDay | null = null, noWait = false) {
   const task = async () => {
-    try { await refreshPredictOdds(tripId, force); }
+    try { await refreshPredictOdds(tripId, force, startOfDay, noWait); }
     catch (e) { console.error("predict odds refresh failed:", e instanceof Error ? e.message : e); }
   };
   try { after(task); } catch { void task(); }

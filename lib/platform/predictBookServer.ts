@@ -111,6 +111,13 @@ export async function loadCandles(tripId: string, key: string): Promise<Candle[]
  * phone's marked report) — its price now against its price just before the first of those changes. Biggest move first.
  * Prices that only drifted (phones on different app versions, a bet's push fading) don't count.
  */
+/** Whether the trip has any real price saved at or before `at` (none = no history from before then). */
+export async function hasRealPriceBefore(tripId: string, at: Date): Promise<boolean> {
+  const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
+    .select("bet_key").eq("golf_trip_id", tripId).gt("volume", 0).lte("bucket", at.toISOString()).limit(1);
+  return !!error || (data ?? []).length > 0; // can't tell: act as if there is (never re-saves the morning)
+}
+
 /** The last real price saved for each bet outcome on the trip (the server's own odds or a bet), newest first. */
 export async function lastRealPrices(tripId: string): Promise<Map<string, number>> {
   const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")

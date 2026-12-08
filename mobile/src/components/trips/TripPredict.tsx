@@ -278,6 +278,13 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   // A round with no bets (a shared-ball round without matches) isn't shown: the next round that has some, else the first.
   const round = pickedRound ?? (currentRound !== undefined && roundNumbers.includes(currentRound) ? currentRound : roundNumbers.find((r) => r > (currentRound ?? -1)) ?? roundNumbers[0]) ?? 0;
   const [roundMenu, setRoundMenu] = useState(false);
+  // Opening Predict asks the server to bring the odds, charts and Biggest Movers up to date (owner 2026-12-07), from the start
+  // of today if it has nothing older (the phone's midnight and date).
+  useEffect(() => {
+    if (sample) return;
+    const now = new Date(), day = now.toLocaleDateString("en-CA"), asOf = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+    void apiRaw(`/api/golf-trips/${tripId}/predict-refresh`, { method: "POST", body: { asOf, day } });
+  }, [tripId, sample]);
   const movers = useMovers(sample || loading ? null : tripId);
   const [trade, setTrade] = useState<{ pool: Pool; outcome: number } | null>(null);
   // The parlay being built (owner 2026-12-07): kept per trip while the app is open, so switching tabs doesn't lose it.

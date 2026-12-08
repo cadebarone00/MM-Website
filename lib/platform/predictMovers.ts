@@ -5,8 +5,8 @@
 export interface Mover { key: string; outcome: number; from: number; to: number }
 /** A price saved because of a real change (a score, a round, the server's own odds) carries this tiny volume: it rounds to 0 coins on the chart. */
 export const REAL_MOVE = 1e-6;
-/** How far back Biggest Movers looks for real changes. */
-export const MOVER_WINDOW_MS = 12 * 60 * 60_000;
+/** How far back Biggest Movers looks for real changes (a day: covers today from midnight). */
+export const MOVER_WINDOW_MS = 24 * 60 * 60_000;
 
 export type CandleRow = { bet_key: string; outcome: number; bucket: string; open: number; close: number; volume: number | null };
 /** Biggest Movers from a trip's candles (oldest first); pure, for tests. See loadMovers. */

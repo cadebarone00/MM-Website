@@ -7,11 +7,11 @@ const at = (hoursAgo: number) => new Date(now - hoursAgo * 3600_000).toISOString
 /** A real candle (the server's odds or a bet): opens at the price before the change, closes at the new price. */
 const real = (key: string, hoursAgo: number, open: number, close: number, volume = REAL_MOVE): CandleRow => ({ bet_key: key, outcome: 0, bucket: at(hoursAgo), open, close, volume });
 
-test("Biggest Movers (owner 2026-12-07): what real changes moved in the last 12 hours", () => {
+test("Biggest Movers (owner 2026-12-07): what real changes moved in the last day", () => {
   const candles = [
     real("lowRound:ace", 3, 0.30, 0.42), real("lowRound:ace", 1, 0.42, 0.45), // two rounds: 30% → 45%
     real("bet", 1, 0.50, 0.58, 25), // a bet (coins traded)
-    real("old", 15, 0.20, 0.40), // over 12 hours ago
+    real("old", 30, 0.20, 0.40), // over a day ago
   ];
   const movers = moversFrom(candles, now);
   assert.deepEqual(movers.map((m) => m.key), ["lowRound:ace", "bet"]);
