@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GetBalataButton } from "@/components/GetBalataButton";
 import { GolfTripJoinLink } from "@/components/platform/GolfTripJoinLink";
 import { withReturnTo } from "@/lib/auth/returnTo";
 import { golfTripJoinPath, tripJoinValue } from "@/lib/platform/golfTripJoinLinks";
@@ -17,6 +18,6 @@ export default async function GolfTripJoinPage({ params }: { params: Promise<{ c
   const code = tripJoinValue((await params).code);
   const [preview, current] = await Promise.all([code ? getGolfTripJoinPreview(code) : null, getCurrentProfile()]);
   const back = golfTripJoinPath(code ?? "");
-  return <GolfTripJoinLink code={code} preview={preview} state={joinPageState(preview, current.status !== "signed-out")}
-    signupHref={withReturnTo("/signup", back)} loginHref={withReturnTo("/login/email", back)} />;
+  return <><GetBalataButton note="Scanned a trip code? Get Balata to join." /><GolfTripJoinLink code={code} preview={preview} state={joinPageState(preview, current.status !== "signed-out")}
+    signupHref={withReturnTo("/signup", back)} loginHref={withReturnTo("/login/email", back)} /></>;
 }

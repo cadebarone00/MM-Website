@@ -86,6 +86,10 @@ export default function BuildingBlocks() {
           <Text style={styles.body}>The real Import Round page on a sample course: Totals, Hole By Hole, Hole By Hole With Stats. Saves are pretend. Tap SIM (top right) for the controls.</Text>
           <Button label="Open Import Round simulator" variant="dark" onPress={() => router.push("/dev/import-round")} />
         </Section>
+        <Section title="QR Invites">
+          <Text style={styles.body}>The Join card (Play, Trip, Tourney, League with allowed and greyed-out rows, tap one for its QR) and my friend QR, on made-up data. Tap SIM to switch.</Text>
+          <Button label="Open QR Invites" variant="dark" onPress={() => router.push("/dev/qr-invites")} />
+        </Section>
         <Section title="Fairway Background">
           <Text style={styles.body}>The slow, blurred, green-tinted fairway video that plays behind pages like Friends. Tap SIM to try lighter or darker tint.</Text>
           <Button label="Open Fairway Background" variant="dark" onPress={() => router.push("/dev/fairway-background")} />

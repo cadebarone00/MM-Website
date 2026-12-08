@@ -7,6 +7,8 @@ import { PlayBoardView, type PlayBox } from "~/components/play/ActiveBoard.tsx";
 import { SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
 import type { BoardData, HoleResult, LiveNowRow, PageId } from "~/lib/boardPages.ts";
 import type { PlayBoxKind, PlayBoxRound } from "~/lib/playBoxLook.ts";
+import { placeFromClock, sunTimes } from "~/lib/sun.ts";
+import { sceneFor, type WeatherKind } from "~/lib/weatherScene.ts";
 import { colors, lift } from "~/lib/theme.ts";
 
 type Point = "none" | "before" | "playing" | "attest" | "final" | "loading" | "error";
@@ -78,6 +80,21 @@ function simBoard(o: Switches & { liveNow: boolean; colors: "a" | "b"; ticker: b
   };
 }
 
+/**
+ * Time of day choices for today (owner 2026-12-08): named moments from today's sunrise / sunset for this phone's rough place,
+ * then every hour. Values are clock times (ms); "live" = the real clock.
+ */
+function timeChoices(): { moments: [number | "live", string][]; hours: [number, string][] } {
+  const today = new Date();
+  const { sunrise, sunset } = sunTimes(today, placeFromClock(today));
+  const at = (base: Date | null, minutes: number, fallbackHour: number) => (base ? base.getTime() + minutes * 60000 : new Date(today.getFullYear(), today.getMonth(), today.getDate(), fallbackHour).getTime());
+  const noon = sunrise && sunset ? (sunrise.getTime() + sunset.getTime()) / 2 : at(null, 0, 12);
+  const moments: [number | "live", string][] = [["live", "Live"], [at(sunrise, -20, 6), "Dawn"], [at(sunrise, 120, 9), "Morning"], [noon, "Midday"],
+    [at(sunset, -50, 18), "Golden hour"], [at(sunset, 0, 19), "Sunset"], [at(sunset, 30, 20), "Dusk"], [at(sunset, 180, 22), "Night"]];
+  const hours = Array.from({ length: 20 }, (_, i) => i + 4).map((h): [number, string] => [new Date(today.getFullYear(), today.getMonth(), today.getDate(), h).getTime(), h === 12 ? "12p" : h > 12 ? `${h - 12}p` : `${h}a`]);
+  return { moments, hours };
+}
+
 const PAGES: [PageId | "auto", string][] = [["auto", "Auto"], ["round", "My round"], ["match", "Match"], ["leaderboard", "Leaderboard"], ["live", "Live now"], ["teeoff", "Tee off"], ["attest", "Attest"], ["final", "Final"], ["last", "Last round"], ["upnext", "Up next"], ["stats", "Stats"], ["welcome", "Welcome"]];
 
 /**
@@ -100,6 +117,12 @@ export default function PlayTabSimulator() {
   const [lastRound, setLastRound] = useState(true);
   const [upNext, setUpNext] = useState(true);
   const [newPlayer, setNewPlayer] = useState(false);
+  const [time, setTime] = useState<number | "live">("live");
+  const [skyTop, setSkyTop] = useState<string>(lift.shineTop);
+  const [weather, setWeather] = useState<WeatherKind>("few");
+  const [windMph, setWindMph] = useState(6);
+  const [windFrom, setWindFrom] = useState("W");
+  const [times] = useState(timeChoices);
   const top = Math.max(0, useSafeAreaInsets().top - 10);
   const inRound = point !== "none" && point !== "loading" && point !== "error";
   const switches: Switches = { kind, point: inRound ? point : "playing", matchPlay, size, side, hole, toPar };
@@ -112,6 +135,12 @@ export default function PlayTabSimulator() {
   return (
     <SimulatorShell ownsSafeArea title="Play tab: during a round" background={lift.shineTop} controls={(
       <>
+        <SimRow label="Time of day" items={times.moments} value={time} onChange={setTime} />
+        <SimRow label="Hour" items={times.hours} value={time === "live" ? -1 : time} onChange={setTime} />
+        <SimRow label="Weather" items={[["clear", "Clear"], ["few", "Few clouds"], ["partly", "Partly cloudy"], ["mostly", "Mostly cloudy"], ["overcast", "Overcast"], ["rain", "Rain"], ["heavyRain", "Heavy rain"], ["thunder", "Thunderstorm"], ["snow", "Snow"], ["fog", "Fog"]]} value={weather} onChange={setWeather} />
+        <SimRow label="Wind" items={[[0, "Calm"], [6, "Light 6"], [15, "Breezy 15"], [25, "Windy 25"], [38, "Gusty 38"]]} value={windMph} onChange={setWindMph} />
+        {/* Labeled by where the clouds go. Weather reports name where wind comes FROM, so "Away" = a south wind, etc. */}
+        <SimRow label="Clouds move" items={[["S", "Away ↑"], ["N", "Toward ↓"], ["W", "Right →"], ["E", "Left ←"], ["SW", "Away + right"], ["NE", "Toward + left"]]} value={windFrom} onChange={setWindFrom} />
         <SimRow label="Point" items={[["none", "No round"], ["before", "Before tee off"], ["playing", "Mid-round"], ["attest", "Waiting to attest"], ["final", "Finished today"], ["loading", "Loading"], ["error", "Error"]]} value={point} onChange={setPoint} />
         <SimRow label="Kind" items={[["play", "Play"], ["trip", "Trip"], ["league", "League"], ["tourney", "Tourney"]]} value={kind} onChange={setKind} />
         <SimRow label="Page" items={PAGES} value={page} onChange={setPage} />
@@ -128,11 +157,13 @@ export default function PlayTabSimulator() {
         <SimRow label="Brand-new player" items={onOff} value={newPlayer} onChange={setNewPlayer} />
       </>
     )}>
-      <View style={[styles.page, { paddingTop: top }]}>
+      <View style={styles.page}>
+        {/* Same as the real Play tab: sky behind the see-through scroll area, so pulling down shows sky. */}
+        <View pointerEvents="none" style={[styles.skyBackdrop, { backgroundColor: skyTop }]} />
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           {/* Buttons do nothing here: it's a look-only simulator. */}
-          <PlayBoardView header={<AppHeader onBox />} stats={newPlayer ? { average: null, handicap: null, rounds: 0 } : { average: 84.6, handicap: 11.2, rounds: 23 }}
-            box={box} onPlay={() => {}} onImport={() => {}} board={board} pin={page === "auto" ? null : page} />
+          <PlayBoardView topInset={top} header={<AppHeader onBox />} stats={newPlayer ? { average: null, handicap: null, rounds: 0 } : { average: 84.6, handicap: 11.2, rounds: 23 }}
+            box={box} onPlay={() => {}} onImport={() => {}} board={board} pin={page === "auto" ? null : page} now={time === "live" ? null : new Date(time)} scene={sceneFor(weather, windMph, windFrom)} onSkyTop={setSkyTop} />
         </ScrollView>
       </View>
     </SimulatorShell>
@@ -140,7 +171,8 @@ export default function PlayTabSimulator() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: lift.shineTop },
-  scroll: { backgroundColor: colors.darkBackground },
+  page: { flex: 1, backgroundColor: colors.darkBackground },
+  scroll: { backgroundColor: "transparent" },
+  skyBackdrop: { position: "absolute", top: 0, left: 0, right: 0, height: "50%" },
   content: { paddingBottom: 32, backgroundColor: colors.darkBackground },
 });

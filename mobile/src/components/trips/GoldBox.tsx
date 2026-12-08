@@ -11,7 +11,9 @@ import { LiftedBox, type LiftGlow } from "~/components/LiftedBox.tsx";
  * LiftedBox with outline "none".
  * Size and spacing in `style` (margins, height, flex) go on the box; everything else (padding, gap, layout) goes inside it.
  */
-export function GoldBox({ style, children, glow, flushTop, topGlow, outline = "gold", corner, ...rest }: ViewProps & { style?: StyleProp<ViewStyle>; children?: React.ReactNode; glow?: LiftGlow | null;
+export function GoldBox({ style, children, glow, flushTop, topGlow, outline = "gold", corner, aboveColor, ...rest }: ViewProps & { style?: StyleProp<ViewStyle>; children?: React.ReactNode; glow?: LiftGlow | null;
+  /** Flush-top only: the color above the box when the page is pulled down (LiftedBox `aboveColor`). */
+  aboveColor?: string;
   /** Corner rounding in points (LiftedBox's `corner`). */
   corner?: number;
   /** "none" = the match card look (full-width sections on Play and Profile). */
@@ -23,7 +25,7 @@ export function GoldBox({ style, children, glow, flushTop, topGlow, outline = "g
   const { outer, inner } = splitBoxStyle(StyleSheet.flatten(style) ?? {});
   return (
     <View {...rest} style={outer}>
-      <LiftedBox glow={glow} flushTop={flushTop} topGlow={topGlow} outline={outline} corner={corner} style={styles.fill} contentStyle={inner}>{children}</LiftedBox>
+      <LiftedBox glow={glow} flushTop={flushTop} topGlow={topGlow} outline={outline} corner={corner} aboveColor={aboveColor} style={styles.fill} contentStyle={inner}>{children}</LiftedBox>
     </View>
   );
 }

@@ -47,9 +47,9 @@ export function LiveRoundSheet({ profileId, onClose, expectedKey }: { profileId:
 }
 
 /** The sheet for a given round + event view (the live sheet above, and the simulators with made-up ones). */
-export function LiveRoundSheetView({ state, event, engagement, ownerControls, onClose }: { state: WatchState; event: WatchView | null; engagement?: EngagementControls;
+export function LiveRoundSheetView({ state, event, engagement, ownerControls, settingsButton, onClose }: { state: WatchState; event: WatchView | null; engagement?: EngagementControls;
   /** A saved round's page, my own round: Private round + Comments & reactions (round posts, owner 2026-12-07). */
-  ownerControls?: ReactNode; onClose: () => void }) {
+  ownerControls?: ReactNode; settingsButton?: ReactNode; onClose: () => void }) {
   return (
     <SlideUp onClose={onClose} flushTop>
       {state.status !== "live" ? (
@@ -59,6 +59,7 @@ export function LiveRoundSheetView({ state, event, engagement, ownerControls, on
             : { kind: "error", message: state.message }} />
         </View>
       ) : <LiveRoundProfile round={state.round} problem={state.problem} event={state.open ? event : null} engagement={engagement} ownerControls={ownerControls} />}
+      {settingsButton && <View style={styles.settingsButton}>{settingsButton}</View>}
     </SlideUp>
   );
 }
@@ -102,6 +103,7 @@ export function LiveRoundProfile({ round, problem, event, engagement, ownerContr
 }
 
 const styles = StyleSheet.create({
+  settingsButton: { position: "absolute", top: 4, right: 12, zIndex: 2 },
   state: { paddingTop: GRABBER_SPACE, paddingHorizontal: gutter },
   liveLine: { marginTop: 10, alignItems: "center", gap: 2 },
   status: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.searchMuted },

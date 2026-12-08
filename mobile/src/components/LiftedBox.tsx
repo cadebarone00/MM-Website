@@ -17,7 +17,7 @@ export type LiftGlow = { color: string; corner: "left" | "right" };
  *   soft white glow from the top of the screen. Give it paddingTop = the safe-area top so its content sits below the clock.
  * Put height / margins in `style`; padding and layout in `contentStyle`.
  */
-export function LiftedBox({ children, outline = "gold", glow, secondGlow, topStop, flushTop = false, topGlow = flushTop, style, contentStyle, corner }: {
+export function LiftedBox({ children, outline = "gold", glow, secondGlow, topStop, flushTop = false, topGlow = flushTop, style, contentStyle, corner, aboveColor }: {
   children?: ReactNode; outline?: "gold" | "none"; glow?: LiftGlow | null; secondGlow?: LiftGlow | null; flushTop?: boolean;
   /** Corner rounding in points (default radius.card); smaller = a squarer rectangle (Trip Settings round boxes). */
   corner?: number;
@@ -25,6 +25,8 @@ export function LiftedBox({ children, outline = "gold", glow, secondGlow, topSto
   topGlow?: boolean;
   /** The leader's top line has faded out this many points before the box's middle (e.g. where a centered title starts). */
   topStop?: number;
+  /** Flush-top only: the color that keeps going up above the box (shows when the page is pulled down). Default = the box's lit top. */
+  aboveColor?: string;
   style?: StyleProp<ViewStyle>; contentStyle?: StyleProp<ViewStyle>;
 }) {
   const lift = useMaroonMastersMod() ? maroonMastersLift : defaultLift;
@@ -49,7 +51,7 @@ export function LiftedBox({ children, outline = "gold", glow, secondGlow, topSto
       </View>
       {/* Pulled down past the top: the box's lit top color keeps going up, so no line shows above it.
           Drawn last so it covers the shadows' edge, and it overlaps the box's top by 1pt (same color there). */}
-      {flushTop && <View pointerEvents="none" style={[styles.above, { backgroundColor: lift.shineTop }]}>
+      {flushTop && <View pointerEvents="none" style={[styles.above, { backgroundColor: aboveColor ?? lift.shineTop }]}>
         {topGlow && <View style={[StyleSheet.absoluteFill, { backgroundColor: lift.innerHighlight }]} />}
         {topGlow && <View style={[StyleSheet.absoluteFill, { backgroundColor: lift.screenGlow }]} />}
       </View>}

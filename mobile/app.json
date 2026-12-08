@@ -13,7 +13,8 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSSupportsLiveActivities": true
-      }
+      },
+      "associatedDomains": ["applinks:www.themaroon.site", "applinks:themaroon.site"]
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +23,22 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "site.themaroon.app"
+      "package": "site.themaroon.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "www.themaroon.site", "pathPrefix": "/golf-trips/join/" },
+            { "scheme": "https", "host": "www.themaroon.site", "path": "/leagues/join" },
+            { "scheme": "https", "host": "www.themaroon.site", "path": "/tourneys/join" },
+            { "scheme": "https", "host": "www.themaroon.site", "path": "/rounds/join" },
+            { "scheme": "https", "host": "www.themaroon.site", "pathPrefix": "/f/" },
+            { "scheme": "https", "host": "themaroon.site", "pathPrefix": "/f/" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -36,11 +52,28 @@
       "expo-image",
       "expo-video",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Balata uses your approximate location to show the real weather and sky on the Play screen.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Balata uses your photos so you can pick a profile picture.",
-          "cameraPermission": false,
+          "cameraPermission": "Balata uses the camera to scan invite QR codes.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Balata uses the camera to scan invite QR codes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [

@@ -55,6 +55,10 @@ function Screens() {
           <Stack.Screen name="profile/search" />
           {/* My Friends page + a friend's live round (spec 2026-12-06 friends live rounds). */}
           <Stack.Screen name="profile/friends" />
+          {/* QR Invites (spec 2026-12-08): my friend QR, the scanner, and the card after scanning a friend's code. */}
+          <Stack.Screen name="profile/qr" />
+          <Stack.Screen name="qr-scan" />
+          <Stack.Screen name="friend-qr/[token]" />
           <Stack.Screen name="live-round/[profileId]" />
           <Stack.Screen name="profile/[username]/index" />
           <Stack.Screen name="profile/[username]/friends" />
@@ -93,6 +97,7 @@ function Screens() {
             <Stack.Screen name="dev/live-round" />
             <Stack.Screen name="dev/player-live-round" />
             <Stack.Screen name="dev/fairway-background" />
+            <Stack.Screen name="dev/qr-invites" />
             <Stack.Screen name="dev/play-tab" />
           </Stack.Protected>
         </Stack.Protected>
