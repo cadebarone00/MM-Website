@@ -4,10 +4,12 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getGolfTripForProfile, type GolfTripLoad } from "@/lib/platform/golfTripsServer";
 import type { CurrentProfile } from "@/lib/profile/currentProfile";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
+import { readLiveTripScoring, tripToday } from "@/lib/platform/tripScoringServer";
 import { predictSettingsFrom, tripGolfView } from "@/lib/platform/tripHome";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
 import { memberPlaceIds, savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
-import { runPredict } from "@/lib/platform/predictRun";
+import { predictStamp, runPredictServer, SERVER_SIMS } from "@/lib/platform/predictRun";
+import type { Market } from "@/lib/platform/predictBets";
 import { headlineKeys, poolsFor } from "@/lib/platform/predictPools";
 import { liquidity, marketPrices } from "@/lib/platform/predictMarket";
 import { loadPredictProfiles, newestRoundDates } from "@/lib/platform/predictProfilesServer";
@@ -29,7 +31,7 @@ const lastRun = new Map<string, number>();
  * numbers, owner 2026-12-07). The first refresh on a new version resets the charts' starting point instead of counting the
  * shift as moves; today's moves are re-worked with the new model (midnight → now) when the phone sends its midnight.
  */
-const MODEL_VERSION = 4; // 3 = the stats bets' own random numbers too; 4 = random pairings for unpaired players
+const MODEL_VERSION = 5; // 3 = the stats bets' own random numbers too; 4 = random pairings for unpaired players; 5 = 8,000 simulated trips on the server
 const SPACING_MS = 30_000;
 
 /** A hole saved within 30 seconds of the last refresh waits for them to pass, then runs once for everything saved meanwhile. */
@@ -62,16 +64,25 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   const snapshot = await loadSavedTripSetup(view.trip);
   const values = snapshot.values as Record<string, unknown>;
   if (!predictSettingsFrom(values).on) return "skipped: Predict is off";
-  const golf = tripGolfView(view.trip, values, null, view.viewer.profileId);
+  // Today's live round as the phones see it (owner 2026-12-08): without it the server took Round 1 as "today", so from
+  // Round 2 its Round-tab odds were off and its odds never matched a phone's.
+  const live = await readLiveTripScoring(view.trip, view.viewer.profileId, await tripToday(tripId)).catch(() => null);
+  const golf = tripGolfView(view.trip, values, live, view.viewer.profileId);
   const profiles = await loadPredictProfiles(view.trip, tripId);
   const saved = savedTripMatchesByName(values, snapshot.basis, view.trip.members);
-  const markets = runPredict(tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved));
+  // The odds snapshot every phone downloads (owner 2026-12-08): worked out again only when what they depend on changed
+  // (a score, a round, a player, a pairing) or the model did; otherwise the saved odds are used as they are.
+  const setup = tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved), stamp = predictStamp(setup);
+  const kept = await loadOddsSnapshot(tripId);
+  const reuse = kept && kept.stamp === stamp && kept.modelVersion === MODEL_VERSION;
+  const markets = reuse ? kept.markets : runPredictServer(setup);
+  const snapshotError = reuse ? null : await saveOddsSnapshot(tripId, stamp, markets);
   const heads = new Set(markets.flatMap(headlineKeys));
   const flow = await tripFlow(tripId), b = liquidity(Math.max(2, memberPlaceIds(view.trip.members).length));
   // Today's earlier changes (owner 2026-12-07: "why can't we see the changes from rounds from today"): with nothing saved
   // from before today, the odds as of the phone's midnight (rounds played before today, holes entered before then) are
   // saved as a real candle at midnight, so the charts and Biggest Movers show what today's rounds moved.
-  const errors: string[] = [];
+  const errors: string[] = snapshotError ? [`snapshot: ${snapshotError}`] : [];
   let morningSaved = 0;
   const fresh = markets.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
     marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000 })));
@@ -81,7 +92,7 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   if (startOfDay && Date.now() - (morningRun.get(tripId) ?? 0) > 60 * 60_000) {
     morningRun.set(tripId, Date.now());
     const morning = await loadPredictProfiles(view.trip, tripId, startOfDay.asOf, startOfDay.day);
-    const early = runPredict(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved));
+    const early = runPredictServer(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved));
     const rows = early.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
       marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000, volume: REAL_MOVE })));
     const nowOf = new Map(fresh.map((r) => [`${r.key}#${r.outcome}`, r.price]));
@@ -97,7 +108,7 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
     let starts = 0;
     if (startOfDay) {
       const morning = await loadPredictProfiles(view.trip, tripId, startOfDay.asOf, startOfDay.day);
-      const early = runPredict(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved));
+      const early = runPredictServer(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved));
       const rows = early.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
         marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000, volume: 0 })));
       for (let i = 0; i < rows.length; i += 400) { const e = await recordCandles(tripId, rows.slice(i, i + 400)); if (e) errors.push(`model start: ${e}`); }
@@ -118,7 +129,27 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   const after = changed.map((r) => ({ ...r, volume: REAL_MOVE }));
   for (let i = 0; i < after.length; i += 400) { const e = await recordCandles(tripId, after.slice(i, i + 400)); if (e) errors.push(`after: ${e}`); }
   // One log line with everything needed to see what happened (owner 2026-12-07: charts / movers not showing).
-  return `recorded ${changed.length} changed prices (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;
+  return `${reuse ? "odds unchanged" : "odds worked out"}; recorded ${changed.length} changed prices (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;
+}
+
+/** The trip's saved odds snapshot (null = none yet, or the table isn't set up: supabase/golf_trip_predict_odds.sql). */
+export type OddsSnapshot = { stamp: string; modelVersion: number; markets: Market[]; computedAt: string };
+export async function loadOddsSnapshot(tripId: string): Promise<OddsSnapshot | null> {
+  const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_odds")
+    .select("stamp, model_version, markets, computed_at").eq("golf_trip_id", tripId).maybeSingle();
+  if (error || !data) return null;
+  const row = data as { stamp: string; model_version: number; markets: Market[]; computed_at: string };
+  return Array.isArray(row.markets) ? { stamp: row.stamp, modelVersion: row.model_version, markets: row.markets, computedAt: row.computed_at } : null;
+}
+/** When the trip's snapshot was saved, without its odds (for "anything newer?"). */
+export async function oddsSnapshotTime(tripId: string): Promise<string | null> {
+  const { data } = await createSupabaseServiceRoleClient().from("golf_trip_predict_odds").select("computed_at").eq("golf_trip_id", tripId).maybeSingle();
+  return (data as { computed_at?: string } | null)?.computed_at ?? null;
+}
+async function saveOddsSnapshot(tripId: string, stamp: string, markets: Market[]): Promise<string | null> {
+  const { error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_odds")
+    .upsert({ golf_trip_id: tripId, stamp, model_version: MODEL_VERSION, sims: SERVER_SIMS, markets, computed_at: new Date().toISOString() });
+  return error ? error.message : null;
 }
 
 /** The trip as this caller sees it, loaded later with the service role only (no request needed). */

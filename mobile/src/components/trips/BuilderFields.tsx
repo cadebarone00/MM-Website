@@ -31,16 +31,20 @@ export function TripChoice({ question, options, value, onChange }: { question: s
  * one keeps its place id and map position with the trip. A typed destination that wasn't picked still saves as text.
  */
 /** `label` / `details` (Import past trip's "Where", owner 2026-12-08): its own label; `details: false` = just the text, no map lookup. */
-export function DestinationField({ value, onChange, label = "Destination", details = true }: { value: string; onChange: (text: string, place: PlaceLocation | null) => void; label?: string; details?: boolean }) {
+/** `compact` (Import past trip, owner 2026-12-08): the smaller box, the same size as the calendar's date boxes. */
+export function DestinationField({ value, onChange, label = "Destination", details = true, compact = false }: { value: string; onChange: (text: string, place: PlaceLocation | null) => void; label?: string; details?: boolean; compact?: boolean }) {
   const [text, setText] = useState(value);
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [picked, setPicked] = useState(false);
+  // Only search once the person types (owner 2026-12-08: "the city doesn't auto populate"): every letter is saved to
+  // `value` straight away, so comparing the text with `value` stopped every search.
+  const [typed, setTyped] = useState(false);
   const session = useRef("");
   const off = useRef(false);
 
   useEffect(() => {
     const query = text.trim();
-    if (picked || off.current || query.length < 3 || query === value.trim()) return;
+    if (picked || off.current || !typed || query.length < 3) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       session.current ||= Crypto.randomUUID();
@@ -50,10 +54,11 @@ export function DestinationField({ value, onChange, label = "Destination", detai
       setSuggestions(reply.ok && Array.isArray(reply.body.suggestions) ? reply.body.suggestions : []);
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [text, picked, value]);
+  }, [text, picked, typed]);
 
   function type(next: string) {
     setText(next);
+    setTyped(true);
     setPicked(false);
     onChange(next, null);
     if (next.trim().length < 3) setSuggestions([]);
@@ -71,10 +76,10 @@ export function DestinationField({ value, onChange, label = "Destination", detai
   }
 
   return (
-    <View style={styles.field}>
+    <View style={[styles.field, compact && styles.fieldSmall]}>
       <Text style={styles.label}>{label}</Text>
       <TextInput value={text} onChangeText={type} placeholder="Pinehurst, North Carolina" placeholderTextColor={colors.wizardDisabledInk}
-        autoCorrect={false} accessibilityLabel={label} style={styles.input} />
+        autoCorrect={false} accessibilityLabel={label} style={[styles.input, compact && styles.inputSmall]} />
       {suggestions.length > 0 && (
         <View style={styles.suggestions}>
           {suggestions.map((s) => (
@@ -94,23 +99,29 @@ export function DestinationField({ value, onChange, label = "Destination", detai
 
 /** Start and End in one calendar (website DateRangePicker): tap the first day, then the last; swipe months with ‹ ›. */
 /** `max` (Import past trip, owner 2026-12-08): the last day that can be picked; later days are faded. */
-export function DateRangeCalendar({ start, end, onChange, max }: { start: string; end: string; onChange: (range: DayRange) => void; max?: string }) {
+export function DateRangeCalendar({ start, end, onChange, max, compact = false }: { start: string; end: string; onChange: (range: DayRange) => void; max?: string; compact?: boolean }) {
   const base = start ? new Date(`${start}T12:00:00`) : max ? new Date(`${max}T12:00:00`) : new Date();
   const [month, setMonth] = useState({ year: base.getFullYear(), month: base.getMonth() });
   const range: DayRange = { start: start || null, end: end || null };
   const shift = (delta: number) => setMonth(({ year, month: m }) => { const d = new Date(year, m + delta, 1); return { year: d.getFullYear(), month: d.getMonth() }; });
+  // A trip from years ago (owner 2026-12-08): « » jump a year; never past the last month that can be picked.
+  const maxMonth = max ? { year: Number(max.slice(0, 4)), month: Number(max.slice(5, 7)) - 1 } : null;
+  const after = (year: number, m: number) => !!maxMonth && (year > maxMonth.year || (year === maxMonth.year && m > maxMonth.month));
+  const jump = (delta: number) => setMonth(({ year, month: m }) => after(year + delta, m) && maxMonth ? maxMonth : { year: year + delta, month: m });
   const cells = monthGrid(month.year, month.month);
   return (
     <View style={styles.calendarWrap}>
       <View style={styles.twoUp}>
-        <View style={[styles.field, styles.flex]}><Text style={styles.label}>Start Date</Text><Text style={styles.dateValue}>{start ? shortTripDate(start) : "Pick a day"}</Text></View>
-        <View style={[styles.field, styles.flex]}><Text style={styles.label}>End Date</Text><Text style={styles.dateValue}>{end ? shortTripDate(end) : start ? "Pick the last day" : "—"}</Text></View>
+        <View style={[styles.field, styles.flex, compact && styles.fieldSmall]}><Text style={styles.label}>Start Date</Text><Text style={[styles.dateValue, compact && styles.inputSmall]} numberOfLines={1}>{start ? shortTripDate(start) : "Pick a day"}</Text></View>
+        <View style={[styles.field, styles.flex, compact && styles.fieldSmall]}><Text style={styles.label}>End Date</Text><Text style={[styles.dateValue, compact && styles.inputSmall]} numberOfLines={1}>{end ? shortTripDate(end) : start ? "Pick the last day" : "—"}</Text></View>
       </View>
       <View style={styles.calendar}>
         <View style={styles.monthRow}>
+          {max && <Pressable accessibilityRole="button" accessibilityLabel="Previous year" onPress={() => jump(-1)} style={styles.monthArrow}><SymbolView name="chevron.left.2" size={16} tintColor={colors.cream} /></Pressable>}
           <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => shift(-1)} style={styles.monthArrow}><SymbolView name="chevron.left" size={16} tintColor={colors.cream} /></Pressable>
           <Text style={styles.monthTitle}>{monthTitle(month.year, month.month)}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => shift(1)} style={styles.monthArrow}><SymbolView name="chevron.right" size={16} tintColor={colors.cream} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Next month" disabled={after(month.year, month.month + 1)} onPress={() => shift(1)} style={[styles.monthArrow, after(month.year, month.month + 1) && { opacity: 0.3 }]}><SymbolView name="chevron.right" size={16} tintColor={colors.cream} /></Pressable>
+          {max && <Pressable accessibilityRole="button" accessibilityLabel="Next year" disabled={after(month.year, month.month + 1)} onPress={() => jump(1)} style={[styles.monthArrow, after(month.year, month.month + 1) && { opacity: 0.3 }]}><SymbolView name="chevron.right.2" size={16} tintColor={colors.cream} /></Pressable>}
         </View>
         <View style={styles.week}>{["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <Text key={i} style={styles.weekday}>{d}</Text>)}</View>
         <View style={styles.grid}>
@@ -164,6 +175,9 @@ const styles = StyleSheet.create({
   optionTextOn: { color: colors.maroon900 },
   field: { gap: 2, paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   label: { fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
+  // The smaller, matching boxes (Import past trip): Where, Start Date and End Date all one height.
+  fieldSmall: { minHeight: 54, paddingVertical: 7, paddingHorizontal: 12, justifyContent: "center" },
+  inputSmall: { minHeight: 22, fontSize: 15, lineHeight: 20 },
   input: { minHeight: 28, padding: 0, fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
   suggestions: { marginTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.wizardLine },
   suggestion: { minHeight: minTap + 4, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6 },

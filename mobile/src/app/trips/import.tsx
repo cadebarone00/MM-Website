@@ -97,9 +97,9 @@ export default function ImportTrip() {
           {step === "basics" && <>
             <Field label="Trip name" value={draft.name} placeholder="Spring Golf Trip" onChange={(v) => update((d) => { d.name = v; })} />
             {/* Cities drop down while typing (owner 2026-12-08), the trip builder's destination search. */}
-            <DestinationField label="Where" details={false} value={draft.place} onChange={(v) => update((d) => { d.place = v; })} />
+            <DestinationField label="Where" details={false} compact value={draft.place} onChange={(v) => update((d) => { d.place = v; })} />
             {/* One calendar (owner 2026-12-08): tap the first day, then the last; the days between are highlighted. */}
-            <DateRangeCalendar start={draft.startDate} end={draft.endDate} max={dayBefore(today())} onChange={(r) => update((d) => { d.startDate = r.start ?? ""; d.endDate = r.end ?? ""; })} />
+            <DateRangeCalendar compact start={draft.startDate} end={draft.endDate} max={dayBefore(today())} onChange={(r) => update((d) => { d.startDate = r.start ?? ""; d.endDate = r.end ?? ""; })} />
             {kind !== "team" && <><Text style={styles.label}>Individual winner decided by</Text>
               <ChoiceList label="Individual winner decided by" items={[...WINNER_METHODS]} value={draft.method ?? ""} onChange={(m) => update((d) => { d.method = m as WinnerMethod; })} /></>}
           </>}

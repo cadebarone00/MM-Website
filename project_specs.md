@@ -1,3 +1,36 @@
+## Predict: the server works out the odds, phones download them (owner 2026-12-08) — BUILT 2026-12-08 (not phone-checked)
+**Side:** Server + App
+- Owner: "what would make it the fastest, most reliable during a trip, and most accurate way of loading and calculating predict?" → approved. Before: every phone worked out the odds itself (4,000 simulated trips; about 5.5 s on a fast Mac for a 16-player trip, many times that in Expo Go).
+- **Server** (`refreshPredictOdds`, already run after every score save, saved round and Predict open): works out the odds with **8,000** simulated trips (`runPredictServer`, about 10 s on a fast Mac, inside the 60 s limit) and saves them as the trip's **odds snapshot** (new table `golf_trip_predict_odds`, `supabase/golf_trip_predict_odds.sql`, server only). It skips the work when nothing the odds depend on changed (`predictStamp`: every score, the players, each round's course / pairings / format, today's round) and reuses the saved odds for the charts. `MODEL_VERSION` 5 (one more reset of the movers' starting point).
+- **Fix found on the way:** the server built the trip without the live round, so it always took Round 1 as "today" (its Round-tab odds and charts were off from Round 2). It now loads today's live round (`readLiveTripScoring` with the trip's date) like the phones.
+- **Download:** `GET /api/golf-trips/<trip>/predict-odds?have=<time>` (members): the snapshot, or `{ same: true }` when the phone already has it (about 86 KB compressed for a 16-player trip).
+- **Phone** (`useMarkets` in TripPredict.tsx): opens once with the newest odds (owner, same day: "don't change them a second apart"; it waits up to 4 s for the server instead of showing its saved odds first; with no server it uses its saved odds for the same inputs), asks for the snapshot again every 20 s while open, and uses it when its stamp matches what the phone knows. A score the server hasn't caught up with yet: the server's odds stay on screen while it does. The phone works the odds out itself (4,000 trips, as before) only when there's no snapshot, the server can't be reached (a dead spot keeps the last odds), or it's a minute behind. Before the SQL is run there's no snapshot, so phones work as before.
+- The website's Predict still works its odds out in the browser (unchanged).
+
+## Trips: "counting scores" team format (owner 2026-12-08) — PROPOSED
+**Side:** App + Server (shared lib; the website shows the same standings)
+- Owner: "like school golf … everyone on the team plays and the top X scores count. For example 4 players play for their team but only the top 3 scores count … The winner team would score a point." Then: "an option when building the trip for a team event that wants the winner of the team portion to be the 5 take 4 … also an option to do 5 players take 5 scores"; ties split; a whole-trip counting scores event is won on **lowest total strokes**.
+- **Two ways to use it:**
+  1. **One round** (mixed with match play rounds): a round's format can be **Counting Scores**; the lower team score wins that round's points (ties split), added to the team points like match points.
+  2. **The whole trip** (new trip builder → Format → **Counting Scores**, a team pick next to Both / Individual / Team): every round is Counting Scores and the team winner is the **lowest total strokes**: each team's counting scores from every round added up. No points.
+- **Count:** how many scores count, from 1 up to everyone (5 play, 5 count is allowed). Set with − / + in the builder (default 4) and in each round's format box; if a team has fewer players than Count, all of its scores count.
+- **Setup in the app:**
+  - Builder: the Counting Scores pick shows one more line, **Scores that count** (− / +).
+  - Trip Settings → Competition: a round's format box gets Counting Scores; it hides Match type / Nassau and shows **Count** and (one-round use) **Points** (default 1). For a whole-trip event, the Competition section shows **Team winner: Lowest total strokes**, and switching it to points makes each round pay its points instead.
+  - Everyone on each team plays; these rounds skip Match Selection.
+- **Team score per round:** each player's 18-hole total (net when the round is net), the team's best Count totals added up. Shown to par.
+- **During a round:** each team's running score to par from its best Count players so far; scores that don't count are faded. Decided when every player on both teams has a full card (a team with fewer than Count finished cards can't be final yet).
+- **Standings:** one-round use → points in the team points (Team box, Home, live views; "points available" includes them). Whole trip → the Team box shows each team's total strokes (to par) and the lead instead of points.
+- **Predict:** the model plays these rounds the same way; Team Winner / Spread follow the trip's winner rule (points, or lowest strokes).
+- **Import past trip:** later, not in this build.
+- **Done when:** both uses can be set in the app (builder and Settings), team results follow the rules above (tests: best X, all count, net, ties split, fewer than X finished, uneven teams, strokes vs points), Predict counts it, existing formats unchanged; mobile tsc + tests, touched lib tests, root tsc and the app-first check pass.
+
+## Import past trip: Where suggestions fixed; « » jump a year (owner 2026-12-08) — BUILT 2026-12-08
+**Side:** App
+- **Where / Destination suggestions never showed** (the import screen and the trip builder): each letter is saved to the field's value straight away, and the search skipped any text equal to the value, so it never ran. It now searches once the person has typed (3+ letters), as intended.
+- **Smaller boxes** (owner, same day: "smaller and the same height"): on the import screen, Where, Start Date and End Date are smaller (15 pt text, less padding) and one height (54); Where stays full width, the dates share a row (`compact`). The trip builder is unchanged.
+- **Year jump** (import calendar only, `max` set): « and » either side of the month arrows move a whole year; nothing past yesterday's month (› and » fade there).
+
 ## Notifications arrive every time (owner 2026-12-08: "not receiving consistent notifs") — BUILT 2026-12-08
 **Side:** Server
 - **Phones from different app builds** (same day: Cade has three phone addresses and never got Cam's messages): Expo refuses a whole send when its phones belong to different builds (`PUSH_TOO_MANY_EXPERIENCE_IDS`); the server now splits those per build and sends each group (`splitByBuild`). Every failed send logs one line with Expo's reason (`push: N of M not sent: <reason>`), never the phone address.
