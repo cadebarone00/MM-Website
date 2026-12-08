@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
@@ -10,39 +10,36 @@ import { colors, fonts, gutter } from "~/lib/theme.ts";
  * like the real one; a small "SIM" button top right slides the controls down over it, and they tuck away again.
  * The controls also hold "Exit simulator", since the real screen has no simulator back button.
  * `overlay` draws over the whole phone, top edge included (e.g. a pretend Dynamic Island / lock screen), under the controls.
- * A screen can put the SIM pill in its own header instead (<SimPillSlot />, e.g. the trip header row, owner 2026-11-30), so
- * nothing floats over the page; while no slot is showing (still loading, an error) the floating pill comes back.
+ * Drag the floating SIM button to reposition it; tapping it opens or closes the controls.
  */
-type SimPill = { open: boolean; toggle: () => void; register: () => () => void };
-const SimPillContext = createContext<SimPill | null>(null);
-
-/** The SIM pill, in a screen's own header. Shows nothing outside a simulator (the real app). */
-export function SimPillSlot() {
-  const sim = useContext(SimPillContext);
-  useEffect(() => sim?.register(), [sim]);
-  if (!sim) return null;
-  return <Pressable accessibilityRole="button" accessibilityLabel={sim.open ? "Hide simulator controls" : "Show simulator controls"} accessibilityState={{ expanded: sim.open }}
-    onPress={sim.toggle} style={[styles.inlineToggle, sim.open && styles.toggleOn]}>
-    <Text style={[styles.toggleText, sim.open && styles.toggleTextOn]}>{sim.open ? "✕" : "SIM"}</Text>
-  </Pressable>;
-}
+/** The simulator control now floats above the screen; old inline slots render nothing. */
+export function SimPillSlot() { return null; }
 export function SimulatorShell({ title, controls, children, overlay, background = colors.maroon900, ownsSafeArea = false }: {
   title: string; controls: ReactNode; children: ReactNode; overlay?: ReactNode; background?: string;
   /** The screen already keeps clear of the status bar itself (the trip page): don't add that gap a second time. */
   ownsSafeArea?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [slots, setSlots] = useState(0);
   const insets = useSafeAreaInsets();
-  const [pill] = useState<Omit<SimPill, "open">>(() => ({
-    toggle: () => setOpen((o) => !o),
-    register: () => { setSlots((n) => n + 1); return () => setSlots((n) => n - 1); },
-  }));
+  const { width, height } = useWindowDimensions();
+  const bounds = { maxX: Math.max(0, width - 44), minY: insets.top, maxY: Math.max(insets.top, height - insets.bottom - 32) };
+  const limits = useRef(bounds);
+  limits.current = bounds;
+  const [position, setPosition] = useState(() => ({ x: Math.max(0, width - gutter - 44), y: insets.top + 8 }));
+  const positionRef = useRef(position);
+  positionRef.current = position;
+  const origin = useRef(position);
+  const clamp = (x: number, y: number) => ({ x: Math.min(limits.current.maxX, Math.max(0, x)), y: Math.min(limits.current.maxY, Math.max(limits.current.minY, y)) });
+  useEffect(() => { setPosition(current => clamp(current.x, current.y)); }, [width, height, insets.top, insets.bottom]);
+  const drag = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 4 || Math.abs(gesture.dy) > 4,
+    onPanResponderGrant: () => { origin.current = positionRef.current; },
+    onPanResponderMove: (_, gesture) => setPosition(clamp(origin.current.x + gesture.dx, origin.current.y + gesture.dy)),
+    onPanResponderRelease: (_, gesture) => setPosition(clamp(origin.current.x + gesture.dx, origin.current.y + gesture.dy)),
+  }), []);
   return (
     <View style={[styles.page, { backgroundColor: background }]}>
-      <SimPillContext.Provider value={{ ...pill, open }}>
-        {ownsSafeArea ? <View style={styles.page}>{children}</View> : <SafeAreaView style={styles.page} edges={["top"]}>{children}</SafeAreaView>}
-      </SimPillContext.Provider>
+      {ownsSafeArea ? <View style={styles.page}>{children}</View> : <SafeAreaView style={styles.page} edges={["top"]}>{children}</SafeAreaView>}
       {overlay}
       {open && <Pressable accessibilityLabel="Hide simulator controls" onPress={() => setOpen(false)} style={styles.backdrop} />}
       {open && <View style={[styles.panel, { top: insets.top + 52 }]}>
@@ -52,10 +49,12 @@ export function SimulatorShell({ title, controls, children, overlay, background 
         </View>
         <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 6 }}>{controls}</ScrollView>
       </View>}
-      {(slots === 0 || open) && <Pressable accessibilityRole="button" accessibilityLabel={open ? "Hide simulator controls" : "Show simulator controls"} accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)} style={[styles.toggle, { top: insets.top + 8 }, open && styles.toggleOn]}>
-        <Text style={[styles.toggleText, open && styles.toggleTextOn]}>{open ? "✕" : "SIM"}</Text>
-      </Pressable>}
+      <View {...drag.panHandlers} style={[styles.togglePosition, { left: position.x, top: position.y }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={open ? "Hide simulator controls" : "Show simulator controls"} accessibilityHint="Drag to move the simulator button" accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(value => !value)} style={[styles.toggle, open && styles.toggleOn]}>
+          <Text style={[styles.toggleText, open && styles.toggleTextOn]}>{open ? "X" : "SIM"}</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -86,9 +85,8 @@ const styles = StyleSheet.create({
   panelHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 28 },
   panelTitle: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.avatarGold, textTransform: "uppercase" },
   exit: { fontFamily: fonts.capsBold, fontSize: 12, color: colors.cream, textDecorationLine: "underline" },
-  toggle: { position: "absolute", right: gutter, minWidth: 40, height: 28, paddingHorizontal: 8, borderRadius: 999, alignItems: "center", justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.45)", borderWidth: 1, borderColor: colors.avatarGold },
-  inlineToggle: { minWidth: 40, height: 28, paddingHorizontal: 8, marginRight: 4, borderRadius: 999, alignItems: "center", justifyContent: "center",
+  togglePosition: { position: "absolute", width: 44, height: 32, zIndex: 30 },
+  toggle: { width: 44, height: 32, paddingHorizontal: 8, borderRadius: 999, alignItems: "center", justifyContent: "center",
     backgroundColor: "rgba(0,0,0,0.45)", borderWidth: 1, borderColor: colors.avatarGold },
   toggleOn: { backgroundColor: colors.avatarGold },
   toggleText: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.avatarGold },

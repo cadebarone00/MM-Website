@@ -1,0 +1,146 @@
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppHeader } from "~/components/AppHeader.tsx";
+import { ScrollView } from "~/components/ScrollView.tsx";
+import { PlayBoardView, type PlayBox } from "~/components/play/ActiveBoard.tsx";
+import { SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
+import type { BoardData, HoleResult, LiveNowRow, PageId } from "~/lib/boardPages.ts";
+import type { PlayBoxKind, PlayBoxRound } from "~/lib/playBoxLook.ts";
+import { colors, lift } from "~/lib/theme.ts";
+
+type Point = "none" | "before" | "playing" | "attest" | "final" | "loading" | "error";
+type MatchSide = "up" | "down" | "square";
+type MatchSize = "1v1" | "2v2";
+
+/** Pretend friends playing right now, for the board's "Live now" page. */
+const LIVE_NOW: LiveNowRow[] = [{ name: "Jake M.", score: "−1", thru: "thru 9" }, { name: "Tom R.", score: "+3", thru: "thru 12" }, { name: "Cam L.", score: "E", thru: "thru 4" }];
+const TICKER = ["Cam birdied 7", "Jake −1 thru 9", "Tom made par on 12", "Cabo Trip · Round 2 underway"];
+const PARS = [4, 5, 3, 4, 4, 3, 5, 4, 4, 4, 4, 3, 5, 4, 4, 3, 5, 4];
+/** Strokes vs par for each hole of the pretend round. */
+const VS_PAR = [0, -1, 0, 1, 0, 0, -1, 1, 0, 2, 0, -1, 0, 1, 0, -2, 0, 1];
+const MATCH_HOLES: HoleResult[] = ["us", "halved", "them", "us", "us", "halved", "them", "us", "halved", "them", "us", "halved", "us", "them", "halved", "us", "them", "us"];
+const TEAM_COLORS = { a: { us: "#e04848", them: "#4f8df0" }, b: { us: "#e3b341", them: "#3fbf7f" } } as const;
+
+/** Pretend events, one per kind. */
+const EVENTS: Record<PlayBoxKind, { event: string; roundLabel: string | null; place: string | null }> = {
+  play: { event: "Balata GC", roundLabel: null, place: null },
+  trip: { event: "Cabo Trip", roundLabel: "Round 2", place: null },
+  league: { event: "Spring League", roundLabel: "Week 4", place: "4th" },
+  tourney: { event: "Member-Guest", roundLabel: "Round 1", place: "T3" },
+};
+
+type Switches = { kind: PlayBoxKind; point: Exclude<Point, "none" | "loading" | "error">; matchPlay: boolean; size: MatchSize; side: MatchSide; hole: number; toPar: number };
+
+/** The pretend round for the chosen switches (nothing saved, no server calls). */
+function simRound(o: Switches): PlayBoxRound {
+  const { event, roundLabel, place } = EVENTS[o.kind];
+  const base = { kind: o.kind, event, roundLabel };
+  const holesUp = o.side === "up" ? 2 : o.side === "down" ? -1 : 0;
+  const sides = o.size === "2v2" ? { us: ["Cade", "Cam"], them: ["Jake", "Tom"] } : { us: ["Cade"], them: ["Jake"] };
+  const match = (up: number) => (o.matchPlay ? { ...sides, up } : null);
+  switch (o.point) {
+    case "before": return { ...base, point: "before", teeTime: o.kind === "play" ? null : "9:40 AM", match: match(0) };
+    case "playing": return { ...base, point: "playing", toPar: o.toPar, thru: o.hole - 1, hole: o.hole, match: match(holesUp), place: o.matchPlay ? null : place };
+    case "attest": return { ...base, point: "attest", waitingOn: 2, match: match(holesUp) };
+    case "final": return { ...base, point: "final", toPar: o.toPar, strokes: 72 + o.toPar, match: match(holesUp), result: o.matchPlay ? (o.side === "up" ? "Won 3&2" : o.side === "down" ? "Lost 2&1" : "Halved") : null, place: o.matchPlay ? null : place };
+  }
+}
+
+/** Everything else on the board for the chosen switches. */
+function simBoard(o: Switches & { liveNow: boolean; colors: "a" | "b"; ticker: boolean; lastRound: boolean; upNext: boolean; newPlayer: boolean }): Omit<BoardData, "round"> {
+  const played = o.point === "playing" ? o.hole - 1 : o.point === "before" ? 0 : 18;
+  const start = o.point === "playing" && o.hole <= 9 ? 1 : 10;
+  const nine = PARS.slice(start - 1, start + 8).map((par, i) => {
+    const hole = start + i;
+    return { hole, par, strokes: hole <= played ? par + VS_PAR[hole - 1] : null };
+  });
+  const group = o.size === "2v2" ? ["Cade", "Cam", "Jake", "Tom"] : ["Cade", "Jake"];
+  return {
+    nine,
+    leaderboard: o.kind === "trip"
+      ? { team: true, rows: [{ place: "1", name: "Team Cade", score: "6½", me: true }, { place: "2", name: "Team Jake", score: "5½", me: false }] }
+      : { team: false, rows: [{ place: "1", name: "Jake M.", score: "−4", me: false }, { place: "2", name: "Cade", score: "−2", me: true }, { place: "T3", name: "Tom R.", score: "−1", me: false }] },
+    liveNow: o.liveNow ? LIVE_NOW : [],
+    teeOff: { countdown: o.kind === "play" ? null : "Tees off in 42 min", group },
+    attest: [{ name: "Cam", done: true }, { name: "Jake", done: false }, { name: "Tom", done: false }],
+    next: o.kind === "trip" || o.kind === "tourney" ? "Round 3 · Tomorrow 8:10 AM" : null,
+    matchHoles: MATCH_HOLES.map((won, i) => (i < played ? won : null)),
+    teamColors: TEAM_COLORS[o.colors],
+    ticker: o.ticker ? TICKER : [],
+    idle: o.newPlayer
+      ? { lastRound: null, upNext: null, stats: null }
+      : {
+        lastRound: o.lastRound ? { course: "Balata GC", score: "84 (+12)", when: "2 days ago" } : null,
+        upNext: o.upNext ? { name: "Cabo Trip", when: "Starts Jan 14" } : null,
+        stats: { avg: "84.6", hcp: "11.2", rounds: "23" },
+      },
+  };
+}
+
+const PAGES: [PageId | "auto", string][] = [["auto", "Auto"], ["round", "My round"], ["match", "Match"], ["leaderboard", "Leaderboard"], ["live", "Live now"], ["teeoff", "Tee off"], ["attest", "Attest"], ["final", "Final"], ["last", "Last round"], ["upnext", "Up next"], ["stats", "Stats"], ["welcome", "Welcome"]];
+
+/**
+ * Dev only (Building blocks → Simulators → Play tab: during a round; project_specs.md "Play box during a round + Play tab
+ * round simulator", owner 2026-12-08): the REAL Play tab top with pretend data for every kind, point and board page.
+ * Page = Auto rotates like the real board; picking a page holds it (only if it applies to the chosen point).
+ */
+export default function PlayTabSimulator() {
+  const [kind, setKind] = useState<PlayBoxKind>("trip");
+  const [point, setPoint] = useState<Point>("playing");
+  const [page, setPage] = useState<PageId | "auto">("auto");
+  const [matchPlay, setMatchPlay] = useState(true);
+  const [size, setSize] = useState<MatchSize>("2v2");
+  const [side, setSide] = useState<MatchSide>("up");
+  const [teamColors, setTeamColors] = useState<"a" | "b">("a");
+  const [hole, setHole] = useState(8);
+  const [toPar, setToPar] = useState(-2);
+  const [liveNow, setLiveNow] = useState(true);
+  const [ticker, setTicker] = useState(true);
+  const [lastRound, setLastRound] = useState(true);
+  const [upNext, setUpNext] = useState(true);
+  const [newPlayer, setNewPlayer] = useState(false);
+  const top = Math.max(0, useSafeAreaInsets().top - 10);
+  const inRound = point !== "none" && point !== "loading" && point !== "error";
+  const switches: Switches = { kind, point: inRound ? point : "playing", matchPlay, size, side, hole, toPar };
+  const box: PlayBox = point === "none" || point === "loading" ? { status: point }
+    : point === "error" ? { status: "error", onRetry: () => setPoint("loading") }
+    : { status: "round", round: simRound(switches) };
+  const board = simBoard({ ...switches, liveNow, colors: teamColors, ticker, lastRound, upNext, newPlayer });
+  const holes = Array.from({ length: 18 }, (_, i) => [i + 1, String(i + 1)] as [number, string]);
+  const onOff: [boolean, string][] = [[true, "On"], [false, "Off"]];
+  return (
+    <SimulatorShell ownsSafeArea title="Play tab: during a round" background={lift.shineTop} controls={(
+      <>
+        <SimRow label="Point" items={[["none", "No round"], ["before", "Before tee off"], ["playing", "Mid-round"], ["attest", "Waiting to attest"], ["final", "Finished today"], ["loading", "Loading"], ["error", "Error"]]} value={point} onChange={setPoint} />
+        <SimRow label="Kind" items={[["play", "Play"], ["trip", "Trip"], ["league", "League"], ["tourney", "Tourney"]]} value={kind} onChange={setKind} />
+        <SimRow label="Page" items={PAGES} value={page} onChange={setPage} />
+        <SimRow label="Match play" items={onOff} value={matchPlay} onChange={setMatchPlay} />
+        <SimRow label="Match size" items={[["1v1", "1 v 1"], ["2v2", "2 v 2"]]} value={size} onChange={setSize} />
+        <SimRow label="Match" items={[["up", "Up"], ["down", "Down"], ["square", "All square"]]} value={side} onChange={setSide} />
+        <SimRow label="Team colors" items={[["a", "Red / Blue"], ["b", "Gold / Green"]]} value={teamColors} onChange={setTeamColors} />
+        <SimRow label="Hole" items={holes} value={hole} onChange={setHole} />
+        <SimRow label="Score" items={[[-4, "−4"], [-2, "−2"], [0, "E"], [3, "+3"], [8, "+8"]]} value={toPar} onChange={setToPar} />
+        <SimRow label="Live now" items={onOff} value={liveNow} onChange={setLiveNow} />
+        <SimRow label="Ticker" items={onOff} value={ticker} onChange={setTicker} />
+        <SimRow label="No round: last round" items={onOff} value={lastRound} onChange={setLastRound} />
+        <SimRow label="No round: up next" items={onOff} value={upNext} onChange={setUpNext} />
+        <SimRow label="Brand-new player" items={onOff} value={newPlayer} onChange={setNewPlayer} />
+      </>
+    )}>
+      <View style={[styles.page, { paddingTop: top }]}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+          {/* Buttons do nothing here: it's a look-only simulator. */}
+          <PlayBoardView header={<AppHeader onBox />} stats={newPlayer ? { average: null, handicap: null, rounds: 0 } : { average: 84.6, handicap: 11.2, rounds: 23 }}
+            box={box} onPlay={() => {}} onImport={() => {}} board={board} pin={page === "auto" ? null : page} />
+        </ScrollView>
+      </View>
+    </SimulatorShell>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: lift.shineTop },
+  scroll: { backgroundColor: colors.darkBackground },
+  content: { paddingBottom: 32, backgroundColor: colors.darkBackground },
+});

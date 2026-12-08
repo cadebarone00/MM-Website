@@ -1,23 +1,25 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
 import * as Haptics from "expo-haptics";
-import { LinearGradient } from "expo-linear-gradient";
 import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Alert, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, LayoutAnimation, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
+import { SlideUp } from "~/components/SlideUp.tsx";
 import { playOrder, trackedStats, type TrackedStats } from "@/lib/platform/personalRound";
 import type { HolePenalties, ShotResult } from "@/lib/platform/playerRounds";
 import type { GameConfig, HoleInput } from "@/lib/platform/roundGames";
-import { cardDone, holeStatsDone, nextHoleLabel, nextPar, PUTT_CHOICES, puttLabel, stepStrokes, thruAndToPar, toParText } from "@/lib/platform/roundScoring";
+import { cardDone, holeStatsDone, nextPar, PUTT_CHOICES, puttLabel, stepStrokes, thruAndToPar, toParText } from "@/lib/platform/roundScoring";
 import type { SideGames } from "@/lib/platform/sideGames";
 import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
 import { HoleGame } from "./HoleGame.tsx";
+import { ScoringLiveProfile } from "~/components/friends/ScoringLiveProfile.tsx";
 import { ScorecardSummary } from "./ScorecardSummary.tsx";
 import { TuckSheet } from "./TuckSheet.tsx";
-import { allScoresEntered, inconsistentPuttHoles } from "~/lib/scoringCompleteness.ts";
+import { allScoresEntered, defaultParEntries, inconsistentPuttHoles } from "~/lib/scoringCompleteness.ts";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
-import { colors, fonts, radius } from "~/lib/theme.ts";
+import { colors, maroonMastersColors, fonts, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 type Person = { key: string; name: string; strokes: (number | null)[] };
@@ -36,14 +38,14 @@ const myLabel = (name?: string) => {
 
 /**
  * The scorekeeper's scoring sheet, tucked into the bottom of the round screen (website GolfTripScoring as Play uses it).
- * Scoring view: Thru · Hole + Par · To Par, hole chips, a 2-across grid of score cards (label, − number +), Putts
- * 0–4+, FWY / GIR dials with PEN, the hole's game taps, Next hole. Card view: everyone's nines and Submit & Save.
+ * Scoring view: Thru · Hole + Par · To Par, hole chips, one row per player (label, − number +), Putts
+ * 0–4+, FWY / GIR dials with PEN, the hole's game taps, and fixed Submit Score / Finish Round actions. Card view: live profile or summary.
  * Only the stats the round tracks show (round setup's Stats switches); a round started on 10 plays 10→18, then 1→9.
  * The Scoring page IS a full page (owner 2026-12-06): Play / Trips / Tourneys / Leagues pull it up to the full screen
  * and tuck it away (TuckSheet); `page` shows the same page plainly, no tuck (Import Round: you're "in a round").
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = false, cardPeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = true, cardPeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
@@ -59,7 +61,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   myStatsSwitch?: { on: boolean; onChange: (on: boolean) => void };
   /** My full name, shown on my score as "CAM L." (owner 2026-11-30); "MY SCORE" when not known. */
   myName?: string;
-  /** Play (owner 2026-11-30): an empty score shows the hole's par, and Next hole records par for anyone still empty. */
+  /** Empty scores show par and Submit Score records it. */
   parDefault?: boolean;
   /** Who the Card shows (owner 2026-11-30): the whole group, even people scoring themselves. Default: `people`. */
   cardPeople?: Person[];
@@ -70,9 +72,14 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   /** Starting screen for a freshly mounted sheet, including the development scorecard simulator. */
   initialView?: "scoring" | "card";
   yardage?: (number | null)[] | null;
+  fieldPosition?: string | null;
+  liveProfile?: { profileId: string; expectedKey: string };
+  /** In-memory simulator content, never passed by a real round. */
+  simulatedLiveProfile?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const tripColors = useTripColors();
+  const styles = useScoringStyles();
   const me = people.find((p) => p.key === meKey);
   const on = trackedStats(stats);
   const anyStat = on.putts || on.fairways || on.greens || on.penalties;
@@ -80,6 +87,10 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   const firstOpen = useMemo(() => order.find((h) => me?.strokes[h] == null) ?? order[order.length - 1], [me, order]);
   const [hole, setHole] = useState(firstOpen);
   const [view, setView] = useState<"scoring" | "card">(initialView);
+  // LIVE (owner 2026-12-08): my live round in the standard 85% slide-up — the same sheet as watching someone else's
+  // (top part and all, grab line top middle, X bottom right) — over everything; tuck it away to keep scoring.
+  const [liveOpen, setLiveOpen] = useState(false);
+  const hasLive = !!(liveProfile || simulatedLiveProfile);
   // Closing the sheet always goes back to scoring (owner 2026-11-30: it stayed on Card and the tucked peek broke).
   useEffect(() => { if (!open) setView("scoring"); }, [open]);
   const holes = order;
@@ -109,31 +120,48 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     { text: "Keep Editing", style: "cancel" },
     { text: "Submit Score", onPress: onSubmit },
   ]);
-  const lastHole = order[order.length - 1] === hole;
   const holePar = par[hole];
   const pen = myStats.penalties[hole] ?? { fairway: false, green: false };
 
-  // The simulators' SIM pill sits beside CARD (shows nothing in the real app), so it never floats over the page.
+  // Simulator controls float independently; the inline slot renders nothing.
   const cardPill = (
     <View style={styles.topRight}>
       <SimPillSlot />
-      <Pressable accessibilityRole="button" accessibilityLabel={view === "card" ? "Back to scoring" : "Open Card"} onPress={() => { pick(); setView(view === "card" ? "scoring" : "card"); }}
-      style={[styles.cardPill, view === "card" && styles.cardPillOn]}>
-        <Text style={[styles.cardPillText, view === "card" && styles.cardPillTextOn]}>CARD</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={view === "card" ? "Back to scoring" : hasLive ? "Open live sheet" : "Open Card"}
+        onPress={() => { pick(); if (view !== "card" && hasLive) setLiveOpen(true); else setView(view === "card" ? "scoring" : "card"); }}
+      style={styles.cardPill}>
+        <LiftedBox outline="none" corner={10} style={styles.cardBox} contentStyle={styles.cardBoxContent}>
+          <Text style={styles.cardPillText}>{liveProfile || simulatedLiveProfile ? "LIVE" : "CARD"}</Text>
+        </LiftedBox>
       </Pressable>
     </View>
   );
   const content = view === "scoring" ? (
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <View style={styles.holeHeader}>
-            <Stat label="THRU" value={String(thru)} />
-            <View style={styles.holeTitle}>
-              <Text style={styles.holeNumber}>Hole {hole + 1}</Text>
+          <View style={styles.scoreboard}>
+            <View style={styles.boardHole}>
+              <Text style={styles.boardHoleNumber} accessibilityLabel={`Hole ${hole + 1}`}>{hole + 1}</Text>
               {onParChange && !locked
-                ? <Pressable accessibilityRole="button" accessibilityLabel={`Par ${holePar} for hole ${hole + 1}. Tap to change`} onPress={() => { tap(); onParChange(hole, nextPar(holePar)); }} style={styles.parEdit}><Text style={styles.holePar}>Par {holePar} ✎</Text></Pressable>
-                : <Text style={styles.holePar}>Par {holePar}</Text>}
+                ? <Pressable accessibilityRole="button" accessibilityLabel={`Par ${holePar} for hole ${hole + 1}. Tap to change`} onPress={() => { tap(); onParChange(hole, nextPar(holePar)); }}><Text style={styles.boardDetail}>PAR {holePar}  |  {yardage?.[hole] != null ? `${yardage[hole]} YDS` : "- YDS"}  EDIT</Text></Pressable>
+                : <Text style={styles.boardDetail}>PAR {holePar}  |  {yardage?.[hole] != null ? `${yardage[hole]} YDS` : "- YDS"}</Text>}
             </View>
-            <Stat label="TO PAR" value={toPar !== null && thru ? toParText(toPar) : "—"} />
+            {(anyStat || fieldPosition) && <View style={styles.boardExtras}>
+              {anyStat && <View style={styles.boardStats} accessibilityLabel="Current hole statistics">
+                {[
+                  ...(on.putts ? [{ label: "PUTTS", value: String(myStats.putts[hole] ?? "-") }] : []),
+                  ...(on.fairways ? [{ label: "FWY", value: holePar === 3 ? "-" : shotAbbr(myStats.fairways[hole]) }] : []),
+                  ...(on.greens ? [{ label: "GIR", value: shotAbbr(myStats.greens[hole]) }] : []),
+                  ...(on.penalties ? [{ label: "PEN", value: String((pen.fairway ? 1 : 0) + (pen.green ? 1 : 0)) }] : []),
+                ].map((item, index) => <View key={item.label} style={[styles.boardStatColumn, index > 0 && styles.boardStatDivider]}>
+                  <Text style={styles.boardStatLabel}>{item.label}</Text><Text style={styles.boardStatValue}>{item.value}</Text>
+                </View>)}
+              </View>}
+              {fieldPosition && <Text style={[styles.boardPositionValue, !anyStat && { marginTop: "auto" }]} accessibilityLabel={"Position " + fieldPosition}>{fieldPosition}</Text>}
+            </View>}
+            <View style={styles.boardScore}>
+              <Text style={styles.boardScoreValue} accessibilityLabel={`To par ${toPar !== null && thru ? toParText(toPar) : "not available"}`}>{toPar !== null && thru ? toParText(toPar) : "-"}</Text>
+              <Text style={styles.boardThru}>THRU {thru}</Text>
+            </View>
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -155,11 +183,19 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
             ))}
           </View>
 
-          {myStatsSwitch && <PillToggle small label="Stats" value={myStatsSwitch.on} onChange={myStatsSwitch.onChange} disabled={locked} />}
+          {myStatsSwitch && <PillToggle tone="dark" small label="Stats" value={myStatsSwitch.on} onChange={myStatsSwitch.onChange} disabled={locked} />}
           {anyStat && (
-            <>
-              {on.putts && <View style={styles.puttsWrap}>
-                <Text style={styles.smallCaps}>PUTTS</Text>
+            <View style={[styles.statsRows, !myStatsSwitch && styles.statsRowsNoSwitch]}>
+              {(on.fairways || on.penalties) && <View style={styles.statRow}>
+                <Text style={styles.statRowLabel}>Fairway</Text>
+                <Compass key={`fairway-${hole}`} label="Fairway" value={myStats.fairways[hole]} enabled={on.fairways} disabled={locked || holePar === 3} onChange={(fairway) => setStat({ fairway })} penalty={on.penalties ? { selected: pen.fairway, onToggle: () => setStat({ penalty: "fairway" }) } : undefined} />
+              </View>}
+              {(on.greens || on.penalties) && <View style={styles.statRow}>
+                <Text style={styles.statRowLabel}>Green</Text>
+                <Compass key={`green-${hole}`} label="Green" value={myStats.greens[hole]} enabled={on.greens} disabled={locked} onChange={(green) => setStat({ green })} penalty={on.penalties ? { selected: pen.green, onToggle: () => setStat({ penalty: "green" }) } : undefined} />
+              </View>}
+              {on.putts && <View style={styles.statRow}>
+                <Text style={styles.statRowLabel}>Putts</Text>
                 <View style={styles.putts}>
                   {PUTT_CHOICES.map((value) => (
                     <Pressable key={value} accessibilityRole="button" accessibilityLabel={`${puttLabel(value)} putts`} accessibilityState={{ selected: myStats.putts[hole] === value }} disabled={locked}
@@ -169,70 +205,80 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
                   ))}
                 </View>
               </View>}
-              {(on.fairways || on.greens || on.penalties) && <View style={styles.compassRow}>
-                {on.fairways ? <Compass label="FWY" value={myStats.fairways[hole]} disabled={locked || holePar === 3} onChange={(fairway) => setStat({ fairway })} /> : <View style={styles.compassGap} />}
-                {on.penalties ? <View style={styles.penColumn}>
-                  <Text style={styles.smallCaps}>PEN</Text>
-                  <View style={styles.penButtons}>
-                    {(["fairway", "green"] as const).map((key) => (
-                      <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${key === "fairway" ? "FWY" : "GRN"} penalty`} accessibilityState={{ selected: pen[key] }}
-                        disabled={locked || (key === "fairway" && holePar === 3)} onPress={() => { pick(); setStat({ penalty: key }); }}
-                        style={[styles.penButton, pen[key] && styles.dialOn, (locked || (key === "fairway" && holePar === 3)) && styles.off]}>
-                        <Text style={[styles.penText, pen[key] && styles.dialTextOn]}>{key === "fairway" ? "FWY" : "GRN"}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                </View> : <View style={styles.penColumn} />}
-                {on.greens ? <Compass label="GIR" value={myStats.greens[hole]} disabled={locked} onChange={(green) => setStat({ green })} /> : <View style={styles.compassGap} />}
-              </View>}
-              {!holeStatsDone({ hole, par, ...myStats, stats }) && <Text style={styles.hint}>{neededText(on, holePar)} needed on every hole to submit.</Text>}
-            </>
+              {!holeStatsDone({ hole, par, ...myStats, stats }) && <Text style={styles.hint}>{neededText(on, holePar)} needed for this hole to submit.</Text>}
+            </View>
           )}
 
-          <HoleGame wolf={wolves?.[hole]} photos={people.map((p) => photoOf?.(p.key))} game={game} gameFits={gameFits} sideGames={sideGames} hole={hole} range={range} par={par} names={people.map((p) => p.name)} input={inputs[hole] ?? {}}
-            onChange={(next) => onPick(hole, next)} locked={locked} />
-          {holeExtra?.(hole)}
+          <View style={{ backgroundColor: "#f8f3ea", borderRadius: 12 }}><HoleGame wolf={wolves?.[hole]} photos={people.map((p) => photoOf?.(p.key))} game={game} gameFits={gameFits} sideGames={sideGames} hole={hole} range={range} par={par} names={people.map((p) => p.name)} input={inputs[hole] ?? {}}
+            onChange={(next) => onPick(hole, next)} locked={locked} /></View>
+          {holeExtra && <View style={{ backgroundColor: "#f8f3ea", borderRadius: 12 }}>{holeExtra(hole)}</View>}
 
-          <Pressable accessibilityRole="button" disabled={locked} onPress={() => { tap(); if (parDefault) people.forEach((p) => { if (p.strokes[hole] == null) onStrokes(p.key, hole, holePar); }); onFinish(hole); if (lastHole) setView("card"); else setHole(step(hole, 1)); }}
-            style={({ pressed }) => [styles.next, locked && styles.off, pressed && styles.pressed]}>
-            <Text style={styles.nextText}>{nextHoleLabel(hole, range, order)}</Text>
-          </Pressable>
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={[styles.body, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>
           <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} yardage={yardage} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); }} />
           {cardNotice && <View style={{ backgroundColor: colors.cream, borderRadius: 12, padding: 12 }}>{cardNotice}</View>}
           <Text style={[styles.hint, { color: colors.cream }]}>{inconsistent.length ? `Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.` : done ? "Every score and required stat is entered." : "Enter every score and required stat before submitting."}</Text>
-          <Pressable accessibilityRole="button" disabled={!done || !canSubmit || submitting || locked} onPress={confirmSubmit}
-            style={({ pressed }) => [styles.next, { backgroundColor: colors.gold }, (!done || !canSubmit || submitting || locked) && styles.off, pressed && styles.pressed]}>
-            <Text style={[styles.nextText, { color: colors.ink }]}>{submitting ? "Submitting…" : "Submit & Save"}</Text>
-          </Pressable>
         </ScrollView>
       );
+
+  const completeHole = () => {
+    tap();
+    if (parDefault) defaultParEntries(people, hole, holePar).forEach((entry) => onStrokes(entry.key, hole, entry.strokes));
+    onFinish(hole);
+    const next = step(hole, 1);
+    if (next !== undefined) setHole(next);
+  };
+  const holeStatsReady = holeStatsDone({ hole, par, ...myStats, stats });
+  const scoreDisabled = locked || view === "card" || !holeStatsReady;
+  const finishDisabled = !done || !canSubmit || submitting || locked;
+  const actions = <View style={[styles.actions, view === "card" && { paddingBottom: Math.max(12, insets.bottom) }]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: scoreDisabled }} disabled={scoreDisabled} onPress={completeHole}
+      style={({ pressed }) => [styles.next, scoreDisabled && styles.finishDisabled, pressed && styles.pressed]}>
+      <Text style={styles.nextText}>Submit Score</Text>
+    </Pressable>
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={confirmSubmit}
+      style={({ pressed }) => [styles.next, finishDisabled && styles.finishDisabled, pressed && styles.pressed]}>
+      <Text style={styles.nextText}>{submitting ? "Submitting..." : "Finish Round"}</Text>
+    </Pressable>
+  </View>;
+  const screen = <View style={styles.page}>{content}{actions}</View>;
+  const summary = <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} yardage={yardage} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); setLiveOpen(false); }} />;
+  const liveSheet = liveOpen && hasLive ? (
+    <SlideUp onClose={() => setLiveOpen(false)} flushTop>
+      {simulatedLiveProfile ?? (liveProfile ? <ScoringLiveProfile {...liveProfile} fallback={<ScrollView contentContainerStyle={styles.body}>{summary}</ScrollView>} /> : null)}
+    </SlideUp>
+  ) : null;
 
   if (page) {
     return (
       <View style={styles.page}>
-        {view === "card" ? <View style={[StyleSheet.absoluteFill, { backgroundColor: tripColors.darkBackground }]} /> : <LinearGradient colors={[colors.sheetTop, colors.sheetBottom]} style={StyleSheet.absoluteFill} />}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: tripColors.darkBackground }]} />
         <View style={[styles.pageHead, { paddingTop: insets.top + 8 }, view === "card" && { backgroundColor: tripColors.boardTop }]}>
           <View style={styles.pageSide}>
             <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => { pick(); page.onBack(); }} style={styles.pageBack}>
-              <SymbolView name="chevron.left" size={18} tintColor={view === "card" ? colors.cream : colors.sheetInk} />
+              <SymbolView name="chevron.left" size={18} tintColor={colors.cream} />
             </Pressable>
           </View>
-          <View style={styles.pagePill}><Text style={[styles.cardPillText, view === "card" && { color: colors.cream }]}>SCORING</Text></View>
+          <LiftedBox outline="none" corner={10} style={styles.pagePill} contentStyle={styles.cardBoxContent}><Text style={styles.cardPillText}>SCORING</Text></LiftedBox>
           <View style={[styles.pageSide, styles.pageRight]}>{cardPill}</View>
         </View>
-        <View style={[styles.page, { paddingBottom: view === "card" ? 0 : insets.bottom }]}>{content}</View>
+        <View style={[styles.page, { paddingBottom: view === "card" ? 0 : insets.bottom }]}>{screen}</View>
+        {liveSheet}
       </View>
     );
   }
   return (
-    <TuckSheet open={open} onOpenChange={onOpenChange} label="Scoring" darkBackground={view === "card" ? tripColors.darkBackground : undefined} cardHeaderBackground={view === "card" ? tripColors.boardTop : undefined} onOpenTap={() => { if (view !== "card") return false; pick(); setView("scoring"); return true; }} peek={parDefault ? PLAY_PEEK : 0} tuckedMeta={!parDefault && thru > 0 && toPar !== null ? `${toParText(toPar)}  •  Thru ${thru}` : null}
+    <TuckSheet open={open} onOpenChange={onOpenChange} label="Scoring" darkBackground={tripColors.darkBackground} cardHeaderBackground={view === "card" ? tripColors.boardTop : undefined} onOpenTap={() => { if (view !== "card") return false; pick(); setView("scoring"); return true; }} peek={parDefault && !referencePar ? PLAY_PEEK : 0} tuckedMeta={(!parDefault || referencePar) && thru > 0 && toPar !== null ? `${toParText(toPar)}  •  Thru ${thru}` : null}
       topRight={cardPill}>
-      {content}
+      {screen}
+      {liveSheet}
     </TuckSheet>
   );
+}
+
+function shotAbbr(value: ShotResult | null | undefined): string {
+  return value ? ({ center: "HIT", left: "L", right: "R", up: "LONG", down: "SHORT" } as const)[value] : "-";
 }
 
 /** "Putts, GIR and FWY are" for the hint, from the stats this round tracks (no FWY on a par 3; penalties are never required). */
@@ -243,20 +289,22 @@ function neededText(on: TrackedStats, holePar: number): string {
 }
 
 export function Stat({ label: text, value }: { label: string; value: string }) {
+  const styles = useScoringStyles();
   return <View style={styles.stat}><Text style={styles.statLabel}>{text}</Text><Text style={styles.statValue}>{value}</Text></View>;
 }
 
-/** Tap the score to record par; untouched holes remain empty. */
+/** Untouched holes display par; Submit Score records that value. */
 export function ScoreCard({ label: text, strokes, par, step, setPar, disabled, solo = false, parDefault = false }: { label: string; strokes: number | null; par: number; step: (delta: number) => void; setPar: () => void; disabled: boolean; referencePar: boolean; solo?: boolean; parDefault?: boolean }) {
+  const styles = useScoringStyles();
   return (
     <View style={[styles.scoreCard, solo && styles.scoreCardSolo]}>
       <Text style={styles.scoreLabel} numberOfLines={1}>{text}</Text>
       <View style={styles.stepper}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`One less stroke for ${text}`} disabled={disabled} onPress={() => { tap(); step(-1); }} style={[styles.stepButton, disabled && styles.off]}>
-          <Text style={styles.stepText}>−</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`One less stroke for ${text}`} hitSlop={2} disabled={disabled} onPress={() => { tap(); step(-1); }} style={[styles.stepButton, disabled && styles.off]}>
+          <Text style={styles.stepText}>{"\u2212"}</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Set par ${par} for ${text}`} disabled={disabled} onPress={() => { tap(); setPar(); }}><Text style={[styles.strokes, strokes == null && parDefault && styles.strokesDefault]} accessibilityLiveRegion="polite">{strokes ?? (parDefault ? par : "-")}</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`One more stroke for ${text}`} disabled={disabled} onPress={() => { tap(); step(1); }} style={[styles.stepButton, disabled && styles.off]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Set par ${par} for ${text}`} disabled={disabled} onPress={() => { tap(); setPar(); }}><Text style={styles.strokes} accessibilityLiveRegion="polite">{strokes ?? (parDefault ? par : "-")}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`One more stroke for ${text}`} hitSlop={2} disabled={disabled} onPress={() => { tap(); step(1); }} style={[styles.stepButton, disabled && styles.off]}>
           <Text style={styles.stepText}>+</Text>
         </Pressable>
       </View>
@@ -264,30 +312,38 @@ export function ScoreCard({ label: text, strokes, par, step, setPar, disabled, s
   );
 }
 
-/** Where the shot finished (website Compass): ✓ in the middle for a hit, arrows for long / left / right / short. */
-export function Compass({ label: text, value, onChange, disabled }: { label: string; value: ShotResult | null; onChange: (value: ShotResult | null) => void; disabled: boolean }) {
-  const button = (direction: ShotResult, mark: string, place: object, name: string, center = false) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${text} ${name}`} accessibilityState={{ selected: value === direction }} disabled={disabled}
-      onPress={() => { pick(); onChange(value === direction ? null : direction); }}
-      style={[center ? styles.dialCenter : styles.dialButton, place, value === direction && styles.dialOn, disabled && styles.off]}>
-      <Text style={[styles.dialText, value === direction && styles.dialTextOn]}>{mark}</Text>
+/** Choose a hit or expand the miss button to choose its direction. */
+export function Compass({ label: text, value, onChange, disabled, enabled = true, penalty }: { label: string; value: ShotResult | null; onChange: (value: ShotResult | null) => void; disabled: boolean; enabled?: boolean; penalty?: { selected: boolean; onToggle: () => void } }) {
+  const styles = useScoringStyles();
+  const [expanded, setExpanded] = useState(false);
+  const animate = () => LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+  const arrows: { direction: Exclude<ShotResult, "center">; symbol: string; name: string }[] = [
+    { direction: "left", symbol: "\u2190", name: "left" }, { direction: "right", symbol: "\u2192", name: "right" },
+    { direction: "up", symbol: "\u2191", name: "long" }, { direction: "down", symbol: "\u2193", name: "short" },
+  ];
+  const miss = value !== null && value !== "center";
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.shotScroll} contentContainerStyle={styles.shotChoices}>
+    {enabled && <Pressable accessibilityRole="button" accessibilityLabel={text + " hit"} accessibilityState={{ selected: value === "center", disabled }} disabled={disabled}
+      onPress={() => { pick(); animate(); setExpanded(false); onChange(value === "center" ? null : "center"); }} style={[styles.putt, value === "center" && styles.puttOn, disabled && styles.off]}>
+      <Text style={[styles.puttText, value === "center" && styles.puttTextOn]}>{"\u2713"}</Text>
+    </Pressable>}
+    <Pressable accessibilityRole="button" accessibilityLabel={text + (miss ? " missed " + arrows.find(item => item.direction === value)?.name : " missed") + ", choose direction"} accessibilityState={{ selected: miss, expanded, disabled }} disabled={disabled}
+      onPress={() => { pick(); animate(); setExpanded(!expanded); }} style={[styles.putt, (miss || penalty?.selected) && styles.shotMiss, disabled && styles.off]}>
+      <Text style={[styles.puttText, (miss || penalty?.selected) && styles.shotMissText]}>{miss ? arrows.find(item => item.direction === value)?.symbol : "X"}</Text>
     </Pressable>
-  );
-  return (
-    <View style={styles.compass}>
-      <Text style={styles.smallCaps}>{text}</Text>
-      <View style={styles.dial}>
-        {button("up", "↑", styles.up, "long")}
-        {button("left", "←", styles.left, "left")}
-        {button("center", "✓", styles.center, "hit", true)}
-        {button("right", "→", styles.right, "right")}
-        {button("down", "↓", styles.down, "short")}
-      </View>
-    </View>
-  );
+    {enabled && expanded && arrows.map(item => <Pressable key={item.direction} accessibilityRole="button" accessibilityLabel={text + " missed " + item.name} accessibilityState={{ selected: value === item.direction, disabled }} disabled={disabled}
+      onPress={() => { pick(); animate(); onChange(item.direction); setExpanded(false); }} style={[styles.putt, value === item.direction && styles.shotMiss, disabled && styles.off]}>
+      <Text style={[styles.puttText, value === item.direction && styles.shotMissText]}>{item.symbol}</Text>
+    </Pressable>)}
+    {expanded && penalty && <Pressable accessibilityRole="button" accessibilityLabel={text + " penalty"} accessibilityState={{ selected: penalty.selected, disabled }} disabled={disabled}
+      onPress={() => { pick(); penalty.onToggle(); }} style={[styles.putt, penalty.selected && styles.shotMiss, disabled && styles.off]}>
+      <Text style={[styles.penText, penalty.selected && styles.shotMissText]}>PEN</Text>
+    </Pressable>}
+  </ScrollView>;
 }
 
 export function CardRow({ head, cells, total, faint = false }: { head: string; cells: string[]; total: string; faint?: boolean }) {
+  const styles = useScoringStyles();
   return (
     <View style={styles.cardRow}>
       <Text style={[styles.cardHead, faint && styles.faint]} numberOfLines={1}>{head}</Text>
@@ -299,19 +355,38 @@ export function CardRow({ head, cells, total, faint = false }: { head: string; c
 
 const DIAL = 140;
 /** The scoring sheet's styles (Import Round now uses ScoringSheet itself, owner 2026-12-06). */
-export const scoringStyles = StyleSheet.create({
+const makeScoringStyles = (theme: typeof colors) => {
+  const colors = { ...theme, sheetTop: theme.boardTop, sheetBottom: theme.darkBackground, sheetInk: theme.cream, sheetMuted: theme.tripMuted, sheetLine: theme.tripBorder, sheetLineSoft: theme.tripLineFaint, sheetGlass: theme.maroon700 };
+  return StyleSheet.create({
   body: { paddingHorizontal: 16, paddingBottom: 24, gap: 14 },
   page: { flex: 1 },
+  actions: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, gap: 8, alignItems: "center" },
   topRight: { flexDirection: "row", alignItems: "center" },
   pageHead: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingBottom: 10 },
   pageSide: { flex: 1 },
   pageRight: { alignItems: "flex-end" },
   pageBack: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
-  pagePill: { width: 119, height: 40, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
-  cardPill: { width: 72, height: 34, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
-  cardPillOn: { backgroundColor: colors.sheetInk, borderColor: colors.sheetInk },
-  cardPillText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.7, color: colors.sheetInk },
-  cardPillTextOn: { color: "#c49b54" },
+  pagePill: { width: 119, height: 40 },
+  cardPill: { width: 72, height: 34 },
+  cardBox: { width: "100%", height: "100%" },
+  cardBoxContent: { alignItems: "center", justifyContent: "center" },
+  cardPillText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.7, color: colors.avatarGold },
+  scoreboard: { flexDirection: "row", minHeight: 94, overflow: "hidden", borderRadius: 12, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: colors.boardBottom, elevation: 4 },
+  boardScore: { width: 82, paddingVertical: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.boardTop, borderLeftWidth: 1, borderColor: "rgba(220,196,149,0.3)" },
+  boardLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1, color: colors.avatarGold },
+  boardScoreValue: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 34, color: "#fffaf0" },
+  boardThru: { fontFamily: fonts.bold, fontSize: 11, color: "#e9ddc6" },
+  boardHole: { flex: 1, alignItems: "flex-start", justifyContent: "center", paddingVertical: 6, paddingLeft: 16 },
+  boardHoleNumber: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 40, color: "#fffaf0" },
+  boardDetail: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.4, color: "#e9ddc6" },
+  boardExtras: { alignItems: "flex-end", justifyContent: "space-between", paddingVertical: 8, paddingRight: 8 },
+  boardStats: { flexDirection: "row", alignItems: "center" },
+  boardStatColumn: { minWidth: 31, paddingHorizontal: 4, alignItems: "center" },
+  boardStatDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: colors.tripLineFaint },
+  boardStatLabel: { fontFamily: fonts.bold, fontSize: 8, color: colors.avatarGold },
+  boardStatValue: { fontFamily: fonts.bold, fontSize: 11, color: colors.cream },
+  boardStat: { fontFamily: fonts.semibold, fontSize: 10, color: colors.tripMuted },
+  boardPositionValue: { fontFamily: fonts.bold, fontSize: 23, color: "#fffaf0" },
   holeHeader: { flexDirection: "row", alignItems: "center", marginTop: 6 },
   stat: { flex: 1, alignItems: "center" },
   statLabel: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.7, color: colors.sheetMuted },
@@ -322,50 +397,58 @@ export const scoringStyles = StyleSheet.create({
   parEdit: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: colors.sheetLineSoft },
   chips: { gap: 8, paddingVertical: 2 },
   chip: { width: 42, height: 42, borderRadius: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetTop },
-  chipFilled: { backgroundColor: colors.sheetInk, borderColor: colors.sheetInk },
+  chipFilled: { backgroundColor: colors.gold, borderColor: colors.gold },
   chipActive: { borderWidth: 2, borderColor: colors.gold },
   chipAlert: { borderWidth: 2, borderColor: "#ef4444" },
   chipText: { fontFamily: fonts.bold, fontSize: 15, color: colors.sheetInk },
-  chipTextFilled: { color: colors.sheetTop },
-  scoreSplit: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", rowGap: 18, columnGap: 10, alignSelf: "center", width: "100%", maxWidth: 340, paddingVertical: 4 },
-  scoreSplitOne: { maxWidth: 200 },
-  scoreCard: { width: "46%", alignItems: "center", gap: 10 },
+  chipTextFilled: { color: colors.ink },
+  scoreSplit: { flexDirection: "column", rowGap: 18, alignSelf: "center", width: "100%", paddingVertical: 4 },
+  scoreSplitOne: { width: "100%" },
+  scoreCard: { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   scoreCardSolo: { width: "100%" },
-  scoreLabel: { maxWidth: "100%", fontFamily: fonts.bold, fontSize: 13, letterSpacing: 0.8, color: colors.sheetMuted },
+  scoreLabel: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 23, letterSpacing: 0.3, color: colors.sheetInk },
   stepper: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
-  stepButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.sheetMuted, alignItems: "center", justifyContent: "center" },
-  stepText: { fontFamily: fonts.semibold, fontSize: 24, lineHeight: 28, color: colors.sheetInk },
-  strokes: { minWidth: 44, textAlign: "center", fontFamily: fonts.bold, fontSize: 36, color: colors.sheetInk },
+  stepButton: { width: 40, height: 40, borderRadius: 10, backgroundColor: colors.maroon500, alignItems: "center", justifyContent: "center" },
+  stepText: { fontFamily: fonts.bold, fontSize: 25, lineHeight: 28, textAlign: "center", includeFontPadding: false, transform: [{ translateY: 4 }], textShadowColor: colors.sheetInk, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 0.3, color: colors.sheetInk },
+  strokes: { minWidth: 44, textAlign: "center", fontFamily: fonts.bold, fontSize: 24, color: colors.sheetInk },
   strokesDefault: { opacity: 0.4 },
-  puttsWrap: { alignItems: "center", gap: 8, marginTop: 4 },
+  statsRows: { gap: 22 },
+  statsRowsNoSwitch: { marginTop: 14 },
+  statRow: { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  statRowLabel: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 21, color: colors.sheetInk },
   smallCaps: { fontFamily: fonts.bold, fontSize: 13, letterSpacing: 1, color: colors.sheetMuted },
-  putts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 },
-  putt: { minWidth: 44, height: 40, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: 999, borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
-  puttOn: { backgroundColor: colors.sheetInk, borderColor: colors.sheetInk },
+  putts: { flexDirection: "row", justifyContent: "flex-end", gap: 4 },
+  shotScroll: { flexShrink: 1, flexGrow: 0 },
+  shotChoices: { flexDirection: "row", justifyContent: "flex-end", gap: 4 },
+  shotMiss: { backgroundColor: "#b52b2b", borderColor: "#b52b2b" },
+  shotMissText: { color: "#ffffff" },
+  putt: { width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.maroon500 },
+  puttOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   puttText: { fontFamily: fonts.bold, fontSize: 15, color: colors.sheetInk },
-  puttTextOn: { color: colors.sheetTop },
+  puttTextOn: { color: colors.ink },
   compassRow: { flexDirection: "row", justifyContent: "center", alignItems: "flex-start", gap: 2 },
   compass: { width: DIAL, alignItems: "center", gap: 6 },
   compassGap: { width: DIAL },
   dial: { width: DIAL, height: DIAL },
-  dialButton: { position: "absolute", width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLine, backgroundColor: "rgba(255,255,255,0.22)" },
-  dialCenter: { position: "absolute", width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLine, backgroundColor: "rgba(255,255,255,0.22)" },
-  up: { top: 0, left: DIAL / 2 - 20 },
-  down: { bottom: 0, left: DIAL / 2 - 20 },
-  left: { left: 0, top: DIAL / 2 - 20 },
-  right: { right: 0, top: DIAL / 2 - 20 },
+  dialButton: { position: "absolute", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLine, backgroundColor: colors.sheetGlass },
+  dialCenter: { position: "absolute", width: 48, height: 48, borderRadius: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLine, backgroundColor: colors.sheetGlass, zIndex: 1 },
+  up: { top: 0, left: DIAL / 2 - 22, width: 44, height: 47, borderTopLeftRadius: 10, borderTopRightRadius: 10 },
+  down: { bottom: 0, left: DIAL / 2 - 22, width: 44, height: 47, borderBottomLeftRadius: 10, borderBottomRightRadius: 10 },
+  left: { left: 0, top: DIAL / 2 - 22, width: 47, height: 44, borderTopLeftRadius: 10, borderBottomLeftRadius: 10 },
+  right: { right: 0, top: DIAL / 2 - 22, width: 47, height: 44, borderTopRightRadius: 10, borderBottomRightRadius: 10 },
   center: { left: DIAL / 2 - 24, top: DIAL / 2 - 24 },
-  dialOn: { backgroundColor: colors.sheetInk, borderColor: colors.sheetInk },
+  dialOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   dialText: { fontFamily: fonts.bold, fontSize: 18, color: colors.sheetInk },
-  dialTextOn: { color: colors.sheetTop },
+  dialTextOn: { color: colors.ink },
   penColumn: { width: 40, alignItems: "center", gap: 6 },
-  penButtons: { gap: 8, marginTop: 30 },
+  penButtons: { flexDirection: "row", gap: 8 },
   penButton: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLine, backgroundColor: "rgba(255,255,255,0.22)" },
   penText: { fontFamily: fonts.bold, fontSize: 10, color: colors.sheetInk },
   hint: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.sheetMuted },
-  next: { alignSelf: "center", width: "74%", height: 46, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.sheetInk },
-  nextText: { fontFamily: fonts.bold, fontSize: 14, color: colors.sheetTop },
+  next: { alignSelf: "center", width: "74%", height: 46, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.maroon500 },
+  nextText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   off: { opacity: 0.4 },
+  finishDisabled: { backgroundColor: "#a9a9a9", opacity: 0.6 },
   pressed: { opacity: 0.85 },
   card: { borderRadius: radius.control, borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
   cardRow: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.sheetLineSoft },
@@ -373,5 +456,8 @@ export const scoringStyles = StyleSheet.create({
   cell: { width: 30, paddingVertical: 8, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.sheetInk },
   cellTotal: { width: 40, fontFamily: fonts.bold },
   faint: { opacity: 0.6 },
-});
-const styles = scoringStyles;
+  });
+};
+export const scoringStyles = makeScoringStyles(colors);
+const mastersScoringStyles = makeScoringStyles(maroonMastersColors as unknown as typeof colors);
+function useScoringStyles() { return useTripColors() === colors ? scoringStyles : mastersScoringStyles; }

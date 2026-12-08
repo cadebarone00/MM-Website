@@ -4,6 +4,7 @@ import { recapIds } from "~/lib/roundRecap.ts";
 import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScrollView } from "~/components/ScrollView.tsx";
+import { ScoringLiveProfile } from "~/components/friends/ScoringLiveProfile.tsx";
 import { ScorecardSummary } from "~/components/round/ScorecardSummary.tsx";
 import { attestAgrees, attestCard, attestPairs, cardFor, currentRound, cutFrom, submitted, type CodeTournament } from "@/lib/platform/codeTournaments";
 import { apiJson } from "~/lib/api.ts";
@@ -69,12 +70,12 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
     { text: "Submit Score", onPress: () => { void send({ action: "submit", round }).then(ok => { if (ok) { setCardOpen(false); setRecapRound(recapIds.tourney(tournament.id, round)); } }); } },
   ]);
   return <View style={styles.panel}><RoundRecapFor roundId={recapRound} onClose={() => setRecapRound(null)} /><Text style={styles.heading}>Score · Round {round}</Text>
-    <Button label="Card" disabled={busy} onPress={() => setCardOpen(true)} />
+    <Button label="Live sheet" disabled={busy} onPress={() => setCardOpen(true)} />
     <Modal visible={cardOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setCardOpen(false)}>
       <SafeAreaView style={styles.cardPage} edges={["top"]}>
         <View style={styles.cardHeader}><Pressable accessibilityRole="button" onPress={() => setCardOpen(false)}><Text style={styles.cardBack}>‹ Back to scoring</Text></Pressable></View>
         <ScrollView style={{ backgroundColor: colors.darkBackground }} contentContainerStyle={styles.cardBody}>
-          <ScorecardSummary people={[{ key: me, name: tournament.players.find(p => p.profileId === me)?.name ?? "Your score", strokes: own }, ...(attestationRequired && target ? [{ key: target, name: targetName ?? "Player", strokes: attested }] : [])]} meKey={me} par={setup.setup.course.par} range={[0, count]} onHole={h => { if (hasUnsavedScore) { setMessage("Return to scoring and save or clear your entered score first."); return; } setHole(h + 1); setMessage(""); setCardOpen(false); }} />
+          <ScoringLiveProfile profileId={me} expectedKey={`tourney:${tournament.id}:${round}`} fallback={<ScorecardSummary people={[{ key: me, name: tournament.players.find(p => p.profileId === me)?.name ?? "Your score", strokes: own }, ...(attestationRequired && target ? [{ key: target, name: targetName ?? "Player", strokes: attested }] : [])]} meKey={me} par={setup.setup.course.par} range={[0, count]} onHole={h => { if (hasUnsavedScore) { setMessage("Return to scoring and save or clear your entered score first."); return; } setHole(h + 1); setMessage(""); setCardOpen(false); }} />} />
           {needsRefresh && <Pressable accessibilityRole="button" disabled={busy} onPress={() => void refreshScores()} style={styles.cardAction}><Text style={styles.cardActionText}>Refresh scores</Text></Pressable>}
           {locked ? <Text style={styles.cardHint}>Your card has been submitted.</Text> : <>
             <Text style={styles.cardHint}>{hasUnsavedScore ? "Return to scoring and save or clear your entered score before submitting." : !attestationRequired ? "Submit when every hole has a score." : !attester ? "An attester is required to submit. Contact your organizer." : attestAgrees(tournament, me, round) ? "Attestation matches." : "Your attester's scores don't match yours yet."}</Text>
@@ -101,7 +102,7 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
     })}</View>
     {needsRefresh && <Button label="Refresh scores" disabled={busy} onPress={() => void refreshScores()} />}
     {mode === "own" && locked ? <Text style={styles.text}>Your card has been submitted.</Text> : <><TextInput accessibilityLabel="Strokes" value={value} onChangeText={text => { setValue(text); setDraftScope(scope); }} keyboardType="number-pad" placeholder="Strokes" style={styles.input} /><View style={styles.row}><Button label="Save score" disabled={busy || needsRefresh || (mode === "attest" && !target)} onPress={save} /><Button label="Clear score" disabled={busy || needsRefresh || saved == null || (mode === "attest" && !target)} onPress={() => void send(mode === "own" ? { action: "strokes", round, hole: shownHole, strokes: null } : { action: "attest", round, hole: shownHole, player: target, strokes: null })} /></View></>}
-    {mode === "own" && !locked && <Text style={styles.text}>Open Card to review and submit your score.</Text>}
+    {mode === "own" && !locked && <Text style={styles.text}>Open Live sheet to review and submit your score.</Text>}
     {message ? <Text accessibilityRole="alert" style={styles.text}>{message}</Text> : null}
   </View>;
 }

@@ -6,6 +6,10 @@ Open **app-workflow.html** for the interactive version. Select a workflow box to
 
 ## What changed
 
+**2026-12-07 - Live round stats gradient (presentation implemented locally; deployment and phone verification not verified).** The stats surface previously brightened in the middle. It now begins lighter at the top and fades into the dark page color toward the bottom, using the active green or Maroon Masters palette. Updated the Expo live round stats description and Mermaid annotation.
+
+**2026-12-07 - Live round stats shading (presentation implemented locally; deployment and phone verification not verified).** Live and saved round sheets previously placed the snapshot and stats inside a separate lifted box. They now sit beneath the scorecard on an open shaded surface, with subtle dividers in the stats grids. The top, optional comments and scorecard remain in their existing order; stats, reactions and visibility rules are unchanged. The ordinary trip player card retains its existing treatment. Updated the Expo live round description and Mermaid annotation.
+
 **2026-12-07 - Scorecard screen edges (presentation implemented locally; deployment and phone verification not verified).** The Card screen previously reserved a fixed bottom safe-area gap and separated the controls from player summaries. Its scrollable card now reaches the bottom edge, with space after the submit button for the home indicator. The top controls and player summaries share a profile-style panel extending from the top with rounded lower corners, ending before the scorecard grid. Updated the Expo scorecard description and Mermaid annotation.
 
 **2026-12-07 - Dark scorecard screen (presentation implemented locally; deployment and phone verification not verified).** The card previously sat on the light scoring sheet. The Card screen now uses a solid dark green background, or maroon inside the Maroon Masters trip mod, with the same white and gold accents in either theme. Player and grid colors follow the trip mod; the separate hole-entry screen remains light. Updated Expo scorecard description and Mermaid annotation.
@@ -1337,11 +1341,24 @@ flowchart TD
     %% Development Building Blocks filters existing examples into screens, components and states.
     %% Development Building Blocks can open the round recap with sample data without changing saved rounds or dismissal state.
     %% Building Blocks opens the shared scorecard with fictional scores and SIM controls for stats and a second player.
+    %% Player scoring rows use spaced, solid rounded-square plus and minus controls with matching slightly larger, thicker and lower bold symbols.
+    %% Each player has a scoring row with a left-aligned name and right-aligned score controls.
+    %% Shared scoring and the broadcast board follow the green or Maroon Masters palette; the player simulator switches between them.
+    %% Current-hole stats appear side by side above their values; available competition position sits at bottom right.
+    %% The compact scoring board places hole details on the left and score and Thru on the right.
+    %% Shared scoring shows a broadcast-inspired hole board; league position uses its leaderboard and missing yardage is blank.
+    %% Scoring and Live/Card header controls use lifted rectangular match-box styling.
+    %% Expanded miss choices include a PEN toggle; penalty and miss direction remain separate.
+    %% Shared Expo scoring requires enabled current-hole stats before Submit Score.
+    %% Shared Expo scoring displays par for empty scores and records it when the current hole is submitted.
+    %% Shared Expo scoring pins Submit Score and completeness-gated Finish Round beneath its scrolling content.
     %% The shared in-round scorecard lists holes vertically with available yardage, scores and tracked stats before submission.
     %% The vertical scorecard uses app-colored grid cells and shaped score markers for relative-to-par results.
     %% Scorecard player headers and grid extend to the screen edges.
     %% Card view uses a solid dark green background, or maroon in the Maroon Masters mod, with shared white and gold accents.
     %% Scorecard controls and player details share a rounded top panel; the card scrolls to the bottom of the screen.
+    %% Live and saved round sheets place stats on an open shaded surface below the scorecard rather than in a lifted box.
+    %% Their stats shading starts lighter at the top and fades into the dark page toward the bottom.
     %% Expo Play may show a once-per-device recap of the signed-in player round played yesterday; it links to Profile Rounds.
     %% Expo dark page backgrounds share the Help screen maroon; light content surfaces retain their existing colors.
     %% Expo settings shows unboxed section headings and divided rows, retaining existing settings actions.
@@ -1394,6 +1411,8 @@ flowchart TD
   %% Trip round loading preserves existing scoring groups; group replacement locks groups before checking whether scoring started.
   %% Play and Trip cards reject putts exceeding total strokes at submission; Trip server enforcement requires its new migration.
   %% League score drafts use account-scoped device storage, versioned retry and conflict resolution even after scorer changes; game picks remain memory-only.
+  %% The player live-round simulator exercises shared scoring and live profile with fictional in-memory activity; the spectator simulator remains separate.
+  %% Shared Play, Trip, league scorer and code-tournament scoring open the matching player live sheet; phone-only and imported rounds use the score summary.
   %% Play round settings include invite code and playing order; side-game picks and live round cancellation retain their own paths.
   %% Profile, Settings, Edit profile, Search and friends align controls to one shared safe-area starting line.
   %% Pull-to-refresh cancels on sideways, multitouch or cancelled gestures.
@@ -2010,7 +2029,27 @@ The local `supabase/tournament_attestation_setting.sql` adds a per-round setting
 
 **Expo Play home:** The summary reads the signed-in profile's saved rounds, 18-hole scoring average and available handicap. Home and Profile display an ordinary handicap index without a sign and a better-than-scratch index with a plus sign. Achievements currently show a dash because no achievement source is connected. The circular Play button continues an active shared or phone round, or opens course search when there is no active round; a lookup failure offers retry. Stats opens Profile's Stats tab. Round invites and join by code precede the Feed heading, which remains a placeholder. On The Range remains linked from Play.
 
-**Expo in-round scorecard:** Play, Golf Trips, Leagues, Tourneys and hole-by-hole Import share a scorecard summary with entered scores, progress, to-par and per-nine hole rows. Tapping a hole returns to scoring; optional recorded stats are shown only for the scorer's own card when tracked. Existing score and required-stat completeness gates still control Submit & Save. Tournament scoring retains its current per-hole and attestation flow but opens the shared full-screen Card for review and confirmed submission; unsaved typed scores block submission and hole changes from the card. Tournament and league stat entry is not newly implemented. The existing post-submit recap is separate.
+**Expo player scoring rows:** The shared scoring sheet shows each player in a full-width row, with a left-aligned name and right-aligned score controls. The name and score number use similar text sizes; rows have extra spacing and solid rounded-square plus and minus controls.
+
+**Expo scoring colors:** The shared scoring screen uses dark green by default and maroon in the Maroon Masters trip context. Its scoring controls are lighter than the background, and the broadcast board follows the active palette. Game-pick panels retain their light styling. The player simulator can switch palettes.
+
+**Expo board stats:** The dark part of the scoring board shows enabled current-hole stats side by side with values below and vertical dividers in the upper right; an unentered stat is shown as a dash. Position appears at the bottom right of the dark panel when available; game information is not connected. The lighter score panel contains score and Thru.
+
+**Expo scoring board:** The shared scoring sheet shows a broadcast-inspired board above the hole selector, with hole number, par and available yardage on the left and score and Thru on the right. League scorers see their position from the league leaderboard; event modes in the simulator show a fictional position. Trip position and the separate code-tournament scoring screen are not yet connected; unavailable yardage appears as a dash.
+
+**Expo scoring header:** The Scoring and Live/Card controls use the same lifted rectangular treatment as match boxes, including the full-page and tuckable variants.
+
+**Expo scoring defaults:** Each unentered player score in the shared scoring sheet starts at the current hole par. Submit Score records that default for the current hole, leaving edited scores intact; other holes remain unrecorded until submitted or edited. Finish Round still checks recorded scores and required stats. The code-tournament score-entry flow remains separate.
+
+**Expo stat layout:** Fairway, Green and Putts appear as left-aligned rows with hit/miss or number selectors right-aligned; tapping miss reveals four direction choices and selecting one collapses the choices into a red direction button; enabled penalties appear as PEN toggles inside each row's expanded miss choices. Stat rows have extra separation from player scores and each other. The existing enabled-stat and par-3 rules remain.
+
+**Expo hole stats:** When stats are enabled in the shared scoring sheet, Submit Score stays disabled until the current hole has the enabled putts, green and fairway entries. Fairway is not required on a par 3; penalties are optional. With stats off, no stats are required. Individual score and stat changes can still save as they are entered. Code-tournament entry remains separate.
+
+**Expo scoring actions:** On the shared scoring sheet, fixed Submit Score and Finish Round buttons stay below the scrollable scoring or live-card content. Submit Score records the current hole using the existing behavior and advances when another hole exists; on the live-card view it is disabled. Finish Round is disabled until all required scores and tracked stats are complete and existing submission conditions pass. It confirms before calling the existing submit handler. Hole edits may already save as they are entered. Code tournaments use their separate scoring flow.
+
+**Expo in-round scorecard and live sheet:** Shared Play, started Trip rounds, league scorers and code-tournament participants open their own matching live profile from scoring, including available comments and reactions; the existing score submission and attestation checks remain. Shared Play and league participants who are not scoring can open their own live sheet. If the live source is unavailable or identifies another round, the scoring summary remains available. Phone-only Play and Import have no shared live source and keep the scoring summary. Group scoring retains its shared score summary.
+
+**Existing scorecard behavior:** Play, Golf Trips, Leagues, Tourneys and hole-by-hole Import share a scorecard summary with entered scores, progress, to-par and per-nine hole rows. Tapping a hole returns to scoring; optional recorded stats are shown only for the scorer's own card when tracked. Existing score and required-stat completeness gates still control round submission. Tournament scoring retains its current per-hole and attestation flow but opens the shared full-screen Card for review and confirmed submission; unsaved typed scores block submission and hole changes from the card. Tournament and league stat entry is not newly implemented. The existing post-submit recap is separate.
 
 **Expo Profile Stats:** Overall displays the existing statistics for all available recorded rounds. On the owner's profile, Trips, Tourneys and Leagues use existing current event lists, including upcoming, current and past entries, grouped under the event year; tapping opens full-screen stats for matched recorded rounds or an empty state. Cards use event identifiers, including a roster-scoped edition lookup and legacy adapter keys. Event cards disappear when the refreshed event catalog no longer contains them; saved rounds remain in Rounds and Overall. Event lists on other profiles are unavailable. Event-specific views show round count instead of an event handicap index, and reuse existing profile round visibility. The trip, tournament and league loaders have their existing availability and membership limits; event sources that lack a stable round association cannot show matching event stats.
 
@@ -2024,9 +2063,15 @@ The local `supabase/tournament_attestation_setting.sql` adds a per-round setting
 
 **Expo development gallery:** Building Blocks filters its existing examples into Screens, Components and States, or shows all examples. New examples can be added as app areas are built.
 
+**Expo live and saved round sheet stats:** The player header, optional comments and scorecard precede the round snapshot and stats. On live and saved round sheets, the snapshot and stats sit on an open surface shaded lighter at the top and fading to the dark page at the bottom, with divided stat grids and the active green or Maroon Masters colors. Existing data and reaction controls are preserved. Ordinary trip player cards retain their lifted stats box.
+
+**Expo simulator controls:** Simulators using the shared shell have a floating SIM button. Drag it out of the way; tap it to open or close simulator options. Its position resets when the simulator is reopened. Native system modals can appear above it.
+
+**Expo player live-round simulator:** Profile ? Building blocks ? Simulators ? Player live round simulator opens the shared scoring page and live profile with fictional data. SIM chooses Play, Trip, Tourney or League presentation, an attesting second-player layout, stats, and a starting stage. Entering scores updates the live profile; comments and reactions are interactive and remain in memory. Submit displays a sample confirmation. This tests the shared presentation, not each event?s actual scoring screen, server, offline synchronization or attestation verification. The existing live-round simulator continues to exercise the spectator perspective.
+
 **Expo scorecard simulator:** Profile → Building blocks → Simulators → Scorecard simulator opens the shared scoring sheet directly on Card with generated scores. SIM switches stats and a second player for the attesting layout on or off and can generate new scores. Tapping a hole opens scoring; changes and submission use only in-memory fictional data. This layout simulator does not run the server's attestation verification.
 
-**Expo vertical in-round scorecard:** Play, trips, leagues, tournaments and hole-by-hole Import use a shared vertical hole table on a solid dark green screen, or maroon in the Maroon Masters trip mod. White and gold accents are shared. Controls and player summaries form a profile-style panel extending from the top with rounded lower corners; the grid follows it and the scrollable card extends to the bottom edge. The panel and grid follow the active trip colors and extend to the screen edges. Hole, yardage and par precede the scorer's score and enabled stats, followed by other players' available scores. Score tiles use circles for under par and outlined squares for over par, with double outlines at two or more strokes from par. Wide tables scroll horizontally and a hole returns to scoring; Submit & Save remains below the card with the existing checks. Play and Import show selected-tee hole yardages when available; trip, league and tournament scoring do not currently provide them, so those cells show a dash.
+**Expo vertical in-round scorecard:** Play, trips, leagues, tournaments and hole-by-hole Import use a shared vertical hole table on a solid dark green screen, or maroon in the Maroon Masters trip mod. White and gold accents are shared. Controls and player summaries form a profile-style panel extending from the top with rounded lower corners; the grid follows it and the scrollable card extends to the bottom edge. The panel and grid follow the active trip colors and extend to the screen edges. Hole, yardage and par precede the scorer's score and enabled stats, followed by other players' available scores. Score tiles use circles for under par and outlined squares for over par, with double outlines at two or more strokes from par. Wide tables scroll horizontally and a hole returns to scoring; shared scoring keeps Finish Round fixed below the card with the existing checks. Play and Import show selected-tee hole yardages when available; trip, league and tournament scoring do not currently provide them, so those cells show a dash.
 
 **Expo recap development sample:** Profile → Building blocks → Full-screen notifications opens the actual recap design with sample data. Both actions return to the gallery and do not alter recap state.
 

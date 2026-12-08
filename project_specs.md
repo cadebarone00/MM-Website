@@ -1,6 +1,20 @@
+## Live round sheet: no "isn't live anymore" — a finished round opens its saved round (owner 2026-12-08) — APPROVED + BUILT 2026-12-08 (uncommitted, not phone-checked; needs website deploy for the saved lookup; old /live-round link backs out with a "This round has finished" toast)
+
+**Side:** App + Server (one new read-only route). No SQL.
+
+**Owner rule:** a round is never "not live anymore". While it's being played it's LIVE; once it's Final it stays **Final** (circle + FINAL on the player's photo) for the rest of that day; after that it lives on in their **rounds library** (the saved round page, comments and reactions still going). The message "This round isn't live anymore." is removed everywhere.
+
+- **What changes:** when the live sheet (or the live round page) would have said "isn't live anymore" — the day is over, or the round you tapped (e.g. from a notification) isn't their current one — it opens **that round's saved round page** instead (the same page as Profile → Rounds: the round, comments, reactions; owner switches when it's mine).
+  - The sheet remembers which round it was showing, so a round that goes past the day while you're looking at it turns into its saved page, not a message.
+- **Server:** `GET /api/app/live-rounds/<player>/saved?key=<round key>` → the saved round for that live round key (existing `savedRoundForKey`) + the player's name / photo, only when the viewer may see it (same rule as the saved round page: the owner, or anyone who could watch them, and not a Private round). Otherwise "none". Added to the route rules list (access policy).
+- **Private or blocked** (owner 2026-12-08): the sheet closes and a **toast at the top** says **"This round is private"**, then goes away by itself after **3 seconds**. (Same when the round was never saved / can't be found: the sheet closes with that toast.)
+- **New: a toast** (`mobile/src/components/Toast.tsx`): a slim lifted box that slides down under the status bar, our maroon / cream look, gone after 3 seconds (tap to dismiss early). It sits at the top of the whole app (root layout), so it still shows after a sheet closes, and any screen can use it (`showToast("…")`).
+- **Simulators:** the Live round simulator's "Not live anymore" choice becomes **"After the day"** and shows the saved round page.
+- **Done:** no screen shows "isn't live anymore"; a finished round past its day opens its saved round; Private / not-allowed closes the sheet with the 3-second "This round is private" toast; tests for the new route's rules; type check + tests + app-first check pass.
+
 ## Start Round page: one page before every round (owner 2026-12-07) — APPROVED; part A (Play + sample) BUILT 2026-12-07 (uncommitted, not phone-checked; StartRoundPage.tsx + lib/startRoundData.ts + test; /dev/start-round); B Trips + C Tourneys/Leagues next
 
-**Look update (owner 2026-12-07) — SPEC, awaiting approval:**
+**Look update (owner 2026-12-07) — APPROVED + BUILT 2026-12-08 (uncommitted, not phone-checked; Play keeps the small "Today's Round" label; back arrow shares the Hi row; phones under 760pt tall hide the snapshot date/place lines so it always fits; the cards (mine, + Marking For + theirs) are bottom-aligned 32pt above Start Round with no line; greeting = "Good Morning" (12am–11:59am) / "Good Afternoon" (12pm–11:59pm) + first name, 32pt on one line (a long name shrinks to fit 24pt from each side), 32pt lower; the match box = the Match Selection row (team names on their side, curved player boxes with the team-color edge glow, VS box), same size for 1 v 1 and 2 v 2; owner 2026-12-08):**
 - **Boxes = our match boxes:** `LiftedBox` with **no outline**, with the depth (shadow, lighter top) — every box and card on the page.
 - **One screen, always:** no scrolling for Play, Trip, Tourney or League. A static page that fits the phone with the Start Round button at the bottom (sizes tighten so it always fits).
 - **Removed:** the "Here's what you're playing…" line under Hi {name}.
@@ -9960,3 +9974,105 @@ Run the new SQL (`supabase/invites_cleanup.sql`) in prod → deploy the website/
 - Emoji reactions (fixed 6: 🔥 👏 🤩 😭 😰 😬) on the scorecard (bottom right, under 15–TOT) and on each stat row (between the stat and Overall); a short comments box between the top snapshot and the scorecard.
 - Setting "Live reactions & comments": Public profile starts Everyone (→ Friends only / Off); Private starts Friends only (→ Off). Off = no box, no spots.
 - Golfer gets a bundled summary push (activity + ~10 min quiet + 45 min apart, max 3) and a final wrap-up; never one per comment. Stays attached to the round afterwards. Golfer can delete comments; block/report like Messages.
+
+
+## Scoring live sheet (2026-12-08)
+
+**Side:** App
+
+Replace the in-round Card entry point with the matching player live sheet for shared Play, started Trip, league scorer and code-tournament scoring. Keep existing score submission, group summaries and attestation controls. Participants whose Play or league group scorer enters scores can open their own live sheet. If the server cannot identify the matching round, keep the scoring summary usable. Phone-only and imported rounds retain their local score summary. Phone verification remains outstanding. Review: docs/scoring-live-sheet-review.md (review_required).
+
+
+## Player live-round simulator (2026-12-08)
+
+**Side:** App
+
+Provide a separate Building blocks simulator for the player perspective with Play, Trip, Tourney and League presentation; attesting and stats toggles; editable sample scores; and in-memory live comments and reactions. Keep the existing spectator simulator. This exercises the shared scoring sheet and live profile, not event-specific server behavior or attestation validation. Phone verification remains outstanding.
+
+
+## Feature: Tee box Play banner (owner request 2026-12-08) — APPROVED + BUILT 2026-12-08 (uncommitted); not phone-checked
+
+**Side:** App
+
+- **What:** The Play box on Play home (`mobile/src/components/play/ActiveBoard.tsx`, the box under the stats) becomes a photo banner. The owner's tee-box photo (desert course, water left, mountains + clouds) fills the top of the box, cropped to the **bottom of the photo** so you see the tee markers and fairway — the "about to tee off" feel.
+- **Fade:** the photo fades down into the box's maroon. In the faded part sit **two buttons side by side: Play and Import**.
+  - **Play** = what the big circle does today (start a round → course search, or **Continue** when a round is live).
+  - **Import** = opens the existing Import Round page (`/rounds/import`).
+- The big gold circle goes away. Stays the same: the stats box above, the Stats pill (top-right, now over the photo), the "Looking for your round…" / "Keep playing …" / "Try again" lines under the buttons, Invites + On The Range + Feed below.
+- **Update 2026-12-08 (owner):** box 20% shorter (240pt); Play + Import are match-box style lifted rectangles (curved corners, depth), buttons sit 8pt above the box bottom with the status line just above them; Play = gold with dark letters, Import = lighter green with white letters.
+- **Fixed size:** the banner is one fixed height in every state (loading / no round / live round / error) — no shifting.
+- **Data / server:** none. The photo ships inside the app (`mobile/assets/images/tee-box.jpg`, resized to keep the app small).
+- **Done =** typecheck + tests pass, and the box looks right in the app on the dev phone / simulator.
+
+
+## Feature: Play box during a round + Play tab round simulator (owner request 2026-12-08) — APPROVED 2026-12-08; Phase 1 BUILT + LOOK APPROVED 2026-12-08 (uncommitted, not phone-checked): `mobile/src/lib/playBoxLook.ts` + `PlayBoardView` + `GrassLeaderboard` + `/dev/play-tab`; Phase 2 plan AWAITING APPROVAL
+
+**Side:** App (Phase 1 needs no server work; Phase 2 may add one small read).
+
+**Owner answers (2026-12-08):** live mini scoreboard in the Play box for all 4 kinds; simulator covers Before tee off, Mid-round, Waiting to attest, Finished today.
+
+**The Play box during a round** (same tee-box banner, same fixed 240pt height, same two buttons):
+- **Look update 2026-12-08 (owner):** Stats pill removed from this box. During a round a see-through black panel hangs from the top edge of the box down to 44pt above the buttons (18pt in from the sides, flat top, curved bottom corners, thin gold outline) with the round title + live line inside. No round = bare photo. Loading / error messages sit at the top too.
+- A small gold caps line in the fade: what the round is, e.g. `PLAY · BALATA GC`, `CABO TRIP · ROUND 2`, `SPRING LEAGUE · WEEK 4`, `MEMBER-GUEST · ROUND 1`.
+- Under it, one live line that changes with the point in the round:
+  - **Before tee off:** `Tee time 9:40 AM · 1st tee` (or `Ready to tee off`). Gold button says **Start Round**.
+  - **Mid-round:** `−2 thru 7 · On 8` and, if it's match play, the match after a dot: `2 UP vs Cam` / `1 DN vs Cam` / `All Square vs Cam`. Tourney / League add their place: `T3`. Gold button says **Continue**.
+  - **Waiting to attest:** `Submitted · Waiting on 2 to attest`. Gold button says **View Round**.
+  - **Finished today:** gold `FINAL` + `−3 · 69` (+ `Won 3&2` for a match, or place for Tourney / League); stays until midnight like the Live → Final rule. Gold button goes back to **Play**.
+- Import stays the green button in every state. No round = today's look (Play + Import, no lines).
+
+**Simulator** (Building blocks → Simulators → "Play tab: during a round"; full screen, like the other simulators):
+- The REAL Play tab top (stats box + this Play box), fed pretend data — nothing saved, no server calls.
+- Switches: **Kind** (Play / Trip / League / Tourney) · **Point** (No round / Before tee off / Mid-round / Waiting to attest / Finished today) · **Match play** (on / off) · **Match status** (Up / Down / All square) · **Hole** (1–18 slider) · **Score to par** (− / +) · **Loading / Error** states.
+
+**Phases:**
+1. Box design + simulator (pretend data only). Owner checks the look.
+2. Real data: Mid-round + Finished come from the existing `/api/app/live-rounds/<me>?day=1` reply (it already has kind, event name, score, thru, hole, match, place, final). Before tee off + Waiting to attest aren't in that reply yet — I'll check what the server knows and bring a small plan before adding anything.
+
+**Done =** typecheck + tests pass; simulator opens and every switch combination shows a correct, same-size box; then owner phone check.
+- **"On the grass" try-out (owner 2026-12-08, "ya try the on the grass switch"):** simulator-only switch. A short bold score ("−2", "2 UP", "WON 3&2", "9:40 AM") is drawn tilted to lie flat on the fairway in the gap between the black panel and the buttons, sliding in along the ground when it changes (like TV's painted-on-field graphics). Built on a fixed photo, so the angle is set once by eye. Real Play tab unchanged unless the owner picks it.
+- **Photo swap (owner 2026-12-08):** Play box photo is now the fairway + green photo (`mobile/assets/images/fairway-green.jpg`: palms + clubhouse up top, green just under the panel, more fairway below — recropped lower 2026-12-08). It fills the whole 240pt box and only fades into the box green near the bottom (behind the buttons), so the fairway shows clearly under the On the grass score. Old `tee-box.jpg` kept, unused.
+- **Look update 2026-12-08 (owner):** gold-outlined black panel REMOVED from the Play box (saved for later as `mobile/src/components/HangingPanel.tsx`, unused). While live, a soft see-through black glow comes down from the top (gone ~130pt down, before the grass) with the round title + live line in it. **On the grass is now the Play tab's real look** (no switch): the short score is painted on the fairway whenever there's a round. Real data still Phase 2.
+- **All on the grass (owner 2026-12-08, "then we will run with it"):** every line is painted on the fairway in one tipped-back stack, far → near: small gold title (`CABO TRIP · ROUND 2`) → who's playing for match play (`Cade & Cam vs Jake & Tom`, 1v1 or 2v2) → the big score (`2 UP` / `−2` / `WON 3&2` / `9:40 AM` / `Submitted`) → details (`−2 thru 7 · On 8`, `FINAL · −3 (69)`, `Waiting on 2 to attest`). Smaller text than before; lines slide in along the ground one after another. No top glow during a round (glow only behind the error message). Simulator adds a Match size (1v1 / 2v2) switch.
+- **Leaderboard on the grass (owner 2026-12-08, replaces the painted text):** same words, now on a small scoreboard sign standing on the fairway (`mobile/src/components/play/GrassLeaderboard.tsx`): gold header with the title, then three dark slats (who's playing / big score / details), two posts in the turf and a soft shadow on the grass. It rises out of the grass when it first shows and its slats flip over one after another whenever the words change. Fixed size (empty slats stay blank).
+- **Course video board (owner 2026-12-08, replaces the small sign; reference = a PGA Tour on-course video board):** Play box now **320pt** tall (photo recropped taller). A tournament-style board stands on the fairway (`GrassLeaderboard.tsx`): dark header bar with the round title, wide black LED-look screen in the middle, **blank sponsor panels** left and right (angled in for depth), blank banner strip along the bottom, legs + cross bar + shadow on the grass. The screen runs slides every 5 s: your round (who's playing / big score / details), then **LIVE NOW** (up to 3 friends' live rounds) when there are any; back to your round whenever it changes. Rises out of the grass on first show. Video on the screen = later. Simulator adds a "Live now slide" switch (pretend friends); real tab shows only your round until Phase 2.
+
+**Phase 2 plan (2026-12-08) — AWAITING APPROVAL.** What the server already knows vs. what's missing:
+- **2a — App only, no server change** (uses replies that already exist):
+  - **Mid-round + Finished today, all 4 kinds:** `/api/app/live-rounds/<my profile id>?day=1` → event name, Round N (from the round id), score to par, thru, hole, place (Tourney / League), FINAL till midnight. Mapped into the board.
+  - **LIVE NOW slide:** `/api/app/live-rounds/friends?day=1` → up to 3 friends playing now (name, score, thru), same privacy rules as Friends → Playing.
+  - **Phone-only Play rounds** (not on the server): keep today's "Continue" from the phone's own saved round.
+  - Refresh when the Play tab opens and every 60 s while it's on screen.
+- **2b — Small server additions** (each its own step, shown first):
+  1. **Match play names + status** (Trip only — the live reply always sends no match today): add my match's two sides + holes up from the trip's Match Selection + scores.
+  2. **Waiting to attest:** add "submitted, waiting on N" to the live reply (trip + tourney attest data exists).
+  3. **Before tee off:** a tiny "my next round today" read: Trip schedule / Tourney tee sheet → event, Round N, tee time. Without it the board shows only once you start scoring.
+- No SQL in 2a. 2b may need none (reads existing tables); I'll say so before each.
+
+**Board design pass (owner 2026-12-08: "design it first before doing the real info"; all four areas) — APPROVED + BUILT 2026-12-08 (uncommitted, not phone-checked): `mobile/src/lib/boardPages.ts` (+ tests), `components/play/BoardPages.tsx`, `GrassLeaderboard.tsx` (LIVE light, wipe, ticker), `/dev/play-tab` switches. Real tab: board always stands; idle = Your stats until Phase 2.** Everything built in `/dev/play-tab` with made-up data; real data stays Phase 2.
+
+*A. Board shape / style* (keep the approved board, add):
+- Header bar: event title + a small pulsing red **● LIVE** at the right while a round is live (gold **FINAL** after).
+- Bottom banner becomes a slow **LED ticker** crawling right → left: "Cam birdied 7 · Jake −1 thru 9 · Tom made par on 12…" (blank strip when there's nothing). Sponsor panels stay blank.
+- Page changes on the screen = a quick left-to-right **wipe**; dots at the bottom; each page ~6 s.
+
+*B. Screens (pages that rotate)* — only the ones that apply show:
+1. **My round:** big score, "thru 7 · On 8", and a **mini scorecard strip** for the current nine (hole numbers with my scores; birdie = circle, bogey = square, like our scorecard).
+2. **Match** (match play only — see D).
+3. **Event leaderboard** (Trip / Tourney / League): top 3 + my place ("1 Jake −4 · 2 YOU −2 · T3 Tom −1"); Trip shows team standings instead.
+4. **LIVE NOW:** up to 3 friends playing (name, score, thru).
+5. **Before tee off:** "UP NEXT · 9:40 AM · Hole 1", a countdown ("Tees off in 42 min") and my group's names.
+6. **Waiting to attest:** big ✓ SUBMITTED + the names still to attest (✓ when done).
+7. **Final:** FINAL + result / score, and what's next ("Round 3 · Tomorrow 8:10 AM") if there is one.
+- Video page: later (screen is ready for it).
+
+*C. No-round look* (recommended: **the board always stands**, so the box never changes): header **BALATA**, and the screen rotates: LIVE NOW friends (if any) → **Your last round** ("LAST ROUND · Balata GC · 84 (+12) · 2 days ago") → **Up next** (next Trip / Tourney / League: "CABO TRIP · Starts Jan 14") → **Your stats** (AVG · HCP · Rounds). Brand-new player with nothing yet: "Tap Play to start your first round."
+
+*D. Match play page:*
+- **1v1:** two name rows, each with its team color bar; big status in the leader's team color ("2 UP"), "thru 7" under; All Square in white.
+- **2v2:** same, with "Cade & Cam" / "Jake & Tom" rows.
+- Under it, an **18-hole strip**: one little square per hole filled with the team color of whoever won it, grey = halved, empty = not played.
+
+*Simulator switches added:* Page (auto-rotate / pin one page), Team colors (two sample pairs), No-round content (friends live on/off, has last round, has upcoming, brand-new player), Ticker on/off.
+- **Play + Import on the grass (owner 2026-12-08):** the two buttons are now paint on the fairway (`GrassButton.tsx`), tipped back to lie flat: **Play** = gold painted block with dark letters (Start Round / Continue / View Round as before), **Import** = white painted outline with white letters. The photo's fade into the box green is cut to the last few points so real grass shows under them. Same spot and tap size.
+- **Layout tweak (owner 2026-12-08):** Play + Import now share one tipped-back patch of grass, so the two painted buttons lie parallel side by side. The video board moved farther down the hole: higher up the fairway toward the green and drawn at 80% size (shrinks around its middle; feet ~206pt down). First try used a "scale from its feet" setting that hid the board on the phone, replaced 2026-12-08.

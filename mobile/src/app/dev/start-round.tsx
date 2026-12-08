@@ -13,17 +13,17 @@ const KINDS: [StartRoundKind, string][] = [["play", "Play"], ["trip", "Trip"], [
 
 export default function StartRoundSample() {
   const [kind, setKind] = useState<StartRoundKind>("play");
-  const [match, setMatch] = useState(false);
+  const [round, setRound] = useState<"stroke" | "1v1" | "2v2">("stroke");
   const [attesting, setAttesting] = useState(true);
   return (
     <SimulatorShell ownsSafeArea title="Start Round page" controls={(
       <>
         <SimRow label="Event" items={KINDS} value={kind} onChange={setKind} />
-        <SimRow label="Round" items={[[false, "Stroke"], [true, "Match"]]} value={match} onChange={setMatch} />
+        <SimRow label="Round" items={[["stroke", "Stroke"], ["1v1", "1 v 1"], ["2v2", "2 v 2"]]} value={round} onChange={setRound} />
         <SimRow label="Attesting" items={[[true, "On"], [false, "Off"]]} value={attesting} onChange={setAttesting} />
       </>
     )}>
-      <StartRoundPage data={sampleStartRoundData(kind, match, attesting)} onStart={() => Alert.alert("Start Round", "Sample only: this would start the round.")} />
+      <StartRoundPage data={sampleStartRoundData(kind, round, attesting)} onStart={() => Alert.alert("Start Round", "Sample only: this would start the round.")} />
     </SimulatorShell>
   );
 }

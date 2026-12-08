@@ -63,3 +63,6 @@ next-env.d.ts
 # Simulator dev build output
 /.next-sim/
 /.next-sim-alt/
+
+# Big source clip for the app Fairway Background (make the app copy with scripts/make-fairway-video.sh)
+/Video Scroll.MP4

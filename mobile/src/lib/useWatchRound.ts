@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 import type { LiveRound, LiveRoundKind } from "@/lib/platform/liveRounds";
 import type { WatchReply } from "@/lib/platform/liveRoundWatch";
+import { roundKey } from "@/lib/platform/liveRoundEngagement";
 import { stillToday } from "@/lib/platform/liveRoundDay";
 import { apiGet } from "./api.ts";
 import { POLL_MS } from "./useLiveRound.ts";
@@ -10,7 +11,8 @@ import { POLL_MS } from "./useLiveRound.ts";
 export type WatchState =
   | { status: "loading" }
   | { status: "live"; round: LiveRound; problem: string | null; /** The event the viewer may look inside (owner 2026-12-07). */ open?: { kind: LiveRoundKind; id: string } | null }
-  | { status: "not-live" }
+  /** No live round now. lastKey = the round this screen was showing before (owner 2026-12-08: it opens as its saved round). */
+  | { status: "not-live"; lastKey?: string | null }
   | { status: "error"; message: string };
 
 /**
@@ -26,7 +28,12 @@ export function useWatchRound(profileId: string): WatchState {
     // ?day=1: a round finished earlier today still opens (spec 2026-12-07 live final day status); one from before
     // midnight on this phone counts as not live.
     const reply = await apiGet<WatchReply>(`/api/app/live-rounds/${encodeURIComponent(profileId)}?day=1`);
-    if (reply.ok) { setState(reply.data.status === "live" && stillToday(reply.data.round) ? { status: "live", round: reply.data.round, problem: null, open: reply.data.open ?? null } : { status: "not-live" }); return; }
+    if (reply.ok) {
+      const data = reply.data;
+      setState((before) => data.status === "live" && stillToday(data.round) ? { status: "live", round: data.round, problem: null, open: data.open ?? null }
+        : { status: "not-live", lastKey: before.status === "live" ? roundKey(before.round) : before.status === "not-live" ? before.lastKey ?? null : data.status === "live" ? roundKey(data.round) : null });
+      return;
+    }
     const before = last.current;
     setState(before.status === "live" ? { ...before, problem: "Can't refresh right now. Showing the last scores." } : { status: "error", message: reply.error });
   }, [profileId]);

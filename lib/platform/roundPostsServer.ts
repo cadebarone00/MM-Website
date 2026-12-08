@@ -2,6 +2,8 @@ import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { canWatch } from "./liveRoundWatch.ts";
 import { canWatchFacts } from "./liveRoundsServer.ts";
+import { profileHistoryFromJson, type ProfileHistoryRound } from "./playerRoundsRows.ts";
+import { profilePhotoUrl } from "@/lib/profile/profilePhoto";
 
 /**
  * Round posts (spec 2026-12-07 reactions + comments §5b): every saved round opens the live round page. This finds the
@@ -97,4 +99,26 @@ export async function setRoundPost(viewerId: string, roundId: string, change: { 
 export async function privateRoundIds(ownerId: string): Promise<Set<string>> {
   const { data, error } = await db().from("player_rounds").select("id").eq("profile_id", ownerId).eq("round_private", true);
   return new Set(error ? [] : ((data ?? []) as { id: string }[]).map((r) => r.id));
+}
+
+export type SavedForKey = { round: ProfileHistoryRound; owner: { profileId: string; name: string; username: string | null; photoUrl: string | null } };
+
+/**
+ * A live round that's over (owner 2026-12-08: a round is never "not live anymore"): its saved round from the player's
+ * rounds library, with the player's name / photo — only when the viewer may see it (the saved round page's rule:
+ * the owner, or anyone who could watch them, and not a Private round). null = private, blocked or not saved.
+ */
+export async function savedRoundForViewer(viewerId: string, playerId: string, key: string): Promise<SavedForKey | null> {
+  const row = await savedRoundForKey(playerId, key);
+  if (!row || !(await loadRoundPost(viewerId, row.id))) return null;
+  const [{ data: list, error }, { data: person }] = await Promise.all([
+    db().rpc("list_profile_rounds", { p_viewer: viewerId, p_owner: playerId }),
+    db().from("profiles").select("display_name, username, avatar_path").eq("id", playerId).maybeSingle(),
+  ]);
+  if (error) return null;
+  // Profile → Rounds rows carry the source key as their id (lib/platform/playerRoundsRows.ts).
+  const round = profileHistoryFromJson(list).find((r) => r.id === row.source_key || r.id === row.id);
+  if (!round) return null;
+  const p = (person ?? {}) as { display_name?: string | null; username?: string | null; avatar_path?: string | null };
+  return { round, owner: { profileId: playerId, name: p.display_name ?? "Golfer", username: p.username ?? null, photoUrl: profilePhotoUrl(p.avatar_path ?? null) } };
 }

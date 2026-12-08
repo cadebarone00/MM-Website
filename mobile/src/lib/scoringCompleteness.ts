@@ -14,3 +14,9 @@ export function inconsistentPuttHoles(strokes: (number | null)[], putts: (number
   for (let i = range[0]; i < range[1]; i++) if (strokes[i] != null && putts[i] != null && putts[i]! > strokes[i]!) holes.push(i + 1);
   return holes;
 }
+
+/** Entries to record when a player submits the displayed default par. */
+export function defaultParEntries(people: { key: string; strokes: (number | null)[] }[], hole: number, par: number): { key: string; strokes: number }[] {
+  if (!Number.isInteger(par) || par < 1 || par > 20) return [];
+  return people.filter(person => person.strokes[hole] == null).map(person => ({ key: person.key, strokes: par }));
+}

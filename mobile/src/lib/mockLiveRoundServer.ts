@@ -97,6 +97,13 @@ export function mockLiveRoundReply(path: string, method: string): Reply | null {
     return json(200, { ok: true, data: { status: "ok", cards } });
   }
 
+  // After the day (owner 2026-12-08): the finished round's saved round, from the made-up rounds library.
+  const savedFor = /^\/api\/app\/live-rounds\/([^/]+)\/saved$/.exec(route);
+  if (savedFor && (savedFor[1] === SIM_PLAYER.id || savedFor[1] === SIM_FRIEND.id)) {
+    const who = savedFor[1] === SIM_PLAYER.id ? SIM_PLAYER : SIM_FRIEND;
+    if (sim.state === "cantView") return json(200, { ok: true, data: { status: "private" } });
+    return json(200, { ok: true, data: { status: "saved", round: sampleProfileRounds(1, 8)[0], owner: { profileId: who.id, name: who.name, username: who.username, photoUrl: null } } });
+  }
   const watch = /^\/api\/app\/live-rounds\/([^/]+)$/.exec(route);
   if (watch && (watch[1] === SIM_PLAYER.id || watch[1] === SIM_FRIEND.id)) {
     if (sim.state === "cantView") return json(403, { ok: false, error: "You can't view this round." });

@@ -140,7 +140,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     </View>
   ));
 
-  return <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} referencePar canSubmit={check.ready}
+  return <ScoringSheet liveProfile={{ profileId, expectedKey: `trip:${tripId}:${initial.roundNumber}` }} open={sheetOpen} onOpenChange={setSheetOpen} referencePar canSubmit={check.ready}
     people={[{ key: profileId, name: seat.myName, strokes: card.holes }, ...(attestationRequired && attesteeId ? [{ key: attesteeId, name: seat.attesteeName || "Player", strokes: card.opponentHoles }] : [])]}
     meKey={profileId} par={pars} range={[0, 18]} stats myStats={myStats} onMyStats={statsChanged}
     onStrokes={(key, hole, strokes) => { if (key === profileId) void send("own", { ...ownEntry(hole), strokes }); else void send("attest", { hole: hole + 1, strokes }); }}

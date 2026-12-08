@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { ToastHost } from "~/components/Toast.tsx";
 import { StatusBar } from "expo-status-bar";
 import { useFonts, Spectral_400Regular, Spectral_600SemiBold, Spectral_700Bold } from "@expo-google-fonts/spectral";
 import { Barlow_600SemiBold, Barlow_700Bold } from "@expo-google-fonts/barlow";
@@ -90,6 +91,9 @@ function Screens() {
             <Stack.Screen name="dev/start-round" />
             <Stack.Screen name="dev/scorecard" />
             <Stack.Screen name="dev/live-round" />
+            <Stack.Screen name="dev/player-live-round" />
+            <Stack.Screen name="dev/fairway-background" />
+            <Stack.Screen name="dev/play-tab" />
           </Stack.Protected>
         </Stack.Protected>
         {/* Sign up + onboarding (project_specs.md "Expo app Step 4"). */}
@@ -112,6 +116,8 @@ function Screens() {
           <Stack.Screen name="start/reset-password" />
         </Stack.Protected>
       </Stack>
+      {/* Toasts at the top of every screen (components/Toast.tsx, e.g. "This round is private"). */}
+      <ToastHost />
     </PlayDataProvider>
   );
 }

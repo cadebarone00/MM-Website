@@ -112,3 +112,15 @@ test("Today (spec 2026-12-07 live final day status): between rounds, done for th
   assert.equal(body(mockLiveRoundReply("/api/app/profile?view=friends", "GET")).data.friends.length, 5);
   stopMockLiveRounds();
 });
+
+test("After the day (owner 2026-12-08): a finished round answers with its saved round, never 'not live anymore'; can't view = private", async () => {
+  const { SIM_PLAYER, mockLiveRoundReply: reply, startMockLiveRounds: start, stopMockLiveRounds: stop } = await import("./mockLiveRoundServer.ts");
+  start({ kind: "play", mode: "final", state: "notLive", friends: 2, access: "member" });
+  const saved = JSON.parse(reply(`/api/app/live-rounds/${SIM_PLAYER.id}/saved?key=play:x`, "GET")!.text);
+  assert.equal(saved.data.status, "saved");
+  assert.equal(saved.data.owner.name, SIM_PLAYER.name);
+  assert.ok(saved.data.round.course.name);
+  start({ kind: "play", mode: "final", state: "cantView", friends: 2, access: "member" });
+  assert.equal(JSON.parse(reply(`/api/app/live-rounds/${SIM_PLAYER.id}/saved?key=play:x`, "GET")!.text).data.status, "private");
+  stop();
+});

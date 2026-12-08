@@ -3,6 +3,7 @@ import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
 
 /** How tall the tucked sheet's handle is (grabber + SCORING pill), above the home bar. */
@@ -81,12 +82,12 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
         <View {...pan.panHandlers} style={[styles.handle, cardHeaderBackground && { backgroundColor: cardHeaderBackground }]} accessibilityRole="button" accessibilityLabel={open ? `Tuck ${label} away` : `Open ${label}`} accessibilityState={{ expanded: open }}>
           <View style={[styles.grabber, darkBackground && { backgroundColor: colors.cream }]} />
           <View style={styles.handleRow}>
-            <Text style={styles.meta} numberOfLines={1}>{!open && tuckedMeta ? tuckedMeta : ""}</Text>
-            <View style={[styles.pill, darkBackground && { backgroundColor: "transparent", borderColor: colors.gold }]}><Text style={[styles.pillText, darkBackground && { color: colors.cream }]}>{label.toUpperCase()}</Text></View>
+            <Text style={[styles.meta, darkBackground && { color: colors.cream }]} numberOfLines={1}>{!open && tuckedMeta ? tuckedMeta : ""}</Text>
+            <LiftedBox outline="none" corner={10} style={styles.pill} contentStyle={styles.pillContent}><Text style={styles.pillText}>{label.toUpperCase()}</Text></LiftedBox>
             <View style={styles.right}>{open ? topRight : null}</View>
           </View>
         </View>
-        <View style={[styles.body, { paddingBottom: darkBackground ? 0 : insets.bottom }]} pointerEvents={open ? "auto" : "none"}>{children}</View>
+        <View style={[styles.body, { paddingBottom: cardHeaderBackground ? 0 : insets.bottom }]} pointerEvents={open ? "auto" : "none"}>{children}</View>
       </Animated.View>
     </>
   );
@@ -99,8 +100,9 @@ const styles = StyleSheet.create({
   grabber: { position: "absolute", top: 7, alignSelf: "center", width: 40, height: 4, borderRadius: 4, backgroundColor: colors.sheetGrabber },
   handleRow: { flexDirection: "row", alignItems: "center" },
   meta: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.4, color: colors.sheetMuted },
-  pill: { width: 119, height: 40, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
-  pillText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.7, color: colors.sheetInk },
+  pill: { width: 119, height: 40 },
+  pillContent: { alignItems: "center", justifyContent: "center" },
+  pillText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.7, color: colors.avatarGold },
   right: { flex: 1, alignItems: "flex-end" },
   body: { flex: 1 },
 });
