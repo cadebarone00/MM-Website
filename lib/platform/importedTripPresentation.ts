@@ -3,7 +3,8 @@ import type { GolfLeaderboardEntry, GolfMatchCompetitor, GolfMatchPairing, GolfM
 import type { PlayerRound, PlayerRoundHole } from "./playerRounds";
 import { tripStats } from "./tripStats.ts";
 import type { TripStatsView } from "@/components/platform/GolfTripStats";
-import { ownBall, pastTripResults, type ImportedTrip, type PastRound, type PastScore, type PastTripResults } from "./pastTripModel.ts";
+import { COUNTING, countingRound, DEFAULT_PAST_COUNT, ownBall, pastTripResults, type ImportedTrip, type PastRound, type PastScore, type PastTripResults } from "./pastTripModel.ts";
+import type { CountingResult } from "./countingScores.ts";
 
 /**
  * An imported past trip (golf_trip_imported_results) in the shapes Golf Trip Home already draws for a live trip:
@@ -16,6 +17,9 @@ export interface ImportedTripView {
   previewMatch: GolfMatchPreview;
   /** Each round's format for the schedule draft ("round<n>Format"). */
   roundFormats: Record<string, string>;
+  /** Counting Scores rounds (owner 2026-12-08), shown like a live trip's: each team's total, who counted. `strokes`: shown as
+   *  stroke totals (the round has no par). */
+  countingRounds: { round: number; count: number; points: number; net: boolean; strokes: boolean; result: CountingResult }[];
   competitionType: { individual: string | null; team: string | null };
   teamNames: [string, string] | null;
   results: PastTripResults;
@@ -94,6 +98,7 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
   const team = trip.kind !== "individual" && trip.teamNames;
   const roundScoring: RoundScoring[] = team ? results.teamRounds.map((r) => {
     const count = trip.matches.filter((m) => m.round === r.round).length;
+    if (rounds.find((x) => x.number === r.round)?.format === COUNTING) return { round: r.round, matchPlay: false, pointsPerMatch: 1, nassau: false, pointsAvailable: 1 };
     return { round: r.round, matchPlay: true, pointsPerMatch: 1, nassau: false, pointsAvailable: count };
   }) : [];
   const winPct = (s: 0 | 1) => results.teamWinner === null || results.teamWinner === "tied" ? 50 : results.teamWinner === s ? 100 : 0;
@@ -110,8 +115,23 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
   const teamLine = team && results.teamTotals ? results.teamWinner === "tied"
     ? `${names[0]} and ${names[1]} tied ${results.teamTotals[0]}–${results.teamTotals[1]}`
     : results.teamWinner === null ? null : `${names[results.teamWinner]} won ${Math.max(...results.teamTotals)}–${Math.min(...results.teamTotals)}` : null;
+  // Counting Scores rounds as the Golf tab's counting card shows them (to par when the round has a par, else strokes).
+  const countingRounds = team ? rounds.filter((r) => r.format === COUNTING).map((r) => {
+    const point = countingRound(trip, r), strokes = r.par === null;
+    const shown = (total: number) => strokes ? total : total - (r.par as number);
+    const teamOf = (t: 0 | 1) => {
+      const players = trip.players.filter((p) => p.team === t).map((p) => {
+        const s = trip.scores.find((x) => x.round === r.number && x.player === p.id);
+        return { name: p.name, toPar: s ? shown(s.total) : null, thru: s ? 18 : 0, counted: point.counted.includes(p.id) };
+      });
+      const counted = players.filter((p) => p.counted && p.toPar !== null);
+      return { toPar: counted.length ? counted.reduce((a, p) => a + (p.toPar as number), 0) : null, players };
+    };
+    return { round: r.number, count: r.count ?? DEFAULT_PAST_COUNT, points: 1, net: false, strokes, result: { teams: [teamOf(0), teamOf(1)] as CountingResult["teams"], final: true, points: point.points } };
+  }) : [];
   return {
     previewMatch,
+    countingRounds,
     roundFormats: Object.fromEntries(rounds.map((r) => [`round${r.number}Format`, r.format])),
     competitionType: {
       individual: trip.kind === "team" ? null : trip.method === "Most Stableford points" ? "Stableford" : "Stroke Play",

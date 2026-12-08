@@ -1,6 +1,6 @@
 import type { ProfileHistoryRound } from "./playerRoundsRows";
 import { roundCountsForHandicap, type TripLive, type TripMatch, type TripRound, type TripSetup } from "./predictBets";
-import { defaultRoundComp, playersPerSide, type RoundCompSettings } from "./roundCompetition";
+import { countOf, defaultRoundComp, isCountingScores, playersPerSide, type RoundCompSettings } from "./roundCompetition";
 import { selectionTeamsFrom } from "./matchSelectionSetup";
 import type { SavedGolfTrip } from "./golfTripCreate";
 import type { TripSetupSnapshot } from "./savedTripSetup";
@@ -69,7 +69,9 @@ export function tripSetupFromSaved(input: SavedTripPredictInput): TripSetup | nu
     const comp = formats[slot.key] ?? defaultRoundComp(0);
     const matches: TripMatch[] = included[slot.key] === false ? [] : tripRoundMatches(values, setupSnapshot.basis, slot.number, placeIds)
       .map((m) => ({ left: m.a, right: m.b, points: comp.pointsPerMatch > 0 ? comp.pointsPerMatch : 1, nassau: !!comp.nassau, net: comp.scoring !== "Gross" }));
-    const open = included[slot.key] === false ? null : unpairedOf(comp, teams.rosters, matches.flatMap((m) => [m.left, m.right]));
+    const open = included[slot.key] === false || isCountingScores(comp) ? null : unpairedOf(comp, teams.rosters, matches.flatMap((m) => [m.left, m.right]));
+    const counting = included[slot.key] !== false && isCountingScores(comp)
+      ? { left: teams.rosters[0], right: teams.rosters[1], points: comp.pointsPerMatch, nassau: false, net: comp.scoring !== "Gross", counting: countOf(comp) } : null;
     // Real holes: each golfer's own entry (the same reading as the trip leaderboard).
     if (played) {
       for (const p of players) {
@@ -80,11 +82,12 @@ export function tripSetupFromSaved(input: SavedTripPredictInput): TripSetup | nu
     // The current round: the last one with any scores (or the first one before anything is played).
     if (played?.entries.some((e) => e.strokes !== null)) currentRound = r;
     return { course: { par, rating: null, slope: null }, matches, ownBall: roundCountsForHandicap(comp.format),
-      ...(open ? { fill: { ...open, points: comp.pointsPerMatch > 0 ? comp.pointsPerMatch : 1, nassau: !!comp.nassau, net: comp.scoring !== "Gross", format: comp.format } } : {}) };
+      ...(open ? { fill: { ...open, points: comp.pointsPerMatch > 0 ? comp.pointsPerMatch : 1, nassau: !!comp.nassau, net: comp.scoring !== "Gross", format: comp.format } } : {}),
+      ...(counting ? { counting } : {}) };
   });
   for (const id of Object.keys(live.holes)) live.holes[id] = Array.from({ length: rounds.length }, (_, r) => live.holes[id][r] ?? []);
 
-  if (!rounds.some((r) => r.matches.length || r.fill)) return null;
+  if (!rounds.some((r) => r.matches.length || r.fill || r.counting)) return null;
   return { players, rounds, teamNames: teams.teamNames, teamEvent: true, live, currentRound: Math.max(0, currentRound) };
 }
 
@@ -95,6 +98,10 @@ export function tripSetupFromSaved(input: SavedTripPredictInput): TripSetup | nu
  * competition or played as stroke play have none.
  */
 export function savedTripMatchesByName(values: Record<string, unknown>, basis: TripSetupSnapshot["basis"], members: SavedGolfTrip["members"]): Record<number, TripMatch[]> {
+  // Only a 2-team competition has team bets: Pairs / 3-Ball / 4-Ball matchups aren't Team 1 v Team 2 (owner 2026-12-08:
+  // Predict stays off for Pairs for now).
+  const teamType = (values.localCompetitionType as { team?: string | null } | undefined)?.team;
+  if (teamType && teamType !== "2 Teams") return {};
   const placeIds = memberPlaceIds(members);
   const names = new Map(members.flatMap((m) => (m.profileId ? [[m.profileId, m.displayName] as const] : [])));
   const formats = (values.compFormats ?? {}) as Record<string, RoundCompSettings>;
@@ -109,8 +116,10 @@ export function savedTripMatchesByName(values: Record<string, unknown>, basis: T
     const real = tripRoundMatches(values, basis, slot.number, placeIds);
     const matches: TripMatch[] = real.map((m) => ({ left: m.a.map(name), right: m.b.map(name), ...how }));
     // Everyone on a team without a pairing yet, as one `open` entry after the real matches (paired at random by the model).
-    const open = teams ? unpairedOf(comp, teams.rosters, real.flatMap((m) => [m.a, m.b])) : null;
+    const open = teams && !isCountingScores(comp) ? unpairedOf(comp, teams.rosters, real.flatMap((m) => [m.a, m.b])) : null;
     if (open) matches.push({ left: open.left.map(name), right: open.right.map(name), ...how, open: open.open });
+    // Counting Scores (owner 2026-12-08): both teams play the whole round; the model adds up each team's best Count.
+    if (teams && isCountingScores(comp)) matches.push({ left: teams.rosters[0].map(name), right: teams.rosters[1].map(name), ...how, counting: countOf(comp) });
     if (matches.length) out[slot.number] = matches;
   }
   return out;

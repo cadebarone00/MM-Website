@@ -117,3 +117,25 @@ test("the phone's Predict without pairings: unpaired players reach the model, no
   assert.ok(bets.some((m) => m.bet === "teamWinner"));
   assert.deepEqual(bets.filter((m) => m.kind === "matches").map((m) => m.kind === "matches" && [m.round, m.matches.length]), [[0, 1]]);
 });
+
+test("a Counting Scores round (owner 2026-12-08): both teams play it, the model counts it for the team bets, no Matches card", () => {
+  const extra = { compFormats: { "0-0": comp("Singles"), "1-0": comp("Counting Scores", { matchType: "Stroke Play", count: 1, pointsPerMatch: 3 }) } };
+  const setup = tripSetupFromSaved(input({}, extra))!;
+  assert.deepEqual(setup.rounds[1].matches, []);
+  assert.equal(setup.rounds[1].fill, undefined, "no random pairings for a counting round");
+  assert.deepEqual(setup.rounds[1].counting && [setup.rounds[1].counting.left, setup.rounds[1].counting.right, setup.rounds[1].counting.counting, setup.rounds[1].counting.points], [["pA", "pB"], ["pC", "pD"], 1, 3]);
+  const byName = savedTripMatchesByName({ ...values, ...extra }, (setupSnapshot as { basis: never }).basis, (savedTrip as { members: never }).members);
+  assert.deepEqual(byName[2].map((m) => [m.left, m.right, m.counting]), [[["Ace", "Bo"], ["Cy", "Di"], 1]]);
+  const phone = tripSetupFromPreview(savedTripPresentation(savedTrip, null, "2027-04-22"), { individual: true, team: true }, {}, null, byName);
+  assert.equal(phone.rounds[1].counting?.counting, 1);
+  const bets = priceTrip(phone, 300, 1);
+  assert.deepEqual(bets.filter((m) => m.kind === "matches").map((m) => m.kind === "matches" && m.round), [0], "only the Singles round has a Matches card");
+  // 3 points on the counting round + 2 singles: the team winner's spread reaches past the singles alone.
+  const spread = bets.find((m) => m.bet === "teamSpread");
+  assert.ok(spread && spread.kind === "spread" && spread.lines.some((l) => Math.abs(l.spread) > 2));
+});
+
+test("Pairs: no team bets from pair-vs-pair matchups (owner 2026-12-08)", () => {
+  const byName = savedTripMatchesByName({ ...values, localCompetitionType: { individual: null, team: "Pairs" } }, (setupSnapshot as { basis: never }).basis, (savedTrip as { members: never }).members);
+  assert.deepEqual(byName, {});
+});

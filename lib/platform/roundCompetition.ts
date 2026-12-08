@@ -53,6 +53,13 @@ export const ROUND_FORMATS = [
     "Add the points for the round.",
     "Most points wins.",
   ] },
+  // School-golf style (owner 2026-12-08): everyone plays, the team's best scores count, the round pays its points.
+  { name: "Counting Scores", perSide: 1, summary: "Everyone plays; the team's best scores count.", rules: [
+    "Everyone on each team plays their own ball for the whole round.",
+    "Each team adds up its best scores (the round's Count, e.g. 4 of 5).",
+    "Lower team total wins the round's points; a tie splits them.",
+    "With handicap, each player's net total counts.",
+  ] },
 ] as const;
 export type RoundFormat = (typeof ROUND_FORMATS)[number]["name"];
 
@@ -72,7 +79,15 @@ export type RoundCompSettings = {
   nassau: boolean;
   scoring: Scoring;
   format: RoundFormat;
+  /** Counting Scores: how many of each team's scores count (1 up to everyone; default 4). */
+  count?: number;
 };
+
+export const COUNTING_SCORES = "Counting Scores";
+export const DEFAULT_COUNT = 4;
+export const isCountingScores = (settings: Pick<RoundCompSettings, "format"> | null | undefined) => settings?.format === COUNTING_SCORES;
+/** The round's Count, kept in range. */
+export const countOf = (settings: Pick<RoundCompSettings, "count">) => Math.max(1, Math.min(100, Math.trunc(settings.count ?? DEFAULT_COUNT) || DEFAULT_COUNT));
 
 export function defaultRoundComp(players: number): RoundCompSettings {
   return { players, pointsPerMatch: 1, matchType: "Match Play", nassau: false, scoring: "Gross", format: "Singles" };
@@ -84,13 +99,13 @@ export function playersPerSide(format: RoundFormat): number {
 
 /** Match play: every match is two sides of the format's size. Stroke play has no matches. */
 export function roundMatches(settings: RoundCompSettings): number {
-  if (settings.matchType !== "Match Play") return 0;
+  if (settings.matchType !== "Match Play" || isCountingScores(settings)) return 0;
   return Math.floor(Math.max(0, settings.players) / (playersPerSide(settings.format) * 2));
 }
 
 /** Players left over after the matches are filled (they don't fit a full match). */
 export function playersLeftOver(settings: RoundCompSettings): number {
-  if (settings.matchType !== "Match Play") return 0;
+  if (settings.matchType !== "Match Play" || isCountingScores(settings)) return 0;
   return Math.max(0, settings.players) - roundMatches(settings) * playersPerSide(settings.format) * 2;
 }
 
@@ -101,6 +116,7 @@ export function pointsPerMatchTotal(settings: RoundCompSettings): number {
 
 /** Total points available this round = matches × what each match pays. */
 export function roundPointsAvailable(settings: RoundCompSettings): number {
+  if (isCountingScores(settings)) return settings.pointsPerMatch; // the round itself pays its points
   return roundMatches(settings) * pointsPerMatchTotal(settings);
 }
 
@@ -111,5 +127,6 @@ export function matchesPerTeeTime(format: RoundFormat): number {
 
 /** Tee times a match-play round needs for all its matches (16 players of Fourball = 4 matches = 4 tee times). */
 export function teeTimesNeeded(settings: RoundCompSettings): number {
+  if (isCountingScores(settings)) return Math.ceil(Math.max(0, settings.players) / 4); // everyone plays, in fours
   return Math.ceil(roundMatches(settings) / matchesPerTeeTime(settings.format));
 }

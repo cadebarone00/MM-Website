@@ -185,7 +185,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   function endLive() {
     if (!live) return;
     const action = live.host ? "delete" : "leave";
-    Alert.alert(live.host ? "Delete This Round?" : "Leave This Round?", live.host ? "Scores are erased for everyone." : "", [
+    Alert.alert(live.host ? "Delete This Round?" : "Leave This Round?", undefined, [
       { text: "Cancel", style: "cancel" },
       { text: live.host ? "Delete" : "Leave", style: "destructive", onPress: async () => {
         setEnding(true);

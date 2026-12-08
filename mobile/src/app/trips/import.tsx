@@ -5,7 +5,7 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
-import { WINNER_METHODS, checkDraft, emptyDraft, formatsFor, importSummary, isMatchRound, ownBall, playersPerSide,
+import { COUNTING, DEFAULT_PAST_COUNT, WINNER_METHODS, checkDraft, emptyDraft, formatsFor, hasRoundScores, importSummary, isMatchRound, ownBall, playersPerSide,
   type DraftStep, type ImportSummary, type PastFormat, type PastTripKind, type TripDraft, type WinnerMethod } from "@/lib/platform/pastTripModel";
 import { apiJson, apiRaw } from "~/lib/api.ts";
 import { COURSE_DEBOUNCE_MS, courseLine, type CourseResult } from "~/lib/courses.ts";
@@ -22,7 +22,7 @@ const KINDS: { kind: PastTripKind; label: string; about: string }[] = [
   { kind: "team", label: "Team", about: "Two teams play matches." },
   { kind: "both", label: "Both", about: "Team matches plus an individual champion." },
 ];
-const FORMAT_LABEL: Record<PastFormat, string> = { Fourball: "Fourball (Bestball)", Singles: "Singles", "Alternate Shot": "Alternate Shot", Chapman: "Chapman", Scramble: "Scramble", Shamble: "Shamble", "Stroke Play": "Stroke Play", Stableford: "Stableford" };
+const FORMAT_LABEL: Record<PastFormat, string> = { Fourball: "Fourball (Bestball)", Singles: "Singles", "Alternate Shot": "Alternate Shot", Chapman: "Chapman", Scramble: "Scramble", Shamble: "Shamble", "Stroke Play": "Stroke Play", Stableford: "Stableford", "Counting Scores": "Counting Scores" };
 const STORAGE = "maroon.pastTripDraft.v1";
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -35,7 +35,7 @@ const tripDays = (start: string, end: string) => { const days: string[] = []; if
 function stepsFor(draft: TripDraft): Step[] {
   const kind = draft.kind;
   const hasMatches = !!kind && draft.rounds.some((r) => r.format && isMatchRound(kind, r.format));
-  const hasScores = !!kind && kind !== "team" && draft.rounds.some((r) => r.format && ownBall(r.format));
+  const hasScores = !!kind && draft.rounds.some((r) => r.format && hasRoundScores(kind, r.format));
   return ["kind", "basics", "rounds", "players", ...(hasMatches ? ["matches" as const] : []), ...(hasScores ? ["scores" as const] : []), "review"];
 }
 
@@ -114,7 +114,9 @@ export default function ImportTrip() {
               <CourseField round={r.number} name={r.course} pars={r.holePars ?? null} onPick={(c) => update((d) => { const full = c.par.length === 18; d.rounds[i].course = c.name; d.rounds[i].holePars = full ? c.par : null; d.rounds[i].par = c.par.length ? c.par.reduce((a, b) => a + b, 0) : null; })}
                 onTyped={(name) => update((d) => { d.rounds[i].course = name; d.rounds[i].holePars = null; d.rounds[i].par = null; })} />
               <Text style={styles.label}>Format</Text>
-              <Dropdown label={`Round ${r.number} format`} placeholder="Pick a format" items={formatsFor(kind).map((f) => [f, FORMAT_LABEL[f]] as [string, string])} value={r.format ?? ""} onChange={(f) => update((d) => { d.rounds[i].format = f as PastFormat; })} />
+              <Dropdown label={`Round ${r.number} format`} placeholder="Pick a format" items={formatsFor(kind).map((f) => [f, FORMAT_LABEL[f]] as [string, string])} value={r.format ?? ""} onChange={(f) => update((d) => { d.rounds[i].format = f as PastFormat; if (f === COUNTING) d.rounds[i].count ??= DEFAULT_PAST_COUNT; })} />
+              {/* Counting Scores (owner 2026-12-08, as in the trip builder): how many of each team's scores count. */}
+              {r.format === COUNTING && <Field label="Scores that count" value={r.count == null ? "" : String(r.count)} placeholder={String(DEFAULT_PAST_COUNT)} number onChange={(v) => update((d) => { d.rounds[i].count = numberOrNull(v); })} />}
               {/* Only a course typed in (not in the library) asks for its par. */}
               {kind !== "team" && r.course && (r.holePars ?? []).filter((h) => h !== null).length < 18 && <Field label="Par" value={r.par === null ? "" : String(r.par)} placeholder="72" number onChange={(v) => update((d) => { d.rounds[i].par = numberOrNull(v); })} />}
             </GoldBox>)}
@@ -156,7 +158,7 @@ export default function ImportTrip() {
 
           {step === "scores" && kind && <>
             <Text style={styles.muted}>Type each total. Tap Holes to enter a scorecard instead. Leave blank if you don't know.</Text>
-            {draft.rounds.map((r) => !r.format ? null : !ownBall(r.format) ? <Text key={r.number} style={styles.muted}>Round {r.number}: no individual scores in {r.format}.</Text>
+            {draft.rounds.map((r) => !r.format ? null : !hasRoundScores(kind, r.format) ? <Text key={r.number} style={styles.muted}>Round {r.number}: no individual scores in {r.format}.</Text>
               : <ScoreRound key={r.number} round={r.number} format={r.format} par={r.par} players={named} draft={draft} update={update} />)}
           </>}
 

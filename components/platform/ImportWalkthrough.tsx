@@ -21,7 +21,7 @@ const KINDS: { kind: PastTripKind; label: string; about: string; icon: typeof Us
   { kind: "both", label: "Both", about: "Team matches plus an individual champion.", icon: Trophy },
 ];
 const FORMAT_LABEL: Record<PastFormat, string> = { Fourball: "Fourball (Bestball)", Singles: "Singles", "Alternate Shot": "Alternate Shot", Chapman: "Chapman",
-  Scramble: "Scramble", Shamble: "Shamble", "Stroke Play": "Stroke Play", Stableford: "Stableford" };
+  Scramble: "Scramble", Shamble: "Shamble", "Stroke Play": "Stroke Play", Stableford: "Stableford", "Counting Scores": "Counting Scores" };
 const subscribeNever = () => () => {};
 const newId = () => crypto.randomUUID().slice(0, 12);
 const today = () => new Date().toISOString().slice(0, 10);

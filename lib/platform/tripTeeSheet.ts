@@ -1,4 +1,4 @@
-import { defaultRoundComp, matchesPerTeeTime, ROUND_FORMATS } from "./roundCompetition.ts";
+import { countOf, defaultRoundComp, matchesPerTeeTime, ROUND_FORMATS } from "./roundCompetition.ts";
 import { tripSchedule } from "./tripScheduleView.ts";
 import type { SetupBasis } from "./savedTripSetup.ts";
 
@@ -19,8 +19,11 @@ export function roundCompParts(values: Record<string, unknown>, key: string): Ro
   const types = (values.localCompetitionType ?? {}) as { individual?: string | null; team?: string | null };
   if (!types.team && !types.individual) return null;
   const out = ((values.compRounds ?? {}) as Record<string, boolean>)[key] === false;
-  const saved = ((values.compFormats ?? {}) as Record<string, { format?: string }>)[key]?.format;
-  return { team: types.team ? saved || defaultRoundComp(0).format : null, indi: types.individual || null, out };
+  const comp = ((values.compFormats ?? {}) as Record<string, { format?: string; count?: number }>)[key];
+  const saved = comp?.format;
+  // Counting Scores says how many count (owner 2026-12-08): "Counting Scores (best 4)".
+  const team = saved === "Counting Scores" ? `Counting Scores (best ${countOf(comp ?? {})})` : saved || defaultRoundComp(0).format;
+  return { team: types.team ? team : null, indi: types.individual || null, out };
 }
 
 /** Build the member-visible tee sheet from saved schedule and confirmed assignments. */

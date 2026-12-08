@@ -2,6 +2,7 @@ import type { JoinLink } from "@/lib/platform/golfTripJoinLinks";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import type { TripStatsView } from "~/components/trips/TripStats.tsx";
+import type { CountingRoundView } from "~/components/trips/CountingScoresCard.tsx";
 import type { TripHomeData } from "@/lib/platform/tripHome";
 
 // The trip page's rules (project_specs.md Golf Trips part 2c), with no phone code so they can be tested.
@@ -11,6 +12,8 @@ import type { TripHomeData } from "@/lib/platform/tripHome";
 export type ImportedTripView = {
   previewMatch: GolfMatchPreview; roundFormats: Record<string, string>; competitionType: { individual: string | null; team: string | null };
   teamNames: [string, string] | null; tripStats: TripStatsView | null; headline: { team: string | null; champion: string | null };
+  /** Counting Scores rounds (owner 2026-12-08); absent from servers before that. */
+  countingRounds?: CountingRoundView[];
 };
 /** imported: a past trip brought in with Import past trip — its results (worked out on the server), read only. */
 export type ImportedTripData = { status: "imported"; savedTrip: SavedGolfTrip; view?: ImportedTripView };

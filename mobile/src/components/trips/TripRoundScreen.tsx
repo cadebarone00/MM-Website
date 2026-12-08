@@ -205,7 +205,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
 
   function remove() {
     if (!key) return;
-    Alert.alert(`Delete Round ${slot!.number}?`, `${slot!.course} on ${roundDay(slot!.date)} comes off the schedule, with its tee times and settings.`, [
+    Alert.alert(`Delete Round ${slot!.number}?`, undefined, [
       { text: "Cancel", style: "cancel" },
       { text: "Delete round", style: "destructive", onPress: async () => {
         setBusy("Deleting…");

@@ -4,7 +4,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Crypto from "expo-crypto";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Share, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BUILT_IN_TRIP, planTripDraft } from "@/lib/content/builtInTrip";
 import type { FeaturedTrip } from "@/lib/content/ribbon";
@@ -12,8 +12,8 @@ import { isCustomRef } from "@/lib/platform/golfGps/courseRefs";
 import { plannedRounds, shortTripDate, tripDates, type GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { FORMAT_NAMES } from "@/lib/platform/savedTripSetup";
 import { tripBuilderSetupValues } from "@/lib/platform/tripBuilderSetup";
-import { clampRoundsToDates, nextStep, previousStep, TRIP_BUILDER_STEPS, type TripBuilderStep } from "@/lib/platform/tripBuilderSteps";
-import { presetById } from "@/lib/platform/tripFormatPresets";
+import { clampRoundsToDates } from "@/lib/platform/tripBuilderSteps";
+import { APP_TRIP_STEPS, appNextStep, appPreviousStep, competeTypeOf, featureOn, hasTeamSide, isPairsDraft, PAIR_FORMATS, startingFeatures, startingRoundFormat, TRIP_FEATURES, type AppTripStep } from "~/lib/tripBuilderAppSteps.ts";
 import { markSeen, QUICK_SWIPES, TOUR_SEEN_KEY, TOUR_SLIDES, hasSeen } from "@/lib/platform/tripTour";
 import { Button } from "~/components/Button.tsx";
 import { BalataLogo } from "~/components/BalataLogo.tsx";
@@ -28,19 +28,24 @@ import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { clearTripDraft, loadSeenStore, loadTripDraft, saveTripDraft, seenStore, startTripDraft, tripDraft } from "~/lib/tripDraft.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
-type Phase = { kind: "loading" } | { kind: "learn" } | { kind: "tour"; index: number } | { kind: "step"; step: TripBuilderStep }
+type Phase = { kind: "loading" } | { kind: "learn" } | { kind: "tour"; index: number } | { kind: "step"; step: AppTripStep }
   | { kind: "ready"; tripId: string; tripName: string } | { kind: "invite"; tripId: string; tripName: string };
 
-const TITLES: Record<TripBuilderStep, string> = {
-  basics: "What's the trip?", dates: "When are you going?", players: "Who's coming?", teams: "How do you want to compete?",
-  golf: "Where are you playing?", courses: "Pick your courses", format: "What are you playing?", lodging: "Where are you staying?",
+// The app's pages (owner 2026-12-08): name, dates, players, how you're competing, where you're playing (courses + round
+// formats), where you're staying, then the trip's features.
+const TITLES: Record<AppTripStep, string> = {
+  basics: "What's the trip?", dates: "When are you going?", players: "Who's coming?", compete: "How are you competing?",
+  golf: "Where are you playing?", lodging: "Where are you staying?", features: "Trip features",
 };
-const SKIP: Partial<Record<TripBuilderStep, GolfTripDraft>> = {
-  players: { competing: "" }, teams: { teamStructure: "" }, golf: { golfSkipped: "1", golfDays: "0" }, courses: {}, format: { formatPreset: "" }, lodging: { knowsLodging: "undecided" },
+const SKIP: Partial<Record<AppTripStep, GolfTripDraft>> = {
+  golf: { golfSkipped: "1", golfDays: "0" }, lodging: { knowsLodging: "undecided" },
+  // Skip the features (owner 2026-12-08): the trip starts with them as the page starts them, all changeable in Settings.
+  features: startingFeatures(),
 };
+const COMPETE = [{ value: "individual", label: "Individual" }, { value: "team", label: "Team" }, { value: "both", label: "Both" }] as const;
+const TEAMS = [{ value: "two-teams", label: "2 Teams" }, { value: "pairs", label: "Pairs" }] as const;
+const PAIRS_MODE = [{ value: "match", label: "Match play" }, { value: "score", label: "Score" }] as const;
 const TRAVEL = [{ value: "flying", label: "Flying" }, { value: "driving", label: "Driving" }, { value: "mix", label: "A mix" }] as const;
-const YES_NO = [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }] as const;
-const STRUCTURE = [{ value: "two-teams", label: "2 Teams" }, { value: "pairs", label: "Pairs" }, { value: "individual", label: "Every player for themselves" }] as const;
 const LODGING = [{ value: "yes", label: "Yes, it's booked" }, { value: "no", label: "Not yet" }, { value: "undecided", label: "Not sure yet" }] as const;
 
 /**
@@ -61,7 +66,7 @@ export default function NewTrip() {
   const [pickingRound, setPickingRound] = useState<number | null>(null);
   const set = (part: GolfTripDraft) => setValues((v) => ({ ...v, ...part }));
 
-  const open = useCallback((step: TripBuilderStep) => { setValues({ ...tripDraft() }); setPhase({ kind: "step", step }); }, []);
+  const open = useCallback((step: AppTripStep) => { setValues({ ...tripDraft() }); setPhase({ kind: "step", step }); }, []);
 
   useEffect(() => {
     let live = true;
@@ -93,10 +98,10 @@ export default function NewTrip() {
   const seenAndStart = () => { markSeen(TOUR_SEEN_KEY, account, seenStore); open("basics"); };
 
   /** Next / Skip: keep the answers (website SetupStepForm.go — a changed answer makes a new trip), then the next step or Create. */
-  function go(step: TripBuilderStep, answers: GolfTripDraft) {
+  function go(step: AppTripStep, answers: GolfTripDraft) {
     const merged = clampRoundsToDates({ ...tripDraft(), ...answers });
     startTripDraft(merged);
-    const next = nextStep(step, merged);
+    const next = appNextStep(step);
     if (next === "create") void create();
     else open(next);
   }
@@ -147,28 +152,33 @@ export default function NewTrip() {
   const rounds = plannedRounds(draft);
   const golfDays = Math.trunc(Number(values.golfDays)) || 0;
   const maxDays = dates.length || 14;
+  const compete = competeTypeOf(draft), teamSide = hasTeamSide(draft), pairs = isPairsDraft(draft);
+  // A round's format on screen: its pick, or the starting one for the answer on "How are you competing?".
+  const roundFormat = (n: number) => { const v = values[`round${n}Format`]; return v === undefined || v === "auto" ? startingRoundFormat(compete, n - 1, pairs) : v; };
   const complete = step === "basics" ? Boolean(values.tripName?.trim() && values.destination?.trim())
     : step === "dates" ? tripDates(values.startDate, values.endDate).length > 0
-    : step === "players" ? values.competing === "yes" || values.competing === "no"
-    : step === "teams" ? Boolean(values.teamStructure)
+    : step === "compete" ? Boolean(compete && (compete === "individual" || values.teamStructure === "two-teams" || values.teamStructure === "pairs"))
     : step === "golf" ? golfDays > 0
-    : step === "format" ? Boolean(values.formatPreset)
     : step === "lodging" ? Boolean(values.knowsLodging) : true;
-  const previous = previousStep(step, draft);
+  const previous = appPreviousStep(step);
   const stepAnswers = (): GolfTripDraft => {
     if (step === "golf") {
-      const out: GolfTripDraft = { golfSkipped: "", golfDays: String(golfDays) };
+      const out: GolfTripDraft = { ...values, golfSkipped: "", golfDays: String(golfDays) };
       for (let d = 1; d <= golfDays; d++) { out[`day${d}Date`] = values[`day${d}Date`] ?? dates[d - 1] ?? ""; out[`day${d}Rounds`] = values[`day${d}Rounds`] === "2" ? "2" : "1"; }
+      // Each round's format as shown (the starting ones become real picks).
+      for (const round of rounds) out[`round${round.number}Format`] = teamSide ? roundFormat(round.number) : "";
       return out;
     }
-    if (step === "players") return { playerCount: values.playerCount || "4", competing: values.competing ?? "" };
+    // Everyone on the trip plays (owner 2026-12-08: no "Are you all competing?").
+    if (step === "players") return { playerCount: values.playerCount || "4", competing: "yes" };
+    if (step === "features") return Object.fromEntries(TRIP_FEATURES.map((f) => [f.key, featureOn(draft, f.key) ? "on" : "off"]));
     return values;
   };
 
   return (
-    <Wizard step={TRIP_BUILDER_STEPS.indexOf(step)} steps={TRIP_BUILDER_STEPS.length} title={TITLES[step]}
+    <Wizard step={APP_TRIP_STEPS.indexOf(step)} steps={APP_TRIP_STEPS.length} title={TITLES[step]}
       onBack={() => previous === "start" ? router.back() : open(previous)}
-      nextLabel={step === "lodging" ? (creating ? "Creating your trip…" : "Create Trip") : "Next"} busy={creating}
+      nextLabel={step === "features" ? (creating ? "Creating your trip…" : "Create Trip") : "Next"} busy={creating}
       nextDisabled={!complete} onNext={() => go(step, stepAnswers())}>
       {step === "basics" && (
         <>
@@ -188,78 +198,107 @@ export default function NewTrip() {
           <View style={styles.slider}>
             <Text style={styles.sliderLabel}>How many players?</Text>
             <Text style={styles.sliderValue}>{values.playerCount || "4"}</Text>
-            <Slider minimumValue={1} maximumValue={24} step={1} value={Number(values.playerCount || 4)} onValueChange={(n) => set({ playerCount: String(n) })}
+            <Slider minimumValue={1} maximumValue={100} step={1} value={Number(values.playerCount || 4)} onValueChange={(n) => set({ playerCount: String(n) })}
               minimumTrackTintColor={colors.gold} maximumTrackTintColor={colors.wizardTrack} thumbTintColor={colors.goldBright} accessibilityLabel="How many players" />
           </View>
-          <TripChoice question="Are you all competing?" options={YES_NO} value={values.competing ?? ""} onChange={(competing) => set({ competing })} />
         </>
       )}
-      {step === "teams" && <TripChoice question="Team structure" options={STRUCTURE} value={values.teamStructure ?? ""} onChange={(teamStructure) => set({ teamStructure })} />}
+      {step === "compete" && (
+        <>
+          {/* A new answer re-fills every round's format from it (on the next page). */}
+          <TripChoice question="Format" options={COMPETE} value={values.competeType ?? ""} onChange={(competeType) => set({ competeType, teamStructure: competeType === "individual" ? "individual" : values.teamStructure === "pairs" ? "pairs" : "two-teams",
+            ...Object.fromEntries(Array.from({ length: Math.max(rounds.length, 20) }, (_, i) => [`round${i + 1}Format`, "auto"])) })} />
+          {(values.competeType === "team" || values.competeType === "both") && (
+            <TripChoice question="Teams" options={TEAMS} value={values.teamStructure ?? ""} onChange={(teamStructure) => set({ teamStructure,
+              ...Object.fromEntries(Array.from({ length: Math.max(rounds.length, 20) }, (_, i) => [`round${i + 1}Format`, "auto"])) })} />
+          )}
+          {/* Pairs (owner 2026-12-08): match play points or score, on a pairs leaderboard. */}
+          {(values.competeType === "team" || values.competeType === "both") && values.teamStructure === "pairs" && (
+            <TripChoice question="How do pairs compete?" options={PAIRS_MODE} value={values.pairsMode ?? "match"} onChange={(pairsMode) => set({ pairsMode })} />
+          )}
+        </>
+      )}
       {step === "golf" && (
         <>
           <Counter label="How many golf days?" value={golfDays} min={0} max={maxDays} onChange={(n) => set({ golfDays: String(n), ...(values[`day${n}Date`] ? {} : { [`day${n}Date`]: dates[n - 1] ?? "" }) })} />
+          {/* Balata Style fills every round's format (Both only). */}
+          {rounds.length > 0 && teamSide && compete === "both" && !pairs && (
+            <Pressable accessibilityRole="button" onPress={() => set(Object.fromEntries(rounds.map((r) => [`round${r.number}Format`, startingRoundFormat("both", r.number - 1)])))} style={styles.styleButton}>
+              <Text style={styles.styleButtonText}>Balata Style</Text>
+            </Pressable>
+          )}
+          {/* One box per day (owner 2026-12-08: "too busy"): its date and 1 / 2 rounds, then each round's course and format under it. */}
           {Array.from({ length: golfDays }, (_, i) => i + 1).map((d) => (
-            <View key={d} style={styles.dayRow}>
-              <Text style={styles.dayName}>Day {d}</Text>
-              {dates.length > 0 && (
-                <View style={styles.flex}>
-                  <SelectField tone="dark" label="Date" value={values[`day${d}Date`] ?? dates[d - 1] ?? null} onChange={(date) => set({ [`day${d}Date`]: date })}
-                    options={dates.map((date) => ({ value: date, label: shortTripDate(date) }))} />
+            <View key={d} style={styles.dayBox}>
+              <View style={styles.dayRow}>
+                <Text style={styles.dayName}>Day {d}</Text>
+                {dates.length > 0 && (
+                  <View style={styles.flex}>
+                    <SelectField tone="dark" label="Date" value={values[`day${d}Date`] ?? dates[d - 1] ?? null} onChange={(date) => set({ [`day${d}Date`]: date })}
+                      options={dates.map((date) => ({ value: date, label: shortTripDate(date) }))} />
+                  </View>
+                )}
+                <View style={styles.circles}>
+                  {(["1", "2"] as const).map((count) => {
+                    const on = (values[`day${d}Rounds`] === "2" ? "2" : "1") === count;
+                    return (
+                      <Pressable key={count} accessibilityRole="radio" accessibilityLabel={count === "1" ? "1 round" : "2 rounds"} accessibilityState={{ checked: on }}
+                        onPress={() => set({ [`day${d}Rounds`]: count })} style={[styles.circle, on && styles.circleOn]}>
+                        <Text style={[styles.circleText, on && styles.circleTextOn]}>{count}</Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
-              )}
-              <View style={styles.circles}>
-                {(["1", "2"] as const).map((count) => {
-                  const on = (values[`day${d}Rounds`] === "2" ? "2" : "1") === count;
-                  return (
-                    <Pressable key={count} accessibilityRole="radio" accessibilityLabel={count === "1" ? "1 round" : "2 rounds"} accessibilityState={{ checked: on }}
-                      onPress={() => set({ [`day${d}Rounds`]: count })} style={[styles.circle, on && styles.circleOn]}>
-                      <Text style={[styles.circleText, on && styles.circleTextOn]}>{count}</Text>
-                    </Pressable>
-                  );
-                })}
               </View>
+              {rounds.filter((round) => round.dayNumber === d).map((round) => {
+                const name = values[`round${round.number}Course`]?.trim();
+                return (
+                  <View key={round.number} style={styles.roundRow}>
+                    <Text style={styles.roundNumber}>Round {round.number}</Text>
+                    {name ? (
+                      <View style={styles.picked}>
+                        <View style={styles.flex}>
+                          <Text style={styles.pickedName} numberOfLines={2}>{name}</Text>
+                          <Text style={styles.pickedPlace}>{values[`round${round.number}CourseRef`] ? values[`round${round.number}CoursePlace`] : "No scorecard"}</Text>
+                        </View>
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Change round ${round.number} course`} hitSlop={10}
+                          onPress={() => set({ [`round${round.number}Course`]: "", [`round${round.number}CourseRef`]: "", [`round${round.number}CoursePlace`]: "", [`round${round.number}CoursePar`]: "" })}>
+                          <SymbolView name="xmark" size={14} tintColor={colors.wizardMuted} />
+                        </Pressable>
+                      </View>
+                    ) : (
+                      <Pressable accessibilityRole="button" onPress={() => { setPickingRound(round.number); router.push({ pathname: "/courses/search", params: { for: "setup" } }); }} style={styles.searchCourse}>
+                        <SymbolView name="magnifyingglass" size={15} tintColor={colors.paperInkSoft} />
+                        <Text style={styles.searchCourseText}>Search courses</Text>
+                      </Pressable>
+                    )}
+                    {teamSide && (
+                      <View style={styles.roundFormat}>
+                        <SelectField tone="dark" label="Format" value={roundFormat(round.number) || "later"} onChange={(v) => set({ [`round${round.number}Format`]: v === "later" ? "" : v })}
+                          options={[{ value: "later", label: "Decide later" }, ...(pairs ? PAIR_FORMATS : FORMAT_NAMES).map((name) => ({ value: name, label: name }))]} />
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
             </View>
           ))}
         </>
       )}
-      {step === "courses" && (
+      {step === "lodging" && <TripChoice question="Do you know where you're staying?" options={LODGING} value={values.knowsLodging ?? ""} onChange={(knowsLodging) => set({ knowsLodging })} />}
+      {step === "features" && (
         <>
-          <Text style={styles.question}>Do you know where you&apos;re playing?</Text>
-          <WizardNote>Don&apos;t worry, this can be added later.</WizardNote>
-          {rounds.length === 0 ? <WizardNote>No rounds planned yet. Go Back to add golf days.</WizardNote> : rounds.map((round) => {
-            const name = values[`round${round.number}Course`]?.trim();
+          {/* One switch each, saved into the trip's Settings (owner 2026-12-08). */}
+          {TRIP_FEATURES.map((f) => {
+            const on = featureOn(draft, f.key);
             return (
-              <View key={round.number} style={styles.roundRow}>
-                <View style={styles.roundMeta}>
-                  <Text style={styles.roundDate}>{round.date ? shortTripDate(round.date) : `Day ${round.dayNumber}`}</Text>
-                  <Text style={styles.roundNumber}>Round {round.number}</Text>
-                </View>
-                {name ? (
-                  <View style={styles.picked}>
-                    <View style={styles.flex}>
-                      <Text style={styles.pickedName} numberOfLines={2}>{name}</Text>
-                      <Text style={styles.pickedPlace}>{values[`round${round.number}CourseRef`] ? values[`round${round.number}CoursePlace`] : "No scorecard"}</Text>
-                    </View>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Change round ${round.number} course`} hitSlop={10}
-                      onPress={() => set({ [`round${round.number}Course`]: "", [`round${round.number}CourseRef`]: "", [`round${round.number}CoursePlace`]: "", [`round${round.number}CoursePar`]: "" })}>
-                      <SymbolView name="xmark" size={14} tintColor={colors.wizardMuted} />
-                    </Pressable>
-                  </View>
-                ) : (
-                  <Pressable accessibilityRole="button" onPress={() => { setPickingRound(round.number); router.push({ pathname: "/courses/search", params: { for: "setup" } }); }} style={styles.searchCourse}>
-                    <SymbolView name="magnifyingglass" size={15} tintColor={colors.paperInkSoft} />
-                    <Text style={styles.searchCourseText}>Search courses</Text>
-                  </Pressable>
-                )}
+              <View key={f.key} style={styles.featureRow}>
+                <Text style={styles.featureLabel} numberOfLines={1}>{f.label}</Text>
+                <Switch style={styles.featureSwitch} value={on} onValueChange={(v) => set({ [f.key]: v ? "on" : "off" })} accessibilityLabel={f.label}
+                  trackColor={{ false: colors.wizardTrack, true: colors.gold }} thumbColor={colors.cream} ios_backgroundColor={colors.wizardTrack} />
               </View>
             );
           })}
-        </>
-      )}
-      {step === "format" && <Formats values={values} set={set} roundCount={rounds.length} />}
-      {step === "lodging" && (
-        <>
-          <TripChoice question="Do you know where you're staying?" options={LODGING} value={values.knowsLodging ?? ""} onChange={(knowsLodging) => set({ knowsLodging })} />
           {createError && <WizardNote tone="error">{createError}</WizardNote>}
         </>
       )}
@@ -267,39 +306,6 @@ export default function NewTrip() {
         <Pressable accessibilityRole="button" onPress={() => go(step, SKIP[step]!)} style={styles.skip}><Text style={styles.skipText}>Skip for now</Text></Pressable>
       )}
     </Wizard>
-  );
-}
-
-/** Formats (website TripFormatsStep): Balata Style, then Both · Individual · Team · Create Your Own. */
-function Formats({ values, set, roundCount }: { values: GolfTripDraft; set: (part: GolfTripDraft) => void; roundCount: number }) {
-  const maroon = presetById("maroon")!;
-  const individual = presetById("individual")!;
-  const team = presetById("team")!;
-  const pick = values.formatPreset ?? "";
-  const card = (id: string, label: string, blurb: string) => (
-    <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: pick === id }} onPress={() => set({ formatPreset: pick === id ? "" : id })}
-      style={[styles.formatCard, pick === id && styles.formatOn]}>
-      <Text style={[styles.formatTitle, pick === id && styles.formatTextOn]}>{label}</Text>
-      <Text style={[styles.formatBlurb, pick === id && styles.formatTextOn]}>{blurb}</Text>
-    </Pressable>
-  );
-  return (
-    <>
-      <View style={styles.maroonPhoto}><BalataLogo light /></View>
-      <Text style={styles.question}>Balata Style</Text>
-      {maroon.tag ? <WizardNote>{maroon.tag}</WizardNote> : null}
-      {card("maroon", maroon.label, maroon.blurb)}
-      <View style={styles.pair}>
-        <View style={styles.flex}>{card("individual", individual.label, individual.blurb)}</View>
-        <View style={styles.flex}>{card("team", team.label, team.blurb)}</View>
-      </View>
-      {card("custom", "Create Your Own", "Mix and match a format for each round.")}
-      {pick === "custom" && (roundCount === 0 ? <WizardNote>No rounds yet. You can pick formats in Settings once rounds are added.</WizardNote>
-        : Array.from({ length: roundCount }, (_, i) => (
-          <SelectField key={i} tone="dark" label={`Round ${i + 1}`} value={values[`round${i + 1}Format`] || "later"} onChange={(v) => set({ [`round${i + 1}Format`]: v === "later" ? "" : v })}
-            options={[{ value: "later", label: "Decide later" }, ...FORMAT_NAMES.map((name) => ({ value: name, label: name }))]} />
-        )))}
-    </>
   );
 }
 
@@ -383,24 +389,23 @@ const styles = StyleSheet.create({
   circleOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   circleText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   circleTextOn: { color: colors.maroon900 },
-  roundRow: { gap: 6 },
-  roundMeta: { flexDirection: "row", justifyContent: "space-between" },
-  roundDate: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  roundRow: { gap: 6, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.wizardLine },
+  dayBox: { gap: 10, padding: 12, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
+  roundFormat: { marginTop: 2 },
+  styleButton: { alignSelf: "flex-start", minHeight: 36, paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: colors.gold, justifyContent: "center" },
+  styleButtonText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.goldBright },
+  // The switch sits in the middle of the card, top to bottom (owner 2026-12-08).
+  featureRow: { height: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
+  featureLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, color: colors.cream, includeFontPadding: false },
+  featureSwitch: { alignSelf: "center", marginVertical: 0 },
   roundNumber: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
   picked: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderWidth: 1, borderColor: colors.gold, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   pickedName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   pickedPlace: { fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
   searchCourse: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: colors.paperBorder, backgroundColor: colors.paper },
   searchCourseText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.paperInkSoft },
-  maroonPhoto: { height: 150, borderRadius: radius.card, alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon700, borderWidth: 1, borderColor: colors.wizardLine },
   maroonMark: { fontFamily: fonts.bold, fontSize: 48, color: colors.goldBright },
   maroonTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
-  pair: { flexDirection: "row", gap: 8 },
-  formatCard: { minHeight: 96, gap: 4, padding: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
-  formatOn: { backgroundColor: colors.gold, borderColor: colors.gold },
-  formatTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
-  formatBlurb: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.wizardMuted },
-  formatTextOn: { color: colors.maroon900 },
   intro: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter, justifyContent: "space-between" },
   introArt: { flex: 1, alignItems: "center", justifyContent: "center" },
   introMark: { fontFamily: fonts.bold, fontSize: 96, color: colors.goldBright },

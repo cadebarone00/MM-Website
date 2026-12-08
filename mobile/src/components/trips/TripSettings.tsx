@@ -26,7 +26,7 @@ import { TripScorecards } from "./TripScorecards.tsx";
 import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
 import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { Competition, ScheduleCompetition, GeneralEditor, Games, MatchSelection, Skins, TeamsEditor } from "./TripSetupEditors.tsx";
+import { Competition, ScheduleCompetition, GeneralEditor, Games, MatchSelection, PairsMatchups, Skins, TeamsEditor } from "./TripSetupEditors.tsx";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { TripAttesterSettings } from "./TripAttesterSettings.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
@@ -231,7 +231,10 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {page === "Golf Schedule" && <ScheduleCompetition {...editorProps} competition={false} />}
           {page === "Teams" && <TeamsEditor {...editorProps} />}
           {page === "Skins" && <Skins {...editorProps} />}
-          {page === "Match Selection" && <MatchSelection {...editorProps} onOpenRoom={onOpenSelection ? setOpenRoom : undefined} />}
+          {/* Pairs (owner 2026-12-08): pair-vs-pair matchups set by the organizer or drawn at random. */}
+          {page === "Match Selection" && (setup.values.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs"
+            ? <PairsMatchups {...editorProps} />
+            : page === "Match Selection" && <MatchSelection {...editorProps} onOpenRoom={onOpenSelection ? setOpenRoom : undefined} />}
           {page === "Players" && <Players trip={trip} inviteLink={invite} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} />}
           {page === "Balata Live" && organizer && <BalataLiveSettings trip={trip} onChanged={onChanged} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Balata app still sends reminders." />}
@@ -602,16 +605,16 @@ function DeleteTrip({ tripId, name, onDeleted }: { tripId: string; name: string;
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const remove = () => Alert.alert(`Delete ${name}?`, "Everyone loses the trip: its settings, plans, games, scores and chat. This can't be undone.", [
-    { text: "Keep trip", style: "cancel" },
-    { text: "Delete", style: "destructive", onPress: () => Alert.alert("Are you sure?", `Delete ${name} for everyone?`, [{ text: "Keep trip", style: "cancel" }, { text: "Delete for everyone", style: "destructive", onPress: async () => {
+  // Owner 2026-12-08: no words, just the one pop-up before it's deleted.
+  const remove = () => Alert.alert(`Delete ${name}?`, undefined, [
+    { text: "Cancel", style: "cancel" },
+    { text: "Delete", style: "destructive", onPress: async () => {
       setBusy(true);
       const r = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${tripId}`, { method: "DELETE" });
       setBusy(false);
       if (r.status === 200 && r.body?.ok) onDeleted(); else setMessage(r.status === 0 ? "You're offline. The trip wasn't deleted." : r.body?.error ?? "Couldn't delete the trip. Try again.");
-    } }]) }]);
+    } }]);
   return <Section title={`Delete ${name}`}>
-    <Text style={styles.muted}>Deleting removes the trip for everyone on it: settings, plans, games, scores and chat. Submitted rounds already saved to players' profiles stay on their profiles.</Text>
     <Pressable accessibilityRole="button" disabled={busy} onPress={remove} style={[styles.button, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.buttonText, styles.bad]}>{busy ? "Deleting…" : "Delete Trip"}</Text></Pressable>
     {!!message && <Text style={styles.status} accessibilityRole="alert">{message}</Text>}
   </Section>;

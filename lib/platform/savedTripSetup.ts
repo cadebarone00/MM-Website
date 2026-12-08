@@ -24,21 +24,23 @@ export const setupDecode = (_key: string, value: unknown) => value && typeof val
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 export const datePlus = (date: string, days: number) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 const dayDifference = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
-const fields = new Set("teamsSaved allowSittingOut pastTrips scoringFieldsOff playerTotal localCompetitionType lockedComp teamChoiceSaved typePlayers teamNames teamColors teamPicks teamTotalChoice unevenTeams unevenSizes teamTie teamSelection draftDate draftTime draftType draftMethod draftCaptains matchSelectionResults completedMatchDrafts submittedTeams gameSettings dayCount roundsPerDay arrivalShift pickedCourses yardageCorrections roundTees compRounds skinsOn skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections matchPerRound allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames golfOnArrival golfOnDeparture playerStats inAppScoring predictSettings gameRounds skinsScoring unlockedRounds roundStartHoles competitionParked matchSelectionBoxes startedMatchBoxes".split(" "));
+const fields = new Set("teamsSaved allowSittingOut pastTrips scoringFieldsOff playerTotal localCompetitionType lockedComp teamChoiceSaved typePlayers teamNames teamColors teamPicks teamTotalChoice unevenTeams unevenSizes teamTie teamSelection draftDate draftTime draftType draftMethod draftCaptains matchSelectionResults completedMatchDrafts submittedTeams gameSettings dayCount roundsPerDay arrivalShift pickedCourses yardageCorrections roundTees compRounds skinsOn skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections matchPerRound allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames golfOnArrival golfOnDeparture playerStats inAppScoring predictSettings gameRounds skinsScoring unlockedRounds roundStartHoles competitionParked matchSelectionBoxes startedMatchBoxes pairsMode".split(" "));
 const bools = new Set("teamsSaved allowSittingOut teamChoiceSaved unevenTeams skinsOn matchPerRound golfOnArrival golfOnDeparture playerStats inAppScoring".split(" "));
 const arrays = new Set("completedMatchDrafts pastTrips teamNames teamColors unevenSizes".split(" "));
 const records = new Set("matchSelectionResults draftCaptains scoringFieldsOff typePlayers teamPicks lockedComp roundsPerDay pickedCourses yardageCorrections roundTees compRounds skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames gameSettings predictSettings gameRounds unlockedRounds roundStartHoles competitionParked".split(" "));
 const enums: Record<string, readonly unknown[]> = {
-  skinsScoring: ["Gross", "Net"], teamTie: ["Retain", "Teams Tie", "Playoff"], teamSelection: [null, "Manual", "Draft", "Random"], draftType: ["Snake", "Straight"], draftMethod: ["Captain's Picks", "Duck Race"],
+  pairsMode: ["match", "score"], skinsScoring: ["Gross", "Net"], teamTie: ["Retain", "Teams Tie", "Playoff"], teamSelection: [null, "Manual", "Draft", "Random"], draftType: ["Snake", "Straight"], draftMethod: ["Captain's Picks", "Duck Race"],
 };
 const text = (value: unknown, max = 200): value is string => typeof value === "string" && value.length <= max;
 const int = (value: unknown, min = 0, max = 64): value is number => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
 const mapOf = (value: unknown, check: (value: unknown) => boolean) => object(value) && Object.values(value).every(check);
 const setOf = (value: unknown, check: (value: unknown) => boolean) => object(value) && Array.isArray(value.$set) && value.$set.every(check);
-export const FORMAT_NAMES = ["Singles", "Fourball", "Alternate Shot", "Chapman", "Scramble", "Shamble", "Stroke Play", "Stableford"] as const;
+/** Players a trip can have (owner 2026-12-08: the builder's slider goes to 100; the server already took 100). */
+export const MAX_TRIP_PLAYERS = 100;
+export const FORMAT_NAMES = ["Singles", "Fourball", "Alternate Shot", "Chapman", "Scramble", "Shamble", "Stroke Play", "Stableford", "Counting Scores"] as const;
 const formatNames: readonly string[] = FORMAT_NAMES;
 const matchChoice = (value: unknown) => object(value) && [null, "Manual", "Match Draft", "Round Robin"].includes(value.method as never) && [null, "Response", "Ranks", "Randomized"].includes(value.draftType as never) && text(value.date, 10) && text(value.time, 5) && ["rankMinutes","putForwardMinutes","responseMinutes"].every(key=>value[key]===undefined || int(value[key],1,120));
-const roundFormat = (value: unknown) => object(value) && int(value.players) && typeof value.pointsPerMatch === "number" && value.pointsPerMatch >= 0 && value.pointsPerMatch <= 1000 && ["Match Play", "Stroke Play"].includes(String(value.matchType)) && typeof value.nassau === "boolean" && ["Gross", "Net", "Both"].includes(String(value.scoring)) && formatNames.includes(String(value.format));
+const roundFormat = (value: unknown) => object(value) && int(value.players, 0, MAX_TRIP_PLAYERS) && typeof value.pointsPerMatch === "number" && value.pointsPerMatch >= 0 && value.pointsPerMatch <= 1000 && ["Match Play", "Stroke Play"].includes(String(value.matchType)) && typeof value.nassau === "boolean" && ["Gross", "Net", "Both"].includes(String(value.scoring)) && formatNames.includes(String(value.format)) && (value.count === undefined || int(value.count, 1, MAX_TRIP_PLAYERS));
 const tees = (value: unknown) => object(value) && (value.tee === null || text(value.tee)) && typeof value.perHole === "boolean" && mapOf(value.holeTees, entry => text(entry));
 const nestedChecks: Record<string, (value: unknown) => boolean> = {
   roundRobinResults: validRoundRobinResults,
@@ -46,9 +48,9 @@ const nestedChecks: Record<string, (value: unknown) => boolean> = {
   teamColors: value => Array.isArray(value) && value.every(item => item === null || text(item, 80)),
   unevenSizes: value => Array.isArray(value) && value.length === 2 && value.every(item => int(item, 1)),
   scoringFieldsOff: value => setOf(value, item => ["Opponent's score", "Putts", "Fairway", "Greens in regulation"].includes(String(item))),
-  typePlayers: value => object(value) && setOf(value.individual, item => int(item, 0, 63)) && setOf(value.team, item => int(item, 0, 63)),
+  typePlayers: value => object(value) && setOf(value.individual, item => int(item, 0, MAX_TRIP_PLAYERS - 1)) && setOf(value.team, item => int(item, 0, MAX_TRIP_PLAYERS - 1)),
   lockedComp: value => object(value) && typeof value.individual === "boolean" && typeof value.team === "boolean",
-  teamPicks: value => mapOf(value, item => int(item, 0, 63)),
+  teamPicks: value => mapOf(value, item => int(item, 0, MAX_TRIP_PLAYERS - 1)),
   teeTimes: value => mapOf(value, item => Array.isArray(item) && item.every(time => time === "" || typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time))),
   slotCourseNames: value => mapOf(value, item => text(item)),
   // Organizer short names for lock screens / Live Activities, by full course name: non-blank, at most
@@ -60,15 +62,15 @@ const nestedChecks: Record<string, (value: unknown) => boolean> = {
   unlockedRounds: value => mapOf(value, item => typeof item === "boolean"),
   // Golf Schedule → a round → Starting hole (2026-11-29): the whole round tees off on 1 or 10 (shotgun stays per group).
   roundStartHoles: value => mapOf(value, item => item === 1 || item === 10),
-  skinsPlayers: value => mapOf(value, item => setOf(item, player => int(player, 0, 63))),
+  skinsPlayers: value => mapOf(value, item => setOf(item, player => int(player, 0, MAX_TRIP_PLAYERS - 1))),
   compFormats: value => mapOf(value, roundFormat),
   matchSelections: value => mapOf(value, matchChoice), allRoundsMatch: matchChoice,
   // Match Selection boxes (2026-12-05 spec): the organizer's boxes, and the server-written list of boxes that started.
   matchSelectionBoxes: validBoxes, startedMatchBoxes: validStartedBoxes,
   roundTees: value => mapOf(value, tees),
   pickedCourses: value => mapOf(value, item => object(item) && text(item.name) && (item.ref === undefined || text(item.ref, 300)) && (item.place === undefined || text(item.place))),
-  teePlayers: value => mapOf(value, groups => mapOf(groups, players => Array.isArray(players) && players.length <= 4 && players.every(player => int(player, 0, 63)))),
-  teeMatches: value => mapOf(value, groups => mapOf(groups, match => object(match) && [match.a, match.b].every(side => Array.isArray(side) && side.length <= 4 && side.every(player => player === null || int(player, 0, 63))))),
+  teePlayers: value => mapOf(value, groups => mapOf(groups, players => Array.isArray(players) && players.length <= 4 && players.every(player => int(player, 0, MAX_TRIP_PLAYERS - 1)))),
+  teeMatches: value => mapOf(value, groups => mapOf(groups, match => object(match) && [match.a, match.b].every(side => Array.isArray(side) && side.length <= 4 && side.every(player => player === null || int(player, 0, MAX_TRIP_PLAYERS - 1))))),
   pastTrips: value => Array.isArray(value) && value.every(trip => object(trip) && text(trip.id) && text(trip.name) && text(trip.place) && text(trip.arrival, 10) && text(trip.departure, 10) && Array.isArray(trip.players) && trip.players.every(player => text(player, 120)) && Array.isArray(trip.rounds) && trip.rounds.every(round => object(round) && text(round.id) && int(round.number, 1, 62) && (round.date === null || text(round.date, 10)) && object(round.course) && text(round.course.name) && text(round.course.place) && mapOf(round.scores, score => int(score, 1, 500)))),
   yardageCorrections: value => mapOf(value, entries => Array.isArray(entries) && entries.every(entry => object(entry) && text(entry.at) && text(entry.reason, 2000) && tees(entry.before) && tees(entry.after) && Array.isArray(entry.affectedCards) && entry.affectedCards.every(card => text(card)))),
   predictSettings: value => object(value) && typeof value.on === "boolean" && Array.isArray(value.off) && value.off.every(item => text(item, 80)),
@@ -97,7 +99,7 @@ export function validSetup(value: unknown): value is SetupValues {
     if (key === "draftDate" && item !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(String(item))) return false;
     if (key === "draftTime" && item !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(item))) return false;
     if (["playerTotal", "dayCount", "arrivalShift"].includes(key) && !Number.isInteger(item)) return false;
-    if (key === "playerTotal" && (Number(item) < 1 || Number(item) > 64)) return false;
+    if (key === "playerTotal" && (Number(item) < 1 || Number(item) > MAX_TRIP_PLAYERS)) return false;
     if (key === "dayCount" && (Number(item) < 1 || Number(item) > 31)) return false;
     if (key === "arrivalShift" && Math.abs(Number(item)) > 3660) return false;
     if (key === "localCompetitionType" && (!object(item) || ![null, "Stroke Play", "Points Based", "Stableford", "Match Play"].includes(item.individual as never) || ![null, "2 Teams", "Pairs", "3-Ball", "4-Ball"].includes(item.team as never))) return false;
@@ -119,7 +121,7 @@ export function initialSetup(trip: SavedGolfTrip): TripSetupSnapshot {
   return { available: false, revision: 0, basis: { startDate: trip.trip.start_date, endDate: trip.trip.end_date, rounds: trip.rounds }, values: {
     dayCount: count, arrivalShift: 0, golfOnArrival: true, golfOnDeparture: true,
     roundsPerDay: Object.fromEntries(Array.from({ length: count }, (_, index) => [index, trip.rounds.filter(round => round.playDate === datePlus(trip.trip.start_date, index)).length])),
-    playerTotal: Math.min(64, Math.max(1, trip.trip.expected_traveler_count ?? 1, trip.members.filter(member => member.invitationStatus === "accepted").length)),
+    playerTotal: Math.min(MAX_TRIP_PLAYERS, Math.max(1, trip.trip.expected_traveler_count ?? 1, trip.members.filter(member => member.invitationStatus === "accepted").length)),
     localCompetitionType: { individual: trip.trip.includes_tournament === "yes" ? "Stroke Play" : null, team: null },
     pastTrips: [],
   } };

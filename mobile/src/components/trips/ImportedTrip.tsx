@@ -26,7 +26,7 @@ export function ImportedTrip({ data, onMenu }: { data: ImportedTripData; onMenu:
       </GoldBox>}
       {view ? <TripGolf match={view.previewMatch} schedule={{ ...savedTripAsDraft(savedTrip), ...view.roundFormats }}
         structure={{ individual: !!view.competitionType.individual, team: !!view.competitionType.team }} viewerName={null} roundLive={false}
-        playerStats={false} predict={{ on: false, off: [] }} games={null} spectator tripStats={view.tripStats ?? undefined} />
+        playerStats={false} predict={{ on: false, off: [] }} games={null} spectator tripStats={view.tripStats ?? undefined} countingRounds={view.countingRounds} />
         : <Text style={styles.muted}>This past trip's results couldn't be loaded. Pull down on Golf Trips and open it again.</Text>}
     </View>
   );

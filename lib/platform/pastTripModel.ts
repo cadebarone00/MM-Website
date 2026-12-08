@@ -8,11 +8,15 @@ export { PAST_TRIP_KINDS, pastTripTemplate, type PastTripKind } from "./pastTrip
  */
 
 /** The app's format names (savedTripSetup formatNames). The template says "Fourball (best ball)" for Fourball. */
-export type PastFormat = "Fourball" | "Singles" | "Alternate Shot" | "Chapman" | "Scramble" | "Shamble" | "Stroke Play" | "Stableford";
+export type PastFormat = "Fourball" | "Singles" | "Alternate Shot" | "Chapman" | "Scramble" | "Shamble" | "Stroke Play" | "Stableford" | "Counting Scores";
 export const TEAM_FORMATS: PastFormat[] = ["Fourball", "Singles", "Alternate Shot", "Chapman", "Scramble", "Shamble"];
 export const SOLO_FORMATS: PastFormat[] = ["Stroke Play", "Stableford"];
 /** Everyone plays their own ball: these rounds count for the individual too. Shared-ball rounds count for the team only. */
-export const ownBall = (format: PastFormat) => ["Fourball", "Singles", "Stroke Play", "Stableford"].includes(format);
+export const ownBall = (format: PastFormat) => ["Fourball", "Singles", "Stroke Play", "Stableford", "Counting Scores"].includes(format);
+/** Counting Scores (owner 2026-12-08, as in the trip builder): everyone plays, each team's best `count` totals add up, and
+ *  the lower team wins the round's point (a tie splits it). No matches; scores are entered for every player. */
+export const COUNTING = "Counting Scores" as const;
+export const DEFAULT_PAST_COUNT = 4;
 export const isMatchRound = (kind: PastTripKind, format: PastFormat) => kind === "individual" ? format === "Singles" : TEAM_FORMATS.includes(format);
 
 export const WINNER_METHODS = ["Lowest net total", "Lowest gross total", "Most Stableford points", "Most match points"] as const;
@@ -26,7 +30,8 @@ export interface PastPlayer { id: string; name: string; handicap: number | null;
 export type FairwayResult = "left" | "center" | "right";
 export type GreenResult = "center" | "right";
 /** `holePars`: each hole's par (from the course's scorecard, or typed), for hole-by-hole stats; null/absent when unknown. */
-export interface PastRound { number: number; date: string | null; course: string; format: PastFormat; par: number | null; holePars?: (number | null)[] | null }
+/** `count`: a Counting Scores round's scores that count per team. */
+export interface PastRound { number: number; date: string | null; course: string; format: PastFormat; par: number | null; holePars?: (number | null)[] | null; count?: number }
 export interface PastMatch { round: number; sides: [string[], string[]]; winner: 0 | 1 | "halved" }
 /** `putts` / `fairway` / `green`: per-hole stats (18 each), only on holes with strokes; null/absent when not kept. */
 export interface PastScore { round: number; player: string; total: number; holes: (number | null)[] | null; putts?: (number | null)[] | null; fairway?: (FairwayResult | null)[] | null; green?: (GreenResult | null)[] | null }
@@ -62,7 +67,7 @@ export function pastTripResults(trip: ImportedTrip): PastTripResults {
       if (m.winner === "halved") { points[0] += 0.5; points[1] += 0.5; } else points[m.winner] += 1;
     }
     return { round: r.number, points };
-  }) : [];
+  }).concat(trip.rounds.filter((r) => r.format === COUNTING).map((r) => countingRound(trip, r))).sort((a, b) => a.round - b.round) : [];
   const teamTotals: [number, number] | null = team ? [teamRounds.reduce((s, r) => s + r.points[0], 0), teamRounds.reduce((s, r) => s + r.points[1], 0)] : null;
   const teamWinner = !teamTotals || teamTotals[0] + teamTotals[1] === 0 ? null : teamTotals[0] > teamTotals[1] ? 0 : teamTotals[1] > teamTotals[0] ? 1 : "tied";
 
@@ -94,6 +99,20 @@ export function pastTripResults(trip: ImportedTrip): PastTripResults {
   return { teamRounds, teamTotals, teamWinner, players, champion: leaders.length === 1 ? leaders[0].player : null };
 }
 
+
+/** A Counting Scores round's point: each team's best `count` totals (gross) added up; the lower team wins it. */
+export function countingRound(trip: ImportedTrip, r: PastRound): TeamRound & { totals: [number | null, number | null]; counted: string[] } {
+  const count = Math.max(1, r.count ?? DEFAULT_PAST_COUNT);
+  const counted: string[] = [];
+  const totals = ([0, 1] as const).map((t) => {
+    const mine = trip.scores.filter((s) => s.round === r.number && trip.players.find((p) => p.id === s.player)?.team === t).sort((a, b) => a.total - b.total).slice(0, count);
+    counted.push(...mine.map((s) => s.player));
+    return mine.length ? mine.reduce((a, s) => a + s.total, 0) : null;
+  }) as [number | null, number | null];
+  const [a, b] = totals;
+  const points: [number, number] = a === null || b === null ? [0, 0] : a < b ? [1, 0] : a > b ? [0, 1] : [0.5, 0.5];
+  return { round: r.number, points, totals, counted };
+}
 
 /** golf_trip_imported_results.results back into a trip, or null when it isn't the shape import_golf_trip saves. */
 export function importedTripFromJson(value: unknown): ImportedTrip | null {
@@ -136,7 +155,7 @@ export interface TripDraft {
   kind: PastTripKind | null; name: string; place: string; startDate: string; endDate: string;
   teamNames: [string, string]; method: WinnerMethod | null;
   players: { id: string; name: string; handicap: number | null; team: 0 | 1 | null }[];
-  rounds: { number: number; date: string | null; course: string; format: PastFormat | null; par: number | null; holePars?: (number | null)[] | null }[];
+  rounds: { number: number; date: string | null; course: string; format: PastFormat | null; par: number | null; holePars?: (number | null)[] | null; count?: number | null }[];
   matches: { id: string; round: number; sides: [string[], string[]]; winner: 0 | 1 | "halved" | null }[];
   scores: { round: number; player: string; total: number | null; holes: (number | null)[] | null; putts?: (number | null)[] | null; fairway?: (FairwayResult | null)[] | null; green?: (GreenResult | null)[] | null }[];
 }
@@ -149,7 +168,9 @@ export const draftFromTrip = (trip: ImportedTrip): TripDraft => ({
 });
 
 /** The formats a kind of trip can use (the same lists as the templates). */
-export const formatsFor = (kind: PastTripKind): PastFormat[] => kind === "individual" ? [...SOLO_FORMATS, "Singles"] : kind === "team" ? TEAM_FORMATS : [...TEAM_FORMATS, ...SOLO_FORMATS];
+export const formatsFor = (kind: PastTripKind): PastFormat[] => kind === "individual" ? [...SOLO_FORMATS, "Singles"] : kind === "team" ? [...TEAM_FORMATS, COUNTING] : [...TEAM_FORMATS, COUNTING, ...SOLO_FORMATS];
+/** Rounds with individual scores to enter: own-ball rounds when there's an individual winner, Counting Scores always. */
+export const hasRoundScores = (kind: PastTripKind, format: PastFormat) => format === COUNTING || (kind !== "team" && ownBall(format));
 /** Players a side for a match round: Singles 1, the other team formats 2. */
 export const playersPerSide = (format: PastFormat) => format === "Singles" ? 1 : 2;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -213,7 +234,12 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
     if (holePars.some((h) => h !== null && (!Number.isInteger(h) || h < 3 || h > 6))) flag("rounds", `${label}: each hole's par should be 3, 4, 5 or 6.`);
     const known = holePars.filter((h): h is number => h !== null);
     if (known.length === 18 && r.par !== null && known.reduce((a, b) => a + b, 0) !== r.par) flag("rounds", `${label}: the hole pars add up to ${known.reduce((a, b) => a + b, 0)}, not ${r.par}.`);
+    if (r.format === COUNTING && r.count != null && (!Number.isInteger(r.count) || r.count < 1 || r.count > MAX_PLAYERS)) flag("rounds", `${label}: scores that count should be 1 or more.`);
   });
+  // A Counting Scores round needs at least one score on each team.
+  if (team) for (const r of draft.rounds.filter((x) => x.format === COUNTING)) {
+    for (const t of [0, 1] as const) if (!draft.scores.some((s) => s.round === r.number && (s.total !== null || (s.holes ?? []).some((h) => h !== null)) && players.find((p) => p.id === s.player)?.team === t)) flag("scores", `Round ${r.number}: add the scores for ${teamNames?.[t] || `team ${t + 1}`}.`);
+  }
   const round = (n: number) => draft.rounds.find((r) => r.number === n);
 
   draft.matches.forEach((m, i) => {
@@ -238,8 +264,9 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
     if (m.winner === null) flag("matches", `${label}: pick who won.`);
   });
 
-  if (solo) draft.scores.forEach((s, i) => {
+  draft.scores.forEach((s, i) => {
     const r = round(s.round), p = player(s.player);
+    if (!solo && r?.format !== COUNTING) return; // a team-only trip keeps scores for Counting Scores rounds only
     const label = `Round ${s.round}${p ? `, ${p.name.trim()}` : ""}`;
     if (!r || !r.format) return flag("scores", `${label}: that round doesn't exist any more.`);
     if (!p) return flag("scores", `${label}: that player isn't on the trip any more.`);
@@ -277,15 +304,15 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
       const holePars = r.holePars && r.holePars.some((h) => h !== null) ? r.holePars : null;
       const known = (holePars ?? []).filter((h): h is number => h !== null);
       return { number: r.number, date: r.date, course: r.course.trim().slice(0, 200), format: r.format as PastFormat,
-        par: r.par ?? (known.length === 18 ? known.reduce((a, b) => a + b, 0) : null), holePars };
+        par: r.par ?? (known.length === 18 ? known.reduce((a, b) => a + b, 0) : null), holePars, ...(r.format === COUNTING ? { count: r.count ?? DEFAULT_PAST_COUNT } : {}) };
     }),
     matches: draft.matches.map((m) => ({ round: m.round, sides: m.sides, winner: m.winner as PastMatch["winner"] })),
-    scores: solo ? draft.scores.map((s) => {
+    scores: draft.scores.filter((s) => solo || round(s.round)?.format === COUNTING).map((s) => {
       const filled = (s.holes ?? []).filter((h): h is number => h !== null);
       const kept = <T,>(list: (T | null)[] | null | undefined) => filled.length && list && list.some((x) => x !== null) ? list : null;
       return { round: s.round, player: s.player, total: s.total ?? filled.reduce((a, b) => a + b, 0), holes: filled.length ? s.holes : null,
         putts: kept(s.putts), fairway: kept(s.fairway), green: kept(s.green) };
-    }) : [],
+    }),
   } };
 }
 
@@ -301,7 +328,7 @@ export function draftFromJson(value: unknown): TripDraft | null {
   if (!v.players!.every((p) => p && str(p.id) && p.id.length <= 64 && str(p.name) && num(p.handicap) && (p.team === null || p.team === 0 || p.team === 1))) return null;
   const eighteen = (x: unknown, each: (y: unknown) => boolean) => x === undefined || x === null || (Array.isArray(x) && x.length === 18 && x.every(each));
   const shot = (allowed: string[]) => (y: unknown) => y === null || (typeof y === "string" && allowed.includes(y));
-  if (!v.rounds!.every((r) => r && Number.isInteger(r.number) && (r.date === null || str(r.date)) && str(r.course) && (r.format === null || str(r.format)) && num(r.par) && eighteen(r.holePars, num))) return null;
+  if (!v.rounds!.every((r) => r && Number.isInteger(r.number) && (r.date === null || str(r.date)) && str(r.course) && (r.format === null || str(r.format)) && num(r.par) && eighteen(r.holePars, num) && (r.count === undefined || num(r.count)))) return null;
   if (!v.matches!.every((m) => m && str(m.id) && Number.isInteger(m.round) && Array.isArray(m.sides) && m.sides.length === 2 && m.sides.every((s) => Array.isArray(s) && s.length <= 4 && s.every(str)) && [0, 1, "halved", null].includes(m.winner as never))) return null;
   if (!v.scores!.every((s) => s && Number.isInteger(s.round) && str(s.player) && num(s.total) && (s.holes === null || (Array.isArray(s.holes) && s.holes.length === 18 && s.holes.every(num)))
     && eighteen(s.putts, num) && eighteen(s.fairway, shot(["left", "center", "right"])) && eighteen(s.green, shot(["center", "right"])))) return null;

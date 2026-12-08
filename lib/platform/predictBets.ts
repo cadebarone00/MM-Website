@@ -2,6 +2,7 @@ import type { ProfileHistoryRound } from "./playerRoundsRows";
 import { buildPlayerModel, seeded, simulateTrip, type CourseSetup, type LiveScores, type PlayerModel, type SimResult } from "./predictModel";
 import { courseHandicap, strokesReceived } from "./roundGames";
 import { countAbove, evenLine as nearMiddleLine, lineRange, statLines, type Rates, type StatKey } from "./predictStats";
+import { countingTotal } from "./countingScores";
 
 /**
  * Golf Trip → Predict: the bet catalogue (owner list 2026-10-11) and each bet's odds, all read off one Monte Carlo run
@@ -70,7 +71,8 @@ export interface TripPlayer { id: string; name: string; team: 0 | 1 | null; roun
 /** `format`: the round's team format ("Best Ball", "Scramble", "Alternate Shot" …) — sets how a side's team score is worked out. */
 /** `open` (owner 2026-12-08): not a real match but a round's unpaired players (left = team 1, right = team 2), paired at
  *  random on every run, `open` players a side (see TripRound.fill). */
-export interface TripMatch { left: string[]; right: string[]; points: number; nassau: boolean; net?: boolean; format?: string; open?: number }
+/** `counting` (owner 2026-12-08): not a match but a Counting Scores round (left = team 1, right = team 2), its Count. */
+export interface TripMatch { left: string[]; right: string[]; points: number; nassau: boolean; net?: boolean; format?: string; open?: number; counting?: number }
 
 /** How a team format turns two players' holes into one team score (owner 2026-12-07). */
 export type TeamScoring = "bestball" | "scramble" | "shamble" | "alternate" | "singles" | "stableford";
@@ -104,6 +106,8 @@ export interface TripRound {
   /** Players on each team without a pairing yet (owner 2026-12-08: "the model needs to put random pairings together"):
    *  shuffled into `open`-a-side matches on every run; they count for the team / points bets, not the Matches card. */
   fill?: TripMatch & { open: number };
+  /** A Counting Scores round (owner 2026-12-08): each team's best `counting` totals; the lower pays the round's points. */
+  counting?: TripMatch & { counting: number };
 }
 /** Real scores so far, by player id: `holes[id][round][hole]` (null = not played) and finished rounds' totals. */
 export interface TripLive { holes?: Record<string, (number | null)[][]>; roundTotals?: Record<string, (number | null)[]> }
@@ -321,6 +325,17 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       const a = shuffled(side(fill.left)), b = shuffled(side(fill.right)), per = Math.max(1, fill.open);
       for (let m = 0; m < Math.floor(Math.min(a.length, b.length) / per); m++) games.push({ match: fill, left: a.slice(m * per, m * per + per), right: b.slice(m * per, m * per + per), at: -1 });
     }
+    // Counting Scores: every player's round total (net when the round is net), each team's best Count added up.
+    const counting = rounds[r].counting;
+    if (counting) {
+      const total = (p: number) => holes[p].reduce((a, x, h) => a + x - (counting.net ? received[r][p][h] : 0), 0);
+      const [a, b] = [side(counting.left), side(counting.right)].map((team) => team.length ? countingTotal(team.map(total), counting.counting) : Infinity);
+      if (Number.isFinite(a) || Number.isFinite(b)) {
+        const share = a < b ? 1 : a > b ? 0 : 0.5;
+        simTeam[0] += counting.points * share;
+        simTeam[1] += counting.points * (1 - share);
+      }
+    }
     for (const { match, left, right, at } of games) {
       if (!left.length || !right.length) continue;
       const leftTeam = players[left[0]].team ?? 0;
@@ -369,7 +384,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   const done = roundsDone(setup), tripDone = done.every(Boolean);
   const outcomes = (wins: number[], decided = false): Outcome[] => players.map((p, i) => ({ id: p.id, label: p.name, chance: decided ? wins[i] / n : (1 - upset) * (wins[i] / n) + upset / players.length })).sort((a, b) => b.chance - a.chance);
   const markets: Market[] = [];
-  const hasMatches = rounds.some((r) => r.matches.length > 0 || !!r.fill);
+  const hasMatches = rounds.some((r) => r.matches.length > 0 || !!r.fill || !!r.counting);
 
   if (setup.teamEvent && hasMatches) {
     let a = 0, b = 0, tie = 0;

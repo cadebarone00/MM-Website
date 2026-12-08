@@ -25,7 +25,7 @@ export async function clearMyRoundToJoin(): Promise<boolean> {
     { text: action, style: "destructive", value: true },
   ]);
   if (!go) return false;
-  if (host && !(await ask("Delete Round?", "Erases every score. Can't be undone.", [
+  if (host && !(await ask("Delete Round?", "", [
     { text: "Cancel", style: "cancel", value: false },
     { text: "Delete Round", style: "destructive", value: true },
   ]))) return false;

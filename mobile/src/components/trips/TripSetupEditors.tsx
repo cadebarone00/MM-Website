@@ -4,8 +4,8 @@ import { Alert, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } fr
 import { ScrollView } from "~/components/ScrollView.tsx";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { acceptedMembers } from "@/lib/platform/golfTripMembers";
-import { defaultRoundComp, ROUND_FORMATS, type RoundCompSettings } from "@/lib/platform/roundCompetition";
-import type { SetupBasis } from "@/lib/platform/savedTripSetup";
+import { COUNTING_SCORES, countOf, DEFAULT_COUNT, defaultRoundComp, isCountingScores, ROUND_FORMATS, type RoundCompSettings } from "@/lib/platform/roundCompetition";
+import { MAX_TRIP_PLAYERS, type SetupBasis } from "@/lib/platform/savedTripSetup";
 import { teamDraftSize, teamDraftTeamCount, teamLetter } from "@/lib/platform/teamDraft";
 import { removeFromTeamPatch, teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
@@ -27,6 +27,7 @@ import { useTripSettingsDetail } from "~/lib/tripSettingsDetail.ts";
 import { TripRoundScreen } from "./TripRoundScreen.tsx";
 import { ScheduleRoundBox } from "./TripGolfSchedule.tsx";
 import { FormatSlider } from "./FormatSlider.tsx";
+import { SelectField } from "~/components/SelectField.tsx";
 
 type Write = (field: string, value: unknown) => Promise<boolean> | void;
 type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis; trip: SavedGolfTrip; readOnly: boolean;
@@ -226,7 +227,10 @@ export function TeamsEditor({ values, write, saveWith, trip, readOnly, onDraftSw
  * One round's format (owner 2026-12-01): edits stay in this box until its Save, which saves only this round.
  * "None" (left of Singles) = the round isn't in the competition; the other rows hide.
  */
-function RoundFormat({ value, inComp, onSave, disabled, competition = true, times, locks, onUnlock, roundNumber = 0 }: { value: RoundCompSettings; inComp: boolean; onSave: (v: RoundCompSettings, inComp: boolean, times: string[]) => Promise<boolean>; disabled: boolean; competition?: boolean; times?: string[]; locks?: ReturnType<typeof locksOf>; onUnlock?: (open: boolean) => void; roundNumber?: number }) {
+/** Pairs rounds: the two-player formats. */
+const PAIR_FORMATS = ["Fourball", "Alternate Shot", "Chapman", "Scramble", "Shamble"];
+
+function RoundFormat({ value, inComp, onSave, disabled, competition = true, times, locks, onUnlock, roundNumber = 0, formats }: { value: RoundCompSettings; inComp: boolean; onSave: (v: RoundCompSettings, inComp: boolean, times: string[]) => Promise<boolean>; disabled: boolean; competition?: boolean; times?: string[]; locks?: ReturnType<typeof locksOf>; onUnlock?: (open: boolean) => void; roundNumber?: number; formats?: string[] }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [draft, setDraft] = useState(value);
@@ -249,9 +253,21 @@ function RoundFormat({ value, inComp, onSave, disabled, competition = true, time
   };
   return <View style={{ gap: 6 }}>
     {competition && <><Text style={styles.label}>Format</Text>
-    <FormatSlider compact options={["None", ...ROUND_FORMATS.map((f) => f.name)]} value={on ? draft.format : "None"} disabled={disabled}
-      onChange={(format) => { if (format === "None") setOn(false); else { setOn(true); set({ format: format as RoundCompSettings["format"] }); } }} />
-    {on && <>
+    <FormatSlider compact options={["None", ...(formats ?? ROUND_FORMATS.map((f) => f.name))]} value={on ? draft.format : "None"} disabled={disabled}
+      onChange={(format) => {
+        if (format === "None") { setOn(false); return; }
+        setOn(true);
+        // Counting Scores (owner 2026-12-08): no matches; everyone plays and the best `count` scores count.
+        if (format === COUNTING_SCORES) set({ format: COUNTING_SCORES, matchType: "Stroke Play", nassau: false, count: draft.count ?? DEFAULT_COUNT });
+        else { const { count: _count, ...rest } = draft; setDraft({ ...rest, format: format as RoundCompSettings["format"], matchType: draft.format === COUNTING_SCORES ? "Match Play" : draft.matchType }); }
+      }} />
+    {on && isCountingScores(draft) && <>
+      <Text style={styles.label}>Scoring</Text>
+      <FormatSlider compact label="Scoring" options={["Gross", "Net", "Both"]} value={draft.scoring} disabled={disabled} onChange={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} />
+      <Stepper small label="Count" value={countOf(draft)} min={1} max={MAX_TRIP_PLAYERS} step={1} disabled={disabled} onChange={(count) => set({ count })} />
+      <Stepper small label="Points" value={draft.pointsPerMatch} min={0} max={10} step={0.5} disabled={disabled} onChange={(pointsPerMatch) => set({ pointsPerMatch })} />
+    </>}
+    {on && !isCountingScores(draft) && <>
       <Text style={styles.label}>Match type</Text>
       <FormatSlider compact label="Match type" options={["Match Play", "Stroke Play"]} value={draft.matchType} disabled={disabled} onChange={(matchType) => set({ matchType: matchType as RoundCompSettings["matchType"] })} />
       <Text style={styles.label}>Scoring</Text>
@@ -648,6 +664,55 @@ function BoxSheet({ box, isNew, started, teamLabel, onClose, onSave, onDelete }:
  * General Settings, editable for the organizer: name / destination (trip details), arrival and length, player amount.
  * Name and destination live in Trip Settings so its Save button saves them with everything else.
  */
+/**
+ * Pairs → Match Selection (owner 2026-12-08, "Manual + Random"): the organizer sets each match-play round's matchups,
+ * pair against pair, or draws them at random (an odd pair out sits the round out). Saved the way Match Selection saves
+ * matches (`teeMatches`: each side's member places), so scoring reads them the same way.
+ */
+export function PairsMatchups({ values, saveWith, basis, trip, readOnly }: Props) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const teams = (Array.isArray(values.submittedTeams) ? values.submittedTeams as unknown[] : [])
+    .map((t) => (Array.isArray(t) ? t : []).filter((p): p is number => Number.isInteger(p))).filter((t) => t.length === 2);
+  const label = (pair: number) => teams[pair].map((p) => trip.members[p]?.displayName ?? "?").join(" & ");
+  const formats = (values.compFormats as Record<string, RoundCompSettings> | undefined) ?? {};
+  const included = (values.compRounds as Record<string, boolean> | undefined) ?? {};
+  const slots = tripSchedule(values, basis).slots.filter((slot) => included[slot.key] !== false && (formats[slot.key] ?? defaultRoundComp(0)).matchType === "Match Play");
+  if (teams.length < 2) return <Box title="Matchups"><Text style={styles.muted}>Set the pairs in Teams first.</Text></Box>;
+  if (!slots.length) return <Box title="Matchups"><Text style={styles.muted}>No match play rounds.</Text></Box>;
+  const pairOf = (side: unknown) => Array.isArray(side) ? teams.findIndex((t) => t.every((p) => side.includes(p)) && side.length === 2) : -1;
+  const saved = (key: string): [number, number][] => Object.entries(((values.teeMatches as Record<string, Record<string, { a?: unknown; b?: unknown }>> | undefined) ?? {})[key] ?? {})
+    .sort(([a], [b]) => Number(a) - Number(b)).map(([, m]) => [pairOf(m.a), pairOf(m.b)] as [number, number]);
+  const save = (key: string, list: [number, number][]) => saveWith?.((latest) => ({
+    teeMatches: { ...((latest.teeMatches as Record<string, unknown>) ?? {}), [key]: Object.fromEntries(list.filter(([a, b]) => a >= 0 && b >= 0 && a !== b).map(([a, b], i) => [String(i), { a: teams[a], b: teams[b] }])) },
+  }));
+  const random = (key: string) => {
+    const order = teams.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    void save(key, Array.from({ length: Math.floor(order.length / 2) }, (_, i) => [order[2 * i], order[2 * i + 1]] as [number, number]));
+  };
+  const options = teams.map((_, i) => ({ value: String(i), label: label(i) }));
+  return <>{slots.map((slot) => {
+    const list = saved(slot.key);
+    const used = new Set(list.flat());
+    return <Box key={slot.key} title={`Round ${slot.number}${slot.course ? ` · ${slot.course}` : ""}`}>
+      {list.map(([a, b], i) => <View key={i} style={{ gap: 4 }}>
+        <Text style={styles.label}>Match {i + 1}</Text>
+        <View style={styles.row}>
+          <View style={{ flex: 1 }}><SelectField tone="dark" label={`Match ${i + 1} first pair`} value={a >= 0 ? String(a) : null} options={options} onChange={(v) => { if (readOnly) return; const next = [...list]; next[i] = [Number(v), b]; void save(slot.key, next); }} /></View>
+          <Text style={styles.muted}>vs</Text>
+          <View style={{ flex: 1 }}><SelectField tone="dark" label={`Match ${i + 1} second pair`} value={b >= 0 ? String(b) : null} options={options} onChange={(v) => { if (readOnly) return; const next = [...list]; next[i] = [a, Number(v)]; void save(slot.key, next); }} /></View>
+        </View>
+      </View>)}
+      {!readOnly && <View style={styles.row}>
+        {list.length < Math.floor(teams.length / 2) && <Small label="+ Match" onPress={() => { const free = teams.map((_, i) => i).filter((i) => !used.has(i)); if (free.length >= 2) void save(slot.key, [...list, [free[0], free[1]]]); }} />}
+        <Small label="Random" onPress={() => random(slot.key)} />
+        {list.length > 0 && <Small label="Clear" onPress={() => void save(slot.key, [])} />}
+      </View>}
+    </Box>;
+  })}</>;
+}
+
 export function GeneralEditor({ values, write, basis, trip, readOnly, details, onDetails }: Props & { details: { name: string; destination: string }; onDetails: (d: { name: string; destination: string }) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -836,7 +901,11 @@ export function ScheduleCompetition({ values, write, saveWith, basis, trip, read
     {adding && saveWith && <TripRoundScreen tripId={trip.trip.id} slot={null} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith}
       competitive={competition} players={total} scoring={scoring ?? null} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); onReload?.(); }} />}
     {competition && <Box title="Team competition"><FormatSlider compact label="Team competition" options={["None", "2 Teams", "Pairs", "3-Ball", "4-Ball"]} value={types.team ?? "None"} disabled={readOnly}
-      onChange={(v) => write("localCompetitionType", { ...types, team: v === "None" ? null : v })} /></Box>}
+      onChange={(v) => write("localCompetitionType", { ...types, team: v === "None" ? null : v })} />
+      {/* Pairs (owner 2026-12-08): match play points or score, on a pairs leaderboard. */}
+      {types.team === "Pairs" && <><Text style={styles.label}>Pairs compete by</Text>
+        <FormatSlider compact label="Pairs compete by" options={["Match play", "Score"]} value={values.pairsMode === "score" ? "Score" : "Match play"} disabled={readOnly}
+          onChange={(v) => write("pairsMode", v === "Score" ? "score" : "match")} /></>}</Box>}
     {!view.slots.length && <Text style={styles.muted}>No golf rounds scheduled yet.</Text>}
     {view.slots.map((slot) => {
       const locks = locksOf(slot, values, scoring), locked = readOnly || locks.round;
@@ -845,6 +914,7 @@ export function ScheduleCompetition({ values, write, saveWith, basis, trip, read
         onPressHead={() => setOpen(open === slot.key ? null : slot.key)} headHint="Shows this round's settings">
         {open === slot.key && <View style={styles.roundRows}>
           <RoundFormat key={slot.key} value={fmt} inComp={inComp} disabled={locked} competition={competition} times={slot.teeTimes} locks={locks} roundNumber={slot.number}
+            formats={types.team === "Pairs" ? PAIR_FORMATS : undefined}
             onUnlock={(unlocked) => write("unlockedRounds", { ...(values.unlockedRounds as object ?? {}), [slot.key]: unlocked })}
             onSave={(next, keep, times) => saveWith ? saveWith((latest) => {
               const patch: Record<string, unknown> = { teeTimes: { ...((latest.teeTimes as object) ?? {}), [slot.key]: times } };

@@ -54,3 +54,49 @@ test("competing with no format picked still saves the competition type", () => {
   assert.equal(validSetup(values), true);
   assert.equal((values.localCompetitionType as { team: string }).team, "2 Teams");
 });
+
+test("app builder (owner 2026-12-08): Individual · Team · Both, each round's own format, and the trip features", () => {
+  const both = tripBuilderSetupValues(draft({ competing: "yes", competeType: "both", teamStructure: "two-teams", round1Format: "Singles", round2Format: "Fourball", round3Format: "",
+    featurePredict: "off", featureStats: "on", featureHandicaps: "on", featureSkins: "on" }))!;
+  assert.equal(validSetup(both), true);
+  assert.deepEqual(both.localCompetitionType, { individual: "Stroke Play", team: "2 Teams" });
+  const formats = both.compFormats as Record<string, { format: string; scoring: string }>;
+  assert.deepEqual(Object.keys(formats).sort(), ["0-0", "0-1"], "Decide later = no format yet");
+  assert.deepEqual([formats["0-0"].format, formats["0-1"].format, formats["0-0"].scoring], ["Singles", "Fourball", "Net"]);
+  assert.deepEqual(both.predictSettings, { on: false, off: [] });
+  assert.equal(both.playerStats, true);
+  assert.equal(both.skinsOn, true);
+  assert.equal(both.skinsScoring, "Net");
+
+  const team = tripBuilderSetupValues(draft({ competing: "yes", competeType: "team", teamStructure: "pairs", round1Format: "Scramble", featureHandicaps: "off" }))!;
+  assert.deepEqual(team.localCompetitionType, { individual: null, team: "Pairs" });
+  assert.equal((team.compFormats as Record<string, { scoring: string; matchType: string }>)["0-0"].scoring, "Gross");
+
+  const solo = tripBuilderSetupValues(draft({ competing: "yes", competeType: "individual", round1Format: "Fourball", featurePredict: "on" }))!;
+  assert.deepEqual(solo.localCompetitionType, { individual: "Stroke Play", team: null });
+  assert.equal(solo.compFormats, undefined, "individual only: no team formats");
+  assert.deepEqual(solo.predictSettings, { on: true, off: [] });
+});
+
+test("a 100-player trip saves (owner 2026-12-08: the slider goes to 100)", () => {
+  const values = tripBuilderSetupValues(draft({ competing: "yes", competeType: "team", playerCount: "100", round1Format: "Singles" }))!;
+  assert.equal(values.playerTotal, 100);
+  assert.equal(validSetup(values), true);
+});
+
+test("a Counting Scores round from the builder: no matches, the best 4 count, 1 point", () => {
+  const values = tripBuilderSetupValues(draft({ competing: "yes", competeType: "team", round1Format: "Counting Scores", round2Format: "Singles" }))!;
+  assert.equal(validSetup(values), true);
+  const formats = values.compFormats as Record<string, { format: string; matchType: string; count?: number; pointsPerMatch: number }>;
+  assert.deepEqual([formats["0-0"].format, formats["0-0"].matchType, formats["0-0"].count, formats["0-0"].pointsPerMatch], ["Counting Scores", "Stroke Play", 4, 1]);
+  assert.equal(formats["0-1"].count, undefined);
+});
+
+test("Pairs (owner 2026-12-08): the pairs mode is saved; by score the rounds have no matches", () => {
+  const match = tripBuilderSetupValues(draft({ competing: "yes", competeType: "team", teamStructure: "pairs", pairsMode: "match", round1Format: "Fourball" }))!;
+  assert.equal(validSetup(match), true);
+  assert.deepEqual([match.pairsMode, (match.localCompetitionType as { team: string }).team, (match.compFormats as Record<string, { matchType: string }>)["0-0"].matchType], ["match", "Pairs", "Match Play"]);
+  const score = tripBuilderSetupValues(draft({ competing: "yes", competeType: "team", teamStructure: "pairs", pairsMode: "score", round1Format: "Scramble" }))!;
+  assert.deepEqual([score.pairsMode, (score.compFormats as Record<string, { matchType: string }>)["0-0"].matchType], ["score", "Stroke Play"]);
+  assert.equal(tripBuilderSetupValues(draft({ competing: "yes", competeType: "team", teamStructure: "two-teams", round1Format: "Singles" }))!.pairsMode, undefined);
+});

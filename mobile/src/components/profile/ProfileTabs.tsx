@@ -142,7 +142,7 @@ export function RoundSheet({ round, name, pair, onClose, canChange, onChanged }:
     if (!reply.ok) { setProblem(reply.error || "That didn't work. Try again."); return; }
     onChanged();
   }
-  const remove = () => Alert.alert("Delete Round?", "Removes it from your profile. Can't be undone.", [
+  const remove = () => Alert.alert("Delete Round?", undefined, [
     { text: "Cancel", style: "cancel" },
     { text: "Delete", style: "destructive", onPress: () => void change({ action: "delete" }) },
   ]);

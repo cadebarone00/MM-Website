@@ -133,3 +133,32 @@ test("stats: a player adds their own putts later; only the organizer changes hol
   const org = applyResultChanges(trip, { scores: [], matches: [], pars }, { memberId: "a", organizer: true }, TODAY);
   assert.ok(org.ok && org.trip.rounds[0].par === 72 && org.trip.rounds[0].holePars![2] === 4);
 });
+
+test("import: a Counting Scores round (owner 2026-12-08) — the best Count totals per team, the lower wins the point, a tie splits it", () => {
+  const d = teamDraft();
+  d.rounds.push({ number: 3, date: "2025-06-07", course: "Highlands", format: "Counting Scores", par: null, count: 1 });
+  d.scores = [{ round: 3, player: "a", total: 80, holes: null }, { round: 3, player: "b", total: 74, holes: null }, { round: 3, player: "c", total: 76, holes: null }, { round: 3, player: "d", total: 90, holes: null }];
+  const { trip, problems } = checkDraft(d, TODAY);
+  assert.deepEqual(problems, []);
+  assert.equal(trip!.rounds[2].count, 1);
+  assert.equal(trip!.scores.length, 4, "a team-only trip keeps the Counting Scores round's scores");
+  const results = pastTripResults(trip!);
+  assert.deepEqual(results.teamRounds.map((r) => [r.round, r.points]), [[1, [1, 0]], [2, [0.5, 1.5]], [3, [1, 0]]], "Ben's 74 beats Cal's 76");
+  assert.deepEqual(results.teamTotals, [2.5, 1.5]);
+
+  const tie = teamDraft();
+  tie.rounds.push({ number: 3, date: null, course: "Highlands", format: "Counting Scores", par: null, count: 2 });
+  tie.scores = [{ round: 3, player: "a", total: 80, holes: null }, { round: 3, player: "b", total: 74, holes: null }, { round: 3, player: "c", total: 76, holes: null }, { round: 3, player: "d", total: 78, holes: null }];
+  assert.deepEqual(pastTripResults(checkDraft(tie, TODAY).trip!).teamRounds[2].points, [0.5, 0.5], "154 v 154");
+});
+
+test("import: a Counting Scores round needs scores on both teams and a sensible count; it has no matches", () => {
+  const d = teamDraft();
+  d.rounds.push({ number: 3, date: null, course: "Highlands", format: "Counting Scores", par: null, count: 0 });
+  d.scores = [{ round: 3, player: "a", total: 80, holes: null }];
+  d.matches.push({ id: "m4", round: 3, sides: [["a"], ["c"]], winner: 0 });
+  const messages = checkDraft(d, TODAY).problems.map((p) => p.message);
+  assert.ok(messages.includes("Round 3: add the scores for Blues."));
+  assert.ok(messages.includes("Round 3: scores that count should be 1 or more."));
+  assert.ok(messages.some((m) => m.includes("Counting Scores has no matches")));
+});
