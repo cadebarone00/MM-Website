@@ -10,7 +10,7 @@ import { runPredict } from "@/lib/platform/predictRun";
 import { headlineKeys, poolsFor } from "@/lib/platform/predictPools";
 import { liquidity, marketPrices } from "@/lib/platform/predictMarket";
 import { loadPredictProfiles } from "@/lib/platform/predictProfilesServer";
-import { recordCandles, tripFlow, REAL_MOVE } from "@/lib/platform/predictBookServer";
+import { lastRealPrices, recordCandles, tripFlow, REAL_MOVE } from "@/lib/platform/predictBookServer";
 
 /**
  * The server's own Predict odds (owner 2026-12-07: "the odds need to change after every round is entered … Biggest Movers
@@ -18,15 +18,26 @@ import { recordCandles, tripFlow, REAL_MOVE } from "@/lib/platform/predictBookSe
  * saved for anyone on a trip, the server works out the trip's odds exactly as the phones do (same trip data, player
  * profiles and matches → runPredict), moves them by everyone's bets (the house price) and adds every bet's main-line
  * prices to its chart, marked as a real move. Biggest Movers and the charts no longer depend on a phone having Predict
- * open. Hole-by-hole saves are spaced out (one refresh a minute per trip); a finished card or a saved round always refreshes.
+ * open. Hole-by-hole saves refresh at most every 30 seconds per trip (a save inside that waits for it, so the last hole
+ * always lands); a finished card or a saved round refreshes straight away.
  */
 const lastRun = new Map<string, number>();
-const SPACING_MS = 60_000;
+const SPACING_MS = 30_000;
+
+/** A hole saved within 30 seconds of the last refresh waits for them to pass, then runs once for everything saved meanwhile. */
+const waiting = new Set<string>();
 
 export async function refreshPredictOdds(tripId: string, force: boolean): Promise<"recorded" | "skipped"> {
-  const now = Date.now();
-  if (!force && now - (lastRun.get(tripId) ?? 0) < SPACING_MS) return "skipped";
-  lastRun.set(tripId, now);
+  const wait = SPACING_MS - (Date.now() - (lastRun.get(tripId) ?? 0));
+  if (!force && wait > 0) {
+    // Every hole counts (owner 2026-12-07: "a new candle for that minute the new info was added"): instead of dropping this
+    // save, run once when the 30 seconds are up (one wait per trip; later saves in the meantime ride along).
+    if (waiting.has(tripId)) return "skipped";
+    waiting.add(tripId);
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    waiting.delete(tripId);
+  }
+  lastRun.set(tripId, Date.now());
   const view = await getGolfTrip(tripId); // the signed-in caller must be on the trip
   if (view.status !== "ok" || view.trip.trip.imported) return "skipped";
   const snapshot = await loadSavedTripSetup(view.trip);
@@ -39,10 +50,17 @@ export async function refreshPredictOdds(tripId: string, force: boolean): Promis
   const markets = runPredict(tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved));
   const heads = new Set(markets.flatMap(headlineKeys));
   const flow = await tripFlow(tripId), b = liquidity(Math.max(2, memberPlaceIds(view.trip.members).length));
-  const rows = markets.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
-    marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000, volume: REAL_MOVE })));
-  // The candle call takes a few hundred rows at a time.
-  for (let i = 0; i < rows.length; i += 400) await recordCandles(tripId, rows.slice(i, i + 400));
+  const fresh = markets.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
+    marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000 })));
+  // Only prices that changed (a quarter of a cent or more) since the last real price saved, each with the price before it
+  // (so the candle opens at the old price and closes at the new one: the chart shows the jump, Biggest Movers reads it).
+  // A first-ever price is saved as it is. Keeps the history small during a live round (owner 2026-12-07: "slow down?").
+  const last = await lastRealPrices(tripId);
+  const changed = fresh.filter((r) => { const was = last.get(`${r.key}#${r.outcome}`); return was === undefined || Math.abs(was - r.price) >= 0.0025; });
+  const before = changed.flatMap((r) => { const was = last.get(`${r.key}#${r.outcome}`); return was === undefined ? [] : [{ key: r.key, outcome: r.outcome, price: was, volume: 0 }]; });
+  for (let i = 0; i < before.length; i += 400) await recordCandles(tripId, before.slice(i, i + 400));
+  const after = changed.map((r) => ({ ...r, volume: REAL_MOVE }));
+  for (let i = 0; i < after.length; i += 400) await recordCandles(tripId, after.slice(i, i + 400));
   return "recorded";
 }
 

@@ -173,7 +173,8 @@ function useCandleTicks(tripId: string | null, markets: Market[], pools: Map<str
     const sent = new Map<string, number>();
     const send = () => {
       const { markets: list, pools: map } = latest.current;
-      const real = Date.now() - changedAt.current < 90_000; // a score / round change within the last minute and a half
+      // Real moves are recorded by the server now (lib/platform/predictOddsServer.ts); a phone's report is just a chart price.
+      const real = false && Date.now() - changedAt.current < 90_000;
       // Only prices that moved (a tenth of a cent) since this phone last sent them (1-minute candles: quiet minutes carry the last
       // price forward on the chart, so nothing needs re-sending).
       const ticks = list.flatMap(headlineKeys).flatMap((key) => {

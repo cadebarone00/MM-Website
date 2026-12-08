@@ -90,3 +90,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
     return NextResponse.json({ ok: false, error: "Couldn't load scores." }, { status: 500 });
   }
 }
+
+/** Room for the Predict odds refresh that runs after the reply (lib/platform/predictOddsServer.ts; owner 2026-12-07). */
+export const maxDuration = 60;

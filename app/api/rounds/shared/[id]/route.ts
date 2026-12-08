@@ -107,3 +107,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!result) return NextResponse.json({ ok: false, code: "bad_request" }, { status: 400 });
   return result.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ ok: false, code: result.code, message: result.message }, { status: status(result.code) });
 }
+
+/** Room for the Predict odds refresh that runs after the reply (lib/platform/predictOddsServer.ts; owner 2026-12-07). */
+export const maxDuration = 60;

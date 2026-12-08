@@ -22,7 +22,8 @@ export function moversFrom(candles: CandleRow[], now: number): Mover[] {
   for (const { key, outcome, rows } of byOutcome.values()) {
     const first = rows.findIndex((r) => r.real && r.t >= cutoff);
     if (first < 0) continue;
-    const from = first > 0 ? rows[first - 1].close : rows[first].open, to = rows[rows.length - 1].close;
+    // The candle opens at the price before the change (the server saves it first) and closes at the latest.
+    const from = rows[first].open, to = rows[rows.length - 1].close;
     if (Math.abs(to - from) >= 0.005) movers.push({ key, outcome, from, to });
   }
   return movers.sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from));

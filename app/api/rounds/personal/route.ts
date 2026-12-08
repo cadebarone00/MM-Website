@@ -66,3 +66,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, code: notInstalled ? "not_installed" : "failed" }, { status: notInstalled ? 503 : 500 });
   }
 }
+
+/** Room for the Predict odds refresh that runs after the reply (lib/platform/predictOddsServer.ts; owner 2026-12-07). */
+export const maxDuration = 60;

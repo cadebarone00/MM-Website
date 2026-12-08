@@ -85,6 +85,8 @@ export async function tradeWallet(tripId: string, profileId: string, version: nu
   if (trade.kind === "parlay" || trade.kind === "settle" || (trade.kind === "sell" && trade.legs)) return { result, flow: after, liquidity: b }; // parlays don't move prices: no candle
   const chances = trade.kind === "buy" ? poolChances(trade.chance, trade.outcome, trade.chances) : trade.chances;
   if (chances) {
+    // The price just before the bet first (no coins), then after it: the candle shows the bet's jump (Biggest Movers reads it).
+    await recordCandles(tripId, marketPrices(chances, flow[trade.key] ?? [], b).map((price, i) => ({ key: trade.key, outcome: i, price, volume: 0 })));
     const prices = marketPrices(chances, after[trade.key] ?? [], b);
     await recordCandles(tripId, prices.map((price, i) => ({ key: trade.key, outcome: i, price, volume: trade.kind === "buy" && i === trade.outcome ? trade.spend : 0 })));
   }
@@ -109,10 +111,20 @@ export async function loadCandles(tripId: string, key: string): Promise<Candle[]
  * phone's marked report) — its price now against its price just before the first of those changes. Biggest move first.
  * Prices that only drifted (phones on different app versions, a bet's push fading) don't count.
  */
+/** The last real price saved for each bet outcome on the trip (the server's own odds or a bet), newest first. */
+export async function lastRealPrices(tripId: string): Promise<Map<string, number>> {
+  const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
+    .select("bet_key, outcome, close").eq("golf_trip_id", tripId).gt("volume", 0).order("bucket", { ascending: false }).limit(10000);
+  const last = new Map<string, number>();
+  if (error) { if (!missing(error.code)) console.error("predict last prices failed:", error.message); return last; }
+  for (const r of (data ?? []) as { bet_key: string; outcome: number; close: number }[]) { const id = `${r.bet_key}#${r.outcome}`; if (!last.has(id)) last.set(id, r.close); }
+  return last;
+}
+
 export async function loadMovers(tripId: string, limit = 40): Promise<Mover[]> {
   const since = new Date(Date.now() - MOVER_WINDOW_MS - 60 * 60_000).toISOString(); // an hour more, for the price just before
   const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
-    .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).gte("bucket", since).order("bucket", { ascending: true }).limit(50000);
+    .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).gt("volume", 0).gte("bucket", since).order("bucket", { ascending: true }).limit(50000);
   if (error) { if (!missing(error.code)) console.error("predict movers load failed:", error.message); return []; }
   return moversFrom((data ?? []) as CandleRow[], Date.now()).slice(0, limit);
 }
