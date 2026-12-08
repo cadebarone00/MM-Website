@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { AppState, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { AppState, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { LiveRoundCard } from "@/lib/platform/liveRounds";
 import { dayBadge } from "@/lib/platform/liveRoundDay";
 import { PageHeader } from "~/components/PageHeader.tsx";
+import { FairwayBackground } from "~/components/FairwayBackground.tsx";
 import { PlayingCard } from "~/components/friends/PlayingCard.tsx";
 import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
 import { RowFriendButton } from "~/components/profile/FriendButtons.tsx";
@@ -14,7 +15,7 @@ import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Se
 import { apiGet, apiJson } from "~/lib/api.ts";
 import { answerRequest, befriend, friendsCountLabel, matchesFriend, type FriendListItem, type FriendRequest, type GolferResult, type Relation } from "~/lib/friends.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
 type Tab = "friends" | "playing" | "suggested";
 const TABS: { id: Tab; label: string }[] = [{ id: "friends", label: "Friends" }, { id: "playing", label: "Playing" }, { id: "suggested", label: "Suggested" }];
@@ -28,6 +29,7 @@ type Person = { id: string; name: string; username: string | null; photoUrl: str
  */
 export default function FriendsPage() {
   useLightStatusBar();
+  const { height: screenHeight } = useWindowDimensions();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(params.tab === "playing" || params.tab === "suggested" ? params.tab : "friends");
   const [query, setQuery] = useState("");
@@ -104,9 +106,10 @@ export default function FriendsPage() {
   const finalTag = <Text style={styles.finalTag} accessibilityLabel="Finished a round today">FINAL</Text>;
 
   return (
-    <SafeAreaView style={styles.page} edges={["top"]}>
+    <FairwayBackground>
+      <SafeAreaView edges={["top"]} style={styles.header}><PageHeader title="Friends" back tone="dark" /></SafeAreaView>
+      <View style={[styles.card, { top: screenHeight * CARD_TOP, height: screenHeight * CARD_HEIGHT }]}>
       <View style={styles.top}>
-        <PageHeader title="Friends" back tone="dark" />
         {tab === "friends" && <SearchBar value={query} onChange={setQuery} onCancel={query ? () => setQuery("") : undefined} placeholder="Search friends" />}
         <View style={styles.tabs} accessibilityRole="tablist">
           {TABS.map((t) => (
@@ -163,14 +166,24 @@ export default function FriendsPage() {
           </>
         )}
       </ScrollView>
+      </View>
       {watching && <LiveRoundSheet profileId={watching} onClose={() => setWatching(null)} />}
-    </SafeAreaView>
+    </FairwayBackground>
   );
 }
 
+/** Space inside the Friends card. */
+const CARD_PAD = 14;
+/** Friends card fills the middle 60% of the screen (top 20% → 80%), 24 px from each side (owner 2026-12-08). */
+const CARD_TOP = 0.2;
+const CARD_HEIGHT = 0.6;
+const CARD_SIDE = 24;
+
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
-  top: { paddingHorizontal: gutter },
+  header: { paddingHorizontal: gutter },
+  // Fixed size, so it never grows or shrinks with what's loaded.
+  card: { position: "absolute", left: CARD_SIDE, right: CARD_SIDE, borderRadius: radius.card, backgroundColor: "rgba(18,60,45,0.88)", borderWidth: 1, borderColor: colors.tripBorder, overflow: "hidden" },
+  top: { paddingHorizontal: CARD_PAD, paddingTop: CARD_PAD },
   tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.searchLine },
   tab: { flex: 1, minHeight: minTap, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderBottomColor: "transparent", marginBottom: -1 },
   tabOn: { borderBottomColor: colors.avatarGold },
@@ -178,7 +191,7 @@ const styles = StyleSheet.create({
   tabTextOn: { color: colors.searchInk },
   liveTag: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.liveRed },
   finalTag: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.goldBright },
-  content: { paddingHorizontal: gutter, paddingBottom: 140 },
+  content: { paddingHorizontal: CARD_PAD, paddingBottom: 24 },
   heading: { marginTop: 18, marginBottom: 6, fontFamily: fonts.bold, fontSize: 16, color: colors.searchInk },
   answers: { flexDirection: "row", alignItems: "center", gap: 6 },
   accept: { minHeight: 32, paddingHorizontal: 14, justifyContent: "center", borderRadius: 999, backgroundColor: colors.goldBright },

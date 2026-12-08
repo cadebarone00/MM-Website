@@ -19,7 +19,7 @@ import { colors, fonts } from "~/lib/theme.ts";
  * up. Nothing here talks to the server.
  */
 type SheetState = "live" | "loading" | "notLive" | "cantView" | "refresh";
-const SHEET_STATES: [SheetState, string][] = [["live", "Live"], ["refresh", "Can't refresh"], ["loading", "Loading"], ["notLive", "Not live anymore"], ["cantView", "Can't view"]];
+const SHEET_STATES: [SheetState, string][] = [["live", "Live"], ["refresh", "Can't refresh"], ["loading", "Loading"], ["notLive", "After the day"], ["cantView", "Can't view"]];
 
 
 export function LiveRoundSimulator() {
@@ -32,7 +32,8 @@ export function LiveRoundSimulator() {
   const [profileSheet, setProfileSheet] = useState(false);
   const round = buildLiveRound(sample(kind, mode));
   const shown = mode === "hidden" ? stripEventExtra(round, false) : round;
-  const watch: WatchState = sheetState === "loading" ? { status: "loading" } : sheetState === "notLive" ? { status: "not-live" }
+  // After the day (owner 2026-12-08): the round as its saved round — Final, still there with its comments.
+  const watch: WatchState = sheetState === "loading" ? { status: "loading" } : sheetState === "notLive" ? { status: "live", round: { ...shown, status: "final", day: undefined }, problem: null }
     : sheetState === "cantView" ? { status: "error", message: "You can't view this round." }
     : { status: "live", round: shown, problem: sheetState === "refresh" ? "Can't refresh right now. Showing the last scores." : null };
   // The notification flow: land on their profile, then the live round slides up a moment later.

@@ -21,7 +21,7 @@ const ENGAGE: [EngagementSetting, string][] = [["everyone", "Everyone"], ["frien
 const VIEWERS: [SimViewer, string][] = [["friend", "A friend"], ["stranger", "A stranger"], ["golfer", "The golfer"]];
 // The golfer's day (spec 2026-12-07 live final day status). Trip / Tourney show rounds 3 + 4 today.
 const DAYS: [SimDay, string][] = [["one", "One round"], ["between", "Between rounds"], ["second", "Playing 2nd round"], ["done", "Done for the day"]];
-const STATES: [SimSheetState, string][] = [["live", "Live"], ["refresh", "Can't refresh"], ["notLive", "Not live anymore"], ["cantView", "Can't view"]];
+const STATES: [SimSheetState, string][] = [["live", "Live"], ["refresh", "Can't refresh"], ["notLive", "After the day"], ["cantView", "Can't view"]];
 
 export default function LiveRoundSimulator() {
   const [kind, setKind] = useState<LiveRoundKind>("play");

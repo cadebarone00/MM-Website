@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { eventPreview, liveStatsRound, profileCard } from "@/lib/platform/liveRoundProfile";
 import { roundKey } from "@/lib/platform/liveRoundEngagement";
@@ -13,6 +13,9 @@ import { useEventView } from "~/lib/useEventView.ts";
 import { useEngagement, type EngagementControls } from "~/lib/useEngagement.ts";
 import { CommentsBox, CommentsSheet, ReactionSpot } from "~/components/friends/LiveEngagement.tsx";
 import { useWatchRound, type WatchState } from "~/lib/useWatchRound.ts";
+import { useSavedRound } from "~/lib/useSavedRound.ts";
+import { SavedRoundSheet } from "~/components/friends/SavedRoundSheet.tsx";
+import { showToast } from "~/components/Toast.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 /**
@@ -21,12 +24,26 @@ import { colors, fonts, gutter } from "~/lib/theme.ts";
  * League the viewer may see = that event's player profile, every round. LIVE / FINAL · thru · pace under the name.
  * Opened from the Playing tab, the LIVE photo on a profile, and (after landing on their profile) a notification.
  */
-export function LiveRoundSheet({ profileId, onClose }: { profileId: string; onClose: () => void }) {
+export function LiveRoundSheet({ profileId, onClose, expectedKey }: { profileId: string; onClose: () => void; expectedKey?: string }) {
   const state = useWatchRound(profileId);
   const event = useEventView(state.status === "live" ? state.open : null);
   // Reactions + comments on this round (owner 2026-12-07); the server says whether they're on for me.
   const engagement = useEngagement(profileId, state.status === "live" ? roundKey(state.round) : null);
-  return <LiveRoundSheetView state={state} event={event} engagement={engagement} onClose={onClose} />;
+  const shown: WatchState = expectedKey && state.status === "live" && roundKey(state.round) !== expectedKey ? { status: "not-live", lastKey: expectedKey } : state;
+  // Never "not live anymore" (owner 2026-12-08): a round that's over opens as its saved round (rounds library); a Private
+  // round, one I'm not allowed to see, or one that was never saved closes the sheet with a "This round is private" toast.
+  const overKey = shown.status === "not-live" ? expectedKey ?? shown.lastKey ?? null : null;
+  const saved = useSavedRound(profileId, overKey);
+  const closeQuietly = shown.status === "not-live" && (saved.status === "private" || !overKey);
+  const toasted = useRef(false);
+  useEffect(() => {
+    if (!closeQuietly || toasted.current) return;
+    toasted.current = true; // once, even if the screen redraws while the sheet closes
+    showToast("This round is private");
+    onClose();
+  }, [closeQuietly, onClose]);
+  if (saved.status === "saved") return <SavedRoundSheet round={saved.round} owner={saved.owner} onClose={onClose} />;
+  return <LiveRoundSheetView state={shown} event={event} engagement={engagement} onClose={onClose} />;
 }
 
 /** The sheet for a given round + event view (the live sheet above, and the simulators with made-up ones). */
@@ -37,16 +54,16 @@ export function LiveRoundSheetView({ state, event, engagement, ownerControls, on
     <SlideUp onClose={onClose} flushTop>
       {state.status !== "live" ? (
         <View style={styles.state}>
-          <StateSlot height={240} tone="dark" state={state.status === "loading" ? { kind: "loading" }
-            : state.status === "not-live" ? { kind: "empty", message: "This round isn't live anymore." }
+          {/* "not-live" never shows a message: the round's saved page (or the private toast) takes over. */}
+          <StateSlot height={240} tone="dark" state={state.status === "loading" || state.status === "not-live" ? { kind: "loading" }
             : { kind: "error", message: state.message }} />
         </View>
-      ) : <Profile round={state.round} problem={state.problem} event={state.open ? event : null} engagement={engagement} ownerControls={ownerControls} />}
+      ) : <LiveRoundProfile round={state.round} problem={state.problem} event={state.open ? event : null} engagement={engagement} ownerControls={ownerControls} />}
     </SlideUp>
   );
 }
 
-function Profile({ round, problem, event, engagement, ownerControls }: { round: LiveRound; problem: string | null; event: WatchView | null; engagement?: EngagementControls; ownerControls?: ReactNode }) {
+export function LiveRoundProfile({ round, problem, event, engagement, ownerControls }: { round: LiveRound; problem: string | null; event: WatchView | null; engagement?: EngagementControls; ownerControls?: ReactNode }) {
   const [thread, setThread] = useState(false);
   // On and visible to me: the comments box + every reaction spot; off or not for me: none of them (owner 2026-12-07).
   const on = engagement?.engagement?.on ? engagement : null;
@@ -73,7 +90,7 @@ function Profile({ round, problem, event, engagement, ownerControls }: { round: 
   );
   return (
     <TripPlayerCardBody match={card.match} name={card.name} avatarUrl={round.player.photoUrl} username={round.player.username} net={card.net} stableford={false}
-      holes={card.holes} snapshot={card.snapshot} showStats sample={false} solo={card.solo} liveLine={liveLine} today={card.solo ? today : undefined}
+      holes={card.holes} snapshot={card.snapshot} showStats sample={false} solo={card.solo} liveLine={liveLine} today={card.solo ? today : undefined} atmosphericStats
       todayLabel={live ? "Today" : "This round"} footer={ownerControls}
       aboveScorecard={on ? <>
         <CommentsBox comments={on.engagement!.comments} onOpen={() => setThread(true)} />

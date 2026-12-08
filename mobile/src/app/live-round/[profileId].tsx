@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { showToast } from "~/components/Toast.tsx";
 import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -31,13 +32,19 @@ function FriendRound({ profileId }: { profileId: string }) {
   useEffect(() => {
     if (username) router.replace({ pathname: "/profile/[username]", params: { username, live: "1" } });
   }, [username]);
+  // An old link to a round that's over (owner 2026-12-08: no "not live anymore"): back out with a short toast.
+  const over = state.status === "not-live";
+  useEffect(() => {
+    if (!over) return;
+    showToast("This round has finished");
+    if (router.canGoBack()) router.back(); else router.replace("/");
+  }, [over]);
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.gutter}><PageHeader title="Live round" back tone="dark" /></View>
       {state.status !== "live" || username ? (
-        <StateSlot height={240} tone="dark" state={state.status === "live" || state.status === "loading" ? { kind: "loading" }
-          : state.status === "not-live" ? { kind: "empty", message: "This round isn't live anymore." }
+        <StateSlot height={240} tone="dark" state={state.status === "live" || state.status === "loading" || state.status === "not-live" ? { kind: "loading" }
           : { kind: "error", message: state.message }} />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>

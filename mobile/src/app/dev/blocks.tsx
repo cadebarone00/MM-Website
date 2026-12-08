@@ -32,7 +32,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["App Skins", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Scorecard simulator", "Live round simulator"]);
+const simulatorSections = new Set(["Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -86,6 +86,10 @@ export default function BuildingBlocks() {
           <Text style={styles.body}>The real Import Round page on a sample course: Totals, Hole By Hole, Hole By Hole With Stats. Saves are pretend. Tap SIM (top right) for the controls.</Text>
           <Button label="Open Import Round simulator" variant="dark" onPress={() => router.push("/dev/import-round")} />
         </Section>
+        <Section title="Fairway Background">
+          <Text style={styles.body}>The slow, blurred, green-tinted fairway video that plays behind pages like Friends. Tap SIM to try lighter or darker tint.</Text>
+          <Button label="Open Fairway Background" variant="dark" onPress={() => router.push("/dev/fairway-background")} />
+        </Section>
         <Section title="Start Round page">
           <Text style={styles.body}>The page every round starts from: Play, Trip, Tourney or League; stroke or match play; attesting on (who you're marking) or off. Tap SIM to switch.</Text>
           <Button label="Open Start Round page" variant="dark" onPress={() => router.push("/dev/start-round")} />
@@ -105,6 +109,14 @@ export default function BuildingBlocks() {
         <Section title="Live round simulator">
           <Text style={styles.body}>The real profile and Friends → Playing screens with made-up friends playing. Starts on a pretend lock screen: tap the notification and the live round slides up on their profile. Tap SIM for the round type, stage and states.</Text>
           <Button label="Open Live round simulator" variant="dark" onPress={() => router.push("/dev/live-round")} />
+        </Section>
+        <Section title="Player live round simulator">
+          <Text style={styles.body}>Score a made-up round and open your live sheet. Switch between Play, Trip, Tourney and League, with attesting and stats on or off. Comments and reactions stay in the simulator.</Text>
+          <Button label="Open Player live round simulator" variant="dark" onPress={() => router.push("/dev/player-live-round")} />
+        </Section>
+        <Section title="Play tab: during a round">
+          <Text style={styles.body}>The real top of the Play tab with a made-up round. Tap SIM to switch Play, Trip, League or Tourney, the point in the round (before tee off, mid-round, waiting to attest, finished today), match play, hole and score.</Text>
+          <Button label="Open Play tab simulator" variant="dark" onPress={() => router.push("/dev/play-tab")} />
         </Section>
         <Section title="Match Selection simulator">
           <Button label="Open Match Selection simulator" variant="dark" onPress={() => router.push("/dev/match-selection")} />

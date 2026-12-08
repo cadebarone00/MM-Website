@@ -1,0 +1,162 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { boardHeader, boardPages, type BoardData, type PageId } from "~/lib/boardPages.ts";
+import { BoardPage } from "~/components/play/BoardPages.tsx";
+import { colors, fonts } from "~/lib/theme.ts";
+
+const CENTER_W = 248;
+const SCREEN_W = CENTER_W - 12;
+const PAGE_MS = 6000;
+
+/**
+ * Course video board (project_specs.md "Play box during a round", board design pass, owner 2026-12-08): a tournament-style
+ * scoreboard standing on the fairway. Header bar (round title or BALATA, plus a pulsing ● LIVE or gold FINAL), a wide black
+ * screen whose pages wipe in left → right every 6 s (see BoardPages / boardPages.ts), blank sponsor panels left and right
+ * (angled in for depth), an LED ticker crawling along the bottom banner, on a stand with a shadow on the grass. It rises
+ * out of the grass when it first shows. `notice` (loading / error) replaces the pages. `pin` holds one page (simulator).
+ * Always the same size.
+ */
+export function GrassLeaderboard({ data, pin = null, notice = null, far = 1 }: { data: BoardData; pin?: PageId | null; notice?: ReactNode;
+  /** Draw smaller (e.g. 0.8) so it looks farther down the hole; shrinks around its middle. */
+  far?: number }) {
+  const rise = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(rise, { toValue: 1, friction: 7, tension: 55, useNativeDriver: true }).start();
+  }, [rise]);
+  const pages = boardPages(data);
+  const header = boardHeader(data);
+  const pinned = pin && pages.includes(pin) ? pin : null;
+  const { current, previous, wipe } = usePages(pages, pinned);
+  return (
+    <Animated.View style={[styles.stand, { opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [36, 0] }) }, { scale: far }] }]}>
+      <View style={styles.row}>
+        <View style={[styles.side, styles.leftSide]}><View style={styles.sponsor} /></View>
+        <View style={styles.center}>
+          <LinearGradient colors={["#2a2e2c", "#151817"]} style={styles.header}>
+            <Text style={styles.headerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{header.title}</Text>
+            {header.status && <View style={styles.status}><StatusLight status={header.status} /></View>}
+          </LinearGradient>
+          <View style={styles.screen}>
+            {notice ? <View style={styles.notice}>{notice}</View> : <>
+              {previous && <View style={StyleSheet.absoluteFill}><BoardPage id={previous} data={data} /></View>}
+              {/* Wipe: the new page is revealed left → right over the old one. */}
+              <Animated.View style={[StyleSheet.absoluteFill, styles.clip, { transform: [{ translateX: wipe.interpolate({ inputRange: [0, 1], outputRange: [-SCREEN_W, 0] }) }] }]}>
+                <Animated.View style={[styles.full, { transform: [{ translateX: wipe.interpolate({ inputRange: [0, 1], outputRange: [SCREEN_W, 0] }) }] }]}>
+                  <BoardPage id={current} data={data} />
+                </Animated.View>
+              </Animated.View>
+              {pages.length > 1 && <View style={styles.dots}>{pages.map(id => <View key={id} style={[styles.dot, id === current && styles.dotOn]} />)}</View>}
+            </>}
+            {/* Screen sheen: a faint lighter top, like a lit LED panel seen outdoors. */}
+            <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0.07)", "rgba(255,255,255,0)"]} locations={[0, 0.5]} style={StyleSheet.absoluteFill} />
+          </View>
+          <Ticker items={data.ticker ?? []} />
+        </View>
+        <View style={[styles.side, styles.rightSide]}><View style={styles.sponsor} /></View>
+      </View>
+      {/* The stand: two legs and a cross bar on the turf, and the board's shadow on the grass. */}
+      <View style={styles.legs}><View style={styles.leg} /><View style={styles.leg} /></View>
+      <View style={styles.crossBar} />
+      <View style={styles.shadow} />
+    </Animated.View>
+  );
+}
+
+/** Turns pages every 6 s (or holds `pin`), starting over when the set of pages changes; `wipe` runs 0 → 1 on each change. */
+function usePages(pages: PageId[], pin: PageId | null) {
+  const key = pages.join(",");
+  const [index, setIndex] = useState(0);
+  const [previous, setPrevious] = useState<PageId | null>(null);
+  const wipe = useRef(new Animated.Value(1)).current;
+  const shown = useRef<PageId | null>(null);
+  useEffect(() => { setIndex(0); }, [key]);
+  useEffect(() => {
+    if (pin || pages.length < 2) return;
+    const timer = setInterval(() => setIndex(i => (i + 1) % pages.length), PAGE_MS);
+    return () => clearInterval(timer);
+  }, [key, pin, pages.length]);
+  const current = pin ?? pages[index % pages.length] ?? pages[0];
+  // Before paint, so the new page never flashes in full before its wipe starts.
+  useLayoutEffect(() => {
+    if (shown.current === current) return;
+    setPrevious(shown.current);
+    shown.current = current;
+    wipe.setValue(0);
+    Animated.timing(wipe, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => setPrevious(null));
+  }, [current, wipe]);
+  return { current, previous, wipe };
+}
+
+/** ● LIVE pulses red while a round is live; FINAL is a steady gold. */
+function StatusLight({ status }: { status: "live" | "final" }) {
+  const pulse = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (status !== "live") return;
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(pulse, { toValue: 0.3, duration: 700, useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [status, pulse]);
+  if (status === "final") return <Text style={[styles.statusText, styles.final]}>FINAL</Text>;
+  return <View style={styles.liveRow}><Animated.View style={[styles.liveDot, { opacity: pulse }]} /><Text style={[styles.statusText, styles.live]}>LIVE</Text></View>;
+}
+
+/** The bottom banner's LED ticker: items crawl right → left on a loop. No items = a blank strip. */
+function Ticker({ items }: { items: string[] }) {
+  const text = items.join("     •     ");
+  const [width, setWidth] = useState(0);
+  const x = useRef(new Animated.Value(CENTER_W)).current;
+  useEffect(() => {
+    if (!text || !width) return;
+    x.setValue(CENTER_W);
+    const loop = Animated.loop(Animated.timing(x, { toValue: -width, duration: ((CENTER_W + width) / 38) * 1000, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [text, width, x]);
+  return (
+    <View style={styles.banner}>
+      {/* A wide track so the line is never squeezed to the banner's width. */}
+      {!!text && <View style={styles.track}>
+        <Animated.Text numberOfLines={1} onLayout={e => setWidth(e.nativeEvent.layout.width)} style={[styles.tickerText, { transform: [{ translateX: x }] }]}>{text}</Animated.Text>
+      </View>}
+    </View>
+  );
+}
+
+const FRAME = "#1b1e1d";
+const styles = StyleSheet.create({
+  stand: { alignItems: "center" },
+  row: { flexDirection: "row", alignItems: "stretch" },
+  // Sponsor panels: blank for now, angled in a little so the board looks like it wraps toward you.
+  side: { width: 46, backgroundColor: FRAME, padding: 4, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
+  leftSide: { transform: [{ perspective: 500 }, { rotateY: "22deg" }], marginRight: -3 },
+  rightSide: { transform: [{ perspective: 500 }, { rotateY: "-22deg" }], marginLeft: -3 },
+  sponsor: { flex: 1, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.05)" },
+  center: { width: CENTER_W, backgroundColor: FRAME, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)",
+    shadowColor: "#000", shadowOpacity: 0.45, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
+  header: { height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 58 },
+  headerText: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.5, color: "#f2f2ee" },
+  status: { position: "absolute", right: 8, top: 0, bottom: 0, justifyContent: "center" },
+  liveRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#ff3b3b" },
+  statusText: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1.5 },
+  live: { color: "#ff5a5a" },
+  final: { color: colors.goldBright },
+  screen: { height: 128, marginHorizontal: 5, backgroundColor: "#060807", overflow: "hidden" },
+  clip: { overflow: "hidden" },
+  full: { width: SCREEN_W, flex: 1 },
+  notice: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, gap: 6 },
+  dots: { position: "absolute", bottom: 4, alignSelf: "center", flexDirection: "row", gap: 4 },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.22)" },
+  dotOn: { backgroundColor: "rgba(255,255,255,0.8)" },
+  banner: { height: 18, marginTop: 4, backgroundColor: "#0b0d0c", borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.06)", overflow: "hidden", justifyContent: "center" },
+  track: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4000, flexDirection: "row", alignItems: "center" },
+  tickerText: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 1.2, color: "#ffb547", textShadowColor: "rgba(255,181,71,0.55)", textShadowRadius: 4 },
+  legs: { width: 200, height: 16, flexDirection: "row", justifyContent: "space-between" },
+  leg: { width: 6, height: 16, backgroundColor: "#262826" },
+  crossBar: { width: 220, height: 4, marginTop: -6, backgroundColor: "#2f3230", borderRadius: 2 },
+  shadow: { width: 290, height: 10, marginTop: -4, borderRadius: 100, backgroundColor: "rgba(0,0,0,0.3)", zIndex: -1 },
+});

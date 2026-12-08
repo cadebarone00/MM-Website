@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { parLabel } from "@/lib/platform/golfTab";
@@ -77,6 +78,8 @@ type CardProps = {
   statReaction?: (statId: string, label: string) => ReactNode;
   /** The Play stats table's second column: "Today" while live, "This round" on a saved round (owner 2026-12-07). */
   todayLabel?: string;
+  /** Open, shaded stats surface for live and saved round sheets. */
+  atmosphericStats?: boolean;
 };
 
 export function TripPlayerCard({ onClose, ...card }: CardProps & { onClose: () => void }) {
@@ -84,7 +87,7 @@ export function TripPlayerCard({ onClose, ...card }: CardProps & { onClose: () =
 }
 
 /** The card itself, for a sheet that's already open (the live round sheet keeps one slide-up while it loads). */
-export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, cardReaction, statReaction, todayLabel = "Today" }: CardProps) {
+export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false }: CardProps) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const round = match.round;
@@ -97,6 +100,10 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const available = selected === round || !!pastRow;
   const shown: Snapshot = selected !== round && pastRow
     ? { position: pastRow.position, total: parLabel(net ? pastRow.netTotal : pastRow.total), roundScore: parLabel(net ? pastRow.netToday : pastRow.today), thru: pastRow.thru } : snapshot;
+  // This round's strokes so far (owner 2026-12-08: the TOT column moved to the snapshot; it counts up as holes go in).
+  const cardHoles = selected === round ? holes : pastRow?.holes ?? Array<null>(18).fill(null);
+  const played = cardHoles.filter((h): h is number => typeof h === "number");
+  const roundTotal = played.length ? String(played.reduce((a, b) => a + b, 0)) : null;
   const top: [string, string][] = [["Handicap", numbers?.handicap == null ? "—" : String(numbers.handicap)],
     ["Sc. Avg.", numbers?.stats?.average18 == null ? "—" : String(numbers.stats.average18)], ["Career Low", numbers?.stats?.best18 ? String(numbers.stats.best18.total) : "—"]];
   const roundCount = Math.max(match.roundCount, round);
@@ -152,36 +159,45 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
               <View style={styles.teamRow}><Text style={styles.snapLabel}>Competitors</Text><Text style={styles.teamValue}>{teamRound.competitors.join(" & ") || "Not assigned"}</Text></View>
               <Text style={styles.teamResult}>{teamRound.result}</Text>
             </View> : <>
-              <Scorecard par={selected === round ? match.par : past?.par ?? match.par} holes={selected === round ? holes : pastRow?.holes ?? Array<null>(18).fill(null)} />
+              <Scorecard par={selected === round ? match.par : past?.par ?? match.par} holes={cardHoles} />
               {!available && <Text style={styles.empty}>Scores for this round are not available.</Text>}
             </>}
-            {/* The round's reaction spot: bottom right, under holes 15–TOT; the box grows a little to hold it. */}
+            {/* The round's reaction spot: bottom right, under holes 15–IN; the box grows a little to hold it. */}
             {cardReaction ? <View style={styles.cardReaction}>{cardReaction}</View> : null}
           </GoldBox>
-          <GoldBox outline="none" style={styles.restBox}>
+          <StatsSurface atmospheric={atmosphericStats}>
           <View style={styles.snapshot} accessibilityLabel="Round snapshot">
-            <SnapshotColumn title={solo ? "This round" : `Round ${selected}`} cells={[["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
+            <SnapshotColumn title={solo ? "This round" : `Round ${selected}`} cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
             {!solo && <View style={styles.snapDivider} />}
             {!solo && <SnapshotColumn title="Overall" cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />}
           </View>
-          {showStats && (solo && today !== undefined ? <TodayNumbers name={name} numbers={numbers} today={today} statReaction={statReaction} label={todayLabel} /> : <TripNumbers name={name} stats={tripStats} statReaction={statReaction} />)}
+          {showStats && (solo && today !== undefined ? <TodayNumbers name={name} numbers={numbers} today={today} statReaction={statReaction} label={todayLabel} atmospheric={atmosphericStats} /> : <TripNumbers name={name} stats={tripStats} statReaction={statReaction} atmospheric={atmosphericStats} />)}
           {showStats && <View style={styles.section} accessibilityLabel="Fairways, greens and putts">
             <Text style={styles.sectionTitle}>Their game</Text>
-            <View style={styles.gameGrid}>
+            <View style={[styles.gameGrid, atmosphericStats && styles.openGrid]}>
               {([["Fairways", numbers?.stats?.driving ? `${numbers.stats.driving.fairwayPct}%` : null], ["Greens", numbers?.stats?.approach ? `${numbers.stats.approach.girPct}%` : null],
                 ["Putts / round", numbers?.stats?.putting ? numbers.stats.putting.perRound.toFixed(1) : null], ["3-putts", numbers?.stats?.putting ? `${numbers.stats.putting.threePuttPct}%` : null]] as const)
-                .map(([label, value]) => <View key={label} style={styles.gameCell}><Text style={styles.cellLabel}>{label}</Text><Text style={styles.cellValue}>{value ?? "—"}</Text></View>)}
+                .map(([label, value]) => <View key={label} style={[styles.gameCell, atmosphericStats && styles.openGameCell]}><Text style={styles.cellLabel}>{label}</Text><Text style={styles.cellValue}>{value ?? "—"}</Text></View>)}
             </View>
             <Text style={styles.note}>From their rounds on Balata.</Text>
           </View>}
-          </GoldBox>
+          </StatsSurface>
           {footer}
         </ScrollView>
       </SafeAreaView>
   );
 }
 
-/** Front nine over back nine, 11 columns each so they line up (OUT, then IN + TOT); birdies circled, bogeys boxed. */
+/** Unboxed, softly lit surface is reusable without changing the ordinary trip player card. */
+function StatsSurface({ atmospheric, children }: { atmospheric: boolean; children: ReactNode }) {
+  const palette = useTripColors();
+  const styles = palette === defaultColors ? defaultStyles : modStyles;
+  if (!atmospheric) return <GoldBox outline="none" style={styles.restBox}>{children}</GoldBox>;
+  return <LinearGradient colors={[palette.tripTileTop, palette.boardTop, palette.darkBackground]} locations={[0, 0.38, 1]} style={styles.restBox}>{children}</LinearGradient>;
+}
+
+/** Front nine over back nine, 10 columns each so they line up (OUT, then IN; the total is in the snapshot, owner
+ *  2026-12-08); birdies circled, bogeys boxed. Slightly larger type to use the room the TOT column left. */
 function Scorecard({ par, holes }: { par: number[]; holes: (number | null)[] }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -189,8 +205,8 @@ function Scorecard({ par, holes }: { par: number[]; holes: (number | null)[] }) 
   type Column = { label: string; par: number | null; score: number | null; total?: boolean };
   const nine = (start: number): Column[] => Array.from({ length: 9 }, (_, i) => ({ label: String(start + i + 1), par: par[start + i] ?? null, score: holes[start + i] ?? null }));
   const rows: Column[][] = [
-    [...nine(0), { label: "OUT", par: sum(par.slice(0, 9)), score: sum(holes.slice(0, 9)), total: true }, { label: "", par: null, score: null, total: true }],
-    [...nine(9), { label: "IN", par: sum(par.slice(9, 18)), score: sum(holes.slice(9, 18)), total: true }, { label: "TOT", par: sum(par), score: sum(holes), total: true }],
+    [...nine(0), { label: "OUT", par: sum(par.slice(0, 9)), score: sum(holes.slice(0, 9)), total: true }],
+    [...nine(9), { label: "IN", par: sum(par.slice(9, 18)), score: sum(holes.slice(9, 18)), total: true }],
   ];
   return <View style={{ gap: 12 }} accessibilityLabel="Scorecard">
     {rows.map((columns, n) => <View key={n} accessibilityLabel={n ? "Back nine" : "Front nine"}>
@@ -202,7 +218,7 @@ function Scorecard({ par, holes }: { par: number[]; holes: (number | null)[] }) 
           const mark = key === "score" && !c.total && c.score !== null && c.par !== null ? c.score - c.par : 0;
           return <View key={i} style={[styles.scCell, c.total && styles.scTotal]}>
             {mark ? <View style={[styles.mark, { borderRadius: mark < 0 ? 999 : 3 }, Math.abs(mark) >= 2 && styles.markDouble]}><Text style={styles.scText}>{text}</Text></View>
-              : <Text style={[styles.scText, key === "label" && { color: colors.avatarGold, fontSize: 11 }, key === "par" && { color: cream(0.6) }, c.total && { fontFamily: fonts.bold }]}>{text}</Text>}
+              : <Text style={[styles.scText, key === "label" && { color: colors.avatarGold, fontSize: 13 }, key === "par" && { color: cream(0.6) }, c.total && { fontFamily: fonts.bold }]}>{text}</Text>}
           </View>;
         })}
       </View>)}
@@ -224,7 +240,7 @@ function SnapshotColumn({ title, cells }: { title: string; cells: [string, strin
  * (saved rounds) · Today (this round so far) · effect: ▼ / ▲ by how much, green when today beats their average, red when
  * it's worse. Par 3s / 4s / 5s in strokes (4.87).
  */
-function TodayNumbers({ name, numbers, today, statReaction, label = "Today" }: { name: string; numbers: { stats: Numbers; rounds?: TripRound[] } | null; today: TripRound | null; statReaction?: (statId: string, label: string) => ReactNode; label?: string }) {
+function TodayNumbers({ name, numbers, today, statReaction, label = "Today", atmospheric = false }: { name: string; numbers: { stats: Numbers; rounds?: TripRound[] } | null; today: TripRound | null; statReaction?: (statId: string, label: string) => ReactNode; label?: string; atmospheric?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const rows = useMemo(() => compareStats(numbers?.rounds ?? [], today), [numbers, today]);
@@ -234,8 +250,8 @@ function TodayNumbers({ name, numbers, today, statReaction, label = "Today" }: {
   const first = name.trim().split(/\s+/)[0] || name;
   return <View style={styles.section} accessibilityLabel={`${first}'s stats`}>
     <Text style={styles.sectionTitle}>{`${first}'s Stats`}</Text>
-    <View style={styles.tripTop}>
-      {boxes.map(([label, shown]) => <View key={label} style={styles.tripTopCell}><Text style={styles.cellLabel}>{label}</Text><Text style={styles.cellValue}>{shown ?? "—"}</Text></View>)}
+    <View style={[styles.tripTop, atmospheric && styles.openGrid]}>
+      {boxes.map(([label, shown]) => <View key={label} style={[styles.tripTopCell, atmospheric && styles.openTopCell]}><Text style={styles.cellLabel}>{label}</Text><Text style={styles.cellValue}>{shown ?? "—"}</Text></View>)}
     </View>
     <View style={[styles.statRow, styles.todayHead]}>
       <Text style={[styles.statName, styles.headText]}>Stat</Text>
@@ -282,7 +298,7 @@ function statDecimals(row: StatComparison): number {
 }
 
 /** "This trip": their row of the Stats tab, then every Individual stat with their place on the trip (ties share a place). */
-function TripNumbers({ name, stats, statReaction }: { name: string; stats?: TripStatsView; statReaction?: (statId: string, label: string) => ReactNode }) {
+function TripNumbers({ name, stats, statReaction, atmospheric = false }: { name: string; stats?: TripStatsView; statReaction?: (statId: string, label: string) => ReactNode; atmospheric?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const leaders = useMemo(() => {
@@ -295,9 +311,9 @@ function TripNumbers({ name, stats, statReaction }: { name: string; stats?: Trip
   const pct = (n: number | null | undefined) => n == null ? null : `${n}%`;
   return <View style={styles.section} accessibilityLabel="This trip's stats">
     <Text style={styles.sectionTitle}>This trip</Text>
-    <View style={styles.tripTop}>
+    <View style={[styles.tripTop, atmospheric && styles.openGrid]}>
       {([["Rounds", me ? String(me.rounds) : null], ["Avg", one(me?.scoringAvg)], ["Putts", one(me?.puttsAvg)], ["FWY", pct(me?.fairwayPct)], ["GIR", pct(me?.greenPct)]] as const)
-        .map(([label, shown]) => <View key={label} style={styles.tripTopCell}><Text style={styles.cellLabel}>{label}</Text><Text style={styles.cellValue}>{shown ?? "—"}</Text></View>)}
+        .map(([label, shown]) => <View key={label} style={[styles.tripTopCell, atmospheric && styles.openTopCell]}><Text style={styles.cellLabel}>{label}</Text><Text style={styles.cellValue}>{shown ?? "—"}</Text></View>)}
     </View>
     {PLAYER_STAT_DEFS.map((def) => {
       const ranking = leaders.find((s) => s.id === def.id)?.ranking ?? [];
@@ -337,12 +353,12 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   roundTabTextOn: { color: colors.maroon900 },
   scorecardBox: { paddingVertical: 16, paddingHorizontal: 10 },
   restBox: { paddingTop: 16, paddingBottom: 4 },
-  scRow: { flexDirection: "row", alignItems: "center", minHeight: 26 },
-  scHead: { width: 44, fontFamily: fonts.semibold, fontSize: 12, color: colors.white },
+  scRow: { flexDirection: "row", alignItems: "center", minHeight: 30 },
+  scHead: { width: 48, fontFamily: fonts.semibold, fontSize: 13, color: colors.white },
   scCell: { flex: 1, alignItems: "center", justifyContent: "center", minWidth: 0 },
   scTotal: { flex: 1.3 },
-  scText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.white, fontVariant: ["tabular-nums"] },
-  mark: { minWidth: 20, height: 20, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: cream(0.75) },
+  scText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, fontVariant: ["tabular-nums"] },
+  mark: { minWidth: 24, height: 24, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: cream(0.75) },
   markDouble: { borderWidth: 2.5 },
   empty: { marginTop: 4, fontFamily: fonts.capsSemibold, fontSize: 13, color: cream(0.65) },
   teamRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
@@ -374,6 +390,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   effectCell: { width: 58, textAlign: "right", fontFamily: fonts.bold, fontSize: 13, color: cream(0.6) },
   gameGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   gameCell: { width: "48%", flexGrow: 1, alignItems: "center", gap: 4, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: cream(0.18) },
+  openGrid: { gap: 0, borderTopWidth: 1, borderTopColor: cream(0.12) },
+  openTopCell: { borderRadius: 0, borderWidth: 0, borderRightWidth: 1, borderBottomWidth: 1, paddingVertical: 16 },
+  openGameCell: { width: "50%", borderRadius: 0, borderWidth: 0, borderRightWidth: 1, borderBottomWidth: 1, paddingVertical: 18 },
   note: { marginTop: 8, fontFamily: fonts.capsSemibold, fontSize: 12, color: cream(0.55) },
 });
 

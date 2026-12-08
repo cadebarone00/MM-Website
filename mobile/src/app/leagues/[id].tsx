@@ -5,13 +5,14 @@ import { SymbolView } from "expo-symbols";
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { cardOf, groupOrder, type League, type LeagueGroup } from "@/lib/platform/leagues";
+import { cardOf, groupOrder, leaderboard, type League, type LeagueGroup } from "@/lib/platform/leagues";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import { LeagueSettings } from "~/components/leagues/LeagueSettings.tsx";
 import { NoSwipeBack } from "~/components/NoSwipeBack.tsx";
 import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import { GroupGameView, groupGame, LeaderboardView, PairsView, SkinsView, TeeTimesView } from "~/components/leagues/LeagueViews.tsx";
 import { Button } from "~/components/Button.tsx";
+import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
 import { ScoringSheet } from "~/components/round/ScoringSheet.tsx";
 import { RoundRecapFor } from "~/components/RoundRecap.tsx";
 import { leagueGameRecap, leagueMatchRecap } from "@/lib/platform/roundRecap";
@@ -19,7 +20,7 @@ import { recapIds } from "~/lib/roundRecap.ts";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import type { ScoreDraft } from "~/lib/durableScoreDrafts.ts";
 import type { LeagueScoreValue } from "~/lib/leagueDraftTransport.ts";
-import { firstName } from "~/lib/leaguesUi.ts";
+import { firstName, placeLabel } from "~/lib/leaguesUi.ts";
 import { apiJson } from "~/lib/api.ts";
 import { postLeague, useLeague, type Act } from "~/lib/useLeague.ts";
 import { emptyStats } from "~/lib/useRoundScoring.ts";
@@ -40,6 +41,7 @@ export default function LeagueScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scoringOpen, setScoringOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), !menuOpen && !settingsOpen && !scoringOpen);
   const [section, setSection] = useState<Section>("Leaderboard");
   const [refreshing, setRefreshing] = useState(false);
@@ -102,9 +104,10 @@ export default function LeagueScreen() {
           <LeagueDraftNotices league={league} drafts={scoreDrafts.drafts} resolveDraft={scoreDrafts.resolve} />
         </View>}
         {live && myGroup && myGroup.scorer !== meId && (
-          <Text style={styles.keeps}>{`${league.players.find((p) => p.profileId === myGroup.scorer)?.name ?? "Your scorer"} keeps your group's card.`}</Text>
+          <View><Text style={styles.keeps}>{`${league.players.find((p) => p.profileId === myGroup.scorer)?.name ?? "Your scorer"} keeps your group's card.`}</Text><Button label="Open live sheet" onPress={() => setLiveOpen(true)} /></View>
         )}
       </ScrollView>
+      {liveOpen && <LiveRoundSheet profileId={meId} expectedKey={`league:${league.id}`} onClose={() => setLiveOpen(false)} />}
       {scorer && <GroupScoring onVisibilityChange={setScoringOpen} key={scorer.number} league={league} group={scorer} act={act} scoreBlocked={scoreBlocked} scoreReady={scoreDrafts.ready} scoreProblem={problem} drafts={scoreDrafts.drafts} resolveDraft={scoreDrafts.resolve} />}
       {/* After-round recap: once my group's card is in, for the scorer and everyone in the group (once per phone). */}
       <RoundRecapFor roundId={myGroup?.submitted ? recapIds.league(league.id) : null} extra={myGroup?.submitted ? { match: leagueMatchRecap(league, meId), games: [leagueGameRecap(league, meId)].filter((g) => g !== null), format: league.scoring === "Net" ? "Net stroke play" : "Stroke play" } : undefined} onlyIfUnseen />
@@ -171,6 +174,8 @@ function GroupScoring({ league, group, act, scoreBlocked, scoreReady, scoreProbl
   const people = useMemo(() => order.map((id) => ({ key: id, name: firstName(league.players.find((p) => p.profileId === id)?.name ?? "Player"), strokes: cardOf(league, id) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [league, group]);
+  const board = leaderboard(league, league.scoring);
+  const position = placeLabel(board.find(row => row.profileId === group.scorer)?.position ?? null, board.map(row => row.position));
   const game = groupGame(league, group);
   const inputs = group.inputs ?? [];
   const setPick = (hole: number, next: HoleInput) => {
@@ -185,7 +190,7 @@ function GroupScoring({ league, group, act, scoreBlocked, scoreReady, scoreProbl
     else setOpen(false);
   }
   return (
-    <ScoringSheet open={open} onOpenChange={setOpen} people={people} meKey={group.scorer} par={league.course.par} range={[0, 18]} stats={false}
+    <ScoringSheet fieldPosition={position} liveProfile={{ profileId: group.scorer, expectedKey: `league:${league.id}` }} open={open} onOpenChange={setOpen} people={people} meKey={group.scorer} par={league.course.par} range={[0, 18]} stats={false}
       myStats={stats} onMyStats={setStats} onStrokes={(key, hole, strokes) => void act({ action: "strokes", player: key, hole: hole + 1, strokes })}
       onFinish={() => {}} holeAlert={() => false} game={game?.config ?? null} gameFits={!!game} sideGames={undefined} inputs={inputs} onPick={setPick}
       onSubmit={() => void submit()} submitting={submitting} locked={Boolean(group.submitted) || !scoreReady} canSubmit={!scoreBlocked} referencePar

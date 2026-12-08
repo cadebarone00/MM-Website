@@ -20,6 +20,7 @@ import { Leaderboard } from "~/components/round/Leaderboard.tsx";
 import { LiveRecap, RoundRecapFor, type RecapExtra } from "~/components/RoundRecap.tsx";
 import { recapIds } from "~/lib/roundRecap.ts";
 import { RoundSettings } from "~/components/round/RoundSettings.tsx";
+import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
 import { PLAY_PEEK, ScoringSheet } from "~/components/round/ScoringSheet.tsx";
 import { StartRoundPage } from "~/components/round/StartRoundPage.tsx";
 import { playStartRoundData } from "~/lib/startRoundData.ts";
@@ -82,6 +83,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   const me = state.status === "ready" ? state.me : null;
   const scoring = useRoundScoring(id, round, me);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
   const [myStats, setMyStats] = useState<MyStats>(emptyStats);
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -252,14 +254,16 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
           : (
             <>
               <Text style={styles.note}>{hostName} is keeping score. When they submit, this round is saved to your profile.</Text>
+              <Button label="Open live sheet" onPress={() => setLiveOpen(true)} style={styles.gap} />
               {setup.playerStats && <FriendStats round={state.round} me={state.me} send={scoring.sendStats} />}
             </>
           )} />
+      {liveOpen && <LiveRoundSheet profileId={state.me} expectedKey={`play:${state.round.id}`} onClose={() => setLiveOpen(false)} />}
       <RoundSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} round={state.round} me={state.me} inviteCode={state.inviteCode} ordered={people}
         inputs={scoring.inputs} gameFits={view.gameFits} onAction={hostAction} onExit={exit} problem={actionProblem} />
       {canScore && (
         <>
-          <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} gamePeople={people} photoOf={(key) => state.photos?.[key]} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys, ...(attestKey ? [attestKey] : [])] : undefined} meKey={state.me} par={view.par} yardage={holeYardsFor(setup, state.me)} range={range} stats={statsOff ? false : roundStats(setup)} startHole={setup.startHole}
+          <ScoringSheet liveProfile={{ profileId: state.me, expectedKey: `play:${state.round.id}` }} open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} gamePeople={people} photoOf={(key) => state.photos?.[key]} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys, ...(attestKey ? [attestKey] : [])] : undefined} meKey={state.me} par={view.par} yardage={holeYardsFor(setup, state.me)} range={range} stats={statsOff ? false : roundStats(setup)} startHole={setup.startHole}
             myStatsSwitch={setup.stats ? { on: !statsOff, onChange: (on) => changeStatsOff(!on) } : undefined}
             myName={state.round.players.find((p) => p.profileId === state.me)?.name} parDefault
             myStats={myStats} onMyStats={changeStats} onStrokes={(key, hole, strokes) => (key === attestKey ? setCopy(hole, strokes) : scoring.setStrokes(key, hole, strokes))} onFinish={() => {}}

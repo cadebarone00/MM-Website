@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
-import { dayWords, firstNameOf, playStartRoundData, sampleStartRoundData } from "./startRoundData.ts";
+import { dayWords, firstNameOf, greeting, playStartRoundData, sampleStartRoundData } from "./startRoundData.ts";
 import { SAMPLE_SCORING_COURSE as course } from "./scoringSamples.ts";
 
 /** Start Round page (owner 2026-12-07): every round begins here; the marking section only with attesting on. */
@@ -52,10 +52,19 @@ test("starting hole: 10 on a back nine or an 18 started on 10", () => {
 
 test("samples: every kind, stroke or match, attesting on or off", () => {
   for (const kind of ["play", "trip", "tourney", "league"] as const) {
-    const on = sampleStartRoundData(kind, true, true), off = sampleStartRoundData(kind, false, false);
+    const on = sampleStartRoundData(kind, "2v2", true), off = sampleStartRoundData(kind, "stroke", false), single = sampleStartRoundData(kind, "1v1", true);
     assert.equal(on.round.type, "match");
+    if (on.round.type === "match" && single.round.type === "match") assert.deepEqual([on.round.sides[0].players.length, single.round.sides[0].players.length], [2, 1]);
     assert.equal(off.round.type, "stroke");
     assert.ok(on.marking && on.snapshot.chips.includes("Attesting"));
     assert.ok(!off.marking && !off.snapshot.chips.includes("Attesting"));
   }
+});
+
+test("greeting: Good Morning until 11:59am, Good Afternoon from noon to 11:59pm", () => {
+  const at = (h: number, m = 0) => new Date(2026, 11, 8, h, m);
+  assert.equal(greeting(at(0, 0)), "Good Morning");
+  assert.equal(greeting(at(11, 59)), "Good Morning");
+  assert.equal(greeting(at(12, 0)), "Good Afternoon");
+  assert.equal(greeting(at(23, 59)), "Good Afternoon");
 });
