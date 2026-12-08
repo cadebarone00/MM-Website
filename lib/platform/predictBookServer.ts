@@ -99,10 +99,11 @@ export type { Wallet };
 export interface Candle { outcome: number; t: string; o: number; h: number; l: number; c: number; v: number }
 /** One pool's candles (every outcome), oldest first. Empty when the table isn't there yet. */
 export async function loadCandles(tripId: string, key: string): Promise<Candle[]> {
-  const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
-    .select("outcome, bucket, open, high, low, close, volume").eq("golf_trip_id", tripId).eq("bet_key", key).order("bucket", { ascending: true }).limit(5000);
-  if (error) { if (!missing(error.code)) console.error("predict candles load failed:", error.message); return []; }
-  return ((data ?? []) as { outcome: number; bucket: string; open: number; high: number; low: number; close: number; volume: number }[])
+  // The newest candles first, a page at a time (the database hands back 1,000 rows a call: oldest-first left new ones off
+  // the chart, owner 2026-12-07), then put back in order.
+  const data = (await allRows<{ outcome: number; bucket: string; open: number; high: number; low: number; close: number; volume: number }>((from, to) => createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
+    .select("outcome, bucket, open, high, low, close, volume").eq("golf_trip_id", tripId).eq("bet_key", key).order("bucket", { ascending: false }).range(from, to), 10)).reverse();
+  return (data as { outcome: number; bucket: string; open: number; high: number; low: number; close: number; volume: number }[])
     .map((r) => ({ outcome: r.outcome, t: r.bucket, o: r.open, h: r.high, l: r.low, c: r.close, v: r.volume }));
 }
 
@@ -112,29 +113,46 @@ export async function loadCandles(tripId: string, key: string): Promise<Candle[]
  * phone's marked report) — its price now against its price just before the first of those changes. Biggest move first.
  * Prices that only drifted (phones on different app versions, a bet's push fading) don't count.
  */
-/** Whether the trip has any real price saved at or before `at` (none = no history from before then). */
+/**
+ * Every row of a query, a page at a time (owner 2026-12-07: the database hands back at most 1,000 rows a call, so a trip's
+ * 1,689 prices were being read as 1,000). Stops after `pages` pages or on an error (logged).
+ */
+async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>, pages: number): Promise<T[]> {
+  const out: T[] = [];
+  for (let p = 0; p < pages; p++) {
+    const { data, error } = await page(p * 1000, p * 1000 + 999);
+    if (error) { if (!missing(error.code)) console.error("predict candles read failed:", error.message); break; }
+    const list = (data ?? []) as T[];
+    out.push(...list);
+    if (list.length < 1000) break;
+  }
+  return out;
+}
+
+/**
+ * Whether the server saved its own odds for the trip at or before `at` (none = no odds history from before then). Only
+ * the server's odds rows count (their tiny volume), not bets (owner 2026-12-07: old bets were skipping the midnight odds).
+ */
 export async function hasRealPriceBefore(tripId: string, at: Date): Promise<boolean> {
   const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
-    .select("bet_key").eq("golf_trip_id", tripId).gt("volume", 0).lte("bucket", at.toISOString()).limit(1);
+    .select("bet_key").eq("golf_trip_id", tripId).gt("volume", 0).lt("volume", 0.001).lte("bucket", at.toISOString()).limit(1);
   return !!error || (data ?? []).length > 0; // can't tell: act as if there is (never re-saves the morning)
 }
 
 /** The last real price saved for each bet outcome on the trip (the server's own odds or a bet), newest first. */
 export async function lastRealPrices(tripId: string): Promise<Map<string, number>> {
-  const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
-    .select("bet_key, outcome, close").eq("golf_trip_id", tripId).gt("volume", 0).order("bucket", { ascending: false }).limit(10000);
   const last = new Map<string, number>();
-  if (error) { console.error("predict last prices failed:", error.code, error.message); return last; }
-  for (const r of (data ?? []) as { bet_key: string; outcome: number; close: number }[]) { const id = `${r.bet_key}#${r.outcome}`; if (!last.has(id)) last.set(id, r.close); }
+  const rows = await allRows<{ bet_key: string; outcome: number; close: number }>((from, to) => createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
+    .select("bet_key, outcome, close").eq("golf_trip_id", tripId).gt("volume", 0).order("bucket", { ascending: false }).range(from, to), 20);
+  for (const r of rows) { const id = `${r.bet_key}#${r.outcome}`; if (!last.has(id)) last.set(id, r.close); }
   return last;
 }
 
 export async function loadMovers(tripId: string, limit = 40): Promise<Mover[]> {
   const since = new Date(Date.now() - MOVER_WINDOW_MS - 60 * 60_000).toISOString(); // an hour more, for the price just before
-  const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
-    .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).gt("volume", 0).gte("bucket", since).order("bucket", { ascending: true }).limit(50000);
-  if (error) { if (!missing(error.code)) console.error("predict movers load failed:", error.message); return []; }
-  return moversFrom((data ?? []) as CandleRow[], Date.now()).slice(0, limit);
+  const rows = await allRows<CandleRow>((from, to) => createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
+    .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).gt("volume", 0).gte("bucket", since).order("bucket", { ascending: true }).range(from, to), 50);
+  return moversFrom(rows, Date.now()).slice(0, limit);
 }
 
 export { REAL_MOVE, type Mover } from "./predictMovers";
