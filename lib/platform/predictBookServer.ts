@@ -61,10 +61,11 @@ const BUCKET_MS = 60_000;
 export const candleBucket = (at = Date.now()) => new Date(Math.floor(at / BUCKET_MS) * BUCKET_MS).toISOString();
 
 /** Adds prices (and coins traded) to the trip's current candles. Never throws: the chart is a nice-to-have. */
-export async function recordCandles(tripId: string, rows: { key: string; outcome: number; price: number; volume?: number }[], at = Date.now()): Promise<void> {
-  if (!rows.length) return;
+export async function recordCandles(tripId: string, rows: { key: string; outcome: number; price: number; volume?: number }[], at = Date.now()): Promise<string | null> {
+  if (!rows.length) return null;
   const { error } = await createSupabaseServiceRoleClient().rpc("record_predict_candles", { p_trip: tripId, p_bucket: candleBucket(at), p_rows: rows });
   if (error && !missing(error.code) && error.code !== "42883" && error.code !== "PGRST202") console.error("predict candles failed:", error.message); // quiet until the SQL is run
+  return error ? `${error.code ?? "?"} ${error.message}` : null;
 }
 
 /**
@@ -123,7 +124,7 @@ export async function lastRealPrices(tripId: string): Promise<Map<string, number
   const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
     .select("bet_key, outcome, close").eq("golf_trip_id", tripId).gt("volume", 0).order("bucket", { ascending: false }).limit(10000);
   const last = new Map<string, number>();
-  if (error) { if (!missing(error.code)) console.error("predict last prices failed:", error.message); return last; }
+  if (error) { console.error("predict last prices failed:", error.code, error.message); return last; }
   for (const r of (data ?? []) as { bet_key: string; outcome: number; close: number }[]) { const id = `${r.bet_key}#${r.outcome}`; if (!last.has(id)) last.set(id, r.close); }
   return last;
 }
