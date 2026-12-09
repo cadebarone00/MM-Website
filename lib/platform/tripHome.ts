@@ -18,6 +18,7 @@ import type { TripSetupSnapshot } from "./savedTripSetup";
 import type { SavedTravelSnapshot } from "./savedTripTravel";
 import { tapInPath } from "./tapIn";
 import { roundScoringFrom } from "./teamPoints";
+import { roundFormatLine } from "./tripTeeSheet";
 import type { TripCorrections } from "./tripCorrections";
 import type { TripRoundScoring } from "./tripScoring";
 import { goingOnly, itineraryFor, type TripTravel } from "./tripTravel";
@@ -190,9 +191,15 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
     return { ...player, captain: !!profileId && profileId === captains[index], coCaptain: !!profileId && coCaptains.some(role => role.team === index && role.profileId === profileId) };
   })) })) ?? null : rawSlots;
 
-  // Competition: everything the trip's competition is, from its real settings.
+  // Competition: everything the trip's competition is, from its real settings. Each round's format is the one the
+  // organizer saved in Golf Schedule / Settings (compFormats, same line the schedule shows), keyed "<day index>-<slot>".
+  const compValues = competitionTypes ? { ...setup, localCompetitionType: competitionTypes } : setup;
   const base = competitionTypes ? homeCompetitionSummary({ types: competitionTypes, scoring: match.roundScoring,
-    rounds: plannedRounds(draft).map((round) => { const planned = rounds.find((r) => r.number === round.number); return { number: round.number, dayNumber: round.dayNumber, format: planned?.format, course: planned?.course }; }) }) : null;
+    rounds: plannedRounds(draft).map((round, _, all) => {
+      const planned = rounds.find((r) => r.number === round.number);
+      const slot = all.filter((r) => r.dayNumber === round.dayNumber).findIndex((r) => r.number === round.number);
+      return { number: round.number, dayNumber: round.dayNumber, format: roundFormatLine(compValues, `${round.dayNumber - 1}-${slot}`) ?? planned?.format, course: planned?.course };
+    }) }) : null;
   const competition = base && { ...base, yourTeam: yourTeam({ teamFormat: base.teamFormat, me: viewerName, players: rosterNames,
     groups: savedGroups ?? (base.teamFormat === "2 Teams" ? rosterGroups : null), teamNames }) };
 

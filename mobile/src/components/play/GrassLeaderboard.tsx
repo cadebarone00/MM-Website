@@ -13,14 +13,16 @@ const PAGE_MS = 6000;
 
 /**
  * Course video board (project_specs.md "Play box during a round", board design pass, owner 2026-12-08): a tournament-style
- * scoreboard standing on the fairway. Header bar (round title or BALATA, plus a pulsing ● LIVE or gold FINAL), a wide black
+ * scoreboard standing on the fairway. Header bar (round title when active, plus a pulsing ● LIVE or gold FINAL), a wide black
  * screen whose pages wipe in left → right every 6 s (see BoardPages / boardPages.ts), blank sponsor panels left and right
  * (angled in for depth), an LED ticker crawling along the bottom banner, on a stand with a shadow on the grass. It rises
  * out of the grass when it first shows. `notice` (loading / error) replaces the pages. `pin` holds one page (simulator).
  * `screen` (a board video, BoardVideo.tsx) also replaces the pages while it's on; header + ticker stay. `sponsors` fill the
  * side panels (blank when missing). Always the same size.
  */
-export function GrassLeaderboard({ data, pin = null, notice = null, screen = null, sponsors, far = 1, shadow = NOON_SHADOW, night = 0 }: { data: BoardData; pin?: PageId | null; notice?: ReactNode;
+export function GrassLeaderboard({ data, pin = null, notice = null, screen = null, sponsors, far = 1, shadow = NOON_SHADOW, night = 0, onTickerPass }: { data: BoardData; pin?: PageId | null; notice?: ReactNode;
+  /** Told each time the ticker line has crawled all the way off (to reshuffle the next pass). */
+  onTickerPass?: () => void;
   /** A video playing on the screen (Maroon Masters board video). */
   screen?: ReactNode;
   /** What's on the left / right sponsor panels. */
@@ -45,7 +47,7 @@ export function GrassLeaderboard({ data, pin = null, notice = null, screen = nul
         <SponsorPanel side="left">{sponsors?.left}</SponsorPanel>
         <View style={styles.center}>
           <LinearGradient colors={["#2a2e2c", "#151817"]} style={styles.header}>
-            <Text style={styles.headerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{header.title}</Text>
+            <Text style={styles.headerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{data.round ? header.title : ""}</Text>
             {header.status && <View style={styles.status}><StatusLight status={header.status} /></View>}
           </LinearGradient>
           <View style={[styles.screen, night > 0.05 && { shadowColor: "#dff3ff", shadowOpacity: 0.55 * night, shadowRadius: 14, shadowOffset: { width: 0, height: 0 }, overflow: "visible" }]}>
@@ -64,7 +66,7 @@ export function GrassLeaderboard({ data, pin = null, notice = null, screen = nul
             <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0.07)", "rgba(255,255,255,0)"]} locations={[0, 0.5]} style={StyleSheet.absoluteFill} />
             </View>
           </View>
-          <Ticker items={data.ticker ?? []} />
+          <Ticker items={data.ticker ?? []} onPass={onTickerPass} />
         </View>
         <SponsorPanel side="right">{sponsors?.right}</SponsorPanel>
       </View>
@@ -86,10 +88,11 @@ function SponsorPanel({ side, children }: { side: "left" | "right"; children?: R
   return (
     <View style={[styles.side, left ? styles.leftSide : styles.rightSide]}>
       <Svg pointerEvents="none" width={50} height="100%" viewBox="0 0 50 176" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
-        <Polygon points={left ? "0.5,4 49.5,0.5 49.5,175.5 0.5,172" : "0.5,0.5 49.5,4 49.5,172 0.5,175.5"} fill={FRAME} stroke="#59605b" strokeWidth="1" />
-        <Polygon points={left ? "4.5,8 45.5,5 45.5,171 4.5,168" : "4.5,5 45.5,8 45.5,168 4.5,171"} fill="#111413" stroke="#343a36" strokeWidth="1" />
+        <Polygon points={left ? "0.5,0.5 49.5,4 49.5,175.5 0.5,172" : "0.5,4 49.5,0.5 49.5,172 0.5,175.5"} fill={FRAME} stroke="#59605b" strokeWidth="1" />
+        <Polygon points={left ? "4.5,5 45.5,8 45.5,171 4.5,168" : "4.5,8 45.5,5 45.5,168 4.5,171"} fill="#111413" stroke="#343a36" strokeWidth="1" />
       </Svg>
       <View style={styles.sponsor}>{children}</View>
+
     </View>
   );
 }
@@ -135,18 +138,27 @@ function StatusLight({ status }: { status: "live" | "final" }) {
   return <View style={styles.liveRow}><Animated.View style={[styles.liveDot, { opacity: pulse }]} /><Text style={[styles.statusText, styles.live]}>LIVE</Text></View>;
 }
 
-/** The bottom banner's LED ticker: items crawl right → left on a loop. No items = a blank strip. */
-function Ticker({ items }: { items: string[] }) {
-  const text = items.join("     •     ");
+/** Between ticker items: a wide gap, no dots or symbols (owner 2026-12-08). */
+const TICKER_GAP = " ".repeat(14);
+
+/**
+ * The bottom banner's LED ticker: items crawl right → left, over and over. No items = a blank strip. `onPass` is told each
+ * time the line has fully crawled off, so the board can hand it a freshly shuffled set for the next pass.
+ */
+function Ticker({ items, onPass }: { items: string[]; onPass?: () => void }) {
+  const text = items.join(TICKER_GAP);
   const [width, setWidth] = useState(0);
+  const [pass, setPass] = useState(0);
   const x = useRef(new Animated.Value(CENTER_W)).current;
+  const passed = useRef(onPass);
+  passed.current = onPass;
   useEffect(() => {
     if (!text || !width) return;
     x.setValue(CENTER_W);
-    const loop = Animated.loop(Animated.timing(x, { toValue: -width, duration: ((CENTER_W + width) / 38) * 1000, easing: Easing.linear, useNativeDriver: true }));
-    loop.start();
-    return () => loop.stop();
-  }, [text, width, x]);
+    const run = Animated.timing(x, { toValue: -width, duration: ((CENTER_W + width) / 38) * 1000, easing: Easing.linear, useNativeDriver: true });
+    run.start(({ finished }) => { if (!finished) return; passed.current?.(); setPass(p => p + 1); });
+    return () => run.stop();
+  }, [text, width, x, pass]);
   return (
     <View style={styles.banner}>
       {/* A wide track so the line is never squeezed to the banner's width. */}
@@ -160,11 +172,12 @@ function Ticker({ items }: { items: string[] }) {
 const FRAME = "#1b1e1d";
 const styles = StyleSheet.create({
   stand: { alignItems: "center" },
-  row: { flexDirection: "row", alignItems: "stretch" },
+  row: { flexDirection: "row", alignItems: "stretch", zIndex: 1 },
   side: { width: 50 },
   leftSide: { marginRight: -1 },
   rightSide: { marginLeft: -1 },
-  sponsor: { flex: 1, marginHorizontal: 5, marginVertical: 9, overflow: "hidden" },
+  sponsor: { flex: 1, marginHorizontal: 5, marginVertical: 5, overflow: "hidden" },
+  sponsorLight: { position: "absolute", left: 5, right: 5, top: 9, bottom: 9 },
   center: { width: CENTER_W, backgroundColor: FRAME, borderWidth: 1, borderColor: "#59605b",
     shadowColor: "#000", shadowOpacity: 0.45, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
   header: { height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 58, borderBottomWidth: 1, borderBottomColor: "#525b54" },

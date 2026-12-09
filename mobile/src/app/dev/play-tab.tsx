@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppHeader } from "~/components/AppHeader.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { PlayBoardView, type PlayBox } from "~/components/play/ActiveBoard.tsx";
+import type { BoardSkin } from "~/lib/boardSkin.ts";
 import { SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
 import type { BoardData, HoleResult, LiveNowRow, PageId } from "~/lib/boardPages.ts";
+import type { TickerFeed, TickerFriendRound, TickerRound } from "@/lib/platform/boardTicker";
 import type { PlayBoxKind, PlayBoxRound } from "~/lib/playBoxLook.ts";
 import { placeFromClock, sunTimes } from "~/lib/sun.ts";
 import { moonPhase } from "~/lib/astro.ts";
@@ -18,7 +20,22 @@ type MatchSize = "1v1" | "2v2";
 
 /** Pretend friends playing right now, for the board's "Live now" page. */
 const LIVE_NOW: LiveNowRow[] = [{ name: "Jake M.", score: "−1", thru: "thru 9" }, { name: "Tom R.", score: "+3", thru: "thru 12" }, { name: "Cam L.", score: "E", thru: "thru 4" }];
-const TICKER = ["Cam birdied 7", "Jake −1 thru 9", "Tom made par on 12", "Cabo Trip · Round 2 underway"];
+const TICKER = ["Cam birdied 7", "Jake −1 thru 9", "Tom made par on 12", "Cabo Trip Round 2 underway"];
+
+type TickerChoice = "event" | "both" | "mine" | "friends" | "off";
+/** A day `ago` days before today, "YYYY-MM-DD" (pretend round dates stay recent whenever the simulator is opened). */
+const daysAgo = (ago: number) => { const d = new Date(Date.now() - ago * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/** Pretend ticker rounds (boardTicker.ts): mine + 7 friends, one too old to show. */
+function simTickerFeed(choice: TickerChoice, stats: boolean): TickerFeed | null {
+  if (choice === "event" || choice === "off") return null;
+  const tracked = (fwy: number, grn: number, putts: number) => stats ? { fwy: { hit: fwy, of: 13 }, grn: { hit: grn, of: 18 }, putts } : { fwy: null, grn: null, putts: null };
+  const me: TickerRound = { date: daysAgo(2), course: "Balata GC", holes: 18, total: 84, par: 72, ...tracked(9, 8, 31) };
+  const friend = (key: string, name: string, ago: number, course: string, total: number, holes: 9 | 18 = 18): TickerFriendRound =>
+    ({ key, name, date: daysAgo(ago), course, holes, total, par: holes === 9 ? 36 : 72, ...tracked(7, 6, holes === 9 ? 16 : 33) });
+  const friends = [friend("cr", "Collin Ross", 0, "Arnold Palmer", 78), friend("cl", "Cam Latto", 1, "Pinehurst No. 2", 81), friend("jm", "Jake Moore", 3, "TPC Sawgrass", 88),
+    friend("tr", "Tom Reed", 5, "Bandon Dunes", 75), friend("aw", "Andy Weisser", 8, "Balata GC", 41, 9), friend("bk", "Ben Kim", 12, "Torrey Pines South", 92), friend("old", "Old Round", 20, "Too Old CC", 80)];
+  return { me: choice === "friends" ? null : me, friends: choice === "mine" ? [] : friends };
+}
 const PARS = [4, 5, 3, 4, 4, 3, 5, 4, 4, 4, 4, 3, 5, 4, 4, 3, 5, 4];
 /** Strokes vs par for each hole of the pretend round. */
 const VS_PAR = [0, -1, 0, 1, 0, 0, -1, 1, 0, 2, 0, -1, 0, 1, 0, -2, 0, 1];
@@ -51,7 +68,7 @@ function simRound(o: Switches): PlayBoxRound {
 }
 
 /** Everything else on the board for the chosen switches. */
-function simBoard(o: Switches & { liveNow: boolean; colors: "a" | "b"; ticker: boolean; lastRound: boolean; upNext: boolean; newPlayer: boolean }): Omit<BoardData, "round"> {
+function simBoard(o: Switches & { liveNow: boolean; colors: "a" | "b"; ticker: TickerChoice; lastRound: boolean; upNext: boolean; newPlayer: boolean }): Omit<BoardData, "round"> {
   const played = o.point === "playing" ? o.hole - 1 : o.point === "before" ? 0 : 18;
   const start = o.point === "playing" && o.hole <= 9 ? 1 : 10;
   const nine = PARS.slice(start - 1, start + 8).map((par, i) => {
@@ -70,7 +87,7 @@ function simBoard(o: Switches & { liveNow: boolean; colors: "a" | "b"; ticker: b
     next: o.kind === "trip" || o.kind === "tourney" ? "Round 3 · Tomorrow 8:10 AM" : null,
     matchHoles: MATCH_HOLES.map((won, i) => (i < played ? won : null)),
     teamColors: TEAM_COLORS[o.colors],
-    ticker: o.ticker ? TICKER : [],
+    ticker: o.ticker === "off" ? [] : TICKER,
     idle: o.newPlayer
       ? { lastRound: null, upNext: null, stats: null }
       : {
@@ -117,7 +134,7 @@ function dayStart(day: DayChoice): number {
   return best;
 }
 
-const PAGES: [PageId | "auto", string][] = [["auto", "Auto"], ["round", "My round"], ["match", "Match"], ["leaderboard", "Leaderboard"], ["live", "Live now"], ["teeoff", "Tee off"], ["attest", "Attest"], ["final", "Final"], ["last", "Last round"], ["upnext", "Up next"], ["stats", "Stats"], ["welcome", "Welcome"]];
+const PAGES: [PageId | "auto", string][] = [["auto", "Auto"], ["round", "My round"], ["match", "Match"], ["leaderboard", "Leaderboard"], ["live", "Live now"], ["teeoff", "Tee off"], ["attest", "Attest"], ["final", "Final"], ["last", "Last round"], ["upnext", "Up next"], ["stats", "Stats"], ["christmas", "Christmas"], ["welcome", "Welcome"]];
 
 /**
  * Dev only (Building blocks → Simulators → Play tab: during a round; project_specs.md "Play box during a round + Play tab
@@ -135,10 +152,13 @@ export default function PlayTabSimulator() {
   const [hole, setHole] = useState(8);
   const [toPar, setToPar] = useState(-2);
   const [liveNow, setLiveNow] = useState(true);
-  const [ticker, setTicker] = useState(true);
+  const [ticker, setTicker] = useState<TickerChoice>("both");
+  const [tickerStats, setTickerStats] = useState(true);
   const [lastRound, setLastRound] = useState(true);
   const [upNext, setUpNext] = useState(true);
   const [newPlayer, setNewPlayer] = useState(false);
+  const [skin, setSkin] = useState<BoardSkin>("christmas-1");
+  const [santaKick, setSantaKick] = useState(0);
   // The sky's clock (earth-sky simulator): null = the real time. Picking a time / day sets it; Time speed runs it fast.
   const [simNow, setSimNow] = useState<number | null>(null);
   const [picked, setPicked] = useState<number | "live">("live");
@@ -174,6 +194,7 @@ export default function PlayTabSimulator() {
   const box: PlayBox = point === "none" || point === "loading" ? { status: point }
     : point === "error" ? { status: "error", onRetry: () => setPoint("loading") }
     : { status: "round", round: simRound(switches) };
+  const tickerFeed = useMemo(() => simTickerFeed(ticker, tickerStats), [ticker, tickerStats]);
   const board = simBoard({ ...switches, liveNow, colors: teamColors, ticker, lastRound, upNext, newPlayer });
   const holes = Array.from({ length: 18 }, (_, i) => [i + 1, String(i + 1)] as [number, string]);
   const onOff: [boolean, string][] = [[true, "On"], [false, "Off"]];
@@ -188,6 +209,8 @@ export default function PlayTabSimulator() {
         <SimRow label="Wind" items={[[0, "Calm"], [6, "Light 6"], [15, "Breezy 15"], [25, "Windy 25"], [38, "Gusty 38"]]} value={windMph} onChange={setWindMph} />
         {/* Labeled by where the clouds go. Weather reports name where wind comes FROM, so "Away" = a south wind, etc. */}
         <SimRow label="Clouds move" items={[["S", "Away ↑"], ["N", "Toward ↓"], ["W", "Right →"], ["E", "Left ←"], ["SW", "Away + right"], ["NE", "Toward + left"]]} value={windFrom} onChange={setWindFrom} />
+        <SimRow label="Skin" items={[["general", "General"], ["christmas-1", "Christmas"]]} value={skin} onChange={setSkin} />
+        <SimRow label="Santa" items={[[santaKick + 1, "Send Santa now"]]} value={-1} onChange={() => { setSkin("christmas-1"); setSantaKick((n) => n + 1); }} />
         <SimRow label="Point" items={[["none", "No round"], ["before", "Before tee off"], ["playing", "Mid-round"], ["attest", "Waiting to attest"], ["final", "Finished today"], ["loading", "Loading"], ["error", "Error"]]} value={point} onChange={setPoint} />
         <SimRow label="Kind" items={[["play", "Play"], ["trip", "Trip"], ["league", "League"], ["tourney", "Tourney"]]} value={kind} onChange={setKind} />
         <SimRow label="Page" items={PAGES} value={page} onChange={setPage} />
@@ -198,7 +221,9 @@ export default function PlayTabSimulator() {
         <SimRow label="Hole" items={holes} value={hole} onChange={setHole} />
         <SimRow label="Score" items={[[-4, "−4"], [-2, "−2"], [0, "E"], [3, "+3"], [8, "+8"]]} value={toPar} onChange={setToPar} />
         <SimRow label="Live now" items={onOff} value={liveNow} onChange={setLiveNow} />
-        <SimRow label="Ticker" items={onOff} value={ticker} onChange={setTicker} />
+        {/* Event = a Trip / Tourney / League round's ticker; the others = my previous round + friends (shows when Kind is Play or No round). */}
+        <SimRow label="Ticker" items={[["event", "Event"], ["both", "Mine + friends"], ["mine", "Only mine"], ["friends", "Only friends"], ["off", "Nothing"]]} value={ticker} onChange={setTicker} />
+        <SimRow label="Ticker: stats tracked" items={onOff} value={tickerStats} onChange={setTickerStats} />
         <SimRow label="No round: last round" items={onOff} value={lastRound} onChange={setLastRound} />
         <SimRow label="No round: up next" items={onOff} value={upNext} onChange={setUpNext} />
         <SimRow label="Brand-new player" items={onOff} value={newPlayer} onChange={setNewPlayer} />
@@ -209,8 +234,8 @@ export default function PlayTabSimulator() {
         <View pointerEvents="none" style={[styles.skyBackdrop, { backgroundColor: skyTop }]} />
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           {/* Buttons do nothing here: it's a look-only simulator. */}
-          <PlayBoardView topInset={top} header={<AppHeader onBox />} stats={newPlayer ? { average: null, handicap: null, rounds: 0 } : { average: 84.6, handicap: 11.2, rounds: 23 }}
-            box={box} onPlay={() => {}} onImport={() => {}} board={board} pin={page === "auto" ? null : page} now={simNow === null ? null : new Date(simNow)} scene={sceneFor(weather, windMph, windFrom)} onSkyTop={setSkyTop} />
+          <PlayBoardView key={`${ticker}-${tickerStats}`} topInset={top} header={<AppHeader onBox />} stats={newPlayer ? { average: null, handicap: null, rounds: 0 } : { average: 84.6, handicap: 11.2, rounds: 23 }}
+            box={box} onPlay={() => {}} onImport={() => {}} board={board} pin={page === "auto" ? null : page} now={simNow === null ? null : new Date(simNow)} scene={sceneFor(weather, windMph, windFrom)} onSkyTop={setSkyTop} tickerFeed={tickerFeed} skin={skin} santaKick={santaKick} />
         </ScrollView>
       </View>
     </SimulatorShell>

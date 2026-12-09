@@ -14,6 +14,20 @@
 - "Profit/Loss" reads **PnL** (Slips too). The wallet line (owner, same day: swapped, no underline): **Leaderboard** (the same font and colour as PnL / Slips), then **PnL**, then Slips and the % / × switch.
 - **Leaderboard** opens a sheet: everyone on the trip, best PnL first (ties share a place; no wallet yet = 0): POS · PLAYER · BETS (open) · PNL (green / red), my row highlighted. `GET /api/golf-trips/<trip>/predict-leaderboard` (members) → `predictLeaderboardServer.ts`: every wallet (`tripWallets`), valued like a player's own PnL (`walletPnl` in predictLeaderboard.ts: coins + each open bet's sell value at the house price from the odds snapshot, a parlay at its payout × each leg's price now, − 1,000), tested.
 
+## Play leaderboard skins: Christmas skin + Santa's sleigh flyover (owner 2026-12-08) — BUILT 2026-12-08 (not phone-checked)
+- **As built:** `mobile/src/lib/boardSkin.ts` (+ test): `BoardSkin`, `boardSkinFor(appTheme)`, `santaProgress` / `msToNextSanta` (quarter-hour clock). `mobile/src/components/play/SantaSleigh.tsx`: `SantaFlyover` (drawn in react-native-svg, about 190 pt wide; two-pose gallop, pulsing nose, silhouette when night > 0.55) + `SantaArt` (still picture). Drawn by `LivingSky` in front of the clouds; `PlayBoardView` takes `skin` (default from the app theme) and `santaKick`. Simulators: Skin + Send Santa now in `/dev/leaderboard-sim` and `/dev/play-tab`.
+**Side:** App
+- Owner: "we are going to build leaderboard animation skins. Just like our skins for logos … the play leaderboard will get them too" (the whole top scene on the Play tab: sky, board, fairway). First skin: **Christmas**. First piece of it: "a santa clause in a sleigh with raindeer … make his way across the sky … right to left … about every 15 minutes on a loop, so users may or may not see him."
+- **Skin:** a new `boardSkin` setting for the Play scene: `"general"` (today's scene, unchanged) or `"christmas-1"`. Christmas skin turns on with the same rule as the app's other Christmas pieces (the `christmas-1` app theme). Later skins add more pieces to the same setting.
+- **Santa's flyover (Christmas skin):**
+  - **Art:** our own drawing (vector, in code): Santa waving in a red-and-gold sleigh, 8 reindeer in pairs with Rudolph's glowing red nose up front, red harness lines. Small in the sky (about 140 pt wide), facing left. The reference photo pasted in chat is a stock image, so it's a style guide only, not shipped.
+  - **Motion:** enters off the right edge of the sky, flies to the left edge in about **12 seconds** on a gentle arc with a slight bob; the reindeer's legs gallop (two-pose loop) and Rudolph's nose pulses.
+  - **Where:** in the sky, behind the logo / stats / board and in front of the sky, sun and clouds. At night it reads as a silhouette with only Rudolph's nose lit.
+  - **When:** every **15 minutes on the phone's clock** (:00, :15, :30, :45), **only once the sky is dark** (owner, same day; `santaFliesTonight`, sky `night` ≥ 0.55), so everyone looking at the same moment sees the same flight. At night he's a dark, mysterious shape with a faint hint of his real colors (`NIGHT_HINT` 0.22), about 210 pt wide (owner, same day: full moonlit colors too much, pure silhouette a little too hidden). Send Santa now in the simulator works any time. Only while the Play tab is showing; never with Reduce Motion on; missed flights are not made up.
+- **Simulator:** `/dev/leaderboard-sim` and `/dev/play-tab` get a **Skin** switch (General / Christmas) and a **Send Santa now** button.
+- **Not in this build:** other Christmas-skin pieces (snow, lights on the board), a user setting to choose a skin, skins for Trips / Tourneys / Leagues.
+- **Done when:** with the Christmas skin, Santa crosses right to left at each quarter hour, only on the Play tab and not with Reduce Motion; the General skin looks exactly as today; a test covers the "next flight time" math; mobile tsc + tests and the app-first check pass.
+
 ## Predict: every bet for the Trip, the Day and the Session (owner 2026-12-08) — BUILT 2026-12-08 (not phone-checked)
 - **Owner on approval:** "the matches should be in the session tab. Head to head should be for trip, day, and session." → Matches sit in **Session** (a one-session day's Day shows them too); Head To Head has Session, **Day** and Trip lines.
 - **As built:** `Market.span` (`{ kind: "day" | "session", n }`; keys `…:d<day>` / `…:s<round>`), rounds carry their golf `day` (phone: the schedule; server: the slot's day; ranked 1, 2, 3… on both, in the odds stamp); the model records each session's team points / player points / biggest lead per run and builds the Day (two-session days only) and Session versions in `priceTrip`; Day settles when both sessions are done (`dayDone` for Head To Head's Day lines). Titles read "(Day 2)" / "(Session 3)", "Session" replaces "Round" in Predict; the 🔒 rule and notification words read the tags ("… on Day 2"). Predict's filters: Whole Trip · Day · Session. `MODEL_VERSION` 6; the server's runs are now 6,000 trips (the extra bets add about a fifth more work). Tests: `predictSpans.test.ts`.
@@ -10428,6 +10442,47 @@ Provide a separate Building blocks simulator for the player perspective with Pla
 - **Hovering 3D buttons (owner 2026-12-08, "make it really look like a 3D hovering button"):** each button is a solid slab (lit face with bright rim, shaded side wall darker toward the bottom, crisp line where the face ends) floating over the grass: a soft blurred shadow sits on the turf with a gap under it, no motion (owner said no bobbing), and pressing pushes it down toward its shadow. Buttons sit ~24pt above the box bottom.
 - **Side-wall fix + lower (owner 2026-12-08):** the side wall lay in the tipped plane, so perspective drew it wider (and pushed outward) than the face's front edge — the bottom corners looked flared. It's now shrunk back by exactly that amount around the row's middle so it drops straight down like a real box side; the soft shadow is tucked in so its blur no longer spills past the corners. Buttons moved down (bottom edge ~14pt above the box line).
 
+## Feature: Board ticker = your golf + your friends' recent rounds (owner request 2026-12-08) — APPROVED 2026-12-08 (no dots between fields; privacy + cutoffs as written); BUILT 2026-12-08 (uncommitted, not phone-checked): `lib/platform/boardTicker.ts` (+ tests), `lib/platform/boardTickerServer.ts`, `app/api/app/play/ticker/route.ts`, ticker reshuffles each pass in `GrassLeaderboard.tsx` / `ActiveBoard.tsx` (the old • between items removed too), `/dev/play-tab` Ticker switches. Needs website deploy for real data
+
+**Side:** App (ticker items + rules) + Server (one small read for my last round + friends' recent rounds).
+
+**What it is:** the LED ticker along the bottom of the Play tab's video board always has something crawling, and it's about what's actually going on with *you*. No made-up filler.
+
+**Which items show (who decides):**
+- **In a Trip / Tourney / League round today** (live or finished today): the ticker is that event, as already planned (`Cam birdied 7 · Jake −1 thru 9…`). The items below don't show.
+- **Otherwise (no event going on):** the ticker plays a loop of **your previous round** + **friends' recent rounds**, below.
+
+**Item 1: My Previous Round** (always first in the loop):
+`MY PREVIOUS ROUND  DEC 6  BALATA GC  84 (+12)  FWY 68%  GRN 45%  PUTTS 31`
+- Your most recent finished round, any kind (Play, Import, Trip, Tourney, League).
+- Score, then to par in ( ): `(+12)`, `(−2)`, `(E)`. A 9-hole round says `9 HOLES` after the course.
+- **Stats only if you tracked them**: FWY % = fairways hit ÷ par 4s and 5s tracked; GRN % = greens hit ÷ holes tracked; PUTTS = total, only when every hole has putts. If a stat wasn't tracked it's left out. If nothing was tracked, the line ends at the score.
+- Too old = skipped: only if it's within the **last 60 days**.
+
+**Item 2: Friends' rounds** (after yours):
+`COLLIN ROSS  DEC 8  ARNOLD PALMER  78 (+6)  FWY 54%  GRN 39%  PUTTS 33`
+- Same layout and the same stats rule (only what they tracked).
+- **Who's in the pool:** friends with a finished round in the **last 14 days**, only their **newest** round each.
+- **Random but fresh:** each loop picks **up to 5** friends from the pool, newer rounds more likely to get picked, shuffled. No friend twice in one loop.
+- **Privacy:** only rounds that friend lets you see (same rule as their profile's Rounds). Live rounds don't go here (they're on the LIVE NOW page).
+
+**The loop:**
+- Order: My Previous Round → up to 5 friends → then it **starts again** with a fresh shuffle (a different 5 if more than 5 friends played). If the pool is 5 or fewer, they repeat in a new order.
+- **No dots or symbols** (owner 2026-12-08): fields are split by a double space, whole items by a wide gap. The crawl speed stays as it is now.
+- The list refreshes when the Play tab opens, and every 10 min while it's on screen. A new round shows next loop, without cutting off the one crawling.
+- **Nothing to show** (no recent round of yours, no friends played): blank strip, like today.
+- Dates are short caps (`DEC 8`), to fit the LED font.
+
+**Server:** one signed-in read (e.g. `/api/app/play/ticker`) that returns: my newest round (date, course, holes, score, par, stats) + friends' newest round each from the last 14 days, privacy already applied. The app does the picking and shuffling. Expected **no SQL** (reads existing rounds + friends tables); I'll confirm before building.
+
+**Simulator:** `/dev/play-tab` gets a Ticker switch: *Event* / *Mine + friends* / *Only mine* / *Only friends* / *Nothing*, plus "stats tracked on / off", to see every case.
+
+**Done =** rules in one pure file with tests (60-day / 14-day cutoffs, max 5, no repeats in a loop, stats left out when not tracked, E / + / − to par, 9-hole label, empty → blank); simulator shows every case; server read tested for privacy (a private friend's round never comes back); typecheck passes; then owner phone check (needs a website deploy for the real data).
+
+**Open questions for the owner:**
+1. Friends' rounds default to **private** today (Rounds setting), so at first most friends' rounds won't show. OK, or should friends always see each other's rounds on the ticker?
+2. Cutoffs OK: yours 60 days, friends 14 days, 5 friends per loop?
+
 
 ## Feature: Living sky + sun shadows on the Play box (owner request 2026-12-08) — APPROVED 2026-12-08; Phase 1 BUILT (uncommitted, not phone-checked): `mobile/src/lib/sun.ts` (+ tests), `useClock.ts`, shadows on board + buttons, simulator Time of day; Phase 2 BUILT 2026-12-08 (uncommitted, not phone-checked): `scripts/make-play-sky-layers.py` → `fairway-ground.webp` + `fairway-mountains.webp` (mountains hand-traced), `mobile/src/lib/sky.ts` (+ tests), `components/play/LivingSky.tsx`, board screen glows at night. Notes: the photo faces north so the sun only peeks in at the frame edge on summer sunrises / sunsets (winter = glow only); the moon sits in a fixed spot (decorative). Phase 3 (clouds) next
 
@@ -10541,3 +10596,35 @@ Provide a separate Building blocks simulator for the player perspective with Pla
 - **Wide sky, keep north (owner 2026-12-08, after "I didn't see a moon"):** facing north, the moon and sun travel across the southern sky behind you, so an honest 70° view almost never shows them. The drawn sky is now a wide panorama — the box's width spans east edge → west edge (180°) — while the photo stays the same; up / down keeps the photo's real scale. Moonrise appears on the right, moonset on the left, and a sun / moon just past an edge (up to 115° round) peeks in half-on at that edge. Stars still circle the North Star (slightly squeezed sideways). Checked for Dallas, Dec 24 2026 full moon: in view ~6–9 PM rising on the right and ~3–6 AM setting on the left; overhead (behind you) around midnight.
 - **Believable palm wind (owner 2026-12-08: "each tree does the same exact thing on a loop… make a human think wow, wind is blowing those trees for real"):** the single rocking palm layer is gone. `scripts/split-palm-trees.py` cuts the palm layer into 16 separate trees (touching pixels = one tree; loose frond bits join the nearest tree; overlapping crowns stay one piece) → `mobile/assets/images/palms/tree-NN.webp` + `mobile/src/lib/palmTrees.generated.ts`. `lib/palmWind.ts` (+ tests) gives every tree: a steady lean from the wind, **gusts that roll across** from the upwind side (upwind trees hit first), its **own pockets of air**, and a **spring** (overshoots and springs back; taller trees bend further and swing slower). `components/play/PalmTrees.tsx` bends each tree in two parts — trunk a little, crown more — so it curves; runs ~30×/s while showing, holds a still lean with Reduce Motion / tab hidden. Speed and strength follow the wind's mph.
 - **Living fronds (owner 2026-12-08: "the leaves look alive too… react slightly different than the tree since they are lighter"):** each palm is now drawn in three parts — lower trunk, upper trunk, crown. The crown rides on top of the bent trunk and has its **own quicker, bouncier spring** (`frondTarget`, `FROND_SPRING`): it catches a gust a moment **before** the trunk, flings further downwind, keeps flicking after the trunk settles, and **thrashes** (a quick stretch / squeeze, `flutterAt`) more as the wind and gusts grow. Calm air = a faint stir. Tests check fronds move faster and react sooner than trunks.
+
+## Feature: Round settings gear on my own LIVE round (owner request 2026-12-08) — AWAITING APPROVAL
+
+**Side:** App (gear + settings sheet in `mobile/`) + Server (save the switches while the round is live)
+
+**What it does:** the gear (top right) that my own *saved* round page already has now also shows on my own *live* round page. Tapping it opens the same slide-up with the same two switches: **Private round** and **Comments & reactions**. They work while I'm still playing, and whatever I pick carries over to the saved round when the round ends.
+
+**Who sees it:** only the golfer whose round it is. Friends watching my round never see a gear.
+
+**What the switches do while live:**
+- **Comments & reactions** off (owner correction 2026-12-08) → every comment and reaction on this round disappears from view for **everyone, me included**, and nobody can add new ones. They are **kept saved**, not deleted: turning it back on brings them all back.
+  - Before turning it off, I can still delete single comments one at a time (already works today for my own round).
+  - Flipping the switch off asks first, two choices: **Turn off** (hide them, keep them saved) or **Turn off & delete** (hide them and delete every comment and reaction on this round for good — a second "can't be undone" check before it happens). Plus Cancel.
+  - The same switch on my saved round page behaves the same way (one switch, one rule everywhere). Today the owner still sees them while off; that changes to hidden for me too.
+  - On → back on.
+- **Private round** on → my live round is hidden from everyone else: I disappear from friends' Playing tab, my live round page answers "This round is private" to them, and no more "started playing" pushes go out for this round. It still counts for my stats and handicap. Off → visible again.
+
+**Data (new):** a small table `live_round_settings` (one row per golfer per live round: `player`, `round_key` e.g. `play:<id>` / `trip:<trip>:<n>`, `round_private`, `engagement_off`). Service-role only, new file `supabase/live_round_settings.sql` (safe to run twice, undo line at the bottom). Each player in a 2-person Play round has their own switches.
+- When the round becomes a saved round, the saved round's switches take over: the first time its page loads, any live choice is copied onto `player_rounds` (`round_private` / `engagement_off`) and the live row is removed. Changing the switch on the saved page only ever writes `player_rounds`.
+- Before the SQL is run: the gear shows but saving says "Round settings aren't switched on yet." (same as the saved page today). Nothing else breaks.
+
+**Server changes:**
+- New `GET/PATCH /api/app/live-rounds/settings?key=<roundKey>` (signed in, owner only — I can only read/change my own live round).
+- `lib/platform/liveRoundEngagementServer.ts` `roundSwitchOn`: live row wins over the Play setup / Golf Settings default. `loadEngagement`: when off, return no comments / reactions to anyone (owner included). New "delete all on this round" (owner only) used by **Turn off & delete** — on both the live and saved PATCH.
+- `lib/platform/liveRoundsServer.ts` `watchPlayer`, `friendsLive`, `friendRoundAudience`: skip a live round marked Private (unless the viewer is the golfer).
+- `lib/platform/roundPostsServer.ts`: the copy-over when the saved round first loads.
+
+**App changes:**
+- `LiveRoundSheet.tsx`: when the round is mine, show the gear → same settings slide-up as `SavedRoundSheet` (pull the switch box into one shared piece so both pages use the same one).
+- Add it to the /dev simulator (live round page, "My round" state) so it can be tried without a real round.
+
+**Done looks like:** on my own live round I can tap the gear, flip both switches, close and reopen and they stick; a friend (simulator / second account) stops seeing me when Private is on; after the round ends the saved page shows the same switches. Tests for the server rules + copy-over, mobile typecheck passes. Needs: SQL run in prod + website deploy (then promote) + a new app build to reach phones.

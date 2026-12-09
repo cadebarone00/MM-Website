@@ -11,7 +11,7 @@ export type LiveNowRow = { name: string; score: string; thru: string };
 /** Who won a match hole: your side, theirs, halved, or not played yet. */
 export type HoleResult = "us" | "them" | "halved" | null;
 
-export type PageId = "teeoff" | "round" | "match" | "leaderboard" | "live" | "attest" | "final" | "last" | "upnext" | "stats" | "welcome";
+export type PageId = "teeoff" | "round" | "match" | "leaderboard" | "live" | "attest" | "final" | "last" | "upnext" | "stats" | "christmas" | "welcome";
 
 export type BoardData = {
   /** null = not in a round (the board shows its idle pages). */
@@ -33,6 +33,8 @@ export type BoardData = {
   teamColors?: { us: string; them: string } | null;
   /** The bottom ticker's items; empty = blank strip. */
   ticker?: string[];
+  /** A seasonal screen that takes the place of Your stats when not in a round (see holidayFor). */
+  holiday?: "christmas" | null;
   /** Not in a round. */
   idle?: {
     lastRound: { course: string; score: string; when: string } | null;
@@ -48,7 +50,7 @@ export function boardPages(data: BoardData): PageId[] {
   const keep = (ids: (PageId | false | null | undefined)[]) => ids.filter((id): id is PageId => !!id);
   if (!r) {
     const idle = data.idle;
-    const pages = keep([live && "live", idle?.lastRound && "last", idle?.upNext && "upnext", idle?.stats && "stats"]);
+    const pages = keep([live && "live", idle?.lastRound && "last", idle?.upNext && "upnext", idle?.stats && (data.holiday === "christmas" ? "christmas" : "stats")]);
     return pages.length ? pages : ["welcome"];
   }
   const match = !!r.match;
@@ -59,6 +61,11 @@ export function boardPages(data: BoardData): PageId[] {
     case "attest": return keep(["attest", match && "match", live && "live"]);
     case "final": return keep(["final", match && "match", board && "leaderboard", live && "live"]);
   }
+}
+
+/** The board's seasonal screen for a date: Merry Christmas from Dec 1 through Dec 26 (owner 2026-12-08). */
+export function holidayFor(date: Date): "christmas" | null {
+  return date.getMonth() === 11 && date.getDate() <= 26 ? "christmas" : null;
 }
 
 /** The header bar: the round's title (or BALATA when not in a round) and the LIVE / FINAL light. */

@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppHeader } from "~/components/AppHeader.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { PlayBoardView, type PlayBox } from "~/components/play/ActiveBoard.tsx";
+import type { BoardSkin } from "~/lib/boardSkin.ts";
+import { balataBoardSponsors } from "~/components/play/BalataBoardBanner.tsx";
 import { BOARD_VIDEO_AVAILABLE, useBoardVideo, type MemberBoardVideo } from "~/components/play/BoardVideo.tsx";
 import { SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
 import { apiGet } from "~/lib/api.ts";
@@ -16,7 +18,7 @@ const SAMPLE = require("../../../assets/video/board-sim-sample.mp4");
 
 type Point = "none" | "playing" | "final";
 type VideoChoice = "off" | "sample" | "server";
-type Sponsors = "off" | "text" | "color";
+type Sponsors = "balata" | "off" | "text" | "color";
 type Ticker = "off" | "scores" | "sponsor" | "long";
 
 const TICKERS: Record<Ticker, string[]> = {
@@ -26,7 +28,7 @@ const TICKERS: Record<Ticker, string[]> = {
   long: ["Team Cade leads 6½ – 5½", "Cam birdied 7", "Jake −1 thru 9", "Tom made par on 12", "Longest drive: Cade 312 yds on 14", "Closest to the pin: Jake 4 ft on 6", "Round 3 tomorrow 8:10 AM"],
 };
 
-const PAGES: [PageId | "auto", string][] = [["auto", "Auto"], ["leaderboard", "Leaderboard"], ["round", "My round"], ["live", "Live now"], ["final", "Final"], ["stats", "Stats"]];
+const PAGES: [PageId | "auto", string][] = [["auto", "Auto"], ["leaderboard", "Leaderboard"], ["round", "My round"], ["live", "Live now"], ["final", "Final"], ["stats", "Stats"], ["christmas", "Christmas"]];
 
 /** Pretend board: a Maroon Masters trip round (or no round). */
 function simBoard(ticker: Ticker): Omit<BoardData, "round"> {
@@ -58,6 +60,7 @@ function Vertical({ text, color, bg }: { text: string; color: string; bg?: strin
 }
 
 function simSponsors(choice: Sponsors): { left?: ReactNode; right?: ReactNode } | undefined {
+  if (choice === "balata") return balataBoardSponsors();
   if (choice === "text") return { left: <Vertical text="BALATA" color={colors.cream} />, right: <Vertical text="MAROON" color={colors.goldBright} /> };
   if (choice === "color") return { left: <Vertical text="MM 2027" color={colors.goldBright} bg={colors.maroon900} />, right: <Vertical text="PINEHURST" color={colors.maroon900} bg={colors.goldBright} /> };
   return undefined;
@@ -74,9 +77,11 @@ export default function LeaderboardSim() {
   const [videoChoice, setVideoChoice] = useState<VideoChoice>("sample");
   const [firstPlay, setFirstPlay] = useState(true);
   const [lock, setLock] = useState(10);
-  const [sponsors, setSponsors] = useState<Sponsors>("text");
+  const [sponsors, setSponsors] = useState<Sponsors>("balata");
   const [ticker, setTicker] = useState<Ticker>("sponsor");
   const [run, setRun] = useState(0);
+  const [skin, setSkin] = useState<BoardSkin>("christmas-1");
+  const [santaKick, setSantaKick] = useState(0);
   const [skyTop, setSkyTop] = useState<string>(lift.shineTop);
   const top = Math.max(0, useSafeAreaInsets().top - 10);
   // Any video switch starts the video over (so the first play + lock can be tried again).
@@ -88,8 +93,10 @@ export default function LeaderboardSim() {
         <SimRow label="First play" items={[[true, "Auto-play (first time)"], [false, "Already seen"]]} value={firstPlay} onChange={restart(setFirstPlay)} />
         <SimRow label="Lock on first play" items={[[120, "2 min (real)"], [10, "10 s (demo)"], [0, "None"]]} value={lock} onChange={restart(setLock)} />
         <SimRow label="Replay" items={[[run, "Start over"]]} value={-1} onChange={() => setRun((n) => n + 1)} />
-        <SimRow label="Sponsors" items={[["off", "Blank"], ["text", "Words"], ["color", "Color panels"]]} value={sponsors} onChange={setSponsors} />
+        <SimRow label="Sponsors" items={[["balata", "Balata"], ["off", "Blank"], ["text", "Words"], ["color", "Color panels"]]} value={sponsors} onChange={setSponsors} />
         <SimRow label="Ticker" items={[["off", "Off"], ["scores", "Scores"], ["sponsor", "Sponsor"], ["long", "Long"]]} value={ticker} onChange={setTicker} />
+        <SimRow label="Skin" items={[["general", "General"], ["christmas-1", "Christmas"]]} value={skin} onChange={setSkin} />
+        <SimRow label="Santa" items={[[santaKick + 1, "Send Santa now"]]} value={-1} onChange={() => { setSkin("christmas-1"); setSantaKick((n) => n + 1); }} />
         <SimRow label="Point" items={[["none", "No round"], ["playing", "Mid-round"], ["final", "Finished today"]]} value={point} onChange={setPoint} />
         <SimRow label="Page" items={PAGES} value={page} onChange={setPage} />
       </>
@@ -97,7 +104,7 @@ export default function LeaderboardSim() {
       <View style={styles.page}>
         <View pointerEvents="none" style={[styles.skyBackdrop, { backgroundColor: skyTop }]} />
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          <SimBoard key={run} topInset={top} point={point} page={page} videoChoice={videoChoice} firstPlay={firstPlay} lock={lock} sponsors={sponsors} ticker={ticker} onSkyTop={setSkyTop} />
+          <SimBoard key={run} topInset={top} point={point} page={page} videoChoice={videoChoice} firstPlay={firstPlay} lock={lock} sponsors={sponsors} ticker={ticker} onSkyTop={setSkyTop} skin={skin} santaKick={santaKick} />
           {!BOARD_VIDEO_AVAILABLE && <Text style={styles.note}>This app build has no video player yet: install the new TestFlight build to see videos.</Text>}
         </ScrollView>
       </View>
@@ -106,8 +113,9 @@ export default function LeaderboardSim() {
 }
 
 /** The board + its video; remounted by "Start over" so the player begins fresh. */
-function SimBoard({ topInset, point, page, videoChoice, firstPlay, lock, sponsors, ticker, onSkyTop }: {
+function SimBoard({ topInset, point, page, videoChoice, firstPlay, lock, sponsors, ticker, onSkyTop, skin, santaKick }: {
   topInset: number; point: Point; page: PageId | "auto"; videoChoice: VideoChoice; firstPlay: boolean; lock: number; sponsors: Sponsors; ticker: Ticker; onSkyTop: (color: string) => void;
+  skin: BoardSkin; santaKick: number;
 }) {
   const focused = useScreenFocused();
   const [server, setServer] = useState<MemberBoardVideo | "loading" | "none">("loading");
@@ -123,7 +131,7 @@ function SimBoard({ topInset, point, page, videoChoice, firstPlay, lock, sponsor
   return (
     <>
       <PlayBoardView topInset={topInset} header={<AppHeader onBox />} stats={{ average: 84.6, handicap: 11.2, rounds: 23 }} box={simBox(point)} onPlay={() => {}} onImport={() => {}}
-        board={simBoard(ticker)} pin={page === "auto" ? null : page} video={video} sponsors={simSponsors(sponsors)} onSkyTop={onSkyTop} />
+        board={simBoard(ticker)} pin={page === "auto" ? null : page} video={video} sponsors={simSponsors(sponsors)} onSkyTop={onSkyTop} skin={skin} santaKick={santaKick} />
       {videoChoice === "server" && server !== "loading" && !serverUrl && (
         <Text style={styles.note}>No video from the server for this account. You need: website deployed, board_videos.sql run, the video uploaded, and this account in The Maroon Masters 2027.</Text>
       )}

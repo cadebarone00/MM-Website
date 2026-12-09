@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Keyboard, LayoutAnimation, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { COMMENT_MAX, REACTIONS, topReactions, type LiveComment, type Reaction, type ReactionSummary } from "@/lib/platform/liveRoundEngagement";
 import { Avatar } from "~/components/Avatar.tsx";
@@ -67,6 +67,7 @@ export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, p
 }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const { lift, sheetRef } = useKeyboardLift();
   const send = async () => {
     const body = text.trim();
     if (!body || sending) return;
@@ -81,8 +82,10 @@ export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, p
   ]);
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={styles.sheet} edges={["bottom"]}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <View ref={sheetRef} style={styles.sheet}>
+      {/* Keyboard up: the bar sits on the keyboard, so no home-bar gap under it. */}
+      <SafeAreaView style={{ flex: 1 }} edges={lift ? [] : ["bottom"]}>
+        <View style={{ flex: 1, paddingBottom: lift }}>
           <View style={styles.sheetHead}>
             <Text style={styles.sheetTitle} accessibilityRole="header">Comments</Text>
             <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8}><Text style={styles.done}>Done</Text></Pressable>
@@ -105,10 +108,36 @@ export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, p
             <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!text.trim() || sending} onPress={() => void send()}
               style={[styles.send, (!text.trim() || sending) && { opacity: 0.4 }]}><Text style={styles.sendText}>Send</Text></Pressable>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </SafeAreaView>
+      </View>
     </Modal>
   );
+}
+
+/**
+ * The typing bar sits right on top of the keyboard (owner 2026-12-08). KeyboardAvoidingView guesses wrong inside an
+ * iOS page sheet (the sheet starts lower than the screen top), so measure how much of the sheet the keyboard
+ * actually covers and lift by that, moving with the keyboard's own timing. 0 when nothing is covered (e.g. Android
+ * already resized the window).
+ */
+function useKeyboardLift() {
+  const sheetRef = useRef<React.ComponentRef<typeof View>>(null);
+  const [lift, setLift] = useState(0);
+  useEffect(() => {
+    const animate = (duration?: number) => {
+      if (Platform.OS === "ios") LayoutAnimation.configureNext({ duration: duration || 250, update: { type: LayoutAnimation.Types.keyboard } });
+    };
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (e) => {
+      sheetRef.current?.measureInWindow((_x, y, _w, height) => {
+        animate(e.duration);
+        setLift(Math.max(0, Math.round(y + height - e.endCoordinates.screenY)));
+      });
+    });
+    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", (e) => { animate(e.duration); setLift(0); });
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  return { lift, sheetRef };
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;

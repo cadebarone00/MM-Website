@@ -10,6 +10,8 @@ import { PalmTrees } from "~/components/play/PalmTrees.tsx";
 import type { Place, SunPosition } from "~/lib/sun.ts";
 import { WIDE_SKY_DEGREES } from "~/lib/skyView.ts";
 import { FarFog, Lightning, NearFog, Rain, Snow } from "~/components/play/WeatherEffects.tsx";
+import { SantaFlyover } from "~/components/play/SantaSleigh.tsx";
+import type { BoardSkin } from "~/lib/boardSkin.ts";
 
 const GROUND = require("../../../assets/images/fairway-ground.webp");
 const MOUNTAINS = require("../../../assets/images/fairway-mountains.webp");
@@ -29,8 +31,12 @@ const GLOOM_NIGHT = "#14181f";
  * weather's gloom — then near fog, rain or snow, and lightning. The photo's own sky is never shown. Every image layer lines
  * up with the photo (same size, cover, top).
  */
-export function LivingSky({ look, height, scene = DEFAULT_SCENE, paused = false, still = false, when, place, sun }: {
+export function LivingSky({ look, height, scene = DEFAULT_SCENE, paused = false, still = false, when, place, sun, skin = "general", santaKick = 0 }: {
   look: SkyLook; height: number;
+  /** The Play scene's skin (boardSkin.ts): "christmas-1" adds Santa's sleigh flyover. */
+  skin?: BoardSkin;
+  /** Simulator: bump to send Santa across right now. */
+  santaKick?: number;
   /** The moment and place the sky shows (earth-sky simulator): the real moon and stars sit where they really are. */
   when: Date; place: Place;
   /** Where the sun is now (sun.ts): sets when stars come out and where the sun disc sits. */
@@ -96,6 +102,8 @@ export function LivingSky({ look, height, scene = DEFAULT_SCENE, paused = false,
       <RealMoon when={when} place={place} sunElevation={sun.elevation} view={view} width={width} cover={1 - clearSky} skyColor={gradient[1]} />
       {look.sun && clearSky > 0.05 && <View style={[styles.sun, { left: look.sun.x * (width || shownW) - 16, top: horizonY - sun.elevation * view.pxPerDegY - 16, backgroundColor: look.sun.color, shadowColor: look.sun.color, opacity: look.sun.opacity * clearSky }]} />}
       <LiveClouds amount={scene.clouds} wind={scene.wind} depth={scene.depth} mph={scene.mph} lit={cloudLit} shade={cloudShade} opacity={look.clouds.opacity} width={width} horizonY={horizonY} paused={paused} still={still} />
+      {/* Christmas skin: Santa's sleigh crosses the sky every quarter hour, in front of the clouds. */}
+      {skin === "christmas-1" && <SantaFlyover width={width} horizonY={horizonY} night={look.night} moving={moving} kick={santaKick} />}
       <View style={[styles.photo, { top: above, height }]}>
         <Image source={MOUNTAINS} {...cover} style={StyleSheet.absoluteFill} accessible={false} />
         {look.mountains.opacity > 0.01 && <Image source={MOUNTAINS} {...cover} tintColor={look.mountains.color} style={[StyleSheet.absoluteFill, { opacity: look.mountains.opacity }]} accessible={false} />}
