@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { worseForMe } from "@/lib/platform/predictSelf";
 import { PredictTicker, TICKER_HEIGHT, type TickerItem } from "./PredictTicker.tsx";
+import { PredictLeaderboardSheet } from "./PredictLeaderboardSheet.tsx";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
 import { betDef, marketKey, marketRound, TEAM_SCORING_LABEL, toParText, type BetId, type Market, type SpreadLine, type PlayerLine, type TripMatch, type TripSetup } from "@/lib/platform/predictBets";
@@ -99,7 +100,7 @@ const scoresOf = (key: string) => { try { const setup = JSON.parse(key) as TripS
 type OddsSnap = { stamp: string; markets: Market[]; computedAt: string };
 /** How often an open Predict asks for newer server odds; how long it waits for the server to catch up before working
  *  them out itself; how long it waits for the first answer. */
-const SNAP_POLL_MS = 20_000, SNAP_WAIT_MS = 60_000, SNAP_FIRST_MS = 4_000;
+const SNAP_POLL_MS = 20_000, SNAP_WAIT_MS = 60_000, SNAP_FIRST_MS = 4_000, SNAP_FRESH_MS = 10 * 60_000;
 
 /**
  * The odds on screen (owner 2026-12-08: "fastest, most reliable during a trip, most accurate"): the server's (worked out
@@ -167,6 +168,13 @@ function useMarkets(tripId: string, match: GolfMatchPreview, structure: Competit
     // most) instead of showing the last saved odds and switching a second later.
     if (snap === undefined) { const t = setTimeout(() => setSnap((now) => now === undefined ? "error" : now), SNAP_FIRST_MS); return () => clearTimeout(t); }
     if (stored?.key === key && !(snap && typeof snap === "object")) { setResult({ key, markets: stored.markets }); return; } // no server: the saved odds for the same inputs
+    // A recent server snapshot (under 10 minutes old) is the odds (owner 2026-12-08: "why did the odds change after I
+    // reloaded, nothing was added"): the phone's own 4,000-trip backup differs a little from the server's 6,000, so it only
+    // takes over when the server has stopped updating.
+    if (snap && typeof snap === "object" && Date.now() - Date.parse(snap.computedAt) < SNAP_FRESH_MS) {
+      if (oddsCache.get(key) !== snap.markets) show(snap.markets);
+      return;
+    }
     if (snap && typeof snap === "object") {
       // The server is a little behind (a score just came in): keep its odds on screen while it catches up (it works them
       // out after every save); only after a minute behind does the phone work them out itself.
@@ -369,6 +377,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const headline = useMemo(() => [...new Set(markets.flatMap(headlineKeys))], [markets]);
   useEffect(() => { if (!loading && wallet.mode !== "loading") notePrices(headline.flatMap((k) => { const p = pools.get(k); return p ? [p] : []; })); }, [pools, headline, loading, wallet.mode]);
   const [slips, setSlips] = useState(false);
+  const [board, setBoard] = useState(false);
   // % or × (owner 2026-12-08): the last choice is kept on the phone and used next time, on every trip.
   const [money, setMoneyNow] = useState<"price" | "multiple">("price");
   useEffect(() => { void AsyncStorage.getItem(MONEY_STORE).then((v) => { if (v === "price" || v === "multiple") setMoneyNow(v); }).catch(() => { /* not read: % */ }); }, []);
@@ -428,7 +437,10 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const group: Group = groupPick && groups.includes(groupPick) ? groupPick : groups[0] ?? "Props";
   const inGroup = visible.filter((m) => groupOf(m.bet) === group);
   // Whole Trip · Day · Round: a round's day from the schedule; Round only when some day has two rounds.
-  const dayOf = (r: number) => roundDays?.[r] ?? r + 1;
+  // Golf days, the first day of competition = Day 1 (owner 2026-12-08: "why does it start on Day 2"), numbered the same way
+  // as the odds model's Day bets (lib/platform/predictFromPreview.ts), whatever the trip calendar's day is.
+  const dayRank = useMemo(() => roundDays ? [...new Set(roundDays)].sort((a, b) => a - b) : [], [roundDays]);
+  const dayOf = (r: number) => roundDays?.[r] !== undefined ? dayRank.indexOf(roundDays[r]) + 1 : r + 1;
   const twoPerDay = !!roundDays && new Set(roundDays).size < roundDays.length;
   // Which filter a card belongs to (owner 2026-12-08): the trip (no tag, no round; Head To Head has trip lines too), a
   // session (its round or a Session tag), a day with two sessions (a Day tag; Head To Head's day). Matches stay in Session.
@@ -529,7 +541,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
     const why = parlayBlock(pool, outcome);
     if (why) setParlayNote(why); else addLeg(pool, outcome);
   };
-  const sheetOpen = !!(trade || bet || slips || player || placingParlay);
+  const sheetOpen = !!(trade || bet || slips || board || player || placingParlay);
   const cents = (p: number) => `${Math.round(p * 100)}¢`;
   const slipFormat = money === "price" ? cents : times;
   const slipList: Slip[] = all.map((p) => p.legs ? {
@@ -601,11 +613,16 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
         </View>
         <Text style={styles.note}>Play only Balata Coins, no cash value</Text>
         <View style={styles.walletStats}>
-          {/* Slips (owner 2026-12-04): how many bets I hold; tap for each one's cost, value now and P&L. */}
+          {/* Leaderboard first (owner 2026-12-08: everyone on the trip by PnL), then PnL, then Slips. */}
+          {!sample && <Pressable accessibilityRole="button" accessibilityLabel="Leaderboard. Open" onPress={() => setBoard(true)} hitSlop={8} style={styles.walletStat}>
+            {/* An empty value-sized space so its label lines up with PnL's and Slips' (owner 2026-12-08). */}
+            <Text style={styles.label}>Leaderboard</Text><Text style={styles.value} accessibilityElementsHidden> </Text>
+          </Pressable>}
+          <View style={styles.walletStat}><Text style={styles.label}>PnL</Text><Text style={[styles.value, { color: profit >= 0 ? UP : DOWN }]}>{loading ? "…" : `${profit >= 0 ? "+" : ""}${coins(profit)}`}</Text></View>
+          {/* Slips (owner 2026-12-04): how many bets I hold; tap for each one's cost, value now and PnL. */}
           <Pressable accessibilityRole="button" accessibilityLabel={`${open.length} slips. Open`} onPress={() => setSlips(true)} style={styles.walletStat}>
             <Text style={styles.label}>Slips</Text><Text style={styles.value}>{loading ? "…" : open.length}</Text>
           </Pressable>
-          <View style={styles.walletStat}><Text style={styles.label}>Profit/Loss</Text><Text style={[styles.value, { color: profit >= 0 ? UP : DOWN }]}>{loading ? "…" : `${profit >= 0 ? "+" : ""}${coins(profit)}`}</Text></View>
           <View style={styles.moneySwitch} accessibilityRole="tablist" accessibilityLabel="Prices as percent or multiplier">
             {(["price", "multiple"] as const).map((m) => (
               <Pressable key={m} accessibilityRole="tab" accessibilityState={{ selected: money === m }} onPress={() => setMoney(m)} style={[styles.moneyItem, money === m && styles.moneyOn]}>
@@ -678,6 +695,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
         payoutFor={(spend) => spend / parlayPrice(parlayLegs.map((l) => l.price))} onPlace={(spend) => void placeParlay(spend)} onClose={() => setPlacingParlay(false)} />}
       {slips && <PredictSlipsSheet onClose={() => setSlips(false)} slips={slipList} format={slipFormat} onSell={sell} busy={wallet.busy} />}
       {/* Biggest Movers ticker (owner 2026-12-08): pinned to the bottom, under no sheet and not with the parlay slip up. */}
+      {board && <PredictLeaderboardSheet tripId={tripId} onClose={() => setBoard(false)} />}
       {parlay.length === 0 && !sheetOpen && <PredictTicker items={tickerItems} />}
       {parlay.length > 0 && !sheetOpen && <PredictParlayBar legs={parlayLegs} note={parlayNote} format={slipFormat} canPlace={parlay.length >= PARLAY_MIN_LEGS && wallet.mode !== "loading"}
         onRemove={(i) => setParlay(parlay.filter((_, j) => j !== i))} onClear={() => setParlay([])} onPlace={() => setPlacingParlay(true)} />}
@@ -948,9 +966,15 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
   // takes the touch back, so only a tap on the card itself (title, blurb, gaps) opens it. No button inside a button
   // (that crashed Expo, owner 2026-12-02).
   const canOpen = !!onOpen && chartItems.length > 0;
+  const tapStart = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   return <GoldBox style={styles.card} accessibilityLabel={def.title}>
     <View style={styles.cardInner} onStartShouldSetResponder={() => canOpen} onResponderTerminationRequest={() => true}
-      onResponderRelease={() => { if (canOpen) onOpen!(cardTitle, chartItems); }}
+      // Only a tap opens the chart (owner 2026-12-08: "the sliders for the spreads don't work, it just pulls up the chart"):
+      // a finger that moved (a swipe on a line wheel) doesn't.
+      onResponderGrant={(e) => { tapStart.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, moved: false }; }}
+      onResponderMove={(e) => { const t = tapStart.current; if (t && Math.hypot(e.nativeEvent.pageX - t.x, e.nativeEvent.pageY - t.y) > 8) t.moved = true; }}
+      onResponderRelease={() => { const moved = tapStart.current?.moved; tapStart.current = null; if (canOpen && !moved) onOpen!(cardTitle, chartItems); }}
+      onResponderTerminate={() => { tapStart.current = null; }}
       accessible={false}>
       <View style={styles.titleRow} accessible accessibilityRole="button" accessibilityLabel={`${cardTitle}: open chart`}
         onAccessibilityTap={() => { if (canOpen) onOpen!(cardTitle, chartItems); }}>
@@ -981,6 +1005,8 @@ function LineWheel({ label, labels, index, onChange }: { label: string; labels: 
   const [middle, setMiddle] = useState(index); // the number in the middle right now
   const middleRef = useRef(index);
   const reported = useRef(index); // the last line told to the card
+  const lastX = useRef(index * slotFor(labels)), backup = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (backup.current) clearTimeout(backup.current); }, []);
   const clamp = (i: number) => Math.max(0, Math.min(labels.length - 1, i));
   // A tap on a side number (or VoiceOver): glide there and pick it straight away.
   const go = (to: number) => {
@@ -1007,9 +1033,17 @@ function LineWheel({ label, labels, index, onChange }: { label: string; labels: 
     {width > 0 && <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false}
       snapToOffsets={labels.map((_, i) => i * SLOT)} snapToStart snapToEnd decelerationRate="fast"
       contentOffset={{ x: index * SLOT, y: 0 }} contentContainerStyle={{ paddingHorizontal: (width - SLOT) / 2 }} scrollEventThrottle={16}
-      onScroll={(e) => { const i = clamp(Math.round(e.nativeEvent.contentOffset.x / SLOT)); if (i !== middleRef.current) { middleRef.current = i; setMiddle(i); } }}
-      onScrollEndDrag={(e) => { if (!e.nativeEvent.velocity?.x) settle(e.nativeEvent.contentOffset.x); }}
-      onMomentumScrollEnd={(e) => settle(e.nativeEvent.contentOffset.x)}>
+      onScroll={(e) => { lastX.current = e.nativeEvent.contentOffset.x; const i = clamp(Math.round(e.nativeEvent.contentOffset.x / SLOT)); if (i !== middleRef.current) { middleRef.current = i; setMiddle(i); } }}
+      // A hard, fast flick sometimes ends without "momentum ended" (owner 2026-12-08: "they freeze up"): settle on what it
+      // shows a moment later anyway.
+      onScrollEndDrag={(e) => {
+        lastX.current = e.nativeEvent.contentOffset.x;
+        if (!e.nativeEvent.velocity?.x) { settle(lastX.current); return; }
+        if (backup.current) clearTimeout(backup.current);
+        backup.current = setTimeout(() => settle(lastX.current), 700);
+      }}
+      onMomentumScrollBegin={() => { if (backup.current) { clearTimeout(backup.current); backup.current = null; } }}
+      onMomentumScrollEnd={(e) => { if (backup.current) { clearTimeout(backup.current); backup.current = null; } settle(e.nativeEvent.contentOffset.x); }}>
       {labels.map((text, i) => {
         const away = Math.abs(i - middle);
         return <View key={i} style={[styles.lineSlot, { width: SLOT }]}>

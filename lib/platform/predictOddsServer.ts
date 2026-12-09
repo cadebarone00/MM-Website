@@ -158,10 +158,40 @@ async function saveOddsSnapshot(tripId: string, stamp: string, markets: Market[]
 /** The trip as this caller sees it, loaded later with the service role only (no request needed). */
 export const tripLoader = (tripId: string, current: CurrentProfile) => () => getGolfTripForProfile(tripId, current);
 
+/**
+ * One calculation per trip at a time, always with the newest scores (owner 2026-12-08: "the most optimal way for heavy
+ * amounts of hole inputs … and a lot of rounds finishing at the same time"; supabase/golf_trip_predict_refresh.sql).
+ * The server runs on many instances at once, so an in-memory wait can't stop two of them working out the same trip: the
+ * database notes each save, one worker claims the trip and works the odds out, then goes again if saves came in meanwhile
+ * (so the last hole always lands); every other save finishes straight away. Before the SQL is run: the old way (a 30 s
+ * wait per instance). Null = not set up.
+ */
+async function coalescedRefresh(tripId: string, run: () => Promise<string>): Promise<string | null> {
+  const db = createSupabaseServiceRoleClient();
+  const asked = await db.rpc("request_predict_refresh", { p_trip: tripId });
+  if (asked.error) return ["PGRST202", "42883", "42P01"].includes(asked.error.code ?? "") ? null : `failed: ${asked.error.message}`;
+  const notes: string[] = [], started = Date.now();
+  // A moment for a burst of saves (a group finishing a hole) to land before the run starts.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  // Inside the request's 60 s: a run takes up to ~20 s, so at most a couple back to back; a save after that starts its own.
+  while (Date.now() - started < 35_000) {
+    const claim = await db.rpc("claim_predict_refresh", { p_trip: tripId, p_seconds: 55 });
+    if (claim.error || claim.data !== true) return notes.length ? notes.join(" | ") : "skipped: another worker is on it (it picks this save up)";
+    try { notes.push(await run()); } catch (e) { notes.push(`failed: ${e instanceof Error ? e.message : e}`); }
+    const released = await db.rpc("release_predict_refresh", { p_trip: tripId });
+    if (released.error || released.data !== true) break; // nothing new came in meanwhile
+  }
+  return notes.join(" | ");
+}
+
 /** After the reply (Next's `after`): never slows down or breaks the save that triggered it. */
 export function refreshPredictOddsAfter(tripId: string, load: () => Promise<GolfTripLoad>, force: boolean, startOfDay: StartOfDay | null = null, noWait = false) {
   const task = async () => {
-    try { console.log(`predict odds refresh ${tripId}: ${await refreshPredictOdds(tripId, load, force, startOfDay, noWait)}`); }
+    try {
+      // One worker per trip (no in-memory wait needed); the old way when the SQL isn't run yet.
+      const coalesced = await coalescedRefresh(tripId, () => refreshPredictOdds(tripId, load, true, startOfDay));
+      console.log(`predict odds refresh ${tripId}: ${coalesced ?? await refreshPredictOdds(tripId, load, force, startOfDay, noWait)}`);
+    }
     catch (e) { console.error("predict odds refresh failed:", e instanceof Error ? e.message : e); }
   };
   try { after(task); } catch { void task(); }
@@ -176,7 +206,10 @@ export function refreshPredictOddsForPlayerAfter(profileId: string) {
       const { data } = await createSupabaseServiceRoleClient().from("golf_trip_members").select("golf_trip_id")
         .eq("profile_id", profileId).or("invitation_status.eq.accepted,role.eq.organizer").limit(50);
       for (const row of (data ?? []) as { golf_trip_id: string }[]) {
-        const result = await refreshPredictOdds(row.golf_trip_id, tripLoader(row.golf_trip_id, current), true).catch((e) => `failed: ${e instanceof Error ? e.message : e}`);
+        const load = tripLoader(row.golf_trip_id, current);
+        // Many rounds finishing together: each just notes it; one worker per trip works the odds out with all of them.
+        const result = await (async () => (await coalescedRefresh(row.golf_trip_id, () => refreshPredictOdds(row.golf_trip_id, load, true))) ?? await refreshPredictOdds(row.golf_trip_id, load, true))()
+          .catch((e) => `failed: ${e instanceof Error ? e.message : e}`);
         console.log(`predict odds refresh ${row.golf_trip_id} (round saved): ${result}`);
       }
     } catch (e) { console.error("predict odds refresh (player) failed:", e instanceof Error ? e.message : e); }

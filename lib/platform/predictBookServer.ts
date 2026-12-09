@@ -173,3 +173,11 @@ export async function loadMovers(tripId: string, limit = 400): Promise<Mover[]> 
 }
 
 export { REAL_MOVE, type Mover } from "./predictMovers";
+
+
+/** Every wallet on the trip with its owner (the Predict leaderboard). Null when it can't be read. */
+export async function tripWallets(tripId: string): Promise<{ profileId: string; book: Book }[] | null> {
+  const { data, error } = await table().select("profile_id, balance, positions").eq("golf_trip_id", tripId);
+  if (error) { if (!missing(error.code)) console.error("predict wallets load failed:", error.message); return missing(error.code) ? [] : null; }
+  return ((data ?? []) as { profile_id: string; balance: unknown; positions: unknown }[]).map((r) => ({ profileId: r.profile_id, book: parseBook({ balance: r.balance, positions: r.positions }) ?? freshBook() }));
+}

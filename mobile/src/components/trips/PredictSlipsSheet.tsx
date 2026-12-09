@@ -40,7 +40,7 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose, format }: { sl
         <View style={styles.top}>
           <Text style={styles.title}>Slips</Text>
           <View style={styles.pnl} accessibilityLabel={`Profit and loss ${signed(pnl)} coins`}>
-            <Text style={styles.pnlLabel}>P&L</Text>
+            <Text style={styles.pnlLabel}>PnL</Text>
             <Text style={[styles.pnlValue, { color: pnl >= 0 ? "#7fd39a" : "#ff9a9a" }]}>{signed(pnl)}</Text>
           </View>
         </View>
