@@ -8,6 +8,7 @@
 **Side:** Server (+ App via the shared trip view)
 - Owner: "on the trip screen where you see all of the trips you are in, put the odds of the team winning from Predict onto that percent bar. Do the same thing on the trip board."
 - The server saves Team Winner's model odds on their own with each odds snapshot (`golf_trip_predict_odds.team`); `predictTeamChances` (predictTeamOddsServer.ts) moves them by everyone's bets (`tripFlow`, the trip's market size), the same price as Predict's Team Winner card.
+- **Fix (owner, same day: "has not showed up"):** odds saved before the `team` field existed were being reused as they were (nothing had changed), so the team odds were never written; a refresh that reuses saved odds now fills the team part in when it's missing (`teamMissing`).
 - **My Trips cards** (`readCardRows`): the team bar shows it (from my team's side as before); **the trip board** (`loadTripPageData` → `predictTeam` → `tripHomeView`): the team box's win bar shows it. No odds yet (or the column not added): the bars keep their old numbers.
 
 ## Predict: one odds calculation per trip at a time (owner 2026-12-08) — BUILT 2026-12-08 (needs supabase/golf_trip_predict_refresh.sql)

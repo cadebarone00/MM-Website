@@ -79,7 +79,9 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   const kept = await loadOddsSnapshot(tripId);
   const reuse = kept && kept.stamp === stamp && kept.modelVersion === MODEL_VERSION;
   const markets = reuse ? kept.markets : runPredictServer(setup);
-  const snapshotError = reuse ? null : await saveOddsSnapshot(tripId, stamp, markets);
+  // Odds saved before Team Winner was kept on its own (owner 2026-12-08: the team bars showed nothing): fill it in.
+  const needsTeam = reuse && markets.some((m) => m.bet === "teamWinner" && !m.span && !m.variant) && await teamMissing(tripId);
+  const snapshotError = reuse && !needsTeam ? null : await saveOddsSnapshot(tripId, stamp, markets);
   const heads = new Set(markets.flatMap(headlineKeys));
   const flow = await tripFlow(tripId), b = liquidity(Math.max(2, memberPlaceIds(view.trip.members).length));
   // Today's earlier changes (owner 2026-12-07: "why can't we see the changes from rounds from today"): with nothing saved
@@ -148,6 +150,11 @@ export async function loadOddsSnapshot(tripId: string): Promise<OddsSnapshot | n
 export async function oddsSnapshotTime(tripId: string): Promise<string | null> {
   const { data } = await createSupabaseServiceRoleClient().from("golf_trip_predict_odds").select("computed_at").eq("golf_trip_id", tripId).maybeSingle();
   return (data as { computed_at?: string } | null)?.computed_at ?? null;
+}
+/** True when the trip's saved odds have no Team Winner part yet (false when the column isn't added: nothing to fill). */
+async function teamMissing(tripId: string): Promise<boolean> {
+  const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_odds").select("team").eq("golf_trip_id", tripId).maybeSingle();
+  return !error && !!data && (data as { team?: unknown }).team == null;
 }
 async function saveOddsSnapshot(tripId: string, stamp: string, markets: Market[]): Promise<string | null> {
   const row = { golf_trip_id: tripId, stamp, model_version: MODEL_VERSION, sims: SERVER_SIMS, markets, computed_at: new Date().toISOString() };
