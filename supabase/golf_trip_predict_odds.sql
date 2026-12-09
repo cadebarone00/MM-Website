@@ -11,6 +11,9 @@ create table if not exists public.golf_trip_predict_odds (
   computed_at timestamptz not null default now()
 );
 alter table public.golf_trip_predict_odds enable row level security;
+-- Team Winner's model odds on their own (owner 2026-12-08: the My Trips card and the trip board show Predict's team
+-- odds): small, so the trip list and the trip page read them without the whole snapshot.
+alter table public.golf_trip_predict_odds add column if not exists team jsonb;
 revoke all on public.golf_trip_predict_odds from anon, authenticated;
 
 -- To undo: drop table public.golf_trip_predict_odds;

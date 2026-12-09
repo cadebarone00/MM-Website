@@ -150,8 +150,14 @@ export async function oddsSnapshotTime(tripId: string): Promise<string | null> {
   return (data as { computed_at?: string } | null)?.computed_at ?? null;
 }
 async function saveOddsSnapshot(tripId: string, stamp: string, markets: Market[]): Promise<string | null> {
-  const { error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_odds")
-    .upsert({ golf_trip_id: tripId, stamp, model_version: MODEL_VERSION, sims: SERVER_SIMS, markets, computed_at: new Date().toISOString() });
+  const row = { golf_trip_id: tripId, stamp, model_version: MODEL_VERSION, sims: SERVER_SIMS, markets, computed_at: new Date().toISOString() };
+  // Team Winner (the whole trip) on its own, for the My Trips cards and the trip board (owner 2026-12-08).
+  const teamMarket = markets.find((m) => m.bet === "teamWinner" && !m.span && !m.variant);
+  const team = teamMarket ? poolsFor(teamMarket)[0] : null;
+  const withTeam = { ...row, team: team ? { outcomes: team.outcomes, chances: team.chances } : null };
+  let { error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_odds").upsert(withTeam);
+  // The team column isn't added yet (supabase/golf_trip_predict_odds.sql): save without it.
+  if (error && ["42703", "PGRST204"].includes(error.code ?? "")) ({ error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_odds").upsert(row));
   return error ? error.message : null;
 }
 

@@ -80,6 +80,8 @@ export type TripHomeData = {
   setupSnapshot: TripSetupSnapshot; planSnapshot: SavedTravelSnapshot; flightSummary: FlightSummary;
   /** corrections: requests + submission history for the round (null until golf_trip_scoring_corrections.sql is installed). */
   scoring: { profileId: string; scoring: TripRoundScoring; corrections?: TripCorrections | null } | null;
+  /** Predict's Team Winner odds [team 1, tie, team 2] (owner 2026-12-08): the board's bar shows them. */
+  predictTeam?: [number, number, number] | null;
 };
 
 export type TripHomeView = {
@@ -148,7 +150,11 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   const draft = savedTripAsDraft(savedTrip);
   const setup = data.setupSnapshot.values as Record<string, unknown>;
   const live = data.scoring?.scoring ?? null;
-  const { accepted, match, types, competitive, structure, viewerName } = tripGolfView(savedTrip, setup, live, viewer.profileId);
+  const golfView = tripGolfView(savedTrip, setup, live, viewer.profileId);
+  const { accepted, types, competitive, structure, viewerName } = golfView;
+  // The board's team bar = Predict's Team Winner odds (owner 2026-12-08), when there are some.
+  const odds = data.predictTeam;
+  const match = odds ? { ...golfView.match, sides: golfView.match.sides.map((side, i) => ({ ...side, winPct: Math.round((i === 0 ? odds[0] : odds[2]) * 100) })) as typeof golfView.match.sides } : golfView.match;
   const competitionTypes = structure.individual || structure.team
     ? { individual: types?.individual ?? (structure.individual ? "Stroke Play" : null), team: types?.team ?? (structure.team ? "2 Teams" : null) } : null;
 

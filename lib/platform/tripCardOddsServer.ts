@@ -9,6 +9,7 @@ import { loadSavedTripSetup } from "./savedTripSetupServer";
 import { cardForViewer, parseSavedCard, PREDICT_OFF, tripCardFromSaved, type TripCardOdds } from "./tripCard";
 import { cardInfoFor, type TripCardInfo } from "./tripCardInfo";
 import { predictSettingsFrom } from "./tripHome";
+import { predictTeamChances } from "./predictTeamOddsServer";
 import { loadPlayedTripRound } from "./tripScoringServer";
 import type { TripRoundScoring } from "./tripScoring";
 
@@ -122,11 +123,18 @@ export async function readTripCardInfo(tripIds: string[], odds: Record<string, T
 async function readCardRows(profileId: string, tripIds: string[]): Promise<Record<string, TripCardOdds>> {
   const { data, error } = await table().select("golf_trip_id, card").in("golf_trip_id", tripIds);
   if (error) { if (!missing(error.code)) console.error("card odds list failed:", error.message); return {}; }
+  // Each trip's member places (the Predict market's size), for its Team Winner price.
+  const { data: memberRows } = await db().from("golf_trip_members").select("golf_trip_id").in("golf_trip_id", tripIds);
+  const places = new Map<string, number>();
+  for (const m of (memberRows ?? []) as { golf_trip_id: string }[]) places.set(m.golf_trip_id, (places.get(m.golf_trip_id) ?? 0) + 1);
   const out: Record<string, TripCardOdds> = {};
   for (const row of (data ?? []) as { golf_trip_id: string; card: unknown }[]) {
     const card = parseSavedCard(row.card);
-    if (card === "off") out[row.golf_trip_id] = { off: true };
-    else if (card) out[row.golf_trip_id] = cardForViewer(card, profileId);
+    if (card === "off") { out[row.golf_trip_id] = { off: true }; continue; }
+    if (!card) continue;
+    // The team bar = Predict's Team Winner odds (owner 2026-12-08: the model moved by everyone's bets), when there are some.
+    const team = await predictTeamChances(row.golf_trip_id, places.get(row.golf_trip_id) ?? 2).catch(() => null);
+    out[row.golf_trip_id] = cardForViewer(team ? { ...card, team } : card, profileId);
   }
   return out;
 }

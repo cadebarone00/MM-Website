@@ -3,7 +3,7 @@
  * supabase/profile_preferences.sql). One set per profile. Shared by the screens, the save route and the server.
  */
 
-import { NOTIFICATION_SWITCHES } from "../notifications/catalog.ts";
+import { NOTIFICATION_LEVELS, NOTIFICATION_SWITCHES, type NotificationLevel } from "../notifications/catalog.ts";
 import { colorScheme, isColorSchemeId, type ColorSchemeId } from "../theme/colorSchemes.ts";
 import { ALL_STATS, STAT_TYPES, type HolesChoice, type TrackedStats } from "../platform/personalRound.ts";
 import { GAMES, type GameId } from "../platform/roundGames.ts";
@@ -55,10 +55,12 @@ export function golfPresetsFrom(value: unknown): GolfPresets {
   };
 }
 
-export interface Preferences { notifications: NotificationSettings; distance: DistanceUnit; usualTees: UsualTees; scoreEntry: ScoreEntry; colorScheme: ColorSchemeId; golf: GolfPresets }
+/** `notificationLevel` (owner 2026-12-08): All · Important · Big moments · None; null = not chosen yet (the old switches). */
+export interface Preferences { notificationLevel: NotificationLevel | null; notifications: NotificationSettings; distance: DistanceUnit; usualTees: UsualTees; scoreEntry: ScoreEntry; colorScheme: ColorSchemeId; golf: GolfPresets }
 
 /** Defaults: every phone alert on; emails only for the ones that matter outside the app (catalog `email`: friend requests, trip invites). */
 export const DEFAULT_PREFERENCES: Preferences = {
+  notificationLevel: null,
   notifications: Object.fromEntries(NOTIFICATION_TYPES.map(({ id, email }) => [id, { push: true, email }])) as NotificationSettings,
   distance: "yards", usualTees: "", scoreEntry: "simple", colorScheme: "maroon", golf: DEFAULT_GOLF_PRESETS,
 };
@@ -70,6 +72,8 @@ const isNotificationType = (v: string): v is NotificationType => NOTIFICATION_TY
 export function preferencesFromRow(row: unknown): Preferences {
   const r = record(row) ?? {};
   const saved = record(r.notifications) ?? {};
+  // The level is kept with the notification settings ("level"), so no new column.
+  const notificationLevel = NOTIFICATION_LEVELS.some((l) => l.id === saved.level) ? saved.level as NotificationLevel : null;
   const notifications = Object.fromEntries(NOTIFICATION_TYPES.map(({ id }) => {
     const one = record(saved[id]) ?? {};
     const fallback = DEFAULT_PREFERENCES.notifications[id];
@@ -79,12 +83,13 @@ export function preferencesFromRow(row: unknown): Preferences {
   const tees = r.usualTees ?? r.usual_tees;
   const usualTees = TEE_CHOICES.includes(tees as (typeof TEE_CHOICES)[number]) ? tees as UsualTees : "";
   const scoreEntry = SCORE_ENTRIES.some((s) => s.id === (r.scoreEntry ?? r.score_entry)) ? (r.scoreEntry ?? r.score_entry) as ScoreEntry : DEFAULT_PREFERENCES.scoreEntry;
-  return { notifications, distance, usualTees, scoreEntry, colorScheme: colorScheme(r.colorScheme ?? r.color_scheme), golf: golfPresetsFrom(r.golf ?? r.golf_presets) };
+  return { notificationLevel, notifications, distance, usualTees, scoreEntry, colorScheme: colorScheme(r.colorScheme ?? r.color_scheme), golf: golfPresetsFrom(r.golf ?? r.golf_presets) };
 }
 
 /** One change to save (PUT /api/account/preferences). Only these shapes are accepted; anything else is refused. */
 export type PreferenceChange =
   | { notification: NotificationType; channel: NotificationChannel; on: boolean }
+  | { notificationLevel: NotificationLevel }
   | { distance: DistanceUnit } | { usualTees: UsualTees } | { scoreEntry: ScoreEntry } | { colorScheme: ColorSchemeId } | { golf: GolfPresets };
 
 export function preferenceChangeFromBody(body: unknown): { ok: true; change: PreferenceChange } | { ok: false; error: string } {
@@ -94,6 +99,7 @@ export function preferenceChangeFromBody(body: unknown): { ok: true; change: Pre
     if (!isNotificationType(r.notification) || (r.channel !== "push" && r.channel !== "email") || typeof r.on !== "boolean") return { ok: false, error: "That notification setting isn't one we know." };
     return { ok: true, change: { notification: r.notification, channel: r.channel, on: r.on } };
   }
+  if ("notificationLevel" in r) return NOTIFICATION_LEVELS.some((l) => l.id === r.notificationLevel) ? { ok: true, change: { notificationLevel: r.notificationLevel as NotificationLevel } } : { ok: false, error: "Choose All, Important, Big moments or None." };
   if ("distance" in r) return DISTANCE_UNITS.some((d) => d.id === r.distance) ? { ok: true, change: { distance: r.distance as DistanceUnit } } : { ok: false, error: "Choose Yards or Meters." };
   if ("usualTees" in r) return r.usualTees === "" || TEE_CHOICES.includes(r.usualTees as (typeof TEE_CHOICES)[number]) ? { ok: true, change: { usualTees: r.usualTees as UsualTees } } : { ok: false, error: "Choose one of the tee colours." };
   if ("scoreEntry" in r) return SCORE_ENTRIES.some((s) => s.id === r.scoreEntry) ? { ok: true, change: { scoreEntry: r.scoreEntry as ScoreEntry } } : { ok: false, error: "Choose Simple or Full." };

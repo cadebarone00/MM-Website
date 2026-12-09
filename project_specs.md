@@ -1,3 +1,15 @@
+## Notifications: one level setting, no emails (owner 2026-12-08) — BUILT 2026-12-09 (needs supabase/notification_levels.sql)
+**Side:** App + Server (+ the website's settings to match)
+- Settings → Notifications is one choice: **All · Important · Big moments · None** (`NOTIFICATION_LEVELS`), phone notifications only. Each type's group (`levelOf` in catalog.ts, the owner's list): **Important** = tee times, start your round, submit your card, opponent submitted, card mismatch, league tee time, match(es) set, teams set, captain, every invite and join request / answer, add past rounds, plan invite / assigned / changed / cancelled, travel, draft starting, your pick, friend request, direct message; **Big moments** = round final, tourney / league results, big moments, whale bets, challenges; everything else (accepted / joined, friends' rounds, reactions, trip chat, tail, friend accepted) = **All** only; **organizer messages always** come. Important and Big moments don't include each other.
+- `sendPush` checks the person's level (`allowedAtLevel`); someone who hasn't picked one keeps their old per-type switch. The level is saved inside the notification settings (`level`), via `set_my_preference` (the SQL adds it).
+- **No notification emails:** the friend request email is gone and the Email switches are removed (app and website). Invites sent to an email address (people without the app) still go, since that's how they reach them.
+
+## Team win bar = Predict's Team Winner odds (owner 2026-12-08) — BUILT 2026-12-08 (needs the `team` column: supabase/golf_trip_predict_odds.sql)
+**Side:** Server (+ App via the shared trip view)
+- Owner: "on the trip screen where you see all of the trips you are in, put the odds of the team winning from Predict onto that percent bar. Do the same thing on the trip board."
+- The server saves Team Winner's model odds on their own with each odds snapshot (`golf_trip_predict_odds.team`); `predictTeamChances` (predictTeamOddsServer.ts) moves them by everyone's bets (`tripFlow`, the trip's market size), the same price as Predict's Team Winner card.
+- **My Trips cards** (`readCardRows`): the team bar shows it (from my team's side as before); **the trip board** (`loadTripPageData` → `predictTeam` → `tripHomeView`): the team box's win bar shows it. No odds yet (or the column not added): the bars keep their old numbers.
+
 ## Predict: one odds calculation per trip at a time (owner 2026-12-08) — BUILT 2026-12-08 (needs supabase/golf_trip_predict_refresh.sql)
 **Side:** Server
 - Owner: "the most optimal way for heavy amounts of hole inputs during the trip and a lot of rounds finishing at the same time." Before: each server instance kept its own 30-second wait in memory, so saves landing on different instances could work out the same trip at the same time, and waiting saves held their instance up to ~50 s; rounds finishing together each forced a full run.
@@ -12,6 +24,8 @@
 ## Predict: PnL and a PnL leaderboard (owner 2026-12-08) — BUILT 2026-12-08 (not phone-checked)
 **Side:** App + Server
 - "Profit/Loss" reads **PnL** (Slips too). The wallet line (owner, same day: swapped, no underline): **Leaderboard** (the same font and colour as PnL / Slips), then **PnL**, then Slips and the % / × switch.
+- **Leaderboard fits, whole-row taps** (owner, same day): one table that fits the phone, no sideways sliding (number columns 36 points, text 12; numbers shrink to fit), names in full on up to two lines; each row is one button, so a tap lights up the whole row and opens that person's slips.
+- **85% sheets checked** (owner, same day: "find all of them and make sure"): every 85% sheet uses the shared drag (`SlideUp`: 9 screens; `AppModal` at 85%: 25; the bet keypad drags from anywhere), which takes a pull down from anywhere on the sheet unless a list inside is scrolled down (then it scrolls back up first); no sheet has a list that fights it. Taller screens are iOS page sheets, which swipe down natively. Nothing to change.
 - **Leaderboard columns** (owner, same day): BETS, **PNL**, OPEN, CLSD, WIN, LOSS (narrower, 42 points each); names show in full (two lines when long). Names open slips once the server sends each person's id (with the push).
 - **Slips: Open | Closed** (owner, same day; my Slips and anyone's from the leaderboard): two tabs under the title, the chosen one white ("Open 3", "Closed 5"); Open = bets still running, newest first; Closed = sold, won, lost or pushed, newest first, their receipt text in a lighter grey (stamps keep their colour).
 - **Tap a name → their slips** (owner, same day): the leaderboard's names are tappable and open that person's Slips, view only (their name as the title, every open and closed bet with its price, wager, payout and worth now, no Sell). `GET predict-leaderboard?member=<profile id>` (members; only someone on the trip) returns their bets; the phone values them with the same code as my own Slips.

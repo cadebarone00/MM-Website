@@ -109,3 +109,18 @@ test("friends' live rounds: one switch turns off both types, each opening the li
     assert.equal(catalogEntry(kind).link, "/profile/{Username}/live", kind);
   }
 });
+
+test("notification levels (owner 2026-12-08): All, Important, Big moments, None; organizer messages always come", async () => {
+  const { allowedAtLevel, levelOf, NOTIFICATION_KINDS } = await import("./catalog.ts");
+  assert.equal(levelOf("teeTime"), "important");
+  assert.equal(levelOf("highlight"), "big");
+  assert.equal(levelOf("chat"), "all");
+  assert.equal(allowedAtLevel("teeTime", "important"), true);
+  assert.equal(allowedAtLevel("highlight", "important"), false, "Important doesn't include big moments");
+  assert.equal(allowedAtLevel("predictWhale", "big"), true);
+  assert.equal(allowedAtLevel("chat", "big"), false);
+  assert.equal(allowedAtLevel("chat", "all"), true);
+  assert.equal(allowedAtLevel("directMessage", "none"), false);
+  assert.equal(allowedAtLevel("announcement", "none"), true);
+  for (const kind of NOTIFICATION_KINDS) assert.ok(["important", "big", "all", "always"].includes(levelOf(kind)), kind);
+});
