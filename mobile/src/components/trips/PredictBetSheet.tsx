@@ -218,7 +218,7 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
           {/* Candlestick chart + volume bars. */}
           <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: H + VOL + 6 }} accessibilityLabel={`Price chart, now ${fmt(now)}`}>
             {width > 0 && <>
-              {[hi, (hi + lo) / 2, lo].map((p, i) => <View key={i} style={[styles.grid, { top: y(p) }]}><Text style={styles.gridText}>{fmt(p)}</Text></View>)}
+              {/* No y-axis (owner 2026-12-08): no price labels or grid lines; the price now is shown above the chart. */}
               {lines ? <>
                 {/* Yes (green) and No (red) lines, a dot on today's price; tap a column for its numbers; coins as bars. */}
                 {lines.map((series, which) => series.slice(1).map((b, i) => (

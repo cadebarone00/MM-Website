@@ -1,7 +1,7 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { freshBook, importTo, parseBook, tradeOn, type Book, type Trade, type Wallet, type WalletStore } from "./predictBook";
-import { MODEL_KEY, moversFrom, MOVER_WINDOW_MS, type CandleRow, type Mover } from "./predictMovers";
+import { MODEL_KEY, moversFrom, MOVER_WINDOW_MS, sparkSteps, type CandleRow, type Mover } from "./predictMovers";
 import { flowFrom, liquidity, marketPrices, poolChances, volumeFrom, type Flow } from "./predictMarket";
 
 /**
@@ -161,7 +161,15 @@ export async function loadMovers(tripId: string, limit = 400): Promise<Mover[]> 
   const rows = await allRows<CandleRow>((from, to) => createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
     .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).gt("volume", 0).gte("bucket", since).order("bucket", { ascending: true }).range(from, to), 50);
   const marker = rows.filter((r) => r.bet_key === MODEL_KEY).pop();
-  return moversFrom(rows, Date.now(), marker ? Date.parse(marker.bucket) : 0).slice(0, limit);
+  const movers = moversFrom(rows, Date.now(), marker ? Date.parse(marker.bucket) : 0).slice(0, limit);
+  // The ticker's charts (the top 20) drawn like the bet page's line: every saved price, at even steps over the window.
+  const top = movers.slice(0, 20), now = Date.now(), from = now - MOVER_WINDOW_MS;
+  if (top.length) {
+    const all = await allRows<{ bet_key: string; outcome: number; bucket: string; close: number }>((a, b) => createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
+      .select("bet_key, outcome, bucket, close").eq("golf_trip_id", tripId).in("bet_key", [...new Set(top.map((m) => m.key))]).gte("bucket", new Date(from - 6 * 3600_000).toISOString()).order("bucket", { ascending: true }).range(a, b), 20).catch(() => []);
+    for (const m of top) m.spark = sparkSteps(all.filter((r) => r.bet_key === m.key && r.outcome === m.outcome), from, now, m.from);
+  }
+  return movers;
 }
 
 export { REAL_MOVE, type Mover } from "./predictMovers";

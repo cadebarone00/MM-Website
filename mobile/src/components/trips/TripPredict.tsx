@@ -485,10 +485,9 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   // The ticker (owner 2026-12-08): the trip's 10 biggest movers, whatever tab is open.
   const tickerItems: TickerItem[] = moverCards.slice(0, 10).map((mv) => {
     const w = moverWords(mv.market, mv.pool, mv.outcome);
-    // The chart shows what's on screen (owner 2026-12-08: "every chart is red"): the price on %, the multiplier on ×, so
-    // the line goes the same way as the move label and its colour. It ends at the price now.
-    const prices = [...(mv.spark ?? [mv.from]), mv.pool.chances[mv.outcome]], shown = money === "multiple" ? prices.map((p) => 1 / Math.max(p, 0.01)) : prices;
-    return { id: `${mv.key}#${mv.outcome}`, bet: w.bet, who: w.who, what: w.what, move: moveLabel(mv.from, mv.pool.chances[mv.outcome], money), spark: shown,
+    // Drawn like the bet page's line chart (owner 2026-12-08): the price, ending at the price now.
+    const prices = [...(mv.spark ?? [mv.from]), mv.pool.chances[mv.outcome]];
+    return { id: `${mv.key}#${mv.outcome}`, bet: w.bet, who: w.who, what: w.what, move: moveLabel(mv.from, mv.pool.chances[mv.outcome], money), spark: prices,
       onPress: () => setBet({ title: betDef(mv.market.bet).title, items: [{ label: mv.pool.title, pool: mv.pool }], focus: { key: mv.pool.key, outcome: mv.outcome } }) };
   });
 
@@ -629,22 +628,19 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
       {/* Trip · Day · Session (owner 2026-12-08): even thirds across the row, no lines; the chosen one bright, the rest grey. */}
       {scopes.length > 0 && <View style={styles.sideSwitch} accessibilityRole="tablist" accessibilityLabel="Trip, day or session">
         {(["trip", "day", "round"] as Scope[]).map((sc) => <View key={sc} style={styles.sideItem}>
-          {scopes.includes(sc) && <Pressable accessibilityRole="tab" accessibilityState={{ selected: scope === sc }} hitSlop={8} style={styles.sideTap}
-            onPress={() => { setScope(sc); setMenu(null); }}>
-            <Text style={[styles.sideText, scope === sc && styles.sideTextOn]}>{SCOPE_LABEL[sc]}</Text>
+          {/* Day / Session are the drop-downs (owner 2026-12-08): the first tap picks it and shows a small red arrow, the
+              second opens the list. */}
+          {scopes.includes(sc) && <Pressable accessibilityRole="tab" accessibilityState={{ selected: scope === sc, expanded: sc !== "trip" && scope === sc ? menu === sc : undefined }} hitSlop={8} style={styles.sideTap}
+            accessibilityHint={sc !== "trip" && scope === sc ? "Tap again to choose another" : undefined}
+            onPress={() => { if (sc !== "trip" && scope === sc) setMenu(menu === sc ? null : sc); else { setScope(sc); setMenu(null); } }}>
+            <Text style={[styles.sideText, scope === sc && styles.sideTextOn]}>
+              {sc === "day" && scope === "day" ? `Day ${day}` : sc === "round" && scope === "round" ? `Session ${round + 1}` : SCOPE_LABEL[sc]}
+              {sc !== "trip" && scope === sc && <Text style={styles.sideArrow}> {menu === sc ? "▴" : "▾"}</Text>}
+            </Text>
           </Pressable>}
         </View>)}
       </View>}
-      {/* The day / session drop-down (owner 2026-12-08: "bet on Day 3 on Day 1"): any day or session, with LIVE / UPCOMING;
-          finished ones are greyed out and can't be opened. */}
-      {scope !== "trip" && (() => {
-        const state = tagOf(scope === "day" ? "day" : "round", scope === "day" ? day : round);
-        return <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!menu }} accessibilityLabel={`${scope === "day" ? `Day ${day}` : `Session ${round + 1}`}${state ? `, ${state}` : ""}, choose another`}
-          onPress={() => setMenu(menu ? null : scope === "day" ? "day" : "round")} style={[styles.h2hSelect, styles.periodSelect, menu && styles.h2hSelectOpen]}>
-          <Text style={styles.h2hSelectText}>{scope === "day" ? `Day ${day}` : `Session ${round + 1}`}{state && <Text style={state === "live" ? styles.liveTag : styles.stateTag}>  {state.toUpperCase()}</Text>}</Text>
-          <Text style={styles.h2hChevron}>{menu ? "▴" : "▾"}</Text>
-        </Pressable>;
-      })()}
+      {/* The list (owner 2026-12-08: "bet on Day 3 on Day 1"): any day or session, LIVE / UPCOMING; finished ones greyed out. */}
       {menu && <View style={[styles.h2hMenu, { marginHorizontal: gutter }]} accessibilityRole="menu">
         {(menu === "day" ? daysHere : roundsHere).map((n, i) => {
           const on = menu === "day" ? n === day : n === round, state = tagOf(menu, n), over = state === "done";
@@ -1123,6 +1119,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   sideTap: { minHeight: 36, justifyContent: "center", paddingHorizontal: 8 },
   sideText: { fontFamily: fonts.bold, fontSize: 17, color: white(0.35) },
   sideTextOn: { color: colors.cream },
+  sideArrow: { fontSize: 13, color: "#ff4d4d" },
   underTabs: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.boardBorderSoft },
   underTab: { flex: 1, minHeight: 34, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },
   liveTag: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 0.6, color: "#ff4d4d" },

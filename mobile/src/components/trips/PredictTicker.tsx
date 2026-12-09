@@ -15,13 +15,17 @@ const CARD_W = 168, GAP = 10, SPEED = 28; // points a second
 const CARDS_H = 92, TITLE_H = 22;
 export const TICKER_HEIGHT = CARDS_H + TITLE_H;
 
-/** A small line chart of what's shown (the price, or the multiplier in × mode), coloured like its move label. */
-function Spark({ prices, dir }: { prices: number[]; dir: number }) {
+/**
+ * A small line chart drawn like the bet page's line chart (owner 2026-12-08): the price at even time steps, 2 points wide,
+ * the same headroom (2¢ above and below, never squeezed into less than 4¢, so small moves look small), green when the price
+ * went up over the window, red when down.
+ */
+function Spark({ prices }: { prices: number[] }) {
   const w = CARD_W - 20, h = 24;
   if (prices.length < 2) return <View style={{ width: w, height: h }} />;
-  const lo = Math.min(...prices), hi = Math.max(...prices), span = hi - lo || 1;
-  const points = prices.map((p, i) => `${(i / (prices.length - 1)) * w},${h - 2 - ((p - lo) / span) * (h - 4)}`).join(" ");
-  return <Svg width={w} height={h}><Polyline points={points} fill="none" stroke={dir < 0 ? DOWN : UP} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" /></Svg>;
+  const lo = Math.max(0, Math.min(...prices) - 0.02), hi = Math.min(1, Math.max(...prices) + 0.02), span = Math.max(0.04, hi - lo);
+  const points = prices.map((p, i) => `${(i / (prices.length - 1)) * w},${(1 - (p - lo) / span) * h}`).join(" ");
+  return <Svg width={w} height={h}><Polyline points={points} fill="none" stroke={prices[prices.length - 1] >= prices[0] ? UP : DOWN} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" /></Svg>;
 }
 
 /**
@@ -58,7 +62,7 @@ export function PredictTicker({ items }: { items: TickerItem[] }) {
         <Text style={[styles.move, { color: item.move.dir > 0 ? "#7fd39a" : item.move.dir < 0 ? "#ff9a9a" : "rgba(255,255,255,0.6)" }]}>{item.move.text}</Text>
       </View>
       <Text style={styles.who} numberOfLines={1}>{item.who}{item.what ? <Text style={styles.what}>  {item.what}</Text> : null}</Text>
-      <Spark prices={item.spark} dir={item.move.dir} />
+      <Spark prices={item.spark} />
     </Pressable>
   );
   const strip = (
@@ -75,7 +79,8 @@ export function PredictTicker({ items }: { items: TickerItem[] }) {
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  strip: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 8, backgroundColor: colors.maroon900, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(220,196,149,0.45)", overflow: "hidden" },
+  // A clear gold line on top splits it off from the bets (owner 2026-12-08); the title sits a little higher.
+  strip: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 4, backgroundColor: colors.maroon900, borderTopWidth: 1, borderTopColor: "rgba(220,196,149,0.75)", overflow: "hidden" },
   row: { flexDirection: "row", gap: GAP, paddingLeft: GAP },
   // "Biggest Movers" as written (owner 2026-12-08: capital first letters only, not all caps).
   title: { height: TITLE_H, paddingHorizontal: 16, fontFamily: fonts.bold, fontSize: 14, color: "rgba(220,196,149,0.95)", textAlignVertical: "center" },

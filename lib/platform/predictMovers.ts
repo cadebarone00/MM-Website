@@ -40,3 +40,21 @@ export function sparkOf(prices: number[], points = 24): number[] {
   if (prices.length <= points) return prices.map((p) => Math.round(p * 1000) / 1000);
   return Array.from({ length: points }, (_, i) => Math.round(prices[Math.round(i * (prices.length - 1) / (points - 1))] * 1000) / 1000);
 }
+
+/**
+ * The ticker's small chart drawn like the bet page's line chart (owner 2026-12-08: "the lines … don't look like the lines in
+ * the charts"): the price at `points` even steps from `since` to `now`, from every saved price of that outcome (not just
+ * real changes), each step's last close carried on through quiet stretches, starting at `start`.
+ */
+export function sparkSteps(rows: { bucket: string; close: number }[], since: number, now: number, start: number, points = 24): number[] {
+  const sorted = [...rows].map((r) => ({ t: Date.parse(r.bucket), c: r.close })).sort((a, b) => a.t - b.t);
+  const size = Math.max(1, (now - since) / points), out: number[] = [];
+  let price = sorted.filter((r) => r.t < since).pop()?.c ?? start, at = 0;
+  while (at < sorted.length && sorted[at].t < since) at++;
+  for (let i = 0; i < points; i++) {
+    const end = since + (i + 1) * size;
+    while (at < sorted.length && sorted[at].t < end) price = sorted[at++].c;
+    out.push(Math.round(price * 1000) / 1000);
+  }
+  return out;
+}

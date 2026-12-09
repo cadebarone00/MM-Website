@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sparkOf, moversFrom, REAL_MOVE, type CandleRow } from "./predictMovers";
+import { sparkOf, sparkSteps, moversFrom, REAL_MOVE, type CandleRow } from "./predictMovers";
 
 const now = Date.parse("2026-12-07T20:00:00Z");
 const at = (hoursAgo: number) => new Date(now - hoursAgo * 3600_000).toISOString();
@@ -30,4 +30,11 @@ test("each mover carries its recent prices for the ticker's chart (owner 2026-12
   const [m] = moversFrom(rows, now);
   assert.deepEqual(m.spark, [0.4, 0.45, 0.5, 0.55]);
   assert.equal(sparkOf(Array.from({ length: 100 }, (_, i) => i / 100)).length, 24);
+});
+
+test("the ticker's chart: even time steps from every saved price, carried through quiet stretches (owner 2026-12-08)", () => {
+  const since = Date.parse("2026-12-08T00:00:00Z"), now = since + 4 * 3600_000;
+  const at = (h: number) => new Date(since + h * 3600_000).toISOString();
+  assert.deepEqual(sparkSteps([{ bucket: at(-1), close: 0.4 }, { bucket: at(1.5), close: 0.5 }, { bucket: at(1.7), close: 0.55 }], since, now, 0.3, 4), [0.4, 0.55, 0.55, 0.55]);
+  assert.deepEqual(sparkSteps([], since, now, 0.3, 3), [0.3, 0.3, 0.3], "nothing saved: flat at the start price");
 });
