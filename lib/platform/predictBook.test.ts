@@ -12,7 +12,9 @@ test("buy locks in the price (1%-99%), spends at most the balance; sell cashes o
     { balance: 900, positions: [{ key: "teamWinner", outcome: 0, shares: 200, paid: 100 }] });
   const sold = applyTrade(bought.book, { kind: "sell", index: 0, key: "teamWinner", chance: 0.75 }, undefined, Date.now() + 10 * 60_000); // after the hold
   assert.ok(sold.ok);
-  assert.deepEqual(sold.book, { balance: 1050, positions: [] });
+  // A sold bet stays as a closed "Sold" slip (owner 2026-12-08: the leaderboard counts it); nothing open is left.
+  assert.equal(sold.book.balance, 1050);
+  assert.deepEqual(sold.book.positions.map((p) => [p.key, p.settled?.pays, p.settled?.sold]), [["teamWinner", 150, true]]);
   const allIn = applyTrade({ balance: 30, positions: [] }, { kind: "buy", key: "x", outcome: 1, chance: 0.5, spend: 100 });
   assert.ok(allIn.ok);
   assert.equal(allIn.book.balance, 0);
@@ -123,7 +125,7 @@ test("parlays (owner 2026-12-07): placed at the leg prices multiplied, don't mov
   const early = applyTrade(placed.book, { kind: "sell", index: 0, key: slip.key, chance: 0.24, legs: now, price: 0.24 }, { sold: [], b: 1e9, flow: {} }, 2000);
   assert.equal(early.ok, false, "10-minute hold");
   const sold = applyTrade(placed.book, { kind: "sell", index: 0, key: slip.key, chance: 0.24, legs: now, price: 0.24 }, { sold: [], b: 1e9, flow: {} }, 1000 + 11 * 60_000);
-  assert.ok(sold.ok && Math.abs(sold.book.balance - (900 + slip.shares * 0.24)) < 1 && sold.book.positions.length === 0);
+  assert.ok(sold.ok && Math.abs(sold.book.balance - (900 + slip.shares * 0.24)) < 1 && sold.book.positions.every((p) => p.settled?.sold));
   assert.equal(applyTrade(placed.book, { kind: "sell", index: 0, key: slip.key, chance: 0.24, price: 0.24 }, { sold: [], b: 1e9, flow: {} }, 1000 + 11 * 60_000).ok, false, "a parlay sell needs its legs' prices");
 });
 

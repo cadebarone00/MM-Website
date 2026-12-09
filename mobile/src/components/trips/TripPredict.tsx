@@ -6,7 +6,7 @@ import { PredictLeaderboardSheet } from "./PredictLeaderboardSheet.tsx";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
 import { betDef, marketKey, marketRound, TEAM_SCORING_LABEL, toParText, type BetId, type Market, type SpreadLine, type PlayerLine, type TripMatch, type TripSetup } from "@/lib/platform/predictBets";
-import { parseBook, STARTING_COINS, type Book, type Trade } from "@/lib/platform/predictBook";
+import { parseBook, STARTING_COINS, type Book, type Position, type Trade } from "@/lib/platform/predictBook";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
 import { predictProfilesFromJson, type PredictProfiles } from "@/lib/platform/predictProfiles";
 import { headlineKeys, headToHeadKey, periodOf, poolByKey, poolsFor, rowLines, splitNoKey, statRound, type Pool } from "@/lib/platform/predictPools";
@@ -378,6 +378,8 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   useEffect(() => { if (!loading && wallet.mode !== "loading") notePrices(headline.flatMap((k) => { const p = pools.get(k); return p ? [p] : []; })); }, [pools, headline, loading, wallet.mode]);
   const [slips, setSlips] = useState(false);
   const [board, setBoard] = useState(false);
+  // Someone's slips from the leaderboard (owner 2026-12-08: "click on a name … pull up that person's bet slip"), view only.
+  const [viewing, setViewing] = useState<{ name: string; positions: Position[] } | null>(null);
   // % or × (owner 2026-12-08): the last choice is kept on the phone and used next time, on every trip.
   const [money, setMoneyNow] = useState<"price" | "multiple">("price");
   useEffect(() => { void AsyncStorage.getItem(MONEY_STORE).then((v) => { if (v === "price" || v === "multiple") setMoneyNow(v); }).catch(() => { /* not read: % */ }); }, []);
@@ -413,7 +415,8 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const onPlayer = sample ? undefined : (name: string) => { if (usernames.has(name)) setPlayer(name); };
   const tappable = (name: string) => !sample && usernames.has(name);
 
-  const all = book.positions.map((pos, index) => {
+  // Any wallet's bets valued at today's prices (mine, or someone's from the leaderboard, owner 2026-12-08).
+  const valued = (positions: Position[]) => positions.map((pos, index) => {
     // A parlay (owner 2026-12-07): worth its payout × each leg's house price now, multiplied (a leg not showing: its bought price).
     if (pos.legs) {
       const legPools = pos.legs.map((l) => poolByKey(pools, l.key));
@@ -425,6 +428,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
     const model = poolByKey(models, pos.key);
     return { ...pos, index, pool, legPools: undefined, known: true, price: 0, value: model ? sellValue(model.chances, wallet.flow[pos.key] ?? [], wallet.liquidity, pos.outcome, pos.shares) : 0 };
   }).filter((p) => p.pool || p.legs || p.settled);
+  const all = valued(book.positions);
   // Paid-out bets (settlement, owner 2026-12-07) stay on Slips as receipts; their coins are already in the balance.
   const open = all.filter((p) => !p.settled);
   const invested = open.reduce((a, p) => a + p.value, 0);
@@ -541,16 +545,22 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
     const why = parlayBlock(pool, outcome);
     if (why) setParlayNote(why); else addLeg(pool, outcome);
   };
-  const sheetOpen = !!(trade || bet || slips || board || player || placingParlay);
+  const sheetOpen = !!(trade || bet || slips || board || viewing || player || placingParlay);
   const cents = (p: number) => `${Math.round(p * 100)}¢`;
   const slipFormat = money === "price" ? cents : times;
-  const slipList: Slip[] = all.map((p) => p.legs ? {
+  const slipsOf = (list: ReturnType<typeof valued>): Slip[] => list.map((p) => p.legs ? {
     id: p.key, index: p.index, at: p.at, paid: p.paid, payout: p.shares, value: p.settled?.pays ?? p.value, canSell: p.known, settled: p.settled,
     lines: p.legs.map((l, i) => ({ name: p.legPools![i] ? pickName(p.legPools![i]!, l.outcome) : "—", bet: p.legPools![i]?.title ?? "", price: l.price })),
   } : {
     id: `${p.index}`, index: p.index, at: p.at, paid: p.paid, payout: p.shares, value: p.settled?.pays ?? p.value, canSell: true, settled: p.settled,
     lines: [{ name: p.pool ? pickName(p.pool, p.outcome) : "—", bet: p.pool?.title ?? "", price: p.shares > 0 ? p.paid / p.shares : 0 }],
   });
+  const slipList = slipsOf(all);
+  const openSlipsOf = async (id: string, name: string) => {
+    const r = await apiRaw<{ positions?: Position[] }>(`/api/golf-trips/${tripId}/predict-leaderboard?member=${encodeURIComponent(id)}`);
+    if (r.status === 200 && Array.isArray(r.body?.positions)) setViewing({ name, positions: r.body!.positions });
+    else Alert.alert("Couldn't load their slips");
+  };
   const sell = (index: number) => {
     const p = book.positions[index], held = open.find((o) => o.index === index);
     if (!p || !held || wallet.busy) return;
@@ -694,8 +704,9 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
       {placingParlay && parlay.length >= PARLAY_MIN_LEGS && <PredictKeypadSheet title="Parlay" legs={parlayLegs} balance={book.balance} busy={wallet.busy} error={wallet.error} format={slipFormat}
         payoutFor={(spend) => spend / parlayPrice(parlayLegs.map((l) => l.price))} onPlace={(spend) => void placeParlay(spend)} onClose={() => setPlacingParlay(false)} />}
       {slips && <PredictSlipsSheet onClose={() => setSlips(false)} slips={slipList} format={slipFormat} onSell={sell} busy={wallet.busy} />}
+      {viewing && <PredictSlipsSheet onClose={() => setViewing(null)} slips={slipsOf(valued(viewing.positions))} format={slipFormat} onSell={() => {}} busy={false} title={`${viewing.name}'s Slips`} readOnly />}
       {/* Biggest Movers ticker (owner 2026-12-08): pinned to the bottom, under no sheet and not with the parlay slip up. */}
-      {board && <PredictLeaderboardSheet tripId={tripId} onClose={() => setBoard(false)} />}
+      {board && <PredictLeaderboardSheet tripId={tripId} onClose={() => setBoard(false)} onPick={(id, name) => { setBoard(false); void openSlipsOf(id, name); }} />}
       {parlay.length === 0 && !sheetOpen && <PredictTicker items={tickerItems} />}
       {parlay.length > 0 && !sheetOpen && <PredictParlayBar legs={parlayLegs} note={parlayNote} format={slipFormat} canPlace={parlay.length >= PARLAY_MIN_LEGS && wallet.mode !== "loading"}
         onRemove={(i) => setParlay(parlay.filter((_, j) => j !== i))} onClear={() => setParlay([])} onPlace={() => setPlacingParlay(true)} />}

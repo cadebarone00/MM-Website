@@ -14,7 +14,7 @@ export interface SlipLine { name: string; bet: string; price: number }
  * comes true, `value` = what it sells for now. `canSell` false = it can't be priced right now (a leg's bet isn't showing).
  */
 /** `settled`: paid out (`pays` coins at `at`); shown as Won / Lost with no Sell. */
-export interface Slip { id: string; index: number; at?: number; lines: SlipLine[]; paid: number; payout: number; value: number; canSell: boolean; settled?: { pays: number; at: number } }
+export interface Slip { id: string; index: number; at?: number; lines: SlipLine[]; paid: number; payout: number; value: number; canSell: boolean; settled?: { pays: number; at: number; sold?: true } }
 
 const UP = "#2f8a4c", DOWN = "#b3261e", INK = "#2a1d17", PAPER = "#f6f1e4";
 const ink = (a: number) => `rgba(42,29,23,${a})`;
@@ -28,25 +28,38 @@ const when = (at?: number) => at ? new Date(at).toLocaleString("en-US", { month:
  * odds it was bought at (a parlay lists every leg, like a grocery receipt), the wager, the payout if it all comes true,
  * what it's worth now, and Sell (after the 10-minute hold). My total P&L top right.
  */
-export function PredictSlipsSheet({ slips, onSell, busy, onClose, format }: { slips: Slip[]; onSell: (index: number) => void; busy: boolean; onClose: () => void; format: (p: number) => string }) {
+/** `title` / `readOnly` (owner 2026-12-08): someone else's slips from the leaderboard — their name, no Sell. */
+export function PredictSlipsSheet({ slips, onSell, busy, onClose, format, title = "Slips", readOnly = false }: { slips: Slip[]; onSell: (index: number) => void; busy: boolean; onClose: () => void; format: (p: number) => string; title?: string; readOnly?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const pnl = slips.reduce((a, s) => a + s.value - s.paid, 0); // open: worth now; paid out: what it paid
   const [now, setNow] = useState(Date.now());
+  const [tab, setTab] = useState<"open" | "closed">("open");
+  const openSlips = slips.filter((x) => !x.settled).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+  const closedSlips = slips.filter((x) => x.settled).sort((a, b) => (b.settled?.at ?? 0) - (a.settled?.at ?? 0));
+  const shownSlips = tab === "open" ? openSlips : closedSlips;
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   return (
     <SlideUp onClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <View style={styles.top}>
-          <Text style={styles.title}>Slips</Text>
+          <Text style={styles.title} numberOfLines={1}>{title}</Text>
           <View style={styles.pnl} accessibilityLabel={`Profit and loss ${signed(pnl)} coins`}>
             <Text style={styles.pnlLabel}>PnL</Text>
             <Text style={[styles.pnlValue, { color: pnl >= 0 ? "#7fd39a" : "#ff9a9a" }]}>{signed(pnl)}</Text>
           </View>
         </View>
-        {slips.length === 0 ? <Text style={styles.empty}>No bets yet.</Text> : (
+        {/* Open | Closed (owner 2026-12-08): the chosen one white, the other grey. */}
+        <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Open or closed bets">
+          {(["open", "closed"] as const).map((t) => <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => setTab(t)} hitSlop={8} style={styles.tab}>
+            <Text style={[styles.tabText, tab === t && styles.tabTextOn]}>{t === "open" ? `Open ${openSlips.length}` : `Closed ${closedSlips.length}`}</Text>
+          </Pressable>)}
+        </View>
+        {shownSlips.length === 0 ? <Text style={styles.empty}>{tab === "open" ? "No open bets." : "No closed bets yet."}</Text> : (
           <ScrollView contentContainerStyle={styles.list}>
-            {[...slips].sort((a, b) => Number(!!a.settled) - Number(!!b.settled) || (b.settled?.at ?? b.at ?? 0) - (a.settled?.at ?? a.at ?? 0)).map((s) => {
+            {shownSlips.map((s) => {
+              // A closed bet (sold, won, lost or a push) reads in a lighter grey (owner 2026-12-08).
+              const fade = s.settled ? styles.faded : null;
               const diff = s.value - s.paid, parlay = s.lines.length > 1;
               const wait = s.at !== undefined ? s.at + SELL_HOLD_MS - now : 0, locked = wait > 0;
               const clock = `${Math.floor(wait / 60_000)}:${String(Math.floor((wait % 60_000) / 1000)).padStart(2, "0")}`;
@@ -54,33 +67,38 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose, format }: { sl
               return (
                 <View key={s.id} style={styles.receipt} accessibilityLabel={`${parlay ? `Parlay, ${s.lines.length} legs` : "Bet"}: ${s.lines.map((l) => l.name).join(", ")}. Wager ${coins(s.paid)}, payout ${coins(s.payout)}, worth ${coins(s.value)}`}>
                   <View style={styles.receiptHead}>
-                    <Text style={styles.kind}>{parlay ? `${s.lines.length}-Leg Parlay` : "Bet"}</Text>
-                    <Text style={styles.time}>{when(s.at)}</Text>
+                    <Text style={[styles.kind, fade]}>{parlay ? `${s.lines.length}-Leg Parlay` : "Bet"}</Text>
+                    <Text style={[styles.time, fade]}>{when(s.at)}</Text>
                   </View>
                   <View style={styles.dash} />
                   {s.lines.map((l, i) => <View key={i} style={styles.line}>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={styles.lineName} numberOfLines={1}>{l.name}</Text>
-                      <Text style={styles.lineBet} numberOfLines={1}>{l.bet}</Text>
+                      <Text style={[styles.lineName, fade]} numberOfLines={1}>{l.name}</Text>
+                      <Text style={[styles.lineBet, fade]} numberOfLines={1}>{l.bet}</Text>
                     </View>
-                    <Text style={styles.linePrice}>{format(l.price)}</Text>
+                    <Text style={[styles.linePrice, fade]}>{format(l.price)}</Text>
                   </View>)}
                   <View style={styles.dash} />
-                  {parlay && <Row label="Odds" value={format(odds)} styles={styles} />}
-                  <Row label="Wager" value={coins(s.paid)} styles={styles} />
-                  <Row label="Payout" value={coins(s.payout)} styles={styles} bold />
+                  {parlay && <Row label="Odds" value={format(odds)} styles={styles} faded={!!s.settled} />}
+                  <Row label="Wager" value={coins(s.paid)} styles={styles} faded={!!s.settled} />
+                  <Row label="Payout" value={coins(s.payout)} styles={styles} bold faded={!!s.settled} />
                   {s.settled ? (() => {
                     // A push (a tie) gives the stake back; a win pays more than the stake.
+                    // Sold early (owner 2026-12-08): what it sold for, green if more than it cost, red if less.
+                    if (s.settled.sold) {
+                      const tone = s.settled.pays >= s.paid ? UP : DOWN;
+                      return <View style={[styles.stamp, { borderColor: tone }]}><Text style={[styles.stampText, { color: tone }]}>Sold {coins(s.settled.pays)}</Text></View>;
+                    }
                     const push = Math.abs(s.settled.pays - s.paid) < 0.5, won = !push && s.settled.pays > 0, tone = push ? ink(0.6) : won ? UP : DOWN;
                     return <View style={[styles.stamp, { borderColor: tone }]}>
                       <Text style={[styles.stampText, { color: tone }]}>{push ? "Push" : won ? `Won ${coins(s.settled.pays)}` : "Lost"}</Text>
                     </View>;
                   })() : <>
                   <Row label="Worth now" value={`${coins(s.value)}  (${signed(diff)})`} styles={styles} color={diff >= 0 ? UP : DOWN} />
-                  <Pressable accessibilityRole="button" accessibilityLabel={locked ? `Can sell in ${clock}` : `Sell for ${coins(s.value)} coins`} disabled={busy || locked || !s.canSell}
+                  {!readOnly && <Pressable accessibilityRole="button" accessibilityLabel={locked ? `Can sell in ${clock}` : `Sell for ${coins(s.value)} coins`} disabled={busy || locked || !s.canSell}
                     onPress={() => onSell(s.index)} style={[styles.sell, (busy || locked || !s.canSell) && { opacity: 0.45 }]}>
                     <Text style={styles.sellText}>{locked ? `Sell in ${clock}` : `Sell ${coins(s.value)}`}</Text>
-                  </Pressable></>}
+                  </Pressable>}</>}
                   {/* The torn bottom edge. */}
                   <View style={styles.tear} pointerEvents="none">{Array.from({ length: 24 }, (_, i) => <View key={i} style={styles.tooth} />)}</View>
                 </View>
@@ -93,10 +111,10 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose, format }: { sl
   );
 }
 
-function Row({ label, value, styles, bold = false, color }: { label: string; value: string; styles: typeof defaultStyles; bold?: boolean; color?: string }) {
+function Row({ label, value, styles, bold = false, color, faded = false }: { label: string; value: string; styles: typeof defaultStyles; bold?: boolean; color?: string; faded?: boolean }) {
   return <View style={styles.row}>
-    <Text style={styles.rowLabel}>{label}</Text>
-    <Text style={[styles.rowValue, bold && { fontFamily: fonts.bold }, color ? { color } : null]}>{value}</Text>
+    <Text style={[styles.rowLabel, faded && styles.faded]}>{label}</Text>
+    <Text style={[styles.rowValue, bold && { fontFamily: fonts.bold }, color ? { color } : null, faded && styles.faded]}>{value}</Text>
   </View>;
 }
 
@@ -107,6 +125,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pnl: { alignItems: "flex-end" },
   pnlLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: white(0.5) },
   pnlValue: { fontFamily: fonts.bold, fontSize: 20, fontVariant: ["tabular-nums"] },
+  tabs: { flexDirection: "row", gap: 22, paddingHorizontal: gutter, paddingBottom: 12 },
+  tab: { paddingVertical: 2 },
+  tabText: { fontFamily: fonts.bold, fontSize: 16, color: white(0.4) },
+  tabTextOn: { color: colors.white },
+  faded: { color: ink(0.42) },
   empty: { marginTop: 40, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: white(0.55) },
   list: { paddingHorizontal: gutter, paddingBottom: 40, gap: 22 },
   receipt: { backgroundColor: PAPER, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 22, borderTopLeftRadius: 4, borderTopRightRadius: 4, overflow: "hidden" },
