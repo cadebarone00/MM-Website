@@ -159,7 +159,7 @@ export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin
             Loading and errors show on its screen. (The old gold-outlined panel is saved as components/HangingPanel.tsx.) */}
         <View pointerEvents="box-none" style={styles.grass}>
           <GrassLeaderboard data={data} pin={pin} notice={notice} screen={video?.screen} sponsors={sponsors} far={0.96} shadow={shadow} night={sky.night} />
-          {/* Board video buttons (owner 2026-12-08): at the board's feet, over its legs, right-aligned. The board never moves. */}
+          {/* Board video controls sit above the board, leaving its legs visible. */}
           {video && <View pointerEvents="box-none" style={styles.videoBar}>{video.controls}</View>}
         </View>
         <View pointerEvents="box-none" style={styles.bannerBottom}>
@@ -194,11 +194,10 @@ const styles = StyleSheet.create({
   // A little farther down the hole (owner 2026-12-08: 80% was too far, "almost back to where it was"): drawn at 96% size
   // (GrassLeaderboard `far`; then "a little closer, just slightly"). It shrinks around its middle, so its feet land about 238pt down; the buttons start at 248.
   // zIndex: on iPhone, tilted (3D) things can tip "behind" the photo and get hidden; this keeps the board in front of it.
-  // The board's bottom stays at 242; the extra 6pt below it (paddingBottom) is room for the board video buttons at its feet.
+  // The board's bottom stays at 242.
   grass: { position: "absolute", top: 42, left: 8, right: 8, height: 206, paddingBottom: 6, alignItems: "center", justifyContent: "flex-end", zIndex: 50 },
-  // Over the board's legs, just under the screen (~220-246pt down; the Play / Import buttons start at 248). As wide as the
-  // board (334pt drawn at 96%), so the buttons line up with its right edge.
-  videoBar: { position: "absolute", bottom: 2, width: 320, height: 26, flexDirection: "row", justifyContent: "flex-end", alignItems: "center" },
+  // Above the board, aligned with its right edge; the legs remain unobstructed.
+  videoBar: { position: "absolute", top: -26, width: 320, height: 26, flexDirection: "row", justifyContent: "flex-end", alignItems: "center" },
   // Loading / error message on the board screen.
   message: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream, textAlign: "center" },
   link: { color: colors.boardLink, textDecorationLine: "underline" },

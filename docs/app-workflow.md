@@ -6,6 +6,8 @@ Open **app-workflow.html** for the interactive version. Select a workflow box to
 
 ## What changed
 
+**2026-12-08 - Board video controls (presentation implemented locally; deployment and phone verification not verified).** The Maroon Masters video controls previously covered the scoreboard legs. Play Video and the playback controls now sit above the board, aligned to the right, leaving the legs visible. Updated the Expo Play home description and Mermaid annotation.
+
 **2026-12-08 - Sponsor libraries (implemented locally; deployment not verified).** The scoreboard studio previously put all creatives into one list. Its top-right Sponsor libraries menu now opens Balata or a newly named sponsor library; Side Leaderboard Banners contains that sponsor's creatives, and a fresh browser starts with a Balata banner. Existing browser-local creatives are assigned to Balata and retain their placements. Daily lineups can combine sponsors; browser-only storage and lack of app publication remain unchanged. Updated the studio description and flowchart annotation; review: docs/scoreboard-sponsorship-studio-review.md, review_required.
 
 **2026-12-08 - Developer sponsorship shortcut (implemented locally; deployment not verified).** The sponsorship studio was linked from Admin but not directly from the website Developer page. Developer now includes a Sponsorships & UI shortcut to the same admin-protected studio, and the studio returns to Admin. Browser-local storage and scoreboard publishing behavior are unchanged. Updated the studio description and flowchart annotation.
@@ -1338,6 +1340,7 @@ V1, V2, marketing and Player Dashboard inherit the same locally hosted brand fam
 %% App Skins: Expo building blocks and localhost dev show numbered General and Christmas icon previews.
     %% On iOS a rightward swipe returns from ordinary stack pages; main tabs and event pages open their menu from the left edge. Event exit is through the menu and overlays retain their own close behavior.
     %% Expo Play shows profile round statistics and handicap, continues or starts a round, links to Profile Stats, and places invites before the placeholder Feed.
+    %% Eligible Maroon Masters members see video controls above the scoreboard, leaving its legs visible.
 flowchart TD
     %% Platform admins open Sponsorships & UI from Admin or the website Developer shortcut; sponsor libraries group side leaderboard banners; creatives and dated rotations stay in browser storage and do not publish to the Expo scoreboard.
     %% Players settings assigns captains and co-organizers; organizer or captain appoints one teammate co-captain with team draft and match selection access.
@@ -2152,7 +2155,7 @@ Organizers can also tap a team name or its pencil to edit that name in place. Te
 
 **Expo trip Home heading spacing:** The date sits 4 points below the destination; the heading starts 23 points below the tab line, matching the 23-point gap before the big board.
 
-**Expo Play home:** A rounded, background-colored section combines the menu, Balata logo and Balata Live with saved rounds, average score and an achievements placeholder. A soft warm gap and subtle shadow separate it from the Play section, which contains a Stats pill and centered Play circle, which shows the profile handicap and opens course search or resumes the current round; active-round name and place appear inside the card. Compact invites and join by code are followed by a separate On The Range section; Feed has its own card and remains a placeholder.
+**Expo Play home:** The Play scene includes a course scoreboard, with the menu, Balata logo, Balata Live and profile statistics above it. For eligible Maroon Masters members, Play Video and its playback controls sit above the board at the right, leaving the legs visible. Play opens course search or resumes the current round; Import opens round import. Compact invites and join by code are followed by a separate On The Range section; Feed has its own card and remains a placeholder.
 
 **Expo tab header:** Play, Golf Trips, Tourneys and Leagues show the same fixed Balata logo, account menu and Balata Live pill above their scrollable content. The pill opens the native Balata Live directory, which uses a new app endpoint backed by the website public-event loader. Golf Trips shows Create and Join followed by Live, Upcoming and Past Trips; its loading, signed-out and error states sit on the dark page without a white box; its live classification uses trip dates in Chicago time. Trip, tournament and league event rows use open dark-background styling without event icons or Live pills. Event boards are not yet connected; the endpoint requires deployment. Golf Trips, Tourneys and Leagues do not repeat their page titles beneath the header.
 

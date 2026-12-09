@@ -21,6 +21,21 @@ test("live: today's round has started groups and scores; the real trip page show
   assert.equal(view.match.leaderboard.length, 8);
 });
 
+test("Comp Info: each round's format is the one the organizer saved in Golf Schedule / Settings", () => {
+  const p = page({ state: "scheduled" });
+  const values = p.setupSnapshot.values as Record<string, unknown>;
+  const keys = Object.keys(values.compFormats as object);
+  assert.ok(keys.length >= 3, "sample has at least three rounds");
+  const saved = values.compFormats as Record<string, Record<string, unknown>>;
+  values.compFormats = { ...saved, [keys[0]]: { ...saved[keys[0]], format: "Fourball" }, [keys[1]]: { ...saved[keys[1]], format: "Counting Scores", matchType: "Stroke Play", count: 3 } };
+  values.compRounds = { [keys[2]]: false };
+  const rounds = tripHomeView(p, "2027-04-20T10:00", []).competition!.rounds;
+  assert.equal(rounds[0].format, "Fourball · Stroke Play");
+  assert.equal(rounds[1].format, "Counting Scores (best 3) · Stroke Play");
+  assert.equal(rounds[2].format, "Not in the competition");
+  assert.ok(rounds.every((round) => round.format !== "Format not set"));
+});
+
 test("trip states move the calendar; player view isn't the organizer", () => {
   assert.equal(page({ state: "scheduled" }).scoring, null);
   assert.equal(page({ state: "between" }).scoring, null);

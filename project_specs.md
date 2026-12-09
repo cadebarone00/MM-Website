@@ -10454,3 +10454,35 @@ Provide a separate Building blocks simulator for the player perspective with Pla
 - **Wide sky, keep north (owner 2026-12-08, after "I didn't see a moon"):** facing north, the moon and sun travel across the southern sky behind you, so an honest 70° view almost never shows them. The drawn sky is now a wide panorama — the box's width spans east edge → west edge (180°) — while the photo stays the same; up / down keeps the photo's real scale. Moonrise appears on the right, moonset on the left, and a sun / moon just past an edge (up to 115° round) peeks in half-on at that edge. Stars still circle the North Star (slightly squeezed sideways). Checked for Dallas, Dec 24 2026 full moon: in view ~6–9 PM rising on the right and ~3–6 AM setting on the left; overhead (behind you) around midnight.
 - **Believable palm wind (owner 2026-12-08: "each tree does the same exact thing on a loop… make a human think wow, wind is blowing those trees for real"):** the single rocking palm layer is gone. `scripts/split-palm-trees.py` cuts the palm layer into 16 separate trees (touching pixels = one tree; loose frond bits join the nearest tree; overlapping crowns stay one piece) → `mobile/assets/images/palms/tree-NN.webp` + `mobile/src/lib/palmTrees.generated.ts`. `lib/palmWind.ts` (+ tests) gives every tree: a steady lean from the wind, **gusts that roll across** from the upwind side (upwind trees hit first), its **own pockets of air**, and a **spring** (overshoots and springs back; taller trees bend further and swing slower). `components/play/PalmTrees.tsx` bends each tree in two parts — trunk a little, crown more — so it curves; runs ~30×/s while showing, holds a still lean with Reduce Motion / tab hidden. Speed and strength follow the wind's mph.
 - **Living fronds (owner 2026-12-08: "the leaves look alive too… react slightly different than the tree since they are lighter"):** each palm is now drawn in three parts — lower trunk, upper trunk, crown. The crown rides on top of the bent trunk and has its **own quicker, bouncier spring** (`frondTarget`, `FROND_SPRING`): it catches a gust a moment **before** the trunk, flings further downwind, keeps flicking after the trunk settles, and **thrashes** (a quick stretch / squeeze, `flutterAt`) more as the wind and gusts grow. Calm air = a faint stir. Tests check fronds move faster and react sooner than trunks.
+
+## Feature: Round settings gear on my own LIVE round (owner request 2026-12-08) — AWAITING APPROVAL
+
+**Side:** App (gear + settings sheet in `mobile/`) + Server (save the switches while the round is live)
+
+**What it does:** the gear (top right) that my own *saved* round page already has now also shows on my own *live* round page. Tapping it opens the same slide-up with the same two switches: **Private round** and **Comments & reactions**. They work while I'm still playing, and whatever I pick carries over to the saved round when the round ends.
+
+**Who sees it:** only the golfer whose round it is. Friends watching my round never see a gear.
+
+**What the switches do while live:**
+- **Comments & reactions** off (owner correction 2026-12-08) → every comment and reaction on this round disappears from view for **everyone, me included**, and nobody can add new ones. They are **kept saved**, not deleted: turning it back on brings them all back.
+  - Before turning it off, I can still delete single comments one at a time (already works today for my own round).
+  - Flipping the switch off asks first, two choices: **Turn off** (hide them, keep them saved) or **Turn off & delete** (hide them and delete every comment and reaction on this round for good — a second "can't be undone" check before it happens). Plus Cancel.
+  - The same switch on my saved round page behaves the same way (one switch, one rule everywhere). Today the owner still sees them while off; that changes to hidden for me too.
+  - On → back on.
+- **Private round** on → my live round is hidden from everyone else: I disappear from friends' Playing tab, my live round page answers "This round is private" to them, and no more "started playing" pushes go out for this round. It still counts for my stats and handicap. Off → visible again.
+
+**Data (new):** a small table `live_round_settings` (one row per golfer per live round: `player`, `round_key` e.g. `play:<id>` / `trip:<trip>:<n>`, `round_private`, `engagement_off`). Service-role only, new file `supabase/live_round_settings.sql` (safe to run twice, undo line at the bottom). Each player in a 2-person Play round has their own switches.
+- When the round becomes a saved round, the saved round's switches take over: the first time its page loads, any live choice is copied onto `player_rounds` (`round_private` / `engagement_off`) and the live row is removed. Changing the switch on the saved page only ever writes `player_rounds`.
+- Before the SQL is run: the gear shows but saving says "Round settings aren't switched on yet." (same as the saved page today). Nothing else breaks.
+
+**Server changes:**
+- New `GET/PATCH /api/app/live-rounds/settings?key=<roundKey>` (signed in, owner only — I can only read/change my own live round).
+- `lib/platform/liveRoundEngagementServer.ts` `roundSwitchOn`: live row wins over the Play setup / Golf Settings default. `loadEngagement`: when off, return no comments / reactions to anyone (owner included). New "delete all on this round" (owner only) used by **Turn off & delete** — on both the live and saved PATCH.
+- `lib/platform/liveRoundsServer.ts` `watchPlayer`, `friendsLive`, `friendRoundAudience`: skip a live round marked Private (unless the viewer is the golfer).
+- `lib/platform/roundPostsServer.ts`: the copy-over when the saved round first loads.
+
+**App changes:**
+- `LiveRoundSheet.tsx`: when the round is mine, show the gear → same settings slide-up as `SavedRoundSheet` (pull the switch box into one shared piece so both pages use the same one).
+- Add it to the /dev simulator (live round page, "My round" state) so it can be tried without a real round.
+
+**Done looks like:** on my own live round I can tap the gear, flip both switches, close and reopen and they stick; a friend (simulator / second account) stops seeing me when Private is on; after the round ends the saved page shows the same switches. Tests for the server rules + copy-over, mobile typecheck passes. Needs: SQL run in prod + website deploy (then promote) + a new app build to reach phones.

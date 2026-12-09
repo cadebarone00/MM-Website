@@ -157,7 +157,7 @@ const ICONS: Record<VideoButton, keyof typeof Ionicons.glyphMap> = { play: "play
 const LABELS: Record<VideoButton, string> = { play: "Play video", resume: "Resume video", pause: "Pause video", stop: "Stop video" };
 
 /**
- * Sits at the board's feet, right-aligned (owner 2026-12-08): ▶ Play Video when stopped; while a video is on, sound
+ * Sits above the board, right-aligned: ▶ Play Video when stopped; while a video is on, sound
  * (mute + volume), the video slider, ⏸ / ▶ and ■, and a hide / show button that tucks all of it away except itself.
  */
 export function BoardVideoControls({ phase, locked, sound, played, duration, onPress, onSound, onSeek }: {
