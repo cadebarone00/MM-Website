@@ -52,9 +52,10 @@ const text = (value: unknown) => (typeof value === "string" && value.trim() ? va
  * - both team names typed → the names, 0 – 0 and a grey 50% line;
  * - players on teams + matches set (Predict's saved odds) → the real points, record and % (mine first);
  * - my next match only once I actually have one, else "Matches not set yet".
+ * - no saved odds yet but Predict prices Team Winner (`predictTeam`, [team 0, tie, team 1]) → that % instead of grey.
  * Predict off → the same names / points, never a %.
  */
-export function cardInfoFor(settings: Record<string, unknown> | null, odds: TripCardOdds | undefined): TripCardInfo | undefined {
+export function cardInfoFor(settings: Record<string, unknown> | null, odds: TripCardOdds | undefined, predictTeam: [number, number, number] | null = null): TripCardInfo | undefined {
   if (!settings) return infoFromOdds(odds);
   const types = (settings.localCompetitionType ?? {}) as { individual?: unknown; team?: unknown };
   const individual = !!text(types.individual);
@@ -76,7 +77,7 @@ export function cardInfoFor(settings: Record<string, unknown> | null, odds: Trip
       next = view.next ? { label: ["Next Match", `R${view.next.round}`, view.next.course, view.next.format].filter(Boolean).join(" · "),
         mine: view.next.mine, theirs: view.next.theirs, chance: predict ? view.next.chances[0] : null } : null;
     } else if (typed[0] && typed[1]) {
-      twoTeams = { names: [typed[0], typed[1]], points: [0, 0], record: { won: 0, lost: 0, halved: 0 }, chance: null };
+      twoTeams = { names: [typed[0], typed[1]], points: [0, 0], record: { won: 0, lost: 0, halved: 0 }, chance: predict && predictTeam ? predictTeam[0] : null };
     }
   }
   return {

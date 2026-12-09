@@ -110,10 +110,15 @@ export async function readTripCardInfo(tripIds: string[], odds: Record<string, T
     const { data, error } = await db().from("golf_trip_setup").select("golf_trip_id, settings").in("golf_trip_id", tripIds);
     if (error) { if (!missing(error.code)) console.error("card info list failed:", error.message); return {}; }
     const settings = new Map(((data ?? []) as { golf_trip_id: string; settings: unknown }[]).map((row) => [row.golf_trip_id, row.settings]));
+    // No saved card yet (matches not set) but Predict already prices Team Winner (owner 2026-12-09: the board shows it, so
+    // the card should too): that chance for the card's team bar.
+    const bare = tripIds.filter((id) => !odds[id]);
+    const places = await memberPlaces(bare);
+    const predictTeam = new Map(await Promise.all(bare.map(async (id) => [id, await predictTeamChances(id, places.get(id) ?? 2).catch(() => null)] as const)));
     const out: Record<string, TripCardInfo> = {};
     for (const id of tripIds) {
       const value = settings.get(id);
-      const info = cardInfoFor(value && typeof value === "object" ? value as Record<string, unknown> : null, odds[id]);
+      const info = cardInfoFor(value && typeof value === "object" ? value as Record<string, unknown> : null, odds[id], predictTeam.get(id) ?? null);
       if (info) out[id] = info;
     }
     return out;
@@ -123,10 +128,7 @@ export async function readTripCardInfo(tripIds: string[], odds: Record<string, T
 async function readCardRows(profileId: string, tripIds: string[]): Promise<Record<string, TripCardOdds>> {
   const { data, error } = await table().select("golf_trip_id, card").in("golf_trip_id", tripIds);
   if (error) { if (!missing(error.code)) console.error("card odds list failed:", error.message); return {}; }
-  // Each trip's member places (the Predict market's size), for its Team Winner price.
-  const { data: memberRows } = await db().from("golf_trip_members").select("golf_trip_id").in("golf_trip_id", tripIds);
-  const places = new Map<string, number>();
-  for (const m of (memberRows ?? []) as { golf_trip_id: string }[]) places.set(m.golf_trip_id, (places.get(m.golf_trip_id) ?? 0) + 1);
+  const places = await memberPlaces(tripIds);
   const out: Record<string, TripCardOdds> = {};
   for (const row of (data ?? []) as { golf_trip_id: string; card: unknown }[]) {
     const card = parseSavedCard(row.card);
@@ -137,4 +139,13 @@ async function readCardRows(profileId: string, tripIds: string[]): Promise<Recor
     out[row.golf_trip_id] = cardForViewer(team ? { ...card, team } : card, profileId);
   }
   return out;
+}
+
+/** Each trip's member places (the Predict market's size), for its Team Winner price. */
+async function memberPlaces(tripIds: string[]): Promise<Map<string, number>> {
+  const places = new Map<string, number>();
+  if (!tripIds.length) return places;
+  const { data } = await db().from("golf_trip_members").select("golf_trip_id").in("golf_trip_id", tripIds);
+  for (const m of (data ?? []) as { golf_trip_id: string }[]) places.set(m.golf_trip_id, (places.get(m.golf_trip_id) ?? 0) + 1);
+  return places;
 }

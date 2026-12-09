@@ -502,18 +502,23 @@ export function TeamSummary({ match, predictOn, showStats, paint, extra }: { mat
   );
 }
 
-/** Win chance (Predict on): the leader's % and a thin bar filling out from the middle (website WinBar). Also on the My Trips cards. */
+/**
+ * Win chance (Predict on): the leader's % and a thin bar split by the odds (owner 2026-12-09: 93% fills 93% of the whole
+ * bar). Left team from the left edge, right team from the right edge; any tie chance is the empty track between. Also on
+ * the My Trips cards and the match cards.
+ */
 export function WinBar({ left, right, paint, compact = false }: { left: number; right: number; paint: [TeamPaint, TeamPaint]; compact?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const fill = (pct: number) => `${Math.min(Math.max((pct - 50) * 2, 0), 100)}%` as const;
+  const fill = (pct: number) => `${Math.min(Math.max(pct, 0), 100)}%` as const;
   const leader = left > right ? "left" : right > left ? "right" : null;
   return (
     <View style={[styles.win, compact && styles.winCompact]} accessibilityRole="image" accessibilityLabel={`Win probability ${left}% to ${right}%`}>
       <Text style={[styles.winPct, compact && { fontSize: 11 }, leader === "left" && { color: paint[0].onDark }, leader === "right" && { color: paint[1].onDark }]}>{leader === "left" ? "‹ " : ""}{leader === "right" ? right : left}%{leader === "right" ? " ›" : ""}</Text>
       <View style={[styles.winBar, compact && { height: 4 }]}>
-        <View style={{ flex: 1, alignItems: "flex-end" }}><View style={{ width: fill(left), height: "100%", backgroundColor: paint[0].onDark }} /></View>
-        <View style={{ flex: 1 }}><View style={{ width: fill(right), height: "100%", backgroundColor: paint[1].onDark }} /></View>
+        <View style={{ width: fill(left), height: "100%", backgroundColor: paint[0].onDark }} />
+        <View style={{ flex: 1 }} />
+        <View style={{ width: fill(right), height: "100%", backgroundColor: paint[1].onDark }} />
       </View>
     </View>
   );

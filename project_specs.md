@@ -1,3 +1,9 @@
+## Win bars fill by the odds; trip cards get Predict's team odds before matches are set (owner 2026-12-09) — BUILT 2026-12-09
+**Side:** App + Server
+- Owner: "it shows it on the board but not on the trip screen. also lets change the line of the graph on both. if white is 93% win chance then 93% of the whole bar should be filled."
+- `WinBar` (TripGolf.tsx; the board, the My Trips cards and the match cards): the left team fills its % of the whole bar from the left edge, the right team its % from the right edge; any tie chance is the empty track between. No more filling out from the middle.
+- My Trips card: a trip with no saved card yet (matches not set) now shows Predict's Team Winner odds on its team bar (`readTripCardInfo` → `predictTeamChances`; `cardInfoFor`'s new `predictTeam`), the same odds as the board. Predict off = no bar at all (card, board and match cards), as before.
+
 ## Notifications: one level setting, no emails (owner 2026-12-08) — BUILT 2026-12-09 (needs supabase/notification_levels.sql)
 **Side:** App + Server (+ the website's settings to match)
 - Settings → Notifications is one choice: **All · Important · Big moments · None** (`NOTIFICATION_LEVELS`), phone notifications only. Each type's group (`levelOf` in catalog.ts, the owner's list): **Important** = tee times, start your round, submit your card, opponent submitted, card mismatch, league tee time, match(es) set, teams set, captain, every invite and join request / answer, add past rounds, plan invite / assigned / changed / cancelled, travel, draft starting, your pick, friend request, direct message; **Big moments** = round final, tourney / league results, big moments, whale bets, challenges; everything else (accepted / joined, friends' rounds, reactions, trip chat, tail, friend accepted) = **All** only; **organizer messages always** come. Important and Big moments don't include each other.
