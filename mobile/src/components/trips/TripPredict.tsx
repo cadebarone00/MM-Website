@@ -760,7 +760,7 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
   const pair = (pool: Pool, labels: [string, string]) => <View style={styles.pair}>
     {[0, 1].map((i) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${labels[i]} ${isLocked(pool, i) ? "locked" : pct(pool.chances[i])}`} disabled={isLocked(pool, i)} onPress={() => onPick(pool, i)} style={[styles.pairButton, i === 1 ? styles.no : styles.yes]}>
       <Text style={[styles.pairLabel, { color: i === 1 ? "#ffd0d0" : "#bff0cd" }]} numberOfLines={1}>{labels[i]}</Text>
-      <Text style={[styles.pairPrice, { color: i === 1 ? "#ffd0d0" : "#bff0cd" }]}>{isLocked(pool, i) ? "🔒" : pool.chances[i] < 0.01 ? "<1%" : pool.chances[i] > 0.99 ? ">99%" : pct(pool.chances[i])}</Text>
+      <Text style={[styles.pairPrice, { color: i === 1 ? "#ffd0d0" : "#bff0cd" }]}>{isLocked(pool, i) ? "🔒" : pct(pool.chances[i])}</Text>
     </Pressable>)}
   </View>;
   // Player over / unders (owner 2026-12-03: small, sleek, obvious): one slim row per player under a single header —
@@ -783,7 +783,7 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
     const move = (step: number) => { const next = lines[index + step]; if (next) setRowLine((m) => ({ ...m, [id]: next.line })); };
     const price = (o: 0 | 1) => <Pressable accessibilityRole="button" accessibilityLabel={`${r.name} ${o ? "under" : "over"} ${shown}, ${isLocked(pool, o) ? "locked" : pct(pool.chances[o])}`} disabled={isLocked(pool, o)} onPress={() => onPick(pool, o)}
       style={[styles.priceCell, styles.priceChip, o ? styles.no : styles.yes]}>
-      <Text style={[styles.priceText, { color: o ? "#ffd0d0" : "#bff0cd" }]}>{isLocked(pool, o) ? "🔒" : pool.chances[o] < 0.01 ? "<1%" : pool.chances[o] > 0.99 ? ">99%" : pct(pool.chances[o])}</Text>
+      <Text style={[styles.priceText, { color: o ? "#ffd0d0" : "#bff0cd" }]}>{isLocked(pool, o) ? "🔒" : pct(pool.chances[o])}</Text>
     </Pressable>;
     return <View key={r.id} style={styles.lineRow}>
       {/* "N so far" sits beside the name, not under it, so the name stays centered in the row (owner 2026-12-07). */}

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView as NativeScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { noKey, yesNoPool, type Pool } from "@/lib/platform/predictPools";
+import { STAT_LABELS, type StatKey } from "@/lib/platform/predictStats";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { apiRaw } from "~/lib/api.ts";
@@ -39,6 +40,8 @@ export function moveLabel(from: number, to: number, money: "price" | "multiple")
   return { dir: Math.sign(d), text: d === 0 ? "—" : `${d > 0 ? "▲" : "▼"} ${Math.abs(d) >= 0.1 ? Math.abs(d).toFixed(1) : Math.abs(d).toFixed(2)}×` };
 }
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+/** "Dec 8": the All Time chart's points (owner 2026-12-08: a date there, not a time). */
+const dateOf = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 /**
  * Prices this phone has seen in the current 10 minutes, per pool outcome (owner 2026-12-04: "the contract is worth more
@@ -80,6 +83,23 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [item, setItem] = useState(() => Math.max(0, focus ? items.findIndex((it) => it.pool.key === focus.key) : 0));
+  // Each option as a name (who) and / or a category (what): a stat line = player + stat; Most / Fewest; a ladder line.
+  const partsOf = (it: { label: string; pool: Pool }): { who?: string; what?: string } => {
+    const ou = it.pool.outcomes[0]?.match(/^(.*) over (.+)$/);
+    if (ou) { const stat = it.pool.key.split(":").find((k) => k in STAT_LABELS) as StatKey | undefined; return { who: ou[1], what: stat ? STAT_LABELS[stat] : undefined }; }
+    if (/:(most|least)$/.test(it.pool.key)) return { what: it.pool.key.endsWith(":most") ? "Most" : "Fewest" };
+    if (/^(Under|Over) /.test(it.label)) return { what: it.label };
+    return { who: it.label };
+  };
+  const allParts = items.map(partsOf), parts = allParts[Math.min(item, items.length - 1)] ?? {};
+  const whos = [...new Set(allParts.flatMap((x) => x.who ? [x.who] : []))];
+  const whats = [...new Set(allParts.filter((x) => !parts.who || x.who === parts.who).flatMap((x) => x.what ? [x.what] : []))];
+  // Picking a name keeps the category when that name has it (and the other way round).
+  const pickParts = (who?: string, what?: string) => {
+    const exact = allParts.findIndex((x) => x.who === who && x.what === what);
+    const near = exact >= 0 ? exact : allParts.findIndex((x) => (who === undefined || x.who === who));
+    if (near >= 0) setItem(near);
+  };
   const pool = items[Math.min(item, items.length - 1)]?.pool;
   const [outcome, setOutcome] = useState(() => focus && pool?.key === focus.key ? focus.outcome : topOutcome(pool));
   // Opened from Biggest Movers (a focus): the Trip view, so the move (up to a day back) is on the chart.
@@ -87,7 +107,7 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   const [candles, setCandles] = useState<Candle[]>([]);
   const [width, setWidth] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
-  const [menu, setMenu] = useState<"item" | "outcome" | null>(null);
+  const [menu, setMenu] = useState<"item" | "what" | "outcome" | null>(null);
 
   // This pool's history, refreshed every minute while open.
   useEffect(() => {
@@ -164,6 +184,7 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   const [style, setStyle] = useState<"candles" | "line" | null>(null);
   const lineMode = (style ?? (binary ? "line" : "candles")) === "line";
   const fmt = (p: number) => money === "price" ? cents(p) : multiple(p);
+  const when = (t: number) => range === "All Time" ? dateOf(t) : clock(t);
   // A two-sided bet charts its Yes / Over price only (owner 2026-12-07), green when up over the range, red when down.
   const lines = useMemo(() => !lineMode || !pool ? null : [bars], [lineMode, pool, bars]);
   const lineColors = [((bars[bars.length - 1]?.c ?? 0) >= (bars[0]?.o ?? 0)) ? UP : DOWN];
@@ -195,24 +216,30 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
               names, then the options (Over | Under, Yes | No, or the players of a pick-one bet) as an underlined switch.
               One tap on either changes the chart. */}
           <View style={{ gap: 6 }}>
-            {items.length > 1 && <PickRow options={items.map((it) => it.label)} chosen={item} onPick={(i) => { setItem(i); setMenu(null); }} label="Line or player" />}
+            {/* Names (players, teams, matches) in a drop-down with a small red arrow; categories (Over / Under, Most / Fewest,
+                Greens / Fairways / Putts…) as a row, the chosen one white (owner 2026-12-08). */}
+            {whos.length > 1 && <Dropdown label={parts.who ?? ""} options={whos} chosen={Math.max(0, whos.indexOf(parts.who ?? ""))} open={menu === "item"}
+              onToggle={() => setMenu(menu === "item" ? null : "item")} onPick={(i) => { pickParts(whos[i], parts.what); setMenu(null); }} />}
+            {whats.length > 1 && (whats.length <= 5
+              ? <CategoryRow options={whats} chosen={Math.max(0, whats.indexOf(parts.what ?? ""))} onPick={(i) => { pickParts(parts.who, whats[i]); setMenu(null); }} label="Option" />
+              : <Dropdown label={parts.what ?? ""} options={whats} chosen={Math.max(0, whats.indexOf(parts.what ?? ""))} open={menu === "what"}
+                onToggle={() => setMenu(menu === "what" ? null : "what")} onPick={(i) => { pickParts(parts.who, whats[i]); setMenu(null); }} />)}
             {/* A two-sided bet has no switch (owner 2026-12-07): just its line ("O/U 72.5") and the Yes / Over price. */}
-            {binary ? <Text style={styles.outcome} numberOfLines={1}>{sidesLabel(pool)}</Text> : <>
-              <PickRow options={pool.outcomes} chosen={outcome} onPick={(i) => { setOutcome(i); setPicked(null); setMenu(null); }} label="Option" />
-              <Text style={styles.outcome} numberOfLines={2}>{pool.outcomes[outcome]}</Text>
-            </>}
+            {binary ? <Text style={styles.outcome} numberOfLines={1}>{sidesLabel(pool)}</Text>
+              : <Dropdown label={pool.outcomes[outcome] ?? ""} options={pool.outcomes} chosen={outcome} open={menu === "outcome"}
+                onToggle={() => setMenu(menu === "outcome" ? null : "outcome")} onPick={(i) => { setOutcome(i); setPicked(null); setMenu(null); }} />}
             <View style={styles.priceRow}>
               <Text style={styles.price}>{fmt(now)}</Text>
               <Text style={[styles.change, { color: move.dir > 0 ? UP : move.dir < 0 ? DOWN : white(0.55) }]}>{move.text}</Text>
-              {(() => { const model = modelOf?.(pool.key)?.[outcome]; return model !== undefined ? <Text style={styles.model}>Model {fmt(model)}</Text> : null; })()}
+              {/* The model's own odds aren't shown (owner 2026-12-08): only the price. */}
               {/* Chart toggle level with the big price (owner 2026-12-04). */}
               <View style={{ marginLeft: "auto", alignSelf: "center" }}>
                 <Toggle options={[<CandleIcon key="c" />, <LineIcon key="l" />]} names={["Candles", "Line"]} value={lineMode ? 1 : 0} onChange={(i) => { setStyle(i ? "line" : "candles"); setPicked(null); }} label="Chart" />
               </View>
             </View>
             <Text style={styles.tip}>{lines
-              ? lineTip ? `${clock(lineTip.t)}   ${lineTip.prices.map((p) => (p !== undefined ? fmt(p) : "—")).join("  ")}   ${Math.round(lineTip.v)} coins` : " "
-              : tip ? `${clock(tip.t)}   O ${fmt(tip.o)}  H ${fmt(tip.h)}  L ${fmt(tip.l)}  C ${fmt(tip.c)}   ${Math.round(tip.v)} coins` : " "}</Text>
+              ? lineTip ? `${when(lineTip.t)}   ${lineTip.prices.map((p) => (p !== undefined ? fmt(p) : "—")).join("  ")}   ${Math.round(lineTip.v)} coins` : " "
+              : tip ? `${when(tip.t)}   O ${fmt(tip.o)}  H ${fmt(tip.h)}  L ${fmt(tip.l)}  C ${fmt(tip.c)}   ${Math.round(tip.v)} coins` : " "}</Text>
           </View>
 
           {/* Candlestick chart + volume bars. */}
@@ -238,7 +265,7 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
                 const x = i * slot, flat = Math.abs(b.c - b.o) < 0.0005, color = flat ? FLAT : b.c > b.o ? UP : DOWN;
                 const bodyTop = y(Math.max(b.o, b.c)), bodyH = Math.max(2, Math.abs(y(b.o) - y(b.c)));
                 return (
-                  <Pressable key={b.t} accessibilityRole="button" accessibilityLabel={`${clock(b.t)}: closed ${fmt(b.c)}`} onPress={() => setPicked(picked === i ? null : i)}
+                  <Pressable key={b.t} accessibilityRole="button" accessibilityLabel={`${when(b.t)}: closed ${fmt(b.c)}`} onPress={() => setPicked(picked === i ? null : i)}
                     style={[styles.column, { left: x, width: slot, height: H + VOL }, picked === i && styles.columnOn]}>
                     <View style={{ position: "absolute", left: slot / 2 - 0.5, top: y(b.h), width: 1, height: Math.max(1, y(b.l) - y(b.h)), backgroundColor: color }} />
                     <View style={{ position: "absolute", left: (slot - body) / 2, width: body, top: bodyTop, height: bodyH, backgroundColor: color, borderRadius: 1 }} />
@@ -298,14 +325,13 @@ function sidesLabel(pool: Pool): string {
   return first;
 }
 
-/** A row of names to pick from, the chosen one underlined; scrolls sideways when it doesn't fit. */
-function PickRow({ options, chosen, onPick, label }: { options: string[]; chosen: number; onPick: (i: number) => void; label: string }) {
+/** A row of categories (Over / Under, Greens / Fairways / Putts…): the chosen one white, the rest grey (owner 2026-12-08). */
+function CategoryRow({ options, chosen, onPick, label }: { options: string[]; chosen: number; onPick: (i: number) => void; label: string }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <NativeScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pickRow} accessibilityRole="tablist" accessibilityLabel={label}>
-    {options.map((name, i) => <Pressable key={i} accessibilityRole="tab" accessibilityState={{ selected: i === chosen }} onPress={() => onPick(i)} style={styles.pickItem}>
+    {options.map((name, i) => <Pressable key={i} accessibilityRole="tab" accessibilityState={{ selected: i === chosen }} onPress={() => onPick(i)} style={styles.pickItem} hitSlop={6}>
       <Text style={[styles.pickText, i === chosen && styles.pickTextOn]} numberOfLines={1}>{name}</Text>
-      <View style={[styles.pickLine, i === chosen && styles.pickLineOn]} />
     </Pressable>)}
   </NativeScrollView>;
 }
@@ -315,8 +341,9 @@ function Dropdown({ label, options, chosen, open, onToggle, onPick, small = fals
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View>
     <Pressable accessibilityRole="combobox" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}. Change`} onPress={onToggle} style={styles.dropTitle}>
-      {/* No arrow: the underlined name says "tap to change" (owner 2026-12-04). */}
-      <Text style={[small ? styles.dropSmall : styles.outcome, styles.underlined, { flexShrink: 1 }]} numberOfLines={1}>{label}</Text>
+      {/* The chosen name with a small red arrow (owner 2026-12-08: "so you know there's a drop-down"). */}
+      <Text style={[small ? styles.dropSmall : styles.outcome, { flexShrink: 1 }]} numberOfLines={1}>{label}</Text>
+      <Text style={styles.dropArrow}>{open ? "▴" : "▾"}</Text>
     </Pressable>
     {open && <View style={styles.menu} accessibilityRole="menu">
       <ScrollView style={{ maxHeight: 260 }} nestedScrollEnabled>
@@ -382,7 +409,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pickRow: { gap: 18, paddingRight: gutter },
   pickItem: { minHeight: 34, justifyContent: "center", paddingBottom: 4 },
   pickText: { fontFamily: fonts.capsBold, fontSize: 14, letterSpacing: 0.3, color: white(0.55) },
-  pickTextOn: { color: colors.cream },
+  pickTextOn: { color: colors.white },
   pickLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   pickLineOn: { backgroundColor: colors.avatarGold },
   page: { flex: 1, backgroundColor: colors.maroon900 },
@@ -395,6 +422,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   chipTextOn: { color: colors.maroon900 },
   outcome: { fontFamily: fonts.capsBold, fontSize: 16, letterSpacing: 0.6, color: colors.cream },
   dropSmall: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: white(0.6) },
+  dropArrow: { fontSize: 13, color: "#ff4d4d" },
   dropTitle: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", maxWidth: "100%", paddingVertical: 4 },
   underlined: { textDecorationLine: "underline", textDecorationColor: colors.goldBright },
   menu: { marginTop: 4, borderRadius: 10, borderWidth: 1, borderColor: white(0.2), backgroundColor: "rgba(0,0,0,0.35)", overflow: "hidden" },
