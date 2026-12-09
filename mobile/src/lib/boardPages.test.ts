@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardHeader, boardPages, matchLeader, scoreMark, type BoardData } from "./boardPages.ts";
+import { boardHeader, boardPages, holidayFor, matchLeader, scoreMark, type BoardData } from "./boardPages.ts";
 
 const trip = { kind: "trip" as const, event: "Cabo Trip", roundLabel: "Round 2" };
 const match = { us: ["Cade"], them: ["Jake"], up: 1 };
@@ -13,6 +13,15 @@ test("no round: live friends, last round, up next, stats — or welcome for a br
   assert.deepEqual(boardPages({ round: null, idle: { ...idle, lastRound: null } }), ["upnext", "stats"]);
   assert.deepEqual(boardPages({ round: null, idle: { lastRound: null, upNext: null, stats: null } }), ["welcome"]);
   assert.deepEqual(boardPages({ round: null }), ["welcome"]);
+});
+
+test("over Christmas the holiday screen replaces Your stats (never a round page)", () => {
+  assert.deepEqual(boardPages({ round: null, liveNow: friends, idle, holiday: "christmas" }), ["live", "last", "upnext", "christmas"]);
+  assert.deepEqual(boardPages({ round: null, idle: { lastRound: null, upNext: null, stats: null }, holiday: "christmas" }), ["welcome"]);
+  assert.equal(holidayFor(new Date(2026, 11, 1)), "christmas");
+  assert.equal(holidayFor(new Date(2026, 11, 26)), "christmas");
+  assert.equal(holidayFor(new Date(2026, 11, 27)), null);
+  assert.equal(holidayFor(new Date(2026, 10, 30)), null);
 });
 
 test("mid-round: my round, then match, leaderboard, live now — only what applies", () => {

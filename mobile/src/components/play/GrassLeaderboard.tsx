@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Image, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Polygon } from "react-native-svg";
 import { boardHeader, boardPages, type BoardData, type PageId } from "~/lib/boardPages.ts";
@@ -20,7 +20,9 @@ const PAGE_MS = 6000;
  * `screen` (a board video, BoardVideo.tsx) also replaces the pages while it's on; header + ticker stay. `sponsors` fill the
  * side panels (blank when missing). Always the same size.
  */
-export function GrassLeaderboard({ data, pin = null, notice = null, screen = null, sponsors, far = 1, shadow = NOON_SHADOW, night = 0 }: { data: BoardData; pin?: PageId | null; notice?: ReactNode;
+export function GrassLeaderboard({ data, pin = null, notice = null, screen = null, sponsors, far = 1, shadow = NOON_SHADOW, night = 0, still = false, onTickerPass }: { data: BoardData; pin?: PageId | null; notice?: ReactNode;
+  /** Told each time the ticker line has crawled all the way off (to reshuffle the next pass). */
+  onTickerPass?: () => void;
   /** A video playing on the screen (Maroon Masters board video). */
   screen?: ReactNode;
   /** What's on the left / right sponsor panels. */
@@ -29,6 +31,8 @@ export function GrassLeaderboard({ data, pin = null, notice = null, screen = nul
   shadow?: Shadow;
   /** 0 day .. 1 night (sky.ts): the screen glows more as it gets dark. */
   night?: number;
+  /** Keep the garland still when motion is reduced or the screen is hidden. */
+  still?: boolean;
   /** Draw smaller (e.g. 0.8) so it looks farther down the hole; shrinks around its middle. */
   far?: number }) {
   const rise = useRef(new Animated.Value(0)).current;
@@ -64,13 +68,14 @@ export function GrassLeaderboard({ data, pin = null, notice = null, screen = nul
             <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0.07)", "rgba(255,255,255,0)"]} locations={[0, 0.5]} style={StyleSheet.absoluteFill} />
             </View>
           </View>
-          <Ticker items={data.ticker ?? []} />
+          <Ticker items={data.ticker ?? []} onPass={onTickerPass} />
         </View>
         <SponsorPanel side="right">{sponsors?.right}</SponsorPanel>
       </View>
       {/* The stand: two legs and a cross bar on the turf, and the board's shadow on the grass. */}
       <View style={styles.legs}><View style={styles.leg} /><View style={styles.leg} /></View>
       <View style={styles.crossBar} />
+      <BoardGarland still={still} />
       {/* The sun decides it (owner 2026-12-08): it slides away from the sun and stretches when the sun is low; faint at night. */}
       <View style={[styles.shadow, { opacity: Math.min(1, shadow.opacity * 1.6), transform: [
         { translateX: shadow.dx * shadow.length * 30 }, { translateY: -shadow.away * shadow.length * 2 },
@@ -80,16 +85,44 @@ export function GrassLeaderboard({ data, pin = null, notice = null, screen = nul
   );
 }
 
+/** A fixed top holds two independently springing ends, with their pivots at the corners. */
+function BoardGarland({ still }: { still: boolean }) {
+  const left = useRef(new Animated.Value(0)).current;
+  const right = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (still) { left.setValue(0); right.setValue(0); return; }
+    const sway = (value: Animated.Value, amount: number, delay: number) => Animated.loop(Animated.sequence([
+      Animated.delay(delay),
+      Animated.spring(value, { toValue: amount, stiffness: 3, damping: 5, mass: 2, useNativeDriver: true }),
+      Animated.spring(value, { toValue: -amount * 0.55, stiffness: 3, damping: 5, mass: 2, useNativeDriver: true }),
+      Animated.spring(value, { toValue: 0, stiffness: 3, damping: 5, mass: 2, useNativeDriver: true }),
+    ]));
+    const a = sway(left, 1, 2400), b = sway(right, -0.7, 4100);
+    a.start(); b.start();
+    return () => { a.stop(); b.stop(); };
+  }, [left, right, still]);
+  return <>
+  <View pointerEvents="none" style={[styles.garland, styles.garlandBehind]}>
+    <Animated.Image source={require("../../../assets/garland-left.png")} resizeMode="stretch" style={[styles.garlandEnd, styles.garlandLeft, { transform: [{ rotate: left.interpolate({ inputRange: [-1, 1], outputRange: ["-2deg", "2deg"] }) }] }]} />
+    <Animated.Image source={require("../../../assets/garland-right.png")} resizeMode="stretch" style={[styles.garlandEnd, styles.garlandRight, { transform: [{ rotate: right.interpolate({ inputRange: [-1, 1], outputRange: ["-2deg", "2deg"] }) }] }]} />
+  </View>
+  <View pointerEvents="none" style={[styles.garland, styles.garlandFront]}>
+    <Image source={require("../../../assets/garland-top.png")} resizeMode="stretch" style={styles.garlandTop} />
+  </View>
+  </>;
+}
+
 /** Draw the panel edges as vector paths instead of rotating a rasterized view. */
 function SponsorPanel({ side, children }: { side: "left" | "right"; children?: ReactNode }) {
   const left = side === "left";
   return (
     <View style={[styles.side, left ? styles.leftSide : styles.rightSide]}>
       <Svg pointerEvents="none" width={50} height="100%" viewBox="0 0 50 176" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
-        <Polygon points={left ? "0.5,4 49.5,0.5 49.5,175.5 0.5,172" : "0.5,0.5 49.5,4 49.5,172 0.5,175.5"} fill={FRAME} stroke="#59605b" strokeWidth="1" />
-        <Polygon points={left ? "4.5,8 45.5,5 45.5,171 4.5,168" : "4.5,5 45.5,8 45.5,168 4.5,171"} fill="#111413" stroke="#343a36" strokeWidth="1" />
+        <Polygon points={left ? "0.5,0.5 49.5,4 49.5,175.5 0.5,172" : "0.5,4 49.5,0.5 49.5,172 0.5,175.5"} fill={FRAME} stroke="#59605b" strokeWidth="1" />
+        <Polygon points={left ? "4.5,5 45.5,8 45.5,171 4.5,168" : "4.5,8 45.5,5 45.5,168 4.5,171"} fill="#111413" stroke="#343a36" strokeWidth="1" />
       </Svg>
       <View style={styles.sponsor}>{children}</View>
+
     </View>
   );
 }
@@ -135,18 +168,27 @@ function StatusLight({ status }: { status: "live" | "final" }) {
   return <View style={styles.liveRow}><Animated.View style={[styles.liveDot, { opacity: pulse }]} /><Text style={[styles.statusText, styles.live]}>LIVE</Text></View>;
 }
 
-/** The bottom banner's LED ticker: items crawl right → left on a loop. No items = a blank strip. */
-function Ticker({ items }: { items: string[] }) {
-  const text = items.join("     •     ");
+/** Between ticker items: a wide gap, no dots or symbols (owner 2026-12-08). */
+const TICKER_GAP = " ".repeat(14);
+
+/**
+ * The bottom banner's LED ticker: items crawl right → left, over and over. No items = a blank strip. `onPass` is told each
+ * time the line has fully crawled off, so the board can hand it a freshly shuffled set for the next pass.
+ */
+function Ticker({ items, onPass }: { items: string[]; onPass?: () => void }) {
+  const text = items.join(TICKER_GAP);
   const [width, setWidth] = useState(0);
+  const [pass, setPass] = useState(0);
   const x = useRef(new Animated.Value(CENTER_W)).current;
+  const passed = useRef(onPass);
+  passed.current = onPass;
   useEffect(() => {
     if (!text || !width) return;
     x.setValue(CENTER_W);
-    const loop = Animated.loop(Animated.timing(x, { toValue: -width, duration: ((CENTER_W + width) / 38) * 1000, easing: Easing.linear, useNativeDriver: true }));
-    loop.start();
-    return () => loop.stop();
-  }, [text, width, x]);
+    const run = Animated.timing(x, { toValue: -width, duration: ((CENTER_W + width) / 38) * 1000, easing: Easing.linear, useNativeDriver: true });
+    run.start(({ finished }) => { if (!finished) return; passed.current?.(); setPass(p => p + 1); });
+    return () => run.stop();
+  }, [text, width, x, pass]);
   return (
     <View style={styles.banner}>
       {/* A wide track so the line is never squeezed to the banner's width. */}
@@ -160,11 +202,19 @@ function Ticker({ items }: { items: string[] }) {
 const FRAME = "#1b1e1d";
 const styles = StyleSheet.create({
   stand: { alignItems: "center" },
-  row: { flexDirection: "row", alignItems: "stretch" },
+  garland: { position: "absolute", width: 346, height: 97, top: -16 },
+  garlandBehind: { zIndex: 0 },
+  garlandFront: { zIndex: 2 },
+  garlandTop: { position: "absolute", width: 346, height: 33.2, top: 0 },
+  garlandEnd: { position: "absolute", width: 41.8, height: 66.3, top: 30.3, transformOrigin: "top center" },
+  garlandLeft: { left: -20 },
+  garlandRight: { right: -20 },
+  row: { flexDirection: "row", alignItems: "stretch", zIndex: 1 },
   side: { width: 50 },
   leftSide: { marginRight: -1 },
   rightSide: { marginLeft: -1 },
-  sponsor: { flex: 1, marginHorizontal: 5, marginVertical: 9, overflow: "hidden" },
+  sponsor: { flex: 1, marginHorizontal: 5, marginVertical: 5, overflow: "hidden" },
+  sponsorLight: { position: "absolute", left: 5, right: 5, top: 9, bottom: 9 },
   center: { width: CENTER_W, backgroundColor: FRAME, borderWidth: 1, borderColor: "#59605b",
     shadowColor: "#000", shadowOpacity: 0.45, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
   header: { height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 58, borderBottomWidth: 1, borderBottomColor: "#525b54" },

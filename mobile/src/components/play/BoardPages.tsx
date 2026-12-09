@@ -1,7 +1,9 @@
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import { matchLeader, scoreMark, type BoardData, type PageId } from "~/lib/boardPages.ts";
 import { formatMatchStatus, formatMatchup, playBoxLines } from "~/lib/playBoxLook.ts";
 import { colors, fonts } from "~/lib/theme.ts";
+import { useReduceMotion } from "~/lib/motion.ts";
 
 /**
  * The pages on the course video board's screen (project_specs.md "Play box during a round", board design pass, owner
@@ -114,6 +116,15 @@ export function BoardPage({ id, data }: { id: PageId; data: BoardData }) {
         </View>
       );
     }
+    case "christmas":
+      return (
+        <View style={styles.page} accessible accessibilityLabel="Merry Christmas from Balata">
+          <ChristmasLights />
+          <Text style={styles.christmas} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>Merry Christmas</Text>
+          <Text style={styles.label}>FROM BALATA</Text>
+          <ChristmasLights offset />
+        </View>
+      );
     case "welcome":
       return (
         <View style={styles.page}>
@@ -122,6 +133,34 @@ export function BoardPage({ id, data }: { id: PageId; data: BoardData }) {
         </View>
       );
   }
+}
+
+const LIGHT_COLORS = ["#ff4d4d", "#4fd47a", colors.goldBright, "#ffffff"];
+
+/** A string of LED holiday lights; every other bulb twinkles (held still with Reduce Motion on). */
+function ChristmasLights({ offset = false }: { offset?: boolean }) {
+  const reduceMotion = useReduceMotion();
+  const glow = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (reduceMotion) { glow.setValue(1); return; }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(glow, { toValue: 0.25, duration: 700, useNativeDriver: true }),
+      Animated.timing(glow, { toValue: 1, duration: 700, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [glow, reduceMotion]);
+  return (
+    <View style={styles.lights}>
+      {Array.from({ length: 11 }, (_, i) => {
+        const color = LIGHT_COLORS[(i + (offset ? 2 : 0)) % LIGHT_COLORS.length];
+        const bulb = { backgroundColor: color, shadowColor: color };
+        return (i + (offset ? 1 : 0)) % 2 === 0
+          ? <Animated.View key={i} style={[styles.bulb, bulb, { opacity: glow }]} />
+          : <View key={i} style={[styles.bulb, bulb]} />;
+      })}
+    </View>
+  );
 }
 
 /** The current nine: hole numbers over my scores, marked like our scorecard (birdie circle, bogey square, …). */
@@ -205,6 +244,10 @@ const styles = StyleSheet.create({
   inner: { width: 14, height: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#ffffff" },
   innerCircle: { borderRadius: 7 },
   innerSquare: { borderRadius: 1 },
+  // Christmas
+  christmas: { fontFamily: fonts.bold, fontSize: 30, lineHeight: 36, color: "#ff5a5a", textShadowColor: "rgba(255,77,77,0.7)", textShadowRadius: 10 },
+  lights: { flexDirection: "row", gap: 13, marginVertical: 4 },
+  bulb: { width: 6, height: 6, borderRadius: 3, shadowOpacity: 0.9, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   // Stats
   statsRow: { flexDirection: "row", alignSelf: "stretch", marginTop: 4 },
   stat: { flex: 1, alignItems: "center", gap: 2 },

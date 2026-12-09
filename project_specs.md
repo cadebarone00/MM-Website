@@ -1,3 +1,17 @@
+## Play leaderboard skins: Christmas skin + Santa's sleigh flyover (owner 2026-12-08) — BUILT 2026-12-08 (not phone-checked)
+- **As built:** `mobile/src/lib/boardSkin.ts` (+ test): `BoardSkin`, `boardSkinFor(appTheme)`, `santaProgress` / `msToNextSanta` (quarter-hour clock). `mobile/src/components/play/SantaSleigh.tsx`: `SantaFlyover` (drawn in react-native-svg, about 190 pt wide; two-pose gallop, pulsing nose, silhouette when night > 0.55) + `SantaArt` (still picture). Drawn by `LivingSky` in front of the clouds; `PlayBoardView` takes `skin` (default from the app theme) and `santaKick`. Simulators: Skin + Send Santa now in `/dev/leaderboard-sim` and `/dev/play-tab`.
+**Side:** App
+- Owner: "we are going to build leaderboard animation skins. Just like our skins for logos … the play leaderboard will get them too" (the whole top scene on the Play tab: sky, board, fairway). First skin: **Christmas**. First piece of it: "a santa clause in a sleigh with raindeer … make his way across the sky … right to left … about every 15 minutes on a loop, so users may or may not see him."
+- **Skin:** a new `boardSkin` setting for the Play scene: `"general"` (today's scene, unchanged) or `"christmas-1"`. Christmas skin turns on with the same rule as the app's other Christmas pieces (the `christmas-1` app theme). Later skins add more pieces to the same setting.
+- **Santa's flyover (Christmas skin):**
+  - **Art:** our own drawing (vector, in code): Santa waving in a red-and-gold sleigh, 8 reindeer in pairs with Rudolph's glowing red nose up front, red harness lines. Small in the sky (about 140 pt wide), facing left. The reference photo pasted in chat is a stock image, so it's a style guide only, not shipped.
+  - **Motion:** enters off the right edge of the sky, flies to the left edge in about **12 seconds** on a gentle arc with a slight bob; the reindeer's legs gallop (two-pose loop) and Rudolph's nose pulses.
+  - **Where:** in the sky, behind the logo / stats / board and in front of the sky, sun and clouds. At night it reads as a silhouette with only Rudolph's nose lit.
+  - **When:** every **15 minutes on the phone's clock** (:00, :15, :30, :45), **only once the sky is dark** (owner, same day; `santaFliesTonight`, sky `night` ≥ 0.55), so everyone looking at the same moment sees the same flight. At night he's a dark, mysterious shape with a faint hint of his real colors (`NIGHT_HINT` 0.22), about 210 pt wide (owner, same day: full moonlit colors too much, pure silhouette a little too hidden). Send Santa now in the simulator works any time. Only while the Play tab is showing; never with Reduce Motion on; missed flights are not made up.
+- **Simulator:** `/dev/leaderboard-sim` and `/dev/play-tab` get a **Skin** switch (General / Christmas) and a **Send Santa now** button.
+- **Not in this build:** other Christmas-skin pieces (snow, lights on the board), a user setting to choose a skin, skins for Trips / Tourneys / Leagues.
+- **Done when:** with the Christmas skin, Santa crosses right to left at each quarter hour, only on the Play tab and not with Reduce Motion; the General skin looks exactly as today; a test covers the "next flight time" math; mobile tsc + tests and the app-first check pass.
+
 ## Trips: Pairs competitions with a pairs leaderboard (owner 2026-12-08) — BUILT 2026-12-08 (not phone-checked)
 - **As built:** setting `pairsMode` ("match" / "score"). Rules: `lib/platform/pairsStandings.ts` (+ test): a pair's hole score = its better (net) score; match standing hole by hole (live "2 UP thru 7", closed out "3&2", "Halved"); win 1 / halve ½ once final; score = to par over every round; ties share a place. Server: `GET /api/golf-trips/<trip>/pairs-standings` (`pairsStandingsServer.ts`, pairs from the team draft, matchups from `teeMatches`). Golf tab → Board: the pairs leaderboard (POS · PAIR · PTS · W-L-H, or TOT · THRU · TDY; tap a pair for its rounds) in place of the 2-team box, round pills and matches. **Matchups** (owner chose "Manual + Random"): Settings → Match Selection on a Pairs trip shows each match-play round's matches as pair vs pair drop-downs with + Match / Random / Clear (the 2-team captain turns don't apply); saved as `teeMatches`. Settings → Competition: "Pairs compete by" Match play | Score; rounds offer the two-player formats. Builder: Pairs asks "How do pairs compete?"; round formats are the two-player ones (Fourball to start). Predict's team bets stay off for Pairs. Player places in settings now go up to 100 (were 64).
 **Side:** App + Server (shared lib)
@@ -10340,6 +10354,47 @@ Provide a separate Building blocks simulator for the player perspective with Pla
 - **3D painted buttons (owner 2026-12-08):** Play + Import a little taller (62pt face) and raised like match boxes while still lying on the grass: lit top face, darker front edge showing thickness, shadow on the turf; pressing sinks the face. Colors back to the approved pair: Play gold / dark letters, Import lighter green / white letters.
 - **Hovering 3D buttons (owner 2026-12-08, "make it really look like a 3D hovering button"):** each button is a solid slab (lit face with bright rim, shaded side wall darker toward the bottom, crisp line where the face ends) floating over the grass: a soft blurred shadow sits on the turf with a gap under it, no motion (owner said no bobbing), and pressing pushes it down toward its shadow. Buttons sit ~24pt above the box bottom.
 - **Side-wall fix + lower (owner 2026-12-08):** the side wall lay in the tipped plane, so perspective drew it wider (and pushed outward) than the face's front edge — the bottom corners looked flared. It's now shrunk back by exactly that amount around the row's middle so it drops straight down like a real box side; the soft shadow is tucked in so its blur no longer spills past the corners. Buttons moved down (bottom edge ~14pt above the box line).
+
+## Feature: Board ticker = your golf + your friends' recent rounds (owner request 2026-12-08) — APPROVED 2026-12-08 (no dots between fields; privacy + cutoffs as written); BUILT 2026-12-08 (uncommitted, not phone-checked): `lib/platform/boardTicker.ts` (+ tests), `lib/platform/boardTickerServer.ts`, `app/api/app/play/ticker/route.ts`, ticker reshuffles each pass in `GrassLeaderboard.tsx` / `ActiveBoard.tsx` (the old • between items removed too), `/dev/play-tab` Ticker switches. Needs website deploy for real data
+
+**Side:** App (ticker items + rules) + Server (one small read for my last round + friends' recent rounds).
+
+**What it is:** the LED ticker along the bottom of the Play tab's video board always has something crawling, and it's about what's actually going on with *you*. No made-up filler.
+
+**Which items show (who decides):**
+- **In a Trip / Tourney / League round today** (live or finished today): the ticker is that event, as already planned (`Cam birdied 7 · Jake −1 thru 9…`). The items below don't show.
+- **Otherwise (no event going on):** the ticker plays a loop of **your previous round** + **friends' recent rounds**, below.
+
+**Item 1: My Previous Round** (always first in the loop):
+`MY PREVIOUS ROUND  DEC 6  BALATA GC  84 (+12)  FWY 68%  GRN 45%  PUTTS 31`
+- Your most recent finished round, any kind (Play, Import, Trip, Tourney, League).
+- Score, then to par in ( ): `(+12)`, `(−2)`, `(E)`. A 9-hole round says `9 HOLES` after the course.
+- **Stats only if you tracked them**: FWY % = fairways hit ÷ par 4s and 5s tracked; GRN % = greens hit ÷ holes tracked; PUTTS = total, only when every hole has putts. If a stat wasn't tracked it's left out. If nothing was tracked, the line ends at the score.
+- Too old = skipped: only if it's within the **last 60 days**.
+
+**Item 2: Friends' rounds** (after yours):
+`COLLIN ROSS  DEC 8  ARNOLD PALMER  78 (+6)  FWY 54%  GRN 39%  PUTTS 33`
+- Same layout and the same stats rule (only what they tracked).
+- **Who's in the pool:** friends with a finished round in the **last 14 days**, only their **newest** round each.
+- **Random but fresh:** each loop picks **up to 5** friends from the pool, newer rounds more likely to get picked, shuffled. No friend twice in one loop.
+- **Privacy:** only rounds that friend lets you see (same rule as their profile's Rounds). Live rounds don't go here (they're on the LIVE NOW page).
+
+**The loop:**
+- Order: My Previous Round → up to 5 friends → then it **starts again** with a fresh shuffle (a different 5 if more than 5 friends played). If the pool is 5 or fewer, they repeat in a new order.
+- **No dots or symbols** (owner 2026-12-08): fields are split by a double space, whole items by a wide gap. The crawl speed stays as it is now.
+- The list refreshes when the Play tab opens, and every 10 min while it's on screen. A new round shows next loop, without cutting off the one crawling.
+- **Nothing to show** (no recent round of yours, no friends played): blank strip, like today.
+- Dates are short caps (`DEC 8`), to fit the LED font.
+
+**Server:** one signed-in read (e.g. `/api/app/play/ticker`) that returns: my newest round (date, course, holes, score, par, stats) + friends' newest round each from the last 14 days, privacy already applied. The app does the picking and shuffling. Expected **no SQL** (reads existing rounds + friends tables); I'll confirm before building.
+
+**Simulator:** `/dev/play-tab` gets a Ticker switch: *Event* / *Mine + friends* / *Only mine* / *Only friends* / *Nothing*, plus "stats tracked on / off", to see every case.
+
+**Done =** rules in one pure file with tests (60-day / 14-day cutoffs, max 5, no repeats in a loop, stats left out when not tracked, E / + / − to par, 9-hole label, empty → blank); simulator shows every case; server read tested for privacy (a private friend's round never comes back); typecheck passes; then owner phone check (needs a website deploy for the real data).
+
+**Open questions for the owner:**
+1. Friends' rounds default to **private** today (Rounds setting), so at first most friends' rounds won't show. OK, or should friends always see each other's rounds on the ticker?
+2. Cutoffs OK: yours 60 days, friends 14 days, 5 friends per loop?
 
 
 ## Feature: Living sky + sun shadows on the Play box (owner request 2026-12-08) — APPROVED 2026-12-08; Phase 1 BUILT (uncommitted, not phone-checked): `mobile/src/lib/sun.ts` (+ tests), `useClock.ts`, shadows on board + buttons, simulator Time of day; Phase 2 BUILT 2026-12-08 (uncommitted, not phone-checked): `scripts/make-play-sky-layers.py` → `fairway-ground.webp` + `fairway-mountains.webp` (mountains hand-traced), `mobile/src/lib/sky.ts` (+ tests), `components/play/LivingSky.tsx`, board screen glows at night. Notes: the photo faces north so the sun only peeks in at the frame edge on summer sunrises / sunsets (winter = glow only); the moon sits in a fixed spot (decorative). Phase 3 (clouds) next

@@ -1,4 +1,5 @@
-import { useEffect, useCallback, useState, type ReactNode } from "react";
+import { useEffect, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { seededRandom, tickerLoop, type TickerFeed } from "@/lib/platform/boardTicker";
 import { router, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
@@ -10,6 +11,7 @@ import { readPhoneRound } from "~/lib/roundStore.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { playBoxLines, type PlayBoxRound } from "~/lib/playBoxLook.ts";
 import { GrassLeaderboard } from "~/components/play/GrassLeaderboard.tsx";
+import { balataBoardSponsors } from "~/components/play/BalataBoardBanner.tsx";
 import { useMemberBoardVideo, type BoardVideoParts } from "~/components/play/BoardVideo.tsx";
 import { GRASS_TILT, GrassButton } from "~/components/play/GrassButton.tsx";
 import { placeFromClock, shadowFromSun, sunPosition, type Place } from "~/lib/sun.ts";
@@ -19,8 +21,12 @@ import { DEFAULT_SCENE, dimShadow, type WeatherScene } from "~/lib/weatherScene.
 import { LivingSky, skyTopColor } from "~/components/play/LivingSky.tsx";
 import { useReduceMotion, useScreenFocused } from "~/lib/motion.ts";
 import { useClock } from "~/lib/useClock.ts";
-import type { BoardData, PageId } from "~/lib/boardPages.ts";
-import { colors, fonts, lift } from "~/lib/theme.ts";
+import { holidayFor, type BoardData, type PageId } from "~/lib/boardPages.ts";
+import { appTheme, colors, fonts, lift } from "~/lib/theme.ts";
+import { boardSkinFor, type BoardSkin } from "~/lib/boardSkin.ts";
+
+/** The Play scene's skin for this app build (project_specs.md "Play leaderboard skins"). */
+const DEFAULT_SKIN = boardSkinFor(String(appTheme));
 
 // Fairway + green photo (owner 2026-12-08: more grass for On the grass). Old tee box photo kept at assets/images/tee-box.jpg.
 /** Space between the Play and Import buttons. */
@@ -69,6 +75,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   const weather = useLiveWeather();
   // The Maroon Masters board video: members only, auto-plays the first time, pauses off-tab.
   const video = useMemberBoardVideo(useScreenFocused());
+  const tickerFeed = useTickerFeed();
   const rounds = profile?.rounds.status === "ok" ? profile.rounds.value : null;
   let average: number | null = null;
   try { average = rounds ? roundStats(rounds)?.average18 ?? null : null; } catch { average = null; }
@@ -82,7 +89,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   };
   return (
     <PlayBoardView onSkyTop={onSkyTop} topInset={topInset} scene={weather.scene} place={weather.place} header={header} stats={{ average, handicap: profile?.modernStats?.handicapIndex, rounds: rounds === null ? null : rounds.length }} box={box}
-      onPlay={play} onImport={() => router.push("/rounds/import")} video={video} />
+      onPlay={play} onImport={() => router.push("/rounds/import")} video={video} sponsors={balataBoardSponsors()} tickerFeed={tickerFeed} />
   );
 }
 
@@ -90,8 +97,14 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
  * The Play tab's top: the stats box and the tee box Play banner. Draws only: the real tab and the Play tab simulator
  * (/dev/play-tab) both use it.
  */
-export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin, now = null, scene = DEFAULT_SCENE, place = null, topInset = 0, onSkyTop, video = null, sponsors }: {
-  header: ReactNode; stats: PlayStats; box: PlayBox; onPlay: () => void; onImport: () => void;
+export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin, now = null, scene = DEFAULT_SCENE, place = null, topInset = 0, onSkyTop, video = null, sponsors, tickerFeed = null, skin = DEFAULT_SKIN, santaKick = 0 }: {
+  header: ReactNode;
+  /** The scene's skin (project_specs.md "Play leaderboard skins"): the Christmas app build gets the Christmas scene. */
+  skin?: BoardSkin;
+  /** Simulator: bump to send Santa across right now. */
+  santaKick?: number; stats: PlayStats; box: PlayBox; onPlay: () => void; onImport: () => void;
+  /** My previous round + friends' recent rounds for the ticker (boardTicker.ts); null = use `board.ticker` as is. */
+  tickerFeed?: TickerFeed | null;
   /** How far down the header starts (the clock / Dynamic Island); the sky runs up behind it to the very top. */
   topInset?: number;
   /** Told the sky's top color whenever it changes, so the page can fill the pull-down gap with the same sky. */
@@ -108,7 +121,7 @@ export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin
   place?: Place | null;
   /** A board video (Maroon Masters board video): its screen + the buttons above the board. null = normal board. */
   video?: BoardVideoParts | null;
-  /** What's on the board's side sponsor panels (Leaderboard Sim for now). */
+  /** What's on the board's side sponsor panels (first-party defaults on Play; selectable in the simulator). */
   sponsors?: { left?: ReactNode; right?: ReactNode };
 }) {
   // Live sky motion stops when the tab isn't showing, and never runs with Reduce Motion on.
@@ -124,9 +137,23 @@ export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin
   const topColor = skyTopColor(sky, scene);
   useEffect(() => { onSkyTop?.(topColor); }, [topColor, onSkyTop]);
   const lines = box.status === "round" ? playBoxLines(box.round) : null;
-  // Not in a round, the board's Your stats page shows the same numbers as the stats box (unless told otherwise).
+  // Not in a round, the board's Your stats page shows the same numbers as the stats box (unless told otherwise);
+  // over the holidays a Merry Christmas from Balata screen takes its place instead of repeating them.
   const idleStats = { avg: stats.average === null ? "N/A" : stats.average.toFixed(1), hcp: stats.handicap == null ? "N/A" : formatHandicapIndex(stats.handicap), rounds: stats.rounds === null ? "N/A" : String(stats.rounds) };
-  const data: BoardData = { idle: { lastRound: null, upNext: null, stats: idleStats }, ...board, round: box.status === "round" ? box.round : null };
+  // Ticker (project_specs.md "Board ticker"): in a Trip / Tourney / League round it's that event; otherwise my previous
+  // round + friends' recent rounds, reshuffled every pass (a new random seed each pass, starting random each open).
+  const [tickerPass, setTickerPass] = useState(() => Math.floor(Math.random() * 1_000_000));
+  // Fresh rounds from a refresh wait for the end of the pass, so the line crawling now is never cut off.
+  const [shownFeed, setShownFeed] = useState(tickerFeed);
+  const latestFeed = useRef(tickerFeed);
+  latestFeed.current = tickerFeed;
+  useEffect(() => { if (!shownFeed || !tickerFeed) setShownFeed(tickerFeed); }, [shownFeed, tickerFeed]);
+  const nextTickerPass = useCallback(() => { setShownFeed(latestFeed.current); setTickerPass(p => p + 1); }, []);
+  const eventRound = box.status === "round" && box.round.kind !== "play";
+  const today = localDay(clock);
+  const personalTicker = useMemo(() => !eventRound && shownFeed ? tickerLoop(shownFeed, today, seededRandom(tickerPass)) : [], [eventRound, shownFeed, today, tickerPass]);
+  const ticker = eventRound || !shownFeed ? board?.ticker ?? [] : personalTicker;
+  const data: BoardData = { idle: { lastRound: null, upNext: null, stats: idleStats }, holiday: holidayFor(clock), ...board, ticker, round: box.status === "round" ? box.round : null };
   const notice = box.status === "loading"
     ? <><ActivityIndicator size="small" color={colors.cream} /><Text style={styles.message}>Looking For Your Round…</Text></>
     : box.status === "error"
@@ -140,7 +167,7 @@ export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin
           looks like it's coming out of the top of the phone; the logo, Balata Live and the stats float on top of the sky. */}
       <GoldBox flushTop topGlow={false} outline="none" aboveColor={topColor}>
         {/* The living sky + light for the time of day (owner 2026-12-08), with the photo split into sky / mountains / ground. */}
-        <LivingSky look={sky} height={BOX_H} scene={scene} paused={!focused} still={reduceMotion} when={clock} place={skyPlace} sun={sun} />
+        <LivingSky look={sky} height={BOX_H} scene={scene} paused={!focused} still={reduceMotion} when={clock} place={skyPlace} sun={sun} skin={skin} santaKick={santaKick} />
         <View style={{ paddingTop: topInset }}>
           {header}
           <View style={styles.summary}>
@@ -158,7 +185,7 @@ export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin
             the box never changes: your round while you're in one, otherwise friends live / last round / up next / stats.
             Loading and errors show on its screen. (The old gold-outlined panel is saved as components/HangingPanel.tsx.) */}
         <View pointerEvents="box-none" style={styles.grass}>
-          <GrassLeaderboard data={data} pin={pin} notice={notice} screen={video?.screen} sponsors={sponsors} far={0.96} shadow={shadow} night={sky.night} />
+          <GrassLeaderboard data={data} onTickerPass={nextTickerPass} pin={pin} notice={notice} screen={video?.screen} sponsors={sponsors} far={0.96} shadow={shadow} night={sky.night} still={reduceMotion || !focused} />
           {/* Board video controls sit above the board, leaving its legs visible. */}
           {video && <View pointerEvents="box-none" style={styles.videoBar}>{video.controls}</View>}
         </View>
@@ -174,6 +201,25 @@ export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin
     </View>
   );
 }
+
+/** The phone's local day, "YYYY-MM-DD". */
+const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** The ticker's rounds from the server: on open, then every 10 min while the Play tab is showing. Old server = null. */
+function useTickerFeed(): TickerFeed | null {
+  const [feed, setFeed] = useState<TickerFeed | null>(null);
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    const load = () => void apiGet<TickerFeed>(`/api/app/play/ticker?today=${localDay(new Date())}`).then(reply => {
+      if (live && reply.ok && reply.data && Array.isArray(reply.data.friends)) setFeed(reply.data);
+    }).catch(() => {});
+    load();
+    const timer = setInterval(load, TICKER_REFRESH_MS);
+    return () => { live = false; clearInterval(timer); };
+  }, []));
+  return feed;
+}
+const TICKER_REFRESH_MS = 10 * 60 * 1000;
 
 const styles = StyleSheet.create({
   board: { marginBottom: 8, gap: 8 },
