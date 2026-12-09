@@ -58,6 +58,7 @@ export function tripSetupFromPreview(match: GolfMatchPreview, structure: Competi
     // A shared-ball round (scramble, alternate shot…) can't count for handicap: no individual bets (owner 2026-12-07).
     ownBall: roundCountsForHandicap(roundFormat(i + 1)),
     ...(roundDays && roundDays[i] !== undefined ? { day: dayRank.indexOf(roundDays[i]) + 1 } : {}),
+    ...(profiles?.rounds[i]?.stats === false ? { stats: false as const } : {}),
   }));
   return { players: [...players.values()], rounds, teamNames: [match.sides[0]?.name ?? "Team 1", match.sides[1]?.name ?? "Team 2"], teamEvent: structure.team, live: liveScores(match, rounds.length, profiles), net: profiles?.net ?? (match.scoring ? match.scoring !== "Gross" : match.handicap), currentRound: Math.min(Math.max(match.round, 1), rounds.length) - 1 };
 }

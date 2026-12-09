@@ -17,3 +17,11 @@ test("Play submissions require complete played scores and enabled stats", () => 
   const par3 = { ...setup, course: { ...setup.course, par: setup.course.par.map((v, i) => i === 0 ? 3 : v) } };
   assert.equal(personalCardComplete(par3, { ...card, fairways: card.fairways.map((v, i) => i === 0 ? null : v) }), true);
 });
+
+test("a 9-hole course (owner 2026-12-09: The Cradle) scores holes 1–9 only", () => {
+  const nine = { holes: "front", stats: false, course: { par: Array(9).fill(3) } } as PersonalRoundSetup;
+  const strokes = Array(9).fill(3);
+  assert.equal(personalCardComplete(nine, { strokes, putts: [], fairways: [], greens: [] }), true);
+  assert.equal(personalCardComplete({ ...nine, holes: "18" }, { strokes: Array(18).fill(3), putts: [], fairways: [], greens: [] }), false);
+  assert.equal(personalCardComplete({ ...nine, holes: "back" }, { strokes: Array(18).fill(3), putts: [], fairways: [], greens: [] }), false);
+});

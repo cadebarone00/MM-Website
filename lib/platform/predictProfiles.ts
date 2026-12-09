@@ -14,7 +14,7 @@ export interface PredictProfiles {
   net?: boolean;
   players: Record<string, { handicapIndex: number | null; model: PlayerModel; rates: Rates }>;
   /** `strokeIndex`: each hole's handicap (1 = hardest), null when the course library doesn't have all 18. */
-  rounds: { par: number[] | null; rating: number | null; slope: number | null; strokeIndex?: number[] | null; holes: Record<string, (number | null)[]> }[];
+  rounds: { par: number[] | null; rating: number | null; slope: number | null; strokeIndex?: number[] | null; holes: Record<string, (number | null)[]>; /** Stats off for the round (owner 2026-12-09). */ stats?: false }[];
 }
 
 export interface PredictMember { name: string; rounds: ProfileHistoryRound[]; handicapIndex: number | null }

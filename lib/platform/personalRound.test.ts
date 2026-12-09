@@ -21,7 +21,9 @@ test("scoringCourse takes pars in hole order and the men's rating for each tee",
   assert.equal(c.strokeIndex?.length, 18);
   assert.equal(c.place, "Austin, TX");
   assert.deepEqual(c.tees, [{ name: "Blue", rating: 71.2, slope: 125 }, { name: "Red", rating: null, slope: null }]);
-  assert.equal(scoringCourse("og-2", course(PAR.slice(0, 9))), null, "a 9-hole course can't be scored here yet");
+  // A 9-hole course is scored as holes 1–9 (owner 2026-12-09); any other count still can't be.
+  assert.deepEqual(scoringCourse("og-2", course(PAR.slice(0, 9)))?.par, PAR.slice(0, 9));
+  assert.equal(scoringCourse("og-3", course(PAR.slice(0, 12))), null, "a 12-hole course can't be scored here yet");
 });
 
 test("scoringCourse gives each tee its yards per hole (by tee set id, else by name); none when the course has none", () => {

@@ -5,6 +5,7 @@ import { PredictTicker, TICKER_HEIGHT, type TickerItem } from "./PredictTicker.t
 import { PredictLeaderboardSheet } from "./PredictLeaderboardSheet.tsx";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
+import { statsBetCancelled } from "@/lib/platform/predictStats";
 import { betDef, marketKey, marketRound, TEAM_SCORING_LABEL, toParText, type BetId, type Market, type SpreadLine, type PlayerLine, type TripMatch, type TripSetup } from "@/lib/platform/predictBets";
 import { parseBook, STARTING_COINS, type Book, type Position, type Trade } from "@/lib/platform/predictBook";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
@@ -580,7 +581,11 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
     if (loading || wallet.mode === "loading" || wallet.busy) return;
     // Full value, nothing, or a push (owner 2026-12-07): a pick that came true pays 1 a contract, one that didn't pays 0, and
     // a tie is a push — the coins bet come back, no profit. (Works for "No" picks too: a tie leaves No in between as well.)
+    // Stats switched off for a bet's round after it was placed (owner 2026-12-09): cancelled, the coins given back.
+    const dayRank = roundDays ? [...new Set(roundDays)].sort((a, b) => a - b) : [];
+    const statRounds = (profiles?.rounds ?? []).map((r, i) => ({ stats: r.stats, ...(roundDays?.[i] !== undefined ? { day: dayRank.indexOf(roundDays[i]) + 1 } : {}) }));
     const result = (key: string, outcome: number): "won" | "lost" | "push" | null => {
+      if (statsBetCancelled(key, statRounds)) return "push";
       const m = poolByKey(models, key);
       if (!m?.done || outcome >= m.chances.length) return null;
       const chance = m.chances[outcome];
@@ -603,7 +608,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
     if (!items.length) return;
     items.forEach((i) => settleTried.current.add(i.id)); // one try per slip per visit: a refusal doesn't loop
     void wallet.trade({ kind: "settle", items: items.map(({ index, key, rate }) => ({ index, key, rate })) });
-  }, [loading, wallet, book.positions, models]);
+  }, [loading, wallet, book.positions, models, profiles, roundDays]);
   const placeParlay = async (spend: number) => {
     const legs = parlay.map((l) => { const m = tradeOf(l.key); return { key: l.key, outcome: l.outcome, chance: m?.[l.outcome] ?? l.price, ...(m ? { chances: m } : {}), price: priceNow(l.key, l.outcome, l.price) }; });
     if (await wallet.trade({ kind: "parlay", legs, spend, oddsAt: loadedAt })) { setParlay([]); setPlacingParlay(false); }

@@ -28,10 +28,12 @@ export function startingRoundFormat(compete: CompeteType | null, index: number, 
   return "";
 }
 
-/** The four trip features on the last page, and whether each starts on (owner 2026-12-08: all on except Handicaps). */
+/**
+ * The trip features on the last page, and whether each starts on (owner 2026-12-08: all on except Handicaps). Player
+ * Stats moved to the Golf step (owner 2026-12-09): a Stats switch for all rounds, top right, and one per round.
+ */
 export const TRIP_FEATURES = [
   { key: "featurePredict", label: "Predict", starts: true },
-  { key: "featureStats", label: "Player Stats", starts: true },
   { key: "featureHandicaps", label: "Handicaps", starts: false },
   { key: "featureSkins", label: "Skins", starts: true },
 ] as const;
@@ -39,3 +41,9 @@ export const TRIP_FEATURES = [
 export const startingFeatures = (): Record<string, string> => Object.fromEntries(TRIP_FEATURES.map((f) => [f.key, f.starts ? "on" : "off"]));
 export const featureOn = (draft: GolfTripDraft, key: (typeof TRIP_FEATURES)[number]["key"]) =>
   draft[key] === "on" ? true : draft[key] === "off" ? false : TRIP_FEATURES.find((f) => f.key === key)!.starts;
+
+/** Golf step (owner 2026-12-09): a round's Stats switch (`round<n>Stats` = "off" when off; on to start). */
+export const roundStatsOn = (draft: GolfTripDraft, round: number) => draft[`round${round}Stats`] !== "off";
+/** The top switch: on while any round has stats. Flipping it sets every round. */
+export const allRoundStatsOn = (draft: GolfTripDraft, rounds: number[]) => rounds.some((n) => roundStatsOn(draft, n));
+export const setAllRoundStats = (rounds: number[], on: boolean): Record<string, string> => Object.fromEntries(rounds.map((n) => [`round${n}Stats`, on ? "" : "off"]));

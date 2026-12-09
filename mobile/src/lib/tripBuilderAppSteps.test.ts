@@ -20,7 +20,7 @@ test("round formats start from the competing answer; features start on / off", (
   assert.equal(hasTeamSide({ competeType: "both" }), true);
   assert.equal(hasTeamSide({ competeType: "individual" }), false);
   // All on except Handicaps (owner 2026-12-08); Skip for now saves the same.
-  assert.deepEqual(["featurePredict", "featureStats", "featureHandicaps", "featureSkins"].map((k) => featureOn({}, k as never)), [true, true, false, true]);
+  assert.deepEqual(["featurePredict", "featureHandicaps", "featureSkins"].map((k) => featureOn({}, k as never)), [true, false, true]);
   assert.equal(featureOn({ featurePredict: "off" }, "featurePredict"), false);
-  assert.deepEqual(startingFeatures(), { featurePredict: "on", featureStats: "on", featureHandicaps: "off", featureSkins: "on" });
+  assert.deepEqual(startingFeatures(), { featurePredict: "on", featureHandicaps: "off", featureSkins: "on" });
 });

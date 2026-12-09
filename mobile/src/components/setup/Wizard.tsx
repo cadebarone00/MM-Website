@@ -9,7 +9,8 @@ import { colors, fonts, radius } from "~/lib/theme.ts";
  * The trip builder's look for step-by-step setup (website CreateTournament .wizard): maroon page, gold progress bar,
  * big title, the page's fields, and Back · Next at the bottom (Back a third, Next the rest).
  */
-export function Wizard({ step, steps, title, children, backLabel = "Back", onBack, nextLabel, onNext, nextDisabled = false, busy = false }: {
+export function Wizard({ step, steps, title, titleRight, children, backLabel = "Back", onBack, nextLabel, onNext, nextDisabled = false, busy = false }: {
+  /** Beside the title, top right (owner 2026-12-09: the Golf step's Stats switch for all rounds). */ titleRight?: ReactNode;
   step: number; steps: number; title: string; children: ReactNode; backLabel?: string; onBack: () => void;
   nextLabel: string; onNext: () => void; nextDisabled?: boolean; busy?: boolean;
 }) {
@@ -20,7 +21,8 @@ export function Wizard({ step, steps, title, children, backLabel = "Back", onBac
           <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: steps, now: step + 1 }}>
             <View style={[styles.fill, { width: `${((step + 1) / steps) * 100}%` }]} />
           </View>
-          <Text style={styles.title} accessibilityRole="header">{title}</Text>
+          {titleRight ? <View style={styles.titleRow}><Text style={[styles.title, styles.flex]} accessibilityRole="header">{title}</Text>{titleRight}</View>
+            : <Text style={styles.title} accessibilityRole="header">{title}</Text>}
         </View>
         <ScrollView style={styles.flex} contentContainerStyle={styles.fields} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           {children}
@@ -87,6 +89,7 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: 20, paddingTop: 16 },
   track: { height: 4, borderRadius: 2, backgroundColor: colors.wizardTrack, marginBottom: 18, overflow: "hidden" },
   fill: { height: "100%", borderRadius: 2, backgroundColor: colors.gold },
+  titleRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   title: { marginBottom: 14, fontFamily: fonts.bold, fontSize: 30, lineHeight: 35, color: colors.cream },
   fields: { paddingHorizontal: 20, paddingBottom: 24, gap: 10 },
   buttons: { flexDirection: "row", gap: 10, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12 },

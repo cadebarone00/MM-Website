@@ -4,7 +4,7 @@ import * as Haptics from "expo-haptics";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { holeRange, type HolesChoice, type ScoringCourse } from "@/lib/platform/personalRound";
+import { holeRange, nineHoleCourse, type HolesChoice, type ScoringCourse } from "@/lib/platform/personalRound";
 import { DateRow, holesFrom, PickList, RoundCard, SCORE_TYPES, Segments, SetupHeader, SetupIcon, SetupRow, SetupSection, TeeOptions, type ScoreType } from "~/components/setup/RoundSetupTop.tsx";
 import { WizardField, WizardNote } from "~/components/setup/Wizard.tsx";
 import { ScoringSheet } from "~/components/round/ScoringSheet.tsx";
@@ -82,6 +82,8 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
       if (reply.ok && reply.body.course) {
         const loaded = reply.body.course;
         setCourse(loaded);
+        // A 9-hole course: holes 1–9 only (owner 2026-12-09).
+        if (nineHoleCourse(loaded)) setHoles("front");
         setTee(loaded.tees.find((t) => t.rating !== null)?.name ?? loaded.tees[0]?.name ?? null);
         return;
       }
@@ -159,13 +161,13 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
               {course && (
                 <>
                   <SetupSection title="Holes">
-                    <Segments label="Holes" value={holes === "18" ? "18" : "9"} options={[{ value: "18", label: "18" }, { value: "9", label: "9" }, { value: "partial", label: "10–17", soon: true }]}
+                    <Segments label="Holes" value={holes === "18" ? "18" : "9"} options={nineHoleCourse(course) ? [{ value: "9", label: "9" }] : [{ value: "18", label: "18" }, { value: "9", label: "9" }, { value: "partial", label: "10–17", soon: true }]}
                       onChange={(count) => { if (count === "18") { setStart18(startShown); setHoles("18"); } else if (count === "9") setHoles(holesFrom("9", startShown)); }} />
                   </SetupSection>
-                  <SetupSection title="Starting Hole">
+                  {!nineHoleCourse(course) && <SetupSection title="Starting Hole">
                     <Segments label="Starting Hole" value={startShown} options={[{ value: 1, label: "Hole 1" }, { value: 10, label: "Hole 10" }]}
                       onChange={(s) => { if (holes === "18") setStart18(s); else setHoles(holesFrom("9", s)); }} />
-                  </SetupSection>
+                  </SetupSection>}
                   <SetupSection title="Score Type">
                     <Segments label="Score Type" value={scoreType} options={SCORE_TYPES.map(([value, label]) => ({ value, label }))} onChange={setScoreType} />
                   </SetupSection>

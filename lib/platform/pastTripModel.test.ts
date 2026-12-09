@@ -162,3 +162,34 @@ test("import: a Counting Scores round needs scores on both teams and a sensible 
   assert.ok(messages.includes("Round 3: scores that count should be 1 or more."));
   assert.ok(messages.some((m) => m.includes("Counting Scores has no matches")));
 });
+
+test("a 9-hole course round (owner 2026-12-09: The Cradle): 9 hole pars give the par, holes 10–18 stay empty, half the handicap", () => {
+  const d = teamDraft();
+  d.kind = "both";
+  d.method = "Lowest net total";
+  d.rounds.forEach((r) => { r.par = 72; });
+  d.rounds.push({ number: 3, date: "2025-06-07", course: "Pinehurst The Cradle", format: "Stroke Play", par: null, holes: 9, holePars: [...Array(9).fill(3), ...Array(9).fill(null)] });
+  d.scores = [{ round: 1, player: "a", total: 80, holes: null }, { round: 3, player: "a", total: null, holes: [...Array(9).fill(4), ...Array(9).fill(null)] }];
+  const { trip, problems } = checkDraft(d, TODAY);
+  assert.deepEqual(problems, []);
+  assert.equal(trip!.rounds[2].par, 27);
+  assert.equal(trip!.rounds[2].holes, 9);
+  assert.equal(trip!.scores.find((s) => s.round === 3)!.total, 36);
+  // Ann (5): 80 + 36 gross, 5 off the 18 and 2.5 off the nine.
+  assert.equal(pastTripResults(trip!).players.find((p) => p.player === "a")!.net, 116 - 7.5);
+  d.scores[1].holes = Array(18).fill(4);
+  assert.ok(checkDraft(d, TODAY).problems.some((p) => p.message === "Round 3, Ann: a 9-hole course has no holes 10–18."));
+});
+
+test("an imported round with stats off (owner 2026-12-09) keeps no putts / fairways / greens", () => {
+  const d = teamDraft();
+  d.kind = "both";
+  d.method = "Lowest net total";
+  d.rounds.forEach((r) => { r.par = 72; });
+  d.rounds[0].stats = false;
+  d.scores = [{ round: 1, player: "a", total: null, holes: Array(18).fill(4), putts: Array(18).fill(2) }];
+  const { trip, problems } = checkDraft(d, TODAY);
+  assert.deepEqual(problems, []);
+  assert.equal(trip!.rounds[0].stats, false);
+  assert.equal(trip!.scores[0].putts, null);
+});

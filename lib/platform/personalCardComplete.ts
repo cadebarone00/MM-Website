@@ -3,7 +3,9 @@ import type { ScoredCard } from "./playerRounds.ts";
 
 /** Validate the played holes and every stat the golfer enabled before saving a Play card. */
 export function personalCardComplete(setup: PersonalRoundSetup, card: ScoredCard): boolean {
-  if (!["18", "front", "back"].includes(setup.holes) || !Array.isArray(setup.course?.par) || setup.course.par.length !== 18) return false;
+  if (!["18", "front", "back"].includes(setup.holes) || !Array.isArray(setup.course?.par)) return false;
+  // 18-hole course: any choice; 9-hole course: holes 1–9 only.
+  if (setup.course.par.length !== 18 && !(setup.course.par.length === 9 && setup.holes === "front")) return false;
   if (!Array.isArray(card.strokes) || !Array.isArray(card.putts) || !Array.isArray(card.fairways) || !Array.isArray(card.greens)) return false;
   const [start, end] = holeRange(setup.holes);
   const required = roundStats(setup);

@@ -119,6 +119,8 @@ export function tripGamesGroup(members: SavedGolfTrip["members"], groups: { play
 }
 
 /** Organizer → Predict from the trip's saved settings: on unless switched off. */
+export { roundStatsOn } from "./roundStatsSetting.ts";
+
 export function predictSettingsFrom(setup: Record<string, unknown>): { on: boolean; off: string[] } {
   const value = setup.predictSettings as { on?: unknown; off?: unknown } | undefined;
   return { on: value?.on !== false, off: Array.isArray(value?.off) ? value!.off.filter((id): id is string => typeof id === "string") : [] };

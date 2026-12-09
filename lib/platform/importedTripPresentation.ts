@@ -34,10 +34,14 @@ function cardHoles(round: PastRound, score: PastScore | undefined): PlayerRoundH
   if (!score?.holes) return [];
   return score.holes.flatMap((strokes, h) => {
     const par = round.holePars?.[h] ?? null;
-    return strokes === null || par === null ? [] : [{ number: h + 1, par, strokes, putts: score.putts?.[h] ?? null, fairway: score.fairway?.[h] ?? null, green: score.green?.[h] ?? null }];
+    const kept = round.stats !== false; // stats off for the round (owner 2026-12-09): none shown
+    return strokes === null || par === null ? [] : [{ number: h + 1, par, strokes, putts: kept ? score.putts?.[h] ?? null : null, fairway: kept ? score.fairway?.[h] ?? null : null, green: kept ? score.green?.[h] ?? null : null }];
   });
 }
-const fullPars = (round: PastRound) => round.holePars && round.holePars.every((h) => h !== null) ? round.holePars as number[] : [];
+const fullPars = (round: PastRound) => {
+  const pars = round.holes === 9 ? round.holePars?.slice(0, 9) : round.holePars; // a 9-hole course: holes 1–9
+  return pars && pars.every((h) => h !== null) ? pars as number[] : [];
+};
 
 const toPar = (value: number | null) => value === null ? "—" : value === 0 ? "E" : value > 0 ? `+${value}` : String(value);
 const FINAL_SIDE = (name: string, winPct: number): GolfMatchSide => ({ name, winPct, fairwayPct: "—", greenPct: "—", putts: "—", score: "—" });
@@ -61,16 +65,18 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
     const strokes = counted.filter((r) => r.format !== "Stableford" && r.par !== null && score(r.number));
     const points = counted.filter((r) => r.format === "Stableford" && score(r.number));
     const gross = strokes.length ? strokes.reduce((sum, r) => sum + score(r.number)!.total - r.par!, 0) : null;
-    const net = gross === null ? null : gross - strokes.length * (p.handicap ?? 0);
+    // A 9-hole round takes half the handicap (owner 2026-12-09: The Cradle).
+    const net = gross === null ? null : gross - strokes.reduce((sum, r) => sum + (r.holes === 9 ? 0.5 : 1), 0) * (p.handicap ?? 0);
     const today = shown === null ? undefined : score(shown);
     const todayRound = rounds.find((r) => r.number === shown);
     const stablefordToday = todayRound?.format === "Stableford";
     const todayGross = today && !stablefordToday && todayRound?.par != null ? today.total - todayRound.par : null;
+    const todayHcp = (p.handicap ?? 0) * (todayRound?.holes === 9 ? 0.5 : 1);
     const entry: GolfLeaderboardEntry = {
       position: "", golfer: { ...golfer(p.id, todayRound?.course ?? ""), thru: today ? "F" : "" },
-      total: toPar(gross), netTotal: toPar(net), today: toPar(todayGross), netToday: toPar(todayGross === null ? null : todayGross - (p.handicap ?? 0)),
+      total: toPar(gross), netTotal: toPar(net), today: toPar(todayGross), netToday: toPar(todayGross === null ? null : todayGross - todayHcp),
       thru: today ? "F" : "—", holes: today?.holes ?? Array<null>(18).fill(null),
-      ...(today?.putts ? { putts: today.putts } : {}),
+      ...(today?.putts && todayRound?.stats !== false ? { putts: today.putts } : {}),
       ...(todayRound && today && cardHoles(todayRound, today).length ? { holeDetails: cardHoles(todayRound, today) } : {}),
     };
     if (points.length) entry.pointsTotal = points.reduce((sum, r) => sum + score(r.number)!.total, 0);

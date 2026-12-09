@@ -112,6 +112,8 @@ export interface TripRound {
   counting?: TripMatch & { counting: number };
   /** Which golf day it's on (1 = the trip's first golf day); Day bets add up a day's sessions (owner 2026-12-08). */
   day?: number;
+  /** false = stats off for the round (owner 2026-12-09): no Greens, Fairways & Putts bets on it. Unset = on. */
+  stats?: false;
 }
 /** Real scores so far, by player id: `holes[id][round][hole]` (null = not played) and finished rounds' totals. */
 export interface TripLive { holes?: Record<string, (number | null)[][]>; roundTotals?: Record<string, (number | null)[]> }
@@ -502,8 +504,9 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
 
   // Greens, fairways and putts: this round (Today) and the whole trip (Props).
   // Fewer runs for rounds other than today's (they're further off and it keeps the odds quick on a phone).
-  for (const r of everyRound) markets.push({ bet: "roundStats", kind: "statLines", round: r, stats: statLines(setup, r, r === today ? 4000 : 1500, 3 + r) });
-  if (individual) markets.push({ bet: "tripStats", kind: "statLines", round: null, stats: statLines(setup, "trip") });
+  // A round with stats off has none (owner 2026-12-09); the trip's lines only count rounds with stats.
+  for (const r of everyRound) if (rounds[r].stats !== false) markets.push({ bet: "roundStats", kind: "statLines", round: r, stats: statLines(setup, r, r === today ? 4000 : 1500, 3 + r) });
+  if (individual && rounds.some((r) => r.stats !== false && r.ownBall !== false)) markets.push({ bet: "tripStats", kind: "statLines", round: null, stats: statLines(setup, "trip") });
 
   // New bets (owner 2026-12-03). The individual standings: net on a net trip, gross on a gross one (as Individual Winner).
   const standing = totals.map((t) => t.map((x, i) => x - (setup.net ? strokes[i] : 0)));
@@ -683,7 +686,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
             return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: played, lines: lineRange(samples, played, line) };
           }) });
         }
-        markets.push({ bet: "roundStats", kind: "statLines", span, round: null, stats: statLines(setup, crs, 1500, 50 + span.n) });
+        if (crs.some((r) => rounds[r].stats !== false && rounds[r].ownBall !== false)) markets.push({ bet: "roundStats", kind: "statLines", span, round: null, stats: statLines(setup, crs, 1500, 50 + span.n) });
       }
     }
     markets.push({ bet: "holeInOne", kind: "yesNo", span, chance: holeInOneChance(setup, rs) });

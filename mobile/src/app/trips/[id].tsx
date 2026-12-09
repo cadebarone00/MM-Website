@@ -11,7 +11,7 @@ import { localNow } from "@/lib/platform/golfTripItinerary";
 import { GOLF_TRIP_TABS } from "@/lib/platform/golfTripNavigation";
 import { tripDates } from "@/lib/platform/golfTripDraft";
 import type { Place } from "@/lib/platform/venuePlaces";
-import { tripHomeView } from "@/lib/platform/tripHome";
+import { roundStatsOn, tripHomeView } from "@/lib/platform/tripHome";
 import { tripGameRecaps, tripMatchRecap } from "@/lib/platform/roundRecap";
 import { resolveGolfFormat } from "@/lib/platform/formats";
 import type { TripGame } from "@/lib/platform/tripGames";
@@ -271,7 +271,8 @@ export function TripPage({ id, name, start, round: fromIsland, openBet = null }:
         {/* Player & Attest (part 2d slice 3): today's round, for a seated member only; the sheet tucks into the bottom. */}
         {/* Start round: the only way in. Until my group starts, a Start round bar sits where the scorecard goes. */}
         {live.scoring && live.scoring.profileId === live.viewer.profileId && (tab === "Home" || tab === "Golf") && (myGroupStarted
-          ? <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}:${scorecardNow}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={scorecardNow} onSubmitted={(roundId) => void cardSubmitted(roundId)} match={view?.match ?? null} />
+          ? <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}:${scorecardNow}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={scorecardNow} onSubmitted={(roundId) => void cardSubmitted(roundId)} match={view?.match ?? null}
+            statsOn={roundStatsOn(live.setupSnapshot.values as Record<string, unknown>, live.scoring.scoring.roundNumber)} />
           : startView && <StartRoundBar label={`Round ${startView.round} · ${startView.teeClock ? `Tee time ${startView.teeClock}` : startView.groupLabel}`} onPress={() => setStartOpen(true)} />)}
         {startOpen && startView && <TripStartRound photoOf={(profileId) => live?.savedTrip.members.find((m) => m.profileId === profileId)?.avatarUrl} view={startView} tripId={id} onClose={() => setStartOpen(false)} onRefresh={() => reload()}
           onOpenScorecard={() => { setStartOpen(false); setScorecardNow(true); }} />}
