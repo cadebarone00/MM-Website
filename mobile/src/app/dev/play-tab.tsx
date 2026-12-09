@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppHeader } from "~/components/AppHeader.tsx";
@@ -8,6 +8,7 @@ import { SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
 import type { BoardData, HoleResult, LiveNowRow, PageId } from "~/lib/boardPages.ts";
 import type { PlayBoxKind, PlayBoxRound } from "~/lib/playBoxLook.ts";
 import { placeFromClock, sunTimes } from "~/lib/sun.ts";
+import { moonPhase } from "~/lib/astro.ts";
 import { sceneFor, type WeatherKind } from "~/lib/weatherScene.ts";
 import { colors, lift } from "~/lib/theme.ts";
 
@@ -95,6 +96,27 @@ function timeChoices(): { moments: [number | "live", string][]; hours: [number, 
   return { moments, hours };
 }
 
+type DayChoice = "today" | "full" | "new" | "summer" | "winter";
+
+/** Midnight of the chosen day: today, the next full / new moon (searched day by day), or this year's longest / shortest day. */
+function dayStart(day: DayChoice): number {
+  const now = new Date();
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  if (day === "summer") return new Date(now.getFullYear(), 5, 21).getTime();
+  if (day === "winter") return new Date(now.getFullYear(), 11, 21).getTime();
+  if (day === "today") return midnight(now);
+  // The next 30 nights: the one whose midnight moon is most (full) or least (new) lit.
+  let best = midnight(now);
+  let bestScore = -1;
+  for (let i = 0; i < 30; i++) {
+    const at = midnight(now) + i * 86400000;
+    const lit = moonPhase(new Date(at + 86400000)).fraction;
+    const score = day === "full" ? lit : 1 - lit;
+    if (score > bestScore) { bestScore = score; best = at; }
+  }
+  return best;
+}
+
 const PAGES: [PageId | "auto", string][] = [["auto", "Auto"], ["round", "My round"], ["match", "Match"], ["leaderboard", "Leaderboard"], ["live", "Live now"], ["teeoff", "Tee off"], ["attest", "Attest"], ["final", "Final"], ["last", "Last round"], ["upnext", "Up next"], ["stats", "Stats"], ["welcome", "Welcome"]];
 
 /**
@@ -117,13 +139,36 @@ export default function PlayTabSimulator() {
   const [lastRound, setLastRound] = useState(true);
   const [upNext, setUpNext] = useState(true);
   const [newPlayer, setNewPlayer] = useState(false);
-  const [time, setTime] = useState<number | "live">("live");
+  // The sky's clock (earth-sky simulator): null = the real time. Picking a time / day sets it; Time speed runs it fast.
+  const [simNow, setSimNow] = useState<number | null>(null);
+  const [picked, setPicked] = useState<number | "live">("live");
+  const [day, setDay] = useState<DayChoice>("today");
+  const [speed, setSpeed] = useState(1);
   const [skyTop, setSkyTop] = useState<string>(lift.shineTop);
   const [weather, setWeather] = useState<WeatherKind>("few");
   const [windMph, setWindMph] = useState(6);
   const [windFrom, setWindFrom] = useState("W");
   const [times] = useState(timeChoices);
   const top = Math.max(0, useSafeAreaInsets().top - 10);
+  const todayStart = dayStart("today");
+  // A picked clock time (made for today) moved onto the chosen day.
+  const onDay = (ms: number, d: DayChoice) => dayStart(d) + (ms - todayStart);
+  const pickTime = (value: number | "live") => {
+    setPicked(value);
+    if (value === "live") { setSimNow(null); setDay("today"); setSpeed(1); } else setSimNow(onDay(value, day));
+  };
+  const pickDay = (d: DayChoice) => {
+    setDay(d);
+    const current = simNow ?? Date.now();
+    const sinceMidnight = current - new Date(new Date(current).getFullYear(), new Date(current).getMonth(), new Date(current).getDate()).getTime();
+    setSimNow(dayStart(d) + sinceMidnight);
+  };
+  // Time speed: the clock runs `speed` × real time (updated 10 times a second).
+  useEffect(() => {
+    if (speed === 1) return;
+    const timer = setInterval(() => setSimNow(v => (v ?? Date.now()) + speed * 100), 100);
+    return () => clearInterval(timer);
+  }, [speed]);
   const inRound = point !== "none" && point !== "loading" && point !== "error";
   const switches: Switches = { kind, point: inRound ? point : "playing", matchPlay, size, side, hole, toPar };
   const box: PlayBox = point === "none" || point === "loading" ? { status: point }
@@ -135,8 +180,10 @@ export default function PlayTabSimulator() {
   return (
     <SimulatorShell ownsSafeArea title="Play tab: during a round" background={lift.shineTop} controls={(
       <>
-        <SimRow label="Time of day" items={times.moments} value={time} onChange={setTime} />
-        <SimRow label="Hour" items={times.hours} value={time === "live" ? -1 : time} onChange={setTime} />
+        <SimRow label="Time of day" items={times.moments} value={picked} onChange={pickTime} />
+        <SimRow label="Hour" items={times.hours} value={picked === "live" ? -1 : picked} onChange={pickTime} />
+        <SimRow label="Time speed" items={[[1, "Real"], [60, "1 min/sec"], [600, "10 min/sec"], [3600, "1 hr/sec"]]} value={speed} onChange={setSpeed} />
+        <SimRow label="Date" items={[["today", "Today"], ["full", "Full moon"], ["new", "New moon"], ["summer", "Summer"], ["winter", "Winter"]]} value={day} onChange={pickDay} />
         <SimRow label="Weather" items={[["clear", "Clear"], ["few", "Few clouds"], ["partly", "Partly cloudy"], ["mostly", "Mostly cloudy"], ["overcast", "Overcast"], ["rain", "Rain"], ["heavyRain", "Heavy rain"], ["thunder", "Thunderstorm"], ["snow", "Snow"], ["fog", "Fog"]]} value={weather} onChange={setWeather} />
         <SimRow label="Wind" items={[[0, "Calm"], [6, "Light 6"], [15, "Breezy 15"], [25, "Windy 25"], [38, "Gusty 38"]]} value={windMph} onChange={setWindMph} />
         {/* Labeled by where the clouds go. Weather reports name where wind comes FROM, so "Away" = a south wind, etc. */}
@@ -163,7 +210,7 @@ export default function PlayTabSimulator() {
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           {/* Buttons do nothing here: it's a look-only simulator. */}
           <PlayBoardView topInset={top} header={<AppHeader onBox />} stats={newPlayer ? { average: null, handicap: null, rounds: 0 } : { average: 84.6, handicap: 11.2, rounds: 23 }}
-            box={box} onPlay={() => {}} onImport={() => {}} board={board} pin={page === "auto" ? null : page} now={time === "live" ? null : new Date(time)} scene={sceneFor(weather, windMph, windFrom)} onSkyTop={setSkyTop} />
+            box={box} onPlay={() => {}} onImport={() => {}} board={board} pin={page === "auto" ? null : page} now={simNow === null ? null : new Date(simNow)} scene={sceneFor(weather, windMph, windFrom)} onSkyTop={setSkyTop} />
         </ScrollView>
       </View>
     </SimulatorShell>

@@ -32,7 +32,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["App Skins", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round"]);
+const simulatorSections = new Set(["Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -121,6 +121,10 @@ export default function BuildingBlocks() {
         <Section title="Play tab: during a round">
           <Text style={styles.body}>The real top of the Play tab with a made-up round. Tap SIM to switch Play, Trip, League or Tourney, the point in the round (before tee off, mid-round, waiting to attest, finished today), match play, hole and score.</Text>
           <Button label="Open Play tab simulator" variant="dark" onPress={() => router.push("/dev/play-tab")} />
+        </Section>
+        <Section title="Play Tab Leaderboard Sim">
+          <Text style={styles.body}>The course video board on the Play tab. Try board videos (the Maroon Masters video with Play, Pause, Stop and sound), sponsor panels and the ticker.</Text>
+          <Button label="Open Play Tab Leaderboard Sim" variant="dark" onPress={() => router.push("/dev/leaderboard-sim")} />
         </Section>
         <Section title="Match Selection simulator">
           <Button label="Open Match Selection simulator" variant="dark" onPress={() => router.push("/dev/match-selection")} />

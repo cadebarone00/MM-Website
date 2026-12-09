@@ -99,6 +99,7 @@ function Screens() {
             <Stack.Screen name="dev/fairway-background" />
             <Stack.Screen name="dev/qr-invites" />
             <Stack.Screen name="dev/play-tab" />
+            <Stack.Screen name="dev/leaderboard-sim" />
           </Stack.Protected>
         </Stack.Protected>
         {/* Sign up + onboarding (project_specs.md "Expo app Step 4"). */}

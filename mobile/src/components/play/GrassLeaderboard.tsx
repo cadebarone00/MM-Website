@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Polygon } from "react-native-svg";
 import { boardHeader, boardPages, type BoardData, type PageId } from "~/lib/boardPages.ts";
 import { BoardPage } from "~/components/play/BoardPages.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
@@ -16,9 +17,14 @@ const PAGE_MS = 6000;
  * screen whose pages wipe in left → right every 6 s (see BoardPages / boardPages.ts), blank sponsor panels left and right
  * (angled in for depth), an LED ticker crawling along the bottom banner, on a stand with a shadow on the grass. It rises
  * out of the grass when it first shows. `notice` (loading / error) replaces the pages. `pin` holds one page (simulator).
- * Always the same size.
+ * `screen` (a board video, BoardVideo.tsx) also replaces the pages while it's on; header + ticker stay. `sponsors` fill the
+ * side panels (blank when missing). Always the same size.
  */
-export function GrassLeaderboard({ data, pin = null, notice = null, far = 1, shadow = NOON_SHADOW, night = 0 }: { data: BoardData; pin?: PageId | null; notice?: ReactNode;
+export function GrassLeaderboard({ data, pin = null, notice = null, screen = null, sponsors, far = 1, shadow = NOON_SHADOW, night = 0 }: { data: BoardData; pin?: PageId | null; notice?: ReactNode;
+  /** A video playing on the screen (Maroon Masters board video). */
+  screen?: ReactNode;
+  /** What's on the left / right sponsor panels. */
+  sponsors?: { left?: ReactNode; right?: ReactNode };
   /** Where the sun throws the board's shadow (sun.ts). */
   shadow?: Shadow;
   /** 0 day .. 1 night (sky.ts): the screen glows more as it gets dark. */
@@ -36,7 +42,7 @@ export function GrassLeaderboard({ data, pin = null, notice = null, far = 1, sha
   return (
     <Animated.View style={[styles.stand, { opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [36, 0] }) }, { scale: far }] }]}>
       <View style={styles.row}>
-        <View style={[styles.side, styles.leftSide]}><View style={styles.sponsor} /></View>
+        <SponsorPanel side="left">{sponsors?.left}</SponsorPanel>
         <View style={styles.center}>
           <LinearGradient colors={["#2a2e2c", "#151817"]} style={styles.header}>
             <Text style={styles.headerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{header.title}</Text>
@@ -44,7 +50,7 @@ export function GrassLeaderboard({ data, pin = null, notice = null, far = 1, sha
           </LinearGradient>
           <View style={[styles.screen, night > 0.05 && { shadowColor: "#dff3ff", shadowOpacity: 0.55 * night, shadowRadius: 14, shadowOffset: { width: 0, height: 0 }, overflow: "visible" }]}>
             <View style={styles.screenClip}>
-            {notice ? <View style={styles.notice}>{notice}</View> : <>
+            {notice ? <View style={styles.notice}>{notice}</View> : screen ? <View style={StyleSheet.absoluteFill}>{screen}</View> : <>
               {previous && <View style={StyleSheet.absoluteFill}><BoardPage id={previous} data={data} /></View>}
               {/* Wipe: the new page is revealed left → right over the old one. */}
               <Animated.View style={[StyleSheet.absoluteFill, styles.clip, { transform: [{ translateX: wipe.interpolate({ inputRange: [0, 1], outputRange: [-SCREEN_W, 0] }) }] }]}>
@@ -60,7 +66,7 @@ export function GrassLeaderboard({ data, pin = null, notice = null, far = 1, sha
           </View>
           <Ticker items={data.ticker ?? []} />
         </View>
-        <View style={[styles.side, styles.rightSide]}><View style={styles.sponsor} /></View>
+        <SponsorPanel side="right">{sponsors?.right}</SponsorPanel>
       </View>
       {/* The stand: two legs and a cross bar on the turf, and the board's shadow on the grass. */}
       <View style={styles.legs}><View style={styles.leg} /><View style={styles.leg} /></View>
@@ -71,6 +77,20 @@ export function GrassLeaderboard({ data, pin = null, notice = null, far = 1, sha
         { scaleX: 1 + Math.abs(shadow.dx) * shadow.length * 0.22 }, { scaleY: 1 + shadow.length * 0.5 },
       ] }]} />
     </Animated.View>
+  );
+}
+
+/** Draw the panel edges as vector paths instead of rotating a rasterized view. */
+function SponsorPanel({ side, children }: { side: "left" | "right"; children?: ReactNode }) {
+  const left = side === "left";
+  return (
+    <View style={[styles.side, left ? styles.leftSide : styles.rightSide]}>
+      <Svg pointerEvents="none" width={50} height="100%" viewBox="0 0 50 176" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
+        <Polygon points={left ? "0.5,4 49.5,0.5 49.5,175.5 0.5,172" : "0.5,0.5 49.5,4 49.5,172 0.5,175.5"} fill={FRAME} stroke="#59605b" strokeWidth="1" />
+        <Polygon points={left ? "4.5,8 45.5,5 45.5,171 4.5,168" : "4.5,5 45.5,8 45.5,168 4.5,171"} fill="#111413" stroke="#343a36" strokeWidth="1" />
+      </Svg>
+      <View style={styles.sponsor}>{children}</View>
+    </View>
   );
 }
 
@@ -141,14 +161,13 @@ const FRAME = "#1b1e1d";
 const styles = StyleSheet.create({
   stand: { alignItems: "center" },
   row: { flexDirection: "row", alignItems: "stretch" },
-  // Sponsor panels: blank for now, angled in a little so the board looks like it wraps toward you.
-  side: { width: 46, backgroundColor: FRAME, padding: 4, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
-  leftSide: { transform: [{ perspective: 500 }, { rotateY: "22deg" }], marginRight: -3 },
-  rightSide: { transform: [{ perspective: 500 }, { rotateY: "-22deg" }], marginLeft: -3 },
-  sponsor: { flex: 1, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.05)" },
-  center: { width: CENTER_W, backgroundColor: FRAME, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)",
+  side: { width: 50 },
+  leftSide: { marginRight: -1 },
+  rightSide: { marginLeft: -1 },
+  sponsor: { flex: 1, marginHorizontal: 5, marginVertical: 9, overflow: "hidden" },
+  center: { width: CENTER_W, backgroundColor: FRAME, borderWidth: 1, borderColor: "#59605b",
     shadowColor: "#000", shadowOpacity: 0.45, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
-  header: { height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 58 },
+  header: { height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 58, borderBottomWidth: 1, borderBottomColor: "#525b54" },
   headerText: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.5, color: "#f2f2ee" },
   status: { position: "absolute", right: 8, top: 0, bottom: 0, justifyContent: "center" },
   liveRow: { flexDirection: "row", alignItems: "center", gap: 4 },
@@ -165,11 +184,11 @@ const styles = StyleSheet.create({
   dots: { position: "absolute", bottom: 4, alignSelf: "center", flexDirection: "row", gap: 4 },
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.22)" },
   dotOn: { backgroundColor: "rgba(255,255,255,0.8)" },
-  banner: { height: 18, marginTop: 4, backgroundColor: "#0b0d0c", borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.06)", overflow: "hidden", justifyContent: "center" },
+  banner: { height: 18, marginTop: 4, backgroundColor: "#0b0d0c", borderTopWidth: 1, borderTopColor: "#525b54", overflow: "hidden", justifyContent: "center" },
   track: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4000, flexDirection: "row", alignItems: "center" },
   tickerText: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 1.2, color: "#ffb547", textShadowColor: "rgba(255,181,71,0.55)", textShadowRadius: 4 },
   legs: { width: 200, height: 16, flexDirection: "row", justifyContent: "space-between" },
-  leg: { width: 6, height: 16, backgroundColor: "#262826" },
-  crossBar: { width: 220, height: 4, marginTop: -6, backgroundColor: "#2f3230", borderRadius: 2 },
+  leg: { width: 6, height: 16, backgroundColor: "#101310" },
+  crossBar: { width: 220, height: 4, marginTop: -6, backgroundColor: "#151915" },
   shadow: { width: 290, height: 10, marginTop: -4, borderRadius: 100, backgroundColor: "#000", zIndex: -1 },
 });

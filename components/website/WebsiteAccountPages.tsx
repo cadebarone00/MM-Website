@@ -17,6 +17,7 @@ export function WebsiteAccountPage({ data, sampleQuery }: { data: WebsiteAccount
 
 /** Developer (owner 2026-11-30): Cade + Cam's tools in one place. */
 const DEV_TOOLS: { title: string; where: string; copy: string; href?: string }[] = [
+  { title: "Sponsorships & UI", where: "ADMIN ACCOUNTS", copy: "Design scoreboard sponsor panels and plan daily rotations.", href: "/admin/sponsorships" },
   { title: "Admin dashboard", where: "LIVE SITE · ADMIN ACCOUNTS", copy: "Announcements, highlights, notification tests and access requests. Opens only for accounts marked admin.", href: "/admin" },
   { title: "Simulator", where: "YOUR COMPUTER ONLY", copy: "Every screen and state in phone, TV and desktop frames. Run the website locally, then open localhost:3001/dev." },
   { title: "Building blocks", where: "IN THE APP", copy: "The app's building blocks and dev screens: Profile → Building blocks, for developer logins." },
