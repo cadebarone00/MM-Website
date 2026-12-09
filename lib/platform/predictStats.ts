@@ -56,9 +56,11 @@ export function playerRates(rounds: ProfileHistoryRound[], index: number | null)
 }
 
 /** Each player's over / under on a stat, for round `round` (0-based) or the whole trip. */
-export function statLines(setup: TripSetup, scope: number | "trip", sims = 4000, seed = 3): Record<StatKey, PlayerLine[]> {
+/** `scope`: one round, the trip, or several rounds (a Day, owner 2026-12-08). */
+export function statLines(setup: TripSetup, scope: number | number[] | "trip", sims = 4000, seed = 3): Record<StatKey, PlayerLine[]> {
   // The trip's stats leave out rounds that can't count for handicap (owner 2026-12-07: shared-ball formats).
-  const rounds = scope === "trip" ? setup.rounds.map((_, i) => i).filter((i) => setup.rounds[i].ownBall !== false) : [scope];
+  const rounds = scope === "trip" ? setup.rounds.map((_, i) => i).filter((i) => setup.rounds[i].ownBall !== false)
+    : Array.isArray(scope) ? scope.filter((i) => setup.rounds[i]?.ownBall !== false) : [scope];
   const out: Record<StatKey, PlayerLine[]> = { gir: [], fairways: [], putts: [], threePutts: [] };
   const keys = Object.keys(out) as StatKey[];
   for (const [index, player] of setup.players.entries()) {

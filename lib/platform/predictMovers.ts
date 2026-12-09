@@ -2,7 +2,8 @@
  * Biggest Movers maths (owner 2026-12-07), pure so it can be tested: lib/platform/predictBookServer.ts loadMovers reads the
  * trip's candles and passes them here.
  */
-export interface Mover { key: string; outcome: number; from: number; to: number }
+/** `spark` (owner 2026-12-08, the ticker's small chart): the price through the window, oldest first, at most 24 points. */
+export interface Mover { key: string; outcome: number; from: number; to: number; spark?: number[] }
 /** A price saved because of a real change (a score, a round, the server's own odds) carries this tiny volume: it rounds to 0 coins on the chart. */
 export const REAL_MOVE = 1e-6;
 /** The marker the server saves when the odds model itself changes (its price = the version ÷ 100): movers start over then. */
@@ -29,7 +30,13 @@ export function moversFrom(candles: CandleRow[], now: number, resetAt = 0): Move
     // The candle opens at the price before the change (the server saves it first) and closes at the latest.
     const from = rows[first].open, to = rows[rows.length - 1].close;
     // A tenth of a cent or more (owner 2026-12-07: five movers on every tab); the biggest still come first.
-    if (Math.abs(to - from) >= 0.001) movers.push({ key, outcome, from, to });
+    if (Math.abs(to - from) >= 0.001) movers.push({ key, outcome, from, to, spark: sparkOf([from, ...rows.slice(first).map((r) => r.close)]) });
   }
   return movers.sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from));
+}
+
+/** At most `points` prices, evenly picked, always keeping the first and the last. */
+export function sparkOf(prices: number[], points = 24): number[] {
+  if (prices.length <= points) return prices.map((p) => Math.round(p * 1000) / 1000);
+  return Array.from({ length: points }, (_, i) => Math.round(prices[Math.round(i * (prices.length - 1) / (points - 1))] * 1000) / 1000);
 }

@@ -1,5 +1,6 @@
 import { savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { decodeBetKey } from "@/lib/platform/predictBetLink";
 import { emptyTripStats } from "~/components/trips/TripStats.tsx";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
@@ -65,19 +66,22 @@ const HEADER_HEIGHT = 44;
  * the Home tab. Data from /api/app/golf-trips/<id>, the same loader the website's trip page uses.
  */
 export default function TripScreen() {
-  const { id, name, start, round } = useLocalSearchParams<{ id: string; name?: string; start?: string; round?: string }>();
-  return <TripPage id={id} name={name} start={start} round={round} />;
+  const { id, name, start, round, predict: predictBet, outcome: predictOutcome } = useLocalSearchParams<{ id: string; name?: string; start?: string; round?: string; predict?: string; outcome?: string }>();
+  // A tapped Predict notification (owner 2026-12-08): Golf → Predict on that bet.
+  const openBet = useMemo(() => { const key = predictBet ? decodeBetKey(predictBet) : null; return key ? { key, outcome: Number(predictOutcome) || 0 } : null; }, [predictBet, predictOutcome]);
+  return <TripPage id={id} name={name} start={start} round={round} openBet={openBet} />;
 }
 
 /** The trip page itself; also shown by Building blocks → Simulators → Trip simulator on its made-up trip. */
-export function TripPage({ id, name, start, round: fromIsland }: { id: string; name?: string; start?: string; round?: string }) {
+export function TripPage({ id, name, start, round: fromIsland, openBet = null }: { id: string; name?: string; start?: string; round?: string; openBet?: { key: string; outcome: number } | null }) {
   useLightStatusBar();
   const { state, refreshing, reload } = useTripPage(id);
   const live = state.kind === "live" ? state.data : null;
   const maroonMod = tripModForCode(live?.savedTrip.trip.trip_code) === "maroon-masters";
   const momentum = useTripMomentum(live ? id : null);
   const invite = useInviteLink(live ? id : null);
-  const [tab, setTab] = useState<Tab>("Home");
+  const [tab, setTab] = useState<Tab>(openBet ? "Golf" : "Home");
+  useEffect(() => { if (openBet) setTab("Golf"); }, [openBet]);
   const [sheet, setSheet] = useState<"feed" | "chat" | null>(null);
   // Part 2e: the draft rooms open over the trip page.
   const [selectionRound, setSelectionRound] = useState<string | null>(null);
@@ -217,7 +221,7 @@ export function TripPage({ id, name, start, round: fromIsland }: { id: string; n
             onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} />
         </ScrollView>
       ) : tab === "Golf" ? (
-        <TripGolf match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
+        <TripGolf openBet={openBet} match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
           playerStats={live!.setupSnapshot.values.playerStats !== false} tripStats={tripStats} predict={view.predict} games={view.games} setup={live!.setupSnapshot.values as Record<string, unknown>} predictMatches={predictMatches}
           selectionRounds={view.drafts?.match?.rounds.map((item) => item.number)} onMatchSelection={(round) => { const selection = view.drafts?.match?.rounds.find((item) => item.number === round); if (selection) { setSelectionRound(selection.key); setRoom("selection"); } }}
           notice={live!.scoring?.profileId === live!.viewer.profileId ? tripScoringNote(live!.scoring.scoring, live!.viewer.profileId) : null} />

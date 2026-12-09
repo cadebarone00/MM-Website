@@ -13,7 +13,9 @@ import type { PredictProfiles } from "./predictProfiles";
  * `profiles` (owner 2026-12-02, from the server): each player's real handicap + profile from all their rounds, and every
  * trip round's pars, rating / slope and real holes. They win over the page's numbers (live trips send handicap 0).
  */
-export function tripSetupFromPreview(match: GolfMatchPreview, structure: CompetitionStructure, history: Record<string, ProfileHistoryRound[]> = {}, profiles: PredictProfiles | null = null, saved: Record<number, TripMatch[]> | null = null): TripSetup {
+/** `roundDays`: each round's day, any numbering (owner 2026-12-08: Day bets); turned into 1st day = 1, 2nd = 2… */
+export function tripSetupFromPreview(match: GolfMatchPreview, structure: CompetitionStructure, history: Record<string, ProfileHistoryRound[]> = {}, profiles: PredictProfiles | null = null, saved: Record<number, TripMatch[]> | null = null, roundDays: number[] | null = null): TripSetup {
+  const dayRank = roundDays ? [...new Set(roundDays)].sort((a, b) => a - b) : [];
   const players = new Map<string, TripPlayer>();
   const add = (name: string, hcp: number, team: 0 | 1 | null) => {
     const existing = players.get(name);
@@ -55,6 +57,7 @@ export function tripSetupFromPreview(match: GolfMatchPreview, structure: Competi
     ...(() => { const c = structure.team && fromSaved ? fromSaved[i + 1]?.find((m) => m.counting) : undefined; return c ? { counting: { ...c, counting: c.counting! } } : {}; })(),
     // A shared-ball round (scramble, alternate shot…) can't count for handicap: no individual bets (owner 2026-12-07).
     ownBall: roundCountsForHandicap(roundFormat(i + 1)),
+    ...(roundDays && roundDays[i] !== undefined ? { day: dayRank.indexOf(roundDays[i]) + 1 } : {}),
   }));
   return { players: [...players.values()], rounds, teamNames: [match.sides[0]?.name ?? "Team 1", match.sides[1]?.name ?? "Team 2"], teamEvent: structure.team, live: liveScores(match, rounds.length, profiles), net: profiles?.net ?? (match.scoring ? match.scoring !== "Gross" : match.handicap), currentRound: Math.min(Math.max(match.round, 1), rounds.length) - 1 };
 }

@@ -260,7 +260,6 @@ function General({ trip, draft, values }: { trip: SavedGolfTrip; draft: GolfTrip
     <Section title="Trip"><Row label="Name" value={trip.trip.name} /><Row label="Destination" value={trip.trip.destination || "Not set"} /></Section>
     <Section title="Dates"><Row label="Arrival" value={draft.startDate || "Not set"} /><Row label="Departure" value={draft.endDate || "Not set"} /></Section>
     <Section title="Players"><Row label="Player amount" value={`${Number(values.playerTotal) || trip.trip.expected_traveler_count || joined} (${joined} joined)`} /></Section>
-    <Note text="Changing the trip's basics comes to the app with the other setup editors (next part of 2g). Until then, change them on the website." />
   </>;
 }
 
@@ -500,11 +499,11 @@ function TripLink({ tripId, tripName, onReset }: { tripId: string; tripName: str
   useEffect(() => { void ask("GET"); }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps
   const copy = async () => {
     if (!url) return;
-    try { await Clipboard.setStringAsync(url); setNote("Copied. Send it to anyone you want on the trip."); } catch { setNote("Couldn't copy. Press and hold the link to copy it."); }
+    try { await Clipboard.setStringAsync(url); setNote("Copied"); } catch { setNote("Couldn't copy. Press and hold the link to copy it."); }
   };
-  const reset = () => Alert.alert("Reset the trip link?", "The old link stops working right away. The Trip ID stays the same.", [
+  const reset = () => Alert.alert("Reset the trip link?", undefined, [
     { text: "Keep", style: "cancel" },
-    { text: "Reset", style: "destructive", onPress: async () => { setBusy(true); const ok = await ask("POST"); setBusy(false); if (ok) { onReset(); setNote("New link made. The old one stopped working."); } } }]);
+    { text: "Reset", style: "destructive", onPress: async () => { setBusy(true); const ok = await ask("POST"); setBusy(false); if (ok) { onReset(); setNote("New link made"); } } }]);
   return <Section title="Trip link">
     <Text style={styles.muted} selectable numberOfLines={2}>{url ?? (note || "Getting your link…")}</Text>
     <View style={styles.row}>
@@ -512,7 +511,7 @@ function TripLink({ tripId, tripName, onReset }: { tripId: string; tripName: str
       <Pressable accessibilityRole="button" disabled={!url} onPress={() => { if (url) Share.share({ message: `Join ${tripName} on Balata: ${url}` }).catch(() => setNote("Couldn't share. Use Copy.")); }} style={[styles.small, !url && styles.dim]}><Text style={styles.smallText}>Share</Text></Pressable>
       <Pressable accessibilityRole="button" disabled={!link || busy} onPress={reset} style={[styles.small, { borderColor: colors.errorOnMaroon }, (!link || busy) && styles.dim]}><Text style={[styles.smallText, styles.bad]}>{busy ? "Resetting…" : "Reset link"}</Text></Pressable>
     </View>
-    <Text style={styles.muted}>{url && note ? note : "Anyone with this link can join. It doesn't expire."}</Text>
+    {url && !!note && <Text style={styles.muted}>{note}</Text>}
   </Section>;
 }
 

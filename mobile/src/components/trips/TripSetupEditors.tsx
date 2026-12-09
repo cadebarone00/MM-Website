@@ -729,18 +729,16 @@ export function GeneralEditor({ values, write, basis, trip, readOnly, details, o
       <TextInput value={details.name} onChangeText={(name) => onDetails({ ...details, name })} editable={!readOnly} maxLength={120} style={styles.input} accessibilityLabel="Trip name" />
       <Text style={styles.label}>Destination</Text>
       <TextInput value={details.destination} onChangeText={(destination) => onDetails({ ...details, destination })} editable={!readOnly} maxLength={200} style={styles.input} accessibilityLabel="Destination" />
-      <Text style={styles.muted}>Typing a new destination clears its map spot (Venue distances); pick the place on the website to set it again.</Text>
     </Box>
     <Box title="Dates">
       <View style={styles.kv}><Text style={styles.muted}>Arrival</Text><Text style={styles.value}>{isoDay(view.arrival)}</Text></View>
       {!readOnly && !anyPlayed && <View style={styles.row}><Small label="‹ Day earlier" onPress={() => shift(-1)} /><Small label="Day later ›" onPress={() => shift(1)} /></View>}
       <Stepper label="Trip length (days)" value={view.dayCount} min={1} max={31} disabled={readOnly || anyPlayed} onChange={(n) => write("dayCount", n)} />
       <View style={styles.kv}><Text style={styles.muted}>Departure</Text><Text style={styles.value}>{isoDay(view.departure)}</Text></View>
-      {anyPlayed && <Text style={styles.muted}>Dates are locked once the first round's day has come.</Text>}
     </Box>
     <Box title="Players">
-      <Stepper label="Player amount" value={Number(values.playerTotal) || joined} min={Math.max(1, joined)} max={64} disabled={readOnly} onChange={(n) => write("playerTotal", n)} />
-      <Text style={styles.muted}>{joined} joined. Remove a joined player before going below that.</Text>
+      <Stepper label="Player amount" value={Number(values.playerTotal) || joined} min={Math.max(1, joined)} max={MAX_TRIP_PLAYERS} disabled={readOnly} onChange={(n) => write("playerTotal", n)} />
+      <View style={styles.kv}><Text style={styles.muted}>Joined</Text><Text style={styles.value}>{joined}</Text></View>
       {/* Allow sitting out (owner 2026-12-01): one whole line; tap it for the Off / On slider. Only saved for now. */}
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: sitOpen }} accessibilityLabel={`Allow sitting out: ${sitOut ? "On" : "Off"}`}
         onPress={() => setSitOpen(!sitOpen)} style={styles.line}>

@@ -58,3 +58,9 @@ test("a message notification opens that chat", () => {
   assert.deepEqual(pushRoute("/messages/6f1c2a4e-1b2c-4d5e-8f90-123456789abc"), { pathname: "/messages/[id]", params: { id: "6f1c2a4e-1b2c-4d5e-8f90-123456789abc" } });
   assert.deepEqual(pushRoute("/messages"), { pathname: "/messages" });
 });
+
+test("a Predict notification opens the trip on that bet (owner 2026-12-08)", () => {
+  const id = "11111111-2222-3333-4444-555555555555";
+  assert.deepEqual(pushRoute(`/golf-trips/${id}/predict/cm91bmRTY29yZTox/1`), { pathname: "/trips/[id]", params: { id, predict: "cm91bmRTY29yZTox", outcome: "1" } });
+  assert.deepEqual(pushRoute(`/golf-trips/${id}/predict`), { pathname: "/trips/[id]", params: { id } }, "no bet: just the trip");
+});

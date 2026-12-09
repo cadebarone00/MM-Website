@@ -234,7 +234,8 @@ test("Round tab (owner 2026-12-07): every round has its own round bets; today's 
     const rounds = markets.filter((m) => m.bet === bet && !m.variant).map(marketRound).sort();
     assert.deepEqual(rounds, [0, 1], `${bet} for both rounds`);
   }
-  assert.ok(markets.filter((m) => m.current).every((m) => marketRound(m) === 1), "current = today's round");
+  // Today's round, or a Session / Day version that covers it (owner 2026-12-08).
+  assert.ok(markets.filter((m) => m.current).every((m) => m.span ? m.span.kind === "session" && m.span.n === 1 : marketRound(m) === 1), "current = today's round");
   assert.notEqual(marketKey(markets.find((m) => m.bet === "lowRoundToday" && marketRound(m) === 0)!), marketKey(markets.find((m) => m.bet === "lowRoundToday" && marketRound(m) === 1)!));
   const keys = markets.flatMap(poolsFor).map((p) => p.key);
   assert.equal(new Set(keys).size, keys.length, "every pool has its own key");

@@ -4,7 +4,7 @@
  * matching app screen, anything unknown opens Play.
  */
 export type PushRoute =
-  | { pathname: "/trips/[id]"; params: { id: string; start?: "1"; round?: "1" } }
+  | { pathname: "/trips/[id]"; params: { id: string; start?: "1"; round?: "1"; predict?: string; outcome?: string } }
   | { pathname: "/trips/invite"; params: { token: string } }
   | { pathname: "/leagues/[id]"; params: { id: string } }
   | { pathname: "/messages/[id]"; params: { id: string } }
@@ -28,6 +28,9 @@ export function pushRoute(link: unknown): PushRoute {
   if (parts[0] === "golf-trips" && parts[2] === "start" && parts[1] && ID.test(parts[1])) return { pathname: "/trips/[id]", params: { id: parts[1], start: "1" } };
   // A tapped Live Activity (spec "Live Activity S4b"): the trip, opened to my round (scorecard, or Start round).
   if (parts[0] === "golf-trips" && parts[2] === "round" && parts[1] && ID.test(parts[1])) return { pathname: "/trips/[id]", params: { id: parts[1], round: "1" } };
+  // A Predict notification (owner 2026-12-08): the trip's Predict, on that bet (its key encoded, then the side).
+  if (parts[0] === "golf-trips" && parts[2] === "predict" && parts[1] && ID.test(parts[1]))
+    return { pathname: "/trips/[id]", params: { id: parts[1], ...(parts[3] && /^[A-Za-z0-9_-]{1,600}$/.test(parts[3]) ? { predict: parts[3], outcome: /^\d{1,2}$/.test(parts[4] ?? "") ? parts[4] : "0" } : {}) } };
   if (parts[0] === "golf-trips") return parts[1] && ID.test(parts[1]) ? { pathname: "/trips/[id]", params: { id: parts[1] } } : { pathname: "/golf-trips" };
   if (parts[0] === "leagues") return parts[1] && ID.test(parts[1]) && parts[1] !== "join" && parts[1] !== "new" ? { pathname: "/leagues/[id]", params: { id: parts[1] } } : { pathname: "/leagues" };
   // My Friends page (requests on top, spec 2026-12-06 friends live rounds); search stays search.

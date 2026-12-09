@@ -36,7 +36,6 @@ export function TripTimeZone({ tripId }: { tripId: string }) {
   return (
     <View style={styles.box}>
       <SelectField tone="dark" label="Time zone" value={zone ?? null} placeholder={zone === undefined ? "Loading…" : tripTimeZoneLabel(null)} options={options} onChange={(id) => void pick(id)} />
-      <Text style={styles.note}>Tee times and the draft are in this time zone. Reminders go out 30 minutes before each tee time and 15 minutes before the draft.</Text>
       {error && <Text style={styles.error}>{error}</Text>}
     </View>
   );
