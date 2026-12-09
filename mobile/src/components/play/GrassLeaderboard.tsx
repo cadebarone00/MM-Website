@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Image, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Polygon } from "react-native-svg";
 import { boardHeader, boardPages, type BoardData, type PageId } from "~/lib/boardPages.ts";
@@ -13,14 +13,14 @@ const PAGE_MS = 6000;
 
 /**
  * Course video board (project_specs.md "Play box during a round", board design pass, owner 2026-12-08): a tournament-style
- * scoreboard standing on the fairway. Header bar (round title or BALATA, plus a pulsing ● LIVE or gold FINAL), a wide black
+ * scoreboard standing on the fairway. Header bar (round title when active, plus a pulsing ● LIVE or gold FINAL), a wide black
  * screen whose pages wipe in left → right every 6 s (see BoardPages / boardPages.ts), blank sponsor panels left and right
  * (angled in for depth), an LED ticker crawling along the bottom banner, on a stand with a shadow on the grass. It rises
  * out of the grass when it first shows. `notice` (loading / error) replaces the pages. `pin` holds one page (simulator).
  * `screen` (a board video, BoardVideo.tsx) also replaces the pages while it's on; header + ticker stay. `sponsors` fill the
  * side panels (blank when missing). Always the same size.
  */
-export function GrassLeaderboard({ data, pin = null, notice = null, screen = null, sponsors, far = 1, shadow = NOON_SHADOW, night = 0, still = false, onTickerPass }: { data: BoardData; pin?: PageId | null; notice?: ReactNode;
+export function GrassLeaderboard({ data, pin = null, notice = null, screen = null, sponsors, far = 1, shadow = NOON_SHADOW, night = 0, onTickerPass }: { data: BoardData; pin?: PageId | null; notice?: ReactNode;
   /** Told each time the ticker line has crawled all the way off (to reshuffle the next pass). */
   onTickerPass?: () => void;
   /** A video playing on the screen (Maroon Masters board video). */
@@ -31,8 +31,6 @@ export function GrassLeaderboard({ data, pin = null, notice = null, screen = nul
   shadow?: Shadow;
   /** 0 day .. 1 night (sky.ts): the screen glows more as it gets dark. */
   night?: number;
-  /** Keep the garland still when motion is reduced or the screen is hidden. */
-  still?: boolean;
   /** Draw smaller (e.g. 0.8) so it looks farther down the hole; shrinks around its middle. */
   far?: number }) {
   const rise = useRef(new Animated.Value(0)).current;
@@ -49,7 +47,7 @@ export function GrassLeaderboard({ data, pin = null, notice = null, screen = nul
         <SponsorPanel side="left">{sponsors?.left}</SponsorPanel>
         <View style={styles.center}>
           <LinearGradient colors={["#2a2e2c", "#151817"]} style={styles.header}>
-            <Text style={styles.headerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{header.title}</Text>
+            <Text style={styles.headerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{data.round ? header.title : ""}</Text>
             {header.status && <View style={styles.status}><StatusLight status={header.status} /></View>}
           </LinearGradient>
           <View style={[styles.screen, night > 0.05 && { shadowColor: "#dff3ff", shadowOpacity: 0.55 * night, shadowRadius: 14, shadowOffset: { width: 0, height: 0 }, overflow: "visible" }]}>
@@ -75,7 +73,6 @@ export function GrassLeaderboard({ data, pin = null, notice = null, screen = nul
       {/* The stand: two legs and a cross bar on the turf, and the board's shadow on the grass. */}
       <View style={styles.legs}><View style={styles.leg} /><View style={styles.leg} /></View>
       <View style={styles.crossBar} />
-      <BoardGarland still={still} />
       {/* The sun decides it (owner 2026-12-08): it slides away from the sun and stretches when the sun is low; faint at night. */}
       <View style={[styles.shadow, { opacity: Math.min(1, shadow.opacity * 1.6), transform: [
         { translateX: shadow.dx * shadow.length * 30 }, { translateY: -shadow.away * shadow.length * 2 },
@@ -83,33 +80,6 @@ export function GrassLeaderboard({ data, pin = null, notice = null, screen = nul
       ] }]} />
     </Animated.View>
   );
-}
-
-/** A fixed top holds two independently springing ends, with their pivots at the corners. */
-function BoardGarland({ still }: { still: boolean }) {
-  const left = useRef(new Animated.Value(0)).current;
-  const right = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (still) { left.setValue(0); right.setValue(0); return; }
-    const sway = (value: Animated.Value, amount: number, delay: number) => Animated.loop(Animated.sequence([
-      Animated.delay(delay),
-      Animated.spring(value, { toValue: amount, stiffness: 3, damping: 5, mass: 2, useNativeDriver: true }),
-      Animated.spring(value, { toValue: -amount * 0.55, stiffness: 3, damping: 5, mass: 2, useNativeDriver: true }),
-      Animated.spring(value, { toValue: 0, stiffness: 3, damping: 5, mass: 2, useNativeDriver: true }),
-    ]));
-    const a = sway(left, 1, 2400), b = sway(right, -0.7, 4100);
-    a.start(); b.start();
-    return () => { a.stop(); b.stop(); };
-  }, [left, right, still]);
-  return <>
-  <View pointerEvents="none" style={[styles.garland, styles.garlandBehind]}>
-    <Animated.Image source={require("../../../assets/garland-left.png")} resizeMode="stretch" style={[styles.garlandEnd, styles.garlandLeft, { transform: [{ rotate: left.interpolate({ inputRange: [-1, 1], outputRange: ["-2deg", "2deg"] }) }] }]} />
-    <Animated.Image source={require("../../../assets/garland-right.png")} resizeMode="stretch" style={[styles.garlandEnd, styles.garlandRight, { transform: [{ rotate: right.interpolate({ inputRange: [-1, 1], outputRange: ["-2deg", "2deg"] }) }] }]} />
-  </View>
-  <View pointerEvents="none" style={[styles.garland, styles.garlandFront]}>
-    <Image source={require("../../../assets/garland-top.png")} resizeMode="stretch" style={styles.garlandTop} />
-  </View>
-  </>;
 }
 
 /** Draw the panel edges as vector paths instead of rotating a rasterized view. */
@@ -202,13 +172,6 @@ function Ticker({ items, onPass }: { items: string[]; onPass?: () => void }) {
 const FRAME = "#1b1e1d";
 const styles = StyleSheet.create({
   stand: { alignItems: "center" },
-  garland: { position: "absolute", width: 346, height: 97, top: -16 },
-  garlandBehind: { zIndex: 0 },
-  garlandFront: { zIndex: 2 },
-  garlandTop: { position: "absolute", width: 346, height: 33.2, top: 0 },
-  garlandEnd: { position: "absolute", width: 41.8, height: 66.3, top: 30.3, transformOrigin: "top center" },
-  garlandLeft: { left: -20 },
-  garlandRight: { right: -20 },
   row: { flexDirection: "row", alignItems: "stretch", zIndex: 1 },
   side: { width: 50 },
   leftSide: { marginRight: -1 },

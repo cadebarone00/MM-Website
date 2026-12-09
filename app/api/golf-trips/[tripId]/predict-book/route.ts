@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { parseBook, parseTrade, type SaveResult } from "@/lib/platform/predictBook";
 import { importWallet, loadWallet, tradeWallet, tripMarket } from "@/lib/platform/predictBookServer";
+import { pushPredictBet, selfBetRefused } from "@/lib/notifications/predictPushes";
 import { memberPlaceIds } from "@/lib/platform/predictFromSaved";
 import { liquidity } from "@/lib/platform/predictMarket";
 
@@ -20,7 +21,8 @@ const noStore = { "Cache-Control": "private, no-store" };
 async function member(params: Params["params"]) {
   const { tripId } = await params;
   const view = await getGolfTrip(tripId);
-  return view.status === "ok" ? { tripId, profileId: view.viewer.profileId, players: Math.max(2, memberPlaceIds(view.trip.members).length) }
+  return view.status === "ok" ? { tripId, profileId: view.viewer.profileId, players: Math.max(2, memberPlaceIds(view.trip.members).length), trip: view.trip,
+    name: view.trip.members.find((m) => m.profileId === view.viewer.profileId)?.displayName ?? null }
     : { error: NextResponse.json({ error: "Trip not found." }, { status: view.status === "signed-out" ? 401 : 404 }) };
 }
 const offline = () => NextResponse.json({ error: "Predict on the account isn't switched on yet." }, { status: 503, headers: noStore });
@@ -49,7 +51,12 @@ export async function PUT(request: Request, { params }: Params) {
   } else {
     const trade = parseTrade(body?.trade);
     if (!trade) return NextResponse.json({ error: "That pick isn't valid." }, { status: 400 });
+    // No betting on yourself to do worse (owner 2026-12-08), single bets and parlay legs alike.
+    const picks = trade.kind === "buy" ? [{ key: trade.key, outcome: trade.outcome }] : trade.kind === "parlay" ? trade.legs.map((l) => ({ key: l.key, outcome: l.outcome })) : [];
+    if (await selfBetRefused(who.tripId, who.name, picks)) return NextResponse.json({ error: "Can't bet against yourself." }, { status: 400, headers: noStore });
     const traded = await tradeWallet(who.tripId, who.profileId, version as number, trade, who.players);
+    // Its notifications (whale / challenge / tail), after the reply; parlays send none.
+    if (traded.result.ok && trade.kind === "buy") pushPredictBet({ trip: who.trip, bettorId: who.profileId, key: trade.key, outcome: trade.outcome, spend: trade.spend });
     result = traded.result;
     market = { ...(await tripMarket(who.tripId)), liquidity: traded.liquidity };
   }
@@ -59,3 +66,6 @@ export async function PUT(request: Request, { params }: Params) {
   if (result.code === "not_installed") return offline();
   return NextResponse.json({ error: "Couldn't save your pick. Try again." }, { status: 500, headers: noStore });
 }
+
+/** Room for the notifications sent after the reply (owner 2026-12-08). */
+export const maxDuration = 60;

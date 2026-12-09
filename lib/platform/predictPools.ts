@@ -13,11 +13,16 @@ export type Pool = { key: string; title: string; outcomes: string[]; chances: nu
 /** Every pool a market needs: outcome bets = one pool; ladders / spreads = one yes / no pool per line; two-sided = most + least. */
 export function poolsFor(market: Market): Pool[] {
   const pools = rawPools(market);
-  if (market.kind === "headToHead") return pools.map((p) => (p.key.includes(":today:") ? market.done : market.tripDone) ? { ...p, done: true } : p);
+  if (market.kind === "headToHead") return pools.map((p) => (p.key.includes(":today:") ? market.done : p.key.includes(":day:") ? market.dayDone : market.tripDone) ? { ...p, done: true } : p);
   return market.done ? pools.map((p) => ({ ...p, done: true })) : pools;
 }
+/** "Day 2" / "Session 3" (owner 2026-12-08: "change round to session"), or "Trip". */
+export const periodOf = (market: Pick<Market, "span"> & { round?: number | null }) =>
+  market.span ? (market.span.kind === "day" ? `Day ${market.span.n}` : `Session ${market.span.n + 1}`) : typeof market.round === "number" ? `Session ${market.round + 1}` : "Trip";
 function rawPools(market: Market): Pool[] {
-  const base = betDef(market.bet).title, title = market.variant ? `${base} (${market.variant === "net" ? "Net" : "Gross"})` : base;
+  const plain = betDef(market.bet).title, named = market.variant ? `${plain} (${market.variant === "net" ? "Net" : "Gross"})` : plain;
+  // A Day / Session version (or a round's pick-one bet) says which: "Team Winner (Day 2)", "Low Round (Session 3)".
+  const title = market.span || (market.kind === "outcomes" && typeof market.round === "number") ? `${named} (${periodOf(market)})` : named;
   const bet = marketKey(market); // "@net" / "@gross" versions get their own pools
   switch (market.kind) {
     case "outcomes": return [{ key: bet, title, outcomes: market.outcomes.map((o) => o.label), chances: market.outcomes.map((o) => o.chance) }];
@@ -29,7 +34,7 @@ function rawPools(market: Market): Pool[] {
     case "yesNo": return [{ key: bet, title, outcomes: ["Yes", "No"], chances: [market.chance, 1 - market.chance] }];
     // Each match (owner 2026-12-07): the winner, a yes / no pool per margin line, and per side a pool per team-score line.
     case "matches": return market.matches.flatMap((m, i) => {
-      const head = `Round ${market.round + 1} ${m.left} vs ${m.right}`, base = `${bet}:${market.round}:${i}`;
+      const head = `Session ${market.round + 1} ${m.left} vs ${m.right}`, base = `${bet}:${market.round}:${i}`;
       const sign = (n: number) => n > 0 ? `+${n}` : String(n);
       return [{ key: base, title: head, outcomes: [m.left, "Halved", m.right], chances: m.chances },
         ...(m.margins ?? []).map((l) => ({ key: `${base}:m${l.spread}`, title: `${head} Margin`, outcomes: [`${m.left} ${sign(l.spread)}`, `${m.right} ${sign(-l.spread)}`], chances: [l.chanceA, 1 - l.chanceA] })),
@@ -38,17 +43,17 @@ function rawPools(market: Market): Pool[] {
     // One yes / no pool per line on the player's wheel (owner 2026-12-02); the 50 / 50 line keeps its old key.
     case "playerLines": return market.rows.flatMap((row) => rowLines(row).map((l) => {
       const shown = market.par !== undefined ? toParText(l.line - market.par) : String(l.line); // Player Score (Trip): to par
-      return { key: `${bet}:${market.round}:${row.id}:${l.line}`, title: `${market.round === null ? "Trip" : `Round ${market.round + 1}`} ${title}`,
+      return { key: `${bet}:${market.round}:${row.id}:${l.line}`, title: `${periodOf(market)} ${named}`,
         outcomes: [`${row.name} over ${shown}`, `${row.name} under ${shown}`], chances: [l.over, 1 - l.over] };
     }));
     case "statLines": return (Object.keys(market.stats) as StatKey[]).flatMap((stat) => market.stats[stat].flatMap((row) => rowLines(row).map((l) => ({
-      key: `${bet}${statRound(market.round)}:${stat}:${row.id}:${l.line}`, title: `${market.round === null ? "Trip" : `Round ${market.round + 1}`} ${STAT_LABELS[stat]}`,
+      key: `${bet}${statRound(market.round)}:${stat}:${row.id}:${l.line}`, title: `${periodOf(market)} ${STAT_LABELS[stat]}`,
       outcomes: [`${row.name} over ${l.line} ${STAT_LABELS[stat].toLowerCase()}`, `${row.name} under ${l.line} ${STAT_LABELS[stat].toLowerCase()}`], chances: [l.over, 1 - l.over] }))));
     case "playerYesNo": return market.rows.map((row) => ({ key: `${bet}:${row.id}`, title: `${title} ${row.name}`, outcomes: ["Yes", "No"], chances: [row.chance, 1 - row.chance] }));
     // Head To Head: one pool per pair, scope and spread line (A first).
-    case "headToHead": return market.pairs.flatMap((pair) => (["today", "trip"] as const).flatMap((scope) => pair[scope].map((l) => {
+    case "headToHead": return market.pairs.flatMap((pair) => (["today", "day", "trip"] as const).flatMap((scope) => (pair[scope] ?? []).map((l) => {
       const sign = (n: number) => n > 0 ? `+${n}` : String(n);
-      return { key: headToHeadKey(bet, scope, pair, l.spread), title: `${scope === "today" ? `Round ${market.round + 1}` : "Trip"} ${pair.names[0]} vs ${pair.names[1]}`,
+      return { key: headToHeadKey(bet, scope, pair, l.spread), title: `${scope === "today" ? `Session ${(market.scoreRound ?? market.round) + 1}` : scope === "day" ? `Day ${market.day ?? ""}` : "Trip"} ${pair.names[0]} vs ${pair.names[1]}`,
         outcomes: [`${pair.names[0]} ${sign(l.spread)}`, `${pair.names[1]} ${sign(-l.spread)}`], chances: [l.chanceA, 1 - l.chanceA] };
     })));
   }
@@ -58,7 +63,7 @@ function rawPools(market: Market): Pool[] {
 export const rowLines = (row: PlayerLine) => row.lines?.length ? row.lines : [{ line: row.line, over: row.over }];
 
 /** A Head To Head pool's key: the pair (A first), today or the trip, and A's spread. */
-export const headToHeadKey = (bet: string, scope: "today" | "trip", pair: Pick<HeadToHeadPair, "a" | "b">, spread: number) => `${bet}:${scope}:${pair.a}:${pair.b}:${spread}`;
+export const headToHeadKey = (bet: string, scope: "today" | "day" | "trip", pair: Pick<HeadToHeadPair, "a" | "b">, spread: number) => `${bet}:${scope}:${pair.a}:${pair.b}:${spread}`;
 
 /**
  * The pools a phone sends prices for, for the bet page's candles (owner 2026-12-04): every pool of the outcome / ladder /

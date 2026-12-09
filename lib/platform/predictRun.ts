@@ -10,10 +10,12 @@ export const runPredict = (setup: TripSetup): Market[] => priceTrip(setup, PREDI
 
 /**
  * The server's odds (owner 2026-12-08: "the fastest, most reliable during a trip, and most accurate"): worked out once on
- * the server after every score / round and downloaded by every phone. Twice the simulated trips of a phone (steadier
- * prices, especially long shots); about 10 s on a fast computer for a 16-player trip, inside the server's 60 s limit.
+ * the server after every score / round and downloaded by every phone. 1.5× the simulated trips of a phone (steadier
+ * prices, especially long shots); about 9 s on a fast computer for a 16-player trip.
  */
-export const SERVER_SIMS = 8000;
+// 6,000 (was 8,000; owner 2026-12-08 added Day / Session bets, about a fifth more work): two runs (the midnight odds and
+// now) stay well inside the server's 60 s.
+export const SERVER_SIMS = 6000;
 export const runPredictServer = (setup: TripSetup): Market[] => priceTrip(setup, SERVER_SIMS, PREDICT_SEED);
 
 /**
@@ -26,7 +28,7 @@ export function predictStamp(setup: TripSetup): string {
   const players = [...setup.players].sort((a, b) => a.id.localeCompare(b.id)).map((p) => [p.id, p.team, p.handicapIndex, p.model ?? null, p.rates ?? null]);
   const holes = Object.keys(setup.live?.holes ?? {}).sort().map((id) => [id, setup.live!.holes![id]]);
   const totals = Object.keys(setup.live?.roundTotals ?? {}).sort().map((id) => [id, setup.live!.roundTotals![id]]);
-  const rounds = setup.rounds.map((r) => [r.course.par, r.course.rating, r.course.slope, r.matches, r.fill ?? null, r.counting ?? null, r.ownBall ?? null]);
+  const rounds = setup.rounds.map((r) => [r.course.par, r.course.rating, r.course.slope, r.matches, r.fill ?? null, r.counting ?? null, r.ownBall ?? null, r.day ?? null]);
   const text = JSON.stringify([players, holes, totals, rounds, setup.currentRound ?? 0, setup.net ?? null, setup.teamEvent]);
   // FNV-1a, two passes with different seeds: a short stamp, no crypto needed (not a secret, just "same or not").
   const fnv = (seed: number) => { let h = seed >>> 0; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };

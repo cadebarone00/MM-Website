@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { worseForMe } from "@/lib/platform/predictSelf";
+import { PredictTicker, TICKER_HEIGHT, type TickerItem } from "./PredictTicker.tsx";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
-import { BET_CATEGORIES, betDef, marketKey, marketRound, TEAM_SCORING_LABEL, toParText, type BetId, type BetCategory, type Market, type PlayerLine, type TripMatch, type TripSetup } from "@/lib/platform/predictBets";
+import { betDef, marketKey, marketRound, TEAM_SCORING_LABEL, toParText, type BetId, type Market, type SpreadLine, type PlayerLine, type TripMatch, type TripSetup } from "@/lib/platform/predictBets";
 import { parseBook, STARTING_COINS, type Book, type Trade } from "@/lib/platform/predictBook";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
 import { predictProfilesFromJson, type PredictProfiles } from "@/lib/platform/predictProfiles";
-import { headlineKeys, headToHeadKey, poolByKey, poolsFor, rowLines, splitNoKey, statRound, type Pool } from "@/lib/platform/predictPools";
+import { headlineKeys, headToHeadKey, periodOf, poolByKey, poolsFor, rowLines, splitNoKey, statRound, type Pool } from "@/lib/platform/predictPools";
 import { LEG_MAX, LEG_MIN, legsConflict, namesIn, PARLAY_MAX_LEGS, PARLAY_MIN_LEGS, parlayPrice, type LegInfo } from "@/lib/platform/predictParlay";
 import { buyShares, marketPrices, sellValue } from "@/lib/platform/predictMarket";
 import { predictStamp, runPredict } from "@/lib/platform/predictRun";
@@ -105,8 +107,8 @@ const SNAP_POLL_MS = 20_000, SNAP_WAIT_MS = 60_000, SNAP_FIRST_MS = 4_000;
  * checked every 20 seconds while open. Only when the server has none, can't be reached, or is a minute behind what this phone
  * knows does the phone work them out itself (the old way, 4,000 trips).
  */
-function useMarkets(tripId: string, match: GolfMatchPreview, structure: CompetitionStructure, profiles: PredictProfiles | null, settled: boolean, saved: Record<number, TripMatch[]> | null, sample: boolean): { markets: Market[] | null; changedAt: { current: number } } {
-  const setup = useMemo(() => settled ? tripSetupFromPreview(match, structure, {}, profiles, saved) : null, [match, structure, profiles, settled, saved]);
+function useMarkets(tripId: string, match: GolfMatchPreview, structure: CompetitionStructure, profiles: PredictProfiles | null, settled: boolean, saved: Record<number, TripMatch[]> | null, sample: boolean, roundDays?: number[]): { markets: Market[] | null; changedAt: { current: number } } {
+  const setup = useMemo(() => settled ? tripSetupFromPreview(match, structure, {}, profiles, saved, roundDays ?? null) : null, [match, structure, profiles, settled, saved, roundDays]);
   const key = useMemo(() => setup ? JSON.stringify(setup) : "", [setup]);
   const stamp = useMemo(() => setup ? predictStamp(setup) : "", [setup]);
   const [result, setResult] = useState<{ key: string; markets: Market[] } | null>(null);
@@ -243,7 +245,7 @@ function useCandleTicks(tripId: string | null, markets: Market[], pools: Map<str
 }
 
 /** A bet title without its leading "Round 2" / "Trip". */
-const afterScope = (title: string) => title.replace(/^(Round \d+|Trip) /, "");
+const afterScope = (title: string) => title.replace(/^(Round \d+|Session \d+|Day \d+|Trip) /, "");
 /** A chart chip's short label: the line, the player or the side, from the pool. */
 function chartLabel(market: Market, pool: Pool, fallback: string): string {
   switch (market.kind) {
@@ -259,22 +261,31 @@ function chartLabel(market: Market, pool: Pool, fallback: string): string {
 }
 
 /** Each tab's sections, in order, with their bets (owner 2026-12-07). */
-const SECTIONS: Record<BetCategory, [string, BetId[]][]> = {
-  Round: [["Matches", ["todayMatches"]], ["Round Scores", ["lowRoundToday", "roundScore", "frontNine", "backNine"]], ["Round Props", ["roundBirdies", "roundDoubles", "roundStats"]]],
-  Winners: [["Who Wins", ["teamWinner", "individualWinner", "topThree", "lastPlace", "winMargin"]], ["Head To Head", ["headToHead"]], ["Points", ["topPointEarner", "bottomPointEarner"]]],
-  Scoring: [["Trip Scores", ["lowTotal", "highTotal", "tripScore"]], ["Rounds Of The Trip", ["lowRound", "highRound"]]],
-  Props: [["Birdies & Doubles", ["birdies", "doubles"]], ["Stats", ["tripStats"]], ["Aces & Margins", ["holeInOne", "matchMargin"]]],
+// Predict's layout (owner 2026-12-08): Team · Individual · Props, then Whole Trip · Day · Round; cards under small headings.
+type Group = "Team" | "Individual" | "Props";
+type Scope = "trip" | "day" | "round";
+const TEAM_BETS = new Set<BetId>(["teamWinner", "teamSpread", "topPointEarner", "bottomPointEarner", "matchMargin", "todayMatches"]);
+const PROP_BETS = new Set<BetId>(["birdies", "doubles", "holeInOne", "tripStats", "roundBirdies", "roundDoubles", "roundStats"]);
+const groupOf = (bet: BetId): Group => TEAM_BETS.has(bet) ? "Team" : PROP_BETS.has(bet) ? "Props" : "Individual";
+// One list per group for every filter (owner 2026-12-08: every bet for the Trip, the Day and the Session); a bet that
+// doesn't exist for the filter drops out.
+const LAYOUT: Record<Group, [string, BetId[]][]> = {
+  Team: [["Who Wins", ["teamWinner"]], ["Points", ["topPointEarner", "bottomPointEarner"]], ["Matches", ["todayMatches"]], ["Margins", ["matchMargin"]]],
+  Individual: [["Who Wins", ["individualWinner", "lowRoundToday", "topThree", "lastPlace", "winMargin"]], ["Scores", ["lowTotal", "highTotal", "tripScore", "roundScore", "frontNine", "backNine"]],
+    ["Rounds Of The Trip", ["lowRound", "highRound"]], ["Head To Head", ["headToHead"]]],
+  Props: [["Birdies & Doubles", ["birdies", "doubles", "roundBirdies", "roundDoubles"]], ["Stats", ["tripStats", "roundStats"]], ["Aces", ["holeInOne"]]],
 };
+/** Same bet scope (trip / a day / a session / a round): for a card's Gross | Net version and Team Winner's spread. */
+const sameScope = (a: Market, b: Market) => JSON.stringify(a.span ?? null) === JSON.stringify(b.span ?? null) && marketRound(a) === marketRound(b);
+const SCOPE_LABEL: Record<Scope, string> = { trip: "Trip", day: "Day", round: "Session" };
 
 /** Where the phone keeps the % / × choice. */
 const MONEY_STORE = "predict-money";
 
-/** Winners' team bets (owner 2026-12-08: "two tabs in winners to differentiate the team and individual bets"). */
-const TEAM_WINNERS = new Set<BetId>(["teamWinner", "teamSpread", "topPointEarner", "bottomPointEarner"]);
 
 /** Biggest Movers (owner 2026-12-07): the trip's biggest price moves in the last hour, refreshed every minute. */
-function useMovers(tripId: string | null): { key: string; outcome: number; from: number; to: number }[] {
-  const [movers, setMovers] = useState<{ key: string; outcome: number; from: number; to: number }[]>([]);
+function useMovers(tripId: string | null): { key: string; outcome: number; from: number; to: number; spark?: number[] }[] {
+  const [movers, setMovers] = useState<{ key: string; outcome: number; from: number; to: number; spark?: number[] }[]>([]);
   useEffect(() => {
     if (!tripId) return;
     let live = true;
@@ -305,8 +316,11 @@ const cap = (w: string) => w ? w[0].toUpperCase() + w.slice(1) : w;
  */
 function moverWords(market: Market, pool: Pool, outcome: number): { bet: string; who: string; what: string } {
   // A Head To Head trip line has no round (its card's round is for its round lines).
-  const r = market.kind === "headToHead" && pool.key.includes(":trip:") ? null : market.kind === "headToHead" ? (market.scoreRound ?? market.round) : marketRound(market);
-  const bet = `${r === null ? "" : `R${r + 1} `}${SHORT_BET[market.bet]}${market.variant === "net" ? " Net" : ""}`;
+  const r = market.kind === "headToHead" && (pool.key.includes(":trip:") || pool.key.includes(":day:")) ? null : market.kind === "headToHead" ? (market.scoreRound ?? market.round) : marketRound(market);
+  // "S2" for a session, "D2" for a day (owner 2026-12-08).
+  const prefix = market.span ? `${market.span.kind === "day" ? "D" : "S"}${market.span.kind === "day" ? market.span.n : market.span.n + 1} `
+    : market.kind === "headToHead" && pool.key.includes(":day:") ? `D${market.day ?? ""} ` : r === null ? "" : `S${r + 1} `;
+  const bet = `${prefix}${SHORT_BET[market.bet]}${market.variant === "net" ? " Net" : ""}`;
   const pick = pool.outcomes[outcome] ?? "";
   const overUnder = pick.match(/^(.*) (over|under) (.+)$/);
   if (overUnder) return { bet, who: overUnder[1], what: `${cap(overUnder[2])} ${overUnder[3]}` };
@@ -330,11 +344,13 @@ function PriceText({ p, style }: { p: number; style: object }) {
   return <Text style={style}>{fmt(p)}</Text>;
 }
 
-export function TripPredict({ tripId, match, structure, off, sample = false, saved = null }: { tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[]; sample?: boolean; saved?: Record<number, TripMatch[]> | null }) {
+/** `me`: my trip name (the sides where I'd do worse are locked). `openBet`: open this bet's page (a tapped notification). */
+/** `roundDays`: each round's golf day (round index → day number), for Day / Round. */
+export function TripPredict({ tripId, match, structure, off, sample = false, saved = null, me = null, openBet = null, roundDays }: { tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[]; sample?: boolean; saved?: Record<number, TripMatch[]> | null; me?: string | null; openBet?: { key: string; outcome: number } | null; roundDays?: number[] }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const { profiles, settled, loadedAt } = usePredictProfiles(tripId, sample);
-  const { markets: ready, changedAt } = useMarkets(tripId, match, structure, profiles, settled, saved, sample);
+  const { markets: ready, changedAt } = useMarkets(tripId, match, structure, profiles, settled, saved, sample, roundDays);
   const loading = ready === null;
   const markets = useMemo(() => ready ?? [], [ready]);
   const shown = markets.filter((m) => !off.includes(m.bet));
@@ -361,16 +377,13 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   // Only once the odds and the wallet (everyone's bets) have both loaded (owner 2026-12-04: after a reload the half-loaded
   // model-only price was sent, then the full price, so the chart showed a rise with no activity).
   useCandleTicks(sample || loading || wallet.mode === "loading" ? null : tripId, shownOf(markets, off), pools, changedAt);
-  const [tab, setTab] = useState<BetCategory>("Round");
-  const [winners, setWinners] = useState<"team" | "solo">("team");
-  // The Round tab's round (owner 2026-12-07): the current / next round unless one is picked from the drop-down.
-  const roundNumbers = useMemo(() => [...new Set(markets.map(marketRound).filter((r): r is number => r !== null && markets.some((m) => betDef(m.bet).category === "Round" && marketRound(m) === r)))].sort((a, b) => a - b), [markets]);
-  const nowMarket = markets.find((m) => m.current);
-  const currentRound = nowMarket ? marketRound(nowMarket) ?? undefined : undefined;
+  const [groupPick, setGroup] = useState<Group | null>(null);
+  const [scopePick, setScope] = useState<Scope | null>(null);
+  const [pickedDay, setPickedDay] = useState<number | null>(null);
   const [pickedRound, setPickedRound] = useState<number | null>(null);
-  // A round with no bets (a shared-ball round without matches) isn't shown: the next round that has some, else the first.
-  const round = pickedRound ?? (currentRound !== undefined && roundNumbers.includes(currentRound) ? currentRound : roundNumbers.find((r) => r > (currentRound ?? -1)) ?? roundNumbers[0]) ?? 0;
-  const [roundMenu, setRoundMenu] = useState(false);
+  const [menu, setMenu] = useState<"day" | "round" | null>(null);
+  const nowMarket = markets.find((m) => m.current && !m.span);
+  const currentRound = nowMarket ? marketRound(nowMarket) ?? undefined : undefined;
   // Opening Predict asks the server to bring the odds, charts and Biggest Movers up to date (owner 2026-12-07), from the start
   // of today if it has nothing older (the phone's midnight and date).
   useEffect(() => {
@@ -407,14 +420,57 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const open = all.filter((p) => !p.settled);
   const invested = open.reduce((a, p) => a + p.value, 0);
   const profit = book.balance + invested - STARTING_COINS;
-  // Net trip: a bet's other-way version (variant) isn't its own card; the card switches Gross | Net.
-  // Winners: Team | Individual, when the trip has team bets.
-  const teamWinners = shown.some((m) => TEAM_WINNERS.has(m.bet));
-  const winnersSide = (m: Market) => tab !== "Winners" || !teamWinners || TEAM_WINNERS.has(m.bet) === (winners === "team");
-  const inTab = shown.filter((m) => !m.variant && betDef(m.bet).category === tab && !(m.bet === "teamSpread" && shown.some((x) => x.bet === "teamWinner"))
-    && (tab !== "Round" || marketRound(m) === round) && winnersSide(m));
-  // Cards grouped under small headings (owner 2026-12-07), in this order within each tab.
-  const sections = SECTIONS[tab].map(([title, bets]) => ({ title, cards: bets.flatMap((b) => inTab.filter((m) => m.bet === b)) })).filter((x) => x.cards.length);
+  // Net trip: a bet's other-way version (variant) isn't its own card; the card switches Gross | Net. Team Spread sits on
+  // Team Winner's card.
+  const visible = shown.filter((m) => !m.variant && !(m.bet === "teamSpread" && shown.some((x) => x.bet === "teamWinner" && sameScope(x, m))));
+  // Team · Individual · Props (owner 2026-12-08): a trip without a team (or individual) competition has no such tab.
+  const groups = (["Team", "Individual", "Props"] as Group[]).filter((g) => (g !== "Team" || structure.team) && (g !== "Individual" || structure.individual) && visible.some((m) => groupOf(m.bet) === g));
+  const group: Group = groupPick && groups.includes(groupPick) ? groupPick : groups[0] ?? "Props";
+  const inGroup = visible.filter((m) => groupOf(m.bet) === group);
+  // Whole Trip · Day · Round: a round's day from the schedule; Round only when some day has two rounds.
+  const dayOf = (r: number) => roundDays?.[r] ?? r + 1;
+  const twoPerDay = !!roundDays && new Set(roundDays).size < roundDays.length;
+  // Which filter a card belongs to (owner 2026-12-08): the trip (no tag, no round; Head To Head has trip lines too), a
+  // session (its round or a Session tag), a day with two sessions (a Day tag; Head To Head's day). Matches stay in Session.
+  const sessionOf = (m: Market): number | null => m.span ? (m.span.kind === "session" ? m.span.n : null) : marketRound(m);
+  const tripCards = (m: Market) => (!m.span && marketRound(m) === null) || m.kind === "headToHead";
+  const sessionCards = (r: number) => (m: Market) => sessionOf(m) === r || (m.kind === "headToHead" && (m.scoreRound ?? m.round) === r);
+  const dayCards = (d: number) => (m: Market) => (m.span?.kind === "day" && m.span.n === d) || (m.kind === "headToHead" && m.day === d);
+  const roundsHere = [...new Set(inGroup.map(sessionOf).filter((r): r is number => r !== null))].sort((a, b) => a - b);
+  const daysHere = [...new Set(roundsHere.map(dayOf))].sort((a, b) => a - b);
+  const scopes = (["trip", "day", "round"] as Scope[]).filter((sc) => sc === "trip" ? inGroup.some(tripCards) : sc === "day" ? roundsHere.length > 0 : twoPerDay && roundsHere.length > 0);
+  const scope: Scope = scopePick && scopes.includes(scopePick) ? scopePick : scopes[0] ?? "trip";
+  // The day / round on show: picked, else today's (or the next), else the first.
+  // Each session's state (owner 2026-12-08): DONE (everyone finished; greyed out, can't be opened), LIVE (scores in), or
+  // UPCOMING. A day: done when all its sessions are, live when any has started, else upcoming.
+  const allRounds = roundDays ? roundDays.map((_, i) => i) : roundsHere;
+  const finished = (r: number) => markets.some((m) => !m.span && sessionOf(m) === r && m.done);
+  const started = (r: number) => Object.values(profiles?.rounds[r]?.holes ?? {}).some((card) => card.some((h) => h != null));
+  const sessionState = (r: number): "done" | "live" | "upcoming" => finished(r) ? "done" : started(r) ? "live" : "upcoming";
+  const dayState = (d: number): "done" | "live" | "upcoming" => {
+    const rs = allRounds.filter((r) => dayOf(r) === d), states = rs.map(sessionState);
+    return states.length && states.every((x) => x === "done") ? "done" : states.some((x) => x !== "upcoming") ? "live" : "upcoming";
+  };
+  // Opens on the live (else the next) session / day; never on a finished one.
+  const openRounds = roundsHere.filter((r) => sessionState(r) !== "done");
+  const nextRound = openRounds.find((r) => sessionState(r) === "live") ?? openRounds[0] ?? roundsHere[roundsHere.length - 1] ?? 0;
+  const openDays = daysHere.filter((d) => dayState(d) !== "done");
+  const day = pickedDay !== null && openDays.includes(pickedDay) ? pickedDay : openDays.find((d) => dayState(d) === "live") ?? openDays[0] ?? dayOf(nextRound);
+  const round = pickedRound !== null && openRounds.includes(pickedRound) ? pickedRound : nextRound;
+  const periodDone = scope === "day" ? dayState(day) === "done" : scope === "round" ? sessionState(round) === "done" : false;
+  // Only the next one on deck says UPCOMING (owner 2026-12-08); later ones have no tag.
+  const deckRound = roundsHere.find((r) => sessionState(r) === "upcoming"), deckDay = daysHere.find((d) => dayState(d) === "upcoming");
+  const tagOf = (kind: "day" | "round", n: number) => {
+    const state = kind === "day" ? dayState(n) : sessionState(n);
+    return state === "upcoming" && n !== (kind === "day" ? deckDay : deckRound) ? null : state;
+  };
+  const sectionsOf = (keep: (m: Market) => boolean) =>
+    LAYOUT[group].map(([title, bets]) => ({ title, cards: bets.flatMap((b) => inGroup.filter((m) => m.bet === b && keep(m))) })).filter((x) => x.cards.length);
+  // A day with two sessions: its combined Day bets; a one-session day: that session's bets.
+  const dayRounds = roundsHere.filter((r) => dayOf(r) === day);
+  // A finished day / session shows nothing (it's over: no more betting on it).
+  const blocks = periodDone ? [] : [{ heading: null as string | null, sections: sectionsOf(scope === "trip" ? tripCards : scope === "round" ? sessionCards(round) : dayRounds.length > 1 ? dayCards(day) : sessionCards(dayRounds[0] ?? -1)) }];
+  const inTab = blocks.flatMap((b) => b.sections.flatMap((x) => x.cards));
   // Biggest Movers for this tab: the hour's biggest price moves among this tab's bets (the Round tab: its round).
   const poolOwner = useMemo(() => new Map(markets.flatMap((m) => poolsFor(m).map((p) => [p.key, m] as const))), [markets]);
   // Biggest Movers come from the server (owner 2026-12-07): what each bet moved since the first real change — a round, a
@@ -424,10 +480,16 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
     const m = poolOwner.get(mv.key), pool = poolByKey(pools, mv.key);
     // A yes / no bet shows once (owner 2026-12-07): its Yes side only — not its No, and not the separate "No" pools.
     const yesOnly = pool && pool.outcomes.length === 2 ? mv.outcome === 0 : true;
-    return m && pool && !splitNoKey(mv.key) && yesOnly && !m.variant && mv.outcome < pool.outcomes.length ? [{ ...mv, market: m, pool, here: betDef(m.bet).category === tab && (tab !== "Round" || marketRound(m) === round) }] : [];
+    return m && pool && !splitNoKey(mv.key) && yesOnly && !m.variant && mv.outcome < pool.outcomes.length ? [{ ...mv, market: m, pool }] : [];
   });
-  // Only this tab's movers (owner 2026-12-07: "only do the biggest movers for that tab"; the Round tab: its round), up to 5.
-  const tabMovers = moverCards.filter((m) => m.here).slice(0, 5);
+  // The ticker (owner 2026-12-08): the trip's 10 biggest movers, whatever tab is open.
+  const tickerItems: TickerItem[] = moverCards.slice(0, 10).map((mv) => {
+    const w = moverWords(mv.market, mv.pool, mv.outcome);
+    // Drawn like the bet page's line chart (owner 2026-12-08): the price, ending at the price now.
+    const prices = [...(mv.spark ?? [mv.from]), mv.pool.chances[mv.outcome]];
+    return { id: `${mv.key}#${mv.outcome}`, bet: w.bet, who: w.who, what: w.what, move: moveLabel(mv.from, mv.pool.chances[mv.outcome], money), spark: prices,
+      onPress: () => setBet({ title: betDef(mv.market.bet).title, items: [{ label: mv.pool.title, pool: mv.pool }], focus: { key: mv.pool.key, outcome: mv.outcome } }) };
+  });
 
   // The card a pick belongs to (one leg per card), from its pool key ("No" picks: their Yes pool's card).
   const cardOf = (key: string) => { const m = poolOwner.get(splitNoKey(key)?.base ?? key); return m ? marketKey(m) : key; };
@@ -437,7 +499,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const people = [...match.leaderboard.map((r) => r.golfer.name), ...match.sides.map((x) => x.name)];
   const legInfo = (key: string, outcome: number): LegInfo => {
     const pool = poolByKey(pools, key), owner = poolOwner.get(splitNoKey(key)?.base ?? key), round = owner ? marketRound(owner) : null;
-    return { key, card: cardOf(key), scope: round === null ? "trip" : `r${round}`, names: pool ? namesIn(`${pool.title} ${pool.outcomes[outcome] ?? ""}`, people) : [] };
+    return { key, card: cardOf(key), scope: owner?.span ? `${owner.span.kind[0]}${owner.span.n}` : round === null ? "trip" : `r${round}`, names: pool ? namesIn(`${pool.title} ${pool.outcomes[outcome] ?? ""}`, people) : [] };
   };
   // Why a pick can't join the parlay, or null.
   const parlayBlock = (pool: Pool, outcome: number) => parlay.some((l) => legsConflict(legInfo(l.key, l.outcome), legInfo(pool.key, outcome))) ? "Conflicts"
@@ -448,7 +510,19 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   // takes it off. A pick that can't join says why on the slip for a moment.
   const [parlayNote, setParlayNote] = useState<string | null>(null);
   useEffect(() => { if (!parlayNote) return; const t = setTimeout(() => setParlayNote(null), 2500); return () => clearTimeout(t); }, [parlayNote]);
+  // A tapped notification (owner 2026-12-08): that bet's page, on the side it's about, once the odds are in.
+  const openedBet = useRef<string | null>(null);
+  useEffect(() => {
+    if (!openBet || openedBet.current === `${openBet.key}#${openBet.outcome}`) return;
+    const pool = poolByKey(pools, openBet.key);
+    if (!pool) return;
+    openedBet.current = `${openBet.key}#${openBet.outcome}`;
+    setBet({ title: pool.title, items: [{ label: pool.title, pool }], focus: { key: pool.key, outcome: openBet.outcome } });
+  }, [openBet, pools]);
+  // No betting on yourself to do worse (owner 2026-12-08): those sides show 🔒; any other way in is stopped here.
+  const locked = (pool: Pool, outcome: number) => worseForMe(pool.key, outcome, me, pool.outcomes, splitNoKey(pool.key) ? pools.get(splitNoKey(pool.key)!.base)?.outcomes : undefined);
   const pick = (pool: Pool, outcome: number) => {
+    if (locked(pool, outcome)) { Alert.alert("Can't bet against yourself"); return; }
     if (!parlay.length) { setTrade({ pool, outcome }); return; }
     const on = parlay.findIndex((l) => l.key === pool.key && l.outcome === outcome);
     if (on >= 0) { setParlay(parlay.filter((_, i) => i !== on)); return; }
@@ -543,61 +617,53 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
       </View>
       {wallet.error && <Text style={styles.error} accessibilityRole="alert">{wallet.error}</Text>}
 
-      {/* Same underline tabs as the trip page's tabs; the faint line runs edge to edge. The Round tab says which round, and a
-          second tap on it opens the round list (owner 2026-12-07). */}
-      <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Bet categories">
-        {BET_CATEGORIES.map((c) => <Pressable key={c} accessibilityRole="tab" accessibilityState={{ selected: tab === c }}
-          onPress={() => { if (c === "Round" && tab === "Round" && roundNumbers.length > 1) setRoundMenu(!roundMenu); else { setTab(c); setRoundMenu(false); } }} style={styles.tab}>
-          <Text style={[styles.tabText, tab === c && styles.tabTextOn]} numberOfLines={1}>{c === "Round" ? `Round ${round + 1}${roundNumbers.length > 1 ? " ▾" : ""}` : c}</Text>
-          <View style={[styles.tabLine, tab === c && styles.tabLineOn]} />
+      {/* Team · Individual · Props (owner 2026-12-08): the trip page's underline tabs. */}
+      <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Bet groups">
+        {groups.map((g) => <Pressable key={g} accessibilityRole="tab" accessibilityState={{ selected: group === g }} onPress={() => { setGroup(g); setMenu(null); }} style={styles.tab}>
+          <Text style={[styles.tabText, group === g && styles.tabTextOn]} numberOfLines={1}>{g}</Text>
+          <View style={[styles.tabLine, group === g && styles.tabLineOn]} />
         </Pressable>)}
       </View>
-      {/* The round drop-down (owner 2026-12-07: a list, not pills): one row per round, the chosen one ticked. */}
-      {roundMenu && tab === "Round" && <View style={[styles.h2hMenu, { marginHorizontal: gutter }]} accessibilityRole="menu">
-        {roundNumbers.map((r, i) => <Pressable key={r} accessibilityRole="menuitem" accessibilityState={{ selected: r === round }} onPress={() => { setPickedRound(r); setRoundMenu(false); }}
-          style={({ pressed }) => [styles.h2hOption, i > 0 && styles.h2hOptionLine, pressed && styles.h2hOptionPressed]}>
-          <Text style={[styles.h2hOptionText, r === round && styles.h2hOptionOn]}>Round {r + 1}{r === currentRound && <Text style={styles.liveTag}>  LIVE</Text>}</Text>
-          {r === round && <Text style={styles.h2hCheck}>✓</Text>}
-        </Pressable>)}
-      </View>}
-
-      {tabMovers.length > 0 && <View style={{ gap: 8 }}>
-        <Text style={styles.section}>Biggest Movers</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.movers}>
-          {tabMovers.map((mv) => {
-            const now = mv.pool.chances[mv.outcome], move = moveLabel(mv.from, now, money);
-            return <Pressable key={`${mv.key}#${mv.outcome}`} accessibilityRole="button" accessibilityLabel={`${betDef(mv.market.bet).title}: ${mv.pool.outcomes[mv.outcome]}, ${move.dir > 0 ? "up" : "down"} ${move.text.slice(2)}`}
-              onPress={() => setBet({ title: betDef(mv.market.bet).title, items: [{ label: mv.pool.title, pool: mv.pool }], focus: { key: mv.pool.key, outcome: mv.outcome } })} style={styles.mover}>
-              {(() => { const w = moverWords(mv.market, mv.pool, mv.outcome); return <>
-                <Text style={styles.moverBet} numberOfLines={1}>{w.bet}</Text>
-                <Text style={styles.moverName} numberOfLines={1}>{w.who}</Text>
-                <Text style={styles.moverWhat} numberOfLines={1}>{w.what || " "}</Text>
-              </>; })()}
-              <View style={styles.moverRow}>
-                <PriceText p={now} style={styles.moverPrice} />
-                <Text style={[styles.moverChange, { color: move.dir > 0 ? UP : move.dir < 0 ? DOWN : white(0.55) }]}>{move.text}</Text>
-              </View>
-            </Pressable>;
-          })}
-        </ScrollView>
-      </View>}
-
-      {/* Winners: Team | Individual (owner 2026-12-08), below Biggest Movers; big headings, not underlines (the tabs have those). */}
-      {tab === "Winners" && teamWinners && <View style={styles.sideSwitch} accessibilityRole="tablist" accessibilityLabel="Team or individual">
-        {([["team", "Team"], ["solo", "Individual"]] as const).map(([id, text], i) => <View key={id} style={styles.sideItem}>
-          {i > 0 && <View style={styles.sideDivider} />}
-          <Pressable accessibilityRole="tab" accessibilityState={{ selected: winners === id }} onPress={() => setWinners(id)} hitSlop={8}>
-            <Text style={[styles.sideText, winners === id && styles.sideTextOn]}>{text}</Text>
-          </Pressable>
+      {/* Whole Trip · Day · Round: big headings (the tabs above are underlined); Day and Round open their lists. */}
+      {/* Trip · Day · Session (owner 2026-12-08): even thirds across the row, no lines; the chosen one bright, the rest grey. */}
+      {scopes.length > 0 && <View style={styles.sideSwitch} accessibilityRole="tablist" accessibilityLabel="Trip, day or session">
+        {(["trip", "day", "round"] as Scope[]).map((sc) => <View key={sc} style={styles.sideItem}>
+          {/* Day / Session are the drop-downs (owner 2026-12-08): the first tap picks it and shows a small red arrow, the
+              second opens the list. */}
+          {scopes.includes(sc) && <Pressable accessibilityRole="tab" accessibilityState={{ selected: scope === sc, expanded: sc !== "trip" && scope === sc ? menu === sc : undefined }} hitSlop={8} style={styles.sideTap}
+            accessibilityHint={sc !== "trip" && scope === sc ? "Tap again to choose another" : undefined}
+            onPress={() => { if (sc !== "trip" && scope === sc) setMenu(menu === sc ? null : sc); else { setScope(sc); setMenu(null); } }}>
+            <Text style={[styles.sideText, scope === sc && styles.sideTextOn]}>
+              {sc === "day" && scope === "day" ? `Day ${day}` : sc === "round" && scope === "round" ? `Session ${round + 1}` : SCOPE_LABEL[sc]}
+              {sc !== "trip" && scope === sc && <Text style={styles.sideArrow}> {menu === sc ? "▴" : "▾"}</Text>}
+            </Text>
+          </Pressable>}
         </View>)}
       </View>}
+      {/* The list (owner 2026-12-08: "bet on Day 3 on Day 1"): any day or session, LIVE / UPCOMING; finished ones greyed out. */}
+      {menu && <View style={[styles.h2hMenu, { marginHorizontal: gutter }]} accessibilityRole="menu">
+        {(menu === "day" ? daysHere : roundsHere).map((n, i) => {
+          const on = menu === "day" ? n === day : n === round, state = tagOf(menu, n), over = state === "done";
+          return <Pressable key={n} accessibilityRole="menuitem" accessibilityState={{ selected: on, disabled: over }} disabled={over} onPress={() => { if (menu === "day") setPickedDay(n); else setPickedRound(n); setMenu(null); }}
+            style={({ pressed }) => [styles.h2hOption, i > 0 && styles.h2hOptionLine, pressed && styles.h2hOptionPressed, over && { opacity: 0.35 }]}>
+            <Text style={[styles.h2hOptionText, on && styles.h2hOptionOn]}>{menu === "day" ? `Day ${n}` : `Session ${n + 1}`}{state && <Text style={state === "live" ? styles.liveTag : styles.stateTag}>  {state.toUpperCase()}</Text>}</Text>
+            {on && <Text style={styles.h2hCheck}>✓</Text>}
+          </Pressable>;
+        })}
+      </View>}
+      {periodDone && <Text style={styles.empty}>Finished</Text>}
 
-      {sections.map((sec) => <View key={sec.title} style={{ gap: 10 }}>
-        <Text style={styles.section}>{sec.title}</Text>
-        {sec.cards.map((m) => <ScoringCard key={marketKey(m)} market={m} alt={shown.find((x) => x.bet === m.bet && x.variant && marketRound(x) === marketRound(m))} spread={m.bet === "teamWinner" ? shown.find((x) => x.bet === "teamSpread") : undefined} pools={pools} onPick={pick} player={{ tappable, onPress: onPlayer }} onOpen={(title, items, focus) => setBet({ title, items, focus })} />)}
+      {blocks.map((block, b) => <View key={block.heading ?? b} style={{ gap: 14 }}>
+        {block.heading && <Text style={styles.blockHeading}>{block.heading}</Text>}
+        {block.sections.map((sec) => <View key={sec.title} style={{ gap: 10 }}>
+          <Text style={styles.section}>{sec.title}</Text>
+          {sec.cards.map((m) => <ScoringCard key={marketKey(m)} locked={locked} market={m} alt={shown.find((x) => x.bet === m.bet && x.variant && sameScope(x, m))} spread={m.bet === "teamWinner" ? shown.find((x) => x.bet === "teamSpread" && sameScope(x, m)) : undefined} pools={pools} onPick={pick} player={{ tappable, onPress: onPlayer }} onOpen={(title, items, focus) => setBet({ title, items, focus })} />)}
+        </View>)}
       </View>)}
       {loading && <Text style={styles.empty} accessibilityRole="text">Working out the odds…</Text>}
-      {!loading && !inTab.length && <Text style={styles.empty}>No {tab === "Round" ? "round" : tab.toLowerCase()} bets are on for this trip.</Text>}
+      {!loading && !inTab.length && !periodDone && <Text style={styles.empty}>No bets here yet.</Text>}
+      {/* Room at the bottom so the ticker doesn't cover the last card. */}
+      {tickerItems.length > 0 && <View style={{ height: TICKER_HEIGHT }} />}
 
       {/* My positions moved to the Slips screen (owner 2026-12-04). */}
 
@@ -611,12 +677,14 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
       {placingParlay && parlay.length >= PARLAY_MIN_LEGS && <PredictKeypadSheet title="Parlay" legs={parlayLegs} balance={book.balance} busy={wallet.busy} error={wallet.error} format={slipFormat}
         payoutFor={(spend) => spend / parlayPrice(parlayLegs.map((l) => l.price))} onPlace={(spend) => void placeParlay(spend)} onClose={() => setPlacingParlay(false)} />}
       {slips && <PredictSlipsSheet onClose={() => setSlips(false)} slips={slipList} format={slipFormat} onSell={sell} busy={wallet.busy} />}
+      {/* Biggest Movers ticker (owner 2026-12-08): pinned to the bottom, under no sheet and not with the parlay slip up. */}
+      {parlay.length === 0 && !sheetOpen && <PredictTicker items={tickerItems} />}
       {parlay.length > 0 && !sheetOpen && <PredictParlayBar legs={parlayLegs} note={parlayNote} format={slipFormat} canPlace={parlay.length >= PARLAY_MIN_LEGS && wallet.mode !== "loading"}
         onRemove={(i) => setParlay(parlay.filter((_, j) => j !== i))} onClear={() => setParlay([])} onPlace={() => setPlacingParlay(true)} />}
       {player && <PredictPlayerSheet name={player} username={usernames.get(player)!} onClose={() => setPlayer(null)} />}
       {bet && <PredictBetSheet tripId={tripId} sample={sample} title={bet.title} volume={wallet.volume} focus={bet.focus} money={money} modelOf={(key) => poolByKey(models, key)?.chances}
         items={bet.items.map((it) => ({ ...it, pool: pools.get(it.pool.key) ?? it.pool }))}
-        onClose={() => setBet(null)} onBuy={(pool, outcome) => { setBet(null); if (parlay.length) pick(pool, outcome); else setTimeout(() => setTrade({ pool, outcome }), 450); }} />}
+        onClose={() => setBet(null)} onBuy={(pool, outcome) => { if (locked(pool, outcome)) { Alert.alert("Can't bet against yourself"); return; } setBet(null); if (parlay.length) pick(pool, outcome); else setTimeout(() => setTrade({ pool, outcome }), 450); }} />}
     </View>
     </PriceFormat.Provider>
   );
@@ -631,7 +699,7 @@ const pickName = (pool: Pool, outcome: number) => pool.outcomes.length > 2 ? `${
 /** Net trip (owner 2026-12-02): a scoring bet's card with a Gross | Net switch when it comes both ways. */
 type PlayerTap = { tappable: (name: string) => boolean; onPress?: (name: string) => void };
 type OpenBet = (title: string, items: { label: string; pool: Pool }[], focus?: { key: string; outcome: number }) => void;
-function ScoringCard({ market, alt, ...rest }: { market: Market; alt?: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; player?: PlayerTap; onOpen?: OpenBet }) {
+function ScoringCard({ market, alt, ...rest }: { market: Market; alt?: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [choice, setChoice] = useState<"gross" | "net">(market.bet === "individualWinner" ? "net" : "gross");
@@ -650,7 +718,9 @@ function ScoringCard({ market, alt, ...rest }: { market: Market; alt?: Market; s
 }
 
 /** One bet's card (same layout rules as the website: a moneyline's spread sits under it; long player lists show the top 3). */
-function MarketCard({ market, spread, pools, onPick, toggle, net = false, player, onOpen }: { market: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet }) {
+/** `locked`: a side you can't buy (betting on yourself to do worse, owner 2026-12-08): shows 🔒 and can't be tapped. */
+function MarketCard({ market, spread, pools, onPick, toggle, net = false, player, onOpen, locked }: { market: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
+  const isLocked = (pool: Pool, outcome: number) => !!locked?.(pool, outcome);
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const pct = useContext(PriceFormat); // % or × (the Predict screen's switch)
@@ -672,24 +742,25 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
   const [marginLine, setMarginLine] = useState<Record<string, number>>({}); // each match's margin line (by value)
   const [expanded, setExpanded] = useState(false);
   // Head To Head: the two players (ids), Today or Trip, A's spread, and which name is being picked.
-  const [h2h, setH2h] = useState<{ a: string | null; b: string | null; scope: "today" | "trip"; spread: number | null; picking: "a" | "b" | null }>({ a: null, b: null, scope: "today", spread: null, picking: null });
+  const [h2h, setH2h] = useState<{ a: string | null; b: string | null; scope: "today" | "day" | "trip"; spread: number | null; picking: "a" | "b" | null }>({ a: null, b: null, scope: "today", spread: null, picking: null });
   const topThree = (items: ReactNode[]) => items.length <= 3 ? items : <>
     {expanded ? items : items.slice(0, 3)}
     <Pressable accessibilityRole="button" onPress={() => setExpanded(!expanded)} style={styles.showAll}><Text style={styles.link}>{expanded ? "Show top 3" : `Show all ${items.length}`}</Text></Pressable>
   </>;
   const row = (pool: Pool, outcome: number, label: string, key: string | number) => {
     const price = pool.chances[outcome];
-    return <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${label} ${pct(price)}`} onPress={() => onPick(pool, outcome)} style={styles.outcome}>
+    const lock = isLocked(pool, outcome);
+    return <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${label} ${lock ? "locked" : pct(price)}`} disabled={lock} onPress={() => onPick(pool, outcome)} style={styles.outcome}>
       <View style={styles.nameSlot}>{nameText(label)}</View>
       <View style={styles.bar}><View style={[styles.barFill, { width: `${Math.round(price * 100)}%` }]} /></View>
-      <Text style={styles.price}>{pct(price)}</Text>
+      <Text style={styles.price}>{lock ? "🔒" : pct(price)}</Text>
     </Pressable>;
   };
   // Yes (green) / No (red) side by side, label then price (website .pair .yes / .no).
   const pair = (pool: Pool, labels: [string, string]) => <View style={styles.pair}>
-    {[0, 1].map((i) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${labels[i]} ${pct(pool.chances[i])}`} onPress={() => onPick(pool, i)} style={[styles.pairButton, i === 1 ? styles.no : styles.yes]}>
+    {[0, 1].map((i) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${labels[i]} ${isLocked(pool, i) ? "locked" : pct(pool.chances[i])}`} disabled={isLocked(pool, i)} onPress={() => onPick(pool, i)} style={[styles.pairButton, i === 1 ? styles.no : styles.yes]}>
       <Text style={[styles.pairLabel, { color: i === 1 ? "#ffd0d0" : "#bff0cd" }]} numberOfLines={1}>{labels[i]}</Text>
-      <Text style={[styles.pairPrice, { color: i === 1 ? "#ffd0d0" : "#bff0cd" }]}>{pool.chances[i] < 0.01 ? "<1%" : pool.chances[i] > 0.99 ? ">99%" : pct(pool.chances[i])}</Text>
+      <Text style={[styles.pairPrice, { color: i === 1 ? "#ffd0d0" : "#bff0cd" }]}>{isLocked(pool, i) ? "🔒" : pct(pool.chances[i])}</Text>
     </Pressable>)}
   </View>;
   // Player over / unders (owner 2026-12-03: small, sleek, obvious): one slim row per player under a single header —
@@ -710,9 +781,9 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
     const shown = par !== undefined ? toParText(line - par) : String(line);
     const soFar = par !== undefined && r.parSoFar !== undefined ? toParText(r.count - r.parSoFar) : String(r.count);
     const move = (step: number) => { const next = lines[index + step]; if (next) setRowLine((m) => ({ ...m, [id]: next.line })); };
-    const price = (o: 0 | 1) => <Pressable accessibilityRole="button" accessibilityLabel={`${r.name} ${o ? "under" : "over"} ${shown}, ${pct(pool.chances[o])}`} onPress={() => onPick(pool, o)}
+    const price = (o: 0 | 1) => <Pressable accessibilityRole="button" accessibilityLabel={`${r.name} ${o ? "under" : "over"} ${shown}, ${isLocked(pool, o) ? "locked" : pct(pool.chances[o])}`} disabled={isLocked(pool, o)} onPress={() => onPick(pool, o)}
       style={[styles.priceCell, styles.priceChip, o ? styles.no : styles.yes]}>
-      <Text style={[styles.priceText, { color: o ? "#ffd0d0" : "#bff0cd" }]}>{pool.chances[o] < 0.01 ? "<1%" : pool.chances[o] > 0.99 ? ">99%" : pct(pool.chances[o])}</Text>
+      <Text style={[styles.priceText, { color: o ? "#ffd0d0" : "#bff0cd" }]}>{isLocked(pool, o) ? "🔒" : pct(pool.chances[o])}</Text>
     </Pressable>;
     return <View key={r.id} style={styles.lineRow}>
       {/* "N so far" sits beside the name, not under it, so the name stays centered in the row (owner 2026-12-07). */}
@@ -771,12 +842,12 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
     </>;
   } else if (market.kind === "spread") body = spreadBody;
   else if (market.kind === "playerLines") body = <>
-    {lineHeader(market.round === null ? "Trip" : `Round ${market.round + 1}`)}
+    {lineHeader(periodOf(market))}
     {topThree(lineRows(market.rows, (r, line) => `${bet}:${market.round}:${r.id}:${line}`, "row", market.par))}
   </>;
   else if (market.kind === "statLines") body = <>
     {switcher((Object.keys(STAT_LABELS) as StatKey[]).map((s) => [s, STAT_LABELS[s]]), stat, setStat, "Stat")}
-    {lineHeader(market.round === null ? "Trip" : `Round ${market.round + 1}`)}
+    {lineHeader(periodOf(market))}
     {topThree(lineRows(market.stats[stat], (r, line) => `${bet}${statRound(market.round)}:${stat}:${r.id}:${line}`, `${market.round}:${stat}`))}
   </>;
   else if (market.kind === "matches") body = <>
@@ -795,8 +866,8 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
           <Text style={styles.small}>{m.status}</Text>
         </View>
         <View style={styles.pair}>
-          {[m.left, "Halved", m.right].map((label, o) => <Pressable key={o} accessibilityRole="button" accessibilityLabel={`${label} ${pct(pool.chances[o])}`} onPress={() => onPick(pool, o)} style={[styles.pairButton, o === 1 && styles.pairNo]}>
-            <Text style={styles.pairLabel} numberOfLines={2}>{label}</Text><Text style={styles.price}>{pct(pool.chances[o])}</Text>
+          {[m.left, "Halved", m.right].map((label, o) => <Pressable key={o} accessibilityRole="button" accessibilityLabel={`${label} ${isLocked(pool, o) ? "locked" : pct(pool.chances[o])}`} disabled={isLocked(pool, o)} onPress={() => onPick(pool, o)} style={[styles.pairButton, o === 1 && styles.pairNo]}>
+            <Text style={styles.pairLabel} numberOfLines={2}>{label}</Text><Text style={styles.price}>{isLocked(pool, o) ? "🔒" : pct(pool.chances[o])}</Text>
           </Pressable>)}
         </View>
         {/* Margin: the same swipe wheel as Head To Head's spread (owner 2026-12-08). */}
@@ -822,9 +893,9 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
       const pool = pools.get(`${bet}:${r.id}`)!;
       return <View key={r.id} style={styles.lineRow}>
         <View style={styles.lineName}>{nameText(r.name)}</View>
-        {[0, 1].map((o) => <Pressable key={o} accessibilityRole="button" accessibilityLabel={`${r.name} ${o ? "no" : "yes"}, ${pct(pool.chances[o])}`} onPress={() => onPick(pool, o)}
+        {[0, 1].map((o) => <Pressable key={o} accessibilityRole="button" accessibilityLabel={`${r.name} ${o ? "no" : "yes"}, ${isLocked(pool, o) ? "locked" : pct(pool.chances[o])}`} disabled={isLocked(pool, o)} onPress={() => onPick(pool, o)}
           style={[styles.priceCell, styles.priceChip, o ? styles.no : styles.yes]}>
-          <Text style={[styles.priceText, { color: o ? "#ffd0d0" : "#bff0cd" }]}>{pct(pool.chances[o])}</Text>
+          <Text style={[styles.priceText, { color: o ? "#ffd0d0" : "#bff0cd" }]}>{isLocked(pool, o) ? "🔒" : pct(pool.chances[o])}</Text>
         </Pressable>)}
       </View>;
     }))}
@@ -834,7 +905,7 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
     const people = [...new Map(market.pairs.flatMap((p) => [[p.a, p.names[0]], [p.b, p.names[1]]] as [string, string][])).entries()].map(([id, name]) => ({ id, name }));
     const a = h2h.a ?? people[0]?.id, b = h2h.b && h2h.b !== a ? h2h.b : people.find((p) => p.id !== a)?.id;
     const pairFound = market.pairs.find((p) => (p.a === a && p.b === b) || (p.a === b && p.b === a));
-    const lines = pairFound?.[h2h.scope] ?? [];
+    const lines = (pairFound?.[h2h.scope] as SpreadLine[] | undefined) ?? [];
     const found = lines.findIndex((l) => l.spread === h2h.spread);
     const index = found >= 0 ? found : lines.reduce((best, l, i) => Math.abs(l.chanceA - 0.5) < Math.abs(lines[best].chanceA - 0.5) ? i : best, 0);
     const line = lines[index], sign = (n: number) => n > 0 ? `+${n}` : String(n);
@@ -858,7 +929,7 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
           {p.id === chosen && <Text style={styles.h2hCheck}>✓</Text>}
         </Pressable>)}
       </View>}
-      {switcher([["today", `Round ${(market.scoreRound ?? market.round) + 1}`], ["trip", "Trip"]], h2h.scope, (scope) => setH2h((x) => ({ ...x, scope, spread: null })), "Today or trip")}
+      {switcher([["today", `Session ${(market.scoreRound ?? market.round) + 1}`], ...(market.day !== undefined ? [["day", `Day ${market.day}`] as ["day", string]] : []), ["trip", "Trip"]], h2h.scope, (scope) => setH2h((x) => ({ ...x, scope, spread: null })), "Session, day or trip")}
       {pairFound && line && pool ? <>
         <Text style={styles.wheelWord}>{pairFound.names[0]} spread</Text>
         <LineWheel label={`${pairFound.names[0]} spread`} labels={lines.map((l) => sign(l.spread))} index={index} onChange={(i) => setH2h((x) => ({ ...x, spread: lines[i].spread }))} />
@@ -1006,6 +1077,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pairPrice: { fontFamily: fonts.capsBold, fontSize: 16, fontVariant: ["tabular-nums"] },
   lineRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40 },
   h2hRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  periodSelect: { flex: 0, marginHorizontal: gutter },
+  stateTag: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.6, color: white(0.5) },
   h2hSelect: { flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: white(0.25), backgroundColor: "rgba(0,0,0,0.2)" },
   h2hSelectOpen: { borderColor: colors.goldBright },
   h2hSelectText: { flex: 1, fontFamily: fonts.capsBold, fontSize: 13, color: colors.cream },
@@ -1040,11 +1113,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   chip: { minHeight: 36, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   switch: { flexDirection: "row", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorderSoft, padding: 3 },
+  blockHeading: { marginHorizontal: gutter, marginTop: 8, fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   sideSwitch: { flexDirection: "row", alignItems: "center", marginHorizontal: gutter },
-  sideItem: { flexDirection: "row", alignItems: "center" },
-  sideDivider: { width: 1.5, height: 22, marginHorizontal: 14, backgroundColor: white(0.3) },
-  sideText: { fontFamily: fonts.bold, fontSize: 22, color: white(0.35) },
+  sideItem: { flex: 1, alignItems: "center" },
+  sideTap: { minHeight: 36, justifyContent: "center", paddingHorizontal: 8 },
+  sideText: { fontFamily: fonts.bold, fontSize: 17, color: white(0.35) },
   sideTextOn: { color: colors.cream },
+  sideArrow: { fontSize: 13, color: "#ff4d4d" },
   underTabs: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.boardBorderSoft },
   underTab: { flex: 1, minHeight: 34, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },
   liveTag: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 0.6, color: "#ff4d4d" },

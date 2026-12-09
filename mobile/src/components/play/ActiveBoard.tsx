@@ -185,7 +185,7 @@ export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin
             the box never changes: your round while you're in one, otherwise friends live / last round / up next / stats.
             Loading and errors show on its screen. (The old gold-outlined panel is saved as components/HangingPanel.tsx.) */}
         <View pointerEvents="box-none" style={styles.grass}>
-          <GrassLeaderboard data={data} onTickerPass={nextTickerPass} pin={pin} notice={notice} screen={video?.screen} sponsors={sponsors} far={0.96} shadow={shadow} night={sky.night} still={reduceMotion || !focused} />
+          <GrassLeaderboard data={data} onTickerPass={nextTickerPass} pin={pin} notice={notice} screen={video?.screen} sponsors={sponsors} far={0.96} shadow={shadow} night={sky.night} />
           {/* Board video controls sit above the board, leaving its legs visible. */}
           {video && <View pointerEvents="box-none" style={styles.videoBar}>{video.controls}</View>}
         </View>

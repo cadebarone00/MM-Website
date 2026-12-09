@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { moversFrom, REAL_MOVE, type CandleRow } from "./predictMovers";
+import { sparkOf, sparkSteps, moversFrom, REAL_MOVE, type CandleRow } from "./predictMovers";
 
 const now = Date.parse("2026-12-07T20:00:00Z");
 const at = (hoursAgo: number) => new Date(now - hoursAgo * 3600_000).toISOString();
@@ -22,4 +22,19 @@ test("Biggest Movers (owner 2026-12-07): what real changes moved in the last day
   const reset = now - 2 * 3600_000;
   const afterReset = moversFrom([real("x", 5, 0.2, 0.3), real("x", 2, 0.25, 0.4), real("y", 5, 0.5, 0.6), real("__model__", 2, 0.02, 0.02)], now, reset);
   assert.deepEqual(afterReset.map((m) => [m.key, Math.round(m.from * 100), Math.round(m.to * 100)]), [["x", 25, 40]]);
+});
+
+test("each mover carries its recent prices for the ticker's chart (owner 2026-12-08)", () => {
+  const now = Date.parse("2026-12-08T20:00:00Z");
+  const rows = [0, 1, 2].map((i) => ({ bet_key: "roundScore:1:Cam:72.5", outcome: 0, bucket: new Date(now - (3 - i) * 3600_000).toISOString(), open: 0.4 + i * 0.05, close: 0.45 + i * 0.05, volume: REAL_MOVE }));
+  const [m] = moversFrom(rows, now);
+  assert.deepEqual(m.spark, [0.4, 0.45, 0.5, 0.55]);
+  assert.equal(sparkOf(Array.from({ length: 100 }, (_, i) => i / 100)).length, 24);
+});
+
+test("the ticker's chart: even time steps from every saved price, carried through quiet stretches (owner 2026-12-08)", () => {
+  const since = Date.parse("2026-12-08T00:00:00Z"), now = since + 4 * 3600_000;
+  const at = (h: number) => new Date(since + h * 3600_000).toISOString();
+  assert.deepEqual(sparkSteps([{ bucket: at(-1), close: 0.4 }, { bucket: at(1.5), close: 0.5 }, { bucket: at(1.7), close: 0.55 }], since, now, 0.3, 4), [0.4, 0.55, 0.55, 0.55]);
+  assert.deepEqual(sparkSteps([], since, now, 0.3, 3), [0.3, 0.3, 0.3], "nothing saved: flat at the start price");
 });

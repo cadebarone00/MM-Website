@@ -57,9 +57,11 @@ type Slot = GolfTripSection | "Predict";
  * Everything is worked out by the website's shared lib/ code. Match details, player and team cards: slice 1b; Games,
  * Stats and Predict (Predict's wallet on the account): slice 2.
  */
-export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, countingRounds }: {
+export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, countingRounds, openBet }: {
   /** An imported past trip's Counting Scores rounds (a live trip loads its own from the server). */
   countingRounds?: CountingRoundView[];
+  /** A tapped Predict notification: open Predict on this bet. */
+  openBet?: { key: string; outcome: number } | null;
   match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; roundLive: boolean;
   playerStats: boolean; predict: { on: boolean; off: string[] }; games: TripGamesContext | null;
   /** A real trip's matches by round, for Predict's match bets (savedTripMatchesByName). */
@@ -131,6 +133,8 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   // coming back to Board from another section always opens the team board when the trip has teams.
   const homeBoard: "Competition" | "Overview" = structure.team ? "Competition" : "Overview";
   const [area, setArea] = useState<"Board" | "Games" | "Stats" | "Predict">("Board");
+  // A tapped Predict notification opens Predict (on that bet).
+  useEffect(() => { if (openBet && predictOn) setArea("Predict"); }, [openBet, predictOn]);
   const [board, setBoard] = useState<"Competition" | "Overview">(homeBoard);
   const active: Slot = area === "Board" ? board : area;
   const boardActive = area === "Board";
@@ -233,7 +237,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
         rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined }))} /></View>}
       {/* Live trips have no recorded-round stats yet (same as the website); imported trips bring theirs in part 2g. */}
       {active === "Stats" && <View style={styles.section}><TripStats stats={tripStats} spectator={spectator} /></View>}
-      {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} match={source} structure={structure} off={predict.off} sample={sample} saved={predictMatches ?? null} /></View>}
+      {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} match={source} structure={structure} off={predict.off} sample={sample} saved={predictMatches ?? null} me={viewerName} openBet={openBet ?? null} roundDays={rounds.map((r) => r.dayNumber)} /></View>}
     </ScrollView>
   );
 }

@@ -21,6 +21,7 @@ export const NOTIFICATION_SWITCHES = [
   { id: "chat", label: "Chat messages", email: false },
   { id: "friendRounds", label: "Friends' rounds", email: false },
   { id: "liveEngagement", label: "Reactions & comments", email: false },
+  { id: "predict", label: "Predict", email: false },
 ] as const;
 export type NotificationSwitch = (typeof NOTIFICATION_SWITCHES)[number]["id"];
 
@@ -290,6 +291,22 @@ export const NOTIFICATION_CATALOG = [
     { title: "Your turn to pick", body: "Make your pick in the {Trip} draft." },
     { title: "Pick time", body: "The {Trip} draft is waiting on you." },
   ] },
+  // ---------- Predict (owner 2026-12-08) ----------
+  { kind: "predictWhale", name: "Whale bet on you", switch: "predict", icon: "flame", audience: "The player a big bet is about", trigger: "Someone puts 200+ coins on one bet about me (not my own bet)", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "🐋 Whale alert", body: "Someone put {Coins} coins {Pick}." },
+    { title: "🐋 A whale just bet on you", body: "{Coins} coins {Pick}." },
+    { title: "🐋 Big money on you", body: "A whale put {Coins} coins {Pick}." },
+  ] },
+  { kind: "predictChallenge", name: "Head To Head challenge", switch: "predict", icon: "users", audience: "The other player in a Head To Head", trigger: "A player bets on themselves to beat me in a Head To Head", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "⚔️ You've been challenged by {Player}", body: "{Coins} coins on {Line} against you." },
+    { title: "⚔️ {Player} challenged you", body: "{Player} put {Coins} coins on {Line}." },
+    { title: "⚔️ Challenge from {Player}", body: "{Coins} coins say {Line}." },
+  ] },
+  { kind: "predictTail", name: "Tail a bet", switch: "predict", icon: "trophy", audience: "Everyone else on the trip", trigger: "Someone bets 200+ coins on a Head To Head between two other players", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "{Player} has bet against {Against}", body: "{Coins} coins. Tail?" },
+    { title: "{Player} is fading {Against}", body: "{Coins} coins on it. Do you want to tail?" },
+    { title: "{Player} bet against {Against}", body: "{Coins} coins down. Tail?" },
+  ] },
   // ---------- Chat ----------
   { kind: "chat", name: "Chat message", switch: "chat", icon: "messageCircle", audience: "Everyone in the chat except the sender", trigger: "A new message in a trip chat", link: `${TRIP}#chat`, surfaces: ["phone", "banner"], approved: true, wording: [
     { title: "{Player} · {Trip}", body: "{Message}" },
@@ -331,12 +348,14 @@ export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
   Time: "2:10 PM", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", Role: "captain", Place: "3rd",
   Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
+  Coins: "250", Pick: "on you to shoot over 71.5", Line: "Collin -1.5 in Round 2", Against: "Ty Fox", Bet: "cm91bmRTY29yZTox", Outcome: "0",
 };
 /** Worst cases (long names) for the push length check. */
 export const CATALOG_LONG_VALUES: Record<string, string> = {
   ...CATALOG_SAMPLE_VALUES, Player: "Christopher Montgomery-Wellington", Trip: "Annual Scottsdale Spring Classic 2027", Course: "PGA West Jack Nicklaus",
   Tourney: "Annual Club Championship 2027", League: "Thursday Evening Men's League",
   Plan: "Dinner at Ruth's Chris Steak House Old Town", Change: "changed the place to Old Town Scottsdale Waterfront",
+  Pick: "against you to finish in the top 3 of the trip", Line: "Christopher -2.5 over the whole trip", Against: "Alexander Fitzgerald-Hamilton",
   Message: "Running ten minutes late, save me a seat and order the wings. Also, does anyone have an extra sleeve of balls? Lost mine on 14.",
   Matchup: "you & Christopher Montgomery-Wellington vs Alexander Fitzgerald & Benjamin Hartley", Team: "The Thursday Night Sandbaggers", Role: "co-captain",
 };
