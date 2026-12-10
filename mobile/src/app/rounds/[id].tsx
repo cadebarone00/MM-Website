@@ -74,7 +74,7 @@ async function submitRound(setup: PersonalRoundSetup, strokes: (number | null)[]
 
 /** A round with friends (exported for the Play simulator's pretend round, project_specs.md Phase 3). */
 export function SharedRoundScreen({ id, localKey }: { id: string;
-  /** Name for what this phone keeps about the round (my stats, stats off). Default: the round id. The two-player
+  /** Name for what this phone keeps about the round (my stats). Default: the round id. The two-player
    *  simulator gives each pretend player their own, since both play on one phone. */
   localKey?: string }) {
   const local = localKey ?? id;
@@ -97,13 +97,6 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [endedForMe]);
   useEffect(() => { readMyStats(local).then(setMyStats); }, [local]);
-  // My stats off (owner 2026-11-30): my own card is strokes only, whatever the round tracks. Kept on this phone.
-  const [statsOff, setStatsOff] = useState(false);
-  useEffect(() => { AsyncStorage.getItem(`balata-my-stats-off:${local}`).then((v) => setStatsOff(v === "1")).catch(() => {}); }, [local]);
-  const changeStatsOff = useCallback((off: boolean) => {
-    setStatsOff(off);
-    (off ? AsyncStorage.setItem(`balata-my-stats-off:${local}`, "1") : AsyncStorage.removeItem(`balata-my-stats-off:${local}`)).catch(() => {});
-  }, [local]);
   const changeStats = useCallback((next: MyStats) => { setMyStats(next); void saveMyStats(local, next); }, [local]);
   // Attesting (owner 2026-12-07): my copy of my partner's score, as I enter it (sent to the round; the server's copy otherwise).
   const [copyEdits, setCopyEdits] = useState<Record<number, number | null>>({});
@@ -184,12 +177,12 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
     { text: "Finish", onPress: () => void hostAction({ action: "finish" }) },
   ]);
 
-  async function submit(withoutStats = false) {
+  async function submit() {
     setSubmitting(true);
     setSaveError(null);
     // My own tee on my card (tees per player); the host's is setup.tee.
     const mine = isHost ? setup : { ...setup, tee: setup.players?.find((p) => p.profileId === meKey)?.tee ?? setup.tee };
-    const result = await submitRound(statsOff || withoutStats ? { ...mine, stats: false, playerStats: undefined, statsTracked: undefined } : mine, scoring.strokesOf(state.status === "ready" ? state.me : ""), myStats, id);
+    const result = await submitRound(mine, scoring.strokesOf(state.status === "ready" ? state.me : ""), myStats, id);
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
     void saveMyStats(local, null);
@@ -218,7 +211,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   // Live recap (owner 2026-11-30): my holes so far, with my stats when I'm keeping them, and the game so far.
   const meIndex = people.findIndex((p) => p.key === meKey);
   const myStrokes = meIndex >= 0 ? people[meIndex].strokes : [];
-  const withStats = !!setup.stats && !statsOff;
+  const withStats = !!setup.stats;
   const liveHoles = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i).flatMap((h) => myStrokes[h] == null ? [] : [{
     number: h + 1, par: view.par[h], strokes: myStrokes[h] as number,
     putts: withStats ? myStats.putts[h] ?? null : null, fairway: withStats ? myStats.fairways[h] ?? null : null, green: withStats ? myStats.greens[h] ?? null : null,
@@ -263,13 +256,12 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
         inputs={scoring.inputs} gameFits={view.gameFits} onAction={hostAction} onExit={exit} problem={actionProblem} />
       {canScore && (
         <>
-          <ScoringSheet liveProfile={{ profileId: state.me, expectedKey: `play:${state.round.id}` }} open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} gamePeople={people} photoOf={(key) => state.photos?.[key]} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys, ...(attestKey ? [attestKey] : [])] : undefined} meKey={state.me} par={view.par} yardage={holeYardsFor(setup, state.me)} range={range} stats={statsOff ? false : roundStats(setup)} startHole={setup.startHole}
-            myStatsSwitch={setup.stats ? { on: !statsOff, onChange: (on) => changeStatsOff(!on) } : undefined}
+          <ScoringSheet liveProfile={{ profileId: state.me, expectedKey: `play:${state.round.id}` }} open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} gamePeople={people} photoOf={(key) => state.photos?.[key]} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys, ...(attestKey ? [attestKey] : [])] : undefined} meKey={state.me} par={view.par} yardage={holeYardsFor(setup, state.me)} range={range} stats={roundStats(setup)} startHole={setup.startHole}
             myName={state.round.players.find((p) => p.profileId === state.me)?.name} parDefault
             myStats={myStats} onMyStats={changeStats} onStrokes={(key, hole, strokes) => (key === attestKey ? setCopy(hole, strokes) : scoring.setStrokes(key, hole, strokes))} onFinish={() => {}}
             holeAlert={(h) => (isHost && view.gameFits && holePickMissing(setup.game, scoring.inputs[h]) && people.every((p) => p.strokes[h] != null)) || !!attest?.mismatched.includes(h + 1)}
             game={isHost ? setup.game ?? null : null} gameFits={isHost && view.gameFits} sideGames={isHost ? setup.sideGames : undefined} inputs={scoring.inputs} onPick={scoring.setPick}
-            onParChange={isHost ? changePar : undefined} onSubmit={(opts) => void submit(!!opts?.withoutStats)} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem && !attestBlocked}
+            onParChange={isHost ? changePar : undefined} onSubmit={() => void submit()} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem && !attestBlocked}
             cardNotice={scoring.hasPending ? <Text style={styles.note}>Waiting for score changes to be confirmed.</Text>
               : attest && attestLines.length ? <View>{[`Your card and ${firstOf(partnerName)}'s don't match yet.`, ...attestLines].map((line) => <Text key={line} style={styles.attestMismatch}>{line}</Text>)}</View>
               : attest && attest.missing.length ? <Text style={styles.note}>{`Waiting until you and ${firstOf(partnerName)} both have every score in.`}</Text>
@@ -300,13 +292,6 @@ export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
   useEffect(() => { if (sim) return; readPhoneRound().then(value => { roundRef.current = value; setRound(value); }); readMyStats("phone").then(setMyStats); }, [sim]);
   const [myName, setMyName] = useState<string | undefined>(undefined);
   useEffect(() => { apiGet<{ name?: string | null }>("/api/app/profile?view=settings").then((r) => { if (r.ok && r.data.name) setMyName(r.data.name); }); }, []);
-  const [statsOff, setStatsOff] = useState(false);
-  useEffect(() => { if (sim) return; AsyncStorage.getItem("balata-my-stats-off:phone").then((v) => setStatsOff(v === "1")).catch(() => {}); }, [sim]);
-  const changeStatsOff = (off: boolean) => {
-    setStatsOff(off);
-    if (sim) return;
-    (off ? AsyncStorage.setItem("balata-my-stats-off:phone", "1") : AsyncStorage.removeItem("balata-my-stats-off:phone")).catch(() => {});
-  };
   const strokes = useMemo(() => round?.strokes ?? Array.from({ length: 18 }, () => null as number | null), [round]);
   const people = useMemo<BoardPerson[]>(() => round ? [{ key: "me", name: initialLast(myName) ?? "You", handicap: round.setup.myHandicap ?? null, strokes }] : [], [round, strokes, myName]);
   const recap = saved ? <RoundRecapFor roundId={null} saved={saved.round} onClose={sim?.onDone} /> : null;
@@ -331,11 +316,11 @@ export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
     const currentStrokes = current.strokes ?? Array.from({ length: 18 }, () => null);
     update({ ...current, strokes: currentStrokes.map((score, h) => h === hole ? value : score) });
   };
-  async function submit(withoutStats = false) {
+  async function submit() {
     if (!round) return;
     setSubmitting(true);
     setSaveError(null);
-    const result = await submitRound(statsOff || withoutStats ? { ...round.setup, stats: false, playerStats: undefined, statsTracked: undefined } : round.setup, strokes, myStats, round.startedAt);
+    const result = await submitRound(round.setup, strokes, myStats, round.startedAt);
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
     if (!sim) void saveMyStats("phone", null);
@@ -356,8 +341,8 @@ export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
             <Button label="Delete This Round" variant="secondaryOnDark" style={styles.gap} onPress={() => { if (sim) { sim.onDone(); return; } void savePhoneRound(null).then(() => router.navigate("/")).catch(() => setSaveError("Could not delete the round from this device. Try again.")); }} />
           </>
         )} />
-      <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey="me" par={round.setup.course.par} yardage={holeYardsFor(round.setup, null)} range={holeRange(round.setup.holes)} stats={statsOff ? false : roundStats(round.setup)} startHole={round.setup.startHole}
-        myStatsSwitch={round.setup.stats ? { on: !statsOff, onChange: (on) => changeStatsOff(!on) } : undefined} myName={myName} parDefault
+      <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey="me" par={round.setup.course.par} yardage={holeYardsFor(round.setup, null)} range={holeRange(round.setup.holes)} stats={roundStats(round.setup)} startHole={round.setup.startHole}
+        myName={myName} parDefault
         myStats={myStats} onMyStats={(next) => { setMyStats(next); if (!sim) void saveMyStats("phone", next); }} onStrokes={setStroke}
         onFinish={() => {}} holeAlert={() => false}
         game={null} gameFits sideGames={undefined} inputs={Array.from({ length: 18 }, () => ({}))} onPick={() => {}}
@@ -366,7 +351,7 @@ export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
           void saveBuiltPars(next.setup.course.ref, next.setup.course.par);
           update(next);
         } : undefined}
-        onSubmit={(opts) => void submit(!!opts?.withoutStats)} submitting={submitting} locked={false} />
+        onSubmit={() => void submit()} submitting={submitting} locked={false} />
     </>
   );
 }
