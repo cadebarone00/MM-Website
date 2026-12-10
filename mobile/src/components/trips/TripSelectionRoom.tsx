@@ -222,6 +222,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   const status = live.message === "This round isn't set up for match selection." ? "" : live.message || (!rounds.length ? "No rounds use Match Selection yet. Choose Match Selection for a round in Settings → Match Selection."
     : locked ? "This round has been played — its matches are locked."
     : data?.confirmed ? "Matches Selected"
+    : data?.problem ? data.problem
     : data?.completed ? (viewer?.isOrganizer ? "Review and confirm the selections." : "Waiting for Organizer")
     : !data ? "Loading match selection…"
     : !data.started ? (data.startError ?? "")

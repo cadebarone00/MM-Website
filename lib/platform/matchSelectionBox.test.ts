@@ -127,3 +127,103 @@ test("Manual prefill reads existing matches; saved state round-trips", () => {
   assert.deepEqual(boxStateFromJson(JSON.parse(JSON.stringify(pre))), pre);
   assert.equal(boxStateFromJson({}), null);
 });
+
+// ── Hardening (owner 2026-12-09) ──────────────────────────────────────────────
+
+test("Co-captains: a team's captain and co-captain see each other's pending picks; the other team and organizer don't", () => {
+  const s = session("Ranks");
+  let state = run(s, null, org, { action: "start" });
+  state = run(s, state, capA, { action: "place", round: "0-0", match: 0, team: 0, slot: 0, player: "a2" });
+  const coCapA: SelectionViewer = { profileId: "a3", isOrganizer: false, captainOf: 0, team: 0 };
+  const teammate: SelectionViewer = { profileId: "a4", isOrganizer: false, captainOf: null, team: 0 };
+  const seen = (viewer: SelectionViewer) => boxResponse({ session: s, members: [], rosters, captains, teamNames: ["A", "B"], state, viewer, now: T0 }).spots[0];
+  assert.equal(seen(coCapA).profileId, "a2");
+  assert.equal(seen(coCapA).hidden, false);
+  assert.equal(seen(capB).hidden, true);
+  assert.equal(seen(capB).profileId, null);
+  assert.equal(seen(org).hidden, true);
+  assert.equal(seen(teammate).hidden, true);
+});
+
+test("Randomized needs no captains; Response and Ranks still do", () => {
+  const noCaptains: [null, null] = [null, null];
+  const drawn = applyBox(session("Randomized"), rosters, null, org, { action: "randomize" }, T0, () => 0.3, noCaptains);
+  assert.equal(drawn.error, null);
+  assert.ok(drawn.state?.completedAt);
+  assert.match(applyBox(session("Response"), rosters, null, org, { action: "start" }, T0, () => 0.3, noCaptains).error ?? "", /captain/);
+  assert.match(applyBox(session("Ranks"), rosters, null, org, { action: "start" }, T0, () => 0.3, noCaptains).error ?? "", /captain/);
+});
+
+test("Teams changed mid-selection: a placed player off their team stops everything but Reset", () => {
+  const s = session("Ranks");
+  let state = run(s, null, org, { action: "start" });
+  state = run(s, state, capA, { action: "place", round: "0-0", match: 0, team: 0, slot: 0, player: "a2" });
+  // a2 moved to Team B (or left the trip): Team A no longer has them.
+  const changed: SelectionRosters = [["a1", "a3", "a4", "a5"], ["b1", "b2", "b3", "a2"]];
+  const problem = boxResponse({ session: s, members: [], rosters: changed, captains, teamNames: ["A", "B"], state, viewer: capA, now: T0 }).problem;
+  assert.match(problem ?? "", /teams changed/);
+  assert.match(applyBox(s, changed, state, capA, { action: "place", round: "0-0", match: 1, team: 0, slot: 0, player: "a3" }, T0, () => 0.3, captains).error ?? "", /teams changed/);
+  // The timer doesn't fill anything while the teams are wrong.
+  assert.equal(catchUpBox(s, changed, state, T0 + 60 * 60000).state, state);
+  // Reset still works.
+  assert.equal(applyBox(s, changed, state, org, { action: "reset" }, T0, () => 0.3, captains).error, null);
+  // With the original teams, nothing is wrong.
+  assert.equal(boxResponse({ session: s, members: [], rosters, captains, teamNames: ["A", "B"], state, viewer: capA, now: T0 }).problem, null);
+});
+
+test("Teams changed: a team now too small for a round never leaves the timer re-running the same turn", () => {
+  const s = session("Response");
+  const state = run(s, null, org, { action: "start" });
+  const tooSmall: SelectionRosters = [["a1"], rosters[1]];
+  const caught = catchUpBox(s, tooSmall, state, T0 + 24 * 60 * 60000);
+  assert.equal(caught.state, state);
+  assert.deepEqual(caught.events, []);
+});
+
+test("Confirm is refused when a placed player left their team after the board was finished", () => {
+  const s = session("Randomized");
+  const state = run(s, null, org, { action: "randomize" });
+  const placed = state.spots.find(spot => spot.team === 0)!.profileId;
+  const changed: SelectionRosters = [rosters[0].filter(id => id !== placed).concat("a9"), rosters[1]];
+  assert.match(applyBox(s, changed, state, org, { action: "confirm" }, T0, () => 0.3, captains).error ?? "", /teams changed/);
+  assert.equal(applyBox(s, rosters, state, org, { action: "confirm" }, T0, () => 0.3, captains).error, null);
+});
+
+test("No timer, Response: no clock, a day later nothing is filled at random, turns wait for the team", () => {
+  const s = session("Response", { timer: false });
+  let state = run(s, null, org, { action: "start" });
+  assert.equal(state.deadline, null);
+  const later = catchUpBox(s, rosters, state, T0 + 24 * 60 * 60000);
+  assert.equal(later.state, state);
+  assert.deepEqual(later.events, []);
+  state = run(s, state, capA, { action: "place", round: "0-0", match: 0, team: 0, slot: 0, player: "a1" });
+  state = run(s, state, capA, { action: "submit" });
+  assert.equal(state.deadline, null);
+  assert.deepEqual(boxTurn(s, state.spots), { round: "0-0", match: 0, team: 1, opening: false });
+});
+
+test("No timer, Ranks: nothing revealed until both teams lock in", () => {
+  const s = session("Ranks", { timer: false });
+  let state = run(s, null, org, { action: "start" });
+  assert.equal(state.deadline, null);
+  for (const team of [0, 1] as const) {
+    for (const round of s.rounds) for (let match = 0; match < round.matches; match++)
+      state = run(s, state, cap(team), { action: "place", round: round.key, match, team, slot: 0, player: rosters[team][match] });
+  }
+  assert.equal(catchUpBox(s, rosters, state, T0 + 24 * 60 * 60000).state, state);
+  state = run(s, state, capA, { action: "lock", team: 0 });
+  assert.equal(state.completedAt, null);
+  state = run(s, state, capB, { action: "lock", team: 1 });
+  assert.ok(state.completedAt);
+});
+
+test("Timer switched off mid-selection: the running clock is dropped instead of filling at random", () => {
+  const on = session("Response");
+  const state = run(on, null, org, { action: "start" });
+  assert.ok(state.deadline);
+  const off = catchUpBox({ ...on, timer: false }, rosters, state, T0 + 60 * 60000);
+  assert.equal(off.state.deadline, null);
+  assert.equal(off.state.spots.length, 0);
+  // Timer on (the default): a missed turn is still filled at random.
+  assert.equal(catchUpBox(on, rosters, state, T0 + 60 * 60000).state.spots.filter(spot => spot.submitted).length > 0, true);
+});

@@ -1,5 +1,9 @@
 import { useEffect, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { seededRandom, tickerLoop, type TickerFeed } from "@/lib/platform/boardTicker";
+import type { BoardEventChoice } from "@/lib/platform/boardEvent";
+import { boardEventScores } from "@/lib/platform/boardEventScores";
+import type { WatchView } from "@/lib/platform/watchView";
+import { activeBoardAd, type BoardAds } from "@/lib/platform/boardAds";
 import { router, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
@@ -11,7 +15,7 @@ import { readPhoneRound } from "~/lib/roundStore.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { playBoxLines, type PlayBoxRound } from "~/lib/playBoxLook.ts";
 import { GrassLeaderboard } from "~/components/play/GrassLeaderboard.tsx";
-import { balataBoardSponsors } from "~/components/play/BalataBoardBanner.tsx";
+import { AdBoardBanner, balataBoardSponsors, EventBoardBanner } from "~/components/play/BalataBoardBanner.tsx";
 import { useMemberBoardVideo, type BoardVideoParts } from "~/components/play/BoardVideo.tsx";
 import { GRASS_TILT, GrassButton } from "~/components/play/GrassButton.tsx";
 import { placeFromClock, shadowFromSun, sunPosition, type Place } from "~/lib/sun.ts";
@@ -76,6 +80,21 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   // The Maroon Masters board video: members only, auto-plays the first time, pauses off-tab.
   const video = useMemberBoardVideo(useScreenFocused());
   const tickerFeed = useTickerFeed();
+  const topEvent = useBoardEvent();
+  const eventView = useBoardEventView(topEvent);
+  const legacyBoard = useLegacyBoard(topEvent);
+  const tripMatches = useBoardTripMatches(topEvent);
+  const ads = useBoardAds();
+  const [adClock, setAdClock] = useState(() => Date.now() / 1000);
+  useFocusEffect(useCallback(() => { const timer = setInterval(() => setAdClock(Date.now() / 1000), 1000); return () => clearInterval(timer); }, []));
+  const teamColors = eventView?.kind === "trip" && Array.isArray(eventView.trip.setup.values.teamColors) ? eventView.trip.setup.values.teamColors : legacyBoard?.colors ?? [];
+  const validColor = (value: unknown, fallback: string) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+  const baseSponsors = topEvent ? {
+    left: <EventBoardBanner side="left" name={topEvent.name} color={validColor(teamColors[0], "#601523")} />,
+    right: <EventBoardBanner side="right" name={topEvent.name} color={validColor(teamColors[1], "#ffffff")} />,
+  } : balataBoardSponsors();
+  const leftAd = activeBoardAd(ads.left, adClock), rightAd = activeBoardAd(ads.right, adClock);
+  const sponsors = { left: leftAd ? <AdBoardBanner ad={leftAd} /> : baseSponsors.left, right: rightAd ? <AdBoardBanner ad={rightAd} /> : baseSponsors.right };
   const rounds = profile?.rounds.status === "ok" ? profile.rounds.value : null;
   let average: number | null = null;
   try { average = rounds ? roundStats(rounds)?.average18 ?? null : null; } catch { average = null; }
@@ -89,7 +108,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   };
   return (
     <PlayBoardView onSkyTop={onSkyTop} topInset={topInset} scene={weather.scene} place={weather.place} header={header} stats={{ average, handicap: profile?.modernStats?.handicapIndex, rounds: rounds === null ? null : rounds.length }} box={box}
-      onPlay={play} onImport={() => router.push("/rounds/import")} video={video} sponsors={balataBoardSponsors()} tickerFeed={tickerFeed} />
+      onPlay={play} onImport={() => router.push("/rounds/import")} video={video} sponsors={sponsors} tickerFeed={tickerFeed} topEvent={topEvent} eventView={eventView} tripMatches={topEvent?.kind === "legacy" ? legacyBoard?.scores ?? [] : tripMatches} />
   );
 }
 
@@ -97,7 +116,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
  * The Play tab's top: the stats box and the tee box Play banner. Draws only: the real tab and the Play tab simulator
  * (/dev/play-tab) both use it.
  */
-export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin, now = null, scene = DEFAULT_SCENE, place = null, topInset = 0, onSkyTop, video = null, sponsors, tickerFeed = null, skin = DEFAULT_SKIN, santaKick = 0 }: {
+export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin, now = null, scene = DEFAULT_SCENE, place = null, topInset = 0, onSkyTop, video = null, sponsors, tickerFeed = null, topEvent = null, eventView = null, tripMatches = [], skin = DEFAULT_SKIN, santaKick = 0 }: {
   header: ReactNode;
   /** The scene's skin (project_specs.md "Play leaderboard skins"): the Christmas app build gets the Christmas scene. */
   skin?: BoardSkin;
@@ -105,6 +124,9 @@ export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin
   santaKick?: number; stats: PlayStats; box: PlayBox; onPlay: () => void; onImport: () => void;
   /** My previous round + friends' recent rounds for the ticker (boardTicker.ts); null = use `board.ticker` as is. */
   tickerFeed?: TickerFeed | null;
+  topEvent?: BoardEventChoice | null;
+  eventView?: WatchView | null;
+  tripMatches?: string[];
   /** How far down the header starts (the clock / Dynamic Island); the sky runs up behind it to the very top. */
   topInset?: number;
   /** Told the sky's top color whenever it changes, so the page can fill the pull-down gap with the same sky. */
@@ -152,8 +174,8 @@ export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin
   const eventRound = box.status === "round" && box.round.kind !== "play";
   const today = localDay(clock);
   const personalTicker = useMemo(() => !eventRound && shownFeed ? tickerLoop(shownFeed, today, seededRandom(tickerPass)) : [], [eventRound, shownFeed, today, tickerPass]);
-  const ticker = eventRound || !shownFeed ? board?.ticker ?? [] : personalTicker;
-  const data: BoardData = { idle: { lastRound: null, upNext: null, stats: idleStats }, holiday: holidayFor(clock), ...board, ticker, round: box.status === "round" ? box.round : null };
+  const ticker = topEvent?.phase === "live" ? [...tripMatches, ...(eventView ? boardEventScores(eventView, today) : [])] : eventRound || !shownFeed ? board?.ticker ?? [] : personalTicker;
+  const data: BoardData = { idle: { lastRound: null, upNext: null, stats: idleStats }, holiday: holidayFor(clock), ...board, topEvent, ticker, round: box.status === "round" ? box.round : null };
   const notice = box.status === "loading"
     ? <><ActivityIndicator size="small" color={colors.cream} /><Text style={styles.message}>Looking For Your Round…</Text></>
     : box.status === "error"
@@ -220,6 +242,83 @@ function useTickerFeed(): TickerFeed | null {
   return feed;
 }
 const TICKER_REFRESH_MS = 10 * 60 * 1000;
+
+function useBoardEvent(): BoardEventChoice | null {
+  const [event, setEvent] = useState<BoardEventChoice | null>(null);
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    setEvent(null);
+    const load = () => void apiGet<BoardEventChoice | null>(`/api/app/play/event?today=${localDay(new Date())}`).then(reply => {
+      if (live) setEvent(reply.ok ? reply.data : null);
+    });
+    load();
+    const timer = setInterval(load, TICKER_REFRESH_MS);
+    return () => { live = false; clearInterval(timer); };
+  }, []));
+  return event;
+}
+
+function useBoardEventView(event: BoardEventChoice | null): WatchView | null {
+  const key = event && event.kind !== "legacy" ? `${event.kind}/${event.id}` : null;
+  const [result, setResult] = useState<{ key: string; view: WatchView } | null>(null);
+  useFocusEffect(useCallback(() => {
+    if (!key) return;
+    let live = true;
+    const load = () => void apiGet<WatchView>(`/api/app/live-events/${key}`).then(reply => {
+      if (live) setResult(reply.ok ? { key, view: reply.data } : null);
+    });
+    load();
+    const timer = setInterval(load, 15000);
+    return () => { live = false; clearInterval(timer); };
+  }, [key]));
+  return result?.key === key ? result.view : null;
+}
+
+function useLegacyBoard(event: BoardEventChoice | null): { scores: string[]; colors: string[] } | null {
+  const id = event?.kind === "legacy" ? event.id : null;
+  const [result, setResult] = useState<{ id: string; scores: string[]; colors: string[] } | null>(null);
+  useFocusEffect(useCallback(() => {
+    if (!id) return;
+    let live = true;
+    const load = () => void apiGet<{ scores: string[]; colors: string[] }>(`/api/app/play/legacy-board/${encodeURIComponent(id)}`).then(reply => {
+      if (live) setResult(reply.ok && Array.isArray(reply.data.scores) && Array.isArray(reply.data.colors) ? { id, ...reply.data } : null);
+    });
+    load();
+    const timer = setInterval(load, 15000);
+    return () => { live = false; clearInterval(timer); };
+  }, [id]));
+  return result?.id === id ? result : null;
+}
+
+function useBoardAds(): BoardAds {
+  const [ads, setAds] = useState<BoardAds>({ left: [], right: [] });
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    const load = () => void apiGet<BoardAds>(`/api/app/play/board-ads?today=${localDay(new Date())}`).then(reply => {
+      if (live) setAds(reply.ok && Array.isArray(reply.data?.left) && Array.isArray(reply.data?.right) ? reply.data : { left: [], right: [] });
+    });
+    load();
+    const timer = setInterval(load, 5 * 60 * 1000);
+    return () => { live = false; clearInterval(timer); };
+  }, []));
+  return ads;
+}
+
+function useBoardTripMatches(event: BoardEventChoice | null): string[] {
+  const id = event?.kind === "trip" && event.phase === "live" ? event.id : null;
+  const [result, setResult] = useState<{ id: string; lines: string[] } | null>(null);
+  useFocusEffect(useCallback(() => {
+    if (!id) return;
+    let live = true;
+    const load = () => void apiGet<string[]>(`/api/app/play/trip-matches/${encodeURIComponent(id)}?today=${localDay(new Date())}`).then(reply => {
+      if (live) setResult(reply.ok && Array.isArray(reply.data) ? { id, lines: reply.data } : null);
+    });
+    load();
+    const timer = setInterval(load, 15000);
+    return () => { live = false; clearInterval(timer); };
+  }, [id]));
+  return result?.id === id ? result.lines : [];
+}
 
 const styles = StyleSheet.create({
   board: { marginBottom: 8, gap: 8 },

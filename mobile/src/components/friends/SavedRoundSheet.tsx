@@ -53,10 +53,10 @@ export function SavedRoundSheet({ round, owner, onClose }: { round: ProfileHisto
   ) : undefined;
 
   const settingsButton = post?.isOwner ? <Pressable accessibilityRole="button" accessibilityLabel="Round settings" onPress={() => setSettingsOpen(true)} style={styles.settingsButton}><SymbolView name="gearshape" size={22} tintColor={colors.cream} /></Pressable> : undefined;
-  return <>
-    <LiveRoundSheetView state={{ status: "live", round: live, problem: null, open: null }} event={null} engagement={post ? engagement : undefined} settingsButton={settingsButton} onClose={onClose} />
-    {settingsOpen && <SlideUp onClose={() => setSettingsOpen(false)}>{controls}</SlideUp>}
-  </>;
+  // The settings sheet opens inside the round sheet (iOS shows nothing for a second pop-up opened beside it).
+  const settingsSheet = settingsOpen ? <SlideUp onClose={() => setSettingsOpen(false)}>{controls}</SlideUp> : null;
+  return <LiveRoundSheetView state={{ status: "live", round: live, problem: null, open: null }} event={null} engagement={post ? engagement : undefined}
+    settingsButton={settingsButton} innerSheet={settingsSheet} onClose={onClose} />;
 }
 
 const styles = StyleSheet.create({

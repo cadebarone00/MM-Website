@@ -20,13 +20,15 @@ export function boxSessionFrom(draftRounds: MatchDraftRound[], boxId: string): B
   if (!mine.length || !TYPES.includes(type)) return null;
   const rounds: SelectionRound[] = mine.map(round => ({ key: round.key, number: round.number, course: round.course, format: round.format, type: type as BoxType, matches: round.matches,
     perSide: round.perSide ?? 1, rankMinutes: selectionMinutes(round.rankMinutes), putForwardMinutes: selectionMinutes(round.putForwardMinutes), responseMinutes: selectionMinutes(round.responseMinutes) }));
-  return { id: boxId, type: type as BoxType, firstTeam: mine[0].firstTeam ?? 0, rounds, rankMinutes: rounds[0].rankMinutes, putForwardMinutes: rounds[0].putForwardMinutes, responseMinutes: rounds[0].responseMinutes };
+  return { id: boxId, type: type as BoxType, firstTeam: mine[0].firstTeam ?? 0, timer: mine[0].timer !== false, rounds, rankMinutes: rounds[0].rankMinutes, putForwardMinutes: rounds[0].putForwardMinutes, responseMinutes: rounds[0].responseMinutes };
 }
 
 export type BoxRunInput = {
   session: BoxSession;
   /** The rounds saved with the box's started state (null = not started / unknown). */
   savedRounds: string[] | null;
+  /** The pick type the box started with (setup.startedMatchBoxes; null = not started / unknown). */
+  savedType?: string | null;
   rosters: SelectionRosters; captains: [string | null, string | null]; teamNames: [string, string];
   members: SelectionMember[]; memberIds: string[];
   viewer: SelectionViewer;
@@ -51,6 +53,9 @@ export function runBoxRequest(input: BoxRunInput): BoxRunOutput {
   const keys = session.rounds.map(round => round.key).sort().join(",");
   if (state && input.savedRounds && [...input.savedRounds].sort().join(",") !== keys && action?.action !== "reset")
     return { status: 409, error: "This match selection's rounds changed after it started. Put them back in Settings, or reset it." };
+  // Same for the pick type: Response picks read as Ranks (or the other way) would mean something else.
+  if (state && input.savedType && input.savedType !== session.type && action?.action !== "reset")
+    return { status: 409, error: "This match selection's pick type changed after it started. Change it back in Settings, or reset it." };
   let changed = false;
   if (state) {
     const caught = catchUpBox(session, rosters, state, now, random).state;

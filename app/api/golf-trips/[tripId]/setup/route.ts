@@ -4,6 +4,7 @@ import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { setupForViewer, setupPlan, validSetup } from "@/lib/platform/savedTripSetup";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { teamsAreSaved } from "@/lib/platform/teamsSaved";
+import { matchSelectionLockError } from "@/lib/platform/matchSelectionBoxes";
 import { pushTeamRole, pushTeamsSet } from "@/lib/notifications/eventPushes";
 import { newCaptains } from "@/lib/notifications/eventPushPlans";
 
@@ -19,6 +20,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ trip
   if (!body || typeof body !== "object" || !validSetup(body.values) || !Number.isInteger(body.revision) || body.revision < 0 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.writeId ?? "")) return NextResponse.json({ error: "Invalid settings." }, { status: 400 });
   const snapshot = await loadSavedTripSetup(view.trip);
   if (!snapshot.available) return NextResponse.json({ error: "Trip setup storage is not installed yet." }, { status: 503 });
+  // Started match selections keep their rounds / method / type, and running ones lock the teams (checked against what's saved now).
+  const locked = matchSelectionLockError((snapshot.values ?? {}) as Record<string, unknown>, body.values);
+  if (locked) return NextResponse.json({ error: locked }, { status: 409 });
   try {
     const plan = setupPlan(view.trip, snapshot.basis, body.values);
     const { data, error } = await createSupabaseServiceRoleClient().rpc("save_golf_trip_setup", {

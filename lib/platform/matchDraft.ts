@@ -3,7 +3,7 @@ import { draftWhenLabel } from "./teamDraft";
 import { roundMatchChoice, savedBoxes } from "./matchSelectionBoxes";
 
 export type MatchDraftPlayer = { id?: string; name: string; team: "A" | "B"; handicap?: number };
-export type MatchDraftRound = { key: string; number: number; course: string; format: string; matches: number; type: string; when: string; date?: string; time?: string; perSide?: number; locked?: boolean; /** Tee time per group ("HH:mm"), from Settings → Golf. */ teeTimes?: string[]; rankMinutes?: number; putForwardMinutes?: number; responseMinutes?: number; /** The Match Selection box this round belongs to (boxes only). */ box?: string | null; /** Response boxes: who puts forward first. */ firstTeam?: 0 | 1 };
+export type MatchDraftRound = { key: string; number: number; course: string; format: string; matches: number; type: string; when: string; date?: string; time?: string; perSide?: number; locked?: boolean; /** Tee time per group ("HH:mm"), from Settings → Golf. */ teeTimes?: string[]; rankMinutes?: number; putForwardMinutes?: number; responseMinutes?: number; /** The Match Selection box this round belongs to (boxes only). */ box?: string | null; /** Response boxes: who puts forward first. */ firstTeam?: 0 | 1; /** Boxes: false = no timer. */ timer?: boolean };
 export type MatchDraftPlacement = { player: string; match: number; team: "A" | "B"; slot: number };
 export const matchDraftPlayerId = (player: MatchDraftPlayer) => player.id ?? player.team + ":" + player.name;
 export const matchDraftSideSize = (round: MatchDraftRound) => round.perSide ?? ROUND_FORMATS.find(item => item.name === round.format)?.perSide ?? 1;
@@ -42,7 +42,7 @@ export function matchDraftRounds(setup: Record<string, unknown>, rounds: SourceR
     const matches = teeTimes?.length ? teeTimes.length * matchesPerTeeTime(settings.format) : roundMatches(settings);
     if (settings.matchType !== "Match Play" || !matches || !formats?.[key] && (format === "Stroke Play" || format === "Stableford")) return [];
     const date = choice.date, time = choice.time;
-    return [{ key, number: round.number, course: round.course, format: settings.format, matches, perSide: playersPerSide(settings.format), type: manual ? "Manual" : choice.draftType ?? "Not selected", box: choice.box, firstTeam: choice.firstTeam, rankMinutes: choice.rankMinutes, putForwardMinutes: choice.putForwardMinutes, responseMinutes: choice.responseMinutes, date, time, teeTimes, when: date ? draftWhenLabel(date,time) : "Draft date not set yet", locked: round.number <= playedThrough || (Array.isArray(setup.completedMatchDrafts) && setup.completedMatchDrafts.includes(key)) }];
+    return [{ key, number: round.number, course: round.course, format: settings.format, matches, perSide: playersPerSide(settings.format), type: manual ? "Manual" : choice.draftType ?? "Not selected", box: choice.box, firstTeam: choice.firstTeam, timer: choice.timer, rankMinutes: choice.rankMinutes, putForwardMinutes: choice.putForwardMinutes, responseMinutes: choice.responseMinutes, date, time, teeTimes, when: date ? draftWhenLabel(date,time) : "Draft date not set yet", locked: round.number <= playedThrough || (Array.isArray(setup.completedMatchDrafts) && setup.completedMatchDrafts.includes(key)) }];
   });
 }
 

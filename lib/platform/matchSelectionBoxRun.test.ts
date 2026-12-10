@@ -55,3 +55,13 @@ test("runBoxRequest: a Manual box shows the matches already entered until the or
   const captain = runBoxRequest({ ...manual, viewer: { profileId: "a1", isOrganizer: false, captainOf: 0, team: 0 }, action: { action: "place", round: "0-0", match: 1, team: 0, slot: 0, player: "a2" } });
   assert.equal(captain.status, 403);
 });
+
+test("runBoxRequest: a pick type changed after start is refused except Reset (2026-12-09)", () => {
+  const started = runBoxRequest(base({ action: { action: "start" } as never }));
+  assert.ok(started.status === 200);
+  const state = started.state;
+  const ranks = { ...base({}).session, type: "Ranks" as const };
+  assert.equal(runBoxRequest(base({ session: ranks, state, savedRounds: ["0-0", "1-0"], savedType: "Response" })).status, 409);
+  assert.equal(runBoxRequest(base({ session: ranks, state, savedRounds: ["0-0", "1-0"], savedType: "Response", action: { action: "reset" } as never })).status, 200);
+  assert.equal(runBoxRequest(base({ state, savedRounds: ["0-0", "1-0"], savedType: "Response" })).status, 200);
+});

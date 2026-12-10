@@ -130,7 +130,7 @@ export function tripGolfView(savedTrip: SavedGolfTrip, setup: Record<string, unk
   const accepted = savedTrip.members.filter((m) => m.profileId && m.invitationStatus === "accepted");
   const tripRoundNumbers = savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: r.dayNumber }));
   const match = { ...savedTripPresentation(savedTrip, live, undefined, setup.teamNames), roundScoring: roundScoringFrom(tripRoundNumbers, setup.compFormats as Record<string, RoundCompSettings> | undefined,
-    setup.compRounds as Record<string, boolean> | undefined, Number(setup.playerTotal) || accepted.length),
+    setup.compRounds as Record<string, boolean> | undefined, Number(setup.playerTotal) || accepted.length, setup.teeTimes as Record<string, string[]> | undefined),
     skins: skinsRoundsFrom(tripRoundNumbers, setup, accepted.map((m) => m.displayName)) };
   const types = setup.localCompetitionType as { individual: string | null; team: string | null } | undefined;
   const competitive = savedTrip.trip.includes_tournament === "yes";

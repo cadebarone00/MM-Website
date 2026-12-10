@@ -58,12 +58,13 @@ test("Response: the other team sees a pick only once it's submitted", () => {
   assert.deepEqual(visibleSpots(s, org).map(v => v.profileId), ["a3"]);
 });
 
-test("organizer sees their own pending pick, but captain and teammate cannot", () => {
+test("a pending pick is seen by whoever placed it and that team's other captain (owner 2026-12-09), not the other team", () => {
   const r = round("Response");
   let s = ok(applySelection(r, rosters, null, org, { action: "start" }, T0));
   s = ok(applySelection(r, rosters, s, { ...org, captainOf: 0 }, { action: "place", match: 0, team: 0, slot: 0, player: "a3" }, T0));
   assert.equal(visibleSpots(s, org)[0].profileId, "a3");
-  assert.equal(visibleSpots(s, capA)[0].profileId, null);
+  assert.equal(visibleSpots(s, capA)[0].profileId, "a3");
+  assert.equal(visibleSpots(s, { profileId: "b1", isOrganizer: false, captainOf: 1, team: 1 })[0].profileId, null);
   assert.equal(visibleSpots({ ...s, spots: [{ ...s.spots[0], placedBy: null }] }, org)[0].profileId, null);
 });
 
