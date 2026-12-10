@@ -10,6 +10,8 @@ import { fromCodeTournament, fromLeague, fromSharedRound, fromTripScoring } from
 import { canWatch, eventExtraAllowed, stripEventExtra, type WatchFacts, type WatchReply } from "./liveRoundWatch.ts";
 import { pickCurrent, placeLabel } from "./liveRoundPick.ts";
 import { DAY_FINAL_HOURS, roundDay } from "./liveRoundDay.ts";
+import { livePrivate } from "./liveRoundSettingsServer.ts";
+import { hiddenFrom } from "./liveRoundSettings.ts";
 
 /**
  * Friends' live rounds, server side (docs/superpowers/specs/2026-12-06-friends-live-rounds-design.md 6c/6d). Reads the
@@ -233,6 +235,8 @@ export async function watchPlayer(viewerId: string, playerId: string, now = new 
   if (!facts || !canWatch(facts)) return { status: "not-live" };
   const round = await loadPlayerLiveRound(playerId, now, opts);
   if (!round) return { status: "not-live" };
+  // A Private round (the golfer's gear, owner 2026-12-08): only they see it.
+  if (viewerId !== playerId && hiddenFrom(await livePrivate(playerId, `${round.kind}:${round.sourceId}`), viewerId, playerId)) return { status: "not-live" };
   if (!round.event) return { status: "live", round };
   const allowed = viewerId === playerId || await extraAllowed(viewerId, round.kind, round.sourceId);
   // The event profile on the live sheet (owner 2026-12-07): only for an event the viewer may see.
@@ -257,7 +261,8 @@ export async function friendsLive(viewerId: string, now = new Date(), opts: Live
   const cards: LiveRoundCard[] = [];
   await Promise.all([...people.values()].map(async (p) => {
     const round = await currentRound(stripVisibility(p), now, opts).catch(() => null);
-    if (round) cards.push(liveCard(round));
+    // A Private round stays off friends' Playing tab (owner 2026-12-08).
+    if (round && !(await livePrivate(p.profileId, `${round.kind}:${round.sourceId}`))) cards.push(liveCard(round));
   }));
   return sortCards(cards);
 }

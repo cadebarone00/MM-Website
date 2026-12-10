@@ -16,6 +16,8 @@ export type EngagementControls = {
   comment: (body: string) => Promise<boolean>;
   remove: (id: string) => void;
   report: (id: string) => void;
+  /** Load again now (e.g. after my round's Comments & reactions switch changed). */
+  refresh?: () => void;
 };
 
 export function useEngagement(profileId: string, key: string | null): EngagementControls {
@@ -70,5 +72,6 @@ export function useEngagement(profileId: string, key: string | null): Engagement
   }, [send]);
   const report = useCallback((id: string) => { void send({ action: "report", id }); }, [send]);
 
-  return { engagement, problem, react, comment, remove, report };
+  const refresh = useCallback(() => { void load(); }, [load]);
+  return { engagement, problem, react, comment, remove, report, refresh };
 }
