@@ -63,6 +63,10 @@ export function tripBuilderSetupValues(draft: GolfTripDraft): SetupValues | null
   // Trip features (the builder's last page, owner 2026-12-08), saved the way Settings stores them.
   if (draft.featurePredict === "on" || draft.featurePredict === "off") values.predictSettings = { on: draft.featurePredict === "on", off: [] };
   if (draft.featureStats === "on" || draft.featureStats === "off") values.playerStats = draft.featureStats === "on";
+  // Stats per round (owner 2026-12-09): the Golf step's switches. Every round off = Player Stats off; some off = listed.
+  const statsOff = rounds.filter((round) => draft[`round${round.number}Stats`] === "off").map((round) => round.number);
+  if (statsOff.length && statsOff.length === rounds.length) values.playerStats = false;
+  else if (statsOff.length) values.roundStats = Object.fromEntries(statsOff.map((n) => [String(n), false]));
   if (draft.featureSkins === "on" || draft.featureSkins === "off") {
     values.skinsOn = draft.featureSkins === "on";
     if (draft.featureSkins === "on") values.skinsScoring = draft.featureHandicaps === "on" ? "Net" : "Gross";

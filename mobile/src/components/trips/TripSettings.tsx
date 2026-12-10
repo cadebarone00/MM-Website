@@ -238,7 +238,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {page === "Players" && <Players trip={trip} inviteLink={invite} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} />}
           {page === "Balata Live" && organizer && <BalataLiveSettings trip={trip} onChanged={onChanged} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Balata app still sends reminders." />}
-          {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats === true ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
+          {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats !== false ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
           {page === "Player Scoring" && <><PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />{organizer && <TripAttesterSettings tripId={trip.trip.id} profileId={viewer.profileId} rounds={trip.rounds} scoring={scoring ?? null} onChanged={onChanged} />}</>}
           {page === "Predict" && <PredictSettings values={setup.values} write={setup.write} teamEvent={Boolean((setup.values.localCompetitionType as { team?: string | null } | undefined)?.team)} />}
           {page === "History" && <History values={setup.values} write={setup.write} readOnly={!organizer} />}
@@ -518,7 +518,8 @@ function TripLink({ tripId, tripName, onReset }: { tripId: string; tripName: str
 function PlayerScoring({ tripId, profileId, values, write }: { tripId: string; profileId: string; values: Record<string, unknown>; write: (field: string, value: unknown) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const stats = values.playerStats === true;
+  // Same rule as the rest of the app: on unless switched off (owner 2026-12-09: it's the "all rounds" switch).
+  const stats = values.playerStats !== false;
   const off = setOf(values.scoringFieldsOff);
   const [list, setList] = useState<TripCorrectionList | null | "loading">("loading");
   const load = async () => {
@@ -536,7 +537,7 @@ function PlayerScoring({ tripId, profileId, values, write }: { tripId: string; p
       {SCORING_FIELDS.map((field) => {
         const on = !off.includes(field), stat = field !== "Opponent's score";
         return <View key={field}>
-          {field === "Putts" && <Toggle label="Player Stats" value={stats} onChange={(v) => write("playerStats", v)} />}
+          {field === "Putts" && <Toggle label="Player Stats" value={stats} onChange={(v) => { write("playerStats", v); write("roundStats", {}); }} />}
           <Toggle label={field === "Opponent's score" ? "Attesting" : field} value={on} disabled={stat && !stats}
             onChange={() => write("scoringFieldsOff", { $set: on ? [...off, field] : off.filter((f) => f !== field) })} />
         </View>;

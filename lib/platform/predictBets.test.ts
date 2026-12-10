@@ -327,3 +327,14 @@ test("one player's new rounds don't move another player's stat odds either", asy
   assert.equal(di(after).over, di(before).over);
   assert.equal(di(after).line, di(before).line);
 });
+
+test("stats off for a round (owner 2026-12-09): no Greens, Fairways & Putts bets for it; every round off = none at all", () => {
+  const solo = { ...teamTrip, teamEvent: false, rounds: teamTrip.rounds.map((r) => ({ ...r, matches: [] })) };
+  const statRounds = (ms: Market[]) => ms.filter((m) => m.bet === "roundStats" && !("span" in m && m.span)).map((m) => "round" in m ? m.round : null);
+  const one = priceTrip({ ...solo, rounds: [{ ...solo.rounds[0], stats: false }, solo.rounds[1]] }, 600, 2);
+  assert.deepEqual(statRounds(one), [1]);
+  assert.ok(one.some((m) => m.bet === "tripStats"));
+  assert.ok(one.some((m) => m.bet === "roundScore"), "score bets stay");
+  const none = priceTrip({ ...solo, rounds: solo.rounds.map((r) => ({ ...r, stats: false as const })) }, 600, 2);
+  assert.ok(!none.some((m) => m.bet === "roundStats" || m.bet === "tripStats"));
+});

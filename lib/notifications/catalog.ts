@@ -372,3 +372,23 @@ export function pickWording(kind: NotificationKind, lastVersion?: number | null,
   const version = choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))];
   return { version, wording: wording[version - 1] };
 }
+
+/**
+ * One notification setting instead of a switch per type (owner 2026-12-08): All · Important · Big moments · None.
+ * Each type's group; "always" = organizer messages, which come at every level except None… and even then (they're the
+ * organizer's way to reach everyone).
+ */
+export type NotificationLevel = "all" | "important" | "big" | "none";
+export const NOTIFICATION_LEVELS: { id: NotificationLevel; label: string }[] = [
+  { id: "all", label: "All" }, { id: "important", label: "Important" }, { id: "big", label: "Big moments" }, { id: "none", label: "None" }];
+const IMPORTANT = new Set(["teeTime", "startRound", "cardReminder", "opponentSubmitted", "cardMismatch", "leagueTeeTime", "matchSet", "matchesSet", "teamsSet", "teamRole",
+  "invited", "tourneyInvited", "leagueInvited", "roundInvite", "joinRequest", "requestAccepted", "requestDeclined", "linkRequest",
+  "planInvite", "planAssigned", "planChanged", "planCancelled", "travel", "draftStarting", "yourPick", "friendRequest", "directMessage"]);
+const BIG = new Set(["roundFinal", "tourneyResults", "leagueResults", "highlight", "predictWhale", "predictChallenge"]);
+/** Which group a type is in. */
+export const levelOf = (kind: string): "important" | "big" | "all" | "always" => kind === "announcement" ? "always" : IMPORTANT.has(kind) ? "important" : BIG.has(kind) ? "big" : "all";
+/** Whether a type comes at a level (All: everything; Important / Big moments: just that group; None: only organizer messages). */
+export const allowedAtLevel = (kind: string, level: NotificationLevel) => {
+  const group = levelOf(kind);
+  return group === "always" || level === "all" || (level !== "none" && group === level);
+};

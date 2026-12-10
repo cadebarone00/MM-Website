@@ -76,3 +76,12 @@ test("hole by hole with stats (owner 2026-12-03): putts, fairways, greens and pe
   assert.throws(() => importedRound("p1", base({ nines: undefined, strokes, stats: { ...stats, putts: PAR.map(() => 9) } }), TODAY), /putts can't be more/);
   assert.throws(() => importedRound("p1", base({ nines: undefined, strokes, stats: { ...stats, putts: [2] } }), TODAY), /don't match/);
 });
+
+test("a 9-hole course (owner 2026-12-09): holes 1–9 only, unrated tee doesn't count", () => {
+  const nine = { ref: "c9", name: "Pinehurst The Cradle", place: "Pinehurst, NC", par: Array(9).fill(3) };
+  const r = importedRound("p1", base({ course: nine, tee: { name: "The Cradle", rating: null, slope: null }, holes: "front", nines: undefined, strokes: Array(9).fill(3) }), TODAY);
+  assert.equal(r.holes.length, 9);
+  assert.equal(r.total, 27);
+  assert.equal(r.countsForHandicap, false);
+  assert.throws(() => importedRound("p1", base({ course: nine, holes: "18" }), TODAY), /9 holes/);
+});

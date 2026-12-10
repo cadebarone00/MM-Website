@@ -103,15 +103,21 @@ export function playOrder(range: [number, number], startHole: number | undefined
   return [...holes.slice(9), ...holes.slice(0, 9)];
 }
 
+/** A 9-hole course: only "front" (holes 1–9) can be played on it. */
+export const nineHoleCourse = (course: { par: number[] } | null | undefined) => course?.par.length === 9;
+
 /** Hole indexes (0-based, end exclusive) for the holes choice. */
 export function holeRange(holes: HolesChoice): [number, number] {
   return holes === "front" ? [0, 9] : holes === "back" ? [9, 18] : [0, 18];
 }
 
-/** Pars and tees from a course. Null when the course doesn't have 18 holes with pars (it can't be scored here yet). */
+/**
+ * Pars and tees from a course. Null when the course doesn't have 9 or 18 holes with pars (it can't be scored here yet).
+ * A 9-hole course (owner 2026-12-09: The Cradle) is played as a 9-hole round, holes 1–9 (`holes: "front"`).
+ */
 export function scoringCourse(ref: string, course: GolfCourse): ScoringCourse | null {
   const holes = [...course.holes].sort((a, b) => a.number - b.number);
-  if (holes.length !== 18 || holes.some((hole) => !Number.isInteger(hole.par) || hole.par < 3 || hole.par > 6)) return null;
+  if ((holes.length !== 18 && holes.length !== 9) || holes.some((hole) => !Number.isInteger(hole.par) || hole.par < 3 || hole.par > 6)) return null;
   const tees = (course.teeSets ?? []).map((tee) => {
     // Men's rating first (most common scorecard row), else whatever the tee has.
     const rating = tee.ratings?.find((r) => r.gender === "men") ?? tee.ratings?.find((r) => r.gender === "unspecified") ?? tee.ratings?.[0];

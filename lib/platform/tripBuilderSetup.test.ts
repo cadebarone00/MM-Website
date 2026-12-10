@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validSetup } from "./savedTripSetup.ts";
 import { tripBuilderSetupValues } from "./tripBuilderSetup.ts";
+import { roundStatsOn } from "./roundStatsSetting.ts";
 import { presetById } from "./tripFormatPresets.ts";
 
 const draft = (extra: Record<string, string>) => ({
@@ -99,4 +100,17 @@ test("Pairs (owner 2026-12-08): the pairs mode is saved; by score the rounds hav
   const score = tripBuilderSetupValues(draft({ competing: "yes", competeType: "team", teamStructure: "pairs", pairsMode: "score", round1Format: "Scramble" }))!;
   assert.deepEqual([score.pairsMode, (score.compFormats as Record<string, { matchType: string }>)["0-0"].matchType], ["score", "Stroke Play"]);
   assert.equal(tripBuilderSetupValues(draft({ competing: "yes", competeType: "team", teamStructure: "two-teams", round1Format: "Singles" }))!.pairsMode, undefined);
+});
+
+test("Golf step Stats switches (owner 2026-12-09): some rounds off = listed per round; every round off = Player Stats off", () => {
+  const some = tripBuilderSetupValues(draft({ competing: "yes", competeType: "individual", round2Stats: "off" }))!;
+  assert.equal(validSetup(some), true);
+  assert.deepEqual(some.roundStats, { 2: false });
+  assert.equal(roundStatsOn(some as Record<string, unknown>, 1), true);
+  assert.equal(roundStatsOn(some as Record<string, unknown>, 2), false);
+  const count = Object.values((some.roundsPerDay ?? {}) as Record<string, number>).reduce((a, b) => a + b, 0);
+  const all = tripBuilderSetupValues(draft({ competing: "yes", competeType: "individual", ...Object.fromEntries(Array.from({ length: count }, (_, i) => [`round${i + 1}Stats`, "off"])) }))!;
+  assert.equal(all.playerStats, false);
+  assert.equal(all.roundStats, undefined);
+  assert.equal(roundStatsOn(all as Record<string, unknown>, 1), false);
 });

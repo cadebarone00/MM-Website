@@ -6,7 +6,7 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, St
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { isCustomRef } from "@/lib/platform/golfGps/courseRefs";
-import { ALL_STATS, customCourse, holeRange, type PersonalRoundSetup, type ScoringCourse } from "@/lib/platform/personalRound";
+import { ALL_STATS, customCourse, holeRange, nineHoleCourse, type PersonalRoundSetup, type ScoringCourse } from "@/lib/platform/personalRound";
 import { allowsDoubles, hasBonuses, stakeUnit, type GameId } from "@/lib/platform/roundGames";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import {
@@ -115,6 +115,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
         const preset = roundSetupFormFromPresets(current.datePlayed, golfPresetsFrom(prefs.golf));
         // Keep anyone already added (Invite → Play round from a profile).
         return { ...preset, course: current.course, tee: current.course && !current.course.custom ? usualTeeIndex(current.course.tees, prefs.usualTees) : current.tee,
+          ...(nineHoleCourse(current.course) ? { holes: "front" as const, startHole: 1 as const } : {}),
           ...(current.players.length ? { players: current.players, teams: [] } : {}) };
       });
     });
@@ -136,7 +137,8 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
     const reply = await apiJson<{ course?: ScoringCourse }>(`/api/rounds/course/${encodeURIComponent(next.ref)}`);
     if (reply.ok && reply.body.course) {
       const course = reply.body.course;
-      setForm((current) => ({ ...current, course, tee: usualTeeIndex(course.tees, usualTees.current) }));
+      // A 9-hole course: holes 1–9 only (owner 2026-12-09).
+      setForm((current) => ({ ...current, course, tee: usualTeeIndex(course.tees, usualTees.current), ...(nineHoleCourse(course) ? { holes: "front" as const, startHole: 1 as const } : {}) }));
       setLoad({ status: "ready" });
       return;
     }
@@ -320,14 +322,14 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
             {course && (
               <>
                 <SetupSection title="Holes">
-                  <Segments label="Holes" value={holesCount} options={[{ value: "18", label: "18" }, { value: "9", label: "9" }, { value: "partial", label: "10–17", soon: true }]}
+                  <Segments label="Holes" value={holesCount} options={nineHoleCourse(course) ? [{ value: "9", label: "9" }] : [{ value: "18", label: "18" }, { value: "9", label: "9" }, { value: "partial", label: "10–17", soon: true }]}
                     onChange={(count) => { if (count === "18") { set({ startHole: startShown }); setHoles("18"); } else if (count === "9") setHoles(holesFrom("9", startShown)); }} />
                 </SetupSection>
-                <SetupSection title="Starting Hole">
+                {!nineHoleCourse(course) && <SetupSection title="Starting Hole">
                   <Segments label="Starting Hole" value={startShown} options={[{ value: 1, label: "Hole 1" }, { value: 10, label: "Hole 10" }]}
                     onChange={(start) => { if (form.holes === "18") set({ startHole: start }); else setHoles(holesFrom("9", start)); }} />
                   {form.holes === "18" && startShown === 10 && <WizardNote>You&apos;ll play 10 through 18, then 1 through 9.</WizardNote>}
-                </SetupSection>
+                </SetupSection>}
                 <SetupSection title="Score Type">
                   <Segments label="Score Type" value={scoreType} options={SCORE_TYPES.map(([value, label]) => ({ value, label }))} onChange={setScoreType} />
                 </SetupSection>

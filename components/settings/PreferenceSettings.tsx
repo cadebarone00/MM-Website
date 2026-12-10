@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import {
-  DISTANCE_UNITS, NOTIFICATION_TYPES, SCORE_ENTRIES, TEE_CHOICES, applyPreferenceChange,
+  DISTANCE_UNITS, SCORE_ENTRIES, TEE_CHOICES, applyPreferenceChange,
   type NotificationChannel, type NotificationType, type PreferenceChange, type Preferences,
 } from "@/lib/profile/preferences";
 import { applyScheme, COLOR_SCHEMES, type ColorSchemeId } from "@/lib/theme/colorSchemes";
 import styles from "./Settings.module.css";
+import { NOTIFICATION_LEVELS } from "@/lib/notifications/catalog";
 
 /** Saves one change and returns the saved preferences (throws to show an error). Live = PUT /api/account/preferences. */
 export type SavePreference = (change: PreferenceChange) => Promise<Preferences>;
@@ -35,20 +36,17 @@ function Switch({ on, label, onChange }: { on: boolean; label: string; onChange:
   return <button type="button" role="switch" aria-checked={on} aria-label={label} className={styles.switch} onClick={() => onChange(!on)}><span className={styles.switchKnob} /></button>;
 }
 
-/** Settings → Notifications: Push and Email for each kind of alert. */
+/** Settings → Notifications (owner 2026-12-08): one choice — All, Important, Big moments or None; phone only (no emails). */
 export function NotificationSettings({ initial, save = saveAccountPreference }: { initial: Preferences; save?: SavePreference }) {
   const { prefs, change, error } = usePreferences(initial, save);
-  const set = (notification: NotificationType, channel: NotificationChannel, on: boolean) => void change({ notification, channel, on });
+  const chosen = prefs.notificationLevel ?? "all";
   return <div>
-    <div className={styles.notifyHead} aria-hidden="true"><span /><span>Push</span><span>Email</span></div>
-    <ul className={styles.notifyList}>
-      {NOTIFICATION_TYPES.map(({ id, label }) => <li key={id} className={styles.notifyRow}>
+    <ul className={styles.notifyList} role="radiogroup" aria-label="Notifications">
+      {NOTIFICATION_LEVELS.map(({ id, label }) => <li key={id} className={styles.notifyRow}>
         <span className={styles.notifyLabel}>{label}</span>
-        <Switch on={prefs.notifications[id].push} label={`${label}: phone alerts`} onChange={(on) => set(id, "push", on)} />
-        <Switch on={prefs.notifications[id].email} label={`${label}: emails`} onChange={(on) => set(id, "email", on)} />
+        <Switch on={chosen === id} label={label} onChange={() => void change({ notificationLevel: id })} />
       </li>)}
     </ul>
-    <p className={styles.note}>Phone alerts start with the App Store app. Today only friend-request emails are sent; the rest follow these switches as they arrive. Messages from your trip organizer always come through.</p>
     {error && <p role="alert" className={styles.error}>{error}</p>}
   </div>;
 }

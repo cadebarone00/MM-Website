@@ -1,3 +1,79 @@
+## Stats on / off per round (owner 2026-12-09) — BUILT 2026-12-09
+- **As built:** `roundStatsOn` (roundStatsSetting.ts) is the one rule; trip scoring (`TripScoringSheet statsOn`), the board (`statsHere`), Predict (`TripRound.stats`, `statLines`, `statsBetCancelled` → the phone pays the stake back) and imports (`PastRound.stats`) all use it. The app's Import screen has no stat boxes yet, so there the switch marks the round and hides any stats for it.
+**Side:** App + Server (shared lib)
+- Owner: "we need to allow stats on a per round basis … a toggle for stats on or off for the round … if no stats are set for the round there will be no bet for fairway, greens, putts"; then "just put a stats for all rounds toggle in the top right while also having the other smaller toggles per round if people want to get granular."
+- **Build a trip → Golf step** (days, courses, formats) and **Import a trip → Rounds step**:
+  - Top right of the step: one **Stats** switch for all rounds. Flipping it sets every round.
+  - Each round: a small **Stats** switch beside its course / format. Turning rounds off one by one is allowed; the top switch then shows On when any round is on.
+  - Starts On for every round.
+- The Features step's **Player Stats** choice goes (the Golf step's top switch replaces it). Trip Settings' Player Stats switch stays and works as the top switch (all rounds).
+- **Saved:** per round in the trip settings (`roundStats: { "<round>": false }`, only rounds switched off are listed); imported trips keep it on each round (`stats: false`).
+- **A round with stats off:**
+  - Scoring doesn't ask for putts, fairways or greens on that round.
+  - Board, player cards and trip stats leave that round out of putts / fairways / greens (scores, birdies etc. unchanged).
+  - Import → Scores step: no putts / fairway / green boxes for that round.
+- **Predict:**
+  - That round: no Greens, Fairways & Putts bets. Every other bet is unchanged (they come from scores).
+  - Whole-trip Greens, Fairways & Putts: lines from the rounds with stats only; gone when no round has stats.
+  - Day / Session stat bets: only the sessions with stats; none when a day has none.
+  - Fix: today the trip-wide Player Stats switch doesn't remove stat bets; off now = every round off.
+  - Stats switched off after people bet on them: those bets are cancelled and the coins given back (owner confirmed 2026-12-09).
+- **Done when:** both flows show the top switch + per-round switches; a stats-off round skips stats in scoring / import and on the board; Predict shows no stat bets for it and settles nothing on it; trips with every round on work exactly as before; mobile tsc / tests + touched lib tests pass.
+
+## 9-hole courses in Play and imported trips (owner 2026-12-09) — BUILT 2026-12-09 (owner runs supabase/course_library_parts/part-21.sql)
+- **As built:** `scoringCourse` takes 9 or 18 holes (`nineHoleCourse`); Play / Import a round lock a 9-hole course to holes 1–9; imported trip rounds carry `holes: 9` (hole lists stay 18 long, 10–18 empty) and take half the handicap for net.
+**Side:** App + Server (shared lib)
+- Owner: "find me the cradle at pinehurst scorecard and enter it into the library" → picked "Add 9-hole scoring" (the app could only score 18-hole courses).
+- **Library:** course cards can have 9 holes (`scripts/build-course-sql.ts`: 9 or 18 pars, handicaps 1–9, `hole_count` 9). The Cradle (Pinehurst, Gil Hanse 2017): par 27, one tee "The Cradle" 789 yds (113 85 66 127 56 58 92 80 112), handicaps 1 5 3 6 2 7 8 4 9, unrated; Pinehurst's page and GolfPass agree.
+- **Play:** a 9-hole course is played as a 9-hole round, holes 1–9 (`scoringCourse` keeps 9 pars). The holes row reads "9 Holes" and doesn't open the 18 / Front 9 / Back 9 choice; no starting hole choice.
+- Everything already built for a Front 9 round does the rest: the card, totals, stats, live board, saved round, handicap (counts as a 9-hole score, same as a Front 9 today). Unrated tee = the round can't count for handicap, same as any unrated tee today.
+- The other places that insist on 18 pars accept 9 for a 9-hole course: finished-card check (`personalCardComplete`), Import a round (9-hole course → only the 9-hole score), a custom course stays 18.
+- **Import a trip** (owner: "cradle is in the trip i want to import"): a round's course can be a 9-hole course; its hole pars, hole scores and stats are 9 long, its total is the 9-hole score, and the trip's totals / leaderboard add it like any other round (to par).
+- **Not in this:** live Golf Trips rounds (built trips' courses stay 18 holes) and Tourneys.
+- **Done when:** The Cradle shows up in Play's course search, a round on it can be started, scored hole 1–9, finished and saved, it shows in my rounds; 18-hole courses work exactly as before; course card test + mobile tsc / tests pass. Then the owner runs the course part file in Supabase (part-21.sql).
+
+## Win bars fill by the odds; trip cards get Predict's team odds before matches are set (owner 2026-12-09) — BUILT 2026-12-09
+**Side:** App + Server
+- Owner: "it shows it on the board but not on the trip screen. also lets change the line of the graph on both. if white is 93% win chance then 93% of the whole bar should be filled."
+- `WinBar` (TripGolf.tsx; the board, the My Trips cards and the match cards): the left team fills its % of the whole bar from the left edge, the right team its % from the right edge; any tie chance is the empty track between. No more filling out from the middle.
+- My Trips card: a trip with no saved card yet (matches not set) now shows Predict's Team Winner odds on its team bar (`readTripCardInfo` → `predictTeamChances`; `cardInfoFor`'s new `predictTeam`), the same odds as the board. Predict off = no bar at all (card, board and match cards), as before.
+
+## Notifications: one level setting, no emails (owner 2026-12-08) — BUILT 2026-12-09 (needs supabase/notification_levels.sql)
+**Side:** App + Server (+ the website's settings to match)
+- Settings → Notifications is one choice: **All · Important · Big moments · None** (`NOTIFICATION_LEVELS`), phone notifications only. Each type's group (`levelOf` in catalog.ts, the owner's list): **Important** = tee times, start your round, submit your card, opponent submitted, card mismatch, league tee time, match(es) set, teams set, captain, every invite and join request / answer, add past rounds, plan invite / assigned / changed / cancelled, travel, draft starting, your pick, friend request, direct message; **Big moments** = round final, tourney / league results, big moments, whale bets, challenges; everything else (accepted / joined, friends' rounds, reactions, trip chat, tail, friend accepted) = **All** only; **organizer messages always** come. Important and Big moments don't include each other.
+- `sendPush` checks the person's level (`allowedAtLevel`); someone who hasn't picked one keeps their old per-type switch. The level is saved inside the notification settings (`level`), via `set_my_preference` (the SQL adds it).
+- **No notification emails:** the friend request email is gone and the Email switches are removed (app and website). Invites sent to an email address (people without the app) still go, since that's how they reach them.
+
+## Team win bar = Predict's Team Winner odds (owner 2026-12-08) — BUILT 2026-12-08 (needs the `team` column: supabase/golf_trip_predict_odds.sql)
+**Side:** Server (+ App via the shared trip view)
+- Owner: "on the trip screen where you see all of the trips you are in, put the odds of the team winning from Predict onto that percent bar. Do the same thing on the trip board."
+- The server saves Team Winner's model odds on their own with each odds snapshot (`golf_trip_predict_odds.team`); `predictTeamChances` (predictTeamOddsServer.ts) moves them by everyone's bets (`tripFlow`, the trip's market size), the same price as Predict's Team Winner card.
+- **Fix (owner, same day: "has not showed up"):** odds saved before the `team` field existed were being reused as they were (nothing had changed), so the team odds were never written; a refresh that reuses saved odds now fills the team part in when it's missing (`teamMissing`).
+- **And (owner, next day: "no change in the app")**: the trip page and the trip list fill the team part in themselves the first time they find it missing (`predictTeamChances` takes Team Winner from the saved odds and keeps it), so the bars don't wait for a Predict open or a score.
+- **My Trips cards** (`readCardRows`): the team bar shows it (from my team's side as before); **the trip board** (`loadTripPageData` → `predictTeam` → `tripHomeView`): the team box's win bar shows it. No odds yet (or the column not added): the bars keep their old numbers.
+
+## Predict: one odds calculation per trip at a time (owner 2026-12-08) — BUILT 2026-12-08 (needs supabase/golf_trip_predict_refresh.sql)
+**Side:** Server
+- Owner: "the most optimal way for heavy amounts of hole inputs during the trip and a lot of rounds finishing at the same time." Before: each server instance kept its own 30-second wait in memory, so saves landing on different instances could work out the same trip at the same time, and waiting saves held their instance up to ~50 s; rounds finishing together each forced a full run.
+- Now (`coalescedRefresh` in predictOddsServer.ts): every save (holes, finished cards, saved rounds, opening Predict) notes the trip needs new odds (`request_predict_refresh`); after 1.5 s (a burst of saves lands together) one worker claims the trip (`claim_predict_refresh`, 55 s) and works the odds out; when done it lets go (`release_predict_refresh`) and goes again straight away if saves came in meanwhile (inside the request's time); every other save finishes at once. A crashed worker's claim runs out by itself. Unchanged inputs still reuse the saved odds (the stamp). Before the SQL is run: the old way.
+
+## Predict: spread sliders work inside a card (owner 2026-12-08: "the sliders for the spreads don't work, it just pulls up the chart") — BUILT 2026-12-08
+**Side:** App
+- A card opens its chart only on a tap (a finger that moved more than 8 points doesn't), so a swipe on a line wheel (team spread, match margin, Head To Head, ladders) moves the wheel. (The wheel briefly kept its own touches too; that fought its scrolling on hard flicks, so it was taken out.)
+- **Hard flicks** (owner, same day: "they freeze up"): a flick that ends without "momentum ended" settles 0.7 s later on the line it shows.
+- **Odds steady on reload** (owner, same day: "why did the odds change after I reloaded, nothing was added"): a server snapshot under 10 minutes old is used as the odds even when the phone's inputs differ slightly; the phone's own 4,000-trip backup (a little different from the server's 6,000) only takes over when the server has stopped updating. Bets still fade back toward the model over time (30-minute half-life), so prices can drift slowly with nothing new.
+
+## Predict: PnL and a PnL leaderboard (owner 2026-12-08) — BUILT 2026-12-08 (not phone-checked)
+**Side:** App + Server
+- "Profit/Loss" reads **PnL** (Slips too). The wallet line (owner, same day: swapped, no underline): **Leaderboard** (the same font and colour as PnL / Slips), then **PnL**, then Slips and the % / × switch.
+- **Leaderboard fits, whole-row taps** (owner, same day): one table that fits the phone, no sideways sliding (number columns 36 points, text 12; numbers shrink to fit), names in full on up to two lines; each row is one button, so a tap lights up the whole row and opens that person's slips.
+- **85% sheets checked** (owner, same day: "find all of them and make sure"): every 85% sheet uses the shared drag (`SlideUp`: 9 screens; `AppModal` at 85%: 25; the bet keypad drags from anywhere), which takes a pull down from anywhere on the sheet unless a list inside is scrolled down (then it scrolls back up first); no sheet has a list that fights it. Taller screens are iOS page sheets, which swipe down natively. Nothing to change.
+- **Leaderboard columns** (owner, same day): BETS, **PNL**, OPEN, CLSD, WIN, LOSS (narrower, 42 points each); names show in full (two lines when long). Names open slips once the server sends each person's id (with the push).
+- **Slips: Open | Closed** (owner, same day; my Slips and anyone's from the leaderboard): two tabs under the title, the chosen one white ("Open 3", "Closed 5"); Open = bets still running, newest first; Closed = sold, won, lost or pushed, newest first, their receipt text in a lighter grey (stamps keep their colour).
+- **Tap a name → their slips** (owner, same day): the leaderboard's names are tappable and open that person's Slips, view only (their name as the title, every open and closed bet with its price, wager, payout and worth now, no Sell). `GET predict-leaderboard?member=<profile id>` (members; only someone on the trip) returns their bets; the phone values them with the same code as my own Slips.
+- **Cleaner leaderboard** (owner, same day): edge to edge, my row highlighted right across; POS and PLAYER stay put and the numbers slide sideways when they don't fit: **BETS** (made), **OPEN**, **CLOSED** (paid out or sold), **WIN** / **LOSS** (the biggest closed result, coins back − coins bet; "—" = none yet), **PNL**. To count sold bets, a sale now keeps the bet as a closed slip (`settled.sold`; Slips stamps it "Sold 150", green / red against its cost) instead of deleting it; sales before this aren't counted.
+- **Leaderboard** opens a sheet: everyone on the trip, best PnL first (ties share a place; no wallet yet = 0): POS · PLAYER · BETS (open) · PNL (green / red), my row highlighted. `GET /api/golf-trips/<trip>/predict-leaderboard` (members) → `predictLeaderboardServer.ts`: every wallet (`tripWallets`), valued like a player's own PnL (`walletPnl` in predictLeaderboard.ts: coins + each open bet's sell value at the house price from the odds snapshot, a parlay at its payout × each leg's price now, − 1,000), tested.
+
 ## Play leaderboard skins: Christmas skin + Santa's sleigh flyover (owner 2026-12-08) — BUILT 2026-12-08 (not phone-checked)
 - **As built:** `mobile/src/lib/boardSkin.ts` (+ test): `BoardSkin`, `boardSkinFor(appTheme)`, `santaProgress` / `msToNextSanta` (quarter-hour clock). `mobile/src/components/play/SantaSleigh.tsx`: `SantaFlyover` (drawn in react-native-svg, about 190 pt wide; two-pose gallop, pulsing nose, silhouette when night > 0.55) + `SantaArt` (still picture). Drawn by `LivingSky` in front of the clouds; `PlayBoardView` takes `skin` (default from the app theme) and `santaKick`. Simulators: Skin + Send Santa now in `/dev/leaderboard-sim` and `/dev/play-tab`.
 **Side:** App
@@ -18,6 +94,7 @@
 - **Day / Session drop-down** (owner, same day: "bet on Day 3 on Day 1"): under Whole Trip · Day · Session, a box shows the chosen day / session ("Day 3 ▾", LIVE on today's); a tap lists every day / session that has bets in the open tab. Every day and session has its bets from the start, except Head To Head, whose Session and Day lines are for today's session / day.
 - **Day / Session are the drop-downs** (owner, same day): no separate box; the first tap on Day / Session picks it and it reads the chosen one ("Day 2", "Session 3") with a small red ▾; a second tap opens the list (LIVE / UPCOMING / DONE as before).
 - **Trip · Day · Session row** (owner, same day): "Whole Trip" reads **Trip**; smaller text (17); each option sits in its own third of the row (a hidden Session leaves its third empty); no dividing lines; the chosen one bright, the others grey.
+- **Day 1 = the first day of competition** (owner, same day: "why does it start on Day 2"): the screen numbered days by the trip calendar (arrival day = Day 1), the odds model by golf day; the screen now uses golf days too, so the first golf day is Day 1 and the Day filter shows that day's own Day bets (they didn't line up before).
 - **Tiny / huge prices follow % / ×** (owner, same day: "the hole in one only shows percentages"): Yes / No and Over / Under buttons had "<1%" / ">99%" built in; they now use the screen's format, so × shows the multiplier at any price.
 - **All Time dates** (owner, same day): on the All Time range a tapped candle / point says its date ("Dec 8") instead of the time.
 - **Chart page pickers** (owner, same day): names (players, teams, matches, a pick-one bet's options) are a **drop-down** showing just the chosen one with a small red ▾; categories (Over / Under, Most / Fewest, Greens / Fairways / Putts / 3-Putts, a ladder's lines up to 5) are a **row**, the chosen one white, the rest grey, no underline. A stat bet = a name drop-down + a stat row; the repeated name line under the pickers is gone.

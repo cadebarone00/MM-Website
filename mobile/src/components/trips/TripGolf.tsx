@@ -9,6 +9,7 @@ import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
 import type { TripMatch } from "@/lib/platform/predictBets";
 import { halves } from "@/lib/platform/bigBoard";
+import { roundStatsOn } from "@/lib/platform/tripHome";
 import { matchDraftStatus } from "@/lib/platform/matchDraftStatus";
 import { competitionMatchOffset } from "@/lib/platform/competitionMatchNumber";
 import { courseOverviewName } from "@/lib/platform/courseShortName";
@@ -172,6 +173,8 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   // Pairs (owner 2026-12-08): a pairs leaderboard (match play points or score) instead of the 2-team box and matches.
   const isPairs = (setup?.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs";
   const pairs = usePairsStandings(isPairs && !sample && games ? games.tripId : null);
+  // Stats on / off per round (owner 2026-12-09): the shown round's putts / fairways / greens only when it has stats.
+  const statsHere = playerStats && roundStatsOn(setup, match.round);
   const countingHere = countingSettings(match.round) ?? (countingRounds?.some((r) => r.round === match.round) ? { count: countingRounds.find((r) => r.round === match.round)!.count } : null);
   const { label: standingsLabel, sharedBall } = describeStandingsFormat(source.format);
   const standingsRound = source.roundStandings?.find((row) => row.round === source.round)?.standingsRound ?? source.round;
@@ -185,7 +188,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
         {/* The golf day sits in a clipping box whose height follows the handle; the inner box keeps its full height so it can be measured. */}
         <Animated.View style={[styles.dayClip, dayClip]}>
           <View onLayout={(e) => setDayHeight(Math.round(e.nativeEvent.layout.height))}>
-            <DayBoard match={source} schedule={schedule} structure={structure} viewerName={viewerName} spectator={spectator} formatOf={teamFormatOf} tripStats={tripStats} showStats={playerStats} sample={sample} />
+            <DayBoard match={source} schedule={schedule} structure={structure} viewerName={viewerName} spectator={spectator} formatOf={teamFormatOf} tripStats={tripStats} showStats={statsHere} sample={sample} />
           </View>
         </Animated.View>
         <View style={styles.pill} accessibilityRole="tablist" accessibilityLabel="Golf sections">
@@ -214,7 +217,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       </View>}
 
       {active === "Competition" && isPairs && <PairsLeaderboard standings={pairs} avatarOf={(name) => source.leaderboard.find((e) => e.golfer.name === name)?.golfer.avatarUrl ?? null} />}
-      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} predictOn={predictOn} showStats={playerStats} paint={paint} extra={hasCounting ? countingPoints : undefined} />}
+      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting ? countingPoints : undefined} />}
       {active === "Competition" && !isPairs && rounds.length > 0 && <View style={styles.rounds}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter }} accessibilityRole="tablist" accessibilityLabel="Rounds">
           {rounds.map((r) => <Pressable key={r.number} accessibilityRole="tab" accessibilityState={{ selected: r.number === match.round }} onPress={() => setChosenRound(r.number)}
@@ -230,9 +233,9 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       </View>}
 
       {/* No competition and scores aren't kept in the app (Settings → In-app scoring off): nothing under the board (website). */}
-      {active === "Overview" && (teamOnly ? <TeeSheet match={match} /> : noComp && setup?.inAppScoring === false ? null : <Leaderboard match={leaderboardMatch} byToday={noComp} tripStats={tripStats} showStats={playerStats} sample={sample} />)}
+      {active === "Overview" && (teamOnly ? <TeeSheet match={match} /> : noComp && setup?.inAppScoring === false ? null : <Leaderboard match={leaderboardMatch} byToday={noComp} tripStats={tripStats} showStats={statsHere} sample={sample} />)}
       {active === "Competition" && !isPairs && countingHere && <CountingScoresCard view={counting.find((r) => r.round === match.round) ?? null} teamNames={[source.sides[0].name, source.sides[1].name]} count={countOf(countingHere)} />}
-      {active === "Competition" && !isPairs && !countingHere && <Matches full={source} match={match} roundStarted={roundLive && match.round === source.round} showStats={playerStats} predictOn={predictOn} paint={paint} setup={setup} onMatchSelection={selectionRounds?.includes(match.round) ? onMatchSelection : undefined} />}
+      {active === "Competition" && !isPairs && !countingHere && <Matches full={source} match={match} roundStarted={roundLive && match.round === source.round} showStats={statsHere} predictOn={predictOn} paint={paint} setup={setup} onMatchSelection={selectionRounds?.includes(match.round) ? onMatchSelection : undefined} />}
       {active === "Games" && games && <View style={styles.section}><TripGames match={source} saved={games}
         rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined }))} /></View>}
       {/* Live trips have no recorded-round stats yet (same as the website); imported trips bring theirs in part 2g. */}
@@ -502,18 +505,23 @@ export function TeamSummary({ match, predictOn, showStats, paint, extra }: { mat
   );
 }
 
-/** Win chance (Predict on): the leader's % and a thin bar filling out from the middle (website WinBar). Also on the My Trips cards. */
+/**
+ * Win chance (Predict on): the leader's % and a thin bar split by the odds (owner 2026-12-09: 93% fills 93% of the whole
+ * bar). Left team from the left edge, right team from the right edge; any tie chance is the empty track between. Also on
+ * the My Trips cards and the match cards.
+ */
 export function WinBar({ left, right, paint, compact = false }: { left: number; right: number; paint: [TeamPaint, TeamPaint]; compact?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const fill = (pct: number) => `${Math.min(Math.max((pct - 50) * 2, 0), 100)}%` as const;
+  const fill = (pct: number) => `${Math.min(Math.max(pct, 0), 100)}%` as const;
   const leader = left > right ? "left" : right > left ? "right" : null;
   return (
     <View style={[styles.win, compact && styles.winCompact]} accessibilityRole="image" accessibilityLabel={`Win probability ${left}% to ${right}%`}>
       <Text style={[styles.winPct, compact && { fontSize: 11 }, leader === "left" && { color: paint[0].onDark }, leader === "right" && { color: paint[1].onDark }]}>{leader === "left" ? "‹ " : ""}{leader === "right" ? right : left}%{leader === "right" ? " ›" : ""}</Text>
       <View style={[styles.winBar, compact && { height: 4 }]}>
-        <View style={{ flex: 1, alignItems: "flex-end" }}><View style={{ width: fill(left), height: "100%", backgroundColor: paint[0].onDark }} /></View>
-        <View style={{ flex: 1 }}><View style={{ width: fill(right), height: "100%", backgroundColor: paint[1].onDark }} /></View>
+        <View style={{ width: fill(left), height: "100%", backgroundColor: paint[0].onDark }} />
+        <View style={{ flex: 1 }} />
+        <View style={{ width: fill(right), height: "100%", backgroundColor: paint[1].onDark }} />
       </View>
     </View>
   );

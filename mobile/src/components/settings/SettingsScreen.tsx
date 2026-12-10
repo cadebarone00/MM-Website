@@ -6,12 +6,12 @@ import { router, useFocusEffect } from "expo-router";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { applyPreferenceChange, NOTIFICATION_TYPES, type PreferenceChange, type Preferences } from "@/lib/profile/preferences";
+import { applyPreferenceChange, type PreferenceChange, type Preferences } from "@/lib/profile/preferences";
+import { NOTIFICATION_LEVELS } from "@/lib/notifications/catalog";
 import { GolfSettings } from "./GolfSettings.tsx";
 import { clearSeen, TOUR_SEEN_KEY } from "@/lib/platform/tripTour";
 import { Button } from "~/components/Button.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
-import { PillToggle } from "~/components/PillToggle.tsx";
 import { ChangePassword, Devices } from "~/components/settings/AccountParts.tsx";
 import { PhoneNotifications } from "~/components/settings/PhoneNotifications.tsx";
 import { SettingsError, SettingsNote, SettingsRow, SettingsSection, SettingsText } from "~/components/settings/SettingsParts.tsx";
@@ -128,13 +128,14 @@ export default function Settings({ onBack, area = "all", onLeave }: { onBack?: (
 
         {(area === "all" || area === "notifications") && <SettingsSection title="Notifications">
           <PhoneNotifications />
-          {!prefs ? <SettingsNote>Notification settings are coming soon.</SettingsNote> : NOTIFICATION_TYPES.map((type) => (
-            <View key={type.id} style={styles.notification}>
-              <SettingsText>{type.label}</SettingsText>
-              <PillToggle tone="dark" label="Push" value={prefs.notifications[type.id].push} onChange={(on) => void change({ notification: type.id, channel: "push", on })} />
-              <PillToggle tone="dark" label="Email" value={prefs.notifications[type.id].email} onChange={(on) => void change({ notification: type.id, channel: "email", on })} />
-            </View>
-          ))}
+          {/* One choice instead of a switch per type, phone only (owner 2026-12-08: no notification emails). Not picked
+              yet: All is shown ticked (everything comes, as before). */}
+          {!prefs ? <SettingsNote>Notification settings are coming soon.</SettingsNote> : <View accessibilityRole="radiogroup" accessibilityLabel="Notifications">
+            {NOTIFICATION_LEVELS.map((level) => {
+              const on = (prefs.notificationLevel ?? "all") === level.id;
+              return <SettingsRow key={level.id} label={level.label} detail={on ? "✓" : undefined} onPress={() => void change({ notificationLevel: level.id })} />;
+            })}
+          </View>}
         </SettingsSection>}
 
         {/* Golf preferences moved to ☰ → Golf Settings (2026-11-28), with the round presets. */}

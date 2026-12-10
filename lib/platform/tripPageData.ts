@@ -11,6 +11,8 @@ import type { SavedTravelSnapshot } from "./savedTripTravel";
 import type { TripRoundScoring } from "./tripScoring";
 import type { TripCorrections } from "./tripCorrections";
 import type { ImportedEditing } from "@/components/platform/EditImportedResults";
+import { predictTeamChances } from "./predictTeamOddsServer";
+import { memberPlaceIds } from "./predictFromSaved";
 
 /**
  * Everything the trip page needs, loaded once for whoever is signed in — shared by the website's trip page
@@ -24,7 +26,9 @@ export type TripPageData =
   | { status: "imported"; savedTrip: SavedGolfTrip; view: ImportedTripView; editing: Omit<ImportedEditing, "endpoint"> | null }
   | { status: "live"; savedTrip: SavedGolfTrip; viewer: GolfTripViewer; setupSnapshot: TripSetupSnapshot; planSnapshot: SavedTravelSnapshot;
       flightSummary: ReturnType<typeof flightSummary>;
-      scoring: { tripId: string; profileId: string; scoring: TripRoundScoring; corrections: TripCorrections | null } | null };
+      scoring: { tripId: string; profileId: string; scoring: TripRoundScoring; corrections: TripCorrections | null } | null;
+      /** Predict's Team Winner odds [team 1, tie, team 2] for the board's bar (owner 2026-12-08); null = none yet. */
+      predictTeam?: [number, number, number] | null };
 
 /** `askedRound`: a round already played (?round=<n>, opened from Trip Settings → Corrections). */
 export async function loadTripPageData(tripId: string, askedRound?: number): Promise<TripPageData> {
@@ -49,6 +53,7 @@ export async function loadTripPageData(tripId: string, askedRound?: number): Pro
     planSnapshot: await loadSavedTripTravel(view.trip, view.viewer),
     flightSummary: flightSummary(mine.status === "ok" ? mine.flights : [], new Date().toISOString().slice(0, 10)),
     scoring: live.status === "ok" ? { tripId, profileId: live.profileId, scoring: live.scoring, corrections } : null,
+    predictTeam: await predictTeamChances(tripId, memberPlaceIds(view.trip.members).length).catch(() => null),
   };
 }
 

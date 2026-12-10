@@ -83,6 +83,10 @@ test("2 Teams trip from its settings: not picked → typed names + grey 50% → 
   assert.deepEqual(lines[0], { kind: "pair", left: "Maroon", leftNote: undefined, right: "White", rightNote: undefined });
   assert.deepEqual(lines[1], { kind: "odds", left: "0", right: "0", chance: null, label: "chance my team wins the trip", twoSided: true, big: true });
   assert.deepEqual(lines[3], { kind: "note", text: "Matches not set yet" });
+  // No saved card yet but Predict prices Team Winner (owner 2026-12-09): that %, team 1 first; Predict off = no bar at all.
+  assert.equal((cardLines(cardInfoFor({ ...base, teamNames: ["Maroon", "White"] }, undefined, [0.93, 0, 0.07])!, "upcoming")[1] as { chance: number | null }).chance, 0.93);
+  assert.ok(!cardLines(cardInfoFor({ ...base, teamNames: ["Maroon", "White"], predictSettings: { on: false, off: [] } }, undefined, [0.93, 0, 0.07])!, "upcoming")
+    .some((l) => l.kind === "odds"));
   // Players on teams + matches set: the saved odds, mine first (colors flip with me on team 2).
   const odds = { teamNames: ["White", "Maroon"] as [string, string], myTeam: 1 as const, team: [0.58, 0.04, 0.38] as [number, number, number], points: [2, 1] as [number, number],
     record: { won: 2, lost: 1, halved: 0 }, format: "Singles", next: null };

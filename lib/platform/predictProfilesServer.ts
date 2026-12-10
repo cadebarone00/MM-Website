@@ -8,6 +8,7 @@ import { modernStats } from "@/lib/profile/profileReadModel";
 import { libraryIdFromRef } from "@/lib/platform/golfGps/courseRefs";
 import { loadPlayedTripRound } from "@/lib/platform/tripScoringServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
+import { roundStatsOn } from "@/lib/platform/roundStatsSetting";
 import type { RoundCompSettings } from "@/lib/platform/roundCompetition";
 
 /**
@@ -67,6 +68,8 @@ export async function loadPredictProfiles(trip: SavedGolfTrip, tripId: string, a
   const values = (await loadSavedTripSetup(trip)).values as Record<string, unknown>;
   const formats = (values.compFormats ?? {}) as Record<string, RoundCompSettings>, included = (values.compRounds ?? {}) as Record<string, boolean>;
   const net = Object.entries(formats).some(([key, f]) => included[key] !== false && f?.scoring && f.scoring !== "Gross");
+  // Stats off per round (owner 2026-12-09), so the phone's odds leave out the same stat bets as the server's.
+  ordered.forEach((round, i) => { if (!roundStatsOn(values, round.roundNumber)) rounds[i] = { ...rounds[i], stats: false }; });
   return { players, rounds, net };
 }
 

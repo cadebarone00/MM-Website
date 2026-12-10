@@ -26,3 +26,14 @@ test("a change is one known setting; applying it changes only that", () => {
     assert.equal(preferenceChangeFromBody(body).ok, false, JSON.stringify(body));
   }
 });
+
+test("the notification level is read, changed and checked (owner 2026-12-08)", async () => {
+  const { preferencesFromRow, preferenceChangeFromBody, applyPreferenceChange, DEFAULT_PREFERENCES } = await import("./preferences.ts");
+  assert.equal(DEFAULT_PREFERENCES.notificationLevel, null, "not picked yet: the old switches");
+  assert.equal(preferencesFromRow({ notifications: { level: "big" } }).notificationLevel, "big");
+  assert.equal(preferencesFromRow({ notifications: { level: "loud" } }).notificationLevel, null);
+  const change = preferenceChangeFromBody({ notificationLevel: "important" });
+  assert.ok(change.ok);
+  assert.equal(applyPreferenceChange(DEFAULT_PREFERENCES, change.change).notificationLevel, "important");
+  assert.equal(preferenceChangeFromBody({ notificationLevel: "loud" }).ok, false);
+});

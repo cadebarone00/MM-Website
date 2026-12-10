@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -88,7 +88,13 @@ export default function ImportTrip() {
       <View style={styles.progress}><View style={[styles.progressFill, { width: `${((at + 1) / steps.length) * 100}%` }]} /></View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-          <Text style={styles.title}>{step === "kind" ? "What kind of trip was it?" : STEP_LABELS[step]}</Text>
+          {step === "rounds" && draft.rounds.length > 0 ? <View style={styles.titleRow}>
+            <Text style={[styles.title, { flex: 1 }]}>{STEP_LABELS[step]}</Text>
+            {/* Stats for every round (owner 2026-12-09); each round also has its own switch. */}
+            <Text style={styles.statsLabel}>Stats</Text>
+            <Switch value={draft.rounds.some((r) => r.stats !== false)} onValueChange={(on) => update((d) => { d.rounds.forEach((r) => { if (on) delete r.stats; else r.stats = false; }); })}
+              trackColor={{ true: colors.goldBright }} accessibilityLabel="Stats for all rounds" />
+          </View> : <Text style={styles.title}>{step === "kind" ? "What kind of trip was it?" : STEP_LABELS[step]}</Text>}
 
           {step === "kind" && KINDS.map((k) => <Pressable key={k.kind} accessibilityRole="radio" accessibilityState={{ checked: draft.kind === k.kind }}
             onPress={() => { update((d) => { d.kind = k.kind; if (k.kind === "individual") d.matches = []; }); go("basics"); }} style={[styles.card, draft.kind === k.kind && styles.cardOn]}>
@@ -106,21 +112,24 @@ export default function ImportTrip() {
 
           {step === "rounds" && kind && <>
             {draft.rounds.map((r, i) => <GoldBox key={r.number} style={styles.card}>
-              <View style={styles.cardHead}><Text style={styles.cardTitle}>Round {r.number}</Text>
+              <View style={styles.cardHead}><Text style={[styles.cardTitle, { flex: 1 }]}>Round {r.number}</Text>
+                <Text style={styles.statsSmall}>Stats</Text>
+                <Switch style={styles.smallSwitch} value={r.stats !== false} onValueChange={(on) => update((d) => { if (on) delete d.rounds[i].stats; else d.rounds[i].stats = false; })}
+                  trackColor={{ true: colors.goldBright }} accessibilityLabel={`Round ${r.number} stats`} />
                 <Pressable accessibilityRole="button" accessibilityLabel={`Remove round ${r.number}`} onPress={() => update((d) => { d.rounds.splice(i, 1); d.matches = d.matches.filter((m) => m.round !== r.number); d.scores = d.scores.filter((s) => s.round !== r.number); })}><Text style={styles.bad}>Remove</Text></Pressable></View>
               <Text style={styles.label}>Date</Text>
               <Dropdown label={`Round ${r.number} date`} items={[["", "Not sure"], ...days.map((day) => [day, dayLabel(day)] as [string, string])]} value={r.date ?? ""} onChange={(v) => update((d) => { d.rounds[i].date = v || null; })} />
               {/* The course from the library (owner 2026-12-08): its scorecard gives every hole's par, so no par boxes. */}
-              <CourseField round={r.number} name={r.course} pars={r.holePars ?? null} onPick={(c) => update((d) => { const full = c.par.length === 18; d.rounds[i].course = c.name; d.rounds[i].holePars = full ? c.par : null; d.rounds[i].par = c.par.length ? c.par.reduce((a, b) => a + b, 0) : null; })}
-                onTyped={(name) => update((d) => { d.rounds[i].course = name; d.rounds[i].holePars = null; d.rounds[i].par = null; })} />
+              <CourseField round={r.number} name={r.course} pars={r.holePars ?? null} onPick={(c) => update((d) => { const full = c.par.length === 18, nine = c.par.length === 9; d.rounds[i].course = c.name; d.rounds[i].holePars = full ? c.par : nine ? [...c.par, ...Array<null>(9).fill(null)] : null; d.rounds[i].par = c.par.length ? c.par.reduce((a, b) => a + b, 0) : null; if (nine) d.rounds[i].holes = 9; else delete d.rounds[i].holes; })}
+                onTyped={(name) => update((d) => { d.rounds[i].course = name; d.rounds[i].holePars = null; d.rounds[i].par = null; delete d.rounds[i].holes; })} />
               <Text style={styles.label}>Format</Text>
               <Dropdown label={`Round ${r.number} format`} placeholder="Pick a format" items={formatsFor(kind).map((f) => [f, FORMAT_LABEL[f]] as [string, string])} value={r.format ?? ""} onChange={(f) => update((d) => { d.rounds[i].format = f as PastFormat; if (f === COUNTING) d.rounds[i].count ??= DEFAULT_PAST_COUNT; })} />
               {/* Counting Scores (owner 2026-12-08, as in the trip builder): how many of each team's scores count. */}
               {r.format === COUNTING && <Field label="Scores that count" value={r.count == null ? "" : String(r.count)} placeholder={String(DEFAULT_PAST_COUNT)} number onChange={(v) => update((d) => { d.rounds[i].count = numberOrNull(v); })} />}
               {/* Only a course typed in (not in the library) asks for its par. */}
-              {kind !== "team" && r.course && (r.holePars ?? []).filter((h) => h !== null).length < 18 && <Field label="Par" value={r.par === null ? "" : String(r.par)} placeholder="72" number onChange={(v) => update((d) => { d.rounds[i].par = numberOrNull(v); })} />}
+              {kind !== "team" && r.course && (r.holePars ?? []).filter((h) => h !== null).length < (r.holes === 9 ? 9 : 18) && <Field label="Par" value={r.par === null ? "" : String(r.par)} placeholder="72" number onChange={(v) => update((d) => { d.rounds[i].par = numberOrNull(v); })} />}
             </GoldBox>)}
-            <Pressable accessibilityRole="button" onPress={() => update((d) => { const n = Math.max(0, ...d.rounds.map((x) => x.number)) + 1; const last = d.rounds.at(-1); d.rounds.push({ number: n, date: null, course: last?.course ?? "", format: last?.format ?? null, par: last?.par ?? null, holePars: last?.holePars ?? null }); })} style={styles.add}><Text style={styles.addText}>+ Add round</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => update((d) => { const n = Math.max(0, ...d.rounds.map((x) => x.number)) + 1; const last = d.rounds.at(-1); d.rounds.push({ number: n, date: null, course: last?.course ?? "", format: last?.format ?? null, par: last?.par ?? null, holePars: last?.holePars ?? null, ...(last?.holes === 9 ? { holes: 9 as const } : {}) }); })} style={styles.add}><Text style={styles.addText}>+ Add round</Text></Pressable>
           </>}
 
           {step === "players" && <>
@@ -194,6 +203,8 @@ export default function ImportTrip() {
 function ScoreRound({ round, format, par, players, draft, update }: { round: number; format: PastFormat; par: number | null; players: TripDraft["players"]; draft: TripDraft; update: (c: (d: TripDraft) => void) => void }) {
   const [holesFor, setHolesFor] = useState<string | null>(null);
   const stableford = format === "Stableford";
+  // A 9-hole course (owner 2026-12-09): holes 1–9 only.
+  const holeCount = draft.rounds.find((r) => r.number === round)?.holes === 9 ? 9 : 18;
   const score = (id: string) => draft.scores.find((s) => s.round === round && s.player === id);
   const set = (id: string, change: (s: TripDraft["scores"][number]) => void) => update((d) => {
     let s = d.scores.find((x) => x.round === round && x.player === id);
@@ -214,7 +225,7 @@ function ScoreRound({ round, format, par, players, draft, update }: { round: num
           {!stableford && <Pressable accessibilityRole="button" accessibilityState={{ expanded: holesFor === p.id }} onPress={() => setHolesFor(holesFor === p.id ? null : p.id)} style={styles.small}><Text style={styles.smallText}>Holes</Text></Pressable>}
         </View>
         {holesFor === p.id && <View style={styles.holes}>
-          {Array.from({ length: 18 }, (_, h) => <View key={h} style={styles.hole}>
+          {Array.from({ length: holeCount }, (_, h) => <View key={h} style={styles.hole}>
             <Text style={styles.holeLabel}>{h + 1}</Text>
             <TextInput value={s?.holes?.[h] == null ? "" : String(s.holes[h])} keyboardType="number-pad" style={styles.holeInput} accessibilityLabel={`${p.name} hole ${h + 1}`}
               onChangeText={(v) => set(p.id, (x) => { const list = [...(x.holes ?? Array(18).fill(null))]; list[h] = numberOrNull(v); x.holes = list; })} />
@@ -332,6 +343,10 @@ const styles = StyleSheet.create({
   progress: { height: 3, marginHorizontal: gutter, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.1)" },
   progressFill: { height: 3, borderRadius: 2, backgroundColor: colors.goldBright },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  statsLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  statsSmall: { fontFamily: fonts.regular, fontSize: 12, color: colors.searchFaint },
+  smallSwitch: { transform: [{ scaleX: 0.75 }, { scaleY: 0.75 }], marginRight: 8 },
   card: { gap: 8, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardOn: { borderColor: colors.goldBright },
   cardHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },

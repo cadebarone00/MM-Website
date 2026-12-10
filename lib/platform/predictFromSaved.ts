@@ -6,6 +6,7 @@ import type { SavedGolfTrip } from "./golfTripCreate";
 import type { TripSetupSnapshot } from "./savedTripSetup";
 import type { TripRoundScoring } from "./tripScoring";
 import { tripRoundMatches } from "./tripRoundMatches";
+import { roundStatsOn } from "./roundStatsSetting.ts";
 import { tripSchedule } from "./tripScheduleView";
 
 /**
@@ -81,7 +82,7 @@ export function tripSetupFromSaved(input: SavedTripPredictInput): TripSetup | nu
     }
     // The current round: the last one with any scores (or the first one before anything is played).
     if (played?.entries.some((e) => e.strokes !== null)) currentRound = r;
-    return { course: { par, rating: null, slope: null }, matches, ownBall: roundCountsForHandicap(comp.format),
+    return { course: { par, rating: null, slope: null }, matches, ownBall: roundCountsForHandicap(comp.format), ...(roundStatsOn(values, slot.number) ? {} : { stats: false as const }),
       ...(open ? { fill: { ...open, points: comp.pointsPerMatch > 0 ? comp.pointsPerMatch : 1, nassau: !!comp.nassau, net: comp.scoring !== "Gross", format: comp.format } } : {}),
       ...(counting ? { counting } : {}) };
   });

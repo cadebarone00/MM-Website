@@ -3,7 +3,7 @@
 //   npx tsx scripts/build-course-sql.ts
 // Also writes the same courses split into small files (supabase/course_library_parts/), because Supabase's SQL Editor
 // refuses a query as big as the whole file. Running every part does exactly what the one big file does.
-// Checks every card first (18 pars, a 1–18 stroke index, every tee's yardages add up to its printed total).
+// Checks every card first (9 or 18 pars, a 1–9 / 1–18 stroke index, every tee's yardages add up to its printed total).
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 
 export const BATCH_FILE = "supabase/course_library_new_courses.sql";
@@ -30,10 +30,12 @@ const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 /** Problems with the card, in plain words (empty = fine). */
 export function checkCard(card: CourseCard): string[] {
   const problems: string[] = [];
-  if (card.par.length !== 18 || card.par.some((p) => p < 3 || p > 6)) problems.push("Needs 18 pars between 3 and 6.");
-  if (card.strokeIndex && [...card.strokeIndex].sort((a, b) => a - b).join() !== Array.from({ length: 18 }, (_, i) => i + 1).join()) problems.push("The handicap row must use 1–18 once each.");
+  // 9-hole courses too (owner 2026-12-09: The Cradle, Pinehurst's par-3 nine).
+  const holes = card.par.length;
+  if ((holes !== 18 && holes !== 9) || card.par.some((p) => p < 3 || p > 6)) problems.push("Needs 9 or 18 pars between 3 and 6.");
+  if (card.strokeIndex && [...card.strokeIndex].sort((a, b) => a - b).join() !== Array.from({ length: holes }, (_, i) => i + 1).join()) problems.push(`The handicap row must use 1–${holes} once each.`);
   for (const tee of card.tees) {
-    if (tee.yards.length !== 18) problems.push(`${tee.name}: needs 18 yardages.`);
+    if (tee.yards.length !== holes) problems.push(`${tee.name}: needs ${holes} yardages.`);
     else if (sum(tee.yards) !== tee.total) problems.push(`${tee.name}: yardages add up to ${sum(tee.yards)}, the card says ${tee.total}.`);
   }
   return problems;
@@ -46,7 +48,7 @@ export function coursePayload(card: CourseCard, at: string) {
   const source = { provider: "maroon", providerRecordId: card.slug, importedAt: at, attribution: card.attribution };
   const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return {
-    course: { name: card.name, address: { ...(card.city ? { city: card.city } : {}), ...(card.state ? { state: card.state } : {}), country: card.country ?? "US" }, ...(card.timezone ? { timezone: card.timezone } : {}), hole_count: 18,
+    course: { name: card.name, address: { ...(card.city ? { city: card.city } : {}), ...(card.state ? { state: card.state } : {}), country: card.country ?? "US" }, ...(card.timezone ? { timezone: card.timezone } : {}), hole_count: card.par.length,
       coverage: { ...coverage, holesWithGps: 0 }, coverage_level: "scorecard", verification, imported_at: at },
     external_ids: [{ provider: "maroon", id: card.slug }],
     sources: [{ provider: "maroon", provider_record_id: card.slug, imported_at: at, attribution: card.attribution, license: "maroon" }],

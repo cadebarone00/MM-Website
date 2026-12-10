@@ -59,8 +59,10 @@ export function playerRates(rounds: ProfileHistoryRound[], index: number | null)
 /** `scope`: one round, the trip, or several rounds (a Day, owner 2026-12-08). */
 export function statLines(setup: TripSetup, scope: number | number[] | "trip", sims = 4000, seed = 3): Record<StatKey, PlayerLine[]> {
   // The trip's stats leave out rounds that can't count for handicap (owner 2026-12-07: shared-ball formats).
-  const rounds = scope === "trip" ? setup.rounds.map((_, i) => i).filter((i) => setup.rounds[i].ownBall !== false)
-    : Array.isArray(scope) ? scope.filter((i) => setup.rounds[i]?.ownBall !== false) : [scope];
+  // …and rounds with stats off (owner 2026-12-09).
+  const counts = (i: number) => setup.rounds[i]?.ownBall !== false && setup.rounds[i]?.stats !== false;
+  const rounds = scope === "trip" ? setup.rounds.map((_, i) => i).filter(counts)
+    : Array.isArray(scope) ? scope.filter(counts) : [scope];
   const out: Record<StatKey, PlayerLine[]> = { gir: [], fairways: [], putts: [], threePutts: [] };
   const keys = Object.keys(out) as StatKey[];
   for (const [index, player] of setup.players.entries()) {
@@ -132,4 +134,23 @@ export function lineRange(samples: number[], floor: number, center: number): { l
   lines.push({ line: center, over: over(center) });
   for (let line = center + 1, extra = 0; over(line) >= 0.02 || extra < 2; line += 1, extra++) lines.push({ line, over: over(line) });
   return lines;
+}
+
+/**
+ * A Greens, Fairways & Putts bet whose round(s) had stats switched off after it was placed (owner 2026-12-09: "cancelled
+ * and the coins given back"). Keys: `roundStats:<round>:…` (0-based round), `roundStats:s<round>:…` (a Session),
+ * `roundStats:d<day>:…` (a Day: every round that day off), `tripStats:…` (every round off).
+ */
+export function statsBetCancelled(key: string, rounds: Pick<TripSetup["rounds"][number], "stats" | "ownBall" | "day">[]): boolean {
+  const parts = key.split(":"), bet = parts[0].split("@")[0];
+  const off = (r: number) => rounds[r] !== undefined && rounds[r].stats === false;
+  if (bet === "tripStats") return rounds.length > 0 && rounds.every((r) => r.stats === false || r.ownBall === false);
+  if (bet !== "roundStats") return false;
+  const scope = parts[1] ?? "";
+  if (/^\d+$/.test(scope)) return off(Number(scope));
+  const session = scope.match(/^s(\d+)$/);
+  if (session) return off(Number(session[1]));
+  const day = scope.match(/^d(\d+)$/);
+  if (day) { const that = rounds.flatMap((r, i) => r.day === Number(day[1]) ? [i] : []); return that.length > 0 && that.every((i) => off(i) || rounds[i].ownBall === false); }
+  return false;
 }

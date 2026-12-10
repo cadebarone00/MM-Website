@@ -44,8 +44,9 @@ export function importedRound(profileId: string, input: ImportRoundInput, today:
   if (typeof input?.importId !== "string" || !/^[\w-]{6,64}$/.test(input.importId)) throw new Error("Missing round id.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.datePlayed ?? "")) throw new Error("Pick a date.");
   if (input.datePlayed > today) throw new Error("That date hasn't happened yet.");
-  if (!input.course?.name || !Array.isArray(input.course.par) || input.course.par.length !== 18) throw new Error("Pick a course.");
+  if (!input.course?.name || !Array.isArray(input.course.par) || (input.course.par.length !== 18 && input.course.par.length !== 9)) throw new Error("Pick a course.");
   if (input.holes !== "18" && input.holes !== "front" && input.holes !== "back") throw new Error("Pick 18, Front 9 or Back 9.");
+  if (input.course.par.length === 9 && input.holes !== "front") throw new Error("That course has 9 holes.");
   const [start, end] = holeRange(input.holes);
   const count = end - start;
   let holes: PlayerRound["holes"] = [];

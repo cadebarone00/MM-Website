@@ -1,7 +1,6 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { profilePhotoUrl } from "./profilePhoto";
-import { emailConfigured, escapeHtml, sendEmail } from "@/lib/email/sendEmail";
 import { friendIds, tripFriendIds } from "./friendsServer";
 import { wantsNotification } from "./preferencesServer";
 import { sendPush } from "@/lib/notifications/pushServer";
@@ -59,10 +58,10 @@ export async function suggestGolfers(me: string): Promise<FriendsResult<GolferRe
     relation: "none", tripMate: false, isPrivate: !publicIds.has(g.id), mutuals: g.mutuals })) };
 }
 
-/** I ask `to` to be friends; a new request emails them (when email is set up). `origin`: the site the email links to. */
+/** I ask `to` to be friends; they get a phone notification. `origin` is no longer used (notification emails were removed, owner 2026-12-08). */
 export async function sendFriendRequest(me: string, to: string, origin: string): Promise<FriendsResult<Relation>> {
   const result = await rpc<Relation>("send_friend_request", { p_from: me, p_to: to });
-  if (result.ok && result.value === "requested" && emailConfigured()) void emailFriendRequest(me, to, origin).catch(() => {});
+  // No notification emails any more (owner 2026-12-08: "eliminate the email notifications"): the phone notification only.
   if (result.ok && result.value === "requested") inBackground(() => pushFriendRequest(me, to)); // kept running until sent
   return result;
 }
@@ -71,26 +70,6 @@ export async function sendFriendRequest(me: string, to: string, origin: string):
 async function pushFriendRequest(me: string, to: string) {
   const { data: from } = await db().from("profiles").select("display_name").eq("id", me).maybeSingle();
   await sendPush({ to: [to], kind: "friendRequest", values: { Player: (from?.display_name as string | null) ?? "A golfer" } });
-}
-
-async function emailFriendRequest(me: string, to: string, origin: string) {
-  // Settings → Notifications → Friend requests → Email (supabase/profile_preferences.sql): off = no email.
-  if (!(await wantsNotification(to, "friendRequests", "email"))) return;
-  const [{ data: from }, { data: account }] = await Promise.all([
-    db().from("profiles").select("display_name").eq("id", me).maybeSingle(),
-    db().auth.admin.getUserById(to),
-  ]);
-  const email = account?.user?.email, name = (from?.display_name as string | null) ?? "A golfer";
-  if (!email) return;
-  const url = `${origin}/profile/search`;
-  await sendEmail({ to: email, subject: `${name} wants to be friends on Balata`,
-    text: `${name} sent you a friend request on Balata.\n\nAccept or decline it here: ${url}\n`,
-    html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#240001;color:#fbf8f1;border-radius:16px">
-<p style="margin:0;color:#c9a86e;font-size:12px;letter-spacing:.12em;text-transform:uppercase">Friend request</p>
-<h1 style="margin:8px 0 16px;font-family:Georgia,serif;font-size:26px">${escapeHtml(name)} wants to be friends</h1>
-<p>Friends on Balata can compare stats and see each other's rounds.</p>
-<p style="text-align:center;margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 20px;border-radius:999px;background:#e8c98a;color:#3b0d18;font-weight:700;text-decoration:none">See the request</a></p>
-</div>` });
 }
 
 /** The friend button switched off: stop being friends (request friends only; golf trip mates stay), or take back my request. */

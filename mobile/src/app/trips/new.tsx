@@ -13,7 +13,7 @@ import { plannedRounds, shortTripDate, tripDates, type GolfTripDraft } from "@/l
 import { FORMAT_NAMES } from "@/lib/platform/savedTripSetup";
 import { tripBuilderSetupValues } from "@/lib/platform/tripBuilderSetup";
 import { clampRoundsToDates } from "@/lib/platform/tripBuilderSteps";
-import { APP_TRIP_STEPS, appNextStep, appPreviousStep, competeTypeOf, featureOn, hasTeamSide, isPairsDraft, PAIR_FORMATS, startingFeatures, startingRoundFormat, TRIP_FEATURES, type AppTripStep } from "~/lib/tripBuilderAppSteps.ts";
+import { allRoundStatsOn, APP_TRIP_STEPS, appNextStep, appPreviousStep, competeTypeOf, featureOn, hasTeamSide, isPairsDraft, PAIR_FORMATS, roundStatsOn, setAllRoundStats, startingFeatures, startingRoundFormat, TRIP_FEATURES, type AppTripStep } from "~/lib/tripBuilderAppSteps.ts";
 import { markSeen, QUICK_SWIPES, TOUR_SEEN_KEY, TOUR_SLIDES, hasSeen } from "@/lib/platform/tripTour";
 import { Button } from "~/components/Button.tsx";
 import { BalataLogo } from "~/components/BalataLogo.tsx";
@@ -177,6 +177,14 @@ export default function NewTrip() {
 
   return (
     <Wizard step={APP_TRIP_STEPS.indexOf(step)} steps={APP_TRIP_STEPS.length} title={TITLES[step]}
+      titleRight={step === "golf" && rounds.length > 0 ? (
+        // Stats for every round (owner 2026-12-09); each round also has its own switch below.
+        <View style={styles.statsAll}>
+          <Text style={styles.statsLabel}>Stats</Text>
+          <Switch value={allRoundStatsOn(draft, rounds.map((r) => r.number))} onValueChange={(on) => set(setAllRoundStats(rounds.map((r) => r.number), on))}
+            trackColor={{ true: colors.goldBright }} accessibilityLabel="Stats for all rounds" />
+        </View>
+      ) : undefined}
       onBack={() => previous === "start" ? router.back() : open(previous)}
       nextLabel={step === "features" ? (creating ? "Creating your trip…" : "Create Trip") : "Next"} busy={creating}
       nextDisabled={!complete} onNext={() => go(step, stepAnswers())}>
@@ -254,7 +262,14 @@ export default function NewTrip() {
                 const name = values[`round${round.number}Course`]?.trim();
                 return (
                   <View key={round.number} style={styles.roundRow}>
-                    <Text style={styles.roundNumber}>Round {round.number}</Text>
+                    <View style={styles.roundHead}>
+                      <Text style={styles.roundNumber}>Round {round.number}</Text>
+                      <View style={styles.statsRound}>
+                        <Text style={styles.statsSmall}>Stats</Text>
+                        <Switch style={styles.smallSwitch} value={roundStatsOn(draft, round.number)} onValueChange={(on) => set({ [`round${round.number}Stats`]: on ? "" : "off" })}
+                          trackColor={{ true: colors.goldBright }} accessibilityLabel={`Round ${round.number} stats`} />
+                      </View>
+                    </View>
                     {name ? (
                       <View style={styles.picked}>
                         <View style={styles.flex}>
@@ -399,6 +414,12 @@ const styles = StyleSheet.create({
   featureLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, color: colors.cream, includeFontPadding: false },
   featureSwitch: { alignSelf: "center", marginVertical: 0 },
   roundNumber: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
+  roundHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  statsAll: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
+  statsLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  statsRound: { flexDirection: "row", alignItems: "center", gap: 4 },
+  statsSmall: { fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
+  smallSwitch: { transform: [{ scaleX: 0.75 }, { scaleY: 0.75 }] },
   picked: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderWidth: 1, borderColor: colors.gold, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   pickedName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   pickedPlace: { fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },

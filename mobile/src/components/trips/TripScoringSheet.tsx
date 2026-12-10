@@ -32,7 +32,8 @@ const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : 
  *   - Corrections (slice 4): after submitting I can ask to correct holes; once the organizer approves, only those holes
  *     of my card reopen, my attester enters them again (made for that request) and I resubmit. Locked holes never change.
  */
-export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, onSubmitted, match }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, onSubmitted, match, statsOn = true }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+  /** This round asks for putts, fairways and greens (owner 2026-12-09: stats on / off per round). */ statsOn?: boolean;
   /** The trip's board (everyone's scores), for Wolf's Who's Losing on the game picks. */ match?: GolfMatchPreview | null;
   /** Start round → Open scorecard: the sheet opens straight away. */
   openAtStart?: boolean;
@@ -63,7 +64,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   const conflicts = ops.filter((op) => op.status === "conflict");
   const rejected = ops.filter((op) => op.status === "rejected");
   const check = tripCardCheck(seat, card, { connected: score.connected && !score.problem, pending: ops.some((op) => op.status === "pending"), conflict: conflicts.length > 0,
-    complete: cardDone({ range: [0, 18], par: pars, ...myStats, stats: true }) }, attestationRequired);
+    complete: cardDone({ range: [0, 18], par: pars, ...myStats, stats: statsOn }) }, attestationRequired);
 
   const ownEntry = (hole: number, stats: MyStats = myStats): HoleEntryInput => ({ hole: hole + 1, strokes: card.holes[hole], putts: stats.putts[hole], fairway: pars[hole] === 3 ? null : stats.fairways[hole], green: stats.greens[hole], penaltyFairway: stats.penalties[hole]?.fairway ?? false, penaltyGreen: stats.penalties[hole]?.green ?? false });
   const send = async (kind: "own" | "attest", entry: HoleEntryInput) => {
@@ -142,7 +143,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
 
   return <ScoringSheet liveProfile={{ profileId, expectedKey: `trip:${tripId}:${initial.roundNumber}` }} open={sheetOpen} onOpenChange={setSheetOpen} referencePar canSubmit={check.ready}
     people={[{ key: profileId, name: seat.myName, strokes: card.holes }, ...(attestationRequired && attesteeId ? [{ key: attesteeId, name: seat.attesteeName || "Player", strokes: card.opponentHoles }] : [])]}
-    meKey={profileId} par={pars} range={[0, 18]} stats myStats={myStats} onMyStats={statsChanged}
+    meKey={profileId} par={pars} range={[0, 18]} stats={statsOn} myStats={myStats} onMyStats={statsChanged}
     onStrokes={(key, hole, strokes) => { if (key === profileId) void send("own", { ...ownEntry(hole), strokes }); else void send("attest", { hole: hole + 1, strokes }); }}
     onFinish={() => {}} holeAlert={(h) => card.holes[h] != null && myGames.some((g) => holePickMissing(g.config, g.inputs[h]))} holeExtra={holeExtra}
     game={null} gameFits={false} sideGames={undefined} inputs={[]} onPick={() => {}}

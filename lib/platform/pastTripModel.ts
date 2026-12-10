@@ -31,7 +31,9 @@ export type FairwayResult = "left" | "center" | "right";
 export type GreenResult = "center" | "right";
 /** `holePars`: each hole's par (from the course's scorecard, or typed), for hole-by-hole stats; null/absent when unknown. */
 /** `count`: a Counting Scores round's scores that count per team. */
-export interface PastRound { number: number; date: string | null; course: string; format: PastFormat; par: number | null; holePars?: (number | null)[] | null; count?: number }
+/** `holes`: 9 = a 9-hole course (owner 2026-12-09: The Cradle); its hole lists stay 18 long with holes 10–18 empty. Absent = 18. */
+export interface PastRound { number: number; date: string | null; course: string; format: PastFormat; par: number | null; holePars?: (number | null)[] | null; count?: number; holes?: 9;
+  /** false = stats were off for this round (owner 2026-12-09): no putts / fairways / greens kept or shown. */ stats?: false }
 export interface PastMatch { round: number; sides: [string[], string[]]; winner: 0 | 1 | "halved" }
 /** `putts` / `fairway` / `green`: per-hole stats (18 each), only on holes with strokes; null/absent when not kept. */
 export interface PastScore { round: number; player: string; total: number; holes: (number | null)[] | null; putts?: (number | null)[] | null; fairway?: (FairwayResult | null)[] | null; green?: (GreenResult | null)[] | null }
@@ -83,7 +85,7 @@ export function pastTripResults(trip: ImportedTrip): PastTripResults {
     const mine = trip.scores.filter((s) => s.player === p.id);
     const strokes = mine.filter((s) => formatOf(s.round) !== "Stableford"), points = mine.filter((s) => formatOf(s.round) === "Stableford");
     const gross = strokes.length ? strokes.reduce((sum, s) => sum + s.total, 0) : null;
-    return { player: p.id, name: p.name, team: p.team, rounds: mine.length, gross, net: gross === null ? null : gross - strokes.length * (p.handicap ?? 0),
+    return { player: p.id, name: p.name, team: p.team, rounds: mine.length, gross, net: gross === null ? null : gross - strokes.reduce((n, s) => n + (trip.rounds.find((r) => r.number === s.round)?.holes === 9 ? 0.5 : 1), 0) * (p.handicap ?? 0),
       stableford: points.length ? points.reduce((sum, s) => sum + s.total, 0) : null, ...record, matchPoints: record.won + record.halved / 2, place: null };
   });
   if (solo && trip.method) {
@@ -155,7 +157,7 @@ export interface TripDraft {
   kind: PastTripKind | null; name: string; place: string; startDate: string; endDate: string;
   teamNames: [string, string]; method: WinnerMethod | null;
   players: { id: string; name: string; handicap: number | null; team: 0 | 1 | null }[];
-  rounds: { number: number; date: string | null; course: string; format: PastFormat | null; par: number | null; holePars?: (number | null)[] | null; count?: number | null }[];
+  rounds: { number: number; date: string | null; course: string; format: PastFormat | null; par: number | null; holePars?: (number | null)[] | null; count?: number | null; holes?: 9; stats?: false }[];
   matches: { id: string; round: number; sides: [string[], string[]]; winner: 0 | 1 | "halved" | null }[];
   scores: { round: number; player: string; total: number | null; holes: (number | null)[] | null; putts?: (number | null)[] | null; fairway?: (FairwayResult | null)[] | null; green?: (GreenResult | null)[] | null }[];
 }
@@ -227,13 +229,16 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
     if (!r.format || !allowed.includes(r.format)) flag("rounds", `${label}: pick a format.`);
     if (r.date && !validDate(r.date)) flag("rounds", `${label}: the date isn't valid.`);
     if (r.date && start && end && (r.date < start || r.date > end)) flag("rounds", `${label}'s date isn't between the trip's start and end dates.`);
-    const allHolePars = (r.holePars ?? []).filter((h) => h !== null).length === 18;
+    const holeCount = r.holes === 9 ? 9 : 18;
+    if (r.holes !== undefined && r.holes !== 9) flag("rounds", `${label}: a course has 9 or 18 holes.`);
+    if (holeCount === 9 && (r.holePars ?? []).slice(9).some((h) => h !== null)) flag("rounds", `${label}: a 9-hole course has no holes 10–18.`);
+    const allHolePars = (r.holePars ?? []).filter((h) => h !== null).length === holeCount;
     if (solo && r.format && ownBall(r.format) && r.par === null && !allHolePars) flag("rounds", `${label}: add the course par.`);
     if (r.par !== null && (!Number.isInteger(r.par) || r.par < 27 || r.par > 80)) flag("rounds", `${label}: the par should be a whole number, like 72.`);
     const holePars = r.holePars ?? [];
     if (holePars.some((h) => h !== null && (!Number.isInteger(h) || h < 3 || h > 6))) flag("rounds", `${label}: each hole's par should be 3, 4, 5 or 6.`);
     const known = holePars.filter((h): h is number => h !== null);
-    if (known.length === 18 && r.par !== null && known.reduce((a, b) => a + b, 0) !== r.par) flag("rounds", `${label}: the hole pars add up to ${known.reduce((a, b) => a + b, 0)}, not ${r.par}.`);
+    if (known.length === holeCount && r.par !== null && known.reduce((a, b) => a + b, 0) !== r.par) flag("rounds", `${label}: the hole pars add up to ${known.reduce((a, b) => a + b, 0)}, not ${r.par}.`);
     if (r.format === COUNTING && r.count != null && (!Number.isInteger(r.count) || r.count < 1 || r.count > MAX_PLAYERS)) flag("rounds", `${label}: scores that count should be 1 or more.`);
   });
   // A Counting Scores round needs at least one score on each team.
@@ -274,6 +279,7 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
     const filled = (s.holes ?? []).filter((h): h is number => h !== null);
     if (s.holes && s.holes.some((h) => h !== null && (!Number.isInteger(h) || h < 1 || h > 15))) flag("scores", `${label}: each hole score should be a whole number from 1 to 15.`);
     if (filled.length && filled.length !== 9 && filled.length !== 18) flag("scores", `${label}: only ${filled.length} holes filled in.`);
+    if (r.holes === 9 && (s.holes ?? []).slice(9).some((h) => h !== null)) flag("scores", `${label}: a 9-hole course has no holes 10–18.`);
     const stableford = r.format === "Stableford";
     if (s.total !== null && (!Number.isInteger(s.total) || s.total < 0 || s.total > 200)) flag("scores", `${label}: the total should be a whole number.`);
     if (stableford && s.total === null) flag("scores", `${label}: type the Stableford points.`);
@@ -304,12 +310,15 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
       const holePars = r.holePars && r.holePars.some((h) => h !== null) ? r.holePars : null;
       const known = (holePars ?? []).filter((h): h is number => h !== null);
       return { number: r.number, date: r.date, course: r.course.trim().slice(0, 200), format: r.format as PastFormat,
-        par: r.par ?? (known.length === 18 ? known.reduce((a, b) => a + b, 0) : null), holePars, ...(r.format === COUNTING ? { count: r.count ?? DEFAULT_PAST_COUNT } : {}) };
+        par: r.par ?? (known.length === (r.holes === 9 ? 9 : 18) ? known.reduce((a, b) => a + b, 0) : null), holePars, ...(r.format === COUNTING ? { count: r.count ?? DEFAULT_PAST_COUNT } : {}),
+        ...(r.holes === 9 ? { holes: 9 as const } : {}), ...(r.stats === false ? { stats: false as const } : {}) };
     }),
     matches: draft.matches.map((m) => ({ round: m.round, sides: m.sides, winner: m.winner as PastMatch["winner"] })),
     scores: draft.scores.filter((s) => solo || round(s.round)?.format === COUNTING).map((s) => {
       const filled = (s.holes ?? []).filter((h): h is number => h !== null);
-      const kept = <T,>(list: (T | null)[] | null | undefined) => filled.length && list && list.some((x) => x !== null) ? list : null;
+      // A round with stats off keeps no putts / fairways / greens (owner 2026-12-09).
+      const statsOff = round(s.round)?.stats === false;
+      const kept = <T,>(list: (T | null)[] | null | undefined) => !statsOff && filled.length && list && list.some((x) => x !== null) ? list : null;
       return { round: s.round, player: s.player, total: s.total ?? filled.reduce((a, b) => a + b, 0), holes: filled.length ? s.holes : null,
         putts: kept(s.putts), fairway: kept(s.fairway), green: kept(s.green) };
     }),
@@ -328,7 +337,7 @@ export function draftFromJson(value: unknown): TripDraft | null {
   if (!v.players!.every((p) => p && str(p.id) && p.id.length <= 64 && str(p.name) && num(p.handicap) && (p.team === null || p.team === 0 || p.team === 1))) return null;
   const eighteen = (x: unknown, each: (y: unknown) => boolean) => x === undefined || x === null || (Array.isArray(x) && x.length === 18 && x.every(each));
   const shot = (allowed: string[]) => (y: unknown) => y === null || (typeof y === "string" && allowed.includes(y));
-  if (!v.rounds!.every((r) => r && Number.isInteger(r.number) && (r.date === null || str(r.date)) && str(r.course) && (r.format === null || str(r.format)) && num(r.par) && eighteen(r.holePars, num) && (r.count === undefined || num(r.count)))) return null;
+  if (!v.rounds!.every((r) => r && Number.isInteger(r.number) && (r.date === null || str(r.date)) && str(r.course) && (r.format === null || str(r.format)) && num(r.par) && eighteen(r.holePars, num) && (r.count === undefined || num(r.count)) && (r.holes === undefined || r.holes === 9) && (r.stats === undefined || r.stats === false))) return null;
   if (!v.matches!.every((m) => m && str(m.id) && Number.isInteger(m.round) && Array.isArray(m.sides) && m.sides.length === 2 && m.sides.every((s) => Array.isArray(s) && s.length <= 4 && s.every(str)) && [0, 1, "halved", null].includes(m.winner as never))) return null;
   if (!v.scores!.every((s) => s && Number.isInteger(s.round) && str(s.player) && num(s.total) && (s.holes === null || (Array.isArray(s.holes) && s.holes.length === 18 && s.holes.every(num)))
     && eighteen(s.putts, num) && eighteen(s.fairway, shot(["left", "center", "right"])) && eighteen(s.green, shot(["center", "right"])))) return null;
@@ -360,7 +369,7 @@ export function applyResultChanges(trip: ImportedTrip, changes: ResultChanges, e
     if (!r) return { ok: false, error: "That round isn't on the trip." };
     r.holePars = c.holePars;
     const known = c.holePars.filter((h): h is number => h !== null);
-    if (known.length === 18) r.par = known.reduce((a, b) => a + b, 0);
+    if (known.length === (r.holes === 9 ? 9 : 18)) r.par = known.reduce((a, b) => a + b, 0);
   }
   for (const m of changes.matches) {
     if (!Number.isInteger(m.index) || !draft.matches[m.index]) return { ok: false, error: "That match isn't on the trip." };

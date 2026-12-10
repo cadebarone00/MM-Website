@@ -19,7 +19,8 @@ const MAX_POSITIONS = 500;
 /** `at` = when it was bought (ms), so its push on the price can fade (predictMarket BET_HALF_LIFE_MS). */
 /** `legs`: a parlay (key `parlay:<id>`, outcome 0, shares = its payout): its picks and their locked-in prices (predictParlay.ts). */
 /** `settled` (owner 2026-12-07: "payouts should go to winner"): paid out when its bet was decided — `pays` coins credited at `at`; kept as history. */
-export type Position = { key: string; outcome: number; shares: number; paid: number; at?: number; legs?: ParlayLeg[]; settled?: { pays: number; at: number } };
+/** `settled.sold` (owner 2026-12-08: the leaderboard's Closed / biggest win / loss): sold early for `pays`, kept as history too. */
+export type Position = { key: string; outcome: number; shares: number; paid: number; at?: number; legs?: ParlayLeg[]; settled?: { pays: number; at: number; sold?: true } };
 export type Book = { balance: number; positions: Position[] };
 /**
  * `chances`: the whole pool's model chances (one per outcome), so the house can price it; older senders only send `chance`.
@@ -62,7 +63,7 @@ export function parseBook(value: unknown): Book | null {
       || !finite(shares) || shares <= 0 || shares > MAX_COINS * 100 || !finite(paid) || paid <= 0 || paid > MAX_COINS) return null;
     const parlay = isParlayKey(key) ? parseLegs(legs) : null;
     if (isParlayKey(key) && !parlay) return null;
-    const done = settled && finite(settled.pays) && settled.pays >= 0 && settled.pays <= MAX_COINS * 100 && finite(settled.at) ? { pays: settled.pays, at: settled.at } : null;
+    const done = settled && finite(settled.pays) && settled.pays >= 0 && settled.pays <= MAX_COINS * 100 && finite(settled.at) ? { pays: settled.pays, at: settled.at, ...(settled.sold === true ? { sold: true as const } : {}) } : null;
     clean.push({ key, outcome: outcome as number, shares, paid, ...(finite(at) && at > 0 ? { at } : {}), ...(parlay ? { legs: parlay } : {}), ...(done ? { settled: done } : {}) });
   }
   return { balance, positions: clean };
@@ -121,11 +122,17 @@ export function applyTrade(book: Book, trade: Trade, market?: MarketContext, now
   if (position.legs) return sellParlay(book, trade, position, market);
   const value = market ? sellValue(poolChances(trade.chance, position.outcome, trade.chances), market.sold, market.b, position.outcome, position.shares) : position.shares * trade.chance;
   if (trade.price !== undefined && Math.abs(value / position.shares - trade.price) > PRICE_TOLERANCE(trade.price)) return { ok: false, error: PRICE_MOVED };
-  return { ok: true, book: { balance: Math.min(MAX_COINS, book.balance + value), positions: book.positions.filter((_, i) => i !== trade.index) } };
+  return { ok: true, book: { balance: Math.min(MAX_COINS, book.balance + value), positions: soldAt(book.positions, trade.index, value) } };
 }
 
 /** Settled slips kept as history, newest first; older ones drop off so the wallet stays under its size limit. */
 const SETTLED_KEEP = 150;
+/** A sold bet stays on the wallet as a closed slip ("Sold"), like a paid-out one; the newest 150 closed ones are kept. */
+function soldAt(positions: Position[], index: number, value: number): Position[] {
+  const next = positions.map((p, i) => i === index ? { ...p, settled: { pays: value, at: Date.now(), sold: true as const } } : p);
+  const old = next.filter((p) => p.settled).sort((a, b) => b.settled!.at - a.settled!.at).slice(SETTLED_KEEP);
+  return next.filter((p) => !old.includes(p));
+}
 function settle(book: Book, trade: Extract<Trade, { kind: "settle" }>, now: number): { ok: true; book: Book } | { ok: false; error: string } {
   let balance = book.balance;
   const positions = book.positions.map((p) => ({ ...p }));
@@ -163,7 +170,7 @@ function sellParlay(book: Book, trade: Extract<Trade, { kind: "sell" }>, positio
   if (!now || now.length !== legs.length || now.some((l, i) => l.key !== legs[i].key || l.outcome !== legs[i].outcome)) return { ok: false, error: "That parlay can't be priced right now. Try again." };
   const value = position.shares * parlayPrice(now.map((l) => priceOf(l, market)));
   if (trade.price !== undefined && Math.abs(value / position.shares - trade.price) > PRICE_TOLERANCE(trade.price)) return { ok: false, error: PRICE_MOVED };
-  return { ok: true, book: { balance: Math.min(MAX_COINS, book.balance + value), positions: book.positions.filter((_, i) => i !== trade.index) } };
+  return { ok: true, book: { balance: Math.min(MAX_COINS, book.balance + value), positions: soldAt(book.positions, trade.index, value) } };
 }
 
 /** True when a wallet is just the untouched starting one (nothing worth moving over from a device). */
