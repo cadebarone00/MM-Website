@@ -11,6 +11,9 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { useRoundSettingsSheet } from "~/components/friends/RoundSettings.tsx";
 import type { RoundSettings, RoundSettingsChange } from "@/lib/platform/liveRoundSettings";
 import type { WatchState } from "~/lib/useWatchRound.ts";
+import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
+import { EditStatsPage } from "~/app/rounds/edit-stats.tsx";
+import { SAMPLE_SCORING_COURSE, sampleStrokes } from "~/lib/scoringSamples.ts";
 import { colors, fonts } from "~/lib/theme.ts";
 
 /**
@@ -40,6 +43,9 @@ export function LiveRoundSimulator() {
     setMySettings((v) => ({ private: c.private ?? v.private, engagementOn: c.engagement ?? v.engagementOn }));
     if (c.deleteAll) setDeleted(true);
   };
+  // Edit my stats after submit (owner 2026-12-10): a pretend submitted round with no stats; Save Stats saves here only.
+  const [statsRound, setStatsRound] = useState<ProfileHistoryRound>(sampleSubmitted);
+  const [editingStats, setEditingStats] = useState(false);
   const gear = useRoundSettingsSheet(whose === "mine" ? { value: mySettings, saving: false, problem: null, change: pretendChange } : null);
   const round = buildLiveRound(sample(kind, mode));
   const shown = mode === "hidden" ? stripEventExtra(round, false) : round;
@@ -69,6 +75,8 @@ export function LiveRoundSimulator() {
       <Text style={styles.hint}>Uses the kind and state picked above. Tap the card above or Slide up.</Text>
       <Chips items={SHEET_STATES} value={sheetState} onChange={setSheetState} />
       <Chips items={[["friend", "Friend's round"], ["mine", "My round (gear)"]]} value={whose} onChange={setWhose} />
+      <Pressable accessibilityRole="button" onPress={() => setEditingStats(true)} style={styles.button}><Text style={styles.buttonText}>My round: Unlock stats</Text></Pressable>
+      <Text style={styles.hint}>{`Pretend submitted round · holes with putts: ${statsRound.holes.filter((h) => h.putts !== null).length} of 18`}</Text>
       {whose === "mine" && <Text style={styles.hint}>{`Private: ${mySettings.private ? "on" : "off"} · Comments & reactions: ${mySettings.engagementOn ? "on" : "off"}${deleted ? " · all deleted" : ""}`}</Text>}
       <Pressable accessibilityRole="button" onPress={() => setSheetOpen(true)} style={styles.button}><Text style={styles.buttonText}>Slide up</Text></Pressable>
 
@@ -83,6 +91,12 @@ export function LiveRoundSimulator() {
         <Text style={styles.notificationTime}>now</Text>
       </Pressable>
 
+      <Modal visible={editingStats} animationType="slide" onRequestClose={() => setEditingStats(false)}>
+        {editingStats && <EditStatsPage round={statsRound} onDone={() => setEditingStats(false)} save={async (stats) => {
+          setStatsRound((r) => ({ ...r, holes: r.holes.map((h, i) => ({ ...h, putts: stats[i].putts, fairway: stats[i].fairway, green: stats[i].green, ...(stats[i].penalties ? { penalties: stats[i].penalties! } : {}) })) }));
+          return null;
+        }} />}
+      </Modal>
       {sheetOpen && <LiveRoundSheetView state={watch} event={null} settingsButton={gear.settingsButton} innerSheet={gear.innerSheet} onClose={() => setSheetOpen(false)} />}
       <Modal visible={profileOpen} animationType="slide" onRequestClose={() => setProfileOpen(false)}>
         <SafeAreaView style={styles.profile}>
@@ -102,6 +116,14 @@ export function LiveRoundSimulator() {
       </Modal>
     </View>
   );
+}
+
+function sampleSubmitted(): ProfileHistoryRound {
+  const strokes = sampleStrokes("18", "all");
+  const holes = SAMPLE_SCORING_COURSE.par.map((par, i) => ({ number: i + 1, par, strokes: strokes[i] ?? par, putts: null, fairway: null, green: null }));
+  return { id: "personal:sim-stats", source: "personal", datePlayed: "2026-12-10", course: { ref: null, name: SAMPLE_SCORING_COURSE.name, place: SAMPLE_SCORING_COURSE.place },
+    tee: null, holesPlayed: 18, format: "stroke", holes, total: holes.reduce((t, h) => t + h.strokes, 0), countsForHandicap: false, notCountedReason: null,
+    differential: null, enteredBy: "player", status: "submitted" };
 }
 
 function Chips<T extends string | number>({ items, value, onChange }: { items: [T, string][]; value: T; onChange: (v: T) => void }) {

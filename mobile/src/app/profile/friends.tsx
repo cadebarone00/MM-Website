@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { AppState, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { Animated, AppState, Keyboard, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { SafeAreaView } from "react-native-safe-area-context";
-import type { LiveRoundCard } from "@/lib/platform/liveRounds";
-import { dayBadge } from "@/lib/platform/liveRoundDay";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { toParLabel, type LiveRoundCard } from "@/lib/platform/liveRounds";
+import { dayBadge, localDate } from "@/lib/platform/liveRoundDay";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { FairwayBackground } from "~/components/FairwayBackground.tsx";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
+import { Avatar } from "~/components/Avatar.tsx";
 import { CARD_SIDE, CARD_TOP, cardFrame, cardStyles } from "~/components/qr/cardFrame.ts";
 import { JoinCard } from "~/components/qr/JoinCard.tsx";
 import { PlayingCard } from "~/components/friends/PlayingCard.tsx";
@@ -15,27 +18,41 @@ import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
 import { RowFriendButton } from "~/components/profile/FriendButtons.tsx";
 import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
-import { answerRequest, befriend, friendsCountLabel, matchesFriend, type FriendListItem, type FriendRequest, type GolferResult, type Relation } from "~/lib/friends.ts";
+import { answerRequest, befriend, matchesFriend, type FriendListItem, type FriendRequest, type GolferResult, type Relation } from "~/lib/friends.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
+import { formatHandicapIndex } from "@/lib/handicap/format";
+import type { ProfileModel } from "~/lib/profileTypes.ts";
+import { friendRoundSummary } from "@/lib/profile/friendRoundSummary";
 
 type Tab = "friends" | "playing" | "suggested";
-const TABS: { id: Tab; label: string }[] = [{ id: "friends", label: "Friends" }, { id: "playing", label: "Playing" }, { id: "suggested", label: "Suggested" }];
 /** The Playing tab refreshes this often while it's open and the app is in front (spec: ~15 s). */
 const PLAYING_POLL_MS = 15_000;
 type Person = { id: string; name: string; username: string | null; photoUrl: string | null };
+
+function lastPlayedLabel(date: string | null | undefined): string {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "—";
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.floor((today - Date.parse(`${date}T00:00:00Z`)) / 86400000);
+  if (!Number.isFinite(days) || days < 0) return "—";
+  return days === 0 ? "Today" : days === 1 ? "Yesterday" : `${days} Days Ago`;
+}
 
 /**
  * My Friends page (spec 2026-12-06 friends live rounds): opened from Friends on my profile. Friends = requests on top,
  * then my friends (typing narrows them) · Playing = friends in a round right now · Suggested = "Suggested for you".
  */
-export default function FriendsPage() {
+export type FriendsSimulation = { friends: FriendListItem[]; playing: LiveRoundCard[]; onBack: () => void };
+export default function FriendsPage({ simulation }: { simulation?: FriendsSimulation } = {}) {
   useLightStatusBar();
   const { height: screenHeight } = useWindowDimensions();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [mode, setMode] = useState<"friends" | "join">("friends");
-  const [tab, setTab] = useState<Tab>(params.tab === "playing" || params.tab === "suggested" ? params.tab : "friends");
+  const [tab] = useState<Tab>(params.tab === "playing" || params.tab === "suggested" ? params.tab : "friends");
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"activity" | "name">("activity");
+  const [lookup, setLookup] = useState(false);
   // Whose live round is slid up (owner 2026-12-07: the standard slide-up, not a separate page).
   const [watching, setWatching] = useState<string | null>(null);
   const [friends, setFriends] = useState<FriendListItem[] | null>(null);
@@ -49,10 +66,33 @@ export default function FriendsPage() {
   const words = query.trim();
 
   useEffect(() => {
+    if (simulation) { setFriends(simulation.friends); setPlaying(simulation.playing); return; }
+    let active = true;
     apiJson<{ incoming?: FriendRequest[] }>("/api/profile/friends?requests=1").then((r) => { if (r.ok) setIncoming(r.body.incoming ?? []); });
     apiJson<{ golfers?: GolferResult[] }>("/api/profile/search?suggest=1").then((r) => setSuggested(r.ok ? r.body.golfers ?? [] : []));
-    apiGet<{ status: string; friends?: FriendListItem[] }>("/api/app/profile?view=friends").then((r) => setFriends(r.ok && r.data.status === "ok" ? r.data.friends ?? [] : []));
-  }, []);
+    void (async () => {
+      const reply = await apiGet<{ status: string; friends?: FriendListItem[] }>("/api/app/profile?view=friends");
+      if (!active) return;
+      const list = reply.ok && reply.data.status === "ok" ? reply.data.friends ?? [] : [];
+      setFriends(list);
+      // Older servers return identities only. Read the same profile screen the player can already open.
+      const missing = list.filter((f) => f.username && (f.lastPlayed === undefined || f.handicap === undefined || f.lastToPar === undefined || f.lastCourse === undefined));
+      for (let i = 0; i < missing.length && active; i += 5) {
+        const results = await Promise.all(missing.slice(i, i + 5).map(async (friend) => {
+          const result = await apiGet<{ status: string; profile?: ProfileModel }>(`/api/app/profile?view=user&username=${encodeURIComponent(friend.username!)}`);
+          if (!result.ok || result.data.status !== "ok" || !result.data.profile) return null;
+          const profile = result.data.profile;
+          return { id: friend.id, ...friendRoundSummary(profile.rounds.status === "ok" ? profile.rounds.value : []), handicap: profile.modernStats?.handicapIndex ?? null };
+        }));
+        if (!active) return;
+        setFriends((current) => current?.map((friend) => {
+          const values = results.find((result) => result?.id === friend.id);
+          return values ? { ...friend, lastPlayed: values.lastPlayed, lastToPar: values.lastToPar, lastCourse: values.lastCourse, handicap: values.handicap } : friend;
+        }) ?? current);
+      }
+    })();
+    return () => { active = false; };
+  }, [simulation]);
 
   const loadPlaying = useCallback(async () => {
     // ?day=1: finished friends stay (gold FINAL) for the rest of the day (spec 2026-12-07 live final day status); a
@@ -63,6 +103,7 @@ export default function FriendsPage() {
   }, []);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   useFocusEffect(useCallback(() => {
+    if (simulation) return;
     // Friends tab polls too, so friends who are live float to the top with a LIVE tag (owner 2026-12-07).
     if (tab === "suggested") return;
     void loadPlaying();
@@ -71,7 +112,7 @@ export default function FriendsPage() {
     start();
     const sub = AppState.addEventListener("change", (state) => { if (state === "active") { void loadPlaying(); start(); } else stop(); });
     return () => { stop(); sub.remove(); };
-  }, [tab, loadPlaying]));
+  }, [tab, loadPlaying, simulation]));
   const refresh = async () => { setRefreshing(true); await loadPlaying(); setRefreshing(false); };
 
   const setRelation = (id: string, relation: Relation) => setSuggested((list) => list && list.map((g) => g.id === id ? { ...g, relation } : g));
@@ -95,46 +136,55 @@ export default function FriendsPage() {
     setRelation(request.profileId, accept ? "friends" : "none");
     if (accept) addFriend({ id: request.profileId, name: request.name, username: request.username, photoUrl: request.photoUrl });
   }
-  const openProfile = (username: string | null) => { if (username) router.push({ pathname: "/profile/[username]", params: { username } }); };
-  const row = (g: Person, note?: string, end?: React.ReactNode) => (
+  const openProfile = (username: string | null) => { if (username && !simulation) router.push({ pathname: "/profile/[username]", params: { username } }); };
+  const row = (g: Person, note?: string, end?: React.ReactNode, compact = false) => (
     <SearchRow key={g.id} title={g.name} subtitle={[g.username ? `@${g.username}` : null, note].filter(Boolean).join(" · ") || undefined} goldSubtitle
-      person={{ name: g.name, photoUrl: g.photoUrl }} onPress={() => openProfile(g.username)} end={end} />
+      person={{ name: g.name, photoUrl: g.photoUrl }} onPress={() => openProfile(g.username)} end={end} compact={compact} />
   );
   // Red LIVE friends first (playing or between rounds), then gold FINAL (done for the day), then everyone else; A–Z
   // inside each group (owner 2026-12-07).
-  const badges = new Map((playing ?? []).map((c) => [c.player.profileId, dayBadge({ status: c.status, finishedAt: c.finishedAt ?? null, day: c.day })]));
-  const rank = (id: string) => badges.get(id) === "live" ? 0 : badges.get(id) === "final" ? 1 : 2;
-  const shownFriends = friends?.filter((f) => matchesFriend(f, words)).sort((a, b) => rank(a.id) - rank(b.id)) ?? null;
-  const liveTag = <Text style={styles.liveTag} accessibilityLabel="Playing now">● LIVE</Text>;
-  const finalTag = <Text style={styles.finalTag} accessibilityLabel="Finished a round today">FINAL</Text>;
+  const cardsByPlayer = new Map((playing ?? []).map((c) => [c.player.profileId, c]));
+  const groupOf = (friend: FriendListItem) => cardsByPlayer.has(friend.id) || friend.lastPlayed === localDate(new Date()) ? "Live Today" : "Friends";
+  const liveTodayRank = (friend: FriendListItem) => {
+    const card = cardsByPlayer.get(friend.id);
+    return card?.teeTime ? 2 : card?.status === "live" ? 0 : 1;
+  };
+  const shownFriends = friends?.filter((f) => matchesFriend(f, words)) ?? null;
+  const groups = (["Live Today", "Friends"] as const).map((title) => ({
+    title, people: (shownFriends ?? []).filter((f) => groupOf(f) === title).sort((a, b) =>
+      (title === "Live Today" ? liveTodayRank(a) - liveTodayRank(b) : 0)
+      || (sort === "activity" ? (b.lastPlayed ?? "").localeCompare(a.lastPlayed ?? "") : 0) || a.name.localeCompare(b.name)),
+  })).filter((group) => group.people.length > 0);
 
   return (
     <FairwayBackground>
-      <SafeAreaView edges={["top"]} style={styles.header}><PageHeader title="Friends" back tone="dark" /></SafeAreaView>
+      <SafeAreaView edges={["top"]} style={styles.header}><PageHeader title="Friends" back onBack={simulation?.onBack} tone="dark" /></SafeAreaView>
       {/* QR Invites (spec 2026-12-08): Join swaps the card to my events' QR codes; Add Friends = my friend QR; camera = scan. */}
       <View style={[styles.actions, { top: screenHeight * CARD_TOP - ACTION_GAP - minTap }]}>
         <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "join" }} onPress={() => setMode((m) => m === "join" ? "friends" : "join")} style={[styles.action, mode === "join" && styles.actionOn]}>
-          <Text style={[styles.actionText, mode === "join" && styles.actionTextOn]}>Join</Text>
+          <LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.actionFace} />
+          <Text style={[styles.actionText, mode === "join" && styles.actionTextOn]}>Join Session</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => router.push("/profile/qr")} style={styles.action}>
-          <Text style={styles.actionText}>Add Friends</Text>
+        <Pressable accessibilityRole="button" onPress={() => setLookup(true)} style={styles.action}>
+          <LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.actionFace} />
+          <Text style={styles.actionText}>Player Lookup</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Scan a code" onPress={() => router.push("/qr-scan")} style={styles.camera}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Scan a code" onPress={() => { if (!simulation) router.push("/qr-scan"); }} style={styles.camera}>
+          <LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.actionFace} />
           <SymbolView name="camera.viewfinder" size={20} tintColor={colors.goldBright} />
         </Pressable>
       </View>
-      <View style={[cardStyles.card, cardFrame(screenHeight)]}>
-      {mode === "join" ? <JoinCard /> : <>
-      <View style={styles.top}>
-        {tab === "friends" && <SearchBar value={query} onChange={setQuery} onCancel={query ? () => setQuery("") : undefined} placeholder="Search friends" />}
-        <View style={styles.tabs} accessibilityRole="tablist">
-          {TABS.map((t) => (
-            <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: tab === t.id }} onPress={() => setTab(t.id)} style={[styles.tab, tab === t.id && styles.tabOn]}>
-              <Text style={[styles.tabText, tab === t.id && styles.tabTextOn]}>{t.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
+      {mode === "friends" && tab === "friends" && <View style={[styles.search, { top: screenHeight * CARD_TOP }]}>
+        <SearchBar value={query} onChange={setQuery} onCancel={query ? () => setQuery("") : undefined} placeholder="Search friends" />
+      </View>}
+      <View style={[cardStyles.card, cardFrame(screenHeight), mode === "friends" && tab === "friends" && { top: screenHeight * CARD_TOP + SEARCH_SPACE, height: screenHeight * 0.6 - SEARCH_SPACE }]}>
+      {mode === "join" ? (simulation ? <SearchNote>No sample join codes.</SearchNote> : <JoinCard />) : <>
+      {tab === "friends" && <View style={styles.listHeader}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Sort friends: ${sort === "activity" ? "activity" : "name"}. Change sort order`} onPress={() => setSort((s) => s === "activity" ? "name" : "activity")} hitSlop={10} style={styles.sort}>
+          <Text style={styles.sortText}>Sort: {sort === "activity" ? "Activity" : "A–Z"}</Text>
+          <SymbolView name="arrow.up.arrow.down" size={12} tintColor={colors.ink} />
+        </Pressable>
+      </View>}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
         refreshControl={tab === "playing" ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.goldBright} /> : undefined}>
         {problem && <SearchProblem>{problem}</SearchProblem>}
@@ -158,8 +208,25 @@ export default function FriendsPage() {
               : !shownFriends?.length ? <SearchNote>{`No friends match “${words}”.`}</SearchNote>
               : (
                 <>
-                  <Text style={styles.heading}>{words ? "Friends" : friendsCountLabel(friends.length)}</Text>
-                  {shownFriends.map((f) => row(f, undefined, badges.get(f.id) === "live" ? liveTag : badges.get(f.id) === "final" ? finalTag : undefined))}
+                  {groups.map((group) => <View key={group.title}>
+                    <View style={styles.sectionHeadingWrap}>
+                      <View style={[styles.sectionHeading, group.title === "Live Today" ? styles.headingLive : styles.headingFriends]}>
+                        <Text style={styles.sectionHeadingText}>{group.title}</Text>
+                      </View>
+                    </View>
+                    {group.people.map((f) => group.title === "Live Today" ? <PlayingFriendCard key={f.id} friend={f} card={cardsByPlayer.get(f.id)} onPress={() => openProfile(f.username)} /> : <LiftedBox key={f.id} outline="none" corner={8} style={styles.friendBox} contentStyle={styles.friendBoxContent}>
+                      {row(f, undefined, <View style={styles.friendStats}>
+                        <View style={group.title === "Friends" ? styles.playedColumn : undefined}>
+                          {group.title === "Friends" && <Text style={styles.friendStatLabel}>Played</Text>}
+                          <View accessible accessibilityLabel={`Last played: ${lastPlayedLabel(f.lastPlayed)}`} style={[styles.friendStat, group.title === "Friends" && styles.statFill]}><LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.friendStatFace} /><Text style={styles.friendStatValue} numberOfLines={1}>{lastPlayedLabel(f.lastPlayed)}</Text></View>
+                        </View>
+                        <View style={group.title === "Friends" ? styles.handicapColumn : undefined}>
+                          {group.title === "Friends" && <Text style={styles.friendStatLabel}>Handicap</Text>}
+                          <View accessible accessibilityLabel={`Handicap: ${formatHandicapIndex(f.handicap)}`} style={[styles.friendStat, group.title === "Friends" && styles.statFill]}><LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.friendStatFace} /><Text style={styles.friendStatValue}>{formatHandicapIndex(f.handicap)}</Text></View>
+                        </View>
+                      </View>, true)}
+                    </LiftedBox>)}
+                  </View>)}
                 </>
               )}
           </>
@@ -185,32 +252,162 @@ export default function FriendsPage() {
       </>}
       </View>
       {watching && <LiveRoundSheet profileId={watching} onClose={() => setWatching(null)} />}
+      {lookup && <PlayerLookup friends={friends ?? []} simulation={!!simulation} startTop={screenHeight * CARD_TOP - ACTION_GAP - minTap} onClose={() => setLookup(false)} />}
     </FairwayBackground>
   );
+}
+
+function PlayingFriendCard({ friend, card, onPress }: { friend: FriendListItem; card?: LiveRoundCard; onPress: () => void }) {
+  const upcoming = !!card?.teeTime;
+  const live = !upcoming && card?.status === "live";
+  const hole = live ? card?.currentHole : null;
+  const par = card?.currentHolePar != null ? `P${card.currentHolePar}` : null;
+  const yards = hole?.yards != null ? `${hole.yards}` : null;
+  const details = [par, yards].filter(Boolean).join(" ");
+  const teeParts = card?.teeTime?.match(/^\s*(.*?)\s*(AM|PM)\s*$/i);
+  const score = upcoming ? 0 : card?.toPar ?? friend.lastToPar;
+  const panel = upcoming ? teeParts?.[1] ?? card?.teeTime ?? "—" : live ? String(hole?.hole ?? "—") : "F";
+  const sub = upcoming ? teeParts?.[2]?.toUpperCase() ?? "" : "";
+  const course = card?.course || friend.lastCourse;
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${friend.name}, ${upcoming ? `tee time ${card?.teeTime}` : live ? `hole ${panel}${details ? `, ${details}` : ""}` : "final"}, ${score == null ? "score unavailable" : toParLabel(score)}${course ? `, ${course}` : ""}`} onPress={onPress}>
+    <LiftedBox outline="none" corner={8} style={styles.friendBox} contentStyle={styles.playingFriend}>
+      <View style={styles.playingHole}>
+        <Text style={[styles.playingHoleNumber, upcoming && styles.teeTime]} numberOfLines={1} adjustsFontSizeToFit>{panel}</Text>
+        {upcoming && !!sub && <Text style={[styles.playingHoleDetails, styles.teePeriod]} numberOfLines={1}>{sub}</Text>}
+        {live && !!details && <View style={styles.holeDetailsRow}>{par && <Text style={styles.playingHoleDetails}>{par}</Text>}{yards && <Text style={styles.playingHoleDetails}>{yards}</Text>}</View>}
+      </View>
+      <View style={styles.playingPerson}>
+        <View style={styles.playingIdentity}>
+          <View style={styles.playingAvatar}><Avatar name={friend.name} photoUrl={friend.photoUrl} size={28} /></View>
+          <View style={styles.playingNames}><Text style={styles.playingName} numberOfLines={1}>{friend.name}</Text>{friend.username ? <Text style={styles.playingUsername} numberOfLines={1}>@{friend.username}</Text> : null}</View>
+        </View>
+      </View>
+      <Text style={[styles.playingScore, score != null && (score < 0 ? styles.scoreUnder : score === 0 ? styles.scoreEven : styles.scoreOver)]}>{score == null ? "—" : toParLabel(score)}</Text>
+      {course ? <Text style={styles.playingCourse} numberOfLines={1}>{course}</Text> : null}
+    </LiftedBox>
+  </Pressable>;
+}
+
+function PlayerLookup({ friends, simulation, startTop, onClose }: { friends: FriendListItem[]; simulation: boolean; startTop: number; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<GolferResult[]>([]);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const progress = useRef(new Animated.Value(0)).current;
+  const words = query.trim();
+  useEffect(() => {
+    const animation = Animated.timing(progress, { toValue: 1, duration: 260, useNativeDriver: true });
+    animation.start(({ finished }) => { if (finished) setReady(true); });
+    return () => animation.stop();
+  }, [progress]);
+  useEffect(() => {
+    setResults([]); setProblem(null); setSearching(false);
+    if (words.length < 2 || simulation) return;
+    const controller = new AbortController();
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      const reply = await apiJson<{ golfers?: GolferResult[] }>(`/api/profile/search?q=${encodeURIComponent(words)}`, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setSearching(false);
+      if (reply.ok) setResults(reply.body.golfers ?? []); else setProblem(reply.error);
+    }, 200);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [words, simulation]);
+  const local = words ? friends.filter((friend) => matchesFriend(friend, words)).map((friend): GolferResult => ({ ...friend, relation: "friends", isPrivate: false })) : [];
+  const ids = new Set(local.map((friend) => friend.id));
+  const others = results.filter((person) => !ids.has(person.id));
+  const found = [...local, ...others.filter((person) => person.relation === "friends"), ...others.filter((person) => person.relation !== "friends")];
+  const close = () => { Keyboard.dismiss(); setReady(false); Animated.timing(progress, { toValue: 0, duration: 200, useNativeDriver: true }).start(({ finished }) => { if (finished) onClose(); }); };
+  async function add(person: GolferResult) {
+    if (simulation) return;
+    setBusy(person.id); setProblem(null);
+    const reply = await befriend(person.id);
+    setBusy(null);
+    if (!reply.ok) { setProblem(reply.error); return; }
+    setResults((items) => items.map((item) => item.id === person.id ? { ...item, relation: reply.relation } : item));
+  }
+  return <View style={styles.lookupOverlay}>
+    <Animated.View style={[StyleSheet.absoluteFill, styles.lookupBackdrop, { opacity: progress }]} />
+    <Animated.View style={[styles.lookupBar, { top: insets.top, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [startTop - insets.top, 0] }) }], opacity: progress.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 1, 1] }) }]}>
+      <SearchBar key={ready ? "focused" : "moving"} value={query} onChange={setQuery} onCancel={close} placeholder="Search players" autoFocus={ready} />
+    </Animated.View>
+    {ready && <Animated.View style={[styles.lookupResults, { top: insets.top + 55, opacity: progress }]}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.lookupContent}>
+        {problem && <SearchProblem>{problem}</SearchProblem>}
+        {!words ? <SearchNote>Search players by name or @username.</SearchNote> : <>
+          {found.map((person) => <SearchRow key={person.id} title={person.name} subtitle={person.username ? `@${person.username}` : undefined} goldSubtitle person={{ name: person.name, photoUrl: person.photoUrl }}
+            onPress={() => { if (!simulation && person.username) router.push({ pathname: "/profile/[username]", params: { username: person.username } }); }}
+            end={<RowFriendButton relation={person.relation} busy={busy === person.id} onAdd={() => void add(person)} />} />)}
+          {searching ? <SearchNote>Searching players…</SearchNote> : words.length < 2 ? <SearchNote>Enter two characters to search all players.</SearchNote> : !found.length && !problem ? <SearchNote>No players found.</SearchNote> : null}
+        </>}
+      </ScrollView>
+    </Animated.View>}
+  </View>;
 }
 
 /** Space inside the Friends card. */
 const CARD_PAD = 14;
 /** Space between the Join / Add Friends / camera buttons and the card under them. */
 const ACTION_GAP = 8;
+const SEARCH_SPACE = 50;
 
 const styles = StyleSheet.create({
   header: { paddingHorizontal: gutter },
+  lookupOverlay: { ...StyleSheet.absoluteFill, zIndex: 20 },
+  lookupBackdrop: { backgroundColor: colors.darkBackground },
+  lookupBar: { position: "absolute", left: gutter, right: gutter },
+  lookupResults: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  lookupContent: { paddingHorizontal: gutter, paddingBottom: 40 },
   actions: { position: "absolute", left: CARD_SIDE, right: CARD_SIDE, height: minTap, flexDirection: "row", gap: 8 },
-  action: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: "rgba(18,60,45,0.88)", borderWidth: 1, borderColor: colors.tripBorder },
-  actionOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
+  search: { position: "absolute", left: CARD_SIDE, right: CARD_SIDE },
+  action: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.maroon500, ...lift.wideShadow },
+  actionOn: { opacity: 0.8 },
+  actionFace: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: radius.control },
   actionText: { fontFamily: fonts.bold, fontSize: 15, color: colors.searchInk },
-  actionTextOn: { color: colors.maroon900 },
-  camera: { width: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: "rgba(18,60,45,0.88)", borderWidth: 1, borderColor: colors.tripBorder },
-  top: { paddingHorizontal: CARD_PAD, paddingTop: CARD_PAD },
-  tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.searchLine },
-  tab: { flex: 1, minHeight: minTap, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderBottomColor: "transparent", marginBottom: -1 },
-  tabOn: { borderBottomColor: colors.avatarGold },
-  tabText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.searchMuted },
-  tabTextOn: { color: colors.searchInk },
+  actionTextOn: { color: colors.goldBright },
+  camera: { width: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.maroon500, ...lift.wideShadow },
+  listHeader: { height: 24, backgroundColor: colors.goldBright, alignItems: "flex-end", justifyContent: "center", paddingHorizontal: 10 },
+  sort: { flexDirection: "row", alignItems: "center", gap: 4 },
+  sortText: { color: colors.ink, fontFamily: fonts.semibold, fontSize: 12 },
   liveTag: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.liveRed },
   finalTag: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.goldBright },
-  content: { paddingHorizontal: CARD_PAD, paddingBottom: 24 },
+  content: { paddingHorizontal: CARD_PAD, paddingTop: 0, paddingBottom: 24 },
+  sectionHeadingWrap: { alignItems: "stretch", marginTop: 12, marginHorizontal: -2 },
+  sectionHeading: { alignItems: "center", borderRadius: 4, paddingHorizontal: 8, paddingVertical: 1 },
+  headingLive: { backgroundColor: colors.liveRed },
+  headingFriends: { backgroundColor: colors.white },
+  sectionHeadingText: { fontFamily: fonts.bold, fontSize: 12, color: colors.ink },
+  friendBox: { marginTop: 8, marginHorizontal: -2 },
+  friendBoxContent: { paddingHorizontal: 10 },
+  playingFriend: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 8 },
+  playingHole: { width: 54, alignSelf: "stretch", alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon500, borderTopRightRadius: 8, borderBottomRightRadius: 8, paddingHorizontal: 3 },
+  playingHoleNumber: { color: colors.cream, fontFamily: fonts.bold, fontSize: 25, lineHeight: 28 },
+  teeTime: { fontSize: 14, lineHeight: 18 },
+  playingHoleDetails: { color: colors.searchMuted, fontFamily: fonts.semibold, fontSize: 10 },
+  teePeriod: { marginTop: -2 },
+  holeDetailsRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 1, marginTop: -4 },
+  playingPerson: { flex: 1, minWidth: 0, justifyContent: "center", transform: [{ translateY: -5 }] },
+  playingIdentity: { flexDirection: "row", alignItems: "center", gap: 6 },
+  playingAvatar: { transform: [{ translateY: -1 }] },
+  playingNames: { flex: 1, minWidth: 0 },
+  playingName: { color: colors.cream, fontFamily: fonts.bold, fontSize: 12, lineHeight: 14 },
+  playingUsername: { color: colors.avatarGold, fontFamily: fonts.semibold, fontSize: 11, lineHeight: 13 },
+  playingCourse: { position: "absolute", left: 62, right: 56, bottom: 2, color: colors.searchMuted, fontFamily: fonts.semibold, fontSize: 10, lineHeight: 12 },
+  playingScore: { fontFamily: fonts.bold, fontSize: 22, minWidth: 40, textAlign: "right" },
+  friendStats: { flexDirection: "row", gap: 4 },
+  scoreUnder: { color: colors.liveRed },
+  scoreEven: { color: colors.goldBright },
+  scoreOver: { color: colors.white },
+  playedColumn: { width: 72 },
+  handicapColumn: { width: 46 },
+  friendStatLabel: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 9, textAlign: "center" },
+  friendStat: { minWidth: 61, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, paddingVertical: 3, borderRadius: 4, backgroundColor: colors.maroon500, ...lift.tightShadow },
+  statFill: { minWidth: 0, width: "100%" },
+  friendStatFace: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 4 },
+  friendStatValue: { color: colors.cream, fontFamily: fonts.bold, fontSize: 10 },
   heading: { marginTop: 18, marginBottom: 6, fontFamily: fonts.bold, fontSize: 16, color: colors.searchInk },
   answers: { flexDirection: "row", alignItems: "center", gap: 6 },
   accept: { minHeight: 32, paddingHorizontal: 14, justifyContent: "center", borderRadius: 999, backgroundColor: colors.goldBright },

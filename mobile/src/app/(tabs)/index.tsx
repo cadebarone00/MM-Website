@@ -35,7 +35,7 @@ export default function PlayHome() {
       <RoundRecap />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {/* The live sky runs up to the very top of the phone; the header starts below the clock (owner 2026-12-08). */}
-        <ActiveBoard topInset={top} onSkyTop={setSkyTop} header={<AppHeader onBox menuOpen={menuOpen} onMenuChange={setMenuOpen} />} />
+        <ActiveBoard topInset={top} onSkyTop={setSkyTop} header={<AppHeader onBox showFriends menuOpen={menuOpen} onMenuChange={setMenuOpen} />} />
         <View style={styles.pair}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Invites: ${waiting.trim() || "loading"}`} onPress={() => router.push("/invites")} style={({ pressed }) => [styles.half, pressed && styles.pressed]}>
             <GoldBox outline="none" style={styles.halfBox}>

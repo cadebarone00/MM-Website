@@ -10721,7 +10721,7 @@ Show the member's most relevant live event in the top strip, otherwise the neare
 - Use these names consistently in future specs, UI copy and implementation discussions. Older specs may use “round sheet” or “scorecard” differently; this terminology is the owner's current direction. This entry defines the intended distinction and does not claim all settings, interactions or live updates are already implemented or deployed.
 
 
-## Feature: Edit my stats after a round is submitted (owner request 2026-12-10) — AWAITING APPROVAL
+## Feature: Edit my stats after a round is submitted (owner request 2026-12-10) — APPROVED + BUILT 2026-12-10 (uncommitted, not phone-checked); `supabase/player_round_stat_edits.sql` RUN in prod 2026-12-10; needs website deploy + new app build
 
 **Side:** App (unlock + stat editing on my saved round page in `mobile/`) + Server (save stat-only changes)
 
@@ -10743,3 +10743,15 @@ Show the member's most relevant live event in the top strip, otherwise the neare
 **App:** a `scoresLocked` option on ScoringSheet (scores frozen, stats live), the Unlock stats button + edit flow on my saved round page, and a "My round — edit stats" state in the /dev simulator.
 
 **Done looks like:** submit a round with no stats → open it from Profile → Rounds → Unlock stats → add putts / fairways / greens → Save → they show on the round and in my Profile stats; scores can't be changed; someone else's round shows no Unlock. Tests for the server rules (strokes refused, bad values refused, not-my-round refused); typecheck + tests pass. Needs: SQL run in prod + website deploy (then promote) + a new app build.
+# Friends simulator (2026-12-10)
+
+**Side:** App
+
+Building Blocks → Simulators opens a fictional Play home with the Friends shortcut. The real Friends layout groups people under Live Today or Friends, and SIM independently selects 0, 1, 3 or 8 sample people who are currently playing, have an upcoming tee time, finished today, or are otherwise friends. Search, sorting, section visibility and the home/back transition can be checked without changing real data. The simulator does not implement real upcoming tee-time discovery. QR, profile and round actions do not act on real accounts in the simulator. Phone verification remains outstanding.
+
+# Player Lookup (2026-12-10)
+
+**Side:** App
+
+Friends actions read Join Session, Player Lookup and scan. Join Session retains the existing Join card. Player Lookup animates into a top search bar with Cancel; matching friends appear first from the loaded list, and the existing golfer search supplies other discoverable app profiles after two characters. Profiles and existing friend-request actions use their current permissions. In the Friends simulator lookup uses fictional friends and does not contact or modify real accounts. Real-phone animation and flow verification remain outstanding.
+

@@ -5,7 +5,7 @@
 export type Relation = "friends" | "requested" | "incoming" | "none";
 export interface GolferResult { id: string; name: string; username: string | null; photoUrl: string | null; relation: Relation; tripMate: boolean; isPrivate: boolean; mutuals?: number }
 export interface FriendRequest { id: string; profileId: string; name: string; username: string | null; photoUrl: string | null }
-export interface FriendListItem { id: string; name: string; username: string | null; photoUrl: string | null; tripMate: boolean }
+export interface FriendListItem { id: string; name: string; username: string | null; photoUrl: string | null; tripMate: boolean; lastPlayed?: string | null; lastToPar?: number | null; lastCourse?: string | null; handicap?: number | null }
 export type FriendOfItem = GolferResult & { you?: boolean };
 
 /** The friend button's words (website FriendToggle). No "· Trip" on the app (owner 2026-11-30). */

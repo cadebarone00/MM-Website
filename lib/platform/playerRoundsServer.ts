@@ -106,3 +106,11 @@ export async function updateMyPlayerRoundStrokes(profileId: ProfileId, round: Pl
   const [stored] = playerRoundsFromJson([data]);
   return stored ? { status: "ok", value: stored } : { status: "failed" };
 }
+
+/** Edit my stats after submit (owner 2026-12-10, supabase/player_round_stat_edits.sql): only putts / fairway / green / penalties. */
+export async function updateMyPlayerRoundStats(profileId: ProfileId, sourceKey: string, holes: PlayerRound["holes"]): Promise<OwnerRoundResult<PlayerRound>> {
+  const { data, error } = await createSupabaseServiceRoleClient().rpc("update_my_player_round_stats", { p_profile: profileId, p_source_key: sourceKey, p_holes: holes });
+  if (error) return ownerRoundError(error);
+  const [stored] = playerRoundsFromJson([data]);
+  return stored ? { status: "ok", value: stored } : { status: "failed" };
+}

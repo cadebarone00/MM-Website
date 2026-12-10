@@ -53,6 +53,7 @@ export const API_RULES: readonly AccessRule[] = [
   { pattern: /^\/api\/app\/messages(\/|$)/, category: "active", why: "Messages: one-on-one chats, Message Requests, block and report (spec \"Feature: Messages\")" },
   { pattern: /^\/api\/app\/live-rounds(\/|$)/, category: "active", why: "friends' live rounds: the Playing tab and one player's live round page (spec 2026-12-06 friends live rounds)" },
   { pattern: /^\/api\/app\/rounds\/[^/]+\/post$/, category: "active", why: "round posts: a saved round's page (comments key, owner's Private / Comments switches; owner 2026-12-07)" },
+  { pattern: /^\/api\/app\/rounds\/mine\/stats$/, category: "active", why: "edit my stats after a round is submitted (owner 2026-12-10)" },
   { pattern: /^\/api\/app\/live-events(\/|$)/, category: "active", why: "the live round sheet's event profile: a Trip / Tourney / League's Balata Live view for a member or a Public event (owner 2026-12-07)" },
   { pattern: /^\/api\/app\/version$/, category: "public", why: "the oldest app build the server still supports, checked before sign-in" },
   { pattern: /^\/api\/app\/(push-devices|push-test)$/, category: "active", why: "the app turns phone notifications on / off and sends itself a test (Expo app Step 6)" },

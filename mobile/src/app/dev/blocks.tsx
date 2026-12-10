@@ -32,7 +32,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["App Skins", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim"]);
+const simulatorSections = new Set(["Friends simulator", "Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -113,6 +113,10 @@ export default function BuildingBlocks() {
         <Section title="Live round simulator">
           <Text style={styles.body}>The real profile and Friends → Playing screens with made-up friends playing. Starts on a pretend lock screen: tap the notification and the live round slides up on their profile. Tap SIM for the round type, stage and states.</Text>
           <Button label="Open Live round simulator" variant="dark" onPress={() => router.push("/dev/live-round")} />
+        </Section>
+        <Section title="Friends simulator">
+          <Text style={styles.body}>Start on Play, open Friends, and use SIM to change the number of fictional friends in each activity section.</Text>
+          <Button label="Open Friends simulator" variant="dark" onPress={() => router.push("/dev/friends-sim")} />
         </Section>
         <Section title="Player live round simulator">
           <Text style={styles.body}>Score a made-up round and open your live sheet. Switch between Play, Trip, Tourney and League, with attesting and stats on or off. Comments and reactions stay in the simulator.</Text>

@@ -19,6 +19,7 @@ import { sampleContentTeam, sampleRibbonItems } from "@/lib/content/ribbonSample
 import { myFriendRequests, listFriends, listFriendsOf, friendshipWith, type FriendRequest, type FriendListItem, type FriendOfItem, type Relation } from "./friendRequestsServer";
 import { loadProfileReadModel, profileIdForUsername } from "./profileReadModelServer";
 import type { ProfileReadModel } from "./profileReadModel";
+import { friendRoundSummary } from "./friendRoundSummary";
 import { deletionPreview } from "@/lib/account/accountDeletion";
 import type { ContentTeam } from "@/components/settings/ContentTeam";
 import type { DeletionPreviewData } from "@/components/settings/DeleteAccountFlow";
@@ -87,11 +88,20 @@ export async function loadFindGolfers(): Promise<FindGolfersData> {
   return { status: "ok", incoming: requests.ok ? requests.value.incoming : [], setupMessage: requests.ok ? null : requests.message };
 }
 
-export type FriendsData = { status: "signed-out" } | { status: "ok"; friends: FriendListItem[] };
+export type FriendsData = { status: "signed-out" } | { status: "ok"; friends: (FriendListItem & { lastPlayed: string | null; lastToPar: number | null; lastCourse: string | null; handicap: number | null })[] };
 export async function loadFriends(): Promise<FriendsData> {
   const current = await getCurrentProfile();
   if (current.status !== "ok") return { status: "signed-out" };
-  return { status: "ok", friends: await listFriends(current.profile.profileId).catch(() => []) };
+  const friends = await listFriends(current.profile.profileId).catch(() => []);
+  const enriched: Extract<FriendsData, { status: "ok" }>["friends"] = [];
+  for (let i = 0; i < friends.length; i += 5) {
+    enriched.push(...await Promise.all(friends.slice(i, i + 5).map(async (friend) => {
+      const profile = await loadProfileReadModel(current.profile.profileId, friend.id).catch(() => null);
+      const summary = friendRoundSummary(profile?.rounds.status === "ok" ? profile.rounds.value : []);
+      return { ...friend, ...summary, handicap: profile?.modernStats?.handicapIndex ?? null };
+    })));
+  }
+  return { status: "ok", friends: enriched };
 }
 
 /** Someone else's profile by username. "self" = it's the viewer's own (the page shows /profile instead). */

@@ -46,7 +46,7 @@ const myLabel = (name?: string) => {
  * and tuck it away (TuckSheet); `page` shows the same page plainly, no tuck (Import Round: you're "in a round").
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myName, parDefault = true, cardPeople, gamePeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myName, parDefault = true, cardPeople, gamePeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition, statsEdit = false }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
@@ -78,6 +78,8 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   liveProfile?: { profileId: string; expectedKey: string };
   /** In-memory simulator content, never passed by a real round. */
   simulatedLiveProfile?: ReactNode;
+  /** Edit my stats after submit (owner 2026-12-10): scores frozen, stats live; Next Hole moves freely; Save Stats = onSubmit. */
+  statsEdit?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const tripColors = useTripColors();
@@ -190,7 +192,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
 
           <View {...swipe.panHandlers} style={[styles.scoreSplit, people.length === 1 && styles.scoreSplitOne]}>
             {people.map((person) => (
-              <ScoreCard key={person.key} solo={people.length === 1} parDefault={parDefault} label={person.key === meKey ? myLabel(myName) : label(person.name)} strokes={person.strokes[hole]} par={holePar} disabled={locked} referencePar={referencePar}
+              <ScoreCard key={person.key} solo={people.length === 1} parDefault={parDefault} label={person.key === meKey ? myLabel(myName) : label(person.name)} strokes={person.strokes[hole]} par={holePar} disabled={locked || statsEdit} referencePar={referencePar}
                 setPar={() => onStrokes(person.key, hole, holePar)} step={(delta) => onStrokes(person.key, hole, stepStrokes(person.strokes[hole], holePar, delta))} />
             ))}
           </View>
@@ -229,7 +231,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
           <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} yardage={yardage} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); }} />
           {cardNotice && <View style={{ backgroundColor: colors.cream, borderRadius: 12, padding: 12 }}>{cardNotice}</View>}
           {(() => {
-            const note = inconsistent.length ? `Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.` : !scoresIn ? "Enter every score before submitting." : !done ? "Stats required on every hole." : null;
+            const note = inconsistent.length ? `Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.` : statsEdit ? null : !scoresIn ? "Enter every score before submitting." : !done ? "Stats required on every hole." : null;
             return note && <Text style={[styles.hint, { color: colors.cream }]}>{note}</Text>;
           })()}
         </ScrollView>
@@ -237,22 +239,23 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
 
   const completeHole = () => {
     tap();
+    if (statsEdit) { const next = step(hole, 1); if (next !== undefined) setHole(next); return; }
     if (parDefault) defaultParEntries(people, hole, holePar).forEach((entry) => onStrokes(entry.key, hole, entry.strokes));
     onFinish(hole);
     const next = step(hole, 1);
     if (next !== undefined) setHole(next);
   };
   const holeStatsReady = holeStatsDone({ hole, par, ...myStats, stats });
-  const scoreDisabled = locked || view === "card" || !holeStatsReady;
-  const finishDisabled = !done || !canSubmit || submitting || locked;
+  const scoreDisabled = statsEdit ? view === "card" || step(hole, 1) === undefined : locked || view === "card" || !holeStatsReady;
+  const finishDisabled = statsEdit ? submitting || inconsistent.length > 0 : !done || !canSubmit || submitting || locked;
   const actions = <View style={[styles.actions, view === "card" && { paddingBottom: Math.max(12, insets.bottom) }]}>
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: scoreDisabled }} disabled={scoreDisabled} onPress={completeHole}
       style={({ pressed }) => [styles.next, scoreDisabled && styles.finishDisabled, pressed && styles.pressed]}>
-      <Text style={styles.nextText}>Submit Score</Text>
+      <Text style={styles.nextText}>{statsEdit ? "Next Hole" : "Submit Score"}</Text>
     </Pressable>
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={confirmSubmit}
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={statsEdit ? () => onSubmit() : confirmSubmit}
       style={({ pressed }) => [styles.next, finishDisabled && styles.finishDisabled, pressed && styles.pressed]}>
-      <Text style={styles.nextText}>{submitting ? "Submitting..." : "Finish Round"}</Text>
+      <Text style={styles.nextText}>{statsEdit ? (submitting ? "Saving..." : "Save Stats") : submitting ? "Submitting..." : "Finish Round"}</Text>
     </Pressable>
   </View>;
   const screen = <View style={styles.page} onTouchStartCapture={() => { touchedCompass.current = false; }} onTouchEndCapture={() => { if (!touchedCompass.current) closeStatChoices(); }}>{content}{actions}</View>;
@@ -278,7 +281,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
               <SymbolView name="chevron.left" size={18} tintColor={colors.cream} />
             </Pressable>
           </View>
-          <LiftedBox outline="none" corner={10} style={styles.pagePill} contentStyle={styles.cardBoxContent}><Text style={styles.cardPillText}>SCORING</Text></LiftedBox>
+          <LiftedBox outline="none" corner={10} style={styles.pagePill} contentStyle={styles.cardBoxContent}><Text style={styles.cardPillText}>{statsEdit ? "EDIT STATS" : "SCORING"}</Text></LiftedBox>
           <View style={[styles.pageSide, styles.pageRight]}>{cardPill}</View>
         </View>
         <View style={[styles.page, { paddingBottom: view === "card" ? 0 : insets.bottom }]}>{screen}</View>

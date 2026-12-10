@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { router } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import { canEditStats } from "@/lib/platform/playerRoundStatEdits";
 import { savedRoundAsLive } from "@/lib/platform/liveRoundProfile";
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
 import type { RoundSettingsChange } from "@/lib/platform/liveRoundSettings";
@@ -6,6 +10,8 @@ import { useRoundSettingsSheet } from "~/components/friends/RoundSettings.tsx";
 import { LiveRoundSheetView } from "~/components/friends/LiveRoundSheet.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import { useEngagement } from "~/lib/useEngagement.ts";
+import { holdRoundForStats } from "~/lib/statsEditStore.ts";
+import { colors } from "~/lib/theme.ts";
 
 /**
  * A saved round's page (round posts, spec 2026-12-07 reactions + comments §5b): the live round page for a finished
@@ -41,7 +47,18 @@ export function SavedRoundSheet({ round, owner, onClose }: { round: ProfileHisto
   };
   const { settingsButton, innerSheet } = useRoundSettingsSheet(post?.isOwner
     ? { value: { private: post.private, engagementOn: post.engagementOn }, saving, problem, change: (body) => void change(body) } : null);
+  // Unlock stats (owner 2026-12-10): my scores stay locked; my stats open on THE scorecard to fix or fill in.
+  const unlock = post?.isOwner && canEditStats(round) ? <Pressable accessibilityRole="button" accessibilityLabel="Unlock stats" accessibilityHint="Edit your putts, fairways, greens and penalties"
+    onPress={() => { holdRoundForStats(round); onClose(); setTimeout(() => router.push("/rounds/edit-stats"), 350); /* after the sheet slides away (iOS drops a push mid-dismiss) */ }} style={styles.icon}>
+    <SymbolView name="lock.open" size={21} tintColor={colors.cream} />
+  </Pressable> : null;
+  const topRight = unlock || settingsButton ? <View style={styles.row}>{unlock}{settingsButton}</View> : undefined;
   return <LiveRoundSheetView state={{ status: "live", round: live, problem: null, open: null }} event={null} engagement={post ? engagement : undefined}
-    settingsButton={settingsButton} innerSheet={innerSheet} onClose={onClose} />;
+    settingsButton={topRight} innerSheet={innerSheet} onClose={onClose} />;
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center" },
+  icon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+});
 

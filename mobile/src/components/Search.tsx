@@ -45,17 +45,17 @@ export function SearchBar({ value, onChange, onBack, onCancel, placeholder = "Se
 }
 
 /** One result row: avatar (a person) or a round icon (a course, a place), two lines, and a chevron or a custom end. */
-export function SearchRow({ title, subtitle, goldSubtitle = false, person, icon, onPress, end }: {
-  title: string; subtitle?: string; /** People rows: the @username under the name in gold (owner 2026-12-01). */ goldSubtitle?: boolean; person?: { name: string; photoUrl?: string | null }; icon?: SymbolViewProps["name"]; onPress?: () => void; end?: ReactNode;
+export function SearchRow({ title, subtitle, goldSubtitle = false, person, icon, onPress, end, compact = false }: {
+  title: string; subtitle?: string; /** People rows: the @username under the name in gold (owner 2026-12-01). */ goldSubtitle?: boolean; person?: { name: string; photoUrl?: string | null }; icon?: SymbolViewProps["name"]; onPress?: () => void; end?: ReactNode; compact?: boolean;
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title} onPress={onPress} disabled={!onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      {person ? <Avatar name={person.name} photoUrl={person.photoUrl} size={48} />
+      style={({ pressed }) => [styles.row, compact && styles.rowCompact, pressed && styles.pressed]}>
+      {person ? <Avatar name={person.name} photoUrl={person.photoUrl} size={compact ? 36 : 48} />
         : <View style={styles.icon}><SymbolView name={icon ?? "flag"} size={20} tintColor={colors.avatarGold} /></View>}
-      <View style={styles.names}>
-        <Text style={styles.title} numberOfLines={1}>{title}</Text>
-        {subtitle ? <Text style={[styles.subtitle, goldSubtitle && styles.subtitleGold]} numberOfLines={1}>{subtitle}</Text> : null}
+      <View style={[styles.names, compact && styles.compactNames]}>
+        <Text style={[styles.title, compact && styles.compactTitle]} numberOfLines={1}>{title}</Text>
+        {subtitle ? <Text style={[styles.subtitle, goldSubtitle && styles.subtitleGold, compact && styles.compactSubtitle]} numberOfLines={1}>{subtitle}</Text> : null}
       </View>
       {end ?? (onPress ? <SymbolView name="chevron.right" size={14} tintColor={colors.searchFaint} /> : null)}
     </Pressable>
@@ -80,6 +80,10 @@ const styles = StyleSheet.create({
   cancel: { minHeight: minTap, justifyContent: "center", paddingHorizontal: 2 },
   cancelText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.searchInk },
   row: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12 },
+  rowCompact: { minHeight: 56, gap: 10 },
+  compactNames: { minHeight: 36, justifyContent: "center", transform: [{ translateY: 3 }] },
+  compactTitle: { fontSize: 13, lineHeight: 15, includeFontPadding: false },
+  compactSubtitle: { fontSize: 12, lineHeight: 13, includeFontPadding: false },
   pressed: { opacity: 0.7 },
   icon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.searchField, alignItems: "center", justifyContent: "center" },
   names: { flex: 1, minWidth: 0 },
