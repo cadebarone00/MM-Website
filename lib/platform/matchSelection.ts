@@ -67,7 +67,8 @@ export function selectionStartError(round: SelectionRound, rosters: SelectionRos
   if (!round.matches) return "This round has no matches to set.";
   if (!rosters[0].length && !rosters[1].length) return "Set the teams first (Settings → Teams).";
   for (const team of [0, 1] as const) if (rosters[team].length < total(round)) return `${sideName(team)} needs ${total(round)} players for this round (it has ${rosters[team].length}).`;
-  if (captains && captains.some((captain, team) => !captain || !rosters[team].includes(captain))) return "Assign a captain on each team in Settings → Teams before starting match selection.";
+  // Randomized is drawn, so nobody picks: no captains needed (owner 2026-12-09).
+  if (round.type !== "Randomized" && captains && captains.some((captain, team) => !captain || !rosters[team].includes(captain))) return "Assign a captain on each team in Settings → Teams before starting match selection.";
   return null;
 }
 
@@ -209,13 +210,14 @@ export function applySelection(round: SelectionRound, rosters: SelectionRosters,
 /** A spot as a viewer sees it: the player, or "hidden" (the other team's unsubmitted Response pick / unrevealed rank). */
 export type VisibleSpot = Omit<SelectionSpot, "profileId" | "placedBy"> & { profileId: string | null; hidden: boolean };
 /**
- * Pending names are visible only to the person who placed them, including when the viewer is a teammate or organizer.
- * Final spots are visible to everyone: Response groups once submitted, Ranks once revealed. Hidden spots still show as taken.
+ * Pending names are visible only to the person who placed them and that team's captain / co-captain (owner 2026-12-09),
+ * not to other teammates or the organizer. Final spots are visible to everyone: Response groups once submitted, Ranks once
+ * revealed. Hidden spots still show as taken.
  */
 export function visibleSpots(state: SelectionState | null, viewer: SelectionViewer): VisibleSpot[] {
   return (state?.spots ?? []).map(full => {
     const spot = { match: full.match, team: full.team, slot: full.slot, placedAt: full.placedAt, submitted: full.submitted };
-    const mine = full.placedBy !== null && full.placedBy === viewer.profileId;
+    const mine = (full.placedBy !== null && full.placedBy === viewer.profileId) || viewer.captainOf === full.team;
     return mine || full.submitted ? { ...spot, profileId: full.profileId, hidden: false } : { ...spot, profileId: null, hidden: true };
   });
 }
@@ -244,6 +246,8 @@ export type MatchSelectionResponse = {
   viewer: SelectionViewer;
   /** Why it can't start (teams too small), or null. */
   startError: string | null;
+  /** Boxes only: the teams changed after it started, so only Reset works. */
+  problem?: string | null;
   /** Server clock when answering (the room counts down from it). */
   now: string;
 };

@@ -47,8 +47,8 @@ export function GrassLeaderboard({ data, pin = null, notice = null, screen = nul
         <SponsorPanel side="left">{sponsors?.left}</SponsorPanel>
         <View style={styles.center}>
           <LinearGradient colors={["#2a2e2c", "#151817"]} style={styles.header}>
-            <Text style={styles.headerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{data.round ? header.title : ""}</Text>
-            {header.status && <View style={styles.status}><StatusLight status={header.status} /></View>}
+            <Text style={styles.headerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{data.topEvent ? `${data.topEvent.name} · ${data.topEvent.phase === "live" ? "LIVE" : data.topEvent.phase === "upcoming" ? "UP NEXT" : "FINAL"}` : data.round ? header.title : ""}</Text>
+            {!data.topEvent && header.status && <View style={styles.status}><StatusLight status={header.status} /></View>}
           </LinearGradient>
           <View style={[styles.screen, night > 0.05 && { shadowColor: "#dff3ff", shadowOpacity: 0.55 * night, shadowRadius: 14, shadowOffset: { width: 0, height: 0 }, overflow: "visible" }]}>
             <View style={styles.screenClip}>
@@ -139,7 +139,7 @@ function StatusLight({ status }: { status: "live" | "final" }) {
 }
 
 /** Between ticker items: a wide gap, no dots or symbols (owner 2026-12-08). */
-const TICKER_GAP = " ".repeat(14);
+const TICKER_GAP = " ".repeat(28);
 
 /**
  * The bottom banner's LED ticker: items crawl right → left, over and over. No items = a blank strip. `onPass` is told each
@@ -155,7 +155,7 @@ function Ticker({ items, onPass }: { items: string[]; onPass?: () => void }) {
   useEffect(() => {
     if (!text || !width) return;
     x.setValue(CENTER_W);
-    const run = Animated.timing(x, { toValue: -width, duration: ((CENTER_W + width) / 38) * 1000, easing: Easing.linear, useNativeDriver: true });
+    const run = Animated.timing(x, { toValue: -width, duration: ((CENTER_W + width) / 34) * 1000, easing: Easing.linear, useNativeDriver: true });
     run.start(({ finished }) => { if (!finished) return; passed.current?.(); setPass(p => p + 1); });
     return () => run.stop();
   }, [text, width, x, pass]);

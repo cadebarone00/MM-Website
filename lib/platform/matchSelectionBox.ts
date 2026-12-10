@@ -20,6 +20,8 @@ export type BoxSession = {
   /** The box's rounds, in round order. */
   rounds: SelectionRound[];
   rankMinutes: number; putForwardMinutes: number; responseMinutes: number;
+  /** Owner 2026-12-09: false = no timer (nothing is ever filled at random; Ranks reveal when both teams lock). Missing = on. */
+  timer?: boolean;
 };
 export type BoxSpot = SelectionSpot & { round: string };
 export type BoxLayout = { matches: number; perSide: number; format: string };
@@ -79,7 +81,22 @@ export function boxStartError(session: BoxSession, rosters: SelectionRosters, ca
     const need = round.matches * round.perSide;
     if (rosters[team].length < need) return `${sideName(team)} needs ${need} players for Round ${round.number} (it has ${rosters[team].length}).`;
   }
-  if (session.type !== "Manual" && captains && captains.some((captain, team) => !captain || !rosters[team].includes(captain))) return "Assign a captain on each team in Settings → Teams before starting match selection.";
+  // Manual (organizer places) and Randomized (drawn) have nobody picking, so they need no captains (owner 2026-12-09).
+  if (session.type !== "Manual" && session.type !== "Randomized" && captains && captains.some((captain, team) => !captain || !rosters[team].includes(captain))) return "Assign a captain on each team in Settings → Teams before starting match selection.";
+  return null;
+}
+
+/**
+ * A running box whose teams changed after it started (owner 2026-12-09: Settings locks the teams while a box runs, but a
+ * player can still leave the trip, which reshuffles the saved teams): a placed player who isn't on that team anymore, or a
+ * team now too small for a round. While this is set, timers stop and only Reset works, so nothing gets placed wrong or stuck.
+ */
+export function boxRosterProblem(session: BoxSession, rosters: SelectionRosters, state: BoxState | null): string | null {
+  if (!state || state.confirmedAt) return null;
+  const changed = "The teams changed after this match selection started. The organizer needs to reset it.";
+  if (state.spots.some(spot => !rosters[spot.team].includes(spot.profileId))) return changed;
+  // Too few players only matters while spots are still being filled.
+  if (!state.completedAt) for (const round of session.rounds) for (const team of [0, 1] as const) if (rosters[team].length < round.matches * round.perSide) return changed;
   return null;
 }
 
@@ -99,13 +116,15 @@ function fillEmpty(session: BoxSession, rosters: SelectionRosters, spots: BoxSpo
   return [...spots, ...added];
 }
 const everyGroup = (session: BoxSession) => session.rounds.flatMap(round => Array.from({ length: round.matches }, (_, match) => ({ round: round.key, match })));
-const nextDeadline = (session: BoxSession, turn: BoxTurn | null, from: number) => turn ? iso(from + selectionMinutes(turn.opening ? session.putForwardMinutes : session.responseMinutes) * 60000) : null;
+const nextDeadline = (session: BoxSession, turn: BoxTurn | null, from: number) => turn && session.timer !== false ? iso(from + selectionMinutes(turn.opening ? session.putForwardMinutes : session.responseMinutes) * 60000) : null;
 
 /** Timers: every turn / window whose time has run out is finished at its own deadline (even if nobody had the room open). */
 export function catchUpBox(session: BoxSession, rosters: SelectionRosters, state: BoxState, now: number, random: () => number = Math.random): { state: BoxState; events: string[] } {
   let next = state;
   const events: string[] = [];
-  if (next.completedAt || !next.deadline || session.type === "Manual") return { state: next, events };
+  // Timer switched off (even mid-selection): drop any running clock so nothing gets filled at random.
+  if (session.timer === false) return { state: next.deadline && !next.completedAt ? { ...next, deadline: null } : next, events };
+  if (next.completedAt || !next.deadline || session.type === "Manual" || boxRosterProblem(session, rosters, next)) return { state: next, events };
   if (session.type === "Response") {
     for (let guard = 0; guard < teamTotal(session) * 2 + 2 && next.deadline && Date.parse(next.deadline) <= now; guard++) {
       const turn = boxTurn(session, next.spots);
@@ -113,6 +132,9 @@ export function catchUpBox(session: BoxSession, rosters: SelectionRosters, state
       const at = next.deadline;
       const filled = fillEmpty(session, rosters, next.spots, turn.team, [turn], at, random)
         .map(spot => spot.round === turn.round && spot.match === turn.match && spot.team === turn.team ? { ...spot, submitted: true } : spot);
+      // Not enough players left to fill the group: stop here rather than re-running the same turn.
+      const perSide = session.rounds.find(round => round.key === turn.round)?.perSide ?? 1;
+      if (filled.filter(spot => spot.round === turn.round && spot.match === turn.match && spot.team === turn.team).length < perSide) break;
       events.push(`${sideName(turn.team)}'s time ran out — filled at random and submitted`);
       next = { ...next, spots: filled, deadline: nextDeadline(session, boxTurn(session, filled), Date.parse(at)) };
     }
@@ -145,6 +167,8 @@ export function applyBox(session: BoxSession, rosters: SelectionRosters, state: 
     if (!viewer.isOrganizer) return refuse("Only the organizer can confirm selections.");
     if (!state?.completedAt || !done(session, state.spots)) return refuse("Complete every selection first.");
     if (state.confirmedAt) return refuse("Selections are already confirmed.");
+    const rosterProblem = boxRosterProblem(session, rosters, state);
+    if (rosterProblem) return refuse(rosterProblem);
     return { state: { ...state, confirmedAt: at }, error: null, event: "Confirmed selections" };
   }
   if (input.action === "start" || input.action === "randomize") {
@@ -159,7 +183,7 @@ export function applyBox(session: BoxSession, rosters: SelectionRosters, state: 
       return { state: { ...fresh(session, at, null), locked: [at, at], completedAt: at, spots }, error: null, event: "Randomized the matches" };
     }
     const minutes = session.type === "Ranks" ? selectionMinutes(session.rankMinutes) : selectionMinutes(session.putForwardMinutes);
-    return { state: fresh(session, at, manual ? null : iso(now + minutes * 60000)), error: null, event: `Started match selection (${session.type})` };
+    return { state: fresh(session, at, manual || session.timer === false ? null : iso(now + minutes * 60000)), error: null, event: `Started match selection (${session.type})` };
   }
   // Manual needs no Start: the organizer's first placement starts it.
   let started = state;
@@ -172,6 +196,8 @@ export function applyBox(session: BoxSession, rosters: SelectionRosters, state: 
   }
   const current: BoxState = started;
   if (current.confirmedAt || (current.completedAt && !manual)) return refuse("These matches are already set.");
+  const rosterProblem = boxRosterProblem(session, rosters, current);
+  if (rosterProblem) return refuse(rosterProblem);
 
   if (input.action === "place" || input.action === "remove") {
     const { match, team, slot } = input;
@@ -229,11 +255,14 @@ export function boxResults(session: BoxSession, state: BoxState): Record<string,
 }
 
 export type BoxVisibleSpot = VisibleSpot & { round: string };
-/** Pending picks are visible only to whoever placed them; final picks to everyone (same rule as one round). */
+/**
+ * Pending picks are visible to whoever placed them and to that team's captain / co-captain (owner 2026-12-09: the two
+ * pick together, so each sees the other's picks); final picks to everyone. The other team never sees pending picks.
+ */
 export function visibleBoxSpots(state: BoxState | null, viewer: SelectionViewer): BoxVisibleSpot[] {
   return (state?.spots ?? []).map(full => {
     const spot = { round: full.round, match: full.match, team: full.team, slot: full.slot, placedAt: full.placedAt, submitted: full.submitted };
-    const mine = full.placedBy !== null && full.placedBy === viewer.profileId;
+    const mine = (full.placedBy !== null && full.placedBy === viewer.profileId) || viewer.captainOf === full.team;
     return mine || full.submitted ? { ...spot, profileId: full.profileId, hidden: false } : { ...spot, profileId: null, hidden: true };
   });
 }
@@ -253,6 +282,8 @@ export type BoxResponse = {
   turn: BoxTurn | null;
   viewer: SelectionViewer;
   startError: string | null;
+  /** The teams changed after it started (boxRosterProblem): only Reset works until then. */
+  problem?: string | null;
   now: string;
 };
 export function boxResponse(input: { session: BoxSession; members: SelectionMember[]; rosters: SelectionRosters; captains: [string | null, string | null]; teamNames: [string, string]; state: BoxState | null; viewer: SelectionViewer; now: number }): BoxResponse {
@@ -264,7 +295,7 @@ export function boxResponse(input: { session: BoxSession; members: SelectionMemb
     started: !!state || session.type === "Manual", completed: !!state?.completedAt, confirmed: !!state?.confirmedAt, deadline: state?.deadline ?? null,
     locked: [!!state?.locked[0], !!state?.locked[1]], spots: visibleBoxSpots(state, input.viewer),
     turn: session.type === "Response" && state && !state.completedAt ? boxTurn(session, state.spots) : null,
-    viewer: input.viewer, startError: boxStartError(session, input.rosters, input.captains), now: iso(input.now),
+    viewer: input.viewer, startError: boxStartError(session, input.rosters, input.captains), problem: boxRosterProblem(session, input.rosters, state), now: iso(input.now),
   };
 }
 
@@ -278,7 +309,7 @@ export function boxRoundView(response: BoxResponse, roundKey: string): MatchSele
     started: response.started, completed: response.completed, confirmed: response.confirmed, deadline: response.deadline, locked: response.locked,
     spots: response.spots.filter(spot => spot.round === roundKey).map(spot => ({ match: spot.match, team: spot.team, slot: spot.slot, placedAt: spot.placedAt, submitted: spot.submitted, profileId: spot.profileId, hidden: spot.hidden })),
     turn: turn && turn.round === roundKey ? { match: turn.match, team: turn.team, opening: turn.opening } : null,
-    viewer: response.viewer, startError: response.startError, now: response.now,
+    viewer: response.viewer, startError: response.startError, problem: response.problem, now: response.now,
   };
 }
 

@@ -143,7 +143,7 @@ export function TeeSheet({ round, values, playerCount = 0, onClose }: { round: S
   const teamRows = parts?.out ? [["Status", "Not in the competition"]] : parts?.team ? [
     ["Competition", types?.team ?? "Not set"], ["Format", format.format], ["Match type", format.matchType],
     ["Scoring", format.scoring], ["Points per match", String(format.pointsPerMatch)], ["Nassau", format.nassau ? "On" : "Off"],
-    ["Total points available", String(roundPointsAvailable(format))],
+    ["Total points available", String(roundPointsAvailable(format, (values?.teeTimes as Record<string, string[]> | undefined)?.[round.key]))],
   ] : [];
   const indiRows = parts?.out ? [["Status", "Not in the competition"]] : parts?.indi ? [["Competition", parts.indi]] : [];
   const rows = tab === "Team comp" ? teamRows : indiRows;

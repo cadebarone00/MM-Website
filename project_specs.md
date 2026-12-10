@@ -10359,6 +10359,23 @@ Full design: `docs/superpowers/specs/2026-12-05-wallet-design.md` (Part A = buil
 - Setting `matchSelectionBoxes` (read through `roundMatchChoice`, old keys still work); server writes `startedMatchBoxes`. Route `/api/golf-trips/<id>/match-selection/box?box=`.
 - **Order:** run the SQL → deploy the website/server → then the app build.
 
+### Match Selection hardening (owner 2026-12-09) — APPROVED + BUILT 2026-12-09, uncommitted; no SQL
+**Side:** App + Server. Owner decisions (all three of the builder's calls, 2026-12-09):
+- **Co-captains see each other's picks.** A pending pick is visible to whoever placed it **and** that team's captain / co-captain. The other team, the organizer (unless captain) and teammates still see "hidden" (`visibleBoxSpots`, `visibleSpots`).
+- **Teams lock while a selection runs** (started box with a round not in `completedMatchDrafts`): Settings → Teams is read-only with a note; the server refuses a `submittedTeams` change (409). Reset or Confirm unlocks it.
+- **Randomized needs no captains** (box and single-round start checks).
+- Server refuses a Settings save that changes a started box's rounds / method / pick type / who puts forward first, or deletes it (`matchSelectionLockError`, checked against the saved setup, not the phone's copy). The box route also refuses a pick type that changed after start (`savedType`, like the rounds check). Reset unlocks both.
+- If the teams change anyway (e.g. someone leaves the trip): `boxRosterProblem` → the room says "The teams changed after this match selection started. The organizer needs to reset it."; timers stop; only Reset works (no stuck timer, no wrong-team results, Confirm refused).
+- A new box's id comes from the latest saved list, so two phones creating at once can't overwrite each other.
+- **Done =** tests for each rule above pass with `npm test` + mobile tests; website + app type checks clean. **Order:** website deploy (server checks) → app build.
+
+### Match Selection timer switch + Tee Sheet (owner 2026-12-09) — APPROVED + BUILT 2026-12-09, uncommitted; no SQL
+**Side:** App + Server (shared `lib/`).
+- **Timer switch** (one per box, Response and Ranks): box setting `timer` (false = off; missing = on, so older boxes keep their timers). Off = no deadline ever: Response turns wait for the team; Ranks reveal only when both teams lock in; nothing is filled at random. Switching it off mid-selection drops the running clock. On = as before: a missed turn / unranked spots are filled at random.
+- **Tee Sheet | Comp tabs** at the top of Settings → Golf Schedule and Competition. Comp = what was there (minus tee times). Tee Sheet = each round's tee slots: "+ Add tee time" adds a slot with no time ("Time TBD", saved as `""` in `teeTimes`, which every reader already handles); Set time / Clear / Remove. The ☰ round screen shows "Time TBD" + Set time too.
+- **Slots decide the matches and points** (`roundMatchCount`, `roundPointsAvailable(settings, teeTimes)`): a slot = 4 players = 2 singles matches or 1 two-player match; ×3 with Nassau. 12 players · 3 slots · Fourball = 3 matches = 3 points (9 with Nassau); Singles = 6 matches = 6 points. No slots = player count as before. Team points totals (Trip Home, Live TV) and the round sheet use it. If the slots need more players than the trip has, the Tee Sheet says so.
+- **Done =** tests for the math and the timer pass; type checks clean.
+
 ## Feature: Friends' live rounds + Friends page (owner request 2026-12-06) — APPROVED + BUILT 2026-12-06 (committed, not pushed, not phone-checked); `supabase/friend_live_rounds.sql` NOT run (needed for the friend-round pushes and the "Friends' rounds" switch)
 **Side:** App + Server
 Watch friends' rounds live (Play, Trip, Tourney, League): Friends page (Friends · Playing · Suggested) opened from Friends on my profile; search screen becomes search-only; live round page; "Live now" badge on profiles; pushes for start / eagle-or-ace / finish. Public profile = anyone can watch, Private = friends only; no per-round setting. Full design: `docs/superpowers/specs/2026-12-06-friends-live-rounds-design.md`.
@@ -10725,7 +10742,7 @@ Provide a separate Building blocks simulator for the player perspective with Pla
 - **Believable palm wind (owner 2026-12-08: "each tree does the same exact thing on a loop… make a human think wow, wind is blowing those trees for real"):** the single rocking palm layer is gone. `scripts/split-palm-trees.py` cuts the palm layer into 16 separate trees (touching pixels = one tree; loose frond bits join the nearest tree; overlapping crowns stay one piece) → `mobile/assets/images/palms/tree-NN.webp` + `mobile/src/lib/palmTrees.generated.ts`. `lib/palmWind.ts` (+ tests) gives every tree: a steady lean from the wind, **gusts that roll across** from the upwind side (upwind trees hit first), its **own pockets of air**, and a **spring** (overshoots and springs back; taller trees bend further and swing slower). `components/play/PalmTrees.tsx` bends each tree in two parts — trunk a little, crown more — so it curves; runs ~30×/s while showing, holds a still lean with Reduce Motion / tab hidden. Speed and strength follow the wind's mph.
 - **Living fronds (owner 2026-12-08: "the leaves look alive too… react slightly different than the tree since they are lighter"):** each palm is now drawn in three parts — lower trunk, upper trunk, crown. The crown rides on top of the bent trunk and has its **own quicker, bouncier spring** (`frondTarget`, `FROND_SPRING`): it catches a gust a moment **before** the trunk, flings further downwind, keeps flicking after the trunk settles, and **thrashes** (a quick stretch / squeeze, `flutterAt`) more as the wind and gusts grow. Calm air = a faint stir. Tests check fronds move faster and react sooner than trunks.
 
-## Feature: Round settings gear on my own LIVE round (owner request 2026-12-08) — AWAITING APPROVAL
+## Feature: Round settings gear on my own LIVE round (owner request 2026-12-08) — APPROVED 2026-12-10
 
 **Side:** App (gear + settings sheet in `mobile/`) + Server (save the switches while the round is live)
 
@@ -10756,3 +10773,9 @@ Provide a separate Building blocks simulator for the player perspective with Pla
 - Add it to the /dev simulator (live round page, "My round" state) so it can be tried without a real round.
 
 **Done looks like:** on my own live round I can tap the gear, flip both switches, close and reopen and they stick; a friend (simulator / second account) stops seeing me when Private is on; after the round ends the saved page shows the same switches. Tests for the server rules + copy-over, mobile typecheck passes. Needs: SQL run in prod + website deploy (then promote) + a new app build to reach phones.
+# Play board event identity (2026-12-09)
+
+**Side:** App + Server
+
+Show the member's most relevant live event in the top strip, otherwise the nearest upcoming event, otherwise a recently ended event. Side panels carry event identity and team colors and rotate published sponsor ads; the bottom strip shows available authorized live event match and stroke scores, falling back to personal and friends' scores when no event is playing. The center screen is deferred. Legacy roster events, gross and eligible net trip matches, shared-ball net estimates based on complete team handicap averages, and a shared daily sponsor publishing path are implemented locally. The sponsor schedule migration and phone verification remain outstanding. Review: `docs/play-board-event-review.md`.
+

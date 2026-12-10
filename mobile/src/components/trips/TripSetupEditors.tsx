@@ -4,14 +4,14 @@ import { Alert, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } fr
 import { ScrollView } from "~/components/ScrollView.tsx";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { acceptedMembers } from "@/lib/platform/golfTripMembers";
-import { COUNTING_SCORES, countOf, DEFAULT_COUNT, defaultRoundComp, isCountingScores, ROUND_FORMATS, type RoundCompSettings } from "@/lib/platform/roundCompetition";
+import { COUNTING_SCORES, countOf, DEFAULT_COUNT, defaultRoundComp, isCountingScores, playersForTeeSlots, ROUND_FORMATS, roundMatchCount, roundPointsAvailable, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { MAX_TRIP_PLAYERS, type SetupBasis } from "@/lib/platform/savedTripSetup";
 import { teamDraftSize, teamDraftTeamCount, teamLetter } from "@/lib/platform/teamDraft";
 import { removeFromTeamPatch, teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
 import { TRIP_GAMES } from "@/lib/platform/tripGames";
 import { matchDraftTimeError } from "@/lib/platform/draftSchedule";
-import { boxesFromLegacy, newBoxId, savedBoxes, startedBoxes, type BoxMethod, type MatchSelectionBox } from "@/lib/platform/matchSelectionBoxes";
+import { boxesFromLegacy, newBoxId, runningBoxIds, savedBoxes, startedBoxes, type BoxMethod, type MatchSelectionBox } from "@/lib/platform/matchSelectionBoxes";
 import { roundCompParts } from "@/lib/platform/tripTeeSheet";
 import { daysWithRoom } from "@/lib/platform/tripRoundSlots";
 import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
@@ -217,9 +217,12 @@ export function TeamsEditor({ values, write, saveWith, trip, readOnly, onDraftSw
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const team = (values.localCompetitionType as { team?: string | null } | undefined)?.team ?? null;
   if (!team) return <Box title="Teams"><Text style={styles.muted}>Turn on Team Comp (Competition → Overview) first. Then set the teams here.</Text></Box>;
+  // Owner 2026-12-09: a running match selection locks the teams (the server refuses the change too); Reset unlocks them.
+  const selectionRunning = runningBoxIds(values).length > 0;
   return <>
     <TeamNames values={values} write={write} trip={trip} readOnly={readOnly} teamType={team} />
-    <Teams values={values} write={write} saveWith={saveWith} trip={trip} readOnly={readOnly} teamType={team} onDraftSwitchConfirmed={onDraftSwitchConfirmed} />
+    {selectionRunning && !readOnly && <Text style={styles.muted}>A match selection is running, so the teams are locked. Reset it in the Selection Room to change the teams.</Text>}
+    <Teams values={values} write={write} saveWith={saveWith} trip={trip} readOnly={readOnly || selectionRunning} teamType={team} onDraftSwitchConfirmed={onDraftSwitchConfirmed} />
   </>;
 }
 
@@ -230,7 +233,9 @@ export function TeamsEditor({ values, write, saveWith, trip, readOnly, onDraftSw
 /** Pairs rounds: the two-player formats. */
 const PAIR_FORMATS = ["Fourball", "Alternate Shot", "Chapman", "Scramble", "Shamble"];
 
-function RoundFormat({ value, inComp, onSave, disabled, competition = true, times, locks, onUnlock, roundNumber = 0, formats }: { value: RoundCompSettings; inComp: boolean; onSave: (v: RoundCompSettings, inComp: boolean, times: string[]) => Promise<boolean>; disabled: boolean; competition?: boolean; times?: string[]; locks?: ReturnType<typeof locksOf>; onUnlock?: (open: boolean) => void; roundNumber?: number; formats?: string[] }) {
+function RoundFormat({ value, inComp, onSave, disabled, competition = true, times, locks, onUnlock, roundNumber = 0, formats }: { value: RoundCompSettings; inComp: boolean;
+  /** `times` null = this box doesn't edit tee times (they live on the Tee Sheet tab), so the save leaves them alone. */
+  onSave: (v: RoundCompSettings, inComp: boolean, times: string[] | null) => Promise<boolean>; disabled: boolean; competition?: boolean; times?: string[]; locks?: ReturnType<typeof locksOf>; onUnlock?: (open: boolean) => void; roundNumber?: number; formats?: string[] }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [draft, setDraft] = useState(value);
@@ -247,7 +252,7 @@ function RoundFormat({ value, inComp, onSave, disabled, competition = true, time
       if (!ok) return;
     }
     setBusy(true);
-    const ok = await onSave(draft, on, timeDraft);
+    const ok = await onSave(draft, on, times ? timeDraft : null);
     setBusy(false);
     if (!ok) Alert.alert("Couldn't save this round", "Check your connection and try again.");
   };
@@ -284,10 +289,10 @@ function RoundFormat({ value, inComp, onSave, disabled, competition = true, time
     {times && <><Text style={styles.label}>Tee times</Text>
       {timeDraft.map((t, i) => <View key={i} style={styles.row}><TimeField label={`Group ${i + 1}`} value={t} disabled={disabled || !!locks?.tee(i)} onChange={(v) => setTimeDraft((old) => old.map((x, j) => i === j ? v : x))} />
         {!disabled && !locks?.tee(i) && <Small label="Remove" onPress={() => setTimeDraft((old) => old.filter((_, j) => j !== i))} />}</View>)}
-      {!disabled && timeDraft.length < 16 && <Small label="+ Add tee time" onPress={() => setTimeDraft((old) => [...old, old.length ? bump(old[old.length - 1]) : "08:00"])} />}
-      {locks?.reason && <Text style={styles.muted}>{locks.reason}</Text>}
-      {locks?.lockable && onUnlock && <RoundUnlock unlocked={locks.unlocked} round={roundNumber} onChange={onUnlock} />}
+      {!disabled && timeDraft.length < 16 && <Small label="+ Add tee time" onPress={() => setTimeDraft((old) => [...old, old.length && old[old.length - 1] ? bump(old[old.length - 1]) : "08:00"])} />}
     </>}
+    {locks?.reason && <Text style={styles.muted}>{locks.reason}</Text>}
+    {locks?.lockable && onUnlock && <RoundUnlock unlocked={locks.unlocked} round={roundNumber} onChange={onUnlock} />}
     <Pressable accessibilityRole="button" accessibilityLabel="Save this round" accessibilityState={{ disabled: !changed || busy, busy }} disabled={!changed || busy || disabled} onPress={() => void save()}
       style={({ pressed }) => [styles.roundSave, (!changed || busy) && styles.roundSaveOff, pressed && { opacity: 0.8 }]}>
       <Text style={[styles.roundSaveText, (!changed || busy) && styles.roundSaveTextOff]}>{busy ? "Saving…" : changed ? "Save" : "Saved"}</Text>
@@ -570,7 +575,8 @@ export function MatchSelection({ values, write, saveWith, basis, readOnly, scori
     const sorted = { ...box, rounds: [...box.rounds].sort((x, y) => (slotOf(x)?.number ?? 0) - (slotOf(y)?.number ?? 0)) };
     const adding = isNew;
     setEditing(null);
-    void saveBoxes((list) => adding ? [...list.filter((b) => b.id !== sorted.id), sorted] : list.map((b) => b.id === sorted.id ? sorted : b)).then((ok) => {
+    // A new box gets its id from the latest saved list, so two phones creating at once can't overwrite each other's box.
+    void saveBoxes((list) => adding ? [...list, { ...sorted, id: list.some((b) => b.id === sorted.id) ? newBoxId(list) : sorted.id }] : list.map((b) => b.id === sorted.id ? sorted : b)).then((ok) => {
       // Manual (owner 2026-12-05): make the box, then go straight in and place the players.
       if (ok && adding && sorted.method === "Manual" && onOpenRoom) onOpenRoom(sorted.rounds[0]);
     });
@@ -649,10 +655,19 @@ function BoxSheet({ box, isNew, started, teamLabel, onClose, onSave, onDelete }:
         {draft.draftType === "Response" && <>
           <Text style={styles.label}>Who puts forward first</Text>
           <Chips items={[[0, teamLabel(0)], [1, teamLabel(1)]]} value={draft.firstTeam ?? 0} disabled={started} onChange={(firstTeam) => set({ firstTeam: firstTeam as 0 | 1 })} />
+        </>}
+        {/* Owner 2026-12-09: one Timer switch. Off = no clock; teams take their time. On = a missed turn is filled at random. */}
+        {(draft.draftType === "Response" || draft.draftType === "Ranks") && <Toggle label="Timer" value={draft.timer !== false} disabled={false} onChange={(timer) => set({ timer })} />}
+        {draft.timer === false && (draft.draftType === "Response" || draft.draftType === "Ranks") && <Text style={styles.muted}>No timer: teams take as long as they need. {draft.draftType === "Ranks" ? "Ranks are revealed once both teams lock in." : "Each turn waits for that team."}</Text>}
+        {draft.draftType === "Response" && draft.timer !== false && <>
           <Stepper label="Put forward (minutes)" value={draft.putForwardMinutes ?? 3} min={1} max={10} onChange={(n) => set({ putForwardMinutes: n })} />
           <Stepper label="Response (minutes)" value={minutes("responseMinutes")} min={1} max={120} onChange={(n) => set({ responseMinutes: n })} />
+          <Text style={styles.muted}>A turn that runs out is filled at random from that team's players.</Text>
         </>}
-        {draft.draftType === "Ranks" && <Stepper label="Time to rank (minutes)" value={minutes("rankMinutes")} min={1} max={120} onChange={(n) => set({ rankMinutes: n })} />}
+        {draft.draftType === "Ranks" && draft.timer !== false && <>
+          <Stepper label="Time to rank (minutes)" value={minutes("rankMinutes")} min={1} max={120} onChange={(n) => set({ rankMinutes: n })} />
+          <Text style={styles.muted}>When time runs out, any spots not ranked are filled at random.</Text>
+        </>}
       </>}
       <Pressable accessibilityRole="button" onPress={() => onSave(draft)} style={styles.roundSave}><Text style={styles.roundSaveText}>{isNew ? "Create" : "Done"}</Text></Pressable>
       {!isNew && !started && <Pressable accessibilityRole="button" onPress={onDelete}><Text style={styles.link}>Delete this match selection</Text></Pressable>}
@@ -894,7 +909,12 @@ export function ScheduleCompetition({ values, write, saveWith, basis, trip, read
   const rounds = (values.compRounds as Record<string, boolean> | undefined) ?? {};
   const formats = (values.compFormats as Record<string, RoundCompSettings> | undefined) ?? {};
   const total = Number(values.playerTotal) || acceptedMembers(trip.members).length;
+  // Owner 2026-12-09: Tee Sheet (left) and Comp (right) at the top; tee times live on the Tee Sheet only.
+  const [section, setSection] = useState<"Tee Sheet" | "Comp">("Tee Sheet");
+  const tabs = competition && <FormatSlider compact disabled={false} label="Section" options={["Tee Sheet", "Comp"]} value={section} onChange={(v) => setSection(v as "Tee Sheet" | "Comp")} />;
+  if (competition && section === "Tee Sheet") return <>{tabs}<TeeSheetRounds values={values} write={write} saveWith={saveWith} basis={basis} trip={trip} readOnly={readOnly} scoring={scoring} /></>;
   return <>
+    {tabs}
     {!readOnly && saveWith && daysWithRoom(values, basis).length > 0 && <Pressable accessibilityRole="button" onPress={() => setAdding(true)} style={styles.scheduleAdd}><Text style={styles.scheduleAddText}>+ Add Round</Text></Pressable>}
     {adding && saveWith && <TripRoundScreen tripId={trip.trip.id} slot={null} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith}
       competitive={competition} players={total} scoring={scoring ?? null} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); onReload?.(); }} />}
@@ -911,11 +931,11 @@ export function ScheduleCompetition({ values, write, saveWith, basis, trip, read
       return <ScheduleRoundBox key={slot.key} round={{ ...slot, formatLine: null }} competitive={competition} size="settings" comp={competition ? roundCompParts(values, slot.key) : null}
         onPressHead={() => setOpen(open === slot.key ? null : slot.key)} headHint="Shows this round's settings">
         {open === slot.key && <View style={styles.roundRows}>
-          <RoundFormat key={slot.key} value={fmt} inComp={inComp} disabled={locked} competition={competition} times={slot.teeTimes} locks={locks} roundNumber={slot.number}
+          <RoundFormat key={slot.key} value={fmt} inComp={inComp} disabled={locked} competition={competition} times={competition ? undefined : slot.teeTimes} locks={locks} roundNumber={slot.number}
             formats={types.team === "Pairs" ? PAIR_FORMATS : undefined}
             onUnlock={(unlocked) => write("unlockedRounds", { ...(values.unlockedRounds as object ?? {}), [slot.key]: unlocked })}
             onSave={(next, keep, times) => saveWith ? saveWith((latest) => {
-              const patch: Record<string, unknown> = { teeTimes: { ...((latest.teeTimes as object) ?? {}), [slot.key]: times } };
+              const patch: Record<string, unknown> = times ? { teeTimes: { ...((latest.teeTimes as object) ?? {}), [slot.key]: times } } : {};
               if (competition) {
                 const saved = { ...((latest.compFormats as Record<string, RoundCompSettings> | undefined) ?? {}) };
                 if (keep) saved[slot.key] = next; else delete saved[slot.key];
@@ -928,6 +948,56 @@ export function ScheduleCompetition({ values, write, saveWith, basis, trip, read
       </ScheduleRoundBox>;
     })}
   </>;
+}
+
+/**
+ * Settings → Golf Schedule and Competition → Tee Sheet (owner 2026-12-09): each round's tee slots. "+ Add tee time" makes
+ * a slot with no time yet ("Time TBD"); tap Set time to give it one. The slots decide the round's matches and points:
+ * a slot holds 4 players = 2 singles matches or 1 two-player match (fourball, alt shot…); ×3 points with Nassau.
+ * Each change saves straight away, built on the latest saved settings.
+ */
+function TeeSheetRounds({ values, write, saveWith, basis, trip, readOnly, scoring }: Props) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const view = tripSchedule(values, basis);
+  const formats = (values.compFormats as Record<string, RoundCompSettings> | undefined) ?? {};
+  const compRounds = (values.compRounds as Record<string, boolean> | undefined) ?? {};
+  const teamComp = !!(values.localCompetitionType as { team?: unknown } | undefined)?.team;
+  const total = Number(values.playerTotal) || acceptedMembers(trip.members).length;
+  const change = (slot: ScheduleSlot, edit: (times: string[]) => string[]) => saveWith
+    ? saveWith((latest) => { const all = (latest.teeTimes as Record<string, string[]> | undefined) ?? {}; return { teeTimes: { ...all, [slot.key]: edit(all[slot.key] ?? []) } }; })
+    : write("teeTimes", { ...(values.teeTimes as object ?? {}), [slot.key]: edit(slot.teeTimes) });
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : word.endsWith("ch") ? "es" : "s"}`;
+  if (!view.slots.length) return <Text style={styles.muted}>No golf rounds scheduled yet.</Text>;
+  return <>{view.slots.map((slot) => {
+    const locks = locksOf(slot, values, scoring), locked = readOnly || locks.round;
+    const fmt = formats[slot.key] ?? defaultRoundComp(total);
+    const slots = slot.teeTimes.length;
+    const inMatches = teamComp && compRounds[slot.key] !== false && fmt.matchType === "Match Play" && !isCountingScores(fmt);
+    const need = playersForTeeSlots(fmt, slot.teeTimes);
+    const matches = roundMatchCount(fmt, slot.teeTimes);
+    return <Box key={slot.key} title={`Round ${slot.number} · ${isoDay(slot.date)}`}>
+      <Text style={styles.muted}>{slot.course}</Text>
+      {slot.teeTimes.map((t, i) => {
+        const fixed = locked || locks.tee(i);
+        return <View key={i} style={styles.row}>
+          {t ? <TimeField label={`Tee time ${i + 1}`} value={t} disabled={fixed} onChange={(v) => void change(slot, (list) => list.map((x, j) => j === i ? v : x))} />
+            : <View style={[styles.toggle, { flex: 1 }]}><Text style={[styles.value, { flex: 1 }]}>{`Tee time ${i + 1}`}</Text><Text style={styles.muted}>Time TBD</Text>
+              {!fixed && <Small label="Set time" onPress={() => { const before = slot.teeTimes.slice(0, i).filter(Boolean).at(-1); void change(slot, (list) => list.map((x, j) => j === i ? (before ? bump(before) : "08:00") : x)); }} />}</View>}
+          {!fixed && t && <Small label="Clear" onPress={() => void change(slot, (list) => list.map((x, j) => j === i ? "" : x))} />}
+          {!fixed && <Small label="Remove" onPress={() => void change(slot, (list) => list.filter((_, j) => j !== i))} />}
+        </View>;
+      })}
+      {!locked && slots < 16 && <Small label="+ Add tee time" onPress={() => void change(slot, (list) => [...list, ""])} />}
+      {!slots ? <Text style={styles.muted}>No tee times yet. Each one you add is a group of 4.</Text>
+        : inMatches ? <Text style={styles.value}>{`${plural(slots, "tee time")} · ${fmt.format} = ${plural(matches, "match")} · ${plural(roundPointsAvailable(fmt, slot.teeTimes), "point")}${fmt.nassau ? " (Nassau)" : ""}`}</Text>
+        : <Text style={styles.muted}>{`${plural(slots, "tee time")} · up to ${slots * 4} players`}</Text>}
+      {need !== null && need > total && <Text style={styles.muted}>{`${need} players are needed for ${plural(slots, "tee time")}. The trip has ${total}.`}</Text>}
+      {locks.reason && <Text style={styles.muted}>{locks.reason}</Text>}
+      {!readOnly && locks.lockable && <RoundUnlock unlocked={locks.unlocked} round={slot.number}
+        onChange={(open) => write("unlockedRounds", { ...(values.unlockedRounds as object ?? {}), [slot.key]: open })} />}
+    </Box>;
+  })}</>;
 }
 
 const defaultStyles = createStyles(defaultColors);

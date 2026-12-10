@@ -114,10 +114,25 @@ export function pointsPerMatchTotal(settings: RoundCompSettings): number {
   return settings.pointsPerMatch * (settings.nassau ? 3 : 1);
 }
 
-/** Total points available this round = matches × what each match pays. */
-export function roundPointsAvailable(settings: RoundCompSettings): number {
+/**
+ * The round's match count (owner 2026-12-09): the Tee Sheet's slots decide it when the organizer has added any
+ * (a slot = 4 players: 2 singles matches or 1 two-player match, with or without a time set); otherwise the player count.
+ */
+export function roundMatchCount(settings: RoundCompSettings, teeTimes?: readonly string[] | null): number {
+  if (settings.matchType !== "Match Play" || isCountingScores(settings)) return 0;
+  return teeTimes?.length ? teeTimes.length * matchesPerTeeTime(settings.format) : roundMatches(settings);
+}
+
+/** Players the round's tee slots need to fill every match (null when there are no slots). */
+export function playersForTeeSlots(settings: RoundCompSettings, teeTimes?: readonly string[] | null): number | null {
+  if (!teeTimes?.length) return null;
+  return isCountingScores(settings) || settings.matchType !== "Match Play" ? teeTimes.length * 4 : roundMatchCount(settings, teeTimes) * playersPerSide(settings.format) * 2;
+}
+
+/** Total points available this round = matches × what each match pays (×3 with Nassau). Matches come from the tee slots when set. */
+export function roundPointsAvailable(settings: RoundCompSettings, teeTimes?: readonly string[] | null): number {
   if (isCountingScores(settings)) return settings.pointsPerMatch; // the round itself pays its points
-  return roundMatches(settings) * pointsPerMatchTotal(settings);
+  return roundMatchCount(settings, teeTimes) * pointsPerMatchTotal(settings);
 }
 
 /** A tee time holds up to 4 players: two 1 v 1 matches, or one 2 v 2 match. */

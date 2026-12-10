@@ -47,9 +47,11 @@ export function LiveRoundSheet({ profileId, onClose, expectedKey }: { profileId:
 }
 
 /** The sheet for a given round + event view (the live sheet above, and the simulators with made-up ones). */
-export function LiveRoundSheetView({ state, event, engagement, ownerControls, settingsButton, onClose }: { state: WatchState; event: WatchView | null; engagement?: EngagementControls;
+export function LiveRoundSheetView({ state, event, engagement, ownerControls, settingsButton, innerSheet, onClose }: { state: WatchState; event: WatchView | null; engagement?: EngagementControls;
   /** A saved round's page, my own round: Private round + Comments & reactions (round posts, owner 2026-12-07). */
-  ownerControls?: ReactNode; settingsButton?: ReactNode; onClose: () => void }) {
+  ownerControls?: ReactNode; settingsButton?: ReactNode;
+  /** A sheet opened from this one (e.g. Round settings). It must render inside this sheet: iOS won't show a second pop-up beside one that's open. */
+  innerSheet?: ReactNode; onClose: () => void }) {
   return (
     <SlideUp onClose={onClose} flushTop>
       {state.status !== "live" ? (
@@ -60,6 +62,7 @@ export function LiveRoundSheetView({ state, event, engagement, ownerControls, se
         </View>
       ) : <LiveRoundProfile round={state.round} problem={state.problem} event={state.open ? event : null} engagement={engagement} ownerControls={ownerControls} />}
       {settingsButton && <View style={styles.settingsButton}>{settingsButton}</View>}
+      {innerSheet}
     </SlideUp>
   );
 }

@@ -6,6 +6,7 @@ import { applySelection, catchUpSelection, selectionResponse, selectionResults, 
 import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRoundWithSavedLayout, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
 import type { BoxState } from "@/lib/platform/matchSelectionBox";
 import { boxSessionFrom, runBoxRequest } from "@/lib/platform/matchSelectionBoxRun";
+import { matchSelectionLockError, startedBoxes } from "@/lib/platform/matchSelectionBoxes";
 
 /**
  * Trip simulator (project_specs.md "Trip simulator", 2026-11-30): a pretend server INSIDE the app for the made-up trip.
@@ -64,7 +65,7 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
     const teams = selectionRoomTeams(values, ids);
     const me = s.page.viewer.profileId;
     const saved = s.boxes[boxId] ?? { state: null, rounds: [] };
-    const out = runBoxRequest({ session, savedRounds: saved.state ? saved.rounds : null, ...teams, memberIds: ids, teeMatches: values.teeMatches, state: saved.state,
+    const out = runBoxRequest({ session, savedRounds: saved.state ? saved.rounds : null, savedType: startedBoxes(values)[boxId]?.type ?? null, ...teams, memberIds: ids, teeMatches: values.teeMatches, state: saved.state,
       members: accepted.map(member => ({ profileId: member.profileId!, name: member.displayName, avatarUrl: member.avatarUrl, username: member.username })),
       viewer: { profileId: me, isOrganizer: s.page.viewer.isOrganizer, team: teams.rosters[0].includes(me) ? 0 : teams.rosters[1].includes(me) ? 1 : null, captainOf: teams.captains[0] === me ? 0 : teams.captains[1] === me ? 1 : null },
       action: method === "POST" ? input as never : null, now: Date.now() });
@@ -127,6 +128,9 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
       if (!input?.values || !validSetup(input.values)) return json(400, { error: "Invalid settings." });
       if (input.revision !== s.page.setupSnapshot.revision) return json(409, { error: "Settings changed on another device." });
       if (!s.page.viewer.isOrganizer) return json(403, { error: "Only the organizer can change trip setup." });
+      // Like the real route: started match selections and running ones' teams are locked.
+      const locked = matchSelectionLockError(s.page.setupSnapshot.values, input.values);
+      if (locked) return json(409, { error: locked });
       try {
         const plan = setupPlan(s.page.savedTrip, s.page.setupSnapshot.basis, input.values);
         s.page = {

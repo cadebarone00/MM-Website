@@ -139,6 +139,11 @@ const seeds: FeatureSeed[] = [
     attentionCategories: ["privacy", "personal-data", "ugc", "media-rights", "intellectual-property", "retention", "security", "organizer-responsibility", "platform-rules", "legal-review"],
   },
   {
+    id: "play-board-event-heading", name: "Play board event heading",
+    scope: "Member-scoped event selection, branding, spectator and legacy scores, supported gross singles, fourball and shamble trip matches, and admin-published dated sponsor creatives on the Expo Play board. Other trip match formats remain unsupported. New shared schedule migration is not applied or verified. Findings and follow-ups: docs/play-board-event-review.md. Implemented locally; deployment not verified.",
+    attentionCategories: ["privacy", "personal-data", "security", "retention", "ugc", "intellectual-property", "advertising", "sponsorship", "platform-rules", "legal-review"],
+  },
+  {
     id: "marketing-website-development", name: "Independent marketing development canvas", scopeRevision: 2,
     scope: "Development-only /dev-website: static responsive marketing UI, V1 presentation adapted into website-owned components after consumer audit, isolated existing course-photo copy with rights review outstanding, original SVG alternative, proposed feature and story copy, noninteractive coming-soon download/footer destinations. No added collection, persistence, analytics, payments or external links. Inherits root layout fonts/providers/season reads. Findings and unresolved launch, privacy, IP, platform and professional-review follow-ups: docs/marketing-website-review.md. Implemented locally; deployment not verified.",
     attentionCategories: ["privacy", "personal-data", "retention", "security", "intellectual-property", "open-source", "media-rights", "platform-rules", "legal-review"],

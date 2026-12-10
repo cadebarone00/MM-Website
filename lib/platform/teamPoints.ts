@@ -14,13 +14,15 @@ import { defaultRoundComp, roundPointsAvailable, type RoundCompSettings } from "
 
 /** Each competition round's settings, from the organizer's saved Format choices (`key` = "<day index>-<slot>"). */
 export function roundScoringFrom(rounds: { number: number; dayNumber: number }[], compFormats: Record<string, RoundCompSettings> | undefined,
-  compRounds: Record<string, boolean> | undefined, players: number): RoundScoring[] {
+  compRounds: Record<string, boolean> | undefined, players: number,
+  /** setup.teeTimes: a round's tee slots decide its match count (owner 2026-12-09). */
+  teeTimes?: Record<string, string[]>): RoundScoring[] {
   return rounds.flatMap((round): RoundScoring[] => {
     const slot = rounds.filter((r) => r.dayNumber === round.dayNumber).findIndex((r) => r.number === round.number);
     const key = `${round.dayNumber - 1}-${slot}`;
     if (compRounds?.[key] === false) return [];
     const settings = compFormats?.[key] ?? defaultRoundComp(players);
-    return [{ round: round.number, matchPlay: settings.matchType === "Match Play", pointsPerMatch: settings.pointsPerMatch, nassau: settings.nassau, pointsAvailable: roundPointsAvailable(settings) }];
+    return [{ round: round.number, matchPlay: settings.matchType === "Match Play", pointsPerMatch: settings.pointsPerMatch, nassau: settings.nassau, pointsAvailable: roundPointsAvailable(settings, teeTimes?.[key]) }];
   });
 }
 

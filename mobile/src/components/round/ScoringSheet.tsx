@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
-import { PillToggle } from "~/components/PillToggle.tsx";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -45,7 +44,7 @@ const myLabel = (name?: string) => {
  * and tuck it away (TuckSheet); `page` shows the same page plainly, no tuck (Import Round: you're "in a round").
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myStatsSwitch, myName, parDefault = true, cardPeople, gamePeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myName, parDefault = true, cardPeople, gamePeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
@@ -58,8 +57,6 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   photoOf?: (key: string) => string | null | undefined;
   /** Whose scores must be in to submit (Everyone round: just mine and my guests). Default: everyone on the sheet. */
   mustScore?: string[];
-  /** My stats on / off for my own card (owner 2026-11-30); only passed when the round tracks stats. */
-  myStatsSwitch?: { on: boolean; onChange: (on: boolean) => void };
   /** The whole group in playing order, for game / side-game picks (owner 2026-12-07: greenies when everyone scores their own card); default `people`. */
   gamePeople?: { key: string; name: string }[];
   /** My full name, shown on my score as "CAM L." (owner 2026-11-30); "MY SCORE" when not known. */
@@ -141,7 +138,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
       setFillStats(true);
       Alert.alert("Missing Stats", holesText(missingStats), [
         { text: "Go Back", style: "cancel", onPress: () => backTo(missingStats[0]) },
-        { text: "Submit Without Stats", onPress: () => { myStatsSwitch?.onChange(false); onSubmit({ withoutStats: true }); } },
+        { text: "Submit Without Stats", onPress: () => onSubmit({ withoutStats: true }) },
       ]);
       return;
     }
@@ -155,8 +152,6 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     if (part.penalty) { const now = next.penalties[hole] ?? { fairway: false, green: false }; next.penalties[hole] = { ...now, [part.penalty]: !now[part.penalty] }; }
     onMyStats(next);
   };
-  // Only asked at the end (owner 2026-12-07): no stats → Submit Round Without Stats; some → Submit Without Stats or Fill In
-  // Remaining Stats; all → Submit Round.
   const confirmSubmit = () => Alert.alert("Are You Sure?", undefined, [
     { text: "Keep Editing", style: "cancel" },
     { text: "Submit Score", onPress: () => onSubmit() },
@@ -224,9 +219,8 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
             ))}
           </View>
 
-          {myStatsSwitch && <PillToggle tone="dark" small label="Stats" value={myStatsSwitch.on} onChange={myStatsSwitch.onChange} disabled={locked} />}
           {anyStat && (
-            <View style={[styles.statsRows, !myStatsSwitch && styles.statsRowsNoSwitch]}>
+            <View style={[styles.statsRows, styles.statsRowsNoSwitch]}>
               {(on.fairways || on.penalties) && <View style={styles.statRow}>
                 <Text style={styles.statRowLabel}>Fairway</Text>
                 <Compass key={`fairway-${hole}`} label="Fairway" expanded={expandedStat === "Fairway"} onExpandedChange={(expanded) => setExpandedStat(expanded ? "Fairway" : null)} onTouch={() => { touchedCompass.current = true; if (expandedStat === "Green") closeStatChoices(); }} value={myStats.fairways[hole]} enabled={on.fairways} disabled={locked || holePar === 3} onChange={(fairway) => setStat({ fairway })} penalty={on.penalties ? { selected: pen.fairway, onToggle: () => setStat({ penalty: "fairway" }) } : undefined} />
@@ -386,7 +380,6 @@ export function CardRow({ head, cells, total, faint = false }: { head: string; c
 
 const DIAL = 140;
 /** The scoring sheet's styles (Import Round now uses ScoringSheet itself, owner 2026-12-06). */
-const STATS_RIM = "#facc15";
 const makeScoringStyles = (theme: typeof colors) => {
   const colors = { ...theme, sheetTop: theme.boardTop, sheetBottom: theme.darkBackground, sheetInk: theme.cream, sheetMuted: theme.tripMuted, sheetLine: theme.tripBorder, sheetLineSoft: theme.tripLineFaint, sheetGlass: theme.maroon700 };
   return StyleSheet.create({
@@ -432,7 +425,7 @@ const makeScoringStyles = (theme: typeof colors) => {
   chipFilled: { backgroundColor: colors.gold, borderColor: colors.gold },
   chipActive: { borderWidth: 2, borderColor: colors.gold },
   chipAlert: { borderWidth: 2, borderColor: "#ef4444" },
-  chipStats: { borderWidth: 2, borderColor: STATS_RIM },
+  chipStats: { borderWidth: 2, borderColor: "#facc15" },
   chipText: { fontFamily: fonts.bold, fontSize: 15, color: colors.sheetInk },
   chipTextFilled: { color: colors.ink },
   scoreSplit: { flexDirection: "column", rowGap: 18, alignSelf: "center", width: "100%", paddingVertical: 4 },

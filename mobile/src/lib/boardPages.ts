@@ -14,6 +14,8 @@ export type HoleResult = "us" | "them" | "halved" | null;
 export type PageId = "teeoff" | "round" | "match" | "leaderboard" | "live" | "attest" | "final" | "last" | "upnext" | "stats" | "christmas" | "welcome";
 
 export type BoardData = {
+  /** Relevant member event in the top strip. */
+  topEvent?: { name: string; phase: "live" | "upcoming" | "recent" } | null;
   /** null = not in a round (the board shows its idle pages). */
   round: PlayBoxRound | null;
   /** My scores on the current nine (for the mini scorecard). */

@@ -23,6 +23,8 @@ export type MatchSelectionBox = {
   rounds: string[];
   date: string; time: string;
   rankMinutes?: number; putForwardMinutes?: number; responseMinutes?: number;
+  /** Owner 2026-12-09: false = no timer at all (turns wait; Ranks reveal when both lock). Missing = on (older boxes). */
+  timer?: boolean;
 };
 /** Boxes that have started (written by the server when a box's selection is first saved): box id → its rounds and type then. */
 export type StartedBoxes = Record<string, { rounds: string[]; type: string }>;
@@ -48,7 +50,8 @@ function validBox(value: unknown): value is MatchSelectionBox {
     && Array.isArray(rounds) && rounds.length >= 1 && rounds.length <= 64 && rounds.every(key => typeof key === "string" && ROUND_KEY.test(key)) && new Set(rounds).size === rounds.length
     && typeof date === "string" && (date === "" || /^\d{4}-\d{2}-\d{2}$/.test(date))
     && typeof time === "string" && (time === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(time))
-    && minutes(value.rankMinutes) && minutes(value.putForwardMinutes) && minutes(value.responseMinutes);
+    && minutes(value.rankMinutes) && minutes(value.putForwardMinutes) && minutes(value.responseMinutes)
+    && (value.timer === undefined || typeof value.timer === "boolean");
 }
 
 /** setup.matchSelectionBoxes: at most 32 boxes, unique ids, and no round in two boxes. */
@@ -79,6 +82,8 @@ export type RoundChoice = {
   /** The box this round belongs to (null on old settings). */
   box: string | null;
   firstTeam: 0 | 1;
+  /** False = the box runs with no timer (old settings always have one). */
+  timer: boolean;
 };
 type LegacyChoice = { method?: string | null; draftType?: string | null; date?: string; time?: string; rankMinutes?: number; putForwardMinutes?: number; responseMinutes?: number };
 
@@ -87,14 +92,14 @@ export function roundMatchChoice(setup: Record<string, unknown>, key: string): R
   const boxes = savedBoxes(setup);
   if (boxes) {
     const box = boxes.find(item => item.rounds.includes(key));
-    if (!box) return { method: null, draftType: null, date: "", time: "", box: null, firstTeam: 0 };
+    if (!box) return { method: null, draftType: null, date: "", time: "", box: null, firstTeam: 0, timer: true };
     return { method: box.method, draftType: box.draftType, date: box.date, time: box.time, rankMinutes: box.rankMinutes, putForwardMinutes: box.putForwardMinutes,
-      responseMinutes: box.responseMinutes, box: box.id, firstTeam: box.firstTeam ?? 0 };
+      responseMinutes: box.responseMinutes, box: box.id, firstTeam: box.firstTeam ?? 0, timer: box.timer !== false };
   }
   const own = (setup.matchSelections as Record<string, LegacyChoice> | undefined)?.[key];
   const choice = setup.matchPerRound ? own : setup.allRoundsMatch as LegacyChoice | undefined;
   return { method: liveMethod(choice?.method), draftType: choice?.draftType ?? null, date: own?.date || choice?.date || "", time: own?.time || choice?.time || "",
-    rankMinutes: choice?.rankMinutes, putForwardMinutes: choice?.putForwardMinutes, responseMinutes: choice?.responseMinutes, box: null, firstTeam: 0 };
+    rankMinutes: choice?.rankMinutes, putForwardMinutes: choice?.putForwardMinutes, responseMinutes: choice?.responseMinutes, box: null, firstTeam: 0, timer: true };
 }
 
 /** Whether any Match Selection method has been chosen yet (boxes or old settings). */
@@ -125,6 +130,36 @@ export function boxesFromLegacy(setup: Record<string, unknown>, keys: string[]):
   }
   const choices = (setup.matchSelections as Record<string, LegacyChoice>) ?? {};
   return keys.filter(key => !!liveMethod(choices[key]?.method)).map((key, index) => box(`b${index + 1}`, [key], choices[key]));
+}
+
+/** Started boxes that aren't confirmed yet (some of their rounds aren't in completedMatchDrafts): the selection is running. */
+export function runningBoxIds(setup: Record<string, unknown>): string[] {
+  const completed = Array.isArray(setup.completedMatchDrafts) ? setup.completedMatchDrafts as unknown[] : [];
+  return Object.entries(startedBoxes(setup)).filter(([, entry]) => entry.rounds.some(key => !completed.includes(key))).map(([id]) => id);
+}
+
+const sameRounds = (x: string[], y: string[]) => [...x].sort().join(",") === [...y].sort().join(",");
+
+/**
+ * What a Settings save may not change about Match Selection (2026-12-09 hardening), checked by the server against the
+ * setup as it is saved now (`before`), never the copy the phone sent:
+ *   - a started box keeps its rounds, method, pick type and who puts forward first, and can't be deleted (Reset unlocks it);
+ *   - while a box is running, the teams are locked (a changed team would leave placed players on the wrong team).
+ */
+export function matchSelectionLockError(before: Record<string, unknown>, after: Record<string, unknown>): string | null {
+  const beforeBoxes = savedBoxes(before) ?? [];
+  const afterBoxes = savedBoxes(after) ?? [];
+  for (const id of Object.keys(startedBoxes(before))) {
+    const was = beforeBoxes.find(box => box.id === id);
+    if (!was) continue;
+    const now = afterBoxes.find(box => box.id === id);
+    if (!now) return "That match selection has started, so it can't be deleted. Reset it in the Selection Room first.";
+    if (!sameRounds(was.rounds, now.rounds) || was.method !== now.method || was.draftType !== now.draftType || (was.firstTeam ?? 0) !== (now.firstTeam ?? 0))
+      return "That match selection has started, so its rounds, method and pick type are locked. Reset it in the Selection Room to change them.";
+  }
+  if (runningBoxIds(before).length && JSON.stringify(before.submittedTeams ?? null) !== JSON.stringify(after.submittedTeams ?? null))
+    return "A match selection is running, so the teams are locked. Reset it in the Selection Room to change the teams.";
+  return null;
 }
 
 /** A new box id that isn't used yet. */

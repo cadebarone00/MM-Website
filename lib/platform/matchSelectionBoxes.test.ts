@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anyMatchChoice, boxesFromLegacy, newBoxId, roundMatchChoice, savedBoxes, validBoxes, type MatchSelectionBox } from "./matchSelectionBoxes.ts";
+import { anyMatchChoice, boxesFromLegacy, matchSelectionLockError, newBoxId, roundMatchChoice, runningBoxIds, savedBoxes, validBoxes, type MatchSelectionBox } from "./matchSelectionBoxes.ts";
 import { validSetup } from "./savedTripSetup.ts";
 
 const box = (extra: Partial<MatchSelectionBox> = {}): MatchSelectionBox => ({ id: "b1", method: "Match Draft", draftType: "Response", rounds: ["0-0", "1-0"], date: "2027-04-20", time: "18:00", ...extra });
@@ -15,6 +15,11 @@ test("boxes: a round can only be in one box, and Manual has no pick type", () =>
   assert.equal(validBoxes([box({ rounds: [] })]), false);
   assert.equal(validBoxes([box({ firstTeam: 1 })]), true);
   assert.equal(validBoxes([box({ responseMinutes: 0 })]), false);
+  // Timer switch (owner 2026-12-09): on / off, missing = on.
+  assert.equal(validBoxes([box({ timer: false })]), true);
+  assert.equal(validBoxes([box({ timer: "no" as never })]), false);
+  assert.equal(roundMatchChoice({ matchSelectionBoxes: [box({ timer: false })] }, "0-0").timer, false);
+  assert.equal(roundMatchChoice({ matchSelectionBoxes: [box()] }, "0-0").timer, true);
 });
 
 test("boxes: saved trip setup accepts boxes and the server's started list", () => {
@@ -26,7 +31,7 @@ test("boxes: saved trip setup accepts boxes and the server's started list", () =
 
 test("roundMatchChoice: boxes are the only source once saved", () => {
   const setup = { matchSelectionBoxes: [box({ firstTeam: 1, putForwardMinutes: 4 })], allRoundsMatch: { method: "Manual" } };
-  assert.deepEqual(roundMatchChoice(setup, "1-0"), { method: "Match Draft", draftType: "Response", date: "2027-04-20", time: "18:00", rankMinutes: undefined, putForwardMinutes: 4, responseMinutes: undefined, box: "b1", firstTeam: 1 });
+  assert.deepEqual(roundMatchChoice(setup, "1-0"), { method: "Match Draft", draftType: "Response", date: "2027-04-20", time: "18:00", rankMinutes: undefined, putForwardMinutes: 4, responseMinutes: undefined, box: "b1", firstTeam: 1, timer: true });
   assert.equal(roundMatchChoice(setup, "2-0").method, null);
   assert.equal(anyMatchChoice({ matchSelectionBoxes: [] }), false);
   assert.equal(anyMatchChoice(setup), true);
@@ -75,4 +80,48 @@ test("legacy Round Robin choice reads as no method", () => {
   assert.equal(roundMatchChoice(per, "1-0").method, null);
   assert.equal(anyMatchChoice(per), false);
   assert.deepEqual(boxesFromLegacy(per, ["1-0"]), []);
+});
+
+// ── Hardening (owner 2026-12-09) ──────────────────────────────────────────────
+
+const startedSetup = (extra: Record<string, unknown> = {}) => ({
+  matchSelectionBoxes: [box({ firstTeam: 0 }), box({ id: "b2", rounds: ["2-0"] })],
+  startedMatchBoxes: { b1: { rounds: ["0-0", "1-0"], type: "Response" } },
+  submittedTeams: [[0, 1], [2, 3]],
+  ...extra,
+});
+
+test("runningBoxIds: started and not every round confirmed", () => {
+  assert.deepEqual(runningBoxIds(startedSetup()), ["b1"]);
+  assert.deepEqual(runningBoxIds(startedSetup({ completedMatchDrafts: ["0-0"] })), ["b1"]);
+  assert.deepEqual(runningBoxIds(startedSetup({ completedMatchDrafts: ["0-0", "1-0"] })), []);
+  assert.deepEqual(runningBoxIds({}), []);
+});
+
+test("matchSelectionLockError: a started box keeps its rounds, method, type and first team, and can't be deleted", () => {
+  const before = startedSetup();
+  const withB1 = (patch: Partial<MatchSelectionBox>) => ({ ...before, matchSelectionBoxes: [box({ firstTeam: 0, ...patch }), box({ id: "b2", rounds: ["2-0"] })] });
+  assert.equal(matchSelectionLockError(before, before), null);
+  // Day, time and timers can still change.
+  assert.equal(matchSelectionLockError(before, withB1({ date: "2027-04-21", time: "19:00", responseMinutes: 5 })), null);
+  // Same rounds in another order is fine.
+  assert.equal(matchSelectionLockError(before, withB1({ rounds: ["1-0", "0-0"] })), null);
+  assert.match(matchSelectionLockError(before, withB1({ rounds: ["0-0"] })) ?? "", /locked/);
+  assert.match(matchSelectionLockError(before, withB1({ draftType: "Ranks" })) ?? "", /locked/);
+  assert.match(matchSelectionLockError(before, withB1({ method: "Manual", draftType: null })) ?? "", /locked/);
+  assert.match(matchSelectionLockError(before, withB1({ firstTeam: 1 })) ?? "", /locked/);
+  assert.match(matchSelectionLockError(before, { ...before, matchSelectionBoxes: [box({ id: "b2", rounds: ["2-0"] })] }) ?? "", /can't be deleted/);
+  // The phone can't unlock it by sending its own startedMatchBoxes: the saved one is what counts.
+  assert.match(matchSelectionLockError(before, { ...withB1({ draftType: "Ranks" }), startedMatchBoxes: {} }) ?? "", /locked/);
+  // A box that hasn't started (b2) can change or go.
+  assert.equal(matchSelectionLockError(before, { ...before, matchSelectionBoxes: [box({ firstTeam: 0 })] }), null);
+});
+
+test("matchSelectionLockError: teams are locked while a box runs, free once it's confirmed or reset", () => {
+  const before = startedSetup();
+  assert.match(matchSelectionLockError(before, { ...before, submittedTeams: [[0, 2], [1, 3]] }) ?? "", /teams are locked/);
+  const confirmed = startedSetup({ completedMatchDrafts: ["0-0", "1-0"] });
+  assert.equal(matchSelectionLockError(confirmed, { ...confirmed, submittedTeams: [[0, 2], [1, 3]] }), null);
+  const reset = startedSetup({ startedMatchBoxes: {} });
+  assert.equal(matchSelectionLockError(reset, { ...reset, submittedTeams: [[0, 2], [1, 3]] }), null);
 });

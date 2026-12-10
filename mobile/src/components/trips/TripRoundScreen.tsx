@@ -263,11 +263,14 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
               {teeTimes.map((t, i) => {
                 const fixed = locked || !!locks?.tee(i);
                 return <View key={i} style={styles.teeRow}>
-                  {fixed ? <Text style={styles.teeValue}>{timeLabel(t)}</Text>
+                  {fixed || !t ? <Text style={styles.teeValue}>{t ? timeLabel(t) : "Time TBD"}</Text>
                     : <DateTimePicker value={new Date(2000, 0, 1, Number(t.split(":")[0]) || 8, Number(t.split(":")[1]) || 0)} mode="time" display="compact" minuteInterval={5}
                       onChange={(e: DateTimePickerEvent, d?: Date) => { if (e.type === "set" && d) setTeeTimes((list) => list.map((x, j) => (j === i ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : x))); }}
                       themeVariant="dark" accentColor={colors.gold} accessibilityLabel={`Tee time ${i + 1}`} />}
                   <Text style={styles.teeLabel}>Group {i + 1}</Text>
+                  {/* A slot added on the Tee Sheet with no time yet (owner 2026-12-09). */}
+                  {!fixed && !t && <Pressable accessibilityRole="button" accessibilityLabel={`Set tee time ${i + 1}`} onPress={() => setTeeTimes((list) => { const before = list.slice(0, i).filter(Boolean).at(-1); return list.map((x, j) => (j === i ? (before ? bump(before) : "08:00") : x)); })}>
+                    <Text style={styles.link}>Set time</Text></Pressable>}
                   {!fixed && <Pressable accessibilityRole="button" accessibilityLabel={`Remove tee time ${i + 1}`} onPress={() => setTeeTimes((list) => list.filter((_, j) => j !== i))} style={styles.remove}>
                     <SymbolView name="xmark" size={14} tintColor={colors.wizardMuted} /></Pressable>}
                 </View>;

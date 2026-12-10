@@ -8,6 +8,7 @@ import type { SelectionMember } from "@/lib/platform/matchSelection";
 import { boxStateFromJson, type BoxState } from "@/lib/platform/matchSelectionBox";
 import { boxSessionFrom, runBoxRequest } from "@/lib/platform/matchSelectionBoxRun";
 import { selectionRoomTeams, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
+import { startedBoxes } from "@/lib/platform/matchSelectionBoxes";
 import { pushMatchesSet } from "@/lib/notifications/eventPushes";
 
 /**
@@ -42,7 +43,7 @@ async function load(tripId: string, boxId: unknown) {
   const coCaptain = (await loadCoCaptains(tripId))?.find(c => c.profileId === me && c.team < 2 && teams.rosters[c.team].includes(me))?.team;
   const members: SelectionMember[] = accepted.map(member => ({ profileId: member.profileId!, name: member.displayName, avatarUrl: member.avatarUrl ?? null, username: member.username ?? null }));
   return {
-    tripId, session, memberIds, members, ...teams, teeMatches: snapshot.values.teeMatches, version: saved.version, savedRounds: saved.roundKeys, state: boxStateFromJson(saved.state),
+    tripId, session, memberIds, members, ...teams, teeMatches: snapshot.values.teeMatches, version: saved.version, savedRounds: saved.roundKeys, savedType: startedBoxes(snapshot.values)[boxId]?.type ?? null, state: boxStateFromJson(saved.state),
     viewer: { profileId: me, isOrganizer: view.viewer.isOrganizer, team: teams.rosters[0].includes(me) ? 0 : teams.rosters[1].includes(me) ? 1 : null, captainOf: teams.captains[0] === me || coCaptain === 0 ? 0 : teams.captains[1] === me || coCaptain === 1 ? 1 : null } as const,
   };
 }
