@@ -5,7 +5,7 @@ import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from "reac
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { ScoringLiveProfile } from "~/components/friends/ScoringLiveProfile.tsx";
-import { ScorecardSummary } from "~/components/round/ScorecardSummary.tsx";
+import { buildLiveRound } from "@/lib/platform/liveRounds";
 import { attestAgrees, attestCard, attestPairs, cardFor, currentRound, cutFrom, submitted, type CodeTournament } from "@/lib/platform/codeTournaments";
 import { apiJson } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
@@ -75,7 +75,12 @@ export function TournamentScoring({ tournament, reload }: { tournament: CodeTour
       <SafeAreaView style={styles.cardPage} edges={["top"]}>
         <View style={styles.cardHeader}><Pressable accessibilityRole="button" onPress={() => setCardOpen(false)}><Text style={styles.cardBack}>‹ Back to scoring</Text></Pressable></View>
         <ScrollView style={{ backgroundColor: colors.darkBackground }} contentContainerStyle={styles.cardBody}>
-          <ScoringLiveProfile profileId={me} expectedKey={`tourney:${tournament.id}:${round}`} fallback={<ScorecardSummary people={[{ key: me, name: tournament.players.find(p => p.profileId === me)?.name ?? "Your score", strokes: own }, ...(attestationRequired && target ? [{ key: target, name: targetName ?? "Player", strokes: attested }] : [])]} meKey={me} par={setup.setup.course.par} range={[0, count]} onHole={h => { if (hasUnsavedScore) { setMessage("Return to scoring and save or clear your entered score first."); return; } setHole(h + 1); setMessage(""); setCardOpen(false); }} />} />
+          <ScoringLiveProfile profileId={me} expectedKey={`tourney:${tournament.id}:${round}`} localRound={buildLiveRound({
+            kind: "tourney", sourceId: `${tournament.id}:${round}`, player: { profileId: me, name: tournament.players.find(p => p.profileId === me)?.name ?? "You", username: null, photoUrl: null },
+            course: "", tee: null, order: Array.from({ length: count }, (_, i) => i + 1), par: setup.setup.course.par, yards: null,
+            scores: own.map((strokes, i) => ({ hole: i + 1, strokes })), tracked: { putts: false, fairways: false, greens: false },
+            startedAt: new Date().toISOString(), finishedAt: null, event: null,
+          })} />
           {needsRefresh && <Pressable accessibilityRole="button" disabled={busy} onPress={() => void refreshScores()} style={styles.cardAction}><Text style={styles.cardActionText}>Refresh scores</Text></Pressable>}
           {locked ? <Text style={styles.cardHint}>Your card has been submitted.</Text> : <>
             <Text style={styles.cardHint}>{hasUnsavedScore ? "Return to scoring and save or clear your entered score before submitting." : !attestationRequired ? "Submit when every hole has a score." : !attester ? "An attester is required to submit. Contact your organizer." : attestAgrees(tournament, me, round) ? "Attestation matches." : "Your attester's scores don't match yours yet."}</Text>

@@ -10372,7 +10372,7 @@ Full design: `docs/superpowers/specs/2026-12-05-wallet-design.md` (Part A = buil
 ### Match Selection timer switch + Tee Sheet (owner 2026-12-09) — APPROVED + BUILT 2026-12-09, uncommitted; no SQL
 **Side:** App + Server (shared `lib/`).
 - **Timer switch** (one per box, Response and Ranks): box setting `timer` (false = off; missing = on, so older boxes keep their timers). Off = no deadline ever: Response turns wait for the team; Ranks reveal only when both teams lock in; nothing is filled at random. Switching it off mid-selection drops the running clock. On = as before: a missed turn / unranked spots are filled at random.
-- **Tee Sheet | Comp tabs** at the top of Settings → Golf Schedule and Competition. Comp = what was there (minus tee times). Tee Sheet = each round's tee slots: "+ Add tee time" adds a slot with no time ("Time TBD", saved as `""` in `teeTimes`, which every reader already handles); Set time / Clear / Remove. The ☰ round screen shows "Time TBD" + Set time too.
+- **Tee Sheet | Comp pills inside each round** (owner 2026-12-10: not on the main page): Settings → Golf Schedule and Competition → tap a round box → Tee Sheet | Comp at its top, above Format, styled like the Golf tab's Team / Indi pills; opens on Tee Sheet. Comp = the round's format settings (minus tee times). Tee Sheet = that round's tee slots: "+ Add tee time" adds a slot with no time ("Time TBD", saved as `""` in `teeTimes`, which every reader already handles); Set time / Clear / Remove. The ☰ round screen shows "Time TBD" + Set time too.
 - **Slots decide the matches and points** (`roundMatchCount`, `roundPointsAvailable(settings, teeTimes)`): a slot = 4 players = 2 singles matches or 1 two-player match; ×3 with Nassau. 12 players · 3 slots · Fourball = 3 matches = 3 points (9 with Nassau); Singles = 6 matches = 6 points. No slots = player count as before. Team points totals (Trip Home, Live TV) and the round sheet use it. If the slots need more players than the trip has, the Tee Sheet says so.
 - **Done =** tests for the math and the timer pass; type checks clean.
 
@@ -10742,7 +10742,7 @@ Provide a separate Building blocks simulator for the player perspective with Pla
 - **Believable palm wind (owner 2026-12-08: "each tree does the same exact thing on a loop… make a human think wow, wind is blowing those trees for real"):** the single rocking palm layer is gone. `scripts/split-palm-trees.py` cuts the palm layer into 16 separate trees (touching pixels = one tree; loose frond bits join the nearest tree; overlapping crowns stay one piece) → `mobile/assets/images/palms/tree-NN.webp` + `mobile/src/lib/palmTrees.generated.ts`. `lib/palmWind.ts` (+ tests) gives every tree: a steady lean from the wind, **gusts that roll across** from the upwind side (upwind trees hit first), its **own pockets of air**, and a **spring** (overshoots and springs back; taller trees bend further and swing slower). `components/play/PalmTrees.tsx` bends each tree in two parts — trunk a little, crown more — so it curves; runs ~30×/s while showing, holds a still lean with Reduce Motion / tab hidden. Speed and strength follow the wind's mph.
 - **Living fronds (owner 2026-12-08: "the leaves look alive too… react slightly different than the tree since they are lighter"):** each palm is now drawn in three parts — lower trunk, upper trunk, crown. The crown rides on top of the bent trunk and has its **own quicker, bouncier spring** (`frondTarget`, `FROND_SPRING`): it catches a gust a moment **before** the trunk, flings further downwind, keeps flicking after the trunk settles, and **thrashes** (a quick stretch / squeeze, `flutterAt`) more as the wind and gusts grow. Calm air = a faint stir. Tests check fronds move faster and react sooner than trunks.
 
-## Feature: Round settings gear on my own LIVE round (owner request 2026-12-08) — APPROVED 2026-12-10
+## Feature: Round settings gear on my own LIVE round (owner request 2026-12-08) — APPROVED + BUILT 2026-12-10 (uncommitted, not phone-checked); `supabase/live_round_settings.sql` RUN in prod 2026-12-10; needs website deploy + new app build
 
 **Side:** App (gear + settings sheet in `mobile/`) + Server (save the switches while the round is live)
 
@@ -10779,3 +10779,35 @@ Provide a separate Building blocks simulator for the player perspective with Pla
 
 Show the member's most relevant live event in the top strip, otherwise the nearest upcoming event, otherwise a recently ended event. Side panels carry event identity and team colors and rotate published sponsor ads; the bottom strip shows available authorized live event match and stroke scores, falling back to personal and friends' scores when no event is playing. The center screen is deferred. Legacy roster events, gross and eligible net trip matches, shared-ball net estimates based on complete team handicap averages, and a shared daily sponsor publishing path are implemented locally. The sponsor schedule migration and phone verification remain outstanding. Review: `docs/play-board-event-review.md`.
 
+## Scorecard and Round Sheet terminology (owner 2026-12-10) — product direction
+**Side:** App + Server
+
+- **Scorecard** means the player's scoring interface: the shared hole-by-hole card used to enter scores and any enabled stats while playing. Continue using the shared Scorecard across Play, Golf Trips, Leagues, Tourneys and hole-by-hole imports, subject to each mode's existing permissions and rules.
+- **Round Sheet** means the shared live or saved view of a round, like a social post. It displays the round's scoring information and is where people can interact with the round, including comments and reactions when available and permitted.
+- **Scorecard → Round Sheet:** scores and enabled stats entered on the Scorecard feed the Round Sheet; the Round Sheet displays the round rather than being the player's scoring interface.
+- **Round Sheet settings** control the shared post, including public or private visibility and reactions on or off. Call these Round Sheet settings, not Scorecard settings. Respect the selected visibility and interaction settings when showing or allowing access to the Round Sheet.
+- Use these names consistently in future specs, UI copy and implementation discussions. Older specs may use “round sheet” or “scorecard” differently; this terminology is the owner's current direction. This entry defines the intended distinction and does not claim all settings, interactions or live updates are already implemented or deployed.
+
+
+## Feature: Edit my stats after a round is submitted (owner request 2026-12-10) — AWAITING APPROVAL
+
+**Side:** App (unlock + stat editing on my saved round page in `mobile/`) + Server (save stat-only changes)
+
+**What it does:** after I submit a round my **scores stay locked** (no change there), but I can go back into the round, tap **Unlock stats**, and fix or add my stats — putts, fairways, greens, penalties — hole by hole. For when I forgot to enter them, they didn't save, I got one wrong, or I just want to fill them in later. **Save** locks it again.
+
+**Who / which rounds:** only the golfer, only their own round, from their saved round page (Profile → Rounds → the round). Every round that has a hole-by-hole card: Play, Import, Trip, Tourney, League. Not totals-only rounds (no holes to put stats on). A round that was played with stats turned off can have them added later.
+
+**How it looks:** my saved round page gets an **Unlock stats** button (lock icon) next to the gear. It opens THE scorecard (ScoringSheet, one scorecard rule) for that round: scores shown but greyed / untappable, the Fairway / Green / Putts / Penalty pickers live. **Save** (or Cancel) at the bottom; Save → back to the round page with the new stats, locked again.
+
+**What changes when I save:**
+- Only my stats on my own saved round (`player_rounds.holes[].putts / fairway / green / penalties`). Scores, total, handicap and differential never change; the server refuses anything that touches strokes.
+- My Profile stats and everywhere that reads my round update.
+- **Not** changed: friends' copies of the round, trip / tourney / league leaderboards and results, game money, and **Predict bets that already settled** (they stay as they were).
+
+**Data:** no new table. One new database function `update_my_player_round_stats` in a new file `supabase/player_round_stat_edits.sql` (owner only, refuses any change to strokes / pars / hole count, safe to run twice, undo at the bottom). Before it's run: Save says "Editing stats isn't switched on yet."
+
+**Server:** new `PATCH /api/app/rounds/mine/stats` { id, holes: [{ putts, fairway, green, penalties }] } → checks it's my round with holes, checks every value, saves.
+
+**App:** a `scoresLocked` option on ScoringSheet (scores frozen, stats live), the Unlock stats button + edit flow on my saved round page, and a "My round — edit stats" state in the /dev simulator.
+
+**Done looks like:** submit a round with no stats → open it from Profile → Rounds → Unlock stats → add putts / fairways / greens → Save → they show on the round and in my Profile stats; scores can't be changed; someone else's round shows no Unlock. Tests for the server rules (strokes refused, bad values refused, not-my-round refused); typecheck + tests pass. Needs: SQL run in prod + website deploy (then promote) + a new app build.

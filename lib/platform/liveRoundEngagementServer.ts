@@ -2,7 +2,9 @@ import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { profilePhotoUrl } from "@/lib/profile/profilePhoto";
 import { canWatchFacts, loadPlayerLiveRound } from "./liveRoundsServer.ts";
-import { savedRoundForKey } from "./roundPostsServer.ts";
+import { savedRoundForKey, setRoundPost } from "./roundPostsServer.ts";
+import { liveSettingsRow, saveLiveSettings, deleteAllEngagement } from "./liveRoundSettingsServer.ts";
+import { effectiveRoundSettings, settingsRow, type RoundSettings, type RoundSettingsChange } from "./liveRoundSettings.ts";
 import {
   COMMENT_MAX, activityLine, canEngage, effectiveSetting, isEngagementSetting, isReaction, isReactionTarget, roundKey, settingChoices, summarize, summaryDue, withRoundSwitch,
   type Engagement, type EngagementSetting, type LiveComment, type Reaction,
@@ -43,6 +45,9 @@ async function roundSwitchOn(playerId: string, key: string): Promise<{ on: boole
   const saved = await savedRoundForKey(playerId, key).catch(() => null);
   if (saved) return { on: !saved.engagement_off, private: !!saved.round_private };
   if (key.startsWith("saved:")) return { on: false, private: true };
+  // My switches on the live round page (owner 2026-12-08) win over the Play setup / Golf Settings default.
+  const live = await liveSettingsRow(playerId, key);
+  if (live) return { on: !live.engagement_off, private: live.round_private };
   return { on: await liveSwitchOn(playerId, key), private: false };
 }
 async function liveSwitchOn(playerId: string, key: string): Promise<boolean> {
@@ -68,7 +73,8 @@ export async function engagementAccess(viewerId: string, playerId: string, key: 
 export async function loadEngagement(viewerId: string, playerId: string, key: string): Promise<EngagementResult<Engagement>> {
   const access = await engagementAccess(viewerId, playerId, key);
   const off: Engagement = { on: false, setting: access.setting, reactions: {}, comments: [] };
-  if (!access.allowed) return { ok: true, value: off };
+  // Off = hidden from everyone, the golfer too, but kept saved (owner 2026-12-08); turning it back on brings them back.
+  if (!access.allowed || access.setting === "off") return { ok: true, value: off };
   const [reactions, comments] = await Promise.all([
     db().from("live_round_reactions").select("target, reactor, emoji").eq("round_key", key).eq("player", playerId),
     db().from("live_round_comments").select("id, author, body, created_at").eq("round_key", key).eq("player", playerId).is("deleted_at", null).order("created_at").limit(200),
@@ -84,8 +90,7 @@ export async function loadEngagement(viewerId: string, playerId: string, key: st
     return { id: r.id, authorId: r.author, name: who?.name ?? "A golfer", username: who?.username ?? null, photoUrl: who?.photoUrl ?? null, body: r.body, at: r.created_at,
       mine: r.author === viewerId, canDelete: r.author === viewerId || playerId === viewerId };
   });
-  // The golfer keeps reactions / comments even when Off (their own sheet); everyone else only while it's on.
-  return { ok: true, value: { on: access.setting !== "off" || viewerId === playerId, setting: access.setting, reactions: summarize(reactions.data ?? [], viewerId), comments: list } };
+  return { ok: true, value: { on: true, setting: access.setting, reactions: summarize(reactions.data ?? [], viewerId), comments: list } };
 }
 
 async function authors(ids: string[]) {
@@ -99,7 +104,7 @@ async function authors(ids: string[]) {
 /** Writes only go on the player's current (or just-finished) round, so nobody posts on a made-up round key. */
 async function checkWrite(viewerId: string, playerId: string, key: string): Promise<EngagementResult<null>> {
   const access = await engagementAccess(viewerId, playerId, key);
-  if (!access.allowed || (access.setting === "off" && viewerId !== playerId)) return refused("Reactions and comments are off for this round.");
+  if (!access.allowed || access.setting === "off") return refused("Reactions and comments are off for this round.");
   // The live round now, or one of their saved rounds (round posts: comments keep going after the round, owner 2026-12-07).
   const round = await loadPlayerLiveRound(playerId);
   if (round && roundKey(round) === key) return { ok: true, value: null };
@@ -150,6 +155,40 @@ export async function reportComment(viewerId: string, playerId: string, id: unkn
   if (!access.allowed) return refused("You can't see that comment.");
   const { error } = await db().from("live_round_comment_reports").upsert({ comment_id: id, reporter: viewerId }, { onConflict: "comment_id,reporter" });
   return error ? failed(error) : { ok: true, value: null };
+}
+
+/**
+ * My own round's switches (project_specs.md "Round settings gear on my own LIVE round", owner 2026-12-08): only the
+ * golfer, only on their round today or one of their saved rounds. A saved round uses its saved page's switches.
+ */
+async function myRound(viewerId: string, playerId: string, key: string) {
+  if (viewerId !== playerId) return null;
+  const saved = await savedRoundForKey(playerId, key).catch(() => null);
+  if (saved) return { saved, live: null };
+  const round = await loadPlayerLiveRound(playerId).catch(() => null);
+  if (!round || roundKey(round) !== key) return null;
+  return { saved: null, live: await liveSettingsRow(playerId, key) };
+}
+export async function myRoundSettings(viewerId: string, playerId: string, key: string): Promise<EngagementResult<RoundSettings>> {
+  const found = await myRound(viewerId, playerId, key);
+  if (!found) return refused("Only you can change your round.");
+  const defaultOn = found.saved || found.live ? true : await liveSwitchOn(playerId, key);
+  return { ok: true, value: effectiveRoundSettings(found.saved, found.live, defaultOn) };
+}
+export async function setMyRoundSettings(viewerId: string, playerId: string, key: string, change: RoundSettingsChange): Promise<EngagementResult<RoundSettings>> {
+  const found = await myRound(viewerId, playerId, key);
+  if (!found) return refused("Only you can change your round.");
+  if (found.saved) {
+    const result = await setRoundPost(viewerId, found.saved.id, change);
+    if (result !== "ok") return result === "refused" ? refused("Only you can change your round.") : { ok: false, code: result };
+    return myRoundSettings(viewerId, playerId, key);
+  }
+  const current = effectiveRoundSettings(null, found.live, found.live ? true : await liveSwitchOn(playerId, key));
+  const row = settingsRow(current, change);
+  const saved = await saveLiveSettings(playerId, key, row);
+  if (saved !== "ok") return { ok: false, code: saved };
+  if (change.deleteAll && change.engagement === false && !(await deleteAllEngagement(playerId, key))) return { ok: false, code: "failed" };
+  return { ok: true, value: { private: row.round_private, engagementOn: !row.engagement_off } };
 }
 
 /** Settings: the golfer's own setting and the choices their profile allows. */

@@ -8,6 +8,8 @@ import { LiveRoundView } from "~/components/friends/LiveRoundView.tsx";
 import { PlayingCard } from "~/components/friends/PlayingCard.tsx";
 import { LiveRoundSheetView } from "~/components/friends/LiveRoundSheet.tsx";
 import { Avatar } from "~/components/Avatar.tsx";
+import { useRoundSettingsSheet } from "~/components/friends/RoundSettings.tsx";
+import type { RoundSettings, RoundSettingsChange } from "@/lib/platform/liveRoundSettings";
 import type { WatchState } from "~/lib/useWatchRound.ts";
 import { colors, fonts } from "~/lib/theme.ts";
 
@@ -30,6 +32,15 @@ export function LiveRoundSimulator() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileSheet, setProfileSheet] = useState(false);
+  // My own round (owner 2026-12-08): the gear with Private round + Comments & reactions, saved here only.
+  const [whose, setWhose] = useState<"friend" | "mine">("friend");
+  const [mySettings, setMySettings] = useState<RoundSettings>({ private: false, engagementOn: true });
+  const [deleted, setDeleted] = useState(false);
+  const pretendChange = (c: RoundSettingsChange) => {
+    setMySettings((v) => ({ private: c.private ?? v.private, engagementOn: c.engagement ?? v.engagementOn }));
+    if (c.deleteAll) setDeleted(true);
+  };
+  const gear = useRoundSettingsSheet(whose === "mine" ? { value: mySettings, saving: false, problem: null, change: pretendChange } : null);
   const round = buildLiveRound(sample(kind, mode));
   const shown = mode === "hidden" ? stripEventExtra(round, false) : round;
   // After the day (owner 2026-12-08): the round as its saved round — Final, still there with its comments.
@@ -57,6 +68,8 @@ export function LiveRoundSimulator() {
       <Text style={styles.title}>Live round sheet</Text>
       <Text style={styles.hint}>Uses the kind and state picked above. Tap the card above or Slide up.</Text>
       <Chips items={SHEET_STATES} value={sheetState} onChange={setSheetState} />
+      <Chips items={[["friend", "Friend's round"], ["mine", "My round (gear)"]]} value={whose} onChange={setWhose} />
+      {whose === "mine" && <Text style={styles.hint}>{`Private: ${mySettings.private ? "on" : "off"} · Comments & reactions: ${mySettings.engagementOn ? "on" : "off"}${deleted ? " · all deleted" : ""}`}</Text>}
       <Pressable accessibilityRole="button" onPress={() => setSheetOpen(true)} style={styles.button}><Text style={styles.buttonText}>Slide up</Text></Pressable>
 
       <Text style={styles.title}>From a notification</Text>
@@ -70,7 +83,7 @@ export function LiveRoundSimulator() {
         <Text style={styles.notificationTime}>now</Text>
       </Pressable>
 
-      {sheetOpen && <LiveRoundSheetView state={watch} event={null} onClose={() => setSheetOpen(false)} />}
+      {sheetOpen && <LiveRoundSheetView state={watch} event={null} settingsButton={gear.settingsButton} innerSheet={gear.innerSheet} onClose={() => setSheetOpen(false)} />}
       <Modal visible={profileOpen} animationType="slide" onRequestClose={() => setProfileOpen(false)}>
         <SafeAreaView style={styles.profile}>
           <Pressable accessibilityRole="button" onPress={() => { setProfileSheet(false); setProfileOpen(false); }} style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>

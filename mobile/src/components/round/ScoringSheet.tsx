@@ -7,6 +7,7 @@ import { Alert, LayoutAnimation, PanResponder, Pressable, StyleSheet, Text, View
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { playOrder, trackedStats, type TrackedStats } from "@/lib/platform/personalRound";
+import { buildLiveRound, type LiveRoundKind } from "@/lib/platform/liveRounds";
 import type { HolePenalties, ShotResult } from "@/lib/platform/playerRounds";
 import type { GameConfig, HoleInput } from "@/lib/platform/roundGames";
 import { cardDone, holeStatsDone, nextPar, PUTT_CHOICES, puttLabel, stepStrokes, thruAndToPar, toParText } from "@/lib/platform/roundScoring";
@@ -275,10 +276,15 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     </Pressable>
   </View>;
   const screen = <View style={styles.page} onTouchStartCapture={() => { touchedCompass.current = false; }} onTouchEndCapture={() => { if (!touchedCompass.current) closeStatChoices(); }}>{content}{actions}</View>;
-  const summary = <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} yardage={yardage} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); setLiveOpen(false); }} />;
   const liveSheet = liveOpen && hasLive ? (
     <SlideUp onClose={() => setLiveOpen(false)} flushTop>
-      {simulatedLiveProfile ?? (liveProfile ? <ScoringLiveProfile {...liveProfile} fallback={<ScrollView contentContainerStyle={styles.body}>{summary}</ScrollView>} /> : null)}
+      {simulatedLiveProfile ?? (liveProfile ? <ScoringLiveProfile {...liveProfile} localRound={buildLiveRound({
+        kind: liveProfile.expectedKey.split(":")[0] as LiveRoundKind, sourceId: liveProfile.expectedKey.slice(liveProfile.expectedKey.indexOf(":") + 1),
+        player: { profileId: liveProfile.profileId, name: myName ?? me?.name ?? "You", username: null, photoUrl: photoOf?.(meKey) ?? null },
+        course: "", tee: null, order: order.map(h => h + 1), par, yards: yardage ?? null,
+        scores: order.map(h => ({ hole: h + 1, strokes: me?.strokes[h] ?? null, putts: myStats.putts[h] ?? null, fairway: myStats.fairways[h] ?? null, green: myStats.greens[h] ?? null })),
+        tracked: on, startedAt: new Date().toISOString(), finishedAt: null, event: null,
+      })} /> : null)}
     </SlideUp>
   ) : null;
 

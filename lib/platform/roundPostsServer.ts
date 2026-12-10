@@ -4,6 +4,8 @@ import { canWatch } from "./liveRoundWatch.ts";
 import { canWatchFacts } from "./liveRoundsServer.ts";
 import { profileHistoryFromJson, type ProfileHistoryRound } from "./playerRoundsRows.ts";
 import { profilePhotoUrl } from "@/lib/profile/profilePhoto";
+import { deleteAllEngagement, postKeyFor, syncLiveSettings } from "./liveRoundSettingsServer.ts";
+import type { RoundSettingsChange } from "./liveRoundSettings.ts";
 
 /**
  * Round posts (spec 2026-12-07 reactions + comments §5b): every saved round opens the live round page. This finds the
@@ -33,23 +35,7 @@ async function savedRow(roundId: string, viewerId: string): Promise<Row | null> 
   return plain.data as Row | null;
 }
 
-/** The comments key for a saved round: its live round's key when it had one, else its own. */
-export async function postKeyFor(row: Pick<Row, "id" | "source_key">): Promise<string> {
-  const key = row.source_key;
-  if (/^(tourney:[0-9a-f-]{36}:\d+|league:[0-9a-f-]{36})$/i.test(key)) return key; // same id as the live round
-  const trip = /^trip:([0-9a-f-]{36}):([0-9a-f-]{36})$/i.exec(key);
-  if (trip) {
-    const { data } = await db().from("golf_trip_rounds").select("round_number").eq("id", trip[2]).maybeSingle();
-    const n = (data as { round_number?: number } | null)?.round_number;
-    if (n) return `trip:${trip[1]}:${n}`;
-  }
-  const personal = /^personal:([0-9a-f-]{36})$/i.exec(key);
-  if (personal) {
-    const { data } = await db().from("shared_rounds").select("id").eq("id", personal[1]).maybeSingle();
-    if (data) return `play:${personal[1]}`;
-  }
-  return `saved:${row.id}`;
-}
+export { postKeyFor };
 
 /** The saved round behind a comments key, for this player (null = it isn't one of their saved rounds). */
 export async function savedRoundForKey(playerId: string, key: string): Promise<Row | null> {
@@ -91,7 +77,7 @@ export async function loadRoundPost(viewerId: string, roundId: string): Promise<
 }
 
 /** The owner's switches on their round page. */
-export async function setRoundPost(viewerId: string, roundId: string, change: { private?: unknown; engagement?: unknown }): Promise<"ok" | "refused" | "not_installed" | "failed"> {
+export async function setRoundPost(viewerId: string, roundId: string, change: RoundSettingsChange): Promise<"ok" | "refused" | "not_installed" | "failed"> {
   const row = await savedRow(roundId, viewerId);
   if (!row || row.profile_id !== viewerId) return "refused";
   const patch: Record<string, boolean> = {};
@@ -99,7 +85,13 @@ export async function setRoundPost(viewerId: string, roundId: string, change: { 
   if (typeof change.engagement === "boolean") patch.engagement_off = !change.engagement;
   if (!Object.keys(patch).length) return "refused";
   const { error } = await db().from("player_rounds").update(patch).eq("id", row.id).eq("profile_id", viewerId);
-  return !error ? "ok" : MISSING.has(error.code ?? "") ? "not_installed" : "failed";
+  if (error) return MISSING.has(error.code ?? "") ? "not_installed" : "failed";
+  const key = await postKeyFor(row);
+  // The live row (if the round was live today) follows, so the Playing tab agrees with this page.
+  await syncLiveSettings(viewerId, key, { round_private: patch.round_private ?? !!row.round_private, engagement_off: patch.engagement_off ?? !!row.engagement_off }).catch(() => undefined);
+  // "Turn off & delete" (owner 2026-12-08): every comment and reaction on the round, gone for good.
+  if (change.deleteAll && change.engagement === false && !(await deleteAllEngagement(viewerId, key))) return "failed";
+  return "ok";
 }
 
 /** Private rounds of an owner (hidden from everyone else's view of their Rounds). */

@@ -16,6 +16,8 @@ import { useWatchRound, type WatchState } from "~/lib/useWatchRound.ts";
 import { useSavedRound } from "~/lib/useSavedRound.ts";
 import { SavedRoundSheet } from "~/components/friends/SavedRoundSheet.tsx";
 import { showToast } from "~/components/Toast.tsx";
+import { useRoundSettingsSheet } from "~/components/friends/RoundSettings.tsx";
+import { useRoundSettings } from "~/lib/useRoundSettings.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 /**
@@ -28,7 +30,10 @@ export function LiveRoundSheet({ profileId, onClose, expectedKey }: { profileId:
   const state = useWatchRound(profileId);
   const event = useEventView(state.status === "live" ? state.open : null);
   // Reactions + comments on this round (owner 2026-12-07); the server says whether they're on for me.
-  const engagement = useEngagement(profileId, state.status === "live" ? roundKey(state.round) : null);
+  const liveKey = state.status === "live" ? roundKey(state.round) : null;
+  const engagement = useEngagement(profileId, liveKey);
+  // My own round (owner 2026-12-08): the gear with Private round + Comments & reactions. The server only answers me.
+  const settings = useRoundSettingsSheet(useRoundSettings(profileId, liveKey, engagement.refresh));
   const shown: WatchState = expectedKey && state.status === "live" && roundKey(state.round) !== expectedKey ? { status: "not-live", lastKey: expectedKey } : state;
   // Never "not live anymore" (owner 2026-12-08): a round that's over opens as its saved round (rounds library); a Private
   // round, one I'm not allowed to see, or one that was never saved closes the sheet with a "This round is private" toast.
@@ -43,7 +48,7 @@ export function LiveRoundSheet({ profileId, onClose, expectedKey }: { profileId:
     onClose();
   }, [closeQuietly, onClose]);
   if (saved.status === "saved") return <SavedRoundSheet round={saved.round} owner={saved.owner} onClose={onClose} />;
-  return <LiveRoundSheetView state={shown} event={event} engagement={engagement} onClose={onClose} />;
+  return <LiveRoundSheetView state={shown} event={event} engagement={engagement} settingsButton={settings.settingsButton} innerSheet={settings.innerSheet} onClose={onClose} />;
 }
 
 /** The sheet for a given round + event view (the live sheet above, and the simulators with made-up ones). */
