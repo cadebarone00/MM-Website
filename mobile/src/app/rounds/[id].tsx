@@ -383,7 +383,7 @@ function RoundBody({ setup, people, inputs, subtitle, ended, problem, footer, on
   // Team rows aren't people, so they get the host's tee.
   const yardsOf = (name: string) => holeYardsFor(setup, people.find((p) => p.name === name)?.key ?? null);
   const view = roundGameView(setup, people, inputs);
-  const placeLine = [view.def?.name, ended ? "Round Ended" : null].filter(Boolean).join(" · ");
+  const placeLine = ended ? "Round Ended" : ""; // no game name (owner 2026-12-09)
   return (
     <Shell subtitle={subtitle} onSettings={onSettings}>
       <ScrollView contentContainerStyle={styles.content}>

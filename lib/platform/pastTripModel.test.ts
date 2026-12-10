@@ -193,3 +193,59 @@ test("an imported round with stats off (owner 2026-12-09) keeps no putts / fairw
   assert.equal(trip!.rounds[0].stats, false);
   assert.equal(trip!.scores[0].putts, null);
 });
+
+test("players picked from search (owner 2026-12-09): the account is kept, can't be added twice, and gets an invite link to its spot", async () => {
+  const { importInput } = await import("./pastTripImport.ts");
+  const A = "11111111-1111-4111-8111-111111111111";
+  const d = teamDraft();
+  d.players[0].profileId = A;
+  d.players[0].username = "ann";
+  const { trip, problems } = checkDraft(d, TODAY);
+  assert.deepEqual(problems, []);
+  assert.equal(trip!.players[0].profileId, A);
+  assert.equal("username" in trip!.players[0], false, "only the account id is saved");
+  let n = 0;
+  const input = importInput(trip!, "b", "Ben", "22222222-2222-4222-8222-222222222222", () => `m${++n}`);
+  assert.deepEqual(input.links, [{ member: input.results.players[0].id, profile: A }]);
+  const mine = importInput(trip!, "a", "Ann", "22222222-2222-4222-8222-222222222222", () => `m${++n}`);
+  assert.deepEqual(mine.links, [], "my own player row is never invited");
+  d.players[1].profileId = A;
+  assert.ok(checkDraft(d, TODAY).problems.some((p) => p.message === "Ben is added twice."));
+  d.teamNames = ["", "Blues"];
+  assert.ok(checkDraft(d, TODAY).problems.some((p) => p.message === "Name both teams." && p.teams));
+});
+
+test("Handicaps? No (owner 2026-12-09): no handicaps saved, unless the individual winner is by net", () => {
+  const d = teamDraft();
+  d.handicaps = false;
+  assert.equal(checkDraft(d, TODAY).trip!.players[0].handicap, null);
+  d.kind = "both"; d.method = "Lowest net total"; d.rounds.forEach((r) => { r.par = 72; });
+  assert.equal(checkDraft(d, TODAY).trip!.players[0].handicap, 5);
+});
+
+test("what was remembered (owner 2026-12-09): hole by hole works out winners (Nassau too); only the winner skips matches", () => {
+  const d = teamDraft();
+  d.remember = "holes";
+  d.handicaps = false;
+  d.rounds[1].points = "nassau";
+  d.matches = [{ id: "m2", round: 2, sides: [["a"], ["c"]], winner: null }];
+  d.rounds = [d.rounds[1]];
+  const card = (low: number[]) => Array.from({ length: 18 }, (_, h) => low.includes(h) ? 3 : 4);
+  d.scores = [{ round: 2, player: "a", total: null, holes: card([0, 1]) }, { round: 2, player: "c", total: null, holes: card([12]) }];
+  const { trip, problems } = checkDraft(d, TODAY);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(trip!.matches[0].nassau, [0, 1, 0]);
+  assert.equal(trip!.matches[0].result, "1 up");
+  assert.deepEqual(pastTripResults(trip!).teamTotals, [2, 1]);
+  d.scores = d.scores.slice(0, 1);
+  assert.ok(checkDraft(d, TODAY).problems.some((p) => p.step === "scores" && /pick who won each part/.test(p.message)));
+
+  const w = teamDraft();
+  w.remember = "winner";
+  assert.ok(checkDraft(w, TODAY).problems.some((p) => p.step === "winner"));
+  w.winner = { team: 1 };
+  const won = checkDraft(w, TODAY);
+  assert.deepEqual(won.problems, []);
+  assert.deepEqual(won.trip!.matches, []);
+  assert.equal(pastTripResults(won.trip!).teamWinner, 1);
+});

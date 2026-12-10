@@ -26,7 +26,7 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
 }) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const openTop = 0; // open = the full page (owner 2026-12-06), no longer 85%
+  const openTop = Math.round(height * 0.15); // open = 85% of the screen (owner 2026-12-09)
   const closedTop = height - TUCKED_HEIGHT - peek - insets.bottom;
   const travel = Math.max(1, closedTop - openTop);
   const y = useRef(new Animated.Value(open ? 0 : travel)).current;
@@ -67,10 +67,10 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
   }), [travel]);
 
   const progress = y.interpolate({ inputRange: [0, travel], outputRange: [1, 0], extrapolate: "clamp" });
-  const sideInset = progress.interpolate({ inputRange: [0, 1], outputRange: ["3%", "0%"] });
+  const sideInset = 0; // edge to edge, tucked and open (owner 2026-12-09)
   // Open, the page reaches the top of the screen: square corners, and its content starts below the status bar / island.
-  const corner = progress.interpolate({ inputRange: [0, 1], outputRange: [22, 0] });
-  const statusGap = progress.interpolate({ inputRange: [0, 1], outputRange: [0, insets.top] });
+  const corner = 22; // stays rounded open (85%, owner 2026-12-09)
+  const statusGap = 0;
   return (
     <>
       <Animated.View pointerEvents={open ? "auto" : "none"} style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]}>
@@ -88,6 +88,7 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
           </View>
         </View>
         <View style={[styles.body, { paddingBottom: cardHeaderBackground ? 0 : insets.bottom }]} pointerEvents={open ? "auto" : "none"}>{children}</View>
+        <View pointerEvents="none" style={styles.rim} />
       </Animated.View>
     </>
   );
@@ -95,9 +96,11 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
 
 const styles = StyleSheet.create({
   backdrop: { backgroundColor: colors.sheetBackdrop },
+  /** Gold rim across the top that runs a little past the rounded corners (owner 2026-12-09). */
+  rim: { position: "absolute", top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderTopWidth: 1.5, borderLeftWidth: 1.5, borderRightWidth: 1.5, borderColor: colors.gold },
   sheet: { position: "absolute", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", shadowColor: "#000", shadowOpacity: 0.28, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
   handle: { height: TUCKED_HEIGHT, paddingTop: 14, paddingHorizontal: 16 },
-  grabber: { position: "absolute", top: 7, alignSelf: "center", width: 40, height: 4, borderRadius: 4, backgroundColor: colors.sheetGrabber },
+  grabber: { position: "absolute", top: 4, alignSelf: "center", width: 40, height: 4, borderRadius: 4, backgroundColor: colors.sheetGrabber },
   handleRow: { flexDirection: "row", alignItems: "center" },
   meta: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.4, color: colors.sheetMuted },
   pill: { width: 119, height: 40 },

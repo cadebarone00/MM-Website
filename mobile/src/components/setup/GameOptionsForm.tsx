@@ -16,16 +16,17 @@ export type GameForm = { options: GameOptions; stake: string; nassau: [string, s
  * team picker) and a Bet heading (the money and everything that changes it). The rules live in lib/platform/roundSetupForm.ts.
  * `names` = the players in playing order (the first is "me"). `order` = show Wolf's Order list (trips; Play has its own).
  */
-export function GameOptionsForm({ gameId, names, form, onForm, order, onDragging }: {
+export function GameOptionsForm({ gameId, names, form, onForm, order, onDragging, noTeams = false }: {
   gameId: GameId; names: string[]; form: GameForm; onForm: (part: Partial<GameForm>) => void;
   order?: { people: { key: string; name: string }[]; onOrder: (keys: string[]) => void }; onDragging?: (on: boolean) => void;
+  /** Round settings: the teams are edited in Partners instead (owner 2026-12-09). */ noTeams?: boolean;
 }) {
   const { options: opts, stake, nassau, teams, teamNames } = form;
   const opt = (part: Partial<GameOptions>) => onForm({ options: { ...opts, ...part } });
   const def = gameDef(gameId);
   const size = names.length;
   const oneTeamFormat = (gameId === "scramble" || gameId === "shamble") && !formatCompetes(gameId, size, opts.oneTeam);
-  const teamPicker = def.teams && size > 2 && !(gameId === "vegas" && opts.vegasEachHole) && !oneTeamFormat;
+  const teamPicker = !noTeams && def.teams && size > 2 && !(gameId === "vegas" && opts.vegasEachHole) && !oneTeamFormat;
   const showOrder = gameId === "wolf" && order && order.people.length > 1;
   const team = gameId === "vegas" || (def.teams && size > 2 && !oneTeamFormat) || (gameId === "sixes" && size === 4) || showOrder;
   const unit = (gameId === "match" && opts.matchByStroke ? "stroke" : stakeUnit(gameId)).replace(/\b\w/g, (c) => c.toUpperCase());

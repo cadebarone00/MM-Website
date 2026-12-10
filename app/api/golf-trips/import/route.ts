@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import { golfTripUrl } from "@/lib/platform/golfTripCreate";
 import { importInput, importSummary } from "@/lib/platform/pastTripImport";
 import { readImportRequest } from "@/lib/platform/pastTripImportRequest";
+import { pushEventInvite } from "@/lib/notifications/eventInvitePushes";
 
 export const runtime = "nodejs";
 
@@ -23,13 +24,24 @@ export async function POST(request: Request) {
   if (!read.ok) return NextResponse.json(read.body, { status: read.status });
   if (read.action === "preview") return NextResponse.json({ ok: true, summary: importSummary(read.trip) });
 
-  const input = importInput(read.trip, read.me || null, current.profile.displayName, read.requestId, randomUUID);
-  const { data, error } = await createSupabaseServiceRoleClient().rpc("import_golf_trip", { p_profile: current.profile.profileId, p_input: input });
+  const { links, ...input } = importInput(read.trip, read.me || null, current.profile.displayName, read.requestId, randomUUID);
+  const db = createSupabaseServiceRoleClient();
+  const { data, error } = await db.rpc("import_golf_trip", { p_profile: current.profile.profileId, p_input: input });
   const tripId = (data as { tripId?: unknown } | null)?.tripId;
   if (error || typeof tripId !== "string") {
     if (error?.code === "22023") return fail(400, error.message);
     console.error("import_golf_trip failed:", error?.message ?? "no trip id returned");
     return fail(500, "We couldn't save the trip. Try again.");
+  }
+  // Players picked from search (owner 2026-12-09): each account gets the trip invite for their spot. Only on the first
+  // save (a retry of the same request doesn't send them again); one that fails never undoes the trip.
+  if ((data as { created?: unknown }).created !== false) {
+    for (const link of links) {
+      const token = randomBytes(24).toString("base64url");
+      const { error: linkError } = await db.rpc("link_imported_trip_player", { p_profile: current.profile.profileId, p_trip: tripId, p_member: link.member, p_user: link.profile, p_token: token });
+      if (linkError) console.error("link_imported_trip_player failed:", linkError.message);
+      else pushEventInvite("trip", tripId, current.profile.profileId, link.profile, token);
+    }
   }
   return NextResponse.json({ ok: true, tripId, url: golfTripUrl(tripId) }, { status: 201 });
 }

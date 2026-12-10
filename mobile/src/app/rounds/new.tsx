@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { isCustomRef } from "@/lib/platform/golfGps/courseRefs";
@@ -10,7 +10,7 @@ import { ALL_STATS, customCourse, holeRange, nineHoleCourse, type PersonalRoundS
 import { allowsDoubles, hasBonuses, stakeUnit, type GameId } from "@/lib/platform/roundGames";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import {
-  buildRoundSetup, emptyRoundSetupForm, firstName, formatCompetes, handicapValue, playersLabel, roundSetupFormFromPresets, SETUP_PAGES,
+  buildRoundSetup, dollars, emptyRoundSetupForm, firstName, formatCompetes, handicapValue, playersLabel, roundSetupFormFromPresets, SETUP_PAGES,
   stakeText, startErrorMessage, usualTeeIndex, type RoundSetupForm,
 } from "@/lib/platform/roundSetupForm";
 import { golfPresetsFrom, type Preferences } from "@/lib/profile/preferences";
@@ -28,7 +28,7 @@ import { StartRoundPage } from "~/components/round/StartRoundPage.tsx";
 import { playStartRoundData } from "~/lib/startRoundData.ts";
 import { attestPartner, type AttestPair } from "@/lib/platform/playAttest";
 import { Wizard, WizardChoices, WizardField, WizardNote } from "~/components/setup/Wizard.tsx";
-import { DateRow, holesFrom, RoundCard, SCORE_TYPES, Segments, SetupHeader, SetupIcon, SetupRow, SetupSection, SetupSheet, TeeOptions, type ScoreType } from "~/components/setup/RoundSetupTop.tsx";
+import { DateRow, holesFrom, RoundCard, Segments, SetupHeader, SetupIcon, SetupRow, SetupSection, SetupSheet, TeeOptions, type ScoreType } from "~/components/setup/RoundSetupTop.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import type { MyProfileReply } from "~/lib/profileTypes.ts";
 import { builtPars, readPhoneRound, savePhoneRound, takePickedCourse, type PhoneRound, type PickedCourse } from "~/lib/roundStore.ts";
@@ -38,7 +38,7 @@ import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 type CourseLoad = { status: "none" } | { status: "loading" } | { status: "ready" } | { status: "error"; message: string };
 /** Betting games (Skins, Nassau, Wolf…) are off in Play setup for now (owner 2026-12-06); flip to bring them back. */
-const SHOW_GAMES = false;
+const SHOW_GAMES = true;
 const withoutGames = (f: RoundSetupForm): RoundSetupForm => ({ ...f, gameId: "", teams: [], greenies: { on: false, value: "" }, longest: { on: false, value: "", holes: null }, closest: { on: false, value: "", holes: null } });
 /** Building blocks → Play simulator: start on Round details / Group with this course; Start Round hands the setup back. */
 export type PlaySetupSim = { course: ScoringCourse; page: "details" | "group"; onStart: (setup: PersonalRoundSetup) => void;
@@ -66,12 +66,18 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   const [picked, setPicked] = useState<PickedCourse | null>(sim ? { ref: sim.course.ref, name: sim.course.name, place: sim.course.place } : null);
   const [load, setLoad] = useState<CourseLoad>(sim ? { status: "ready" } : { status: "none" });
   const [page, setPage] = useState<"details" | "group" | "start">(sim?.page ?? "details");
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardWillShow", () => setKeyboardUp(true));
+    const hide = Keyboard.addListener("keyboardWillHide", () => setKeyboardUp(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   // Attesting (owner 2026-12-07): pairs who attest each other, set with the switches between people on the Group page.
   const [pairs, setPairs] = useState<AttestPair[]>([]);
   // Whether the server has attesting set up (supabase/shared_round_attest.sql); the simulator always does.
   const [attestReady, setAttestReady] = useState(Boolean(sim));
   // Home / Away / Competition (handicap score type): saved on every player's round.
-  const [scoreType, setScoreType] = useState<ScoreType>("home");
+  const scoreType: ScoreType = "home"; // Score Type removed from setup (owner 2026-12-09); rounds save as Home.
   // My live round with friends (one open round at a time): course, start day, and whether I keep score.
   const [live, setLive] = useState<{ id: string; course: string; startedAt: string; host: boolean } | null>(null);
   const [ending, setEnding] = useState(false);
@@ -330,9 +336,6 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
                     onChange={(start) => { if (form.holes === "18") set({ startHole: start }); else setHoles(holesFrom("9", start)); }} />
                   {form.holes === "18" && startShown === 10 && <WizardNote>You&apos;ll play 10 through 18, then 1 through 9.</WizardNote>}
                 </SetupSection>}
-                <SetupSection title="Score Type">
-                  <Segments label="Score Type" value={scoreType} options={SCORE_TYPES.map(([value, label]) => ({ value, label }))} onChange={setScoreType} />
-                </SetupSection>
                 <SetupSection title="Tee">
                   {course.custom ? (
                     <>
@@ -366,6 +369,24 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
       data={playStartRoundData({ setup: startSetup, me: { id: myId, name: myName, photo: myPhoto, host: true }, partner: myPartner ? { id: myPartner.key, name: myPartner.name } : null })} />;
   }
 
+  /** Game sheet → Save: every bet amount that's showing must be filled in (owner 2026-12-09). */
+  function saveGame() {
+    const missing: string[] = [];
+    const blank = (v: string | undefined) => !v || dollars(v) === 0;
+    if (def) {
+      const bet = !def.teamFormat || formatCompetes(def.id, size, form.oneTeam);
+      if (def.id === "nassau") { if (blank(form.nassau[0])) missing.push("$ Per 9"); if (blank(form.nassau[2])) missing.push("$ Per Match"); }
+      else if (def.id === "bbb") { if (form.nassau.some(blank)) missing.push("Bingo / Bango / Bongo $"); }
+      else if (bet && blank(form.stake)) missing.push("Bet $");
+    }
+    if (form.greenies.on && blank(form.greenies.value)) missing.push("$ Per Greenie");
+    if (form.longest.on && blank(form.longest.value)) missing.push("$ Per Longest Drive");
+    if (form.closest.on && blank(form.closest.value)) missing.push("$ Per Closest To The Pin");
+    if (missing.length) { Alert.alert("Missing Info", missing.join("\n"), [{ text: "Go Back" }]); return; }
+    tap();
+    setSheet(null);
+  }
+
   // Page 3 · Group: the round card · Stats · me + Add Player (Attest between us: Phase 3) · Start Round.
   return (
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
@@ -393,8 +414,13 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
             </View>
             {livePairs.length > 0 && <WizardNote>Attesting needs everyone scoring.</WizardNote>}
             <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(t) => set({ tee: t })} myName={myName} myPhoto={myPhoto} hostNote={form.scoring === "everyone" ? "Host" : "Scorekeeper"} players={form.players} guests={form.guests} onPlayers={(players) => set({ players, teams: [] })} onGuests={(guests) => set({ guests, teams: [] })}
-              beforePlayer={attestSwitch} />
+              beforePlayer={attestSwitch} {...(def ? { max: Math.max(...def.players), maxNote: `${def.name}: up to ${Math.max(...def.players)} players` } : {})} />
           </SetupSection>
+          {SHOW_GAMES && <SetupSection title="Game">
+            <SetupRow icon={<SetupIcon name="dollarsign.circle" />} title={def?.name ?? "No Game"}
+              detail={[form.greenies.on && "Greenies", form.longest.on && "Longest Drive", form.closest.on && "Closest To The Pin"].filter(Boolean).join(", ") || null}
+              onPress={() => setSheet("competition")} />
+          </SetupSection>}
           <SetupSection title="Handicap">
             <PillToggle tone="dark" label="Count Toward Handicap" note={course && handicapNote !== "Counts once you submit" ? handicapNote : null} value={form.countForHandicap && !teamFormat} onChange={(countForHandicap) => set({ countForHandicap })} disabled={teamFormat} />
           </SetupSection>
@@ -402,7 +428,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
           <SetupSection title="Live round">
             <PillToggle tone="dark" label="Comments & Reactions" note="People watching can react and comment" value={form.engagement !== false} onChange={(engagement) => set({ engagement })} />
           </SetupSection>
-          {SHOW_GAMES && def && !fits && <View style={styles.notes}><WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}. You have {size}: change who&apos;s playing, or pick another game.</WizardNote></View>}
+          {SHOW_GAMES && def && !fits && <View style={styles.notes}><WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}</WizardNote></View>}
 
           {/* Games (Skins, Nassau, Wolf…) are off in Play setup for now (owner 2026-12-06); kept here to bring back. */}
           {SHOW_GAMES && sheet === "competition" && (
@@ -410,7 +436,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
               <View style={styles.group}>
               <Text style={styles.label}>Game</Text>
               <GamePicker gameId={form.gameId} onPick={(gameId) => set({ gameId, teams: [], sixesPairs: undefined, ...(gameId !== form.gameId && (gameId === "bbb" || form.gameId === "bbb") ? { nassau: ["", "", ""] as [string, string, string] } : {}), ...(orderMatters(gameId) ? {} : { playerOrder: undefined }) })} />
-              {def && !fits && <WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}. You have {size}: change who&apos;s playing, or pick another game.</WizardNote>}
+              {def && !fits && <WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}</WizardNote>}
               {/* Game rules that aren't team or bet (owner 2026-12-01): Wolf's last holes, handicaps. */}
               {(def?.id === "scramble" || def?.id === "shamble") && size === 4 && (
                 <>
@@ -473,7 +499,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
               {/* Bet (owner 2026-12-01): the money and everything that changes it. */}
               {def && (!def.teamFormat || formatCompetes(def.id, size, form.oneTeam)) && <Text style={styles.subhead}>Bet</Text>}
               {formatCompetes(def?.id, size, form.oneTeam) && (
-                <WizardField label={`$ Per ${form.formatMatch ? "Win" : "Stroke"} (Optional)`} value={form.stake} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ stake: stakeText(text) })} />
+                <WizardField label={`$ Per ${form.formatMatch ? "Win" : "Stroke"}`} value={form.stake} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ stake: stakeText(text) })} />
               )}
               {/* Nassau (owner 2026-12-01): $ per 9 (front and back) and $ per match (the overall 18). */}
               {def?.id === "nassau" && (
@@ -505,7 +531,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
                 <WizardChoices label="Pay" value={form.matchByStroke ? "stroke" : "match"} options={[["match", "Per Match"], ["stroke", "Per Stroke"]]} onChange={(v) => set({ matchByStroke: v === "stroke" })} />
               )}
               {def && def.id !== "nassau" && def.id !== "bbb" && !def.teamFormat && (
-                <WizardField label={`$ Per ${(def.id === "match" && form.matchByStroke ? "stroke" : stakeUnit(def.id as GameId)).replace(/\b\w/g, (c) => c.toUpperCase())} (Optional)`} value={form.stake} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ stake: stakeText(text) })} />
+                <WizardField label={`$ Per ${(def.id === "match" && form.matchByStroke ? "stroke" : stakeUnit(def.id as GameId)).replace(/\b\w/g, (c) => c.toUpperCase())}`} value={form.stake} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ stake: stakeText(text) })} />
               )}
               {def?.id === "stableford" && (
                 <StablefordPoints on={!!form.changePoints} onToggle={(changePoints) => set({ changePoints })} values={form.stablefordPoints} onValues={(stablefordPoints) => set({ stablefordPoints })} />
@@ -518,26 +544,27 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
 
               <Text style={styles.label}>Side Games</Text>
               <PillToggle tone="dark" label="Greenies" note="On Every Par 3" value={form.greenies.on} onChange={(on) => set({ greenies: { ...form.greenies, on } })} />
-              {form.greenies.on && <WizardField label="$ Per Greenie (Optional)" value={form.greenies.value} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ greenies: { ...form.greenies, value: stakeText(text) } })} />}
+              {form.greenies.on && <WizardField label="$ Per Greenie" value={form.greenies.value} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ greenies: { ...form.greenies, value: stakeText(text) } })} />}
               <PillToggle tone="dark" label="Longest Drive" value={form.longest.on} onChange={(on) => set({ longest: { ...form.longest, on } })} />
               {form.longest.on && (
                 <>
-                  <WizardField label="$ Per Longest Drive (Optional)" value={form.longest.value} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ longest: { ...form.longest, value: stakeText(text) } })} />
+                  <WizardField label="$ Per Longest Drive" value={form.longest.value} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ longest: { ...form.longest, value: stakeText(text) } })} />
                   <HolePicker label="Longest Drive Holes" par={course?.par ?? []} range={holeRange(form.holes)} selected={longestHoles} onChange={(holes) => set({ longest: { ...form.longest, holes } })} />
                 </>
               )}
               <PillToggle tone="dark" label="Closest To The Pin" value={form.closest.on} onChange={(on) => set({ closest: { ...form.closest, on } })} />
               {form.closest.on && (
                 <>
-                  <WizardField label="$ Per Closest To The Pin (Optional)" value={form.closest.value} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ closest: { ...form.closest, value: stakeText(text) } })} />
+                  <WizardField label="$ Per Closest To The Pin" value={form.closest.value} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ closest: { ...form.closest, value: stakeText(text) } })} />
                   <HolePicker label="Closest To The Pin Holes" par={course?.par ?? []} range={holeRange(form.holes)} selected={closestHoles} onChange={(holes) => set({ closest: { ...form.closest, holes } })} />
                 </>
               )}
               {(def || form.greenies.on || form.longest.on || form.closest.on) && <WizardNote>Money is only shown in the standings. Nothing is paid in the app.</WizardNote>}
 
-              <Text style={styles.label}>Round</Text>
-              <PillToggle tone="dark" label="Count Toward Handicap" note={course && handicapNote !== "Counts once you submit" ? handicapNote : null} value={form.countForHandicap && !teamFormat} onChange={(countForHandicap) => set({ countForHandicap })} disabled={teamFormat} />
-              <PillToggle tone="dark" label="Comments & Reactions" note="People watching can react and comment" value={form.engagement !== false} onChange={(engagement) => set({ engagement })} />
+              {/* Save (owner 2026-12-09): checks every bet amount is filled in first. */}
+              <Pressable accessibilityRole="button" onPress={saveGame} style={({ pressed }) => [styles.start, styles.saveGame, pressed && styles.pressed]}>
+                <Text style={styles.startText}>Save</Text>
+              </Pressable>
               </View>
             </SetupSheet>
           )}
@@ -546,13 +573,14 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
             : startError ? <View style={styles.notes}><WizardNote tone="error">{startError}</WizardNote></View> : null}
         </ScrollView>
 
-        <View style={styles.bottom}>
+        {/* Hidden while typing a player (owner 2026-12-09: testers tapped Next instead of adding). */}
+        {!keyboardUp && <View style={styles.bottom}>
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: !built.setup || !fits || starting, busy: starting }} disabled={!built.setup || !fits || starting}
             onPress={() => { tap(); setPage("start"); }}
             style={({ pressed }) => [styles.start, (!built.setup || !fits) && styles.startOff, pressed && styles.pressed]}>
             {starting ? <ActivityIndicator color={colors.maroon900} /> : <Text style={[styles.startText, (!built.setup || !fits) && styles.startTextOff]}>Next</Text>}
           </Pressable>
-        </View>
+        </View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -607,6 +635,7 @@ const styles = StyleSheet.create({
   hcpName: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   hcpBox: { width: 96 },
   bottom: { paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.wizardLine },
+  saveGame: { marginTop: 12 },
   start: { minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.gold },
   startOff: { opacity: 0.45 },
   startText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.maroon900 },

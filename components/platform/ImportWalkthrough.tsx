@@ -14,7 +14,7 @@ import styles from "./ImportWalkthrough.module.css";
 import { AppSelect } from "@/components/platform/AppSelect";
 
 type Step = DraftStep | "review";
-const STEP_LABELS: Record<Step, string> = { kind: "Kind", basics: "Basics", rounds: "Rounds", players: "Players", matches: "Matches", scores: "Scores", review: "Review" };
+const STEP_LABELS: Record<Step, string> = { kind: "Kind", basics: "Basics", rounds: "Rounds", players: "Players", matches: "Matches", scores: "Scores", winner: "Winner", review: "Review" };
 const KINDS: { kind: PastTripKind; label: string; about: string; icon: typeof User }[] = [
   { kind: "individual", label: "Individual", about: "Everyone plays for themselves.", icon: User },
   { kind: "team", label: "Team", about: "Two teams play matches.", icon: Users },

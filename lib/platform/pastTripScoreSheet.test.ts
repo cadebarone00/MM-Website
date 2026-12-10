@@ -1,0 +1,79 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as XLSX from "xlsx";
+import { emptyDraft, type TripDraft } from "./pastTripModel.ts";
+import { readPastedScores, scoreTemplateHtml, scoreTemplateText, sheetRounds, templateGrid } from "./pastTripScoreRounds.ts";
+import { readScoreSheet, scoreTemplate } from "./pastTripScoreSheet.ts";
+
+function draft(): TripDraft {
+  const d = emptyDraft();
+  Object.assign(d, { kind: "individual", name: "Trip", place: "NC", startDate: "2025-06-06", endDate: "2025-06-07", method: "Lowest gross total" });
+  d.players = [{ id: "a", name: "Ann", handicap: null, team: null }, { id: "b", name: "Ben", handicap: null, team: null }];
+  d.rounds = [
+    { number: 1, date: null, course: "Pinehurst The Cradle", format: "Stroke Play", par: 27, holes: 9, holePars: [...Array(9).fill(3), ...Array(9).fill(null)] },
+    { number: 2, date: null, course: "No. 2", format: "Stroke Play", par: 72, holePars: Array(18).fill(4), stats: false },
+  ];
+  return d;
+}
+
+test("template grid (owner 2026-12-09): rounds side by side; each player's stats right under their scores", () => {
+  const grid = templateGrid(sheetRounds(draft()));
+  assert.equal(grid[0][0], "Individual rounds");
+  assert.equal(grid[1][2], "Round 1 · Stroke Play · Pinehurst The Cradle");
+  assert.equal(grid[1][13], "Round 2 · Stroke Play · No. 2", "round 2 starts after round 1's 9 holes, Total and a gap");
+  assert.deepEqual([grid[2][0], grid[2][2], grid[2][11], grid[2][13]], ["Hole", 1, "Total", 1]);
+  assert.deepEqual([grid[3][0], grid[3][2], grid[3][11]], ["Par", 3, 27]);
+  assert.deepEqual(grid.slice(4).map((r) => r[0]), ["", "Ann", "Putts", "Fairways (Y/N)", "Greens (Y/N)", "", "Ben", "Putts", "Fairways (Y/N)", "Greens (Y/N)"]);
+});
+
+test("copy and paste: filled in and copied back, scores and stats land on the right rounds", () => {
+  const rounds = sheetRounds(draft());
+  const grid = scoreTemplateText(rounds).split("\n").map((l) => l.split("\t"));
+  const fill = (row: number, from: number, values: string[]) => values.forEach((v, k) => { grid[row][from + k] = v; });
+  fill(5, 2, Array(9).fill("3")); fill(5, 13, Array(18).fill("5"));   // Ann: round 1 all 3s, round 2 all 5s
+  fill(6, 2, Array(9).fill("2"));                                      // Ann's round 1 putts
+  fill(8, 2, ["Y", "N"]);                                              // Ann's round 1 greens
+  grid[10][11] = "31";                                                  // Ben: round 1 total only
+  const read = readPastedScores(grid.map((r) => r.join("\t")).join("\n"), rounds);
+  assert.deepEqual(read.problems, []);
+  const ann1 = read.players.find((p) => p.player === "a" && p.round === 1)!, ann2 = read.players.find((p) => p.player === "a" && p.round === 2)!;
+  assert.deepEqual(ann1.holes!.slice(0, 9), Array(9).fill(3));
+  assert.deepEqual(ann1.putts!.slice(0, 2), [2, 2]);
+  assert.deepEqual(ann1.green!.slice(0, 3), ["center", "right", null]);
+  assert.equal(ann2.holes!.reduce((a, b) => a! + b!, 0), 90);
+  assert.equal(read.players.find((p) => p.player === "b" && p.round === 1)!.total, 31);
+  assert.match(readPastedScores("", rounds).problems[0], /Nothing to read/);
+});
+
+test("the Excel file is the same grid and reads back", () => {
+  const rounds = sheetRounds(draft());
+  const book = XLSX.read(scoreTemplate(rounds), { type: "array" });
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[book.SheetNames[0]], { header: 1, defval: null });
+  rows[5] = ["Ann", null, ...Array(9).fill(4)];
+  const filled = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(filled, XLSX.utils.aoa_to_sheet(rows), "Scores");
+  const read = readScoreSheet(XLSX.write(filled, { type: "array", bookType: "xlsx" }) as Uint8Array, rounds);
+  assert.deepEqual(read.players.find((p) => p.player === "a")!.holes!.slice(0, 9), Array(9).fill(4));
+});
+
+test("styled copy (owner 2026-12-09): one-ball team rounds grouped under the individual ones; a bordered Balata table", () => {
+  const d = draft();
+  d.kind = "team"; d.remember = "holes"; d.teamNames = ["Pines", "Palms"];
+  d.players = [{ id: "a", name: "Ann", handicap: null, team: 0 }, { id: "b", name: "Ben", handicap: null, team: 0 }, { id: "c", name: "Cy", handicap: null, team: 1 }, { id: "e", name: "Di", handicap: null, team: 1 }];
+  d.rounds = [{ ...d.rounds[1], number: 1, format: "Fourball" }, { ...d.rounds[1], number: 2, format: "Alternate Shot" }];
+  d.matches = [{ id: "m1", round: 1, sides: [["a", "b"], ["c", "e"]], winner: null }, { id: "m2", round: 2, sides: [["a", "b"], ["c", "e"]], winner: null }];
+  const rounds = sheetRounds(d), grid = templateGrid(rounds);
+  const labels = grid.map((r) => r[0]);
+  assert.ok(labels.indexOf("Team rounds · one ball") > labels.indexOf("Ann"), "team rounds below");
+  assert.ok(labels.includes("Ann & Ben") && labels.includes("Cy & Di"));
+  const html = scoreTemplateHtml(rounds);
+  assert.match(html, /border:1px solid #c9a86e/);
+  assert.match(html, /background:#3a0b11/);
+  // Pairs' holes typed under the team round read back as that side's holes.
+  const at = labels.indexOf("Ann & Ben"), titleRow = grid.findIndex((r, i) => i > labels.indexOf("Team rounds · one ball") && r.some((v) => String(v).startsWith("Round 2")));
+  const start = grid[titleRow].findIndex((v) => String(v).startsWith("Round 2"));
+  const text = grid.map((r, i) => i === at ? r.map((v, c) => c >= start && c < start + 18 ? "4" : v) : r).map((r) => r.join("\t")).join("\n");
+  const read = readPastedScores(text, rounds);
+  assert.deepEqual(read.problems, []);
+  assert.deepEqual(read.sides[0], { match: "m2", side: 0, holes: Array(18).fill(4) });
+});

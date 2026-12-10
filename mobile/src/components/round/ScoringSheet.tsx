@@ -121,16 +121,32 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   const scoresIn = allScoresEntered(mustScore ? people.filter((p) => mustScore.includes(p.key)) : people, range);
   const statsIn = cardDone({ range, par, ...myStats, stats });
   const done = statsIn && scoresIn && inconsistent.length === 0;
-  // Stats are optional when I can turn mine off (owner 2026-12-07: "a way to submit a round without entering stats"): with
-  // every score in, Submit becomes Submit Without Stats. Required stats (no switch) still block Submit.
-  const statsOptional = !!myStatsSwitch;
-  const skipStats = statsOptional && scoresIn && !statsIn && inconsistent.length === 0;
-  const missingStats = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i).filter((h) => !holeStatsDone({ hole: h, par, ...myStats, stats }));
-  const anyStats = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i)
-    .some((h) => myStats.putts[h] != null || myStats.fairways[h] != null || myStats.greens[h] != null);
-  // Fill In Remaining Stats (owner 2026-12-07): the holes still missing stats get a yellow rim until they're filled in.
+  // Finish Round is always tappable (owner 2026-12-09): a missing score → red rim and go back; a missing stat (stats on)
+  // → yellow rim, Go Back or Submit Without Stats; stats off → submit.
+  const scorers = mustScore ? people.filter((p) => mustScore.includes(p.key)) : people;
+  const inRange = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i);
+  const missingScores = inRange.filter((h) => scorers.some((p) => p.strokes[h] == null));
+  const missingStats = inRange.filter((h) => !holeStatsDone({ hole: h, par, ...myStats, stats }) || inconsistent.includes(h + 1));
+  const [showMissing, setShowMissing] = useState(false);
   const [fillStats, setFillStats] = useState(false);
-  const fillRemaining = () => { setFillStats(true); if (missingStats.length) { go(missingStats[0]); setView("scoring"); } };
+  const holesText = (hs: number[]) => `${hs.length === 1 ? "Hole" : "Holes"} ${hs.map((h) => h + 1).join(", ")}`;
+  const backTo = (h: number) => { go(h); setView("scoring"); };
+  const finish = () => {
+    if (!scoresIn) {
+      setShowMissing(true);
+      Alert.alert("Missing Scores", holesText(missingScores), [{ text: "Go Back", onPress: () => backTo(missingScores[0]) }]);
+      return;
+    }
+    if (anyStat && !done) {
+      setFillStats(true);
+      Alert.alert("Missing Stats", holesText(missingStats), [
+        { text: "Go Back", style: "cancel", onPress: () => backTo(missingStats[0]) },
+        { text: "Submit Without Stats", onPress: () => { myStatsSwitch?.onChange(false); onSubmit({ withoutStats: true }); } },
+      ]);
+      return;
+    }
+    confirmSubmit();
+  };
   const setStat = (part: { putts?: number | null; fairway?: ShotResult | null; green?: ShotResult | null; penalty?: keyof HolePenalties }) => {
     const next: MyStats = { putts: [...myStats.putts], fairways: [...myStats.fairways], greens: [...myStats.greens], penalties: [...myStats.penalties] };
     if ("putts" in part) next.putts[hole] = part.putts ?? null;
@@ -141,9 +157,9 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   };
   // Only asked at the end (owner 2026-12-07): no stats → Submit Round Without Stats; some → Submit Without Stats or Fill In
   // Remaining Stats; all → Submit Round.
-  const confirmSubmit = (withoutStats = false) => Alert.alert("Are You Sure?", undefined, [
+  const confirmSubmit = () => Alert.alert("Are You Sure?", undefined, [
     { text: "Keep Editing", style: "cancel" },
-    { text: "Submit Score", onPress: () => { if (withoutStats) { myStatsSwitch?.onChange(false); onSubmit({ withoutStats: true }); } else onSubmit(); } },
+    { text: "Submit Score", onPress: () => onSubmit() },
   ]);
   const holePar = par[hole];
   const pen = myStats.penalties[hole] ?? { fairway: false, green: false };
@@ -194,7 +210,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
               const filled = me?.strokes[h] != null;
               return (
                 <Pressable key={h} accessibilityRole="button" accessibilityLabel={`Hole ${h + 1}${holeAlert(h) ? ", game pick missing" : ""}`} accessibilityState={{ selected: h === hole }}
-                  onPress={() => go(h)} style={[styles.chip, filled && styles.chipFilled, h === hole && styles.chipActive, fillStats && h !== hole && missingStats.includes(h) && styles.chipStats, holeAlert(h) && styles.chipAlert]}>
+                  onPress={() => go(h)} style={[styles.chip, filled && styles.chipFilled, h === hole && styles.chipActive, fillStats && missingStats.includes(h) && styles.chipStats, holeAlert(h) && styles.chipAlert, showMissing && missingScores.includes(h) && styles.chipAlert]}>
                   <Text style={[styles.chipText, filled && styles.chipTextFilled]}>{h + 1}</Text>
                 </Pressable>
               );
@@ -242,14 +258,6 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
         <ScrollView contentContainerStyle={[styles.body, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>
           <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} yardage={yardage} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); }} />
           {cardNotice && <View style={{ backgroundColor: colors.cream, borderRadius: 12, padding: 12 }}>{cardNotice}</View>}
-          {(() => {
-            const note = inconsistent.length ? `Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.` : !scoresIn ? "Enter every score before submitting." : !done && !skipStats ? "Stats required on every hole." : null;
-            return note && <Text style={[styles.hint, { color: colors.cream }]}>{note}</Text>;
-          })()}
-          {skipStats && anyStats && <Pressable accessibilityRole="button" disabled={submitting || locked} onPress={fillRemaining}
-            style={({ pressed }) => [styles.next, { backgroundColor: "transparent", borderWidth: 2, borderColor: STATS_RIM }, (submitting || locked) && styles.off, pressed && styles.pressed]}>
-            <Text style={[styles.nextText, { color: STATS_RIM }]}>Fill In Remaining Stats</Text>
-          </Pressable>}
         </ScrollView>
       );
 
@@ -260,17 +268,16 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     const next = step(hole, 1);
     if (next !== undefined) setHole(next);
   };
-  const holeStatsReady = holeStatsDone({ hole, par, ...myStats, stats });
-  const scoreDisabled = locked || view === "card" || (!statsOptional && !holeStatsReady);
-  const finishDisabled = !(done || skipStats) || !canSubmit || submitting || locked;
+  const scoreDisabled = locked || view === "card";
+  const finishDisabled = !canSubmit || submitting || locked;
   const actions = <View style={[styles.actions, view === "card" && { paddingBottom: Math.max(12, insets.bottom) }]}>
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: scoreDisabled }} disabled={scoreDisabled} onPress={completeHole}
       style={({ pressed }) => [styles.next, scoreDisabled && styles.finishDisabled, pressed && styles.pressed]}>
       <Text style={styles.nextText}>Submit Score</Text>
     </Pressable>
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={() => confirmSubmit(skipStats)}
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={finish}
       style={({ pressed }) => [styles.next, finishDisabled && styles.finishDisabled, pressed && styles.pressed]}>
-      <Text style={styles.nextText}>{submitting ? "Submitting..." : skipStats ? (anyStats ? "Submit Without Stats" : "Submit Round Without Stats") : "Finish Round"}</Text>
+      <Text style={styles.nextText}>{submitting ? "Submitting..." : "Finish Round"}</Text>
     </Pressable>
   </View>;
   const screen = <View style={styles.page} onTouchStartCapture={() => { touchedCompass.current = false; }} onTouchEndCapture={() => { if (!touchedCompass.current) closeStatChoices(); }}>{content}{actions}</View>;
