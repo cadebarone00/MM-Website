@@ -49,8 +49,10 @@ export function HoleGame({ game, gameFits, sideGames, hole, range, par, names, i
       )}
       {doubles && (
         <Pressable accessibilityRole="button" accessibilityState={{ selected: input.doubled === true }} onPress={() => { tap(); onChange(withDouble(input)); }}
-          style={[styles.double, input.doubled && styles.doubleOn]}>
-          <Text style={[styles.doubleText, input.doubled && styles.doubleTextOn]}>{input.doubled ? "Doubled ×2 · Tap To Undo" : "Double Bet"}</Text>
+          // A card like the Wolf card above it (owner 2026-12-09: the outlined button looked like it hung over the card).
+          style={({ pressed }) => [styles.card, styles.double, input.doubled && styles.columnOn, pressed && { opacity: 0.7 }]}>
+          <Text style={styles.cardTitle}>Double Bet</Text>
+          <Text style={[styles.doubleText, input.doubled && styles.doubleTextOn]}>{input.doubled ? "×2" : "Off"}</Text>
         </Pressable>
       )}
       {sides.map((side) => (
@@ -138,10 +140,9 @@ const styles = StyleSheet.create({
   badgeTextOn: { color: colors.sheetTop },
   columnLabel: { fontFamily: fonts.regular, fontSize: 12, textAlign: "center", color: colors.sheetMuted },
   columnLabelOn: { fontFamily: fonts.semibold, color: colors.sheetInk },
-  double: { minHeight: minTap + 2, alignItems: "center", justifyContent: "center", borderRadius: radius.control, borderWidth: 1.5, borderColor: colors.sheetInk },
-  doubleOn: { backgroundColor: colors.sheetInk },
-  doubleText: { fontFamily: fonts.bold, fontSize: 15, color: colors.sheetInk },
-  doubleTextOn: { color: colors.sheetTop },
+  double: { minHeight: minTap + 2, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  doubleText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.sheetMuted },
+  doubleTextOn: { fontFamily: fonts.bold, color: colors.sheetInk },
   pickRow: { gap: 6 },
   pickLabel: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.8, color: colors.sheetMuted },
   pickButtons: { flexDirection: "row", flexWrap: "wrap", gap: 6 },

@@ -11,7 +11,7 @@ export * from "./pastTripModel.ts";
  */
 
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
-const SHEET_FOR_STEP: Record<DraftStep, string> = { kind: "Trip", basics: "Trip", players: "Trip", rounds: "Rounds", matches: "Matches", scores: "Scores" };
+const SHEET_FOR_STEP: Record<DraftStep, string> = { kind: "Trip", basics: "Trip", players: "Trip", rounds: "Rounds", matches: "Matches", scores: "Scores", winner: "Trip" };
 
 // ---------------------------------------------------------------- reading the file
 
@@ -227,6 +227,8 @@ export interface ImportInput {
   requestId: string; name: string; destination: string; startDate: string; endDate: string;
   organizerName: string; organizerMemberId: string | null;
   players: { id: string; name: string }[];
+  /** Accounts to invite to their spots once the trip is saved (not sent to import_golf_trip). */
+  links: { member: string; profile: string }[];
   rounds: { roundNumber: number; dayNumber: number; playDate: string | null; courseName: string }[];
   /** The trip with every player key swapped for their member row id (what the trip page reads back). */
   results: ImportedTrip;
@@ -249,6 +251,8 @@ export function importInput(trip: ImportedTrip, me: string | null, organizerName
     requestId, name: trip.name, destination: trip.place, startDate: trip.startDate, endDate: trip.endDate,
     organizerName: mine?.name ?? organizerName, organizerMemberId: mine ? id(mine.id) : null,
     players: results.players.map((p) => ({ id: p.id, name: p.name })),
+    // Players picked from search (owner 2026-12-09): their new spot and account, invited after the trip is saved.
+    links: results.players.flatMap((p) => p.profileId && p.id !== (mine ? id(mine.id) : null) ? [{ member: p.id, profile: p.profileId }] : []),
     rounds: trip.rounds.map((r, i) => ({ roundNumber: r.number, dayNumber: day(r, i), playDate: r.date, courseName: r.course })),
     results,
   };

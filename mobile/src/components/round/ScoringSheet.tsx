@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
-import { PillToggle } from "~/components/PillToggle.tsx";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -122,6 +121,32 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   const scoresIn = allScoresEntered(mustScore ? people.filter((p) => mustScore.includes(p.key)) : people, range);
   const statsIn = cardDone({ range, par, ...myStats, stats });
   const done = statsIn && scoresIn && inconsistent.length === 0;
+  // Finish Round is always tappable (owner 2026-12-09): a missing score → red rim and go back; a missing stat (stats on)
+  // → yellow rim, Go Back or Submit Without Stats; stats off → submit.
+  const scorers = mustScore ? people.filter((p) => mustScore.includes(p.key)) : people;
+  const inRange = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i);
+  const missingScores = inRange.filter((h) => scorers.some((p) => p.strokes[h] == null));
+  const missingStats = inRange.filter((h) => !holeStatsDone({ hole: h, par, ...myStats, stats }) || inconsistent.includes(h + 1));
+  const [showMissing, setShowMissing] = useState(false);
+  const [fillStats, setFillStats] = useState(false);
+  const holesText = (hs: number[]) => `${hs.length === 1 ? "Hole" : "Holes"} ${hs.map((h) => h + 1).join(", ")}`;
+  const backTo = (h: number) => { go(h); setView("scoring"); };
+  const finish = () => {
+    if (!scoresIn) {
+      setShowMissing(true);
+      Alert.alert("Missing Scores", holesText(missingScores), [{ text: "Go Back", onPress: () => backTo(missingScores[0]) }]);
+      return;
+    }
+    if (anyStat && !done) {
+      setFillStats(true);
+      Alert.alert("Missing Stats", holesText(missingStats), [
+        { text: "Go Back", style: "cancel", onPress: () => backTo(missingStats[0]) },
+        { text: "Submit Without Stats", onPress: () => onSubmit({ withoutStats: true }) },
+      ]);
+      return;
+    }
+    confirmSubmit();
+  };
   const setStat = (part: { putts?: number | null; fairway?: ShotResult | null; green?: ShotResult | null; penalty?: keyof HolePenalties }) => {
     const next: MyStats = { putts: [...myStats.putts], fairways: [...myStats.fairways], greens: [...myStats.greens], penalties: [...myStats.penalties] };
     if ("putts" in part) next.putts[hole] = part.putts ?? null;
@@ -132,7 +157,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   };
   const confirmSubmit = () => Alert.alert("Are You Sure?", undefined, [
     { text: "Keep Editing", style: "cancel" },
-    { text: "Submit Score", onPress: onSubmit },
+    { text: "Submit Score", onPress: () => onSubmit() },
   ]);
   const holePar = par[hole];
   const pen = myStats.penalties[hole] ?? { fairway: false, green: false };
@@ -183,7 +208,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
               const filled = me?.strokes[h] != null;
               return (
                 <Pressable key={h} accessibilityRole="button" accessibilityLabel={`Hole ${h + 1}${holeAlert(h) ? ", game pick missing" : ""}`} accessibilityState={{ selected: h === hole }}
-                  onPress={() => go(h)} style={[styles.chip, filled && styles.chipFilled, h === hole && styles.chipActive, holeAlert(h) && styles.chipAlert]}>
+                  onPress={() => go(h)} style={[styles.chip, filled && styles.chipFilled, h === hole && styles.chipActive, fillStats && missingStats.includes(h) && styles.chipStats, holeAlert(h) && styles.chipAlert, showMissing && missingScores.includes(h) && styles.chipAlert]}>
                   <Text style={[styles.chipText, filled && styles.chipTextFilled]}>{h + 1}</Text>
                 </Pressable>
               );
@@ -230,10 +255,13 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
         <ScrollView contentContainerStyle={[styles.body, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>
           <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} yardage={yardage} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); }} />
           {cardNotice && <View style={{ backgroundColor: colors.cream, borderRadius: 12, padding: 12 }}>{cardNotice}</View>}
+<<<<<<< HEAD
           {(() => {
             const note = inconsistent.length ? `Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.` : statsEdit ? null : !scoresIn ? "Enter every score before submitting." : !done ? "Stats required on every hole." : null;
             return note && <Text style={[styles.hint, { color: colors.cream }]}>{note}</Text>;
           })()}
+=======
+>>>>>>> 4c4931a6b4c9f4718f088df6f90326299a5c23bd
         </ScrollView>
       );
 
@@ -245,15 +273,24 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     const next = step(hole, 1);
     if (next !== undefined) setHole(next);
   };
+<<<<<<< HEAD
   const holeStatsReady = holeStatsDone({ hole, par, ...myStats, stats });
   const scoreDisabled = statsEdit ? view === "card" || step(hole, 1) === undefined : locked || view === "card" || !holeStatsReady;
   const finishDisabled = statsEdit ? submitting || inconsistent.length > 0 : !done || !canSubmit || submitting || locked;
+=======
+  const scoreDisabled = locked || view === "card";
+  const finishDisabled = !canSubmit || submitting || locked;
+>>>>>>> 4c4931a6b4c9f4718f088df6f90326299a5c23bd
   const actions = <View style={[styles.actions, view === "card" && { paddingBottom: Math.max(12, insets.bottom) }]}>
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: scoreDisabled }} disabled={scoreDisabled} onPress={completeHole}
       style={({ pressed }) => [styles.next, scoreDisabled && styles.finishDisabled, pressed && styles.pressed]}>
       <Text style={styles.nextText}>{statsEdit ? "Next Hole" : "Submit Score"}</Text>
     </Pressable>
+<<<<<<< HEAD
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={statsEdit ? () => onSubmit() : confirmSubmit}
+=======
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={finish}
+>>>>>>> 4c4931a6b4c9f4718f088df6f90326299a5c23bd
       style={({ pressed }) => [styles.next, finishDisabled && styles.finishDisabled, pressed && styles.pressed]}>
       <Text style={styles.nextText}>{statsEdit ? (submitting ? "Saving..." : "Save Stats") : submitting ? "Submitting..." : "Finish Round"}</Text>
     </Pressable>
@@ -414,6 +451,7 @@ const makeScoringStyles = (theme: typeof colors) => {
   chipFilled: { backgroundColor: colors.gold, borderColor: colors.gold },
   chipActive: { borderWidth: 2, borderColor: colors.gold },
   chipAlert: { borderWidth: 2, borderColor: "#ef4444" },
+  chipStats: { borderWidth: 2, borderColor: "#facc15" },
   chipText: { fontFamily: fonts.bold, fontSize: 15, color: colors.sheetInk },
   chipTextFilled: { color: colors.ink },
   scoreSplit: { flexDirection: "column", rowGap: 18, alignSelf: "center", width: "100%", paddingVertical: 4 },

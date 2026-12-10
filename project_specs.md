@@ -1,3 +1,71 @@
+## Play setup and scoring polish (owner 2026-12-09) — BUILT
+**Side:** App
+- Your Group: Who's Playing → Game row → Handicap → Live round. Score Type removed (rounds save as Home). Game sheet: no Round switches (handicap / comments stay on Your Group only); Save at the bottom checks every bet $ showing (game, Nassau, BBB, side games) → "Missing Info" + Go Back.
+- Players capped at the game's most (Match Play / Nassau / Alt Shot / Chapman / Best Ball / Vegas / Sixes 4, Nines 3); warning reads "<Game> needs N Players".
+- Even teams: a team holds at most half the players (rounded up); a full team → tap one, tap someone across to swap (setup Teams and round Partners).
+- Scoring card: full width, opens to 85%, gold rim across the top and corners, grab bar higher. Double Bet is its own card. Round page: no game name under the course.
+
+## Play: games back in setup, and Partners in Edit Game (owner 2026-12-09) — BUILT
+**Side:** App
+- Play setup shows games again (`SHOW_GAMES` on): a Game row on Your Group opens the Competition sheet (game + side games).
+- Round settings → Change/Edit Game → Partners (team games, 3+ players): two plain columns, tap a name to move it across, Save Partners. Starts on the next unscored hole; earlier holes keep the old teams (`withGameStart` segments). No pills or dots.
+
+## Play fixes from testers (owner 2026-12-09) — BUILT
+**Side:** App
+- Your Group: Next hides while the keyboard is up; the keyboard's return adds the top account, else the guest.
+- Round settings → Change/Edit Game: Side Games (Greenies, Longest Drive on par 5s, Closest To The Pin on par 3s, optional $) → Save Side Games.
+- Finish Round is always tappable. Missing score → "Missing Scores", red rim on those holes, Go Back. Stats on and one missing → "Missing Stats", yellow rim, Go Back or Submit Without Stats. Stats off → submits. Submit Score per hole no longer waits for stats.
+
+## Import a trip: Scores page as scorecards, or upload a spreadsheet (owner 2026-12-09) — BUILT 2026-12-09
+- **As built:** `ImportScorecard.tsx` (sideways card, number pad that moves on, Putts / FW / GIR rows with stats on, Tot box for totals only); `pastTripScoreRounds.ts` (`sheetRounds`: which rounds and rows); `pastTripScoreSheet.ts` (`scoreTemplate`, `readScoreSheet`); route `GET/POST /api/golf-trips/import/score-sheet` (GET ?r= = the template download; POST form file + rounds = read back, nothing saved). Sheet: one tab per round, title row, Name | 1–18 | Total, Par, a row per player; with stats: Putts, Fairways (Y/N), Greens (Y/N) sections. **Changed (owner, same day: no Google sign-in, no shared Google account → "#2"):** the Scores page has **Copy template** (every round's scorecard, tab-separated, onto the clipboard: pastes into Google Sheets / Excel / Numbers as a grid) and **Paste scores** (the filled-in grid read back on the phone: `scoreTemplateText` / `readPastedScores` in pastTripScoreRounds.ts). The Excel route (`/api/golf-trips/import/score-sheet`) stays for the website. **Layout (owner, same day):** one grid — rounds side by side left to right (title, Hole 1–9 / 1–18 + Total, Par, a blank column between rounds), players down the side with each player's Putts / Fairways (Y/N) / Greens (Y/N) rows right under their score row (`templateGrid` / `readScoreGrid`); the Excel file is the same grid. **Styled (owner, same day: "borders … clean … Balata style"):** Copy template puts an HTML table on the clipboard (`scoreTemplateHtml`: maroon group / round headers, gold borders, gold Hole row, light Par row, bold names, grey stat rows) with the plain grid as the fallback; rounds are grouped — **Individual rounds** (own ball, can count for handicap) on top, **Team rounds · one ball** (Alt Shot, Chapman, Scramble, Shamble: a row per pair) below, each group with its own title / Hole / Par rows; Paste scores reads both groups.
+**Side:** App + Server (reading the file)
+- Owner: "i cannot hand enter into 8346 random boxes for scores. either it should ask to import a document like google sheet or excel, or it should give scorecards horizontally for every course played with stats under the scorecard for each player."
+- **Scorecards (on the Scores page, one per round):** a real scorecard that scrolls sideways — top rows Hole and Par (from the course), then one row per player (the match's players in hole-by-hole match rounds), with Out / In / Tot at the ends.
+  - Tap a box: a big number pad pops up at the bottom (1–9, 10+, clear, Next) and the cursor moves on to the next hole by itself, so a whole card is typed in one go.
+  - Stats on for the round (the Rounds page switch): under each player's score row, small Putts / FW / GIR rows (FW and GIR tap to cycle ✓ / ✗ / blank; FW skipped on par 3s).
+  - Only totals known: tap the player's Tot box and type it instead.
+  - Match rounds show the result under the card as the holes fill in (as now); shared-ball formats get one row per side.
+- **Upload a spreadsheet** (button at the top of the Scores page): pick an Excel (.xlsx) or CSV file from Files / Google Drive (in Google Sheets: File → Download → Microsoft Excel). A **Get the template** button shares a sheet already filled with this trip's rounds and players: one tab per round, a row per player, columns Hole 1–18, then Putts 1–18, FW 1–18, GIR 1–18 (optional). Uploading fills the scorecards; anything that doesn't fit (unknown player, bad number) is listed so it can be fixed on the card.
+- **Done when:** a round's card can be typed hole to hole without leaving the keypad; stats rows appear only with stats on; the template round-trips (download, fill, upload) into the same cards; mobile tsc / tests + touched lib tests pass.
+
+## Import a trip: Nassau or Regular, and match winners worked out from the scores (owner 2026-12-09) — BUILT 2026-12-09 (owner: "build")
+- **As built:** `pastMatchPlay.ts` (matchPlay, strokesByHole, matchPoints); `checkDraft` follows `draft.remember` ("holes" works each match out via `matchFromHoles`, falling back to a pick; "winner" needs only `draft.winner`); results add Nassau parts; app pages Remember → Points → … → Scores (`MatchHoles`) / Who won?; courses picked from the library keep their hole handicaps (`strokeIndex`) for net.
+**Side:** App + shared lib (pastTripModel)
+- Owner: "we need another page after the rounds page to ask if it is nassau or regular to know points … when it asks who won it shouldn't, it should figure it out based on the scores provided."
+- **New "What do you remember?" page, before Rounds** (owner, same day): three choices, and the rest of the walkthrough follows it:
+  1. **Hole by hole** — everything below: Points page, hole scores, the app works out every match.
+  2. **Who won the matches** — Points page, then the Matches page keeps a **Who won** drop-down per match (Nassau: three — Front 9, Back 9, Overall); no hole scores asked (totals stay optional where there's an individual winner).
+  3. **Who won the trip** — the shortest: Basics, Rounds (course and format, nothing else), Teams, Players, then one last page: **Who won?** (the winning team, or Tied, for a team trip; the champion for an individual one; both for Both). No Points, Matches or Scores pages. The trip page shows the winner and the rounds, without match or score detail.
+  Saved as `remember: "holes" | "matches" | "winner"` on the trip (old trips = "matches"), plus `winner` for choice 3.
+- **New Points page** (after Rounds, only when there are match rounds; choices 1 and 2): each match round is **Regular** (1 point a match, ½ each when halved) or **Nassau** (front 9, back 9 and overall: 1 point each, so 3 a match, ½ each for a halved part). Starts Regular.
+- **No "Who won"** on the Matches page: the Matches page only picks who played whom.
+- **Scores page asks for hole-by-hole scores in match rounds** (totals alone can't decide match play):
+  - Singles and Fourball: each player's 18 holes (as today, under Holes). Fourball = the better score on each side per hole.
+  - Alternate Shot, Chapman, Scramble, Shamble: one score per hole for each side of each match.
+- **The winner is match play from those holes**: a hole goes to the lower score, halved when equal; the match goes to whoever won more holes (Nassau: the same for holes 1–9, 10–18 and all 18). The Review page shows each match's result ("Cam 2 & 1", "Halved").
+- **Gross or net:** gross when Handicaps? is No. When it's Yes — **recommended:** net, each player getting strokes off the lowest handicap in the match on the course's hardest holes (strokes from the course's hole handicaps when the course came from the library; without them, holes 1–18 in order of the card's handicap row isn't known, so gross).
+- **A match without hole scores** in choice 1 (someone's card is missing): **recommended:** that match gets a Who won drop-down, so the trip can still be finished.
+- Saved: each round's `points: "regular" | "nassau"`; each match's winner as worked out (and Nassau's three parts), so the trip page shows the same.
+- **Done when:** the three choices each give their own short walkthrough and a correct trip page; Points page shows for match rounds; winners come out right for Singles, Fourball and the shared-ball formats, Regular and Nassau, gross and net; matches without holes still work; tests cover each; mobile tsc / tests pass.
+
+## Import a trip: Teams page, then Players page with account search (owner 2026-12-09) — BUILT 2026-12-09 (needs supabase/imported_trip_player_links.sql)
+- **As built:** `ImportPlayers.tsx` (search, + Add, team columns, sideways drag via PanResponder; screen readers get a "Move to <team>" action). Draft players keep `profileId` (+ `username` / `photoUrl` for the card); `importInput().links` → the import route calls `link_imported_trip_player` (creator only, imported trip, unclaimed spot) and sends the trip invite. Team-name problems carry `teams: true` so the app shows them on the Teams page; the website walkthrough is unchanged.
+- **Follow-ups (owner, same day):** smaller cards with a tiny HCP box; a "You" row (my photo + @username; adding it marks me as that player, no invite); hold or slide a card to lift it, it follows the finger and the other cards open a gap where it lands (scrolling pauses while held; swipe-back from the left edge only on this page). Teams page: **Handicaps? Yes / No** — No hides the HCP boxes and saves no handicaps (`draft.handicaps = false`, `handicapsShown`), unless the individual winner is Lowest net total. The person importing is added automatically on the first visit (photo + @username) and saved as their own account (the organizer row); removing themselves sticks. **Matches page (owner, same day):** no pills; each match is a card — left team · vs · right team, a drop-down per player (two for team formats, one for Singles; players already in another match that round aren't offered), then a Who won drop-down. The page makes each round's match cards itself: the smaller team ÷ players a side (8 players, 4 v 4: Singles 4, Fourball 2; an individual trip's Singles: everyone ÷ 2); filled cards stay, extra empty ones go; + Add match still adds one.
+**Side:** App (+ Server for linking an account)
+- Owner: "for the add player, we need to divide it into two pages. one for team names and the next page to add players. when adding players i need to be able to look up via username or name. if there is an account with the username or name populate that first. if there is no account there should still be an add ability. show friends first until there is enough typing to show other names."
+- **Teams page** (team and Both trips only; Individual trips skip it): the two team names. Then Next.
+- **Players page:** one search box at the top, "Search name or username".
+  - Nothing typed, or 1 letter: my friends (filtered by that letter).
+  - 2+ letters: matching friends first, then other accounts (name or @username), from the existing searches (`/api/app/profile?view=friends`, `/api/profile/search`).
+  - Last row always: **+ Add "<what I typed>"**, a player without an account.
+  - Tapping a person adds them below. Owner (same day): "divide the players by team on the left and right using the team names from the prior team page … drag the player card to either team … automatically go to the left team."
+  - Team and Both trips: two columns under the search, left = Team 1's name, right = Team 2's name (from the Teams page). Every new player lands in the left column.
+  - Drag a player card onto the other column to move them (built-in touch handling, no new library). Each card: photo or initials, name, @username when it's an account, a small Handicap box, Remove (×).
+  - Individual trips: one list, no columns.
+  - The same account can't be added twice.
+- **Linking an account (needs a server change):** a player picked from search is saved with their account. After **Add trip**, that person gets the trip invite (same card + notification as Invite players) and joining puts them in their player spot with their scores. Players added by name stay unclaimed, as today.
+- **Done when:** both pages work on the phone; friends show first, accounts after 2 letters, the Add row always there; picked accounts get the invite and land in their spot; trips added by name only work as before; mobile tsc / tests + touched lib tests pass.
+
 ## Stats on / off per round (owner 2026-12-09) — BUILT 2026-12-09
 - **As built:** `roundStatsOn` (roundStatsSetting.ts) is the one rule; trip scoring (`TripScoringSheet statsOn`), the board (`statsHere`), Predict (`TripRound.stats`, `statLines`, `statsBetCancelled` → the phone pays the stake back) and imports (`PastRound.stats`) all use it. The app's Import screen has no stat boxes yet, so there the switch marks the round and hides any stats for it.
 **Side:** App + Server (shared lib)

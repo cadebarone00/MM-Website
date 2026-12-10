@@ -63,6 +63,9 @@ export default function RoundScreen() {
   return id === "phone" ? <PhoneRoundScreen /> : <SharedRoundScreen id={id} />;
 }
 
+/** Finish Round → Submit Without Stats (owner 2026-12-09): the card goes in with no stats. */
+const noStats = (setup: PersonalRoundSetup): PersonalRoundSetup => ({ ...setup, stats: false, playerStats: undefined, statsTracked: undefined });
+
 /** Submit & Save (website submitCard): my card, and the server saves every joined player's too. */
 async function submitRound(setup: PersonalRoundSetup, strokes: (number | null)[], stats: MyStats, startedAt: string): Promise<{ ok: true; saved: Saved } | { ok: false; message: string }> {
   const card = submitCard({ par: setup.course.par, holes: setup.holes, strokes, ...stats, stats: roundStats(setup) });
@@ -177,12 +180,12 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
     { text: "Finish", onPress: () => void hostAction({ action: "finish" }) },
   ]);
 
-  async function submit() {
+  async function submit(withoutStats = false) {
     setSubmitting(true);
     setSaveError(null);
     // My own tee on my card (tees per player); the host's is setup.tee.
     const mine = isHost ? setup : { ...setup, tee: setup.players?.find((p) => p.profileId === meKey)?.tee ?? setup.tee };
-    const result = await submitRound(mine, scoring.strokesOf(state.status === "ready" ? state.me : ""), myStats, id);
+    const result = await submitRound(withoutStats ? noStats(mine) : mine, scoring.strokesOf(state.status === "ready" ? state.me : ""), myStats, id);
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
     void saveMyStats(local, null);
@@ -261,7 +264,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
             myStats={myStats} onMyStats={changeStats} onStrokes={(key, hole, strokes) => (key === attestKey ? setCopy(hole, strokes) : scoring.setStrokes(key, hole, strokes))} onFinish={() => {}}
             holeAlert={(h) => (isHost && view.gameFits && holePickMissing(setup.game, scoring.inputs[h]) && people.every((p) => p.strokes[h] != null)) || !!attest?.mismatched.includes(h + 1)}
             game={isHost ? setup.game ?? null : null} gameFits={isHost && view.gameFits} sideGames={isHost ? setup.sideGames : undefined} inputs={scoring.inputs} onPick={scoring.setPick}
-            onParChange={isHost ? changePar : undefined} onSubmit={() => void submit()} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem && !attestBlocked}
+            onParChange={isHost ? changePar : undefined} onSubmit={(opts) => void submit(!!opts?.withoutStats)} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem && !attestBlocked}
             cardNotice={scoring.hasPending ? <Text style={styles.note}>Waiting for score changes to be confirmed.</Text>
               : attest && attestLines.length ? <View>{[`Your card and ${firstOf(partnerName)}'s don't match yet.`, ...attestLines].map((line) => <Text key={line} style={styles.attestMismatch}>{line}</Text>)}</View>
               : attest && attest.missing.length ? <Text style={styles.note}>{`Waiting until you and ${firstOf(partnerName)} both have every score in.`}</Text>
@@ -316,11 +319,11 @@ export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
     const currentStrokes = current.strokes ?? Array.from({ length: 18 }, () => null);
     update({ ...current, strokes: currentStrokes.map((score, h) => h === hole ? value : score) });
   };
-  async function submit() {
+  async function submit(withoutStats = false) {
     if (!round) return;
     setSubmitting(true);
     setSaveError(null);
-    const result = await submitRound(round.setup, strokes, myStats, round.startedAt);
+    const result = await submitRound(withoutStats ? noStats(round.setup) : round.setup, strokes, myStats, round.startedAt);
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
     if (!sim) void saveMyStats("phone", null);
@@ -351,7 +354,7 @@ export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
           void saveBuiltPars(next.setup.course.ref, next.setup.course.par);
           update(next);
         } : undefined}
-        onSubmit={() => void submit()} submitting={submitting} locked={false} />
+        onSubmit={(opts) => void submit(!!opts?.withoutStats)} submitting={submitting} locked={false} />
     </>
   );
 }
@@ -368,7 +371,7 @@ function RoundBody({ setup, people, inputs, subtitle, ended, problem, footer, on
   // Team rows aren't people, so they get the host's tee.
   const yardsOf = (name: string) => holeYardsFor(setup, people.find((p) => p.name === name)?.key ?? null);
   const view = roundGameView(setup, people, inputs);
-  const placeLine = [view.def?.name, ended ? "Round Ended" : null].filter(Boolean).join(" · ");
+  const placeLine = ended ? "Round Ended" : ""; // no game name (owner 2026-12-09)
   return (
     <Shell subtitle={subtitle} onSettings={onSettings}>
       <ScrollView contentContainerStyle={styles.content}>

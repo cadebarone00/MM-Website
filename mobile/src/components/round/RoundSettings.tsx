@@ -8,10 +8,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { holeRange, type PersonalRoundSetup } from "@/lib/platform/personalRound";
 import { movedOrder, orderLocked, orderMatters, shuffledOrder, type BoardPerson } from "@/lib/platform/roundBoard";
 import { gameDef, type GameId, type HoleInput } from "@/lib/platform/roundGames";
-import { changedGame, changedGameWithStakes, currentStakes, formatCompetes, gameOptionsOf, MAX_ROUND_PLAYERS, type GameOptions } from "@/lib/platform/roundSetupForm";
+import { changedGame, changedGameWithStakes, currentStakes, dollars, withGameStart, formatCompetes, gameOptionsOf, MAX_ROUND_PLAYERS, stakeText, type GameOptions } from "@/lib/platform/roundSetupForm";
+import type { SideGames } from "@/lib/platform/sideGames";
+import { PillToggle } from "~/components/PillToggle.tsx";
+import { WizardField } from "~/components/setup/Wizard.tsx";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { CodeCard } from "~/components/CodeCard.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
+import { teamTap } from "~/components/setup/TeamSettings.tsx";
 import { GameOptionsForm } from "~/components/setup/GameOptionsForm.tsx";
 import { AddPlayer } from "~/components/setup/PlayersEditor.tsx";
 import { newGuestId } from "~/lib/setupHelpers.ts";
@@ -53,13 +57,26 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
   const ended = round.status === "ended";
   const active = round.players.filter((p) => p.status === "invited" || p.status === "joined").sort((a, b) => a.position - b.position);
   const guests = setup.guests ?? [];
-  const room = active.length + guests.length < MAX_ROUND_PLAYERS;
+  // The game's most players (owner 2026-12-09: Match Play is 2–4), else the round's 5.
+  const maxPlayers = setup.game ? Math.max(...gameDef(setup.game.id).players) : MAX_ROUND_PLAYERS;
+  const room = active.length + guests.length < maxPlayers;
   const locked = orderLocked(ordered.map((p) => p.strokes), inputs);
   const editOrder = isHost && !locked && !ended;
   const setSetup = (next: PersonalRoundSetup) => onAction({ action: "setup", setup: next });
   const setOrder = (keys: string[]) => void setSetup({ ...setup, playerOrder: keys });
   const confirm = (title: string, message: string, then: () => void, destructive = "Remove") =>
     Alert.alert(title, message, [{ text: "Cancel", style: "cancel" }, { text: destructive, style: "destructive", onPress: then }]);
+
+  // Partners (owner 2026-12-09): shown while editing the game being played (opening Edit Game starts editing it).
+  const partnersShown = !!(pending === setup.game?.id && setup.game && gameDef(setup.game.id).teams && ordered.length > 2 && setup.game.vegasTeams !== "hole" && !setup.game.teams?.every((t) => t === 0));
+  /** The first hole someone hasn't scored (index), when holes are in number order; undefined = from the start. */
+  const nextHoleIndex = () => {
+    const [first, last] = holeRange(setup.holes);
+    let next = first;
+    while (next < last && ordered.every((p) => p.strokes[next] != null)) next++;
+    return next === first || next === last || setup.startHole === 10 ? undefined : next;
+  };
+  const nextHoleNumber = () => { const i = nextHoleIndex(); return i === undefined ? null : i + 1; };
 
   /** Save the new game; once holes are played, ask whether it starts on the next hole or counts from the start of the round (owner 2026-11-30). */
   function saveGame() {
@@ -127,7 +144,7 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
                   <AddPlayer taken={active.map((p) => p.profileId)} onInvite={(player) => { if (player.profileId) void onAction({ action: "invite", profileId: player.profileId }); setMenu(null); }}
                     onGuest={(name) => { void setSetup({ ...setup, guests: [...guests, { id: newGuestId(), name, handicap: null }] }); setMenu(null); }} />
                 </View>
-              ) : <Text style={styles.note}>5 players max.</Text>)}
+              ) : <Text style={styles.note}>{`${maxPlayers} players max.`}</Text>)}
               {menu === "game" && (
                 <GamePicker emptyLabel="No Game" playerCount={ordered.length} gameId={pending ?? setup.game?.id ?? ""} onPick={(gameId) => {
                   if (!gameId) { void setSetup(changedGame(setup, "")); setMenu(null); return; }
@@ -138,11 +155,22 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
               {menu === "game" && pending && (
                 <View style={styles.form}>
                   {/* The same options panel as the trip's Games screen (owner 2026-12-02). */}
-                  <GameOptionsForm gameId={pending} names={ordered.map((p) => p.name)} form={{ options: opts, stake, nassau, teams, teamNames }}
+                  <GameOptionsForm noTeams={partnersShown} gameId={pending} names={ordered.map((p) => p.name)} form={{ options: opts, stake, nassau, teams, teamNames }}
                     onForm={(part) => { if (part.options) setOpts(part.options); if (part.stake !== undefined) setStake(part.stake); if (part.nassau) setNassau(part.nassau); if (part.teams) setTeams(part.teams); if (part.teamNames) setTeamNames(part.teamNames); }} />
                   <Wide label="Save Game" onPress={saveGame} />
                 </View>
               )}
+              {/* Partners (owner 2026-12-09): change the teams of the game being played, from the next hole. */}
+              {menu === "game" && partnersShown && setup.game && (
+                <PartnersForm key={(setup.game.teams ?? []).join()} names={ordered.map((p) => p.name)} teams={setup.game.teams ?? ordered.map((_, i) => (i < ordered.length / 2 ? 0 : 1))}
+                  teamNames={setup.game.teamNames} nextHole={nextHoleNumber()} onSave={(teams) => {
+                    const startAt = nextHoleIndex();
+                    void setSetup(withGameStart({ ...setup, game: { ...setup.game!, teams } }, setup, startAt));
+                    setMenu(null);
+                  }} />
+              )}
+              {/* Side games (owner 2026-12-09): greenies, longest drive, closest to the pin, changed mid-round. */}
+              {menu === "game" && <SideGamesForm setup={setup} onSave={(sideGames) => { void setSetup({ ...setup, sideGames }); setMenu(null); }} />}
             </>
           )}
 
@@ -205,6 +233,71 @@ function Row({ name, note, status, onRemove }: { name: string; note?: string; st
   );
 }
 
+/** Greenies (every par 3), Longest Drive (par 5s) and Closest To The Pin (par 3s) with optional $, then Save. */
+function SideGamesForm({ setup, onSave }: { setup: PersonalRoundSetup; onSave: (sideGames: SideGames | undefined) => void }) {
+  const side = setup.sideGames ?? {};
+  const money = (v?: number) => (v ? String(v) : "");
+  const [greenies, setGreenies] = useState({ on: !!side.greenies, value: money(side.greenies?.value) });
+  const [longest, setLongest] = useState({ on: !!side.longestDrive, value: money(side.longestDrive?.value) });
+  const [closest, setClosest] = useState({ on: !!side.closestPin, value: money(side.closestPin?.value) });
+  const [first, last] = holeRange(setup.holes);
+  const holesOfPar = (p: number) => setup.course.par.flatMap((x, i) => (x === p && i >= first && i < last ? [i + 1] : []));
+  const save = () => {
+    const longHoles = side.longestDrive?.holes ?? holesOfPar(5);
+    const closeHoles = side.closestPin?.holes ?? holesOfPar(3);
+    const next: SideGames = {
+      ...(greenies.on ? { greenies: { value: dollars(greenies.value) } } : {}),
+      ...(longest.on && longHoles.length ? { longestDrive: { value: dollars(longest.value), holes: longHoles } } : {}),
+      ...(closest.on && closeHoles.length ? { closestPin: { value: dollars(closest.value), holes: closeHoles } } : {}),
+    };
+    onSave(Object.keys(next).length ? next : undefined);
+  };
+  return (
+    <View style={styles.form}>
+      <Text style={styles.label}>Side Games</Text>
+      <PillToggle tone="dark" label="Greenies" value={greenies.on} onChange={(on) => setGreenies({ ...greenies, on })} />
+      {greenies.on && <WizardField label="$ Per Greenie" value={greenies.value} placeholder="$0" keyboard="decimal-pad" onChange={(t) => setGreenies({ ...greenies, value: stakeText(t) })} />}
+      <PillToggle tone="dark" label="Longest Drive" value={longest.on} onChange={(on) => setLongest({ ...longest, on })} />
+      {longest.on && <WizardField label="$ Per Longest Drive" value={longest.value} placeholder="$0" keyboard="decimal-pad" onChange={(t) => setLongest({ ...longest, value: stakeText(t) })} />}
+      <PillToggle tone="dark" label="Closest To The Pin" value={closest.on} onChange={(on) => setClosest({ ...closest, on })} />
+      {closest.on && <WizardField label="$ Per Closest To The Pin" value={closest.value} placeholder="$0" keyboard="decimal-pad" onChange={(t) => setClosest({ ...closest, value: stakeText(t) })} />}
+      <Wide label="Save Side Games" onPress={save} />
+    </View>
+  );
+}
+
+/** Partners: two plain columns of names; tap a name to move it across. Save starts on the next hole. */
+function PartnersForm({ names, teams: start, teamNames, nextHole, onSave }: {
+  names: string[]; teams: number[]; teamNames?: [string, string]; nextHole: number | null; onSave: (teams: number[]) => void;
+}) {
+  const [teams, setTeams] = useState(start);
+  const [picked, setPicked] = useState<number | null>(null);
+  const sizes = [0, 1].map((t) => teams.filter((x) => x === t).length);
+  const ok = sizes[0] > 0 && sizes[1] > 0 && Math.max(...sizes) <= Math.ceil(names.length / 2);
+  const changed = teams.some((t, i) => t !== start[i]);
+  return (
+    <View style={styles.form}>
+      <Text style={styles.label}>Partners</Text>
+      <View style={styles.partners}>
+        {[0, 1].map((side) => (
+          <View key={side} style={[styles.partnerCol, side === 1 && styles.partnerColRight]}>
+            <Text style={styles.partnerHead} numberOfLines={1}>{teamNames?.[side] || `Team ${side + 1}`}</Text>
+            {names.map((name, i) => teams[i] === side && (
+              <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Move ${name} to the other team`} hitSlop={4}
+                onPress={() => { void Haptics.selectionAsync(); const next = teamTap(teams, picked, i); setTeams(next.teams); setPicked(next.picked); }}
+                style={({ pressed }) => [styles.partnerRow, pressed && { opacity: 0.6 }]}>
+                <Text style={[styles.partnerName, picked === i && { color: colors.gold }]} numberOfLines={1}>{name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ))}
+      </View>
+      <Text style={styles.note}>{nextHole ? `Starts hole ${nextHole}` : "Starts hole 1"}</Text>
+      {changed && ok && <Wide label="Save Partners" onPress={() => onSave(teams)} />}
+    </View>
+  );
+}
+
 function MenuButton({ label, on, onPress, small = false }: { label: string; on: boolean; onPress: () => void; small?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ expanded: on }} onPress={() => { Haptics.selectionAsync().catch(() => {}); onPress(); }}
@@ -235,6 +328,12 @@ const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: gutter, paddingBottom: 8 },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   body: { paddingHorizontal: gutter, paddingBottom: 40, gap: 12 },
+  partners: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.avatarGold },
+  partnerCol: { flex: 1, paddingVertical: 6 },
+  partnerColRight: { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: colors.avatarGold, paddingLeft: 12 },
+  partnerHead: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 1.2, color: colors.avatarGold, paddingVertical: 6 },
+  partnerRow: { minHeight: minTap, justifyContent: "center" },
+  partnerName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 1.2, color: colors.avatarGold },
   roster: { gap: 6 },
   row: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },

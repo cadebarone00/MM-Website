@@ -114,3 +114,22 @@ export async function apiUpload<T>(path: string, photo: { uri: string; name: str
     clearTimeout(timer);
   }
 }
+
+/** Posts a picked file (field "file") plus text fields as a form, signed in (Import a trip → Upload scores, 2026-12-09). */
+export async function apiUploadFile<T>(path: string, file: { uri: string; name: string; type: string }, fields: Record<string, string> = {}): Promise<JsonResult<T>> {
+  const auth = await token();
+  if (!auth) return { ok: false, error: SIGNED_OUT, code: "signed_out" };
+  const form = new FormData();
+  form.append("file", file as unknown as Blob);
+  for (const [key, value] of Object.entries(fields)) form.append(key, value);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
+  try {
+    const response = await fetch(`${apiUrl}${path}`, { method: "POST", headers: { Authorization: `Bearer ${auth}`, Accept: "application/json" }, body: form, signal: controller.signal });
+    return parseJsonReply<T>(response.status, await response.text());
+  } catch {
+    return { ok: false, error: NETWORK_ERROR, code: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}

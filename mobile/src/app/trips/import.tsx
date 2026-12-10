@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import { router } from "expo-router";
+import React, { useEffect, useMemo, useState } from "react";
+import { router, Stack } from "expo-router";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
-import { COUNTING, DEFAULT_PAST_COUNT, WINNER_METHODS, checkDraft, emptyDraft, formatsFor, hasRoundScores, importSummary, isMatchRound, ownBall, playersPerSide,
+import { COUNTING, DEFAULT_PAST_COUNT, WINNER_METHODS, checkDraft, draftMatchResult, emptyDraft, handicapsShown, formatsFor, hasRoundScores, importSummary, isMatchRound, ownBall, playersPerSide,
   type DraftStep, type ImportSummary, type PastFormat, type PastTripKind, type TripDraft, type WinnerMethod } from "@/lib/platform/pastTripModel";
 import { apiJson, apiRaw } from "~/lib/api.ts";
 import { COURSE_DEBOUNCE_MS, courseLine, type CourseResult } from "~/lib/courses.ts";
@@ -13,10 +13,18 @@ import type { ScoringCourse } from "@/lib/platform/personalRound";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
+import { ImportPlayers } from "~/components/trips/ImportPlayers.tsx";
+import { ImportScorecard } from "~/components/trips/ImportScorecard.tsx";
+import { readPastedScores, scoreTemplateHtml, scoreTemplateText, sheetRounds } from "@/lib/platform/pastTripScoreRounds";
+import * as Clipboard from "expo-clipboard";
 import { DateRangeCalendar, DestinationField } from "~/components/trips/BuilderFields.tsx";
 
-type Step = DraftStep | "review";
-const STEP_LABELS: Record<Step, string> = { kind: "Kind", basics: "Basics", rounds: "Rounds", players: "Players", matches: "Matches", scores: "Scores", review: "Review" };
+type Step = DraftStep | "remember" | "points" | "teams" | "review";
+const STEP_LABELS: Record<Step, string> = { kind: "Kind", basics: "Basics", remember: "What do you remember?", rounds: "Rounds", points: "Points", teams: "Teams", winner: "Who won?", players: "Players", matches: "Matches", scores: "Scores", review: "Review" };
+/** The "What do you remember?" page (owner 2026-12-09). */
+const REMEMBER: { value: "holes" | "matches" | "winner"; label: string }[] = [
+  { value: "holes", label: "Hole by hole" }, { value: "matches", label: "Who won the matches" }, { value: "winner", label: "Who won the trip" },
+];
 const KINDS: { kind: PastTripKind; label: string; about: string }[] = [
   { kind: "individual", label: "Individual", about: "Everyone plays for themselves." },
   { kind: "team", label: "Team", about: "Two teams play matches." },
@@ -36,7 +44,11 @@ function stepsFor(draft: TripDraft): Step[] {
   const kind = draft.kind;
   const hasMatches = !!kind && draft.rounds.some((r) => r.format && isMatchRound(kind, r.format));
   const hasScores = !!kind && draft.rounds.some((r) => r.format && hasRoundScores(kind, r.format));
-  return ["kind", "basics", "rounds", "players", ...(hasMatches ? ["matches" as const] : []), ...(hasScores ? ["scores" as const] : []), "review"];
+  // What was remembered (owner 2026-12-09) decides the rest: hole by hole, match winners, or only who won the trip.
+  const remember = draft.remember ?? "matches", matchSteps = remember !== "winner" && hasMatches;
+  const scores = remember === "winner" ? false : remember === "holes" ? hasScores || hasMatches : hasScores;
+  return ["kind", "basics", "remember", "rounds", ...(matchSteps ? ["points" as const] : []), ...(kind && kind !== "individual" ? ["teams" as const] : []), "players",
+    ...(matchSteps ? ["matches" as const] : []), ...(scores ? ["scores" as const] : []), ...(remember === "winner" ? ["winner" as const] : []), "review"];
 }
 
 /**
@@ -54,6 +66,31 @@ export default function ImportTrip() {
   const [tried, setTried] = useState<Partial<Record<Step, boolean>>>({});
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [me, setMe] = useState("");
+  const [holding, setHolding] = useState(false);
+  const [sheetNote, setSheetNote] = useState("");
+  /**
+   * Copy and paste (owner 2026-12-09, "#2", no Google sign-in): Copy template puts this trip's scorecards on the
+   * clipboard (paste into Google Sheets / Excel / Numbers); Paste scores reads the filled-in grid back onto the cards.
+   */
+  const copyTemplate = async () => {
+    const rounds = sheetRounds(draft);
+    if (!rounds.length) { setSheetNote("No rounds need scores."); return; }
+    // Styled (borders, Balata colours) for Google Sheets / Excel; iOS keeps a plain-text copy alongside it.
+    const styled = await Clipboard.setStringAsync(scoreTemplateHtml(rounds), { inputFormat: Clipboard.StringFormat.HTML }).catch(() => false);
+    if (!styled) await Clipboard.setStringAsync(scoreTemplateText(rounds));
+    setSheetNote("Copied. Paste it into a sheet, fill it in, then copy it all and tap Paste scores.");
+  };
+  const pasteScores = async () => {
+    const got = readPastedScores(await Clipboard.getStringAsync(), sheetRounds(draft));
+    update((d) => {
+      for (const p of got.players) {
+        d.scores = d.scores.filter((x) => !(x.round === p.round && x.player === p.player));
+        d.scores.push({ round: p.round, player: p.player, total: p.total, holes: p.holes, ...(p.putts ? { putts: p.putts } : {}), ...(p.fairway ? { fairway: p.fairway } : {}), ...(p.green ? { green: p.green } : {}) });
+      }
+      for (const x of got.sides) { const m = d.matches.find((y) => y.id === x.match); if (m) { const both = m.sideHoles ?? [Array(18).fill(null), Array(18).fill(null)]; both[x.side] = x.holes; m.sideHoles = [both[0], both[1]]; } }
+    });
+    setSheetNote(got.problems.length ? got.problems.slice(0, 5).join("\n") : `Filled in ${got.players.length + got.sides.length} rows.`);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => { void AsyncStorage.getItem(STORAGE).then((saved) => { if (saved) { try { const d = { ...emptyDraft(), ...JSON.parse(saved) } as TripDraft; setDraft(d); if (d.kind) setStep("basics"); } catch { /* start fresh */ } } setLoaded(true); }); }, []);
@@ -62,7 +99,8 @@ export default function ImportTrip() {
   const steps = stepsFor(draft);
   const at = Math.max(0, steps.indexOf(step));
   const checked = useMemo(() => checkDraft(draft, today()), [draft]);
-  const problemsFor = (s: Step) => checked.problems.filter((p) => p.step === s);
+  // Team-name problems show on the Teams page; the rest by their step.
+  const problemsFor = (s: Step) => checked.problems.filter((p) => s === "teams" ? p.teams === true : p.step === s && !(p.teams && steps.includes("teams")));
   const go = (s: Step) => { setError(""); setStep(s); if (s === "review" && checked.trip) setSummary(importSummary(checked.trip)); };
   const next = () => { if (step !== "review" && problemsFor(step).length) { setTried((t) => ({ ...t, [step]: true })); return; } go(steps[Math.min(steps.length - 1, at + 1)]); };
   const startOver = () => Alert.alert("Start over?", "Everything you've entered for this trip is cleared.", [{ text: "Keep going", style: "cancel" }, { text: "Start over", style: "destructive", onPress: () => { setDraft(emptyDraft()); setTried({}); setSummary(null); setMe(""); go("kind"); } }]);
@@ -74,12 +112,34 @@ export default function ImportTrip() {
     setError(r.status === 0 ? "We couldn't reach the server. Check your connection and try again." : r.body?.draftProblems?.[0]?.message ?? r.body?.error ?? "We couldn't save the trip. Try again.");
   };
   const kind = draft.kind, team = kind !== null && kind !== "individual";
+  // Matches page (owner 2026-12-09: "the app has to do the math for how many matches there are per round"): each match
+  // round gets one card per pairing it can hold — the smaller team ÷ players a side (everyone ÷ 2 for an individual
+  // trip's Singles). Cards already filled in stay; extra empty ones go. + Add match still adds one more.
+  useEffect(() => {
+    if (step !== "matches" || !kind) return;
+    const named = draft.players.filter((p) => p.name.trim());
+    const plan = draft.rounds.filter((r) => r.format && isMatchRound(kind, r.format)).map((r) => {
+      const per = playersPerSide(r.format as PastFormat);
+      const want = team ? Math.floor(Math.min(...([0, 1] as const).map((t) => named.filter((p) => p.team === t).length)) / per) : Math.floor(named.length / (2 * per));
+      const have = draft.matches.filter((m) => m.round === r.number);
+      return { round: r.number, add: Math.max(0, want - have.length), drop: have.filter((m) => !m.sides[0].length && !m.sides[1].length && m.winner === null).slice(0, Math.max(0, have.length - want)).map((m) => m.id) };
+    });
+    if (!plan.some((x) => x.add || x.drop.length)) return;
+    update((d) => {
+      for (const x of plan) {
+        d.matches = d.matches.filter((m) => !x.drop.includes(m.id));
+        for (let k = 0; k < x.add; k++) d.matches.push({ id: newId(), round: x.round, sides: [[], []], winner: null });
+      }
+    });
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps -- once each time the Matches page opens
   const days = tripDays(draft.startDate, draft.endDate);
   const named = draft.players.filter((p) => p.name.trim());
   const shown = tried[step] ? problemsFor(step) : [];
 
   return (
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
+      {/* Players: sideways drags move players between teams, so swipe-back works from the left edge only (owner 2026-12-09). */}
+      <Stack.Screen options={{ fullScreenGestureEnabled: step !== "players" }} />
       <View style={styles.top}>
         <Pressable accessibilityRole="button" onPress={() => at > 0 ? go(steps[at - 1]) : router.back()} style={styles.topButton}><Text style={styles.link}>‹ {at > 0 ? "Back" : "Golf Trips"}</Text></Pressable>
         <Text style={styles.count}>Step {at + 1} of {steps.length}</Text>
@@ -87,7 +147,7 @@ export default function ImportTrip() {
       </View>
       <View style={styles.progress}><View style={[styles.progressFill, { width: `${((at + 1) / steps.length) * 100}%` }]} /></View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={{ padding: gutter, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView scrollEnabled={!holding} contentContainerStyle={{ padding: gutter, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           {step === "rounds" && draft.rounds.length > 0 ? <View style={styles.titleRow}>
             <Text style={[styles.title, { flex: 1 }]}>{STEP_LABELS[step]}</Text>
             {/* Stats for every round (owner 2026-12-09); each round also has its own switch. */}
@@ -99,6 +159,26 @@ export default function ImportTrip() {
           {step === "kind" && KINDS.map((k) => <Pressable key={k.kind} accessibilityRole="radio" accessibilityState={{ checked: draft.kind === k.kind }}
             onPress={() => { update((d) => { d.kind = k.kind; if (k.kind === "individual") d.matches = []; }); go("basics"); }} style={[styles.card, draft.kind === k.kind && styles.cardOn]}>
             <Text style={styles.cardTitle}>{k.label}</Text><Text style={styles.muted}>{k.about}</Text></Pressable>)}
+
+          {step === "remember" && REMEMBER.map((c) => <Pressable key={c.value} accessibilityRole="radio" accessibilityState={{ checked: (draft.remember ?? "") === c.value }}
+            onPress={() => { update((d) => { d.remember = c.value; }); go("rounds"); }} style={[styles.card, draft.remember === c.value && styles.cardOn]}>
+            <Text style={styles.cardTitle}>{c.label}</Text></Pressable>)}
+
+          {/* Regular (1 a match) or Nassau (Front 9, Back 9, Overall: a point each) per match round (owner 2026-12-09). */}
+          {step === "points" && kind && draft.rounds.filter((r) => r.format && isMatchRound(kind, r.format)).map((r) => <GoldBox key={r.number} style={styles.card}>
+            <Text style={styles.cardTitle}>Round {r.number} · {FORMAT_LABEL[r.format as PastFormat]}</Text>
+            <Dropdown label={`Round ${r.number} points`} items={[["regular", "Regular"], ...(r.holes === 9 ? [] : [["nassau", "Nassau"] as [string, string]])]} value={r.points ?? "regular"}
+              onChange={(v) => update((d) => { const x = d.rounds.find((y) => y.number === r.number)!; if (v === "nassau") x.points = "nassau"; else delete x.points; })} />
+          </GoldBox>)}
+
+          {step === "winner" && <>
+            {team && <><Text style={styles.label}>Team</Text>
+              <Dropdown label="Winning team" placeholder="Who won?" items={[["0", draft.teamNames[0].trim() || "Team 1"], ["tied", "Tied"], ["1", draft.teamNames[1].trim() || "Team 2"]]}
+                value={draft.winner?.team === undefined ? "" : String(draft.winner.team)} onChange={(v) => update((d) => { d.winner = { ...d.winner, team: v === "tied" ? "tied" : (Number(v) as 0 | 1) }; })} /></>}
+            {kind !== "team" && <><Text style={styles.label}>Champion</Text>
+              <Dropdown label="Champion" placeholder="Who won?" items={named.map((p) => [p.id, p.name] as [string, string])}
+                value={draft.winner?.champion ?? ""} onChange={(v) => update((d) => { d.winner = { ...d.winner, champion: v }; })} /></>}
+          </>}
 
           {step === "basics" && <>
             <Field label="Trip name" value={draft.name} placeholder="Spring Golf Trip" onChange={(v) => update((d) => { d.name = v; })} />
@@ -120,7 +200,7 @@ export default function ImportTrip() {
               <Text style={styles.label}>Date</Text>
               <Dropdown label={`Round ${r.number} date`} items={[["", "Not sure"], ...days.map((day) => [day, dayLabel(day)] as [string, string])]} value={r.date ?? ""} onChange={(v) => update((d) => { d.rounds[i].date = v || null; })} />
               {/* The course from the library (owner 2026-12-08): its scorecard gives every hole's par, so no par boxes. */}
-              <CourseField round={r.number} name={r.course} pars={r.holePars ?? null} onPick={(c) => update((d) => { const full = c.par.length === 18, nine = c.par.length === 9; d.rounds[i].course = c.name; d.rounds[i].holePars = full ? c.par : nine ? [...c.par, ...Array<null>(9).fill(null)] : null; d.rounds[i].par = c.par.length ? c.par.reduce((a, b) => a + b, 0) : null; if (nine) d.rounds[i].holes = 9; else delete d.rounds[i].holes; })}
+              <CourseField round={r.number} name={r.course} pars={r.holePars ?? null} onPick={(c) => update((d) => { const full = c.par.length === 18, nine = c.par.length === 9; d.rounds[i].course = c.name; d.rounds[i].holePars = full ? c.par : nine ? [...c.par, ...Array<null>(9).fill(null)] : null; d.rounds[i].par = c.par.length ? c.par.reduce((a, b) => a + b, 0) : null; if (nine) d.rounds[i].holes = 9; else delete d.rounds[i].holes; d.rounds[i].strokeIndex = c.strokeIndex ?? null; })}
                 onTyped={(name) => update((d) => { d.rounds[i].course = name; d.rounds[i].holePars = null; d.rounds[i].par = null; delete d.rounds[i].holes; })} />
               <Text style={styles.label}>Format</Text>
               <Dropdown label={`Round ${r.number} format`} placeholder="Pick a format" items={formatsFor(kind).map((f) => [f, FORMAT_LABEL[f]] as [string, string])} value={r.format ?? ""} onChange={(f) => update((d) => { d.rounds[i].format = f as PastFormat; if (f === COUNTING) d.rounds[i].count ??= DEFAULT_PAST_COUNT; })} />
@@ -132,17 +212,26 @@ export default function ImportTrip() {
             <Pressable accessibilityRole="button" onPress={() => update((d) => { const n = Math.max(0, ...d.rounds.map((x) => x.number)) + 1; const last = d.rounds.at(-1); d.rounds.push({ number: n, date: null, course: last?.course ?? "", format: last?.format ?? null, par: last?.par ?? null, holePars: last?.holePars ?? null, ...(last?.holes === 9 ? { holes: 9 as const } : {}) }); })} style={styles.add}><Text style={styles.addText}>+ Add round</Text></Pressable>
           </>}
 
-          {step === "players" && <>
-            {team && [0, 1].map((t) => <Field key={t} label={`Team ${t + 1} name`} value={draft.teamNames[t]} placeholder={t ? "Palms" : "Pines"} onChange={(v) => update((d) => { d.teamNames[t] = v; })} />)}
-            {draft.players.map((p, i) => <GoldBox key={p.id} style={styles.card}>
-              <View style={styles.cardHead}><Text style={styles.cardTitle}>Player {i + 1}</Text>
-                <Pressable accessibilityRole="button" onPress={() => update((d) => { d.players.splice(i, 1); d.matches.forEach((m) => { m.sides = [m.sides[0].filter((x) => x !== p.id), m.sides[1].filter((x) => x !== p.id)]; }); d.scores = d.scores.filter((s) => s.player !== p.id); })}><Text style={styles.bad}>Remove</Text></Pressable></View>
-              <Field label="Name" value={p.name} placeholder={`Player ${i + 1}`} onChange={(v) => update((d) => { d.players[i].name = v; })} />
-              <Field label="Handicap (optional; +2 for a plus)" value={p.handicap === null ? "" : String(p.handicap)} placeholder="HCP" onChange={(v) => update((d) => { d.players[i].handicap = numberOrNull(v.replace(/^\+/, "-")); })} />
-              {team && <Chips items={[[0, draft.teamNames[0].trim() || "Team 1"], [1, draft.teamNames[1].trim() || "Team 2"]]} value={p.team ?? -1} onChange={(t) => update((d) => { d.players[i].team = t as 0 | 1; })} />}
-            </GoldBox>)}
-            <Pressable accessibilityRole="button" onPress={() => update((d) => { d.players.push({ id: newId(), name: "", handicap: null, team: null }); })} style={styles.add}><Text style={styles.addText}>+ Add player</Text></Pressable>
+          {/* Teams, then Players (owner 2026-12-09): the team names on their own page. */}
+          {step === "teams" && <>
+            {[0, 1].map((t) => <Field key={t} label={`Team ${t + 1} name`} value={draft.teamNames[t]} placeholder={t ? "Palms" : "Pines"} onChange={(v) => update((d) => { d.teamNames[t] = v; })} />)}
+            {/* Owner 2026-12-09: No = no handicap boxes on Players (a net individual winner still needs them). */}
+            <Text style={styles.label}>Handicaps?</Text>
+            <Chips items={[[1, "Yes"], [0, "No"]]} value={draft.handicaps === false ? 0 : 1} onChange={(v) => update((d) => { if (v === 0) d.handicaps = false; else delete d.handicaps; })} />
           </>}
+          {step === "players" && <ImportPlayers players={draft.players} team={team} teamNames={draft.teamNames} showHcp={handicapsShown(draft)}
+            onAdd={(player, mine) => { const id = newId(); update((d) => { d.players.push({ id, ...player }); }); if (mine) setMe(id); }}
+            onDragging={setHolding} onMe={setMe}
+            onPlace={(id, t, index) => update((d) => {
+              // Move to team `t` at `index` among that team's players (the list order is the column order).
+              const at = d.players.findIndex((x) => x.id === id); if (at < 0) return;
+              const [p] = d.players.splice(at, 1); p.team = t;
+              const mates = d.players.filter((x) => (x.team ?? 0) === t);
+              const before = mates[index];
+              d.players.splice(before ? d.players.indexOf(before) : d.players.length, 0, p);
+            })}
+            onChange={(id, change) => update((d) => { const p = d.players.find((x) => x.id === id); if (p) Object.assign(p, change); })}
+            onRemove={(id) => update((d) => { d.players = d.players.filter((x) => x.id !== id); d.matches.forEach((m) => { m.sides = [m.sides[0].filter((x) => x !== id), m.sides[1].filter((x) => x !== id)]; }); d.scores = d.scores.filter((s) => s.player !== id); })} />}
 
           {step === "matches" && kind && draft.rounds.filter((r) => r.format && isMatchRound(kind, r.format)).map((r) => {
             const per = playersPerSide(r.format as PastFormat);
@@ -150,25 +239,47 @@ export default function ImportTrip() {
             const label = (s: 0 | 1) => team ? draft.teamNames[s].trim() || `Team ${s + 1}` : `Player ${s + 1}`;
             return <GoldBox key={r.number} style={styles.card}>
               <Text style={styles.cardTitle}>Round {r.number} · {FORMAT_LABEL[r.format as PastFormat]}</Text>
-              {draft.matches.map((m, i) => m.round !== r.number ? null : <View key={m.id} style={styles.match}>
-                {([0, 1] as const).map((s) => <View key={s} style={{ gap: 6 }}>
-                  <Text style={styles.label}>{label(s)}</Text>
-                  {Array.from({ length: per }, (_, slot) => <Chips key={slot} items={side(s).map((p) => [p.id, p.name] as [string, string])} value={m.sides[s][slot] ?? ""}
-                    onChange={(id) => update((d) => { const slots = Array.from({ length: per }, (_, k) => d.matches[i].sides[s][k] ?? ""); slots[slot] = id; d.matches[i].sides[s] = slots.filter(Boolean); })} />)}
-                </View>)}
-                <Text style={styles.label}>Who won</Text>
-                <Chips items={([0, "halved", 1] as const).map((w) => [String(w), w === "halved" ? "Halved" : team ? label(w) : named.find((p) => p.id === m.sides[w][0])?.name ?? label(w)] as [string, string])}
-                  value={m.winner === null ? "" : String(m.winner)} onChange={(w) => update((d) => { d.matches[i].winner = w === "halved" ? "halved" : (Number(w) as 0 | 1); })} />
-                <Pressable accessibilityRole="button" onPress={() => update((d) => { d.matches.splice(i, 1); })}><Text style={styles.bad}>Remove match</Text></Pressable>
-              </View>)}
+              {r.course.trim() ? <Text style={styles.muted} numberOfLines={1}>{r.course.trim()}</Text> : null}
+              {/* One card per match (owner 2026-12-09): left team · vs · right team, a drop-down per player (two for a team
+                  format, one for Singles), then who won. Players already in another match this round aren't offered. */}
+              {draft.matches.map((m, i) => {
+                if (m.round !== r.number) return null;
+                const taken = new Set(draft.matches.filter((o) => o.round === r.number && o.id !== m.id).flatMap((o) => [...o.sides[0], ...o.sides[1]]));
+                const pickFor = (s: 0 | 1, slot: number) => <Dropdown key={slot} label={`${label(s)} player ${slot + 1}`} placeholder="Player"
+                  items={side(s).filter((p) => !taken.has(p.id) && (m.sides[s][slot] === p.id || !m.sides[s].includes(p.id))).map((p) => [p.id, p.name] as [string, string])}
+                  value={m.sides[s][slot] ?? ""}
+                  onChange={(id) => update((d) => { const slots = Array.from({ length: per }, (_, k) => d.matches[i].sides[s][k] ?? ""); slots[slot] = id; d.matches[i].sides[s] = slots.filter(Boolean); })} />;
+                return <View key={m.id} style={styles.match}>
+                  <View style={styles.versus}>
+                    {([0, 1] as const).map((s) => <View key={s} style={styles.versusSide}>
+                      <Text style={[styles.label, { textAlign: "center" }]} numberOfLines={1}>{label(s)}</Text>
+                      {Array.from({ length: per }, (_, slot) => pickFor(s, slot))}
+                    </View>).reduce<React.ReactNode[]>((all, el, k) => k ? [...all, <Text key="vs" style={styles.vs}>vs</Text>, el] : [el], [])}
+                  </View>
+                  {/* Who won: picked only when match winners are what's remembered; hole by hole works it out on Scores. */}
+                  {(draft.remember ?? "matches") === "matches" && <WinnerPick match={m} nassau={r.points === "nassau" && r.holes !== 9} names={[label(0), label(1)].map((l, s) => team ? l : named.find((p) => p.id === m.sides[s][0])?.name ?? l) as [string, string]}
+                    onChange={(change) => update((d) => { Object.assign(d.matches[i], change); })} />}
+                  <Pressable accessibilityRole="button" onPress={() => update((d) => { d.matches.splice(i, 1); })}><Text style={styles.bad}>Remove match</Text></Pressable>
+                </View>;
+              })}
               <Pressable accessibilityRole="button" onPress={() => update((d) => { d.matches.push({ id: newId(), round: r.number, sides: [[], []], winner: null }); })} style={styles.add}><Text style={styles.addText}>+ Add match</Text></Pressable>
             </GoldBox>;
           })}
 
+          {/* Scorecards per round, or the spreadsheet (owner 2026-12-09: no more hundreds of loose boxes). */}
           {step === "scores" && kind && <>
-            <Text style={styles.muted}>Type each total. Tap Holes to enter a scorecard instead. Leave blank if you don't know.</Text>
-            {draft.rounds.map((r) => !r.format ? null : !hasRoundScores(kind, r.format) ? <Text key={r.number} style={styles.muted}>Round {r.number}: no individual scores in {r.format}.</Text>
-              : <ScoreRound key={r.number} round={r.number} format={r.format} par={r.par} players={named} draft={draft} update={update} />)}
+            <View style={styles.sheetButtons}>
+              <Pressable accessibilityRole="button" onPress={() => void copyTemplate()} style={[styles.add, { flex: 1 }]}><Text style={styles.addText}>Copy template</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => void pasteScores()} style={[styles.add, { flex: 1 }]}><Text style={styles.addText}>Paste scores</Text></Pressable>
+            </View>
+            {sheetNote ? <Text style={styles.muted}>{sheetNote}</Text> : null}
+            {sheetRounds(draft).map((sr) => {
+              const r = draft.rounds.find((x) => x.number === sr.number)!;
+              return <View key={sr.number} style={{ gap: 8 }}>
+                <ImportScorecard round={sr} draft={draft} update={update} />
+                {draft.remember === "holes" && r.format && isMatchRound(kind, r.format) && <MatchHoles round={r} team={team} teamNames={draft.teamNames} draft={draft} update={update} />}
+              </View>;
+            })}
           </>}
 
           {step === "review" && (checked.problems.length > 0 ? <>
@@ -374,7 +485,11 @@ const styles = StyleSheet.create({
   chipTextOn: { color: colors.maroon900 },
   add: { minHeight: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
   addText: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
+  sheetButtons: { flexDirection: "row", gap: 8 },
   match: { gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  versus: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  versusSide: { flex: 1, gap: 6, minWidth: 0 },
+  vs: { alignSelf: "center", fontFamily: fonts.bold, fontSize: 13, color: colors.boardGold, paddingTop: 18 },
   problem: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.errorOnMaroon },
   problems: { gap: 4, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.errorOnMaroon },
   problemText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, color: colors.cream },
@@ -392,3 +507,55 @@ const styles = StyleSheet.create({
   holeInput: { width: 48, height: 40, textAlign: "center", borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft, color: colors.cream, fontFamily: fonts.semibold, fontSize: 15 },
   dateRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: minTap },
 });
+
+/** Who won a match (only when match winners are what's remembered): one pick, or three for Nassau (owner 2026-12-09). */
+function WinnerPick({ match, nassau, names, onChange }: { match: TripDraft["matches"][number]; nassau: boolean; names: [string, string]; onChange: (change: Partial<TripDraft["matches"][number]>) => void }) {
+  const items = ([0, "halved", 1] as const).map((w) => [String(w), w === "halved" ? "Halved" : names[w]] as [string, string]);
+  const read = (v: string) => (v === "halved" ? "halved" : Number(v)) as 0 | 1 | "halved";
+  if (!nassau) return <Dropdown label="Who won" placeholder="Who won?" items={items} value={match.winner === null ? "" : String(match.winner)} onChange={(v) => onChange({ winner: read(v) })} />;
+  const parts = match.nassau ?? [];
+  return <View style={{ gap: 6 }}>{(["Front 9", "Back 9", "Overall"] as const).map((part, k) => <Dropdown key={part} label={part} placeholder={part} items={items}
+    value={parts[k] == null ? "" : String(parts[k])} onChange={(v) => { const next = [0, 1, 2].map((j) => j === k ? read(v) : parts[j] ?? null); onChange({ nassau: next, winner: next[2] ?? null }); }} />)}</View>;
+}
+
+/** 9 or 18 small hole boxes in a row (wraps). */
+function HoleGrid({ label, values, count, onChange }: { label: string; values: (number | null)[] | null | undefined; count: number; onChange: (hole: number, v: number | null) => void }) {
+  return <View style={{ gap: 4 }}>
+    <Text style={styles.value} numberOfLines={1}>{label}</Text>
+    <View style={styles.holes}>{Array.from({ length: count }, (_, h) => <View key={h} style={styles.hole}>
+      <Text style={styles.holeLabel}>{h + 1}</Text>
+      <TextInput value={values?.[h] == null ? "" : String(values[h])} keyboardType="number-pad" style={styles.holeInput} accessibilityLabel={`${label} hole ${h + 1}`} maxLength={2}
+        onChangeText={(v) => onChange(h, v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v))} />
+    </View>)}</View>
+  </View>;
+}
+
+/**
+ * Hole by hole (owner 2026-12-09): a match round's scores, match by match — each player's holes (Singles, Fourball) or
+ * each side's (shared-ball formats) — and the result the app works out from them. A match missing a hole can still be
+ * finished by picking who won.
+ */
+function MatchHoles({ round, team, teamNames, draft, update }: { round: TripDraft["rounds"][number]; team: boolean; teamNames: [string, string]; draft: TripDraft; update: (c: (d: TripDraft) => void) => void }) {
+  const count = round.holes === 9 ? 9 : 18, format = round.format as PastFormat, own = ownBall(format);
+  const name = (id: string) => draft.players.find((p) => p.id === id)?.name.trim() || "Player";
+  const sideName = (m: TripDraft["matches"][number], s: 0 | 1) => m.sides[s].map(name).join(" & ") || (team ? teamNames[s].trim() || `Team ${s + 1}` : `Player ${s + 1}`);
+  const setPlayerHole = (id: string, hole: number, v: number | null) => update((d) => {
+    let sc = d.scores.find((x) => x.round === round.number && x.player === id);
+    if (!sc) { sc = { round: round.number, player: id, total: null, holes: null }; d.scores.push(sc); }
+    const list = [...(sc.holes ?? Array(18).fill(null))]; list[hole] = v; sc.holes = list; sc.total = null;
+    if (!list.some((x) => x !== null)) d.scores = d.scores.filter((x) => x !== sc);
+  });
+  return <GoldBox style={styles.card}>
+    <Text style={styles.cardTitle}>Round {round.number} · {FORMAT_LABEL[format]}{round.points === "nassau" ? " · Nassau" : ""}</Text>
+    {draft.matches.map((m, i) => {
+      if (m.round !== round.number) return null;
+      const result = draftMatchResult(draft, m);
+      const winnerName = (w: 0 | 1 | "halved") => w === "halved" ? "Halved" : sideName(m, w);
+      return <View key={m.id} style={styles.match}>
+        <Text style={styles.label}>{sideName(m, 0)} vs {sideName(m, 1)}</Text>
+        {result ? <Text style={styles.value}>{result.nassau ? `Front ${winnerName(result.nassau[0])} · Back ${winnerName(result.nassau[1])} · Overall ${winnerName(result.nassau[2])} ${result.result}` : result.winner === "halved" ? "Halved" : `${winnerName(result.winner)} ${result.result}`}</Text>
+          : <WinnerPick match={m} nassau={round.points === "nassau" && round.holes !== 9} names={[sideName(m, 0), sideName(m, 1)]} onChange={(change) => update((d) => { Object.assign(d.matches[i], change); })} />}
+      </View>;
+    })}
+  </GoldBox>;
+}

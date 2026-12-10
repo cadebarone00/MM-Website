@@ -15,9 +15,10 @@ type Account = { id: string; name: string; username: string; photoUrl?: string |
  * Who's playing (website Players page): You (scorekeeper), friends with the app (search Maroon accounts → they get an
  * invite in the app) and guests by name (you keep their score). Up to 5 in all.
  */
-export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scorekeeper", players, guests, onPlayers, onGuests, tees, myTee = 0, onMyTee, beforePlayer }: {
+export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scorekeeper", players, guests, onPlayers, onGuests, tees, myTee = 0, onMyTee, beforePlayer, max = MAX_ROUND_PLAYERS, maxNote }: {
   /** Something shown between me and each player / guest I add (Round Setup: the Attest switch, owner 2026-12-06). */
   beforePlayer?: (who: { key: string; name: string }) => ReactNode;
+  /** Most players allowed (owner 2026-12-09: the game's limit, e.g. Match Play 4) and the note shown at it. */ max?: number; maxNote?: string;
   myName?: string; /** My profile photo (owner 2026-12-02: photos, not initials). */ myPhoto?: string | null;
   hostNote?: string; players: RoundPlayer[]; guests: RoundGuest[]; onPlayers: (next: RoundPlayer[]) => void; onGuests: (next: RoundGuest[]) => void;
   /** The course's tees (owner 2026-11-30: a tee chip on every row). None = no chips (no course yet, or a built scorecard). */
@@ -49,12 +50,12 @@ export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scor
           </Fragment>
         ))}
       </View>
-      {size < MAX_ROUND_PLAYERS ? (
+      {size < max ? (
         <>
           <AddPlayer taken={players.flatMap((p) => p.profileId ? [p.profileId] : [])} onInvite={(player, photo) => { if (player.profileId) setPhotos((all) => ({ ...all, [player.profileId!]: photo ?? null })); onPlayers([...players, player]); }}
             onGuest={(name) => onGuests([...guests, { id: newGuestId(), name, handicap: null }])} />
         </>
-      ) : <Text style={styles.note}>A round has up to 5 players.</Text>}
+      ) : <Text style={styles.note}>{maxNote ?? "A round has up to 5 players."}</Text>}
     </View>
   );
 }
@@ -133,12 +134,19 @@ export function AddPlayer({ taken, onInvite, onGuest }: { taken: string[]; onInv
 
   const clear = () => { setQuery(""); setFound([]); };
   const results = text.length < 2 ? [] : found.filter((account) => !taken.includes(account.id));
+  const addTop = () => {
+    const top = results[0];
+    if (top) { onInvite({ name: top.name, profileId: top.id, handicap: null }, top.photoUrl); clear(); }
+    else if (guest) { onGuest(guest); clear(); }
+  };
   return (
     <View style={styles.block}>
       <View style={styles.inputBox}>
         <SymbolView name="plus" size={15} tintColor={colors.wizardMuted} />
         <TextInput value={query} onChangeText={setQuery} placeholder="Add A Player" placeholderTextColor={colors.wizardDisabledInk}
-          maxLength={40} autoCorrect={false} autoCapitalize="words" returnKeyType="done" accessibilityLabel="Add a player" style={styles.input} />
+          maxLength={40} autoCorrect={false} autoCapitalize="words" returnKeyType={guest || results.length ? "go" : "done"} accessibilityLabel="Add a player" style={styles.input}
+          // Keyboard Add (owner 2026-12-09: testers tapped Next instead): the top account, else the guest.
+          onSubmitEditing={addTop} blurOnSubmit={false} />
       </View>
       {results.map((account) => (
         <Pressable key={account.id} accessibilityRole="button" accessibilityLabel={`Invite ${account.name}`} style={({ pressed }) => [styles.result, pressed && styles.pressed]}
