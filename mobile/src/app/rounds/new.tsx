@@ -16,6 +16,7 @@ import {
 import { golfPresetsFrom, type Preferences } from "@/lib/profile/preferences";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
+import { BallMarker } from "~/components/BallMarker.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
 import { HolePicker } from "~/components/setup/HolePicker.tsx";
@@ -420,7 +421,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
               beforePlayer={attestSwitch} {...(def ? { max: Math.max(...def.players), maxNote: `${def.name}: up to ${Math.max(...def.players)} players` } : {})} />
           </SetupSection>
           {SHOW_GAMES && <SetupSection title="Game">
-            <SetupRow icon={<SetupIcon name="dollarsign.circle" />} title={def?.name ?? "No Game"}
+            <SetupRow icon={<BallMarker size={22} color={colors.gold} />} title={def?.name ?? "No Game"}
               detail={[form.greenies.on && "Greenies", form.longest.on && "Longest Drive", form.closest.on && "Closest To The Pin"].filter(Boolean).join(", ") || null}
               onPress={() => setSheet("competition")} />
           </SetupSection>}
@@ -539,8 +540,8 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
               {def?.id === "stableford" && (
                 <StablefordPoints on={!!form.changePoints} onToggle={(changePoints) => set({ changePoints })} values={form.stablefordPoints} onValues={(stablefordPoints) => set({ stablefordPoints })} />
               )}
-              {hasBonuses(def?.id) && <PillToggle tone="dark" label="Birdies Double" value={form.birdiesDouble} onChange={(birdiesDouble) => set({ birdiesDouble })} />}
-              {hasBonuses(def?.id) && <PillToggle tone="dark" label="Eagles Triple" value={form.eaglesTriple} onChange={(eaglesTriple) => set({ eaglesTriple })} />}
+              {hasBonuses(def?.id) && <PillToggle tone="dark" label={def?.id === "vegas" ? "Birdie: Flip & Double" : "Birdies Double"} value={form.birdiesDouble} onChange={(birdiesDouble) => set({ birdiesDouble })} />}
+              {hasBonuses(def?.id) && <PillToggle tone="dark" label={def?.id === "vegas" ? "Eagle: Flip & Triple" : "Eagles Triple"} value={form.eaglesTriple} onChange={(eaglesTriple) => set({ eaglesTriple })} />}
               {def?.id === "skins" && <PillToggle tone="dark" label="Carryovers" note="Tied Holes Carry To The Next" value={form.carryovers} onChange={(carryovers) => set({ carryovers })} />}
               {def?.id === "sixes" && <PillToggle tone="dark" label="Carryovers" note="Ties Carry While Partners Stay The Same" value={form.carryovers} onChange={(carryovers) => set({ carryovers })} />}
               {allowsDoubles(def?.id) && <PillToggle tone="dark" label="Allow Doubles" note="A Double Bet Button On Each Hole" value={form.doubles} onChange={(doubles) => set({ doubles })} />}

@@ -3,12 +3,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { APP_TRIP_STEPS, appNextStep, appPreviousStep, featureOn, hasTeamSide, startingFeatures, startingRoundFormat } from "./tripBuilderAppSteps.ts";
 
-test("app builder pages (owner 2026-12-08): name, dates, players, competing, golf, lodging, features, then Create", () => {
-  assert.deepEqual([...APP_TRIP_STEPS], ["basics", "dates", "players", "compete", "golf", "lodging", "features"]);
+test("app builder pages (owner 2026-12-08; How is it won? 2026-12-10): name, dates, players, competing, won, golf, lodging, features, then Create", () => {
+  assert.deepEqual([...APP_TRIP_STEPS], ["basics", "dates", "players", "compete", "won", "golf", "lodging", "features"]);
   assert.equal(appNextStep("players"), "compete");
+  assert.equal(appNextStep("compete"), "won");
   assert.equal(appNextStep("lodging"), "features");
   assert.equal(appNextStep("features"), "create");
-  assert.equal(appPreviousStep("golf"), "compete");
+  assert.equal(appPreviousStep("golf"), "won");
+  // Pairs pick Match play or Score on How is it won? (owner 2026-12-10), so it shows for them too.
+  const pairs = { competeType: "team", teamStructure: "pairs" };
+  assert.equal(appNextStep("compete", pairs), "won");
+  assert.equal(appPreviousStep("golf", pairs), "won");
   assert.equal(appPreviousStep("basics"), "start");
 });
 

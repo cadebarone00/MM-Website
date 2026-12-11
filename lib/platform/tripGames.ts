@@ -141,6 +141,30 @@ export function vegasByHole(game: TripGame, players: GamePlayer[], course: GameC
 export const NOT_ON_TRIPS: GameId[] = ["stroke", "stableford", "scramble", "shamble", "alternate", "chapman"];
 export const TRIP_GAMES = GAMES.filter((game) => !NOT_ON_TRIPS.includes(game.id));
 
+/** The one-ball formats: the side plays one ball, so no one has their own score to bet on. */
+const ONE_BALL = ["Scramble", "Alternate Shot", "Chapman"];
+/** Games that would be a second match against the trip's own in a match play round. */
+const SECOND_MATCH: GameId[] = ["match", "nassau", "bestball"];
+
+/**
+ * Games left out for a round because they'd clash with the trip (owner 2026-12-10): always NOT_ON_TRIPS; a match play
+ * round also leaves out Match Play, Nassau and Best Ball; a one-ball round (Scramble, Alternate Shot, Chapman) leaves out
+ * every game. `comp` = the round's competition settings (null / missing = not a competition round).
+ */
+export function tripGamesHidden(comp: { format?: string; matchType?: string } | null | undefined): GameId[] {
+  if (comp?.format && ONE_BALL.includes(comp.format)) return GAMES.map((g) => g.id);
+  return [...NOT_ON_TRIPS, ...(comp?.matchType === "Match Play" ? SECOND_MATCH : [])];
+}
+
+/** A one-ball round: no games at all. */
+export const noTripGames = (comp: { format?: string } | null | undefined) => !!comp?.format && ONE_BALL.includes(comp.format);
+
+/** The group's P&L leaderboard (owner 2026-12-10): each player's total $ across these games, best first. */
+export function groupPnl(players: string[], games: { players: string[] }[], results: (GameResult | null)[]): { name: string; money: number }[] {
+  return players.map((name) => ({ name, money: Math.round(games.reduce((a, g, i) => a + (myTripMoney(results[i], g.players, name) ?? 0), 0) * 100) / 100 }))
+    .sort((a, b) => b.money - a.money);
+}
+
 export const ORGANIZER_GAME_TO_PLAY: Record<string, GameId> = { skins: "skins", "match-play": "match", "9-point": "nines", wolf: "wolf", vegas: "vegas", "round-robin": "sixes" };
 
 /**
@@ -148,9 +172,12 @@ export const ORGANIZER_GAME_TO_PLAY: Record<string, GameId> = { skins: "skins", 
  * copy, with as many of the group as the game takes (me first). Games already made for that round, game and players
  * aren't made again. A game that can't fit the group is skipped.
  */
-export function organizerGames(allocations: Record<string, GameId[]> | undefined, group: string[], existing: TripGame[]): TripGame[] {
+export function organizerGames(allocations: Record<string, GameId[]> | undefined, group: string[], existing: TripGame[],
+  /** The round's competition settings: a game switched on before the round's format changed to one it clashes with isn't
+   *  made (owner 2026-12-10). */
+  compOf?: (round: number) => { format?: string; matchType?: string } | null | undefined): TripGame[] {
   const same = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
-  return Object.entries(allocations ?? {}).flatMap(([round, ids]) => ids.filter((id) => !NOT_ON_TRIPS.includes(id)).flatMap((id): TripGame[] => {
+  return Object.entries(allocations ?? {}).flatMap(([round, ids]) => ids.filter((id) => !(compOf ? tripGamesHidden(compOf(Number(round))) : NOT_ON_TRIPS).includes(id)).flatMap((id): TripGame[] => {
     const def = gameDef(id);
     const size = [...def.players].sort((a, b) => b - a).find((n) => n <= group.length);
     if (!size) return [];

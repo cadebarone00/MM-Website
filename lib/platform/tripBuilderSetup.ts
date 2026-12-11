@@ -19,7 +19,9 @@ export function tripBuilderSetupValues(draft: GolfTripDraft): SetupValues | null
   const compete = draft.competeType === "individual" || draft.competeType === "team" || draft.competeType === "both" ? draft.competeType : null;
   const team = compete ? (compete === "individual" ? null : structureTeam ?? "2 Teams")
     : preset ? (preset.types.team ? structureTeam ?? preset.types.team : null) : structureTeam ?? null;
-  const individual = compete ? (compete === "team" ? null : "Stroke Play")
+  // "How is it won?" (owner 2026-12-10): the individual type picked there (Stroke Play when skipped).
+  const pickedIndividual = ["Stroke Play", "Stableford"].includes(draft.individualWinBy ?? "") ? draft.individualWinBy! : "Stroke Play";
+  const individual = compete ? (compete === "team" ? null : pickedIndividual)
     : preset ? preset.types.individual : structureTeam === null ? "Stroke Play" : null;
 
   const rounds = plannedRounds(draft);
@@ -50,6 +52,11 @@ export function tripBuilderSetupValues(draft: GolfTripDraft): SetupValues | null
   };
   const pairs = team === "Pairs";
   if (pairs) values.pairsMode = draft.pairsMode === "score" ? "score" : "match";
+  // Team wins by (owner 2026-12-10): Points (left out), Total Strokes or Counting Strokes with its Count.
+  if (team === "2 Teams" && (draft.teamWinBy === "strokes" || draft.teamWinBy === "counting")) {
+    values.teamWinBy = draft.teamWinBy;
+    if (draft.teamWinBy === "counting") values.teamWinCount = Math.min(8, Math.max(1, Math.trunc(Number(draft.teamWinCount)) || 4));
+  }
   const compFormats: Record<string, unknown> = {};
   keys.forEach((key, index) => {
     const format = formatFor(index);

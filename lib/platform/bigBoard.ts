@@ -24,10 +24,12 @@ export const halves = (n: number) => n % 1 ? `${Math.floor(n) || ""}½` : String
  * The scores for the top half, or null when there's nothing to show yet (no competition data, or no hole played).
  * Team points when the trip has matches; otherwise the individual leader.
  */
-export function bigBoardScore(match: GolfMatchPreview | undefined, started: boolean, both = false, viewerName?: string | null): BigBoardScore | null {
+/** `strokesTeam` (owner 2026-12-10): the team comp is won on strokes, so it's a team board even without matches (the
+ *  phone fills in the stroke totals; points stay 0 here). */
+export function bigBoardScore(match: GolfMatchPreview | undefined, started: boolean, both = false, viewerName?: string | null, strokesTeam = false): BigBoardScore | null {
   if (!match || !started) return null;
   const line = `Round ${match.round}${match.format ? ` · ${match.format}` : ""}`;
-  const team = match.matches.length ? teamPoints(match) : null;
+  const team = match.matches.length ? teamPoints(match) ?? (strokesTeam ? { points: [0, 0] as [number, number], available: 0 } : null) : strokesTeam ? { points: [0, 0] as [number, number], available: 0 } : null;
   const ranked = rankLeaderboard(match.leaderboard, { stableford: resolveGolfFormat(match.formatDef?.key ?? match.format).scoringMethod === "stableford" });
   const played = ranked.filter(row => row.holes.some(strokes => strokes !== null));
   if (team) {

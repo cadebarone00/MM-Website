@@ -66,7 +66,7 @@ export function roundGameView(setup: PersonalRoundSetup, ordered: BoardPerson[],
   const range = holeRange(setup.holes);
   const par = setup.course.par;
   const gamePlayers = ordered.map((x) => ({ name: x.name, handicap: x.handicap, tee: x.tee ?? null }));
-  const gameCourse = { par, strokeIndex: setup.course.strokeIndex, rating: setup.tee?.rating ?? null, slope: setup.tee?.slope ?? null };
+  const gameCourse = { par, strokeIndex: setup.course.strokeIndex, rating: setup.tee?.rating ?? null, slope: setup.tee?.slope ?? null, handicapRange: range };
   const def = setup.game ? gameDef(setup.game.id) : null;
   const gameFits = !def || def.players.includes(gamePlayers.length);
   const entered = ordered.map((x) => x.strokes);

@@ -4,9 +4,8 @@ import { worseForMe } from "@/lib/platform/predictSelf";
 import { PredictTicker, TICKER_HEIGHT, type TickerItem } from "./PredictTicker.tsx";
 import { PredictLeaderboardSheet } from "./PredictLeaderboardSheet.tsx";
 import * as SecureStore from "expo-secure-store";
-import { SymbolView } from "expo-symbols";
 import { statsBetCancelled } from "@/lib/platform/predictStats";
-import { betDef, marketKey, marketRound, TEAM_SCORING_LABEL, toParText, type BetId, type Market, type SpreadLine, type PlayerLine, type TripMatch, type TripSetup } from "@/lib/platform/predictBets";
+import { betDef, marketKey, marketRound, TEAM_SCORING_LABEL, toParText, type BetId, type Market, type SpreadLine, type PlayerLine, type TeamStrokesSetup, type TripMatch, type TripSetup } from "@/lib/platform/predictBets";
 import { parseBook, STARTING_COINS, type Book, type Position, type Trade } from "@/lib/platform/predictBook";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
 import { predictProfilesFromJson, type PredictProfiles } from "@/lib/platform/predictProfiles";
@@ -23,6 +22,7 @@ import { apiRaw } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
+import { BallMarker } from "~/components/BallMarker.tsx";
 import { moveLabel, notePrices, PredictBetSheet } from "./PredictBetSheet.tsx";
 import { PredictSlipsSheet, type Slip } from "./PredictSlipsSheet.tsx";
 import { PredictKeypadSheet } from "./PredictKeypadSheet.tsx";
@@ -109,8 +109,8 @@ const SNAP_POLL_MS = 20_000, SNAP_WAIT_MS = 60_000, SNAP_FIRST_MS = 4_000, SNAP_
  * checked every 20 seconds while open. Only when the server has none, can't be reached, or is a minute behind what this phone
  * knows does the phone work them out itself (the old way, 4,000 trips).
  */
-function useMarkets(tripId: string, match: GolfMatchPreview, structure: CompetitionStructure, profiles: PredictProfiles | null, settled: boolean, saved: Record<number, TripMatch[]> | null, sample: boolean, roundDays?: number[]): { markets: Market[] | null; changedAt: { current: number } } {
-  const setup = useMemo(() => settled ? tripSetupFromPreview(match, structure, {}, profiles, saved, roundDays ?? null) : null, [match, structure, profiles, settled, saved, roundDays]);
+function useMarkets(tripId: string, match: GolfMatchPreview, structure: CompetitionStructure, profiles: PredictProfiles | null, settled: boolean, saved: Record<number, TripMatch[]> | null, sample: boolean, roundDays?: number[], teamStrokes: TeamStrokesSetup | null = null): { markets: Market[] | null; changedAt: { current: number } } {
+  const setup = useMemo(() => settled ? tripSetupFromPreview(match, structure, {}, profiles, saved, roundDays ?? null, teamStrokes) : null, [match, structure, profiles, settled, saved, roundDays, teamStrokes]);
   const key = useMemo(() => setup ? JSON.stringify(setup) : "", [setup]);
   const stamp = useMemo(() => setup ? predictStamp(setup) : "", [setup]);
   const [result, setResult] = useState<{ key: string; markets: Market[] } | null>(null);
@@ -355,11 +355,12 @@ function PriceText({ p, style }: { p: number; style: object }) {
 
 /** `me`: my trip name (the sides where I'd do worse are locked). `openBet`: open this bet's page (a tapped notification). */
 /** `roundDays`: each round's golf day (round index → day number), for Day / Round. */
-export function TripPredict({ tripId, match, structure, off, sample = false, saved = null, me = null, openBet = null, roundDays }: { tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[]; sample?: boolean; saved?: Record<number, TripMatch[]> | null; me?: string | null; openBet?: { key: string; outcome: number } | null; roundDays?: number[] }) {
+export function TripPredict({ tripId, match, structure, off, sample = false, saved = null, me = null, openBet = null, roundDays, teamStrokes = null }: { tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[]; sample?: boolean; saved?: Record<number, TripMatch[]> | null; me?: string | null; openBet?: { key: string; outcome: number } | null; roundDays?: number[];
+  /** Team wins by strokes (owner 2026-12-10). */ teamStrokes?: TeamStrokesSetup | null }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const { profiles, settled, loadedAt } = usePredictProfiles(tripId, sample);
-  const { markets: ready, changedAt } = useMarkets(tripId, match, structure, profiles, settled, saved, sample, roundDays);
+  const { markets: ready, changedAt } = useMarkets(tripId, match, structure, profiles, settled, saved, sample, roundDays, teamStrokes);
   const loading = ready === null;
   const markets = useMemo(() => ready ?? [], [ready]);
   const shown = markets.filter((m) => !off.includes(m.bet));
@@ -622,7 +623,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
         <View style={styles.walletTop}>
           <Text style={styles.walletTitle}>Wallet</Text>
           <View style={styles.walletCoinsRow} accessibilityLabel={`${coins(book.balance)} Balata Coins`}>
-            <SymbolView name="bitcoinsign.circle" size={20} tintColor={TAN} />
+            <BallMarker size={20} color={TAN} />
             <Text style={styles.walletCoins}>{wallet.mode === "loading" ? "…" : coins(book.balance)}</Text>
           </View>
         </View>

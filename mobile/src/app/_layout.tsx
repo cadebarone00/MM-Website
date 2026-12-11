@@ -85,6 +85,7 @@ function Screens() {
           {/* Dev build or a developer account: the Building blocks gallery (Profile → Building blocks) and its sample slide-up. */}
           <Stack.Protected guard={buildingBlocks}>
             <Stack.Screen name="dev/blocks" />
+            <Stack.Screen name="dev/friends-sim" />
             <Stack.Screen name="dev/sheet" options={sheetOptions} />
             <Stack.Screen name="dev/trip" />
             <Stack.Screen name="dev/depth" />

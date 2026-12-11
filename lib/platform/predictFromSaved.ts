@@ -1,5 +1,6 @@
 import type { ProfileHistoryRound } from "./playerRoundsRows";
-import { roundCountsForHandicap, type TripLive, type TripMatch, type TripRound, type TripSetup } from "./predictBets";
+import { roundCountsForHandicap, type TeamStrokesSetup, type TripLive, type TripMatch, type TripRound, type TripSetup } from "./predictBets";
+import { predictTeamStrokes } from "./teamWin";
 import { countOf, defaultRoundComp, isCountingScores, playersPerSide, type RoundCompSettings } from "./roundCompetition";
 import { selectionTeamsFrom } from "./matchSelectionSetup";
 import type { SavedGolfTrip } from "./golfTripCreate";
@@ -88,8 +89,10 @@ export function tripSetupFromSaved(input: SavedTripPredictInput): TripSetup | nu
   });
   for (const id of Object.keys(live.holes)) live.holes[id] = Array.from({ length: rounds.length }, (_, r) => live.holes[id][r] ?? []);
 
-  if (!rounds.some((r) => r.matches.length || r.fill || r.counting)) return null;
-  return { players, rounds, teamNames: teams.teamNames, teamEvent: true, live, currentRound: Math.max(0, currentRound) };
+  // Team wins by strokes (owner 2026-12-10): Team Winner / Spread go by the team stroke totals.
+  const teamStrokes = predictTeamStrokes(values, setupSnapshot.basis, slots.map((slot) => slot.number), [teams.rosters[0].length, teams.rosters[1].length]);
+  if (!teamStrokes && !rounds.some((r) => r.matches.length || r.fill || r.counting)) return null;
+  return { players, rounds, teamNames: teams.teamNames, teamEvent: true, live, currentRound: Math.max(0, currentRound), ...(teamStrokes ? { teamStrokes } : {}) };
 }
 
 /**
@@ -124,4 +127,16 @@ export function savedTripMatchesByName(values: Record<string, unknown>, basis: T
     if (matches.length) out[slot.number] = matches;
   }
   return out;
+}
+
+/**
+ * Team wins by strokes (owner 2026-12-10) for the phone's / server's Predict built from the trip page: every round by
+ * index (round i = trip round i + 1), counted or not. Null when the trip is won on points or has no two teams.
+ */
+export function savedTeamStrokes(values: Record<string, unknown>, basis: TripSetupSnapshot["basis"], members: SavedGolfTrip["members"]): TeamStrokesSetup | null {
+  const teams = selectionTeamsFrom(values, memberPlaceIds(members).map((id) => id ?? ""));
+  if (!teams) return null;
+  const numbers = tripSchedule(values, basis).slots.map((slot) => slot.number).sort((a, b) => a - b);
+  const last = numbers.length ? numbers[numbers.length - 1] : 0;
+  return predictTeamStrokes(values, basis, Array.from({ length: last }, (_, i) => i + 1), [teams.rosters[0].length, teams.rosters[1].length]);
 }

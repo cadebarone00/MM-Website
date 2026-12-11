@@ -1,7 +1,7 @@
 import { matchCard, winCurve } from "./matchCenter";
 import { matchScoring, normalizeCompetitor, type GolfMatchPreview } from "./golfTripPreviewFixture";
 import type { PlayerRoundHole } from "./playerRounds";
-import { courseHandicap, gameDef, moneyByHole, scoreGame, strokesReceived, type GameConfig, type GameCourse, type GamePlayer, type HoleInput } from "./roundGames";
+import { gameDef, moneyByHole, receivedStrokes, scoreGame, type GameConfig, type GameCourse, type GamePlayer, type HoleInput } from "./roundGames";
 import { cardOf, gameCourse, groupOrder, type League } from "./leagues";
 import { gameCourse as tripGameCourse, gamePlayers as tripGamePlayers, gameStrokes, snakeFromPutts, type TripGame } from "./tripGames";
 import { gameInputs, orderPeople, roundGameView, roundPeople } from "./roundBoard";
@@ -87,7 +87,7 @@ export function gameMatchOutcome(config: GameConfig | null | undefined, players:
   if (!config || (config.id !== "match" && config.id !== "nassau") || me < 0 || me >= players.length) return null;
   const n = players.length;
   if (n !== 2 && n !== 4) return null;
-  const received = players.map((p) => config.net && p.handicap != null ? strokesReceived(courseHandicap(p.handicap, course, range, config.allowance ?? 100), course, range) : new Array<number>(course.par.length).fill(0));
+  const received = receivedStrokes(config, players, course, range);
   const teams = n === 2 ? [0, 1] : config.teams ?? players.map((_, i) => (i < n / 2 ? 0 : 1));
   const mine = players.map((_, i) => i).filter((i) => teams[i] === teams[me]);
   const theirs = players.map((_, i) => i).filter((i) => teams[i] !== teams[me]);
@@ -363,7 +363,7 @@ export function gameRecap(config: GameConfig, players: GamePlayer[], course: Gam
     });
   }
   if (!countByMoney) {
-    const received = players.map((p) => config.net && p.handicap != null ? strokesReceived(courseHandicap(p.handicap, course, range, config.allowance ?? 100), course, range) : new Array<number>(course.par.length).fill(0));
+    const received = receivedStrokes(config, players, course, range);
     for (let h = range[0]; h < range[1]; h++) {
       if (strokes.some((row) => row[h] == null)) continue;
       const net = strokes.map((row, p) => (row[h] as number) - received[p][h]);
@@ -404,7 +404,11 @@ export function playGameRecap(round: SharedRound, me: string): GameRecap | null 
   const people = orderPeople(roundPeople(round, me), round.setup.playerOrder);
   const view = roundGameView(round.setup, people, gameInputs(round, people));
   if (!view.gameFits) return null;
-  return gameRecap(round.setup.game, view.gamePlayers, view.gameCourse, view.range, people.map((p) => p.strokes), gameInputs(round, people), people.findIndex((p) => p.key === me));
+  // After a "from the next hole" game change the current game counts only from where the last one stopped (same as the
+  // leaderboard, roundGameView); the earlier games get their own cards (playGamesRecap).
+  const segments = round.setup.gameSegments ?? [];
+  const from = segments.length ? Math.min(view.range[1], Math.max(view.range[0], segments[segments.length - 1].to)) : view.range[0];
+  return gameRecap(round.setup.game, view.gamePlayers, view.gameCourse, [from, view.range[1]], people.map((p) => p.strokes), gameInputs(round, people), people.findIndex((p) => p.key === me));
 }
 
 /** Play: every recap card for `me`: the round's game, then its side games (greenies etc.). */
@@ -412,8 +416,12 @@ export function playGamesRecap(round: SharedRound, me: string): GameRecap[] {
   const people = orderPeople(roundPeople(round, me), round.setup.playerOrder);
   const inputs = gameInputs(round, people);
   const view = roundGameView(round.setup, people, inputs);
-  const side = sideGamesRecap(round.setup.sideGames, view.sideMoney, view.par, view.range, inputs, people.findIndex((p) => p.key === me));
-  return [playGameRecap(round, me), side].filter((g): g is GameRecap => g !== null);
+  const mine = people.findIndex((p) => p.key === me);
+  const side = sideGamesRecap(round.setup.sideGames, view.sideMoney, view.par, view.range, inputs, mine);
+  // Games played before a mid-round change (owner 2026-12-10 Play check: their $ was missing from the recap).
+  const earlier = (round.setup.gameSegments ?? []).filter((seg) => gameDef(seg.game.id).players.includes(people.length))
+    .map((seg) => gameRecap(seg.game, view.gamePlayers, view.gameCourse, [seg.from, seg.to], people.map((p) => p.strokes), inputs, mine));
+  return [...earlier, playGameRecap(round, me), side].filter((g): g is GameRecap => g !== null);
 }
 
 /** League: my group's game (scorer = player 0, as on the league page). */
