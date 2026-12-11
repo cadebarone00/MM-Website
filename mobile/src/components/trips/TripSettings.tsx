@@ -1,5 +1,6 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
+import { PREDICT_DISCLAIMER } from "@/lib/platform/predictBets";
 import { Alert, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -568,7 +569,7 @@ function PredictSettings({ values, write, teamEvent }: { values: Record<string, 
   return <>
     <Section title="Prediction market">
       <Text style={styles.muted}>Players predict with Balata Coins: a play-only balance for this trip. No money changes hands, and coins can't be bought or cashed out.</Text>
-      <Toggle label="Predict" value={settings.on} onChange={(on) => save({ ...settings, on })} />
+      <Toggle label="Predict" value={settings.on} onChange={(on) => { save({ ...settings, on }); if (on) Alert.alert("Predict", PREDICT_DISCLAIMER); }} />
     </Section>
     {BET_CATEGORIES.map((category) => <Section key={category} title={category}>
       {BETS.filter((b) => b.category === category).map((b) => {

@@ -4,6 +4,7 @@ import { savedTripAsDraft, type SavedGolfTrip } from "./golfTripCreate";
 import { plannedRounds, type GolfTripDraft } from "./golfTripDraft";
 import { ITINERARY_KIND_LABEL, itineraryDay, itineraryTime, withGolfRounds, type ItineraryItem, type ItineraryKind } from "./golfTripItinerary";
 import { normalizeCompetitor } from "./golfTripPreviewFixture";
+import { byStrokes, teamWinOf } from "./teamWin";
 import { homeCompetitionSummary, teamGroups, yourTeam, type HomeCompetitionSummary } from "./homeCompetition";
 import { homeTeamRoster, homeTeamSlots, sortHomeTeamLeaders, type HomeRosterPlayer, type HomeRosterTeam, type HomeTeamSlots } from "./homeRoster";
 import { homeRosterFull } from "./tapIn";
@@ -106,7 +107,7 @@ export type TripHomeView = {
   /** The Golf tab (part 2d): the trip's scores and matches, which competition it has, who I am, and whether today's round is live. */
   match: GolfMatchPreview; structure: CompetitionStructure; viewerName: string | null; roundLive: boolean;
   /** Golf → Games: me, my group (today's scoring group, else everyone who accepted) and the organizer's games per round. */
-  games: { tripId: string; meId: string; group: { profileId: string; name: string }[]; organizerGames: Record<string, GameId[]> | undefined };
+  games: { tripId: string; meId: string; group: { profileId: string; name: string; photoUrl?: string | null }[]; organizerGames: Record<string, GameId[]> | undefined };
   /** Organizer → Predict (saved on the trip): shown or not, and the bets switched off. */
   predict: { on: boolean; off: string[] };
 };
@@ -115,7 +116,7 @@ export type TripHomeView = {
 export function tripGamesGroup(members: SavedGolfTrip["members"], groups: { players: { profileId: string | null }[] }[] | undefined, meId: string) {
   const accepted = members.filter((m) => m.profileId && m.invitationStatus === "accepted");
   const mine = groups?.find((g) => g.players.some((p) => p.profileId === meId))?.players.map((p) => p.profileId);
-  return accepted.filter((m) => !mine || mine.includes(m.profileId)).map((m) => ({ profileId: m.profileId as string, name: m.displayName }));
+  return accepted.filter((m) => !mine || mine.includes(m.profileId)).map((m) => ({ profileId: m.profileId as string, name: m.displayName, photoUrl: m.avatarUrl ?? null }));
 }
 
 /** Organizer → Predict from the trip's saved settings: on unless switched off. */
@@ -173,7 +174,7 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   const rounds: MomRound[] = plannedRounds(draft).map((round) => ({ number: round.number, date: round.date, course: draft[`round${round.number}Course`] || "Course TBD",
     format: draft[`round${round.number}Format`] || (round.number === match.round ? match.formatDef?.label : undefined) }));
 
-  const score = competitive ? bigBoardScore(match, roundLive || afterRound > 0, !!(competitionTypes?.individual && competitionTypes?.team), viewerName) : null;
+  const score = competitive ? bigBoardScore(match, roundLive || afterRound > 0, !!(competitionTypes?.individual && competitionTypes?.team), viewerName, !!competitionTypes?.team && byStrokes(teamWinOf(setup))) : null;
 
   // Players: everyone who's joined (the Golf leaderboard's players); teams once they're set.
   const players: HomeRosterPlayer[] = match.leaderboard.map((row) => ({ name: row.golfer.name, avatarUrl: row.golfer.avatarUrl, username: row.golfer.username }));
@@ -208,7 +209,8 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
       const slot = all.filter((r) => r.dayNumber === round.dayNumber).findIndex((r) => r.number === round.number);
       return { number: round.number, dayNumber: round.dayNumber, format: roundFormatLine(compValues, `${round.dayNumber - 1}-${slot}`) ?? planned?.format, course: planned?.course };
     }) }) : null;
-  const competition = base && { ...base, yourTeam: yourTeam({ teamFormat: base.teamFormat, me: viewerName, players: rosterNames,
+  // Team wins by strokes (owner 2026-12-10): no points total or points to win.
+  const competition = base && { ...base, ...(byStrokes(teamWinOf(setup)) ? { totalPoints: null, toWin: null } : {}), yourTeam: yourTeam({ teamFormat: base.teamFormat, me: viewerName, players: rosterNames,
     groups: savedGroups ?? (base.teamFormat === "2 Teams" ? rosterGroups : null), teamNames }) };
 
   return {

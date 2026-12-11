@@ -78,8 +78,8 @@ export function GameOptionsForm({ gameId, names, form, onForm, order, onDragging
       ) : !def.teamFormat && <WizardField label={`$ Per ${unit}`} value={stake} onChange={(next) => onForm({ stake: next })} keyboard="decimal-pad" placeholder="0" />}
       {gameId === "nassau" && !opts.nassauStroke && <PillToggle tone="dark" label="Automatic Presses" value={opts.autoPress} onChange={(autoPress) => opt({ autoPress })} />}
       {gameId === "stableford" && <StablefordPoints on={opts.changePoints} onToggle={(changePoints) => opt({ changePoints })} values={opts.stablefordPoints} onValues={(stablefordPoints) => opt({ stablefordPoints })} />}
-      {hasBonuses(gameId) && <PillToggle tone="dark" label="Birdies Double" value={opts.birdiesDouble} onChange={(birdiesDouble) => opt({ birdiesDouble })} />}
-      {hasBonuses(gameId) && <PillToggle tone="dark" label="Eagles Triple" value={opts.eaglesTriple} onChange={(eaglesTriple) => opt({ eaglesTriple })} />}
+      {hasBonuses(gameId) && <PillToggle tone="dark" label={gameId === "vegas" ? "Birdie: Flip & Double" : "Birdies Double"} value={opts.birdiesDouble} onChange={(birdiesDouble) => opt({ birdiesDouble })} />}
+      {hasBonuses(gameId) && <PillToggle tone="dark" label={gameId === "vegas" ? "Eagle: Flip & Triple" : "Eagles Triple"} value={opts.eaglesTriple} onChange={(eaglesTriple) => opt({ eaglesTriple })} />}
       {(gameId === "skins" || gameId === "sixes") && <PillToggle tone="dark" label="Carryovers" value={opts.carryovers} onChange={(carryovers) => opt({ carryovers })} />}
       {allowsDoubles(gameId) && <PillToggle tone="dark" label="Allow Doubles" value={opts.doubles} onChange={(doubles) => opt({ doubles })} />}
     </View>

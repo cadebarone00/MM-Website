@@ -1,5 +1,6 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
+import { TEAM_WIN_OPTIONS, teamWinOf } from "@/lib/platform/teamWin";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -10,7 +11,7 @@ import { MAX_TRIP_PLAYERS, type SetupBasis } from "@/lib/platform/savedTripSetup
 import { teamDraftSize, teamDraftTeamCount, teamLetter } from "@/lib/platform/teamDraft";
 import { removeFromTeamPatch, teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
-import { TRIP_GAMES } from "@/lib/platform/tripGames";
+import { TRIP_GAMES, tripGamesHidden } from "@/lib/platform/tripGames";
 import { matchDraftTimeError } from "@/lib/platform/draftSchedule";
 import { boxesFromLegacy, newBoxId, runningBoxIds, savedBoxes, startedBoxes, type BoxMethod, type MatchSelectionBox } from "@/lib/platform/matchSelectionBoxes";
 import { roundCompParts } from "@/lib/platform/tripTeeSheet";
@@ -146,6 +147,10 @@ export function StartGroups({ tripId, scoring, organizer, onStarted }: { tripId:
 
 const bump = (t: string) => { const [h, m] = t.split(":").map(Number); const total = Math.min(23 * 60 + 50, h * 60 + m + 10); return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`; };
 
+/** A round's competition settings by slot key (null when left out of the competition or not set). */
+const roundCompOf = (values: Record<string, unknown>, key: string | undefined) => !key || (values.compRounds as Record<string, boolean> | undefined)?.[key] === false ? null
+  : (values.compFormats as Record<string, RoundCompSettings> | undefined)?.[key] ?? null;
+
 export function Games({ values, write, basis, readOnly }: Props) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -158,7 +163,8 @@ export function Games({ values, write, basis, readOnly }: Props) {
     <Chips items={view.slots.map((s) => [s.number, `Round ${s.number}${games[s.number]?.length ? ` · ${games[s.number].length}` : ""}`] as [number, string])} value={round} onChange={setRound} />
     <Box title={`Round ${round} games`}>
       <Text style={styles.muted}>Games switched on here show up for every group on that round, ready to play.</Text>
-      {TRIP_GAMES.map((def) => {
+      {/* Games that clash with this round's competition are left out (owner 2026-12-10); ones already on stay. */}
+      {TRIP_GAMES.filter((def) => list.includes(def.id) || !tripGamesHidden(roundCompOf(values, view.slots.find((s) => s.number === round)?.key)).includes(def.id)).map((def) => {
         const on = list.includes(def.id);
         return <Toggle key={def.id} label={def.name} note={`${def.players.join(" / ")} players · ${def.blurb}`} value={on} disabled={readOnly}
           onChange={() => write("gameRounds", { ...games, [round]: on ? list.filter((id) => id !== def.id) : [...list, def.id] })} />;
@@ -174,7 +180,7 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
   const types = (values.localCompetitionType as { individual: string | null; team: string | null } | undefined) ?? { individual: null, team: null };
   const players = acceptedMembers(trip.members);
   const total = Number(values.playerTotal) || players.length;
-  const options = kind === "individual" ? [null, "Stroke Play", "Stableford", "Match Play"] : [null, "2 Teams", "Pairs", "3-Ball", "4-Ball"];
+  const options = kind === "individual" ? [null, "Stroke Play", "Stableford"] : [null, "2 Teams", "Pairs", "3-Ball", "4-Ball"];
   const current = types[kind];
   const compRounds = (values.compRounds as Record<string, boolean> | undefined) ?? {};
   const formats = (values.compFormats as Record<string, RoundCompSettings> | undefined) ?? {};
@@ -187,6 +193,17 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
           onChange={(v) => write("localCompetitionType", { ...types, team: v === "None" ? null : v })} />
         : <Chips items={options.map((o) => [o ?? "none", o ?? "None"] as [string, string])} value={current ?? "none"} disabled={readOnly}
           onChange={(v) => write("localCompetitionType", { ...types, [kind]: v === "none" ? null : v })} />}
+      {/* How the team comp is won (owner 2026-12-10): Points, Total Strokes or Counting Strokes (+ how many count). */}
+      {kind === "team" && current === "2 Teams" && <>
+        <Text style={styles.label}>Wins By</Text>
+        <Chips items={TEAM_WIN_OPTIONS.map((o) => [o.value, o.label] as [string, string])} value={teamWinOf(values).by} disabled={readOnly}
+          onChange={(v) => write("teamWinBy", v)} />
+        {teamWinOf(values).by === "counting" && <>
+          <Text style={styles.label}>Count</Text>
+          <Chips items={Array.from({ length: 8 }, (_, i) => [String(i + 1), String(i + 1)] as [string, string])} value={String(teamWinOf(values).count)} disabled={readOnly}
+            onChange={(v) => write("teamWinCount", Number(v))} />
+        </>}
+      </>}
     </Box>
     {/* One box per round, the same box as ☰ Golf Schedule (owner 2026-12-01). */}
     {current && view.slots.length === 0 && <Text style={styles.muted}>Add rounds in Golf Schedule first.</Text>}

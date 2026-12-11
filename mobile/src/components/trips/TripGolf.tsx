@@ -7,7 +7,8 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
-import type { TripMatch } from "@/lib/platform/predictBets";
+import type { TeamStrokesSetup, TripMatch } from "@/lib/platform/predictBets";
+import { byStrokes, teamWinOf, toParLabel, type TeamWin } from "@/lib/platform/teamWin";
 import { halves } from "@/lib/platform/bigBoard";
 import { roundStatsOn } from "@/lib/platform/tripHome";
 import { matchDraftStatus } from "@/lib/platform/matchDraftStatus";
@@ -38,7 +39,7 @@ import { TripMatchDetail } from "./TripMatchDetail.tsx";
 import { glowOf, teamPaint, type TeamPaint } from "./teamPaint.ts";
 import { TripPredict } from "./TripPredict.tsx";
 import { TripStats, type TripStatsView } from "./TripStats.tsx";
-import { CountingScoresCard, useCountingRounds, type CountingRoundView } from "./CountingScoresCard.tsx";
+import { CountingScoresCard, useTeamStrokes, useCountingRounds, type CountingRoundView } from "./CountingScoresCard.tsx";
 import { pairName, type PairRow, type PairsMode } from "@/lib/platform/pairsStandings";
 import { apiRaw } from "~/lib/api.ts";
 import { countOf, isCountingScores, type RoundCompSettings } from "@/lib/platform/roundCompetition";
@@ -58,7 +59,7 @@ type Slot = GolfTripSection | "Predict";
  * Everything is worked out by the website's shared lib/ code. Match details, player and team cards: slice 1b; Games,
  * Stats and Predict (Predict's wallet on the account): slice 2.
  */
-export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, countingRounds, openBet }: {
+export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet }: {
   /** An imported past trip's Counting Scores rounds (a live trip loads its own from the server). */
   countingRounds?: CountingRoundView[];
   /** A tapped Predict notification: open Predict on this bet. */
@@ -67,6 +68,8 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   playerStats: boolean; predict: { on: boolean; off: string[] }; games: TripGamesContext | null;
   /** A real trip's matches by round, for Predict's match bets (savedTripMatchesByName). */
   predictMatches?: Record<number, TripMatch[]> | null;
+  /** Team wins by strokes (owner 2026-12-10, predictFromSaved savedTeamStrokes). */
+  predictTeamStrokes?: TeamStrokesSetup | null;
   /** Why today's scoring sheet isn't open yet (no confirmed pars, no attestee), or null. */
   notice?: string | null;
   /** Read only (an imported past trip): no Games or Predict; Stats shows the trip's recorded stats. */
@@ -152,6 +155,12 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
     const key = slotKeys?.get(round);
     return key && setup ? roundFormatLine(setup, key) : null;
   };
+  // A round's competition settings (null when it's left out): Games leaves out games that clash with it (owner 2026-12-10).
+  const roundComp = (round: number) => {
+    const key = slotKeys?.get(round);
+    if (!key || (setup?.compRounds as Record<string, boolean> | undefined)?.[key] === false) return null;
+    return (setup?.compFormats as Record<string, RoundCompSettings> | undefined)?.[key] ?? null;
+  };
   const [chosenRound, setChosenRound] = useState<number | null>(null);
   const selected = rounds.find((r) => r.number === chosenRound) ?? rounds.find((r) => r.number === source.round);
   const match = useMemo(() => {
@@ -170,6 +179,9 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   const counting = countingRounds ?? fetched;
   const hasCounting = !!countingRounds?.length || rounds.some((r) => countingSettings(r.number));
   const countingPoints: [number, number] = [counting.reduce((a, r) => a + r.result.points[0], 0), counting.reduce((a, r) => a + r.result.points[1], 0)];
+  // Team wins by strokes (owner 2026-12-10): the team box shows each team's strokes to par instead of points.
+  const strokesWin = setup && byStrokes(teamWinOf(setup)) ? teamWinOf(setup) : null;
+  const teamStrokes = useTeamStrokes(strokesWin && !sample && games ? games.tripId : null);
   // Pairs (owner 2026-12-08): a pairs leaderboard (match play points or score) instead of the 2-team box and matches.
   const isPairs = (setup?.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs";
   const pairs = usePairsStandings(isPairs && !sample && games ? games.tripId : null);
@@ -217,7 +229,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       </View>}
 
       {active === "Competition" && isPairs && <PairsLeaderboard standings={pairs} avatarOf={(name) => source.leaderboard.find((e) => e.golfer.name === name)?.golfer.avatarUrl ?? null} />}
-      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting ? countingPoints : undefined} />}
+      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting ? countingPoints : undefined} strokes={strokesWin ? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} />}
       {active === "Competition" && !isPairs && rounds.length > 0 && <View style={styles.rounds}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter }} accessibilityRole="tablist" accessibilityLabel="Rounds">
           {rounds.map((r) => <Pressable key={r.number} accessibilityRole="tab" accessibilityState={{ selected: r.number === match.round }} onPress={() => setChosenRound(r.number)}
@@ -237,10 +249,10 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       {active === "Competition" && !isPairs && countingHere && <CountingScoresCard view={counting.find((r) => r.round === match.round) ?? null} teamNames={[source.sides[0].name, source.sides[1].name]} count={countOf(countingHere)} />}
       {active === "Competition" && !isPairs && !countingHere && <Matches full={source} match={match} roundStarted={roundLive && match.round === source.round} showStats={statsHere} predictOn={predictOn} paint={paint} setup={setup} onMatchSelection={selectionRounds?.includes(match.round) ? onMatchSelection : undefined} />}
       {active === "Games" && games && <View style={styles.section}><TripGames match={source} saved={games}
-        rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined }))} /></View>}
+        rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined, comp: roundComp(r.number) }))} /></View>}
       {/* Live trips have no recorded-round stats yet (same as the website); imported trips bring theirs in part 2g. */}
       {active === "Stats" && <View style={styles.section}><TripStats stats={tripStats} spectator={spectator} /></View>}
-      {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} match={source} structure={structure} off={predict.off} sample={sample} saved={predictMatches ?? null} me={viewerName} openBet={openBet ?? null} roundDays={rounds.map((r) => r.dayNumber)} /></View>}
+      {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} match={source} structure={structure} off={predict.off} sample={sample} saved={predictMatches ?? null} teamStrokes={predictTeamStrokes ?? null} me={viewerName} openBet={openBet ?? null} roundDays={rounds.map((r) => r.dayNumber)} /></View>}
     </ScrollView>
   );
 }
@@ -457,7 +469,9 @@ function TeeSheet({ match }: { match: GolfMatchPreview }) {
 
 /** The two teams, their points (from the organizer's round settings) and TO WIN between them. */
 /** `extra`: points won outside matches (Counting Scores rounds, owner 2026-12-08), added to each team. */
-export function TeamSummary({ match, predictOn, showStats, paint, extra }: { match: GolfMatchPreview; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number] }) {
+/** `strokes` (owner 2026-12-10): the team comp is won on strokes — each team's total to par, lower leads, no points. */
+export function TeamSummary({ match, predictOn, showStats, paint, extra, strokes }: { match: GolfMatchPreview; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
+  strokes?: { win: TeamWin; total: [number | null, number | null] } }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [left, right] = match.sides;
@@ -468,14 +482,16 @@ export function TeamSummary({ match, predictOn, showStats, paint, extra }: { mat
   // PPG is a placeholder; FWY and GIR show recorded values once play starts.
   const started = match.matches.some((m) => [m.left, m.right].some((c) => c && normalizeCompetitor(c).golfers.some((g) => holesDone(g.thru) > 0)));
   const teamStats = (side: GolfMatchSide): [string, string | undefined][] => [["PPG", "0.00"], ["FWY", started ? side.fairwayPct : undefined], ["GIR", started ? side.greenPct : undefined]];
-  const score = (i: 0 | 1) => team ? halves(team.points[i] + (extra?.[i] ?? 0)) : match.sides[i].score || "—";
+  const score = (i: 0 | 1) => strokes ? toParLabel(strokes.total[i]) : team ? halves(team.points[i] + (extra?.[i] ?? 0)) : match.sides[i].score || "—";
   return (
-    <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel="Points by player">
+    <Pressable onPress={() => { if (!strokes) setOpen(!open); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={strokes ? "Team strokes" : "Points by player"}>
     {/* Both team corners glow in their colors throughout the trip, including before play and when tied. */}
     <LiftedBox glow={{ color: paint[0].glow, corner: "left" }} secondGlow={{ color: paint[1].glow, corner: "right" }} topStop={36} style={styles.teamBoxLifted}>
       <View style={styles.teamTop} accessibilityLabel="Tournament standings">
         <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{left.name}</Text>
-        <View style={styles.toWinBox} accessibilityLabel="Points to win"><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWin}>{team ? halves(team.available / 2 + 0.5) : "—"}</Text></View>
+        {strokes
+          ? <View style={styles.toWinBox} accessibilityLabel="Won on strokes"><Text style={styles.toWinLabel}>{strokes.win.by === "counting" ? `BEST ${strokes.win.count}` : "STROKES"}</Text></View>
+          : <View style={styles.toWinBox} accessibilityLabel="Points to win"><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWin}>{team ? halves(team.available / 2 + 0.5) : "—"}</Text></View>}
         <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{right.name}</Text>
       </View>
       <View style={styles.teamScores}>

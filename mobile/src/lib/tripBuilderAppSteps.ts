@@ -5,11 +5,22 @@ import { MAROON_ROUND_ORDER } from "@/lib/platform/tripFormatPresets";
  * The app's Trip Builder pages (owner 2026-12-08, project_specs.md "Trip builder: new page order"), in order. Everyone on a
  * trip plays (no "Are you all competing?"). The website's builder keeps its own pages (lib/platform/tripBuilderSteps.ts).
  */
-export const APP_TRIP_STEPS = ["basics", "dates", "players", "compete", "golf", "lodging", "features"] as const;
+export const APP_TRIP_STEPS = ["basics", "dates", "players", "compete", "won", "golf", "lodging", "features"] as const;
 export type AppTripStep = (typeof APP_TRIP_STEPS)[number];
 
-export const appNextStep = (step: AppTripStep): AppTripStep | "create" => APP_TRIP_STEPS[APP_TRIP_STEPS.indexOf(step) + 1] ?? "create";
-export const appPreviousStep = (step: AppTripStep): AppTripStep | "start" => APP_TRIP_STEPS[APP_TRIP_STEPS.indexOf(step) - 1] ?? "start";
+/** "How is it won?" (owner 2026-12-10) always shows: Pairs pick Match play or Score there. */
+export const wonHasQuestions = (draft?: GolfTripDraft) => { void draft; return true; };
+const skipped = (step: AppTripStep, draft?: GolfTripDraft) => step === "won" && !wonHasQuestions(draft);
+export const appNextStep = (step: AppTripStep, draft?: GolfTripDraft): AppTripStep | "create" => {
+  let i = APP_TRIP_STEPS.indexOf(step) + 1;
+  while (APP_TRIP_STEPS[i] && skipped(APP_TRIP_STEPS[i], draft)) i++;
+  return APP_TRIP_STEPS[i] ?? "create";
+};
+export const appPreviousStep = (step: AppTripStep, draft?: GolfTripDraft): AppTripStep | "start" => {
+  let i = APP_TRIP_STEPS.indexOf(step) - 1;
+  while (i >= 0 && skipped(APP_TRIP_STEPS[i], draft)) i--;
+  return APP_TRIP_STEPS[i] ?? "start";
+};
 
 export type CompeteType = "individual" | "team" | "both";
 export const competeTypeOf = (draft: GolfTripDraft): CompeteType | null =>

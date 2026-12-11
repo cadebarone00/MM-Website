@@ -1,7 +1,7 @@
 import { normalizeCompetitor, type GolfMatchPreview } from "./golfTripPreviewFixture";
 import type { CompetitionStructure } from "./golfTripNavigation";
 import type { ProfileHistoryRound } from "./playerRoundsRows";
-import { roundCountsForHandicap, type TripLive, type TripMatch, type TripPlayer, type TripSetup } from "./predictBets";
+import { roundCountsForHandicap, type TeamStrokesSetup, type TripLive, type TripMatch, type TripPlayer, type TripSetup } from "./predictBets";
 import type { PredictProfiles } from "./predictProfiles";
 
 /**
@@ -14,7 +14,8 @@ import type { PredictProfiles } from "./predictProfiles";
  * trip round's pars, rating / slope and real holes. They win over the page's numbers (live trips send handicap 0).
  */
 /** `roundDays`: each round's day, any numbering (owner 2026-12-08: Day bets); turned into 1st day = 1, 2nd = 2… */
-export function tripSetupFromPreview(match: GolfMatchPreview, structure: CompetitionStructure, history: Record<string, ProfileHistoryRound[]> = {}, profiles: PredictProfiles | null = null, saved: Record<number, TripMatch[]> | null = null, roundDays: number[] | null = null): TripSetup {
+export function tripSetupFromPreview(match: GolfMatchPreview, structure: CompetitionStructure, history: Record<string, ProfileHistoryRound[]> = {}, profiles: PredictProfiles | null = null, saved: Record<number, TripMatch[]> | null = null, roundDays: number[] | null = null,
+  /** Team wins by strokes (owner 2026-12-10, predictFromSaved savedTeamStrokes): round i = trip round i + 1. */ teamStrokes: TeamStrokesSetup | null = null): TripSetup {
   const dayRank = roundDays ? [...new Set(roundDays)].sort((a, b) => a - b) : [];
   const players = new Map<string, TripPlayer>();
   const add = (name: string, hcp: number, team: 0 | 1 | null) => {
@@ -60,7 +61,7 @@ export function tripSetupFromPreview(match: GolfMatchPreview, structure: Competi
     ...(roundDays && roundDays[i] !== undefined ? { day: dayRank.indexOf(roundDays[i]) + 1 } : {}),
     ...(profiles?.rounds[i]?.stats === false ? { stats: false as const } : {}),
   }));
-  return { players: [...players.values()], rounds, teamNames: [match.sides[0]?.name ?? "Team 1", match.sides[1]?.name ?? "Team 2"], teamEvent: structure.team, live: liveScores(match, rounds.length, profiles), net: profiles?.net ?? (match.scoring ? match.scoring !== "Gross" : match.handicap), currentRound: Math.min(Math.max(match.round, 1), rounds.length) - 1 };
+  return { players: [...players.values()], rounds, teamNames: [match.sides[0]?.name ?? "Team 1", match.sides[1]?.name ?? "Team 2"], teamEvent: structure.team, live: liveScores(match, rounds.length, profiles), net: profiles?.net ?? (match.scoring ? match.scoring !== "Gross" : match.handicap), currentRound: Math.min(Math.max(match.round, 1), rounds.length) - 1, ...(teamStrokes && structure.team ? { teamStrokes: { ...teamStrokes, rounds: rounds.map((_, r) => teamStrokes.rounds[r] ?? null) } } : {}) };
 }
 
 /** "+5" / "E" / "-3" → 5 / 0 / -3; anything else (e.g. "—") → null. */

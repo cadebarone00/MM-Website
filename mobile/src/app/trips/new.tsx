@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
+import { PREDICT_DISCLAIMER } from "@/lib/platform/predictBets";
+import { DEFAULT_TEAM_WIN_COUNT, TEAM_WIN_OPTIONS } from "@/lib/platform/teamWin";
 import Slider from "@react-native-community/slider";
 import * as Clipboard from "expo-clipboard";
 import * as Crypto from "expo-crypto";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Pressable, Share, StyleSheet, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BUILT_IN_TRIP, planTripDraft } from "@/lib/content/builtInTrip";
 import type { FeaturedTrip } from "@/lib/content/ribbon";
@@ -34,7 +36,7 @@ type Phase = { kind: "loading" } | { kind: "learn" } | { kind: "tour"; index: nu
 // The app's pages (owner 2026-12-08): name, dates, players, how you're competing, where you're playing (courses + round
 // formats), where you're staying, then the trip's features.
 const TITLES: Record<AppTripStep, string> = {
-  basics: "What's the trip?", dates: "When are you going?", players: "Who's coming?", compete: "How are you competing?",
+  basics: "What's the trip?", dates: "When are you going?", players: "Who's coming?", compete: "How are you competing?", won: "How is it won?",
   golf: "Where are you playing?", lodging: "Where are you staying?", features: "Trip features",
 };
 const SKIP: Partial<Record<AppTripStep, GolfTripDraft>> = {
@@ -44,6 +46,8 @@ const SKIP: Partial<Record<AppTripStep, GolfTripDraft>> = {
 };
 const COMPETE = [{ value: "individual", label: "Individual" }, { value: "team", label: "Team" }, { value: "both", label: "Both" }] as const;
 const TEAMS = [{ value: "two-teams", label: "2 Teams" }, { value: "pairs", label: "Pairs" }] as const;
+// Individual: Stroke Play or Stableford only (owner 2026-12-10: Points and Match Play removed).
+const INDIVIDUAL_WIN = [{ value: "Stroke Play", label: "Stroke Play" }, { value: "Stableford", label: "Stableford" }] as const;
 const PAIRS_MODE = [{ value: "match", label: "Match play" }, { value: "score", label: "Score" }] as const;
 const TRAVEL = [{ value: "flying", label: "Flying" }, { value: "driving", label: "Driving" }, { value: "mix", label: "A mix" }] as const;
 const LODGING = [{ value: "yes", label: "Yes, it's booked" }, { value: "no", label: "Not yet" }, { value: "undecided", label: "Not sure yet" }] as const;
@@ -101,9 +105,11 @@ export default function NewTrip() {
   function go(step: AppTripStep, answers: GolfTripDraft) {
     const merged = clampRoundsToDates({ ...tripDraft(), ...answers });
     startTripDraft(merged);
-    const next = appNextStep(step);
-    if (next === "create") void create();
-    else open(next);
+    const next = appNextStep(step, merged);
+    const go = () => { if (next === "create") void create(); else open(next); };
+    // Predict on (owner 2026-12-10): a short note on where its odds come from, then on.
+    if (step === "features" && featureOn(merged, "featurePredict")) { Alert.alert("Predict", PREDICT_DISCLAIMER, [{ text: "OK", onPress: go }]); return; }
+    go();
   }
 
   async function create() {
@@ -160,7 +166,7 @@ export default function NewTrip() {
     : step === "compete" ? Boolean(compete && (compete === "individual" || values.teamStructure === "two-teams" || values.teamStructure === "pairs"))
     : step === "golf" ? golfDays > 0
     : step === "lodging" ? Boolean(values.knowsLodging) : true;
-  const previous = appPreviousStep(step);
+  const previous = appPreviousStep(step, values);
   const stepAnswers = (): GolfTripDraft => {
     if (step === "golf") {
       const out: GolfTripDraft = { ...values, golfSkipped: "", golfDays: String(golfDays) };
@@ -220,21 +226,29 @@ export default function NewTrip() {
             <TripChoice question="Teams" options={TEAMS} value={values.teamStructure ?? ""} onChange={(teamStructure) => set({ teamStructure,
               ...Object.fromEntries(Array.from({ length: Math.max(rounds.length, 20) }, (_, i) => [`round${i + 1}Format`, "auto"])) })} />
           )}
-          {/* Pairs (owner 2026-12-08): match play points or score, on a pairs leaderboard. */}
+        </>
+      )}
+      {/* How is it won? (owner 2026-12-10): the individual comp's type and how the team comp is won. */}
+      {step === "won" && (
+        <>
+          {(values.competeType === "individual" || values.competeType === "both") && (
+            <TripChoice question="Individual" options={INDIVIDUAL_WIN} value={values.individualWinBy || "Stroke Play"} onChange={(individualWinBy) => set({ individualWinBy })} />
+          )}
+          {/* Pairs (owner 2026-12-08; moved here 2026-12-10): match play points or score, on a pairs leaderboard. */}
           {(values.competeType === "team" || values.competeType === "both") && values.teamStructure === "pairs" && (
-            <TripChoice question="How do pairs compete?" options={PAIRS_MODE} value={values.pairsMode ?? "match"} onChange={(pairsMode) => set({ pairsMode })} />
+            <TripChoice question="Pairs" options={PAIRS_MODE} value={values.pairsMode ?? "match"} onChange={(pairsMode) => set({ pairsMode })} />
+          )}
+          {(values.competeType === "team" || values.competeType === "both") && values.teamStructure !== "pairs" && (
+            <TripChoice question="Team" options={TEAM_WIN_OPTIONS} value={values.teamWinBy || "points"} onChange={(teamWinBy) => set({ teamWinBy })} />
+          )}
+          {(values.competeType === "team" || values.competeType === "both") && values.teamStructure !== "pairs" && values.teamWinBy === "counting" && (
+            <Counter label="Scores That Count Per Team" value={Number(values.teamWinCount) || DEFAULT_TEAM_WIN_COUNT} min={1} max={8} onChange={(n) => set({ teamWinCount: String(n) })} />
           )}
         </>
       )}
       {step === "golf" && (
         <>
           <Counter label="How many golf days?" value={golfDays} min={0} max={maxDays} onChange={(n) => set({ golfDays: String(n), ...(values[`day${n}Date`] ? {} : { [`day${n}Date`]: dates[n - 1] ?? "" }) })} />
-          {/* Balata Style fills every round's format (Both only). */}
-          {rounds.length > 0 && teamSide && compete === "both" && !pairs && (
-            <Pressable accessibilityRole="button" onPress={() => set(Object.fromEntries(rounds.map((r) => [`round${r.number}Format`, startingRoundFormat("both", r.number - 1)])))} style={styles.styleButton}>
-              <Text style={styles.styleButtonText}>Balata Style</Text>
-            </Pressable>
-          )}
           {/* One box per day (owner 2026-12-08: "too busy"): its date and 1 / 2 rounds, then each round's course and format under it. */}
           {Array.from({ length: golfDays }, (_, i) => i + 1).map((d) => (
             <View key={d} style={styles.dayBox}>
@@ -407,8 +421,6 @@ const styles = StyleSheet.create({
   roundRow: { gap: 6, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.wizardLine },
   dayBox: { gap: 10, padding: 12, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   roundFormat: { marginTop: 2 },
-  styleButton: { alignSelf: "flex-start", minHeight: 36, paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: colors.gold, justifyContent: "center" },
-  styleButtonText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.goldBright },
   // The switch sits in the middle of the card, top to bottom (owner 2026-12-08).
   featureRow: { height: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   featureLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, color: colors.cream, includeFontPadding: false },

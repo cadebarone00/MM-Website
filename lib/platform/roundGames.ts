@@ -151,7 +151,10 @@ export interface GamePlayer {
   /** The player's own tee rating / slope when it differs from the round's (net strokes use it). */
   tee?: { rating: number | null; slope: number | null } | null;
 }
-export interface GameCourse { par: number[]; strokeIndex?: (number | null)[]; rating: number | null; slope: number | null }
+export interface GameCourse { par: number[]; strokeIndex?: (number | null)[]; rating: number | null; slope: number | null;
+  /** The whole round's holes, for handicap strokes (owner 2026-12-10 Play check): a game played over part of the round (a
+   *  mid-round game change) still gets the round's strokes on its holes, so the earlier game's money never moves. */
+  handicapRange?: [number, number] }
 
 export interface GameStanding {
   label: string;
@@ -221,11 +224,31 @@ const signed = (n: number) => n > 0 ? `+${n}` : String(n);
  * Scores a game. `strokes[player][hole]` are gross scores (null = not entered). Holes where anyone is missing a score
  * are skipped, so standings are live "thru" the holes everyone has finished.
  */
+/**
+ * Money rounded to cents that still adds to exactly $0 (owner 2026-12-10 money check: a pot split three ways left a
+ * cent over). The leftover cent(s) go to the biggest winner.
+ */
+export function balancedCents(money: number[]): number[] {
+  const out = money.map((x) => Math.round(x * 100) / 100);
+  const left = Math.round(out.reduce((a, b) => a + b, 0) * 100);
+  if (left === 0) return out;
+  const top = out.indexOf(Math.max(...out));
+  out[top] = Math.round((out[top] * 100 - left)) / 100;
+  return out.map((x) => x + 0);
+}
+
+/** Each player's handicap strokes per hole for a game (net only): their own tee's rating when they have one, over the
+ *  whole round's holes (`course.handicapRange`). Shared by the game, its recap and match recap so they always agree. */
+export function receivedStrokes(config: Pick<GameConfig, "net" | "allowance">, players: GamePlayer[], course: GameCourse, range: [number, number]): number[][] {
+  const hRange = course.handicapRange ?? range;
+  return players.map((p) => config.net && p.handicap != null ? strokesReceived(courseHandicap(p.handicap, p.tee?.rating != null && p.tee.slope != null ? { ...course, rating: p.tee.rating, slope: p.tee.slope } : course, hRange, config.allowance ?? 100), course, hRange) : new Array<number>(course.par.length).fill(0));
+}
+
 export function scoreGame(config: GameConfig, players: GamePlayer[], course: GameCourse, range: [number, number],
   strokes: (number | null)[][], inputs: HoleInput[] = [], wolvesOut?: number[]): GameResult {
   const def = gameDef(config.id);
   const n = players.length;
-  const received = players.map((p) => config.net && p.handicap != null ? strokesReceived(courseHandicap(p.handicap, p.tee?.rating != null && p.tee.slope != null ? { ...course, rating: p.tee.rating, slope: p.tee.slope } : course, range, config.allowance ?? 100), course, range) : new Array<number>(course.par.length).fill(0));
+  const received = receivedStrokes(config, players, course, range);
   const holes = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i).filter((h) => strokes.every((row) => row[h] != null));
   const score = (p: number, h: number) => (strokes[p][h] as number) - received[p][h];
   const teams = config.teams ?? players.map((_, i) => (i < n / 2 ? 0 : 1));
@@ -367,7 +390,8 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
       const sides = [side(0), side(1)].filter((s) => s.length);
       // Scramble / Shamble 2 v 2 with money (owner 2026-12-01): each player wins or loses the stake (match play, by holes)
       // or the stroke gap × the stake (stroke play), like Match Play.
-      if ((config.id === "scramble" || config.id === "shamble") && sides.length === 2 && stake) {
+      // Best Ball too (owner 2026-12-10 money check: setup asks for $ per stroke, but it was never paid out).
+      if ((config.id === "scramble" || config.id === "shamble" || config.id === "bestball") && sides.length === 2 && stake) {
         const [a, b] = sides;
         const totals = sides.map((s) => holes.reduce((sum, h) => sum + best(s, h), 0));
         const up = config.formatWinner === "match" ? holes.reduce((u, h) => u + Math.sign(best(b, h) - best(a, h)), 0) : totals[1] - totals[0];
@@ -397,7 +421,7 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
       const won = skins.reduce((a, b) => a + b, 0);
       const potTotal = stake * n;
       const cents = (x: number) => Math.round(x * 100) / 100;
-      const money = stake ? skins.map((k) => (won ? cents(k * potTotal / won - stake) : 0)) : null;
+      const money = stake ? balancedCents(skins.map((k) => (won ? k * potTotal / won - stake : 0))) : null;
       const order = players.map((_, i) => i).sort((a, b) => skins[b] - skins[a]);
       const carrying = carry && config.carryovers !== false ? `${carry} skin${carry > 1 ? "s" : ""} carrying over` : null;
       const potNote = stake ? `$${potTotal} pot${won ? ` · $${cents(potTotal / won)} a skin` : ""}` : null;
@@ -514,7 +538,7 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
       const pot = stake * count;
       const done = holes.length === range[1] - range[0];
       const cents = (x: number) => Math.round(x * 100) / 100;
-      const money = stake ? players.map((_, i) => (done && holder !== null && n > 1 ? (i === holder ? -pot : cents(pot / (n - 1))) : 0)) : null;
+      const money = stake ? balancedCents(players.map((_, i) => (done && holder !== null && n > 1 ? (i === holder ? -pot : pot / (n - 1)) : 0))) : null;
       const order = players.map((_, i) => i).sort((x, y) => (x === holder ? 1 : y === holder ? -1 : threes[x] - threes[y]));
       const holderText = holder === null ? "Nobody has the snake yet" : `${players[holder].name} has the snake`;
       return {
@@ -574,7 +598,8 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
  */
 export function moneyByHole(config: GameConfig, players: GamePlayer[], course: GameCourse, range: [number, number],
   strokes: (number | null)[][], inputs: HoleInput[] = []): (number | null)[][] | null {
-  if (!(config.stake || config.nassauStakes)) return null;
+  // Every kind of money a game can have (owner 2026-12-10 Play check: Bingo Bango Bongo's $ never reached the hole rows).
+  if (!(config.stake || config.nassauStakes || config.bbbStakes?.some((v) => v > 0) || config.teamBet)) return null;
   const out = players.map(() => new Array<number | null>(course.par.length).fill(null));
   let before = players.map(() => 0);
   for (let h = range[0]; h < range[1]; h++) {

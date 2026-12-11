@@ -21,6 +21,9 @@ export interface CountingResult {
  */
 export function countingResult(input: { teams: [string[], string[]]; holes: Record<string, (number | null)[]>; par: number[]; count: number; points: number; received?: Record<string, number[]> }): CountingResult {
   const holeCount = input.par.length;
+  // Both teams count the same number of scores (owner 2026-12-10 trip check: a 4-player team counting 4 against a
+  // 3-player team counting 3 compared different numbers of scores): never more than the smaller team has.
+  const counted = Math.max(1, Math.min(input.count, ...input.teams.map((t) => t.length).filter((n) => n > 0)));
   const team = (names: string[]): CountingTeam => {
     const players = names.map((name): CountingPlayer => {
       const card = input.holes[name] ?? [];
@@ -35,7 +38,7 @@ export function countingResult(input: { teams: [string[], string[]]; holes: Reco
     });
     // Best scores first (lower to par); players who haven't started can't count yet.
     const ranked = players.filter((p) => p.toPar !== null).sort((a, b) => (a.toPar as number) - (b.toPar as number));
-    const counting = ranked.slice(0, Math.min(Math.max(1, input.count), names.length));
+    const counting = ranked.slice(0, Math.min(counted, names.length));
     counting.forEach((p) => { p.counted = true; });
     return { toPar: counting.length ? counting.reduce((a, p) => a + (p.toPar as number), 0) : null, players };
   };

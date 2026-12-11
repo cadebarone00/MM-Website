@@ -1,3 +1,68 @@
+## Play tab On The Range, Predict note, builder tidy-ups (owner 2026-12-10) — BUILT
+**Side:** App
+- Play tab: Invites box removed (invites open from their notification; the tab badge stays). On The Range is edge to edge, no box, title centered on top, tap anywhere to open. Under it a tiny driving range (`RangeSwing`): grass, far trees, 50 / 100 / 150 markers, mat + bucket, a flag; a tiny golfer swings every 8 s with a real club release; each shot (golf-shot flight, random height and length around the flag) leaves its tracer and ball for 10 swings, then all fade and restart; high short shots spin back; a holed shot = arms up in a V (club in one hand) and jumping; a bad miss = club snapped over the knee and both halves thrown. Still at address with Reduce Motion.
+- Predict switched on (builder Trip features → Next, or Trip Settings → Predict): a short note that the odds come from posted rounds and get more accurate the more rounds everyone enters.
+- Builder: "Balata Style" button removed from Where are you playing?; "Scores That Count Per Team" label.
+
+## Trip games check: played out inside trips (owner 2026-12-10) — BUILT
+**Side:** Server (shared lib)
+- `lib/platform/tripGamesEndToEnd.test.ts`: 60 trips (6–16 players, 1–4 rounds, each round match play / one-ball / stroke / out of the competition), tee-time groups, the organizer's games (as Settings offers them) + a game each group adds on New Game, every scorecard pick, played hole by hole. Checks: no clashing game offered or made; each game's money adds to $0; the group P&L leaderboard has everyone, is in order, adds to $0 and equals the cards; "Settled" only when every score + pick is in; a finished round's games read the same from the next round.
+- Fixed: a game the organizer switched on before a round's format changed to match play / one-ball was still made for every group; `organizerGames` now skips games that clash with the round as it is now.
+
+## Trip → Golf → Games: group + P&L leaderboard, and no games that clash with the trip (owner 2026-12-10) — BUILT 2026-12-10 (approved; `tripGamesHidden`, `groupPnl` in lib/platform/tripGames.ts; Settings → Games per round filtered too)
+**Side:** App
+- **Layout** (Active / Settled tabs stay):
+  1. **Your group** — everyone in my group for the round shown (photo + first name), in one row.
+  2. **P&L** — a leaderboard of the group: each player's total $ across every game in this view, best first (POS · name · $), my row highlighted. Replaces the single "P&L" line.
+  3. **Games** — the game cards stay below, folded into one "Games (n)" row that opens to the cards (Edit / Remove / New Game as now).
+- **Games that clash with the trip are left out of New Game** (and the organizer's game list), for that round:
+  - Already out: Stroke Play, Stableford (they repeat the trip leaderboard) and the team formats.
+  - A **match play round** (Singles, Fourball): no Match Play, Nassau or Best Ball — they'd be a second match against the trip's own.
+  - A **one-ball round** (Scramble, Alternate Shot, Chapman): no games at all — nobody has their own score to bet on. Shamble keeps them (own ball after the drive).
+  - Games already made stay (they're just not offered again).
+- **Done =** the screen shows group → P&L leaderboard → games; the leaderboard's $ adds to $0 and matches each game card; New Game hides the clashing games per round; mobile tsc + tests pass.
+
+## Play check: every game played out (owner 2026-12-10) — BUILT
+**Side:** Server (shared lib)
+- `lib/platform/playEndToEnd.test.ts`: every game at every size it allows (and no game), 4 rounds each with friends + guests, net / gross, bonuses, doubles, presses, Wolf / Vegas / Daytona / Snake / BBB picks, side games, 18 / front / back / from 10 / a 9-hole course, mid-round game changes and partner changes; played hole by hole as the app saves it. Checks after every hole: no NaN, money adds to $0, each $ row adds to the total, no $ on unplayed holes, leaderboard $ adds to $0, picks counted; at the end: P&L saved to profiles = leaderboard, recap $ = my total, the submitted card, Stroke Play / Match Play 1 v 1 pay exactly right, earlier games' money unchanged after a switch.
+- Fixed: (1) Bingo Bango Bongo's (and team-bet) money never reached the hole-by-hole $ / P&L rows. (2) After a mid-round game change the recap left out the earlier game and scored the new game over the whole round; now one card per game, each over its own holes. (3) Net games after a game change re-worked handicap strokes for the shorter stretch, so money already won on earlier holes moved; handicap strokes now always come from the whole round (`GameCourse.handicapRange`), and the recap uses the same strokes as the game (it also ignored each player's own tee).
+
+## Trip check: every variation built and played (owner 2026-12-10) — BUILT
+**Side:** Server (shared lib)
+- `lib/platform/tripEndToEnd.test.ts`: ~170 trips from the builder (4–16 players, Individual / Team / Both, 2 Teams / Pairs, every round format, Points / Total Strokes / Counting Strokes, Nassau, net, rounds left out, stats off, unpaired players), teams + pairings added, played before / mid round / after Round 1 / done. Checks: setup valid; Predict has no NaN, every list adds to 100%, spreads rise, same inputs → same odds; when done, Team Winner, each round's Team Winner and each match are settled and match the real result worked out separately.
+- Fixed: (1) Predict kept pairing unpaired players at random after their round was over, so a finished trip's Team Winner never settled (and could name the wrong team); unpaired players now only get random pairings while their round can still be played. (2) Counting (Counting Scores rounds and Counting Strokes) with uneven teams compared different numbers of scores (4 v 3), and Predict and the scoreboard even disagreed; both teams now count the same number, never more than the smaller team (card shows the real "best N"). (3) A 9-hole course on a trip round said "tee par" instead of "no scorecard".
+
+## Trips: how the individual and team comps are won — builder page + Team Wins By (owner 2026-12-10) — BUILT 2026-12-10 (approved)
+**Side:** App + Server (shared lib)
+- **What:** the organizer picks how the team competition is won, for the whole trip:
+  - **Points** (today): match points, Nassau parts, Counting Scores rounds' points. Unchanged.
+  - **Total Strokes:** every player on a team counts. Add each player's score to par for every competition round; the team with the lower total wins. Uneven teams: the bigger team's worst scores per round are dropped so both count the same number.
+  - **Counting Strokes:** each round, each team's best **N** scores to par count (N set once for the trip, default 4); add those across the rounds; lower wins.
+  - Gross or net follows each round's Scoring setting (Net, or Both → net). Rounds switched off for competition don't count. A tie is a tie.
+- **Where:** Trip Settings → Competition → Team Comp → **Team Wins By** dropdown (Points · Total Strokes · Counting Strokes) and, for Counting Strokes, a **Count** number. Saved on the trip setup (`teamWinBy`, `teamWinCount`).
+- **Builder (owner 2026-12-10):** a new page right after "How are you competing?", titled **"How is it won?"**:
+  - **Individual** (Individual or Both): Stroke Play · Stableford (saved as `localCompetitionType.individual`).
+  - **Team** (Team or Both, 2 Teams): Points · Total Strokes · Counting Strokes, with **Count** under Counting Strokes. Pairs keep their own Match play / Score choice.
+  - Two short dropdowns, no helper sentences; Skip keeps Stroke Play / Points.
+- **What changes when it's strokes:**
+  - The trip page team bars, the Golf tab team box and trip cards show each team's strokes to par (e.g. "−12 · −8") and the leader is the lower team; "points to win" lines are hidden.
+  - Per-round points / Nassau / Points per match are hidden for the team comp (matches still show and score as matches, they just don't decide the team winner).
+  - Predict: Team Winner odds come from simulating team stroke totals; Team Spread becomes a strokes spread. Other bets unchanged.
+- **As built:** `lib/platform/teamWin.ts` (setting, counted per team, totals); server `teamStrokeRounds` (countingScoresServer) + `GET /api/golf-trips/<trip>/team-strokes`; Golf tab team box, trip home Big Board (team board even without matches) show "−12 · −8" with STROKES / BEST N in the middle, glow on the lower team, Competition card hides points; Predict `TripSetup.teamStrokes` (Team Winner / Spread by strokes, trip + Day + Session; no point-earner bets without matches) from saved trips, the server snapshot and the phone; Settings → Team competition → Wins By chips (+ Count 1–8), Individual is Stroke Play or Stableford only (owner 2026-12-10: Points and Match Play removed; older trips that saved them still load); builder "How is it won?" page (choice lists; Pairs pick Match play or Score there, moved off "How are you competing?").
+- **Not in this:** imported (past) trips, Play rounds.
+- **Done =** the builder page and Settings dropdowns save and reload; both stroke modes total correctly (tests: even and uneven teams, net, rounds off, partial rounds); team bars / box / cards show strokes; Predict Team Winner uses strokes; mobile tsc + tests and touched lib tests pass.
+
+## Launch screen: full screen from the first frame (owner 2026-12-10) — BUILT
+**Side:** App
+- Christmas builds (`APP_LAUNCH_THEME=christmas-1`): the phone's own launch screen is the full Christmas scene (`assets/landing-christmas-1.png`, cover, #401d21), not the square icon, so it goes straight into the app's loading screen. Needs a new TestFlight build to show.
+- Also: friend_live_rounds.sql fixed (`$` → `$$`) and no longer carries an old copy of set_my_preference (run notification_levels.sql after it).
+
+## Play money check (owner 2026-12-10) — BUILT
+**Side:** Server (shared lib)
+- `lib/platform/roundMoneyBalance.test.ts`: every game × player count × random rounds: money adds to $0, holes add up to totals, side games (greenies with carry-overs, longest drive, closest to the pin) add to $0, leaderboard $ = every hole's $.
+- Fixed: Best Ball now pays its $ per stroke (it was asked for but never paid). Skins and Snake pots split to the cent and add to exactly $0 (`balancedCents`; the leftover cent goes to the biggest winner).
+- Ball marker icon (lowercase serif b) for money on Play's Game row and the Predict wallet. Vegas: "Birdie: Flip & Double", "Eagle: Flip & Triple".
+
 ## Play setup and scoring polish (owner 2026-12-09) — BUILT
 **Side:** App
 - Your Group: Who's Playing → Game row → Handicap → Live round. Score Type removed (rounds save as Home). Game sheet: no Round switches (handicap / comments stay on Your Group only); Save at the bottom checks every bet $ showing (game, Nassau, BBB, side games) → "Missing Info" + Go Back.

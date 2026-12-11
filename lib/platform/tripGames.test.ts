@@ -116,3 +116,24 @@ test("trip games score like Play (owner 2026-12-02): Skins pot money, my P&L", a
   assert.equal(myTripMoney(result, game.players, "Nobody"), null);
   assert.equal(tripGameResult({ ...m, leaderboard: [] }, game), null);
 });
+
+test("games that clash with the trip are left out per round (owner 2026-12-10)", async () => {
+  const { tripGamesHidden, noTripGames, NOT_ON_TRIPS } = await import("./tripGames.ts");
+  const { GAMES } = await import("./roundGames.ts");
+  assert.deepEqual(tripGamesHidden(null), NOT_ON_TRIPS, "a round outside the competition: only the usual ones out");
+  const matchRound = tripGamesHidden({ format: "Singles", matchType: "Match Play" });
+  for (const id of ["match", "nassau", "bestball"]) assert.ok(matchRound.includes(id as never), `${id} is out in a match play round`);
+  assert.ok(!matchRound.includes("skins") && !matchRound.includes("wolf"), "Skins and Wolf still allowed");
+  assert.ok(!tripGamesHidden({ format: "Counting Scores", matchType: "Stroke Play" }).includes("match"), "a stroke round keeps Match Play");
+  for (const f of ["Scramble", "Alternate Shot", "Chapman"]) { assert.equal(tripGamesHidden({ format: f, matchType: "Match Play" }).length, GAMES.length, `${f}: no games`); assert.equal(noTripGames({ format: f }), true); }
+  assert.equal(noTripGames({ format: "Shamble" }), false, "Shamble: everyone plays their own ball after the drive");
+});
+
+test("the group's P&L: each player's $ across the games, best first, adds to $0", async () => {
+  const { groupPnl } = await import("./tripGames.ts");
+  const games = [{ players: ["A", "B", "C"] }, { players: ["A", "B"] }];
+  const results = [{ title: "", standings: [], playerMoney: [6, -3, -3] }, { title: "", standings: [], playerMoney: [-2, 2] }, ];
+  const rows = groupPnl(["A", "B", "C", "D"], games, results);
+  assert.deepEqual(rows, [{ name: "A", money: 4 }, { name: "D", money: 0 }, { name: "B", money: -1 }, { name: "C", money: -3 }]);
+  assert.equal(rows.reduce((a, r) => a + r.money, 0), 0);
+});

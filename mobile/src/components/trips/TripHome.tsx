@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { byStrokes, teamWinOf, toParLabel, type TeamWin } from "@/lib/platform/teamWin";
+import { useTeamStrokes } from "./CountingScoresCard.tsx";
+type TeamStrokesShown = { win: TeamWin; total: [number | null, number | null] };
 import { Linking, Pressable, Share, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import * as Clipboard from "expo-clipboard";
@@ -33,12 +36,13 @@ import { teamPaint, type TeamPaint } from "./teamPaint.ts";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, setup, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout }: {
+export function TripHome({ view, invite, strokesTripId = null, setup, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout }: {
   view: TripHomeView;
   /** The trip's Player Stats setting: the player card shows their trip and game numbers when it's on. */
   playerStats?: boolean;
   /** The trip's stats (blank until rounds are submitted), for the player card. */ tripStats?: TripStatsView;
   /** The trip's saved settings: its team colors light the leading team's corner on the Big Board. */
+  /** Team wins by strokes (owner 2026-12-10): the trip whose team stroke totals the Big Board shows. */ strokesTripId?: string | null;
   setup?: Record<string, unknown>; invite: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null>; tripId: string | null };
   onOpenItinerary: () => void; onOpenFlights: () => void; onSettings: () => void; onRoom: (which: "draft" | "selection" | "mock", roundKey?: string) => void;
   /** Balata Live → View: the trip's live board in the app (the Golf tab), not the website. */
@@ -47,6 +51,9 @@ export function TripHome({ view, invite, setup, playerStats = false, tripStats, 
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [picked, setPicked] = useState<string | null>(null);
+  const strokesOn = !!setup && byStrokes(teamWinOf(setup));
+  const loaded = useTeamStrokes(strokesOn ? strokesTripId : null);
+  const strokes = strokesOn ? loaded ?? { win: teamWinOf(setup), total: [null, null] as [null, null] } : null;
   return (
     <View>
       <View style={styles.head}>
@@ -56,7 +63,7 @@ export function TripHome({ view, invite, setup, playerStats = false, tripStats, 
         {view.destination && <Text style={[styles.label, styles.destination]} numberOfLines={1}>{shortPlace(view.destination)}</Text>}
         {!!view.dateRange && <Text style={styles.dates}>{view.dateRange}</Text>}
       </View>
-      <BigBoard score={view.score} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)}
+      <BigBoard score={view.score} strokes={strokes} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)}
         onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} />
       <LiveCard path={view.livePath} tripName={view.tripName} onView={onOpenLive} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.isOrganizer} onSettings={onSettings} onRoom={onRoom} />}
@@ -74,7 +81,8 @@ const BOARD_TOP = 92;
 const BOARD_BOTTOM = 110;
 
 /** One outlined lifted box (GoldBox): scores (or Momentum / the Mom section) on top, upcoming plans one at a time below. Same height always. */
-export function BigBoard({ score, highlights, mom, slides, paint, onOpen }: {
+export function BigBoard({ score, strokes = null, highlights, mom, slides, paint, onOpen }: {
+  /** Team wins by strokes (owner 2026-12-10): team totals to par instead of points. */ strokes?: TeamStrokesShown | null;
   score: BigBoardScore | null; highlights: MomentumEvent[]; mom: TripHomeView["mom"]; slides: HomeSlide[]; onOpen: (slide: HomeSlide) => void;
   /** Team colors: the leading team's top corner glows in its color (like Team standings on the Golf tab). */
   paint?: [TeamPaint, TeamPaint];
@@ -98,8 +106,8 @@ export function BigBoard({ score, highlights, mom, slides, paint, onOpen }: {
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setShown({ listKey, index: Math.round(e.nativeEvent.contentOffset.x / pageWidth) });
   return (
     <View style={styles.boardWrap}>
-      <GoldBox accessibilityLabel="Big Board" glow={boardGlow(score, paint)}>
-        <View style={styles.boardTop}>{score ? <ScoreTop score={score} highlights={highlights} /> : highlights.length ? <Highlights events={highlights} /> : <MomSection {...mom} />}</View>
+      <GoldBox accessibilityLabel="Big Board" glow={boardGlow(score, paint, strokes)}>
+        <View style={styles.boardTop}>{score ? <ScoreTop score={score} strokes={strokes} highlights={highlights} /> : highlights.length ? <Highlights events={highlights} /> : <MomSection {...mom} />}</View>
         <FadeLine style={styles.divider} />
         <View style={styles.boardBottom}>
           <ScrollView ref={track} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScroll} accessibilityLabel="Upcoming">
@@ -138,8 +146,14 @@ export function BigBoard({ score, highlights, mom, slides, paint, onOpen }: {
 }
 
 /** The leading team's corner glow, or none (no team score yet, or level). */
-function boardGlow(score: BigBoardScore | null, paint?: [TeamPaint, TeamPaint]) {
-  if (!paint || !score || score.kind === "individual" || score.left.points === score.right.points) return null;
+function boardGlow(score: BigBoardScore | null, paint?: [TeamPaint, TeamPaint], strokes?: TeamStrokesShown | null) {
+  if (!paint || !score || score.kind === "individual") return null;
+  if (strokes) {
+    const [a, b] = strokes.total;
+    if (a === null || b === null || a === b) return null;
+    return a < b ? { color: paint[0].glow, corner: "left" as const } : { color: paint[1].glow, corner: "right" as const };
+  }
+  if (score.left.points === score.right.points) return null;
   return score.left.points > score.right.points ? { color: paint[0].glow, corner: "left" as const } : { color: paint[1].glow, corner: "right" as const };
 }
 
@@ -182,7 +196,10 @@ function Highlights({ events }: { events: MomentumEvent[] }) {
 }
 
 /** Scores: team points with TO WIN between them, the leader, or (Team & Individual) both side by side. */
-function ScoreTop({ score, highlights }: { score: BigBoardScore; highlights: MomentumEvent[] }) {
+function ScoreTop({ score, strokes, highlights }: { score: BigBoardScore; strokes: TeamStrokesShown | null; highlights: MomentumEvent[] }) {
+  // Strokes (owner 2026-12-10): each team's total to par, and the middle says how it's won instead of TO WIN.
+  const pts = (side: 0 | 1, points: number) => strokes ? toParLabel(strokes.total[side]) : halves(points);
+  const how = strokes ? (strokes.win.by === "counting" ? `BEST ${strokes.win.count}` : "STROKES") : null;
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const highlight = useHighlight(highlights);
@@ -190,9 +207,9 @@ function ScoreTop({ score, highlights }: { score: BigBoardScore; highlights: Mom
   if (score.kind === "both") return (
     <View style={styles.split}>
       <View style={{ flex: 1, gap: 2 }}>
-        <View style={styles.splitRow}><Text style={styles.teamName} numberOfLines={1}>{score.left.name}</Text><Text style={styles.splitPoints}>{halves(score.left.points)}</Text></View>
-        <View style={styles.splitRow}><Text style={styles.teamName} numberOfLines={1}>{score.right.name}</Text><Text style={styles.splitPoints}>{halves(score.right.points)}</Text></View>
-        <Text style={styles.toWinSmall}>TO WIN {halves(score.toWin)}</Text>
+        <View style={styles.splitRow}><Text style={styles.teamName} numberOfLines={1}>{score.left.name}</Text><Text style={styles.splitPoints}>{pts(0, score.left.points)}</Text></View>
+        <View style={styles.splitRow}><Text style={styles.teamName} numberOfLines={1}>{score.right.name}</Text><Text style={styles.splitPoints}>{pts(1, score.right.points)}</Text></View>
+        <Text style={styles.toWinSmall}>{how ?? `TO WIN ${halves(score.toWin)}`}</Text>
         {line}
       </View>
       <View style={styles.splitLine} />
@@ -210,13 +227,13 @@ function ScoreTop({ score, highlights }: { score: BigBoardScore; highlights: Mom
         <View>
           <View style={styles.teams}>
             <Text style={[styles.teamName, styles.teamCell]} numberOfLines={1}>{score.left.name}</Text>
-            <View style={styles.toWin}><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWinValue}>{halves(score.toWin)}</Text></View>
+            <View style={styles.toWin}><Text style={styles.toWinLabel}>{how ?? "TO WIN"}</Text>{!how && <Text style={styles.toWinValue}>{halves(score.toWin)}</Text>}</View>
             <Text style={[styles.teamName, styles.teamCell]} numberOfLines={1}>{score.right.name}</Text>
           </View>
           <View style={styles.teams}>
-            <Text style={[styles.points, styles.teamCell]}>{halves(score.left.points)}</Text>
+            <Text style={[styles.points, styles.teamCell]}>{pts(0, score.left.points)}</Text>
             <View style={styles.toWin} />
-            <Text style={[styles.points, styles.teamCell]}>{halves(score.right.points)}</Text>
+            <Text style={[styles.points, styles.teamCell]}>{pts(1, score.right.points)}</Text>
           </View>
         </View>
       ) : (

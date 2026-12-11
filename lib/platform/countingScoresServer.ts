@@ -9,6 +9,7 @@ import { publicHistory } from "@/lib/platform/tripCardOddsServer";
 import { courseHandicap, strokesReceived } from "@/lib/platform/roundGames";
 import { countOf, defaultRoundComp, isCountingScores, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { countingResult, type CountingResult } from "@/lib/platform/countingScores";
+import { countedPerTeam, teamStrokeRoundsOf, teamStrokeTotals, teamWinOf, type TeamWin } from "@/lib/platform/teamWin";
 
 /** A standard par 72 for a round whose pars aren't confirmed yet. */
 const DEFAULT_PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
@@ -55,7 +56,41 @@ export async function countingRounds(trip: SavedGolfTrip): Promise<CountingRound
     }
     const net = comp.scoring !== "Gross";
     const received = net ? await handicapStrokes(everyone, nameOf, par) : undefined;
-    const count = countOf(comp), points = comp.pointsPerMatch;
+    // Never more than the smaller team has (countingResult does the same), so the card's "best N" is what really counts.
+    const count = Math.min(countOf(comp), names[0].length || 1, names[1].length || 1), points = comp.pointsPerMatch;
     return { round: slot.number, count, points, net, result: countingResult({ teams: names, holes, par, count, points, received }) };
   }));
+}
+
+export interface TeamStrokes { win: TeamWin; rounds: CountingRound[]; total: [number | null, number | null] }
+
+/**
+ * Team wins by strokes (owner 2026-12-10, lib/platform/teamWin.ts): every competition round's counted team scores to par
+ * (Total Strokes: as many as the smaller team; Counting Strokes: the trip's Count), net when the round plays net, and
+ * the totals across the rounds. Null when the trip is won on points or has no two teams.
+ */
+export async function teamStrokeRounds(trip: SavedGolfTrip): Promise<TeamStrokes | null> {
+  const snapshot = await loadSavedTripSetup(trip);
+  const values = snapshot.values as Record<string, unknown>;
+  const win = teamWinOf(values);
+  if (win.by === "points") return null;
+  const teams = selectionTeamsFrom(values, memberPlaceIds(trip.members).map((id) => id ?? ""));
+  if (!teams) return null;
+  const nameOf = new Map(trip.members.flatMap((m) => m.profileId ? [[m.profileId, m.displayName] as const] : []));
+  const names: [string[], string[]] = [teams.rosters[0].map((id) => nameOf.get(id) ?? id), teams.rosters[1].map((id) => nameOf.get(id) ?? id)];
+  const everyone = [...teams.rosters[0], ...teams.rosters[1]];
+  const count = countedPerTeam(win, [names[0].length, names[1].length]);
+  const included = teamStrokeRoundsOf(values, snapshot.basis);
+  const rounds = await Promise.all([...included.entries()].sort((a, b) => a[0] - b[0]).map(async ([round, { net }]) => {
+    const loaded = await loadPlayedTripRound(trip, round).catch(() => null);
+    const scoring = loaded?.status === "ok" ? loaded.scoring : null;
+    const par = scoring?.pars?.pars?.length === 18 ? scoring.pars.pars : DEFAULT_PAR;
+    const holes: Record<string, (number | null)[]> = {};
+    if (scoring) for (const id of everyone) {
+      holes[nameOf.get(id) ?? id] = par.map((_, h) => scoring.entries.find((e) => e.scoredProfileId === id && e.enteredByProfileId === id && e.hole === h + 1)?.strokes ?? null);
+    }
+    const received = net ? await handicapStrokes(everyone, nameOf, par) : undefined;
+    return { round, count, points: 0, net, result: countingResult({ teams: names, holes, par, count, points: 0, received }) };
+  }));
+  return { win: { ...win, count }, rounds, total: teamStrokeTotals(rounds) };
 }

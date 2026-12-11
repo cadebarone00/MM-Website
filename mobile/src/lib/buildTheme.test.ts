@@ -18,7 +18,8 @@ test("Christmas remains available as an explicit build option", () => {
     assert.equal((config.extra as Record<string, unknown>).launchTheme, "christmas-1");
     assert.equal((config.extra as Record<string, unknown>).appTheme, "christmas-1");
     const splash = (config.plugins as [string, { image?: string }][]).find((plugin) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen");
-    assert.equal(splash?.[1].image, "./assets/icon-christmas-green.png");
+    // Full-screen Christmas scene from the first frame (owner 2026-12-10: no square icon first).
+    assert.equal(splash?.[1].image, "./assets/landing-christmas-1.png");
     assert.equal((config.extra as { eas: { projectId: string } }).eas.projectId, base.extra.eas.projectId);
   } finally { if (before === undefined) delete process.env.APP_LAUNCH_THEME; else process.env.APP_LAUNCH_THEME = before; }
 });

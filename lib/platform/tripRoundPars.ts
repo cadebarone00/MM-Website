@@ -64,7 +64,9 @@ export type CourseParsResult =
  */
 export function coursePars(ref: string, course: GolfCourse, tees: RoundTeeChoice | null): CourseParsResult {
   const scoring = scoringCourse(ref, course);
-  if (!scoring) return { ok: false, reason: "no-scorecard" };
+  // Trip rounds are 18 holes: a 9-hole course (Play takes those since 2026-12-09) still has no trip scorecard, said as
+  // such rather than as a tee-par problem (found by the 2026-12-10 trip check).
+  if (!scoring || scoring.par.length !== HOLES) return { ok: false, reason: "no-scorecard" };
   const holes = [...course.holes].sort((a, b) => a.number - b.number);
   const teeFor = (number: number) => (tees?.perHole ? tees.holeTees[number] ?? tees.tee : tees?.tee) ?? null;
   const pars = scoring.par.map((par, i) => {

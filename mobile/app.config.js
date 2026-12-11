@@ -10,7 +10,9 @@ module.exports = ({ config }) => {
     icon: "./assets/icon-christmas-green.png",
     android: { ...config.android, adaptiveIcon: { ...config.android?.adaptiveIcon, foregroundImage: "./assets/icon-christmas-green.png" } },
     plugins: config.plugins?.map((plugin) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen"
-      ? [plugin[0], { ...plugin[1], image: "./assets/icon-christmas-green.png", backgroundColor: "#123c2d" }]
+      // Full-screen Christmas scene, the same picture the app's loading screen draws (owner 2026-12-10: no square icon
+      // first, then the full screen). "cover" fills the phone; the colour matches the picture's maroon.
+      ? [plugin[0], { image: "./assets/landing-christmas-1.png", resizeMode: "cover", backgroundColor: "#401d21" }]
       : plugin),
     extra: { ...config.extra, launchTheme: "christmas-1", appTheme: "christmas-1" },
   } : process.env.APP_LAUNCH_THEME === "general" ? { ...config, extra: { ...config.extra, appTheme: "general" } } : config;

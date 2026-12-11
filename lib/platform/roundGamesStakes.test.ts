@@ -210,7 +210,7 @@ test("Snake (owner 2026-12-01): $ per 3-putt into a pot; the last 3-putter pays 
   inputs[0] = { snakePutts: [1] }; inputs[4] = { snakePutts: [2, 0] }; inputs[8] = { snakePutts: [3] };
   const done = scoreGame(config({ id: "snake", stake: 2 }), players(4), course, range, card(4), inputs);
   assert.equal(done.note, "P3 has the snake · 4 3-putts · $8 pot");
-  assert.deepEqual(done.playerMoney?.map((v) => Math.round(v * 100) / 100), [2.67, 2.67, 2.67, -8]);
+  assert.deepEqual(done.playerMoney?.map((v) => Math.round(v * 100) / 100), [2.66, 2.67, 2.67, -8]); // adds to exactly $0 (owner 2026-12-10)
   const mid = card(4); for (const row of mid) row[17] = null as unknown as number;
   assert.deepEqual(scoreGame(config({ id: "snake", stake: 2 }), players(4), course, range, mid, inputs).playerMoney, [0, 0, 0, 0], "nobody pays until the round is done");
 });

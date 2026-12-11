@@ -8,7 +8,7 @@ import { tripSchedule } from "@/lib/platform/tripScheduleView";
 import { readLiveTripScoring, tripToday } from "@/lib/platform/tripScoringServer";
 import { predictSettingsFrom, tripGolfView } from "@/lib/platform/tripHome";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
-import { memberPlaceIds, savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
+import { memberPlaceIds, savedTeamStrokes, savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
 import { predictStamp, runPredictServer, SERVER_SIMS } from "@/lib/platform/predictRun";
 import type { Market } from "@/lib/platform/predictBets";
 import { headlineKeys, poolsFor } from "@/lib/platform/predictPools";
@@ -71,11 +71,12 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   const golf = tripGolfView(view.trip, values, live, view.viewer.profileId);
   const profiles = await loadPredictProfiles(view.trip, tripId);
   const saved = savedTripMatchesByName(values, snapshot.basis, view.trip.members);
+  const strokes = savedTeamStrokes(values, snapshot.basis, view.trip.members); // team wins by strokes (owner 2026-12-10)
   // Each round's golf day (owner 2026-12-08: Day bets), from the schedule: the slot key is "<day index>-<slot>".
   const days = [...tripSchedule(values, snapshot.basis).slots].sort((x, y) => x.number - y.number).map((slot) => Number(slot.key.split("-")[0]));
   // The odds snapshot every phone downloads (owner 2026-12-08): worked out again only when what they depend on changed
   // (a score, a round, a player, a pairing) or the model did; otherwise the saved odds are used as they are.
-  const setup = tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved, days), stamp = predictStamp(setup);
+  const setup = tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved, days, strokes), stamp = predictStamp(setup);
   const kept = await loadOddsSnapshot(tripId);
   const reuse = kept && kept.stamp === stamp && kept.modelVersion === MODEL_VERSION;
   const markets = reuse ? kept.markets : runPredictServer(setup);
@@ -97,7 +98,7 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   if (startOfDay && Date.now() - (morningRun.get(tripId) ?? 0) > 60 * 60_000) {
     morningRun.set(tripId, Date.now());
     const morning = await loadPredictProfiles(view.trip, tripId, startOfDay.asOf, startOfDay.day);
-    const early = runPredictServer(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved, days));
+    const early = runPredictServer(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved, days, strokes));
     const rows = early.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
       marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000, volume: REAL_MOVE })));
     const nowOf = new Map(fresh.map((r) => [`${r.key}#${r.outcome}`, r.price]));
@@ -113,7 +114,7 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
     let starts = 0;
     if (startOfDay) {
       const morning = await loadPredictProfiles(view.trip, tripId, startOfDay.asOf, startOfDay.day);
-      const early = runPredictServer(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved, days));
+      const early = runPredictServer(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved, days, strokes));
       const rows = early.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
         marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000, volume: 0 })));
       for (let i = 0; i < rows.length; i += 400) { const e = await recordCandles(tripId, rows.slice(i, i + 400)); if (e) errors.push(`model start: ${e}`); }

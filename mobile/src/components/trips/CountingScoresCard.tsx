@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import type { CountingResult } from "@/lib/platform/countingScores";
+import type { TeamWin } from "@/lib/platform/teamWin";
 import { halves } from "@/lib/platform/bigBoard";
 import { apiRaw } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
@@ -26,6 +27,23 @@ export function useCountingRounds(tripId: string | null): CountingRoundView[] {
     return () => { live = false; clearInterval(timer); };
   }, [tripId]);
   return rounds;
+}
+
+/** Team wins by strokes (owner 2026-12-10): GET team-strokes, refreshed every 30 seconds while the app is open. */
+export function useTeamStrokes(tripId: string | null): { win: TeamWin; total: [number | null, number | null] } | null {
+  const [value, setValue] = useState<{ win: TeamWin; total: [number | null, number | null] } | null>(null);
+  useEffect(() => {
+    if (!tripId) { setValue(null); return; }
+    let live = true;
+    const load = async () => {
+      const r = await apiRaw<{ strokes?: { win: TeamWin; total: [number | null, number | null] } | null }>(`/api/golf-trips/${tripId}/team-strokes`);
+      if (live && r.status === 200) setValue(r.body?.strokes ?? null);
+    };
+    void load();
+    const timer = setInterval(() => { if (AppState.currentState === "active") void load(); }, 30_000);
+    return () => { live = false; clearInterval(timer); };
+  }, [tripId]);
+  return value;
 }
 
 const toParText = (n: number | null) => n === null ? "—" : n === 0 ? "E" : n > 0 ? `+${n}` : String(n);

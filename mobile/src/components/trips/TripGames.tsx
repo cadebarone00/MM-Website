@@ -4,7 +4,8 @@ import { roundDay } from "@/lib/platform/golfTab";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { gameDef, type GameId, type GameResult } from "@/lib/platform/roundGames";
 import { gameConfigFrom, gameFormOf, gameOptionsOf } from "@/lib/platform/roundSetupForm";
-import { myTripMoney, NOT_ON_TRIPS, organizerGames as fromOrganizer, tripGameResult, tripGameSettled, type TripGame } from "@/lib/platform/tripGames";
+import { groupPnl, myTripMoney, noTripGames, organizerGames as fromOrganizer, tripGameResult, tripGameSettled, tripGamesHidden, type TripGame } from "@/lib/platform/tripGames";
+import { Avatar } from "~/components/Avatar.tsx";
 import { GameOptionsForm, type GameForm } from "~/components/setup/GameOptionsForm.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
 import { useTripGames } from "~/lib/useTripGames.ts";
@@ -20,8 +21,9 @@ import { GoldBox } from "./GoldBox.tsx";
  * for my group once (the database keeps one copy however many phones open it). Refreshes every 15s and on return to the app.
  */
 
-export type TripGamesContext = { tripId: string; meId: string; group: { profileId: string; name: string }[]; organizerGames: Record<string, GameId[]> | undefined };
-type RoundInfo = { number: number; date?: string; course?: string };
+export type TripGamesContext = { tripId: string; meId: string; group: { profileId: string; name: string; photoUrl?: string | null }[]; organizerGames: Record<string, GameId[]> | undefined };
+/** `comp`: the round's competition settings, so games that clash with the trip are left out (owner 2026-12-10). */
+type RoundInfo = { number: number; date?: string; course?: string; comp?: { format?: string; matchType?: string } | null };
 const firstName = (name: string) => name.split(/\s+/)[0];
 const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 0x3) | 0x8).toString(16); });
 const moneyText = (n: number) => (n === 0 ? "$0" : `${n > 0 ? "+" : "−"}$${Math.abs(n) % 1 ? Math.abs(n).toFixed(2) : Math.abs(n)}`);
@@ -46,7 +48,7 @@ export function TripGames({ match, rounds, saved }: { match: GolfMatchPreview; r
 
   // Organizer → Games: the games put on each round show up for my group, ready to play (asked for once per phone visit).
   const asked = useRef(new Set<string>());
-  const wanted = fromOrganizer(saved.organizerGames, group, games);
+  const wanted = fromOrganizer(saved.organizerGames, group, games, (n) => rounds.find((r) => r.number === n)?.comp ?? null);
   const wantedKey = wanted.map((g) => g.key).join(",");
   useEffect(() => {
     if (!loaded) return;
@@ -57,7 +59,10 @@ export function TripGames({ match, rounds, saved }: { match: GolfMatchPreview; r
   const [panel, setPanel] = useState<null | { edit?: TripGame }>(null);
   const visible = games.filter((g) => g.players.includes(me) && tripGameSettled(match, g) === (view === "Settled"));
   const results = visible.map((g) => tripGameResult(match, g));
-  const total = results.reduce<number | null>((sum, r, i) => { const m = myTripMoney(r, visible[i].players, me); return m === null ? sum : (sum ?? 0) + m; }, null);
+  // The group's P&L across these games (owner 2026-12-10), best first; the game cards fold under it.
+  const pnl = groupPnl(group, visible, results);
+  const hasMoney = results.some((r) => r?.playerMoney);
+  const [showGames, setShowGames] = useState(false);
   const roundList = rounds.length ? rounds : [{ number: match.round, date: match.roundDate, course: match.course }];
 
   return (
@@ -81,10 +86,29 @@ export function TripGames({ match, rounds, saved }: { match: GolfMatchPreview; r
             : await create(game);
           if (ok) { setPanel(null); setView("Active"); }
         }} />}
-      {total !== null && !panel && <View style={styles.pnl}><Text style={styles.label}>P&amp;L</Text><Text style={[styles.pnlValue, total > 0 && styles.up, total < 0 && styles.down]}>{moneyText(total)}</Text></View>}
+      {/* Your group (owner 2026-12-10): everyone you're playing with. */}
+      {!panel && <View style={styles.groupRow} accessibilityLabel="Your group">
+        {saved.group.map((p) => <View key={p.profileId} style={styles.groupPerson}>
+          <Avatar name={p.name} photoUrl={p.photoUrl ?? null} size={40} />
+          <Text style={styles.groupName} numberOfLines={1}>{firstName(p.name)}</Text>
+        </View>)}
+      </View>}
+      {/* P&L leaderboard: everyone's $ across these games, best first. */}
+      {!panel && hasMoney && <GoldBox style={styles.card} accessibilityLabel="P&L">
+        <Text style={styles.label}>P&amp;L</Text>
+        {pnl.map((row, i) => <View key={row.name} style={[styles.pnlRow, row.name === me && styles.pnlMe]}>
+          <Text style={styles.pnlPos}>{i > 0 && pnl[i - 1].money === row.money ? "" : i + 1}</Text>
+          <Text style={styles.standingName} numberOfLines={1}>{row.name}</Text>
+          <Text style={[styles.standingValue, row.money > 0 && styles.up, row.money < 0 && styles.down]}>{moneyText(row.money)}</Text>
+        </View>)}
+      </GoldBox>}
       {!loaded && !error && <Text style={styles.empty}>Loading…</Text>}
       {loaded && !visible.length && !panel && <Text style={styles.emptyLine}>{view === "Settled" ? "No settled games." : "No games."}</Text>}
-      {!panel && visible.map((game, i) => (
+      {!panel && visible.length > 0 && <Pressable accessibilityRole="button" accessibilityState={{ expanded: showGames }} onPress={() => setShowGames(!showGames)} style={styles.gamesRow}>
+        <Text style={styles.label}>{`Games (${visible.length})`}</Text>
+        <SymbolView name={showGames ? "chevron.up" : "chevron.down"} size={13} tintColor={colors.avatarGold} />
+      </Pressable>}
+      {!panel && showGames && visible.map((game, i) => (
         <GameCard key={game.key} game={game} result={results[i]} me={me}
           onEdit={view === "Active" ? () => setPanel({ edit: game }) : undefined}
           onRemove={view === "Active" && game.mine !== false ? () => void send({ action: "delete", gameId: game.key }) : undefined} />
@@ -171,7 +195,8 @@ function GameSetup({ group, rounds, current, edit, onCancel, onSave }: { group: 
         </Pressable>;
       })}
       <Text style={styles.label}>Game</Text>
-      <GamePicker inline hide={NOT_ON_TRIPS} gameId={gameId} playerCount={players.length} onPick={pickGame} />
+      {noTripGames(round.comp) && <Text style={styles.small}>No games this round.</Text>}
+      <GamePicker inline hide={tripGamesHidden(round.comp)} gameId={gameId} playerCount={players.length} onPick={pickGame} />
     </>}
     {edit && def && <Text style={styles.cardTitle}>{def.name}</Text>}
     {def && !fits && <Text style={styles.error}>{def.name}: {def.players.join(", ")} players.</Text>}
@@ -236,6 +261,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   secondaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   cardActions: { flexDirection: "row", gap: 8, justifyContent: "flex-end", marginTop: 4 },
   cardMoney: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream, fontVariant: ["tabular-nums"] },
+  groupRow: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginHorizontal: gutter },
+  groupPerson: { alignItems: "center", gap: 4, width: 56 },
+  groupName: { fontFamily: fonts.semibold, fontSize: 12, color: colors.cream },
+  pnlRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 5, paddingHorizontal: 6, borderRadius: 8 },
+  pnlMe: { backgroundColor: "rgba(201,168,110,0.14)" },
+  pnlPos: { width: 18, fontFamily: fonts.bold, fontSize: 13, color: colors.boardGold, fontVariant: ["tabular-nums"] },
+  gamesRow: { marginHorizontal: gutter, flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: minTap },
   pnl: { marginHorizontal: gutter, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
   pnlValue: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
   up: { color: colors.tripPlayInk },

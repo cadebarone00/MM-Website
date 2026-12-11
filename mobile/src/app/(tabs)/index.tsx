@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RangeSwing } from "~/components/play/RangeSwing.tsx";
 import { router } from "expo-router";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -9,8 +10,7 @@ import { Feed } from "~/components/play/Feed.tsx";
 import { useRoundInviteCount } from "~/components/play/RoundInvites.tsx";
 import { RoundRecap } from "~/components/RoundRecap.tsx";
 import { AppHeader } from "~/components/AppHeader.tsx";
-import { GoldBox } from "~/components/trips/GoldBox.tsx";
-import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
+import { colors, fonts, lift } from "~/lib/theme.ts";
 import { useFriendsActivityBadge } from "~/lib/useFriendsActivityBadge.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 
@@ -23,11 +23,10 @@ export default function PlayHome() {
   useLightStatusBar();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), !menuOpen);
-  const invites = useRoundInviteCount();
+  useRoundInviteCount(); // keeps the Play tab's invite badge up to date
   const friendsBadge = useFriendsActivityBadge();
   // The top part sits 10pt closer to the clock than the safe area (owner 2026-11-29).
   const top = Math.max(0, useSafeAreaInsets().top - 10);
-  const waiting = invites === null ? " " : invites === 0 ? "None Yet" : `${invites} waiting`;
   // The live sky's top color (from the Play box): fills the gap that opens above the page when you pull it down.
   const [skyTop, setSkyTop] = useState<string>(lift.shineTop);
   return (
@@ -38,20 +37,12 @@ export default function PlayHome() {
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {/* The live sky runs up to the very top of the phone; the header starts below the clock (owner 2026-12-08). */}
         <ActiveBoard topInset={top} onSkyTop={setSkyTop} header={<AppHeader onBox showFriends friendsBadge={friendsBadge} menuOpen={menuOpen} onMenuChange={setMenuOpen} />} />
-        <View style={styles.pair}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Invites: ${waiting.trim() || "loading"}`} onPress={() => router.push("/invites")} style={({ pressed }) => [styles.half, pressed && styles.pressed]}>
-            <GoldBox outline="none" style={styles.halfBox}>
-              <Text style={styles.halfTitle}>Invites</Text>
-              <Text style={[styles.halfLine, !!invites && styles.halfLineOn]}>{waiting} ›</Text>
-            </GoldBox>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="On The Range: explore" onPress={() => router.push("/range")} style={({ pressed }) => [styles.half, pressed && styles.pressed]}>
-            <GoldBox outline="none" style={styles.halfBox}>
-              <Text style={styles.halfTitle}>On The Range</Text>
-              <Text style={styles.halfLine}>Explore ›</Text>
-            </GoldBox>
-          </Pressable>
-        </View>
+        {/* On The Range (owner 2026-12-10): no box, edge to edge — the title on top, the little range under it. Tap anywhere
+            on it to open On The Range. */}
+        <Pressable accessibilityRole="button" accessibilityLabel="On The Range" onPress={() => router.push("/range")} style={({ pressed }) => [styles.range, pressed && styles.pressed]}>
+          <Text style={[styles.halfTitle, styles.rangeTitle]}>On The Range</Text>
+          <RangeSwing height={84} />
+        </Pressable>
         <Feed />
       </ScrollView>
     </View>
@@ -66,11 +57,8 @@ const styles = StyleSheet.create({
   skyBackdrop: { position: "absolute", top: 0, left: 0, right: 0, height: "50%" },
   content: { paddingBottom: 32, backgroundColor: colors.darkBackground },
   // Two half-width boxes, 16pt from the screen edges, always the same height.
-  pair: { flexDirection: "row", gap: 8, paddingHorizontal: gutter },
-  half: { flex: 1 },
-  halfBox: { height: 96, paddingHorizontal: 16, paddingVertical: 14, justifyContent: "space-between" },
   halfTitle: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 24, color: colors.cream },
-  halfLine: { fontFamily: fonts.semibold, fontSize: 14, color: colors.homeCream },
-  halfLineOn: { color: colors.goldBright },
+  range: { paddingTop: 10, gap: 2 },
+  rangeTitle: { textAlign: "center" },
   pressed: { opacity: 0.85 },
 });
