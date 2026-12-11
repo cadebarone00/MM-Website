@@ -10,7 +10,6 @@ import type { ProfileModel } from "~/lib/profileTypes.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { colors, fonts, minTap } from "~/lib/theme.ts";
 import { signedHandicap } from "~/lib/profileUi.ts";
-import { MessagesIcon } from "~/components/messages/MessagesIcon.tsx";
 
 export type ProfileTab = "overview" | "rounds" | "stats";
 const TABS: { key: ProfileTab; label: string }[] = [{ key: "overview", label: "Overview" }, { key: "rounds", label: "Rounds" }, { key: "stats", label: "Stats" }];
@@ -55,9 +54,8 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
           <>
             {onBack && <Icon name="chevron.left" label="Back" onPress={onBack} />}
             <View style={styles.flex} />
-            {/* Search, then Messages in the corner (owner 2026-12-01); the pencil moved onto the photo. */}
+            {/* Search in the corner; Messages moved to the ☰ menu (owner 2026-12-10); the pencil moved onto the photo. */}
             <Icon name="magnifyingglass" label="Search golfers" onPress={() => router.push("/profile/search")} badge={requests} />
-            <MessagesIcon />
 
           </>
         ) : (

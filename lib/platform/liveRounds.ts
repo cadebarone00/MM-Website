@@ -65,6 +65,8 @@ export interface LiveRoundCard {
   currentHolePar?: number | null;
   /** Upcoming tee time, when supplied by a source. */
   teeTime?: string | null;
+  /** Total strokes so far, shown as "75 (+3)" on finished cards; absent on older servers. */
+  strokes?: number;
 }
 
 export function buildLiveRound(input: LiveRoundInput): LiveRound {
@@ -111,6 +113,7 @@ export function isLive(input: Pick<LiveRoundInput, "finishedAt">, now: Date): bo
 export function liveCard(round: LiveRound): LiveRoundCard {
   return {
     kind: round.kind, player: round.player, course: round.course, tee: round.tee, toPar: round.toPar, thru: round.thru,
+    strokes: round.holes.reduce((sum, h) => sum + (h.strokes ?? 0), 0),
     currentHole: round.currentHole, currentHolePar: round.parsKnown && round.currentHole ? round.holes.find((h) => h.hole === round.currentHole?.hole)?.par ?? null : null, status: round.status, eventName: round.event?.name ?? null,
     ...(round.day ? { finishedAt: round.finishedAt, day: round.day } : {}),
   };

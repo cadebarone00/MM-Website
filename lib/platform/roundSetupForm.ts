@@ -120,9 +120,9 @@ export function roundSetupFormFromPresets(datePlayed: string, golf: GolfPresets)
   const base = emptyRoundSetupForm(datePlayed);
   const anyStat = STAT_TYPES.some(({ id }) => golf.stats[id]);
   return {
-    ...base, holes: golf.holes, startHole: golf.startHole, stats: anyStat, statsTracked: anyStat ? { ...golf.stats } : { ...NO_STATS },
-    countForHandicap: golf.countForHandicap, engagement: golf.engagement, gameId: golf.gameId, net: golf.net, allowance: golf.allowance,
-    greenies: { ...base.greenies, on: golf.greenies }, longest: { ...base.longest, on: golf.longest }, closest: { ...base.closest, on: golf.closest },
+    // Golf Settings is only Comments & reactions + Stats now (owner 2026-12-10): every round starts on 18 holes from hole 1,
+    // always counts toward handicap, and starts with no game / side games. Older saved competition presets are ignored.
+    ...base, holes: "18", startHole: 1, stats: anyStat, statsTracked: anyStat ? { ...golf.stats } : { ...NO_STATS }, engagement: golf.engagement,
   };
 }
 
@@ -157,7 +157,7 @@ export function buildRoundSetup(form: RoundSetupForm) {
   };
   const teamFormat = def?.teamFormat ?? false;
   const names = ["You", ...players.map((p) => p.name), ...guests.map((g) => g.name)];
-  const handicapNote = !form.countForHandicap ? "Practice round: saved, not counted" : teamFormat ? "Team formats can't count toward a handicap"
+  const handicapNote = teamFormat ? "Team formats can't count toward a handicap"
     : !rated ? course?.custom ? "Add the course rating and slope for it to count" : "This tee has no rating, so it won't count" : holes !== "18" ? "9-hole rounds are saved but don't count yet" : "Counts once you submit";
   const nassauStakes = form.nassau.map(dollars) as [number, number, number];
   const game: GameConfig | null = def ? {
@@ -191,7 +191,7 @@ export function buildRoundSetup(form: RoundSetupForm) {
   const tracked = form.stats ? form.statsTracked ?? ALL_STATS : NO_STATS;
   const statsOn = STAT_TYPES.some(({ id }) => tracked[id]);
   const allStats = STAT_TYPES.every(({ id }) => tracked[id]);
-  const setup: PersonalRoundSetup | null = course ? { course, tee: chosenTee, holes, stats: statsOn, countForHandicap: form.countForHandicap && !teamFormat, datePlayed: form.datePlayed, players,
+  const setup: PersonalRoundSetup | null = course ? { course, tee: chosenTee, holes, stats: statsOn, countForHandicap: !teamFormat, datePlayed: form.datePlayed, players,
     myHandicap: handicapValue(form.myHandicap), game, ...(guests.length ? { guests } : {}), ...(statsOn ? { playerStats: true } : {}),
     ...(statsOn && !allStats ? { statsTracked: { ...tracked } } : {}), ...(holes === "18" && form.startHole === 10 ? { startHole: 10 as const } : {}),
     ...(Object.keys(sideGames).length ? { sideGames } : {}), ...(form.scoring === "everyone" ? { scoring: "everyone" as const } : {}),

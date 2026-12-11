@@ -138,7 +138,7 @@ function SetupStep({ onStart }: { onStart: (saved: Saved) => void }) {
   const [tee, setTee] = useState(0);
   const [holes, setHoles] = useState<HolesChoice>("18");
   const [stats, setStats] = useState(true);
-  const [countForHandicap, setCount] = useState(true);
+  const countForHandicap = true; // every round counts (owner 2026-12-10); team formats never do
   const [datePlayed, setDate] = useState(today);
   const [players, setPlayers] = useState<RoundPlayer[]>([]);
   const [guests, setGuests] = useState<RoundGuest[]>([]);
@@ -190,7 +190,7 @@ function SetupStep({ onStart }: { onStart: (saved: Saved) => void }) {
   const form: RoundSetupForm = { course, tee, holes, stats, countForHandicap, datePlayed, players, guests, myHandicap, gameId, net, allowance, birdiesDouble,
     eaglesTriple, carryovers, stake, nassau: nassau as [string, string, string], autoPress, doubles, greenies, longest, closest, teams, rating, slope };
   const built = buildRoundSetup(form);
-  const { setup, def, size, fits, names, teamOf, teamFormat, handicapNote, longestHoles, closestHoles } = built;
+  const { setup, def, size, fits, names, teamOf, longestHoles, closestHoles } = built;
 
   async function start() {
     if (!setup) return;
@@ -251,7 +251,6 @@ function SetupStep({ onStart }: { onStart: (saved: Saved) => void }) {
             {choices("Holes", holes, [["18", "18 holes"], ["front", "Front 9"], ["back", "Back 9"]], setHoles)}
             <label className={wiz.field}><span className={wiz.fieldLabel}>Date</span><DatePicker value={datePlayed} max={today()} onChange={(event) => setDate(event.target.value || today())} /></label>
             {toggle("Track stats", "Putts, fairways, greens", stats, setStats, false, "track-stats")}
-            {toggle("Count toward handicap", handicapNote, countForHandicap && !teamFormat, setCount, teamFormat)}
           </>}
         </>}
 

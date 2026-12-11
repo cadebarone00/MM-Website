@@ -71,10 +71,10 @@ test("the setup sends startHole only for 18 from 10, and statsTracked only when 
   assert.equal("statsTracked" in web || "startHole" in web, false);
 });
 
-test("presets fill in a fresh setup; the usual tee colour matches the course's tee name", () => {
+test("presets fill in only stats + comments (always 18 holes from hole 1, counts, no game); the usual tee colour matches the course's tee name", () => {
   const golf = { ...DEFAULT_GOLF_PRESETS, holes: "18" as const, startHole: 10 as const, gameId: "skins" as const, net: true, allowance: 90 as const, greenies: true, countForHandicap: false, stats: { ...NO_STATS, putts: true } };
   const f = roundSetupFormFromPresets("2026-11-28", golf);
-  assert.deepEqual([f.holes, f.startHole, f.gameId, f.net, f.allowance, f.greenies.on, f.longest.on, f.countForHandicap, f.stats], ["18", 10, "skins", true, 90, true, false, false, true]);
+  assert.deepEqual([f.holes, f.startHole, f.gameId, f.net, f.allowance, f.greenies.on, f.longest.on, f.countForHandicap, f.stats], ["18", 1, "", false, 100, false, false, true, true]);
   assert.deepEqual(f.statsTracked, { ...NO_STATS, putts: true });
   assert.equal(roundSetupFormFromPresets("2026-11-28", { ...golf, stats: { ...NO_STATS } }).stats, false);
   assert.equal(usualTeeIndex(course.tees, "Blue"), 1);

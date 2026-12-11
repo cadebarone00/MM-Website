@@ -88,7 +88,7 @@ export async function loadFindGolfers(): Promise<FindGolfersData> {
   return { status: "ok", incoming: requests.ok ? requests.value.incoming : [], setupMessage: requests.ok ? null : requests.message };
 }
 
-export type FriendsData = { status: "signed-out" } | { status: "ok"; friends: (FriendListItem & { lastPlayed: string | null; lastToPar: number | null; lastCourse: string | null; handicap: number | null })[] };
+export type FriendsData = { status: "signed-out" } | { status: "ok"; friends: (FriendListItem & { lastPlayed: string | null; lastToPar: number | null; lastStrokes: number | null; lastCourse: string | null; handicap: number | null })[] };
 export async function loadFriends(): Promise<FriendsData> {
   const current = await getCurrentProfile();
   if (current.status !== "ok") return { status: "signed-out" };

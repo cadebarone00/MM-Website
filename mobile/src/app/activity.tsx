@@ -9,6 +9,7 @@ import type { ActivityItem } from "@/lib/profile/myActivity";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { RoundSheet } from "~/components/profile/ProfileTabs.tsx";
 import { apiJson } from "~/lib/api.ts";
+import { markActivitySeen } from "~/lib/useActivityBadge.ts";
 import type { ProfileHistoryRound } from "~/lib/profileTypes.ts";
 import { ROUND_LETTER } from "~/lib/profileUi.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
@@ -16,7 +17,7 @@ import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 const LETTER: Record<Exclude<ActivityItem["kind"], "round" | "friend">, string> = { trip: "T", league: "L", tourney: "C" };
 
-/** Play → menu → Your Activity (owner 2026-12-02): what you've done, newest first. Minimal words; tap a row to open it. */
+/** Play → menu → Activity box (owner 2026-12-02): what you've done, newest first. Minimal words; tap a row to open it. */
 export default function YourActivity() {
   useLightStatusBar();
   const [items, setItems] = useState<ActivityItem[] | null>(null);
@@ -27,7 +28,11 @@ export default function YourActivity() {
   const load = useCallback(async () => {
     const reply = await apiJson<{ items?: ActivityItem[] }>("/api/app/activity");
     setFailed(!reply.ok);
-    if (reply.ok) setItems(Array.isArray(reply.body.items) ? reply.body.items : []);
+    if (reply.ok) {
+      const list = Array.isArray(reply.body.items) ? reply.body.items : [];
+      setItems(list);
+      void markActivitySeen(list); // clears the ☰ menu's Activity count
+    }
   }, []);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };

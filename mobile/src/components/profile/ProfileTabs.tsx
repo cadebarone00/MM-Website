@@ -1,8 +1,8 @@
 import { SymbolView } from "expo-symbols";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ownerCanEditStrokes } from "@/lib/platform/playerRoundOwnerEdits";
 import { apiGet, apiJson, assetUrl } from "~/lib/api.ts";
 import { SavedRoundSheet } from "~/components/friends/SavedRoundSheet.tsx";
@@ -17,6 +17,7 @@ import type { GolfTripSummary } from "@/lib/platform/golfTripCreate";
 import type { MyCodeTournament } from "@/lib/platform/codeTournaments";
 import type { MyLeague } from "@/lib/platform/leagues";
 import type { PastTournament } from "@/lib/platform/pastTournaments";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { Compare } from "./Compare.tsx";
 import { TrendCard } from "./TrendCard.tsx";
@@ -102,10 +103,11 @@ export function RoundsTab({ profile, mine = false, onChanged }: { profile: Profi
         </View>
       )}
       <View style={styles.roundFilters}>
-        <Text accessibilityRole="header" style={styles.roundFilterHeading}>Rounds</Text>
-        <RoundFilter label="Period" value={period} options={[{ value: "last20", label: "Last 20" }, { value: "all", label: "All years" }, ...options.years.map(year => ({ value: year, label: year }))]} onChange={setPeriod} />
-        <RoundFilter label="Course" value={course} options={[{ value: "all", label: "Courses" }, ...options.courses.map(name => ({ value: name, label: name }))]} onChange={setCourse} />
-        <RoundFilter label="Round type" value={category} options={[{ value: "overall", label: "Overall" }, { value: "play", label: "Play" }, { value: "trips", label: "Trips" }, { value: "tourneys", label: "Tourneys" }, { value: "leagues", label: "Leagues" }]} onChange={setCategory} />
+        <View style={styles.roundFilterGroup}>
+          <RoundFilter label="Period" value={period} options={[{ value: "last20", label: "Last 20" }, { value: "all", label: "All years" }, ...options.years.map(year => ({ value: year, label: year }))]} onChange={setPeriod} size="small" />
+          <RoundFilter label="Round type" value={category} options={[{ value: "overall", label: "Overall" }, { value: "play", label: "Play" }, { value: "trips", label: "Trips" }, { value: "tourneys", label: "Tourneys" }, { value: "leagues", label: "Leagues" }]} onChange={setCategory} size="small" />
+        </View>
+        <RoundFilter label="Course" value={course} options={[{ value: "all", label: "Courses" }, ...options.courses.map(name => ({ value: name, label: name }))]} onChange={setCourse} size="large" />
       </View>
       {rounds.length === 0 ? <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>Rounds you finish will show here.</Text></GoldBox> : shown.length === 0 ? <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>No rounds match these filters.</Text></GoldBox> : shown.map((round) => {
         const differential = underScore(round, pairs.get(round.id));
@@ -130,23 +132,34 @@ export function RoundsTab({ profile, mine = false, onChanged }: { profile: Profi
   );
 }
 
-/** Compact selector with the app's standard slide-up list. */
-function RoundFilter<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }) {
-  const [open, setOpen] = useState(false);
+/** Compact selector: a small list drops down right under the button; tap outside to close (owner 2026-12-10, replaced the slide-up). */
+function RoundFilter<T extends string>({ label, value, options, onChange, size }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void; size: "small" | "large" }) {
+  const button = useRef<ComponentRef<typeof View>>(null);
+  const { width: screenWidth } = useWindowDimensions();
+  const [spot, setSpot] = useState<{ top: number; left: number; width: number } | null>(null);
+  const openList = () => button.current?.measureInWindow((x, y, w, h) => {
+    // Courses: the list grows left from the button's right edge to 30% across the screen so longer names fit (owner 2026-12-10).
+    const width = size === "large" ? Math.max(w, x + w - screenWidth * 0.3) : Math.max(w, 160);
+    const left = size === "large" ? x + w - width : x;
+    setSpot({ top: y + h + 4, left: Math.max(gutter, Math.min(left, screenWidth - gutter - width)), width });
+  });
+  const close = () => setSpot(null);
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${options.find(o => o.value === value)?.label ?? value}`} onPress={() => setOpen(true)} style={styles.roundFilter}>
-      <Text style={styles.roundFilterText} numberOfLines={1}>{options.find(o => o.value === value)?.label ?? value}</Text>
-      <SymbolView name="chevron.down" size={11} tintColor={colors.cream} />
+    <Pressable ref={button} accessibilityRole="button" accessibilityLabel={`${label}: ${options.find(o => o.value === value)?.label ?? value}`} accessibilityState={{ expanded: !!spot }} onPress={openList} style={size === "small" ? styles.roundFilterSmall : styles.roundFilterLarge}>
+      <LiftedBox outline="gold" corner={10} contentStyle={styles.roundFilter}>
+        <Text style={[styles.roundFilterText, size === "small" && styles.roundFilterTextSmall]} numberOfLines={1}>{options.find(o => o.value === value)?.label ?? value}</Text>
+        <SymbolView name="chevron.down" size={11} tintColor={colors.cream} />
+      </LiftedBox>
     </Pressable>
-    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
-      <View style={styles.sheet}>
-        <Text accessibilityRole="header" style={styles.filterSheetTitle}>{label}</Text>
-        <ScrollView contentContainerStyle={styles.filterOptions}>
-          {options.map(option => <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: value === option.value }} onPress={() => { onChange(option.value); setOpen(false); }} style={styles.filterOption}>
-            <Text style={styles.filterOptionText}>{option.label}</Text>{value === option.value && <SymbolView name="checkmark" size={16} tintColor={colors.goldBright} />}
+    <Modal visible={!!spot} transparent animationType="fade" onRequestClose={close}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Close ${label}`} onPress={close} style={StyleSheet.absoluteFill} />
+      {spot && <View accessibilityLabel={label} style={[styles.dropList, spot]}>
+        <ScrollView bounces={false} contentContainerStyle={styles.filterOptions}>
+          {options.map((option, i) => <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: value === option.value }} onPress={() => { onChange(option.value); close(); }} style={[styles.filterOption, i === options.length - 1 && styles.filterOptionLast]}>
+            <Text style={[styles.filterOptionText, value === option.value && styles.filterOptionTextOn]} numberOfLines={1}>{option.label}</Text>{value === option.value && <SymbolView name="checkmark" size={13} tintColor={colors.goldBright} />}
           </Pressable>)}
         </ScrollView>
-      </View>
+      </View>}
     </Modal>
   </>;
 }
@@ -302,7 +315,7 @@ export function StatsTab({ profile, compareWith = null, gameMoney = null }: { pr
   const events = useMemo(() => filter === "Overall" || !profile.isOwner ? [] : catalog?.kind === filter ? catalogStatsEvents(catalog.items, rounds, filter) : [], [rounds, filter, profile.isOwner, catalog]);
   return <View style={styles.stats}>
     <View style={styles.statsFilters} accessibilityRole="tablist" accessibilityLabel="Stats category">
-      {(["Overall", "Trips", "Tourneys", "Leagues"] as const).map(item => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)} style={[styles.statsFilter, filter === item && styles.statsFilterOn]}><Text style={[styles.statsFilterText, filter === item && styles.statsFilterTextOn]}>{item}</Text></Pressable>)}
+      {(["Overall", "Trips", "Tourneys", "Leagues"] as const).map(item => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)} style={styles.statsFilter}><LiftedBox outline="gold" corner={10} contentStyle={styles.statsFilterInside}><Text style={[styles.statsFilterText, filter === item && styles.statsFilterTextOn]}>{item}</Text></LiftedBox></Pressable>)}
     </View>
     {profile.rounds.status === "unavailable" && filter === "Overall" ? <Text style={styles.muted}>Couldn't load rounds. Try again.</Text>
       : profile.rounds.status === "hidden" ? <Text style={styles.muted}>These rounds are private.</Text>
@@ -390,14 +403,20 @@ const styles = StyleSheet.create({
   darkSection: { paddingHorizontal: gutter, paddingVertical: 18 },
   heading: { fontFamily: fonts.capsSemibold, fontSize: 13, letterSpacing: 1, color: colors.avatarGold },
   roundList: { gap: 10 },
-  roundFilters: { flexDirection: "row", alignItems: "center", gap: 6 },
-  roundFilterHeading: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
-  roundFilter: { flex: 1, minWidth: 0, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3, borderRadius: 10, backgroundColor: colors.wizardFill, paddingHorizontal: 5 },
+  // Last 20 + Overall split the left side evenly, Courses fixed on the right, all 38 tall with the match-card lift + thin gold line; 16px from the screen edges (owner 2026-12-10).
+  roundFilters: { flexDirection: "row", alignItems: "center", gap: 6, marginHorizontal: gutter },
+  roundFilterGroup: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6 },
+  roundFilterSmall: { flex: 1, minWidth: 0 },
+  roundFilterLarge: { width: 170 },
+  roundFilterTextSmall: { fontSize: 11 },
+  roundFilter: { minHeight: 38, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3, paddingHorizontal: 5 },
   roundFilterText: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 12, color: colors.cream },
-  filterSheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream, paddingHorizontal: gutter, paddingBottom: 8 },
-  filterOptions: { paddingHorizontal: gutter, paddingBottom: 70 },
-  filterOption: { minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.wizardLine },
-  filterOptionText: { flex: 1, fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
+  dropList: { position: "absolute", maxHeight: 280, borderRadius: 10, backgroundColor: colors.maroon900, overflow: "hidden" },
+  filterOptions: { paddingHorizontal: 12 },
+  filterOption: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.wizardLine },
+  filterOptionLast: { borderBottomWidth: 0 },
+  filterOptionText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  filterOptionTextOn: { color: colors.goldBright },
   roundCard: { paddingHorizontal: gutter, paddingVertical: 12, flexDirection: "row", gap: 12, alignItems: "center" },
   roundPills: { flexDirection: "row", gap: 8 },
   roundPill: { flex: 1, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
@@ -448,8 +467,9 @@ const styles = StyleSheet.create({
   snapValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   stats: { gap: 12 },
   statsFilters: { flexDirection: "row", gap: 6, marginHorizontal: gutter },
-  statsFilter: { flex: 1, height: 34, borderRadius: radius.control, borderWidth: 1.5, borderColor: "rgba(220,196,149,0.25)", alignItems: "center", justifyContent: "center" },
-  statsFilterOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.08)" },
+  // Same lifted box + thin gold line as the Rounds tab filters; the picked one = gold text (owner 2026-12-10).
+  statsFilter: { flex: 1 },
+  statsFilterInside: { minHeight: 38, alignItems: "center", justifyContent: "center" },
   statsFilterText: { fontFamily: fonts.capsBold, fontSize: 12, color: "rgba(251,248,241,0.6)" },
   statsFilterTextOn: { color: colors.avatarGold },
   statsEvents: { marginHorizontal: gutter, gap: 10 },

@@ -11,7 +11,7 @@ import { NOTIFICATION_LEVELS } from "@/lib/notifications/catalog";
 import { GolfSettings } from "./GolfSettings.tsx";
 import { clearSeen, TOUR_SEEN_KEY } from "@/lib/platform/tripTour";
 import { Button } from "~/components/Button.tsx";
-import { PageHeader } from "~/components/PageHeader.tsx";
+import { TripAreaHeader } from "~/components/trips/TripAreaHeader.tsx";
 import { ChangePassword, Devices } from "~/components/settings/AccountParts.tsx";
 import { PhoneNotifications } from "~/components/settings/PhoneNotifications.tsx";
 import { SettingsError, SettingsNote, SettingsRow, SettingsSection, SettingsText } from "~/components/settings/SettingsParts.tsx";
@@ -98,7 +98,8 @@ export default function Settings({ onBack, area = "all", onLeave }: { onBack?: (
   }
 
   const title = { all: "Settings", app: "App Settings", golf: "Golf Settings", account: "Account & Security", notifications: "Notifications", resources: "Resources", help: "Help" }[area];
-  const header = <View style={styles.gutter}><PageHeader title={title} back onBack={onBack ?? (() => router.back())} tone="dark" /></View>;
+  // Same header as Trip Settings (owner 2026-12-10): chevron back, big title on the left.
+  const header = <TripAreaHeader title={title} backLabel="Back to menu" onBack={onBack ?? (() => router.back())} />;
   if (load.status !== "ok") {
     return (
       <SafeAreaView style={[styles.page, { backgroundColor: tripColors.maroon900 }]} edges={["top"]}>
@@ -182,7 +183,7 @@ const styles = StyleSheet.create({
   gutter: { paddingHorizontal: gutter },
   logOutError: { fontFamily: fonts.regular, fontSize: 14, color: colors.errorOnMaroon },
   accountActions: { marginTop: "auto", gap: 12, paddingTop: 24 },
-  content: { flexGrow: 1, gap: 22, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 64 },
+  content: { flexGrow: 1, gap: 14, padding: gutter, paddingBottom: 64 },
   notification: { gap: 2, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
   offer: { gap: 8, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
 });

@@ -25,6 +25,9 @@ export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scor
   tees?: TeeOption[]; myTee?: number; onMyTee?: (index: number) => void;
 }) {
   const size = players.length + guests.length + 1;
+  // Empty slots under the people already in (owner 2026-12-10): one per open spot; tap one to search / add there.
+  const [adding, setAdding] = useState<number | null>(null);
+  const open = Math.max(0, max - size);
   // Photos of the players I invite, from the search they were picked in.
   const [photos, setPhotos] = useState<Record<string, string | null>>({});
   // Everyone starts on my tee; a player's own pick is stored on them (name, rating, slope).
@@ -50,12 +53,19 @@ export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scor
           </Fragment>
         ))}
       </View>
-      {size < max ? (
-        <>
-          <AddPlayer taken={players.flatMap((p) => p.profileId ? [p.profileId] : [])} onInvite={(player, photo) => { if (player.profileId) setPhotos((all) => ({ ...all, [player.profileId!]: photo ?? null })); onPlayers([...players, player]); }}
-            onGuest={(name) => onGuests([...guests, { id: newGuestId(), name, handicap: null }])} />
-        </>
-      ) : <Text style={styles.note}>{maxNote ?? "A round has up to 5 players."}</Text>}
+      {open > 0 && <View style={styles.list}>
+        {Array.from({ length: open }, (_, i) => adding === i ? (
+          <AddPlayer key={`slot-${i}`} autoFocus onDone={() => setAdding(null)} taken={players.flatMap((p) => p.profileId ? [p.profileId] : [])}
+            onInvite={(player, photo) => { if (player.profileId) setPhotos((all) => ({ ...all, [player.profileId!]: photo ?? null })); onPlayers([...players, player]); setAdding(null); }}
+            onGuest={(name) => { onGuests([...guests, { id: newGuestId(), name, handicap: null }]); setAdding(null); }} />
+        ) : (
+          <Pressable key={`slot-${i}`} accessibilityRole="button" accessibilityLabel="Add a player" onPress={() => setAdding(i)} style={({ pressed }) => [styles.slot, pressed && styles.pressed]}>
+            <View style={styles.slotAvatar}><SymbolView name="plus" size={14} tintColor={colors.wizardMuted} /></View>
+            <Text style={styles.slotText}>Add Player</Text>
+          </Pressable>
+        ))}
+      </View>}
+      {open === 0 && maxNote && max < MAX_ROUND_PLAYERS ? <Text style={styles.note}>{maxNote}</Text> : null}
     </View>
   );
 }
@@ -63,7 +73,7 @@ export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scor
 function Row({ name, photo, note, onRemove, removeLabel, tee }: { name: string; photo?: string | null; note: string; onRemove?: () => void; removeLabel?: string; tee?: ReactNode }) {
   return (
     <View style={styles.row}>
-      <Avatar name={name} photoUrl={photo} size={36} />
+      <Avatar name={name} photoUrl={photo} size={32} />
       <View style={styles.rowText}>
         <Text style={styles.rowName} numberOfLines={1}>{name}</Text>
         <Text style={styles.rowNote}>{note}</Text>
@@ -112,7 +122,8 @@ function TeeChip({ tees, value, onPick, who }: { tees: TeeOption[]; value: numbe
  * One box for everyone (owner 2026-11-30): type a name, tap a matching app account to invite them, or the last row to add
  * them as a guest (no app; you keep their score). Accounts load a moment after typing stops.
  */
-export function AddPlayer({ taken, onInvite, onGuest }: { taken: string[]; onInvite: (player: RoundPlayer, photo?: string | null) => void; onGuest: (name: string) => void }) {
+export function AddPlayer({ taken, onInvite, onGuest, autoFocus = false, onDone }: { taken: string[]; onInvite: (player: RoundPlayer, photo?: string | null) => void; onGuest: (name: string) => void;
+  /** An empty slot opened it: start typing straight away; leaving it empty closes the slot again. */ autoFocus?: boolean; onDone?: () => void }) {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Account[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
@@ -144,6 +155,7 @@ export function AddPlayer({ taken, onInvite, onGuest }: { taken: string[]; onInv
       <View style={styles.inputBox}>
         <SymbolView name="plus" size={15} tintColor={colors.wizardMuted} />
         <TextInput value={query} onChangeText={setQuery} placeholder="Add A Player" placeholderTextColor={colors.wizardDisabledInk}
+          autoFocus={autoFocus} onBlur={() => { if (!query.trim()) onDone?.(); }}
           maxLength={40} autoCorrect={false} autoCapitalize="words" returnKeyType={guest || results.length ? "go" : "done"} accessibilityLabel="Add a player" style={styles.input}
           // Keyboard Add (owner 2026-12-09: testers tapped Next instead): the top account, else the guest.
           onSubmitEditing={addTop} blurOnSubmit={false} />
@@ -174,7 +186,7 @@ export function AddPlayer({ taken, onInvite, onGuest }: { taken: string[]; onInv
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
   list: { gap: 6 },
-  row: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
+  row: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   rowText: { flex: 1, minWidth: 0 },
   chip: { maxWidth: 110, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.gold },
   chipText: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },
@@ -189,6 +201,9 @@ const styles = StyleSheet.create({
   rowNote: { fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
   remove: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center", marginRight: -8 },
   block: { gap: 6 },
+  slot: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderWidth: 1, borderStyle: "dashed", borderColor: colors.wizardLine, borderRadius: radius.control },
+  slotAvatar: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderStyle: "dashed", borderColor: colors.wizardLine, alignItems: "center", justifyContent: "center" },
+  slotText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.wizardMuted },
   inputBox: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   input: { flex: 1, minHeight: 44, fontFamily: fonts.regular, fontSize: 16, color: colors.cream },
   result: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: "rgba(201,168,110,0.14)" },

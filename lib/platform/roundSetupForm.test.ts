@@ -27,7 +27,9 @@ test("just keeping score: the course, tee, holes and stats go through as typed",
 });
 
 test("handicap notes follow the same order as the website", () => {
-  assert.equal(buildRoundSetup(form({ countForHandicap: false })).handicapNote, "Practice round: saved, not counted");
+  // No practice rounds any more (owner 2026-12-10): an old "don't count" choice is ignored; team formats still never count.
+  assert.equal(buildRoundSetup(form({ countForHandicap: false })).setup?.countForHandicap, true);
+  assert.equal(buildRoundSetup(form({ gameId: "scramble", players: [{ name: "Cam", profileId: "p2", handicap: null }] })).setup?.countForHandicap, false);
   assert.equal(buildRoundSetup(form({ tee: 1 })).handicapNote, "This tee has no rating, so it won't count");
   assert.equal(buildRoundSetup(form({ holes: "front" })).handicapNote, "9-hole rounds are saved but don't count yet");
   assert.equal(buildRoundSetup(form({ gameId: "scramble", players: [{ name: "Cam", profileId: "p2", handicap: null }] })).handicapNote, "Team formats can't count toward a handicap");

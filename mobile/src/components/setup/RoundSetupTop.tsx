@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from "react-native";
 import type { HolesChoice, ScoringCourse } from "@/lib/platform/personalRound";
 import { SCORE_TYPE_LABELS, type ScoreType } from "@/lib/platform/playerRounds";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -40,16 +40,18 @@ export function SetupBand({ title, right }: { title: string; right?: ReactNode }
 }
 
 /** One tappable row: an icon (or anything, e.g. the tee's color square), a title and an optional line under it. */
-export function SetupRow({ icon, title, detail, onPress, link = false, label }: {
+export function SetupRow({ icon, title, detail, onPress, link = false, label, compact = false, raised = false }: {
   icon: ReactNode; title: string; detail?: string | null; onPress: () => void; link?: boolean; label?: string;
+  /** Course + date rows (owner 2026-12-10): 40% shorter, text 2px smaller. */ compact?: boolean;
+  /** Date row: icon + text sit 2px higher so they look centered (owner 2026-12-10). */ raised?: boolean;
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label ?? [title, detail].filter(Boolean).join(", ")} onPress={() => { pick(); onPress(); }}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.row, compact && styles.rowCompact, raised && styles.rowRaised, pressed && styles.pressed]}>
       <View style={styles.rowIcon}>{icon}</View>
       <View style={styles.rowText}>
-        <Text style={[styles.rowTitle, link && styles.rowLink]} numberOfLines={2}>{title}</Text>
-        {detail ? <Text style={styles.rowDetail} numberOfLines={1}>{detail}</Text> : null}
+        <Text style={[styles.rowTitle, compact && styles.rowTitleCompact, link && styles.rowLink]} numberOfLines={2}>{title}</Text>
+        {detail ? <Text style={[styles.rowDetail, compact && styles.rowDetailCompact]} numberOfLines={1}>{detail}</Text> : null}
       </View>
     </Pressable>
   );
@@ -224,10 +226,11 @@ export type { ScoreType };
 export const SCORE_TYPES = (Object.keys(SCORE_TYPE_LABELS) as ScoreType[]).map((t): [ScoreType, string] => [t, SCORE_TYPE_LABELS[t]]);
 
 /** A labelled part of a setup page (CAPS label, then its control), inside the 16px gutter. */
-export function SetupSection({ title, children }: { title: string; children: ReactNode }) {
+/** A group of setup rows; no title = no heading (Your Group, owner 2026-12-10). */
+export function SetupSection({ title, children, style }: { title?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text>
+    <View style={[styles.section, style]}>
+      {title ? <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text> : null}
       {children}
     </View>
   );
@@ -258,7 +261,7 @@ export function DateRow({ value, onChange }: { value: Date; onChange: (date: Dat
   const [open, setOpen] = useState(false);
   return (
     <>
-      <SetupRow icon={<SetupIcon name="calendar" />} title={dateText(value)} label={`Date played: ${dateText(value)}. Change`} onPress={() => setOpen(true)} />
+      <SetupRow icon={<SetupIcon name="calendar" />} title={dateText(value)} label={`Date played: ${dateText(value)}. Change`} onPress={() => setOpen(true)} compact raised />
       {open && (
         <SetupSheet title="Date Played" onClose={() => setOpen(false)}>
           <DateTimePicker value={value} mode="date" display={Platform.OS === "ios" ? "inline" : "default"} maximumDate={new Date()} themeVariant="dark" accentColor={colors.gold}
@@ -272,6 +275,48 @@ export function DateRow({ value, onChange }: { value: Date; onChange: (date: Dat
 /** The course's tees listed right on the page (name, then par / yards / rating / slope); tap one to pick it. */
 export function TeeOptions({ course, teeIndex, onTee }: { course: ScoringCourse; teeIndex: number | null; onTee: (index: number) => void }) {
   return <PickList value={teeIndex} onPick={onTee} options={course.tees.map((t, i) => ({ value: i, label: t.name, detail: teeLine(course, t) }))} />;
+}
+
+/**
+ * Play setup's tee row under the date (owner 2026-12-10): tap → a small list drops down right under it, across the screen
+ * (16px edges), the same look as the profile Rounds filters. Tap a tee to pick it, or outside to close. The list runs down to
+ * `stopAt` (the line above Next) and scrolls when there are more tees than fit.
+ */
+export function TeeDropdown({ course, teeIndex, onTee, stopAt }: { course: ScoringCourse; teeIndex: number | null; onTee: (index: number) => void;
+  stopAt?: RefObject<ComponentRef<typeof View> | null> }) {
+  const holder = useRef<ComponentRef<typeof View>>(null);
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const [spot, setSpot] = useState<{ top: number; maxHeight: number } | null>(null);
+  const top = spot?.top ?? null;
+  const tee = teeIndex !== null ? course.tees[teeIndex] : undefined;
+  const close = () => setSpot(null);
+  const open = () => holder.current?.measureInWindow((_x, y, _w, h) => {
+    const listTop = y + h + 4;
+    const place = (bottom: number) => setSpot({ top: listTop, maxHeight: Math.max(120, bottom - listTop) });
+    if (stopAt?.current) stopAt.current.measureInWindow((_bx, by) => place(by)); else place(screenHeight - 40);
+  });
+  return (
+    <View ref={holder} collapsable={false}>
+      <SetupRow compact icon={<TeeSquare name={tee?.name} />} title={tee?.name ?? "Pick A Tee"} detail={tee ? teeLine(course, tee) : null}
+        label={tee ? `Tee: ${tee.name}. Change` : "Pick a tee"} onPress={open} />
+      <Modal visible={top !== null} transparent animationType="fade" onRequestClose={close}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close tees" onPress={close} style={StyleSheet.absoluteFill} />
+        {top !== null && <View accessibilityLabel="Tees" style={[styles.dropList, { top, maxHeight: spot?.maxHeight, left: gutter, width: screenWidth - gutter * 2 }]}>
+          <ScrollView bounces={false} contentContainerStyle={styles.dropOptions}>
+            {course.tees.map((t, i) => <Pressable key={`${t.name}-${i}`} accessibilityRole="radio" accessibilityState={{ checked: teeIndex === i }}
+              onPress={() => { pick(); onTee(i); close(); }} style={[styles.dropOption, i === course.tees.length - 1 && styles.dropOptionLast]}>
+              <TeeSquare name={t.name} />
+              <View style={styles.rowText}>
+                <Text style={[styles.dropOptionText, teeIndex === i && styles.dropOptionOn]} numberOfLines={1}>{t.name}</Text>
+                <Text style={styles.dropOptionDetail} numberOfLines={1}>{teeLine(course, t)}</Text>
+              </View>
+              {teeIndex === i && <SymbolView name="checkmark" size={13} tintColor={colors.goldBright} />}
+            </Pressable>)}
+          </ScrollView>
+        </View>}
+      </Modal>
+    </View>
+  );
 }
 
 /** The round at a glance (Group / How you'll enter it): course · tee with yards, rating / slope · holes. */
@@ -323,6 +368,18 @@ const styles = StyleSheet.create({
   date: { flexDirection: "row", alignItems: "center", gap: 8 },
   dateText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.goldBright },
   row: { minHeight: 76, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: gutter, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
+  rowCompact: { minHeight: 46, paddingVertical: 8 },
+  // Tee drop-down list: the profile Rounds filter list look (no outline, dark fill, rounded).
+  dropList: { position: "absolute", borderRadius: 10, backgroundColor: colors.maroon900, overflow: "hidden" },
+  dropOptions: { paddingHorizontal: 12 },
+  dropOption: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.wizardLine },
+  dropOptionLast: { borderBottomWidth: 0 },
+  dropOptionText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  dropOptionOn: { color: colors.goldBright },
+  dropOptionDetail: { fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
+  rowRaised: { paddingTop: 6, paddingBottom: 10 },
+  rowTitleCompact: { fontSize: 16 },
+  rowDetailCompact: { fontSize: 13 },
   rowIcon: { width: 30, alignItems: "center" },
   rowText: { flex: 1, minWidth: 0, gap: 3 },
   rowTitle: { fontFamily: fonts.semibold, fontSize: 18, color: colors.cream },
