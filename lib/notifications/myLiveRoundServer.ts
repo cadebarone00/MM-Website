@@ -1,5 +1,5 @@
 import "server-only";
-import { getCurrentProfile, tripProfileId } from "@/lib/profile/currentProfile";
+import { getCurrentProfile, getCurrentProfileForRequest, tripProfileId } from "@/lib/profile/currentProfile";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getGolfTripForProfile, getUserGolfTripsForProfile } from "@/lib/platform/golfTripsServer";
 import { validSetup } from "@/lib/platform/savedTripSetup";
@@ -7,6 +7,8 @@ import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { tripGolfView } from "@/lib/platform/tripHome";
 import { readLiveTripScoring } from "@/lib/platform/tripScoringServer";
 import { myLiveRound, pickLiveRound, startPromptDue, type MyLiveRound, type StartPrompt } from "./myLiveRound.ts";
+import { myLiveSharedRound, getSharedRound } from "@/lib/platform/sharedRoundsServer";
+import { playLiveRound } from "./playLiveRound.ts";
 import { DEFAULT_TRIP_TIME_ZONE, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
 
 /**
@@ -22,11 +24,19 @@ const db = () => createSupabaseServiceRoleClient();
 type TripRow = { id: string; time_zone: string | null };
 type MemberRow = { golf_trip_id: string; profile_id: string | null; invitation_status: string; role: string };
 
-export async function loadMyLiveRound(now = new Date()): Promise<MyLiveRoundLoad> {
-  const current = await getCurrentProfile();
+export async function loadMyLiveRound(now = new Date(), request?: Request): Promise<MyLiveRoundLoad> {
+  const current = request ? await getCurrentProfileForRequest(request) : await getCurrentProfile();
   if (current.status === "signed-out") return { status: "signed-out" };
   const meId = tripProfileId(current);
   if (!meId) return { status: "ok", now: NOTHING };
+  const sharedId = await myLiveSharedRound(meId);
+  if (!sharedId.ok && sharedId.code !== "not_installed") return { status: "failed" };
+  let play: MyLiveRound | null = null;
+  if (sharedId.ok && sharedId.value) {
+    const shared = await getSharedRound(meId, sharedId.value);
+    if (!shared.ok) return { status: "failed" };
+    if (shared.value) play = playLiveRound(shared.value, meId, now);
+  }
   const list = await getUserGolfTripsForProfile(current);
   if (list.status === "signed-out") return { status: "signed-out" };
   if (list.status === "error") return { status: "failed" };
@@ -34,7 +44,7 @@ export async function loadMyLiveRound(now = new Date()): Promise<MyLiveRoundLoad
   // Trips on around today (a day either side covers every time zone); the exact trip-local day is checked below.
   const day = (offset: number) => new Date(now.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
   const ids = list.trips.filter((t) => t.startDate <= day(1) && t.endDate >= day(-1)).map((t) => t.id);
-  if (!ids.length) return { status: "ok", now: NOTHING };
+  if (!ids.length) return { status: "ok", now: { activity: play, prompt: null } };
 
   const [trips, members, setups] = await Promise.all([
     db().from("golf_trips").select("id, time_zone").in("id", ids),
@@ -71,7 +81,7 @@ export async function loadMyLiveRound(now = new Date()): Promise<MyLiveRoundLoad
     const prompt = startPromptDue({ tripId, meId, rounds, scoring: live, nowLocal, startRound });
     if (prompt) prompts.push(prompt);
   }
-  return { status: "ok", now: { activity: pickLiveRound(found), prompt: prompts.sort((a, b) => a.teeAt.localeCompare(b.teeAt))[0] ?? null } };
+  return { status: "ok", now: { activity: play ?? pickLiveRound(found), prompt: prompts.sort((a, b) => a.teeAt.localeCompare(b.teeAt))[0] ?? null } };
 }
 
 /** supabase/golf_trip_start_round.sql has been run (scoring_groups.started_at exists). */

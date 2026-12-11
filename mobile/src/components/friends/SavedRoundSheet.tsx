@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { canEditStats } from "@/lib/platform/playerRoundStatEdits";
 import { savedRoundAsLive } from "@/lib/platform/liveRoundProfile";
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
@@ -11,7 +9,6 @@ import { LiveRoundSheetView } from "~/components/friends/LiveRoundSheet.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import { useEngagement } from "~/lib/useEngagement.ts";
 import { holdRoundForStats } from "~/lib/statsEditStore.ts";
-import { colors } from "~/lib/theme.ts";
 
 /**
  * A saved round's page (round posts, spec 2026-12-07 reactions + comments §5b): the live round page for a finished
@@ -26,9 +23,9 @@ export function SavedRoundSheet({ round, owner, onClose }: { round: ProfileHisto
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const load = useCallback(async () => {
-    const reply = await apiGet<Post>(`/api/app/rounds/${encodeURIComponent(round.id)}/post`);
+    const reply = await apiGet<Post>(`/api/app/rounds/${encodeURIComponent(round.id)}/post${owner.username ? `?owner=${encodeURIComponent(owner.username)}` : ""}`);
     if (reply.ok) setPost(reply.data);
-  }, [round.id]);
+  }, [round.id, owner.username]);
   useEffect(() => { void load(); }, [load]);
 
   const engagement = useEngagement(post?.ownerId ?? "", post?.key ?? null);
@@ -45,20 +42,11 @@ export function SavedRoundSheet({ round, owner, onClose }: { round: ProfileHisto
     engagement.refresh?.();
     setSaving(false);
   };
+  // Edit stats (owner 2026-12-10, in the gear's sheet): my scores stay locked; my stats open on THE scorecard.
+  const editStats = canEditStats(round) ? () => { holdRoundForStats(round); onClose(); setTimeout(() => router.push("/rounds/edit-stats"), 350); /* after the sheets slide away (iOS drops a push mid-dismiss) */ } : undefined;
   const { settingsButton, innerSheet } = useRoundSettingsSheet(post?.isOwner
-    ? { value: { private: post.private, engagementOn: post.engagementOn }, saving, problem, change: (body) => void change(body) } : null);
-  // Unlock stats (owner 2026-12-10): my scores stay locked; my stats open on THE scorecard to fix or fill in.
-  const unlock = post?.isOwner && canEditStats(round) ? <Pressable accessibilityRole="button" accessibilityLabel="Unlock stats" accessibilityHint="Edit your putts, fairways, greens and penalties"
-    onPress={() => { holdRoundForStats(round); onClose(); setTimeout(() => router.push("/rounds/edit-stats"), 350); /* after the sheet slides away (iOS drops a push mid-dismiss) */ }} style={styles.icon}>
-    <SymbolView name="lock.open" size={21} tintColor={colors.cream} />
-  </Pressable> : null;
-  const topRight = unlock || settingsButton ? <View style={styles.row}>{unlock}{settingsButton}</View> : undefined;
+    ? { value: { private: post.private, engagementOn: post.engagementOn }, saving, problem, change: (body) => void change(body), editStats } : null);
   return <LiveRoundSheetView state={{ status: "live", round: live, problem: null, open: null }} event={null} engagement={post ? engagement : undefined}
-    settingsButton={topRight} innerSheet={innerSheet} onClose={onClose} />;
+    settingsButton={settingsButton} innerSheet={innerSheet} compactTotal={round.total} onClose={onClose} />;
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center" },
-  icon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-});
 

@@ -16,6 +16,7 @@ import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Se
 import { WizardNote } from "~/components/setup/Wizard.tsx";
 import { RoundUnlock, StartGroups } from "./TripSetupEditors.tsx";
 import { useDragToClose } from "~/components/dragToClose.ts";
+import { SheetGrabber } from "~/components/SheetGrabber.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { SaveButton } from "~/components/SaveButton.tsx";
 import { apiJson, apiRaw } from "~/lib/api.ts";
@@ -381,7 +382,8 @@ function ScorecardSheet({ course, tee, pars, yards, confirmed, editing, canEdit,
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const { height } = useWindowDimensions();
-  const drag = useDragToClose(onClose, height * (editing ? 0.6 : 0.45));
+  const [scorecardHeight, setScorecardHeight] = useState(height * (editing ? 0.6 : 0.45));
+  const drag = useDragToClose(onClose, scorecardHeight);
   const sum = (list: (number | null)[], from: number, to: number) => { const part = list.slice(from, to); return part.every((v) => v !== null) ? part.reduce<number>((t, v) => t + (v ?? 0), 0) : null; };
   const hasYards = !!yards && yards.some((y) => y !== null);
   const cells = (list: (number | null)[] | null, from: number, label: string, total: number | null, editRow = false) => <View style={styles.cardLine}>
@@ -401,8 +403,8 @@ function ScorecardSheet({ course, tee, pars, yards, confirmed, editing, canEdit,
   return <NativeModal visible transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.overlay}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
-      <Animated.View style={[styles.shortSheet, { minHeight: height * 0.3, maxHeight: height * (editing ? 0.6 : 0.45), transform: [{ translateY: drag.y }] }]}>
-        <View {...drag.handlePanHandlers} accessible accessibilityRole="button" accessibilityLabel="Close scorecard" accessibilityHint="Tap or drag down to close" onAccessibilityTap={drag.dismiss} style={{ minHeight: 32, alignItems: "center" }}><View style={styles.grabber} /></View>
+      <Animated.View onLayout={(event) => setScorecardHeight(event.nativeEvent.layout.height)} style={[styles.shortSheet, { minHeight: height * 0.3, maxHeight: height * (editing ? 0.6 : 0.45), transform: [{ translateY: drag.y }] }]}>
+        <View style={{ minHeight: 32 }} />
         <View style={styles.shortTop}>
           <View style={styles.rowText}>
             <Text style={styles.sheetTitle}>Scorecard</Text>
@@ -416,6 +418,7 @@ function ScorecardSheet({ course, tee, pars, yards, confirmed, editing, canEdit,
           {nine(9, "IN")}
           <Text style={styles.muted}>Total par {sum(pars, 0, 18) ?? "—"}{hasYards ? ` · ${sum(yards!, 0, 18) ?? "—"} yds` : ""}{confirmed ? " · Confirmed" : ""}</Text>
         </ScrollView>
+        <SheetGrabber drag={drag} stripHeight={scorecardHeight * 0.02} />
       </Animated.View>
     </View>
   </NativeModal>;

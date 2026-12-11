@@ -14,6 +14,7 @@ import {
   stakeText, startErrorMessage, usualTeeIndex, type RoundSetupForm,
 } from "@/lib/platform/roundSetupForm";
 import { golfPresetsFrom, type Preferences } from "@/lib/profile/preferences";
+import { PageHeader } from "~/components/PageHeader.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
@@ -28,11 +29,12 @@ import { StartRoundPage } from "~/components/round/StartRoundPage.tsx";
 import { playStartRoundData } from "~/lib/startRoundData.ts";
 import { attestPartner, type AttestPair } from "@/lib/platform/playAttest";
 import { Wizard, WizardChoices, WizardField, WizardNote } from "~/components/setup/Wizard.tsx";
-import { DateRow, holesFrom, RoundCard, Segments, SetupHeader, SetupIcon, SetupRow, SetupSection, SetupSheet, TeeOptions, type ScoreType } from "~/components/setup/RoundSetupTop.tsx";
+import { DateRow, holesFrom, RoundCard, Segments, SetupIcon, SetupRow, SetupSection, SetupSheet, TeeOptions, type ScoreType } from "~/components/setup/RoundSetupTop.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import type { MyProfileReply } from "~/lib/profileTypes.ts";
 import { builtPars, readPhoneRound, savePhoneRound, takePickedCourse, type PhoneRound, type PickedCourse } from "~/lib/roundStore.ts";
 import { dayDate, dayText } from "~/lib/setupHelpers.ts";
+import { nudgeMyLiveActivity } from "~/lib/liveActivityNudge.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
@@ -224,6 +226,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
     const reply = await apiJson<{ id?: string }>("/api/rounds/shared", { method: "POST", body: { setup, invites: form.players.flatMap((p) => p.profileId ? [p.profileId] : []) } });
     setStarting(false);
     if (reply.ok && reply.body.id) {
+      nudgeMyLiveActivity();
       // I already saw You're Scoring For here, so the round screen doesn't show it again.
       // I started from the Start Round page here, so the round screen doesn't show it again.
       await AsyncStorage.setItem(`balata-start-round:${reply.body.id}:${myId}`, "1").catch(() => {});
@@ -318,7 +321,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   if (page === "details") {
     return (
       <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
-        <SetupHeader title="Round Setup" onBack={() => router.back()} />
+        <PageHeader title="Round Setup" back tone="dark" onBack={() => router.back()} />
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <ScrollView style={styles.flex} contentContainerStyle={styles.setup} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
             <SetupRow icon={<SetupIcon name="figure.golf" />} title={picked?.name ?? "Search For A Course"} detail={picked?.place} link={!picked}
@@ -390,7 +393,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   // Page 3 · Group: the round card · Stats · me + Add Player (Attest between us: Phase 3) · Start Round.
   return (
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
-      <SetupHeader title="Your Group" onBack={() => setPage("details")} />
+      <PageHeader title="Your Group" back tone="dark" onBack={() => setPage("details")} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView style={styles.flex} contentContainerStyle={styles.setup} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" scrollEnabled={scrollOk}>
           {course && <RoundCard course={course} teeIndex={tee} holes={form.holes} />}

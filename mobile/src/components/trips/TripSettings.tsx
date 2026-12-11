@@ -1,5 +1,6 @@
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
-import { Alert, Modal, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import * as Clipboard from "expo-clipboard";

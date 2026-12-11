@@ -51,6 +51,8 @@ export interface LiveRound {
   stats: { fairways: string | null; greens: string | null; putts: number | null };
   status: "live" | "final"; startedAt: string; finishedAt: string | null; event: LiveRoundEvent | null;
   parsKnown: boolean;
+  /** Optional upcoming tee time when supplied by a source. */
+  teeTime?: string | null;
   /** The player's day (live / between rounds / final), sent when the app asks for the whole day (liveRoundDay.ts). */
   day?: LiveRoundDay;
 }

@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { getCurrentProfileForRequest, tripProfileId } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { isBundleId, isIslandToken } from "@/lib/notifications/apnsLiveActivity";
+import { getSharedRound } from "@/lib/platform/sharedRoundsServer";
+import { playLiveRound } from "@/lib/notifications/playLiveRound";
+import { liveActivityState } from "@/lib/notifications/liveActivityState";
+import { pushPlayIslands } from "@/lib/notifications/playIslandPushServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 /**
@@ -26,9 +30,20 @@ const saved = (error: { code?: string } | null) => !error ? reply(200, { ok: tru
 export async function POST(request: Request) {
   const profileId = await me(request);
   if (!profileId) return reply(401, { ok: false, code: "signed_out", message: "Log in first." });
-  const body = await request.json().catch(() => null) as { kind?: unknown; token?: unknown; bundleId?: unknown; tripId?: unknown; round?: unknown } | null;
+  const body = await request.json().catch(() => null) as { kind?: unknown; token?: unknown; bundleId?: unknown; tripId?: unknown; playRoundId?: unknown; round?: unknown } | null;
   if (!isIslandToken(body?.token) || !isBundleId(body?.bundleId) || (body.kind !== "start" && body.kind !== "update")) {
     return reply(400, { ok: false, code: "invalid", message: "That isn't a Live Activity address." });
+  }
+  if (body.kind === "update" && typeof body.playRoundId === "string") {
+    if (!isGolfTripId(body.playRoundId)) return reply(400, { ok: false, code: "invalid" });
+    const got = await getSharedRound(profileId, body.playRoundId);
+    if (!got.ok) return reply(503, { ok: false, code: "failed" });
+    const now = new Date();
+    const activity = got.value && playLiveRound(got.value, profileId, now);
+    if (!activity) return reply(404, { ok: false, code: "not_found" });
+    const { error } = await db().from("play_live_activity_tokens").upsert({ token: body.token, profile_id: profileId, round_id: body.playRoundId, bundle_id: body.bundleId, last_state: liveActivityState(activity.activity, activity.nowLocal), ended: false, last_seen_at: now.toISOString() }, { onConflict: "token" });
+    if (!error) pushPlayIslands(body.playRoundId, true);
+    return saved(error);
   }
   const row = { token: body.token, profile_id: profileId, kind: body.kind, bundle_id: body.bundleId, golf_trip_id: null as string | null, round_number: null as number | null, last_seen_at: new Date().toISOString() };
   if (body.kind === "update") {
@@ -52,6 +67,7 @@ export async function DELETE(request: Request) {
   const body = await request.json().catch(() => null) as { tokens?: unknown } | null;
   const tokens = Array.isArray(body?.tokens) ? body.tokens.filter(isIslandToken).slice(0, 50) : [];
   if (!tokens.length) return reply(400, { ok: false, code: "invalid", message: "That isn't a Live Activity address." });
+  await db().from("play_live_activity_tokens").delete().eq("profile_id", profileId).in("token", tokens);
   const { error } = await db().from("live_activity_tokens").delete().eq("profile_id", profileId).in("token", tokens);
   return saved(error);
 }

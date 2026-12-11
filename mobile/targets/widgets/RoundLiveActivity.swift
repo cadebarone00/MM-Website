@@ -40,6 +40,7 @@ func roundLink(_ attributes: RoundActivityAttributes) -> URL? {
         tripId.range(of: "^[A-Za-z0-9_-]{1,80}$", options: .regularExpression) != nil else { return nil }
   // The dev app (Balata (Dev)) has its own link name, so its island never opens the TestFlight app instead.
   let scheme = (Bundle.main.bundleIdentifier ?? "").contains(".dev") ? "site.themaroon.app.dev" : "themaroon"
+  if tripId.hasPrefix("play-") { return URL(string: "\(scheme)://rounds/\(tripId.dropFirst(5))") }
   return URL(string: "\(scheme)://golf-trips/\(tripId)/round")
 }
 

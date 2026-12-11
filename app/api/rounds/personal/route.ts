@@ -7,6 +7,7 @@ import { saveMyPlayerRound } from "@/lib/platform/playerRoundsServer";
 import type { PlayerRound, ScoredCard } from "@/lib/platform/playerRounds";
 import { submitSharedCard } from "@/lib/platform/sharedRoundsServer";
 import { loadSharedRound, saveMembersRounds, saveRoundMoney } from "@/lib/platform/sharedRoundSave";
+import { pushPlayIslands } from "@/lib/notifications/playIslandPushServer";
 import { pushFriendRoundFinished } from "@/lib/notifications/friendRoundPushes";
 import { attestCheck, attestProblem } from "@/lib/platform/playAttest";
 
@@ -54,9 +55,11 @@ export async function POST(request: Request) {
       if (!marked.ok) console.error("Marking a shared round card submitted failed:", marked.code);
       // The last card ended the round: save everyone's game money (Profile → Stats P&L).
       if (marked.ok && marked.value) { const ended = await loadSharedRound(user.id, startedAt); if (ended) await saveRoundMoney(ended); }
+      if (marked.ok) pushPlayIslands(startedAt);
       return NextResponse.json({ ok: true, round: saved.round, members: [], ended: marked.ok && marked.value });
     }
     const members = await saveMembersRounds(user.id, startedAt);
+    if (shared) pushPlayIslands(startedAt);
     return NextResponse.json({ ok: true, round: saved.round, members });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

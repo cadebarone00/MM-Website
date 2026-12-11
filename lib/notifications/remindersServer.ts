@@ -1,3 +1,4 @@
+import { refreshPlayIslands } from "./playIslandPushServer.ts";
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { validSetup } from "@/lib/platform/savedTripSetup";
@@ -105,6 +106,7 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
     const open = await tripsWithOpenIslands().catch(() => [] as string[]);
     for (const tripId of new Set([...golfToday, ...open])) sent += await sendTripIslands(tripId, now).catch(() => 0);
     await forgetOldIslandTokens(now).catch(() => undefined);
+    sent += await refreshPlayIslands(now).catch(() => 0);
   }
   // Backup for big moments: any the score-save step missed (each moment is still sent only once).
   sent += await sendMoments().catch(() => 0);

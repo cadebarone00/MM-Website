@@ -6,6 +6,7 @@ import { guestStrokes, playerStrokes } from "@/lib/platform/sharedRoundCards";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { picksByHole } from "@/lib/platform/roundBoard";
 import { apiJson } from "./api.ts";
+import { nudgeMyLiveActivity } from "./liveActivityNudge.ts";
 import { scoreEditConfirmed } from "./scoreConfirmation.ts";
 
 /** The scorekeeper's own stats, kept on this phone until Submit & Save (website: the scoring sheet's card). */
@@ -68,6 +69,7 @@ export function useRoundScoring(id: string, round: SharedRound | null, me: strin
       setPending((all) => { if (latestByKey.current[key] !== operation) return all; const next = { ...all }; delete next[key]; return next; });
       failedByKey.current[key] = reply.code === null ? "A change didn't send. Re-enter it when you're back online." : reply.error || "That didn't work. Re-enter it.";
     } else {
+      nudgeMyLiveActivity();
       acknowledgedByKey.current[key] = operation;
       delete failedByKey.current[key];
     }

@@ -1,5 +1,6 @@
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
-import { Modal, ScrollView as RNScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView as RNScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { RoundsTab, StatsTab } from "~/components/profile/ProfileTabs.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";

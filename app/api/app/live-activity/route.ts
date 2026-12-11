@@ -9,9 +9,9 @@ const headers = { "Cache-Control": "private, no-store", Vary: "Authorization, Co
  * while it's open: it starts / updates / ends the iPhone's lock screen card + Dynamic Island, and opens the Start round
  * screen when `prompt` is due (spec "Start round").
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const result = await loadMyLiveRound();
+    const result = await loadMyLiveRound(new Date(), request);
     if (result.status === "signed-out") return NextResponse.json({ ok: false, error: "Sign in to see your round." }, { status: 401, headers });
     if (result.status === "failed") return NextResponse.json({ ok: false, error: "Couldn't load your round. Try again." }, { status: 503, headers });
     return NextResponse.json({ ok: true, data: result.now }, { headers });

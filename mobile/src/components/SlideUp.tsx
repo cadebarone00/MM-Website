@@ -8,8 +8,7 @@ import { useTripColors } from "~/lib/tripModContext.ts";
 
 /**
  * Standard 85% slide-up for in-place content, with a dimmed background and no top outline. Closes from the grab line (tap
- * or pull), the X at the bottom-right, or a long slide down anywhere on the sheet (owner 2026-12-07: "hard to slide the
- * tab down"; a list scrolled down scrolls first).
+ * or pull), its full-width top two-percent strip, or the X at the bottom-right.
  */
 export function SlideUp({ children, onClose, flushTop = false }: { children: ReactNode; onClose: () => void;
   /** The content runs right up to the sheet's top edge (a full-width top box, Profile look); the grabber sits on top of it and a press on it slides the sheet down. */
@@ -17,14 +16,14 @@ export function SlideUp({ children, onClose, flushTop = false }: { children: Rea
   const tripColors = useTripColors();
   const { height } = useWindowDimensions();
   const sheetHeight = height * 0.85;
-  const drag = useDragToClose(onClose, sheetHeight, true, false, true);
+  const drag = useDragToClose(onClose, sheetHeight, true);
   return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.overlay}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: drag.fade }]} />
-      <Animated.View {...drag.panHandlers} style={[styles.sheet, { backgroundColor: tripColors.maroon900, height: sheetHeight, transform: [{ translateY: drag.y }] }]} accessibilityViewIsModal>
+      <Animated.View style={[styles.sheet, { backgroundColor: tripColors.maroon900, height: sheetHeight, transform: [{ translateY: drag.y }] }]} accessibilityViewIsModal>
         {!flushTop && <View style={styles.handleSpace} />}
         <View style={styles.body}><SheetDragContext.Provider value={drag.sheet}>{children}</SheetDragContext.Provider></View>
-        <SheetGrabber drag={drag} />
+        <SheetGrabber drag={drag} stripHeight={sheetHeight * 0.02} />
         <SheetClose corner onPress={onClose} />
       </Animated.View>
     </View>

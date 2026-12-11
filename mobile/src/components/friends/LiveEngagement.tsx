@@ -1,10 +1,10 @@
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Keyboard, LayoutAnimation, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Keyboard, LayoutAnimation, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { COMMENT_MAX, REACTIONS, topReactions, type LiveComment, type Reaction, type ReactionSummary } from "@/lib/platform/liveRoundEngagement";
 import { Avatar } from "~/components/Avatar.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 /**
@@ -43,10 +43,10 @@ export function ReactionSpot({ summary, onPick, label }: { summary: ReactionSumm
 }
 
 /** The short box between the top snapshot and the scorecard: the newest 1–2 comments and "Say something…". */
-export function CommentsBox({ comments, onOpen }: { comments: LiveComment[]; onOpen: () => void }) {
-  const newest = comments.slice(-2);
+export function CommentsBox({ comments, onOpen, onWrite }: { comments: LiveComment[]; onOpen: () => void; onWrite: () => void }) {
+  const newest = comments.slice(-4);
   return (
-    <GoldBox outline="none" style={styles.box}>
+    <View style={styles.box}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Comments, ${comments.length}. Open the thread`} onPress={onOpen}>
         <View style={styles.boxHead}>
           <Text style={styles.boxTitle}>Comments</Text>
@@ -55,19 +55,23 @@ export function CommentsBox({ comments, onOpen }: { comments: LiveComment[]; onO
         {newest.length ? newest.map((c) => (
           <Text key={c.id} style={styles.boxLine} numberOfLines={1}><Text style={styles.boxName}>{firstName(c.name)} </Text>{c.body}</Text>
         )) : <Text style={styles.boxEmpty}>No comments yet.</Text>}
-        <Text style={styles.say}>Say something…</Text>
       </Pressable>
-    </GoldBox>
+      <Pressable accessibilityRole="button" accessibilityLabel="Write a comment" onPress={onWrite} style={styles.inlineCompose}>
+        <View style={[styles.input, styles.inlineInput]}><Text style={styles.inlinePlaceholder}>Say something?</Text></View>
+        <View style={[styles.send, styles.inlineSend]}><Text style={styles.sendText}>Send</Text></View>
+      </Pressable>
+    </View>
   );
 }
 
 /** The full thread: newest at the bottom, a box to write (280 max), long-press a comment to delete or report it. */
-export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, problem }: {
-  comments: LiveComment[]; onClose: () => void; onSend: (body: string) => Promise<boolean>; onDelete: (id: string) => void; onReport: (id: string) => void; problem: string | null;
+export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, problem, focusComposer = false }: {
+  comments: LiveComment[]; focusComposer?: boolean; onClose: () => void; onSend: (body: string) => Promise<boolean>; onDelete: (id: string) => void; onReport: (id: string) => void; problem: string | null;
 }) {
   const [text, setText] = useState("");
+  const inputRef = useRef<React.ElementRef<typeof TextInput>>(null);
   const [sending, setSending] = useState(false);
-  const { lift, sheetRef } = useKeyboardLift();
+  const lift = useKeyboardLift();
   const send = async () => {
     const body = text.trim();
     if (!body || sending) return;
@@ -82,7 +86,7 @@ export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, p
   ]);
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View ref={sheetRef} style={styles.sheet}>
+      <View style={styles.sheet}>
       {/* Keyboard up: the bar sits on the keyboard, so no home-bar gap under it. */}
       <SafeAreaView style={{ flex: 1 }} edges={lift ? [] : ["bottom"]}>
         <View style={{ flex: 1, paddingBottom: lift }}>
@@ -103,7 +107,7 @@ export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, p
           </ScrollView>
           {problem ? <Text accessibilityRole="alert" style={styles.problem}>{problem}</Text> : null}
           <View style={styles.compose}>
-            <TextInput value={text} onChangeText={(t) => setText(t.slice(0, COMMENT_MAX))} placeholder="Say something…" placeholderTextColor={cream(0.45)}
+            <TextInput autoFocus={focusComposer} value={text} onChangeText={(t) => setText(t.slice(0, COMMENT_MAX))} placeholder="Say something…" placeholderTextColor={cream(0.45)}
               style={styles.input} multiline maxLength={COMMENT_MAX} accessibilityLabel="Write a comment" />
             <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!text.trim() || sending} onPress={() => void send()}
               style={[styles.send, (!text.trim() || sending) && { opacity: 0.4 }]}><Text style={styles.sendText}>Send</Text></Pressable>
@@ -115,29 +119,23 @@ export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, p
   );
 }
 
-/**
- * The typing bar sits right on top of the keyboard (owner 2026-12-08). KeyboardAvoidingView guesses wrong inside an
- * iOS page sheet (the sheet starts lower than the screen top), so measure how much of the sheet the keyboard
- * actually covers and lift by that, moving with the keyboard's own timing. 0 when nothing is covered (e.g. Android
- * already resized the window).
- */
+/** iOS page sheets can report window-relative measurements, while keyboard coordinates are screen-relative.
+ * Use the keyboard's own height instead. Android resizes the modal for the keyboard. */
 function useKeyboardLift() {
-  const sheetRef = useRef<React.ComponentRef<typeof View>>(null);
   const [lift, setLift] = useState(0);
   useEffect(() => {
-    const animate = (duration?: number) => {
-      if (Platform.OS === "ios") LayoutAnimation.configureNext({ duration: duration || 250, update: { type: LayoutAnimation.Types.keyboard } });
-    };
-    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (e) => {
-      sheetRef.current?.measureInWindow((_x, y, _w, height) => {
-        animate(e.duration);
-        setLift(Math.max(0, Math.round(y + height - e.endCoordinates.screenY)));
-      });
+    if (Platform.OS !== "ios") return;
+    const show = Keyboard.addListener("keyboardWillShow", (event) => {
+      LayoutAnimation.configureNext({ duration: event.duration || 250, update: { type: LayoutAnimation.Types.keyboard } });
+      setLift(Math.max(0, event.endCoordinates.height));
     });
-    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", (e) => { animate(e.duration); setLift(0); });
+    const hide = Keyboard.addListener("keyboardWillHide", (event) => {
+      LayoutAnimation.configureNext({ duration: event.duration || 250, update: { type: LayoutAnimation.Types.keyboard } });
+      setLift(0);
+    });
     return () => { show.remove(); hide.remove(); };
   }, []);
-  return { lift, sheetRef };
+  return lift;
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
@@ -159,14 +157,17 @@ const styles = StyleSheet.create({
   pickEmoji: { fontSize: 28 },
   pickCount: { fontFamily: fonts.semibold, fontSize: 10, color: cream(0.7) },
   // Full width like the card's other boxes (scorecard, snapshot); short.
-  box: { paddingHorizontal: gutter, paddingVertical: 12, gap: 3 },
+  box: { paddingHorizontal: gutter, paddingBottom: 16, gap: 3 },
   boxHead: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 },
   boxTitle: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 0.6, color: colors.avatarGold },
   boxCount: { fontFamily: fonts.semibold, fontSize: 12, color: cream(0.6) },
   boxLine: { fontFamily: fonts.regular, fontSize: 14, color: colors.cream, marginBottom: 2 },
   boxName: { fontFamily: fonts.bold },
   boxEmpty: { fontFamily: fonts.regular, fontSize: 14, color: cream(0.55) },
-  say: { marginTop: 6, fontFamily: fonts.regular, fontSize: 14, color: cream(0.45) },
+  inlineCompose: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginTop: 8 },
+  inlineInput: { justifyContent: "center" },
+  inlinePlaceholder: { fontFamily: fonts.regular, fontSize: 15, color: cream(0.45) },
+  inlineSend: { opacity: 0.4 },
   sheet: { flex: 1, backgroundColor: colors.maroon900 },
   sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: cream(0.12) },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },

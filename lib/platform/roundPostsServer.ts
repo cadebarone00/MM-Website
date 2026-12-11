@@ -1,10 +1,11 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { playSavedKeys } from "./roundPostKeys.ts";
 import { canWatch } from "./liveRoundWatch.ts";
 import { canWatchFacts } from "./liveRoundsServer.ts";
 import { profileHistoryFromJson, type ProfileHistoryRound } from "./playerRoundsRows.ts";
 import { profilePhotoUrl } from "@/lib/profile/profilePhoto";
-import { deleteAllEngagement, postKeyFor, syncLiveSettings } from "./liveRoundSettingsServer.ts";
+import { deleteAllEngagement, liveSettingsRow, postKeyFor, syncLiveSettings } from "./liveRoundSettingsServer.ts";
 import type { RoundSettingsChange } from "./liveRoundSettings.ts";
 
 /**
@@ -18,13 +19,19 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Row = { id: string; profile_id: string; source_key: string; round_private?: boolean | null; engagement_off?: boolean | null };
 
-async function savedRow(roundId: string, viewerId: string): Promise<Row | null> {
+async function savedRow(roundId: string, viewerId: string, ownerUsername?: string | null): Promise<Row | null> {
+  let ownerId = viewerId;
+  if (ownerUsername) {
+    const owner = await db().from("profiles").select("id").eq("username", ownerUsername).is("deleted_at", null).maybeSingle();
+    if (owner.error || !owner.data) return null;
+    ownerId = (owner.data as { id: string }).id;
+  }
   if (!UUID.test(roundId)) {
-    // History identifies rounds by source key; resolve only the signed-in owner?s own record.
-    const found = await db().from("player_rounds").select("id, profile_id, source_key, round_private, engagement_off").eq("profile_id", viewerId).eq("source_key", roundId).maybeSingle();
+    // Source keys are scoped to the selected owner; visibility is checked before returning the post.
+    const found = await db().from("player_rounds").select("id, profile_id, source_key, round_private, engagement_off").eq("profile_id", ownerId).eq("source_key", roundId).maybeSingle();
     if (!found.error) return found.data as Row | null;
     if (!MISSING.has(found.error.code ?? "")) return null;
-    const plain = await db().from("player_rounds").select("id, profile_id, source_key").eq("profile_id", viewerId).eq("source_key", roundId).maybeSingle();
+    const plain = await db().from("player_rounds").select("id, profile_id, source_key").eq("profile_id", ownerId).eq("source_key", roundId).maybeSingle();
     return plain.data as Row | null;
   }
   const full = await db().from("player_rounds").select("id, profile_id, source_key, round_private, engagement_off").eq("id", roundId).maybeSingle();
@@ -51,7 +58,13 @@ export async function savedRoundForKey(playerId: string, key: string): Promise<R
   if (saved) return pick("id", saved[1]);
   if (/^(tourney|league):/.test(key)) return pick("source_key", key);
   const play = /^play:([0-9a-f-]{36})$/i.exec(key);
-  if (play) return pick("source_key", `personal:${play[1]}`);
+  if (play) {
+    for (const sourceKey of playSavedKeys(playerId, play[1])) {
+      const row = await pick("source_key", sourceKey);
+      if (row) return row;
+    }
+    return null;
+  }
   const trip = /^trip:([0-9a-f-]{36}):(\d+)$/i.exec(key);
   if (trip) {
     const { data } = await db().from("golf_trip_rounds").select("id").eq("golf_trip_id", trip[1]).eq("round_number", Number(trip[2])).maybeSingle();
@@ -64,16 +77,20 @@ export async function savedRoundForKey(playerId: string, key: string): Promise<R
 export type RoundPost = { roundId: string; ownerId: string; key: string; isOwner: boolean; private: boolean; engagementOn: boolean };
 
 /** What the round page needs: the key and the owner's switches, or null when the viewer may not see this round. */
-export async function loadRoundPost(viewerId: string, roundId: string): Promise<RoundPost | null> {
-  const row = await savedRow(roundId, viewerId);
+export async function loadRoundPost(viewerId: string, roundId: string, ownerUsername?: string | null): Promise<RoundPost | null> {
+  const row = await savedRow(roundId, viewerId, ownerUsername);
   if (!row) return null;
   const isOwner = row.profile_id === viewerId;
+  const key = await postKeyFor(row);
+  const live = await liveSettingsRow(row.profile_id, key);
+  const isPrivate = !!row.round_private || !!live?.round_private;
+  const engagementOn = !row.engagement_off && !live?.engagement_off;
   if (!isOwner) {
-    if (row.round_private) return null;
+    if (isPrivate) return null;
     const facts = await canWatchFacts(viewerId, row.profile_id);
     if (!facts || !canWatch(facts)) return null;
   }
-  return { roundId: row.id, ownerId: row.profile_id, key: await postKeyFor(row), isOwner, private: !!row.round_private, engagementOn: !row.engagement_off };
+  return { roundId: row.id, ownerId: row.profile_id, key, isOwner, private: isPrivate, engagementOn };
 }
 
 /** The owner's switches on their round page. */
@@ -87,17 +104,30 @@ export async function setRoundPost(viewerId: string, roundId: string, change: Ro
   const { error } = await db().from("player_rounds").update(patch).eq("id", row.id).eq("profile_id", viewerId);
   if (error) return MISSING.has(error.code ?? "") ? "not_installed" : "failed";
   const key = await postKeyFor(row);
-  // The live row (if the round was live today) follows, so the Playing tab agrees with this page.
-  await syncLiveSettings(viewerId, key, { round_private: patch.round_private ?? !!row.round_private, engagement_off: patch.engagement_off ?? !!row.engagement_off }).catch(() => undefined);
+  // Preserve either existing restriction when changing only the other switch.
+  const live = await liveSettingsRow(viewerId, key);
+  await syncLiveSettings(viewerId, key, { round_private: patch.round_private ?? (!!row.round_private || !!live?.round_private), engagement_off: patch.engagement_off ?? (!!row.engagement_off || !!live?.engagement_off) }).catch(() => undefined);
   // "Turn off & delete" (owner 2026-12-08): every comment and reaction on the round, gone for good.
-  if (change.deleteAll && change.engagement === false && !(await deleteAllEngagement(viewerId, key))) return "failed";
+  if (change.deleteAll && change.engagement === false && !(await deleteAllEngagement(viewerId, key, row.id))) return "failed";
   return "ok";
 }
 
 /** Private rounds of an owner (hidden from everyone else's view of their Rounds). */
 export async function privateRoundIds(ownerId: string): Promise<Set<string>> {
-  const { data, error } = await db().from("player_rounds").select("id").eq("profile_id", ownerId).eq("round_private", true);
-  return new Set(error ? [] : ((data ?? []) as { id: string }[]).map((r) => r.id));
+  const [rounds, settings] = await Promise.all([
+    db().from("player_rounds").select("id, profile_id, source_key, round_private").eq("profile_id", ownerId),
+    db().from("live_round_settings").select("round_key").eq("player", ownerId).eq("round_private", true),
+  ]);
+  if (rounds.error || settings.error) throw new Error("Couldn't verify round privacy.");
+  const privateKeys = new Set(((settings.data ?? []) as { round_key: string }[]).map(r => r.round_key));
+  const hidden = new Set<string>();
+  for (const row of (rounds.data ?? []) as Row[]) {
+    if (row.round_private || (privateKeys.size > 0 && privateKeys.has(await postKeyFor(row)))) {
+      hidden.add(row.id);
+      hidden.add(row.source_key);
+    }
+  }
+  return hidden;
 }
 
 export type SavedForKey = { round: ProfileHistoryRound; owner: { profileId: string; name: string; username: string | null; photoUrl: string | null } };

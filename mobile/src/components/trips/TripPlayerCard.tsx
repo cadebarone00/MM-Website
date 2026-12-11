@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { formatHandicapIndex } from "@/lib/handicap/format";
 import { parLabel } from "@/lib/platform/golfTab";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
@@ -74,6 +75,10 @@ type CardProps = {
   /** Live reactions + comments (owner 2026-12-07): a box between the top and the scorecard, a reaction spot at the
    *  scorecard's bottom right (under 15–TOT), and one on each stat row between the stat and Overall. */
   aboveScorecard?: ReactNode;
+  /** Additional content in the top card, below the avatar and player numbers. */
+  headerContent?: ReactNode;
+  /** Round status displayed on the right of the compact header. */
+  compactStatus?: string;
   cardReaction?: ReactNode;
   statReaction?: (statId: string, label: string) => ReactNode;
   /** The Play stats table's second column: "Today" while live, "This round" on a saved round (owner 2026-12-07). */
@@ -87,7 +92,7 @@ export function TripPlayerCard({ onClose, ...card }: CardProps & { onClose: () =
 }
 
 /** The card itself, for a sheet that's already open (the live round sheet keeps one slide-up while it loads). */
-export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false }: CardProps) {
+export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false }: CardProps) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const round = match.round;
@@ -104,12 +109,13 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const cardHoles = selected === round ? holes : pastRow?.holes ?? Array<null>(18).fill(null);
   const played = cardHoles.filter((h): h is number => typeof h === "number");
   const roundTotal = played.length ? String(played.reduce((a, b) => a + b, 0)) : null;
-  const top: [string, string][] = [["Handicap", numbers?.handicap == null ? "—" : String(numbers.handicap)],
+  const top: [string, string][] = [["Handicap", formatHandicapIndex(numbers?.handicap)],
     ["Sc. Avg.", numbers?.stats?.average18 == null ? "—" : String(numbers.stats.average18)], ["Career Low", numbers?.stats?.best18 ? String(numbers.stats.best18.total) : "—"]];
   const roundCount = Math.max(match.roundCount, round);
   // Scroll down: the big top (photo, name, numbers) tucks away and a slim bar (small photo + name, left) stays pinned;
   // scroll all the way back to the top: the big top comes back (owner 2026-12-06).
   const [topHeight, setTopHeight] = useState(0);
+  const scrollY = useRef(new Animated.Value(0)).current;
   const outlineLift = useMaroonMastersMod() ? maroonMastersLift : defaultLift;
   // The big top comes back only at the very top of the list, not on a small scroll up (owner 2026-12-06).
   const collapse = useTripCollapse({ revealAtTop: true, minRange: topHeight });
@@ -118,35 +124,39 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const slimBar = { height: collapse.progress.interpolate({ inputRange: [0, 1], outputRange: [SHADOW_ROOM, SLIM_BAR + SHADOW_ROOM] }),
     opacity: collapse.progress.interpolate({ inputRange: [0.4, 1], outputRange: [0, 1], extrapolate: "clamp" }) };
 
+  // The header stays in the scroll content; a compact overlay fades in as the header scrolls away.
+  const compactStart = Math.max(0, topHeight - SLIM_BAR - 32);
+  const compactEnd = Math.max(compactStart + 1, topHeight - SLIM_BAR);
+  const compactOpacity = topHeight ? scrollY.interpolate({ inputRange: [compactStart, compactEnd], outputRange: [0, 1], extrapolate: "clamp" }) : 0;
+  const playerHeader = <GoldBox flushTop topGlow={false} outline="none" style={styles.headerBox}>
+    <View style={[styles.header, headerContent ? { paddingBottom: 16 } : undefined]}>
+      <Avatar name={name} photoUrl={avatarUrl} size={120} />
+      <View style={{ flexShrink: 1, minWidth: 0, alignItems: "center" }}>
+        <Text style={styles.name} numberOfLines={1}>{name}</Text>
+        <View style={styles.topStats} accessibilityLabel="Player numbers">
+          {top.map(([label, value]) => <View key={label} style={{ alignItems: "center", gap: 3 }}><Text style={[styles.topValue, atmosphericStats && styles.liveTopValue]}>{value}</Text><Text style={styles.topLabel}>{label}</Text></View>)}
+        </View>
+        {liveLine}
+      </View>
+    </View>
+    {headerContent}
+  </GoldBox>;
+
   return (
       <SafeAreaView style={styles.page} edges={[]}>
+        {!atmosphericStats && <>
         <Animated.View style={[styles.clip, slimBar]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <GoldBox flushTop topGlow={false} outline="none" corner={0} /* tucked bar: square corners (owner 2026-12-06) */ style={styles.slimBox}>
-            <View style={styles.slim}>
-              <Avatar name={name} photoUrl={avatarUrl} size={36} />
-              <Text style={styles.slimName} numberOfLines={1}>{name}</Text>
-            </View>
-            {/* Tucked bar's bottom edge: the same thin gold line as the box outlines (owner 2026-12-06). */}
+          <GoldBox flushTop topGlow={false} outline="none" corner={0} style={styles.slimBox}>
+            <View style={styles.slim}><Avatar name={name} photoUrl={avatarUrl} size={36} /><Text style={styles.slimName} numberOfLines={1}>{name}</Text></View>
             <View pointerEvents="none" style={[styles.slimLine, { backgroundColor: outlineLift.goldLine, height: outlineLift.goldWidth }]} />
           </GoldBox>
         </Animated.View>
         <Animated.View style={[styles.clip, bigTop]}>
-        <View onLayout={(e) => { if (!topHeight) setTopHeight(e.nativeEvent.layout.height); }}>
-        <GoldBox flushTop topGlow={false} outline="none" style={styles.headerBox}>
-          <View style={styles.header}>
-            <Avatar name={name} photoUrl={avatarUrl} size={120} />
-            <View style={{ flexShrink: 1, minWidth: 0, alignItems: "center" }}>
-              <Text style={styles.name} numberOfLines={1}>{name}</Text>
-              <View style={styles.topStats} accessibilityLabel="Player numbers">
-                {top.map(([label, value]) => <View key={label} style={{ alignItems: "center", gap: 3 }}><Text style={styles.topValue}>{value}</Text><Text style={styles.topLabel}>{label}</Text></View>)}
-              </View>
-              {liveLine}
-            </View>
-          </View>
-        </GoldBox>
-        </View>
+          <View onLayout={(e) => { const next = e.nativeEvent.layout.height; setTopHeight((height) => height === next ? height : next); }}>{playerHeader}</View>
         </Animated.View>
-        <ScrollView onScroll={collapse.onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: 12, paddingBottom: 40 /* scrolled all the way: the stats box ends 40px above the screen bottom (owner 2026-12-06) */, gap: 12 }}>
+        </>}
+        <ScrollView onScroll={atmosphericStats ? (event) => scrollY.setValue(Math.max(0, event.nativeEvent.contentOffset.y)) : collapse.onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: atmosphericStats ? 0 : 12, paddingBottom: 40, gap: 12 }}>
+          {atmosphericStats && <View onLayout={(event) => { const height = event.nativeEvent.layout.height; setTopHeight((old) => old === height ? old : height); }}>{playerHeader}</View>}
           {aboveScorecard}
           <GoldBox outline="none" style={styles.scorecardBox}>
             {!solo && <ScrollView horizontal style={styles.roundTabsRow} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roundTabs} accessibilityRole="tablist" accessibilityLabel="Player rounds">
@@ -184,6 +194,12 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
           </StatsSurface>
           {footer}
         </ScrollView>
+        {atmosphericStats && <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.pinnedHeader, { opacity: compactOpacity }]}>
+          <GoldBox flushTop topGlow={false} outline="none" corner={0} style={styles.slimBox}>
+            <View style={styles.slim}><Avatar name={name} photoUrl={avatarUrl} size={36} /><Text style={styles.slimName} numberOfLines={1}>{name}</Text>{compactStatus ? <Text style={styles.slimStatus} numberOfLines={1}>{compactStatus}</Text> : null}</View>
+            <View style={[styles.slimLine, { backgroundColor: outlineLift.goldLine, height: outlineLift.goldWidth }]} />
+          </GoldBox>
+        </Animated.View>}
       </SafeAreaView>
   );
 }
@@ -333,16 +349,19 @@ function TripNumbers({ name, stats, statReaction, atmospheric = false }: { name:
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   headerBox: {},
+  pinnedHeader: { position: "absolute", left: 0, right: 0, top: 0, zIndex: 2 },
   // Clips the tucking box but leaves room below it for its shadow; the negative margin keeps the room out of the layout.
   clip: { overflow: "hidden", paddingBottom: SHADOW_ROOM, marginBottom: -SHADOW_ROOM },
   slimBox: { height: SLIM_BAR, justifyContent: "flex-end" },
   // Left-aligned: small photo, then the name. Sits low enough to clear the grab line at the top.
   slim: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: gutter, paddingBottom: 10 },
   slimLine: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  slimStatus: { flexShrink: 0, textAlign: "right", fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   slimName: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   header: { flexDirection: "row", alignItems: "center", gap: 44, paddingHorizontal: gutter, paddingVertical: 24 },
   name: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   topStats: { flexDirection: "row", gap: 22, marginTop: 8 },
+  liveTopValue: { transform: [{ translateY: 4 }] },
   topValue: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 22, color: colors.cream },
   topLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.avatarGold },
   roundTabs: { gap: 10, paddingHorizontal: gutter, paddingBottom: 16 },

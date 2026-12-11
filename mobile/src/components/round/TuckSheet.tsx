@@ -24,7 +24,7 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
   darkBackground?: string;
   cardHeaderBackground?: string;
 }) {
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const openTop = Math.round(height * 0.15); // open = 85% of the screen (owner 2026-12-09)
   const closedTop = height - TUCKED_HEIGHT - peek - insets.bottom;
@@ -46,16 +46,23 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
     if (at.current !== to) { at.current = to; Animated.spring(y, { toValue: to, useNativeDriver: false, damping: 22, stiffness: 220 }).start(); }
   }, [open, travel, y]);
 
+  const mayDrag = useRef(true);
   const tapRef = useRef(onOpenTap);
   tapRef.current = onOpenTap;
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 4,
-    onPanResponderGrant: () => { y.stopAnimation((value) => { at.current = value; }); },
-    onPanResponderMove: (_, g) => { y.setValue(Math.min(travel, Math.max(0, at.current + g.dy))); },
+    onPanResponderGrant: (_, g) => {
+      const fromTop = g.y0 - openTop;
+      const grabber = Math.abs(g.x0 - width / 2) <= 22 && fromTop <= 44;
+      mayDrag.current = !openRef.current || fromTop <= height * 0.85 * 0.02 || grabber;
+      y.stopAnimation((value) => { at.current = value; });
+    },
+    onPanResponderMove: (_, g) => { if (mayDrag.current) y.setValue(Math.min(travel, Math.max(0, at.current + g.dy))); },
     onPanResponderRelease: (_, g) => {
       // A tap toggles; a flick goes the way it was flicked; otherwise it settles on the nearer end.
       if (Math.abs(g.dy) < 6 && Math.abs(g.dx) < 6) { if (openRef.current && tapRef.current?.()) return; snap(!openRef.current); return; }
+      if (!mayDrag.current) return;
       const now = Math.min(travel, Math.max(0, at.current + g.dy));
       at.current = now;
       if (g.vy < -0.5) snap(true, g.vy);
@@ -64,7 +71,7 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
     },
     onPanResponderTerminate: () => snap(openRef.current),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [travel]);
+  }), [travel, openTop, width, height]);
 
   const progress = y.interpolate({ inputRange: [0, travel], outputRange: [1, 0], extrapolate: "clamp" });
   const sideInset = 0; // edge to edge, tucked and open (owner 2026-12-09)

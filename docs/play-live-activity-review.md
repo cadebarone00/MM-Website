@@ -1,0 +1,7 @@
+# Play Live Activity feature review
+
+Status: **review_required**. Side: App + Server. Local implementation; deployment and device verification are outstanding.
+
+The signed-in player?s shared Play round and score are read by the server and displayed on that player?s iPhone lock screen and Dynamic Island. The activity can be visible to someone looking at the device. Existing iOS Live Activity controls apply. No new social audience, advertising, payments or subscriptions are introduced; the existing Apple ActivityKit and hosting providers process the activity. The Play activity starts while the app is open; background updates and final display use an Apple update token after the phone registers it. The server stores the token, account, round ID, bundle ID and last displayed state (including score) in a separate service-role table, retries via the existing timer and deletes records on account closure or after three days without refresh. The on-phone-only fallback and remote start remain unsupported. Trip background push remains separate.
+
+Privacy, device disclosure, deletion and retention, security and authentication, Apple platform requirements, provider terms, intellectual property and user-generated course/player names, and professional legal review remain review_required. Confirm ownership, retention, launch jurisdictions, platform policy and real-device access controls before release. No compliance or deployment approval is implied.

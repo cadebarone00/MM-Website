@@ -11,6 +11,7 @@ import { RoundRecap } from "~/components/RoundRecap.tsx";
 import { AppHeader } from "~/components/AppHeader.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
+import { useFriendsActivityBadge } from "~/lib/useFriendsActivityBadge.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 
 /**
@@ -23,6 +24,7 @@ export default function PlayHome() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), !menuOpen);
   const invites = useRoundInviteCount();
+  const friendsBadge = useFriendsActivityBadge();
   // The top part sits 10pt closer to the clock than the safe area (owner 2026-11-29).
   const top = Math.max(0, useSafeAreaInsets().top - 10);
   const waiting = invites === null ? " " : invites === 0 ? "None Yet" : `${invites} waiting`;
@@ -35,7 +37,7 @@ export default function PlayHome() {
       <RoundRecap />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {/* The live sky runs up to the very top of the phone; the header starts below the clock (owner 2026-12-08). */}
-        <ActiveBoard topInset={top} onSkyTop={setSkyTop} header={<AppHeader onBox showFriends menuOpen={menuOpen} onMenuChange={setMenuOpen} />} />
+        <ActiveBoard topInset={top} onSkyTop={setSkyTop} header={<AppHeader onBox showFriends friendsBadge={friendsBadge} menuOpen={menuOpen} onMenuChange={setMenuOpen} />} />
         <View style={styles.pair}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Invites: ${waiting.trim() || "loading"}`} onPress={() => router.push("/invites")} style={({ pressed }) => [styles.half, pressed && styles.pressed]}>
             <GoldBox outline="none" style={styles.halfBox}>

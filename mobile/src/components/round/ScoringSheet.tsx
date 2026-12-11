@@ -255,13 +255,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
         <ScrollView contentContainerStyle={[styles.body, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>
           <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} yardage={yardage} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); }} />
           {cardNotice && <View style={{ backgroundColor: colors.cream, borderRadius: 12, padding: 12 }}>{cardNotice}</View>}
-<<<<<<< HEAD
-          {(() => {
-            const note = inconsistent.length ? `Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.` : statsEdit ? null : !scoresIn ? "Enter every score before submitting." : !done ? "Stats required on every hole." : null;
-            return note && <Text style={[styles.hint, { color: colors.cream }]}>{note}</Text>;
-          })()}
-=======
->>>>>>> 4c4931a6b4c9f4718f088df6f90326299a5c23bd
+          {statsEdit && inconsistent.length > 0 && <Text style={[styles.hint, { color: colors.cream }]}>{`Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.`}</Text>}
         </ScrollView>
       );
 
@@ -273,24 +267,14 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     const next = step(hole, 1);
     if (next !== undefined) setHole(next);
   };
-<<<<<<< HEAD
-  const holeStatsReady = holeStatsDone({ hole, par, ...myStats, stats });
-  const scoreDisabled = statsEdit ? view === "card" || step(hole, 1) === undefined : locked || view === "card" || !holeStatsReady;
-  const finishDisabled = statsEdit ? submitting || inconsistent.length > 0 : !done || !canSubmit || submitting || locked;
-=======
-  const scoreDisabled = locked || view === "card";
-  const finishDisabled = !canSubmit || submitting || locked;
->>>>>>> 4c4931a6b4c9f4718f088df6f90326299a5c23bd
+  const scoreDisabled = statsEdit ? view === "card" || step(hole, 1) === undefined : locked || view === "card";
+  const finishDisabled = statsEdit ? submitting || inconsistent.length > 0 : !canSubmit || submitting || locked;
   const actions = <View style={[styles.actions, view === "card" && { paddingBottom: Math.max(12, insets.bottom) }]}>
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: scoreDisabled }} disabled={scoreDisabled} onPress={completeHole}
       style={({ pressed }) => [styles.next, scoreDisabled && styles.finishDisabled, pressed && styles.pressed]}>
       <Text style={styles.nextText}>{statsEdit ? "Next Hole" : "Submit Score"}</Text>
     </Pressable>
-<<<<<<< HEAD
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={statsEdit ? () => onSubmit() : confirmSubmit}
-=======
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={finish}
->>>>>>> 4c4931a6b4c9f4718f088df6f90326299a5c23bd
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={statsEdit ? () => onSubmit() : finish}
       style={({ pressed }) => [styles.next, finishDisabled && styles.finishDisabled, pressed && styles.pressed]}>
       <Text style={styles.nextText}>{statsEdit ? (submitting ? "Saving..." : "Save Stats") : submitting ? "Submitting..." : "Finish Round"}</Text>
     </Pressable>

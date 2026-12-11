@@ -10797,7 +10797,7 @@ Show the member's most relevant live event in the top strip, otherwise the neare
 
 **Who / which rounds:** only the golfer, only their own round, from their saved round page (Profile → Rounds → the round). Every round that has a hole-by-hole card: Play, Import, Trip, Tourney, League. Not totals-only rounds (no holes to put stats on). A round that was played with stats turned off can have them added later.
 
-**How it looks:** my saved round page gets an **Unlock stats** button (lock icon) next to the gear. It opens THE scorecard (ScoringSheet, one scorecard rule) for that round: scores shown but greyed / untappable, the Fairway / Green / Putts / Penalty pickers live. **Save** (or Cancel) at the bottom; Save → back to the round page with the new stats, locked again.
+**How it looks:** (owner 2026-12-10: inside the gear) on my saved round page, tap the **gear** → the settings sheet has an **Edit Stats** row (lock icon) under the two switches. It opens THE scorecard (ScoringSheet, one scorecard rule) for that round: scores shown but greyed / untappable, the Fairway / Green / Putts / Penalty pickers live. **Save** (or Cancel) at the bottom; Save → back to the round page with the new stats, locked again.
 
 **What changes when I save:**
 - Only my stats on my own saved round (`player_rounds.holes[].putts / fairway / green / penalties`). Scores, total, handicap and differential never change; the server refuses anything that touches strokes.
@@ -10823,3 +10823,18 @@ Building Blocks → Simulators opens a fictional Play home with the Friends shor
 
 Friends actions read Join Session, Player Lookup and scan. Join Session retains the existing Join card. Player Lookup animates into a top search bar with Cancel; matching friends appear first from the loaded list, and the existing golfer search supplies other discoverable app profiles after two characters. Profiles and existing friend-request actions use their current permissions. In the Friends simulator lookup uses fictional friends and does not contact or modify real accounts. Real-phone animation and flow verification remain outstanding.
 
+
+## Change: Card stats = round summary (owner 2026-12-10) — BUILT 2026-12-10 (uncommitted, not phone-checked)
+**Side:** App. THE scorecard's Card view (`mobile/src/components/round/ScorecardSummary.tsx`, used by every round incl. Edit Stats): Putts / FWY / GIR / Pen are no longer per-hole columns. They're one summary strip under my score that adds up as stats go in: Putts total, FWY % of answered holes (par 3s left out), GIR % of answered holes, Pen = total penalty taps (owner 2026-12-10: FWY/GIR as %). Only the stats the round tracks show. Math in `lib/platform/scorecardOverview.ts` `statTotals` (+ test).
+
+
+## Play Live Activity (owner request 2026-12-10) ? implemented locally; incomplete
+**Side:** App + Server
+
+The signed-in player's database-backed Play round is offered to the existing iOS Live Activity while the app is active. Own scores update the lock screen; a Play activity takes precedence over a Trip activity and ends when the player's shared card is no longer live. Widget taps open the Play round. Foreground polling and score-save nudges are implemented; local-only fallback rounds, background push updates and a final result state are not yet supported. Deployment, native build and device verification remain outstanding. Review: docs/play-live-activity-review.md (review_required).
+
+
+## Play Live Activity background updates (owner request 2026-12-10) ? implemented locally; not deployed
+**Side:** App + Server
+
+The app registers each Play activity update token only for a joined player; score changes and round completion send updates or a final state through APNs. A separate service-role token table stores the last displayed state, is scrubbed on account closure, and is retried and cleaned by the existing reminder timer. Requires supabase/play_live_activity_tokens.sql, configured APNs credentials, deployed server and a new iOS build. A locally stored fallback round and starting an activity while the app is already closed are not supported. Real Apple, two-phone and hosted cron tests remain outstanding. Review: docs/play-live-activity-review.md, review_required.

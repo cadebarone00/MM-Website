@@ -46,7 +46,7 @@ export function LiveRoundSimulator() {
   // Edit my stats after submit (owner 2026-12-10): a pretend submitted round with no stats; Save Stats saves here only.
   const [statsRound, setStatsRound] = useState<ProfileHistoryRound>(sampleSubmitted);
   const [editingStats, setEditingStats] = useState(false);
-  const gear = useRoundSettingsSheet(whose === "mine" ? { value: mySettings, saving: false, problem: null, change: pretendChange } : null);
+  const gear = useRoundSettingsSheet(whose === "mine" ? { value: mySettings, saving: false, problem: null, change: pretendChange, editStats: () => { setSheetOpen(false); setTimeout(() => setEditingStats(true), 350); } } : null);
   const round = buildLiveRound(sample(kind, mode));
   const shown = mode === "hidden" ? stripEventExtra(round, false) : round;
   // After the day (owner 2026-12-08): the round as its saved round — Final, still there with its comments.
@@ -75,7 +75,7 @@ export function LiveRoundSimulator() {
       <Text style={styles.hint}>Uses the kind and state picked above. Tap the card above or Slide up.</Text>
       <Chips items={SHEET_STATES} value={sheetState} onChange={setSheetState} />
       <Chips items={[["friend", "Friend's round"], ["mine", "My round (gear)"]]} value={whose} onChange={setWhose} />
-      <Pressable accessibilityRole="button" onPress={() => setEditingStats(true)} style={styles.button}><Text style={styles.buttonText}>My round: Unlock stats</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => setEditingStats(true)} style={styles.button}><Text style={styles.buttonText}>My round: Edit Stats</Text></Pressable>
       <Text style={styles.hint}>{`Pretend submitted round · holes with putts: ${statsRound.holes.filter((h) => h.putts !== null).length} of 18`}</Text>
       {whose === "mine" && <Text style={styles.hint}>{`Private: ${mySettings.private ? "on" : "off"} · Comments & reactions: ${mySettings.engagementOn ? "on" : "off"}${deleted ? " · all deleted" : ""}`}</Text>}
       <Pressable accessibilityRole="button" onPress={() => setSheetOpen(true)} style={styles.button}><Text style={styles.buttonText}>Slide up</Text></Pressable>

@@ -70,6 +70,7 @@ const sentTokens = new Set<string>();
 async function sendToken(token: IslandToken): Promise<void> {
   if (!/^[0-9a-f]{16,400}$/.test(token.token)) return;
   const body = token.kind === "start" ? { kind: "start", token: token.token, bundleId: token.bundleId }
+    : token.tripId?.startsWith("play-") ? { kind: "update", token: token.token, bundleId: token.bundleId, playRoundId: token.tripId.slice(5) }
     : token.tripId ? { kind: "update", token: token.token, bundleId: token.bundleId, tripId: token.tripId, round: token.round } : null;
   if (!body) return;
   const reply = await apiJson("/api/app/live-activity/tokens", { method: "POST", body }).catch(() => null);

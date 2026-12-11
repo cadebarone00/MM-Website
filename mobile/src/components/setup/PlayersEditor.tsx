@@ -89,7 +89,7 @@ function TeeChip({ tees, value, onPick, who }: { tees: TeeOption[]; value: numbe
         <Text style={styles.chipText} numberOfLines={1}>{tees[value]?.name ?? "Tees"}</Text>
         <SymbolView name="chevron.down" size={10} tintColor={colors.goldBright} />
       </Pressable>
-      <Modal visible={open} animationType="slide" presentationStyle="pageSheet" dragAnywhere onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
         <View style={styles.sheet}>
           <View style={styles.sheetTop}>
             <Text style={styles.sheetTitle}>{who}</Text>

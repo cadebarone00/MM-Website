@@ -24,14 +24,15 @@ export function useEngagement(profileId: string, key: string | null): Engagement
   const [engagement, setEngagement] = useState<Engagement | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const base = `/api/app/live-rounds/${encodeURIComponent(profileId)}/engagement`;
-  const keyRef = useRef(key);
-  keyRef.current = key;
+  const identity = `${profileId}:${key ?? ""}`;
+  const keyRef = useRef(identity);
+  keyRef.current = identity;
 
   const load = useCallback(async () => {
     if (!key) return;
     const reply = await apiGet<Engagement>(`${base}?key=${encodeURIComponent(key)}`);
-    if (keyRef.current === key && reply.ok) setEngagement(reply.data);
-  }, [base, key]);
+    if (keyRef.current === identity && reply.ok) setEngagement(reply.data);
+  }, [base, key, identity]);
 
   useFocusEffect(useCallback(() => {
     if (!key) return;
@@ -42,7 +43,7 @@ export function useEngagement(profileId: string, key: string | null): Engagement
     const sub = AppState.addEventListener("change", (next) => next === "active" ? start() : stop());
     return () => { stop(); sub.remove(); };
   }, [key, load]));
-  useEffect(() => { setEngagement(null); }, [key]);
+  useEffect(() => { setEngagement(null); }, [identity]);
 
   const send = useCallback(async (body: Record<string, unknown>) => {
     const reply = await apiJson<{ ok?: boolean; error?: string }>(base, { method: "POST", body: { key, ...body } });

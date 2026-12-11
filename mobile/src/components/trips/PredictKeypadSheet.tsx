@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Animated, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { SheetGrabber } from "~/components/SheetGrabber.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { useDragToClose } from "~/components/dragToClose.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
@@ -33,13 +34,15 @@ export function PredictKeypadSheet({ title, legs, balance, busy, error, format, 
   const parlay = legs.length > 1;
   const combined = legs.reduce((a, l) => a * l.price, 1);
   const press = (key: (typeof KEYS)[number]) => setText((t) => key === "⌫" ? t.slice(0, -1) : key === "Max" ? String(max) : (t === "0" ? key : t + key).slice(0, 7));
-  const drag = useDragToClose(onClose, useWindowDimensions().height, true, true);
+  const { height } = useWindowDimensions();
+  const [sheetHeight, setSheetHeight] = useState(height);
+  const drag = useDragToClose(onClose, sheetHeight);
   const ok = !busy && spend > 0 && !over;
   return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.overlay}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
-      <Animated.View {...drag.panHandlers} style={{ transform: [{ translateY: drag.y }] }}><SafeAreaView edges={["bottom"]} style={styles.sheet}>
-        <View {...drag.handlePanHandlers} accessible accessibilityRole="button" accessibilityLabel="Close sheet" onAccessibilityTap={drag.dismiss} style={styles.grabArea}><View style={styles.grab} /></View>
+      <Animated.View style={{ transform: [{ translateY: drag.y }] }}><SafeAreaView edges={["bottom"]} style={styles.sheet} onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}>
+        <View style={styles.grabArea} />
         <View style={styles.top}>
           <Text style={styles.title} numberOfLines={1}>{parlay ? `${legs.length}-Leg Parlay` : title}</Text>
           <SheetClose onPress={onClose} />
@@ -84,7 +87,7 @@ export function PredictKeypadSheet({ title, legs, balance, busy, error, format, 
             <Text style={styles.placeText}>{busy ? "Saving…" : parlay ? "Place Parlay" : "Place Bet"}</Text>
           </Pressable>
         </View>
-      </SafeAreaView></Animated.View>
+      </SafeAreaView><SheetGrabber drag={drag} stripHeight={sheetHeight * 0.02} /></Animated.View>
     </View>
   </Modal>;
 }

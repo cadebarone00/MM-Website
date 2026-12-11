@@ -1,3 +1,4 @@
+import { SymbolView } from "expo-symbols";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useCallback, useMemo, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
@@ -22,7 +23,8 @@ import { TrendCard } from "./TrendCard.tsx";
 import { RoundSheetSlider } from "~/components/RoundRecap.tsx";
 import type { TrendMoney } from "@/lib/profile/roundTrend";
 import type { ProfileHistoryRound, ProfileModel, ProfileTrip } from "~/lib/profileTypes.ts";
-import { profileDay, ROUND_LETTER, roundsLabel, roundToPar, roundOrigin, sheetDifferential, signedHandicap, underScore } from "~/lib/profileUi.ts";
+import { profileDay, roundsLabel, roundToPar, roundOrigin, sheetDifferential, signedHandicap, underScore } from "~/lib/profileUi.ts";
+import { filteredProfileRounds, roundFilterOptions, type RoundCategory } from "~/lib/roundsFilters.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 /** A trip's link on a profile ("/golf-trips/<id>" or "?id=") → the app's trip screen. */
@@ -83,43 +85,70 @@ export function OverviewTab({ profile }: { profile: ProfileModel }) {
 export function RoundsTab({ profile, mine = false, onChanged }: { profile: ProfileModel; /** My own profile: Play Golf | Import Round pills (owner 2026-11-30) + Edit / Delete on my Play rounds (owner 2026-12-01). */ mine?: boolean;
   /** After an edit or delete: load the profile again. */ onChanged?: () => void }) {
   const [open, setOpen] = useState<ProfileHistoryRound | null>(null);
+  const [period, setPeriod] = useState("last20");
+  const [course, setCourse] = useState("all");
+  const [category, setCategory] = useState<RoundCategory>("overall");
   const rounds = profile.rounds.status === "ok" ? profile.rounds.value : [];
   const pairs = useMemo(() => nineHolePairs(rounds), [rounds]);
+  const options = useMemo(() => roundFilterOptions(rounds), [rounds]);
+  const shown = useMemo(() => filteredProfileRounds(rounds, { period, course, category }), [rounds, period, course, category]);
   if (profile.rounds.status === "unavailable") return <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>Rounds can&apos;t be loaded right now.</Text></GoldBox>;
   return (
-    <GoldBox outline="none" style={styles.darkSection}>
-      <Text style={styles.heading}>GOLF ROUNDS</Text>
+    <View style={styles.roundList}>
       {mine && (
         <View style={styles.roundPills}>
           <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/courses/search", params: { for: "play" } })} style={styles.roundPill}><Text style={styles.roundPillText}>Play Golf</Text></Pressable>
           <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/courses/search", params: { for: "import-new" } })} style={styles.roundPill}><Text style={styles.roundPillText}>Import Round</Text></Pressable>
         </View>
       )}
-      {rounds.length === 0 ? <Text style={styles.muted}>Rounds you finish will show here.</Text> : rounds.map((round) => {
-        const letter = ROUND_LETTER[round.source];
+      <View style={styles.roundFilters}>
+        <Text accessibilityRole="header" style={styles.roundFilterHeading}>Rounds</Text>
+        <RoundFilter label="Period" value={period} options={[{ value: "last20", label: "Last 20" }, { value: "all", label: "All years" }, ...options.years.map(year => ({ value: year, label: year }))]} onChange={setPeriod} />
+        <RoundFilter label="Course" value={course} options={[{ value: "all", label: "Courses" }, ...options.courses.map(name => ({ value: name, label: name }))]} onChange={setCourse} />
+        <RoundFilter label="Round type" value={category} options={[{ value: "overall", label: "Overall" }, { value: "play", label: "Play" }, { value: "trips", label: "Trips" }, { value: "tourneys", label: "Tourneys" }, { value: "leagues", label: "Leagues" }]} onChange={setCategory} />
+      </View>
+      {rounds.length === 0 ? <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>Rounds you finish will show here.</Text></GoldBox> : shown.length === 0 ? <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>No rounds match these filters.</Text></GoldBox> : shown.map((round) => {
+        const differential = underScore(round, pairs.get(round.id));
         return (
-          <Pressable key={round.id} accessibilityRole="button" accessibilityLabel={`${round.course.name}, ${round.total}`} onPress={() => setOpen(round)} style={[styles.row, styles.roundRow]}>
-            <View style={styles.flex}>
-              <View style={styles.roundTitle}>
-                {letter && <View style={styles.letter} accessibilityLabel={`From ${letter.name}`}><Text style={styles.letterText}>{letter.letter}</Text></View>}
+          <Pressable key={round.id} accessibilityRole="button" accessibilityLabel={`${round.course.name}, ${profileDay(round.datePlayed)}, score ${round.total}, differential ${differential}`} onPress={() => setOpen(round)}>
+            <GoldBox outline="none" style={styles.roundCard}>
+              <View style={styles.flex}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{round.course.name}</Text>
+                <Text style={styles.rowSub}>{profileDay(round.datePlayed)}</Text>
               </View>
-              {/* Owner 2026-12-02: just the letter, course and date (no "· Play · Stroke Play"). */}
-              <Text style={styles.rowSub}>{profileDay(round.datePlayed)}</Text>
-            </View>
-            <View style={styles.score}>
-              <Text style={styles.scoreText}>{round.total}</Text>
-              <Text style={styles.scoreSub}>{underScore(round, pairs.get(round.id))}</Text>
-            </View>
+              <View style={styles.score}>
+                <Text style={styles.scoreText}>{round.total}</Text>
+                <Text style={styles.scoreSub}>{differential}</Text>
+              </View>
+            </GoldBox>
           </Pressable>
         );
       })}
-      {/* Round posts (owner 2026-12-07): every round opens the live round page (scorecard, stats, comments, reactions),
-          replacing the old plain pop-up. My own round: Private round + Comments & reactions on it. */}
       {open && <SavedRoundSheet round={open} owner={{ name: profile.identity.displayName, username: profile.identity.username, photoUrl: profile.identity.avatarSrc ? assetUrl(profile.identity.avatarSrc) : null }}
         onClose={() => { setOpen(null); if (mine) onChanged?.(); }} />}
-    </GoldBox>
+    </View>
   );
+}
+
+/** Compact selector with the app's standard slide-up list. */
+function RoundFilter<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${options.find(o => o.value === value)?.label ?? value}`} onPress={() => setOpen(true)} style={styles.roundFilter}>
+      <Text style={styles.roundFilterText} numberOfLines={1}>{options.find(o => o.value === value)?.label ?? value}</Text>
+      <SymbolView name="chevron.down" size={11} tintColor={colors.cream} />
+    </Pressable>
+    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
+      <View style={styles.sheet}>
+        <Text accessibilityRole="header" style={styles.filterSheetTitle}>{label}</Text>
+        <ScrollView contentContainerStyle={styles.filterOptions}>
+          {options.map(option => <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: value === option.value }} onPress={() => { onChange(option.value); setOpen(false); }} style={styles.filterOption}>
+            <Text style={styles.filterOptionText}>{option.label}</Text>{value === option.value && <SymbolView name="checkmark" size={16} tintColor={colors.goldBright} />}
+          </Pressable>)}
+        </ScrollView>
+      </View>
+    </Modal>
+  </>;
 }
 
 /** One round (website ProfileRoundSheet): the scorecard, the Score headline (Score, To Par, Handicap), then stats / to par. */
@@ -360,7 +389,17 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   darkSection: { paddingHorizontal: gutter, paddingVertical: 18 },
   heading: { fontFamily: fonts.capsSemibold, fontSize: 13, letterSpacing: 1, color: colors.avatarGold },
-  roundPills: { flexDirection: "row", gap: 8, marginTop: 10 },
+  roundList: { gap: 10 },
+  roundFilters: { flexDirection: "row", alignItems: "center", gap: 6 },
+  roundFilterHeading: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
+  roundFilter: { flex: 1, minWidth: 0, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3, borderRadius: 10, backgroundColor: colors.wizardFill, paddingHorizontal: 5 },
+  roundFilterText: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 12, color: colors.cream },
+  filterSheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream, paddingHorizontal: gutter, paddingBottom: 8 },
+  filterOptions: { paddingHorizontal: gutter, paddingBottom: 70 },
+  filterOption: { minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.wizardLine },
+  filterOptionText: { flex: 1, fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
+  roundCard: { paddingHorizontal: gutter, paddingVertical: 12, flexDirection: "row", gap: 12, alignItems: "center" },
+  roundPills: { flexDirection: "row", gap: 8 },
   roundPill: { flex: 1, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
   roundPillText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   headingGap: { marginTop: 28 },

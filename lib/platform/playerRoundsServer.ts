@@ -51,7 +51,7 @@ export async function saveMyPlayerRound(profileId: ProfileId, round: PlayerRound
   const [stored] = playerRoundsFromJson([(data as { round?: unknown } | null)?.round]);
   if (!stored) throw new Error("save_player_round returned no round.");
   // My live round's switches (Private round / Comments & reactions, owner 2026-12-08) carry over to the saved round.
-  await carryOverLiveSettings(profileId, stored.id);
+  if ((data as { saved?: boolean }).saved) await carryOverLiveSettings(profileId, stored.id);
   // A new round changes this golfer's form: their trips' Predict odds and charts update now (owner 2026-12-07).
   refreshPredictOddsForPlayerAfter(profileId);
   return { saved: Boolean((data as { saved?: boolean }).saved), round: stored };

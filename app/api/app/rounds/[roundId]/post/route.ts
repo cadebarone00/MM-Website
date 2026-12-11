@@ -18,7 +18,7 @@ async function me(request: Request) {
 export async function GET(request: Request, { params }: { params: Promise<{ roundId: string }> }) {
   const viewer = await me(request);
   if (!viewer) return NextResponse.json({ ok: false, code: "signed_out", error: "Log in to see this round." }, { status: 401, headers });
-  const post = await loadRoundPost(viewer, (await params).roundId).catch(() => null);
+  const post = await loadRoundPost(viewer, (await params).roundId, new URL(request.url).searchParams.get("owner")).catch(() => null);
   return post ? NextResponse.json({ ok: true, data: post }, { headers }) : NextResponse.json({ ok: false, error: "This round isn't available." }, { status: 404, headers });
 }
 

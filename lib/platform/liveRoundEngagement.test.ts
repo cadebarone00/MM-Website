@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activityLine, canEngage, effectiveSetting, isReactionTarget, settingChoices, summarize, summaryDue, topReactions, withRoundSwitch, type SummaryFacts } from "./liveRoundEngagement.ts";
+import { activityLine, canEngage, effectiveSetting, isReactionTarget, latestReactions, REACTIONS, settingChoices, summarize, summaryDue, topReactions, withRoundSwitch, type SummaryFacts } from "./liveRoundEngagement.ts";
 
 const facts = (over: Partial<{ viewerId: string; visibility: "public" | "private"; friends: boolean; blocked: boolean }> = {}) =>
   ({ viewerId: "v", playerId: "p", visibility: "public" as const, friends: false, blocked: false, ...over });
@@ -65,4 +65,18 @@ test("activityLine", () => {
   assert.equal(activityLine(12, 4), "12 reactions and 4 comments");
   assert.equal(activityLine(1, 0), "1 reaction");
   assert.equal(activityLine(0, 1), "1 comment");
+});
+
+
+test("live and saved reaction history keeps the newest choice per person and target", () => {
+  const rows = [
+    { target: "card", reactor: "a", emoji: REACTIONS[0], created_at: "2026-12-10T10:00:00Z" },
+    { target: "card", reactor: "a", emoji: REACTIONS[1], created_at: "2026-12-10T11:00:00Z" },
+    { target: "stat:par4", reactor: "a", emoji: REACTIONS[0], created_at: "2026-12-10T09:00:00Z" },
+    { target: "card", reactor: "b", emoji: REACTIONS[0], created_at: "2026-12-10T09:00:00Z" },
+  ];
+  const merged = latestReactions(rows);
+  assert.equal(merged.length, 3);
+  assert.equal(merged.find(r => r.target === "card" && r.reactor === "a")?.emoji, REACTIONS[1]);
+  assert.equal(summarize(merged, "a").card.total, 2);
 });

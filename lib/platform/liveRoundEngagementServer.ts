@@ -3,10 +3,10 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { profilePhotoUrl } from "@/lib/profile/profilePhoto";
 import { canWatchFacts, loadPlayerLiveRound } from "./liveRoundsServer.ts";
 import { savedRoundForKey, setRoundPost } from "./roundPostsServer.ts";
-import { liveSettingsRow, saveLiveSettings, deleteAllEngagement } from "./liveRoundSettingsServer.ts";
+import { liveSettingsRow, saveLiveSettings, deleteAllEngagement, postKeyFor } from "./liveRoundSettingsServer.ts";
 import { effectiveRoundSettings, settingsRow, type RoundSettings, type RoundSettingsChange } from "./liveRoundSettings.ts";
 import {
-  COMMENT_MAX, activityLine, canEngage, effectiveSetting, isEngagementSetting, isReaction, isReactionTarget, roundKey, settingChoices, summarize, summaryDue, withRoundSwitch,
+  COMMENT_MAX, activityLine, canEngage, effectiveSetting, isEngagementSetting, isReaction, isReactionTarget, latestReactions, roundKey, settingChoices, summarize, summaryDue, withRoundSwitch,
   type Engagement, type EngagementSetting, type LiveComment, type Reaction,
 } from "./liveRoundEngagement.ts";
 
@@ -43,7 +43,10 @@ async function settingOf(playerId: string): Promise<{ visibility: "public" | "pr
 async function roundSwitchOn(playerId: string, key: string): Promise<{ on: boolean; private: boolean }> {
   // A saved round (round posts, §5b): its owner's switches on the round page win.
   const saved = await savedRoundForKey(playerId, key).catch(() => null);
-  if (saved) return { on: !saved.engagement_off, private: !!saved.round_private };
+  if (saved) {
+    const live = await liveSettingsRow(playerId, key);
+    return { on: !saved.engagement_off && !live?.engagement_off, private: !!saved.round_private || !!live?.round_private };
+  }
   if (key.startsWith("saved:")) return { on: false, private: true };
   // My switches on the live round page (owner 2026-12-08) win over the Play setup / Golf Settings default.
   const live = await liveSettingsRow(playerId, key);
@@ -69,28 +72,37 @@ export async function engagementAccess(viewerId: string, playerId: string, key: 
   return { allowed: canEngage(facts, effective), setting: effective };
 }
 
+/** Old saved-only discussions remain part of the same player-scoped round; new writes use the live key. */
+async function discussionKeys(playerId: string, key: string): Promise<{ canonical: string; keys: string[] }> {
+  const saved = await savedRoundForKey(playerId, key);
+  if (!saved) return { canonical: key, keys: [key] };
+  const canonical = await postKeyFor(saved);
+  return { canonical, keys: [...new Set([canonical, `saved:${saved.id}`])] };
+}
+
 /** Reactions + comments on one of the player's rounds, as this viewer sees them. */
 export async function loadEngagement(viewerId: string, playerId: string, key: string): Promise<EngagementResult<Engagement>> {
-  const access = await engagementAccess(viewerId, playerId, key);
+  const discussion = await discussionKeys(playerId, key);
+  const access = await engagementAccess(viewerId, playerId, discussion.canonical);
   const off: Engagement = { on: false, setting: access.setting, reactions: {}, comments: [] };
   // Off = hidden from everyone, the golfer too, but kept saved (owner 2026-12-08); turning it back on brings them back.
   if (!access.allowed || access.setting === "off") return { ok: true, value: off };
   const [reactions, comments] = await Promise.all([
-    db().from("live_round_reactions").select("target, reactor, emoji").eq("round_key", key).eq("player", playerId),
-    db().from("live_round_comments").select("id, author, body, created_at").eq("round_key", key).eq("player", playerId).is("deleted_at", null).order("created_at").limit(200),
+    db().from("live_round_reactions").select("target, reactor, emoji, created_at").in("round_key", discussion.keys).eq("player", playerId),
+    db().from("live_round_comments").select("id, author, body, created_at").in("round_key", discussion.keys).eq("player", playerId).is("deleted_at", null).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(200),
   ]);
   if (reactions.error || comments.error) {
     const result = failed(reactions.error ?? comments.error);
     return result.code === "not_installed" ? { ok: true, value: off } : result;
   }
-  const rows = (comments.data ?? []) as { id: string; author: string; body: string; created_at: string }[];
+  const rows = ((comments.data ?? []) as { id: string; author: string; body: string; created_at: string }[]).reverse();
   const people = await authors([...new Set(rows.map((r) => r.author))]);
   const list: LiveComment[] = rows.map((r) => {
     const who = people.get(r.author);
     return { id: r.id, authorId: r.author, name: who?.name ?? "A golfer", username: who?.username ?? null, photoUrl: who?.photoUrl ?? null, body: r.body, at: r.created_at,
       mine: r.author === viewerId, canDelete: r.author === viewerId || playerId === viewerId };
   });
-  return { ok: true, value: { on: true, setting: access.setting, reactions: summarize(reactions.data ?? [], viewerId), comments: list } };
+  return { ok: true, value: { on: true, setting: access.setting, reactions: summarize(latestReactions(reactions.data ?? []), viewerId), comments: list } };
 }
 
 async function authors(ids: string[]) {
@@ -115,22 +127,30 @@ async function checkWrite(viewerId: string, playerId: string, key: string): Prom
 /** One emoji per person per spot: a new pick replaces the old one; `emoji` null removes it. */
 export async function react(viewerId: string, playerId: string, key: string, target: unknown, emoji: unknown): Promise<EngagementResult<null>> {
   if (!isReactionTarget(target) || (emoji !== null && !isReaction(emoji))) return refused("Pick one of the reactions.");
-  const ok = await checkWrite(viewerId, playerId, key);
+  const discussion = await discussionKeys(playerId, key);
+  const ok = await checkWrite(viewerId, playerId, discussion.canonical);
   if (!ok.ok) return ok;
-  const match = { round_key: key, player: playerId, target, reactor: viewerId };
-  const { error } = emoji === null
-    ? await db().from("live_round_reactions").delete().match(match)
-    : await db().from("live_round_reactions").upsert({ ...match, emoji: emoji as Reaction, created_at: new Date().toISOString() }, { onConflict: "round_key,player,target,reactor" });
-  return error ? failed(error) : { ok: true, value: null };
+  const match = { player: playerId, target, reactor: viewerId };
+  if (emoji !== null) {
+    const { error } = await db().from("live_round_reactions").upsert({ ...match, round_key: discussion.canonical, emoji: emoji as Reaction, created_at: new Date().toISOString() }, { onConflict: "round_key,player,target,reactor" });
+    if (error) return failed(error);
+  }
+  const removeKeys = emoji === null ? discussion.keys : discussion.keys.filter(k => k !== discussion.canonical);
+  if (removeKeys.length) {
+    const { error } = await db().from("live_round_reactions").delete().match(match).in("round_key", removeKeys);
+    if (error) return failed(error);
+  }
+  return { ok: true, value: null };
 }
 
 export async function comment(viewerId: string, playerId: string, key: string, body: unknown): Promise<EngagementResult<null>> {
   const text = typeof body === "string" ? body.trim() : "";
   if (!text) return refused("Write something first.");
   if (text.length > COMMENT_MAX) return refused(`Comments are ${COMMENT_MAX} characters or less.`);
-  const ok = await checkWrite(viewerId, playerId, key);
+  const discussion = await discussionKeys(playerId, key);
+  const ok = await checkWrite(viewerId, playerId, discussion.canonical);
   if (!ok.ok) return ok;
-  const { error } = await db().from("live_round_comments").insert({ round_key: key, player: playerId, author: viewerId, body: text });
+  const { error } = await db().from("live_round_comments").insert({ round_key: discussion.canonical, player: playerId, author: viewerId, body: text });
   return error ? failed(error) : { ok: true, value: null };
 }
 
@@ -151,7 +171,8 @@ export async function reportComment(viewerId: string, playerId: string, id: unkn
   const found = await db().from("live_round_comments").select("round_key").eq("id", id).eq("player", playerId).maybeSingle();
   const key = (found.data as { round_key?: string } | null)?.round_key;
   if (!key) return refused("That comment wasn't found.");
-  const access = await engagementAccess(viewerId, playerId, key);
+  const discussion = await discussionKeys(playerId, key);
+  const access = await engagementAccess(viewerId, playerId, discussion.canonical);
   if (!access.allowed) return refused("You can't see that comment.");
   const { error } = await db().from("live_round_comment_reports").upsert({ comment_id: id, reporter: viewerId }, { onConflict: "comment_id,reporter" });
   return error ? failed(error) : { ok: true, value: null };
@@ -164,7 +185,7 @@ export async function reportComment(viewerId: string, playerId: string, id: unkn
 async function myRound(viewerId: string, playerId: string, key: string) {
   if (viewerId !== playerId) return null;
   const saved = await savedRoundForKey(playerId, key).catch(() => null);
-  if (saved) return { saved, live: null };
+  if (saved) return { saved, live: await liveSettingsRow(playerId, await postKeyFor(saved)) };
   const round = await loadPlayerLiveRound(playerId).catch(() => null);
   if (!round || roundKey(round) !== key) return null;
   return { saved: null, live: await liveSettingsRow(playerId, key) };
@@ -173,7 +194,8 @@ export async function myRoundSettings(viewerId: string, playerId: string, key: s
   const found = await myRound(viewerId, playerId, key);
   if (!found) return refused("Only you can change your round.");
   const defaultOn = found.saved || found.live ? true : await liveSwitchOn(playerId, key);
-  return { ok: true, value: effectiveRoundSettings(found.saved, found.live, defaultOn) };
+  if (found.saved) return { ok: true, value: { private: !!found.saved.round_private || !!found.live?.round_private, engagementOn: !found.saved.engagement_off && !found.live?.engagement_off } };
+  return { ok: true, value: effectiveRoundSettings(null, found.live, defaultOn) };
 }
 export async function setMyRoundSettings(viewerId: string, playerId: string, key: string, change: RoundSettingsChange): Promise<EngagementResult<RoundSettings>> {
   const found = await myRound(viewerId, playerId, key);

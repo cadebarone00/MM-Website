@@ -11,6 +11,7 @@ import { validAttestPairs } from "@/lib/platform/playAttest";
 import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import type { ShotResult } from "@/lib/platform/playerRounds";
+import { pushPlayIslands } from "@/lib/notifications/playIslandPushServer";
 import { inBackground } from "@/lib/notifications/background";
 
 const status = (code: string) => code === "not_installed" ? 503 : code === "refused" ? 400 : 500;
@@ -105,6 +106,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (result.ok && body.action === "join") { pushFriendRoundStarted(user.id); pushRoundInviteAccepted(user.id, id); } // friends' live rounds + "accepted" to the host
       break;
   }
+  if (result?.ok && body && ["strokes", "setup", "end", "finish", "delete", "leave", "remove"].includes(body.action)) pushPlayIslands(id);
   if (!result) return NextResponse.json({ ok: false, code: "bad_request" }, { status: 400 });
   return result.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ ok: false, code: result.code, message: result.message }, { status: status(result.code) });
 }

@@ -51,6 +51,17 @@ export type ReactionSummary = { counts: Partial<Record<Reaction, number>>; total
 export type LiveComment = { id: string; authorId: string; name: string; username: string | null; photoUrl: string | null; body: string; at: string; mine: boolean; canDelete: boolean };
 export type Engagement = { on: boolean; setting: EngagementSetting; reactions: Record<string, ReactionSummary>; comments: LiveComment[] };
 
+/** Merge old saved-only and live reactions, keeping the most recent choice per person and spot. */
+export function latestReactions<T extends { target: string; reactor: string; created_at: string }>(rows: T[]): T[] {
+  const latest = new Map<string, T>();
+  for (const row of rows) {
+    const key = JSON.stringify([row.target, row.reactor]);
+    const previous = latest.get(key);
+    if (!previous || row.created_at > previous.created_at) latest.set(key, row);
+  }
+  return [...latest.values()];
+}
+
 /** Counts per target from raw reaction rows, with the viewer's own pick. */
 export function summarize(rows: { target: string; reactor: string; emoji: string }[], viewerId: string): Record<string, ReactionSummary> {
   const out: Record<string, ReactionSummary> = {};

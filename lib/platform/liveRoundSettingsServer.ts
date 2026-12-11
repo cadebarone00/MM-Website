@@ -1,4 +1,5 @@
 import "server-only";
+import { playIdFromSavedKey } from "./roundPostKeys.ts";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 /**
@@ -10,7 +11,7 @@ const MISSING = new Set(["42P01", "PGRST205", "42703", "PGRST204"]);
 export type LiveSettingsRow = { round_private: boolean; engagement_off: boolean };
 
 /** The comments key for a saved round: its live round's key when it had one, else its own. */
-export async function postKeyFor(row: { id: string; source_key: string }): Promise<string> {
+export async function postKeyFor(row: { id: string; source_key: string; profile_id?: string }): Promise<string> {
   const key = row.source_key;
   if (/^(tourney:[0-9a-f-]{36}:\d+|league:[0-9a-f-]{36})$/i.test(key)) return key; // same id as the live round
   const trip = /^trip:([0-9a-f-]{36}):([0-9a-f-]{36})$/i.exec(key);
@@ -19,11 +20,8 @@ export async function postKeyFor(row: { id: string; source_key: string }): Promi
     const n = (data as { round_number?: number } | null)?.round_number;
     if (n) return `trip:${trip[1]}:${n}`;
   }
-  const personal = /^personal:([0-9a-f-]{36})$/i.exec(key);
-  if (personal) {
-    const { data } = await db().from("shared_rounds").select("id").eq("id", personal[1]).maybeSingle();
-    if (data) return `play:${personal[1]}`;
-  }
+  const playId = playIdFromSavedKey(key, row.profile_id ?? "");
+  if (playId) return `play:${playId}`;
   return `saved:${row.id}`;
 }
 
@@ -49,10 +47,11 @@ export async function syncLiveSettings(player: string, key: string, row: LiveSet
 }
 
 /** "Turn off & delete": every reaction and comment on this round of the golfer's, gone for good. */
-export async function deleteAllEngagement(player: string, key: string): Promise<boolean> {
+export async function deleteAllEngagement(player: string, key: string, savedId?: string): Promise<boolean> {
+  const keys = [...new Set([key, ...(savedId ? [`saved:${savedId}`] : [])])];
   const [reactions, comments] = await Promise.all([
-    db().from("live_round_reactions").delete().eq("round_key", key).eq("player", player),
-    db().from("live_round_comments").update({ deleted_at: new Date().toISOString() }).eq("round_key", key).eq("player", player).is("deleted_at", null),
+    db().from("live_round_reactions").delete().in("round_key", keys).eq("player", player),
+    db().from("live_round_comments").update({ deleted_at: new Date().toISOString() }).in("round_key", keys).eq("player", player).is("deleted_at", null),
   ]);
   return !reactions.error && !comments.error;
 }
@@ -60,12 +59,18 @@ export async function deleteAllEngagement(player: string, key: string): Promise<
 /** A round was just saved: copy the golfer's live choice onto it (Private round / Comments & reactions). Never throws. */
 export async function carryOverLiveSettings(player: string, sourceKey: string): Promise<void> {
   try {
-    const { data } = await db().from("player_rounds").select("id, source_key").eq("profile_id", player).eq("source_key", sourceKey).maybeSingle();
-    const saved = data as { id: string; source_key: string } | null;
+    const { data } = await db().from("player_rounds").select("id, source_key, profile_id").eq("profile_id", player).eq("source_key", sourceKey).maybeSingle();
+    const saved = data as { id: string; source_key: string; profile_id: string } | null;
     if (!saved) return;
-    const live = await liveSettingsRow(player, await postKeyFor(saved));
-    if (!live) return;
-    await db().from("player_rounds").update(live).eq("id", saved.id).eq("profile_id", player);
+    const key = await postKeyFor(saved);
+    const live = await liveSettingsRow(player, key);
+    let defaults: LiveSettingsRow | null = null;
+    if (!live && key.startsWith("play:")) {
+      const { data: round } = await db().from("shared_rounds").select("setup").eq("id", key.slice(5)).maybeSingle();
+      if (round) defaults = { round_private: false, engagement_off: (round as { setup?: { engagement?: boolean } }).setup?.engagement === false };
+    }
+    if (!live && !defaults) return;
+    await db().from("player_rounds").update(live ?? defaults!).eq("id", saved.id).eq("profile_id", player);
   } catch {
     // The round is saved either way; the switches go back to their defaults.
   }

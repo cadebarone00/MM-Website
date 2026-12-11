@@ -1,17 +1,18 @@
 ﻿import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { scorecardOverview } from "@/lib/platform/scorecardOverview";
+import { scorecardOverview, statPercent, statTotals } from "@/lib/platform/scorecardOverview";
 import { toParText } from "@/lib/platform/roundScoring";
 import type { TrackedStats } from "@/lib/platform/personalRound";
-import type { ShotResult } from "@/lib/platform/playerRounds";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
 import { colors, fonts } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 export type ScorecardPerson = { key: string; name: string; strokes: (number | null)[] };
-const shot = (value: ShotResult | null | undefined) => value === "center" ? "✓" : value === "left" ? "←" : value === "right" ? "→" : value === "up" ? "↑" : value === "down" ? "↓" : "—";
 
-/** Shared vertical in-round card. Yardage and stats are shown only when supplied. */
+/**
+ * Shared vertical in-round card. Yardage shows only when supplied. My stats (Putts / FWY / GIR / Pen) are a round
+ * summary under my score that adds up as they go in, not per-hole columns (owner 2026-12-10).
+ */
 export function ScorecardSummary({ people, meKey, par, yardage, range, tracked, myStats, onHole }: {
   people: ScorecardPerson[]; meKey: string; par: number[]; yardage?: (number | null)[] | null; range: [number, number];
   tracked?: TrackedStats; myStats?: MyStats; onHole?: (hole: number) => void;
@@ -24,19 +25,24 @@ export function ScorecardSummary({ people, meKey, par, yardage, range, tracked, 
     value: (h: number) => person.strokes[h] == null ? "—" : String(person.strokes[h]),
   });
   const columns: { key: string; title: string; score?: boolean; value: (hole: number) => string }[] = people.filter(person => person.key === meKey).map(personColumn);
-  if (tracked && myStats) {
-    if (tracked.putts) columns.push({ key: "putts", title: "Putts", value: h => myStats.putts[h] == null ? "—" : String(myStats.putts[h]) });
-    if (tracked.fairways) columns.push({ key: "fairways", title: "FWY", value: h => par[h] === 3 ? "—" : shot(myStats.fairways[h]) });
-    if (tracked.greens) columns.push({ key: "greens", title: "GIR", value: h => shot(myStats.greens[h]) });
-    if (tracked.penalties) columns.push({ key: "penalties", title: "Pen", value: h => { const p = myStats.penalties[h]; return p?.fairway && p?.green ? "F/G" : p?.fairway ? "F" : p?.green ? "G" : "—"; } });
-  }
+  const totals = tracked && myStats ? statTotals(myStats, par, range) : null;
+  const statTiles: [string, string][] = totals && tracked ? [
+    ...(tracked.putts ? [["Putts", totals.putts === null ? "—" : String(totals.putts)] as [string, string]] : []),
+    ...(tracked.fairways ? [["FWY", statPercent(totals.fairways)] as [string, string]] : []),
+    ...(tracked.greens ? [["GIR", statPercent(totals.greens)] as [string, string]] : []),
+    ...(tracked.penalties ? [["Pen", String(totals.penalties)] as [string, string]] : []),
+  ] : [];
   columns.push(...people.filter(person => person.key !== meKey).map(personColumn));
   return <View style={styles.body}>
     <View style={styles.summaries}>{people.map(person => {
       const { thru, toPar, total, holes: count } = scorecardOverview(person.strokes, par, range);
       return <View key={person.key} style={styles.summary}><Text numberOfLines={1} style={styles.name}>{person.name}{person.key === meKey ? " · You" : ""}</Text>
         <View style={styles.summaryNumbers}><Text style={styles.summaryScore}>{total === null ? "—" : total}</Text><Text style={styles.summaryDetail}>{thru ? `${toParText(toPar!)} · ${thru}/${count} holes` : "No scores yet"}</Text></View></View>;
-    })}</View>
+    })}
+      {statTiles.length > 0 && <View style={styles.statStrip} accessibilityLabel={`My stats: ${statTiles.map(([label, value]) => `${label} ${value}`).join(", ")}`}>
+        {statTiles.map(([label, value]) => <View key={label} style={styles.statTile}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label.toUpperCase()}</Text></View>)}
+      </View>}
+    </View>
     <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.tableContainer}>
       <View style={styles.table}>
         <View style={[styles.row, styles.header]}><Cell styles={styles} text="Hole" header width={48} /><Cell styles={styles} text="Yds" header width={56} /><Cell styles={styles} text="Par" header width={48} />{columns.map(column => <Cell styles={styles} key={column.key} text={column.title} header width={62} />)}</View>
@@ -71,6 +77,10 @@ const createStyles = (palette: typeof colors) => StyleSheet.create({
   summaryNumbers: { alignItems: "flex-end" },
   summaryScore: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   summaryDetail: { fontFamily: fonts.regular, fontSize: 12, color: colors.tripMuted },
+  statStrip: { flexDirection: "row", marginHorizontal: 16, marginTop: 2, marginBottom: 4, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.boardBorderSoft, overflow: "hidden" },
+  statTile: { flex: 1, alignItems: "center", paddingVertical: 8, gap: 2 },
+  statValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
+  statLabel: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.6, color: colors.tripMuted },
   tableContainer: { flexGrow: 1 },
   table: { flexGrow: 1, backgroundColor: palette.darkBackground, paddingHorizontal: 8, paddingBottom: 8, overflow: "hidden" },
   row: { flexDirection: "row", alignItems: "center" },
