@@ -1,0 +1,34 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import styles from "./MarketingWebsite.module.css";
+
+/** "Notify me" box in the Download section (project_specs.md "Public coming soon website"): saves an email for launch news. */
+export function NotifyMe() {
+  const [email, setEmail] = useState("");
+  const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
+  const [message, setMessage] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setState("busy"); setMessage("");
+    try {
+      const res = await fetch("/api/launch-interest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) { setState("done"); setMessage("You're on the list. We'll let you know when Balata is out."); return; }
+      setState("error"); setMessage(typeof body.error === "string" ? body.error : "Something went wrong. Try again.");
+    } catch {
+      setState("error"); setMessage("Something went wrong. Try again.");
+    }
+  }
+
+  if (state === "done") return <p className={styles.notifyNote} role="status">{message}</p>;
+  return <>
+    <form className={styles.notify} onSubmit={submit}>
+      <label htmlFor="notify-email" className="sr-only">Your email</label>
+      <input id="notify-email" type="email" required maxLength={320} autoComplete="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <button type="submit" disabled={state === "busy"}>{state === "busy" ? "Saving…" : "Notify me"}</button>
+    </form>
+    <p className={styles.notifyNote} role={state === "error" ? "alert" : undefined}>{message}</p>
+  </>;
+}

@@ -56,6 +56,7 @@ export const API_RULES: readonly AccessRule[] = [
   { pattern: /^\/api\/app\/rounds\/mine\/stats$/, category: "active", why: "edit my stats after a round is submitted (owner 2026-12-10)" },
   { pattern: /^\/api\/app\/live-events(\/|$)/, category: "active", why: "the live round sheet's event profile: a Trip / Tourney / League's Balata Live view for a member or a Public event (owner 2026-12-07)" },
   { pattern: /^\/api\/app\/version$/, category: "public", why: "the oldest app build the server still supports, checked before sign-in" },
+  { pattern: /^\/api\/launch-interest$/, category: "public", methods: ["POST"], why: "website \"Notify me\" box: saves an email for launch news, no account" },
   { pattern: /^\/api\/app\/(push-devices|push-test)$/, category: "active", why: "the app turns phone notifications on / off and sends itself a test (Expo app Step 6)" },
   { pattern: /^\/api\/app\/announcements(\/seen)?$/, category: "active", why: "scheduled full-screen announcements shown in the app (Feature: Announcements)" },
   { pattern: /^\/api\/admin\/message-reports$/, category: "active", why: "platform admins read message reports (the route and database check platform_role)" },

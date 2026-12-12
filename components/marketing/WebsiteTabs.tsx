@@ -22,7 +22,7 @@ export function WebsiteFeatures({ accountActions }: { accountActions?: ReactNode
 /** Tutorials: how to do each thing in the app, step by step. */
 export function WebsiteTutorials({ accountActions }: { accountActions?: ReactNode }) {
   return <WebsiteShell active="Tutorials" accountActions={accountActions}>
-    <PageIntro label="TUTORIALS" title={<>Learn it once.<br /><em>Use it every trip.</em></>} copy="Short, step-by-step guides for the things you'll do in The Maroon." />
+    <PageIntro label="TUTORIALS" title={<>Learn it once.<br /><em>Use it every trip.</em></>} copy="Short, step-by-step guides for the things you'll do in Balata." />
     <section className={styles.section}>
       <nav className={styles.chipNav} aria-label="Tutorials">{TUTORIALS.map((t) => <a key={t.id} href={`#${t.id}`}>{t.title}</a>)}</nav>
       <div className={styles.tutorialGrid}>{TUTORIALS.map((t) => <article key={t.id} id={t.id} className={styles.tutorial}>

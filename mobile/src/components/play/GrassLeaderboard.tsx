@@ -88,11 +88,16 @@ function SponsorPanel({ side, children }: { side: "left" | "right"; children?: R
   return (
     <View style={[styles.side, left ? styles.leftSide : styles.rightSide]}>
       <Svg pointerEvents="none" width={50} height="100%" viewBox="0 0 50 176" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
-        <Polygon points={left ? "0.5,0.5 49.5,4 49.5,175.5 0.5,172" : "0.5,4 49.5,0.5 49.5,172 0.5,175.5"} fill={FRAME} stroke="#59605b" strokeWidth="1" />
-        <Polygon points={left ? "4.5,5 45.5,8 45.5,171 4.5,168" : "4.5,8 45.5,5 45.5,168 4.5,171"} fill="#111413" stroke="#343a36" strokeWidth="1" />
+        <Polygon points={left ? "0.5,0.5 49.5,4 49.5,172 0.5,175.5" : "0.5,4 49.5,0.5 49.5,175.5 0.5,172"} fill={FRAME} stroke="#59605b" strokeWidth="1" />
+        <Polygon points={left ? "4.5,5 45.5,8 45.5,168 4.5,171" : "4.5,8 45.5,5 45.5,171 4.5,168"} fill="#111413" stroke="#343a36" strokeWidth="1" />
       </Svg>
       <View style={styles.sponsor}>{children}</View>
-
+      {/* Cover the rectangular artwork outside the angled opening, then redraw its edge. */}
+      <Svg pointerEvents="none" width={50} height="100%" viewBox="0 0 50 176" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
+        <Polygon points={left ? "4.5,5 45.5,5 45.5,8" : "4.5,5 45.5,5 4.5,8"} fill={FRAME} />
+        <Polygon points={left ? "4.5,171 45.5,171 45.5,168" : "4.5,171 45.5,171 4.5,168"} fill={FRAME} />
+        <Polygon points={left ? "4.5,5 45.5,8 45.5,168 4.5,171" : "4.5,8 45.5,5 45.5,171 4.5,168"} fill="none" stroke="#343a36" strokeWidth="1" />
+      </Svg>
     </View>
   );
 }

@@ -18,6 +18,7 @@ const TOOLS = [
   { href: "/admin/highlights", title: "Highlights", text: "The highlight wording from the Google Sheet. Upload and publish a change without a code update." },
   { href: "/admin/notifications", title: "Notification tests", text: "Send yourself a test of any notification type, with one of its wordings at random." },
   { href: "/admin/tournament-access", title: "Tournament access", text: "Review requests from people who want to create tournaments." },
+  { href: "/admin/launch-interest", title: "Launch emails", text: "Emails people left on the website to hear when the app is out." },
   { href: "/settings/content-team", title: "Content team", text: "Who can publish content on the Play page." },
 ];
 

@@ -44,6 +44,27 @@ test("a joining friend sees their own tee, and the host's tee on the host's card
   assert.equal(data.marking?.line, "Your attest partner · Blue tees");
 });
 
+test("the group (owner 2026-12-12): Scorekeeper on top, Individual puts me last, attesting shows only me + who I mark", () => {
+  const guests = [{ id: "g1", name: "Sam Reed", handicap: null }];
+  const names = (ps: { name: string }[] | undefined) => ps?.map((p) => p.name);
+  // I'm the scorekeeper: me under the title, everyone else below.
+  const mine = playStartRoundData({ setup: setup({ scoring: "keeper", guests }), me }).group;
+  assert.equal(mine?.scorekeeper?.name, "Cade Barone");
+  assert.deepEqual(names(mine?.players), ["Cam Latto", "Sam Reed"]);
+  // A friend keeps score: the host under the title, me on top of the rest.
+  const theirs = playStartRoundData({ setup: setup({ scoring: "keeper", guests }), me: { id: "cam", name: "Cam Latto", host: false }, host: { id: "cade", name: "Cade Barone" } }).group;
+  assert.equal(theirs?.scorekeeper?.name, "Cade Barone");
+  assert.deepEqual(names(theirs?.players), ["Cam Latto", "Sam Reed"]);
+  // Individual: everyone else, then me at the bottom.
+  const solo = playStartRoundData({ setup: setup({ scoring: "everyone", guests }), me }).group;
+  assert.equal(solo?.scorekeeper, null);
+  assert.deepEqual(names(solo?.players), ["Cam Latto", "Sam Reed", "Cade Barone"]);
+  // Attesting: no group list (my card + Marking For).
+  assert.equal(playStartRoundData({ setup: setup({ scoring: "everyone" }), me, partner: { id: "cam", name: "Cam Latto" } }).group, null);
+  // Just me: no Scorekeeper title.
+  assert.equal(playStartRoundData({ setup: setup({ players: [] }), me }).group?.scorekeeper, null);
+});
+
 test("starting hole: 10 on a back nine or an 18 started on 10", () => {
   assert.equal(playStartRoundData({ setup: setup({ holes: "back" }), me }).me.hole, "10");
   assert.equal(playStartRoundData({ setup: setup({ startHole: 10 }), me }).me.hole, "10");

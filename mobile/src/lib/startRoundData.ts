@@ -23,12 +23,17 @@ const startHole = (setup: Pick<PersonalRoundSetup, "holes" | "startHole">) => (s
 
 /**
  * A Play round's Start Round page. `me` / `partner` = who's holding the phone and (attesting on) the player they mark.
+ * `host` = who started the round (missing = me, when me.host). `photos` = profile photos by id.
  * A player's own tee comes from the setup's players list (tees per player), the host's from setup.tee.
+ * The group under the snapshot (owner 2026-12-12): attesting = my card + who I'm marking; Scorekeeper = the host under a
+ * Scorekeeper title, then everyone else with me on top; Individual = everyone else, then me at the bottom.
  */
-export function playStartRoundData({ setup, me, partner }: {
+export function playStartRoundData({ setup, me, partner, host, photos }: {
   setup: PersonalRoundSetup;
   me: { id: string; name: string; photo?: string | null; host: boolean };
   partner?: { id: string; name: string; photo?: string | null; host?: boolean } | null;
+  host?: { id: string; name: string; photo?: string | null } | null;
+  photos?: Record<string, string | null | undefined>;
 }): StartRoundData {
   const teeFor = (id: string, host: boolean) => (host ? setup.tee : setup.players?.find((p) => p.profileId === id)?.tee ?? setup.tee);
   const myTee = teeFor(me.id, me.host);
@@ -38,6 +43,19 @@ export function playStartRoundData({ setup, me, partner }: {
   const hole = startHole(setup);
   const card = (name: string, photo: string | null | undefined, line: string): StartRoundPlayer => ({ name, photo: photo ?? null, line, teeTime: "Now", hole });
   const teeLine = (id: string, host: boolean) => { const t = teeFor(id, host); return t ? `${t.name} tees` : ""; };
+  // Everyone in the round besides me: the host first, then invited players, then guests (no app).
+  const hostPerson = me.host ? null : host ?? null;
+  const others: StartRoundPlayer[] = [
+    ...(hostPerson ? [card(hostPerson.name, hostPerson.photo ?? photos?.[hostPerson.id], teeLine(hostPerson.id, true))] : []),
+    ...(setup.players ?? []).filter((p) => p.profileId !== me.id && (!hostPerson || p.profileId !== hostPerson.id))
+      .map((p) => card(p.name, p.profileId ? photos?.[p.profileId] : null, teeLine(p.profileId ?? "", false))),
+    ...(setup.guests ?? []).map((g) => card(g.name, null, ["Guest", g.tee ? `${g.tee.name} tees` : setup.tee ? `${setup.tee.name} tees` : null].filter(Boolean).join(" · "))),
+  ];
+  const keeper = (setup.scoring ?? "keeper") === "keeper" && others.length > 0;
+  const meCard = card(me.name, me.photo, [me.host ? "Host" : null, teeLine(me.id, me.host)].filter(Boolean).join(" · "));
+  const group = partner ? null
+    : keeper ? (me.host ? { scorekeeper: meCard, players: others } : { scorekeeper: others[0], players: [meCard, ...others.slice(1)] })
+    : { scorekeeper: null, players: [...others, meCard] };
   return {
     firstName: firstNameOf(me.name),
     kind: "play",
@@ -48,14 +66,16 @@ export function playStartRoundData({ setup, me, partner }: {
       chips,
     },
     round: { type: "stroke", course: setup.course.name, place: setup.course.place || null, tee: myTee ? { name: myTee.name, yards, rating: myTee.rating, slope: myTee.slope } : null, holes: holesWords(setup.holes) },
-    me: card(me.name, me.photo, [me.host ? "Host" : null, teeLine(me.id, me.host)].filter(Boolean).join(" · ")),
+    me: meCard,
     marking: partner ? card(partner.name, partner.photo, ["Your attest partner", teeLine(partner.id, !!partner.host)].filter(Boolean).join(" · ")) : null,
+    group,
   };
 }
 
 /** Building blocks sample: every kind × stroke / match × attesting on / off, on made-up events. */
 /** `round`: stroke play, or a 1 v 1 / 2 v 2 match (the match box is the same size either way). */
-export function sampleStartRoundData(kind: StartRoundKind, round: "stroke" | "1v1" | "2v2", attesting: boolean): StartRoundData {
+/** `scoring` (Play only, attesting off): Individual, I'm the Scorekeeper, or a friend is (I'm a player). */
+export function sampleStartRoundData(kind: StartRoundKind, round: "stroke" | "1v1" | "2v2", attesting: boolean, scoring: "everyone" | "keeper" | "keeperOther" = "everyone"): StartRoundData {
   const match = round !== "stroke", two = round === "2v2";
   const me: StartRoundPlayer = { name: "Cade Barone", line: kind === "play" ? "Host · Blue tees" : "Maroon · Blue tees", teeTime: kind === "play" ? "Now" : "8:30", hole: "1", color: "#500001" };
   const marking: StartRoundPlayer = { name: "Cam Latto", line: kind === "play" ? "Your attest partner · Blue tees" : "White · Blue tees", teeTime: kind === "play" ? "Now" : "8:30", hole: "1" };
@@ -70,5 +90,12 @@ export function sampleStartRoundData(kind: StartRoundKind, round: "stroke" | "1v
       { name: kind === "trip" ? "White" : "Side B", color: "#f5f2ea", players: two ? [{ name: "Cam Latto" }, { name: "Will Hayes" }] : [{ name: "Cam Latto" }] }] }
     : { type: "stroke", course: kind === "trip" ? "Caledonia Golf & Fish Club" : "Simulator Sample Links", place: kind === "trip" ? "Pawleys Island, SC" : "Pretend City, TX",
       tee: { name: "Blue", yards: 6557, rating: 71.8, slope: 129 }, holes: "18 Holes", roundLabel: kind === "trip" ? "Round 2" : kind === "tourney" ? "Round 1" : null };
-  return { firstName: "Cade", kind, snapshot: attesting ? { ...snapshot, chips: [...snapshot.chips, "Attesting"] } : snapshot, round: roundBox, me, marking: attesting ? marking : null };
+  // Play's group: four friends + me (5 is the most a Play round holds).
+  const friend = (name: string, line: string): StartRoundPlayer => ({ name, line, teeTime: "Now", hole: "1" });
+  const friends = [friend("Cam Latto", "Blue tees"), friend("Jack Morgan", "White tees"), friend("Will Hayes", "Blue tees"), friend("Sam Reed", "Guest · Blue tees")];
+  const group = kind !== "play" || attesting ? null
+    : scoring === "keeper" ? { scorekeeper: me, players: friends }
+    : scoring === "keeperOther" ? { scorekeeper: { ...friends[0], line: "Host · Blue tees" }, players: [{ ...me, line: "Blue tees" }, ...friends.slice(1)] }
+    : { scorekeeper: null, players: [...friends, me] };
+  return { firstName: "Cade", kind, snapshot: attesting ? { ...snapshot, chips: [...snapshot.chips, "Attesting"] } : snapshot, round: roundBox, me, marking: attesting ? marking : null, group };
 }

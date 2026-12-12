@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, Vi
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar } from "~/components/Avatar.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
+import { PageHeader } from "~/components/PageHeader.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { TeamEdgeGlow } from "~/components/trips/TripSelectionRoom.tsx";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
@@ -13,7 +14,9 @@ import { greeting } from "~/lib/startRoundData.ts";
  * Start Round page (project_specs.md "Start Round page: one page before every round", owner 2026-12-07): where you begin
  * a round in Play, Trips, Tourneys and Leagues. Always ONE static screen, no scrolling (owner 2026-12-07), every box a
  * match box (LiftedBox, no outline). Top to bottom:
- *   Play: Hi {name} · "Today's Round" + the snapshot box · my card · (attesting) Marking For + their card · Start Round.
+ *   Play (owner 2026-12-12): top row (back arrow + "Today's Round") · the snapshot box · the group: attesting = my card +
+ *   Marking For + their card; Scorekeeper = "Scorekeeper" + their card, then the rest with me on top; Individual = everyone
+ *   else, then me last · Start Round.
  *   Trip / Tourney / League: Hi {name} · the snapshot box 24px below (no header) · Your Round + its box (stroke: course +
  *   tee; match: the two sides) · my card · (attesting) Marking For + their card · Start Round.
  * Each kind of event fills in `StartRoundData` (lib/startRoundData.ts).
@@ -31,6 +34,9 @@ export type StartRoundData = {
   me: StartRoundPlayer;
   /** Attesting is on: the player I'm marking (null / missing = attesting off, the section isn't shown). */
   marking?: StartRoundPlayer | null;
+  /** Play, attesting off (owner 2026-12-12): the whole group in order. Scorekeeper rounds put the scorekeeper under its own
+   *  title; Individual rounds list everyone else, then me last. Missing = just my card (+ Marking For). */
+  group?: { scorekeeper: StartRoundPlayer | null; players: StartRoundPlayer[] } | null;
 };
 
 const SNAPSHOT_ICON: Record<StartRoundKind, SFSymbol> = { play: "figure.golf", trip: "suitcase.fill", tourney: "trophy.fill", league: "person.3.fill" };
@@ -42,23 +48,31 @@ const teeColor = (name: string) => TEE_COLORS[name.toLowerCase().match(/[a-z]+/g
 export function StartRoundPage({ data, onStart, onBack, busy = false, problem }: {
   data: StartRoundData; onStart: () => void; onBack?: () => void; busy?: boolean; problem?: string | null;
 }) {
-  const { snapshot, round, me, marking } = data;
+  const { snapshot, round, me, marking, group } = data;
+  const play = data.kind === "play";
   // Always one screen: on a short phone (iPhone SE size) the snapshot's small date / place lines step aside; chips stay.
   const compact = useWindowDimensions().height < 760;
+  // A full group (4–5 cards) gets slimmer cards so it still fits on one screen.
+  const dense = !!group && group.players.length + (group.scorekeeper ? 1 : 0) > 3;
   return (
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
+      {/* Play (owner 2026-12-12): the app's normal top row, back arrow in its usual spot, title "Today's Round", no greeting. */}
+      {play ? <PageHeader title="Today's Round" back={!!onBack} onBack={onBack} tone="dark" /> : null}
       <View style={styles.body}>
         {/* Hi {name} centered; the back arrow (Round Setup) sits on the same line, so it costs no height. */}
-        <View style={[styles.hiRow, compact && styles.hiRowCompact]}>
-          {onBack ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={onBack} style={styles.back}>
-              <SymbolView name="chevron.left" size={18} tintColor={colors.gold} />
-            </Pressable>
-          ) : null}
-          <Text style={[styles.hi, onBack && styles.hiWithBack, compact && styles.hiCompact]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{greeting(new Date())} {data.firstName}</Text>
-        </View>
+        {!play ? (
+          <View style={[styles.hiRow, compact && styles.hiRowCompact]}>
+            {onBack ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={onBack} style={styles.back}>
+                <SymbolView name="chevron.left" size={18} tintColor={colors.gold} />
+              </Pressable>
+            ) : null}
+            <Text style={[styles.hi, onBack && styles.hiWithBack, compact && styles.hiCompact]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{greeting(new Date())} {data.firstName}</Text>
+          </View>
+        ) : null}
 
-        {data.kind === "play" ? <Text style={styles.label}>Today&apos;s Round</Text> : <View style={styles.gap24} />}
+        {/* Play: the snapshot sits right under the top row. */}
+        {!play ? <View style={styles.gap24} /> : null}
         <LiftedBox outline="none" contentStyle={styles.box}>
           <View style={styles.snapHead}>
             <View style={styles.badge}><SymbolView name={SNAPSHOT_ICON[data.kind]} size={20} tintColor={colors.maroon900} /></View>
@@ -120,8 +134,19 @@ export function StartRoundPage({ data, onStart, onBack, busy = false, problem }:
         {/* The cards always sit at the bottom, right above Start Round (owner 2026-12-08); spare room goes above them. */}
         <View style={styles.spacer} />
         <View style={styles.cards}>
-          <PlayerCard player={me} />
-          {marking ? (
+          {group ? (
+            <>
+              {group.scorekeeper ? (
+                <>
+                  <Text style={styles.label}>Scorekeeper</Text>
+                  <PlayerCard player={group.scorekeeper} dense={dense} />
+                  {group.players.length ? <View style={styles.gapKeeper} /> : null}
+                </>
+              ) : null}
+              {group.players.map((p, i) => <PlayerCard key={`${p.name}-${i}`} player={p} dense={dense} />)}
+            </>
+          ) : <PlayerCard player={me} />}
+          {!group && marking ? (
             <>
               <Text style={styles.label}>Marking For</Text>
               <PlayerCard player={marking} />
@@ -159,10 +184,10 @@ function Side({ side, align }: { side: StartRoundSide; align: "left" | "right" }
   );
 }
 
-function PlayerCard({ player }: { player: StartRoundPlayer }) {
+function PlayerCard({ player, dense = false }: { player: StartRoundPlayer; dense?: boolean }) {
   return (
-    <LiftedBox outline="none" contentStyle={[styles.box, styles.card]}>
-      <Avatar name={player.name} photoUrl={player.photo ?? null} size={40} />
+    <LiftedBox outline="none" contentStyle={[styles.box, styles.card, dense && styles.cardDense]}>
+      <Avatar name={player.name} photoUrl={player.photo ?? null} size={dense ? 32 : 40} />
       <View style={styles.flex}>
         <Text style={styles.cardName} numberOfLines={1}>{player.name}</Text>
         {player.line ? <Text style={styles.muted} numberOfLines={1}>{player.line}</Text> : null}
@@ -189,6 +214,8 @@ const styles = StyleSheet.create({
   hiCompact: { fontSize: 28, lineHeight: 34 },
   hiRowCompact: { marginTop: 14 },
   gap24: { height: 24 - 8 },
+  gapKeeper: { height: 4 },
+  cardDense: { paddingVertical: 8 },
   label: { marginTop: 6, fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   box: { padding: 12, gap: 6 },
   spacer: { flex: 1, minHeight: 8 },

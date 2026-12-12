@@ -15,15 +15,19 @@ export default function StartRoundSample() {
   const [kind, setKind] = useState<StartRoundKind>("play");
   const [round, setRound] = useState<"stroke" | "1v1" | "2v2">("stroke");
   const [attesting, setAttesting] = useState(true);
+  const [scoring, setScoring] = useState<"everyone" | "keeper" | "keeperOther">("everyone");
   return (
     <SimulatorShell ownsSafeArea title="Start Round page" controls={(
       <>
         <SimRow label="Event" items={KINDS} value={kind} onChange={setKind} />
         <SimRow label="Round" items={[["stroke", "Stroke"], ["1v1", "1 v 1"], ["2v2", "2 v 2"]]} value={round} onChange={setRound} />
         <SimRow label="Attesting" items={[[true, "On"], [false, "Off"]]} value={attesting} onChange={setAttesting} />
+        {kind === "play" && !attesting ? (
+          <SimRow label="Scoring" items={[["everyone", "Individual"], ["keeper", "I keep score"], ["keeperOther", "Friend keeps"]]} value={scoring} onChange={setScoring} />
+        ) : null}
       </>
     )}>
-      <StartRoundPage data={sampleStartRoundData(kind, round, attesting)} onStart={() => Alert.alert("Start Round", "Sample only: this would start the round.")} />
+      <StartRoundPage data={sampleStartRoundData(kind, round, attesting, scoring)} onStart={() => Alert.alert("Start Round", "Sample only: this would start the round.")} />
     </SimulatorShell>
   );
 }

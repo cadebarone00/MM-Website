@@ -15,6 +15,7 @@ export function WebsiteAccountActions({ signedIn }: { signedIn: boolean }) {
   }
   return <span className={styles.account}>
     <a className={styles.link} href={signedIn ? "/dashboard" : "/login/email?next=%2Fdashboard"}>{signedIn ? "My Dashboard" : "Sign In"}</a>
+    {!signedIn && <span className={styles.note}>Sign in is for admins right now. The app is coming soon.</span>}
     {signedIn && <button type="button" onClick={signOut} disabled={busy}>{busy ? "Signing out…" : "Sign Out"}</button>}
     {error && <span role="alert">Could not sign out. Try again.</span>}
   </span>;

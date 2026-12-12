@@ -51,18 +51,18 @@ function simBox(point: Point): PlayBox {
 }
 
 /** A word written up the narrow side panel. */
-function Vertical({ text, color, bg }: { text: string; color: string; bg?: string }) {
+function Vertical({ text, color, bg, side }: { text: string; color: string; bg?: string; side: "left" | "right" }) {
   return (
     <View style={[styles.panel, bg ? { backgroundColor: bg } : null]}>
-      <Text numberOfLines={1} style={[styles.vertical, { color }]}>{text}</Text>
+      <Text numberOfLines={1} style={[styles.vertical, { color, transform: [{ rotate: side === "left" ? "-90deg" : "90deg" }] }]}>{text}</Text>
     </View>
   );
 }
 
 function simSponsors(choice: Sponsors): { left?: ReactNode; right?: ReactNode } | undefined {
   if (choice === "balata") return balataBoardSponsors();
-  if (choice === "text") return { left: <Vertical text="BALATA" color={colors.cream} />, right: <Vertical text="MAROON" color={colors.goldBright} /> };
-  if (choice === "color") return { left: <Vertical text="MM 2027" color={colors.goldBright} bg={colors.maroon900} />, right: <Vertical text="PINEHURST" color={colors.maroon900} bg={colors.goldBright} /> };
+  if (choice === "text") return { left: <Vertical side="left" text="BALATA" color={colors.cream} />, right: <Vertical side="right" text="MAROON" color={colors.goldBright} /> };
+  if (choice === "color") return { left: <Vertical side="left" text="MM 2027" color={colors.goldBright} bg={colors.maroon900} />, right: <Vertical side="right" text="PINEHURST" color={colors.maroon900} bg={colors.goldBright} /> };
   return undefined;
 }
 

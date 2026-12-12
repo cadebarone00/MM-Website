@@ -94,7 +94,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
     right: <EventBoardBanner side="right" name={topEvent.name} color={validColor(teamColors[1], "#ffffff")} />,
   } : balataBoardSponsors();
   const leftAd = activeBoardAd(ads.left, adClock), rightAd = activeBoardAd(ads.right, adClock);
-  const sponsors = { left: leftAd ? <AdBoardBanner ad={leftAd} /> : baseSponsors.left, right: rightAd ? <AdBoardBanner ad={rightAd} /> : baseSponsors.right };
+  const sponsors = { left: leftAd ? <AdBoardBanner ad={leftAd} side="left" /> : baseSponsors.left, right: rightAd ? <AdBoardBanner ad={rightAd} side="right" /> : baseSponsors.right };
   const rounds = profile?.rounds.status === "ok" ? profile.rounds.value : null;
   let average: number | null = null;
   try { average = rounds ? roundStats(rounds)?.average18 ?? null : null; } catch { average = null; }

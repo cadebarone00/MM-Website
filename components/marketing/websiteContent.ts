@@ -21,7 +21,7 @@ export const FEATURES = [
     points: ["Multiple rounds, gross or net, stroke play.", "Join by code, watch by code.", "Next year's edition starts from this year's."] },
   { id: "leagues", title: "Leagues", lead: "A season of golf, week after week.",
     points: ["Every qualifying round counts toward the standings.", "Skins and pairs alongside the leaderboard.", "Share the standings with anyone you like."] },
-  { id: "live", title: "The Maroon Live", lead: "Follow every shot from anywhere.",
+  { id: "live", title: "Balata Live", lead: "Follow every shot from anywhere.",
     points: ["A live leaderboard for every trip, tournament and league.", "Public, link only or private: the organizer decides.", "TV mode: a scrolling leaderboard for the big screen."] },
   { id: "gps", title: "GPS", lead: "Know the hole before you hit.",
     points: ["Distances to the front, middle and back of the green.", "Works on the course in your hand."] },
@@ -80,5 +80,5 @@ export const FAQ = [
   { q: "Who can see my stats?", a: "You choose. A Public profile shows your stats to other golfers; a Private profile keeps them to you." },
   { q: "Why are some stats blank?", a: "Putts, fairways and greens only count rounds where Track stats was on. Scoring average needs at least one 18-hole round." },
   { q: "How do I watch a trip or tournament?", a: "Open the live link the organizer shared, or find a Public event on the Live tab. No account needed." },
-  { q: "When is the app available?", a: "The Maroon is coming to iOS and Android. Sign up for updates from the Download section on the Home page." },
+  { q: "When is the app available?", a: "Balata is coming to iOS and Android. Leave your email in the Download section on the Home page and we will let you know when it is out." },
 ] as const;

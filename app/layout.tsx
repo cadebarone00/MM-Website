@@ -14,7 +14,7 @@ import { ColorSchemeSync } from "@/components/ColorSchemeSync";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "The Maroon",
+  title: "Balata",
   description: "Golf trips, friendly competition, live scoring, and your golf community.",
 };
 

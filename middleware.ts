@@ -3,6 +3,8 @@ import { createServerClient } from "@supabase/ssr";
 import { isCatalogScope, catalogScopeForPath } from "@/lib/website/settings";
 import { enforceAccountAccess } from "@/lib/account/accessGate";
 import { appCorsHeaders, isAppOrigin } from "@/lib/app/appCors";
+import { isPublicSitePath, publicSiteLockEnabled } from "@/lib/website/publicSite";
+import { createClient } from "@supabase/supabase-js";
 
 export async function middleware(request: NextRequest) {
   // The iPhone / Android app calling /api (lib/app/appCors.ts): answer the browser's permission check, and label every
@@ -47,6 +49,12 @@ async function handle(request: NextRequest) {
   });
 
   const { data: { user } } = await supabase.auth.getUser();
+  // Public "coming soon" website (lib/website/publicSite.ts): strangers and non-admins only see the marketing site.
+  if (publicSiteLockEnabled() && !isPublicSitePath(request.nextUrl.pathname) && !(await isPlatformAdmin(user?.id))) {
+    const home = NextResponse.redirect(new URL("/", request.url), 307);
+    response.cookies.getAll().forEach((cookie) => home.cookies.set(cookie));
+    return home;
+  }
   // Pending accounts Phase 5: Active-only access. Inert unless MAROON_ACCOUNT_ENFORCEMENT=on (lib/account/accessGate.ts).
   const blocked = await enforceAccountAccess(request, user);
   if (blocked) {
@@ -54,6 +62,14 @@ async function handle(request: NextRequest) {
     return blocked;
   }
   return response;
+}
+
+/** Admins (profiles.platform_role = 'admin') may open every page while the public site is locked. */
+async function isPlatformAdmin(userId: string | undefined): Promise<boolean> {
+  if (!userId || !process.env.SUPABASE_SERVICE_ROLE_KEY) return false;
+  const service = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data } = await service.from("profiles").select("platform_role").eq("id", userId).maybeSingle();
+  return data?.platform_role === "admin";
 }
 
 export const config = {

@@ -173,7 +173,8 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   if (seenScoringFor === false && !ended && !iSubmitted) {
     return <StartRoundPage onStart={() => { setSeenScoringFor(true); void AsyncStorage.setItem(`balata-start-round:${id}:${state.me}`, "1").catch(() => {}); }}
       data={playStartRoundData({ setup, me: { id: state.me, name: fullNames.get(state.me) ?? "You", photo: state.photos?.[state.me], host: isHost },
-        partner: partner ? { id: partner, name: partnerName, photo: state.photos?.[partner], host: partner === state.round.host } : null })} />;
+        partner: partner ? { id: partner, name: partnerName, photo: state.photos?.[partner], host: partner === state.round.host } : null,
+        host: { id: state.round.host, name: fullNames.get(state.round.host) ?? "Host" }, photos: state.photos ?? undefined })} />;
   }
   const finishRound = () => Alert.alert("Finish Round?", "Unsubmitted cards are saved as they are.", [
     { text: "Cancel", style: "cancel" },

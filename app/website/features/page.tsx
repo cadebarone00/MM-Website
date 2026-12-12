@@ -2,7 +2,7 @@ import { WebsiteFeatures } from "@/components/marketing/WebsiteTabs";
 import { WebsiteAccountActions } from "@/components/website/WebsiteAccountActions";
 import { loadWebsitePlayer } from "@/lib/website/playerSession";
 
-export const metadata = { title: "Features | The Maroon" };
+export const metadata = { title: "Features | Balata" };
 export const viewport = { width: "device-width", initialScale: 1, maximumScale: 5, userScalable: true };
 
 export default async function Page() {

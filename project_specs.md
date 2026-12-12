@@ -1,3 +1,28 @@
+## Public "coming soon" website (owner 2026-12-12) — APPROVED + BUILT 2026-12-12 (uncommitted; launch_interest.sql NOT run; Vercel protection still on)
+
+**Side:** Website + Server
+
+**What it does:** lets anyone visit our domain and see what's coming, before the app is out. Kept cheap: reuse the marketing site that already exists.
+
+**Who uses it:** strangers (see what's coming, leave an email), owner + admins (sign in like now).
+
+**Pages and flows**
+1. **Front page (public)** = the existing marketing site (`components/marketing/`). Quick clean-up pass only: fix anything broken or placeholder-looking ("M" mark in Our Story, empty Support line). No redesign.
+2. **"Notify me" email box (public)** in the Download section: type email → "You're on the list." Same email twice = same thank-you (no error, no leak of who signed up). Bad email = "Enter a real email." Basic limit so one visitor can't spam it.
+3. **Sign In stays**, with a small note next to it: "Sign in is for admins right now. The app is coming soon." Sign-up stays blocked by the existing tester allowlist (no change).
+4. **Everything else is blocked for strangers**: any page not on the allowed list sends a signed-out (or non-admin) visitor to the front page. Allowed: `/`, `/website/*` (Features, Tutorials, Games, Help), sign-in/reset pages, `/api/*` (app needs it; each route keeps its own checks). Admins can still open everything. Nothing is deleted.
+5. **Admin can see the emails** on a simple list in `/admin` (email + date).
+
+**Data:** new table `launch_interest` (email, created_at), one SQL file `supabase/launch_interest.sql` — owner runs it. Only the server writes/reads it (no public access).
+
+**Third-party:** Vercel (hosting), Supabase (database). Nothing new.
+
+**Last step (owner, in Vercel):** turn Deployment Protection off for Production so the public can see it, then promote the deploy. ⚠ This also unlocks `/api` for everyone (each route still checks sign-in).
+
+**Done when:** signed out, the front page + Features/Tutorials/Games/Help open; any other page bounces to the front page; email box saves and shows the thank-you; admin sees the list; site tests + build pass.
+
+**Name (owner 2026-12-12):** the public site says **Balata** everywhere (title, text, logo). "The Maroon" is only the owner group's own trip, so it comes off the public pages. The email box says "Balata is coming to iOS and Android."
+
 ## What’s in the bag (2026-12-11)
 
 **Side:** App + Server

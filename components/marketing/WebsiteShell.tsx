@@ -25,7 +25,7 @@ export function WebsiteShell({ active, accountActions, children }: { active: str
       <div className={styles.footerTop}><WebsiteBrand href="/website" /><p>Golf is better together.</p></div>
       <nav className={styles.footerLinks} aria-label="Footer destinations">
         <div><h2>Balata</h2><a href="/website#our-story">About Balata</a><Link href={active === "Home" ? "#features" : "/website#features"}>Features</Link><a href="/website#how-it-works">How It Works</a></div>
-        <div><h2>Your game</h2><a href="/dashboard">Player Dashboard</a><Link href="/balata-live">Balata Live</Link><a href="/website#download">iOS &amp; Android</a></div>
+        <div><h2>Your game</h2><a href="/website#download">iOS &amp; Android</a></div>
         <div><h2>Learn</h2><Link href="/website/games">Game rules</Link><Link href="/website/help">FAQs</Link></div>
       </nav>
       <div className={styles.footerBottom}><span>&copy; {new Date().getFullYear()} Balata</span><a href="#top">BACK TO TOP &uarr;</a></div>

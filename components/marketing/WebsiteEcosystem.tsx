@@ -16,7 +16,7 @@ export function WebsiteEcosystem() {
     <div className={styles.stage}>
       <figure className={styles.laptop} aria-label="Desktop companion concept showing a golf trip overview">
         <div className={styles.laptopLid}><div className={styles.desktopScreen}>
-          <div className={styles.desktopHeader}><span className={styles.wordmark}>The Maroon</span><span>TRIP COMPANION · CONCEPT</span></div>
+          <div className={styles.desktopHeader}><span className={styles.wordmark}>Balata</span><span>TRIP COMPANION · CONCEPT</span></div>
           <div className={styles.desktopBody}>
             <div className={styles.tripHeading}><p>THE INVITATIONAL / APRIL 22–25, 2027</p><h3>A few days.<br />A year&apos;s worth of stories.</h3><span><MapPin size={12} aria-hidden="true" /> Palm Springs, California</span></div>
             <div className={styles.overview}><div className={styles.overviewTitle}><span>THE BIGGER PICTURE</span><span>01 / THE TRIP</span></div>
