@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import type { MyCodeTournament } from "@/lib/platform/codeTournaments";
@@ -12,10 +11,10 @@ import { SlideUp } from "~/components/SlideUp.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
-type Person = { profileId: string; name: string; handicap: number | null };
+type Person = { profileId: string; name: string };
 /** One Trip / Tourney / League I may invite this person to, with where their invite stands. */
 type EventRow = { kind: EventKind; id: string; name: string; status: FriendInviteStatus; retryAt: string | null };
-type Options = { openRound: string | null; events: EventRow[] };
+type Options = { events: EventRow[] };
 
 const today = () => new Date().toISOString().slice(0, 10);
 const SECTIONS: { kind: EventKind; title: string; icon: SFSymbol }[] = [
@@ -24,10 +23,9 @@ const SECTIONS: { kind: EventKind; title: string; icon: SFSymbol }[] = [
   { kind: "league", title: "Leagues", icon: "person.3.fill" },
 ];
 
-/** Everything I can invite them to: my open Play round, then each upcoming Trip / live Tourney / League where I may invite. */
+/** Everything I can invite them to: each upcoming Trip / live Tourney / League where I may invite. */
 async function loadOptions(person: Person): Promise<Options> {
-  const [round, trips, tourneys, leagues] = await Promise.all([
-    apiJson<{ id?: string | null }>("/api/rounds/shared"),
+  const [trips, tourneys, leagues] = await Promise.all([
     apiJson<{ trips?: GolfTripSummary[] }>("/api/golf-trips"),
     apiJson<{ codeTournaments?: MyCodeTournament[] }>("/api/app/tourneys?view=join"),
     apiJson<{ leagues?: MyLeague[] }>("/api/leagues"),
@@ -45,12 +43,12 @@ async function loadOptions(person: Person): Promise<Options> {
     const them = list.friends.find((f) => f.id === person.profileId);
     return { ...c, status: them?.status ?? "none", retryAt: them?.retryAt ?? null };
   }));
-  return { openRound: round.ok ? round.body.id ?? null : null, events: checked.filter((e): e is EventRow => !!e) };
+  return { events: checked.filter((e): e is EventRow => !!e) };
 }
 
 /**
- * Invite pill on someone's profile (owner 2026-12-12): opens the 85% slide-up with everything I can invite them to:
- * Play Round (my open round, or a new one with them in the group), then my Golf Trips, Tourneys and Leagues.
+ * Invite pill on someone's profile (owner 2026-12-12): opens the 85% slide-up with the Golf Trips, Tourneys and Leagues
+ * I can invite them to (no Play rounds here).
  */
 export function InviteButton({ person, compact = false }: { person: Person; /** Small, in the top row of a profile. */ compact?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -79,21 +77,6 @@ function InviteSheet({ person, onClose }: { person: Person; onClose: () => void 
   }, [person.profileId]);
   const first = person.name.trim().split(/\s+/)[0] || person.name;
 
-  async function inviteToRound() {
-    Haptics.selectionAsync().catch(() => {});
-    if (!options?.openRound) {
-      // No open round: Round Setup (course search first) with them already in the group.
-      onClose();
-      router.push({ pathname: "/courses/search", params: { for: "play", inviteId: person.profileId, inviteName: person.name, inviteHcp: person.handicap == null ? "" : String(person.handicap) } });
-      return;
-    }
-    setBusy("round");
-    const reply = await apiJson(`/api/rounds/shared/${encodeURIComponent(options.openRound)}`, { method: "POST", body: { action: "invite", profileId: person.profileId } });
-    setBusy(null);
-    if (reply.ok) setSent((s) => ({ ...s, round: null }));
-    else setErrors((e) => ({ ...e, round: reply.error || "Couldn't invite. Try again." }));
-  }
-
   async function inviteToEvent(row: EventRow) {
     Haptics.selectionAsync().catch(() => {});
     const key = `${row.kind}:${row.id}`;
@@ -110,10 +93,6 @@ function InviteSheet({ person, onClose }: { person: Person; onClose: () => void 
       <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>Invite {first}</Text>
       {!options ? <ActivityIndicator style={styles.loading} color={colors.cream} /> : (
         <ScrollView contentContainerStyle={styles.list}>
-          <Text style={styles.section}>Play</Text>
-          <Row icon="figure.golf" title="Play Round" subtitle={options.openRound ? "Add them to your round" : "Start a round with them"}
-            action={sent.round !== undefined ? "Sent" : options.openRound ? "Invite" : "Start"} done={sent.round !== undefined}
-            busy={busy === "round"} error={errors.round} onPress={() => void inviteToRound()} />
           {SECTIONS.map(({ kind, title, icon }) => {
             const rows = options.events.filter((e) => e.kind === kind);
             if (!rows.length) return null;

@@ -46,8 +46,6 @@ export default function UserProfile() {
     setWatching(subject);
     router.setParams({ live: undefined });
   }, [live, subject]);
-  // The Friends box on the name line is as wide as the Compare box right above it (owner 2026-12-01).
-  const [compareWidth, setCompareWidth] = useState<number | null>(null);
   // Same top as Play home (owner 2026-11-29): a fixed strip under the clock in the head's flat top color, 10pt higher than the safe area.
   const top = Math.max(0, useSafeAreaInsets().top - 10);
 
@@ -80,12 +78,12 @@ export default function UserProfile() {
   const hasSavedToday = profile.rounds.status === "ok" && profile.rounds.value.some(r => r.datePlayed.slice(0, 10) === localDate(new Date()));
   const actions = (friendship || !isPrivate) ? (
     <>
-      {friendship && <InviteButton compact person={{ profileId: friendship.profileId, name: profile.identity.displayName, handicap: profile.modernStats?.handicapIndex ?? null }} />}
+      {friendship && <InviteButton person={{ profileId: friendship.profileId, name: profile.identity.displayName }} />}
       {/* Messages (spec "Feature: Messages", 2026-12-01): anyone can message; non-friends land in Message Requests. */}
-      {friendship && <MessageButton compact profileId={friendship.profileId} />}
+      {friendship && <MessageButton profileId={friendship.profileId} />}
       {!isPrivate && (
-        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/profile/[username]/compare", params: { username: profile.identity.username } })} style={styles.compare} onLayout={(e) => setCompareWidth(e.nativeEvent.layout.width)}>
-          <SymbolView name="chart.bar" size={12} tintColor={colors.cream} /><Text style={styles.compareText} numberOfLines={1} adjustsFontSizeToFit>Compare</Text>
+        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/profile/[username]/compare", params: { username: profile.identity.username } })} style={styles.compare}>
+          <SymbolView name="chart.bar" size={15} tintColor={colors.cream} /><Text style={styles.compareText} numberOfLines={1} adjustsFontSizeToFit>Compare</Text>
         </Pressable>
       )}
     </>
@@ -95,7 +93,7 @@ export default function UserProfile() {
     <View style={[styles.page, { paddingTop: top }]}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <ProfileHero profile={profile} friends={friends} tab={tab} onTab={setTab} actions={actions}
-          nameAction={friendship ? <FriendToggle compact profileId={friendship.profileId} initial={friendship.relation} tripMate={friendship.tripMate} style={{ width: compareWidth ?? 96 }} /> : undefined}
+          nameAction={friendship ? <FriendToggle compact profileId={friendship.profileId} initial={friendship.relation} tripMate={friendship.tripMate} style={{ width: 96 }} /> : undefined}
           onFriends={isPrivate ? undefined : () => router.push({ pathname: "/profile/[username]/friends", params: { username: profile.identity.username } })}
           onLive={badge && friendship ? () => setWatching(friendship.profileId) : hasSavedToday && !isPrivate ? () => { setTab("rounds"); setOpenSaved(true); } : undefined} liveFinal={badge === "final" || (!badge && hasSavedToday)} />
         <View style={styles.body}>
@@ -127,9 +125,9 @@ const styles = StyleSheet.create({
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -8 },
   content: { paddingBottom: 48 },
   body: { paddingTop: 8 },
-  // Small, in the top row next to Back (owner 2026-12-01).
-  compare: { flex: 0, width: 80, minHeight: 32, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 4, borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
-  compareText: { fontFamily: fonts.bold, fontSize: 12, color: colors.cream },
+  // Same size as Invite / Message in the row under the bio (owner 2026-12-12).
+  compare: { flex: 1, minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
+  compareText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   private: { alignItems: "center", gap: 8, paddingVertical: 40 },
   privateText: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
 });

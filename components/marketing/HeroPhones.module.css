@@ -1,0 +1,55 @@
+/* Three overlapping phones in the hero (owner sketch 2026-12-12). Sizes are % of the stack, screens use cqw. */
+.stack{position:relative;width:min(580px,100%);margin-left:auto}
+.phone{width:46%;padding:1.2%;border:1px solid #c5b99a;border-radius:40px;background:linear-gradient(135deg,#b9b1a3,#2c2522 24%,#7c7060 70%,#d8cbb2);box-shadow:0 30px 60px #0009,0 6px 14px #0008,inset 0 0 0 2px #171514}
+.phone>*{border-radius:34px}
+.back1,.back2{position:absolute;bottom:0}
+.back1{left:0;z-index:1;transform:scale(.88);transform-origin:bottom left;filter:brightness(.7)}
+.back2{left:27%;z-index:2;transform:scale(.94);transform-origin:bottom center;filter:brightness(.85)}
+.front{position:relative;z-index:3;margin-left:54%}
+
+.screen{position:relative;container-type:inline-size;aspect-ratio:1206/2622;width:100%;overflow:hidden;background:#102a20;color:#fbf8f1;font-family:var(--font-spectral,Georgia),serif;line-height:1.25;text-align:left;display:flex;flex-direction:column}
+.status{flex:none;height:12cqw;padding:3cqw 7cqw 0;display:flex;align-items:flex-start;justify-content:space-between;font:600 4cqw var(--font-barlow-condensed,Arial),sans-serif}
+.island{width:30%;height:8cqw;margin-top:-1cqw;border-radius:8cqw;background:#050b08}
+
+/* Leaderboard */
+.title{display:flex;justify-content:space-between;align-items:center;padding:2cqw 6cqw 4cqw;font-size:5.5cqw}
+.live{color:#ff6b5e;font:700 3.4cqw var(--font-barlow-condensed,Arial),sans-serif;letter-spacing:.08em}
+.teams{margin:0 5cqw 5cqw;padding:4cqw;border:1px solid #e2d7958a;border-radius:4cqw;background:linear-gradient(145deg,#174d39,#123c2d)}
+.teams>div:not(.teamBar){display:flex;justify-content:space-between;align-items:baseline;font:700 3.4cqw var(--font-barlow-condensed,Arial),sans-serif;letter-spacing:.06em;color:#e2d795}
+.teams strong{font:700 6cqw var(--font-spectral,Georgia),serif;color:#fbf8f1}
+.teamBar,.split{height:2.2cqw;margin:2.5cqw 0;border-radius:2cqw;background:#2f6b52;overflow:hidden}
+.teamBar i,.split i{display:block;height:100%;background:#e2d795}
+.boardHead,.boardRow{display:grid;grid-template-columns:12cqw 1fr 12cqw 12cqw;padding:2.6cqw 6cqw;font-size:4.2cqw}
+.boardHead{color:#e2d795;font:700 3cqw var(--font-barlow-condensed,Arial),sans-serif;letter-spacing:.08em;border-bottom:1px solid #e2d79540}
+.boardRow{border-bottom:1px solid #ffffff12}
+.boardRow b{font-weight:600}
+.under{color:#ff8a7e}
+
+/* Feed */
+.feed{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:2cqw 5cqw 0;outline:none}
+.feed::-webkit-scrollbar{display:none}
+.post{padding:4cqw 0 5cqw;border-bottom:1px solid #e2d79526}
+.post header{display:flex;align-items:center;gap:2.5cqw;font-size:3.8cqw;color:#c5d4ca}
+.post header b{color:#fbf8f1}
+.post>p{margin:2.5cqw 0 3cqw;font-size:4.2cqw}
+.avatar{flex:none;display:grid;place-items:center;width:8.5cqw;height:8.5cqw;border-radius:50%;border:.6cqw solid #e2d795;background:#174d39;color:#e2d795;font:700 3cqw var(--font-barlow-condensed,Arial),sans-serif}
+.card{padding:3.5cqw;border:1px solid #e2d7958a;border-radius:4cqw;background:linear-gradient(145deg,#174d39,#123c2d)}
+.cardHead{display:flex;justify-content:space-between;align-items:baseline;gap:2cqw;font-size:3.6cqw;color:#c5d4ca;padding:.6cqw 0}
+.cardHead strong{color:#fbf8f1;font-size:4.2cqw}
+.gold{color:#e2d795;font-weight:700}
+.small{margin:1cqw 0 0;font-size:3.5cqw;color:#c5d4ca}
+.holes{display:grid;grid-template-columns:repeat(9,1fr);gap:1cqw;margin-top:2cqw;text-align:center;font-size:3.8cqw}
+.holes span{padding:1cqw 0}
+.holes .birdie{border:1px solid #e2d795;border-radius:50%;color:#e2d795}
+
+.fade{position:absolute;left:0;right:0;bottom:0;padding:30cqw 7cqw 9cqw;text-align:center;pointer-events:none;background:linear-gradient(to bottom,transparent,#0b1d16cc 35%,#06100c 70%)}
+.fade strong{display:block;font:500 8cqw/1.1 var(--font-spectral,Georgia),serif;color:#fbf8f1}
+.fade span{display:block;margin-top:3cqw;font-size:3.8cqw;color:#e3d5c4}
+.fade small{display:block;margin-top:4cqw;font:600 2.8cqw var(--font-barlow-condensed,Arial),sans-serif;letter-spacing:.2em;color:#e2d795}
+
+@media(max-width:760px){
+  .stack{width:min(270px,78vw);margin:0 auto}
+  .back1,.back2{display:none}
+  .phone{width:100%}
+  .front{margin-left:0}
+}

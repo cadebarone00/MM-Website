@@ -6,10 +6,7 @@ import { TripHomePreview } from "./TripHomePreview";
 import styles from "./MarketingWebsite.module.css";
 
 const heroCopy = {
-  eyebrow: "THE GAME. THE PEOPLE. THE MEMORIES.",
-  headline: "Great golf.",
-  headlineAccent: "Better company.",
-  description: "Your trips. Your people. Your competition. All in one place.",
+  description: "Fantasy style leaderboard for your golf trips, tourneys, and leagues.",
   availability: "Your next golf tradition starts here. App coming soon.",
 };
 
@@ -19,10 +16,9 @@ export function WebsiteHero() {
     <Image src="/marketing/course-hero.jpg" alt="A golf course beside a lake, with mountains beyond the fairway" fill priority sizes="100vw" className={styles.heroImage} />
     <div className={styles.heroOverlay} />
     <div className={styles.heroCopy}>
-      <NotifyMe placement="hero" />
-      <p className={styles.eyebrow}>{heroCopy.eyebrow}</p>
-      <h1 id="hero-title">{heroCopy.headline}<br /><em>{heroCopy.headlineAccent}</em></h1>
+      <h1 id="hero-title"><span className={styles.heroLogo} role="img" aria-label="Balata" /></h1>
       <p className={styles.intro}>{heroCopy.description}</p>
+      <NotifyMe placement="hero" />
       <p className={styles.appNote}>{heroCopy.availability}</p>
       <WebsiteDownloads />
       <a href="#features" className={styles.explore}>Discover what’s ahead <ArrowDown size={16} aria-hidden="true" /></a>
