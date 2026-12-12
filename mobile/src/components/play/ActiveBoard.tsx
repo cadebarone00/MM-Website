@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { seededRandom, tickerLoop, type TickerFeed } from "@/lib/platform/boardTicker";
-import type { BoardEventChoice } from "@/lib/platform/boardEvent";
+import { showBoardEventBanner, type BoardEventChoice } from "@/lib/platform/boardEvent";
 import { boardEventScores } from "@/lib/platform/boardEventScores";
 import type { WatchView } from "@/lib/platform/watchView";
 import { activeBoardAd, type BoardAds } from "@/lib/platform/boardAds";
@@ -89,7 +89,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   useFocusEffect(useCallback(() => { const timer = setInterval(() => setAdClock(Date.now() / 1000), 1000); return () => clearInterval(timer); }, []));
   const teamColors = eventView?.kind === "trip" && Array.isArray(eventView.trip.setup.values.teamColors) ? eventView.trip.setup.values.teamColors : legacyBoard?.colors ?? [];
   const validColor = (value: unknown, fallback: string) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
-  const baseSponsors = topEvent ? {
+  const baseSponsors = topEvent && showBoardEventBanner(topEvent, localDay(new Date(adClock * 1000))) ? {
     left: <EventBoardBanner side="left" name={topEvent.name} color={validColor(teamColors[0], "#601523")} />,
     right: <EventBoardBanner side="right" name={topEvent.name} color={validColor(teamColors[1], "#ffffff")} />,
   } : balataBoardSponsors();

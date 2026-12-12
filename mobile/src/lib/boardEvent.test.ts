@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { chooseBoardEvent, type BoardEvent } from "../../../lib/platform/boardEvent.ts";
+import { chooseBoardEvent, showBoardEventBanner, type BoardEvent } from "../../../lib/platform/boardEvent.ts";
 
 const event = (name: string, start: string, end: string, ended = false): BoardEvent => ({ kind: "trip", id: name, name, start, end, ended });
 test("board event favors live, then upcoming, then a recent final", () => {
@@ -9,6 +9,16 @@ test("board event favors live, then upcoming, then a recent final", () => {
   assert.equal(chooseBoardEvent(entries.slice(0, 2), "2026-12-09")?.name, "Next");
   assert.equal(chooseBoardEvent(entries.slice(0, 1), "2026-12-09")?.phase, "recent");
   assert.equal(chooseBoardEvent(entries.slice(0, 1), "2026-12-22"), null);
+});
+
+test("upcoming banners start two calendar days before the event", () => {
+  const upcoming = { ...event("Next", "2027-01-01", "2027-01-03"), phase: "upcoming" as const };
+  assert.equal(showBoardEventBanner(upcoming, "2026-12-29"), false);
+  assert.equal(showBoardEventBanner(upcoming, "2026-12-30"), true);
+  assert.equal(showBoardEventBanner(upcoming, "2026-12-31"), true);
+  assert.equal(showBoardEventBanner({ ...upcoming, phase: "live" }, "2027-01-01"), true);
+  assert.equal(showBoardEventBanner({ ...upcoming, phase: "recent" }, "2027-01-04"), true);
+  assert.equal(showBoardEventBanner(null, "2026-12-30"), false);
 });
 
 test("invalid calendar dates and reversed ranges never outrank real events", () => {

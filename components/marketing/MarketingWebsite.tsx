@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { WebsiteDownloads } from "./WebsiteDownloads";
-import { NotifyMe } from "./NotifyMe";
 import { FeaturePhone } from "./FeaturePhone";
 import { WebsiteEcosystem } from "./WebsiteEcosystem";
 import { WebsiteHero } from "./WebsiteHero";
@@ -23,6 +22,6 @@ export function MarketingWebsite({ accountActions }: { accountActions?: ReactNod
       <section id="how-it-works" className={styles.how}><SectionHeading label="FROM AN IDEA TO A TRADITION" title="Your crew. Your kind of golf." /><div className={styles.steps}>{[["Create", "Start with a trip, a tournament, or a reason to get out there."], ["Invite", "Bring your people. Old playing partners and new rivalries welcome."], ["Play", "Put the plans into play. Let the course take care of the rest."], ["Remember", "Keep the stories going, long after the final handshake."]].map(([title, copy], i) => <article key={title}><span className={styles.stepNumber}>0{i + 1}</span><h3>{title}</h3><p>{copy}</p></article>)}</div></section>
       <section id="our-story" className={`${styles.section} ${styles.story}`}><div className={styles.storyMark} aria-hidden="true"><span className={styles.storyWord}>Balata</span><p>MORE THAN<br />A ROUND.</p></div><div><p className={styles.eyebrow}>OUR STORY</p><h2>Some things start<br />with a tee time.</h2><p>We believe the best part of golf is who you share it with. The early starts. The friendly pressure. The stories that get a little better every year.</p><p>The story behind Balata is coming soon. This is where we’ll share how it all began, and where we’re headed next.</p><span className={styles.storySign}>Here’s to the next round.</span></div></section>
       <section id="support" className={styles.section}><SectionHeading label="SUPPORT" title="Here for the next round." copy="Support details will be available when Balata launches." /></section>
-      <section id="download" className={styles.download}><p className={styles.eyebrow}>THE NEXT CHAPTER IS COMING</p><h2>Keep your crew close.<br /><em>Your next round closer.</em></h2><p>Balata is coming to iOS and Android.<br />We’ll meet you at the first tee.</p><WebsiteDownloads /><NotifyMe /></section>
+      <section id="download" className={styles.download}><p className={styles.eyebrow}>THE NEXT CHAPTER IS COMING</p><h2>Keep your crew close.<br /><em>Your next round closer.</em></h2><p>Balata is coming to iOS and Android.<br />We’ll meet you at the first tee.</p><WebsiteDownloads /></section>
   </WebsiteShell>;
 }

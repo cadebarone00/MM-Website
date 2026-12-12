@@ -2,6 +2,14 @@
 export type BoardEvent = { kind: "trip" | "league" | "tourney" | "legacy"; id: string; name: string; start: string; end: string; ended: boolean };
 export type BoardEventChoice = BoardEvent & { phase: "live" | "upcoming" | "recent" };
 
+/** Upcoming branding begins two local calendar days before the event. */
+export function showBoardEventBanner(event: BoardEventChoice | null, today: string): boolean {
+  if (!event || !isBoardDay(today) || !isBoardDay(event.start)) return false;
+  if (event.phase !== "upcoming") return true;
+  const days = (Date.parse(`${event.start}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000;
+  return days >= 0 && days <= 2;
+}
+
 /** Require a real ISO calendar day, without Date's rollover of invalid dates. */
 export function isBoardDay(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

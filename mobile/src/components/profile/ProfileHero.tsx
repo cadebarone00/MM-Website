@@ -61,9 +61,8 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
         ) : (
           <>
             <Icon name="chevron.left" label="Back" onPress={() => router.back()} />
-            {/* Someone else's profile: their boxes (Add friend / Invite / Message / Compare) sit up here, between Back
-                and the right side, where my profile has Search and Messages (owner 2026-12-01). */}
-            <View style={styles.topActions}>{actions}</View>
+            {/* Someone else's profile: Invite / Message / Compare now sit under the bio + socials (owner 2026-12-12). */}
+            <View style={styles.topActions} />
           </>
         )}
       </View>
@@ -128,6 +127,9 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
           </View>
         )}
       </View>
+
+      {/* Someone else's profile: Invite · Message · Compare, between the bio/socials and the tabs (owner 2026-12-12). */}
+      {!isOwner && actions ? <View style={styles.actionRow}>{actions}</View> : null}
 
       <View style={styles.tabs} accessibilityRole="tablist">
         {TABS.map((t) => (
@@ -213,6 +215,7 @@ const styles = StyleSheet.create({
   topActions: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 6, marginRight: 8 },
   // The tab words start exactly 12px under the 4-line About strip (owner 2026-11-30); the box still gives a full tap height.
   tabs: { flexDirection: "row", marginTop: 12 },
+  actionRow: { flexDirection: "row", gap: 8, marginTop: 12 },
   tab: { flex: 1, alignItems: "center", justifyContent: "flex-start", minHeight: minTap },
   tabText: { fontFamily: fonts.semibold, fontSize: 17, color: "rgba(251,248,241,0.65)" },
   tabOn: { fontFamily: fonts.bold, color: colors.cream },

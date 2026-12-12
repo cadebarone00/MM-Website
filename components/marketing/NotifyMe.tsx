@@ -3,8 +3,9 @@
 import { useState, type FormEvent } from "react";
 import styles from "./MarketingWebsite.module.css";
 
-/** "Notify me" box in the Download section (project_specs.md "Public coming soon website"): saves an email for launch news. */
-export function NotifyMe() {
+/** "Notify me" box (top of the hero, owner 2026-12-12) (project_specs.md "Public coming soon website"): saves an email for launch news. */
+export function NotifyMe({ placement = "download" }: { placement?: "hero" | "download" }) {
+  const hero = placement === "hero";
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
   const [message, setMessage] = useState("");
@@ -22,13 +23,13 @@ export function NotifyMe() {
     }
   }
 
-  if (state === "done") return <p className={styles.notifyNote} role="status">{message}</p>;
+  if (state === "done") return <p className={`${styles.notifyNote} ${hero ? styles.notifyHero : ""}`} role="status">{message}</p>;
   return <>
-    <form className={styles.notify} onSubmit={submit}>
+    <form className={`${styles.notify} ${hero ? styles.notifyHero : ""}`} onSubmit={submit}>
       <label htmlFor="notify-email" className="sr-only">Your email</label>
       <input id="notify-email" type="email" required maxLength={320} autoComplete="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} />
       <button type="submit" disabled={state === "busy"}>{state === "busy" ? "Saving…" : "Notify me"}</button>
     </form>
-    <p className={styles.notifyNote} role={state === "error" ? "alert" : undefined}>{message}</p>
+    <p className={`${styles.notifyNote} ${hero ? styles.notifyHero : ""}`} role={state === "error" ? "alert" : undefined}>{message}</p>
   </>;
 }

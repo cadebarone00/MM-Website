@@ -8,7 +8,7 @@
 
 **Pages and flows**
 1. **Front page (public)** = the existing marketing site (`components/marketing/`). Quick clean-up pass only: fix anything broken or placeholder-looking ("M" mark in Our Story, empty Support line). No redesign.
-2. **"Notify me" email box (public)** in the Download section: type email → "You're on the list." Same email twice = same thank-you (no error, no leak of who signed up). Bad email = "Enter a real email." Basic limit so one visitor can't spam it.
+2. **"Notify me" email box (public)** at the very top of the hero, above the headline (owner 2026-12-12: moved up from the Download section for easy access): type email → "You're on the list." Same email twice = same thank-you (no error, no leak of who signed up). Bad email = "Enter a real email." Basic limit so one visitor can't spam it.
 3. **Sign In stays**, with a small note next to it: "Sign in is for admins right now. The app is coming soon." Sign-up stays blocked by the existing tester allowlist (no change).
 4. **Everything else is blocked for strangers**: any page not on the allowed list sends a signed-out (or non-admin) visitor to the front page. Allowed: `/`, `/website/*` (Features, Tutorials, Games, Help), sign-in/reset pages, `/api/*` (app needs it; each route keeps its own checks). Admins can still open everything. Nothing is deleted.
 5. **Admin can see the emails** on a simple list in `/admin` (email + date).

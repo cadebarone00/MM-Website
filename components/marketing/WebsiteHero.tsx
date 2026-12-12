@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { ArrowDown } from "lucide-react";
 import { WebsiteDownloads } from "./WebsiteDownloads";
+import { NotifyMe } from "./NotifyMe";
 import { TripHomePreview } from "./TripHomePreview";
 import styles from "./MarketingWebsite.module.css";
 
@@ -18,6 +19,7 @@ export function WebsiteHero() {
     <Image src="/marketing/course-hero.jpg" alt="A golf course beside a lake, with mountains beyond the fairway" fill priority sizes="100vw" className={styles.heroImage} />
     <div className={styles.heroOverlay} />
     <div className={styles.heroCopy}>
+      <NotifyMe placement="hero" />
       <p className={styles.eyebrow}>{heroCopy.eyebrow}</p>
       <h1 id="hero-title">{heroCopy.headline}<br /><em>{heroCopy.headlineAccent}</em></h1>
       <p className={styles.intro}>{heroCopy.description}</p>

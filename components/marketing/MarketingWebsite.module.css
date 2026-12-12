@@ -267,3 +267,5 @@
 .notify button:disabled{opacity:.6;cursor:wait}
 .notify :focus-visible{outline:3px solid #e2d795;outline-offset:3px}
 .notifyNote{margin-top:12px;font-size:14px;min-height:1.4em}
+.notify.notifyHero{justify-content:flex-start;margin:0 0 6px;max-width:440px}
+.notifyNote.notifyHero{margin:0 0 18px;text-align:left;color:#f4ead8}
