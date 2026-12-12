@@ -1,8 +1,12 @@
 import { SymbolView } from "expo-symbols";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { useCallback, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { liveCard } from "@/lib/platform/liveRounds";
+import { PlayingFriendCard } from "~/components/friends/PlayingFriendCard.tsx";
+import { localDate } from "@/lib/platform/liveRoundDay";
+import type { LiveRound } from "@/lib/platform/liveRounds";
 import { ownerCanEditStrokes } from "@/lib/platform/playerRoundOwnerEdits";
 import { apiGet, apiJson, assetUrl } from "~/lib/api.ts";
 import { SavedRoundSheet } from "~/components/friends/SavedRoundSheet.tsx";
@@ -83,16 +87,27 @@ export function OverviewTab({ profile }: { profile: ProfileModel }) {
 }
 
 /** Profile → Rounds (website PlayerRoundsList): newest first; tap a round for its sheet. */
-export function RoundsTab({ profile, mine = false, onChanged }: { profile: ProfileModel; /** My own profile: Play Golf | Import Round pills (owner 2026-11-30) + Edit / Delete on my Play rounds (owner 2026-12-01). */ mine?: boolean;
+export function RoundsTab({ profile, mine = false, onChanged, openLatest, onOpened, liveRound, onLive }: { profile: ProfileModel; openLatest?: boolean; onOpened?: () => void; liveRound?: LiveRound; onLive?: () => void; /** My own profile: Play Golf | Import Round pills (owner 2026-11-30) + Edit / Delete on my Play rounds (owner 2026-12-01). */ mine?: boolean;
   /** After an edit or delete: load the profile again. */ onChanged?: () => void }) {
   const [open, setOpen] = useState<ProfileHistoryRound | null>(null);
+  const [libraryCardHeight, setLibraryCardHeight] = useState(64);
+  const [today, setToday] = useState(() => localDate(new Date()));
+  useEffect(() => { const timer = setInterval(() => setToday(localDate(new Date())), 30_000); return () => clearInterval(timer); }, []);
   const [period, setPeriod] = useState("last20");
   const [course, setCourse] = useState("all");
   const [category, setCategory] = useState<RoundCategory>("overall");
   const rounds = profile.rounds.status === "ok" ? profile.rounds.value : [];
+  useEffect(() => {
+    if (!openLatest || profile.rounds.status !== "ok") return;
+    const latest = [...profile.rounds.value].sort((a, b) => b.datePlayed.localeCompare(a.datePlayed))[0];
+    if (latest) setOpen(latest);
+    onOpened?.();
+  }, [openLatest, profile.rounds, onOpened]);
   const pairs = useMemo(() => nineHolePairs(rounds), [rounds]);
   const options = useMemo(() => roundFilterOptions(rounds), [rounds]);
   const shown = useMemo(() => filteredProfileRounds(rounds, { period, course, category }), [rounds, period, course, category]);
+  const todaysRounds = rounds.filter(r => r.datePlayed.slice(0, 10) === today && !(liveRound && (r.id === liveRound.sourceId || r.personalRoundId === liveRound.sourceId || r.tripRoundId === liveRound.sourceId || r.editionRoundId === liveRound.sourceId)));
+  const history = shown.filter(r => r.datePlayed.slice(0, 10) !== today);
   if (profile.rounds.status === "unavailable") return <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>Rounds can&apos;t be loaded right now.</Text></GoldBox>;
   return (
     <View style={styles.roundList}>
@@ -102,6 +117,14 @@ export function RoundsTab({ profile, mine = false, onChanged }: { profile: Profi
           <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/courses/search", params: { for: "import-new" } })} style={styles.roundPill}><Text style={styles.roundPillText}>Import Round</Text></Pressable>
         </View>
       )}
+      {(liveRound || todaysRounds.length > 0) && <View style={{ gap: 10, marginHorizontal: gutter + 2 }}>
+        {liveRound && <PlayingFriendCard statusOutline cardHeight={libraryCardHeight} friend={{ name: profile.identity.displayName, username: profile.identity.username, photoUrl: profile.identity.avatarSrc ? assetUrl(profile.identity.avatarSrc) : null }} card={liveCard(liveRound)} onPress={() => onLive?.()} />}
+        {todaysRounds.map(round => {
+          const scored = round.holes.filter(h => h.strokes != null && h.par != null);
+          const toPar = scored.length === round.holesPlayed ? scored.reduce((sum, h) => sum + h.strokes - h.par, 0) : null;
+          return <PlayingFriendCard key={round.id} statusOutline cardHeight={libraryCardHeight} friend={{ name: profile.identity.displayName, username: profile.identity.username, photoUrl: profile.identity.avatarSrc ? assetUrl(profile.identity.avatarSrc) : null, lastCourse: round.course.name, lastToPar: toPar, lastStrokes: round.total }} onPress={() => setOpen(round)} />;
+        })}
+      </View>}
       <View style={styles.roundFilters}>
         <View style={styles.roundFilterGroup}>
           <RoundFilter label="Period" value={period} options={[{ value: "last20", label: "Last 20" }, { value: "all", label: "All years" }, ...options.years.map(year => ({ value: year, label: year }))]} onChange={setPeriod} size="small" />
@@ -109,11 +132,11 @@ export function RoundsTab({ profile, mine = false, onChanged }: { profile: Profi
         </View>
         <RoundFilter label="Course" value={course} options={[{ value: "all", label: "Courses" }, ...options.courses.map(name => ({ value: name, label: name }))]} onChange={setCourse} size="large" />
       </View>
-      {rounds.length === 0 ? <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>Rounds you finish will show here.</Text></GoldBox> : shown.length === 0 ? <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>No rounds match these filters.</Text></GoldBox> : shown.map((round) => {
+      {rounds.length === 0 ? <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>Rounds you finish will show here.</Text></GoldBox> : history.length === 0 ? <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>No rounds match these filters.</Text></GoldBox> : history.map((round) => {
         const differential = underScore(round, pairs.get(round.id));
         return (
           <Pressable key={round.id} accessibilityRole="button" accessibilityLabel={`${round.course.name}, ${profileDay(round.datePlayed)}, score ${round.total}, differential ${differential}`} onPress={() => setOpen(round)}>
-            <GoldBox outline="none" style={styles.roundCard}>
+            <GoldBox outline="none" style={styles.roundCard} onLayout={event => { const height = event.nativeEvent.layout.height; if (height > 0) setLibraryCardHeight(height); }}>
               <View style={styles.flex}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{round.course.name}</Text>
                 <Text style={styles.rowSub}>{profileDay(round.datePlayed)}</Text>
@@ -409,7 +432,7 @@ const styles = StyleSheet.create({
   roundFilterSmall: { flex: 1, minWidth: 0 },
   roundFilterLarge: { width: 170 },
   roundFilterTextSmall: { fontSize: 11 },
-  roundFilter: { minHeight: 38, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3, paddingHorizontal: 5 },
+  roundFilter: { backgroundColor: colors.maroon500, minHeight: 38, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3, paddingHorizontal: 5 },
   roundFilterText: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 12, color: colors.cream },
   dropList: { position: "absolute", maxHeight: 280, borderRadius: 10, backgroundColor: colors.maroon900, overflow: "hidden" },
   filterOptions: { paddingHorizontal: 12 },

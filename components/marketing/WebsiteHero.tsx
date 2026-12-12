@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { ArrowDown } from "lucide-react";
 import { WebsiteDownloads } from "./WebsiteDownloads";
+import { TripHomePreview } from "./TripHomePreview";
 import styles from "./MarketingWebsite.module.css";
 
 const heroCopy = {
@@ -26,9 +27,9 @@ export function WebsiteHero() {
     </div>
     <figure className={styles.heroProduct}>
       <div className={styles.heroPhone}>
-        <Image src="/marketing/v2-golf-trip-home.png" alt="The app showing a golf trip Home screen: the trip dates, a countdown to the next tee time, the Balata Live share link and the Team Draft." width={1206} height={2622} sizes="(max-width: 760px) 270px, (max-width: 1100px) 300px, 326px" className={styles.heroScreen} />
+        <TripHomePreview />
       </div>
-      <figcaption className={styles.heroProductCaption}>YOUR TRIP. ALWAYS WITH YOU.</figcaption>
+      <figcaption className={styles.heroProductCaption}>TRIP HOME · DESIGN CONCEPT</figcaption>
     </figure>
   </section>;
 }

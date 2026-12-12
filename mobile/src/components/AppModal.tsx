@@ -7,7 +7,7 @@ import { useTripColors } from "~/lib/tripModContext.ts";
 
 /**
  * Preserve regular modals; show page sheets at the app's standard 85% height (`heightRatio` for a shorter one, e.g. 0.5).
- * Dragging the grabber or the top two percent moves the sheet; the body remains available for scrolling.
+ * Dragging the grabber or the full-width strip around the line moves the sheet; the body remains available for scrolling.
  * An 85% sheet gets the X at its bottom-right; shorter sheets also close on an outside tap.
  */
 export function AppModal({ presentationStyle, children, onRequestClose, heightRatio = 0.85, closeButton = heightRatio === 0.85, ...props }: ModalProps & { heightRatio?: number;
@@ -28,7 +28,7 @@ export function AppModal({ presentationStyle, children, onRequestClose, heightRa
       <Animated.View style={[styles.sheet, { backgroundColor: tripColors.maroon900, height: sheetHeight, transform: [{ translateY: drag.y }] }]} accessibilityViewIsModal>
         <View style={styles.handleSpace} />
         <View style={styles.body}><SheetDragContext.Provider value={drag.sheet}>{children}</SheetDragContext.Provider></View>
-        <SheetGrabber drag={drag} stripHeight={sheetHeight * 0.02} />
+        <SheetGrabber drag={drag} />
         {closeButton && <SheetClose corner onPress={dismiss} />}
       </Animated.View>
     </View>

@@ -46,6 +46,12 @@ test("no yardages", () => {
   assert.equal(r.currentHole?.yards, null);
 });
 
+test("tracking configuration is retained before any hole is scored", () => {
+  const enabled = { putts: true, fairways: true, greens: true };
+  assert.deepEqual(buildLiveRound(input({ tracked: enabled })).tracked, enabled);
+  assert.deepEqual(buildLiveRound(input()).tracked, { putts: false, fairways: false, greens: false });
+});
+
 test("untracked stats are null", () => {
   const r = buildLiveRound(input({ scores: [{ hole: 1, strokes: 4, putts: 2, fairway: "center" }] }));
   assert.deepEqual(r.stats, { fairways: null, greens: null, putts: null });

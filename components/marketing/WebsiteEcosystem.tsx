@@ -1,15 +1,15 @@
-import Image from "next/image";
 import { Flag, MapPin } from "lucide-react";
 import styles from "./WebsiteEcosystem.module.css";
+import { TripHomePreview } from "./TripHomePreview";
 
 const showcaseCopy = {
   eyebrow: "ONE GAME. A BIGGER PICTURE.",
   heading: "Built for the whole experience.",
   description: "Phone for the round. Desktop for the bigger picture. Watch for the moments that matter.",
-  availability: "The iPhone app is our focus. Desktop and watch experiences shown here are concepts for what could come next.",
+  availability: "The iPhone app is our focus. These illustrations show concepts for the phone, desktop and watch experiences.",
 };
 
-/** An actual V2 capture alongside clearly identified companion concepts; no app runtime. */
+/** Website-only illustrations; no app runtime. */
 export function WebsiteEcosystem() {
   return <section id="experience" className={styles.showcase} aria-labelledby="experience-title">
     <div className={styles.heading}><p className={styles.eyebrow}>{showcaseCopy.eyebrow}</p><h2 id="experience-title">{showcaseCopy.heading}</h2><p className={styles.description}>{showcaseCopy.description}</p></div>
@@ -27,7 +27,7 @@ export function WebsiteEcosystem() {
           </div>
         </div></div><div className={styles.laptopBase} />
       </figure>
-      <figure className={styles.phone}><div className={styles.phoneFrame}><Image src="/marketing/v2-golf-trip-home.png" alt="Actual app Golf Trip Home screen with a countdown to the next tee time, the Balata Live share link and the Team Draft." width={1206} height={2622} sizes="(max-width: 600px) 220px, 286px" className={styles.phoneScreen} /></div><figcaption>THE iPHONE APP <span>IN DEVELOPMENT</span></figcaption></figure>
+      <figure className={styles.phone}><div className={styles.phoneFrame}><TripHomePreview /></div><figcaption>THE iPHONE APP <span>DESIGN CONCEPT</span></figcaption></figure>
       <figure className={styles.watch} aria-label="Apple Watch concept: hole 10, par 4, 164 yards to the green">
         <div className={styles.watchStrap} /><div className={styles.watchCase}><div className={styles.watchScreen}><span className={styles.watchBrand}>THE MAROON</span><span className={styles.hole}>10 <small>PAR 4</small></span><strong className={styles.yards}>164<small>YARDS TO GREEN</small></strong><span className={styles.watchBottom}><Flag size={12} aria-hidden="true" /> IN THE ROUND</span></div></div><figcaption>WATCH CONCEPT</figcaption>
       </figure>

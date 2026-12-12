@@ -12,9 +12,9 @@ Asset provenance: `public/marketing/course-hero.jpg` is a byte-for-byte presenta
 
 See `docs/website-mobile-separation.md` for ownership, remaining inherited dependencies and the future extraction plan, and `docs/marketing-website-review.md` for unresolved release review.
 
-Hero product asset: `public/marketing/v2-golf-trip-home.png` is a 2? capture of the existing V2 `/dev/tournament?simulator=1` Home screen using the `/dev` simulator?s Mock golf trip data and iPhone 16 preset (393?852). It is static presentation, with no app import or runtime bridge. Capture provenance and unresolved rights/claims review are recorded in `docs/marketing-website-review.md`. Hero wording is centralized in `heroCopy` in `WebsiteHero.tsx`.
+Hero product illustration: `TripHomePreview.tsx` is a static website-only concept based on the Expo trip home layout, shown in the proposed green and gold brand palette. It is not a capture of the current app and has no app runtime bridge. The older `public/marketing/v2-golf-trip-home.png` remains in the repository; its provenance and unresolved rights/claims review are recorded in `docs/marketing-website-review.md`. Hero wording is centralized in `heroCopy` in `WebsiteHero.tsx`.
 
-Multi-device showcase: `WebsiteEcosystem.tsx` follows Features and uses scoped `WebsiteEcosystem.module.css`. It reuses the V2 screenshot; laptop and watch are HTML/CSS presentation concepts, not companion applications. Wording is centralized in `showcaseCopy`. No new image assets or dependencies.
+Multi-device showcase: `WebsiteEcosystem.tsx` follows Features and uses scoped `WebsiteEcosystem.module.css`. It reuses the trip home illustration; phone, laptop and watch are HTML/CSS presentation concepts. Wording is centralized in `showcaseCopy`. No new image assets or dependencies.
 
 Historical website merger phase 1: Sign In links to existing `/login/email`. Player Dashboard in the marketing footer opens `/dev-website?view=dashboard` in either website simulator group. `WebsitePlayerDashboard.tsx` uses only `playerDashboardFixture.ts` and scoped CSS; no real account, persistence or calculation is connected. Do not add preview data fallbacks to real account reads. Auth/data integration proposal: `docs/website-player-dashboard-integration.md`.
 

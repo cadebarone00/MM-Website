@@ -418,37 +418,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
           <SetupSection style={styles.groupGap}>
             <PillToggle tone="dark" label="Stats" note="Putts, Fairways, Greens, Penalties" value={form.stats} onChange={(stats) => set({ stats })} />
           </SetupSection>
-<<<<<<< HEAD
           {/* No Count Toward Handicap switch (owner 2026-12-10): every round counts; team formats never do. */}
-=======
-          <SetupSection title="Who's Playing">
-            {/* Who keeps score: a small two-word switch. */}
-            <View style={styles.scoringRow}>
-              <View style={styles.scoring} accessibilityRole="radiogroup" accessibilityLabel="Who keeps score">
-                {([["keeper", "Scorekeeper"], ["everyone", "Everyone"]] as const).map(([value, text]) => {
-                  const on = (form.scoring ?? "keeper") === value;
-                  return (
-                    <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: value === "keeper" && livePairs.length > 0 }} disabled={value === "keeper" && livePairs.length > 0}
-                      onPress={() => set({ scoring: value })} style={[styles.scoringOption, on && styles.scoringOn, value === "keeper" && livePairs.length > 0 && styles.startOff]}>
-                      <Text style={[styles.scoringText, on && styles.scoringTextOn]}>{text}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-            {livePairs.length > 0 && <WizardNote>Attesting needs everyone scoring.</WizardNote>}
-            <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(t) => set({ tee: t })} myName={myName} myPhoto={myPhoto} hostNote={form.scoring === "everyone" ? "Host" : "Scorekeeper"} players={form.players} guests={form.guests} onPlayers={(players) => set({ players, teams: [] })} onGuests={(guests) => set({ guests, teams: [] })}
-              beforePlayer={attestSwitch} {...(def ? { max: Math.max(...def.players), maxNote: `${def.name}: up to ${Math.max(...def.players)} players` } : {})} />
-          </SetupSection>
-          {SHOW_GAMES && <SetupSection title="Game">
-            <SetupRow icon={<BallMarker size={22} color={colors.gold} />} title={def?.name ?? "No Game"}
-              detail={[form.greenies.on && "Greenies", form.longest.on && "Longest Drive", form.closest.on && "Closest To The Pin"].filter(Boolean).join(", ") || null}
-              onPress={() => setSheet("competition")} />
-          </SetupSection>}
-          <SetupSection title="Handicap">
-            <PillToggle tone="dark" label="Count Toward Handicap" note={course && handicapNote !== "Counts once you submit" ? handicapNote : null} value={form.countForHandicap && !teamFormat} onChange={(countForHandicap) => set({ countForHandicap })} disabled={teamFormat} />
-          </SetupSection>
->>>>>>> 5b5aa296e52ca2abfa0040512a1edba6c9cd8c8f
           {/* Owner 2026-12-07: from Golf Settings, change it for this round. */}
           <SetupSection style={styles.groupTight}>
             <PillToggle tone="dark" label="Comments & Reactions" note="People watching can react and comment" value={form.engagement !== false} onChange={(engagement) => set({ engagement })} />

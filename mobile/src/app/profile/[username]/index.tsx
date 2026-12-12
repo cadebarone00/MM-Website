@@ -7,6 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { FriendToggle } from "~/components/profile/FriendButtons.tsx";
 import { InviteButton } from "~/components/profile/InviteButton.tsx";
 import { ProfileHero, type ProfileTab } from "~/components/profile/ProfileHero.tsx";
+import { ProfileBag } from "~/components/profile/ProfileBag.tsx";
 import { OverviewTab, RoundsTab, StatsTab } from "~/components/profile/ProfileTabs.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet } from "~/lib/api.ts";
@@ -15,6 +16,8 @@ import type { ProfileModel } from "~/lib/profileTypes.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
 import { MessageButton } from "~/components/messages/MessagesIcon.tsx";
+import { useWatchRound } from "~/lib/useWatchRound.ts";
+import { localDate } from "@/lib/platform/liveRoundDay";
 import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
 import { dayBadge, type LiveRoundDay } from "@/lib/platform/liveRoundDay";
 
@@ -34,13 +37,15 @@ export default function UserProfile() {
   // Their live round, slid up (owner 2026-12-07): from the Live now badge, or straight away when a friend-round
   // notification opened this profile (/profile/<username>/live → live=1).
   const [watching, setWatching] = useState<string | null>(null);
+  const [tab, setTab] = useState<ProfileTab>(live ? "rounds" : "overview");
+  const [openSaved, setOpenSaved] = useState(live === "saved");
   const subject = load.status === "ok" ? load.friendship?.profileId ?? null : null;
   useEffect(() => {
     if (live !== "1" || !subject) return;
+    setTab("rounds");
     setWatching(subject);
     router.setParams({ live: undefined });
   }, [live, subject]);
-  const [tab, setTab] = useState<ProfileTab>("overview");
   // The Friends box on the name line is as wide as the Compare box right above it (owner 2026-12-01).
   const [compareWidth, setCompareWidth] = useState<number | null>(null);
   // Same top as Play home (owner 2026-11-29): a fixed strip under the clock in the head's flat top color, 10pt higher than the safe area.
@@ -72,6 +77,7 @@ export default function UserProfile() {
   // Red LIVE (playing / between rounds) or gold FINAL (done for the day); an older server only says liveNow.
   const badge = load.liveDay ? dayBadge(load.liveDay) : load.liveNow ? "live" : null;
   const isPrivate = profile.access === "private";
+  const hasSavedToday = profile.rounds.status === "ok" && profile.rounds.value.some(r => r.datePlayed.slice(0, 10) === localDate(new Date()));
   const actions = (friendship || !isPrivate) ? (
     <>
       {friendship && <InviteButton compact person={{ profileId: friendship.profileId, name: profile.identity.displayName, handicap: profile.modernStats?.handicapIndex ?? null }} />}
@@ -91,14 +97,14 @@ export default function UserProfile() {
         <ProfileHero profile={profile} friends={friends} tab={tab} onTab={setTab} actions={actions}
           nameAction={friendship ? <FriendToggle compact profileId={friendship.profileId} initial={friendship.relation} tripMate={friendship.tripMate} style={{ width: compareWidth ?? 96 }} /> : undefined}
           onFriends={isPrivate ? undefined : () => router.push({ pathname: "/profile/[username]/friends", params: { username: profile.identity.username } })}
-          onLive={badge && friendship ? () => setWatching(friendship.profileId) : undefined} liveFinal={badge === "final"} />
+          onLive={badge && friendship ? () => setWatching(friendship.profileId) : hasSavedToday && !isPrivate ? () => { setTab("rounds"); setOpenSaved(true); } : undefined} liveFinal={badge === "final" || (!badge && hasSavedToday)} />
         <View style={styles.body}>
           {isPrivate ? (
             <View style={styles.private}><Text style={styles.privateText}>Private Profile</Text></View>
           ) : (
             <>
-              {tab === "overview" && <OverviewTab profile={profile} />}
-              {tab === "rounds" && <RoundsTab profile={profile} />}
+              {tab === "overview" && <><ProfileBag username={profile.identity.username} /><OverviewTab profile={profile} /></>}
+              {tab === "rounds" && (badge && friendship ? <RoundsWithLive profile={profile} profileId={friendship.profileId} openLatest={openSaved} onOpened={() => { setOpenSaved(false); router.setParams({ live: undefined }); }} onLive={() => setWatching(friendship.profileId)} /> : <RoundsTab profile={profile} openLatest={openSaved} onOpened={() => { setOpenSaved(false); router.setParams({ live: undefined }); }} />)}
               {tab === "stats" && <StatsTab profile={profile} />}
             </>
           )}
@@ -107,6 +113,11 @@ export default function UserProfile() {
       {watching && <LiveRoundSheet profileId={watching} onClose={() => setWatching(null)} />}
     </View>
   );
+}
+
+function RoundsWithLive({ profile, profileId, openLatest, onOpened, onLive }: { profile: ProfileModel; profileId: string; openLatest: boolean; onOpened: () => void; onLive: () => void }) {
+  const state = useWatchRound(profileId);
+  return <RoundsTab profile={profile} openLatest={openLatest} onOpened={onOpened} liveRound={state.status === "live" ? state.round : undefined} onLive={onLive} />;
 }
 
 const styles = StyleSheet.create({

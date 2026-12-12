@@ -47,7 +47,9 @@ export interface LiveRound {
   pace: number | null;
   /** The first unscored hole in play order; null once every hole is scored. */
   currentHole: { hole: number; yards: number | null } | null;
-  /** null = not tracked. Fairways / greens as "hit/possible". */
+  /** Tracking configuration; absent on older server responses. */
+  tracked?: LiveRoundInput["tracked"];
+  /** null = not tracked or no recorded values. Fairways / greens as "hit/possible". */
   stats: { fairways: string | null; greens: string | null; putts: number | null };
   status: "live" | "final"; startedAt: string; finishedAt: string | null; event: LiveRoundEvent | null;
   parsKnown: boolean;
@@ -98,7 +100,7 @@ export function buildLiveRound(input: LiveRoundInput): LiveRound {
   return {
     kind: input.kind, sourceId: input.sourceId, player: input.player, course: input.course, tee: input.tee, totalYards, holes,
     toPar: strokes - parSoFar, thru: scored.length, pace: scored.length && parSoFar ? Math.round((strokes / parSoFar) * totalPar) : null,
-    currentHole: next ? { hole: next.hole, yards: next.yards } : null, stats,
+    currentHole: next ? { hole: next.hole, yards: next.yards } : null, stats, tracked: input.tracked,
     status: input.finishedAt ? "final" : "live", startedAt: input.startedAt, finishedAt: input.finishedAt, event: input.event,
     parsKnown: input.parsKnown !== false,
   };

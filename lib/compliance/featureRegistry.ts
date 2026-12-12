@@ -73,6 +73,8 @@ interface FeatureSeed {
 }
 
 const seeds: FeatureSeed[] = [
+  { id: "live-round-card-sections", name: "Live round card sections", scopeRevision: 1, scope: "Card, match and skins sections use already-authorized event preview data; no new data sharing, wagers, payouts or persistence. Review: docs/live-round-card-sections-review.md.", attentionCategories: ["privacy", "personal-data", "security", "retention", "ugc", "intellectual-property", "payments", "subscriptions", "advertising", "sponsorship", "platform-rules", "legal-review"] },
+  { id: "profile-golf-bag", name: "Profile golf bag", scopeRevision: 1, scope: "Fourteen free-text clubs and one ball saved per profile, owner editable and visible to signed-in viewers of public profiles. Review: docs/profile-golf-bag-review.md.", attentionCategories: ["privacy", "personal-data", "security", "retention", "account-deletion", "ugc", "intellectual-property", "platform-rules", "legal-review"] },
   {
     id: "golf-trip-id", name: "Golf Trip ID", scopeRevision: 1,
     scope: "A stable eight-character identifier is stored with each Golf Trip and shown to its members in General Settings. It is not an invitation or access credential. Privacy, security, retention, platform rules and professional review remain review_required. Review: docs/trip-id-review.md.",

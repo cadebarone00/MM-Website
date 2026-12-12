@@ -1,27 +1,27 @@
 /* Fixed colours: the website looks the same whatever the app's Light / Dark mode or colour scheme is (owner report 2026-11-24). */
-.website{--wine:#500001;--paper:#faf7ef;--gold:#b59860;background:var(--paper);color:#29251f;font:16px/1.65 var(--font-barlow, Arial),Arial,sans-serif;isolation:isolate}
+.website{--wine:#123c2d;--paper:#fbf8f1;--gold:#e2d795;background:var(--paper);color:#123c2d;font:400 16px/1.65 var(--font-spectral, Georgia),Georgia,serif;isolation:isolate}
 .website *{box-sizing:border-box}
 .website h1,.website h2,.website h3,.website p{margin:0}
 .website a{color:inherit;text-decoration:none}
 .website a:focus-visible{outline:3px solid var(--gold);outline-offset:6px}
 .website section[id]{scroll-margin-top:30px}
-.header{max-width:1440px;margin:auto;padding:26px 5%;display:flex;justify-content:space-between;align-items:center;gap:30px;border-bottom:1px solid color-mix(in srgb,#500001 12.5%,transparent)}
+.header{max-width:1440px;margin:auto;padding:26px 5%;display:flex;justify-content:space-between;align-items:center;gap:30px;border-bottom:1px solid color-mix(in srgb,#123c2d 12.5%,transparent)}
 .brand{display:flex;align-items:center;gap:13px;color:var(--wine)!important;white-space:nowrap;font-size:17px;letter-spacing:.13em;font-weight:600;line-height:1.3}
 .brandSub{display:block;font-size:7px;letter-spacing:.2em;margin-top:6px}
 .header nav{display:flex;align-items:center;flex-wrap:wrap;gap:20px 26px;font-size:14px}
 .navActions{display:flex;align-items:center;gap:12px;white-space:nowrap}
-.navSignIn{display:block;border:1px solid color-mix(in srgb,#d6bd89 50.2%,transparent);padding:10px 18px;color:var(--paper)!important}
+.navSignIn{display:block;border:1px solid color-mix(in srgb,#e2d795 50.2%,transparent);padding:10px 18px;color:var(--paper)!important}
 .navDownload{display:flex;gap:20px;align-items:center;background:var(--wine);color:var(--paper)!important;padding:11px 20px}
 .hero{max-width:1440px;margin:auto;display:grid;grid-template-columns:1fr 1fr;min-height:670px;padding:32px 3% 40px 5%;gap:36px}
 .heroCopy{padding:44px 0 12px}
-.eyebrow{color:#826532;font-size:10px;font-weight:600;letter-spacing:.19em;line-height:1.6}
+.eyebrow{color:#174d39;font-size:10px;font-weight:600;letter-spacing:.19em;line-height:1.6}
 .eyebrow>span{display:inline-block;width:6px;height:6px;background:var(--wine);border-radius:50%;margin-right:7px}
 .website h1{font:400 clamp(48px,4.8vw,76px)/1.08 var(--font-spectral, Georgia),Georgia,serif;letter-spacing:-.055em;color:var(--wine);margin:26px 0}
 .website h1 em,.website h2 em{font-weight:400;color:#997742}
 .intro{max-width:390px;font-size:17px;color:#645e55}
-.appNote{margin-top:17px!important;font-size:12px;color:#746c60}
+.appNote{margin-top:17px!important;font-size:12px;color:#6b5552}
 .storeRow{display:flex;gap:12px;flex-wrap:wrap;margin-top:25px}
-.store{display:flex;align-items:center;gap:13px;border:1px solid color-mix(in srgb,#500001 25.1%,transparent);padding:10px 24px 10px 17px;min-width:143px;color:var(--wine);background:#fff9}
+.store{display:flex;align-items:center;gap:13px;border:1px solid color-mix(in srgb,#123c2d 25.1%,transparent);padding:10px 24px 10px 17px;min-width:143px;color:var(--wine);background:#fff9}
 .store small,.store strong{display:block;line-height:1.4}
 .store small{font-size:8px;letter-spacing:.13em}
 .store strong{font-size:17px;font-weight:500}
@@ -30,36 +30,36 @@
 .section{max-width:1280px;margin:auto;padding:95px 5%}
 .sectionHeading{max-width:600px;margin-bottom:42px}
 .website h2{font:400 clamp(32px,3.3vw,48px)/1.2 var(--font-spectral, Georgia),Georgia,serif;color:var(--wine);letter-spacing:-.04em;margin:16px 0}
-.sectionHeading>p:last-child{color:#746c60}
-.featureGrid{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #dcd2bf;border-left:1px solid #dcd2bf}
-.feature{padding:29px;border-right:1px solid #dcd2bf;border-bottom:1px solid #dcd2bf}
-.featureTop{display:flex;align-items:center;justify-content:space-between;color:#8f703b;margin-bottom:28px}
+.sectionHeading>p:last-child{color:#6b5552}
+.featureGrid{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #e6ddd0;border-left:1px solid #e6ddd0}
+.feature{padding:29px;border-right:1px solid #e6ddd0;border-bottom:1px solid #e6ddd0}
+.featureTop{display:flex;align-items:center;justify-content:space-between;color:#174d39;margin-bottom:28px}
 .featureTop span{font-size:10px;color:#938677}
 .website h3{font:500 24px/1.3 var(--font-spectral, Georgia),Georgia,serif;color:var(--wine);margin-bottom:12px}
-.feature p,.steps p{font-size:14px;color:#746c60;max-width:290px}
-.how{background:#eee9dd;padding:75px max(5%,calc((100vw - 1152px)/2))}
+.feature p,.steps p{font-size:14px;color:#6b5552;max-width:290px}
+.how{background:#f4efe6;padding:75px max(5%,calc((100vw - 1152px)/2))}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:34px}
 .stepNumber{display:block;color:#a38a59;font:italic 32px Georgia,serif;border-top:1px solid #c9bea8;padding:17px 0 24px}
 .story{display:grid;grid-template-columns:.9fr 1fr;align-items:center;gap:85px}
-.storyMark{min-height:340px;background:#eae2d0;display:flex;flex-direction:column;justify-content:center;align-items:center;color:var(--wine);outline:1px solid #b5986070;outline-offset:-18px}
+.storyMark{min-height:340px;background:#eae2d0;display:flex;flex-direction:column;justify-content:center;align-items:center;color:var(--wine);outline:1px solid #e2d79570;outline-offset:-18px}
 .storyMark>span{font:italic 130px/1 Georgia,serif}
 .storyMark p{font-size:9px;letter-spacing:.25em;text-align:center;margin-top:22px}
-.story>div>p:not(.eyebrow){color:#746c60;margin:18px 0;max-width:430px}
+.story>div>p:not(.eyebrow){color:#6b5552;margin:18px 0;max-width:430px}
 .storySign{font:italic 24px var(--font-spectral, Georgia),Georgia,serif;color:var(--wine)}
 .download{background:var(--wine);color:#e3d5c4;text-align:center;padding:85px 24px}
-.download .eyebrow{color:#d6bd89}
+.download .eyebrow{color:#e2d795}
 .download h2{color:var(--paper);margin:20px 0}
-.download h2 em{color:#d6bd89}
+.download h2 em{color:#e2d795}
 .download .storeRow{justify-content:center}
-.download .store{background:transparent;border-color:#b5986070;color:var(--paper);text-align:left}
+.download .store{background:transparent;border-color:#e2d79570;color:var(--paper);text-align:left}
 .footer{max-width:1440px;margin:auto;padding:40px 5% 24px}
 .footerTop,.footerBottom{display:flex;align-items:center;justify-content:space-between;gap:24px}
 .footerTop{padding-bottom:35px}
-.footerTop>p{font:italic 19px Georgia,serif;color:#746c60}
-.footerBottom{border-top:1px solid #dcd2bf;padding-top:22px;font-size:11px;color:#746c60}
+.footerTop>p{font:italic 19px Georgia,serif;color:#6b5552}
+.footerBottom{border-top:1px solid #e6ddd0;padding-top:22px;font-size:11px;color:#6b5552}
 .footerBottom nav{display:flex;gap:22px}
 .footerBottom nav span{display:block}
-.footerBottom small{display:block;font-size:8px;color:#746c60}
+.footerBottom small{display:block;font-size:8px;color:#6b5552}
 .footerBottom>a{font-size:9px;letter-spacing:.1em}
 .skip{position:absolute;top:0;left:20px;transform:translateY(-150%);padding:12px;background:var(--paper);z-index:10}
 .skip:focus{transform:translateY(0)}
@@ -108,7 +108,7 @@
 
 
 /* V1 desktop presentation adapted here; no V1 styles or components are imported. */
-.header{max-width:none;background:linear-gradient(135deg,#500001,#280001);border-bottom:1px solid #b5986060;padding:24px max(5%,calc((100vw - 1280px)/2));color:var(--paper)}
+.header{max-width:none;background:linear-gradient(135deg,#123c2d,#102a20);border-bottom:1px solid #e2d79560;padding:24px max(5%,calc((100vw - 1280px)/2));color:var(--paper)}
 
 .brand{display:flex;flex-direction:column;align-items:flex-start;gap:8px;color:inherit!important;letter-spacing:normal}
 
@@ -126,11 +126,11 @@
 
 .heroCopy{position:relative;z-index:1;padding:0;max-width:650px}
 
-.hero .eyebrow{color:#e4c990}
+.hero .eyebrow{color:#e2d795}
 
 .hero h1{color:var(--paper);font-weight:600;margin:24px 0;font-size:clamp(46px,5vw,76px);line-height:1.12;letter-spacing:-.045em}
 
-.hero h1 em{color:#e4c990}
+.hero h1 em{color:#e2d795}
 
 .hero .intro{color:#f0e7da;max-width:360px;font-size:20px;line-height:1.6}
 
@@ -140,8 +140,8 @@
 .heroPhone::before,.heroPhone::after{content:"";position:absolute;left:-3px;width:2px;background:#ad9d84;border-radius:2px}
 .heroPhone::before{top:100px;height:26px}
 .heroPhone::after{top:143px;height:48px}
-.heroScreen{display:block;width:100%;height:auto;border-radius:36px;background:#240001}
-.heroProductCaption{position:relative;margin-top:30px;color:#e4c990;font-size:9px;letter-spacing:.23em;text-align:center}
+.heroScreen{display:block;width:100%;height:auto;border-radius:36px;background:#102a20}
+.heroProductCaption{position:relative;margin-top:30px;color:#e2d795;font-size:9px;letter-spacing:.23em;text-align:center}
 
 @media(min-width:761px) and (max-width:1100px){.hero{gap:28px;min-height:760px}.heroPhone{width:316px}.hero h1{font-size:clamp(42px,5.2vw,57px)}}
 @media(prefers-reduced-motion:no-preference){.heroCopy{animation:heroReveal .85s ease-out both}.heroProduct{animation:heroReveal 1.1s .12s ease-out both}.heroPhone{transition:transform .6s ease}.heroProduct:hover .heroPhone{transform:rotate(2deg) translateY(-5px)}}
@@ -149,13 +149,13 @@
 
 .hero .appNote{color:#e2d3bd}
 
-.hero .store{background:color-mix(in srgb,#faf7ef 5.1%,transparent);border-color:color-mix(in srgb,#e4c990 56.5%,transparent);color:var(--paper)}
+.hero .store{background:color-mix(in srgb,#fbf8f1 5.1%,transparent);border-color:color-mix(in srgb,#e2d795 56.5%,transparent);color:var(--paper)}
 
 .explore{color:var(--paper)!important}
 
-.sectionHeading{max-width:none;border-bottom:2px solid #29251f;padding-bottom:20px}
+.sectionHeading{max-width:none;border-bottom:2px solid #123c2d;padding-bottom:20px}
 
-.footer{max-width:none;background:#240001;color:var(--paper);padding:50px max(5%,calc((100vw - 1280px)/2)) 28px}
+.footer{max-width:none;background:#102a20;color:var(--paper);padding:50px max(5%,calc((100vw - 1280px)/2)) 28px}
 
 .footerTop{border-bottom:1px solid color-mix(in srgb,#ffffff 31.4%,transparent)}
 
@@ -189,36 +189,73 @@
 /* Website tabs (2026-11-24): the header's tabs and the tab pages, in the same look. */
 .tabs{display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px}
 .tabs a{padding:6px 0;border-bottom:2px solid transparent}
-.tabs a[aria-current=page]{border-bottom-color:#e4c990;color:#e4c990}
+.tabs a[aria-current=page]{border-bottom-color:#e2d795;color:#e2d795}
 .pageIntro{background:var(--wine);color:#e3d5c4;padding:80px max(5%,calc((100vw - 1280px)/2)) 70px}
-.pageIntro .eyebrow{color:#d6bd89}
+.pageIntro .eyebrow{color:#e2d795}
 .website .pageIntro h1{color:var(--paper);margin:18px 0}
-.website .pageIntro h1 em{color:#d6bd89}
+.website .pageIntro h1 em{color:#e2d795}
 .pageIntro>p:last-child{max-width:520px;font-size:18px}
-.featureList{border-top:2px solid #29251f}
-.featureRow{display:grid;grid-template-columns:90px minmax(0,1fr) minmax(0,1.1fr);gap:34px;padding:34px 0;border-bottom:1px solid #dcd2bf;scroll-margin-top:30px}
+.featureList{border-top:2px solid #123c2d}
+.featureRow{display:grid;grid-template-columns:90px minmax(0,1fr) minmax(0,1.1fr);gap:34px;padding:34px 0;border-bottom:1px solid #e6ddd0;scroll-margin-top:30px}
 .featureRow .stepNumber{border-top:0;padding:0}
 .website .featureRow h2{margin:0 0 8px}
-.lead{color:#746c60;font-size:17px}
+.lead{color:#6b5552;font-size:17px}
 .checkList{margin:0;padding:0;list-style:none;display:grid;gap:12px;font-size:15px;color:#4d463e}
 .checkList li{padding-left:22px;position:relative}
 .checkList li::before{content:"";position:absolute;left:0;top:.55em;width:8px;height:8px;background:var(--gold);border-radius:50%}
 .chipNav{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:42px}
-.chipNav a{border:1px solid color-mix(in srgb,#500001 25.1%,transparent);padding:8px 16px;font-size:13px;color:var(--wine)}
-.tutorialGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid #dcd2bf;border-left:1px solid #dcd2bf}
-.tutorial{padding:32px;border-right:1px solid #dcd2bf;border-bottom:1px solid #dcd2bf;scroll-margin-top:30px}
+.chipNav a{border:1px solid color-mix(in srgb,#123c2d 25.1%,transparent);padding:8px 16px;font-size:13px;color:var(--wine)}
+.tutorialGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid #e6ddd0;border-left:1px solid #e6ddd0}
+.tutorial{padding:32px;border-right:1px solid #e6ddd0;border-bottom:1px solid #e6ddd0;scroll-margin-top:30px}
 .website .tutorial h2{font-size:28px;margin:10px 0 18px}
 .tutorial ol{margin:0;padding-left:22px;display:grid;gap:10px;font-size:15px;color:#4d463e}
 .tutorial li::marker{color:#a38a59;font-family:Georgia,serif;font-style:italic}
-.example{margin-top:14px!important;font-style:italic;color:#8f703b!important}
-.faq{display:grid;border-top:1px solid #dcd2bf}
-.faq details{border-bottom:1px solid #dcd2bf;padding:22px 0}
+.example{margin-top:14px!important;font-style:italic;color:#174d39!important}
+.faq{display:grid;border-top:1px solid #e6ddd0}
+.faq details{border-bottom:1px solid #e6ddd0;padding:22px 0}
 .faq summary{cursor:pointer;font:500 21px/1.35 var(--font-spectral,Georgia),Georgia,serif;color:var(--wine)}
-.faq details p{margin-top:12px;max-width:720px;color:#746c60}
+.faq details p{margin-top:12px;max-width:720px;color:#6b5552}
 .textLink{color:var(--wine)!important;font-weight:600}
 .cta{display:inline-flex;margin-top:24px}
 @media(max-width:1000px){.featureRow{grid-template-columns:60px minmax(0,1fr);gap:20px}.featureRow .checkList{grid-column:2}}
 @media(max-width:760px){.pageIntro{padding:56px 6% 48px}.tabs{gap:6px 16px;width:100%}.tutorialGrid{grid-template-columns:1fr}.tutorial{padding:24px 18px}.featureRow{grid-template-columns:1fr;gap:12px}.featureRow .checkList{grid-column:1}.faq summary{font-size:18px}}
 /* The Balata logo (WebsiteBrand): the logo's shape filled with the spot's text color, so it's cream on the dark header and footer. */
-.balataLogo{display:block;width:150px;aspect-ratio:720/251;background-color:currentColor;-webkit-mask:url(/brand/balata.png) left center/contain no-repeat;mask:url(/brand/balata.png) left center/contain no-repeat}
+.balataLogo{display:block;width:150px;aspect-ratio:3/1;background:url(/marketing/balata-ivory.png) left center/contain no-repeat}
 @media (max-width:640px){.balataLogo{width:124px}}
+
+/* Balata brand kit: heritage green, ivory, gold and warm supporting neutrals. */
+.header{border-color:#e2d79580}
+.heroOverlay{background:linear-gradient(90deg,#102a20ef 0%,#123c2dc9 42%,#102a204f 100%),linear-gradient(0deg,#102a20d9,transparent 65%)}
+.hero .eyebrow,.hero h1 em,.heroProductCaption,.tabs a[aria-current=page]{color:#e2d795}
+.tabs a[aria-current=page]{border-color:#e2d795}
+.ribbon{color:#fbf8f1}
+.how{background:#f4efe6}.storyMark{background:#e6ddd0;outline-color:#e2d795}
+.eyebrow,.featureTop{color:#33745a}.sectionHeading{border-color:#123c2d}
+.intro,.sectionHeading>p:last-child,.feature p,.steps p,.story>div>p:not(.eyebrow){color:#6b5552}
+.website h1 em,.website h2 em{color:#33745a}.hero h1 em,.download h2 em,.website .pageIntro h1 em{color:#e2d795}
+.download .eyebrow,.pageIntro .eyebrow{color:#e2d795}
+@media(max-width:760px){.heroOverlay{background:linear-gradient(180deg,#102a20ed,#123c2d99 55%,#102a20ed)}}
+
+/* The app uses Spectral for headings and reading text; Barlow is for compact labels. */
+.website h1,.website h2,.website h3{font-weight:700;letter-spacing:-.02em}
+.hero h1{font-weight:700}
+.header nav,.eyebrow,.ribbon,.explore,.store,.featureTop span,.storyMark p,.heroProductCaption,.footerBottom,.chipNav,.cta{font-family:var(--font-barlow-condensed,Arial),Arial,sans-serif}
+.header nav,.eyebrow,.ribbon,.explore,.store,.heroProductCaption,.footerBottom>a,.chipNav,.cta{font-weight:600}
+.stepNumber,.storyMark>span,.footerTop>p,.tutorial li::marker{font-family:var(--font-spectral,Georgia),Georgia,serif}
+.featuresSection{padding-top:24px;padding-bottom:24px}
+.featureListSimple{border-top:1px solid #e6ddd0}
+.featureListItem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(24px,5vw,72px);padding:32px 4%;border-bottom:1px solid #e6ddd0}
+.featureListItem:nth-child(even) .featureCopy{order:2}
+.website .featureListItem h3{margin:0 0 18px;font-size:clamp(34px,4vw,52px)}
+.featureCopy p{color:#6b5552;max-width:510px;font-size:18px;line-height:1.8}
+@media(max-width:700px){.featuresSection{padding-top:20px;padding-bottom:20px}.featureListItem{grid-template-columns:1fr;gap:20px;padding:28px 0}.featureListItem:nth-child(even) .featureCopy{order:0}.featureCopy p{font-size:16px}}
+
+/* Logo and download on the left, tagline centered, navigation and account on the right. */
+.header{display:grid;grid-template-columns:1fr auto 1fr;gap:24px;align-items:center}
+.headerBrand{display:flex;align-items:center;gap:18px;min-width:0}
+.headerBrand .navDownload{font:600 14px var(--font-barlow-condensed,Arial),sans-serif;white-space:nowrap}
+.website .headerTagline{margin:0;text-align:center;white-space:nowrap;color:var(--paper);font:italic 600 clamp(21px,2.2vw,32px)/1.15 var(--font-spectral,Georgia),serif}
+.header nav{justify-self:end;justify-content:flex-end;flex-wrap:nowrap;gap:18px}
+.header .tabs{flex-wrap:nowrap;gap:16px}
+@media(max-width:1200px){.header{grid-template-columns:1fr auto;gap:18px}.website .headerTagline{grid-column:1/-1;grid-row:1}.headerBrand{grid-column:1;grid-row:2}.header nav{grid-column:2;grid-row:2}}
+@media(max-width:760px){.header{grid-template-columns:1fr;gap:16px}.website .headerTagline{grid-column:1;grid-row:1;white-space:normal;font-size:24px}.headerBrand{grid-column:1;grid-row:2;justify-content:center}.header nav{grid-column:1;grid-row:3;width:100%;justify-content:center;justify-self:stretch;flex-wrap:wrap}.header .tabs{width:auto;justify-content:center;flex-wrap:wrap;gap:6px 16px}}

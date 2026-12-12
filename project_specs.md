@@ -1,3 +1,9 @@
+## What’s in the bag (2026-12-11)
+
+**Side:** App + Server
+
+Profile Overview starts with a bag card. Its sheet has 14 owner-editable club slots and one ball slot; public profiles are view-only. Entries are free text until the club list is supplied. Data uses an authenticated app API and profile-owned database row; the SQL and server must be deployed.
+
 ## Play tab On The Range, Predict note, builder tidy-ups (owner 2026-12-10) — BUILT
 **Side:** App
 - Play tab: Invites box removed (invites open from their notification; the tab badge stays). On The Range is edge to edge, no box, title centered on top, tap anywhere to open. Under it a tiny driving range (`RangeSwing`): grass, far trees, 50 / 100 / 150 markers, mat + bucket, a flag; a tiny golfer swings every 8 s with a real club release; each shot (golf-shot flight, random height and length around the flag) leaves its tracer and ball for 10 swings, then all fade and restart; high short shots spin back; a holed shot = arms up in a V (club in one hand) and jumping; a bad miss = club snapped over the knee and both halves thrown. Still at address with Reduce Motion.

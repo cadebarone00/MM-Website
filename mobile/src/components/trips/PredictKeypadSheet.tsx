@@ -87,7 +87,7 @@ export function PredictKeypadSheet({ title, legs, balance, busy, error, format, 
             <Text style={styles.placeText}>{busy ? "Saving…" : parlay ? "Place Parlay" : "Place Bet"}</Text>
           </Pressable>
         </View>
-      </SafeAreaView><SheetGrabber drag={drag} stripHeight={sheetHeight * 0.02} /></Animated.View>
+      </SafeAreaView><SheetGrabber drag={drag} /></Animated.View>
     </View>
   </Modal>;
 }

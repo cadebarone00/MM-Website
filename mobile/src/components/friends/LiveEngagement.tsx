@@ -65,8 +65,8 @@ export function CommentsBox({ comments, onOpen, onWrite }: { comments: LiveComme
 }
 
 /** The full thread: newest at the bottom, a box to write (280 max), long-press a comment to delete or report it. */
-export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, problem, focusComposer = false }: {
-  comments: LiveComment[]; focusComposer?: boolean; onClose: () => void; onSend: (body: string) => Promise<boolean>; onDelete: (id: string) => void; onReport: (id: string) => void; problem: string | null;
+export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, problem, focusComposer = false, heightRatio = 0.6 }: {
+  comments: LiveComment[]; heightRatio?: number; focusComposer?: boolean; onClose: () => void; onSend: (body: string) => Promise<boolean>; onDelete: (id: string) => void; onReport: (id: string) => void; problem: string | null;
 }) {
   const [text, setText] = useState("");
   const inputRef = useRef<React.ElementRef<typeof TextInput>>(null);
@@ -85,7 +85,7 @@ export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, p
     { text: "Cancel", style: "cancel" as const },
   ]);
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible animationType="slide" presentationStyle="pageSheet" heightRatio={heightRatio} closeButton={false} onRequestClose={onClose}>
       <View style={styles.sheet}>
       {/* Keyboard up: the bar sits on the keyboard, so no home-bar gap under it. */}
       <SafeAreaView style={{ flex: 1 }} edges={lift ? [] : ["bottom"]}>
@@ -169,8 +169,8 @@ const styles = StyleSheet.create({
   inlinePlaceholder: { fontFamily: fonts.regular, fontSize: 15, color: cream(0.45) },
   inlineSend: { opacity: 0.4 },
   sheet: { flex: 1, backgroundColor: colors.maroon900 },
-  sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: cream(0.12) },
-  sheetTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
+  sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 2, paddingBottom: 14 },
+  sheetTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.avatarGold },
   done: { fontFamily: fonts.semibold, fontSize: 16, color: colors.avatarGold },
   thread: { padding: gutter, gap: 14 },
   comment: { flexDirection: "row", gap: 10 },

@@ -13,6 +13,7 @@ import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { Avatar } from "~/components/Avatar.tsx";
 import { CARD_SIDE, CARD_TOP, cardFrame, cardStyles } from "~/components/qr/cardFrame.ts";
 import { JoinCard } from "~/components/qr/JoinCard.tsx";
+import { PlayingFriendCard } from "~/components/friends/PlayingFriendCard.tsx";
 import { PlayingCard } from "~/components/friends/PlayingCard.tsx";
 import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
 import { RowFriendButton } from "~/components/profile/FriendButtons.tsx";
@@ -214,7 +215,7 @@ export default function FriendsPage({ simulation }: { simulation?: FriendsSimula
                         <Text style={styles.sectionHeadingText}>{group.title}</Text>
                       </View>
                     </View>
-                    {group.people.map((f) => group.title === "Live Today" ? <PlayingFriendCard key={f.id} friend={f} card={cardsByPlayer.get(f.id)} onPress={() => openProfile(f.username)} /> : <LiftedBox key={f.id} outline="none" corner={8} style={styles.friendBox} contentStyle={styles.friendBoxContent}>
+                    {group.people.map((f) => group.title === "Live Today" ? <PlayingFriendCard key={f.id} friend={f} card={cardsByPlayer.get(f.id)} onPress={() => { if (f.username && !simulation) router.push({ pathname: "/profile/[username]", params: { username: f.username, live: cardsByPlayer.has(f.id) ? "1" : "saved" } }); }} /> : <LiftedBox key={f.id} outline="none" corner={8} style={styles.friendBox} contentStyle={styles.friendBoxContent}>
                       {row(f, undefined, <View style={styles.friendStats}>
                         <View style={group.title === "Friends" ? styles.playedColumn : undefined}>
                           {group.title === "Friends" && <Text style={styles.friendStatLabel}>Played</Text>}
@@ -257,38 +258,6 @@ export default function FriendsPage({ simulation }: { simulation?: FriendsSimula
   );
 }
 
-function PlayingFriendCard({ friend, card, onPress }: { friend: FriendListItem; card?: LiveRoundCard; onPress: () => void }) {
-  const upcoming = !!card?.teeTime;
-  const live = !upcoming && card?.status === "live";
-  const hole = live ? card?.currentHole : null;
-  const par = card?.currentHolePar != null ? `P${card.currentHolePar}` : null;
-  const yards = hole?.yards != null ? `${hole.yards}` : null;
-  const details = [par, yards].filter(Boolean).join(" ");
-  const teeParts = card?.teeTime?.match(/^\s*(.*?)\s*(AM|PM)\s*$/i);
-  const score = upcoming ? 0 : card?.toPar ?? friend.lastToPar;
-  const strokes = card ? card.strokes : friend.lastStrokes;
-  const scoreText = score == null ? "—" : !upcoming && !live && strokes ? `${strokes} (${toParLabel(score)})` : toParLabel(score);
-  const panel = upcoming ? teeParts?.[1] ?? card?.teeTime ?? "—" : live ? String(hole?.hole ?? "—") : "F";
-  const sub = upcoming ? teeParts?.[2]?.toUpperCase() ?? "" : "";
-  const course = card?.course || friend.lastCourse;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${friend.name}, ${upcoming ? `tee time ${card?.teeTime}` : live ? `hole ${panel}${details ? `, ${details}` : ""}` : "final"}, ${score == null ? "score unavailable" : scoreText}${course ? `, ${course}` : ""}`} onPress={onPress}>
-    <LiftedBox outline="none" corner={8} style={styles.friendBox} contentStyle={styles.playingFriend}>
-      <View style={styles.playingHole}>
-        <Text style={[styles.playingHoleNumber, upcoming ? styles.teeTime : styles.holeNudge]} numberOfLines={1} adjustsFontSizeToFit>{panel}</Text>
-        {upcoming && !!sub && <Text style={[styles.playingHoleDetails, styles.teePeriod]} numberOfLines={1}>{sub}</Text>}
-        {live && !!details && <View style={styles.holeDetailsRow}>{par && <Text style={styles.playingHoleDetails}>{par}</Text>}{yards && <Text style={styles.playingHoleDetails}>{yards}</Text>}</View>}
-      </View>
-      <View style={styles.playingPerson}>
-        <View style={styles.playingIdentity}>
-          <View style={styles.playingAvatar}><Avatar name={friend.name} photoUrl={friend.photoUrl} size={28} /></View>
-          <View style={styles.playingNames}><Text style={styles.playingName} numberOfLines={1}>{friend.name}</Text>{friend.username ? <Text style={styles.playingUsername} numberOfLines={1}>@{friend.username}</Text> : null}</View>
-        </View>
-      </View>
-      <Text style={[styles.playingScore, score != null && (score < 0 ? styles.scoreUnder : score === 0 ? styles.scoreEven : styles.scoreOver)]} numberOfLines={1}>{scoreText}</Text>
-      {course ? <Text style={styles.playingCourse} numberOfLines={1}>{course}</Text> : null}
-    </LiftedBox>
-  </Pressable>;
-}
 
 function PlayerLookup({ friends, simulation, startTop, onClose }: { friends: FriendListItem[]; simulation: boolean; startTop: number; onClose: () => void }) {
   const insets = useSafeAreaInsets();

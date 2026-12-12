@@ -418,7 +418,7 @@ function ScorecardSheet({ course, tee, pars, yards, confirmed, editing, canEdit,
           {nine(9, "IN")}
           <Text style={styles.muted}>Total par {sum(pars, 0, 18) ?? "—"}{hasYards ? ` · ${sum(yards!, 0, 18) ?? "—"} yds` : ""}{confirmed ? " · Confirmed" : ""}</Text>
         </ScrollView>
-        <SheetGrabber drag={drag} stripHeight={scorecardHeight * 0.02} />
+        <SheetGrabber drag={drag} />
       </Animated.View>
     </View>
   </NativeModal>;

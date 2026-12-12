@@ -6,12 +6,13 @@ import { useTripColors } from "~/lib/tripModContext.ts";
 /**
  * The grab line every slide-up shares (owner 2026-12-06, copied from the player trip profile, which felt right): a 44pt
  * tall, 44pt wide zone centered at the top of the sheet, drawn on top of everything so nothing in the sheet can take the
- * touch first. Tap it, or grab it and pull down, to put the sheet away. Render it as the sheet's last child.
+ * touch first. A full-width drag strip reaches five points below the line and up to the sheet edge.
+ * Tap the line, or drag the strip down, to close. Render it as the sheet's last child.
  */
-export function SheetGrabber({ drag, stripHeight }: { drag: ReturnType<typeof useDragToClose>; stripHeight: number }) {
+export function SheetGrabber({ drag }: { drag: ReturnType<typeof useDragToClose> }) {
   const tripColors = useTripColors();
   return <>
-  <View {...drag.stripPanHandlers} style={[styles.strip, { height: stripHeight }]} />
+  <View {...drag.stripPanHandlers} style={styles.strip} />
   <View {...drag.handlePanHandlers} accessible accessibilityRole="button" accessibilityLabel="Close sheet" accessibilityHint="Tap or drag down to close"
     onAccessibilityTap={drag.dismiss} style={styles.zone}>
     <View style={[styles.line, { backgroundColor: tripColors.wizardMuted }]} />
@@ -23,7 +24,7 @@ export function SheetGrabber({ drag, stripHeight }: { drag: ReturnType<typeof us
 export const GRABBER_SPACE = 32;
 
 const styles = StyleSheet.create({
-  strip: { position: "absolute", top: 0, left: 0, right: 0 },
+  strip: { position: "absolute", top: 0, left: 0, right: 0, height: 17 },
   zone: { position: "absolute", top: 0, left: "50%", marginLeft: -22, width: 44, height: 44, alignItems: "center", paddingTop: 8 },
   line: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.wizardMuted },
 });

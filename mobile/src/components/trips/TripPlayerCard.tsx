@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 import { parLabel } from "@/lib/platform/golfTab";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
-import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
+import { normalizeCompetitor, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { nonIndividualRound } from "@/lib/platform/nonIndividualRound";
 import { PLAYER_STAT_DEFS, playerStats, type TripRound } from "@/lib/platform/tripInsights";
 import { compareStats, type StatComparison } from "@/lib/platform/liveRoundProfile";
 import { roundStats } from "@/lib/profile/roundStats";
 import { Avatar } from "~/components/Avatar.tsx";
+import { RoundGraphs } from "~/components/friends/RoundGraphs.tsx";
+import type { LiveRoundHole } from "@/lib/platform/liveRounds";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { apiGet } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
@@ -85,6 +87,9 @@ type CardProps = {
   todayLabel?: string;
   /** Open, shaded stats surface for live and saved round sheets. */
   atmosphericStats?: boolean;
+  holeStats?: LiveRoundHole[];
+  graphParsKnown?: boolean;
+  statsTracking?: { putts: boolean; fairways: boolean; greens: boolean };
 };
 
 export function TripPlayerCard({ onClose, ...card }: CardProps & { onClose: () => void }) {
@@ -92,14 +97,22 @@ export function TripPlayerCard({ onClose, ...card }: CardProps & { onClose: () =
 }
 
 /** The card itself, for a sheet that's already open (the live round sheet keeps one slide-up while it loads). */
-export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false }: CardProps) {
+export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false, holeStats, graphParsKnown = false, statsTracking }: CardProps) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const round = match.round;
   const [selected, setSelected] = useState(round);
+  const [statsVisible, setStatsVisible] = useState(false);
+  const trackingOff = statsTracking != null && !statsTracking.putts && !statsTracking.fairways && !statsTracking.greens;
+  const [cardPage, setCardPage] = useState<"Card" | "Match" | "Games">("Card");
+  const [statsPage, setStatsPage] = useState<"Stats" | "Graphs">("Stats");
   const loadedNumbers = useProfileNumbers(username, sample);
   const numbers = sample ? sampleNumbers ?? loadedNumbers : loadedNumbers;
   const teamRound = nonIndividualRound(match, selected, name);
+  const pairing = !solo ? match.matches.find(p => (p.round ?? round) === selected && [p.left, p.right].some(side => side && normalizeCompetitor(side).golfers.some(g => g.name === name))) : undefined;
+  const skins = !solo ? match.skins?.find(g => g.round === selected && (!g.players || g.players.includes(name))) : undefined;
+  const cardPages: ("Card" | "Match" | "Games")[] = ["Card", ...(pairing ? ["Match" as const] : []), ...(skins ? ["Games" as const] : [])];
+  const shownCardPage = cardPages.includes(cardPage) ? cardPage : "Card";
   const past = match.roundStandings?.find((item) => item.round === selected && (item.standingsRound ?? item.round) === selected);
   const pastRow = past ? rankLeaderboard(past.leaderboard, { net, stableford }).find((row) => row.golfer.name === name) : undefined;
   const available = selected === round || !!pastRow;
@@ -158,7 +171,14 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
         <ScrollView onScroll={atmosphericStats ? (event) => scrollY.setValue(Math.max(0, event.nativeEvent.contentOffset.y)) : collapse.onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: atmosphericStats ? 0 : 12, paddingBottom: 40, gap: 12 }}>
           {atmosphericStats && <View onLayout={(event) => { const height = event.nativeEvent.layout.height; setTopHeight((old) => old === height ? old : height); }}>{playerHeader}</View>}
           {aboveScorecard}
-          <GoldBox outline="none" style={styles.scorecardBox}>
+          {atmosphericStats && cardPages.length > 1 && <View style={styles.statsTabs} accessibilityRole="tablist" accessibilityLabel="Round card sections">{cardPages.map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: shownCardPage === tab }} onPress={() => setCardPage(tab)} style={styles.statsTab}><Text style={[styles.statsTabText, shownCardPage === tab && styles.statsTabTextOn]}>{tab}</Text><View style={[styles.statsTabLine, shownCardPage === tab && styles.statsTabLineOn]} /></Pressable>)}</View>}
+          <GoldBox outline="none" corner={atmosphericStats ? 0 : undefined} style={[styles.scorecardBox, atmosphericStats && { paddingTop: 8 }]}>
+            {(!atmosphericStats || shownCardPage === "Card") && <>
+            {(atmosphericStats || cardReaction) && <View style={styles.cardReaction}>
+              {atmosphericStats && (trackingOff ? <View style={styles.statsOffPill} accessibilityLabel="Stats off"><Text style={styles.sliderTextOn}>Stats Off</Text></View> : <StatsSlider value={statsVisible} onChange={setStatsVisible} />)}
+              <View style={{ flex: 1 }} />
+              {cardReaction}
+            </View>}
             {!solo && <ScrollView horizontal style={styles.roundTabsRow} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roundTabs} accessibilityRole="tablist" accessibilityLabel="Player rounds">
               {Array.from({ length: roundCount }, (_, i) => i + 1).map((n) => <Pressable key={n} accessibilityRole="tab" accessibilityState={{ selected: selected === n }} onPress={() => setSelected(n)}
                 style={[styles.roundTab, selected === n && styles.roundTabOn]}><Text style={[styles.roundTabText, selected === n && styles.roundTabTextOn]}>Round {n}</Text></Pressable>)}
@@ -169,18 +189,30 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
               <View style={styles.teamRow}><Text style={styles.snapLabel}>Competitors</Text><Text style={styles.teamValue}>{teamRound.competitors.join(" & ") || "Not assigned"}</Text></View>
               <Text style={styles.teamResult}>{teamRound.result}</Text>
             </View> : <>
-              <Scorecard par={selected === round ? match.par : past?.par ?? match.par} holes={cardHoles} />
+              <Scorecard par={selected === round ? match.par : past?.par ?? match.par} holes={cardHoles} stats={atmosphericStats && !trackingOff && statsVisible && selected === round ? holeStats : undefined} />
               {!available && <Text style={styles.empty}>Scores for this round are not available.</Text>}
             </>}
-            {/* The round's reaction spot: bottom right, under holes 15–IN; the box grows a little to hold it. */}
-            {cardReaction ? <View style={styles.cardReaction}>{cardReaction}</View> : null}
+            </>}
+            {atmosphericStats && shownCardPage === "Match" && pairing && <View style={{ gap: 8 }}><Text style={styles.sectionTitle}>Match</Text><Text style={styles.teamValue}>{normalizeCompetitor(pairing.left).golfers.map(g => g.name).join(" & ")} {pairing.right ? `vs ${normalizeCompetitor(pairing.right).golfers.map(g => g.name).join(" & ")}` : ""}</Text><Text style={styles.teamResult}>{pairing.result || (pairing.gross ? pairing.gross.leader === null ? "All square" : `${pairing.gross.leader === "left" ? normalizeCompetitor(pairing.left).name : pairing.right ? normalizeCompetitor(pairing.right).name : ""} ${pairing.gross.up} up` : "Not started")}</Text></View>}
+            {atmosphericStats && shownCardPage === "Games" && skins && <View style={{ gap: 8 }}><Text style={styles.sectionTitle}>Skins</Text><Text style={styles.teamValue}>{skins.net ? "Net scoring" : "Gross scoring"}</Text></View>}
           </GoldBox>
+          {atmosphericStats && solo && (
+          <View style={[styles.snapshot, { marginTop: -4, marginBottom: -4 }]} accessibilityLabel="Round snapshot">
+            <SnapshotColumn title={solo ? "This round" : `Round ${selected}`} hideTitle cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
+            {!solo && <View style={styles.snapDivider} />}
+            {!solo && <SnapshotColumn title="Overall" cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />}
+          </View>
+          )}
+          {atmosphericStats && <View style={styles.statsTabs} accessibilityRole="tablist" accessibilityLabel="Round statistics sections">{(["Stats", "Graphs"] as const).map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: statsPage === tab }} onPress={() => setStatsPage(tab)} style={styles.statsTab}><Text style={[styles.statsTabText, statsPage === tab && styles.statsTabTextOn]}>{tab}</Text><View style={[styles.statsTabLine, statsPage === tab && styles.statsTabLineOn]} /></Pressable>)}</View>}
           <StatsSurface atmospheric={atmosphericStats}>
+          {(!atmosphericStats || !solo) && (
           <View style={styles.snapshot} accessibilityLabel="Round snapshot">
             <SnapshotColumn title={solo ? "This round" : `Round ${selected}`} cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
             {!solo && <View style={styles.snapDivider} />}
             {!solo && <SnapshotColumn title="Overall" cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />}
           </View>
+          )}
+          {(!atmosphericStats || statsPage === "Stats") ? <>
           {showStats && (solo && today !== undefined ? <TodayNumbers name={name} numbers={numbers} today={today} statReaction={statReaction} label={todayLabel} atmospheric={atmosphericStats} /> : <TripNumbers name={name} stats={tripStats} statReaction={statReaction} atmospheric={atmosphericStats} />)}
           {showStats && <View style={styles.section} accessibilityLabel="Fairways, greens and putts">
             <Text style={styles.sectionTitle}>Their game</Text>
@@ -191,6 +223,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
             </View>
             <Text style={styles.note}>From their rounds on Balata.</Text>
           </View>}
+          </> : <RoundGraphs holes={selected === round ? holeStats ?? [] : []} parsKnown={selected === round && graphParsKnown} />}
           </StatsSurface>
           {footer}
         </ScrollView>
@@ -204,6 +237,25 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   );
 }
 
+function StatsSlider({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
+  const palette = useTripColors();
+  const styles = palette === defaultColors ? defaultStyles : modStyles;
+  const position = useRef(new Animated.Value(value ? 1 : 0)).current;
+  const current = useRef(value);
+  current.current = value;
+  useEffect(() => { Animated.spring(position, { toValue: value ? 1 : 0, useNativeDriver: true, damping: 20, stiffness: 250 }).start(); }, [value, position]);
+  const pan = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 5 && Math.abs(g.dx) > Math.abs(g.dy),
+    onPanResponderMove: (_, g) => position.setValue(Math.max(0, Math.min(1, (current.current ? 1 : 0) + g.dx / 76))),
+    onPanResponderRelease: (_, g) => { const next = ((current.current ? 1 : 0) + g.dx / 76) >= 0.5; onChange(next); Animated.spring(position, { toValue: next ? 1 : 0, useNativeDriver: true, damping: 20, stiffness: 250 }).start(); },
+    onPanResponderTerminate: () => Animated.spring(position, { toValue: current.current ? 1 : 0, useNativeDriver: true }).start(),
+  }), [onChange, position]);
+  return <View style={styles.slider} {...pan.panHandlers} accessibilityRole="radiogroup" accessibilityLabel="Scorecard stats">
+    <Animated.View pointerEvents="none" style={[styles.sliderSelection, { transform: [{ translateX: position.interpolate({ inputRange: [0, 1], outputRange: [0, 76] }) }] }]} />
+    {[false, true].map(on => <Pressable key={String(on)} accessibilityRole="radio" accessibilityState={{ checked: value === on }} onPress={() => onChange(on)} style={styles.sliderOption}><Text style={[styles.sliderText, value === on && styles.sliderTextOn]}>{on ? "Stats On" : "Stats Off"}</Text></Pressable>)}
+  </View>;
+}
+
 /** Unboxed, softly lit surface is reusable without changing the ordinary trip player card. */
 function StatsSurface({ atmospheric, children }: { atmospheric: boolean; children: ReactNode }) {
   const palette = useTripColors();
@@ -214,7 +266,7 @@ function StatsSurface({ atmospheric, children }: { atmospheric: boolean; childre
 
 /** Front nine over back nine, 10 columns each so they line up (OUT, then IN; the total is in the snapshot, owner
  *  2026-12-08); birdies circled, bogeys boxed. Slightly larger type to use the room the TOT column left. */
-function Scorecard({ par, holes }: { par: number[]; holes: (number | null)[] }) {
+function Scorecard({ par, holes, stats }: { par: number[]; holes: (number | null)[]; stats?: LiveRoundHole[] }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const sum = (values: (number | null | undefined)[]) => { const played = values.filter((v): v is number => typeof v === "number"); return played.length ? played.reduce((a, b) => a + b, 0) : null; };
@@ -238,15 +290,23 @@ function Scorecard({ par, holes }: { par: number[]; holes: (number | null)[] }) 
           </View>;
         })}
       </View>)}
+      {stats && ([ ["FWY", "fairway"], ["GIR", "green"], ["PUT", "putts"] ] as const).map(([label, key]) => <View key={key} style={styles.scRow}>
+        <Text style={styles.scHead}>{label}</Text>
+        {columns.map((column, i) => {
+          const value = column.total ? null : stats.find(h => h.hole === n * 9 + i + 1)?.[key];
+          const text = value == null ? "" : typeof value === "number" ? String(value) : ({ center: "\u2713", left: "\u2190", right: "\u2192", up: "\u2191", down: "\u2193" } as const)[value];
+          return <View key={i} style={[styles.scCell, column.total && styles.scTotal]}><Text style={styles.scText}>{text}</Text></View>;
+        })}
+      </View>)}
     </View>)}
   </View>;
 }
 
-function SnapshotColumn({ title, cells }: { title: string; cells: [string, string][] }) {
+function SnapshotColumn({ title, cells, hideTitle = false }: { title: string; cells: [string, string][]; hideTitle?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={{ flex: 1, minWidth: 0 }} accessibilityLabel={`${title} snapshot`}>
-    <Text style={styles.snapTitle}>{title}</Text>
+    {!hideTitle && <Text style={styles.snapTitle}>{title}</Text>}
     <View style={styles.snapPill}>{cells.map(([label, value]) => <View key={label} style={{ flex: 1, alignItems: "center" }}><Text style={styles.snapLabel}>{label}</Text><Text style={styles.snapValue}>{value}</Text></View>)}</View>
   </View>;
 }
@@ -361,7 +421,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 44, paddingHorizontal: gutter, paddingVertical: 24 },
   name: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   topStats: { flexDirection: "row", gap: 22, marginTop: 8 },
-  liveTopValue: { transform: [{ translateY: 4 }] },
+  liveTopValue: { lineHeight: 28, transform: [{ translateY: 4 }] },
   topValue: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 22, color: colors.cream },
   topLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.avatarGold },
   roundTabs: { gap: 10, paddingHorizontal: gutter, paddingBottom: 16 },
@@ -372,6 +432,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   roundTabTextOn: { color: colors.maroon900 },
   scorecardBox: { paddingVertical: 16, paddingHorizontal: 10 },
   restBox: { paddingTop: 16, paddingBottom: 4 },
+  statsTabs: { flexDirection: "row", marginTop: 2, marginBottom: -12, borderBottomWidth: 2, borderBottomColor: "rgba(251,248,241,0.18)" },
+  statsTab: { flex: 1, height: 31, alignItems: "center", marginBottom: -2 },
+  statsTabText: { fontFamily: fonts.capsBold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: "rgba(255,255,255,0.55)" },
+  statsTabTextOn: { color: colors.cream, textShadowColor: "rgba(251,248,241,0.55)", textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
+  statsTabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
+  statsTabLineOn: { backgroundColor: colors.avatarGold },
+  graphsEmpty: { marginHorizontal: gutter, marginBottom: 24, color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 14 },
   scRow: { flexDirection: "row", alignItems: "center", minHeight: 30 },
   scHead: { width: 48, fontFamily: fonts.semibold, fontSize: 13, color: colors.white },
   scCell: { flex: 1, alignItems: "center", justifyContent: "center", minWidth: 0 },
@@ -402,7 +469,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // A Play round's Overall · Today · effect columns (owner 2026-12-07).
   todayHead: { paddingTop: 14, borderBottomColor: cream(0.25) },
   // Reactions (owner 2026-12-07): the spot under holes 15–TOT, and the little column between a stat and Overall.
-  cardReaction: { flexDirection: "row", justifyContent: "flex-end", marginTop: 10 },
+  cardReaction: { flexDirection: "row", alignItems: "center", marginBottom: 5 },
+  statsOffPill: { height: 25.6, paddingHorizontal: 14, borderRadius: 13, justifyContent: "center", backgroundColor: defaultColors.avatarGold },
+  slider: { width: 156, height: 25.6, borderRadius: 12.8, flexDirection: "row", backgroundColor: "rgba(255,255,255,0.1)", padding: 2 },
+  sliderSelection: { position: "absolute", top: 2, left: 2, width: 76, height: 21.6, borderRadius: 10.8, backgroundColor: defaultColors.avatarGold },
+  sliderOption: { width: 76, alignItems: "center", justifyContent: "center" },
+  sliderText: { color: defaultColors.cream, fontFamily: fonts.semibold, fontSize: 11 },
+  sliderTextOn: { color: defaultColors.maroon900 },
   reactionCell: { minWidth: 52, alignItems: "flex-end", alignSelf: "center" },
   headText: { fontFamily: fonts.capsSemibold, fontSize: 11, color: cream(0.6) },
   todayCell: { width: 58, textAlign: "right", fontFamily: fonts.bold, fontSize: 15, color: colors.cream },

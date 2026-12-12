@@ -3,6 +3,7 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { ProfileBag } from "~/components/profile/ProfileBag.tsx";
 import { ProfileChecklist } from "~/components/profile/ProfileChecklist.tsx";
 import { ProfileHero, type ProfileTab } from "~/components/profile/ProfileHero.tsx";
 import { RoundsTab, StatsTab } from "~/components/profile/ProfileTabs.tsx";
@@ -65,7 +66,7 @@ export default function Profile() {
           onFriends={() => router.push({ pathname: "/profile/friends", params: { tab: "friends" } })} />
         <View style={styles.body}>
           {/* Overview = just the Get started box; the Tournaments / Golf Trips list was removed (owner 2026-11-30). */}
-          {tab === "overview" && <ProfileChecklist profile={load.profile} friends={load.friends} />}
+          {tab === "overview" && <><ProfileBag mine /><ProfileChecklist profile={load.profile} friends={load.friends} /></>}
           {tab === "rounds" && <RoundsTab profile={load.profile} mine onChanged={() => void fetchProfile()} />}
           {tab === "stats" && <StatsTab profile={load.profile} compareWith={compare ?? null} gameMoney={load.gameMoney} />}
         </View>

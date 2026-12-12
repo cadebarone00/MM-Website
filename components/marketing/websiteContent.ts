@@ -6,11 +6,10 @@
 
 export const WEBSITE_TABS = [
   { href: "/website", label: "Home" },
-  { href: "/website/features", label: "Features" },
-  { href: "/website/tutorials", label: "Tutorials" },
+  { href: "/website#features", label: "Features" },
   { href: "/website/games", label: "Games" },
   { href: "/balata-live", label: "Live" },
-  { href: "/website/help", label: "Help" },
+  { href: "/website/help", label: "FAQs" },
 ] as const;
 
 export const FEATURES = [

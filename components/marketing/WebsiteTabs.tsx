@@ -57,8 +57,8 @@ export function WebsiteGames({ accountActions }: { accountActions?: ReactNode })
 
 /** Help: questions and answers, contact, legal. */
 export function WebsiteHelp({ accountActions }: { accountActions?: ReactNode }) {
-  return <WebsiteShell active="Help" accountActions={accountActions}>
-    <PageIntro label="HELP" title={<>Here for the<br /><em>next round.</em></>} copy="Answers to the questions we hear most." />
+  return <WebsiteShell active="FAQs" accountActions={accountActions}>
+    <PageIntro label="FAQs" title={<>Frequently asked<br /><em>questions.</em></>} copy="Answers to the questions we hear most." />
     <section className={styles.section}>
       <SectionHeading label="FREQUENTLY ASKED" title="Questions & answers" />
       <div className={styles.faq}>{FAQ.map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}</div>
@@ -67,7 +67,6 @@ export function WebsiteHelp({ accountActions }: { accountActions?: ReactNode }) 
       <SectionHeading label="STILL STUCK?" title="Get in touch" />
       <div className={styles.steps}>
         <article><h3>Contact us</h3><p>Questions, feedback or a problem with your account.</p><p><Link className={styles.textLink} href="/contact">Send us a message →</Link></p></article>
-        <article><h3>Learn the app</h3><p>Step-by-step guides for trips, rounds and games.</p><p><Link className={styles.textLink} href="/website/tutorials">See tutorials →</Link></p></article>
         <article><h3>Terms of Service</h3><p>Coming soon.</p></article>
         <article><h3>Privacy Policy</h3><p>Coming soon.</p></article>
       </div>
