@@ -10,7 +10,7 @@ import styles from "./HeroPhones.module.css";
  * hand, with a fade to dark and a headline at the bottom (Robinhood Social style). All names and scores are made up.
  */
 export function HeroPhones() {
-  return <div className={styles.stack} role="img" aria-label="Design concept: three Balata app screens. A trip home, a live leaderboard, and a feed of friends' rounds and results.">
+  return <div className={styles.stack}>
     <div className={`${styles.phone} ${styles.back1}`} aria-hidden="true"><TripHomePreview /></div>
     <div className={`${styles.phone} ${styles.back2}`} aria-hidden="true"><LeaderboardScreen /></div>
     <div className={`${styles.phone} ${styles.front}`}><FeedScreen /></div>

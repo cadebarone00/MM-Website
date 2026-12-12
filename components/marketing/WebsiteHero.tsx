@@ -2,7 +2,7 @@ import Image from "next/image";
 import { ArrowDown } from "lucide-react";
 import { WebsiteDownloads } from "./WebsiteDownloads";
 import { NotifyMe } from "./NotifyMe";
-import { TripHomePreview } from "./TripHomePreview";
+import { HeroPhones } from "./HeroPhones";
 import styles from "./MarketingWebsite.module.css";
 
 const heroCopy = {
@@ -23,11 +23,6 @@ export function WebsiteHero() {
       <WebsiteDownloads />
       <a href="#features" className={styles.explore}>Discover what’s ahead <ArrowDown size={16} aria-hidden="true" /></a>
     </div>
-    <figure className={styles.heroProduct}>
-      <div className={styles.heroPhone}>
-        <TripHomePreview />
-      </div>
-      <figcaption className={styles.heroProductCaption}>TRIP HOME · DESIGN CONCEPT</figcaption>
-    </figure>
+    <div className={styles.heroProduct}><HeroPhones /></div>
   </section>;
 }

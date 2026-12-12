@@ -274,7 +274,8 @@
 .heroLogo{display:block;width:min(420px,80vw);margin-left:calc(min(420px,80vw) * -0.148);aspect-ratio:3/1;background:url(/marketing/balata-ivory.png) left center/contain no-repeat}
 .hero .intro{color:#f4ead8;font-size:19px;max-width:440px;margin-bottom:22px}
 .notify.notifyHero{margin-top:0}
-.heroProduct{align-self:end;max-height:480px;overflow:hidden}
+.heroProduct{align-self:end;padding:0}
+.heroProduct::before{inset:0 -10% -10%}
 .heroProductCaption{display:none}
 @media(min-width:761px){.hero{min-height:0;padding-top:44px;padding-bottom:0}.heroCopy{padding-bottom:44px}}
-@media(max-width:760px){.hero{padding:32px 6% 0;gap:26px}.heroLogo{width:min(300px,78vw);margin-left:calc(min(300px,78vw) * -0.148)}.heroProduct{max-height:300px}}
+@media(max-width:760px){.hero{padding:32px 6% 0;gap:26px}.heroLogo{width:min(300px,78vw);margin-left:calc(min(300px,78vw) * -0.148)}.hero{padding-bottom:36px}}

@@ -9,7 +9,7 @@ import type { MyLeague } from "@/lib/platform/leagues";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { apiJson } from "~/lib/api.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
 
 type Person = { profileId: string; name: string };
 /** One Trip / Tourney / League I may invite this person to, with where their invite stands. */
@@ -18,7 +18,7 @@ type Options = { events: EventRow[] };
 
 const today = () => new Date().toISOString().slice(0, 10);
 const SECTIONS: { kind: EventKind; title: string; icon: SFSymbol }[] = [
-  { kind: "trip", title: "Golf Trips", icon: "suitcase.fill" },
+  { kind: "trip", title: "Trips", icon: "suitcase.fill" },
   { kind: "tourney", title: "Tourneys", icon: "trophy.fill" },
   { kind: "league", title: "Leagues", icon: "person.3.fill" },
 ];
@@ -48,7 +48,7 @@ async function loadOptions(person: Person): Promise<Options> {
 
 /**
  * Invite pill on someone's profile (owner 2026-12-12): opens the 85% slide-up with the Golf Trips, Tourneys and Leagues
- * I can invite them to (no Play rounds here).
+ * I can invite them to (no Play rounds here), one kind at a time behind a < Trips / Tourneys / Leagues > picker.
  */
 export function InviteButton({ person, compact = false }: { person: Person; /** Small, in the top row of a profile. */ compact?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -68,6 +68,8 @@ function InviteSheet({ person, onClose }: { person: Person; onClose: () => void 
   const [busy, setBusy] = useState<string | null>(null);
   const [sent, setSent] = useState<Record<string, string | null>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  /** Which of Trips / Tourneys / Leagues is showing (the < > selector, like Trip Itinerary's day picker). */
+  const [index, setIndex] = useState(0);
   useEffect(() => {
     let live = true;
     void loadOptions(person).then((o) => { if (live) setOptions(o); });
@@ -88,28 +90,34 @@ function InviteSheet({ person, onClose }: { person: Person; onClose: () => void 
     else setErrors((e) => ({ ...e, [key]: reply.error || "Couldn't invite. Try again." }));
   }
 
+  const { kind, title, icon } = SECTIONS[index];
+  const rows = options ? options.events.filter((e) => e.kind === kind) : [];
   return (
     <SlideUp onClose={onClose}>
       <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>Invite {first}</Text>
+      {/* < Trips / Tourneys / Leagues > — one kind at a time, same look as the Itinerary's day picker. */}
+      <View style={styles.pickHead} accessibilityLabel={title}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous" disabled={index === 0} onPress={() => { Haptics.selectionAsync().catch(() => {}); setIndex(index - 1); }} style={styles.step}>
+          <SymbolView name="chevron.left" size={20} weight="semibold" tintColor={colors.cream} style={index === 0 ? styles.hidden : undefined} />
+        </Pressable>
+        <View style={styles.pickMiddle}>
+          <Text style={styles.pickTitle}>{title}</Text>
+          <Text style={styles.pickCount}>{!options ? " " : rows.length === 1 ? "1 to invite to" : `${rows.length} to invite to`}</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next" disabled={index >= SECTIONS.length - 1} onPress={() => { Haptics.selectionAsync().catch(() => {}); setIndex(index + 1); }} style={styles.step}>
+          <SymbolView name="chevron.right" size={20} weight="semibold" tintColor={colors.cream} style={index >= SECTIONS.length - 1 ? styles.hidden : undefined} />
+        </Pressable>
+      </View>
       {!options ? <ActivityIndicator style={styles.loading} color={colors.cream} /> : (
         <ScrollView contentContainerStyle={styles.list}>
-          {SECTIONS.map(({ kind, title, icon }) => {
-            const rows = options.events.filter((e) => e.kind === kind);
-            if (!rows.length) return null;
-            return (
-              <View key={kind}>
-                <Text style={styles.section}>{title}</Text>
-                {rows.map((row) => {
-                  const key = `${row.kind}:${row.id}`;
-                  const wait = minutesUntilRetry(key in sent ? sent[key] : row.retryAt, Date.now());
-                  const done = row.status === "joined" ? "Joined" : key in sent ? "Sent" : wait ? `Wait ${wait} min` : null;
-                  return <Row key={key} icon={icon} title={row.name} subtitle={row.status === "invited" && !done ? "Already invited" : null}
-                    action={done ?? (row.status === "invited" ? "Resend" : "Invite")} done={!!done} busy={busy === key} error={errors[key]} onPress={() => void inviteToEvent(row)} />;
-                })}
-              </View>
-            );
+          {rows.map((row) => {
+            const key = `${row.kind}:${row.id}`;
+            const wait = minutesUntilRetry(key in sent ? sent[key] : row.retryAt, Date.now());
+            const done = row.status === "joined" ? "Joined" : key in sent ? "Sent" : wait ? `Wait ${wait} min` : null;
+            return <Row key={key} icon={icon} title={row.name} subtitle={row.status === "invited" && !done ? "Already invited" : null}
+              action={done ?? (row.status === "invited" ? "Resend" : "Invite")} done={!!done} busy={busy === key} error={errors[key]} onPress={() => void inviteToEvent(row)} />;
           })}
-          {options.events.length === 0 ? <Text style={styles.note}>No Golf Trips, Tourneys or Leagues to invite them to right now.</Text> : null}
+          {rows.length === 0 ? <Text style={styles.note}>No {title} to invite {first} to right now.</Text> : null}
         </ScrollView>
       )}
     </SlideUp>
@@ -143,8 +151,14 @@ const styles = StyleSheet.create({
   pillCompact: { flex: 0, width: 80, minHeight: 32, gap: 4, paddingHorizontal: 4 },
   title: { paddingHorizontal: gutter, paddingBottom: 8, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   loading: { marginTop: 32 },
-  list: { paddingHorizontal: gutter, paddingBottom: 96 },
-  section: { marginTop: 16, marginBottom: 6, fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
+  list: { paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 96 },
+  // Same as TripItinerary's dayHead / step / weekday / date.
+  pickHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginHorizontal: gutter, marginTop: 6, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: "rgba(214,184,121,0.35)" },
+  step: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
+  hidden: { opacity: 0 },
+  pickMiddle: { alignItems: "center" },
+  pickTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  pickCount: { marginTop: 3, fontFamily: fonts.capsSemibold, fontSize: 13, letterSpacing: 0.3, color: colors.avatarGold },
   row: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6 },
   badge: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.cream },
   flex: { flex: 1, minWidth: 0 },

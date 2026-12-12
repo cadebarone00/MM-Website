@@ -78,9 +78,9 @@ export default function UserProfile() {
   const hasSavedToday = profile.rounds.status === "ok" && profile.rounds.value.some(r => r.datePlayed.slice(0, 10) === localDate(new Date()));
   const actions = (friendship || !isPrivate) ? (
     <>
-      {friendship && <InviteButton person={{ profileId: friendship.profileId, name: profile.identity.displayName }} />}
       {/* Messages (spec "Feature: Messages", 2026-12-01): anyone can message; non-friends land in Message Requests. */}
       {friendship && <MessageButton profileId={friendship.profileId} />}
+      {friendship && <InviteButton person={{ profileId: friendship.profileId, name: profile.identity.displayName }} />}
       {!isPrivate && (
         <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/profile/[username]/compare", params: { username: profile.identity.username } })} style={styles.compare}>
           <SymbolView name="chart.bar" size={15} tintColor={colors.cream} /><Text style={styles.compareText} numberOfLines={1} adjustsFontSizeToFit>Compare</Text>

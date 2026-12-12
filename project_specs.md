@@ -7,7 +7,7 @@
 **Who uses it:** strangers (see what's coming, leave an email), owner + admins (sign in like now).
 
 **Pages and flows**
-1. **Hero (owner 2026-12-12):** shorter; no "THE GAME. THE PEOPLE. THE MEMORIES." line; big Balata logo instead of "Great golf. Better company."; under it "Fantasy style leaderboard for your golf trips, tourneys, and leagues."; then the Notify me box. Phone preview cropped at the hero bottom.
+1. **Hero (owner 2026-12-12):** shorter; no "THE GAME. THE PEOPLE. THE MEMORIES." line; big Balata logo instead of "Great golf. Better company."; under it "Fantasy style leaderboard for your golf trips, tourneys, and leagues."; then the Notify me box. Right side (owner sketch 2026-12-12): three overlapping phones (`components/marketing/HeroPhones.tsx`): Trip Home and a live leaderboard at the back, front phone = made-up feed that scrolls by itself (pauses 3 s when scrolled by hand, still when "reduce motion" is on) with a dark fade and "Your crew, every round". Phone-size screens show only the front phone.
 1. **Front page (public)** = the existing marketing site (`components/marketing/`). Quick clean-up pass only: fix anything broken or placeholder-looking ("M" mark in Our Story, empty Support line). No redesign.
 2. **"Notify me" email box (public)** at the very top of the hero, above the headline (owner 2026-12-12: moved up from the Download section for easy access): type email → "You're on the list." Same email twice = same thank-you (no error, no leak of who signed up). Bad email = "Enter a real email." Basic limit so one visitor can't spam it.
 3. **Sign In stays**, with a small note next to it: "Sign in is for admins right now. The app is coming soon." Sign-up stays blocked by the existing tester allowlist (no change).
