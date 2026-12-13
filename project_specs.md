@@ -7,10 +7,14 @@
 **Who uses it:** strangers (see what's coming, leave an email), owner + admins (sign in like now).
 
 **Pages and flows**
-1. **Hero (owner 2026-12-12):** shorter; no "THE GAME. THE PEOPLE. THE MEMORIES." line; big Balata logo instead of "Great golf. Better company."; under it "Fantasy style leaderboard for your golf trips, tourneys, and leagues."; then the Notify me box. Right side (owner sketch 2026-12-12): three overlapping phones (`components/marketing/HeroPhones.tsx`): Trip Home and a live leaderboard at the back, front phone = made-up feed that scrolls by itself (pauses 3 s when scrolled by hand, still when "reduce motion" is on) with a dark fade and "Your crew, every round". Phone-size screens show only the front phone.
+1. **Hero (owner 2026-12-12):** shorter; no "THE GAME. THE PEOPLE. THE MEMORIES." line; big Balata logo instead of "Great golf. Better company."; under it "Fantasy style leaderboard for your golf trips, tourneys, and leagues."; then the Notify me box. Right side (owner sketch 2026-12-12): three overlapping phones (`components/marketing/HeroPhones.tsx`): Trip Home and a live leaderboard at the back, front phone = example testimonials (owner 2026-12-12; was a made-up feed) that scroll by itself: Robinhood-style cards (initials, name, role, quote, one stat), every card tagged EXAMPLE, no star ratings, fade headline "Hear it from the crew", footer "EXAMPLE REVIEWS · REAL ONES COMING SOON". Swap in real tester quotes (with their OK) in `TESTIMONIALS` in HeroPhones.tsx; never publish invented quotes as real (FTC fake-review rule). It (pauses 3 s when scrolled by hand, still when "reduce motion" is on) with a dark fade and "Your crew, every round". Phone-size screens show only the front phone. The green strip under the hero ("BUILT AROUND YOUR CREW…") is gone; the hero ends in solid green that keeps going into the top of Features and eases into cream there (`.heroToFeatures`), so they read as one section.
 1. **Front page (public)** = the existing marketing site (`components/marketing/`). Quick clean-up pass only: fix anything broken or placeholder-looking ("M" mark in Our Story, empty Support line). No redesign.
 2. **"Notify me" email box (public)** at the very top of the hero, above the headline (owner 2026-12-12: moved up from the Download section for easy access): type email → "You're on the list." Same email twice = same thank-you (no error, no leak of who signed up). Bad email = "Enter a real email." Basic limit so one visitor can't spam it.
-3. **Sign In stays**, with a small note next to it: "Sign in is for admins right now. The app is coming soon." Sign-up stays blocked by the existing tester allowlist (no change).
+3. **Features, one overlapping zigzag (owner 2026-12-12):** Play, Trips, Tourneys, Leagues alternate sides (phone left/words right, then flipped), each row overlapping the one above (no divider lines); each feature's words sit level with the middle of its own phone. On phones: words then phone, in order.
+3. **Immersive Integrations workflows (owner 2026-12-12):** buttons top-right of the strip: **Auto** (Play then Trips, on repeat; shows which one is playing), **Play**, **Trips**; Tourneys and Leagues come later. Click one and it loops. Steps live in `PLAY` / `TRIPS` in ImmersiveIntegrations.tsx (each step changes only what it names). Play: Start a round → course + Skins → add Cam → tee off → GPS on phone + watch → score entered on the watch lands on the phone → skin won → round saved → website stats update. Trips: create on phone (no onboarding) → trip shows on the website dashboard → add Sat tee time on the computer → phone notification → edit Sun time on the phone → website updates → slide to Golf (Team Gold 7½–4½, matches) → My scorecard → GPS on phone + watch → birdie → watch buzzes → Balata Live on the computer (You to T2).
+3. **Immersive Integrations (owner 2026-12-12), above Compete:** (Layout update same day: one green strip; gold centered title "Immersive Integrations"; under it the "what's happening" line, which rolls up each time it changes; then the three devices; old "One crew. Every screen." heading removed.) replaces the old static "Built for the whole experience." laptop/phone/watch section (`WebsiteEcosystem`, no longer on the page). `components/marketing/ImmersiveIntegrations.tsx`: a monitor, an iPhone and an Apple Watch; a ghost cursor adds Saturday's tee time on the website → gold signal → phone notification; a ghost tap enters a birdie on the phone → signal → watch buzzes BIRDIE → signal back → the website leaderboard moves You to T2. Device frames = Apple's official Product Bezels (MacBook Pro 14 Space Black, iPhone 18 Pro Black, Apple Watch S11 46mm Space Gray + Forest Sport Loop), shrunk to webp in `public/marketing/devices/`; our screens sit under the frame's see-through screen. Every phone on the website (hero, Features) uses the same iPhone frame via `components/marketing/IPhoneFrame.tsx` (owner 2026-12-12). Next: swap the drawn screens for the owner's real app screenshots. A caption under it says what is happening. Loops only while on screen; still (finished state) with reduce motion. Made-up data, "DESIGN CONCEPT".
+3. **Compete section (owner 2026-12-12, replaces the Games page):** right under Features (`CompeteSection`, `id="compete"`): a full-width green strip (faint mowed-stripe look), gold headers with a count, a thin gold line between them, gold diamond bullets in two little columns: **Competition** (formats, teams, drafts, how teams win, league standings) and **Games** (Skins, Nassau, Wolf…, side games). Lists live in `websiteContent.ts` (`COMPETE_COMPETITION`, `COMPETE_GAMES`). Header tab + footer link say Compete; old `/website/games` links redirect there.
+3. **Sign In (changed owner 2026-12-12):** no Sign In button or note in the header when signed out; a "Dev sign in" link sits at the bottom of the footer's Learn list, under FAQs. Signed in, the header still shows My Dashboard + Sign Out. Sign-up stays blocked by the existing tester allowlist (no change).
 4. **Everything else is blocked for strangers**: any page not on the allowed list sends a signed-out (or non-admin) visitor to the front page. Allowed: `/`, `/website/*` (Features, Tutorials, Games, Help), sign-in/reset pages, `/api/*` (app needs it; each route keeps its own checks). Admins can still open everything. Nothing is deleted.
 5. **Admin can see the emails** on a simple list in `/admin` (email + date).
 
@@ -10935,3 +10939,58 @@ The signed-in player's database-backed Play round is offered to the existing iOS
 **Side:** App + Server
 
 The app registers each Play activity update token only for a joined player; score changes and round completion send updates or a final state through APNs. A separate service-role token table stores the last displayed state, is scrubbed on account closure, and is retried and cleaned by the existing reminder timer. Requires supabase/play_live_activity_tokens.sql, configured APNs credentials, deployed server and a new iOS build. A locally stored fallback round and starting an activity while the app is already closed are not supported. Real Apple, two-phone and hosted cron tests remain outstanding. Review: docs/play-live-activity-review.md, review_required.
+
+## Feature: League page = the trip look (owner request 2026-12-12) — APPROVED + BUILT 2026-12-12 (uncommitted, not phone-checked); no server changes, nothing to deploy for it
+**Side:** App
+
+**What:** Opening a league looks exactly like opening a Golf Trip, minus Venue + Itinerary. Owner chose "trip look, league guts" (2026-12-12): same screens and style, still today's league data (leaderboard, skins, pairs, group game, tee times). No server or database changes. Tourneys get the same treatment next.
+
+**Top of the page (same as a trip):** ☰ · league name · Feed · Chat · ⚙. Scrolling down tucks the top row away like the trip. Feed and Chat are the trip's own (they don't save anything yet, same as on trips).
+
+**Tabs:** HOME · GOLF, the same underlined tabs (gold line under the chosen one).
+
+**Home tab (trip Home look):**
+1. Head: "Your league at" + course name, then the date in gold.
+2. Big Board (gold box). Top: the leader, their score and thru, plus "You: T3 · +2"; before any scores, a countdown to my tee time. Bottom slides: My tee time (time · starting hole · my group · who keeps the card), Skins (on: how many won so far), Pairs (my partner). Tapping a slide opens Golf on that view.
+3. Balata Live card (when the league has a watch link) → opens the Golf tab.
+4. Players: count, the Invite friends button + league code, then everyone (photo, name, handicap). Tap a player → their profile.
+5. League info (the trip's Competition card look): Course · Date · Leaderboard Gross/Net · Skins · Pairs format · Holes 18.
+
+**Golf tab:** Leaderboard · Skins · Pairs · Group · Tee Times in the trip Golf tab's pill row, same views as today. "X keeps your group's card / Open live sheet" and the scorer's scoring sheet stay exactly as they work now (on Home and Golf, like a trip).
+
+**⚙ Settings (Trip Settings look):** full-screen page, "League Settings", back arrow. Everyone can open it; players see it read only (like trips).
+- Organizer gets two tabs, **General · Competition**; players get General only.
+- General rows: League Info (name, date, course, code), Players (invite, list, Leave League for players), Balata Live (who can watch, organizer only), Tee Times (the current editor). Bottom buttons: Copy League, End League, Delete League (organizer).
+- Competition rows: Leaderboard (Gross/Net), Skins, Pairs (all of today's pairs settings).
+- Saving: stays instant like today (no Save button), because leagues already save each change straight away.
+
+**Not changing:** the server, the data, scoring, recaps, copy/end/delete/leave logic, the Leagues list.
+
+**Files:** `mobile/src/app/leagues/[id].tsx` (rewritten to the trip shell), new `mobile/src/components/leagues/LeagueHome.tsx` + `LeagueGolf.tsx`, `LeagueSettings.tsx` re-laid out as Trip Settings pages. The trip's tab row is moved into a shared component so both pages use the same one (no visual change to trips).
+
+**Done =** mobile `npx tsc --noEmit` clean, mobile tests pass, every old league feature still reachable, trips unchanged; owner phone-checks.
+
+## Feature: Balata support email + feedback emailed to the owner (owner request 2026-12-12) — PROPOSED, waiting for approval
+**Side:** App + Website + Server
+
+**What:** The new Balata Gmail, `balatagolfapp@gmail.com`, becomes the support address everywhere, and every suggestion sent from the app's ☰ → Feedback page is also emailed to that inbox. Owner picked "both" (2026-12-12).
+
+**Part 1: "Email us" links (works right away)**
+Swap `themaroonadmin@gmail.com` → `balatagolfapp@gmail.com` in the 6 places the app or website shows it:
+- `mobile/src/app/start/verify.tsx` (sign-up code screen), `mobile/src/app/onboarding/status.tsx` (account status)
+- `app/contact/page.app.tsx` (Support), `components/onboarding/CodeScreen.tsx`, `components/auth/AccountStatusView.tsx`, `components/dev/auth/AuthCodePreview.tsx`
+Nothing else changes. Docs and old SQL that mention the old address are left alone.
+
+**Part 2: Feedback → email (built now, starts sending once Google allows an app password, about 2–3 days)**
+- When `POST /api/app/feedback` saves a suggestion, the server also sends one email to `balatagolfapp@gmail.com` through Gmail (`smtp.gmail.com`, port 465), using the `nodemailer` package, which is new to the website.
+- Email: subject "New Balata feedback from @username", with the message, the sender's username and display name, and the time (Central).
+- Uses 3 new server-only settings (Vercel env + `.env.example`, never in code): `FEEDBACK_EMAIL_TO`, `GMAIL_SMTP_USER`, `GMAIL_SMTP_APP_PASSWORD`. If any is missing, the email is quietly skipped. That's normal until the password exists.
+- The email can never break feedback. The suggestion is saved first. If the email fails or times out (about 8 seconds), the player still sees "Thank you for your feedback," and the error is only logged on the server.
+- Existing limits stay: sign-in required, 4,000 characters, and the database's rate limit, so nobody can flood the inbox.
+- No database changes. The app itself doesn't change for Part 2, but the website must be deployed.
+
+**Not changing:** Supabase reset and sign-up emails (still Supabase's built-in sender, until Gmail SMTP is set in the Supabase dashboard), the Feedback screen, the Feedback Inbox.
+
+**Owner later:** create the Gmail app password → add the 3 settings in Vercel → redeploy → send a test suggestion.
+
+**Done =** website `npx tsc --noEmit` + tests pass; mobile `npx tsc --noEmit` clean; a local test shows the email is skipped with no settings, sent with fake settings against a test mail catcher, and feedback still saves when sending fails; no old address left in app or website code.

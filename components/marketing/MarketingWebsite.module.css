@@ -275,7 +275,46 @@
 .hero .intro{color:#f4ead8;font-size:19px;max-width:440px;margin-bottom:22px}
 .notify.notifyHero{margin-top:0}
 .heroProduct{align-self:end;padding:0}
-.heroProduct::before{inset:0 -10% -10%}
+.heroProduct::before{display:none}
 .heroProductCaption{display:none}
 @media(min-width:761px){.hero{min-height:0;padding-top:44px;padding-bottom:0}.heroCopy{padding-bottom:44px}}
 @media(max-width:760px){.hero{padding:32px 6% 0;gap:26px}.heroLogo{width:min(300px,78vw);margin-left:calc(min(300px,78vw) * -0.148)}.hero{padding-bottom:36px}}
+/* Hero melts into the cream Features section (owner 2026-12-12); phones stand in front of the fade */
+.heroBlend{position:absolute;left:0;right:0;bottom:0;height:260px;pointer-events:none;background:linear-gradient(to bottom,transparent,#102a20cc 55%,#102a20)}
+/* The green keeps going into Features and eases into cream, so it reads as one section */
+.heroToFeatures{background:linear-gradient(to bottom,#102a20 0,#163327 60px,#2b4a3b 130px,#5d7a69 200px,#a7b7a8 270px,#dcdfd3 330px,var(--paper) 390px)}
+.heroToFeatures .featuresSection{padding-top:80px}
+@media(min-width:761px){.hero{padding-bottom:70px}}
+@media(max-width:760px){.heroBlend{height:160px}.heroToFeatures{background:linear-gradient(to bottom,#102a20 0,#2b4a3b 90px,#a7b7a8 190px,var(--paper) 260px)}.heroToFeatures .featuresSection{padding-top:90px}}
+.featureListSimple{border-top:0}
+/* Compete: green strip, gold headers, two columns of bullets (owner 2026-12-12) */
+.competeStrip{position:relative;overflow:hidden;background:radial-gradient(ellipse at 15% 0%,#1d5a43 0%,transparent 55%),radial-gradient(ellipse at 85% 100%,#1a4f3b 0%,transparent 55%),#102a20;color:var(--paper);padding:70px 6% 78px;border-top:1px solid #e2d79540;border-bottom:1px solid #e2d79540}
+.competeStrip::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 90px,#ffffff06 90px 180px)}
+.competeInner{position:relative;max-width:1120px;margin:auto}
+.competeEyebrow{margin:0 0 30px;text-align:center;color:#e2d795;font:600 11px var(--font-barlow-condensed,Arial),sans-serif;letter-spacing:.32em}
+.competeCols{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.competeCol{padding:0 48px}
+.competeCol+.competeCol{border-left:1px solid #e2d79555}
+.competeCol h3{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 22px;padding-bottom:14px;border-bottom:2px solid #e2d795;color:#e2d795;font:600 clamp(32px,3.4vw,46px)/1 var(--font-spectral,Georgia),serif;letter-spacing:-.02em}
+.competeCol h3 small{font:600 12px var(--font-barlow-condensed,Arial),sans-serif;letter-spacing:.2em;color:#e2d795b3;border:1px solid #e2d79570;border-radius:99px;padding:4px 11px}
+.competeList{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
+.competeList li{position:relative;padding:11px 0 11px 22px;font-size:16px;line-height:1.35;color:#f4ead8;border-bottom:1px solid #ffffff14;transition:color .2s,padding-left .2s}
+.competeList li::before{content:"";position:absolute;left:2px;top:1.05em;width:7px;height:7px;background:#e2d795;transform:rotate(45deg)}
+.competeList li:hover{color:#e2d795;padding-left:26px}
+@media(max-width:900px){.competeList{grid-template-columns:1fr}}
+@media(max-width:760px){.competeStrip{padding:52px 16px 56px}.competeCols{grid-template-columns:1fr;gap:44px}.competeCol{padding:0}.competeCol+.competeCol{border-left:0}.competeList{grid-template-columns:1fr 1fr}}
+@media(max-width:420px){.competeList{grid-template-columns:1fr}}
+/* Features: one overlapping zigzag (owner 2026-12-12) */
+.featureFlow{max-width:1060px;margin:0 auto;padding:10px 0 40px}
+.flowRow{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(28px,5vw,72px)}
+.flowRow+.flowRow{margin-top:-70px}
+.flowFlip .pairPhone{order:2}
+.pairPhone{display:flex;justify-content:center}
+.pairPhone figure{width:min(100%,240px)}
+.flowRow h3{margin:0 0 14px;font-size:clamp(34px,4vw,50px)}
+@media(max-width:760px){
+  .flowRow{grid-template-columns:1fr;gap:20px}
+  .flowRow+.flowRow{margin-top:40px}
+  .flowFlip .pairPhone{order:0}
+  .flowRow .featureCopy{order:-1}
+}

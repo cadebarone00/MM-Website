@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { feedbackEmailSettings, sendFeedbackEmail } from "@/lib/platform/feedbackEmail";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
 const fail = (error: string, status: number) => NextResponse.json({ ok: false, error }, { status, headers });
@@ -12,6 +13,11 @@ export async function POST(request: Request) {
   if (!message || message.length > 4000) return fail("Enter feedback of up to 4,000 characters.", 400);
   const { error } = await createSupabaseServiceRoleClient().rpc("submit_app_feedback", { p_author: user.id, p_message: message });
   if (error) return fail(error.code === "54000" ? "Too many submissions. Please try again later." : "Couldn't send feedback. Please try again.", error.code === "54000" ? 429 : 503);
+  // Saved first; the email copy to the Balata inbox is best-effort and never changes the answer.
+  if (feedbackEmailSettings()) {
+    const { data: profile } = await createSupabaseServiceRoleClient().from("profiles").select("username, display_name").eq("id", user.id).maybeSingle();
+    await sendFeedbackEmail({ username: profile?.username ?? null, displayName: profile?.display_name ?? null, message });
+  }
   return NextResponse.json({ ok: true }, { headers });
 }
 

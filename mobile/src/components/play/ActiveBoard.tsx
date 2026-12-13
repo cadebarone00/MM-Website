@@ -104,7 +104,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
     : look.status === "error" ? { status: "error", onRetry: () => { setLook({ status: "loading" }); void load(() => true); } } : look;
   const play = () => {
     if (look.status === "active") router.push({ pathname: "/rounds/[id]", params: { id: look.round.id } });
-    else if (look.status === "none") router.push({ pathname: "/courses/search", params: { for: "play" } });
+    else if (look.status === "none") router.push("/rounds/new");
   };
   return (
     <PlayBoardView onSkyTop={onSkyTop} topInset={topInset} scene={weather.scene} place={weather.place} header={header} stats={{ average, handicap: profile?.modernStats?.handicapIndex, rounds: rounds === null ? null : rounds.length }} box={box}

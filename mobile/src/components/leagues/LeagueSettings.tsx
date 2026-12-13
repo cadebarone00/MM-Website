@@ -3,7 +3,10 @@ import { useState, type ReactNode } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { FullScreenPage } from "~/components/FullScreenPage.tsx";
+import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
+import { SettingsRow } from "~/components/settings/SettingsParts.tsx";
+import { TripAreaHeader } from "~/components/trips/TripAreaHeader.tsx";
 import type { TeeTiming } from "@/lib/platform/codeTournaments";
 import { drawPairs, makeTeeTimes, PAIR_FORMATS, PAIR_RULES, SEGMENT_OPTIONS, ungrouped, type League, type LeagueScoring, type PairFormat, type PairRule, type PairSegments } from "@/lib/platform/leagues";
 import { LIVE_VISIBILITIES, LIVE_VISIBILITY_COPY, liveSettingsFrom, type LiveSettings } from "@/lib/platform/liveVisibility";
@@ -12,7 +15,7 @@ import { CodeCard } from "~/components/CodeCard.tsx";
 import { DateField } from "~/components/DateField.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
 import { WizardChoices, WizardNote } from "~/components/setup/Wizard.tsx";
-import { cleanGroups, movePlayer, timeDate, timeText } from "~/lib/leaguesUi.ts";
+import { cleanGroups, dayLabel, movePlayer, timeDate, timeText } from "~/lib/leaguesUi.ts";
 import { dayDate, dayText } from "~/lib/setupHelpers.ts";
 import type { Act, LeagueReply } from "~/lib/useLeague.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
@@ -25,15 +28,23 @@ const STARTS: [TeeTiming["start"], string][] = [["1", "Off 1"], ["1&10", "Off 1 
 const ask = (title: string, message: string, action: string, destructive = false) => new Promise<boolean>((resolve) =>
   Alert.alert(title, message, [{ text: "Cancel", style: "cancel", onPress: () => resolve(false) }, { text: action, style: destructive ? "destructive" : "default", onPress: () => resolve(true) }]));
 
+type Page = "home" | "League Info" | "Players" | "Balata Live" | "Tee Times" | "Leaderboard" | "Skins" | "Pairs" | "Copy League";
+const SECTIONS = ["General", "Competition"] as const;
+
 /**
- * League Settings (organizer; website LeagueSettings, part 5b): the code; who can watch; the tee times; the
- * leaderboard's Gross / Net; skins; the pairs game (format, gross / net, winner segments, draw rule, draw and lock);
- * then Copy, End and Delete. Every change saves straight away. Claude's call: emailing the code stays on the website.
+ * League Settings (owner 2026-12-12: the Trip Settings look): full screen, ‹ back, rows that open pages. The organizer
+ * gets General · Competition tabs; players get the General rows read only (+ Leave League). General = League Info,
+ * Players, Balata Live, Tee Times, with Copy / End / Delete at the bottom; Competition = Leaderboard, Skins, Pairs.
+ * Every change still saves straight away (website LeagueSettings, part 5b). Emailing the code stays on the website.
  */
-export function LeagueSettings({ open, onClose, league, problem, onSettings, act, onLive, onCopy, onDelete }: {
-  open: boolean; onClose: () => void; league: League; problem: string | null; onSettings: (next: Settings) => Promise<LeagueReply>; act: Act;
-  onLive: (next: LiveSettings) => Promise<LeagueReply>; onCopy: (date: string) => Promise<string | null>; onDelete: () => Promise<string | null>;
+export function LeagueSettings({ open, onClose, league, isOrganizer, problem, onSettings, act, onLive, onCopy, onDelete, onLeave }: {
+  open: boolean; onClose: () => void; league: League; isOrganizer: boolean; problem: string | null; onSettings: (next: Settings) => Promise<LeagueReply>; act: Act;
+  onLive: (next: LiveSettings) => Promise<LeagueReply>; onCopy: (date: string) => Promise<string | null>; onDelete: () => Promise<string | null>; onLeave: () => void;
 }) {
+  const [page, setPage] = useState<Page>("home");
+  const [section, setSection] = useState<(typeof SECTIONS)[number]>("General");
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const pairs = league.pairs;
   const setPairs = (next: Partial<League["pairs"]>) => void onSettings({ pairs: { ...pairs, ...next } });
   const setSkins = (next: Partial<League["skins"]>) => void onSettings({ skins: { ...league.skins, ...next } });
@@ -42,16 +53,59 @@ export function LeagueSettings({ open, onClose, league, problem, onSettings, act
   const live = league.status === "live";
   const watching = liveSettingsFrom(league.liveVisibility, league.livePlayersCanShare, "private");
   const lateJoiner = pairs.teams.length > 0 && ungrouped({ players: league.players, groups: pairs.teams.map((team, i) => ({ number: i + 1, time: "", hole: 1, scorer: team[0], players: team })) }).length > 0;
+  const close = () => { setPage("home"); setNote(null); onClose(); };
+  const row = (name: Page, detail?: string) => <SettingsRow key={name} label={name} detail={detail} onPress={() => setPage(name)} />;
+  const ended = <WizardNote>This league has ended. Its settings are locked.</WizardNote>;
+  const end = async () => {
+    if (!await ask("End the league?", "Scores lock and it moves to Past.", "End league")) return;
+    setBusy(true); const r = await act({ action: "end" }); setBusy(false);
+    setNote(r.ok ? null : r.message ?? "Couldn't end the league.");
+  };
+  const remove = async () => {
+    if (!await ask(`Delete ${league.name}?`, "It's deleted for everyone. This can't be undone.", "Delete", true)) return;
+    setBusy(true); setNote(await onDelete()); setBusy(false);
+  };
 
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <View style={styles.top}><Text style={styles.title} accessibilityRole="header">League Settings</Text></View>
+    <Modal visible={open} animationType="slide" presentationStyle="fullScreen" onRequestClose={page === "home" ? close : () => setPage("home")}>
+      <FullScreenPage style={styles.page}>
+        <TripAreaHeader title={page === "home" ? "League Settings" : page} backLabel={page === "home" ? "Back to league" : "Back to settings"} onBack={page === "home" ? close : () => setPage("home")} />
+        {page === "home" && isOrganizer && <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Settings sections">
+          {SECTIONS.map((name) => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: section === name }} onPress={() => setSection(name)}
+            style={[styles.tab, section === name && styles.tabOn]}><Text style={[styles.tabText, section === name && styles.tabTextOn]}>{name}</Text></Pressable>)}
+        </View>}
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {problem && <WizardNote tone="error">{problem}</WizardNote>}
-          <CodeCard kind="league" code={league.code} name={league.name} />
+          {(problem || note) && <WizardNote tone="error">{note ?? problem}</WizardNote>}
+          {page === "home" && (!isOrganizer || section === "General") && <View>
+            {row("League Info", league.code)}
+            {row("Players", String(league.players.length))}
+            {isOrganizer && row("Balata Live", LIVE_VISIBILITY_COPY[watching.visibility].label)}
+            {isOrganizer && row("Tee Times", league.groups.length ? `${league.groups.length} groups` : "Not set")}
+          </View>}
+          {page === "home" && isOrganizer && section === "Competition" && <View>
+            {row("Leaderboard", league.scoring)}
+            {row("Skins", league.skins.on ? "On" : "Off")}
+            {row("Pairs", pairs.on ? "On" : "Off")}
+          </View>}
 
-          <Section title="Who can watch">
+          {page === "League Info" && <>
+            <CodeCard kind="league" code={league.code} name={league.name} />
+            <Section title="League">
+              <Info label="Name" value={league.name} />
+              <Info label="Date" value={dayLabel(league.date)} />
+              <Info label="Course" value={league.course.name} />
+              {league.course.tee && <Info label="Tees" value={league.course.tee.name} />}
+              <Info label="Status" value={live ? "Live" : "Ended"} />
+            </Section>
+          </>}
+          {page === "Players" && <>
+            {live && <InviteFriends kind="league" id={league.id} />}
+            <Section title={`Players · ${league.players.length}`}>
+              {league.players.length ? league.players.map((p) => <Info key={p.profileId} label={p.name} value={p.handicap == null ? "–" : `HCP ${p.handicap}`} />)
+                : <WizardNote>No players yet. Share the code so people can join.</WizardNote>}
+            </Section>
+          </>}
+          {page === "Balata Live" && isOrganizer && <Section title="Who can watch">
             <WizardChoices label="The live site" value={watching.visibility} options={LIVE_VISIBILITIES.map((v) => [v, LIVE_VISIBILITY_COPY[v].label])}
               onChange={(visibility) => void onLive({ ...watching, visibility })} />
             <WizardNote>{LIVE_VISIBILITY_COPY[watching.visibility].detail}</WizardNote>
@@ -59,57 +113,79 @@ export function LeagueSettings({ open, onClose, league, problem, onSettings, act
               <WizardChoices label="Players can share the link" value={watching.playersCanShare ? "yes" : "no"} options={[["yes", "Yes"], ["no", "No, only organizers"]]}
                 onChange={(v) => void onLive({ ...watching, playersCanShare: v === "yes" })} />
             )}
-          </Section>
-
-          {live && <TeeTimesEditor league={league} onGroups={(groups) => void act({ action: "groups", groups })} />}
-
-          {live && (
-            <Section title="Leaderboard">
-              <WizardChoices label="Scoring" value={league.scoring} options={[["Gross", "Gross"], ["Net", "Net"]]} onChange={(scoring: LeagueScoring) => void onSettings({ scoring })} />
-            </Section>
-          )}
-
-          {live && (
-            <Section title="Skins">
-              <WizardChoices label="League-wide skins" value={league.skins.on ? "on" : "off"} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => setSkins({ on: v === "on" })} />
-              {league.skins.on && (
-                <>
-                  <WizardChoices label="Scoring" value={league.skins.net ? "net" : "gross"} options={[["gross", "Gross"], ["net", "Net"]]} onChange={(v) => setSkins({ net: v === "net" })} />
-                  <WizardChoices label="Ties" value={league.skins.carryover ? "carry" : "none"} options={[["carry", "Carry over"], ["none", "No skin"]]} onChange={(v) => setSkins({ carryover: v === "carry" })} />
-                </>
-              )}
-            </Section>
-          )}
-
-          {live && (
-            <Section title="2-person pairs">
-              <WizardChoices label="Pairs game" value={pairs.on ? "on" : "off"} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => setPairs({ on: v === "on" })} />
-              {pairs.on && (
-                <>
-                  <SelectField tone="dark" label="Format" value={pairs.format} options={PAIR_FORMATS.map((f) => ({ value: f.id, label: f.name }))} onChange={(format: PairFormat) => setPairs({ format })} />
-                  <WizardNote>{PAIR_FORMATS.find((f) => f.id === pairs.format)?.blurb ?? ""}</WizardNote>
-                  <WizardChoices label="Scoring" value={pairs.net ? "net" : "gross"} options={[["gross", "Gross"], ["net", "Net"]]} onChange={(v) => setPairs({ net: v === "net" })} />
-                  <WizardChoices label="Winners" value={pairs.segments} options={SEGMENT_OPTIONS.map((o) => [o.value, o.name] as [PairSegments, string])} onChange={(segments) => setPairs({ segments })} />
-                  {pairs.locked
-                    ? <WizardNote>{`How pairs are drawn: ${PAIR_RULES.find((r) => r.id === pairs.rule)?.name ?? ""}`}</WizardNote>
-                    : <SelectField tone="dark" label="How pairs are drawn" value={pairs.rule} options={PAIR_RULES.map((r) => ({ value: r.id, label: r.name }))} onChange={(rule: PairRule) => setPairs({ rule, locked: false })} />}
-                  <WizardNote>{PAIR_RULES.find((r) => r.id === pairs.rule)?.blurb ?? ""}</WizardNote>
-                  {pairs.teams.map((team, i) => <Text key={team.join()} style={styles.pair}>{`${i + 1}.  ${team.map(nameOf).join(" & ")}`}</Text>)}
-                  {!pairs.locked && <Button label={pairs.teams.length ? "Re-draw" : "Draw pairs"} variant="secondaryOnDark" disabled={league.players.length < 2} onPress={() => setPairs({ teams: drawPairs(league, pairs.rule) })} />}
-                  {!pairs.locked && pairs.teams.length > 0 && <Button label="Lock pairs" variant="secondaryOnDark" onPress={() => setPairs({ locked: true })} />}
-                  {pairs.locked && !started && <Button label="Unlock to re-draw" variant="secondaryOnDark" onPress={() => setPairs({ locked: false })} />}
-                  {league.players.length < 2 && <WizardNote>Pairs can be drawn once players have joined.</WizardNote>}
-                  {pairs.locked && <WizardNote>{started ? "Locked. Pairs can't change once scores are in." : "Locked. Everyone sees these pairs."}</WizardNote>}
-                  {lateJoiner && <WizardNote tone="warn">{`Someone joined after the pairs were drawn. ${pairs.locked && started ? "They aren't in a pair." : "Re-draw to include them."}`}</WizardNote>}
-                </>
-              )}
-            </Section>
-          )}
-
-          <LeagueActions league={league} act={act} onCopy={onCopy} onDelete={onDelete} />
+          </Section>}
+          {page === "Tee Times" && isOrganizer && (live ? <TeeTimesEditor league={league} onGroups={(groups) => void act({ action: "groups", groups })} /> : ended)}
+          {page === "Leaderboard" && isOrganizer && (live ? <Section title="Leaderboard">
+            <WizardChoices label="Scoring" value={league.scoring} options={[["Gross", "Gross"], ["Net", "Net"]]} onChange={(scoring: LeagueScoring) => void onSettings({ scoring })} />
+          </Section> : ended)}
+          {page === "Skins" && isOrganizer && (live ? <Section title="Skins">
+            <WizardChoices label="League-wide skins" value={league.skins.on ? "on" : "off"} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => setSkins({ on: v === "on" })} />
+            {league.skins.on && (
+              <>
+                <WizardChoices label="Scoring" value={league.skins.net ? "net" : "gross"} options={[["gross", "Gross"], ["net", "Net"]]} onChange={(v) => setSkins({ net: v === "net" })} />
+                <WizardChoices label="Ties" value={league.skins.carryover ? "carry" : "none"} options={[["carry", "Carry over"], ["none", "No skin"]]} onChange={(v) => setSkins({ carryover: v === "carry" })} />
+              </>
+            )}
+          </Section> : ended)}
+          {page === "Pairs" && isOrganizer && (live ? <Section title="2-person pairs">
+            <WizardChoices label="Pairs game" value={pairs.on ? "on" : "off"} options={[["on", "On"], ["off", "Off"]]} onChange={(v) => setPairs({ on: v === "on" })} />
+            {pairs.on && (
+              <>
+                <SelectField tone="dark" label="Format" value={pairs.format} options={PAIR_FORMATS.map((f) => ({ value: f.id, label: f.name }))} onChange={(format: PairFormat) => setPairs({ format })} />
+                <WizardNote>{PAIR_FORMATS.find((f) => f.id === pairs.format)?.blurb ?? ""}</WizardNote>
+                <WizardChoices label="Scoring" value={pairs.net ? "net" : "gross"} options={[["gross", "Gross"], ["net", "Net"]]} onChange={(v) => setPairs({ net: v === "net" })} />
+                <WizardChoices label="Winners" value={pairs.segments} options={SEGMENT_OPTIONS.map((o) => [o.value, o.name] as [PairSegments, string])} onChange={(segments) => setPairs({ segments })} />
+                {pairs.locked
+                  ? <WizardNote>{`How pairs are drawn: ${PAIR_RULES.find((r) => r.id === pairs.rule)?.name ?? ""}`}</WizardNote>
+                  : <SelectField tone="dark" label="How pairs are drawn" value={pairs.rule} options={PAIR_RULES.map((r) => ({ value: r.id, label: r.name }))} onChange={(rule: PairRule) => setPairs({ rule, locked: false })} />}
+                <WizardNote>{PAIR_RULES.find((r) => r.id === pairs.rule)?.blurb ?? ""}</WizardNote>
+                {pairs.teams.map((team, i) => <Text key={team.join()} style={styles.pair}>{`${i + 1}.  ${team.map(nameOf).join(" & ")}`}</Text>)}
+                {!pairs.locked && <Button label={pairs.teams.length ? "Re-draw" : "Draw pairs"} variant="secondaryOnDark" disabled={league.players.length < 2} onPress={() => setPairs({ teams: drawPairs(league, pairs.rule) })} />}
+                {!pairs.locked && pairs.teams.length > 0 && <Button label="Lock pairs" variant="secondaryOnDark" onPress={() => setPairs({ locked: true })} />}
+                {pairs.locked && !started && <Button label="Unlock to re-draw" variant="secondaryOnDark" onPress={() => setPairs({ locked: false })} />}
+                {league.players.length < 2 && <WizardNote>Pairs can be drawn once players have joined.</WizardNote>}
+                {pairs.locked && <WizardNote>{started ? "Locked. Pairs can't change once scores are in." : "Locked. Everyone sees these pairs."}</WizardNote>}
+                {lateJoiner && <WizardNote tone="warn">{`Someone joined after the pairs were drawn. ${pairs.locked && started ? "They aren't in a pair." : "Re-draw to include them."}`}</WizardNote>}
+              </>
+            )}
+          </Section> : ended)}
+          {page === "Copy League" && isOrganizer && <CopyLeague onCopy={onCopy} onCancel={() => setPage("home")} />}
         </ScrollView>
-      </SafeAreaView>
+        {page === "home" && (!isOrganizer || section === "General") && <View style={styles.bottomButtons}>
+          {isOrganizer ? <>
+            <BottomButton label="Copy" onPress={() => setPage("Copy League")} />
+            {live && <BottomButton label="End" disabled={busy} onPress={() => void end()} />}
+            <BottomButton label="Delete" danger disabled={busy} onPress={() => void remove()} />
+          </> : <BottomButton label="Leave League" danger onPress={() => { close(); onLeave(); }} />}
+        </View>}
+      </FullScreenPage>
     </Modal>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return <View style={styles.info}><Text style={styles.infoLabel} numberOfLines={1}>{label}</Text><Text style={styles.infoValue} numberOfLines={1}>{value}</Text></View>;
+}
+
+function BottomButton({ label, onPress, danger = false, disabled = false }: { label: string; onPress: () => void; danger?: boolean; disabled?: boolean }) {
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.bottomButton, danger && styles.bottomDanger, (pressed || disabled) && { opacity: 0.7 }]}>
+    <Text style={[styles.bottomText, danger && styles.bottomDangerText]}>{label}</Text>
+  </Pressable>;
+}
+
+/** Copy: next time's league, same players and settings, a new date (tee times and pairs start fresh). */
+function CopyLeague({ onCopy, onCancel }: { onCopy: (date: string) => Promise<string | null>; onCancel: () => void }) {
+  const [copyDate, setCopyDate] = useState(() => dayText(new Date()));
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Section title="Copy this league">
+      <WizardNote>A new league with the same players and settings. Tee times and pairs start fresh.</WizardNote>
+      <DateField tone="dark" label="New date" value={dayDate(copyDate)} minimumDate={new Date()} onChange={(d) => setCopyDate(dayText(d))} />
+      <Button label={busy ? "Copying…" : "Make the copy"} disabled={busy} loading={busy} onPress={() => void (async () => { setBusy(true); setNote(await onCopy(copyDate)); setBusy(false); })()} />
+      <Button label="Cancel" variant="secondaryOnDark" onPress={onCancel} />
+      {note && <WizardNote tone="error">{note}</WizardNote>}
+    </Section>
   );
 }
 
@@ -182,42 +258,23 @@ function TeeTimesEditor({ league, onGroups }: { league: League; onGroups: (group
   );
 }
 
-/** Copy (next time's league: same players and settings, a new date), End (scores lock) and Delete (gone for everyone). */
-function LeagueActions({ league, act, onCopy, onDelete }: { league: League; act: Act; onCopy: (date: string) => Promise<string | null>; onDelete: () => Promise<string | null> }) {
-  const [copyDate, setCopyDate] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const run = async (task: () => Promise<string | null>) => { setBusy(true); setNote(await task()); setBusy(false); };
-  return (
-    <Section title="League">
-      {copyDate === null ? (
-        <>
-          <Button label="Copy this league" variant="secondaryOnDark" onPress={() => setCopyDate(dayText(new Date()))} />
-          {league.status === "live" && <Button label="End league" variant="secondaryOnDark" disabled={busy} onPress={() => void (async () => {
-            if (await ask("End the league?", "Scores lock and it moves to Past.", "End league")) void run(async () => { const r = await act({ action: "end" }); return r.ok ? null : r.message ?? "Couldn't end the league."; });
-          })()} />}
-          <Button label="Delete league" variant="danger" disabled={busy} onPress={() => void (async () => {
-            if (await ask(`Delete ${league.name}?`, "It's deleted for everyone. This can't be undone.", "Delete", true)) void run(onDelete);
-          })()} />
-        </>
-      ) : (
-        <>
-          <WizardNote>A new league with the same players and settings. Tee times and pairs start fresh.</WizardNote>
-          <DateField tone="dark" label="New date" value={dayDate(copyDate)} minimumDate={new Date()} onChange={(d) => setCopyDate(dayText(d))} />
-          <Button label={busy ? "Copying…" : "Make the copy"} disabled={busy} loading={busy} onPress={() => void run(() => onCopy(copyDate))} />
-          <Button label="Cancel" variant="secondaryOnDark" onPress={() => setCopyDate(null)} />
-        </>
-      )}
-      {note && <WizardNote tone="error">{note}</WizardNote>}
-    </Section>
-  );
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
-  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: gutter },
-  title: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
-  content: { gap: 22, paddingHorizontal: gutter, paddingBottom: 64 },
+  content: { gap: 14, padding: gutter, paddingBottom: 48 },
+  // Trip Settings' organizer tabs and bottom buttons (components/trips/TripSettings.tsx).
+  tabs: { flexDirection: "row", paddingHorizontal: gutter, marginTop: 4, marginBottom: 2 },
+  tab: { flex: 1, height: 34, marginHorizontal: 2, borderRadius: radius.control, borderWidth: 1.5, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
+  tabOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.08)" },
+  tabText: { fontFamily: fonts.capsBold, fontSize: 15, color: "rgba(251,248,241,0.6)" },
+  tabTextOn: { color: colors.avatarGold },
+  bottomButtons: { flexDirection: "row", gap: 10, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 28, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(220,196,149,0.25)" },
+  bottomButton: { flex: 1, minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center" },
+  bottomText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
+  bottomDanger: { borderColor: "#ff9b9b" },
+  bottomDangerText: { color: "#ff9b9b" },
+  info: { minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(220,196,149,0.25)" },
+  infoLabel: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  infoValue: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
   section: { gap: 10 },
   sectionTitle: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.2, color: colors.gold },
   pair: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },

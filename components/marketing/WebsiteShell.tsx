@@ -16,17 +16,17 @@ export function WebsiteShell({ active, accountActions, children }: { active: str
       <div className={styles.headerBrand}><WebsiteBrand href="/website" /><a className={styles.navDownload} href="/website#download">Download <ArrowUpRight size={15} aria-hidden="true" /></a></div>
       <p className={styles.headerTagline}>Golf is Better Together</p>
       <nav aria-label="Website navigation">
-        <span className={styles.tabs}>{WEBSITE_TABS.map((tab) => <Link key={tab.label} href={tab.label === "Features" && active === "Home" ? "#features" : tab.href} aria-current={tab.label === active && tab.label !== "Features" ? "page" : undefined}>{tab.label}</Link>)}</span>
-        <span className={styles.navActions}>{accountActions ?? <a className={styles.navSignIn} href="/login/email?next=%2Fdashboard">Sign In</a>}</span>
+        <span className={styles.tabs}>{WEBSITE_TABS.map((tab) => <Link key={tab.label} href={active === "Home" && tab.href.startsWith("/website#") ? tab.href.slice("/website".length) : tab.href} aria-current={tab.label === active && !tab.href.includes("#") ? "page" : undefined}>{tab.label}</Link>)}</span>
+        <span className={styles.navActions}>{accountActions}</span>
       </nav>
     </header>
     <main id="main">{children}</main>
     <footer className={styles.footer}>
       <div className={styles.footerTop}><WebsiteBrand href="/website" /><p>Golf is better together.</p></div>
       <nav className={styles.footerLinks} aria-label="Footer destinations">
-        <div><h2>Balata</h2><a href="/website#our-story">About Balata</a><Link href={active === "Home" ? "#features" : "/website#features"}>Features</Link><a href="/website#how-it-works">How It Works</a></div>
+        <div><h2>Balata</h2><a href="/website#our-story">About Balata</a><Link href={active === "Home" ? "#features" : "/website#features"}>Features</Link></div>
         <div><h2>Your game</h2><a href="/website#download">iOS &amp; Android</a></div>
-        <div><h2>Learn</h2><Link href="/website/games">Game rules</Link><Link href="/website/help">FAQs</Link></div>
+        <div><h2>Learn</h2><Link href={active === "Home" ? "#compete" : "/website#compete"}>Compete</Link><Link href="/website/help">FAQs</Link><a href="/login/email?next=%2Fdashboard">Dev sign in</a></div>
       </nav>
       <div className={styles.footerBottom}><span>&copy; {new Date().getFullYear()} Balata</span><a href="#top">BACK TO TOP &uarr;</a></div>
     </footer>

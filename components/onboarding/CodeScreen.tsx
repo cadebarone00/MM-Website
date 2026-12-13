@@ -68,7 +68,7 @@ export function CodeScreen({ kind }: { kind: "signup" | "recovery" }) {
       <button type="submit" className={styles.verify} disabled={!complete}>{busy ? "Checking…" : "Verify"}</button>
     </form>
     <footer className={styles.footer}>
-      <p className={styles.help}>Experiencing issues? Email our team:<br /><a href="mailto:themaroonadmin@gmail.com">themaroonadmin@gmail.com</a></p>
+      <p className={styles.help}>Experiencing issues? Email our team:<br /><a href="mailto:balatagolfapp@gmail.com">balatagolfapp@gmail.com</a></p>
     </footer>
   </main>;
 }

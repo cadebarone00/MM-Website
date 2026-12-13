@@ -31,7 +31,7 @@ export default function Status() {
       <View style={styles.middle}>
         <Text accessibilityRole="header" style={styles.title}>{words.title}</Text>
         <Text style={styles.body}>{words.body}</Text>
-        {(step === "restricted" || step === "ineligible") && <Text style={styles.body}>Questions? Email themaroonadmin@gmail.com</Text>}
+        {(step === "restricted" || step === "ineligible") && <Text style={styles.body}>Questions? Email balatagolfapp@gmail.com</Text>}
       </View>
       <View style={styles.buttons}>
         {(step === "error" || step === null) && <Button label="Try again" onPress={() => void retry()} loading={busy} disabled={busy} />}

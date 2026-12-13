@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { isCustomRef } from "@/lib/platform/golfGps/courseRefs";
 import { ALL_STATS, customCourse, holeRange, nineHoleCourse, type PersonalRoundSetup, type ScoringCourse } from "@/lib/platform/personalRound";
@@ -19,6 +20,7 @@ import { PillToggle } from "~/components/PillToggle.tsx";
 import { BallMarker } from "~/components/BallMarker.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
+import { GameCarousel } from "~/components/setup/GameCarousel.tsx";
 import { HolePicker } from "~/components/setup/HolePicker.tsx";
 import { TeamSettings } from "~/components/setup/TeamSettings.tsx";
 import { OrderList } from "~/components/setup/OrderList.tsx";
@@ -68,7 +70,11 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   const [form, setForm] = useState<RoundSetupForm>(() => ({ ...emptyRoundSetupForm(dayText(new Date())), startHole: 1, scoring: "everyone", statsTracked: { ...ALL_STATS }, ...(sim ? { course: sim.course, players: sim.players ?? [] } : {}) }));
   const [picked, setPicked] = useState<PickedCourse | null>(sim ? { ref: sim.course.ref, name: sim.course.name, place: sim.course.place } : null);
   const [load, setLoad] = useState<CourseLoad>(sim ? { status: "ready" } : { status: "none" });
-  const [page, setPage] = useState<"details" | "group" | "start">(sim?.page ?? "details");
+  const [page, setPage] = useState<"group" | "start">("group");
+  const [settingsTab, setSettingsTab] = useState<"course" | "scoring" | "comp">("course");
+  const [settingsHeight, setSettingsHeight] = useState(0);
+  const [settingsContentHeight, setSettingsContentHeight] = useState(0);
+  const settingsScale = settingsHeight > 0 && settingsContentHeight > 0 ? Math.min(1, settingsHeight / settingsContentHeight) : 1;
   const [keyboardUp, setKeyboardUp] = useState(false);
   useEffect(() => {
     const show = Keyboard.addListener("keyboardWillShow", () => setKeyboardUp(true));
@@ -101,7 +107,6 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   // My Golf Settings presets fill the page in once, unless I've already changed something.
   const touched = useRef(false);
   // The line above Next on Round details: the tee drop-down's list stops there (owner 2026-12-10).
-  const detailsBottom = useRef<ComponentRef<typeof View>>(null);
   const set = useCallback((part: Partial<RoundSetupForm>) => { touched.current = true; setForm((current) => ({ ...current, ...part })); }, []);
   // Setup → Order (owner 2026-12-01): me, players and guests in playing order (people added later go to the end).
   const myId = useAuth().session?.user.id ?? "me";
@@ -328,51 +333,6 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
     </>
   );
 
-  // Page 2 · Round details (owner 2026-12-06): course · date · holes · starting hole · score type · tee → Next.
-  if (page === "details") {
-    return (
-      <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
-        <PageHeader title="Round Setup" back tone="dark" onBack={() => router.back()} />
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <ScrollView style={styles.flex} contentContainerStyle={styles.setup} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-            <SetupRow icon={<SetupIcon name="figure.golf" />} title={picked?.name ?? "Search For A Course"} detail={picked?.place} link={!picked} compact
-              label={picked ? `Course: ${picked.name}. Change` : "Search for a course"} onPress={() => { if (!sim) router.push({ pathname: "/courses/search", params: { for: "setup" } }); }} />
-            <View style={styles.notes}>{courseNotes}</View>
-            <DateRow value={dayDate(form.datePlayed)} onChange={(date) => set({ datePlayed: dayText(date) })} />
-            {/* Tee right under the date, as a drop-down (owner 2026-12-10); a built scorecard keeps its rating / slope boxes here. */}
-            {course && !course.custom && course.tees.length > 0 && <TeeDropdown course={course} teeIndex={tee} onTee={(t) => set({ tee: t })} stopAt={detailsBottom} />}
-            {course?.custom && <SetupSection title="Tee">
-              <WizardNote>{course.par.some((p) => p !== 4) ? "Pars from your last round here. " : "Every hole starts at par 4. "}Tap Par on the scoring screen to change a hole.</WizardNote>
-              <View style={styles.twoUp}>
-                <View style={styles.flex}><WizardField label="Course Rating" value={form.rating} onChange={(rating) => set({ rating })} placeholder="e.g. 71.2" keyboard="decimal-pad" /></View>
-                <View style={styles.flex}><WizardField label="Slope" value={form.slope} onChange={(slope) => set({ slope })} placeholder="e.g. 125" keyboard="number-pad" /></View>
-              </View>
-            </SetupSection>}
-            {course && (
-              <>
-                <SetupSection title="Holes">
-                  <Segments label="Holes" value={holesCount} options={nineHoleCourse(course) ? [{ value: "9", label: "9" }] : [{ value: "18", label: "18" }, { value: "9", label: "9" }, { value: "partial", label: "10–17", soon: true }]}
-                    onChange={(count) => { if (count === "18") { set({ startHole: startShown }); setHoles("18"); } else if (count === "9") setHoles(holesFrom("9", startShown)); }} />
-                </SetupSection>
-                {!nineHoleCourse(course) && <SetupSection title="Starting Hole">
-                  <Segments label="Starting Hole" value={startShown} options={[{ value: 1, label: "Hole 1" }, { value: 10, label: "Hole 10" }]}
-                    onChange={(start) => { if (form.holes === "18") set({ startHole: start }); else setHoles(holesFrom("9", start)); }} />
-                  {form.holes === "18" && startShown === 10 && <WizardNote>You&apos;ll play 10 through 18, then 1 through 9.</WizardNote>}
-                </SetupSection>}
-              </>
-            )}
-          </ScrollView>
-          <View ref={detailsBottom} style={styles.bottom}>
-            <Pressable accessibilityRole="button" disabled={!course} onPress={() => { tap(); setPage("group"); }}
-              style={({ pressed }) => [styles.start, !course && styles.startOff, pressed && styles.pressed]}>
-              <Text style={styles.startText}>{course ? "Next" : "Pick A Course"}</Text>
-            </Pressable>
-          </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    );
-  }
-
   // Group → Next → the Start Round page (owner 2026-12-07): what I'm playing, my round, my card (+ who I'm marking) → Start Round.
   const startSetup = page === "start" ? finalSetup() : null;
   if (page === "start" && startSetup) {
@@ -402,15 +362,46 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   // Page 3 · Group (owner 2026-12-10): me + empty slots · Group Scoring · Stats · Comments & Reactions · Game · Next.
   return (
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
-      <PageHeader title="Your Group" back tone="dark" onBack={() => setPage("details")} />
+      <PageHeader title="Play Setup" back tone="dark" onBack={() => router.back()} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        {/* Everything fits on one screen (owner 2026-12-10): no bounce; it only scrolls if a small phone can't fit it. */}
-        <ScrollView style={styles.flex} contentContainerStyle={styles.groupPage} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" scrollEnabled={scrollOk} bounces={false} alwaysBounceVertical={false}>
-          {/* Your Group (owner 2026-12-10): me + empty slots · Group Scoring · Stats · Comments & Reactions · Game (last, above Next). */}
-          <SetupSection style={styles.groupTop}>
-            <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(t) => set({ tee: t })} myName={myName} myPhoto={myPhoto} hostNote={form.scoring === "keeper" ? "Scorekeeper" : "Host"} players={form.players} guests={form.guests} onPlayers={(players) => set({ players, teams: [] })} onGuests={(guests) => set({ guests, teams: [] })}
-              beforePlayer={attesting ? attestSwitch : undefined} {...(def ? { max: Math.max(...def.players), maxNote: `${def.name}: up to ${Math.max(...def.players)} players` } : {})} />
-          </SetupSection>
+        <LiftedBox style={styles.lobby} contentStyle={styles.lobbyContent}>
+
+          <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(t) => set({ tee: t })} myName={myName} myPhoto={myPhoto} hostNote={form.scoring === "keeper" ? "Scorekeeper" : "Host"} players={form.players} guests={form.guests} onPlayers={(players) => set({ players, teams: [] })} onGuests={(guests) => set({ guests, teams: [] })}
+            beforePlayer={attesting ? attestSwitch : undefined} {...(def ? { max: Math.max(...def.players), maxNote: `${def.name}: up to ${Math.max(...def.players)} players` } : {})} />
+        </LiftedBox>
+        <View style={styles.settingsTabs}>{([['course', 'Course'], ['scoring', 'Scoring'], ['comp', 'Comp']] as const).map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: settingsTab === key }} onPress={() => setSettingsTab(key)} style={[styles.settingsPill, settingsTab === key && styles.settingsPillActive]}><Text style={[styles.settingsPillText, settingsTab === key && styles.settingsPillTextActive]}>{label}</Text></Pressable>)}</View>
+        <ScrollView style={styles.flex} onLayout={e => setSettingsHeight(e.nativeEvent.layout.height)} onContentSizeChange={(_, height) => setSettingsContentHeight(height)} contentContainerStyle={[styles.groupPage, { transform: [{ translateY: -(settingsContentHeight * (1 - settingsScale)) / 2 }, { scale: settingsScale }] }]} keyboardShouldPersistTaps="handled" scrollEnabled={false} bounces={false}>
+          <View style={settingsTab !== "course" && styles.hiddenSetting}>
+            <Text style={styles.settingsHeading}>Course</Text>
+            <SetupRow icon={<SetupIcon name="figure.golf" />} title={picked?.name ?? "Search For A Course"} detail={picked?.place} link={!picked} compact
+              label={picked ? `Course: ${picked.name}. Change` : "Search for a course"} onPress={() => { if (!sim) router.push({ pathname: "/courses/search", params: { for: "setup" } }); }} />
+            <View style={styles.notes}>{courseNotes}</View>
+            <DateRow value={dayDate(form.datePlayed)} onChange={(date) => set({ datePlayed: dayText(date) })} />
+            {/* Tee right under the date, as a drop-down (owner 2026-12-10); a built scorecard keeps its rating / slope boxes here. */}
+            {course && !course.custom && course.tees.length > 0 && <TeeDropdown course={course} teeIndex={tee} onTee={(t) => set({ tee: t })} />}
+            {course?.custom && <SetupSection title="Tee">
+              <WizardNote>{course.par.some((p) => p !== 4) ? "Pars from your last round here. " : "Every hole starts at par 4. "}Tap Par on the scoring screen to change a hole.</WizardNote>
+              <View style={styles.twoUp}>
+                <View style={styles.flex}><WizardField label="Course Rating" value={form.rating} onChange={(rating) => set({ rating })} placeholder="e.g. 71.2" keyboard="decimal-pad" /></View>
+                <View style={styles.flex}><WizardField label="Slope" value={form.slope} onChange={(slope) => set({ slope })} placeholder="e.g. 125" keyboard="number-pad" /></View>
+              </View>
+            </SetupSection>}
+            {course && (
+              <>
+                <SetupSection title="Holes">
+                  <Segments label="Holes" value={holesCount} options={nineHoleCourse(course) ? [{ value: "9", label: "9" }] : [{ value: "18", label: "18" }, { value: "9", label: "9" }, { value: "partial", label: "10–17", soon: true }]}
+                    onChange={(count) => { if (count === "18") { set({ startHole: startShown }); setHoles("18"); } else if (count === "9") setHoles(holesFrom("9", startShown)); }} />
+                </SetupSection>
+                {!nineHoleCourse(course) && <SetupSection title="Starting Hole">
+                  <Segments label="Starting Hole" value={startShown} options={[{ value: 1, label: "Hole 1" }, { value: 10, label: "Hole 10" }]}
+                    onChange={(start) => { if (form.holes === "18") set({ startHole: start }); else setHoles(holesFrom("9", start)); }} />
+                  {form.holes === "18" && startShown === 10 && <WizardNote>You&apos;ll play 10 through 18, then 1 through 9.</WizardNote>}
+                </SetupSection>}
+              </>
+            )}
+          </View>
+          <View style={settingsTab !== "scoring" && styles.hiddenSetting}>
+            <Text style={styles.settingsHeading}>Scoring</Text>
           <SetupSection title="Group Scoring" style={styles.groupGap}>
             <Segments label="Group Scoring" value={groupScoring} onChange={pickGroupScoring}
               options={[{ value: "individual", label: "Individual" }, { value: "keeper", label: "Scorekeeper" }, { value: "attest", label: "Attesting", soon: !attestReady }]} />
@@ -423,22 +414,17 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
           <SetupSection style={styles.groupTight}>
             <PillToggle tone="dark" label="Comments & Reactions" note="People watching can react and comment" value={form.engagement !== false} onChange={(engagement) => set({ engagement })} />
           </SetupSection>
-          {/* Game: one box filling all the space under Comments & Reactions, down to the line above Next (owner 2026-12-10). */}
-          {SHOW_GAMES && <SetupSection style={[styles.groupTight, styles.gameFill]}>
-            {(() => {
-              const extras = [form.greenies.on && "Greenies", form.longest.on && "Longest Drive", form.closest.on && "Closest To The Pin"].filter(Boolean).join(", ");
-              return (
-                <Pressable accessibilityRole="button" accessibilityLabel={`Game: ${def?.name ?? "No Game"}${extras ? `, ${extras}` : ""}. Change`} onPress={() => { tap(); setSheet("competition"); }}
-                  style={({ pressed }) => [styles.gameBox, pressed && styles.pressed]}>
-                  <SetupIcon name="dollarsign.circle" />
-                  <Text style={styles.gameLabel}>GAME</Text>
-                  <Text style={styles.gameName} numberOfLines={1}>{def?.name ?? "No Game"}</Text>
-                  {extras ? <Text style={styles.gameExtras} numberOfLines={2}>{extras}</Text> : <Text style={styles.gameExtras}>Tap to add a game</Text>}
-                </Pressable>
-              );
-            })()}
-          </SetupSection>}
+          </View>
+          <View style={settingsTab !== "comp" && styles.hiddenSetting}>
+            <Text style={styles.settingsHeading}>Comp</Text>
+          {SHOW_GAMES && <GameCarousel gameId={form.gameId} playerCount={size} onPick={(gameId) => {
+            if (gameId === form.gameId) return;
+            tap();
+            set({ gameId, teams: [], sixesPairs: undefined, ...(gameId === "bbb" || form.gameId === "bbb" ? { nassau: ["", "", ""] as [string, string, string] } : {}), ...(orderMatters(gameId) ? {} : { playerOrder: undefined }) });
+          }} onSettings={() => { tap(); setSheet("competition"); }} />}
           {SHOW_GAMES && def && !fits && <View style={styles.notes}><WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}</WizardNote></View>}
+
+          </View>
 
           {/* Games (Skins, Nassau, Wolf…) are off in Play setup for now (owner 2026-12-06); kept here to bring back. */}
           {SHOW_GAMES && sheet === "competition" && (
@@ -613,7 +599,17 @@ const styles = StyleSheet.create({
   content: { gap: 24, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 32 },
   setup: { paddingBottom: 32 },
   // Your Group on one screen (owner 2026-12-10): tighter gaps; Comments & Reactions hugs Stats.
-  groupPage: { flexGrow: 1, paddingBottom: 12 },
+  lobby: { marginHorizontal: gutter, marginTop: 4 },
+  lobbyContent: { paddingVertical: 8, paddingHorizontal: 10 },
+  lobbyTitle: { textAlign: "center", fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 2, color: colors.goldBright, marginBottom: 5 },
+  settingsTabs: { flexDirection: "row", gap: 8, paddingHorizontal: gutter, paddingVertical: 10 },
+  hiddenSetting: { display: "none" },
+  settingsPill: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 36, borderRadius: 999, borderWidth: 1, borderColor: colors.wizardLine },
+  settingsPillActive: { backgroundColor: colors.cream, borderColor: colors.cream },
+  settingsPillText: { fontFamily: fonts.semibold, color: colors.cream, fontSize: 14 },
+  settingsPillTextActive: { color: colors.maroon900 },
+  settingsHeading: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, marginHorizontal: gutter, paddingTop: 8 },
+  groupPage: { paddingBottom: 20 },
   gameFill: { flex: 1 },
   gameBox: { flex: 1, minHeight: 90, alignItems: "center", justifyContent: "center", gap: 4, padding: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   gameLabel: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.wizardMuted },

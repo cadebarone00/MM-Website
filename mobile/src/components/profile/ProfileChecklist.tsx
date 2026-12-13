@@ -12,7 +12,7 @@ export function ProfileChecklist({ profile, friends }: { profile: ProfileModel; 
   const items: { title: string; detail: string; done: boolean; action?: () => void }[] = [
     { title: "Add a profile picture", detail: profile.identity.avatarSrc ? "Added" : "Make your profile your own", done: !!profile.identity.avatarSrc, action: () => router.push("/profile/edit") },
     { title: "Import rounds or link a handicap", detail: "Coming soon", done: false },
-    { title: "Play your first round", detail: !roundsKnown ? "Round history unavailable" : played ? "Round saved" : "Get out and play", done: played, action: () => router.push({ pathname: "/courses/search", params: { for: "play" } }) },
+    { title: "Play your first round", detail: !roundsKnown ? "Round history unavailable" : played ? "Round saved" : "Get out and play", done: played, action: () => router.push("/rounds/new") },
     { title: "Add your first friend", detail: friends === null ? "Friends unavailable" : friends > 0 ? "Friend added" : "Find someone to play with", done: friends !== null && friends > 0, action: () => router.push("/profile/search") },
   ];
   return <GoldBox outline="none" style={styles.card}>

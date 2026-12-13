@@ -27,6 +27,7 @@ export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scor
   const size = players.length + guests.length + 1;
   // Empty slots under the people already in (owner 2026-12-10): one per open spot; tap one to search / add there.
   const [adding, setAdding] = useState<number | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
   const open = Math.max(0, max - size);
   // Photos of the players I invite, from the search they were picked in.
   const [photos, setPhotos] = useState<Record<string, string | null>>({});
@@ -36,35 +37,40 @@ export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scor
   const chip = (index: number, onPick: (i: number) => void, who: string) => tees?.length ? <TeeChip tees={tees} value={index} onPick={onPick} who={who} /> : null;
   return (
     <View style={styles.wrap}>
-      <View style={styles.list}>
-        <Row name={myName} photo={myPhoto} note={hostNote} tee={chip(myTee, (i) => onMyTee?.(i), myName)} />
-        {players.map((player, i) => (
-          <Fragment key={player.profileId ?? i}>
-          {beforePlayer?.({ key: player.profileId ?? `p${i}`, name: player.name })}
-          <Row name={player.name} photo={player.profileId ? photos[player.profileId] : null} note="Invited"
-            tee={chip(teeAt(player.tee), (t) => onPlayers(players.map((p, j) => (j === i ? { ...p, tee: teeOf(t) } : p))), player.name)} onRemove={() => onPlayers(players.filter((_, j) => j !== i))} removeLabel={`Don't invite ${player.name}`} />
-          </Fragment>
-        ))}
-        {guests.map((guest, i) => (
-          <Fragment key={guest.id}>
-          {beforePlayer?.({ key: guest.id, name: guest.name })}
-          <Row name={guest.name} note="Guest"
-            tee={chip(teeAt(guest.tee), (t) => onGuests(guests.map((g, j) => (j === i ? { ...g, tee: teeOf(t) } : g))), guest.name)} onRemove={() => onGuests(guests.filter((_, j) => j !== i))} removeLabel={`Remove ${guest.name}`} />
-          </Fragment>
-        ))}
+      <View style={styles.formation}>
+        {[[0, 1, 2], [3, 4]].map((row, rowIndex) => <View key={rowIndex} style={styles.formationRow}>
+          {row.map(index => {
+            const members = [{ name: myName, photo: myPhoto, kind: "host" }, ...players.map(p => ({ name: p.name, photo: p.profileId ? photos[p.profileId] : null, kind: "player" })), ...guests.map(g => ({ name: g.name, photo: null, kind: "guest" }))];
+            const member = members[index];
+            return <View key={index} style={styles.formationSlot}>
+              {member ? <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${member.name}`} onPress={() => setEditing(index)}><Avatar name={member.name} photoUrl={member.photo} size={52} /></Pressable> : <Pressable accessibilityRole="button" accessibilityLabel="Add a player" disabled={open === 0} onPress={() => setAdding(index)} style={[styles.formationEmpty, open === 0 && { opacity: 0.35 }]}><SymbolView name="plus" size={20} tintColor={colors.wizardMuted} /></Pressable>}
+              <Text numberOfLines={1} style={styles.formationName}>{member?.name ?? "Add Player"}</Text>
+              {member?.kind === "guest" && <Text style={styles.rowNote}>Guest</Text>}
+            </View>;
+          })}
+        </View>)}
       </View>
-      {open > 0 && <View style={styles.list}>
-        {Array.from({ length: open }, (_, i) => adding === i ? (
-          <AddPlayer key={`slot-${i}`} autoFocus onDone={() => setAdding(null)} taken={players.flatMap((p) => p.profileId ? [p.profileId] : [])}
-            onInvite={(player, photo) => { if (player.profileId) setPhotos((all) => ({ ...all, [player.profileId!]: photo ?? null })); onPlayers([...players, player]); setAdding(null); }}
-            onGuest={(name) => { onGuests([...guests, { id: newGuestId(), name, handicap: null }]); setAdding(null); }} />
-        ) : (
-          <Pressable key={`slot-${i}`} accessibilityRole="button" accessibilityLabel="Add a player" onPress={() => setAdding(i)} style={({ pressed }) => [styles.slot, pressed && styles.pressed]}>
-            <View style={styles.slotAvatar}><SymbolView name="plus" size={14} tintColor={colors.wizardMuted} /></View>
-            <Text style={styles.slotText}>Add Player</Text>
-          </Pressable>
-        ))}
-      </View>}
+      <Modal visible={adding !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAdding(null)}>
+        <View style={styles.sheet}><View style={styles.sheetTop}><Text style={styles.sheetTitle}>Add Player</Text><Pressable accessibilityRole="button" onPress={() => setAdding(null)}><Text style={styles.rowName}>Done</Text></Pressable></View>
+        {adding !== null && <AddPlayer autoFocus onDone={() => setAdding(null)} taken={players.flatMap(p => p.profileId ? [p.profileId] : [])}
+        onInvite={(player, photo) => { if (player.profileId) setPhotos(all => ({ ...all, [player.profileId!]: photo ?? null })); onPlayers([...players, player]); setAdding(null); }}
+        onGuest={name => { onGuests([...guests, { id: newGuestId(), name, handicap: null }]); setAdding(null); }} />}
+        </View>
+      </Modal>
+      <Modal visible={editing !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditing(null)}>
+        <View style={styles.sheet}>
+          <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Player</Text><Pressable accessibilityRole="button" onPress={() => setEditing(null)}><Text style={styles.rowName}>Done</Text></Pressable></View>
+          {editing === 0 && <Row name={myName} photo={myPhoto} note={hostNote} tee={chip(myTee, i => onMyTee?.(i), myName)} />}
+          {players.map((player, i) => editing === i + 1 ? <Fragment key={player.profileId ?? i}>
+            {beforePlayer?.({ key: player.profileId ?? `p${i}`, name: player.name })}
+            <Row name={player.name} photo={player.profileId ? photos[player.profileId] : null} note="Selected" tee={chip(teeAt(player.tee), t => onPlayers(players.map((p, j) => j === i ? { ...p, tee: teeOf(t) } : p)), player.name)} onRemove={() => { onPlayers(players.filter((_, j) => j !== i)); setEditing(null); }} removeLabel={`Remove ${player.name}`} />
+          </Fragment> : null)}
+          {guests.map((guest, i) => editing === i + 1 + players.length ? <Fragment key={guest.id}>
+            {beforePlayer?.({ key: guest.id, name: guest.name })}
+            <Row name={guest.name} note="Guest" tee={chip(teeAt(guest.tee), t => onGuests(guests.map((g, j) => j === i ? { ...g, tee: teeOf(t) } : g)), guest.name)} onRemove={() => { onGuests(guests.filter((_, j) => j !== i)); setEditing(null); }} removeLabel={`Remove ${guest.name}`} />
+          </Fragment> : null)}
+        </View>
+      </Modal>
       {open === 0 && maxNote && max < MAX_ROUND_PLAYERS ? <Text style={styles.note}>{maxNote}</Text> : null}
     </View>
   );
@@ -185,6 +191,11 @@ export function AddPlayer({ taken, onInvite, onGuest, autoFocus = false, onDone 
 
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
+  formation: { gap: 8, alignItems: "center" },
+  formationRow: { flexDirection: "row", justifyContent: "center", gap: 12 },
+  formationSlot: { width: 84, alignItems: "center", gap: 3 },
+  formationEmpty: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderStyle: "dashed", borderColor: colors.wizardLine, alignItems: "center", justifyContent: "center" },
+  formationName: { maxWidth: 84, fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   list: { gap: 6 },
   row: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   rowText: { flex: 1, minWidth: 0 },

@@ -1,0 +1,9 @@
+# Play competition builder review
+
+**Side:** App + Server
+
+**2026-12-12 — review_required.** The proposed builder lets a Play host configure up to three competitions and choose individual or partners, a playing format, and a scoring method. The owner chose to allow only competitions that can share the round's scorecards. Different formats can change the shots played, so a compatible implementation must also check playing rules and team assignments; matching the number of scorecards alone is insufficient. The current round model stores and displays one main game, so independent standings, saved-round display, validation and migration compatibility must be implemented before multiple competition cards are offered as working.
+
+Privacy and personal data: existing player identities, scores, team assignments and competition results are visible to authorized round participants; verify access, saved-round history and deletion for each competition. User-generated names and team labels retain existing handling. Security: validate count, supported combinations and compatible teams at the server boundary, including concurrent edits; do not trust app-only checks. Retention and deletion remain review_required. Intellectual property, third-party golf data and media: existing rules and assets are reused; verify rights under the existing reviews. Payments, subscriptions, advertising and sponsorship: no new payments or ads are authorized; do not expand existing stakes functionality through this feature without separate review. Provider and native platform rules, minors, and professional legal review remain review_required. Reviewer, owners, release evidence and dates are unassigned.
+
+Implemented independently so far: a pure structural validator for at most three competitions using the same playing format. It does not determine whether the scoring engine supports a combination, validate team assignments, persist configurations or power any app screen.

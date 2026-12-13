@@ -4,7 +4,7 @@ import { decodeBetKey } from "@/lib/platform/predictBetLink";
 import { emptyTripStats } from "~/components/trips/TripStats.tsx";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
-import { AccessibilityInfo, Animated, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { localNow } from "@/lib/platform/golfTripItinerary";
@@ -32,6 +32,7 @@ import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
 import { TUCKED_HEIGHT } from "~/components/round/TuckSheet.tsx";
 import { START_BAR_SPACE } from "~/components/trips/TripStartRound.tsx";
 import { TripGolf } from "~/components/trips/TripGolf.tsx";
+import { AreaTabBar } from "~/components/trips/AreaTabBar.tsx";
 import { TripItinerary } from "~/components/trips/TripItinerary.tsx";
 import { InvitePeople, TripTravelForm } from "~/components/trips/TripTravelForm.tsx";
 import { TripSettings } from "~/components/trips/TripSettings.tsx";
@@ -205,7 +206,7 @@ export function TripPage({ id, name, start, round: fromIsland, openBet = null }:
           </Animated.View>
         ) : <PageHeader title={title} back onBack={() => router.back()} tone="dark" />}
       </View>
-      {live && <TabBar tab={tab} onChange={setTab} progress={collapse.progress} />}
+      {live && <AreaTabBar tabs={GOLF_TRIP_TABS} tab={tab} onChange={setTab} progress={collapse.progress} label="Trip sections" />}
       <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} tripShortcuts={view ? [
         { label: "Golf Schedule", icon: "calendar-outline", onPress: () => { setMenuOpen(false); setMenuArea("schedule"); } },
         ...(view.competitive ? [{ label: "Comp Info", icon: "trophy-outline" as const, onPress: () => { setMenuOpen(false); setMenuArea("competition"); } }] : []),
@@ -290,40 +291,6 @@ function HeaderIcon({ icon, label, onPress }: { icon: "newspaper" | "message" | 
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.headerIcon}><SymbolView name={icon} size={24} tintColor={colors.white} /></Pressable>;
 }
 
-/** Home · Golf · Venue · Itinerary (TestFlight look): plain words, the chosen one cream with a soft glow and a gold line
- * under it, a faint line edge to edge under all four. A tap gives a small bump (none with Reduce Motion). */
-function TabBar({ tab, onChange, progress }: { tab: Tab; onChange: (tab: Tab) => void; progress: Animated.Value }) {
-  // Tucked: a little shorter (44 → 36) with slightly smaller words (15 → 13).
-  // Words at the top of each tab, 13pt above the gold line (10pt when tucked); 6pt of room above the row (about 16pt under
-  // the menu / trip name, owner 2026-11-26; and under the island when tucked).
-  const height = progress.interpolate({ inputRange: [0, 1], outputRange: [31, 26] });
-  const room = 6;
-  const fontSize = progress.interpolate({ inputRange: [0, 1], outputRange: [15, 13] });
-  const [bump] = useState(() => new Animated.Value(1));
-  const [bumped, setBumped] = useState<Tab | null>(null);
-  const press = async (name: Tab) => {
-    onChange(name);
-    if (await AccessibilityInfo.isReduceMotionEnabled()) return;
-    setBumped(name);
-    bump.setValue(1);
-    Animated.sequence([Animated.timing(bump, { toValue: 1.05, duration: 110, useNativeDriver: true }), Animated.timing(bump, { toValue: 1, duration: 110, useNativeDriver: true })]).start();
-  };
-  return (
-    <Animated.View style={[styles.tabs, { marginTop: room }]} accessibilityRole="tablist" accessibilityLabel="Trip sections">
-      {GOLF_TRIP_TABS.map((name) => (
-        <Animated.View key={name} style={{ flex: 1, transform: [{ scale: bumped === name ? bump : 1 }] }}>
-          <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === name }} onPress={() => void press(name)} hitSlop={{ top: 4, bottom: 4 }}>
-            <Animated.View style={[styles.tab, { height }]}>
-              <Animated.Text style={[styles.tabText, tab === name && styles.tabTextOn, { fontSize }]}>{name}</Animated.Text>
-              <View style={[styles.tabLine, tab === name && styles.tabLineOn]} />
-            </Animated.View>
-          </Pressable>
-        </Animated.View>
-      ))}
-    </Animated.View>
-  );
-}
-
 function Problem({ text, action, onPress }: { text: string; action: string; onPress: () => void }) {
   return (
     <View style={[styles.gutter, { marginTop: 24 }]}>
@@ -344,13 +311,6 @@ const styles = StyleSheet.create({
   headerIcon: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center", gap: 4 },
   menuLine: { width: 20, height: 2, borderRadius: 1, backgroundColor: colors.white },
   headerTitle: { flex: 1, textAlign: "left", fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.4, color: colors.white, ...spectralCapCenter(24) },
-  // The faint line runs edge to edge; the gold line of the chosen tab sits right on top of it.
-  tabs: { flexDirection: "row", paddingHorizontal: gutter, borderBottomWidth: 2, borderBottomColor: "rgba(251,248,241,0.18)" },
-  tab: { alignItems: "center", justifyContent: "flex-start", marginBottom: -2 },
-  tabText: { fontFamily: fonts.capsBold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: "rgba(255,255,255,0.55)" },
-  tabTextOn: { color: colors.cream, textShadowColor: "rgba(251,248,241,0.55)", textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
-  tabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
-  tabLineOn: { backgroundColor: colors.avatarGold },
   laterHeading: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream, marginBottom: 6 },
   laterBody: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.boardInk },
   problem: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.cream },

@@ -21,7 +21,8 @@ import { greeting } from "~/lib/startRoundData.ts";
  *   tee; match: the two sides) · my card · (attesting) Marking For + their card · Start Round.
  * Each kind of event fills in `StartRoundData` (lib/startRoundData.ts).
  */
-export type StartRoundKind = "play" | "trip" | "tourney" | "league";
+/** "drill" (owner 2026-12-12): the same page before a drill; the top box is the drill instead of the course + tee. */
+export type StartRoundKind = "play" | "trip" | "tourney" | "league" | "drill";
 export type StartRoundPlayer = { name: string; photo?: string | null; line?: string | null; teeTime: string; hole: string; color?: string | null };
 export type StartRoundSide = { name: string; color?: string | null; players: { name: string; photo?: string | null }[] };
 export type StartRoundData = {
@@ -30,7 +31,9 @@ export type StartRoundData = {
   snapshot: { title: string; subtitle?: string | null; lines: { icon: SFSymbol; text: string }[]; chips: string[]; band?: string | null };
   round:
     | { type: "stroke"; course: string; place?: string | null; tee?: { name: string; yards?: number | null; rating?: number | null; slope?: number | null } | null; holes: string; roundLabel?: string | null }
-    | { type: "match"; title: string; sides: [StartRoundSide, StartRoundSide] };
+    | { type: "match"; title: string; sides: [StartRoundSide, StartRoundSide] }
+    /** A drill: no course, no Your Round box. */
+    | { type: "none" };
   me: StartRoundPlayer;
   /** Attesting is on: the player I'm marking (null / missing = attesting off, the section isn't shown). */
   marking?: StartRoundPlayer | null;
@@ -39,7 +42,7 @@ export type StartRoundData = {
   group?: { scorekeeper: StartRoundPlayer | null; players: StartRoundPlayer[] } | null;
 };
 
-const SNAPSHOT_ICON: Record<StartRoundKind, SFSymbol> = { play: "figure.golf", trip: "suitcase.fill", tourney: "trophy.fill", league: "person.3.fill" };
+const SNAPSHOT_ICON: Record<StartRoundKind, SFSymbol> = { play: "figure.golf", trip: "suitcase.fill", tourney: "trophy.fill", league: "person.3.fill", drill: "target" };
 
 /** The tee's color as a little square (common tee names; anything else is grey). */
 const TEE_COLORS: Record<string, string> = { black: "#111111", blue: "#5b8bd6", white: "#f5f2ea", red: "#c8372d", gold: "#c9a86e", yellow: "#e8cf3a", green: "#3f8a4f", silver: "#b9bcc2" };
@@ -49,7 +52,9 @@ export function StartRoundPage({ data, onStart, onBack, busy = false, problem }:
   data: StartRoundData; onStart: () => void; onBack?: () => void; busy?: boolean; problem?: string | null;
 }) {
   const { snapshot, round, me, marking, group } = data;
-  const play = data.kind === "play";
+  const drill = data.kind === "drill";
+  // A drill uses Play's top row (back arrow + title, no greeting).
+  const play = data.kind === "play" || drill;
   // Always one screen: on a short phone (iPhone SE size) the snapshot's small date / place lines step aside; chips stay.
   const compact = useWindowDimensions().height < 760;
   // A full group (4–5 cards) gets slimmer cards so it still fits on one screen.
@@ -57,7 +62,7 @@ export function StartRoundPage({ data, onStart, onBack, busy = false, problem }:
   return (
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
       {/* Play (owner 2026-12-12): the app's normal top row, back arrow in its usual spot, title "Today's Round", no greeting. */}
-      {play ? <PageHeader title="Today's Round" back={!!onBack} onBack={onBack} tone="dark" /> : null}
+      {play ? <><PageHeader title={drill ? "Today's Drill" : "Play Setup"} back={!!onBack} onBack={onBack} tone="dark" />{!drill && <Text style={styles.playStepHeading}>Today's Round</Text>}</> : null}
       <View style={styles.body}>
         {/* Hi {name} centered; the back arrow (Round Setup) sits on the same line, so it costs no height. */}
         {!play ? (
@@ -95,7 +100,7 @@ export function StartRoundPage({ data, onStart, onBack, busy = false, problem }:
         </LiftedBox>
 
         {/* Play: the snapshot already names the course, so no separate Your Round box. */}
-        {data.kind !== "play" && (
+        {!play && round.type !== "none" && (
           <>
             <Text style={styles.label}>Your Round</Text>
             <LiftedBox outline="none" contentStyle={styles.box}>
@@ -159,7 +164,7 @@ export function StartRoundPage({ data, onStart, onBack, busy = false, problem }:
         <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy}
           onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); onStart(); }}
           style={({ pressed }) => [styles.start, pressed && styles.pressed]}>
-          {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.startText}>Start Round</Text>}
+          {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.startText}>{drill ? "Start Drill" : "Start Round"}</Text>}
         </Pressable>
       </View>
     </SafeAreaView>
@@ -192,14 +197,20 @@ function PlayerCard({ player, dense = false }: { player: StartRoundPlayer; dense
         <Text style={styles.cardName} numberOfLines={1}>{player.name}</Text>
         {player.line ? <Text style={styles.muted} numberOfLines={1}>{player.line}</Text> : null}
       </View>
-      <View style={styles.stat}><Text style={styles.statValue}>{player.teeTime}</Text><Text style={styles.statLabel}>Tee Time</Text></View>
-      <View style={styles.statLine} />
-      <View style={styles.stat}><Text style={styles.statValue}>{player.hole}</Text><Text style={styles.statLabel}>Hole</Text></View>
+      {/* A drill has no tee time or hole (both empty): the card is just me. */}
+      {player.teeTime || player.hole ? (
+        <>
+          <View style={styles.stat}><Text style={styles.statValue}>{player.teeTime}</Text><Text style={styles.statLabel}>Tee Time</Text></View>
+          <View style={styles.statLine} />
+          <View style={styles.stat}><Text style={styles.statValue}>{player.hole}</Text><Text style={styles.statLabel}>Hole</Text></View>
+        </>
+      ) : null}
     </LiftedBox>
   );
 }
 
 const styles = StyleSheet.create({
+  playStepHeading: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center", paddingBottom: 4 },
   page: { flex: 1, backgroundColor: colors.maroon900 },
   flex: { flex: 1, minWidth: 0 },
   // The greeting sits 32pt lower, 32pt type on ONE line (shrinks to fit a long name; owner 2026-12-08); a short phone gets a little less.

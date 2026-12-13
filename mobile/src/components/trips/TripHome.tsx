@@ -292,7 +292,7 @@ function MomSection({ travel, arrivalDay, plans, rounds, afterRound }: TripHomeV
 
 // ——— Balata Live ———
 
-function LiveCard({ path, tripName, onView }: { path: string | null; tripName: string; onView: () => void }) {
+export function LiveCard({ path, tripName, onView }: { path: string | null; tripName: string; onView: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [copied, setCopied] = useState(false);

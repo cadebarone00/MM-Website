@@ -5,14 +5,13 @@ import { router, useFocusEffect } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { AppState, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { splitGolfTrips, type GolfTripSummary } from "@/lib/platform/golfTripCreate";
 import type { TripCardOdds } from "@/lib/platform/tripCard";
 import { infoFromOdds, type TripCardInfo } from "@/lib/platform/tripCardInfo";
 import { TripCard } from "~/components/trips/TripCard.tsx";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
 import { ActionBox } from "~/components/ActionBox.tsx";
-import { AppHeader } from "~/components/AppHeader.tsx";
+import { TabTopBar } from "~/components/TabTopBar.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
@@ -52,8 +51,8 @@ export default function GolfTrips() {
   const upcomingTrips = upcoming.filter(trip => trip.startDate > today);
 
   return (
-    <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
-      <AppHeader menuOpen={menuOpen} onMenuChange={setMenuOpen} />
+    <View style={styles.page} {...menuSwipe}>
+      <TabTopBar menuOpen={menuOpen} onMenuChange={setMenuOpen} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
         <View style={styles.actions}>
           <ActionBox icon="plus" label="Create" onPress={() => router.push("/trips/new")} />
@@ -89,7 +88,7 @@ export default function GolfTrips() {
           <JoinCodeCard kind="trip" onJoin={() => setJoining(false)} />
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 

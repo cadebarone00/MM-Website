@@ -50,9 +50,10 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
     });
     return () => { active = false; };
   }, [visible]));
-  const open = (destination: SettingsArea | "feedback" | "/activity" | "/profile" | "/messages" | "/drills") => {
+  // Drills moved from this menu to Play home's Drills box (owner 2026-12-12).
+  const open = (destination: SettingsArea | "feedback" | "/activity" | "/profile" | "/messages") => {
     if (destination === "/profile") { onClose(); router.navigate(destination); return; }
-    if (destination === "/messages" || destination === "/drills") { onClose(); router.push(destination); return; }
+    if (destination === "/messages") { onClose(); router.push(destination); return; }
     if (destination === "/activity") { onClose(); router.push(destination); return; }
     progress.setValue(0);
     setSettingsArea(destination);
@@ -61,7 +62,6 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
   };
   const backToMenu = () => Animated.timing(progress, { toValue: 0, duration: 250, useNativeDriver: true }).start(({ finished }) => { if (finished) setShowSettings(false); });
   const items: { label: string; icon: keyof typeof Ionicons.glyphMap; action: () => void }[] = [
-    { label: "Drills", icon: "barbell-outline", action: () => open("/drills") },
     { label: "App Settings", icon: "settings-outline", action: () => open("app") },
     { label: "Golf Settings", icon: "golf-outline", action: () => open("golf") },
     { label: "Account & Security", icon: "shield-checkmark-outline", action: () => open("account") },

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { FAQ, FEATURES, GAME_RULES, SIDE_GAMES, TUTORIALS } from "./websiteContent";
+import { COMPETE_COMPETITION, COMPETE_GAMES, FAQ, FEATURES, TUTORIALS } from "./websiteContent";
 import { GetTheApp, PageIntro, SectionHeading, WebsiteShell } from "./WebsiteShell";
 import styles from "./MarketingWebsite.module.css";
 
@@ -35,24 +35,20 @@ export function WebsiteTutorials({ accountActions }: { accountActions?: ReactNod
   </WebsiteShell>;
 }
 
-/** Games: the rule book for every game in Play a round, plus side games. */
-export function WebsiteGames({ accountActions }: { accountActions?: ReactNode }) {
-  const kinds = ["Points", "Match & stroke", "Team format"] as const;
-  return <WebsiteShell active="Games" accountActions={accountActions}>
-    <PageIntro label="THE RULE BOOK" title={<>17 games.<br /><em>One for every group.</em></>} copy="How each game works, who it's for, and a quick example. The app keeps the score for you." />
-    {kinds.map((kind) => <section key={kind} className={styles.section}>
-      <SectionHeading label={kind === "Team format" ? "TEAM FORMATS · DON'T COUNT TOWARD HANDICAP" : kind.toUpperCase()} title={kind === "Points" ? "Points games" : kind === "Match & stroke" ? "Match & stroke play" : "Team formats"} />
-      <div className={styles.featureGrid}>{GAME_RULES.filter((g) => g.kind === kind).map((g) => <article key={g.name} className={styles.feature}>
-        <div className={styles.featureTop}><span>{g.players} PLAYERS</span></div>
-        <h3>{g.name}</h3><p>{g.how}</p><p className={styles.example}>e.g. {g.example}</p>
-      </article>)}</div>
-    </section>)}
-    <section className={styles.how}>
-      <SectionHeading label="ON TOP OF ANY GAME" title="Side games" />
-      <div className={styles.steps}>{SIDE_GAMES.map((g, i) => <article key={g.name}><span className={styles.stepNumber}>0{i + 1}</span><h3>{g.name}</h3><p>{g.how}</p></article>)}</div>
-    </section>
-    <GetTheApp copy="Pick a game for Saturday." />
-  </WebsiteShell>;
+/** Compete: a full-width green strip under Features (owner 2026-12-12). Gold headers, Competition on the left, Games on the right, bullets under each. */
+export function CompeteSection() {
+  const columns = [["Competition", COMPETE_COMPETITION], ["Games", COMPETE_GAMES]] as const;
+  return <section id="compete" className={styles.competeStrip} aria-labelledby="compete-title">
+    <div className={styles.competeInner}>
+      <p className={styles.competeEyebrow} id="compete-title">COMPETE</p>
+      <div className={styles.competeCols}>
+        {columns.map(([title, items]) => <div key={title} className={styles.competeCol}>
+          <h3><span>{title}</span><small>{items.length}</small></h3>
+          <ul className={styles.competeList}>{items.map((item) => <li key={item}>{item}</li>)}</ul>
+        </div>)}
+      </div>
+    </div>
+  </section>;
 }
 
 /** Help: questions and answers, contact, legal. */

@@ -64,7 +64,7 @@ export default function Verify() {
       <Button label={busy ? "Checking…" : "Verify"} onPress={() => void verify()} disabled={!complete} loading={busy} />
       <AuthLink label={resent ? "New code sent" : "Resend code"} onPress={() => void resend()} />
       <AuthSmall>Experiencing issues? Email our team:</AuthSmall>
-      <AuthLink label="themaroonadmin@gmail.com" onPress={() => void Linking.openURL("mailto:themaroonadmin@gmail.com")} />
+      <AuthLink label="balatagolfapp@gmail.com" onPress={() => void Linking.openURL("mailto:balatagolfapp@gmail.com")} />
     </AuthFrame>
   );
 }

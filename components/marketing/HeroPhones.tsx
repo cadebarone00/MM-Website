@@ -2,18 +2,19 @@
 
 import { useEffect, useRef } from "react";
 import { TripHomePreview } from "./TripHomePreview";
+import { IPhoneFrame } from "./IPhoneFrame";
 import styles from "./HeroPhones.module.css";
 
 /**
  * Hero phones (owner sketch 2026-12-12): three phones overlapping on the right. The two at the back are still
- * pictures (Trip Home, a live leaderboard); the front one is a feed that scrolls by itself and can be scrolled by
+ * pictures (Trip Home, a live leaderboard); the front one is a column of example testimonials that scrolls by itself and can be scrolled by
  * hand, with a fade to dark and a headline at the bottom (Robinhood Social style). All names and scores are made up.
  */
 export function HeroPhones() {
   return <div className={styles.stack}>
-    <div className={`${styles.phone} ${styles.back1}`} aria-hidden="true"><TripHomePreview /></div>
-    <div className={`${styles.phone} ${styles.back2}`} aria-hidden="true"><LeaderboardScreen /></div>
-    <div className={`${styles.phone} ${styles.front}`}><FeedScreen /></div>
+    <div className={`${styles.phone} ${styles.back1}`} aria-hidden="true"><IPhoneFrame><TripHomePreview /></IPhoneFrame></div>
+    <div className={`${styles.phone} ${styles.back2}`} aria-hidden="true"><IPhoneFrame><LeaderboardScreen /></IPhoneFrame></div>
+    <div className={`${styles.phone} ${styles.front}`}><IPhoneFrame><FeedScreen /></IPhoneFrame></div>
   </div>;
 }
 
@@ -41,43 +42,24 @@ function Avatar({ initials }: { initials: string }) {
   return <span className={styles.avatar}>{initials}</span>;
 }
 
-function FeedCards() {
-  return <>
-    <article className={styles.post}>
-      <header><Avatar initials="RT" /><span><b>Ryan T.</b> · 12m ago</span></header>
-      <p>Shot 78 at Mission Hills. Back nine was a different sport.</p>
-      <div className={styles.card}>
-        <div className={styles.cardHead}><strong>Scorecard</strong><span>Back 9 · 37</span></div>
-        <div className={styles.holes}>{["4", "3", "5", "4", "4", "3", "5", "4", "5"].map((s, i) => <span key={i} className={i === 1 || i === 6 ? styles.birdie : undefined}>{s}</span>)}</div>
-      </div>
-    </article>
-    <article className={styles.post}>
-      <header><Avatar initials="IN" /><span><b>The Invitational</b> · Round 2</span></header>
-      <p>Team Gold takes the lead heading into the final day.</p>
-      <div className={styles.card}>
-        <div className={styles.cardHead}><strong>Team points</strong><span>12 to play</span></div>
-        <div className={styles.split}><i style={{ width: "62%" }} /></div>
-        <div className={styles.cardHead}><span>Gold 7½</span><span>Green 4½</span></div>
-      </div>
-    </article>
-    <article className={styles.post}>
-      <header><Avatar initials="JM" /><span><b>Jake M.</b> · 40m ago</span></header>
-      <p>Three skins on the back nine. Drinks are on me.</p>
-      <div className={styles.card}><div className={styles.cardHead}><strong>Skins</strong><span>3 won · $45</span></div></div>
-    </article>
-    <article className={styles.post}>
-      <header><Avatar initials="WP" /><span><b>Will P.</b> · 1h ago</span></header>
-      <p>Closed it out on 16.</p>
-      <div className={styles.card}><div className={styles.cardHead}><strong>Match</strong><span className={styles.gold}>Won 3&amp;2</span></div><p className={styles.small}>Will &amp; Nate def. Chris &amp; Ben</p></div>
-    </article>
-    <article className={styles.post}>
-      <header><Avatar initials="TL" /><span><b>Thursday League</b> · Week 6</span></header>
-      <div className={styles.card}>
-        <div className={styles.cardHead}><strong>Standings</strong><span>Week 6 of 10</span></div>
-        {[["1", "Marcus L.", "84 pts"], ["2", "Ryan T.", "79 pts"], ["3", "Ben K.", "71 pts"]].map(([p, n, pts]) => <div className={styles.cardHead} key={n}><span>{p}. {n}</span><span>{pts}</span></div>)}
-      </div>
-    </article>
-  </>;
+/**
+ * Example testimonials (owner 2026-12-12). NOT real reviews: every card says "Example" until real quotes from testers
+ * (with their OK) replace them. Swap the entries in TESTIMONIALS; keep `example: true` on any that aren't real.
+ */
+const TESTIMONIALS = [
+  { initials: "RT", name: "Ryan T.", role: "Trip organizer · 12 players", quote: "Planning our annual trip used to be a group chat nightmare. Now the tee times, teams and scores all live in one place.", stat: ["Trips planned", "3"], example: true },
+  { initials: "ML", name: "Marcus L.", role: "Weekend golfer", quote: "The live leaderboard is the best part. Everyone checks it between shots.", stat: ["Rounds tracked", "41"], example: true },
+  { initials: "JM", name: "Jake M.", role: "League commissioner", quote: "Standings update themselves after every round. I haven't touched a spreadsheet all season.", stat: ["League weeks", "10"], example: true },
+  { initials: "WP", name: "Will P.", role: "Team captain", quote: "The team draft felt like a real draft night. The trash talk started a month early.", stat: ["Match record", "4-1"], example: true },
+  { initials: "CD", name: "Chris D.", role: "Plays every Saturday", quote: "Skins and Nassau settle themselves. No more arguing in the parking lot.", stat: ["Skins won", "12"], example: true },
+] as const;
+
+function TestimonialCards() {
+  return <>{TESTIMONIALS.map((t) => <article className={styles.review} key={t.name}>
+    <header><Avatar initials={t.initials} /><span><b>{t.name}</b><small>{t.role}</small></span>{t.example && <em className={styles.exampleTag}>EXAMPLE</em>}</header>
+    <p>“{t.quote}”</p>
+    <div className={styles.reviewStat}><span>{t.stat[0]}</span><b>{t.stat[1]}</b></div>
+  </article>)}</>;
 }
 
 /** Scrolls slowly by itself; pauses for a few seconds whenever someone scrolls it by hand. Loops forever. */
@@ -117,14 +99,14 @@ function FeedScreen() {
   }, []);
   return <div className={styles.screen}>
     <StatusBar />
-    <div className={styles.feed} ref={listRef} tabIndex={0} aria-label="Sample feed (scrolls)">
-      <FeedCards />
-      <div aria-hidden="true"><FeedCards /></div>
+    <div className={styles.feed} ref={listRef} tabIndex={0} aria-label="Example reviews (scrolls). These are examples, not real reviews.">
+      <TestimonialCards />
+      <div aria-hidden="true"><TestimonialCards /></div>
     </div>
     <div className={styles.fade} aria-hidden="true">
-      <strong>Your crew, every round</strong>
-      <span>Rounds, matches and standings from your friends, trips and leagues.</span>
-      <small>DESIGN CONCEPT</small>
+      <strong>Hear it from the crew</strong>
+      <span>What groups say after a season on Balata.</span>
+      <small>EXAMPLE REVIEWS · REAL ONES COMING SOON</small>
     </div>
   </div>;
 }

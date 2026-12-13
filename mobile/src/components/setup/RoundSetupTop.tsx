@@ -1,8 +1,9 @@
-import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { HolesChoice, ScoringCourse } from "@/lib/platform/personalRound";
 import { SCORE_TYPE_LABELS, type ScoreType } from "@/lib/platform/playerRounds";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -278,30 +279,25 @@ export function TeeOptions({ course, teeIndex, onTee }: { course: ScoringCourse;
 }
 
 /**
- * Play setup's tee row under the date (owner 2026-12-10): tap → a small list drops down right under it, across the screen
- * (16px edges), the same look as the profile Rounds filters. Tap a tee to pick it, or outside to close. The list runs down to
- * `stopAt` (the line above Next) and scrolls when there are more tees than fit.
+ * Play setup's tee row: a profile-style list opens upward, bounded by the safe area and scrollable when needed.
  */
-export function TeeDropdown({ course, teeIndex, onTee, stopAt }: { course: ScoringCourse; teeIndex: number | null; onTee: (index: number) => void;
-  stopAt?: RefObject<ComponentRef<typeof View> | null> }) {
+export function TeeDropdown({ course, teeIndex, onTee }: { course: ScoringCourse; teeIndex: number | null; onTee: (index: number) => void }) {
   const holder = useRef<ComponentRef<typeof View>>(null);
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-  const [spot, setSpot] = useState<{ top: number; maxHeight: number } | null>(null);
-  const top = spot?.top ?? null;
+  const insets = useSafeAreaInsets();
+  const [spot, setSpot] = useState<{ bottom: number; maxHeight: number } | null>(null);
   const tee = teeIndex !== null ? course.tees[teeIndex] : undefined;
   const close = () => setSpot(null);
-  const open = () => holder.current?.measureInWindow((_x, y, _w, h) => {
-    const listTop = y + h + 4;
-    const place = (bottom: number) => setSpot({ top: listTop, maxHeight: Math.max(120, bottom - listTop) });
-    if (stopAt?.current) stopAt.current.measureInWindow((_bx, by) => place(by)); else place(screenHeight - 40);
+  const open = () => holder.current?.measureInWindow((_x, y) => {
+    setSpot({ bottom: Math.max(0, screenHeight - y + 4), maxHeight: Math.max(0, Math.min(280, y - insets.top - 8)) });
   });
   return (
     <View ref={holder} collapsable={false}>
       <SetupRow compact icon={<TeeSquare name={tee?.name} />} title={tee?.name ?? "Pick A Tee"} detail={tee ? teeLine(course, tee) : null}
         label={tee ? `Tee: ${tee.name}. Change` : "Pick a tee"} onPress={open} />
-      <Modal visible={top !== null} transparent animationType="fade" onRequestClose={close}>
+      <Modal visible={spot !== null} transparent animationType="fade" onRequestClose={close}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close tees" onPress={close} style={StyleSheet.absoluteFill} />
-        {top !== null && <View accessibilityLabel="Tees" style={[styles.dropList, { top, maxHeight: spot?.maxHeight, left: gutter, width: screenWidth - gutter * 2 }]}>
+        {spot && <View accessibilityLabel="Tees" style={[styles.dropList, { bottom: spot.bottom, maxHeight: spot.maxHeight, left: gutter, width: screenWidth - gutter * 2 }]}>
           <ScrollView bounces={false} contentContainerStyle={styles.dropOptions}>
             {course.tees.map((t, i) => <Pressable key={`${t.name}-${i}`} accessibilityRole="radio" accessibilityState={{ checked: teeIndex === i }}
               onPress={() => { pick(); onTee(i); close(); }} style={[styles.dropOption, i === course.tees.length - 1 && styles.dropOptionLast]}>

@@ -1,4 +1,5 @@
 import { TripHomePreview } from "./TripHomePreview";
+import { IPhoneFrame } from "./IPhoneFrame";
 import styles from "./FeaturePhone.module.css";
 
 type Feature = "Play" | "Trips" | "Tourneys" | "Leagues";
@@ -6,7 +7,7 @@ type Feature = "Play" | "Trips" | "Tourneys" | "Leagues";
 /** Static illustrations inspired by the app, not interactive app screens. */
 export function FeaturePhone({ feature }: { feature: Feature }) {
   return <figure className={styles.figure}>
-    <div className={styles.frame}>{feature === "Trips" ? <TripHomePreview /> : <div className={styles.screen} role="img" aria-label={`${feature} app screen illustration`}>
+    <IPhoneFrame className={styles.frame}>{feature === "Trips" ? <TripHomePreview /> : <div className={styles.screen} role="img" aria-label={`${feature} app screen illustration`}>
       <div className={styles.status}><span>9:41</span><span className={styles.island} /><span>● ▰</span></div>
       <div className={styles.header}><span>☰</span><strong>Balata</strong><span>◯</span></div>
       {feature === "Play" ? <div className={styles.body}>
@@ -18,7 +19,6 @@ export function FeaturePhone({ feature }: { feature: Feature }) {
         <p className={styles.label}>PAST {feature.toUpperCase()}</p><div className={styles.card}><strong>{feature === "Tourneys" ? "Spring Classic" : "Summer League"}</strong><p>View results and standings</p></div>
       </div>}
       <div className={styles.tabbar}><span>Play</span><span>Trips</span><span>Profile</span><span>Tourneys</span><span>Leagues</span></div>
-    </div>}</div>
-    <figcaption>APP DESIGN CONCEPT</figcaption>
+    </div>}</IPhoneFrame>
   </figure>;
 }

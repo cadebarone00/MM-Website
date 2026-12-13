@@ -47,6 +47,27 @@ export function TripCard({ trip, phase, info, onPress }: { trip: GolfTripSummary
 }
 
 /**
+ * A Tourney or League in the same look as a trip card (owner 2026-12-12: Tourneys and Leagues tabs look exactly like Golf
+ * Trips): the phase flag · name · a count on the right, then the where / when line. No odds lines.
+ */
+export function EventCard({ name, phase, count, countLabel, meta, onPress }: {
+  name: string; phase: TripPhase; count?: string | null; countLabel?: string; meta: string; onPress: () => void;
+}) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={[name, meta, countLabel].filter(Boolean).join(". ")} onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+      <View style={styles.badge}><SymbolView name="flag.fill" size={12} tintColor={FLAG[phase]} /></View>
+      <View style={styles.body}>
+        <View style={styles.topRow}>
+          <Text style={styles.name} numberOfLines={1}>{name}</Text>
+          {count ? <View style={styles.pill}><Text style={styles.pillText}>{count}</Text></View> : null}
+        </View>
+        <Text style={styles.meta} numberOfLines={1}>{meta}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/**
  * Two-sided odds = the Golf tab's big team board bar itself (owner 2026-11-30: look and act exactly like it).
  * No odds yet (teams not on teams / no matches yet) = a grey, level 50%.
  */

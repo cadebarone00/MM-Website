@@ -1,0 +1,11 @@
+**Side:** App + Server
+
+# Play setup lobby
+
+Owner direction, 2026-12-12: Play setup should feel like gathering a squad before a live competition. Use “Play Setup” as the shared heading for the three setup screens, with a subheading describing each step. The group screen shows five circles in a 2–2–1 formation, with names below. Empty circles open the existing player search and guest entry. Show a green translucent check on a player only after the server confirms that player joined.
+
+The host can invite and remove players while setting up, return to earlier steps, and start with the players who have actually joined. Invited people can accept or decline before the round starts. A guest is added by the host and must be visibly distinguishable from a connected account. Starting is a single server operation that freezes the joined roster and creates the scoring round; pending and declined invitees are not silently added to it. A failed or repeated start must not create duplicate rounds. Start must revalidate player limits, game requirements, attest pairs, current membership and any existing active rounds against the final roster.
+
+The lobby is separate from a live scoring round. It must not appear as a live round, create a scorecard, send a round-started notification or allow scoring until Start succeeds. Invitees need a waiting view that refreshes joined status and moves them to the round after it starts. The host can return to an unfinished lobby, edit settings or cancel it; cancelled, removed or expired invitations must not be joinable. If connectivity fails, show the last confirmed state and make retry possible; never show an unconfirmed join as connected. Keep existing round invitation and active-round behavior working for already-live rounds.
+
+Implementation needs authenticated app API endpoints, durable lobby and membership storage, host-only mutation and participant-only reads, start/accept race handling, account-deletion cleanup, notifications, lifecycle/retention policy, a database migration, and integration tests for concurrent join/start and authorization. The exact expiry and retention policy remains review_required. A production database migration, server deployment and a phone test with multiple accounts are separate from local implementation. No lobby is implemented by this specification.

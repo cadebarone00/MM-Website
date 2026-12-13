@@ -10,7 +10,7 @@ import type { AccountLifecycle } from "@/lib/profile/currentProfile";
  */
 export function AccountStatusView({ state, ineligibleNotice, v2 }: { state: AccountLifecycle["state"]; ineligibleNotice: boolean; v2: boolean }) {
   const lifecycle = { state };
-  const support = <p>Questions? Email <a href="mailto:themaroonadmin@gmail.com">themaroonadmin@gmail.com</a>.</p>;
+  const support = <p>Questions? Email <a href="mailto:balatagolfapp@gmail.com">balatagolfapp@gmail.com</a>.</p>;
   let body;
   switch (lifecycle.state) {
     case "signed-out":

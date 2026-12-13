@@ -27,8 +27,8 @@ export function NotifyMe({ placement = "download" }: { placement?: "hero" | "dow
   return <>
     <form className={`${styles.notify} ${hero ? styles.notifyHero : ""}`} onSubmit={submit}>
       <label htmlFor="notify-email" className="sr-only">Your email</label>
-      <input id="notify-email" type="email" required maxLength={320} autoComplete="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      <button type="submit" disabled={state === "busy"}>{state === "busy" ? "Saving…" : "Notify me"}</button>
+      <input suppressHydrationWarning id="notify-email" type="email" required maxLength={320} autoComplete="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <button suppressHydrationWarning type="submit" disabled={state === "busy"}>{state === "busy" ? "Saving…" : "Notify me"}</button>
     </form>
     <p className={`${styles.notifyNote} ${hero ? styles.notifyHero : ""}`} role={state === "error" ? "alert" : undefined}>{message}</p>
   </>;

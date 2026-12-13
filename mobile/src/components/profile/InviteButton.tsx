@@ -9,7 +9,7 @@ import type { MyLeague } from "@/lib/platform/leagues";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { apiJson } from "~/lib/api.ts";
-import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 type Person = { profileId: string; name: string };
 /** One Trip / Tourney / League I may invite this person to, with where their invite stands. */
@@ -48,7 +48,7 @@ async function loadOptions(person: Person): Promise<Options> {
 
 /**
  * Invite pill on someone's profile (owner 2026-12-12): opens the 85% slide-up with the Golf Trips, Tourneys and Leagues
- * I can invite them to (no Play rounds here), one kind at a time behind a < Trips / Tourneys / Leagues > picker.
+ * I can invite them to (no Play rounds here), one kind at a time behind Trips | Tourneys | Leagues tabs. Buttons: Invite / Invite Again / Joined.
  */
 export function InviteButton({ person, compact = false }: { person: Person; /** Small, in the top row of a profile. */ compact?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -95,27 +95,28 @@ function InviteSheet({ person, onClose }: { person: Person; onClose: () => void 
   return (
     <SlideUp onClose={onClose}>
       <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>Invite {first}</Text>
-      {/* < Trips / Tourneys / Leagues > — one kind at a time, same look as the Itinerary's day picker. */}
-      <View style={styles.pickHead} accessibilityLabel={title}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous" disabled={index === 0} onPress={() => { Haptics.selectionAsync().catch(() => {}); setIndex(index - 1); }} style={styles.step}>
-          <SymbolView name="chevron.left" size={20} weight="semibold" tintColor={colors.cream} style={index === 0 ? styles.hidden : undefined} />
-        </Pressable>
-        <View style={styles.pickMiddle}>
-          <Text style={styles.pickTitle}>{title}</Text>
-          <Text style={styles.pickCount}>{!options ? " " : rows.length === 1 ? "1 to invite to" : `${rows.length} to invite to`}</Text>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next" disabled={index >= SECTIONS.length - 1} onPress={() => { Haptics.selectionAsync().catch(() => {}); setIndex(index + 1); }} style={styles.step}>
-          <SymbolView name="chevron.right" size={20} weight="semibold" tintColor={colors.cream} style={index >= SECTIONS.length - 1 ? styles.hidden : undefined} />
-        </Pressable>
+      {/* Trips | Tourneys | Leagues tabs with the gold line under, same look as the trip page's Home / Itinerary tabs. */}
+      <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Invite to">
+        {SECTIONS.map((s, i) => (
+          <Pressable key={s.kind} accessibilityRole="tab" accessibilityState={{ selected: index === i }} hitSlop={{ top: 4, bottom: 4 }} style={styles.tabCell}
+            onPress={() => { Haptics.selectionAsync().catch(() => {}); setIndex(i); }}>
+            <View style={styles.tab}>
+              <Text style={[styles.tabText, index === i && styles.tabTextOn]}>{s.title}</Text>
+              <View style={[styles.tabLine, index === i && styles.tabLineOn]} />
+            </View>
+          </Pressable>
+        ))}
       </View>
       {!options ? <ActivityIndicator style={styles.loading} color={colors.cream} /> : (
         <ScrollView contentContainerStyle={styles.list}>
           {rows.map((row) => {
             const key = `${row.kind}:${row.id}`;
-            const wait = minutesUntilRetry(key in sent ? sent[key] : row.retryAt, Date.now());
-            const done = row.status === "joined" ? "Joined" : key in sent ? "Sent" : wait ? `Wait ${wait} min` : null;
-            return <Row key={key} icon={icon} title={row.name} subtitle={row.status === "invited" && !done ? "Already invited" : null}
-              action={done ?? (row.status === "invited" ? "Resend" : "Invite")} done={!!done} busy={busy === key} error={errors[key]} onPress={() => void inviteToEvent(row)} />;
+            const invited = row.status === "invited" || key in sent;
+            // The server only lets a re-invite through every so often; until then "Invite Again" is greyed with the wait.
+            const wait = invited ? minutesUntilRetry(key in sent ? sent[key] : row.retryAt, Date.now()) : null;
+            const joined = row.status === "joined";
+            return <Row key={key} icon={icon} title={row.name} subtitle={!joined && wait ? `Invite again in ${wait} min` : null}
+              action={joined ? "Joined" : invited ? "Invite Again" : "Invite"} done={joined || !!wait} busy={busy === key} error={errors[key]} onPress={() => void inviteToEvent(row)} />;
           })}
           {rows.length === 0 ? <Text style={styles.note}>No {title} to invite {first} to right now.</Text> : null}
         </ScrollView>
@@ -149,16 +150,17 @@ const styles = StyleSheet.create({
   pillText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   // Set width (not stretched), so there's room after Back (owner 2026-12-01).
   pillCompact: { flex: 0, width: 80, minHeight: 32, gap: 4, paddingHorizontal: 4 },
-  title: { paddingHorizontal: gutter, paddingBottom: 8, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  title: { paddingHorizontal: gutter, paddingBottom: 8, fontFamily: fonts.bold, fontSize: 22, color: colors.cream, textAlign: "center" },
   loading: { marginTop: 32 },
   list: { paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 96 },
-  // Same as TripItinerary's dayHead / step / weekday / date.
-  pickHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginHorizontal: gutter, marginTop: 6, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: "rgba(214,184,121,0.35)" },
-  step: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
-  hidden: { opacity: 0 },
-  pickMiddle: { alignItems: "center" },
-  pickTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
-  pickCount: { marginTop: 3, fontFamily: fonts.capsSemibold, fontSize: 13, letterSpacing: 0.3, color: colors.avatarGold },
+  // Same as the trip page's tab bar (app/trips/[id].tsx tabs / tab / tabText / tabLine).
+  tabs: { flexDirection: "row", marginTop: 6, paddingHorizontal: gutter, borderBottomWidth: 2, borderBottomColor: "rgba(251,248,241,0.18)" },
+  tabCell: { flex: 1 },
+  tab: { height: 31, alignItems: "center", justifyContent: "flex-start", marginBottom: -2 },
+  tabText: { fontFamily: fonts.capsBold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: "rgba(255,255,255,0.55)" },
+  tabTextOn: { color: colors.cream, textShadowColor: "rgba(251,248,241,0.55)", textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
+  tabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
+  tabLineOn: { backgroundColor: colors.avatarGold },
   row: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6 },
   badge: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.cream },
   flex: { flex: 1, minWidth: 0 },

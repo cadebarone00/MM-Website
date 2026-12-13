@@ -1,11 +1,6 @@
-import { WebsiteGames } from "@/components/marketing/WebsiteTabs";
-import { WebsiteAccountActions } from "@/components/website/WebsiteAccountActions";
-import { loadWebsitePlayer } from "@/lib/website/playerSession";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Game rules | Balata" };
-export const viewport = { width: "device-width", initialScale: 1, maximumScale: 5, userScalable: true };
-
-export default async function Page() {
-  const player = await loadWebsitePlayer();
-  return <WebsiteGames accountActions={<WebsiteAccountActions signedIn={player !== null} />} />;
+/** Games is now the Compete section on the home page (owner 2026-12-12); old links land there. */
+export default function Page() {
+  redirect("/website#compete");
 }

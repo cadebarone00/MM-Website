@@ -66,3 +66,6 @@ next-env.d.ts
 
 # Big source clip for the app Fairway Background (make the app copy with scripts/make-fairway-video.sh)
 /Video Scroll.MP4
+
+# Apple Product Bezel downloads (huge Mac disk images; only the small webp frames in public/marketing/devices are committed)
+*.dmg

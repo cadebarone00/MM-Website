@@ -53,6 +53,7 @@ function Screens() {
           <Stack.Screen name="activity" />
           {/* Drills / mini games library (owner 2026-12-10). */}
           <Stack.Screen name="drills" />
+          <Stack.Screen name="drills/[id]" />
           <Stack.Screen name="profile/index" />
           <Stack.Screen name="profile/edit" />
           <Stack.Screen name="profile/search" />
