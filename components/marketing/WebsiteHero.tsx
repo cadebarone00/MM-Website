@@ -6,7 +6,7 @@ import { HeroPhones } from "./HeroPhones";
 import styles from "./MarketingWebsite.module.css";
 
 const heroCopy = {
-  description: "Fantasy style leaderboard for your golf trips, tourneys, and leagues.",
+  description: "The Fantasy Style golf app that runs your golf trips, tourneys, and leagues",
   availability: "Your next golf tradition starts here. App coming soon.",
 };
 

@@ -6,6 +6,8 @@ Open **app-workflow.html** for the interactive version. Select a workflow box to
 
 ## What changed
 
+**2026-12-12 - Trips prediction tie gap (implemented locally; deployment not verified).** Previously the Trips list assigned tie probability to the opposing team. Team and next-match bars now retain both win probabilities, leaving the tie chance as a gap like the Golf board. Section 22 is affected; data sources and workflow paths remain unchanged.
+
 **2026-12-12 - Play tee dropdown direction (implemented locally; deployment and phone verification not verified).** The Play tee list previously opened below its row. It now opens above the row in the same list style, with scrolling when the available space is too short. Updated Play setup and the Mermaid annotation; tee selection and saved values are unchanged.
 
 **2026-12-12 - Play competition game selector (implemented locally; deployment and phone verification not verified).** The Comp tab previously opened a list from a game box. Players can now swipe or use arrows to browse game descriptions and supported group sizes, then select a game; browsing alone does not change the round. Games that do not fit the current group cannot be selected. Settings opens the existing competition and side-game editor. Updated Play setup and the Mermaid annotation; scoring rules and live lobby availability are unchanged.
@@ -1741,6 +1743,7 @@ flowchart TD
   %% Golf personal board presentation: tighter padding and row gaps, smaller type and 32px footer selectors; content and scoring unchanged.
   %% Selecting Golf defaults to Team leaderboard when available; individual-only defaults Indi and social defaults Overview.
   %% Golf personal header: both competitions show trip total, position and match points; individual only total/position; team-only/social no header; no weather/location.
+  %% Trips list prediction bars retain both win chances, leaving the tie chance as a gap.
   %% Home and individual leaderboard: numbers left-aligned with the Big Board at the 16px content edge; avatars start 28px after the number column start.
   %% Personal Golf board: internal rules fade toward phone edges; gold lower outline curves into screen sides and fades upward.
   %% Draft scheduling: missing date or time shows No Date Set; only organizers get a settings action.
@@ -2769,6 +2772,8 @@ Copy Snapshot and Download Snapshot locally render the current same-origin ifram
 **Home invite transition and Tap In:** Home hides the player join link when its loaded roster reaches the configured capacity or both teams are complete. A separate Tap In box always sits below the Big Board, with the heading Tap In and description "Invite your peers to follow along." It offers the visible link, Copy link and Share using the saved trip's watch code and the current website origin. Unsupported native share falls back to copying. Missing/invalid watch codes show an unavailable control instead of inventing a live link. Spectators receive no invite control. The existing player join API, capacity enforcement and Settings player invite tools are unchanged. Public access sends accepted players' names/publicly visible photos, course/round information, competition display settings and scores, with real IDs replaced. It excludes pending invitations, emails, account usernames, travel/destination/coordinates, tee-time setup and non-display settings. Anyone holding the link can reshare it; existing watch codes have no new expiry or rotation controls.
 
 **Home invitation placement:** The player invitation link and Copy link button sit immediately below the Players heading while spots remain. Once full or teams complete, the player invitation disappears. Tap In sharing stays in its own box below the Big Board regardless of roster size. There is no visible Invite players heading. The invitation region retains its accessible label. Home players sort by first name (case-insensitive, full name breaks ties), with sequential 1-N gold numbers beside avatars matching leaderboard typography. Newly loaded players take their alphabetical position; these numbers are roster positions, not scoring ranks. Spectators do not see the link; expiry, copying and availability states are unchanged.
+
+**Trips list prediction bars:** Team and next-match bars use both saved win probabilities, leaving the tie probability as the unfilled gap, as on the Golf board.
 
 **Home Big Board combined scores:** The left half places the two teams side by side and To win beneath them. The right half uses the shared Golf leaderboard ordering to display up to four standings: leading four, or leading three plus the known signed-in viewer when outside that group, retaining their real position and total. Identity uses the supplied viewer name with trim/case matching; no fallback to an unrelated player. Spectators and unmatched identities see the leading four. Round/format fallback text is omitted, while existing highlights remain. Team points and scoring calculations are preserved; the mini-list no longer relies on incoming row order.
 

@@ -318,3 +318,34 @@
   .flowFlip .pairPhone{order:0}
   .flowRow .featureCopy{order:-1}
 }
+/* Phone top bar (owner 2026-12-12): one short row = small logo left, small tagline middle, My Dashboard + ☰ right; the tabs drop down from ☰. */
+.phoneMenu{display:none}
+.menuButton{display:flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;background:transparent;border:0;color:var(--paper);cursor:pointer}
+.menuButton:focus-visible,.menuDrop a:focus-visible{outline:3px solid #e2d795;outline-offset:2px}
+.menuDrop{position:absolute;top:100%;left:0;right:0;z-index:50;display:flex;flex-direction:column;background:#102a20;border-bottom:1px solid #e2d79560;padding:4px 16px 10px}
+.menuDrop a{padding:12px 0;font-size:15px;letter-spacing:.06em;color:var(--paper)!important;border-bottom:1px solid #ffffff14}
+.menuDrop a:last-child{border-bottom:0}
+.menuDrop a[aria-current=page]{color:#e2d795!important}
+@media(max-width:760px){
+  .header{position:relative;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:10px 16px}
+  .headerBrand{grid-column:1;grid-row:1;justify-content:flex-start}
+  .headerBrand .balataLogo{width:72px}
+  .website .headerTagline{grid-column:2;grid-row:1;white-space:normal;font-size:13px;line-height:1.15}
+  .header nav{grid-column:3;grid-row:1;width:auto;justify-self:end;flex-wrap:nowrap;gap:6px}
+  .header .tabs{display:none}
+  .navActions{font-size:11px}
+  .navActions a{padding:5px 9px}
+  .navActions button{display:none}
+  .phoneMenu{display:block}
+}
+/* Desktop hero order (owner 2026-12-12): Balata lower, no "next golf tradition" line, Notify me under the iOS/Android boxes. Phone unchanged. */
+@media(min-width:761px){
+  .heroCopy{display:flex;flex-direction:column;align-items:flex-start}
+  .heroCopy h1{order:0;margin-top:56px}
+  .heroCopy .intro{order:1}
+  .heroCopy .storeRow{order:2;margin-top:0}
+  .heroCopy .notify{order:3;margin-top:22px}
+  .heroCopy .notifyNote{order:4}
+  .heroCopy .explore{order:5;margin-top:14px}
+  .hero .appNote{display:none}
+}

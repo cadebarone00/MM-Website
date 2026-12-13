@@ -21,11 +21,11 @@ export interface TripCardInfo {
   /** Individual / Both: my place (null = no scores yet) out of `of`, the leader, my chance to win the trip. */
   individual: { place: number | null; of: number; leader: { name: string; score: string } | null; chance: number | null } | null;
   /** 2 Teams, mine first (team 1 first when I'm not on a team): names as typed, points banked, finished-match record. */
-  twoTeams: { names: [string, string]; points: [number, number]; record: { won: number; lost: number; halved: number }; chance: number | null } | null;
+  twoTeams: { names: [string, string]; points: [number, number]; record: { won: number; lost: number; halved: number }; chance: number | null; rightChance?: number | null } | null;
   /** Pairs / 3-Ball / 4-Ball: my team (teammates' last names), its place out of `of`, its points. */
   group: { names: string; place: number | null; of: number; points: number | null; chance: number | null } | null;
   /** My next match (or round): the label ("Next Match · R2 · Dunes Club · Fourball"), both sides, my chance. */
-  next: { label: string; mine: string[]; theirs: string[]; chance: number | null } | null;
+  next: { label: string; mine: string[]; theirs: string[]; chance: number | null; rightChance?: number | null } | null;
 }
 
 /**
@@ -37,8 +37,8 @@ export function infoFromOdds(odds: TripCardOdds | undefined): TripCardInfo | und
   const next = odds.next;
   return {
     competition: "team", teamFormat: "2 Teams", predict: true, teamColors: null, format: odds.format, individual: null, group: null,
-    twoTeams: { names: odds.teamNames, points: odds.points, record: odds.record, chance: odds.team[0] },
-    next: next ? { label: ["Next Match", `R${next.round}`, next.course, next.format].filter(Boolean).join(" · "), mine: next.mine, theirs: next.theirs, chance: next.chances[0] } : null,
+    twoTeams: { names: odds.teamNames, points: odds.points, record: odds.record, chance: odds.team[0], rightChance: odds.team[2] },
+    next: next ? { label: ["Next Match", `R${next.round}`, next.course, next.format].filter(Boolean).join(" · "), mine: next.mine, theirs: next.theirs, chance: next.chances[0], rightChance: next.chances[2] } : null,
   };
 }
 
@@ -73,11 +73,11 @@ export function cardInfoFor(settings: Record<string, unknown> | null, odds: Trip
   let next: TripCardInfo["next"] = null;
   if (teamFormat === "2 Teams") {
     if (view) {
-      twoTeams = { names: view.teamNames, points: view.points, record: view.record, chance: predict ? view.team[0] : null };
+      twoTeams = { names: view.teamNames, points: view.points, record: view.record, chance: predict ? view.team[0] : null, rightChance: predict ? view.team[2] : null };
       next = view.next ? { label: ["Next Match", `R${view.next.round}`, view.next.course, view.next.format].filter(Boolean).join(" · "),
-        mine: view.next.mine, theirs: view.next.theirs, chance: predict ? view.next.chances[0] : null } : null;
+        mine: view.next.mine, theirs: view.next.theirs, chance: predict ? view.next.chances[0] : null, rightChance: predict ? view.next.chances[2] : null } : null;
     } else if (typed[0] && typed[1]) {
-      twoTeams = { names: [typed[0], typed[1]], points: [0, 0], record: { won: 0, lost: 0, halved: 0 }, chance: predict && predictTeam ? predictTeam[0] : null };
+      twoTeams = { names: [typed[0], typed[1]], points: [0, 0], record: { won: 0, lost: 0, halved: 0 }, chance: predict && predictTeam ? predictTeam[0] : null, rightChance: predict && predictTeam ? predictTeam[2] : null };
     }
   }
   return {

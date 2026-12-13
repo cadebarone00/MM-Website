@@ -10970,7 +10970,7 @@ The app registers each Play activity update token only for a joined player; scor
 
 **Done =** mobile `npx tsc --noEmit` clean, mobile tests pass, every old league feature still reachable, trips unchanged; owner phone-checks.
 
-## Feature: Balata support email + feedback emailed to the owner (owner request 2026-12-12) — PROPOSED, waiting for approval
+## Feature: Balata support email + feedback emailed to the owner (owner request 2026-12-12) — APPROVED + BUILT 2026-12-12 (uncommitted); email OFF until owner adds the 3 Vercel settings (Gmail app password blocked on new account for now); needs website deploy + new app build for the mobile address swap
 **Side:** App + Website + Server
 
 **What:** The new Balata Gmail, `balatagolfapp@gmail.com`, becomes the support address everywhere, and every suggestion sent from the app's ☰ → Feedback page is also emailed to that inbox. Owner picked "both" (2026-12-12).
