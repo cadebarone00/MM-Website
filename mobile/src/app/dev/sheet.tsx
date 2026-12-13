@@ -1,5 +1,4 @@
 import { StyleSheet, Text, View } from "react-native";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 /** Dev only: a sample of the standard 85% slide-up (the real iOS sheet) with the maroon X. */
@@ -9,8 +8,7 @@ export default function SampleSheet() {
       <View style={styles.top}>
         <Text style={styles.title}>Sample slide-up</Text>
       </View>
-      <Text style={styles.body}>Every 85% slide-up in the app looks like this. Swipe down or tap the X to close.</Text>
-      <SheetClose corner />
+      <Text style={styles.body}>Every 85% slide-up in the app looks like this. Drag down anywhere to close.</Text>
     </View>
   );
 }

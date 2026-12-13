@@ -7,6 +7,7 @@ import { readScoreSheet, scoreTemplate } from "./pastTripScoreSheet.ts";
 
 function draft(): TripDraft {
   const d = emptyDraft();
+  d.remember = "holes"; // stats rows only show when hole by hole was remembered (owner 2026-12-12)
   Object.assign(d, { kind: "individual", name: "Trip", place: "NC", startDate: "2025-06-06", endDate: "2025-06-07", method: "Lowest gross total" });
   d.players = [{ id: "a", name: "Ann", handicap: null, team: null }, { id: "b", name: "Ben", handicap: null, team: null }];
   d.rounds = [
@@ -18,10 +19,10 @@ function draft(): TripDraft {
 
 test("template grid (owner 2026-12-09): rounds side by side; each player's stats right under their scores", () => {
   const grid = templateGrid(sheetRounds(draft()));
-  assert.equal(grid[0][0], "Individual rounds");
+  assert.equal(grid[0][0], "Individual Scores");
   assert.equal(grid[1][2], "Round 1 · Stroke Play · Pinehurst The Cradle");
   assert.equal(grid[1][13], "Round 2 · Stroke Play · No. 2", "round 2 starts after round 1's 9 holes, Total and a gap");
-  assert.deepEqual([grid[2][0], grid[2][2], grid[2][11], grid[2][13]], ["Hole", 1, "Total", 1]);
+  assert.deepEqual([grid[2][0], grid[2][2], grid[2][11], grid[2][13]], ["Hole", 1, "Tot", 1]);
   assert.deepEqual([grid[3][0], grid[3][2], grid[3][11]], ["Par", 3, 27]);
   assert.deepEqual(grid.slice(4).map((r) => r[0]), ["", "Ann", "Putts", "Fairways (Y/N)", "Greens (Y/N)", "", "Ben", "Putts", "Fairways (Y/N)", "Greens (Y/N)"]);
 });
@@ -64,13 +65,13 @@ test("styled copy (owner 2026-12-09): one-ball team rounds grouped under the ind
   d.matches = [{ id: "m1", round: 1, sides: [["a", "b"], ["c", "e"]], winner: null }, { id: "m2", round: 2, sides: [["a", "b"], ["c", "e"]], winner: null }];
   const rounds = sheetRounds(d), grid = templateGrid(rounds);
   const labels = grid.map((r) => r[0]);
-  assert.ok(labels.indexOf("Team rounds · one ball") > labels.indexOf("Ann"), "team rounds below");
+  assert.ok(labels.indexOf("Team Rounds") > labels.indexOf("Ann"), "team rounds below");
   assert.ok(labels.includes("Ann & Ben") && labels.includes("Cy & Di"));
   const html = scoreTemplateHtml(rounds);
-  assert.match(html, /border:1px solid #c9a86e/);
-  assert.match(html, /background:#3a0b11/);
+  assert.match(html, /border:1px solid #717d5b/);
+  assert.match(html, /background:#0d3023/);
   // Pairs' holes typed under the team round read back as that side's holes.
-  const at = labels.indexOf("Ann & Ben"), titleRow = grid.findIndex((r, i) => i > labels.indexOf("Team rounds · one ball") && r.some((v) => String(v).startsWith("Round 2")));
+  const at = labels.indexOf("Ann & Ben"), titleRow = grid.findIndex((r, i) => i > labels.indexOf("Team Rounds") && r.some((v) => String(v).startsWith("Round 2")));
   const start = grid[titleRow].findIndex((v) => String(v).startsWith("Round 2"));
   const text = grid.map((r, i) => i === at ? r.map((v, c) => c >= start && c < start + 18 ? "4" : v) : r).map((r) => r.join("\t")).join("\n");
   const read = readPastedScores(text, rounds);

@@ -493,7 +493,6 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
       <View style={styles.sheet}>
         <View style={styles.sheetTop}>
           <Text style={styles.sheetTitle}>Add to {adding !== null ? teamName(adding) : ""}</Text>
-          <SheetClose onPress={() => setAdding(null)} />
         </View>
         <ScrollView contentContainerStyle={{ gap: 8 }}>
           {unassigned.length ? unassigned.map(({ p, i }) => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`Add ${p.displayName}`}
@@ -658,7 +657,7 @@ function BoxSheet({ box, isNew, started, teamLabel, onClose, onSave, onDelete }:
   const methods: [BoxMethod, string][] = [["Match Draft", "Selection Room"], ["Manual", "Manual"]];
   const minutes = (key: "rankMinutes" | "responseMinutes") => draft[key] ?? 10;
   return <View style={styles.sheet}>
-    <View style={styles.sheetTop}><Text style={styles.sheetTitle}>{isNew ? "Create Match Selection" : "Edit Match Selection"}</Text><SheetClose onPress={onClose} /></View>
+    <View style={styles.sheetTop}><Text style={styles.sheetTitle}>{isNew ? "Create Match Selection" : "Edit Match Selection"}</Text></View>
     <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 40 }}>
       {started && <Text style={styles.muted}>This match selection has started. Its method and pick type are locked; reset it in the Selection Room to change them.</Text>}
       {draft.method === "Match Draft" && <>

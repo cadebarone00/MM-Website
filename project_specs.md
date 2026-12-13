@@ -1,3 +1,32 @@
+## Import a trip: follow-ups (owner 2026-12-12) — BUILT
+**Side:** App + shared lib
+- How Was It Won?: nothing picked at first, the pick filled with the app's gold (no checks); a small Handicaps switch on Individual Winner (off hides Lowest Net) and on Team Winner (`teamHandicaps`: off = gross team side); both start off.
+- Stats switches and stats rows only with Hole by hole. "Who won the trip" skips Rounds (no rounds needed; one blank round is saved for the database; hidden rounds / matches / scores are ignored) and goes to the right next page; Back never leaves the import.
+- Hole by hole: no picking match winners; Scores is one wide edge-to-edge sheet (rounds side by side, a row per player with stats under them, names pinned; "Individual Scores" then "Team Rounds" with taller rows and partners' names stacked); a new Results page after Scores shows each match's worked-out winner.
+- Copy template matches the app's Scores page: same sections and names, the app's greens (board #0d3023, cream names, gold Hole row, soft gold lines), Tot column. Paste scores reads old and new wording.
+
+## Import a trip: "How Was It Won?" page (owner 2026-12-12) — BUILT 2026-12-12 (approved; titles in Title Case)
+**Side:** App + Server (shared lib: pastTripModel)
+- **Where:** a new page right after the trip name / place / dates page, titled **"How was it won?"**. The individual choice moves off the dates page onto it.
+- **Look:** plain stacked rows with a ✓ on the pick (the import's existing list style), one question per block, short labels, no pills; only the blocks that apply to the trip's kind show.
+  - **Individual winner** (Individual or Both): Lowest net · Lowest gross · Most Stableford points · Most match points (today's four).
+  - **Team winner** (Team or Both): **Most points** (today: matches, Nassau, Counting Scores rounds) · **Fewest total strokes** · **Fewest counted strokes**, with a **Scores that count per team** stepper (1–8) under the last one.
+  - Next is enabled once each shown block has a pick.
+- **What changes when the team wins on strokes** (new for imported trips; live trips already have it):
+  - The Scores page asks for every player's total (or hole-by-hole) in every round, not only own-ball rounds, since all scores count.
+  - The team result = each round's counted scores to par added across the rounds (Total: as many as the smaller team; Counted: the stepper's number, never more than the smaller team); net when the trip has handicaps; lower wins; Review and the trip page show "−12 · −8" instead of points.
+  - "Who won the trip" only (no scores remembered) still just asks which team won.
+- **Saved** as `teamWinBy` / `teamWinCount` on the imported trip (older imports = points).
+- **As built:** step `won` after Basics (`stepsFor`), labels "How Was It Won?", "Individual Winner" (Lowest Net · Lowest Gross · Most Stableford Points · Most Match Points), "Team Winner" (Most Points · Fewest Total Strokes · Fewest Counted Strokes + "Scores That Count Per Team" − / + 1–8); `TripDraft` / `ImportedTrip.teamWinBy` + `teamWinCount`; `teamStrokes` in pastTripModel (own-ball rounds only — shared-ball rounds have no own scores; net with handicaps; same count both teams); Scores asks for everyone in own-ball rounds when by strokes (`hasRoundScores(…, strokes)`, `sheetRounds`); review / trip page show "−12 – −8" / "won −12 to −8". The website walkthrough keeps its Basics winner choice and shows "won" problems there.
+- **Done =** the page shows after dates for every kind, picks are kept when going back, strokes trips ask for all scores and total them correctly (tests: even / uneven teams, net, a round left blank), points trips unchanged; mobile tsc + tests and touched lib tests pass.
+
+## 85% sheets: no X, drag from anywhere (owner 2026-12-12) — BUILT
+**Side:** App
+- Every 85% slide-up (SlideUp, AppModal page sheets, and the ones that added their own: Teams add, Match Selection editor, Predict player, profile Socials, On The Range trip, dev sheet) has no bottom-right X.
+- They slide down from anywhere (`dragToClose` bodyPanHandlers): a clear downward drag moves the sheet unless a list inside is scrolled down (it scrolls back up first); taps, sideways swipes and upward drags still reach the content. Closes past 12% or on a flick, else springs back. Short sheets, pop-ups and full-screen pages keep their X.
+- Profile → Socials updates the profile page as soon as a social is saved, so closing by drag keeps it.
+- Sheets whose content is a scrolling list (e.g. Play setup → Competition): on iPhone the list takes the swipe, so the shared ScrollView now bounces at its top and closes the sheet when pulled down past 45 pt or flicked down at the top (`SheetDrag.close`). Dragging any sheet puts the keyboard away; Add Player has a clear Done and the return key closes it when empty.
+
 ## Public "coming soon" website (owner 2026-12-12) — APPROVED + BUILT 2026-12-12 (uncommitted; launch_interest.sql NOT run; Vercel protection still on)
 
 **Side:** Website + Server

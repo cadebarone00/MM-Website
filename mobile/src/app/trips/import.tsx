@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { toParLabel } from "@/lib/platform/teamWin";
 import { router, Stack } from "expo-router";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
-import { COUNTING, DEFAULT_PAST_COUNT, WINNER_METHODS, checkDraft, draftMatchResult, emptyDraft, handicapsShown, formatsFor, hasRoundScores, importSummary, isMatchRound, ownBall, playersPerSide,
-  type DraftStep, type ImportSummary, type PastFormat, type PastTripKind, type TripDraft, type WinnerMethod } from "@/lib/platform/pastTripModel";
+import { COUNTING, DEFAULT_PAST_COUNT, checkDraft, teamByStrokes, draftMatchResult, emptyDraft, handicapsShown, formatsFor, hasRoundScores, importSummary, isMatchRound, ownBall, playersPerSide,
+  type DraftStep, type ImportSummary, type PastFormat, type PastTeamWinBy, type PastTripKind, type TripDraft, type WinnerMethod } from "@/lib/platform/pastTripModel";
 import { apiJson, apiRaw } from "~/lib/api.ts";
 import { COURSE_DEBOUNCE_MS, courseLine, type CourseResult } from "~/lib/courses.ts";
 import type { ScoringCourse } from "@/lib/platform/personalRound";
@@ -14,13 +15,13 @@ import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { ImportPlayers } from "~/components/trips/ImportPlayers.tsx";
-import { ImportScorecard } from "~/components/trips/ImportScorecard.tsx";
+import { ImportScoreGrid } from "~/components/trips/ImportScorecard.tsx";
 import { readPastedScores, scoreTemplateHtml, scoreTemplateText, sheetRounds } from "@/lib/platform/pastTripScoreRounds";
 import * as Clipboard from "expo-clipboard";
 import { DateRangeCalendar, DestinationField } from "~/components/trips/BuilderFields.tsx";
 
-type Step = DraftStep | "remember" | "points" | "teams" | "review";
-const STEP_LABELS: Record<Step, string> = { kind: "Kind", basics: "Basics", remember: "What do you remember?", rounds: "Rounds", points: "Points", teams: "Teams", winner: "Who won?", players: "Players", matches: "Matches", scores: "Scores", review: "Review" };
+type Step = DraftStep | "remember" | "points" | "teams" | "results" | "review";
+const STEP_LABELS: Record<Step, string> = { kind: "Kind", basics: "Basics", won: "How Was It Won?", results: "Results", remember: "What do you remember?", rounds: "Rounds", points: "Points", teams: "Teams", winner: "Who won?", players: "Players", matches: "Matches", scores: "Scores", review: "Review" };
 /** The "What do you remember?" page (owner 2026-12-09). */
 const REMEMBER: { value: "holes" | "matches" | "winner"; label: string }[] = [
   { value: "holes", label: "Hole by hole" }, { value: "matches", label: "Who won the matches" }, { value: "winner", label: "Who won the trip" },
@@ -40,15 +41,20 @@ const newId = () => Crypto.randomUUID().slice(0, 12);
 const numberOrNull = (v: string) => v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v);
 const dayLabel = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const tripDays = (start: string, end: string) => { const days: string[] = []; if (!start || !end || end < start) return days; for (let d = start; d <= end && days.length < 31; d = new Date(Date.parse(`${d}T12:00:00Z`) + 86400000).toISOString().slice(0, 10)) days.push(d); return days; };
+/** Every page in order, whichever the trip uses. */
+const ORDER: Step[] = ["kind", "basics", "won", "remember", "rounds", "points", "teams", "players", "matches", "scores", "results", "winner", "review"];
 function stepsFor(draft: TripDraft): Step[] {
   const kind = draft.kind;
   const hasMatches = !!kind && draft.rounds.some((r) => r.format && isMatchRound(kind, r.format));
-  const hasScores = !!kind && draft.rounds.some((r) => r.format && hasRoundScores(kind, r.format));
+  const hasScores = !!kind && draft.rounds.some((r) => r.format && hasRoundScores(kind, r.format, teamByStrokes(draft)));
   // What was remembered (owner 2026-12-09) decides the rest: hole by hole, match winners, or only who won the trip.
   const remember = draft.remember ?? "matches", matchSteps = remember !== "winner" && hasMatches;
   const scores = remember === "winner" ? false : remember === "holes" ? hasScores || hasMatches : hasScores;
-  return ["kind", "basics", "remember", "rounds", ...(matchSteps ? ["points" as const] : []), ...(kind && kind !== "individual" ? ["teams" as const] : []), "players",
-    ...(matchSteps ? ["matches" as const] : []), ...(scores ? ["scores" as const] : []), ...(remember === "winner" ? ["winner" as const] : []), "review"];
+  // Only who won (owner 2026-12-12): no Rounds page; nothing on it decides anything.
+  return ["kind", "basics", "won", "remember", ...(remember === "winner" ? [] : ["rounds" as const]), ...(matchSteps ? ["points" as const] : []), ...(kind && kind !== "individual" ? ["teams" as const] : []), "players",
+    ...(matchSteps ? ["matches" as const] : []), ...(scores ? ["scores" as const] : []),
+    // Hole by hole with matches (owner 2026-12-12): a Results page after Scores shows each match's worked-out winner.
+    ...(remember === "holes" && hasMatches ? ["results" as const] : []), ...(remember === "winner" ? ["winner" as const] : []), "review"];
 }
 
 /**
@@ -97,12 +103,22 @@ export default function ImportTrip() {
   useEffect(() => { if (loaded) void AsyncStorage.setItem(STORAGE, JSON.stringify(draft)).catch(() => {}); }, [draft, loaded]);
   const update = (change: (d: TripDraft) => void) => setDraft((d) => { const next = JSON.parse(JSON.stringify(d)) as TripDraft; change(next); return next; });
   const steps = stepsFor(draft);
-  const at = Math.max(0, steps.indexOf(step));
+  // How Was It Won? answers the spreadsheet path never asks for, so they're checked here (owner 2026-12-12).
+  // The Handicaps switches start off (owner 2026-12-12): set once, the first time How Was It Won? opens.
+  useEffect(() => {
+    if (step === "won" && (draft.handicaps === undefined || (draft.kind !== "individual" && draft.teamHandicaps === undefined)))
+      update((d) => { d.handicaps ??= false; if (d.kind !== "individual") d.teamHandicaps ??= false; });
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps -- only when the page opens
+  const wonMissing = draft.kind !== "individual" && !draft.teamWinBy ? ["Pick how the team winner is decided."] : [];
+  // A page the trip no longer has (an answer changed while on it): count it as the nearest earlier page, so Back never exits.
+  const later = steps.findIndex((x) => ORDER.indexOf(x) > ORDER.indexOf(step));
+  const at = steps.includes(step) ? steps.indexOf(step) : later === -1 ? steps.length - 1 : Math.max(0, later - 1);
   const checked = useMemo(() => checkDraft(draft, today()), [draft]);
   // Team-name problems show on the Teams page; the rest by their step.
   const problemsFor = (s: Step) => checked.problems.filter((p) => s === "teams" ? p.teams === true : p.step === s && !(p.teams && steps.includes("teams")));
   const go = (s: Step) => { setError(""); setStep(s); if (s === "review" && checked.trip) setSummary(importSummary(checked.trip)); };
-  const next = () => { if (step !== "review" && problemsFor(step).length) { setTried((t) => ({ ...t, [step]: true })); return; } go(steps[Math.min(steps.length - 1, at + 1)]); };
+  const next = () => { if (step === "won" && wonMissing.length) { setTried((t) => ({ ...t, won: true })); return; }
+    if (step !== "review" && problemsFor(step).length) { setTried((t) => ({ ...t, [step]: true })); return; } go(steps[Math.min(steps.length - 1, at + 1)]); };
   const startOver = () => Alert.alert("Start over?", "Everything you've entered for this trip is cleared.", [{ text: "Keep going", style: "cancel" }, { text: "Start over", style: "destructive", onPress: () => { setDraft(emptyDraft()); setTried({}); setSummary(null); setMe(""); go("kind"); } }]);
   const addTrip = async () => {
     setBusy(true); setError("");
@@ -134,7 +150,7 @@ export default function ImportTrip() {
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps -- once each time the Matches page opens
   const days = tripDays(draft.startDate, draft.endDate);
   const named = draft.players.filter((p) => p.name.trim());
-  const shown = tried[step] ? problemsFor(step) : [];
+  const shown = tried[step] ? [...problemsFor(step), ...(step === "won" ? wonMissing.map((message) => ({ step: "won" as const, message })) : [])] : [];
 
   return (
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
@@ -148,7 +164,8 @@ export default function ImportTrip() {
       <View style={styles.progress}><View style={[styles.progressFill, { width: `${((at + 1) / steps.length) * 100}%` }]} /></View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView scrollEnabled={!holding} contentContainerStyle={{ padding: gutter, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-          {step === "rounds" && draft.rounds.length > 0 ? <View style={styles.titleRow}>
+          {/* Stats only when hole by hole was remembered (owner 2026-12-12). */}
+          {step === "rounds" && draft.rounds.length > 0 && draft.remember === "holes" ? <View style={styles.titleRow}>
             <Text style={[styles.title, { flex: 1 }]}>{STEP_LABELS[step]}</Text>
             {/* Stats for every round (owner 2026-12-09); each round also has its own switch. */}
             <Text style={styles.statsLabel}>Stats</Text>
@@ -161,7 +178,8 @@ export default function ImportTrip() {
             <Text style={styles.cardTitle}>{k.label}</Text><Text style={styles.muted}>{k.about}</Text></Pressable>)}
 
           {step === "remember" && REMEMBER.map((c) => <Pressable key={c.value} accessibilityRole="radio" accessibilityState={{ checked: (draft.remember ?? "") === c.value }}
-            onPress={() => { update((d) => { d.remember = c.value; }); go("rounds"); }} style={[styles.card, draft.remember === c.value && styles.cardOn]}>
+            // The page after this one depends on the answer (owner 2026-12-12: "Who won the trip" has no Rounds page).
+            onPress={() => { update((d) => { d.remember = c.value; }); const after = stepsFor({ ...draft, remember: c.value }); go(after[after.indexOf("remember") + 1]); }} style={[styles.card, draft.remember === c.value && styles.cardOn]}>
             <Text style={styles.cardTitle}>{c.label}</Text></Pressable>)}
 
           {/* Regular (1 a match) or Nassau (Front 9, Back 9, Overall: a point each) per match round (owner 2026-12-09). */}
@@ -186,16 +204,37 @@ export default function ImportTrip() {
             <DestinationField label="Where" details={false} compact value={draft.place} onChange={(v) => update((d) => { d.place = v; })} />
             {/* One calendar (owner 2026-12-08): tap the first day, then the last; the days between are highlighted. */}
             <DateRangeCalendar compact start={draft.startDate} end={draft.endDate} max={dayBefore(today())} onChange={(r) => update((d) => { d.startDate = r.start ?? ""; d.endDate = r.end ?? ""; })} />
-            {kind !== "team" && <><Text style={styles.label}>Individual winner decided by</Text>
-              <ChoiceList label="Individual winner decided by" items={[...WINNER_METHODS]} value={draft.method ?? ""} onChange={(m) => update((d) => { d.method = m as WinnerMethod; })} /></>}
+          </>}
+
+          {/* How Was It Won? (owner 2026-12-12): plain rows, the pick in gold, only the questions that fit the trip. */}
+          {step === "won" && <>
+
+            {/* Each winner has its own small Handicaps switch (owner 2026-12-12): an individual gross title can sit beside a net team side. */}
+            {kind !== "team" && <><View style={styles.questionRow}><Text style={[styles.question, { flex: 1 }]}>Individual Winner</Text>
+              <Text style={styles.statsSmall}>Handicaps</Text>
+              <Switch style={styles.smallSwitch} value={draft.handicaps === true} trackColor={{ true: colors.goldBright }} accessibilityLabel="Individual handicaps"
+                onValueChange={(on) => update((d) => { d.handicaps = on; if (!on && d.method === "Lowest net total") d.method = null; })} /></View>
+              <Choices label="Individual Winner" items={INDIVIDUAL_WIN.filter(([v]) => draft.handicaps === true || v !== "Lowest net total")} value={draft.method ?? ""} onChange={(m) => update((d) => { d.method = m as WinnerMethod; })} /></>}
+            {kind !== "individual" && <><View style={styles.questionRow}><Text style={[styles.question, { flex: 1 }]}>Team Winner</Text>
+              <Text style={styles.statsSmall}>Handicaps</Text>
+              <Switch style={styles.smallSwitch} value={draft.teamHandicaps === true} trackColor={{ true: colors.goldBright }} accessibilityLabel="Team handicaps"
+                onValueChange={(on) => update((d) => { d.teamHandicaps = on; })} /></View>
+              <Choices label="Team Winner" items={TEAM_WIN} value={draft.teamWinBy ?? ""}
+                onChange={(v) => update((d) => { d.teamWinBy = v as PastTeamWinBy | "points"; if (v === "counting") d.teamWinCount = d.teamWinCount ?? 4; else delete d.teamWinCount; })} />
+              {draft.teamWinBy === "counting" && <View style={styles.countRow}>
+                <Text style={[styles.value, { flex: 1 }]}>Scores That Count Per Team</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="One fewer" disabled={(draft.teamWinCount ?? 4) <= 1} hitSlop={8} onPress={() => update((d) => { d.teamWinCount = Math.max(1, (d.teamWinCount ?? 4) - 1); })} style={styles.countButton}><Text style={styles.countText}>−</Text></Pressable>
+                <Text style={styles.countValue} accessibilityLiveRegion="polite">{draft.teamWinCount ?? 4}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="One more" disabled={(draft.teamWinCount ?? 4) >= 8} hitSlop={8} onPress={() => update((d) => { d.teamWinCount = Math.min(8, (d.teamWinCount ?? 4) + 1); })} style={styles.countButton}><Text style={styles.countText}>+</Text></Pressable>
+              </View>}</>}
           </>}
 
           {step === "rounds" && kind && <>
             {draft.rounds.map((r, i) => <GoldBox key={r.number} style={styles.card}>
               <View style={styles.cardHead}><Text style={[styles.cardTitle, { flex: 1 }]}>Round {r.number}</Text>
-                <Text style={styles.statsSmall}>Stats</Text>
+                {draft.remember === "holes" && <><Text style={styles.statsSmall}>Stats</Text>
                 <Switch style={styles.smallSwitch} value={r.stats !== false} onValueChange={(on) => update((d) => { if (on) delete d.rounds[i].stats; else d.rounds[i].stats = false; })}
-                  trackColor={{ true: colors.goldBright }} accessibilityLabel={`Round ${r.number} stats`} />
+                  trackColor={{ true: colors.goldBright }} accessibilityLabel={`Round ${r.number} stats`} /></>}
                 <Pressable accessibilityRole="button" accessibilityLabel={`Remove round ${r.number}`} onPress={() => update((d) => { d.rounds.splice(i, 1); d.matches = d.matches.filter((m) => m.round !== r.number); d.scores = d.scores.filter((s) => s.round !== r.number); })}><Text style={styles.bad}>Remove</Text></Pressable></View>
               <Text style={styles.label}>Date</Text>
               <Dropdown label={`Round ${r.number} date`} items={[["", "Not sure"], ...days.map((day) => [day, dayLabel(day)] as [string, string])]} value={r.date ?? ""} onChange={(v) => update((d) => { d.rounds[i].date = v || null; })} />
@@ -215,9 +254,6 @@ export default function ImportTrip() {
           {/* Teams, then Players (owner 2026-12-09): the team names on their own page. */}
           {step === "teams" && <>
             {[0, 1].map((t) => <Field key={t} label={`Team ${t + 1} name`} value={draft.teamNames[t]} placeholder={t ? "Palms" : "Pines"} onChange={(v) => update((d) => { d.teamNames[t] = v; })} />)}
-            {/* Owner 2026-12-09: No = no handicap boxes on Players (a net individual winner still needs them). */}
-            <Text style={styles.label}>Handicaps?</Text>
-            <Chips items={[[1, "Yes"], [0, "No"]]} value={draft.handicaps === false ? 0 : 1} onChange={(v) => update((d) => { if (v === 0) d.handicaps = false; else delete d.handicaps; })} />
           </>}
           {step === "players" && <ImportPlayers players={draft.players} team={team} teamNames={draft.teamNames} showHcp={handicapsShown(draft)}
             onAdd={(player, mine) => { const id = newId(); update((d) => { d.players.push({ id, ...player }); }); if (mine) setMe(id); }}
@@ -273,14 +309,13 @@ export default function ImportTrip() {
               <Pressable accessibilityRole="button" onPress={() => void pasteScores()} style={[styles.add, { flex: 1 }]}><Text style={styles.addText}>Paste scores</Text></Pressable>
             </View>
             {sheetNote ? <Text style={styles.muted}>{sheetNote}</Text> : null}
-            {sheetRounds(draft).map((sr) => {
-              const r = draft.rounds.find((x) => x.number === sr.number)!;
-              return <View key={sr.number} style={{ gap: 8 }}>
-                <ImportScorecard round={sr} draft={draft} update={update} />
-                {draft.remember === "holes" && r.format && isMatchRound(kind, r.format) && <MatchHoles round={r} team={team} teamNames={draft.teamNames} draft={draft} update={update} />}
-              </View>;
-            })}
+            {/* One wide sheet: every round side by side, a row per player (owner 2026-12-12). */}
+            {sheetRounds(draft).length > 0 && <ImportScoreGrid rounds={sheetRounds(draft)} draft={draft} update={update} />}
           </>}
+
+          {/* Results (owner 2026-12-12): each match's winner, worked out from the holes on the Scores page. */}
+          {step === "results" && kind && draft.rounds.filter((r) => r.format && isMatchRound(kind, r.format)).map((r) =>
+            <MatchHoles key={r.number} round={r} team={team} teamNames={draft.teamNames} draft={draft} update={update} />)}
 
           {step === "review" && (checked.problems.length > 0 ? <>
             <Text style={styles.muted}>A few things to fix first:</Text>
@@ -290,8 +325,8 @@ export default function ImportTrip() {
             <GoldBox style={styles.card}>
               <Text style={styles.cardTitle}>{summary.name}</Text><Text style={styles.muted}>{summary.place}</Text>
               <Fact label="Players" value={String(summary.players.length)} /><Fact label="Rounds" value={String(summary.roundCount)} />
-              {summary.teams && <Fact label={`${summary.teams.names[0]} – ${summary.teams.names[1]}`} value={`${summary.teams.points[0]} – ${summary.teams.points[1]}`} />}
-              {summary.teams && <Fact label="Team winner" value={summary.teams.winner ?? "No matches"} />}
+              {summary.teams && <Fact label={`${summary.teams.names[0]} – ${summary.teams.names[1]}`} value={summary.teams.byStrokes ? `${toParLabel(summary.teams.points[0])} – ${toParLabel(summary.teams.points[1])}` : `${summary.teams.points[0]} – ${summary.teams.points[1]}`} />}
+              {summary.teams && <Fact label="Team winner" value={summary.teams.winner ?? (summary.teams.byStrokes ? "No scores yet" : "No matches")} />}
               {summary.champion && <Fact label={`Champion (${summary.champion.method.toLowerCase()})`} value={summary.champion.name ?? "Tied"} />}
             </GoldBox>
             <Text style={styles.label}>Which player is you?</Text>
@@ -410,15 +445,20 @@ function CourseField({ round, name, pars, onPick, onTyped }: { round: number; na
 }
 
 /** A pick-one list (owner 2026-12-08: no pills): a row per option, the chosen one ticked. */
-function ChoiceList({ label, items, value, onChange }: { label: string; items: string[]; value: string; onChange: (v: string) => void }) {
+/** How Was It Won? choices (owner 2026-12-12: every word capitalised). The saved values stay as they were. */
+const INDIVIDUAL_WIN: [string, string][] = [["Lowest net total", "Lowest Net"], ["Lowest gross total", "Lowest Gross"], ["Most Stableford points", "Most Stableford Points"], ["Most match points", "Most Match Points"]];
+const TEAM_WIN: [string, string][] = [["points", "Most Points"], ["strokes", "Fewest Total Strokes"], ["counting", "Fewest Counted Strokes"]];
+
+/** Plain rows; nothing picked at first, the pick filled with the app's gold (owner 2026-12-12, no checks or pills). `items` are [value, label]. */
+function Choices({ label, items, value, onChange }: { label: string; items: [string, string][]; value: string; onChange: (v: string) => void }) {
   return <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel={label}>
-    {items.map((item, i) => <Pressable key={item} accessibilityRole="radio" accessibilityState={{ checked: value === item }} onPress={() => onChange(item)}
-      style={({ pressed }) => [styles.choice, i > 0 && styles.choiceLine, pressed && styles.choicePressed]}>
-      <Text style={[styles.choiceText, value === item && styles.choiceTextOn]}>{item}</Text>
-      {value === item && <Text style={styles.choiceCheck}>✓</Text>}
+    {items.map(([v, text], i) => <Pressable key={v} accessibilityRole="radio" accessibilityState={{ checked: value === v }} onPress={() => onChange(v)}
+      style={({ pressed }) => [styles.choice, i > 0 && styles.choiceLine, value === v ? styles.choicePicked : pressed && styles.choicePressed]}>
+      <Text style={[styles.choiceText, value === v && styles.choicePickedText]}>{text}</Text>
     </Pressable>)}
   </View>;
 }
+
 
 /** A drop-down (owner 2026-12-08: no pills): the pick with ▾; tap for a ticked list, a tap on a row picks it and closes. */
 function Dropdown({ label, items, value, onChange, placeholder = "Pick one" }: { label: string; items: [string, string][]; value: string; onChange: (v: string) => void; placeholder?: string }) {
@@ -465,6 +505,13 @@ const styles = StyleSheet.create({
   muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
   value: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
+  /** How Was It Won? questions, in Title Case (owner 2026-12-12). */
+  question: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream, marginTop: 6 },
+  questionRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
+  countRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, minHeight: 52, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
+  countButton: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.gold, alignItems: "center", justifyContent: "center" },
+  countText: { fontFamily: fonts.bold, fontSize: 20, color: colors.goldBright, marginTop: -2 },
+  countValue: { minWidth: 22, textAlign: "center", fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   bad: { fontFamily: fonts.semibold, fontSize: 13, color: colors.errorOnMaroon },
   input: { minHeight: 46, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.inputOnMaroon, color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
   courseRow: { flexDirection: "column", alignItems: "flex-start", justifyContent: "center", gap: 2, paddingVertical: 8 },
@@ -478,6 +525,8 @@ const styles = StyleSheet.create({
   choiceText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.boardInk },
   choiceTextOn: { fontFamily: fonts.bold, color: colors.cream },
   choiceCheck: { fontFamily: fonts.bold, fontSize: 17, color: colors.goldBright },
+  choicePicked: { backgroundColor: colors.goldBright },
+  choicePickedText: { fontFamily: fonts.bold, color: colors.maroon900 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorderSoft, justifyContent: "center" },
   chipOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
@@ -554,7 +603,8 @@ function MatchHoles({ round, team, teamNames, draft, update }: { round: TripDraf
       return <View key={m.id} style={styles.match}>
         <Text style={styles.label}>{sideName(m, 0)} vs {sideName(m, 1)}</Text>
         {result ? <Text style={styles.value}>{result.nassau ? `Front ${winnerName(result.nassau[0])} · Back ${winnerName(result.nassau[1])} · Overall ${winnerName(result.nassau[2])} ${result.result}` : result.winner === "halved" ? "Halved" : `${winnerName(result.winner)} ${result.result}`}</Text>
-          : <WinnerPick match={m} nassau={round.points === "nassau" && round.holes !== 9} names={[sideName(m, 0), sideName(m, 1)]} onChange={(change) => update((d) => { Object.assign(d.matches[i], change); })} />}
+          // Hole by hole (owner 2026-12-12): no picking who won; it's worked out once every hole is in.
+          : <Text style={styles.muted}>Add every hole to work out who won.</Text>}
       </View>;
     })}
   </GoldBox>;

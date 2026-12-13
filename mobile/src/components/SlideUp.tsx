@@ -1,7 +1,6 @@
 ﻿import { type ReactNode } from "react";
 import { Animated, Modal, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SheetDragContext, useDragToClose } from "~/components/dragToClose.ts";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { GRABBER_SPACE, SheetGrabber } from "~/components/SheetGrabber.tsx";
 import { colors } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -20,11 +19,10 @@ export function SlideUp({ children, onClose, flushTop = false }: { children: Rea
   return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.overlay}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: drag.fade }]} />
-      <Animated.View style={[styles.sheet, { backgroundColor: tripColors.maroon900, height: sheetHeight, transform: [{ translateY: drag.y }] }]} accessibilityViewIsModal>
+      <Animated.View {...drag.bodyPanHandlers} style={[styles.sheet, { backgroundColor: tripColors.maroon900, height: sheetHeight, transform: [{ translateY: drag.y }] }]} accessibilityViewIsModal>
         {!flushTop && <View style={styles.handleSpace} />}
         <View style={styles.body}><SheetDragContext.Provider value={drag.sheet}>{children}</SheetDragContext.Provider></View>
         <SheetGrabber drag={drag} />
-        <SheetClose corner onPress={onClose} />
       </Animated.View>
     </View>
   </Modal>;

@@ -4,7 +4,6 @@ import { ScrollView as RNScrollView, StyleSheet, Text, View } from "react-native
 import { SafeAreaView } from "react-native-safe-area-context";
 import { RoundsTab, StatsTab } from "~/components/profile/ProfileTabs.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
@@ -50,7 +49,6 @@ export function PredictPlayerSheet({ name, username, onClose }: { name: string; 
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <View style={styles.top}>
           <Text style={styles.name} numberOfLines={1}>{name}</Text>
-          <SheetClose onPress={onClose} />
         </View>
         {!profile ? (
           <StateSlot height={240} tone="dark" state={load.status === "loading" ? { kind: "loading" } : { kind: "error", message: load.status === "error" ? load.message : "Couldn't load." }} />

@@ -1,4 +1,4 @@
-import { COUNTING, isMatchRound, ownBall, type FairwayResult, type GreenResult, type PastFormat, type TripDraft } from "./pastTripModel.ts";
+import { COUNTING, isMatchRound, ownBall, teamByStrokes, type FairwayResult, type GreenResult, type PastFormat, type TripDraft } from "./pastTripModel.ts";
 
 /** Import a trip → Scores (owner 2026-12-09): the rounds that need scores and who gets a row, for the scorecards and the spreadsheet. Pure, no spreadsheet library. */
 /** Who gets a row in a round: its players (or, hole by hole, the match players; a shared-ball side as "A & B"). */
@@ -14,14 +14,16 @@ export function sheetRounds(draft: TripDraft): SheetRound[] {
   return draft.rounds.flatMap((r): SheetRound[] => {
     if (!r.format) return [];
     const holes: 9 | 18 = r.holes === 9 ? 9 : 18;
-    const base = { number: r.number, holes, par: (r.holePars ?? []).slice(0, holes), stats: r.stats !== false,
+    // Stats rows only when hole by hole was remembered (owner 2026-12-12).
+    const base = { number: r.number, holes, par: (r.holePars ?? []).slice(0, holes), stats: draft.remember === "holes" && r.stats !== false,
       title: [`Round ${r.number}`, r.format, r.course.trim()].filter(Boolean).join(" · ") };
     const matches = draft.matches.filter((m) => m.round === r.number);
     if (draft.remember === "holes" && isMatchRound(kind, r.format)) {
       if (!ownBall(r.format as PastFormat)) return [{ ...base, stats: false, rows: matches.flatMap((m) => ([0, 1] as const).map((s) => ({ key: `${m.id}:${s}`, name: m.sides[s].map(name).join(" & "), side: { match: m.id, side: s } }))) }];
       return [{ ...base, rows: matches.flatMap((m) => [...m.sides[0], ...m.sides[1]]).map((id) => ({ key: id, name: name(id) })) }];
     }
-    const scored = r.format === COUNTING || (solo && ownBall(r.format as PastFormat));
+    // When the team wins on strokes, every own-ball round needs everyone's score (owner 2026-12-12).
+    const scored = r.format === COUNTING || ((solo || teamByStrokes(draft)) && ownBall(r.format as PastFormat));
     return scored ? [{ ...base, rows: named.map((p) => ({ key: p.id, name: p.name.trim() })) }] : [];
   });
 }
@@ -61,8 +63,9 @@ export interface TemplateRow { kind: "group" | "title" | "hole" | "par" | "blank
  */
 export function templateTable(rounds: SheetRound[]): TemplateRow[] {
   const groups = [
-    { label: "Individual rounds", rounds: rounds.filter((r) => !r.rows.some((x) => x.side)) },
-    { label: "Team rounds · one ball", rounds: rounds.filter((r) => r.rows.some((x) => x.side)) },
+    // The same two parts and names as the app's Scores page (owner 2026-12-12).
+    { label: "Individual Scores", rounds: rounds.filter((r) => !r.rows.some((x) => x.side)) },
+    { label: "Team Rounds", rounds: rounds.filter((r) => r.rows.some((x) => x.side)) },
   ].filter((g) => g.rounds.length);
   const widthOf = (rs: SheetRound[]) => { const c = columnsOf(rs); return c.length ? c[c.length - 1].start + c[c.length - 1].round.holes + 1 : 1; };
   const width = Math.max(1, ...groups.map((g) => widthOf(g.rounds)));
@@ -78,7 +81,7 @@ export function templateTable(rounds: SheetRound[]): TemplateRow[] {
     for (const { round: r, start } of cols) {
       title[start] = r.title;
       for (let h = 0; h < r.holes; h++) { hole[start + h] = h + 1; par[start + h] = r.par[h] ?? ""; }
-      hole[start + r.holes] = "Total";
+      hole[start + r.holes] = "Tot";
       const known = r.par.slice(0, r.holes);
       par[start + r.holes] = known.length === r.holes && known.every((x) => typeof x === "number") ? (known as number[]).reduce((a, b) => a + b, 0) : "";
     }
@@ -97,47 +100,49 @@ export const templateGrid = (rounds: SheetRound[]) => templateTable(rounds).map(
 /** Copy template (plain text): the grid, tab-separated, so it pastes into any sheet as cells. */
 export const scoreTemplateText = (rounds: SheetRound[]) => templateGrid(rounds).map((row) => row.join("\t")).join("\n");
 
-/** Balata colours for the styled copy. */
-const INK = { maroon: "#3a0b11", gold: "#c9a86e", goldLight: "#f3e9d2", cream: "#fbf8f1", grey: "#6b6b6b", line: "#c9a86e" };
+/** The app's Scores page colours (owner 2026-12-12: "look the exact same… the greens"): its dark green board, cream
+ *  names, gold hole numbers, light Par and stat text, and its soft gold lines (rgba(201,193,140,0.53) over the board, made solid). */
+const INK = { board: "#0d3023", cream: "#fbf8f1", gold: "#e7dd9e", ink: "#e5d4c7", line: "#717d5b" };
 const esc = (v: string | number) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /**
- * Copy template (styled, owner 2026-12-09: "borders … clean … a Balata style template"): the same table as HTML — maroon
- * group and round headers, gold borders, a gold Hole row, light Par row, bold names, grey stat rows — which Google Sheets
- * and Excel keep when pasted. The plain text copy goes along with it for anything that can't take styles.
+ * Copy template (styled; owner 2026-12-12: the same look as the app's Scores page, its greens): the same table as HTML —
+ * the dark green board, cream names, gold Hole row, light Par and stat rows, soft gold lines — which Google Sheets and
+ * Excel keep when pasted. The plain text copy goes along with it for anything that can't take styles.
  */
 export function scoreTemplateHtml(rounds: SheetRound[]): string {
   const rows = templateTable(rounds);
   const cell = (v: string | number, style: string, span = 1) => `<td${span > 1 ? ` colspan="${span}"` : ""} style="${style}">${esc(v)}</td>`;
   const border = `border:1px solid ${INK.line};`;
-  const base = "font-family:Arial,Helvetica,sans-serif;font-size:11pt;height:22px;";
+  // Every cell on the board colour, like the app's sheet; Georgia stands in for the app's serif.
+  const base = `font-family:Georgia,'Times New Roman',serif;font-size:11pt;height:24px;background:${INK.board};color:${INK.cream};`;
   const html = rows.map((r) => {
     const width = r.cells.length;
-    if (r.kind === "group") return `<tr>${cell(r.cells[0], `${base}background:${INK.maroon};color:${INK.cream};font-weight:bold;font-size:12pt;padding:4px 8px;`, width)}</tr>`;
+    if (r.kind === "group") return `<tr>${cell(r.cells[0], `${base}font-weight:bold;font-size:14pt;padding:6px 8px;`, width)}</tr>`;
     if (r.kind === "blank") return `<tr>${cell("", base, width)}</tr>`;
     if (r.kind === "title") {
       const parts: string[] = [cell("", base)];
       let c = 1;
-      for (const s of r.spans ?? []) {
-        while (c < s.start) { parts.push(cell("", base)); c++; }
-        parts.push(cell(r.cells[s.start], `${base}${border}background:${INK.maroon};color:${INK.cream};font-weight:bold;text-align:center;`, s.width));
-        c += s.width;
+      for (const s2 of r.spans ?? []) {
+        while (c < s2.start) { parts.push(cell("", base)); c++; }
+        parts.push(cell(r.cells[s2.start], `${base}font-weight:bold;text-align:left;padding-left:4px;`, s2.width));
+        c += s2.width;
       }
       return `<tr>${parts.join("")}</tr>`;
     }
     return `<tr>${r.cells.map((v, c) => {
       if (c > 0 && r.gaps.includes(c)) return cell("", base);
-      const inRound = c > 0 && (r.spans ?? rows.find((x) => x.kind === "title" && x.gaps === r.gaps)?.spans ?? []).some((s) => c >= s.start && c < s.start + s.width);
+      const inRound = c > 0 && (r.spans ?? rows.find((x) => x.kind === "title" && x.gaps === r.gaps)?.spans ?? []).some((s2) => c >= s2.start && c < s2.start + s2.width);
       if (c > 0 && !inRound) return cell("", base);
       const head = c === 0;
-      const style = r.kind === "hole" ? `${base}${border}background:${INK.gold};color:${INK.maroon};font-weight:bold;text-align:center;`
-        : r.kind === "par" ? `${base}${border}background:${INK.goldLight};color:${INK.maroon};text-align:center;`
-        : r.kind === "player" ? `${base}${border}${head ? "font-weight:bold;" : "text-align:center;"}color:${INK.maroon};`
-        : `${base}${border}color:${INK.grey};font-size:10pt;${head ? "padding-left:14px;" : "text-align:center;"}`;
+      const style = r.kind === "hole" ? `${base}${border}border-bottom:2px solid ${INK.line};color:${INK.gold};font-weight:bold;font-size:10pt;${head ? "" : "text-align:center;"}`
+        : r.kind === "par" ? `${base}${border}color:${INK.ink};font-size:10pt;${head ? "" : "text-align:center;"}`
+        : r.kind === "player" ? `${base}${border}${head ? "font-weight:bold;" : "text-align:center;font-weight:bold;"}color:${INK.cream};`
+        : `${base}${border}color:${INK.ink};font-size:10pt;${head ? "padding-left:14px;" : "text-align:center;"}`;
       return cell(v, `${style}${head ? "min-width:140px;" : "width:34px;"}`);
     }).join("")}</tr>`;
   }).join("");
-  return `<table style="border-collapse:collapse;">${html}</table>`;
+  return `<table style="border-collapse:collapse;background:${INK.board};">${html}</table>`;
 }
 
 const yes = (v: unknown) => /^(y|yes|1|✓|x|hit|true)$/i.test(String(v ?? "").trim());
@@ -161,7 +166,7 @@ export function readScoreGrid(grid: unknown[][], rounds: SheetRound[]): SheetSco
       current = null;
       continue;
     }
-    if (/^(individual|team) rounds/i.test(String(row?.[0] ?? "").trim())) continue;
+    if (/^(individual (rounds|scores)|team rounds)/i.test(String(row?.[0] ?? "").trim())) continue;
     const label = cell(row, 0);
     if (!label || /^(hole|par)$/i.test(label)) continue;
     const stat = (Object.keys(STAT_ROWS) as StatKey[]).find((k) => label.toLowerCase().startsWith(STAT_ROWS[k].split(" ")[0].toLowerCase()));

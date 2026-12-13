@@ -11,7 +11,7 @@ export * from "./pastTripModel.ts";
  */
 
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
-const SHEET_FOR_STEP: Record<DraftStep, string> = { kind: "Trip", basics: "Trip", players: "Trip", rounds: "Rounds", matches: "Matches", scores: "Scores", winner: "Trip" };
+const SHEET_FOR_STEP: Record<DraftStep, string> = { kind: "Trip", basics: "Trip", won: "Trip", players: "Trip", rounds: "Rounds", matches: "Matches", scores: "Scores", winner: "Trip" };
 
 // ---------------------------------------------------------------- reading the file
 
@@ -253,7 +253,9 @@ export function importInput(trip: ImportedTrip, me: string | null, organizerName
     players: results.players.map((p) => ({ id: p.id, name: p.name })),
     // Players picked from search (owner 2026-12-09): their new spot and account, invited after the trip is saved.
     links: results.players.flatMap((p) => p.profileId && p.id !== (mine ? id(mine.id) : null) ? [{ member: p.id, profile: p.profileId }] : []),
-    rounds: trip.rounds.map((r, i) => ({ roundNumber: r.number, dayNumber: day(r, i), playDate: r.date, courseName: r.course })),
+    // A "who won" trip has no rounds (owner 2026-12-12); the trip still needs one, so a blank one (no date or course) is saved.
+    rounds: trip.rounds.length ? trip.rounds.map((r, i) => ({ roundNumber: r.number, dayNumber: day(r, i), playDate: r.date, courseName: r.course }))
+      : [{ roundNumber: 1, dayNumber: 1, playDate: null, courseName: "" }],
     results,
   };
 }

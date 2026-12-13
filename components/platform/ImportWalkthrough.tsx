@@ -1,5 +1,6 @@
 "use client";
 
+import { toParLabel } from "@/lib/platform/teamWin";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,7 +15,7 @@ import styles from "./ImportWalkthrough.module.css";
 import { AppSelect } from "@/components/platform/AppSelect";
 
 type Step = DraftStep | "review";
-const STEP_LABELS: Record<Step, string> = { kind: "Kind", basics: "Basics", rounds: "Rounds", players: "Players", matches: "Matches", scores: "Scores", winner: "Winner", review: "Review" };
+const STEP_LABELS: Record<Step, string> = { kind: "Kind", basics: "Basics", won: "How Was It Won?", rounds: "Rounds", players: "Players", matches: "Matches", scores: "Scores", winner: "Winner", review: "Review" };
 const KINDS: { kind: PastTripKind; label: string; about: string; icon: typeof User }[] = [
   { kind: "individual", label: "Individual", about: "Everyone plays for themselves.", icon: User },
   { kind: "team", label: "Team", about: "Two teams play matches.", icon: Users },
@@ -87,7 +88,8 @@ function Walkthrough({ endpoint = "/api/golf-trips/import", backHref = "/golf-tr
   const steps = stepsFor(draft);
   const at = Math.max(0, steps.indexOf(step));
   const checked = useMemo(() => checkDraft(draft, today()), [draft]);
-  const stepProblems = (s: Step) => checked.problems.filter((p) => p.step === s);
+  // The website keeps the winner choices on Basics; the app's How Was It Won? page ("won") problems show there.
+  const stepProblems = (s: Step) => checked.problems.filter((p) => p.step === s || (s === "basics" && p.step === "won"));
   const go = (s: Step) => {
     setError("");
     setStep(s);
@@ -270,7 +272,7 @@ function Walkthrough({ endpoint = "/api/golf-trips/import", backHref = "/golf-tr
           <dl className={styles.facts}>
             <div><dt>Players</dt><dd>{summary.players.length}</dd></div>
             <div><dt>Rounds</dt><dd>{summary.roundCount}</dd></div>
-            {summary.teams && <div><dt>{summary.teams.names[0]} – {summary.teams.names[1]}</dt><dd>{summary.teams.points[0]} – {summary.teams.points[1]}</dd></div>}
+            {summary.teams && <div><dt>{summary.teams.names[0]} – {summary.teams.names[1]}</dt><dd>{summary.teams.byStrokes ? `${toParLabel(summary.teams.points[0])} – ${toParLabel(summary.teams.points[1])}` : `${summary.teams.points[0]} – ${summary.teams.points[1]}`}</dd></div>}
             {summary.teams && <div><dt>Team winner</dt><dd>{summary.teams.winner ?? "No matches"}</dd></div>}
             {summary.champion && <div><dt>Champion ({summary.champion.method.toLowerCase()})</dt><dd>{summary.champion.name ?? "Tied"}</dd></div>}
           </dl>

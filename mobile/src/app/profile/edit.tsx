@@ -16,7 +16,6 @@ import { SOCIAL_PLATFORMS, SOCIALS_MAX, socialDisplay, socialFromInput, socialLa
 import { Avatar } from "~/components/Avatar.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
 import { SocialIcon } from "~/components/profile/SocialIcon.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet, apiJson, assetUrl } from "~/lib/api.ts";
 import { uploadProfilePhoto } from "~/lib/shrinkPhoto.ts";
@@ -187,7 +186,7 @@ function EditForm({ initial }: { initial: Initial }) {
         </View>
       </Modal>
       <Modal visible={panel === "links"} animationType="slide" presentationStyle="pageSheet" closeButton={false} onRequestClose={() => setPanel(null)}>
-        <SocialsPanel initial={links} onClose={(saved) => { if (saved) setLinks(saved); setPanel(null); }} />
+        <SocialsPanel initial={links} onSaved={setLinks} onClose={(saved) => { if (saved) setLinks(saved); setPanel(null); }} />
       </Modal>
     </SafeAreaView>
   );
@@ -197,7 +196,7 @@ function EditForm({ initial }: { initial: Initial }) {
  * Socials (website SocialsPanel): up to 4, one per app. The list (with remove) and + Add social → pick an app → type
  * the username (or paste the profile link) → Save. Every add / remove saves right away (PUT /api/account/links).
  */
-function SocialsPanel({ initial, onClose }: { initial: ProfileSocial[]; onClose: (saved: ProfileSocial[] | null) => void }) {
+function SocialsPanel({ initial, onClose, onSaved }: { initial: ProfileSocial[]; onClose: (saved: ProfileSocial[] | null) => void; onSaved: (saved: ProfileSocial[]) => void }) {
   const [socials, setSocials] = useState(initial);
   const [step, setStep] = useState<"list" | "pick" | SocialPlatform>("list");
   const [typed, setTyped] = useState("");
@@ -210,7 +209,9 @@ function SocialsPanel({ initial, onClose }: { initial: ProfileSocial[]; onClose:
     const reply = await apiJson<{ links?: ProfileSocial[] }>("/api/account/links", { method: "PUT", body: { links: next.map(({ platform, url }) => ({ platform, url })) } });
     setSaving(false);
     if (!reply.ok) { setError(reply.error || "Couldn't save your socials. Try again."); return; }
-    setSocials(reply.body.links ?? next); setStep("list"); setTyped("");
+    const saved = reply.body.links ?? next;
+    // The profile page's list updates as soon as it's saved, so closing the sheet by dragging keeps it (no X any more).
+    setSocials(saved); setStep("list"); setTyped(""); onSaved(saved);
   }
   // Username apps start the box with "@" (it can't be erased); the website and Strava take a link or number instead.
   const usesAt = (platform: SocialPlatform) => platform !== "website" && platform !== "strava";
@@ -269,7 +270,6 @@ function SocialsPanel({ initial, onClose }: { initial: ProfileSocial[]; onClose:
         </View>
       )}
       {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
-      {(step === "list" || step === "pick") && <SheetClose corner onPress={() => onClose(socials)} />}
     </View>
   );
 }

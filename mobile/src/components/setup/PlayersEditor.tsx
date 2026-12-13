@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View, Keyboard } from "react-native";
 import type { RoundGuest, RoundPlayer } from "@/lib/platform/personalRound";
 import { MAX_ROUND_PLAYERS } from "@/lib/platform/roundSetupForm";
 import { Avatar } from "~/components/Avatar.tsx";
@@ -51,7 +51,7 @@ export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scor
         </View>)}
       </View>
       <Modal visible={adding !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAdding(null)}>
-        <View style={styles.sheet}><View style={styles.sheetTop}><Text style={styles.sheetTitle}>Add Player</Text><Pressable accessibilityRole="button" onPress={() => setAdding(null)}><Text style={styles.rowName}>Done</Text></Pressable></View>
+        <View style={styles.sheet}><View style={styles.sheetTop}><Text style={styles.sheetTitle}>Add Player</Text><Pressable accessibilityRole="button" hitSlop={12} onPress={() => { Keyboard.dismiss(); setAdding(null); }} style={styles.done}><Text style={styles.doneText}>Done</Text></Pressable></View>
         {adding !== null && <AddPlayer autoFocus onDone={() => setAdding(null)} taken={players.flatMap(p => p.profileId ? [p.profileId] : [])}
         onInvite={(player, photo) => { if (player.profileId) setPhotos(all => ({ ...all, [player.profileId!]: photo ?? null })); onPlayers([...players, player]); setAdding(null); }}
         onGuest={name => { onGuests([...guests, { id: newGuestId(), name, handicap: null }]); setAdding(null); }} />}
@@ -164,7 +164,8 @@ export function AddPlayer({ taken, onInvite, onGuest, autoFocus = false, onDone 
           autoFocus={autoFocus} onBlur={() => { if (!query.trim()) onDone?.(); }}
           maxLength={40} autoCorrect={false} autoCapitalize="words" returnKeyType={guest || results.length ? "go" : "done"} accessibilityLabel="Add a player" style={styles.input}
           // Keyboard Add (owner 2026-12-09: testers tapped Next instead): the top account, else the guest.
-          onSubmitEditing={addTop} blurOnSubmit={false} />
+          // An empty box: the return key closes the sheet (owner 2026-12-12: "it won't let me get out").
+          onSubmitEditing={() => { if (!text) { Keyboard.dismiss(); onDone?.(); } else addTop(); }} blurOnSubmit={false} />
       </View>
       {results.map((account) => (
         <Pressable key={account.id} accessibilityRole="button" accessibilityLabel={`Invite ${account.name}`} style={({ pressed }) => [styles.result, pressed && styles.pressed]}
@@ -204,6 +205,8 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter, gap: 8 },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: gutter, paddingBottom: 8 },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  done: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.gold, justifyContent: "center" },
+  doneText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   teeRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   teeRowOn: { borderColor: colors.gold, backgroundColor: "rgba(201,168,110,0.18)" },
   teeCell: { fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted },

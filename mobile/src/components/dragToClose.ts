@@ -1,5 +1,5 @@
 import { createContext, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, PanResponder, type PanResponderGestureState } from "react-native";
+import { Animated, Keyboard, PanResponder, type PanResponderGestureState } from "react-native";
 import { sheetHandleAction } from "~/lib/sheetHandle.ts";
 
 /** Points from the top of the sheet that always pull it down (grab bar + title row). */
@@ -11,10 +11,11 @@ const downward = (g: PanResponderGestureState) => g.dy > 8 && Math.abs(g.dy) > M
  * (then a drag on the list scrolls it, not the sheet), and stop scrolling while the sheet is being dragged — so the
  * list doesn't move faster than the sheet.
  */
-export type SheetDrag = { report: (id: number, scrolled: boolean) => void; dragging: boolean };
+export type SheetDrag = { report: (id: number, scrolled: boolean) => void; dragging: boolean;
+  /** Slide the sheet away and close it (a list pulled down past its top, owner 2026-12-12). */ close: () => void };
 export const SheetDragContext = createContext<SheetDrag | null>(null);
 
-/** Drag a sheet from its visible grabber or narrow top strip. The content never initiates dismissal. */
+/** Drag a sheet from its grabber, its top strip, or anywhere on it (`bodyPanHandlers`, owner 2026-12-12). */
 export function useDragToClose(onClose: () => void, height: number, visible = true) {
   const y = useRef(new Animated.Value(0)).current;
   const close = useRef(onClose);
@@ -26,7 +27,7 @@ export function useDragToClose(onClose: () => void, height: number, visible = tr
   const handlePan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
-    onPanResponderGrant: () => { y.stopAnimation(); setDragging(true); },
+    onPanResponderGrant: () => { Keyboard.dismiss(); y.stopAnimation(); setDragging(true); },
     onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_, g) => { y.setValue(Math.max(0, g.dy)); },
     onPanResponderRelease: (_, g) => {
@@ -42,20 +43,37 @@ export function useDragToClose(onClose: () => void, height: number, visible = tr
   // The full-width top strip responds only to a downward drag; a tap outside the visible grabber does nothing.
   const stripPan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => downward(g),
-    onPanResponderGrant: () => { y.stopAnimation(); setDragging(true); },
+    onPanResponderGrant: () => { Keyboard.dismiss(); y.stopAnimation(); setDragging(true); },
     onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_, g) => { y.setValue(Math.max(0, g.dy)); },
     onPanResponderRelease: (_, g) => {
       setDragging(false);
-      if (g.dy > height * 0.16 || g.vy > 0.5) Animated.timing(y, { toValue: height, duration: 200, useNativeDriver: true }).start(({ finished }) => { if (finished) close.current(); });
+      if (g.dy > height * 0.12 || g.vy > 0.35) Animated.timing(y, { toValue: height, duration: 200, useNativeDriver: true }).start(({ finished }) => { if (finished) close.current(); });
       else Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 240 }).start();
     },
     onPanResponderTerminate: () => { setDragging(false); Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 240 }).start(); },
   }), [y, height]);
-  const sheet = useMemo<SheetDrag>(() => ({ report: (id, isScrolled) => { scrolled.current.set(id, isScrolled); }, dragging }), [dragging]);
+  // Anywhere on the sheet (owner 2026-12-12: no X, "very easy to slide up and down from anywhere"): a clear downward drag
+  // moves the sheet, unless a list inside it is scrolled down (then the list scrolls back up first). Taps, sideways
+  // swipes and upward drags still reach the content. Released past 12% of the way or flicked, it closes; otherwise it
+  // springs back up.
+  const bodyPan = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, g) => downward(g) && ![...scrolled.current.values()].some(Boolean),
+    onPanResponderGrant: () => { Keyboard.dismiss(); y.stopAnimation(); setDragging(true); },
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_, g) => { y.setValue(Math.max(0, g.dy)); },
+    onPanResponderRelease: (_, g) => {
+      setDragging(false);
+      if (g.dy > height * 0.12 || g.vy > 0.35) Animated.timing(y, { toValue: height, duration: 200, useNativeDriver: true }).start(({ finished }) => { if (finished) close.current(); });
+      else Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 240 }).start();
+    },
+    onPanResponderTerminate: () => { setDragging(false); Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 240 }).start(); },
+  }), [y, height]);
+  const sheet = useMemo<SheetDrag>(() => ({ report: (id, isScrolled) => { scrolled.current.set(id, isScrolled); }, dragging,
+    close: () => { Keyboard.dismiss(); Animated.timing(y, { toValue: height, duration: 220, useNativeDriver: true }).start(() => close.current()); } }), [dragging, y, height]);
   /** The dimmed background fades as the sheet goes down. */
   const fade = y.interpolate({ inputRange: [0, Math.max(1, height)], outputRange: [1, 0], extrapolate: "clamp" });
   /** Slide the sheet away, then close it (a tap on the grab bar). */
   const dismiss = () => Animated.timing(y, { toValue: height, duration: 220, useNativeDriver: true }).start(() => close.current());
-  return { y, fade, handlePanHandlers: handlePan.panHandlers, stripPanHandlers: stripPan.panHandlers, sheet, dismiss };
+  return { y, fade, handlePanHandlers: handlePan.panHandlers, stripPanHandlers: stripPan.panHandlers, bodyPanHandlers: bodyPan.panHandlers, sheet, dismiss };
 }

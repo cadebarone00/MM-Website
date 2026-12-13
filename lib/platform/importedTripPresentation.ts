@@ -1,4 +1,5 @@
 import type { SavedGolfTrip } from "./golfTripCreate";
+import { toParLabel } from "./teamWin.ts";
 import type { GolfLeaderboardEntry, GolfMatchCompetitor, GolfMatchPairing, GolfMatchPreview, GolfMatchSide, RoundScoring } from "./golfTripPreviewFixture";
 import type { PlayerRound, PlayerRoundHole } from "./playerRounds";
 import { tripStats } from "./tripStats.ts";
@@ -49,7 +50,8 @@ const FINAL_SIDE = (name: string, winPct: number): GolfMatchSide => ({ name, win
 export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["members"] = []): ImportedTripView {
   const results = pastTripResults(trip);
   const rounds = [...trip.rounds].sort((a, b) => a.number - b.number);
-  const last = rounds.at(-1)!;
+  // A "who won" import has no rounds (owner 2026-12-12): show the trip as one round on its last day, no course.
+  const last = rounds.at(-1) ?? { number: 1, date: trip.endDate, course: "", format: "Stroke Play" as const, par: null };
   const member = (id: string) => members.find((m) => m.id === id && m.invitationStatus === "accepted");
   const line = (id: string) => results.players.find((p) => p.player === id);
   const golfer = (id: string, course: string) => {
@@ -115,10 +117,15 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
     round: last.number, roundCount: rounds.length, course: last.course, roundDate: last.date ?? trip.endDate, format: last.format,
     handicap: hasHandicaps, scoring: hasHandicaps ? "Both" : "Gross", par: fullPars(rounds.find((r) => r.number === roundStandings.at(-1)?.standingsRound) ?? last), parIsReference: true,
     sides: [FINAL_SIDE(names[0], winPct(0)), FINAL_SIDE(names[1], winPct(1))],
-    matches, leaderboard: roundStandings.at(-1)!.leaderboard, roundStandings, ...(team ? { roundScoring } : {}),
+    matches, leaderboard: roundStandings.at(-1)?.leaderboard ?? [], roundStandings, ...(team ? { roundScoring } : {}),
   };
   const championName = trip.players.find((p) => p.id === results.champion)?.name ?? null;
-  const teamLine = team && results.teamTotals ? results.teamWinner === "tied"
+  // Won on strokes (owner 2026-12-12): totals to par, the lower team first ("won −12 to −8").
+  const tp = (n: number) => toParLabel(n);
+  const teamLine = team && results.teamTotals ? results.byStrokes
+    ? (results.teamWinner === "tied" ? `${names[0]} and ${names[1]} tied at ${tp(results.teamTotals[0])}`
+      : results.teamWinner === null ? null : `${names[results.teamWinner]} won ${tp(Math.min(...results.teamTotals))} to ${tp(Math.max(...results.teamTotals))}`)
+    : results.teamWinner === "tied"
     ? `${names[0]} and ${names[1]} tied ${results.teamTotals[0]}–${results.teamTotals[1]}`
     : results.teamWinner === null ? null : `${names[results.teamWinner]} won ${Math.max(...results.teamTotals)}–${Math.min(...results.teamTotals)}` : null;
   // Counting Scores rounds as the Golf tab's counting card shows them (to par when the round has a par, else strokes).

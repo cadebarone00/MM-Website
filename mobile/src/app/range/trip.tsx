@@ -5,7 +5,6 @@ import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { Button } from "~/components/Button.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { assetUrl } from "~/lib/api.ts";
 import { usePlayData } from "~/lib/playData.tsx";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
@@ -55,7 +54,6 @@ export default function FeaturedTripSheet() {
         <Button label="Plan this trip" onPress={() => { router.back(); router.push({ pathname: "/trips/new", params: { plan: "featured", tier: tier?.id ?? "standard" } }); }} style={styles.plan} />
         <Text style={styles.fine}>Sample itinerary with estimated prices. Plan this trip fills in the trip setup for you, with suggested dates you can change.</Text>
       </ScrollView>
-      <SheetClose corner />
     </View>
   );
 }

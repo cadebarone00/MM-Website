@@ -238,7 +238,7 @@ test("what was remembered (owner 2026-12-09): hole by hole works out winners (Na
   assert.equal(trip!.matches[0].result, "1 up");
   assert.deepEqual(pastTripResults(trip!).teamTotals, [2, 1]);
   d.scores = d.scores.slice(0, 1);
-  assert.ok(checkDraft(d, TODAY).problems.some((p) => p.step === "scores" && /pick who won each part/.test(p.message)));
+  assert.ok(checkDraft(d, TODAY).problems.some((p) => p.step === "scores" && /add every hole to work out who won/.test(p.message)));
 
   const w = teamDraft();
   w.remember = "winner";
@@ -248,4 +248,43 @@ test("what was remembered (owner 2026-12-09): hole by hole works out winners (Na
   assert.deepEqual(won.problems, []);
   assert.deepEqual(won.trip!.matches, []);
   assert.equal(pastTripResults(won.trip!).teamWinner, 1);
+});
+
+test("How Was It Won? (owner 2026-12-12): a team trip won on strokes totals counted scores to par; lower wins", async () => {
+  const { pastTripResults, importSummary, hasRoundScores } = await import("./pastTripModel.ts");
+  const players = [
+    { id: "a1", name: "A1", handicap: null, team: 0 as const }, { id: "a2", name: "A2", handicap: null, team: 0 as const }, { id: "a3", name: "A3", handicap: null, team: 0 as const },
+    { id: "b1", name: "B1", handicap: null, team: 1 as const }, { id: "b2", name: "B2", handicap: null, team: 1 as const },
+  ];
+  const score = (round: number, player: string, total: number) => ({ round, player, total, holes: null });
+  const trip = {
+    kind: "team" as const, name: "T", place: "P", startDate: "2026-10-01", endDate: "2026-10-02", teamNames: ["Maroon", "Gold"] as [string, string], method: null,
+    players, matches: [], teamWinBy: "strokes" as const,
+    rounds: [{ number: 1, date: null, course: "C", format: "Fourball" as const, par: 72 }, { number: 2, date: null, course: "C", format: "Scramble" as const, par: 72 }],
+    // Round 1: Maroon 74, 76, 90 (3 players) v Gold 75, 77 — 2 count each: Maroon +2 +4 = +6, Gold +3 +5 = +8. Round 2 (Scramble) has no own scores.
+    scores: [score(1, "a1", 74), score(1, "a2", 76), score(1, "a3", 90), score(1, "b1", 75), score(1, "b2", 77)],
+  };
+  const r = pastTripResults(trip as never);
+  assert.deepEqual(r.teamTotals, [6, 8]);
+  assert.equal(r.teamWinner, 0);
+  assert.equal(r.byStrokes, true);
+  assert.equal(importSummary(trip as never).teams?.byStrokes, true);
+  // Counting Strokes, 1 per team: Maroon +2, Gold +3.
+  assert.deepEqual(pastTripResults({ ...trip, teamWinBy: "counting", teamWinCount: 1 } as never).teamTotals, [2, 3]);
+  // Strokes needs everyone's scores in own-ball rounds, even on a team-only trip.
+  assert.equal(hasRoundScores("team", "Fourball", true), true);
+  assert.equal(hasRoundScores("team", "Fourball", false), false);
+  assert.equal(hasRoundScores("team", "Scramble", true), false);
+});
+
+test("team Handicaps switch (owner 2026-12-12): off = the team strokes are gross even when players have handicaps", async () => {
+  const { pastTripResults } = await import("./pastTripModel.ts");
+  const trip = {
+    kind: "both" as const, name: "T", place: "P", startDate: "2026-10-01", endDate: "2026-10-01", teamNames: ["A", "B"] as [string, string], method: "Lowest gross total" as const,
+    players: [{ id: "a", name: "A", handicap: 10, team: 0 as const }, { id: "b", name: "B", handicap: 0, team: 1 as const }],
+    rounds: [{ number: 1, date: null, course: "C", format: "Singles" as const, par: 72 }], matches: [], teamWinBy: "strokes" as const,
+    scores: [{ round: 1, player: "a", total: 80, holes: null }, { round: 1, player: "b", total: 75, holes: null }],
+  };
+  assert.deepEqual(pastTripResults(trip as never).teamTotals, [-2, 3], "net: A 80 − 10 = 70 (−2), B 75 (+3)");
+  assert.deepEqual(pastTripResults({ ...trip, teamHandicaps: false } as never).teamTotals, [8, 3], "gross: A +8, B +3");
 });
