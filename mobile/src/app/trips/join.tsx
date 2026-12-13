@@ -1,23 +1,20 @@
 import { useEffect, useState } from "react";
+import type { SFSymbol } from "expo-symbols";
 import { router, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { tripDateRange } from "@/lib/platform/golfTripCreate";
 import { joinResultFromJson, tripJoinValue, type JoinPreview } from "@/lib/platform/golfTripJoinLinks";
 import { joinPageState } from "@/lib/platform/joinPageState";
-import { Button } from "~/components/Button.tsx";
-import { Card } from "~/components/Card.tsx";
-import { PageHeader } from "~/components/PageHeader.tsx";
+import { JoinInvitePage } from "~/components/join/JoinInvitePage.tsx";
 import { apiJson, apiRaw } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 type Look = { status: "loading" } | { status: "ready"; preview: JoinPreview | null } | { status: "error"; message: string };
 const openTrip = (tripId: string, name?: string) => router.replace({ pathname: "/trips/[id]", params: { id: tripId, ...(name ? { name } : {}) } });
 
 /**
  * Join a trip with its Trip link (spec "Invites cleanup" 2026-12-06; GET/POST /api/golf-trips/join/<TRIPID>-<key>).
- * The page states come from the shared joinPageState (the app is always signed in).
+ * The page states come from the shared joinPageState (the app is always signed in). Look = JoinInvitePage (the Start
+ * Round look, owner 2026-12-12).
  */
 export default function JoinTrip() {
   useLightStatusBar();
@@ -53,62 +50,27 @@ export default function JoinTrip() {
   const preview = look.status === "ready" ? look.preview : null;
   const shown = expired ? "expired" : look.status === "ready" ? joinPageState(preview, true) : null;
   const dates = preview ? tripDateRange(preview.startDate, preview.endDate) : null;
+  const goTrips = { label: "Go to Golf Trips", onPress: () => router.navigate("/golf-trips") };
 
-  return (
-    <SafeAreaView style={styles.page} edges={["top"]}>
-      <View style={styles.gutter}><PageHeader title="Join a trip" back tone="dark" /></View>
-      <View style={styles.body}>
-        {preview && shown !== "invalid" && (
-          <View style={styles.header}>
-            <Text style={styles.eyebrow}>GOLF TRIP INVITE</Text>
-            <Text style={styles.tripName}>{preview.tripName}</Text>
-            <Text style={styles.details}>{[dates, preview.destination].filter(Boolean).join(" · ")}</Text>
-            {preview.organizerName ? <Text style={styles.details}>Organized by {preview.organizerName}</Text> : null}
-          </View>
-        )}
-        <Card tone="dark">
-          {look.status === "loading" ? <ActivityIndicator color={colors.goldBright} />
-            : look.status === "error" ? <Text style={styles.error}>{look.message}</Text>
-            : shown === "invalid" ? (
-              <>
-                <Text style={styles.cardTitle}>This trip link isn&apos;t working</Text>
-                <Text style={styles.note}>The organizer may have reset it. Ask them to send you the new trip link.</Text>
-                <Button label="Go to Golf Trips" variant="secondaryOnDark" onPress={() => router.navigate("/golf-trips")} style={styles.gap} />
-              </>
-            ) : shown === "expired" ? (
-              <>
-                <Text style={styles.cardTitle}>This trip isn&apos;t taking new players</Text>
-                <Text style={styles.note}>Ask the organizer if they can still add you.</Text>
-                <Button label="Go to Golf Trips" variant="secondaryOnDark" onPress={() => router.navigate("/golf-trips")} style={styles.gap} />
-              </>
-            ) : shown === "member" && preview ? (
-              <>
-                <Text style={styles.cardTitle}>You&apos;re already in this trip</Text>
-                <Button label="Open trip" onPress={() => openTrip(preview.tripId, preview.tripName)} style={styles.gap} />
-              </>
-            ) : (
-              <>
-                <Text style={styles.cardTitle}>Join this trip</Text>
-                <Button label={busy ? "Joining…" : "Join trip"} loading={busy} onPress={join} style={styles.gap} />
-              </>
-            )}
-        </Card>
-        {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
-      </View>
-    </SafeAreaView>
-  );
+  const action = look.status === "loading" ? null
+    : look.status === "error" || shown === "invalid" || shown === "expired" ? goTrips
+    : shown === "member" && preview ? { label: "Open Trip", onPress: () => openTrip(preview.tripId, preview.tripName) }
+    : { label: "Join Trip", onPress: join };
+
+  const notice = look.status === "error" ? { title: "Something went wrong", text: look.message }
+    : shown === "invalid" ? { title: "This trip link isn't working", text: "The organizer may have reset it. Ask them to send you the new trip link." }
+    : shown === "expired" ? { title: "This trip isn't taking new players", text: "Ask the organizer if they can still add you." }
+    : shown === "member" ? { title: "You're already in this trip" }
+    : null;
+
+  const invite = preview && shown !== "invalid" ? {
+    title: preview.tripName,
+    subtitle: preview.organizerName ? `Organized by ${preview.organizerName}` : "Golf Trip",
+    lines: [
+      ...(dates ? [{ icon: "calendar" as SFSymbol, text: dates }] : []),
+      ...(preview.destination ? [{ icon: "mappin.and.ellipse" as SFSymbol, text: preview.destination }] : []),
+    ],
+  } : null;
+
+  return <JoinInvitePage kind="trip" invite={invite} loading={look.status === "loading"} notice={notice} action={action} busy={busy} problem={error} />;
 }
-
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
-  gutter: { paddingHorizontal: gutter },
-  body: { paddingHorizontal: gutter, gap: 16 },
-  header: { gap: 4, alignItems: "center", paddingVertical: 12 },
-  eyebrow: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.2, color: colors.avatarGold },
-  tripName: { textAlign: "center", fontFamily: fonts.bold, fontSize: 30, color: colors.cream },
-  details: { textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: colors.boardInk },
-  cardTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  note: { marginTop: 6, fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.boardInk },
-  error: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.errorOnMaroon },
-  gap: { marginTop: 14 },
-});

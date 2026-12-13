@@ -33,7 +33,7 @@ export function TournamentInvites({ tournamentId, net }: { tournamentId: string;
       const form = new FormData(); form.append("file", file.file ?? ({ uri: file.uri, name: file.name, type: file.mimeType ?? "application/octet-stream" } as unknown as Blob));
       const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 60000);
       try {
-        const base = (process.env.EXPO_PUBLIC_API_URL ?? "https://www.themaroon.site").replace(/\/$/, "");
+        const base = (process.env.EXPO_PUBLIC_API_URL ?? "https://www.balatagolfapp.com").replace(/\/$/, "");
         const response = await fetch(`${base}/api/app/code-tournaments/${encodeURIComponent(tournamentId)}/invites/preview`, { method: "POST", headers: { Authorization: `Bearer ${auth}`, Accept: "application/json" }, body: form, signal: controller.signal });
         const parsed = parseJsonReply<Preview>(response.status, await response.text());
         if (!parsed.ok) { setMessage(parsed.error); return; }

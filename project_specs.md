@@ -26,6 +26,27 @@
 - They slide down from anywhere (`dragToClose` bodyPanHandlers): a clear downward drag moves the sheet unless a list inside is scrolled down (it scrolls back up first); taps, sideways swipes and upward drags still reach the content. Closes past 12% or on a flick, else springs back. Short sheets, pop-ups and full-screen pages keep their X.
 - Profile → Socials updates the profile page as soon as a social is saved, so closing by drag keeps it.
 - Sheets whose content is a scrolling list (e.g. Play setup → Competition): on iPhone the list takes the swipe, so the shared ScrollView now bounces at its top and closes the sheet when pulled down past 45 pt or flicked down at the top (`SheetDrag.close`). Dragging any sheet puts the keyboard away; Add Player has a clear Done and the return key closes it when empty.
+## Change: Share links + link previews use balatagolfapp.com (owner 2026-12-12) — APPROVED + BUILT 2026-12-12 (uncommitted); needs owner steps below, website deploy, EAS env var, new TestFlight build
+
+**Side:** App + Website + Server
+
+**What it does:** every link we hand out (trip invites, join codes, live links, tourney links, Settings links) says `www.balatagolfapp.com` instead of `themaroon.site`, and when it is pasted in iMessage/texts the preview is a Balata card (maroon, cream Balata logo) instead of the blue fairway photo.
+
+**Who uses it:** anyone sharing or receiving a Balata link.
+
+**What changes**
+1. **Preview card (Website):** a 1200×630 share image (`public/og-balata.png`, cut from the app icon: cream Balata on the icon green, since the icon is green now, not maroon) set in `app/layout.tsx` metadata for every page; `metadataBase` = `https://www.balatagolfapp.com`. iMessage colors its bar from the image, so it comes out green. PNGs skip the site lock, so iMessage can fetch it.
+1b. **QR codes (built same day):** `lib/platform/qrLinks.ts` makes QR links on the new domain and accepts both domains (+ tests).
+2. **App address (App):** fallback address in `mobile/src/lib/api.ts`, `TournamentInvites.tsx`, `TournamentDocuments.tsx` → `https://www.balatagolfapp.com` (www is the main one; the bare domain redirects there, and a redirect would drop the app's login). The server builds trip invite links from the address the app called, so those switch too.
+3. **Links open the app (App):** `mobile/app.json` adds `www.balatagolfapp.com` + `balatagolfapp.com` next to the old domain (Universal Links / Android links). Tourney invite reader accepts both domains. The Apple/Android link files already serve from any of our domains.
+4. **Website hard-coded links:** `app/watch-live/page.app.tsx` and `app/contact/page.app.tsx` → new domain.
+5. **themaroon.site stays on** so old links and current app builds keep working. Bundle ID (`site.themaroon.app`) does NOT change (changing it = a new App Store app).
+
+**Owner steps:** Supabase → Authentication → URL Configuration: add `https://www.balatagolfapp.com/**`; Google/Apple sign-in: add the new domain; expo.dev → EAS env var `EXPO_PUBLIC_API_URL` = `https://www.balatagolfapp.com`; website deploy; next TestFlight build.
+
+**Data / third-party:** none new.
+
+**Done when:** site build + tests pass; the page's HTML has the og:image + new-domain URLs; the app type-check passes; after deploy, a texted `www.balatagolfapp.com` link shows the maroon Balata card. Old previews stay cached in iMessage.
 
 ## Public "coming soon" website (owner 2026-12-12) — APPROVED + BUILT 2026-12-12 (uncommitted; launch_interest.sql NOT run; Vercel protection still on)
 
@@ -10999,7 +11020,7 @@ The app registers each Play activity update token only for a joined player; scor
 
 **Done =** mobile `npx tsc --noEmit` clean, mobile tests pass, every old league feature still reachable, trips unchanged; owner phone-checks.
 
-## Feature: Balata support email + feedback emailed to the owner (owner request 2026-12-12) — PROPOSED, waiting for approval
+## Feature: Balata support email + feedback emailed to the owner (owner request 2026-12-12) — APPROVED + BUILT 2026-12-12 (uncommitted); email OFF until owner adds the 3 Vercel settings (Gmail app password blocked on new account for now); needs website deploy + new app build for the mobile address swap
 **Side:** App + Website + Server
 
 **What:** The new Balata Gmail, `balatagolfapp@gmail.com`, becomes the support address everywhere, and every suggestion sent from the app's ☰ → Feedback page is also emailed to that inbox. Owner picked "both" (2026-12-12).

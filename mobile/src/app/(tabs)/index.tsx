@@ -30,8 +30,7 @@ export default function PlayHome() {
   const top = Math.max(0, insets.top - 10);
   // The live sky's top color (from the Play box): fills the gap that opens above the page when you pull it down.
   const [skyTop, setSkyTop] = useState<string>(lift.shineTop);
-  // On The Range's grass sits 4pt above the glass tab bar when the page is scrolled to the top (owner 2026-12-12): a gap
-  // above it takes whatever room is left on this phone.
+  // The gap places On The Range near the tab bar, then moves it down another 8pt.
   const [scrollHeight, setScrollHeight] = useState(0);
   const [halvesBottom, setHalvesBottom] = useState(0);
   const [rangeHeight, setRangeHeight] = useState(0);
@@ -73,7 +72,7 @@ export default function PlayHome() {
         </View>
         {/* On The Range (owner 2026-12-10): no box, edge to edge — the title on top, the little range under it. Tap anywhere
             on it to open On The Range. */}
-        <View style={{ height: rangeGap }} />
+        <View style={{ height: rangeGap + 8 }} />
         <Pressable accessibilityRole="button" accessibilityLabel="On The Range" onPress={() => router.push("/range")} onLayout={(e) => setRangeHeight(e.nativeEvent.layout.height)} style={({ pressed }) => [styles.range, pressed && styles.pressed]}>
           <Text style={[styles.halfTitle, styles.rangeTitle]}>On The Range</Text>
           <RangeSwing height={84} />

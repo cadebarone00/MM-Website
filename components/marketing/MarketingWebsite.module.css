@@ -279,13 +279,11 @@
 .heroProductCaption{display:none}
 @media(min-width:761px){.hero{min-height:0;padding-top:44px;padding-bottom:0}.heroCopy{padding-bottom:44px}}
 @media(max-width:760px){.hero{padding:32px 6% 0;gap:26px}.heroLogo{width:min(300px,78vw);margin-left:calc(min(300px,78vw) * -0.148)}.hero{padding-bottom:36px}}
-/* Hero melts into the cream Features section (owner 2026-12-12); phones stand in front of the fade */
-.heroBlend{position:absolute;left:0;right:0;bottom:0;height:260px;pointer-events:none;background:linear-gradient(to bottom,transparent,#102a20cc 55%,#102a20)}
-/* The green keeps going into Features and eases into cream, so it reads as one section */
-.heroToFeatures{background:linear-gradient(to bottom,#102a20 0,#163327 60px,#2b4a3b 130px,#5d7a69 200px,#a7b7a8 270px,#dcdfd3 330px,var(--paper) 390px)}
+/* Hero ends in a clean cutoff into the cream Features section (owner 2026-12-12, no more blend) */
+.heroToFeatures{background:var(--paper)}
 .heroToFeatures .featuresSection{padding-top:80px}
 @media(min-width:761px){.hero{padding-bottom:70px}}
-@media(max-width:760px){.heroBlend{height:160px}.heroToFeatures{background:linear-gradient(to bottom,#102a20 0,#2b4a3b 90px,#a7b7a8 190px,var(--paper) 260px)}.heroToFeatures .featuresSection{padding-top:90px}}
+@media(max-width:760px){.heroToFeatures .featuresSection{padding-top:90px}}
 .featureListSimple{border-top:0}
 /* Compete: green strip, gold headers, two columns of bullets (owner 2026-12-12) */
 .competeStrip{position:relative;overflow:hidden;background:radial-gradient(ellipse at 15% 0%,#1d5a43 0%,transparent 55%),radial-gradient(ellipse at 85% 100%,#1a4f3b 0%,transparent 55%),#102a20;color:var(--paper);padding:70px 6% 78px;border-top:1px solid #e2d79540;border-bottom:1px solid #e2d79540}
@@ -317,4 +315,44 @@
   .flowRow+.flowRow{margin-top:40px}
   .flowFlip .pairPhone{order:0}
   .flowRow .featureCopy{order:-1}
+}
+/* Phone top bar (owner 2026-12-12): one short row = small logo left, small tagline middle, My Dashboard + ☰ right; the tabs drop down from ☰. */
+.phoneMenu{display:none}
+.menuButton{display:flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;background:transparent;border:0;color:var(--paper);cursor:pointer}
+.menuButton:focus-visible,.menuDrop a:focus-visible{outline:3px solid #e2d795;outline-offset:2px}
+.menuDrop{position:absolute;top:100%;left:0;right:0;z-index:50;display:flex;flex-direction:column;background:#102a20;border-bottom:1px solid #e2d79560;padding:4px 16px 10px}
+.menuDrop a{padding:12px 0;font-size:15px;letter-spacing:.06em;color:var(--paper)!important;border-bottom:1px solid #ffffff14}
+.menuDrop a:last-child{border-bottom:0}
+.menuDrop a[aria-current=page]{color:#e2d795!important}
+@media(max-width:760px){
+  .header{position:relative;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:10px 16px}
+  .headerBrand{grid-column:1;grid-row:1;justify-content:flex-start}
+  .headerBrand .balataLogo{width:72px}
+  .website .headerTagline{grid-column:2;grid-row:1;white-space:normal;font-size:13px;line-height:1.15}
+  .header nav{grid-column:3;grid-row:1;width:auto;justify-self:end;flex-wrap:nowrap;gap:6px}
+  .header .tabs{display:none}
+  .navActions{font-size:11px}
+  .navActions a{padding:5px 9px}
+  .navActions button{display:none}
+  .phoneMenu{display:block}
+}
+.notifyAsk{display:none}
+/* Desktop hero order (owner 2026-12-12): Balata lower, no "next golf tradition" line, Notify me under the iOS/Android boxes. Phone unchanged. */
+@media(min-width:761px){
+  .heroCopy{display:flex;flex-direction:column;align-items:flex-start}
+  /* Logo lower; 24px from its letters to the wording (the image has ~30px see-through space under the letters, line height adds ~6px). Wording stays put. */
+  .heroCopy h1{order:0;margin-top:30px;margin-bottom:-12px}
+  .heroCopy .intro{order:1}
+  .heroCopy .storeRow{order:2;margin-top:0}
+  .heroCopy .notifyAsk{order:3;display:block;margin:40px 0 10px;color:#f4ead8;font-size:17px}
+  .heroCopy .notify{order:3;margin-top:0;flex-wrap:nowrap;width:100%}
+  .heroCopy .notify input{flex:1 1 auto}
+  .heroCopy .notify button{flex:none;white-space:nowrap}
+  .heroCopy .notifyNote{order:4}
+  .heroCopy .explore{order:5;margin-top:14px}
+  .hero .appNote{display:none}
+  /* Everything up (owner 2026-12-12): logo and phones both start 50px under the top bar; shorter hero. */
+  .hero{align-items:start;padding-top:50px;padding-bottom:50px;min-height:0}
+  .heroCopy{padding:0}
+  .heroProduct{align-self:start}
 }

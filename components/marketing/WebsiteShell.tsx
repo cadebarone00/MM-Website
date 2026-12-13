@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { WebsiteBrand } from "./WebsiteBrand";
+import { WebsiteMenu } from "./WebsiteMenu";
 import { WEBSITE_TABS } from "./websiteContent";
 import styles from "./MarketingWebsite.module.css";
 
@@ -13,11 +14,12 @@ export function WebsiteShell({ active, accountActions, children }: { active: str
   return <div className={styles.website} id="top">
     <a className={styles.skip} href="#main">Skip to content</a>
     <header className={styles.header}>
-      <div className={styles.headerBrand}><WebsiteBrand href="/website" /><a className={styles.navDownload} href="/website#download">Download <ArrowUpRight size={15} aria-hidden="true" /></a></div>
+      <div className={styles.headerBrand}><WebsiteBrand href="/website" /></div>
       <p className={styles.headerTagline}>Golf is Better Together</p>
       <nav aria-label="Website navigation">
         <span className={styles.tabs}>{WEBSITE_TABS.map((tab) => <Link key={tab.label} href={active === "Home" && tab.href.startsWith("/website#") ? tab.href.slice("/website".length) : tab.href} aria-current={tab.label === active && !tab.href.includes("#") ? "page" : undefined}>{tab.label}</Link>)}</span>
         <span className={styles.navActions}>{accountActions}</span>
+        <WebsiteMenu active={active} />
       </nav>
     </header>
     <main id="main">{children}</main>

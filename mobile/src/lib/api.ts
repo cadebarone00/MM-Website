@@ -6,8 +6,8 @@ import { mockScoringReply } from "./mockScoringServer.ts";
 import { mockTwoPlayerReply } from "./mockTwoPlayer.ts";
 import { mockLiveRoundReply, mockLiveRoundWrite } from "./mockLiveRoundServer.ts";
 
-// The www address: themaroon.site redirects there, and a redirect drops the Authorization header.
-const apiUrl = (process.env.EXPO_PUBLIC_API_URL ?? "https://www.themaroon.site").replace(/\/$/, "");
+// The www address: balatagolfapp.com (and the old themaroon.site) redirect there, and a redirect drops the Authorization header.
+const apiUrl = (process.env.EXPO_PUBLIC_API_URL ?? "https://www.balatagolfapp.com").replace(/\/$/, "");
 const TIMEOUT_MS = 15000;
 const SIGNED_OUT = "You're signed out. Sign in again.";
 

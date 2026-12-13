@@ -6,7 +6,7 @@ import { HeroPhones } from "./HeroPhones";
 import styles from "./MarketingWebsite.module.css";
 
 const heroCopy = {
-  description: "Fantasy style leaderboard for your golf trips, tourneys, and leagues.",
+  description: "The Fantasy Style golf app that runs your golf trips, tourneys, and leagues",
   availability: "Your next golf tradition starts here. App coming soon.",
 };
 
@@ -15,7 +15,6 @@ export function WebsiteHero() {
   return <section className={styles.hero} aria-labelledby="hero-title">
     <Image src="/marketing/course-hero.jpg" alt="A golf course beside a lake, with mountains beyond the fairway" fill priority sizes="100vw" className={styles.heroImage} />
     <div className={styles.heroOverlay} />
-    <div className={styles.heroBlend} aria-hidden="true" />
     <div className={styles.heroCopy}>
       <h1 id="hero-title"><span className={styles.heroLogo} role="img" aria-label="Balata" /></h1>
       <p className={styles.intro}>{heroCopy.description}</p>

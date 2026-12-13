@@ -26,7 +26,7 @@ export function TournamentDocuments({ tournament, reload }: { tournament: CodeTo
       form.append("file", file.file ?? ({ uri: file.uri, name: file.name, type: "application/pdf" } as unknown as Blob));
       const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 60000);
       try {
-        const base = (process.env.EXPO_PUBLIC_API_URL ?? "https://www.themaroon.site").replace(/\/$/, "");
+        const base = (process.env.EXPO_PUBLIC_API_URL ?? "https://www.balatagolfapp.com").replace(/\/$/, "");
         const response = await fetch(`${base}${path}`, { method: "POST", headers: { Authorization: `Bearer ${auth}`, Accept: "application/json" }, body: form, signal: controller.signal });
         const result = parseJsonReply(response.status, await response.text());
         if (!result.ok) setMessage(result.error); else { setMessage("PDF saved."); await reload(); }

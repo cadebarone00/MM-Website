@@ -9,7 +9,7 @@ import { colors, fonts, gutter } from "~/lib/theme.ts";
 type Invite = { tournamentName: string; scoring: "Gross" | "Net"; status: "live" | "ended"; invitedName: string; handicap: number | null; organizerName: string | null };
 function tokenFrom(input: string): string | null {
   const value = input.trim(); if (isTournamentInviteToken(value)) return value;
-  try { const url = new URL(value); if (url.protocol !== "https:" || !["themaroon.site", "www.themaroon.site"].includes(url.hostname)) return null; const match = /^\/tournaments\/code\/invite\/([A-Za-z0-9_-]+)\/?$/.exec(url.pathname); return match && isTournamentInviteToken(match[1]) ? match[1] : null; } catch { return null; }
+  try { const url = new URL(value); if (url.protocol !== "https:" || !["www.balatagolfapp.com", "balatagolfapp.com", "themaroon.site", "www.themaroon.site"].includes(url.hostname)) return null; const match = /^\/tournaments\/code\/invite\/([A-Za-z0-9_-]+)\/?$/.exec(url.pathname); return match && isTournamentInviteToken(match[1]) ? match[1] : null; } catch { return null; }
 }
 export function TournamentInvite({ visible, close, onOpen }: { visible: boolean; close: () => void; onOpen: (id: string) => void }) {
   const [input, setInput] = useState(""); const [invite, setInvite] = useState<Invite | null>(null); const [token, setToken] = useState(""); const [handicap, setHandicap] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const generation = useRef(0);

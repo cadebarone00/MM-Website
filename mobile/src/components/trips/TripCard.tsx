@@ -71,10 +71,10 @@ export function EventCard({ name, phase, count, countLabel, meta, onPress }: {
  * Two-sided odds = the Golf tab's big team board bar itself (owner 2026-11-30: look and act exactly like it).
  * No odds yet (teams not on teams / no matches yet) = a grey, level 50%.
  */
-function TeamWinBar({ chance, paint }: { chance: number | null; paint: [TeamPaint, TeamPaint] }) {
+function TeamWinBar({ chance, rightChance, paint }: { chance: number | null; rightChance?: number | null; paint: [TeamPaint, TeamPaint] }) {
   const left = Math.round((chance ?? 0.5) * 100);
   return <View style={[styles.teamBar, chance === null && styles.greyBar]} accessibilityHint={chance === null ? "No odds yet" : undefined}>
-    <WinBar left={left} right={100 - left} paint={chance === null ? GREY_PAINT : paint} compact /></View>;
+    <WinBar left={left} right={rightChance == null ? 100 - left : Math.round(rightChance * 100)} paint={chance === null ? GREY_PAINT : paint} compact /></View>;
 }
 const GREY: TeamPaint = { glow: colors.tabInactive, onDark: colors.tabInactive, base: colors.tabInactive, text: colors.tabInactive };
 const GREY_PAINT: [TeamPaint, TeamPaint] = [GREY, GREY];
@@ -91,7 +91,7 @@ function Line({ line, first, paint }: { line: CardLine; first: boolean; paint: [
       const tall = Array.isArray(line.left) || Array.isArray(line.right);
       return <View style={[styles.oddsRow, line.twoSided && styles.barRow, tall && styles.tallRow, first && styles.firstLine]}>
         <Side names={line.left} big={line.big} grey={grey} />
-        {line.twoSided ? <TeamWinBar chance={line.chance} paint={paint} /> : <OddsLine chance={line.chance} label={line.label} />}
+        {line.twoSided ? <TeamWinBar chance={line.chance} rightChance={line.rightChance} paint={paint} /> : <OddsLine chance={line.chance} label={line.label} />}
         <Side names={line.right} big={line.big} grey={grey} right />
       </View>;
     }

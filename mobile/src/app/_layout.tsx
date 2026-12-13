@@ -98,6 +98,7 @@ function Screens() {
             <Stack.Screen name="dev/play-round" />
             <Stack.Screen name="dev/play-two" />
             <Stack.Screen name="dev/start-round" />
+            <Stack.Screen name="dev/join" />
             <Stack.Screen name="dev/scorecard" />
             <Stack.Screen name="dev/live-round" />
             <Stack.Screen name="dev/player-live-round" />

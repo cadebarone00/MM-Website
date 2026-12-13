@@ -15,6 +15,7 @@ import { useTripColors } from "~/lib/tripModContext.ts";
 import Settings, { type SettingsArea } from "~/components/settings/SettingsScreen.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
+import { showToast, ToastHost } from "~/components/Toast.tsx";
 
 type Identity = { displayName: string; username: string; avatarSrc: string | null };
 type Reply = { page?: { status: string; profile?: { identity: Identity } } };
@@ -108,17 +109,23 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
                 {!!tripShortcuts?.length && <View style={styles.shortcuts}>{tripShortcuts.map((shortcut) => <Pressable key={shortcut.label} accessibilityRole="button" accessibilityLabel={shortcut.label} onPress={shortcut.onPress} style={({ pressed }) => [styles.shortcut, pressed && { opacity: 0.6 }]}><Ionicons name={shortcut.icon} size={26} color={colors.avatarGold} /><Text style={styles.shortcutText} numberOfLines={1}>{shortcut.label}</Text></Pressable>)}</View>}
                 <View style={styles.listGap} />
                 {items.map(({ label, icon, action }) => <Pressable key={label} accessibilityRole="button" onPress={action} style={styles.item}>
-                  <Ionicons name={icon} size={24} color={colors.goldBright} /><Text style={styles.itemText}>{label}</Text><Ionicons name="chevron-forward" size={18} color={colors.wizardMuted} />
+                  <Ionicons name={icon} size={24} color={colors.goldBright} /><Text style={styles.itemText}>{label}</Text>
                 </Pressable>)}
-                {/* Inside a trip, tourney or league the bottom button is the way out; the normal menu has none (Log out is in
-                    Account & Security, owner 2026-11-27). */}
-                {exit && <Pressable accessibilityRole="button" onPress={exit.onPress} style={styles.logout}><Text style={styles.logoutText}>{exit.label}</Text></Pressable>}
                 {/* A player (not the organizer) can take themselves out of a tourney or league for good (project_specs.md, "Leave a Tourney or League"). */}
                 {leave && <Pressable accessibilityRole="button" onPress={leave.onPress} style={styles.leave}><Text style={styles.leaveText}>{leave.label}</Text></Pressable>}
               </ScrollView>
+              <View style={styles.footer}>
+                {exit && <Pressable accessibilityRole="button" onPress={exit.onPress} style={styles.logout}><Text style={styles.logoutText}>{exit.label}</Text></Pressable>}
+                <Pressable accessibilityRole="button" accessibilityLabel="Share Balata" onPress={() => showToast("Sharing will be available after app release")} style={({ pressed }) => [styles.shareOuter, pressed && { opacity: 0.6 }]}>
+                  <LiftedBox outline="none" corner={12} contentStyle={styles.share}>
+                    <Ionicons name="share-social-outline" size={20} color={colors.goldBright} /><Text style={styles.shareText}>Share Balata</Text>
+                  </LiftedBox>
+                </Pressable>
+              </View>
             </SafeAreaView>
           </Animated.View>
           {showSettings && <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }] }]}>{settingsArea === "feedback" ? <FeedbackForm onBack={backToMenu} /> : <Settings area={settingsArea} onBack={backToMenu} onLeave={() => { setShowSettings(false); onClose(); }} />}</Animated.View>}
+          <ToastHost />
         </View>
       </SafeAreaProvider>
     </Modal>
@@ -130,7 +137,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   backdrop: { backgroundColor: colors.sheetBackdrop },
   drawer: { flex: 1, backgroundColor: colors.darkBackground },
   page: { flex: 1 },
-  content: { paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 32 },
+  content: { paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 16 },
+  footer: { paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 12 },
   identity: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   quickRow: { flexDirection: "row", gap: 10, marginTop: 10 },
   quickCell: { flex: 1 },
@@ -147,13 +155,16 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Trip shortcuts (owner 2026-11-27): an icon with a very small word under it, no boxes.
   shortcut: { flex: 1, minHeight: 56, paddingVertical: 6, alignItems: "center", justifyContent: "center", gap: 5 },
   shortcutText: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 11, textAlign: "center" },
-  listGap: { height: 14 }, // the "Menu" word is gone (owner 2026-12-08); a small gap keeps the list off the box
+  listGap: { height: 30 }, // 16 points more space above App Settings through Feedback.
   item: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 14 },
   itemText: { flex: 1, color: colors.cream, fontFamily: fonts.semibold, fontSize: 16 },
-  logout: { marginTop: 22, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.wizardFill },
+  logout: { minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.wizardFill },
   logoutText: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 16 },
   leave: { marginTop: 10, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 1, borderColor: colors.errorOnMaroon },
   leaveText: { color: colors.errorOnMaroon, fontFamily: fonts.semibold, fontSize: 16 },
+  shareOuter: { marginTop: 10 },
+  share: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "rgba(212, 175, 95, 0.12)" },
+  shareText: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 16 },
 });
 
 const defaultStyles = createStyles(defaultColors);

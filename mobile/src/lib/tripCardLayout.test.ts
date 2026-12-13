@@ -61,10 +61,10 @@ test("individual: leader (red when under par) on the left, my place on the right
 test("a pairs match stacks each side's names; team odds use the middle-out line", () => {
   const { info } = sampleTripCard({ competition: "team", teamFormat: "2 Teams", predict: true, phase: "live", ready: true });
   const lines = cardLines(info, "live");
-  assert.deepEqual(lines[1], { kind: "odds", left: "5.5", right: "3.5", chance: 0.61, label: "chance my team wins the trip", twoSided: true, big: true });
-  assert.deepEqual(lines[3], { kind: "odds", left: ["Cade", "Cam"], right: ["Mike", "Jake"], chance: 0.58, label: "chance I win my next match", twoSided: true });
+  assert.deepEqual(lines[1], { kind: "odds", left: "5.5", right: "3.5", chance: 0.61, rightChance: null, label: "chance my team wins the trip", twoSided: true, big: true });
+  assert.deepEqual(lines[3], { kind: "odds", left: ["Cade", "Cam"], right: ["Mike", "Jake"], chance: 0.58, rightChance: null, label: "chance I win my next match", twoSided: true });
   const singles = { ...info, next: { label: "Next Match", mine: ["Cade Barone"], theirs: ["Mike Chen"], chance: 0.4 } };
-  assert.deepEqual(cardLines(singles, "live")[3], { kind: "odds", left: "Cade", right: "Mike", chance: 0.4, label: "chance I win my next match", twoSided: true });
+  assert.deepEqual(cardLines(singles, "live")[3], { kind: "odds", left: "Cade", right: "Mike", chance: 0.4, rightChance: null, label: "chance I win my next match", twoSided: true });
   // Against a whole field (individual, my team in Pairs / 3-Ball / 4-Ball): the plain bar.
   const field = sampleTripCard({ competition: "team", teamFormat: "3-Ball", predict: true, phase: "live", ready: true }).info;
   assert.equal((cardLines(field, "live")[1] as { twoSided: boolean }).twoSided, false);
@@ -81,7 +81,7 @@ test("2 Teams trip from its settings: not picked → typed names + grey 50% → 
   const named = cardInfoFor({ ...base, teamNames: ["Maroon", "White"] }, undefined)!;
   const lines = cardLines(named, "upcoming");
   assert.deepEqual(lines[0], { kind: "pair", left: "Maroon", leftNote: undefined, right: "White", rightNote: undefined });
-  assert.deepEqual(lines[1], { kind: "odds", left: "0", right: "0", chance: null, label: "chance my team wins the trip", twoSided: true, big: true });
+  assert.deepEqual(lines[1], { kind: "odds", left: "0", right: "0", chance: null, rightChance: null, label: "chance my team wins the trip", twoSided: true, big: true });
   assert.deepEqual(lines[3], { kind: "note", text: "Matches not set yet" });
   // No saved card yet but Predict prices Team Winner (owner 2026-12-09): that %, team 1 first; Predict off = no bar at all.
   assert.equal((cardLines(cardInfoFor({ ...base, teamNames: ["Maroon", "White"] }, undefined, [0.93, 0, 0.07])!, "upcoming")[1] as { chance: number | null }).chance, 0.93);
@@ -93,6 +93,7 @@ test("2 Teams trip from its settings: not picked → typed names + grey 50% → 
   const real = cardInfoFor({ ...base, teamNames: ["Maroon", "White"] }, odds)!;
   assert.deepEqual(real.teamColors, ["white", "maroon"]);
   assert.equal((cardLines(real, "live")[1] as { chance: number | null }).chance, 0.58);
+  assert.equal((cardLines(real, "live")[1] as { rightChance: number | null }).rightChance, 0.38);
   assert.deepEqual(cardLines(real, "live")[3], { kind: "note", text: "Matches not set yet" });
   // Predict off: names and points, never a %.
   const off = cardInfoFor({ ...base, teamNames: ["Maroon", "White"], predictSettings: { on: false } }, { off: true })!;

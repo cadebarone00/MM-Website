@@ -6,6 +6,6 @@ export default function AppContact() {
     <h1 className={styles.title}>Support</h1>
     <p className={styles.text}>Questions or problems? We&apos;re happy to help.</p>
     <a className={styles.primary} href="mailto:balatagolfapp@gmail.com">Email balatagolfapp@gmail.com</a>
-    <a className={styles.secondary} href="https://themaroon.site/website#support" target="_blank" rel="noreferrer">Open support on the website</a>
+    <a className={styles.secondary} href="https://www.balatagolfapp.com/website#support" target="_blank" rel="noreferrer">Open support on the website</a>
   </main>;
 }
