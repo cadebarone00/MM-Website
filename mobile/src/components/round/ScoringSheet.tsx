@@ -16,6 +16,7 @@ import type { SideGames } from "@/lib/platform/sideGames";
 import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
 import { HoleGame } from "./HoleGame.tsx";
 import { ScoringLiveProfile } from "~/components/friends/ScoringLiveProfile.tsx";
+import { ScoreMark } from "~/components/round/Leaderboard.tsx";
 import { ScorecardSummary } from "./ScorecardSummary.tsx";
 import { TuckSheet } from "./TuckSheet.tsx";
 import { allScoresEntered, defaultParEntries, inconsistentPuttHoles } from "~/lib/scoringCompleteness.ts";
@@ -310,7 +311,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     );
   }
   return (
-    <TuckSheet open={open} onOpenChange={onOpenChange} label="Scoring" darkBackground={tripColors.darkBackground} cardHeaderBackground={view === "card" ? tripColors.boardTop : undefined} onOpenTap={() => { if (view !== "card") return false; pick(); setView("scoring"); return true; }} peek={parDefault && !referencePar ? PLAY_PEEK : 0} tuckedMeta={(!parDefault || referencePar) && thru > 0 && toPar !== null ? `${toParText(toPar)}  •  Thru ${thru}` : null}
+    <TuckSheet open={open} onOpenChange={onOpenChange} label="Scorecard" darkBackground={tripColors.darkBackground} cardHeaderBackground={view === "card" ? tripColors.boardTop : undefined} onOpenTap={() => { if (view !== "card") return false; pick(); setView("scoring"); return true; }} peek={parDefault && !referencePar ? PLAY_PEEK : 0} tuckedScore={!parDefault || referencePar ? { score: thru > 0 && toPar !== null ? toParText(toPar) : "E", thru: `Thru ${thru}` } : null}
       topRight={cardPill}>
       {screen}
       {liveSheet}
@@ -337,7 +338,9 @@ export function ScoreCard({ label: text, strokes, par, step, setPar, disabled, s
         <Pressable accessibilityRole="button" accessibilityLabel={`One less stroke for ${text}`} hitSlop={2} disabled={disabled} onPress={() => { tap(); step(-1); }} style={[styles.stepButton, disabled && styles.off]}>
           <Text style={styles.stepText}>{"\u2212"}</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Set par ${par} for ${text}`} disabled={disabled} onPress={() => { tap(); setPar(); }}><Text style={styles.strokes} accessibilityLiveRegion="polite">{strokes ?? (parDefault ? par : "-")}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Set par ${par} for ${text}`} disabled={disabled} onPress={() => { tap(); setPar(); }}><View style={styles.strokesBox} accessibilityLiveRegion="polite" accessibilityLabel={`${strokes ?? (parDefault ? par : "no score")}`}>{strokes != null
+          ? <ScoreMark value={strokes} par={par} size={36} fontSize={22} color={styles.strokes.color as string} />
+          : <Text style={styles.strokes}>{parDefault ? par : "-"}</Text>}</View></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`One more stroke for ${text}`} hitSlop={2} disabled={disabled} onPress={() => { tap(); step(1); }} style={[styles.stepButton, disabled && styles.off]}>
           <Text style={styles.stepText}>+</Text>
         </Pressable>
@@ -401,10 +404,10 @@ const makeScoringStyles = (theme: typeof colors) => {
   pageRight: { alignItems: "flex-end" },
   pageBack: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
   pagePill: { width: 119, height: 40 },
-  cardPill: { width: 72, height: 34 },
+  cardPill: { width: 96, height: 42 },
   cardBox: { width: "100%", height: "100%" },
   cardBoxContent: { alignItems: "center", justifyContent: "center" },
-  cardPillText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.7, color: colors.avatarGold },
+  cardPillText: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.8, color: colors.avatarGold },
   scoreboard: { flexDirection: "row", minHeight: 94, overflow: "hidden", borderRadius: 12, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: colors.boardBottom, elevation: 4 },
   boardScore: { width: 82, paddingVertical: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.boardTop, borderLeftWidth: 1, borderColor: "rgba(220,196,149,0.3)" },
   boardLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1, color: colors.avatarGold },
@@ -446,6 +449,8 @@ const makeScoringStyles = (theme: typeof colors) => {
   stepButton: { width: 40, height: 40, borderRadius: 10, backgroundColor: colors.maroon500, alignItems: "center", justifyContent: "center" },
   stepText: { fontFamily: fonts.bold, fontSize: 25, lineHeight: 28, textAlign: "center", includeFontPadding: false, transform: [{ translateY: 4 }], textShadowColor: colors.sheetInk, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 0.3, color: colors.sheetInk },
   strokes: { minWidth: 44, textAlign: "center", fontFamily: fonts.bold, fontSize: 24, color: colors.sheetInk },
+  /** Fixed size so the − / + buttons never shift when the shape around the number changes (owner rule: no shifting). */
+  strokesBox: { width: 48, height: 46, alignItems: "center", justifyContent: "center" },
   strokesDefault: { opacity: 0.4 },
   statsRows: { gap: 22 },
   statsRowsNoSwitch: { marginTop: 14 },

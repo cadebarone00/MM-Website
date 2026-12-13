@@ -1,4 +1,6 @@
 import { SAMPLE_TRIP_ID, type LiveTripPage } from "@/lib/dev/sampleTripPage";
+import { addMyItem } from "@/lib/platform/tripTravel";
+import type { Place } from "@/lib/platform/venuePlaces";
 import { setupPlan, validSetup } from "@/lib/platform/savedTripSetup";
 import { validTripPars, type TripRoundPars } from "@/lib/platform/tripRoundPars";
 import { matchDraftRounds } from "@/lib/platform/matchDraft";
@@ -20,7 +22,7 @@ type Store = { page: LiveTripPage; pars: Record<number, TripRoundPars>; selectio
 let store: Store | null = null;
 
 export function startMockTrip(page: LiveTripPage): void {
-  store = { page: structuredClone(page), pars: {}, selections: {}, boxes: {}, edits: [] };
+  store = { page: withSamplePlan(structuredClone(page)), pars: {}, selections: {}, boxes: {}, edits: [] };
 }
 export function stopMockTrip(): void { store = null; }
 /** Switch the fictional viewer without discarding the simulator's round selections. */
@@ -194,6 +196,25 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
     }
   }
   if (sub === "/momentum" && method === "GET") return json(200, { events: [] });
-  if (sub === "/places" && method === "GET") return json(200, { status: "ok", places: [], pending: [] });
+  if (sub === "/places" && method === "GET") return json(200, { status: "ok", places: SAMPLE_PLACES, pending: [] });
+  if (sub.startsWith("/places/")) return json(200, { ok: true });
+  if (sub === "/ratings") return method === "GET" ? json(200, { done: [] }) : json(200, { ok: true });
   return notYet();
 }
+
+// Something to tap on the Itinerary and Venue tabs (spec "Golf Trip Home, Apple look" → "Sim look-alikes"): one dinner of
+// mine on the trip's first night, and a few real Pinehurst spots. Pretend data; nothing here leaves the simulator.
+function withSamplePlan(page: LiveTripPage): LiveTripPage {
+  const snap = page.planSnapshot;
+  const start = page.savedTrip.trip.start_date;
+  if (!snap || snap.travel.items.length || !start) return page;
+  const travel = addMyItem(snap.travel, { id: "sim-dinner", kind: "dining", startsAt: `${start}T19:30`, joinPolicy: "open",
+    details: { name: "Dinner at The Deuce", place: "The Deuce, 1 Carolina Vista Dr, Pinehurst, NC", placeId: "sim-deuce", placeCategory: "food" } });
+  return { ...page, planSnapshot: { ...snap, travel } };
+}
+
+const SAMPLE_PLACES: Place[] = [
+  { id: "sim-deuce", name: "The Deuce", category: "food", latitude: 35.1907, longitude: -79.4669, address: "1 Carolina Vista Dr, Pinehurst, NC", detail: "Bar & grill at the clubhouse", tripAdds: 12, ratingAverage: 9, ratingCount: 8 },
+  { id: "sim-brewing", name: "Pinehurst Brewing Co.", category: "bars", latitude: 35.1934, longitude: -79.4693, address: "300 Magnolia Rd, Pinehurst, NC", detail: "Brewery and BBQ", tripAdds: 7, ratingAverage: 8.4, ratingCount: 5 },
+  { id: "sim-drum", name: "Drum & Quill Public House", category: "bars", latitude: 35.1952, longitude: -79.4697, address: "40 Chinquapin Rd, Pinehurst, NC", detail: "Village pub", tripAdds: 4 },
+];

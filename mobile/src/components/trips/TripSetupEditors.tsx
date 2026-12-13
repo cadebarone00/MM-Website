@@ -386,7 +386,8 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
   const [adding, setAdding] = useState<number | null>(null);
   // Manual teams also save as submittedTeams: Match Selection, Trip Home and Predict read the teams from there.
   const teamsFrom = (next: Record<string, number>) => Array.from({ length: count }, (_, t) => players.flatMap((_, i) => next[i] === t ? [i] : []));
-  // Save Teams (owner 2026-12-06): any change to the teams unsaves them until Save Teams is tapped again.
+  // Lock Teams (owner 2026-12-13, was Save Teams): locked teams can't be changed until the organizer taps Unlock Teams;
+  // locking again tells the trip who moved (the server compares with the last locked teams).
   const saved = teamsAreSaved(values);
   const [teamNote, setTeamNote] = useState("");
   const savePicks = (next: Record<string, number>) => {
@@ -410,7 +411,7 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
     // Saved teams: save straight away (teams become unsaved). Unsaved teams: change on screen until Save, as before.
     if (saved && saveWith) {
       const ok = await saveWith((latest) => removeFromTeamPatch(latest, i, count, id));
-      setTeamNote(ok ? "Teams aren't saved anymore. Tap Save Teams when they're ready." : "Couldn't save that change. Try again.");
+      setTeamNote(ok ? "Teams are unlocked. Tap Lock Teams when they're ready." : "Couldn't save that change. Try again.");
       return;
     }
     const next = { ...picks }; delete next[i]; savePicks(next);
@@ -421,8 +422,16 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
     if (!saveWith) return;
     setTeamNote("");
     const ok = await saveWith(() => ({ teamPicks: picks, submittedTeams: teamsFrom(picks), teamsSaved: true }));
-    setTeamNote(ok ? "Teams saved. You can now choose captains and co-captains." : "Couldn't save the teams. Try again.");
+    setTeamNote(ok ? "Teams locked. You can now choose captains and co-captains." : "Couldn't lock the teams. Try again.");
   };
+  const unlockTeams = async () => {
+    if (!saveWith) return;
+    setTeamNote("");
+    const ok = await saveWith(() => ({ teamsSaved: false }));
+    setTeamNote(ok ? "Teams unlocked. Move players, then tap Lock Teams. Everyone hears who moved." : "Couldn't unlock the teams. Try again.");
+  };
+  // Locked Manual teams: no Remove / + Add until Unlock Teams.
+  const editing = manual && !readOnly && !saved;
   const emptyWord = selection === "Draft" ? "Picked in the draft" : selection === "Random" ? "Drawn at random" : manual ? "" : "Pick how teams are made";
 
   return <>
@@ -470,20 +479,20 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
             const i = on[slot];
             if (i !== undefined) return <View key={slot} style={styles.slot}>
               <Text style={[styles.value, { flex: 1 }]} numberOfLines={1}>{players[i].displayName} - {[players[i].role === "organizer" ? "Organizer" : coOrganizers.includes(players[i].id) ? "Co-organizer" : null, players[i].profileId === captains[t] ? "Captain" : null, coCaptains.some(c => c.team === t && c.profileId === players[i].profileId) ? "Co-captain" : null].filter(Boolean).join(" & ") || "Player"}</Text>
-              {manual && !readOnly && <Pressable accessibilityRole="button" accessibilityLabel={`Take ${players[i].displayName} off ${teamName(t)}`} onPress={() => void remove(i)} hitSlop={8}>
+              {editing && <Pressable accessibilityRole="button" accessibilityLabel={`Take ${players[i].displayName} off ${teamName(t)}`} onPress={() => void remove(i)} hitSlop={8}>
                 <Text style={styles.slotRemove}>Remove</Text></Pressable>}
             </View>;
-            return manual && !readOnly
+            return editing
               ? <Pressable key={slot} accessibilityRole="button" accessibilityLabel={`Add a player to ${teamName(t)}`} onPress={() => setAdding(t)} style={[styles.slot, styles.slotEmpty]}>
                   <Text style={styles.slotAdd}>+ Add</Text></Pressable>
               : <View key={slot} style={[styles.slot, styles.slotEmpty]}><Text style={styles.muted}>{emptyWord}</Text></View>;
           })}
         </View>;
       })}
-      {manual && !readOnly && saveWith && <Pressable accessibilityRole="button" disabled={saved || !everyTeamFilled} onPress={() => void saveTeams()}
-        style={({ pressed }) => [styles.saveTeams, (saved || !everyTeamFilled) && styles.dim, pressed && { opacity: 0.8 }]}>
-        <Text style={styles.saveTeamsText}>{saved ? "Teams saved" : "Save Teams"}</Text></Pressable>}
-      {manual && !saved && !everyTeamFilled && !readOnly && <Text style={styles.muted}>Put at least one player on every team to save the teams.</Text>}
+      {manual && !readOnly && saveWith && <Pressable accessibilityRole="button" disabled={!saved && !everyTeamFilled} onPress={() => void (saved ? unlockTeams() : saveTeams())}
+        style={({ pressed }) => [styles.saveTeams, !saved && !everyTeamFilled && styles.dim, pressed && { opacity: 0.8 }]}>
+        <Text style={styles.saveTeamsText}>{saved ? "Unlock Teams" : "Lock Teams"}</Text></Pressable>}
+      {manual && !saved && !everyTeamFilled && !readOnly && <Text style={styles.muted}>Put at least one player on every team to lock the teams.</Text>}
       {!manual && !saved && selection && <Text style={styles.muted}>The teams save when the {selection === "Draft" ? "draft finishes" : "draw is saved"}.</Text>}
       {!!teamNote && <Text style={styles.muted} accessibilityLiveRegion="polite">{teamNote}</Text>}
     </Box>

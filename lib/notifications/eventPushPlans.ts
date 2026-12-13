@@ -1,4 +1,5 @@
 import { minutesUntil } from "./format.ts";
+import { teamsAreSaved } from "../platform/teamsSaved.ts";
 
 /**
  * The pure parts of the event notifications (owner-approved 2026-12-06, project_specs.md "More notifications"): who
@@ -59,11 +60,61 @@ export function finalPlaces(rows: StandingRow[]): (StandingRow & { place: string
 /** The saved teams (setup `submittedTeams` = member positions) as names + players. `memberIds`: accepted members in trip order. */
 export function savedTeams(values: Record<string, unknown>, memberIds: string[]): { name: string; players: string[] }[] {
   const teams = Array.isArray(values.submittedTeams) ? values.submittedTeams as unknown[] : [];
-  const names = Array.isArray(values.teamNames) ? values.teamNames as unknown[] : [];
   return teams.map((team, t) => ({
-    name: typeof names[t] === "string" && (names[t] as string).trim() ? (names[t] as string).trim() : `Team ${String.fromCharCode(65 + t)}`,
+    name: teamLabel(values, t),
     players: Array.isArray(team) ? team.map((i) => memberIds[i as number]).filter((id): id is string => !!id) : [],
   }));
+}
+
+/** A team's name: its saved name, or "Team A" / "Team B"… */
+export function teamLabel(values: Record<string, unknown>, team: number): string {
+  const names = Array.isArray(values.teamNames) ? values.teamNames as unknown[] : [];
+  const name = names[team];
+  return typeof name === "string" && name.trim() ? name.trim() : `Team ${String.fromCharCode(65 + team)}`;
+}
+
+/** Who's on which team (profile id → team number) from the saved teams. Stored as setup `lockedTeams` when the teams lock. */
+export function teamMap(values: Record<string, unknown>, memberIds: string[]): Record<string, number> {
+  const map: Record<string, number> = {};
+  savedTeams(values, memberIds).forEach((team, t) => { for (const id of team.players) map[id] = t; });
+  return map;
+}
+
+/**
+ * What the trip hears when the organizer re-locks the teams (owner 2026-12-13): nothing when nobody moved; a trade when
+ * exactly two players swapped teams; one move; or the list of moves. A player taken off the teams without a new team
+ * isn't a move.
+ */
+export type TeamMove = { profileId: string; team: number };
+export type TeamChange = { kind: "teamTrade"; a: TeamMove; b: TeamMove } | { kind: "teamMove"; move: TeamMove } | { kind: "teamsChanged"; moves: TeamMove[] } | null;
+export function planTeamChange(before: Record<string, number>, after: Record<string, number>): TeamChange {
+  const moves = Object.entries(after).filter(([id, team]) => before[id] !== team).map(([profileId, team]) => ({ profileId, team }));
+  if (!moves.length) return null;
+  if (moves.length === 1) return { kind: "teamMove", move: moves[0] };
+  const [a, b] = moves;
+  if (moves.length === 2 && before[a.profileId] === b.team && before[b.profileId] === a.team) return { kind: "teamTrade", a, b };
+  return { kind: "teamsChanged", moves };
+}
+
+/** "Ty Fox → Team Gold, Sam Lee → Team Maroon + 2 more", as many moves as fit in `limit` characters (at least one). */
+export function movesText(moves: { name: string; team: string }[], limit = 170): string {
+  const parts = moves.map((m) => `${m.name} → ${m.team}`);
+  for (let shown = parts.length; shown > 1; shown--) {
+    const text = parts.slice(0, shown).join(", ") + (shown < parts.length ? ` + ${parts.length - shown} more` : "");
+    if (text.length <= limit) return text;
+  }
+  return parts[0] + (parts.length > 1 ? ` + ${parts.length - 1} more` : "");
+}
+
+/**
+ * Lock Teams (owner 2026-12-13): setup `lockedTeams` = who was on which team the last time the teams were locked. Only the
+ * server writes it (the phone's copy is ignored): locked now → the teams now; just unlocked → the teams as they were
+ * locked; otherwise kept as it was.
+ */
+export function withLockedTeams(before: Record<string, unknown> | null, after: Record<string, unknown>, memberIds: string[]): Record<string, unknown> {
+  const { lockedTeams: _fromPhone, ...rest } = after;
+  const locked = teamsAreSaved(rest) ? teamMap(rest, memberIds) : before && teamsAreSaved(before) ? teamMap(before, memberIds) : before?.lockedTeams;
+  return locked && typeof locked === "object" ? { ...rest, lockedTeams: locked } : rest;
 }
 
 /** Team numbers whose captain changed to someone new (setup `draftCaptains`: team number → profile id). */

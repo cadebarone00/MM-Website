@@ -117,6 +117,23 @@ export const NOTIFICATION_CATALOG = [
     { title: "Teams are set for {Trip}", body: "You're on {Team}" },
     { title: "Welcome to {Team}", body: "Check out your teammates" },
   ] },
+  // Lock Teams (owner 2026-12-13, project_specs.md "Trip member + team notifications cleanup"): unlock → move people → lock
+  // again tells the whole trip who moved (nothing when the teams didn't change).
+  { kind: "teamTrade", name: "Team trade", switch: "scoresPosted", icon: "users", audience: "Everyone on the trip except the organizer who locked the teams", trigger: "The organizer re-locks the teams with exactly two players swapped", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "Trade! {Player} and {Player 2}", body: "They switch teams: {Player} → {Team}, {Player 2} → {Team 2}" },
+    { title: "There was a trade in {Trip}", body: "{Player} and {Player 2} switch teams" },
+    { title: "{Player} ⇄ {Player 2}", body: "{Trip} · they switched teams" },
+  ] },
+  { kind: "teamMove", name: "Player moved teams", switch: "scoresPosted", icon: "users", audience: "Everyone on the trip except the organizer who locked the teams", trigger: "The organizer re-locks the teams with one player on a new team", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "{Player} moved to {Team}", body: "{Trip}" },
+    { title: "Team change in {Trip}", body: "{Player} is now on {Team}" },
+    { title: "{Player} joins {Team}", body: "{Trip} teams updated" },
+  ] },
+  { kind: "teamsChanged", name: "Teams changed", switch: "scoresPosted", icon: "users", audience: "Everyone on the trip except the organizer who locked the teams", trigger: "The organizer re-locks the teams with several players moved", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "Teams changed in {Trip}", body: "{Moves}" },
+    { title: "New teams for {Trip}", body: "{Moves}" },
+    { title: "{Trip} teams updated", body: "{Moves}" },
+  ] },
   { kind: "teamRole", name: "Captain or co-captain", switch: "scoresPosted", icon: "users", audience: "The player given the role", trigger: "I'm made a saved team's captain or co-captain", link: TRIP, surfaces: ALL, approved: true, wording: [
     { title: "You're the {Role} of {Team}", body: "{Trip}" },
     { title: "You're now {Team}'s {Role}", body: "{Trip}" },
@@ -150,10 +167,15 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} accepted your invite", body: "{Trip}" },
     { title: "{Player} joined {Trip}", body: "Check out the trip" },
   ] },
-  { kind: "tripJoined", name: "Someone joined your trip", switch: "tripInvites", icon: "userPlus", audience: "The trip's organizer and co-organizers", trigger: "Anyone joins the trip (invite, share link or code); not sent when the organizer already got \"accepted\" for them", link: TRIP, surfaces: ALL, approved: true, wording: [
+  { kind: "tripJoined", name: "Someone joined your trip", switch: "tripInvites", icon: "userPlus", audience: "Everyone on the trip (owner 2026-12-13), not the person who joined", trigger: "Anyone joins the trip (invite, share link or code); not sent to whoever already got \"accepted\" for them", link: TRIP, surfaces: ALL, approved: true, wording: [
     { title: "{Player} joined {Trip}", body: "Check out who's coming" },
     { title: "New player in {Trip}", body: "{Player} just joined" },
     { title: "{Player} is in", body: "{Trip}" },
+  ] },
+  { kind: "tripMemberRemoved", name: "Someone removed from your trip", switch: "tripInvites", icon: "x", audience: "Everyone on the trip except whoever removed them (and not the removed player)", trigger: "The organizer removes a player who had joined; cancelling an unanswered invite sends nothing", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "{Player} was removed", body: "{Trip} · the trip roster was updated" },
+    { title: "{Trip} roster update", body: "{Player} was removed from the trip" },
+    { title: "{Player} is off {Trip}", body: "The organizer removed them" },
   ] },
   { kind: "joinRequest", name: "Join request", switch: "tripInvites", icon: "userPlus", audience: "The trip organizer", trigger: "Someone asks to join the trip", link: `${TRIP}/settings`, surfaces: ALL, approved: true, wording: [
     { title: "{Player} wants to join", body: "{Trip} · tap to accept or decline" },
@@ -356,7 +378,7 @@ export function blanksIn(text: string): string[] {
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
-  Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", Role: "captain", Place: "3rd",
+  Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", "Team 2": "Team Gold", "Player 2": "Ty Fox", Moves: "Ty Fox → Team Gold, Sam Lee → Team Maroon, Cam Ross → Team Gold + 1 more", Role: "captain", Place: "3rd",
   Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
   Coins: "250", Pick: "on you to shoot over 71.5", Line: "Collin -1.5 in Round 2", Against: "Ty Fox", Bet: "cm91bmRTY29yZTox", Outcome: "0",
 };
@@ -367,7 +389,8 @@ export const CATALOG_LONG_VALUES: Record<string, string> = {
   Plan: "Dinner at Ruth's Chris Steak House Old Town", Change: "changed the place to Old Town Scottsdale Waterfront",
   Pick: "against you to finish in the top 3 of the trip", Line: "Christopher -2.5 over the whole trip", Against: "Alexander Fitzgerald-Hamilton",
   Message: "Running ten minutes late, save me a seat and order the wings. Also, does anyone have an extra sleeve of balls? Lost mine on 14.",
-  Matchup: "you & Christopher Montgomery-Wellington vs Alexander Fitzgerald & Benjamin Hartley", Team: "The Thursday Night Sandbaggers", Role: "co-captain",
+  Matchup: "you & Christopher Montgomery-Wellington vs Alexander Fitzgerald & Benjamin Hartley", Team: "The Thursday Night Sandbaggers", "Team 2": "The Saturday Morning Grinders", "Player 2": "Alexander Fitzgerald-Hamilton",
+  Moves: "Christopher Montgomery-Wellington → The Thursday Night Sandbaggers, Alexander Fitzgerald-Hamilton → The Saturday Morning Grinders + 5 more", Role: "co-captain",
 };
 
 /**
@@ -391,7 +414,8 @@ export function pickWording(kind: NotificationKind, lastVersion?: number | null,
 export type NotificationLevel = "all" | "important" | "big" | "none";
 export const NOTIFICATION_LEVELS: { id: NotificationLevel; label: string }[] = [
   { id: "all", label: "All" }, { id: "important", label: "Important" }, { id: "big", label: "Big moments" }, { id: "none", label: "None" }];
-const IMPORTANT = new Set(["teeTime", "startRound", "cardReminder", "opponentSubmitted", "cardMismatch", "leagueTeeTime", "matchSet", "matchesSet", "teamsSet", "teamRole",
+const IMPORTANT = new Set(["teeTime", "startRound", "cardReminder", "opponentSubmitted", "cardMismatch", "leagueTeeTime", "matchSet", "matchesSet", "teamsSet", "teamRole", "teamTrade", "teamMove", "teamsChanged",
+  "tripJoined", "tripInviteAccepted", "tripMemberRemoved", "friendRequestAccepted",
   "invited", "tourneyInvited", "leagueInvited", "roundInvite", "playTeeReminder", "playInviteReminder", "joinRequest", "requestAccepted", "requestDeclined", "linkRequest",
   "planInvite", "planAssigned", "planChanged", "planCancelled", "travel", "draftStarting", "yourPick", "friendRequest", "directMessage"]);
 const BIG = new Set(["roundFinal", "tourneyResults", "leagueResults", "highlight", "predictWhale", "predictChallenge"]);

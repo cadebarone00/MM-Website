@@ -71,7 +71,7 @@ export function pushEventInviteAccepted(me: string, kind: EventKind, inviteId: s
 }
 
 /** A trip invite accepted from its invite screen (token link). "Accepted" only for a friend invite sent in the app (it
- *  names the person: invited_profile); a share-link or email invite doesn't. Either way the organizers hear "joined"
+ *  names the person: invited_profile); a share-link or email invite doesn't. Either way the trip hears "joined"
  *  (unless one of them already heard "accepted"). */
 export function pushTripLinkInviteAccepted(me: string, tripId: string) {
   run(async () => {

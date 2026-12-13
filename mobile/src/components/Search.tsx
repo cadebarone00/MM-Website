@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Avatar } from "./Avatar.tsx";
+import { GlassBacking, glassGoldTint, useGlass } from "~/components/Glass.tsx";
 import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
 
 /**
@@ -12,12 +13,14 @@ import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
 export function SearchBar({ value, onChange, onBack, onCancel, placeholder = "Search", autoFocus = false, maxLength = 60 }: {
   value: string; onChange: (text: string) => void; onBack?: () => void; onCancel?: () => void; placeholder?: string; autoFocus?: boolean; maxLength?: number;
 }) {
+  const glass = useGlass();
   return (
     <View style={styles.bar}>
       {onBack && (
         <BackButton onPress={onBack} />
       )}
-      <View style={styles.field}>
+      <View style={[styles.field, glass && styles.glassField]}>
+        {glass && <GlassBacking radius={radius.control} />}
         <SymbolView name="magnifyingglass" size={16} tintColor={colors.searchMuted} />
         <TextInput
           value={value}
@@ -35,8 +38,9 @@ export function SearchBar({ value, onChange, onBack, onCancel, placeholder = "Se
         />
       </View>
       {onCancel && (
-        <Pressable accessibilityRole="button" onPress={onCancel} style={styles.cancel}>
-          <Text style={styles.cancelText}>Cancel</Text>
+        <Pressable accessibilityRole="button" onPress={onCancel} style={[styles.cancel, glass && styles.glassCancel]}>
+          {glass && <GlassBacking radius={22} tint={glassGoldTint} />}
+          <Text style={[styles.cancelText, glass && styles.goldCancelText]}>Cancel</Text>
         </Pressable>
       )}
     </View>
@@ -74,10 +78,13 @@ export function SearchProblem({ children }: { children: string }) {
 const styles = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 10 },
   back: { width: 40, height: minTap, marginLeft: -8, alignItems: "center", justifyContent: "center" },
-  field: { flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: colors.searchField },
+  field: { flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderRadius: radius.control, overflow: "hidden", backgroundColor: colors.searchField },
+  glassField: { backgroundColor: "transparent" },
   input: { flex: 1, minHeight: 40, fontFamily: fonts.regular, fontSize: 16, color: colors.searchInk },
   cancel: { minHeight: minTap, justifyContent: "center", paddingHorizontal: 2 },
+  glassCancel: { paddingHorizontal: 14, borderRadius: 22, overflow: "hidden" },
   cancelText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.searchInk },
+  goldCancelText: { color: colors.goldBright },
   row: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12 },
   rowCompact: { minHeight: 56, gap: 10 },
   compactNames: { minHeight: 36, justifyContent: "center", transform: [{ translateY: 3 }] },

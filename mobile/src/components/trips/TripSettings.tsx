@@ -380,7 +380,7 @@ function Players({ trip, inviteLink, viewer, values, writeMany, saveWith, onChan
           // A captain whose team has nobody else yet (e.g. before the draft): say when a co-captain can be picked (owner 2026-12-06).
           for (let team = 0; team < teamCount; team++) {
             if (m.profileId !== viewer.profileId || captainMap[String(team)] !== viewer.profileId || coCaptains.some(c => c.team === team)) continue;
-            if (!teamsSaved) options.push({ key: `co-wait-${team}`, label: `Pick your ${teamName(team)} co-captain once the teams are saved.` });
+            if (!teamsSaved) options.push({ key: `co-wait-${team}`, label: `Pick your ${teamName(team)} co-captain once the teams are locked.` });
             else if (!joined.some(p => p.profileId !== viewer.profileId && teamFor(p.profileId, team))) options.push({ key: `co-wait-${team}`, label: `Pick your ${teamName(team)} co-captain once your team has players.` });
           }
           if (manage && state !== "organizer" && coOrganizers && (coOrganizers.length === 0 || coOrganizers.includes(m.id))) {

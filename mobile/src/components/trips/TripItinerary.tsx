@@ -1,6 +1,9 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { useMemo, useState } from "react";
-import { Alert, Linking, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { GRABBER_SPACE } from "~/components/SheetGrabber.tsx";
+import { useEffect, useMemo, useState } from "react";
+import { Alert, Linking, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as SecureStore from "expo-secure-store";
@@ -15,6 +18,13 @@ import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, ra
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { AddChoices, InvitePeople, TripTravelForm, type SavedLeg, type SaveShare } from "./TripTravelForm.tsx";
 import { FlightNumber } from "./FlightNumber.tsx";
+import { picturesBuilt, placeCardReady, showApplePlaceCard, useApplePicture, type PictureKind } from "~/lib/applePlaceCard.ts";
+import { apiRaw } from "~/lib/api.ts";
+import type { Place } from "@/lib/platform/venuePlaces";
+import { ReviewsSheet } from "./TripVenue.tsx";
+import { RateOnePlace } from "./TripExtras.tsx";
+import { PretendNewEvent, PretendPlaceCard, usePretendApple } from "~/components/PretendApple.tsx";
+import type { CalendarEvent } from "~/lib/tripCalendar.ts";
 import { addToCalendar, calendarBuilt, useTripTimeZone } from "~/lib/addToCalendar.ts";
 import { calendarEventFor } from "~/lib/tripCalendar.ts";
 import { GoldBox } from "./GoldBox.tsx";
@@ -47,8 +57,8 @@ const writeRsvp = (trip: string, round: number, choice: Rsvp) => {
  * the tee time; invites: Accept / Decline; tap a plan for its sheet (Open in Maps, Edit / Delete my own); + Add a flight,
  * ride, lodging or other plan. Saved through useTripPlans (my plans on my account).
  */
-export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, refreshing, onRefresh, photoOf }: {
-  tripId: string; plans: Plans; rounds: { number: number; date: string; course: string }[]; tripDays: string[]; activeRound?: number; refreshing: boolean; onRefresh: () => void;
+export function TripItinerary({ tripId, destination = "", plans, rounds, tripDays, activeRound, refreshing, onRefresh, photoOf }: {
+  tripId: string; /** The trip destination (helps Apple find plan places). */ destination?: string; plans: Plans; rounds: { number: number; date: string; course: string }[]; tripDays: string[]; activeRound?: number; refreshing: boolean; onRefresh: () => void;
   /** A trip member's profile photo by member id (for Invite people). */ photoOf?: (memberId: string) => string | null | undefined;
 }) {
   const colors = useTripColors();
@@ -168,7 +178,7 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
         <SymbolView name="plus" size={15} weight="semibold" tintColor={colors.avatarGold} /><Text style={styles.addText}>Add</Text>
       </Pressable>
 
-      {open && <PlanSheet item={open} zone={zone} going={goingWith(open.id)} own={mine(open.id)} onClose={() => setOpen(null)}
+      {open && <PlanSheet tripId={tripId} destination={destination} item={open} zone={zone} going={goingWith(open.id)} own={mine(open.id)} onClose={() => setOpen(null)}
         legs={itemOf(open.id)?.kind === "flight" ? legsOf(itemOf(open.id)!) : undefined}
         onEdit={(item) => { setOpen(null); setForm({ kind: item.kind, item, legs: item.kind === "flight" ? legsOf(item) : undefined }); }}
         onDelete={(id) => { setOpen(null); plans.deletePlan(id); }} />}
@@ -195,53 +205,142 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
   );
 }
 
-/** Tap a plan: what it is, when, who's going, Open in Maps, and Edit / Delete for my own plans. */
-function PlanSheet({ item, zone, going, own, legs, onClose, onEdit, onDelete }: { item: ItineraryItem; /** The trip's time zone (for Add to Calendar). */ zone: string | null; going: string[]; own: TravelItem | undefined;
+/**
+ * Tap a plan (spec "Itinerary plan page with a picture", Phase A): the top 35% is a free Apple picture of the place (Look
+ * Around street view; satellite for tee times; a designed backup when there's none), a cream card with the key facts sits
+ * over the picture's bottom edge, and the actions are a list under it: Balata Rating, Leave a Balata review, Apple Maps
+ * info / Open in Maps, Add to Calendar, Edit plan, Remove from itinerary.
+ */
+function PlanSheet({ tripId, destination, item, zone, going, own, legs, onClose, onEdit, onDelete }: { tripId: string; /** The trip's destination, to help Apple find the place. */ destination: string;
+  item: ItineraryItem; /** The trip's time zone (for Add to Calendar). */ zone: string | null; going: string[]; own: TravelItem | undefined;
   /** A flight: every leg of its journey (each with its tappable flight number, owner 2026-12-06). */ legs?: TravelItem[];
   onClose: () => void; onEdit: (item: TravelItem) => void; onDelete: (id: string) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const { height } = useWindowDimensions();
   const category = itineraryCategory(item);
-  const query = encodeURIComponent([own?.details.name ?? item.title, own?.details.place].filter(Boolean).join(", "));
+  const name = own?.details.name ?? item.title;
+  const query = encodeURIComponent([name, own?.details.place].filter(Boolean).join(", "));
+  // Trip simulator "Pretend Apple pieces": drawn copies on builds without the real add-ons (a real one always wins).
+  const pretend = usePretendApple();
+  const fakeCalendar = pretend && !calendarBuilt;
+  const fakePlace = pretend && !placeCardReady;
+  const [fakeEvent, setFakeEvent] = useState<CalendarEvent | null>(null);
+  const [fakeCard, setFakeCard] = useState(false);
+  const calendarEvent = () => calendarEventFor({ ...item, endsAt: legs?.length ? legs[legs.length - 1].endsAt ?? item.endsAt : item.endsAt },
+    zone, { place: own?.details.place ?? null });
+
+  // The picture: tee times from above, everything else from the street; flights and rides get the designed one.
+  const kind: PictureKind = item.kind === "teeTime" || item.round != null ? "satellite" : "street";
+  const findable = item.kind !== "flight" && item.kind !== "ride";
+  const pictureQuery = findable ? [name, own?.details.place || destination].filter(Boolean).join(", ") : null;
+  const apple = useApplePicture(pictureQuery, kind);
+  const pretendPicture = pretend && !picturesBuilt && findable;
+  const pictureHeight = Math.round(height * 0.85 * 0.35);
+
+  // Balata Rating / review: plans added from Venue carry the place (our places table).
+  const placeId = own?.details.placeId ?? null;
+  const [place, setPlace] = useState<Place | null>(null);
+  const [reviews, setReviews] = useState(false);
+  const [rating, setRating] = useState(false);
+  useEffect(() => {
+    if (!placeId) return;
+    let live = true;
+    void apiRaw<{ places?: Place[] }>(`/api/golf-trips/${encodeURIComponent(tripId)}/places`).then((r) => {
+      if (live && r.status === 200) setPlace((r.body?.places ?? []).find((p) => p.id === placeId) ?? null);
+    });
+    return () => { live = false; };
+  }, [tripId, placeId]);
+  const stars = place && (place.ratingCount ?? 0) > 0 && Number.isFinite(place.ratingAverage) ? Math.round(Math.max(0, Math.min(5, place.ratingAverage! / 2)) * 10) / 10 : null;
+  const visitedOn = item.startsAt.slice(0, 10);
+  const canRate = visitedOn <= localNow(new Date()).slice(0, 10);
+
+  const openMaps = () => void Linking.openURL(`https://maps.apple.com/?q=${query}`);
+  const appleInfo = (placeCardReady || fakePlace) && findable;
+  const when = `${itineraryWeekday(item.startsAt)}, ${itineraryLongDate(item.startsAt)} · ${item.timeTbd ? "Tee time TBD" : itineraryTime(item.startsAt)}${item.endsAt && !legs?.length ? ` – ${itineraryTime(item.endsAt)}` : ""}`;
+
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <View style={styles.sheetTop}><Text style={styles.sheetKicker}>{category} · {item.timeTbd ? "Tee time TBD" : itineraryTime(item.startsAt)}</Text></View>
-        <ScrollView contentContainerStyle={{ padding: gutter, gap: 12 }}>
-          <Text style={styles.sheetTitle}>{item.title}</Text>
-          <Tile label="When" value={itineraryWeekday(item.startsAt)} sub={`${itineraryLongDate(item.startsAt)} · ${item.timeTbd ? "Tee time TBD" : itineraryTime(item.startsAt)}${item.endsAt ? ` – ${itineraryTime(item.endsAt)}` : ""}`} />
-          {legs?.length ? legs.map((leg, i) => <View key={leg.id} style={{ gap: 12 }}>
-            {i > 0 && layoverLabel(legs[i - 1], leg) ? <Text style={[styles.muted, { textAlign: "center" }]}>{layoverLabel(legs[i - 1], leg)}</Text> : null}
-            <View style={styles.tile} accessibilityLabel={legs.length > 1 ? `Flight ${i + 1}` : "Flight"}>
-              <Text style={styles.tileLabel}>{legs.length > 1 ? `Flight ${i + 1}` : "Flight"}</Text>
-              <View style={styles.legName}>{leg.details.flightNumber ? <FlightNumber number={leg.details.flightNumber} departs={leg.startsAt} lands={leg.endsAt} style={styles.tileValue} /> : null}
-                {leg.details.airline ? <Text style={styles.tileValue}>{leg.details.flightNumber ? " · " : ""}{leg.details.airline}</Text> : null}</View>
-              <Text style={styles.tileValue}>{[leg.details.from, leg.details.to].filter(Boolean).join(" → ")}</Text>
-              <Text style={styles.muted}>{`Departs ${itineraryTime(leg.startsAt)}${leg.endsAt ? ` · Lands ${itineraryTime(leg.endsAt)}` : ""}`}</Text>
-            </View>
-          </View>) : <Tile label="Details" value={item.detail || "No details yet"} />}
-          <Tile label="Who's going" value={going.length ? going.join(", ") : "Just you"} />
-          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`https://maps.apple.com/?q=${query}`)} style={styles.sheetButton}><Text style={styles.sheetButtonText}>Open in Maps</Text></Pressable>
-          {/* Apple's own "New Event" screen, filled in (spec "Golf Trip Home, Apple look", Phase 3). A flight covers every leg. */}
-          {calendarBuilt && <Pressable accessibilityRole="button" accessibilityLabel="Add to Calendar"
-            onPress={() => void addToCalendar(calendarEventFor({ ...item, endsAt: legs?.length ? legs[legs.length - 1].endsAt ?? item.endsAt : item.endsAt },
-              zone, { place: own?.details.place ?? null })).then((r) => { if (r === "unavailable") Alert.alert("Couldn't open Calendar", "Try again in a moment."); })}
-            style={({ pressed }) => [styles.sheetButton, styles.sheetButtonRow, pressed && { opacity: 0.7 }]}>
-            <SymbolView name="calendar.badge.plus" size={17} tintColor={colors.cream} /><Text style={styles.sheetButtonText}>Add to Calendar</Text>
-          </Pressable>}
-          {own && <Pressable accessibilityRole="button" onPress={() => onEdit(own)} style={styles.sheetButton}><Text style={styles.sheetButtonText}>Edit plan</Text></Pressable>}
-          {own && <Pressable accessibilityRole="button" onPress={() => Alert.alert("Delete this plan?", legs && legs.length > 1 ? `All ${legs.length} flights come off your itinerary.` : "It comes off your itinerary.", [{ text: "Keep plan", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => onDelete(own.id) }])}
-            style={[styles.sheetButton, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.sheetButtonText, styles.bad]}>Delete plan</Text></Pressable>}
+        <ScrollView contentContainerStyle={{ paddingBottom: gutter }}>
+          <View style={[styles.picture, { height: pictureHeight }]}>
+            {apple ? <Image source={{ uri: apple.uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} accessibilityLabel={`Picture of ${name}`} />
+              : pretendPicture ? <Image source={kind === "satellite" ? TEE_PICTURE : STREET_PICTURE} style={StyleSheet.absoluteFill} contentFit="cover" />
+              : <LinearGradient colors={[colors.maroon700, colors.maroon900]} style={[StyleSheet.absoluteFill, styles.pictureBlank]}>
+                {apple === undefined ? null : <SymbolView name={PLAN_ICONS[item.kind] ?? "mappin.and.ellipse"} size={54} tintColor={colors.avatarGold} />}
+              </LinearGradient>}
+            <LinearGradient pointerEvents="none" colors={["rgba(0,0,0,0.25)", "rgba(0,0,0,0)", "rgba(0,0,0,0)", "rgba(0,0,0,0.35)"]} locations={[0, 0.25, 0.6, 1]} style={StyleSheet.absoluteFill} />
+            {apple ? <Text style={styles.credit}>{apple.credit}</Text> : pretendPicture ? <Text style={[styles.credit, styles.pretend]}>PRETEND picture</Text> : null}
+          </View>
+
+          <View style={styles.factCard}>
+            <Text style={styles.factKicker}>{category}{item.detail && !legs?.length ? ` · ${item.detail}` : ""}</Text>
+            <Text style={styles.factTitle}>{item.title}</Text>
+            <Fact icon="calendar" text={when} />
+            {own?.details.place ? <Fact icon="mappin.and.ellipse" text={own.details.place} /> : null}
+            {legs?.length ? legs.map((leg, i) => <View key={leg.id} style={styles.leg}>
+              {i > 0 && layoverLabel(legs[i - 1], leg) ? <Text style={styles.factMuted}>{layoverLabel(legs[i - 1], leg)}</Text> : null}
+              <View style={styles.legName}>
+                {leg.details.flightNumber ? <FlightNumber number={leg.details.flightNumber} departs={leg.startsAt} lands={leg.endsAt} style={styles.factText} /> : null}
+                {leg.details.airline ? <Text style={styles.factText}>{leg.details.flightNumber ? " · " : ""}{leg.details.airline}</Text> : null}
+              </View>
+              <Text style={styles.factText}>{[leg.details.from, leg.details.to].filter(Boolean).join(" → ")}</Text>
+              <Text style={styles.factMuted}>{`Departs ${itineraryTime(leg.startsAt)}${leg.endsAt ? ` · Lands ${itineraryTime(leg.endsAt)}` : ""}`}</Text>
+            </View>) : null}
+            <Fact icon="person.2" text={going.length ? going.join(", ") : "Just you"} />
+          </View>
+
+          <View style={styles.actions}>
+            {placeId ? <Action icon="star" label="Balata Rating" detail={stars === null ? "Not rated yet" : `★ ${stars.toFixed(1)} · ${place?.ratingCount ?? 0}`} onPress={() => setReviews(true)} disabled={!place} /> : null}
+            {placeId ? <Action icon="square.and.pencil" label="Leave a Balata review" detail={canRate ? undefined : "After your visit"} onPress={() => setRating(true)} disabled={!canRate} /> : null}
+            {findable ? appleInfo
+              ? <Action icon="info.circle" label="Apple Maps info" onPress={() => fakePlace ? setFakeCard(true) : void showApplePlaceCard(decodeURIComponent(query)).then((r) => {
+                if (r === "notFound") Alert.alert("Not in Apple Maps", "Apple Maps doesn't know this spot. Opening Maps instead.", [{ text: "OK", onPress: openMaps }]);
+                else if (r !== "shown") openMaps();
+              })} />
+              : <Action icon="map" label="Open in Maps" onPress={openMaps} /> : null}
+            {/* Apple's own "New Event" screen, filled in (spec "Golf Trip Home, Apple look", Phase 3). A flight covers every leg. */}
+            {calendarBuilt || fakeCalendar ? <Action icon="calendar.badge.plus" label="Add to Calendar"
+              onPress={() => fakeCalendar ? setFakeEvent(calendarEvent()) : void addToCalendar(calendarEvent()).then((r) => { if (r === "unavailable") Alert.alert("Couldn't open Calendar", "Try again in a moment."); })} /> : null}
+            {own ? <Action icon="pencil" label="Edit plan" onPress={() => onEdit(own)} /> : null}
+            {own ? <Action icon="trash" label="Remove from itinerary" danger last onPress={() => Alert.alert("Remove this plan?", legs && legs.length > 1 ? `All ${legs.length} flights come off your itinerary.` : "It comes off your itinerary.", [{ text: "Keep plan", style: "cancel" }, { text: "Remove", style: "destructive", onPress: () => onDelete(own.id) }])} /> : null}
+          </View>
         </ScrollView>
+        {fakeEvent && <PretendNewEvent event={fakeEvent} onClose={() => setFakeEvent(null)} />}
+        {fakeCard && <PretendPlaceCard name={name} address={own?.details.place} onClose={() => setFakeCard(false)} />}
+        {reviews && place && <ReviewsSheet place={place} rating={stars} onClose={() => setReviews(false)} />}
+        {rating && placeId && <RateOnePlace tripId={tripId} visit={{ placeId, name, when: itineraryWeekday(item.startsAt), visitedOn }} onClose={() => setRating(false)} />}
       </SafeAreaView>
     </Modal>
   );
 }
 
-function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+/** The designed backup picture's icon for each kind of plan. */
+const PLAN_ICONS: Partial<Record<string, SFSymbol>> = { flight: "airplane", ride: "car.fill", lodging: "bed.double.fill", dining: "fork.knife", teeTime: "flag.fill", other: "star.fill" };
+
+/** Simulator-only pictures (Pretend Apple pieces), so the layout can be judged before the new build. */
+const TEE_PICTURE = require("../../../assets/images/tee-box.jpg");
+const STREET_PICTURE = require("../../../assets/images/fairway-palms.webp");
+
+function Fact({ icon, text }: { icon: SFSymbol; text: string }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  return <View style={styles.tile}><Text style={styles.tileLabel}>{label}</Text><Text style={styles.tileValue}>{value}</Text>{sub && <Text style={styles.muted}>{sub}</Text>}</View>;
+  return <View style={styles.fact}><SymbolView name={icon} size={15} tintColor={colors.maroon700} /><Text style={styles.factText}>{text}</Text></View>;
+}
+
+function Action({ icon, label, detail, onPress, disabled, danger, last }: { icon: SFSymbol; label: string; detail?: string; onPress: () => void; disabled?: boolean; danger?: boolean; last?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const tint = danger ? colors.errorOnMaroon : colors.avatarGold;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={detail ? `${label}, ${detail}` : label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
+      style={({ pressed }) => [styles.action, !last && styles.actionLine, pressed && { backgroundColor: "rgba(251,248,241,0.06)" }, disabled && { opacity: 0.5 }]}>
+      <SymbolView name={icon} size={18} tintColor={tint} />
+      <Text style={[styles.actionText, danger && styles.bad]} numberOfLines={1}>{label}</Text>
+      {detail ? <Text style={styles.actionDetail} numberOfLines={1}>{detail}</Text> : null}
+      {!danger && <SymbolView name="chevron.right" size={13} tintColor="rgba(251,248,241,0.45)" />}
+    </Pressable>
+  );
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
@@ -274,6 +373,23 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   rsvpText: { fontFamily: fonts.bold, fontSize: 13 },
   dim: { opacity: 0.45 },
   page: { flex: 1, backgroundColor: colors.maroon900 },
+  // Plan page (spec "Itinerary plan page with a picture"): picture top 35% (under the grab line), cream fact card over its edge, action list.
+  picture: { marginTop: -GRABBER_SPACE, overflow: "hidden", backgroundColor: colors.maroon700 },
+  pictureBlank: { alignItems: "center", justifyContent: "center" },
+  credit: { position: "absolute", right: 10, bottom: 50, fontFamily: fonts.semibold, fontSize: 11, color: "rgba(255,255,255,0.9)", textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 4 },
+  pretend: { color: "#FFB340" },
+  factCard: { marginHorizontal: gutter, marginTop: -40, padding: 16, gap: 8, borderRadius: radius.card, backgroundColor: colors.cream, shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
+  factKicker: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", color: colors.maroon700 },
+  factTitle: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 29, color: colors.maroon900 },
+  fact: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  factText: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.maroon900 },
+  factMuted: { fontFamily: fonts.regular, fontSize: 13, color: colors.maroon700 },
+  leg: { gap: 2, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(74,16,28,0.25)" },
+  actions: { marginHorizontal: gutter, marginTop: 18, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom, overflow: "hidden" },
+  action: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 14 },
+  actionLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(251,248,241,0.18)" },
+  actionText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
+  actionDetail: { fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 14, minHeight: 56 },
   sheetKicker: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardInk },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },

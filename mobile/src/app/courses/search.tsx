@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -24,7 +24,7 @@ type Result = { status: "loading" } | { status: "done"; courses: CourseResult[];
 export default function CourseSearch() {
   useLightStatusBar();
   // Invite → Play round (a friend's profile) passes them along so they start in the group (Round Setup flow, 2026-12-06).
-  const { for: purpose, inviteId, inviteName, inviteHcp } = useLocalSearchParams<{ for?: string; inviteId?: string; inviteName?: string; inviteHcp?: string }>();
+  const { for: purpose, inviteId, inviteName, inviteHcp, fromPlay } = useLocalSearchParams<{ for?: string; inviteId?: string; inviteName?: string; inviteHcp?: string; fromPlay?: string }>();
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<Result>({ status: "loading" });
   const { recents, remember, forget } = useRecents(RECENT_COURSES_KEY, isRecentCourse);
@@ -63,8 +63,9 @@ export default function CourseSearch() {
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
+      {fromPlay === "1" && <Stack.Screen options={{ animation: "slide_from_bottom" }} />}
       <View style={styles.top}>
-        <SearchBar value={query} onChange={setQuery} onBack={() => router.back()} placeholder="Course, Club, Or City" autoFocus maxLength={100} />
+        <SearchBar value={query} onChange={setQuery} onBack={fromPlay === "1" ? undefined : () => router.back()} onCancel={fromPlay === "1" ? () => router.back() : undefined} placeholder="Course, Club, Or City" autoFocus maxLength={100} />
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {typing ? (

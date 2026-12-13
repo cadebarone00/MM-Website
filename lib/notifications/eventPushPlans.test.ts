@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardComplete, cardReminderDue, dueLeagueTees, finalPlaces, matchupFor, newCaptains, placeLabel, planMatchPushes, roundList, savedTeams } from "./eventPushPlans.ts";
+import { cardComplete, cardReminderDue, dueLeagueTees, finalPlaces, matchupFor, newCaptains, placeLabel, planMatchPushes, roundList, savedTeams, teamMap, planTeamChange, movesText, withLockedTeams } from "./eventPushPlans.ts";
 
 const names: Record<string, string> = { a: "Cade", b: "Sam", c: "Collin", d: "Ty" };
 const nameOf = (id: string) => names[id] ?? "?";
@@ -60,4 +60,42 @@ test("league tee times: 20–35 minutes away, only groups with a time and player
   const now = "2026-12-06T08:00";
   assert.deepEqual(dueLeagueTees([g("08:30"), g("08:20"), g("08:36"), g(""), g("08:25", [])], now).map((x) => x.time), ["08:30"]);
   assert.deepEqual(dueLeagueTees([g("07:59")], now), []);
+});
+
+test("teamMap: profile id → team number from the saved teams", () => {
+  assert.deepEqual(teamMap({ submittedTeams: [[0, 2], [1]] }, ["a", "b", "c"]), { a: 0, c: 0, b: 1 });
+  assert.deepEqual(teamMap({}, ["a"]), {});
+});
+
+test("planTeamChange: no change, one move, a trade, several moves", () => {
+  const before = { a: 0, b: 0, c: 1, d: 1 };
+  assert.equal(planTeamChange(before, { ...before }), null);
+  assert.deepEqual(planTeamChange(before, { ...before, b: 1 }), { kind: "teamMove", move: { profileId: "b", team: 1 } });
+  assert.deepEqual(planTeamChange(before, { a: 1, b: 0, c: 0, d: 1 }), { kind: "teamTrade", a: { profileId: "a", team: 1 }, b: { profileId: "c", team: 0 } });
+  const many = planTeamChange(before, { a: 1, b: 1, c: 0, d: 1 });
+  assert.equal(many?.kind, "teamsChanged");
+  // Two moves to the same team aren't a trade.
+  assert.equal(planTeamChange(before, { a: 1, b: 1, c: 1, d: 1 })?.kind, "teamsChanged");
+  // A new player placed on a team counts as a move; someone taken off without a new team doesn't.
+  assert.deepEqual(planTeamChange(before, { ...before, e: 0 }), { kind: "teamMove", move: { profileId: "e", team: 0 } });
+  const { d: _gone, ...withoutD } = before;
+  assert.equal(planTeamChange(before, withoutD), null);
+});
+
+test("movesText lists moves and folds the rest into '+ N more' to fit", () => {
+  assert.equal(movesText([{ name: "Ty", team: "Gold" }, { name: "Sam", team: "Maroon" }]), "Ty → Gold, Sam → Maroon");
+  const long = Array.from({ length: 8 }, (_, i) => ({ name: `Christopher Montgomery ${i}`, team: "The Thursday Night Sandbaggers" }));
+  const text = movesText(long);
+  assert.ok(text.length <= 170, text);
+  assert.match(text, /\+ \d more$/);
+});
+
+test("withLockedTeams: lock saves the teams, unlock keeps the locked ones, the phone can't set it", () => {
+  const ids = ["a", "b", "c"];
+  const locked = { teamSelection: "Manual", teamsSaved: true, submittedTeams: [[0], [1, 2]] };
+  assert.deepEqual(withLockedTeams(null, { ...locked, lockedTeams: { x: 9 } }, ids).lockedTeams, { a: 0, b: 1, c: 1 });
+  const unlocked = { ...locked, teamsSaved: false, submittedTeams: [[0, 1], [2]] };
+  assert.deepEqual(withLockedTeams(locked, unlocked, ids).lockedTeams, { a: 0, b: 1, c: 1 });
+  assert.deepEqual(withLockedTeams({ ...unlocked, lockedTeams: { a: 0, b: 1, c: 1 } }, unlocked, ids).lockedTeams, { a: 0, b: 1, c: 1 });
+  assert.equal("lockedTeams" in withLockedTeams(null, { teamSelection: "Manual", lockedTeams: { a: 1 } }, ids), false);
 });

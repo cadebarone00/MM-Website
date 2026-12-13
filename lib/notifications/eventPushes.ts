@@ -7,7 +7,7 @@ import { getLeague } from "@/lib/platform/leaguesServer";
 import { leaderboard } from "@/lib/platform/leagues";
 import { toParLabel } from "@/lib/platform/liveRounds";
 import type { EventKind } from "@/lib/platform/eventInvites";
-import { finalPlaces, planMatchPushes, roundList, savedTeams, type PlacedSpot } from "./eventPushPlans.ts";
+import { finalPlaces, movesText, planMatchPushes, roundList, savedTeams, teamLabel, type PlacedSpot, type TeamChange } from "./eventPushPlans.ts";
 import { sendPush } from "./pushServer.ts";
 import { inBackground } from "./background.ts";
 
@@ -57,6 +57,45 @@ export function pushTeamsSet(tripId: string, values: Record<string, unknown>, me
     if (!teams.length || !await claim(`teams-set:${tripId}:${short(JSON.stringify(teams))}`)) return;
     const trip = await tripName(tripId);
     for (const team of teams) await sendPush({ to: team.players, kind: "teamsSet", values: { Team: team.name, Trip: trip, "Trip ID": tripId }, groupId: tripId });
+  });
+}
+
+/** Everyone who has joined the trip (accepted members with an account). */
+async function tripMembers(tripId: string): Promise<string[]> {
+  const { data } = await db().from("golf_trip_members").select("profile_id").eq("golf_trip_id", tripId).eq("invitation_status", "accepted");
+  return [...new Set(((data ?? []) as { profile_id: string | null }[]).flatMap((m) => (m.profile_id ? [m.profile_id] : [])))];
+}
+
+/** The organizer re-locked the teams after moving people (owner 2026-12-13): the whole trip, except whoever locked them,
+ *  hears one notification (a trade, one move, or the list). Once per locked set of teams. */
+export function pushTeamsChanged(tripId: string, change: TeamChange, values: Record<string, unknown>, actorId: string) {
+  if (!change) return;
+  run(async () => {
+    if (!await claim(`teams-changed:${tripId}:${short(JSON.stringify(change))}:${short(JSON.stringify(values.submittedTeams ?? null))}`)) return;
+    const to = (await tripMembers(tripId)).filter((id) => id !== actorId);
+    if (!to.length) return;
+    const moved = change.kind === "teamTrade" ? [change.a, change.b] : change.kind === "teamMove" ? [change.move] : change.moves;
+    const who = await names(moved.map((m) => m.profileId));
+    const nameOf = (id: string) => who.get(id) ?? "A golfer";
+    const base = { Trip: await tripName(tripId), "Trip ID": tripId };
+    if (change.kind === "teamTrade") {
+      await sendPush({ to, kind: "teamTrade", groupId: tripId, values: { ...base, Player: nameOf(change.a.profileId), Team: teamLabel(values, change.a.team), "Player 2": nameOf(change.b.profileId), "Team 2": teamLabel(values, change.b.team) } });
+    } else if (change.kind === "teamMove") {
+      await sendPush({ to, kind: "teamMove", groupId: tripId, values: { ...base, Player: nameOf(change.move.profileId), Team: teamLabel(values, change.move.team) } });
+    } else {
+      await sendPush({ to, kind: "teamsChanged", groupId: tripId, values: { ...base, Moves: movesText(change.moves.map((m) => ({ name: nameOf(m.profileId), team: teamLabel(values, m.team) }))) } });
+    }
+  });
+}
+
+/** The organizer removed a player who had joined (owner 2026-12-13): everyone still on the trip, except whoever removed them. */
+export function pushTripMemberRemoved(tripId: string, removedId: string, actorId: string) {
+  run(async () => {
+    if (!await claim(`removed:trip:${tripId}:${removedId}:${new Date().toISOString().slice(0, 16)}`)) return;
+    const to = (await tripMembers(tripId)).filter((id) => id !== actorId && id !== removedId);
+    if (!to.length) return;
+    const who = (await names([removedId])).get(removedId) ?? "A golfer";
+    await sendPush({ to, kind: "tripMemberRemoved", values: { Player: who, Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId });
   });
 }
 
@@ -115,10 +154,11 @@ async function organizers(kind: EventKind, eventId: string): Promise<string[]> {
   return organizer ? [organizer] : [];
 }
 
-/** Someone joined a Trip / Tourney / League (any way in): its organizer(s), once per person. */
+/** Someone joined (any way in): a trip tells everyone on it (owner 2026-12-13); a Tourney / League its organizer. Once per person. */
 export function pushEventJoined(kind: EventKind, eventId: string, joinerId: string, skip: string | null = null) {
   run(async () => {
-    const to = (await organizers(kind, eventId)).filter((id) => id !== joinerId && id !== skip);
+    const audience = kind === "trip" ? [...new Set([...await tripMembers(eventId), ...await organizers(kind, eventId)])] : await organizers(kind, eventId);
+    const to = audience.filter((id) => id !== joinerId && id !== skip);
     if (!to.length || !await claim(`joined:${kind}:${eventId}:${joinerId}`)) return;
     const who = (await names([joinerId])).get(joinerId) ?? "A golfer";
     if (kind === "trip") {

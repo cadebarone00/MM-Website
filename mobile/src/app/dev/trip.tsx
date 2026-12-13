@@ -4,9 +4,12 @@ import { DynamicIsland, LockScreen, type IslandMode } from "~/components/dev/Liv
 import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
 import { TripPage } from "~/app/trips/[id].tsx";
 import { GlassSwitch, nativeGlass } from "~/components/Glass.tsx";
+import { PretendApple } from "~/components/PretendApple.tsx";
+import { RateVisitsNow } from "~/components/trips/TripExtras.tsx";
 import { tapLead } from "~/components/trips/TripHome.tsx";
 import { holdMenusBuilt } from "~/components/HoldMenu.tsx";
 import { calendarBuilt } from "~/lib/addToCalendar.ts";
+import { placeCardBuilt, placeCardReady } from "~/lib/applePlaceCard.ts";
 import { SAMPLE_TRIP_ID, sampleTripPage } from "@/lib/dev/sampleTripPage";
 import { TRIP_MOD_ASSIGNMENTS } from "@/lib/platform/tripMods";
 import { startMockTrip, stopMockTrip } from "~/lib/mockTripServer.ts";
@@ -44,6 +47,10 @@ export default function TripSimulator() {
   // Apple look (spec "Golf Trip Home, Apple look"): compare with and without Liquid Glass.
   const [glass, setGlass] = useState(true);
   const [look, setLook] = useState<"normal" | "maroon">("normal");
+  // Drawn copies of Apple's menu / New Event / place card for builds without the real add-ons ("Sim look-alikes").
+  const [pretend, setPretend] = useState(true);
+  // "Help Us Make Balata Better!" sheet with 3 sample places (pretend saves).
+  const [rating, setRating] = useState(false);
   // The phone's REAL Live Activity (Swift, Mac / EAS builds only): started from here, it follows every pick above.
   const [realId, setRealId] = useState<string | null>(null);
   const [realNote, setRealNote] = useState<string | null>(null);
@@ -91,14 +98,19 @@ export default function TripSimulator() {
       <SimRow label="Team colors" items={COLORS.map(([name], i) => [i, name] as [number, string])} value={colorsPick} onChange={setColorsPick} />
       <SimRow label="Island (drawing)" items={ISLAND} value={island} onChange={setIsland} />
       <SimRow label="Liquid Glass" items={[[true, "On"], [false, "Off"]]} value={glass} onChange={setGlass} />
+      <SimRow label="Pretend Apple pieces" items={[[true, "On"], [false, "Off"]]} value={pretend} onChange={setPretend} />
       {!nativeGlass && <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: "rgba(251,248,241,0.6)" }}>Liquid Glass needs iOS 26 on an iPhone.</Text>}
       <SimButton label="Feel the 'team took the lead' tap" onPress={tapLead} />
+      <SimButton label="Show the 'Help Us Make Balata Better!' sheet" onPress={() => setRating(true)} />
       {/* Phase 3 needs a new build (new native add-ons); this says whether the one on this phone has them. */}
       <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: holdMenusBuilt ? colors.cream : "rgba(251,248,241,0.6)" }}>
-        {holdMenusBuilt ? "Press and hold a player on Home for Apple's menu." : "Press-and-hold menus: needs a new build."}
+        {holdMenusBuilt ? "Press and hold a player on Home for Apple's menu." : pretend ? "Press-and-hold menus: PRETEND copy (hold a player on Home)." : "Press-and-hold menus: needs a new build."}
       </Text>
       <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: calendarBuilt ? colors.cream : "rgba(251,248,241,0.6)" }}>
-        {calendarBuilt ? "Add to Calendar: Itinerary → tap a plan." : "Add to Calendar: needs a new build."}
+        {calendarBuilt ? "Add to Calendar: Itinerary → tap a plan." : pretend ? "Add to Calendar: PRETEND copy (Itinerary → tap the dinner)." : "Add to Calendar: needs a new build."}
+      </Text>
+      <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: placeCardReady ? colors.cream : "rgba(251,248,241,0.6)" }}>
+        {placeCardReady ? "Apple place card: Venue → Apple Maps info." : placeCardBuilt ? "Apple place card: needs iOS 18 or newer." : pretend ? "Apple place card: PRETEND copy (Venue → Apple Maps info)." : "Apple place card: needs a new build."}
       </Text>
       {liveActivityBuilt ? <>
         <SimButton label={realId ? "End the real one on my phone" : "Start the real one on my phone"} onPress={() => void (realId ? endReal() : startReal())} />
@@ -106,7 +118,12 @@ export default function TripSimulator() {
       </> : <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: "rgba(251,248,241,0.6)" }}>Real Live Activity: needs a Mac build (not Expo Go).</Text>}
       <SimButton label={`New random trip (#${seed})`} onPress={() => setSeed((s) => s + 1)} />
     </>}>
-      <GlassSwitch.Provider value={glass}><TripPage key={key} id={SAMPLE_TRIP_ID} /></GlassSwitch.Provider>
+      <GlassSwitch.Provider value={glass}><PretendApple.Provider value={pretend}><TripPage key={key} id={SAMPLE_TRIP_ID} /></PretendApple.Provider></GlassSwitch.Provider>
+      {rating && <RateVisitsNow tripId={SAMPLE_TRIP_ID} onClose={() => setRating(false)} visits={[
+        { placeId: "sim-deuce", name: "The Deuce", when: "Dinner · 7:30 PM", visitedOn: "2026-12-12" },
+        { placeId: "sim-brewing", name: "Pinehurst Brewing Co.", when: "Drinks · 9:30 PM", visitedOn: "2026-12-12" },
+        { placeId: "sim-drum", name: "Drum & Quill Public House", when: "Lunch · 12:30 PM", visitedOn: "2026-12-12" },
+      ]} />}
     </SimulatorShell>
   );
 }

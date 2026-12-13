@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import * as SecureStore from "expo-secure-store";
+import * as Haptics from "expo-haptics";
+import { SymbolView } from "expo-symbols";
 import { coachStops } from "@/lib/platform/coachMarks";
 import { TIPS_SEEN_KEY, hasSeen, markSeen } from "@/lib/platform/tripTour";
-import { RATING_MAX } from "@/lib/platform/venuePlaces";
 import { apiRaw } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -43,7 +44,7 @@ export function TripTips({ profileId, isOrganizer }: { profileId: string; isOrga
   );
 }
 
-type Visit = { placeId: string; name: string; when: string; visitedOn: string };
+export type Visit = { placeId: string; name: string; when: string; visitedOn: string };
 const NOT_NOW_KEY = (tripId: string) => `maroon_rate_not_now_${tripId}`;
 const today = () => new Date().toLocaleDateString("en-CA");
 
@@ -74,49 +75,88 @@ export function RatePlaces({ tripId, visits }: { tripId: string; visits: Visit[]
     }} />;
 }
 
+/** On request: the itinerary plan page's "Leave a Balata review" (one place) and the Trip simulator (several). */
+export function RateVisitsNow({ tripId, visits, onClose }: { tripId: string; visits: Visit[]; onClose: () => void }) {
+  return <PromptSheet visits={visits} onClose={() => onClose()}
+    onSubmit={async (ratings, skips) => {
+      const { status } = await apiRaw(`/api/golf-trips/${encodeURIComponent(tripId)}/ratings`, { method: "POST",
+        body: { ratings: visits.filter((v) => ratings[v.placeId]).map((v) => ({ placeId: v.placeId, rating: ratings[v.placeId], visitedOn: v.visitedOn })), skips } });
+      return status >= 200 && status < 300;
+    }} />;
+}
+export function RateOnePlace({ tripId, visit, onClose }: { tripId: string; visit: Visit; onClose: () => void }) {
+  return <RateVisitsNow tripId={tripId} visits={[visit]} onClose={onClose} />;
+}
+
+/**
+ * "Help Us Make Balata Better!" (spec of that name, Part 1, owner 2026-12-13): a green slide-up with gold accents, one place at
+ * a time ("1 of 3"): Add a photo, 1–5 gold stars, Leave a review, then Skip or Submit. Everyone goes through every place;
+ * Submit saves that place's stars (stored 1–10 as stars × 2), Skip means we don't ask about it again. Photo and review save
+ * in Part 2 (greyed "Coming soon" until then). The grab line closes it = "Not now" (asked again tomorrow).
+ * Same green in both looks (a Balata-wide sheet).
+ */
 function PromptSheet({ visits, onSubmit, onClose }: { visits: Visit[]; onSubmit: (ratings: Record<string, number>, skips: string[]) => Promise<boolean>; onClose: (notNow: boolean) => void }) {
-  const colors = useTripColors();
-  const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const [ratings, setRatings] = useState<Record<string, number>>({});
-  const [skipped, setSkipped] = useState<string[]>([]);
-  const [done, setDone] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [stars, setStars] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const rated = Object.keys(ratings).length;
-  const rate = (id: string, value: number) => setRatings((all) => { const next = { ...all }; if (next[id] === value) delete next[id]; else next[id] = value; return next; });
-  const skip = (id: string) => { setSkipped((list) => list.includes(id) ? list.filter((x) => x !== id) : [...list, id]); setRatings((all) => { const next = { ...all }; delete next[id]; return next; }); };
-  const submit = async () => { setBusy(true); setError(null); if (await onSubmit(ratings, skipped)) setDone(true); else setError("Couldn't save your ratings. Try again."); setBusy(false); };
-  const label = busy ? "Saving…" : rated ? `Submit ${rated} ${rated === 1 ? "rating" : "ratings"}` : skipped.length ? "Done" : "Rate or skip a place";
+  const done = index >= visits.length;
+  const visit = visits[Math.min(index, visits.length - 1)];
+  const next = () => { setStars(0); setError(null); setIndex((i) => i + 1); };
+  const answer = async (skip: boolean) => {
+    if (busy || !visit) return;
+    setBusy(true); setError(null);
+    const ok = await onSubmit(skip ? {} : { [visit.placeId]: stars * 2 }, skip ? [visit.placeId] : []);
+    setBusy(false);
+    if (ok) { if (!skip) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); next(); }
+    else setError(skip ? "Couldn't skip it. Try again." : "Couldn't save that. Try again.");
+  };
+  const pickStar = (n: number) => { void Haptics.selectionAsync().catch(() => {}); setStars((s) => s === n ? 0 : n); };
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={() => onClose(true)}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet} accessibilityLabel="Rate yesterday's places">
-          {done ? <View style={{ gap: 6, alignItems: "center", paddingVertical: 16 }}>
-            <Text style={styles.title}>Thanks!</Text>
-            <Text style={styles.body}>Your ratings help the next Balata trip find the best spots.</Text>
-            <Pressable accessibilityRole="button" onPress={() => onClose(false)} style={[styles.primary, { alignSelf: "stretch" }]}><Text style={styles.primaryText}>Close</Text></Pressable>
+    <Modal visible transparent animationType="slide" onRequestClose={() => onClose(!done)}>
+      <View style={rate.backdrop}>
+        <View style={rate.sheet} accessibilityLabel="Help us make Balata better">
+          <Pressable accessibilityRole="button" accessibilityLabel="Not now" onPress={() => onClose(!done)} hitSlop={12} style={rate.grabZone}><View style={rate.grabber} /></Pressable>
+          <Text style={rate.title} accessibilityRole="header">Help Us Make Balata Better!</Text>
+          {done ? <View style={{ gap: 14, paddingTop: 4 }}>
+            <Text style={rate.subtitle}>Thanks! You're making Balata better.</Text>
+            <Text style={rate.small}>Your stars help the next group find the best spots.</Text>
+            <Pressable accessibilityRole="button" onPress={() => onClose(false)} style={({ pressed }) => [rate.submit, pressed && { opacity: 0.85 }]}><Text style={rate.submitText}>Close</Text></Pressable>
           </View> : <>
-            <Text style={styles.title} accessibilityRole="header">How was yesterday?</Text>
-            <Text style={styles.body}>Rate the places you went, 1 to 10, or skip any you'd rather not.</Text>
-            <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: 12, paddingVertical: 8 }}>
-              {visits.map((v) => {
-                const isSkipped = skipped.includes(v.placeId);
-                return <View key={v.placeId} style={[styles.place, isSkipped && { opacity: 0.6 }]}>
-                  <View style={styles.row}><View style={{ flex: 1 }}><Text style={styles.placeName}>{v.name}</Text><Text style={styles.small}>{v.when}</Text></View>
-                    <Pressable accessibilityRole="button" onPress={() => skip(v.placeId)} style={styles.skip}><Text style={styles.skipText}>{isSkipped ? "Undo" : "Skip"}</Text></Pressable></View>
-                  {isSkipped ? <Text style={styles.small}>Skipped. We won't ask about this one again.</Text>
-                    : <View style={styles.scale} accessibilityLabel={`Rate ${v.name}`}>{Array.from({ length: RATING_MAX }, (_, i) => i + 1).map((n) =>
-                      <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} out of ${RATING_MAX}`} accessibilityState={{ selected: ratings[v.placeId] === n }}
-                        onPress={() => rate(v.placeId, n)} style={[styles.score, ratings[v.placeId] === n && styles.scoreOn]}>
-                        <Text style={[styles.scoreText, ratings[v.placeId] === n && styles.scoreTextOn]}>{n}</Text></Pressable>)}</View>}
-                </View>;
-              })}
-            </ScrollView>
-            {!!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
-            <View style={styles.row}>
-              <Pressable accessibilityRole="button" onPress={() => onClose(true)} style={styles.ghost}><Text style={styles.ghostText}>Not now</Text></Pressable>
-              <Pressable accessibilityRole="button" disabled={busy || (!rated && !skipped.length)} onPress={() => void submit()} style={[styles.primary, (busy || (!rated && !skipped.length)) && { opacity: 0.45 }]}>
-                <Text style={styles.primaryText}>{label}</Text></Pressable>
+            <Text style={rate.subtitle}>How was yesterday?</Text>
+            <View style={rate.placeRow}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={rate.placeName} numberOfLines={2}>{visit.name}</Text>
+                <Text style={rate.small}>{visit.when}</Text>
+              </View>
+              {visits.length > 1 && <Text style={rate.count}>{index + 1} of {visits.length}</Text>}
+            </View>
+
+            <View style={[rate.field, rate.soon]} accessibilityState={{ disabled: true }}>
+              <SymbolView name="camera" size={18} tintColor={GOLD} />
+              <Text style={rate.fieldText}>Add a photo</Text>
+              <Text style={rate.soonText}>Coming soon</Text>
+            </View>
+
+            <View style={rate.stars} accessibilityRole="adjustable" accessibilityLabel={`${visit.name}: ${stars ? `${stars} of 5 stars` : "no stars yet"}`}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} ${n === 1 ? "star" : "stars"}`} accessibilityState={{ selected: stars === n }} onPress={() => pickStar(n)} hitSlop={4} style={rate.star}>
+                  <SymbolView name={n <= stars ? "star.fill" : "star"} size={34} tintColor={GOLD} />
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={[rate.field, rate.review, rate.soon]} accessibilityState={{ disabled: true }}>
+              <SymbolView name="square.and.pencil" size={18} tintColor={GOLD} />
+              <Text style={rate.fieldText}>Leave a review</Text>
+              <Text style={rate.soonText}>Coming soon</Text>
+            </View>
+
+            {!!error && <Text style={rate.error} accessibilityRole="alert">{error}</Text>}
+            <View style={rate.buttons}>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => void answer(true)} style={({ pressed }) => [rate.skip, pressed && { opacity: 0.8 }]}><Text style={rate.skipText}>Skip</Text></Pressable>
+              <Pressable accessibilityRole="button" disabled={busy || !stars} onPress={() => void answer(false)} style={({ pressed }) => [rate.submit, (busy || !stars) && { opacity: 0.45 }, pressed && { opacity: 0.85 }]}>
+                <Text style={rate.submitText}>{busy ? "Saving…" : "Submit"}</Text></Pressable>
             </View>
           </>}
         </View>
@@ -124,6 +164,34 @@ function PromptSheet({ visits, onSubmit, onClose }: { visits: Visit[]; onSubmit:
     </Modal>
   );
 }
+
+/** The rating sheet's own colors: deep golf green + gold (owner 2026-12-13), the same in both looks. */
+const GREEN = "#0F3D2C", GREEN_LIGHT = "#165239", GOLD = "#D6B879", CREAM = "#FBF8F1";
+const rate = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: GREEN, borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: "rgba(214,184,121,0.55)", paddingHorizontal: gutter, paddingBottom: 34, gap: 12 },
+  grabZone: { alignSelf: "center", paddingVertical: 8, paddingHorizontal: 20 },
+  grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: "rgba(214,184,121,0.6)" },
+  title: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 31, color: GOLD },
+  subtitle: { marginTop: -6, fontFamily: fonts.semibold, fontSize: 18, color: CREAM },
+  placeRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(214,184,121,0.45)" },
+  placeName: { fontFamily: fonts.bold, fontSize: 20, color: CREAM },
+  small: { fontFamily: fonts.regular, fontSize: 14, color: "rgba(251,248,241,0.72)" },
+  count: { fontFamily: fonts.semibold, fontSize: 14, color: GOLD },
+  field: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 50, paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(214,184,121,0.6)", backgroundColor: GREEN_LIGHT },
+  review: { minHeight: 76, alignItems: "flex-start", paddingTop: 14 },
+  fieldText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: CREAM },
+  soon: { opacity: 0.6 },
+  soonText: { fontFamily: fonts.regular, fontSize: 13, color: GOLD },
+  stars: { flexDirection: "row", justifyContent: "center", gap: 10, paddingVertical: 4 },
+  star: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  buttons: { flexDirection: "row", gap: 10, marginTop: 4 },
+  skip: { flex: 1, minHeight: minTap, borderRadius: radius.pill, borderWidth: 1.5, borderColor: GOLD, alignItems: "center", justifyContent: "center" },
+  skipText: { fontFamily: fonts.bold, fontSize: 16, color: GOLD },
+  submit: { flex: 1, minHeight: minTap, borderRadius: radius.pill, backgroundColor: GOLD, alignItems: "center", justifyContent: "center" },
+  submitText: { fontFamily: fonts.bold, fontSize: 16, color: GREEN },
+  error: { fontFamily: fonts.regular, fontSize: 14, color: "#FFB4A8" },
+});
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   dim: { flex: 1, backgroundColor: colors.sheetBackdrop, justifyContent: "center", padding: gutter },

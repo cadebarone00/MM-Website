@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LiftedBox } from "~/components/LiftedBox.tsx";
+import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
 
 /** How tall the tucked sheet's handle is (grabber + SCORING pill), above the home bar. */
@@ -12,11 +12,13 @@ export const TUCKED_HEIGHT = 64;
 /**
  * A sheet that lives tucked into the bottom of the page and slides up over it (owner 2026-11-24: "like Kalshi's swipe
  * up"). Drag the handle up to open, down (or flick) to tuck it away; tap the handle to toggle. Tucked, it's 94% wide and
- * shows `tuckedMeta` (e.g. "+2 • Thru 7"); open, it is the FULL page (owner 2026-12-06: the Scoring page is a page; this
+ * shows SCORECARD with `tuckedScore` (score top left, "Thru 7" top right); open, it is the FULL page (owner 2026-12-06: the Scoring page is a page; this
  * is only how it's pulled up and tucked away): top of the screen, full width, square corners, clear of the status bar.
  */
-export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, children, peek = 0, onOpenTap, darkBackground, cardHeaderBackground }: {
-  open: boolean; onOpenChange: (open: boolean) => void; label: string; tuckedMeta?: string | null; topRight?: ReactNode; children: ReactNode;
+export function TuckSheet({ open, onOpenChange, label, tuckedScore, topRight, children, peek = 0, onOpenTap, darkBackground, cardHeaderBackground }: {
+  open: boolean; onOpenChange: (open: boolean) => void; label: string; topRight?: ReactNode; children: ReactNode;
+  /** Tucked only: my score top left and "Thru #" top right (owner 2026-12-13); what's inside stays hidden till it's pulled up. */
+  tuckedScore?: { score: string; thru: string } | null;
   /** Extra points the tucked sheet shows above its handle (Play: the hole and par, owner 2026-11-30). */
   peek?: number;
   /** A tap on the handle while open: return true to handle it here instead of tucking (Scoring: Card → back to scoring). */
@@ -78,24 +80,38 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
   // Open, the page reaches the top of the screen: square corners, and its content starts below the status bar / island.
   const corner = 22; // stays rounded open (85%, owner 2026-12-09)
   const statusGap = 0;
+  // Tucked (owner 2026-12-13): Liquid Glass bar (iOS 26; solid elsewhere), thinner gold outline, soft light glow from the top.
+  const glass = useGlass();
+  const tucked = y.interpolate({ inputRange: [0, travel * 0.7, travel], outputRange: [0, 0, 1], extrapolate: "clamp" });
+  const solid = glass ? y.interpolate({ inputRange: [0, travel * 0.7, travel], outputRange: [1, 1, 0.4], extrapolate: "clamp" }) : 1;
+  // Owner 2026-12-13: tucked, what's on the card is hidden; it fades in as the sheet is pulled up (Play's peek keeps showing).
+  const bodyOpacity = peek > 0 ? 1 : y.interpolate({ inputRange: [0, travel * 0.55, travel * 0.95], outputRange: [1, 1, 0], extrapolate: "clamp" });
+  const glassTint = darkBackground && /^#[0-9a-f]{6}$/i.test(darkBackground) ? `${darkBackground}99` : undefined;
   return (
     <>
       <Animated.View pointerEvents={open ? "auto" : "none"} style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]}>
         <Pressable accessibilityLabel={`Tuck ${label} away`} style={StyleSheet.absoluteFill} onPress={() => snap(false)} />
       </Animated.View>
       <Animated.View style={[styles.sheet, { top: openTop, height: height - openTop, left: sideInset, right: sideInset, borderTopLeftRadius: corner, borderTopRightRadius: corner, transform: [{ translateY: y }] }]}>
-        {darkBackground ? <View style={[StyleSheet.absoluteFill, { backgroundColor: darkBackground }]} /> : <LinearGradient colors={[colors.sheetTop, colors.sheetBottom]} style={StyleSheet.absoluteFill} />}
+        <GlassBacking radius={22} tint={glassTint} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: solid }]}>
+          {darkBackground ? <View style={[StyleSheet.absoluteFill, { backgroundColor: darkBackground }]} /> : <LinearGradient colors={[colors.sheetTop, colors.sheetBottom]} style={StyleSheet.absoluteFill} />}
+        </Animated.View>
+        <Animated.View pointerEvents="none" style={[styles.glow, { opacity: tucked }]}>
+          <LinearGradient colors={["rgba(240,220,170,0.30)", "rgba(240,220,170,0.08)", "rgba(240,220,170,0)"]} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
+        </Animated.View>
         <Animated.View style={{ height: statusGap, backgroundColor: cardHeaderBackground }} />
         <View {...pan.panHandlers} style={[styles.handle, cardHeaderBackground && { backgroundColor: cardHeaderBackground }]} accessibilityRole="button" accessibilityLabel={open ? `Tuck ${label} away` : `Open ${label}`} accessibilityState={{ expanded: open }}>
           <View style={[styles.grabber, darkBackground && { backgroundColor: colors.cream }]} />
           <View style={styles.handleRow}>
-            <Text style={[styles.meta, darkBackground && { color: colors.cream }]} numberOfLines={1}>{!open && tuckedMeta ? tuckedMeta : ""}</Text>
-            <LiftedBox outline="none" corner={10} style={styles.pill} contentStyle={styles.pillContent}><Text style={styles.pillText}>{label.toUpperCase()}</Text></LiftedBox>
-            <View style={styles.right}>{open ? topRight : null}</View>
+            {/* Owner 2026-12-13: Thru top left, score top right (tucked); SCORECARD is plain words, no box; open, LIVE sits right beside it. */}
+            <View style={styles.left}>{!open && tuckedScore ? <Text style={[styles.thru, darkBackground && { color: colors.cream }]} numberOfLines={1}>{tuckedScore.thru}</Text> : null}</View>
+            <Text style={styles.label}>{label.toUpperCase()}</Text>
+            <View style={[styles.right, open && styles.rightOpen]}>{open ? topRight : tuckedScore ? <Text style={[styles.score, darkBackground && { color: colors.cream }]} numberOfLines={1} accessibilityLabel={`Score ${tuckedScore.score}`}>{tuckedScore.score}</Text> : null}</View>
           </View>
         </View>
-        <View style={[styles.body, { paddingBottom: cardHeaderBackground ? 0 : insets.bottom }]} pointerEvents={open ? "auto" : "none"}>{children}</View>
-        <View pointerEvents="none" style={styles.rim} />
+        <Animated.View style={[styles.body, { paddingBottom: cardHeaderBackground ? 0 : insets.bottom, opacity: bodyOpacity }]} pointerEvents={open ? "auto" : "none"}>{children}</Animated.View>
+        <View pointerEvents="none" style={[styles.rim, { height: TUCKED_HEIGHT + peek + insets.bottom }]} />
       </Animated.View>
     </>
   );
@@ -103,16 +119,20 @@ export function TuckSheet({ open, onOpenChange, label, tuckedMeta, topRight, chi
 
 const styles = StyleSheet.create({
   backdrop: { backgroundColor: colors.sheetBackdrop },
-  /** Gold rim across the top that runs a little past the rounded corners (owner 2026-12-09). */
-  rim: { position: "absolute", top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderTopWidth: 1.5, borderLeftWidth: 1.5, borderRightWidth: 1.5, borderColor: colors.gold },
+  /** Thin gold rim across the top and a short way down both sides. It is as tall as the tucked bar, so pulled up you see
+   *  the same amount of gold as tucked, riding up with the sheet (owner 2026-12-13). */
+  rim: { position: "absolute", top: 0, left: 0, right: 0, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderTopWidth: 0.75, borderLeftWidth: 0.75, borderRightWidth: 0.75, borderColor: colors.gold },
   sheet: { position: "absolute", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", shadowColor: "#000", shadowOpacity: 0.28, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
   handle: { height: TUCKED_HEIGHT, paddingTop: 14, paddingHorizontal: 16 },
   grabber: { position: "absolute", top: 4, alignSelf: "center", width: 40, height: 4, borderRadius: 4, backgroundColor: colors.sheetGrabber },
   handleRow: { flexDirection: "row", alignItems: "center" },
-  meta: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.4, color: colors.sheetMuted },
-  pill: { width: 119, height: 40 },
-  pillContent: { alignItems: "center", justifyContent: "center" },
-  pillText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.7, color: colors.avatarGold },
+  left: { flex: 1, alignItems: "flex-start" },
+  score: { fontFamily: fonts.bold, fontSize: 20, color: colors.sheetMuted },
+  thru: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.7, textTransform: "uppercase", color: colors.sheetMuted },
+  label: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.7, color: colors.avatarGold },
+  rightOpen: { alignItems: "flex-start", paddingLeft: 12 },
+  /** Tucked: a soft light glow coming down from the top edge. */
+  glow: { position: "absolute", top: 0, left: 0, right: 0, height: TUCKED_HEIGHT, borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden" },
   right: { flex: 1, alignItems: "flex-end" },
   body: { flex: 1 },
 });

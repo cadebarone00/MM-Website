@@ -4,7 +4,7 @@ import * as Haptics from "expo-haptics";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import type { GameResult } from "@/lib/platform/roundGames";
-import { cardNines, cashCell, leaderboardLines, nineTotal, scoreMark } from "@/lib/platform/roundBoard";
+import { cardNines, cashCell, leaderboardLines, nineTotal } from "@/lib/platform/roundBoard";
 import { money } from "@/lib/platform/roundSetupForm";
 import { Avatar } from "~/components/Avatar.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
@@ -150,15 +150,29 @@ export function PlayerCard({ strokes, par, yards, range, pnl, doubled }: { strok
   );
 }
 
-/** circle = birdie, double circle = eagle or better, square = bogey, double square = double bogey or worse, par plain. */
-export function ScoreMark({ value, par }: { value: number; par: number }) {
-  const mark = scoreMark(value - par);
-  const round = mark === "birdie" || mark === "eagle";
-  const double = mark === "eagle" || mark === "double";
-  const text = <Text style={styles.markText}>{value}</Text>;
-  if (mark === "par") return text;
-  const inner = <View style={[styles.mark, round ? styles.circle : styles.square]}>{text}</View>;
-  return double ? <View style={[styles.markOuter, round ? styles.circleOuter : styles.squareOuter]}>{inner}</View> : inner;
+/**
+ * Owner 2026-12-13, thin lines: birdie = circle, eagle = 2 circles, better than eagle = see-through filled circle with a
+ * circle around it; bogey = box, double bogey = 2 boxes, triple or worse = see-through filled box with a box around it; par plain.
+ */
+export function ScoreMark({ value, par, size = 22, color = colors.white, fontSize = 12 }: { value: number; par: number; size?: number; color?: string; fontSize?: number }) {
+  const diff = value - par;
+  const text = <Text style={[styles.markText, { color, fontSize }]}>{value}</Text>;
+  if (diff === 0) return text;
+  const round = diff < 0;
+  const radius = (pad: number) => (round ? (size + pad * 2) / 2 : 2 + pad / 2);
+  const filled = diff <= -3 || diff >= 3;
+  const inner = <View style={[styles.mark, { width: size, height: size, borderRadius: radius(0), borderColor: color }, filled && { backgroundColor: `${toRgba(color, 0.28)}` }]}>{text}</View>;
+  if (Math.abs(diff) === 1) return inner;
+  const pad = Math.max(1.5, size * 0.08);
+  return <View style={[styles.markOuter, { padding: pad, borderRadius: radius(pad + 1), borderColor: color }]}>{inner}</View>;
+}
+
+/** "#rrggbb" (or a named white) → a see-through rgba fill of the same color. */
+function toRgba(color: string, alpha: number): string {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color)?.[1];
+  if (!hex) return `rgba(255,255,255,${alpha})`;
+  const n = parseInt(hex, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
 const styles = StyleSheet.create({
@@ -204,10 +218,6 @@ const styles = StyleSheet.create({
   cellBox: { width: 30, height: 30, alignItems: "center", justifyContent: "center" },
   total: { width: 38, fontFamily: fonts.semibold },
   markText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.white },
-  mark: { width: 22, height: 22, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.white },
-  circle: { borderRadius: 11 },
-  square: { borderRadius: 2 },
-  markOuter: { padding: 1.5, borderWidth: 1, borderColor: colors.white },
-  circleOuter: { borderRadius: 14 },
-  squareOuter: { borderRadius: 3 },
+  mark: { alignItems: "center", justifyContent: "center", borderWidth: 0.75 },
+  markOuter: { borderWidth: 0.75 },
 });

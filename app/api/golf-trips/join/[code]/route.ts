@@ -22,7 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
     if (result.status === "signed-out") return privateJson({ error: "Log in to join this trip." }, 401);
     if (result.status === "no-profile") return privateJson({ error: "Finish setting up your profile first." }, 409);
     const joiner = tripProfileId(caller.current);
-    if (result.status === "joined" && joiner) pushEventJoined("trip", result.tripId, joiner); // the organizers hear who joined
+    if (result.status === "joined" && joiner) pushEventJoined("trip", result.tripId, joiner); // everyone on the trip hears who joined
     return privateJson(result);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);

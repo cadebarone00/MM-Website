@@ -12,6 +12,7 @@ import { profilePhotoUrl } from "@/lib/profile/profilePhoto";
 import { importedTripFromJson, type ImportedTrip } from "./pastTripImport.ts";
 import { canShareLiveLink, liveSettingsFrom } from "./liveVisibility.ts";
 import { pushTripInvite, pushTripInviteTo } from "@/lib/notifications/tripPushes";
+import { pushTripMemberRemoved } from "@/lib/notifications/eventPushes";
 
 /**
  * Server-side Golf Trips (supabase/golf_trips.sql, golf_trip_invitations.sql). The golfer is the signed-in
@@ -235,8 +236,12 @@ export async function removeGolfTripMember(tripId: string, memberId: string): Pr
   const current = await getCurrentProfile();
   if (current.status !== "ok") return "signed-out";
   if (!isGolfTripId(tripId) || !isGolfTripId(memberId)) return false;
+  // Who it was, read first: a player who had joined → the rest of the trip hears (owner 2026-12-13); an unanswered invite → nothing.
+  const { data: member } = await createSupabaseServiceRoleClient().from("golf_trip_members").select("profile_id, invitation_status").eq("id", memberId).eq("golf_trip_id", tripId).maybeSingle();
   const { data, error } = await createSupabaseServiceRoleClient().rpc("remove_golf_trip_member", { p_profile: current.profile.profileId, p_trip: tripId, p_member: memberId });
   if (error) throw failure("remove_golf_trip_member", error);
+  const was = member as { profile_id: string | null; invitation_status: string } | null;
+  if (data === true && was?.profile_id && was.invitation_status === "accepted") pushTripMemberRemoved(tripId, was.profile_id, current.profile.profileId);
   return data === true;
 }
 

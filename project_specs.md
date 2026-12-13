@@ -2,7 +2,9 @@
 
 **Side:** App + Server
 
-The Play board button opens a signed-in Play page with Create Round, an in-progress or next-round card, hosted and joined scheduled rounds, and a link to invitations. Create Round opens the existing Play Setup; an existing unscheduled setup may be recovered there. Find a Round is planned after discovery is implemented, not offered as a working action yet. Loading, retry, empty, live, scheduled and invitation states need real-phone verification.
+Tee Sheet invitation and readiness change (owner 2026-12-13): show invitations inline with Accept/Decline and remove its Invites button. Local partial implementation supports lobby invitation responses; acceptance still opens the existing Invites waiting screen. Outstanding: a participant round page, server-controlled host Next readiness, and a concurrency-safe participant Start flow. Readiness must be revoked or recomputed when settings change, and all actions must remain authenticated and enforce existing one-live and membership rules. No deployment or phone verification.
+
+The Play board button opens a signed-in Play page with a profile-style Tee Sheet panel extending from the screen top to approximately 40% of its height plus 50 points. A course search bar immediately below it opens the existing course browser with a bottom-up screen transition and Cancel returns to Play. Active, hosted, joined and invited round rows appear below, followed by Find Rounds and Create a Round side by side. Create a Round opens the existing Play Setup; an existing unscheduled setup may be recovered there. Find Rounds is disabled until discovery is implemented. Loading, empty, live, scheduled, invitation and transition states need real-phone verification.
 
 My rounds should show hosted, joined and invited scheduled rounds with group status and appropriate actions. The first local increment adds host and joined names to the existing hosted/joined list and a pending count for hosts; invited rounds remain on Invites. Future work: a round detail view, private/friends/public visibility, search, host-approved join requests and opt-in discovery notifications. Public availability is a player group, not a course booking. Capacity, authorization, blocks, abuse controls and notification preferences require server-side enforcement and verification. Migration, deployment and phone checks are pending.
 
@@ -11155,7 +11157,26 @@ Log in path: Log in → Play end card · Forgot password → Enter Code To Reset
 
 **Phase 3 BUILT 2026-12-13 (uncommitted, needs a NEW BUILD to see: dev build + TestFlight):** `@expo/ui` + `expo-calendar` added (app.json calendar write-only wording); `components/HoldMenu.tsx` (Apple context menu, hidden on builds without it) on Trip Home player rows: View trip card / View profile / Message (not on your own row); `lib/tripCalendar.ts` (+ tests: trip-zone times, lengths, TBD = all day) + `lib/addToCalendar.ts` (Apple's New Event screen, trip time zone) → "Add to Calendar" on the Itinerary plan sheet (tee times, plans, flights incl. all legs). Trip simulator shows whether this build has them.
 
-**Phase 4 (NEW, owner 2026-12-13): Apple Maps place card in Venue.** Apple doesn't let apps read its reviews/ratings as data, but iOS 18+ can show Apple's own place card (ratings, photos, hours, call, directions) inside our app. Plan: "View in Apple Maps" on each Venue place opens that card. Research the Expo / native way first, then spec + approval. NOT built.
+**Phase 4 (NEW, owner 2026-12-13): Apple Maps place card in Venue. Approved + BUILT 2026-12-13 (uncommitted, not phone-checked: needs the new build).** Built as: `mobile/modules/apple-place-card` (Swift) + `mobile/src/lib/applePlaceCard.ts`; Venue card button; plan sheet shows it only for plans with a place (text search, Apple's best match); Trip simulator status line.
+**Side:** App.
+- **What Apple allows:** apps can't read Apple's reviews or star ratings as data. We can't store them, sort by them or show them in our own boxes. What iOS 18+ does allow is showing **Apple's own place card** inside our app as a slide-up. It has photos, ratings and reviews from Apple's partners (Yelp / Tripadvisor), hours, phone, website, Directions and Look Around. Apple draws it and keeps it up to date, and it's free (no API key, no cost).
+- **Expo has no button for it:** `expo-maps` can show an Apple map but not the place card. So we add one small add-on of our own, `mobile/modules/apple-place-card`, written in Swift. It's built like our existing `modules/live-activity`. It has one job: `showPlaceCard({ name, latitude, longitude })`.
+  1. It finds the place with Apple's search, using the name near that spot. It keeps the closest match within about 150 m.
+  2. It opens Apple's place card (`MKMapItemDetailViewController`) as a slide-up over our app.
+  3. If no match is found, it says so and nothing opens.
+- **In the app:**
+  - On a Venue place card, the "Open in Maps" button becomes **"Apple Maps info"** (same spot, SF Symbol `info.circle`, Apple-style).
+  - Tapping it opens Apple's place card without leaving Balata.
+  - On Android, on iPhones older than iOS 18, or on builds made before this add-on, the button stays the old "Open in Maps" (leaves the app), never a crash. The check works the same way as HoldMenu (`requireOptionalNativeModule`).
+  - The same button shows on itinerary plans that have a place (the plan sheet's "Open in Maps").
+  - If Apple can't find the place: a short note, "Apple Maps doesn't know this spot. Opening Maps instead", then the old Open in Maps.
+- **Not included:** copying Apple ratings into our Balata Rating, sorting or filtering by Apple ratings, or an Apple map on the Venue tab. Those could be a later step.
+- **Trip simulator:** a status line, "Apple place card: in this build / not in this build". Maroon Masters gets the same button in its colors.
+- **Needs:** a new dev build + TestFlight. It goes into the same batch as Phase 3, so one build covers both. There's no Mac here, so EAS builds the Swift code, and it can only be checked on a phone.
+- **Done =**
+  - On an iOS 18+ phone with the new build, tapping "Apple Maps info" on a Venue place opens Apple's card for the right place, and closing it returns to Venue.
+  - Old builds and Android still open Maps.
+  - Typecheck + tests pass.
 
 **Phase 5: Reminders for what's coming up** (uses `expo-notifications`, already in the app)
 - The phone schedules its own reminders from the trip: tee time 60 min before, itinerary plans 30 min before, flights 3 hours before departure.
@@ -11165,9 +11186,115 @@ Log in path: Log in → Play end card · Forgot password → Enter Code To Reset
 - Rounded inset sections (one per team, or one "Players" section), thin dividers, avatar + name + role, chevron, like the Contacts app.
 - Built first as a **/dev simulator preview only**. The real Trip Home roster changes only after the owner looks at it and says go.
 
+**Sim look-alikes (owner ask 2026-12-13) — Approved + BUILT 2026-12-13 (uncommitted).** Built as `mobile/src/components/PretendApple.tsx` + the HoldMenu / Venue / plan sheet hooks; the sim trip also got a sample dinner plan and 3 Pinehurst Venue places (`mockTripServer.ts`).
+**Side:** App (Trip simulator only, dev).
+- **Why:** on a build without the new Apple add-ons, the owner still wants to see roughly what Phases 3–4 will look like.
+- **SIM panel switch: "Pretend Apple pieces" On/Off.** It only works in the Trip simulator and only when the real piece isn't in the build. A real piece always wins.
+- **When it's On, we draw look-alikes:**
+  1. **Press and hold a player:** the screen dims, the row lifts, and Apple's menu appears in Apple's light style: View trip card / View profile / Message, with icons. Tap outside to close.
+  2. **Add to Calendar:** the button shows. Tapping it opens a drawn copy of Apple's New Event sheet with the real filled-in values (title, location, all day, starts, ends, notes) and Cancel / Add. Add only closes it and shows "Pretend, nothing saved".
+  3. **Apple Maps info:** the Venue and plan buttons show. Tapping one opens a drawn copy of Apple's place card. It has the real name and address, plus **pretend** photos, ratings, hours and Call / Directions / Website buttons, so the owner sees the layout.
+- **Every look-alike has a small "PRETEND" tag** so nobody mixes it up with the real thing. They're never used outside the simulator.
+- **Done =** with the switch On, all three show in the Trip simulator on the current Balata (Dev) app without crashing, in both Normal and Maroon Masters looks. Typecheck + tests pass.
+
 **Not changing:** the Big Board's look, the other trip tabs, the website, the server, the database.
 
 **Done =** each phase: mobile `npx tsc --noEmit` clean + `npm test` passing (same 1 known Windows-only route test failure); reminder timing has its own tests; roster preview reachable in /dev.
+
+---
+
+## Feature: Itinerary plan page with a picture (owner 2026-12-13) — Phase A APPROVED + BUILT 2026-12-13 (uncommitted); B, C not started
+
+**Owner decision 2026-12-13: Apple Look Around is THE picture.** Phase A as built:
+- Pictures are made on the phone by `mobile/modules/apple-place-card` (function `picture`), free, never saved on our server:
+  - Look Around for places
+  - Apple **satellite** for tee times (replaces the USGS aerial idea)
+  - flights/rides and "nothing found" get the designed backup (category icon on a maroon gradient)
+- The sheet lives in `TripItinerary.tsx` PlanSheet.
+- Balata Rating opens Venue's ReviewsSheet. "Leave a Balata review" opens the after-visit stars (`RateOnePlace`) once the plan's date has come.
+- Sim: pretend pictures. The sample dinner is linked to Venue place "The Deuce".
+- Phase B's website picture becomes the backup for Android / no Look Around.
+
+**Side:** App (Phase A), then App + Server (Phases B, C).
+
+**What it is.** Tapping something in the Itinerary opens a nicer slide-up:
+- **Top 35% = a picture** of the place.
+- **A cream card** sits over the line where the picture meets the sheet. It holds the key facts:
+  - what it is (Dinner / Tee time / Ride / Flight / Stay), the name
+  - when (day, date, time)
+  - where (address)
+  - who's going
+  - flights keep their legs
+- **Under the card, the actions, as a list:**
+  - Balata Rating (tap → read Balata reviews)
+  - Leave a Balata review
+  - Apple Maps info (Apple's place card, built) or Open in Maps
+  - Add to Calendar (built)
+  - Edit plan, Remove from itinerary (my own plans)
+- Maroon Masters gets the same page in its colors. Tee times and flights use the same page.
+
+**Where the picture comes from (never a per-click cost):**
+1. A photo someone in the trip added to that plan (Phase B).
+2. The place's own saved picture: our server grabs the restaurant's website preview picture ONCE and saves it, and everyone sees the saved copy (Phase B).
+3. **Apple Look Around:** Apple's free street-level picture of the building, made on the phone (iPhone, iOS 17+, cities Apple has driven).
+   - This is the only Apple picture apps may show in their own screens. Apple's restaurant photos stay inside Apple's place card.
+   - It's added to our `apple-place-card` add-on, so it's part of the same new build.
+4. Tee times: a free aerial picture of the course (USGS, the same source as GPS).
+5. Nothing found: a designed plain picture for that kind of plan (category icon over a soft gradient), never an empty box.
+- No Google photos. A small credit sits on the picture ("Look Around · Apple", "Photo: <restaurant site>", "Added by Cam").
+
+**Phases:**
+- **Phase A (App).** The new sheet layout + Look Around + aerial for tee times + the plain backup picture.
+  - Balata Rating shows the star rating we already have (plans added from Venue carry the place).
+  - "Leave a Balata review" opens the after-visit star rating that already exists, or shows "coming soon" if a plan has no place.
+  - The Trip simulator shows it with pretend pictures (the dinner plan + a tee time).
+- **Phase B (App + Server + 1 SQL file).** Saved pictures: the server grabs the website picture once per place. Group photo upload on a plan uses the existing photo storage. Spec details + SQL shown before building.
+- **Phase C (App + Server + 1 SQL file).** Written Balata reviews (words + stars) and reading them; Venue's "Leave a review" uses the same thing. Spec details shown before building.
+
+**Not changing:** the Itinerary list itself, Venue cards (they get Phase B pictures later), the website.
+
+**Done (Phase A) =**
+- Tapping any plan in the Trip simulator shows the picture top, the cream card over the edge and the action list, in both looks.
+- Old builds without the add-on still show the aerial or plain picture, never a crash.
+- Typecheck + tests pass.
+
+---
+
+## Feature: "Help Us Make Balata Better!" rating sheet (owner 2026-12-13) — Part 1 APPROVED + BUILT 2026-12-13 (uncommitted); Part 2 not started
+
+Built as: PromptSheet in `mobile/src/components/trips/TripExtras.tsx` (+ `RateVisitsNow` export). Each Skip/Submit saves right away through the existing /ratings route (stars × 2). Trip simulator button "Show the 'Help Us Make Balata Better!' sheet" (3 sample places).
+
+**Side:** App (Part 1), then App + Server + 1 SQL file (Part 2).
+
+**What it replaces.** The after-visit slide-up ("How was yesterday?", 1-10 boxes, all places in one list). It also opens from the itinerary plan page's "Leave a Balata review".
+
+**New look:**
+- **Green** slide-up (deep golf green) with **gold** accents: gold title, gold stars, gold outlines. Maroon Masters uses the same green.
+- **Top:** "Help Us Make Balata Better!" (gold, Spectral bold), then "How was yesterday?" under it. The old "Rate the places you went, 1 to 10…" line is gone.
+- **One place at a time:** the place name + day, and "1 of 3" so people see how many are left.
+- **Under that:**
+  1. **Add a photo** (camera roll or camera)
+  2. **1–5 gold stars** (tap a star)
+  3. **Leave a review** (a text box, optional)
+- **Bottom: Skip and Submit buttons.**
+  - Submit saves this place and moves to the next.
+  - Skip moves on without saving, and we don't ask about that place again.
+  - Submit is on once there's a star, a photo or words (any one helps).
+- After the last place: "Thanks! You're making Balata better." + Close.
+- **Everyone goes through every place** (Skip or Submit each one). Closing it with the grab line counts as "Not now" (same as today: asked again tomorrow).
+
+**Stars and our ratings.** Our database already stores 1–10, so 1–5 stars save as 2, 4, 6, 8, 10. The Balata Rating everywhere already shows ÷2, so nothing else changes and old ratings still count.
+
+**Parts:**
+- **Part 1 (App only, no SQL):** the new green sheet, one place at a time, 5 stars, Skip / Submit, saving stars.
+  - The photo and review boxes show, but they're greyed with "Coming soon" until Part 2.
+  - It's in the Trip simulator: dinner at The Deuce + 2 pretend places.
+- **Part 2 (App + Server + 1 SQL file):** saving the review words and the photo with each rating, and showing them in Balata reviews.
+  - The SQL adds two columns to `place_ratings`: the review text and the photo's storage path.
+  - Photos go in our existing Supabase photo storage, in a new folder.
+  - I'll show and explain the SQL before you run it.
+
+**Done (Part 1) =** in the Trip simulator the sheet opens green with gold, goes place by place, stars save, Skip moves on, and Thanks shows at the end. Both looks. Typecheck + tests pass.
 
 ---
 
@@ -11223,3 +11350,30 @@ Log in path: Log in → Play end card · Forgot password → Enter Code To Reset
 **Suggested next step when resumed:** answer the questions → build a throwaway demo (Balata globe spins → flies to Pinehurst → circles one course drawn from OSM data) to approve the look → then the full phased spec.
 
 **Done =** (not defined yet; set when the real spec is approved)
+
+## Feature: Trip member + team notifications cleanup (owner request 2026-12-13, found when Kyle Schnabel joined The Maroon Masters 2027) — APPROVED + BUILT 2026-12-13 (uncommitted, not phone-checked); no SQL; needs website deploy + new app build. Owner confirmed their level was "Important" (the cause of the missed joined notification)
+
+**Side:** App (Lock / Unlock Teams button) + Server (the notifications)
+
+**What's there today (checked 2026-12-13)**
+- Someone joins a trip → only the organizer + co-organizers hear it (`tripJoined`, `lib/notifications/eventPushes.ts`).
+- Someone is removed from a trip → nobody hears anything (`app/api/golf-trips/[tripId]/members/[memberId]/route.ts`).
+- Save Teams → each player hears "You're on {Team}" (`teamsSet`). Any later change to the teams quietly un-saves them; re-saving sends nothing (sent once per set of teams).
+- Owner (the organizer) ALSO got nothing when Kyle joined. Every join path (code, share link, invite link, Invites page) does fire `tripJoined` / `tripInviteAccepted`, but both are in the "All" group, so a person on the "Important" level never gets them. Most likely cause; couldn't confirm against prod data from here.
+- Friend request accepted → ALREADY BUILT and live (`friendRequestAccepted`, `lib/notifications/acceptPushes.ts`). Likely reason it never shows up: it's in the "All" group, so anyone whose Settings → Notifications level is "Important" never gets it.
+
+**What changes**
+1. **Joined → everyone on the trip.** Every accepted member (not the person who joined) hears "{Player} joined {Trip}". The person who invited them still gets "accepted" instead of a second "joined". Pending invites (not accepted yet) hear nothing.
+2. **Removed → everyone on the trip.** New notification `tripMemberRemoved`: every accepted member except the organizer who did it hears "{Player} was removed from {Trip}". Cancelling an invite that was never accepted sends nothing. The removed person gets nothing.
+3. **Save Teams → Lock Teams.** Button reads "Lock Teams" / "Teams locked". Once locked, a new "Unlock Teams" button lets the organizer edit again (Remove / + Add only work while unlocked). Then "Lock Teams" again:
+   - First lock ever → same as today: each player hears "You're on {Team}".
+   - Unlock → lock with NO changes → no notification.
+   - Unlock → lock with changes → every accepted member (not the organizer) hears ONE notification:
+     - exactly two players swapped teams → "Trade! {A} and {B} switch teams" · "{A} → {Team}, {B} → {Team}"
+     - exactly one player moved → "{Player} moved to {Team}" · "{Trip}"
+     - more than that → "Teams changed in {Trip}" · "{A} → {Team}, {B} → {Team}…" (first 3, then "+ N more")
+   - The server remembers the last locked teams so it can compare.
+   - Draft / Random teams: unchanged (they lock when the draft/draw finishes).
+4. **Friend accepted → "Important" group** so it comes through at the Important level. New `tripMemberRemoved` + team-change notification also go in Important (like `teamsSet`); `tripJoined` and `tripInviteAccepted` move to Important too (fixes the organizer missing it).
+
+**Done =** each case above sends exactly the right notification to the right people (unit tests for the swap/move/many/no-change logic, typecheck clean), the Lock / Unlock button works in the Trip simulator in both the normal and Maroon Masters look, website deployed + new app build for the button.

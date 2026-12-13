@@ -36,7 +36,8 @@ type Sim = {
  * Dev only: Account Creation simulator (project_specs.md "Account Creation simulator"). Every Sign up / Log in screen with
  * the same pieces and words as the real ones (app/start/*, app/onboarding/*), answered by a pretend server
  * (lib/signupSim.ts): no account is made, no email is sent, nothing is saved, and this phone's own login is never touched.
- * Terms of Service / Privacy Policy open the drafts from docs/legal.
+ * Terms of Service / Privacy Policy open the drafts from docs/legal. Every box has autofill off, so the iPhone never offers
+ * to save a pretend password to the Keychain.
  */
 export default function SignupSimulator() {
   const [screen, setScreen] = useState<SimScreen>("welcome");
@@ -155,7 +156,7 @@ function SignUp({ sim, setEmail }: Props) {
   const logIn = () => { setEmail(email.trim()); sim.go("log-in"); };
   return (
     <Frame screen="sign-up" sim={sim} title="Sign up">
-      <AuthField placeholder="Email" value={email} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress"
+      <AuthField placeholder="Email" value={email} keyboardType="email-address" autoCapitalize="none" textContentType="none" autoComplete="off" importantForAutofill="no"
         onChangeText={(v) => { setTyped(v); setExists(false); call.setError(null); }} returnKeyType="next" onSubmitEditing={() => { if (exists) logIn(); else if (ready) void signUp(); }} />
       <AuthMessage error={call.error} />
       {exists ? <Button label="Log in" onPress={logIn} />
@@ -210,8 +211,8 @@ function NewPassword({ sim, kind }: Props & { kind: "create" | "reset" }) {
   }); };
   return (
     <Frame screen={kind === "create" ? "password" : "reset-password"} sim={sim} title={kind === "create" ? "Create a password" : "Set a new password"}>
-      <AuthField label="Password" password value={password} onChangeText={setPassword} autoCapitalize="none" textContentType="newPassword" />
-      <AuthField label="Confirm Password" password value={confirm} onChangeText={setConfirm} autoCapitalize="none" textContentType="newPassword" onSubmitEditing={save} />
+      <AuthField label="Password" password value={password} onChangeText={setPassword} autoCapitalize="none" textContentType="none" autoComplete="off" importantForAutofill="no" />
+      <AuthField label="Confirm Password" password value={confirm} onChangeText={setConfirm} autoCapitalize="none" textContentType="none" autoComplete="off" importantForAutofill="no" onSubmitEditing={save} />
       <AuthMessage error={call.error ?? check.problem} />
       <Button label={call.busy ? "Saving…" : kind === "create" ? "Continue" : "Save password"} onPress={save} disabled={!check.ready || call.busy} loading={call.busy} />
     </Frame>
@@ -229,9 +230,9 @@ function Name({ sim }: Props) {
   const save = () => { if (ready) void call.run(() => { const r = simSave(sim.problem); if (!r.ok) return r.error; sim.go("birthday"); }); };
   return (
     <Frame screen="name" sim={sim} title="What's your name?">
-      <AuthField label="First Name" value={first} onChangeText={setFirst} maxLength={NAME_MAX} autoComplete="given-name" textContentType="givenName" />
-      <AuthField label="Last Name" value={last} onChangeText={setLast} maxLength={NAME_MAX} autoComplete="family-name" textContentType="familyName" />
-      <AuthField label="Username (@)" value={username} onChangeText={(v) => setTypedUsername(v.replace(/\s/g, ""))} maxLength={30} autoCapitalize="none" textContentType="username" onSubmitEditing={save} />
+      <AuthField label="First Name" value={first} onChangeText={setFirst} maxLength={NAME_MAX} textContentType="none" autoComplete="off" importantForAutofill="no" />
+      <AuthField label="Last Name" value={last} onChangeText={setLast} maxLength={NAME_MAX} textContentType="none" autoComplete="off" importantForAutofill="no" />
+      <AuthField label="Username (@)" value={username} onChangeText={(v) => setTypedUsername(v.replace(/\s/g, ""))} maxLength={30} autoCapitalize="none" textContentType="none" autoComplete="off" importantForAutofill="no" onSubmitEditing={save} />
       <AuthMessage error={call.error ?? problem} />
       <Button label={call.busy ? "Saving…" : "Continue"} onPress={save} disabled={!ready} loading={call.busy} />
     </Frame>
@@ -378,8 +379,8 @@ function LogIn({ sim, setEmail }: Props) {
   }); };
   return (
     <Frame screen="log-in" sim={sim} title="Log in">
-      <AuthField placeholder="Email or username" value={email} onChangeText={setTyped} autoCapitalize="none" keyboardType="email-address" autoComplete="email" textContentType="username" returnKeyType="next" />
-      <AuthField placeholder="Password" password value={password} onChangeText={setPassword} autoCapitalize="none" autoComplete="current-password" textContentType="password" onSubmitEditing={logIn} />
+      <AuthField placeholder="Email or username" value={email} onChangeText={setTyped} autoCapitalize="none" keyboardType="email-address" textContentType="none" autoComplete="off" importantForAutofill="no" returnKeyType="next" />
+      <AuthField placeholder="Password" password value={password} onChangeText={setPassword} autoCapitalize="none" textContentType="none" autoComplete="off" importantForAutofill="no" onSubmitEditing={logIn} />
       <AuthMessage error={call.error} notice={sim.notice === "password-saved" ? "Password saved. Log in with your new password." : null} />
       <Button label={call.busy ? "Logging in…" : "Log in"} onPress={logIn} disabled={!ready} loading={call.busy} />
       <AuthLink label="Forgot password?" onPress={() => { setEmail(email.trim()); sim.go("forgot"); }} />
@@ -400,7 +401,7 @@ function Forgot({ sim, setEmail }: Props) {
   }); };
   return (
     <Frame screen="forgot" sim={sim} title="Forgot password">
-      <AuthField label="Email" value={email} onChangeText={setTyped} autoCapitalize="none" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" onSubmitEditing={send} />
+      <AuthField label="Email" value={email} onChangeText={setTyped} autoCapitalize="none" keyboardType="email-address" textContentType="none" autoComplete="off" importantForAutofill="no" onSubmitEditing={send} />
       <AuthMessage error={call.error} />
       <Button label={call.busy ? "Sending…" : "Send code"} onPress={send} disabled={!ready} loading={call.busy} />
     </Frame>

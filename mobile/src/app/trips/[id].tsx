@@ -248,7 +248,7 @@ export function TripPage({ id, name, start, round: fromIsland, openBet = null }:
           meId={live?.viewer.profileId}
           members={(live?.savedTrip.members ?? []).flatMap((m) => m.profileId && m.invitationStatus === "accepted" ? [{ profileId: m.profileId, name: m.displayName, photoUrl: m.avatarUrl }] : [])} />
       ) : (
-        <TripItinerary photoOf={(memberId) => live?.savedTrip.members.find((m) => m.id === memberId)?.avatarUrl} tripId={id} plans={plans} rounds={view.rounds} tripDays={tripDates(view.draft.startDate, view.draft.endDate)}
+        <TripItinerary destination={view.draft.destination ?? ""} photoOf={(memberId) => live?.savedTrip.members.find((m) => m.id === memberId)?.avatarUrl} tripId={id} plans={plans} rounds={view.rounds} tripDays={tripDates(view.draft.startDate, view.draft.endDate)}
           activeRound={view.roundLive ? view.match.round : undefined} refreshing={refreshing} onRefresh={() => void reload(true)} />
       ))}
       </View>

@@ -1,6 +1,6 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
-import { Linking, Platform, Pressable, RefreshControl, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, RefreshControl, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SymbolView } from "expo-symbols";
@@ -10,6 +10,8 @@ import { distanceLabel, distanceMiles, mapsLink, PLACE_CATEGORIES, placeBadge, p
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { Avatar } from "~/components/Avatar.tsx";
 import { apiRaw } from "~/lib/api.ts";
+import { placeCardReady, showApplePlaceCard } from "~/lib/applePlaceCard.ts";
+import { PretendPlaceCard, usePretendApple } from "~/components/PretendApple.tsx";
 import { useTripScroll } from "~/lib/tripScroll.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -139,12 +141,26 @@ export function TripVenue({ tripId, destination, center, onAddToItinerary, membe
  * `likers`: group members who liked it, shown as avatars under the heart (replaces "Your group saved this");
  * null = not known yet, so the old line stays.
  */
+/** Apple's place card for a Venue place; if Apple doesn't know the spot, say so and open Maps instead. */
+function openPlaceCard(p: Place) {
+  void showApplePlaceCard(p.name, p).then((result) => {
+    if (result === "shown") return;
+    const open = () => void Linking.openURL(mapsLink(p, true));
+    if (result === "notFound") Alert.alert("Not in Apple Maps", "Apple Maps doesn't know this spot. Opening Maps instead.", [{ text: "OK", onPress: open }]);
+    else open();
+  });
+}
+
 export function VenuePlaceCard({ place: p, origin, saved, added, likers = null, onSave, onAdd }: {
   place: Place; origin: Center; saved: boolean; added: boolean; likers?: VenueLiker[] | null; onSave: () => void; onAdd?: () => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [reviewsOpen, setReviewsOpen] = useState(false);
+  // Trip simulator "Pretend Apple pieces": a drawn copy of Apple's place card on builds without the real one.
+  const pretendCard = usePretendApple() && !placeCardReady;
+  const [fakeCard, setFakeCard] = useState(false);
+  const appleInfo = placeCardReady || pretendCard;
   // "Your group saved this" is gone (owner 2026-11-30): who liked it shows as avatars under the heart instead.
   const badge = placeBadge({ ...p, savedByGroup: false });
   const rating = (p.ratingCount ?? 0) > 0 && Number.isFinite(p.ratingAverage) ? Math.round(Math.max(0, Math.min(5, p.ratingAverage! / 2)) * 10) / 10 : null;
@@ -181,8 +197,10 @@ export function VenuePlaceCard({ place: p, origin, saved, added, likers = null, 
     <View style={styles.actions}>
       {onAdd && <Pressable accessibilityRole="button" accessibilityState={{ selected: added }} onPress={onAdd} style={({ pressed }) => [styles.addButton, added && styles.added, pressed && { opacity: 0.8 }]}>
         <SymbolView name={added ? "checkmark" : "plus"} size={15} weight="semibold" tintColor={colors.avatarGold} /><Text style={styles.addText}>{added ? "Added" : "Add to itinerary"}</Text></Pressable>}
-      <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(mapsLink(p, Platform.OS === "ios"))} style={({ pressed }) => [styles.mapsButton, pressed && { opacity: 0.8 }]}>
-        <SymbolView name="location" size={15} tintColor={colors.avatarGold} /><Text style={styles.mapsText}>Open in Maps</Text></Pressable>
+      {/* Apple's own place card in the app when this phone can (spec "Golf Trip Home, Apple look", Phase 4), else Open in Maps. */}
+      <Pressable accessibilityRole={appleInfo ? "button" : "link"} onPress={() => pretendCard ? setFakeCard(true) : placeCardReady ? openPlaceCard(p) : void Linking.openURL(mapsLink(p, Platform.OS === "ios"))} style={({ pressed }) => [styles.mapsButton, pressed && { opacity: 0.8 }]}>
+        <SymbolView name={appleInfo ? "info.circle" : "location"} size={15} tintColor={colors.avatarGold} /><Text style={styles.mapsText}>{appleInfo ? "Apple Maps info" : "Open in Maps"}</Text></Pressable>
+      {fakeCard && <PretendPlaceCard name={p.name} address={p.address} onClose={() => setFakeCard(false)} />}
     </View>
   </View>;
 }
@@ -216,7 +234,7 @@ function Stars({ rating, size }: { rating: number | null; size: number }) {
  * Leave a review isn't built yet (owner 2026-11-30: next step), and we only store star ratings so far, so the list shows
  * the overall rating and count.
  */
-function ReviewsSheet({ place, rating, onClose }: { place: Place; rating: number | null; onClose: () => void }) {
+export function ReviewsSheet({ place, rating, onClose }: { place: Place; rating: number | null; onClose: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const count = place.ratingCount ?? 0;

@@ -5,8 +5,8 @@ import { setupForViewer, setupPlan, validSetup } from "@/lib/platform/savedTripS
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { matchSelectionLockError } from "@/lib/platform/matchSelectionBoxes";
-import { pushTeamRole, pushTeamsSet } from "@/lib/notifications/eventPushes";
-import { newCaptains } from "@/lib/notifications/eventPushPlans";
+import { pushTeamRole, pushTeamsChanged, pushTeamsSet } from "@/lib/notifications/eventPushes";
+import { newCaptains, planTeamChange, teamMap, withLockedTeams } from "@/lib/notifications/eventPushPlans";
 
 export async function PUT(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const { tripId } = await params;
@@ -23,6 +23,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ trip
   // Started match selections keep their rounds / method / type, and running ones lock the teams (checked against what's saved now).
   const locked = matchSelectionLockError((snapshot.values ?? {}) as Record<string, unknown>, body.values);
   if (locked) return NextResponse.json({ error: locked }, { status: 409 });
+  const before = (snapshot.values ?? null) as Record<string, unknown> | null;
+  const memberIds = view.trip.members.filter(member => member.invitationStatus === "accepted" && member.profileId).map(member => member.profileId!);
+  body.values = withLockedTeams(before, body.values, memberIds);
   try {
     const plan = setupPlan(view.trip, snapshot.basis, body.values);
     const { data, error } = await createSupabaseServiceRoleClient().rpc("save_golf_trip_setup", {
@@ -30,16 +33,20 @@ export async function PUT(request: Request, { params }: { params: Promise<{ trip
       p_basis: snapshot.basis, p_arrival: plan.arrival, p_departure: plan.departure, p_capacity: plan.capacity, p_rounds: plan.rounds,
     });
     if (error) return NextResponse.json({ error: ["40001", "42501", "22023"].includes(error.code) ? error.message : "Couldn't save trip settings." }, { status: error.code === "40001" ? 409 : error.code === "42501" ? 403 : 400 });
-    notifyTeams(tripId, view.trip.members, snapshot.values as Record<string, unknown> | null, body.values);
+    notifyTeams(tripId, memberIds, before, body.values, view.viewer.profileId);
     return NextResponse.json({ ok: true, revision: data.revision });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid settings." }, { status: 400 }); }
 }
 
-/** "Teams are set" when this save made the teams saved; "You're the captain" for a new captain of a saved team (owner 2026-12-06). */
-function notifyTeams(tripId: string, members: { invitationStatus: string; profileId: string | null }[], before: Record<string, unknown> | null, after: Record<string, unknown>) {
+/** Locking the teams: the first time each player hears their team; after an unlock, the trip hears who moved (nothing if
+ *  nobody did). "You're the captain" for a new captain of a locked team (owner 2026-12-06). */
+function notifyTeams(tripId: string, memberIds: string[], before: Record<string, unknown> | null, after: Record<string, unknown>, actorId: string | null) {
   if (!teamsAreSaved(after)) return;
-  const memberIds = members.filter(member => member.invitationStatus === "accepted" && member.profileId).map(member => member.profileId!);
-  if (!teamsAreSaved(before)) pushTeamsSet(tripId, after, memberIds);
+  if (!teamsAreSaved(before)) {
+    const last = before?.lockedTeams as Record<string, number> | undefined;
+    if (last && Object.keys(last).length) pushTeamsChanged(tripId, planTeamChange(last, teamMap(after, memberIds)), after, actorId ?? "");
+    else pushTeamsSet(tripId, after, memberIds);
+  }
   for (const captain of newCaptains(before, after)) pushTeamRole(tripId, captain.profileId, captain.team, "captain", after);
 }
 

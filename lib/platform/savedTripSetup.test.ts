@@ -58,3 +58,9 @@ test("Match Selection results and finished rounds save in the setup; junk doesn'
   assert.equal(validSetup({ completedMatchDrafts: ["nope"] }), false);
   assert.equal(validSetup({ matchSelectionResults: { "1-0": [{ a: ["x"], b: [] }] } }), false);
 });
+
+test("validSetup accepts lockedTeams (profile id → team number) and refuses junk", () => {
+  assert.equal(validSetup({ lockedTeams: { "00000000-0000-4000-8000-000000000001": 1 } }), true);
+  assert.equal(validSetup({ lockedTeams: { nope: 1 } }), false);
+  assert.equal(validSetup({ lockedTeams: { "00000000-0000-4000-8000-000000000001": "1" } }), false);
+});
