@@ -49,8 +49,9 @@ test("written types have 3 wordings that fill completely and fit the push limits
   }
 });
 
-test("every type with wording here is approved (owner 2026-11-21); sheet types follow the sheet", () => {
-  for (const entry of NOTIFICATION_CATALOG) assert.equal(entry.approved, entry.wording !== null, entry.kind);
+test("historical wording is approved; new Play reminder wording remains pending review", () => {
+  const pending = new Set(["playTeeReminder", "playInviteReminder"]);
+  for (const entry of NOTIFICATION_CATALOG) assert.equal(entry.approved, entry.wording !== null && !pending.has(entry.kind), entry.kind);
 });
 
 test("pickWording picks one of the type's own versions, never the last one, and uses all 3", () => {

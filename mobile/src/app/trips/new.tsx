@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { PREDICT_DISCLAIMER } from "@/lib/platform/predictBets";
 import { DEFAULT_TEAM_WIN_COUNT, TEAM_WIN_OPTIONS } from "@/lib/platform/teamWin";
 import Slider from "@react-native-community/slider";
-import * as Clipboard from "expo-clipboard";
+import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
 import * as Crypto from "expo-crypto";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BUILT_IN_TRIP, planTripDraft } from "@/lib/content/builtInTrip";
 import type { FeaturedTrip } from "@/lib/content/ribbon";
@@ -370,7 +370,7 @@ function Ready({ onInvite }: { onInvite: () => void }) {
 }
 
 /**
- * Invite your crew: the trip's Trip link (spec "Invites cleanup" 2026-12-06) with Copy and Share. It never expires and
+ * Invite your crew: the trip's Trip link (spec "Invites cleanup" 2026-12-06) with one Share button (Apple share sheet). It never expires and
  * lives in Trip Settings → General afterwards. Done opens the trip.
  */
 function InviteCrew({ tripId, tripName, onDone }: { tripId: string; tripName: string; onDone: () => void }) {
@@ -394,8 +394,7 @@ function InviteCrew({ tripId, tripName, onDone }: { tripId: string; tripName: st
         <Text style={styles.note}>{note ?? " "}</Text>
       </View>
       <View style={styles.introActions}>
-        <Button label="Copy" disabled={!text} onPress={async () => { try { await Clipboard.setStringAsync(text); setNote("Copied"); } catch { setNote("Couldn't copy."); } }} />
-        <Button label="Share" variant="secondaryOnDark" disabled={!text} onPress={() => { Share.share({ message: `Join ${tripName} on Balata: ${text}` }).catch(() => {}); }} />
+        <Button label="Share" icon={SHARE_ICON} disabled={!text} onPress={() => { void shareLink({ url: text, text: `Join ${tripName} on Balata` }).then(ok => { if (!ok) setNote("Couldn't share. Press and hold the link to copy it."); }); }} />
         <Pressable accessibilityRole="button" onPress={onDone} style={styles.skip}><Text style={styles.skipText}>Done</Text></Pressable>
       </View>
     </SafeAreaView>

@@ -42,7 +42,10 @@ async function save(request: Request, editing: boolean) {
   }
   const parsed = feedPostFromBody(body);
   if (!parsed.ok) return fail(400, parsed.error);
-  const result = await saveFeedPost(who, parsed.value, editing ? id : undefined);
+  const isDraft = body?.isDraft === true;
+  const date = body?.publishedAt == null ? new Date() : new Date(String(body.publishedAt));
+  if (!Number.isFinite(date.getTime())) return fail(400, "Choose a valid publishing date and time.");
+  const result = await saveFeedPost(who, parsed.value, { isDraft, publishedAt: date.toISOString() }, editing ? id : undefined);
   if (result.status !== "ok") return fail(result.status === "not_installed" ? 503 : 500, result.status === "not_installed" ? NOT_INSTALLED : "Couldn't save the post.");
   return NextResponse.json({ ok: true, post: result.value }, { headers });
 }

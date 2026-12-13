@@ -52,6 +52,9 @@ export interface RoundSetupForm {
   /** Comments & reactions on this live round (owner 2026-12-07); preloaded from Golf Settings. Missing = on. */
   engagement?: boolean;
   datePlayed: string;
+  /** Future Play setup: absolute tee time and the organizer's selected time zone. */
+  scheduledAt?: string | null;
+  scheduleTimeZone?: string | null;
   players: RoundPlayer[];
   guests: RoundGuest[];
   myHandicap: string;

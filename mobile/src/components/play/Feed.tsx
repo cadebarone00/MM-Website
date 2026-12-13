@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
@@ -18,12 +18,14 @@ export function Feed() {
   const [failed, setFailed] = useState(false);
   useFocusEffect(useCallback(() => {
     let live = true;
-    void apiJson<{ posts?: AppFeedPost[] }>("/api/app/feed").then((reply) => {
+    const refresh = () => void apiJson<{ posts?: AppFeedPost[] }>("/api/app/feed").then((reply) => {
       if (!live) return;
       setFailed(!reply.ok);
       if (reply.ok) setPosts(Array.isArray(reply.body.posts) ? reply.body.posts : []);
     });
-    return () => { live = false; };
+    refresh();
+    const timer = setInterval(refresh, 60_000);
+    return () => { live = false; clearInterval(timer); };
   }, []));
 
   return (
@@ -31,10 +33,40 @@ export function Feed() {
       <Text style={styles.title} accessibilityRole="header">Feed</Text>
       {posts === null && !failed ? <Text style={styles.quiet}>Loading…</Text>
         : failed && !posts?.length ? <Text style={styles.quiet}>Couldn&apos;t load the feed.</Text>
-        : !posts?.length ? <Text style={styles.quiet}>Nothing in the feed yet.</Text>
+        : !posts?.length ? null
         : posts.map((post) => <FeedPostCard key={post.id} post={post} />)}
+      <NewYearPost />
     </View>
   );
+}
+
+/** Countdown to New Year's Day at midnight in the viewer's time zone. */
+function NewYearPost() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const remaining = Math.max(0, Math.floor((new Date(2027, 0, 1).getTime() - now) / 1000));
+  const units = [[Math.floor(remaining / 86400), "DAYS"], [Math.floor(remaining / 3600) % 24, "HOURS"], [Math.floor(remaining / 60) % 60, "MIN"], [remaining % 60, "SEC"]] as const;
+  return <LiftedBox outline="none" contentStyle={styles.launchCard}>
+    <View style={styles.launchHero}>
+      <Text style={styles.launchEyebrow}>A NEW YEAR. A NEW GAME.</Text>
+      <Text style={styles.launchYear}>2027</Text>
+      <Text style={styles.launchHeadline}>IS OUR YEAR.</Text>
+      <View style={styles.launchRule} />
+      <Text style={styles.launchSubhead}>THE COUNTDOWN TO BALATA</Text>
+      {remaining > 0 ? <View style={styles.countdown} accessible accessibilityLabel={`Countdown to New Year's Day: ${units.map(([value, label]) => `${value} ${label.toLowerCase()}`).join(", ")}`}>
+        {units.map(([value, label]) => <View key={label} style={styles.countUnit}><Text style={styles.countNumber}>{String(value).padStart(2, "0")}</Text><Text style={styles.countLabel}>{label}</Text></View>)}
+      </View> : <Text style={styles.newYear}>HAPPY NEW YEAR</Text>}
+    </View>
+    <View style={styles.launchWords}>
+      <Text style={styles.launchTag}>COMING SOON  ·  JANUARY 2027</Text>
+      <Text style={styles.postTitle}>Your New Year’s resolution: download Balata.</Text>
+      <Text style={styles.postBody}>More rounds. More competition. More memories with your people. We’re aiming to launch on New Year’s Day—and we can’t wait to make 2027 our year together.</Text>
+      <Text style={styles.launchNote}>Launch date is tentative.</Text>
+    </View>
+  </LiftedBox>;
 }
 
 /** One post: optional picture, title, text, optional button, and when it was posted. Also in Building blocks. */
@@ -46,7 +78,7 @@ export function FeedPostCard({ post, now = Date.now() }: { post: AppFeedPost; no
   };
   return (
     <LiftedBox outline="none" contentStyle={styles.post}>
-      {post.imageUrl && <Image source={{ uri: post.imageUrl }} style={styles.picture} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />}
+      {post.imageUrl && <Image source={{ uri: post.imageUrl }} style={styles.picture} contentFit="contain" transition={150} accessibilityIgnoresInvertColors />}
       <View style={styles.words}>
         <Text style={styles.postTitle}>{post.title}</Text>
         {!!post.body && <Text style={styles.postBody}>{post.body}</Text>}
@@ -60,11 +92,26 @@ export function FeedPostCard({ post, now = Date.now() }: { post: AppFeedPost; no
 }
 
 const styles = StyleSheet.create({
+  launchCard: { overflow: "hidden" },
+  launchHero: { alignItems: "center", paddingHorizontal: 16, paddingTop: 28, paddingBottom: 24, backgroundColor: "#3b0c17" },
+  launchEyebrow: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 2, color: colors.avatarGold },
+  launchYear: { fontFamily: fonts.bold, fontSize: 72, lineHeight: 85, color: colors.cream },
+  launchHeadline: { fontFamily: fonts.capsBold, fontSize: 19, letterSpacing: 4, color: colors.avatarGold },
+  launchRule: { width: 40, height: 1, backgroundColor: colors.avatarGold, marginVertical: 18 },
+  launchSubhead: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.4, color: colors.cream },
+  countdown: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-evenly", marginTop: 16 },
+  countUnit: { alignItems: "center", minWidth: 45 },
+  countNumber: { fontFamily: fonts.bold, fontSize: 27, color: colors.cream },
+  countLabel: { fontFamily: fonts.capsSemibold, fontSize: 9, letterSpacing: 1, color: colors.avatarGold },
+  newYear: { fontFamily: fonts.capsBold, fontSize: 18, color: colors.avatarGold, marginTop: 16 },
+  launchWords: { padding: 16, gap: 9 },
+  launchTag: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1, color: colors.avatarGold },
+  launchNote: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.6)" },
   section: { paddingHorizontal: gutter, marginTop: 20, gap: 12 },
   title: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
   quiet: { fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk },
   post: { overflow: "hidden" },
-  picture: { width: "100%", height: 170 },
+  picture: { width: "100%", aspectRatio: 1, backgroundColor: "#25070d" },
   words: { padding: 16, gap: 8 },
   postTitle: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 23, color: colors.cream },
   postBody: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: "rgba(251,248,241,0.82)" },

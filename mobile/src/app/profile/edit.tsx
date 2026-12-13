@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SaveButton } from "~/components/SaveButton.tsx";
 import { useEffect, useState } from "react";
@@ -134,7 +135,7 @@ function EditForm({ initial }: { initial: Initial }) {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={styles.topBar}>
           {/* Title on the left next to Back, like Invites and Range. */}
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={styles.icon}><SymbolView name="chevron.left" size={24} tintColor={colors.cream} /></Pressable>
+          <BackButton onPress={back} />
           <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>Edit profile</Text>
           <SaveButton onPress={() => void save()} disabled={!dirty} saving={busy === "save"} />
         </View>
@@ -228,7 +229,7 @@ function SocialsPanel({ initial, onClose, onSaved }: { initial: ProfileSocial[];
   return (
     <View style={styles.sheet}>
       <View style={styles.sheetTop}>
-        {step !== "list" ? <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => { setError(""); setStep(step === "pick" ? "list" : "pick"); }} style={styles.icon}><SymbolView name="chevron.left" size={22} tintColor={colors.cream} /></Pressable> : null}
+        {step !== "list" ? <BackButton onPress={() => { setError(""); setStep(step === "pick" ? "list" : "pick"); }} /> : null}
         <Text style={[styles.sheetTitle, styles.flex]}>{title}</Text>
         {step !== "list" && step !== "pick"
           ? <Pressable accessibilityRole="button" disabled={saving || !handle} onPress={() => add(step)}><Text style={[styles.save, (saving || !handle) && styles.off]}>{saving ? "Saving…" : "Save"}</Text></Pressable>

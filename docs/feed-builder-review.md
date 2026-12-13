@@ -1,0 +1,7 @@
+# Desktop feed builder review
+
+**Side:** Website + Server + App
+
+2026-12-13. Scope: platform admins upload artwork, author text and links, preview, save drafts, schedule, publish and remove Play feed posts. The app fetches due posts. The existing bundled countdown remains separate. The schema and public storage bucket require `supabase/app_feed_builder.sql` after the feed table setup; deployment is unverified.
+
+All checklist categories remain `review_required`, including privacy, personal data, accounts, security, retention, deletion, UGC, media rights, intellectual property, advertising, sponsorship, payments, subscriptions, provider and platform rules, minors and professional legal review. No payments, subscriptions, automated sponsor proof delivery or ad targeting are implemented. Sponsor copy and artwork may include personal data or third-party rights; owners must establish rights, consent, sponsorship disclosures, approval records, retention, takedown and counsel review before relevant release. The public bucket makes draft image URLs accessible to anyone holding them; do not use it for confidential proofs. Uploaded images, including abandoned or replaced ones, are not automatically deleted. Establish an authorized cleanup and retention process. Review platform/provider limits, upload abuse, file validation, account access, audit and moderation requirements before release. Proofs are manual; no external message is sent. The release decision remains pending.

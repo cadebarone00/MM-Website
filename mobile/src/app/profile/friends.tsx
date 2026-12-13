@@ -1,3 +1,6 @@
+import * as Haptics from "expo-haptics";
+import { InvitePicker } from "~/components/setup/InvitePicker.tsx";
+import type { RoundPlayer } from "@/lib/platform/personalRound";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -47,12 +50,15 @@ function lastPlayedLabel(date: string | null | undefined): string {
  * then my friends (typing narrows them) · Playing = friends in a round right now · Suggested = "Suggested for you".
  */
 export type FriendsSimulation = { friends: FriendListItem[]; playing: LiveRoundCard[]; drills?: LiveDrillCard[]; onBack: () => void };
-export default function FriendsPage({ simulation }: { simulation?: FriendsSimulation } = {}) {
+export default function FriendsPage({ simulation, invite }: { simulation?: FriendsSimulation; invite?: { taken: string[]; onClose: () => void; onInvite: (player: RoundPlayer, photo?: string | null) => Promise<boolean>; onGuest: (name: string) => void } } = {}) {
   useLightStatusBar();
   const { height: screenHeight } = useWindowDimensions();
   const params = useLocalSearchParams<{ tab?: string }>();
+  const [inviteSearch, setInviteSearch] = useState(false);
+  const [inviteSelection, setInviteSelection] = useState<FriendListItem | null>(null);
+  const [inviteBusy, setInviteBusy] = useState(false);
   const [mode, setMode] = useState<"friends" | "join">("friends");
-  const [tab] = useState<Tab>(params.tab === "playing" || params.tab === "suggested" ? params.tab : "friends");
+  const [tab] = useState<Tab>(!invite && (params.tab === "playing" || params.tab === "suggested") ? params.tab : "friends");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"activity" | "name">("activity");
   const [lookup, setLookup] = useState(false);
@@ -142,10 +148,11 @@ export default function FriendsPage({ simulation }: { simulation?: FriendsSimula
     setRelation(request.profileId, accept ? "friends" : "none");
     if (accept) addFriend({ id: request.profileId, name: request.name, username: request.username, photoUrl: request.photoUrl });
   }
+  const chooseFriend = (friend: FriendListItem) => { if (invite && !invite.taken.includes(friend.id)) { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setInviteSelection(friend); } };
   const openProfile = (username: string | null) => { if (username && !simulation) router.push({ pathname: "/profile/[username]", params: { username } }); };
   const row = (g: Person, note?: string, end?: React.ReactNode, compact = false) => (
     <SearchRow key={g.id} title={g.name} subtitle={[g.username ? `@${g.username}` : null, note].filter(Boolean).join(" · ") || undefined} goldSubtitle
-      person={{ name: g.name, photoUrl: g.photoUrl }} onPress={() => openProfile(g.username)} end={end} compact={compact} />
+      person={{ name: g.name, photoUrl: g.photoUrl }} onPress={() => { const friend = friends?.find(f => f.id === g.id); if (invite && friend) chooseFriend(friend); else openProfile(g.username); }} end={end} compact={compact} />
   );
   // Red LIVE friends first (playing or between rounds), then gold FINAL (done for the day), then everyone else; A–Z
   // inside each group (owner 2026-12-07).
@@ -159,30 +166,31 @@ export default function FriendsPage({ simulation }: { simulation?: FriendsSimula
     if (!card && drill) return drill.status === "live" ? 0 : 1;
     return card?.teeTime ? 2 : card?.status === "live" ? 0 : 1;
   };
-  const shownFriends = friends?.filter((f) => matchesFriend(f, words)) ?? null;
+  const shownFriends = friends?.filter((f) => matchesFriend(f, words) && (!invite || !invite.taken.includes(f.id))) ?? null;
   const groups = (["Live Today", "Friends"] as const).map((title) => ({
     title, people: (shownFriends ?? []).filter((f) => groupOf(f) === title).sort((a, b) =>
       (title === "Live Today" ? liveTodayRank(a) - liveTodayRank(b) : 0)
       || (sort === "activity" ? (b.lastPlayed ?? "").localeCompare(a.lastPlayed ?? "") : 0) || a.name.localeCompare(b.name)),
   })).filter((group) => group.people.length > 0);
 
+  if (invite && inviteSearch) return <InvitePicker searchOnly taken={invite.taken} onClose={() => setInviteSearch(false)} onInvite={invite.onInvite} onGuest={invite.onGuest} />;
   return (
     <FairwayBackground>
-      <SafeAreaView edges={["top"]} style={styles.header}><PageHeader title="Friends" back onBack={simulation?.onBack} tone="dark" /></SafeAreaView>
+      <SafeAreaView edges={["top"]} style={styles.header}><PageHeader title="Friends" back onBack={invite?.onClose ?? simulation?.onBack} tone="dark" /></SafeAreaView>
       {/* QR Invites (spec 2026-12-08): Join swaps the card to my events' QR codes; Add Friends = my friend QR; camera = scan. */}
       <View style={[styles.actions, { top: screenHeight * CARD_TOP - ACTION_GAP - minTap }]}>
-        <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "join" }} onPress={() => setMode((m) => m === "join" ? "friends" : "join")} style={[styles.action, mode === "join" && styles.actionOn]}>
+        {!invite && <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "join" }} onPress={() => setMode((m) => m === "join" ? "friends" : "join")} style={[styles.action, mode === "join" && styles.actionOn]}>
           <LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.actionFace} />
           <Text style={[styles.actionText, mode === "join" && styles.actionTextOn]}>Join Session</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => setLookup(true)} style={styles.action}>
+        </Pressable>}
+        <Pressable accessibilityRole="button" onPress={() => invite ? setInviteSearch(true) : setLookup(true)} style={styles.action}>
           <LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.actionFace} />
-          <Text style={styles.actionText}>Player Lookup</Text>
+          <Text style={styles.actionText}>{invite ? "Search Players" : "Player Lookup"}</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Scan a code" onPress={() => { if (!simulation) router.push("/qr-scan"); }} style={styles.camera}>
+        {!invite && <Pressable accessibilityRole="button" accessibilityLabel="Scan a code" onPress={() => { if (!simulation) router.push("/qr-scan"); }} style={styles.camera}>
           <LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.actionFace} />
           <SymbolView name="camera.viewfinder" size={20} tintColor={colors.goldBright} />
-        </Pressable>
+        </Pressable>}
       </View>
       {mode === "friends" && tab === "friends" && <View style={[styles.search, { top: screenHeight * CARD_TOP }]}>
         <SearchBar value={query} onChange={setQuery} onCancel={query ? () => setQuery("") : undefined} placeholder="Search friends" />
@@ -200,7 +208,7 @@ export default function FriendsPage({ simulation }: { simulation?: FriendsSimula
         {problem && <SearchProblem>{problem}</SearchProblem>}
         {tab === "friends" ? (
           <>
-            {incoming.length > 0 && !words && (
+            {!invite && incoming.length > 0 && !words && (
               <>
                 <Text style={styles.heading}>Friend requests</Text>
                 {incoming.map((r) => row({ id: r.profileId, name: r.name, username: r.username, photoUrl: r.photoUrl }, undefined, (
@@ -224,9 +232,9 @@ export default function FriendsPage({ simulation }: { simulation?: FriendsSimula
                         <Text style={styles.sectionHeadingText}>{group.title}</Text>
                       </View>
                     </View>
-                    {group.people.map((f) => group.title === "Live Today" && drillsByPlayer.has(f.id) ? <DrillFriendCard key={f.id} card={drillsByPlayer.get(f.id)!} onPress={() => openProfile(f.username)} />
-                      : group.title === "Live Today" ? <PlayingFriendCard key={f.id} friend={f} card={cardsByPlayer.get(f.id)} onPress={() => { if (f.username && !simulation) router.push({ pathname: "/profile/[username]", params: { username: f.username, live: cardsByPlayer.has(f.id) ? "1" : "saved" } }); }} /> : <LiftedBox key={f.id} outline="none" corner={8} style={styles.friendBox} contentStyle={styles.friendBoxContent}>
-                      {row(f, undefined, <View style={styles.friendStats}>
+                    {group.people.map((f) => <InviteFriendRow key={f.id} selected={!!invite && inviteSelection?.id === f.id} busy={inviteBusy} onInvite={() => { if (!invite || inviteBusy) return; setInviteBusy(true); void invite.onInvite({ name: f.name, profileId: f.id, handicap: null }, f.photoUrl).finally(() => setInviteBusy(false)); }}>{progress => group.title === "Live Today" && drillsByPlayer.has(f.id) ? <DrillFriendCard card={drillsByPlayer.get(f.id)!} onPress={() => invite ? chooseFriend(f) : openProfile(f.username)} />
+                      : group.title === "Live Today" ? <PlayingFriendCard key={f.id} friend={f} card={cardsByPlayer.get(f.id)} onPress={() => { if (invite) { chooseFriend(f); return; } if (f.username && !simulation) router.push({ pathname: "/profile/[username]", params: { username: f.username, live: cardsByPlayer.has(f.id) ? "1" : "saved" } }); }} /> : <LiftedBox key={f.id} outline="none" corner={8} style={styles.friendBox} contentStyle={styles.friendBoxContent}>
+                      {row(f, undefined, <Animated.View accessibilityElementsHidden={!!invite && inviteSelection?.id === f.id} importantForAccessibility={invite && inviteSelection?.id === f.id ? "no-hide-descendants" : "auto"} style={{ width: progress.interpolate({ inputRange: [0, 1], outputRange: [122, 0] }), overflow: "hidden" }}><Animated.View style={[styles.friendStats, { width: 122, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, 80] }) }] }]}>
                         <View style={group.title === "Friends" ? styles.playedColumn : undefined}>
                           {group.title === "Friends" && <Text style={styles.friendStatLabel}>Played</Text>}
                           <View accessible accessibilityLabel={`Last played: ${lastPlayedLabel(f.lastPlayed)}`} style={[styles.friendStat, group.title === "Friends" && styles.statFill]}><LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.friendStatFace} /><Text style={styles.friendStatValue} numberOfLines={1}>{lastPlayedLabel(f.lastPlayed)}</Text></View>
@@ -235,8 +243,8 @@ export default function FriendsPage({ simulation }: { simulation?: FriendsSimula
                           {group.title === "Friends" && <Text style={styles.friendStatLabel}>Handicap</Text>}
                           <View accessible accessibilityLabel={`Handicap: ${formatHandicapIndex(f.handicap)}`} style={[styles.friendStat, group.title === "Friends" && styles.statFill]}><LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.friendStatFace} /><Text style={styles.friendStatValue}>{formatHandicapIndex(f.handicap)}</Text></View>
                         </View>
-                      </View>, true)}
-                    </LiftedBox>)}
+                      </Animated.View></Animated.View>, true)}
+                    </LiftedBox>}</InviteFriendRow>)}
                   </View>)}
                 </>
               )}
@@ -271,6 +279,18 @@ export default function FriendsPage({ simulation }: { simulation?: FriendsSimula
   );
 }
 
+
+/** Reveal the round action beside the selected existing friend card. */
+function InviteFriendRow({ children, selected, busy, onInvite }: { children: (progress: Animated.Value) => React.ReactNode; selected: boolean; busy: boolean; onInvite: () => void }) {
+  const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(progress, { toValue: selected ? 1 : 0, duration: 220, useNativeDriver: false }).start(); }, [progress, selected]);
+  return <View style={styles.inviteRow}>
+    <View style={styles.inviteCard}>{children(progress)}{selected && <View pointerEvents="none" style={styles.selectedOutline} />}</View>
+    <Animated.View style={[styles.inviteReveal, { width: progress.interpolate({ inputRange: [0, 1], outputRange: [0, 116] }), opacity: progress }]}>
+      {selected && <Pressable accessibilityRole="button" accessibilityLabel="Send round invitation" accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={onInvite} style={styles.inviteAction}><Text style={styles.inviteActionText}>{busy ? "Sending" : "Invite"}</Text><View style={styles.inviteArrow}><SymbolView name="arrow.right" size={15} weight="semibold" tintColor={colors.goldBright} /></View></Pressable>}
+    </Animated.View>
+  </View>;
+}
 
 function PlayerLookup({ friends, simulation, startTop, onClose }: { friends: FriendListItem[]; simulation: boolean; startTop: number; onClose: () => void }) {
   const insets = useSafeAreaInsets();
@@ -339,6 +359,13 @@ const ACTION_GAP = 8;
 const SEARCH_SPACE = 50;
 
 const styles = StyleSheet.create({
+  inviteRow: { flexDirection: "row", alignItems: "stretch" },
+  inviteCard: { flex: 1, minWidth: 0 },
+  selectedOutline: { position: "absolute", top: 8, bottom: 0, left: -2, right: -2, borderRadius: 8, borderWidth: 1.5, borderColor: colors.goldBright },
+  inviteReveal: { overflow: "hidden", justifyContent: "center", paddingTop: 8 },
+  inviteAction: { width: 116, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, minHeight: 48 },
+  inviteActionText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
+  inviteArrow: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
   header: { paddingHorizontal: gutter },
   lookupOverlay: { ...StyleSheet.absoluteFill, zIndex: 20 },
   lookupBackdrop: { backgroundColor: colors.darkBackground },

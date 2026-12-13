@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import * as Haptics from "expo-haptics";
@@ -298,9 +299,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
         <View style={[StyleSheet.absoluteFill, { backgroundColor: tripColors.darkBackground }]} />
         <View style={[styles.pageHead, { paddingTop: insets.top + 8 }, view === "card" && { backgroundColor: tripColors.boardTop }]}>
           <View style={styles.pageSide}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => { pick(); page.onBack(); }} style={styles.pageBack}>
-              <SymbolView name="chevron.left" size={18} tintColor={colors.cream} />
-            </Pressable>
+            <BackButton onPress={() => { pick(); page.onBack(); }} />
           </View>
           <LiftedBox outline="none" corner={10} style={styles.pagePill} contentStyle={styles.cardBoxContent}><Text style={styles.cardPillText}>{statsEdit ? "EDIT STATS" : "SCORING"}</Text></LiftedBox>
           <View style={[styles.pageSide, styles.pageRight]}>{cardPill}</View>

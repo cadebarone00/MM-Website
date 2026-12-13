@@ -15,6 +15,8 @@ import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, ra
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { AddChoices, InvitePeople, TripTravelForm, type SavedLeg, type SaveShare } from "./TripTravelForm.tsx";
 import { FlightNumber } from "./FlightNumber.tsx";
+import { addToCalendar, calendarBuilt, useTripTimeZone } from "~/lib/addToCalendar.ts";
+import { calendarEventFor } from "~/lib/tripCalendar.ts";
 import { GoldBox } from "./GoldBox.tsx";
 
 type Plans = ReturnType<typeof useTripPlans>;
@@ -51,6 +53,7 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const zone = useTripTimeZone(tripId);
   const { travel, change, status } = plans;
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
   const items = useMemo(() => withGolfRounds(itineraryFor(travel), rounds), [travel, rounds]);
@@ -165,7 +168,7 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
         <SymbolView name="plus" size={15} weight="semibold" tintColor={colors.avatarGold} /><Text style={styles.addText}>Add</Text>
       </Pressable>
 
-      {open && <PlanSheet item={open} going={goingWith(open.id)} own={mine(open.id)} onClose={() => setOpen(null)}
+      {open && <PlanSheet item={open} zone={zone} going={goingWith(open.id)} own={mine(open.id)} onClose={() => setOpen(null)}
         legs={itemOf(open.id)?.kind === "flight" ? legsOf(itemOf(open.id)!) : undefined}
         onEdit={(item) => { setOpen(null); setForm({ kind: item.kind, item, legs: item.kind === "flight" ? legsOf(item) : undefined }); }}
         onDelete={(id) => { setOpen(null); plans.deletePlan(id); }} />}
@@ -193,7 +196,7 @@ export function TripItinerary({ tripId, plans, rounds, tripDays, activeRound, re
 }
 
 /** Tap a plan: what it is, when, who's going, Open in Maps, and Edit / Delete for my own plans. */
-function PlanSheet({ item, going, own, legs, onClose, onEdit, onDelete }: { item: ItineraryItem; going: string[]; own: TravelItem | undefined;
+function PlanSheet({ item, zone, going, own, legs, onClose, onEdit, onDelete }: { item: ItineraryItem; /** The trip's time zone (for Add to Calendar). */ zone: string | null; going: string[]; own: TravelItem | undefined;
   /** A flight: every leg of its journey (each with its tappable flight number, owner 2026-12-06). */ legs?: TravelItem[];
   onClose: () => void; onEdit: (item: TravelItem) => void; onDelete: (id: string) => void }) {
   const colors = useTripColors();
@@ -219,6 +222,13 @@ function PlanSheet({ item, going, own, legs, onClose, onEdit, onDelete }: { item
           </View>) : <Tile label="Details" value={item.detail || "No details yet"} />}
           <Tile label="Who's going" value={going.length ? going.join(", ") : "Just you"} />
           <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`https://maps.apple.com/?q=${query}`)} style={styles.sheetButton}><Text style={styles.sheetButtonText}>Open in Maps</Text></Pressable>
+          {/* Apple's own "New Event" screen, filled in (spec "Golf Trip Home, Apple look", Phase 3). A flight covers every leg. */}
+          {calendarBuilt && <Pressable accessibilityRole="button" accessibilityLabel="Add to Calendar"
+            onPress={() => void addToCalendar(calendarEventFor({ ...item, endsAt: legs?.length ? legs[legs.length - 1].endsAt ?? item.endsAt : item.endsAt },
+              zone, { place: own?.details.place ?? null })).then((r) => { if (r === "unavailable") Alert.alert("Couldn't open Calendar", "Try again in a moment."); })}
+            style={({ pressed }) => [styles.sheetButton, styles.sheetButtonRow, pressed && { opacity: 0.7 }]}>
+            <SymbolView name="calendar.badge.plus" size={17} tintColor={colors.cream} /><Text style={styles.sheetButtonText}>Add to Calendar</Text>
+          </Pressable>}
           {own && <Pressable accessibilityRole="button" onPress={() => onEdit(own)} style={styles.sheetButton}><Text style={styles.sheetButtonText}>Edit plan</Text></Pressable>}
           {own && <Pressable accessibilityRole="button" onPress={() => Alert.alert("Delete this plan?", legs && legs.length > 1 ? `All ${legs.length} flights come off your itinerary.` : "It comes off your itinerary.", [{ text: "Keep plan", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => onDelete(own.id) }])}
             style={[styles.sheetButton, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.sheetButtonText, styles.bad]}>Delete plan</Text></Pressable>}
@@ -273,6 +283,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   tileValue: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   sheetButton: { minHeight: 48, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   sheetButtonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
+  sheetButtonRow: { flexDirection: "row", gap: 8 },
   boxTopLine: { paddingBottom: 6, marginBottom: 2, borderBottomWidth: 1, borderBottomColor: "rgba(251,248,241,0.22)" },
   boxTime: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   boxDetail: { fontFamily: fonts.capsSemibold, fontSize: 13, color: colors.tripLabel },

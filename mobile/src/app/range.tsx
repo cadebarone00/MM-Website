@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import { useState } from "react";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -30,9 +31,7 @@ export default function OnTheRange() {
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to Play" onPress={() => router.back()} style={styles.back}>
-          <SymbolView name="arrow.left" size={20} tintColor={colors.cream} />
-        </Pressable>
+        <BackButton onPress={() => router.back()} label="Back to Play" />
         <Text style={styles.headerTitle} accessibilityRole="header">On The Range</Text>
       </View>
       <View style={styles.sheet}>

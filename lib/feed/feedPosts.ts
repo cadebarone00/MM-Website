@@ -7,7 +7,7 @@
 export type FeedButton = { label: string; action: "screen" | "link"; target: string };
 export interface FeedPost {
   id: string; title: string; body: string; imageUrl: string | null; button: FeedButton | null;
-  publishedAt: string; removedAt: string | null;
+  publishedAt: string; removedAt: string | null; isDraft: boolean;
 }
 /** What the app gets: only what it shows. */
 export type AppFeedPost = Pick<FeedPost, "id" | "title" | "body" | "imageUrl" | "button" | "publishedAt">;
@@ -69,7 +69,7 @@ export function feedPostFromRow(row: Record<string, unknown>): FeedPost {
     ? { label: b.label, action: b.action, target: b.target } as FeedButton : null;
   return {
     id: String(row.id), title: String(row.title ?? ""), body: String(row.body ?? ""), imageUrl: (row.image_url as string | null) ?? null,
-    button, publishedAt: String(row.published_at), removedAt: (row.removed_at as string | null) ?? null,
+    button, publishedAt: String(row.published_at), removedAt: (row.removed_at as string | null) ?? null, isDraft: row.is_draft === true,
   };
 }
 /** What the app gets. */

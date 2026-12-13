@@ -4,8 +4,10 @@ import { decodeBetKey } from "@/lib/platform/predictBetLink";
 import { emptyTripStats } from "~/components/trips/TripStats.tsx";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
-import { Animated, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Animated, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
+import { GlassBacking, useGlass } from "~/components/Glass.tsx";
+import { mapsUrl } from "~/lib/mapsUrl.ts";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { localNow } from "@/lib/platform/golfTripItinerary";
 import { GOLF_TRIP_TABS } from "@/lib/platform/golfTripNavigation";
@@ -52,14 +54,16 @@ import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { TripScrollContext, useTripCollapse } from "~/lib/tripScroll.ts";
 import { colors, maroonMastersColors, fonts, gutter, minTap, spectralCapCenter } from "~/lib/theme.ts";
-import { TripModContext } from "~/lib/tripModContext.ts";
+import { TripModContext, useTripColors } from "~/lib/tripModContext.ts";
 import { tripModForCode } from "@/lib/platform/tripMods";
 import { useInviteLink, useTripMomentum, useTripPage } from "~/lib/tripPage.ts";
 import { useTripPlans } from "~/lib/useTripPlans.ts";
 
 type Tab = (typeof GOLF_TRIP_TABS)[number];
-// Just the 44pt buttons: the tab words then sit about 10pt under the menu / trip name / icons (owner 2026-11-26).
-const HEADER_HEIGHT = 44;
+// Apple-style header (spec "Golf Trip Home, Apple look", Phase 2, 2026-12-13): one 44pt glass bar that always stays:
+// ☰ (glass circle) · the trip name right beside it · feed chat gear (one glass capsule). Owner 2026-12-13: no separate
+// large-title row, the name stays up next to ☰ so it's out of the way. Scrolling only shrinks the tabs a little.
+const BAR_HEIGHT = 44;
 
 
 /**
@@ -173,11 +177,11 @@ export function TripPage({ id, name, start, round: fromIsland, openBet = null }:
   };
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), (Boolean(live) || state.kind === "imported") && !scoringOpen && !menuOpen && !menuArea && !sheet && !room && !settingsOpen && !flightsOpen && !addingPlace && !invitingPlan);
   // Scroll down on any tab: the top row tucks away and the tabs shrink a little under the Dynamic Island; scroll up: back.
-  const collapse = useTripCollapse();
+  const collapse = useTripCollapse({ revealAtTop: true, minRange: 24 });
+  const [titleOpen, setTitleOpen] = useState(false);
+  const [headerBottom, setHeaderBottom] = useState(BAR_HEIGHT);
   const { expand } = collapse;
   useEffect(() => { expand(); }, [tab, expand]);
-  const headerHeight = collapse.progress.interpolate({ inputRange: [0, 1], outputRange: [HEADER_HEIGHT, 0] });
-  const headerOpacity = collapse.progress.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: "clamp" });
 
   // Part 2g slice 3: an imported past trip shows its results, read only.
   if (state.kind === "imported") return <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
@@ -189,21 +193,27 @@ export function TripPage({ id, name, start, round: fromIsland, openBet = null }:
   return (
     <TripModContext.Provider value={maroonMod}><SafeAreaView style={[styles.page, maroonMod && { backgroundColor: maroonMastersColors.maroon900 }]} edges={["top"]} {...menuSwipe}>
       {live && <NoSwipeBack />}
-      <View style={styles.gutter}>
+      <View style={styles.gutter} onLayout={(e) => setHeaderBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
         {live ? (
-          <Animated.View style={[styles.header, { height: headerHeight, opacity: headerOpacity }]}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Open Menu" accessibilityState={{ expanded: menuOpen }} onPress={() => setMenuOpen(true)} style={styles.headerIcon}>
+          <>
+            <View style={styles.bar}>
+              <GlassCircle label="Open Menu" expanded={menuOpen} onPress={() => setMenuOpen(true)}>
                 <View style={styles.menuLine} /><View style={styles.menuLine} /><View style={styles.menuLine} />
+              </GlassCircle>
+              <Pressable accessibilityRole="button" accessibilityLabel={`${title}, trip details`} accessibilityState={{ expanded: titleOpen }}
+                onPress={() => setTitleOpen((open) => !open)} style={({ pressed }) => [styles.titleButton, pressed && { opacity: 0.6 }]}>
+                <Text style={styles.barTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>
+                <SymbolView name={titleOpen ? "chevron.up" : "chevron.down"} size={13} weight="bold" tintColor="rgba(251,248,241,0.75)" />
               </Pressable>
-            <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>
-            {/* Trip simulator only: its SIM pill sits here, in the header row (nothing in the real app). */}
-            <SimPillSlot />
-            <View style={styles.headerSide}>
-              <HeaderIcon icon="newspaper" label="Trip feed" onPress={() => setSheet("feed")} />
-              <HeaderIcon icon="message" label="Trip chat" onPress={() => setSheet("chat")} />
-              <HeaderIcon icon="gearshape" label="Trip settings" onPress={settings} />
+              {/* Trip simulator only: its SIM pill sits here, in the header row (nothing in the real app). */}
+              <SimPillSlot />
+              <GlassCapsule>
+                <HeaderIcon icon="newspaper" label="Trip feed" onPress={() => setSheet("feed")} />
+                <HeaderIcon icon="message" label="Trip chat" onPress={() => setSheet("chat")} />
+                <HeaderIcon icon="gearshape" label="Trip settings" onPress={settings} />
+              </GlassCapsule>
             </View>
-          </Animated.View>
+          </>
         ) : <PageHeader title={title} back onBack={() => router.back()} tone="dark" />}
       </View>
       {live && <AreaTabBar tabs={GOLF_TRIP_TABS} tab={tab} onChange={setTab} progress={collapse.progress} label="Trip sections" />}
@@ -220,7 +230,7 @@ export function TripPage({ id, name, start, round: fromIsland, openBet = null }:
       <View style={{ flex: 1, marginBottom: bottomBar }}>
       {view && (tab === "Home" ? (
         <ScrollView contentContainerStyle={styles.scroll} onScroll={collapse.onScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload(true)} tintColor={colors.goldBright} />}>
-          <TripHome view={view} invite={invite} strokesTripId={live ? id : null} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} playerStats={live?.setupSnapshot.values.playerStats !== false} tripStats={tripStats}
+          <TripHome profileIdOf={(name) => live?.savedTrip.members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId ?? null} view={view} invite={invite} strokesTripId={live ? id : null} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} playerStats={live?.setupSnapshot.values.playerStats !== false} tripStats={tripStats}
             onOpenItinerary={() => setTab("Itinerary")}
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings}
             onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} />
@@ -243,6 +253,8 @@ export function TripPage({ id, name, start, round: fromIsland, openBet = null }:
       ))}
       </View>
       </TripScrollContext.Provider>
+      {/* The title menu (owner 2026-12-13): the whole trip name + where and when, floating over the page (nothing moves). */}
+      {titleOpen && <TitleMenu top={headerBottom} name={title} destination={view?.destination ?? null} dates={view?.dateRange ?? ""} onClose={() => setTitleOpen(false)} />}
       {live && view && <>
         {menuArea === "schedule" && <TripGolfSchedule values={live.setupSnapshot.values} basis={live.setupSnapshot.basis} names={live.savedTrip.members.filter((member) => member.invitationStatus === "accepted").map((member) => member.displayName)} competitive={view.competitive} available={live.setupSnapshot.available} onClose={returnToMenu} />}
         {menuArea === "competition" && <TripCompetitionInfo summary={view.competition} note={view.competitionNote} onClose={returnToMenu} />}
@@ -288,7 +300,57 @@ export function TripPage({ id, name, start, round: fromIsland, openBet = null }:
 }
 
 function HeaderIcon({ icon, label, onPress }: { icon: "newspaper" | "message" | "gearshape"; label: string; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.headerIcon}><SymbolView name={icon} size={24} tintColor={colors.white} /></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={({ pressed }) => [styles.capsuleIcon, pressed && { opacity: 0.6 }]}>
+    <SymbolView name={icon} size={20} tintColor={colors.white} />
+  </Pressable>;
+}
+
+/** Apple's round glass bar button (iOS 26); a soft see-through circle on older phones. */
+function GlassCircle({ label, expanded, onPress, children }: { label: string; expanded?: boolean; onPress: () => void; children: React.ReactNode }) {
+  const glass = useGlass();
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded }} onPress={onPress} style={styles.headerIcon}>
+    {({ pressed }) => <View style={[styles.glassCircle, !glass && styles.glassFallback, pressed && { opacity: 0.7 }]}>
+      <GlassBacking radius={20} />
+      {children}
+    </View>}
+  </Pressable>;
+}
+
+/** The trip's destination in Apple Maps (Google Maps on Android). */
+function openInMaps(place: string) {
+  Linking.openURL(mapsUrl(place, Platform.OS)).catch(() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`).catch(() => {}));
+}
+
+/** Drops down under the bar: the full trip name, where and when. Tap it or anywhere outside to close. */
+function TitleMenu({ top, name, destination, dates, onClose }: { top: number; name: string; destination: string | null; dates: string; onClose: () => void }) {
+  const glass = useGlass();
+  // Maroon Masters: the same panel in its own colors (owner 2026-12-13).
+  const trip = useTripColors();
+  return <>
+    {/* Catches a tap anywhere on the page so it closes like Apple's menus. */}
+    <Pressable accessibilityRole="button" accessibilityLabel="Close trip details" onPress={onClose} style={styles.titleScrim} />
+    <Pressable accessibilityRole="button" accessibilityLabel="Close trip details" onPress={onClose}
+      style={[styles.titleMenu, { top: top + 6 }, glass ? styles.titleMenuGlass : [styles.titleMenuSolid, { backgroundColor: trip.maroon900 }]]}>
+      <GlassBacking radius={20} />
+      <Text style={styles.titleMenuName}>{name}</Text>
+      {/* Tap the place: Apple Maps (Phase 1 moved here from Home, owner 2026-12-13). */}
+      {!!destination && <Pressable accessibilityRole="link" accessibilityLabel={`${destination}, open in Maps`} onPress={() => { onClose(); openInMaps(destination); }}
+        style={({ pressed }) => [styles.titleMenuRow, pressed && { opacity: 0.6 }]}>
+        <SymbolView name="mappin.and.ellipse" size={14} tintColor={trip.goldBright} /><Text style={[styles.titleMenuText, styles.titleMenuLink]}>{destination}</Text>
+        <SymbolView name="arrow.up.right" size={12} weight="semibold" tintColor="rgba(251,248,241,0.6)" />
+      </Pressable>}
+      {!!dates && <View style={styles.titleMenuRow}><SymbolView name="calendar" size={14} tintColor={trip.goldBright} /><Text style={styles.titleMenuText}>{dates}</Text></View>}
+    </Pressable>
+  </>;
+}
+
+/** Several bar buttons sharing one glass capsule, the way iOS 26 groups them. */
+function GlassCapsule({ children }: { children: React.ReactNode }) {
+  const glass = useGlass();
+  return <View style={[styles.capsule, !glass && styles.glassFallback]}>
+    <GlassBacking radius={20} />
+    {children}
+  </View>;
 }
 
 function Problem({ text, action, onPress }: { text: string; action: string; onPress: () => void }) {
@@ -306,11 +368,24 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   gutter: { paddingHorizontal: gutter },
   scroll: { paddingBottom: 48 },
-  header: { height: HEADER_HEIGHT, flexDirection: "row", alignItems: "center", overflow: "hidden" },
-  headerSide: { width: minTap * 3, flexDirection: "row", alignItems: "center" },
-  headerIcon: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center", gap: 4 },
-  menuLine: { width: 20, height: 2, borderRadius: 1, backgroundColor: colors.white },
-  headerTitle: { flex: 1, textAlign: "left", fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.4, color: colors.white, ...spectralCapCenter(24) },
+  bar: { height: BAR_HEIGHT, flexDirection: "row", alignItems: "center" },
+  titleButton: { flex: 1, minWidth: 0, minHeight: minTap, marginLeft: 4, marginRight: 8, flexDirection: "row", alignItems: "center", gap: 6 },
+  titleScrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 20 },
+  titleMenu: { position: "absolute", zIndex: 21, left: gutter, right: gutter, borderRadius: 20, overflow: "hidden", padding: 16, gap: 8 },
+  titleMenuGlass: { borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.22)" },
+  titleMenuSolid: { backgroundColor: colors.maroon900, borderWidth: 1, borderColor: "rgba(251,248,241,0.18)" },
+  titleMenuName: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 27, color: colors.white },
+  titleMenuRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  titleMenuLink: { textDecorationLine: "underline" },
+  titleMenuText: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
+  barTitle: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 22, letterSpacing: -0.4, color: colors.white, ...spectralCapCenter(22) },
+  headerIcon: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
+  glassCircle: { width: 40, height: 40, borderRadius: 20, overflow: "hidden", alignItems: "center", justifyContent: "center", gap: 4 },
+  capsule: { height: 40, borderRadius: 20, overflow: "hidden", flexDirection: "row", alignItems: "center", paddingHorizontal: 4 },
+  capsuleIcon: { width: 38, height: 40, alignItems: "center", justifyContent: "center" },
+  // Phones without Liquid Glass: the same see-through circle as the Back button.
+  glassFallback: { backgroundColor: "rgba(251,248,241,0.12)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.2)" },
+  menuLine: { width: 17, height: 2, borderRadius: 1, backgroundColor: colors.white },
   laterHeading: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream, marginBottom: 6 },
   laterBody: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.boardInk },
   problem: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.cream },

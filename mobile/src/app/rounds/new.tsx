@@ -2,11 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
+import DateTimePicker from "@react-native-community/datetimepicker";
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
+import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { isCustomRef } from "@/lib/platform/golfGps/courseRefs";
+import { scheduledPlayInstant } from "@/lib/platform/scheduledPlayTime";
 import { ALL_STATS, customCourse, holeRange, nineHoleCourse, type PersonalRoundSetup, type ScoringCourse } from "@/lib/platform/personalRound";
 import { allowsDoubles, hasBonuses, stakeUnit, type GameId } from "@/lib/platform/roundGames";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
@@ -43,11 +47,12 @@ import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 import type { RoundPlayer } from "@/lib/platform/personalRound";
 
 type LobbyPlayer = { profileId: string; name: string; status: string; photo: string | null };
-type LobbyReply = { lobby: { id: string; setup: { form?: RoundSetupForm }; players: LobbyPlayer[] } | null };
+type LobbyReply = { lobby: { id: string; scheduled_at?: string | null; time_zone?: string | null; setup: { form?: RoundSetupForm; pairs?: AttestPair[]; attesting?: boolean }; players: LobbyPlayer[] } | null };
 
 type CourseLoad = { status: "none" } | { status: "loading" } | { status: "ready" } | { status: "error"; message: string };
 /** Betting games (Skins, Nassau, Wolf…) are off in Play setup for now (owner 2026-12-06); flip to bring them back. */
 const SHOW_GAMES = true;
+const HAS_LIQUID_GLASS = Platform.OS === "ios" && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
 const withoutGames = (f: RoundSetupForm): RoundSetupForm => ({ ...f, gameId: "", teams: [], greenies: { on: false, value: "" }, longest: { on: false, value: "", holes: null }, closest: { on: false, value: "", holes: null } });
 /** Building blocks → Play simulator: start on Round details / Group with this course; Start Round hands the setup back. */
 export type PlaySetupSim = { course: ScoringCourse; page: "details" | "group"; onStart: (setup: PersonalRoundSetup) => void;
@@ -70,15 +75,13 @@ export default function NewRound() {
  */
 export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   useLightStatusBar();
-  const params = useLocalSearchParams<{ ref?: string; name?: string; place?: string; inviteId?: string; inviteName?: string; inviteHcp?: string }>();
+  const params = useLocalSearchParams<{ ref?: string; name?: string; place?: string; inviteId?: string; inviteName?: string; inviteHcp?: string; lobbyId?: string }>();
   const [form, setForm] = useState<RoundSetupForm>(() => ({ ...emptyRoundSetupForm(dayText(new Date())), startHole: 1, scoring: "everyone", statsTracked: { ...ALL_STATS }, ...(sim ? { course: sim.course, players: sim.players ?? [] } : {}) }));
   const [picked, setPicked] = useState<PickedCourse | null>(sim ? { ref: sim.course.ref, name: sim.course.name, place: sim.course.place } : null);
   const [load, setLoad] = useState<CourseLoad>(sim ? { status: "ready" } : { status: "none" });
   const [page, setPage] = useState<"group" | "start">("group");
   const [settingsTab, setSettingsTab] = useState<"course" | "scoring" | "comp">("course");
-  const [settingsHeight, setSettingsHeight] = useState(0);
-  const [settingsContentHeight, setSettingsContentHeight] = useState(0);
-  const settingsScale = settingsHeight > 0 && settingsContentHeight > 0 ? Math.min(1, settingsHeight / settingsContentHeight) : 1;
+  const [timeOpen, setTimeOpen] = useState(false);
   const [keyboardUp, setKeyboardUp] = useState(false);
   useEffect(() => {
     const show = Keyboard.addListener("keyboardWillShow", () => setKeyboardUp(true));
@@ -108,6 +111,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   const [unfinished, setUnfinished] = useState<PhoneRound | null>(null);
   const [starting, setStarting] = useState(false);
   const [lobbyId, setLobbyId] = useState<string | null>(null);
+  const [savedTeeAt, setSavedTeeAt] = useState<string | null>(null);
   const [lobbyPlayers, setLobbyPlayers] = useState<LobbyPlayer[]>([]);
   const lobbyWrites = useRef<Promise<unknown>>(Promise.resolve());
   const lobbyLoaded = useRef(false);
@@ -133,20 +137,23 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
     if (sim) return;
     let active = true;
     const loadLobby = async () => {
-      const reply = await apiJson<LobbyReply>("/api/app/play-lobby");
+      const reply = await apiJson<LobbyReply>(`/api/app/play-lobby${params.lobbyId ? `?id=${encodeURIComponent(params.lobbyId)}` : ""}`);
       if (!active || !reply.ok) return;
       const lobby = reply.body.lobby;
       if (!lobbyLoaded.current) {
         lobbyLoaded.current = true;
         if (lobby?.setup.form && !touched.current) {
-          const saved = lobby.setup.form;
+          const saved = { ...lobby.setup.form, scheduledAt: lobby.scheduled_at ?? null, scheduleTimeZone: lobby.time_zone ?? null };
           setForm(saved);
+          setPairs(lobby.setup.pairs ?? []);
+          setAttesting(lobby.setup.attesting === true);
           if (saved.course) { setPicked({ ref: saved.course.ref, name: saved.course.name, place: saved.course.place }); setLoad({ status: "ready" }); }
           touched.current = true;
         }
       }
       if (!lobby) return;
       setLobbyId(lobby.id);
+      setSavedTeeAt(lobby.scheduled_at ?? null);
       setLobbyPlayers(lobby.players);
       setForm(current => {
         const active = lobby.players.filter(p => p.status === "invited" || p.status === "joined");
@@ -157,23 +164,53 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
     void loadLobby();
     const timer = setInterval(() => void loadLobby(), 5000);
     return () => { active = false; clearInterval(timer); };
-  }, [sim]);
+  }, [sim, params.lobbyId]);
 
   // Writes are serialized so a slower earlier setup cannot overwrite a later choice.
   const saveLobby = (next: RoundSetupForm) => {
-    const write = lobbyWrites.current.then(() => apiJson<{ id: string }>("/api/app/play-lobby", { method: "POST", body: { action: "save", ...(lobbyId ? { id: lobbyId } : {}), setup: { form: next } } }));
+    const write = lobbyWrites.current.then(() => apiJson<{ id: string }>("/api/app/play-lobby", { method: "POST", body: { action: "save", ...(lobbyId ? { id: lobbyId } : {}), setup: { form: next, pairs, attesting } } }));
     lobbyWrites.current = write;
     return write;
   };
   useEffect(() => {
     if (!lobbyId || sim || starting) return;
+    if ((form.scheduledAt ?? null) !== savedTeeAt) return;
     const timer = setTimeout(() => { void saveLobby(form); }, 500);
     return () => clearTimeout(timer);
-  }, [form, lobbyId, sim, starting]);
+  }, [form, lobbyId, sim, starting, pairs, attesting, savedTeeAt]);
+
+  async function saveScheduled() {
+    if (sim) { Alert.alert("Saved Round", "Scheduled rounds require a signed-in account."); return; }
+    if (!lobbyLoaded.current) { Alert.alert("Could Not Load Your Setups", "Check your connection and try again."); return; }
+    if (params.lobbyId && !lobbyId) { Alert.alert("Could Not Load Round", "Return to Play and try opening this round again."); return; }
+    const scheduledAt = form.scheduledAt ?? null;
+    if (scheduledAt && (!Number.isFinite(Date.parse(scheduledAt)) || Date.parse(scheduledAt) <= Date.now())) { Alert.alert("Choose a Future Time", "Select a tee time in the future, or choose Now."); return; }
+    if (!built.setup || !fits) { Alert.alert("Finish Your Setup", "Choose a course and a competition that fits your group before saving."); return; }
+    setStarting(true);
+    await lobbyWrites.current;
+    let targetId = lobbyId;
+    if (!targetId && scheduledAt) {
+      const draft = await saveLobby(form);
+      if (!draft.ok) { setStarting(false); Alert.alert("Could Not Save Round", draft.error); return; }
+      targetId = draft.body.id;
+      setLobbyId(targetId);
+    }
+    if (!targetId) { setStarting(false); Alert.alert("Could Not Save Round", "Please try again."); return; }
+    const body = scheduledAt
+      ? { action: "schedule", id: targetId, setup: { form, pairs, attesting }, scheduledAt, timeZone: form.scheduleTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone }
+      : { action: "unschedule", id: targetId, setup: { form, pairs, attesting } };
+    const reply = await apiJson<{ id: string }>("/api/app/play-lobby", { method: "POST", body });
+    setStarting(false);
+    if (!reply.ok) { Alert.alert("Could Not Save Round", reply.error); return; }
+    setLobbyId(reply.body.id); setSavedTeeAt(scheduledAt); router.back();
+  }
 
   async function invitePlayer(player: RoundPlayer): Promise<boolean> {
     if (sim) return true;
     if (!player.profileId) return false;
+    if (!lobbyLoaded.current) { Alert.alert("Could Not Load Your Setups", "Check your connection and try again."); return false; }
+    if (params.lobbyId && !lobbyId) { Alert.alert("Could Not Load Round", "Return to Play and try opening this round again."); return false; }
+    if (savedTeeAt && (form.scheduledAt ?? null) !== savedTeeAt) { Alert.alert("Save Your Changes", "Save the updated tee time before inviting another player."); return false; }
     const saved = await saveLobby(form);
     if (!saved.ok) { Alert.alert("Could Not Send Invite", saved.error); return false; }
     setLobbyId(saved.body.id);
@@ -284,11 +321,12 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
     if (!built.setup) return null;
     // Stats On / Off on the Group page (owner 2026-12-06): on = every player can enter putts / fairways / greens / penalties.
     // Attest pairs (only people still in the group) make it an Everyone round: each player enters their own score.
-    return { ...built.setup, stats: form.stats, playerStats: form.stats, statsTracked: undefined, scoreType,
+    return { ...built.setup, ...(form.scheduledAt ? { datePlayed: dayText(new Date()) } : {}), stats: form.stats, playerStats: form.stats, statsTracked: undefined, scoreType,
       ...(livePairs.length ? { attestPairs: livePairs, scoring: "everyone" as const } : {}) };
   }
 
   async function start() {
+    if (params.lobbyId && !lobbyId) { Alert.alert("Could Not Load Round", "Return to Play and try opening this round again."); return; }
     const setup = finalSetup();
     if (!setup) return;
     setStarting(true);
@@ -430,19 +468,37 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
       <PageHeader title="Play Setup" back tone="dark" onBack={() => router.back()} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <LiftedBox style={styles.lobby} contentStyle={styles.lobbyContent}>
+        <LiftedBox outline="none" style={styles.lobby} contentStyle={styles.lobbyContent}>
+          <Text style={styles.playerCount} accessibilityLabel={`${size} of 5 players`}>{size}/5</Text>
 
           <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(t) => set({ tee: t })} myName={myName} myPhoto={myPhoto} hostNote={form.scoring === "keeper" ? "Scorekeeper" : "Host"} players={form.players} guests={form.guests} invitePlayer={invitePlayer} invitationStatus={Object.fromEntries(lobbyPlayers.map(p => [p.profileId, { status: p.status, photo: p.photo }]))} onPlayers={(players) => { const removed = form.players.filter(p => p.profileId && !players.some(next => next.profileId === p.profileId)); if (lobbyId && removed.length) { void (async () => { for (const player of removed) { const result = await apiJson("/api/app/play-lobby", { method: "POST", body: { action: "remove", id: lobbyId, profileId: player.profileId } }); if (!result.ok) { Alert.alert("Could Not Remove Player", result.error); return; } } set({ players, teams: [] }); })(); } else set({ players, teams: [] }); }} onGuests={(guests) => set({ guests, teams: [] })}
             beforePlayer={attesting ? attestSwitch : undefined} {...(def ? { max: Math.max(...def.players), maxNote: `${def.name}: up to ${Math.max(...def.players)} players` } : {})} />
+          <View style={styles.settingsTabs} accessibilityRole="tablist">{([['course', 'Course'], ['scoring', 'Scoring'], ['comp', 'Comp']] as const).map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: settingsTab === key }} onPress={() => { if (settingsTab !== key) { tap(); setSettingsTab(key); } }} style={({ pressed }) => [styles.settingsTab, settingsTab === key && styles.settingsTabActive, pressed && styles.settingsTabPressed]}>{settingsTab === key && HAS_LIQUID_GLASS && <GlassView pointerEvents="none" glassEffectStyle="regular" colorScheme="dark" style={styles.settingsTabGlass} />}<Text style={[styles.settingsTabText, settingsTab === key && styles.settingsTabTextActive]}>{label}</Text>{settingsTab === key && <Svg pointerEvents="none" style={styles.settingsTabGlow} viewBox="0 0 100 20" preserveAspectRatio="none"><Defs><RadialGradient id="tabGlow" cx="50%" cy="100%" rx="50%" ry="100%"><Stop offset="0" stopColor={colors.goldBright} stopOpacity={0.4} /><Stop offset="1" stopColor={colors.goldBright} stopOpacity={0} /></RadialGradient></Defs><Ellipse cx="50" cy="20" rx="50" ry="20" fill="url(#tabGlow)" /></Svg>}</Pressable>)}</View>
         </LiftedBox>
-        <View style={styles.settingsTabs}>{([['course', 'Course'], ['scoring', 'Scoring'], ['comp', 'Comp']] as const).map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: settingsTab === key }} onPress={() => setSettingsTab(key)} style={[styles.settingsPill, settingsTab === key && styles.settingsPillActive]}><Text style={[styles.settingsPillText, settingsTab === key && styles.settingsPillTextActive]}>{label}</Text></Pressable>)}</View>
-        <ScrollView style={styles.flex} onLayout={e => setSettingsHeight(e.nativeEvent.layout.height)} onContentSizeChange={(_, height) => setSettingsContentHeight(height)} contentContainerStyle={[styles.groupPage, { transform: [{ translateY: -(settingsContentHeight * (1 - settingsScale)) / 2 }, { scale: settingsScale }] }]} keyboardShouldPersistTaps="handled" scrollEnabled={false} bounces={false}>
+        <ScrollView style={styles.flex} contentContainerStyle={styles.groupPage} keyboardShouldPersistTaps="handled" bounces={false}>
           <View style={settingsTab !== "course" && styles.hiddenSetting}>
             <Text style={styles.settingsHeading}>Course</Text>
             <SetupRow icon={<SetupIcon name="figure.golf" />} title={picked?.name ?? "Search For A Course"} detail={picked?.place} link={!picked} compact
               label={picked ? `Course: ${picked.name}. Change` : "Search for a course"} onPress={() => { if (!sim) router.push({ pathname: "/courses/search", params: { for: "setup" } }); }} />
             <View style={styles.notes}>{courseNotes}</View>
-            <DateRow value={dayDate(form.datePlayed)} onChange={(date) => set({ datePlayed: dayText(date) })} />
+            <DateRow value={dayDate(form.datePlayed)} allowFuture onChange={(date) => {
+              const day = dayText(date);
+              if (form.scheduledAt || day !== dayText(new Date())) {
+                const chosen = form.scheduledAt ? new Date(form.scheduledAt) : new Date(Date.now() + 60 * 60_000);
+                const clock = `${String(chosen.getHours()).padStart(2, "0")}:${String(chosen.getMinutes()).padStart(2, "0")}`;
+                const scheduledAt = scheduledPlayInstant(day, clock);
+                if (!scheduledAt) { Alert.alert("Choose Another Time", "That local time does not exist on this date."); return; }
+                set({ datePlayed: day, scheduledAt, scheduleTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+              } else set({ datePlayed: day });
+            }} right={<Pressable accessibilityRole="button" accessibilityLabel={form.scheduledAt ? "Change tee time" : "Choose tee time, currently Now"} onPress={event => { event.stopPropagation(); setTimeOpen(true); }} style={styles.teeTimeButton}><Text style={styles.teeTimeText}>{form.scheduledAt ? new Date(form.scheduledAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "Now"}</Text></Pressable>} />
+            {timeOpen && <SetupSheet title="Tee Time" onClose={() => setTimeOpen(false)}>
+              <WizardNote>{`Changes use this device's time zone (${Intl.DateTimeFormat().resolvedOptions().timeZone}).`}</WizardNote>
+              <Pressable accessibilityRole="button" onPress={() => { set({ datePlayed: dayText(new Date()), scheduledAt: null, scheduleTimeZone: null }); setTimeOpen(false); }} style={styles.teeNow}><Text style={styles.teeTimeText}>Now</Text></Pressable>
+              <DateTimePicker value={form.scheduledAt ? new Date(form.scheduledAt) : new Date(Date.now() + 60 * 60_000)} mode="time" display={Platform.OS === "ios" ? "spinner" : "default"} themeVariant="dark" onChange={(event, value) => {
+                if (value && event.type !== "dismissed") { const clock = `${String(value.getHours()).padStart(2, "0")}:${String(value.getMinutes()).padStart(2, "0")}`; const scheduledAt = scheduledPlayInstant(form.datePlayed, clock); if (!scheduledAt) { Alert.alert("Choose Another Time", "That local time does not exist on this date."); return; } set({ scheduledAt, scheduleTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }); }
+                if (Platform.OS !== "ios") setTimeOpen(false);
+              }} />
+            </SetupSheet>}
             {/* Tee right under the date, as a drop-down (owner 2026-12-10); a built scorecard keeps its rating / slope boxes here. */}
             {course && !course.custom && course.tees.length > 0 && <TeeDropdown course={course} teeIndex={tee} onTee={(t) => set({ tee: t })} />}
             {course?.custom && <SetupSection title="Tee">
@@ -638,10 +694,11 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
         {/* Hidden while typing a player (owner 2026-12-09: testers tapped Next instead of adding). */}
         {!keyboardUp && <View style={styles.bottom}>
           {lobbyId && <Pressable accessibilityRole="button" disabled={starting} style={styles.textButton} onPress={() => Alert.alert("Cancel Round Setup?", "This cancels its invitations.", [{ text: "Keep Setup", style: "cancel" }, { text: "Cancel Setup", style: "destructive", onPress: () => { void (async () => { setStarting(true); await lobbyWrites.current; const reply = await apiJson("/api/app/play-lobby", { method: "POST", body: { action: "cancel", id: lobbyId } }); if (!reply.ok) { setStarting(false); Alert.alert("Could Not Cancel", reply.error); return; } router.back(); })(); } }])}><Text style={styles.textButtonText}>Cancel Setup</Text></Pressable>}
+          {!form.scheduledAt && savedTeeAt && <Pressable accessibilityRole="button" disabled={starting} onPress={() => void saveScheduled()} style={styles.scheduleSave}><Text style={styles.scheduleSaveText}>{starting ? "Saving…" : "Save as Now"}</Text></Pressable>}
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: !built.setup || !fits || starting, busy: starting }} disabled={!built.setup || !fits || starting}
-            onPress={() => { tap(); setPage("start"); }}
+            onPress={() => { tap(); if (form.scheduledAt && Date.parse(form.scheduledAt) > Date.now()) void saveScheduled(); else setPage("start"); }}
             style={({ pressed }) => [styles.start, (!built.setup || !fits) && styles.startOff, pressed && styles.pressed]}>
-            {starting ? <ActivityIndicator color={colors.maroon900} /> : <Text style={[styles.startText, (!built.setup || !fits) && styles.startTextOff]}>Next</Text>}
+            {starting ? <ActivityIndicator color={colors.maroon900} /> : <Text style={[styles.startText, (!built.setup || !fits) && styles.startTextOff]}>{form.scheduledAt && Date.parse(form.scheduledAt) > Date.now() ? "Save Round" : "Next"}</Text>}
           </Pressable>
         </View>}
       </KeyboardAvoidingView>
@@ -666,15 +723,23 @@ const styles = StyleSheet.create({
   content: { gap: 24, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 32 },
   setup: { paddingBottom: 32 },
   // Your Group on one screen (owner 2026-12-10): tighter gaps; Comments & Reactions hugs Stats.
-  lobby: { marginHorizontal: gutter, marginTop: 4 },
-  lobbyContent: { paddingVertical: 8, paddingHorizontal: 10 },
-  lobbyTitle: { textAlign: "center", fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 2, color: colors.goldBright, marginBottom: 5 },
-  settingsTabs: { flexDirection: "row", gap: 8, paddingHorizontal: gutter, paddingVertical: 10 },
+  lobby: { marginHorizontal: gutter, marginTop: 4, shadowColor: colors.gold, shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 7 } },
+  teeTimeButton: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 18, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
+  teeTimeText: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 14 },
+  teeNow: { alignSelf: "center", paddingHorizontal: 22, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: colors.wizardLine },
+  scheduleSave: { alignItems: "center", justifyContent: "center", minHeight: 44 },
+  scheduleSaveText: { color: colors.goldBright, fontFamily: fonts.bold, fontSize: 15 },
+  lobbyContent: { paddingTop: 14, paddingHorizontal: 14 },
+  playerCount: { position: "absolute", top: 14, right: 14, fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
+  settingsTabs: { flexDirection: "row", marginTop: 14, marginHorizontal: -14, paddingHorizontal: 8, paddingTop: 4, backgroundColor: "rgba(20,4,6,0.20)", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.18)" },
   hiddenSetting: { display: "none" },
-  settingsPill: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 36, borderRadius: 999, borderWidth: 1, borderColor: colors.wizardLine },
-  settingsPillActive: { backgroundColor: colors.cream, borderColor: colors.cream },
-  settingsPillText: { fontFamily: fonts.semibold, color: colors.cream, fontSize: 14 },
-  settingsPillTextActive: { color: colors.maroon900 },
+  settingsTab: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 49, borderRadius: 10 },
+  settingsTabActive: { backgroundColor: "rgba(251,248,241,0.06)" },
+  settingsTabGlass: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, borderRadius: 10, overflow: "hidden" },
+  settingsTabPressed: { opacity: 0.7, transform: [{ scale: 0.97 }] },
+  settingsTabText: { fontFamily: fonts.semibold, fontSize: 15, color: "rgba(251,248,241,0.65)" },
+  settingsTabTextActive: { fontFamily: fonts.bold, color: colors.cream },
+  settingsTabGlow: { position: "absolute", bottom: 0, width: "75%", height: 5 },
   settingsHeading: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, marginHorizontal: gutter, paddingTop: 8 },
   groupPage: { paddingBottom: 20 },
   gameFill: { flex: 1 },

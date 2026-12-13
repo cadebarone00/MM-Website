@@ -1,24 +1,27 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { router } from "expo-router";
+import { HoldMenu, type HoldAction } from "~/components/HoldMenu.tsx";
 import { byStrokes, teamWinOf, toParLabel, type TeamWin } from "@/lib/platform/teamWin";
 import { useTeamStrokes } from "./CountingScoresCard.tsx";
 type TeamStrokesShown = { win: TeamWin; total: [number | null, number | null] };
-import { Linking, Pressable, Share, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import * as Clipboard from "expo-clipboard";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFonts, Spectral_500Medium_Italic } from "@expo-google-fonts/spectral";
 import { SymbolView, type SFSymbol } from "expo-symbols";
+import * as Haptics from "expo-haptics";
+import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { halves, type BigBoardScore } from "@/lib/platform/bigBoard";
 import type { HomeCompetitionSummary } from "@/lib/platform/homeCompetition";
 import { sortHomeRoster, type HomeRosterPlayer, type HomeTeamSlots } from "@/lib/platform/homeRoster";
 import { countdownParts, countdownTarget, momNotes, nextRoundReminder, pickLine } from "@/lib/platform/momNotifications";
-import { shortPlace } from "@/lib/platform/placeLabel";
 import { shownUsername } from "@/lib/platform/playerUsername";
 import type { HomeSlide, TripHomeView } from "@/lib/platform/tripHome";
 import type { MomentumEvent } from "@/lib/platform/tripPush";
 import { Avatar } from "~/components/Avatar.tsx";
 import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
 import { shareUrl } from "~/lib/api.ts";
+import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import type { InviteLinkState } from "~/lib/tripPage.ts";
@@ -36,8 +39,9 @@ import { teamPaint, type TeamPaint } from "./teamPaint.ts";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, strokesTripId = null, setup, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout }: {
+export function TripHome({ view, invite, strokesTripId = null, setup, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout, profileIdOf }: {
   view: TripHomeView;
+  /** A trip member's account id by name (press-and-hold → Message). */ profileIdOf?: (name: string) => string | null;
   /** The trip's Player Stats setting: the player card shows their trip and game numbers when it's on. */
   playerStats?: boolean;
   /** The trip's stats (blank until rounds are submitted), for the player card. */ tripStats?: TripStatsView;
@@ -54,26 +58,43 @@ export function TripHome({ view, invite, strokesTripId = null, setup, playerStat
   const strokesOn = !!setup && byStrokes(teamWinOf(setup));
   const loaded = useTeamStrokes(strokesOn ? strokesTripId : null);
   const strokes = strokesOn ? loaded ?? { win: teamWinOf(setup), total: [null, null] as [null, null] } : null;
+  // Press and hold a player (spec "Golf Trip Home, Apple look", Phase 3): Apple's menu.
+  const playerActions = (player: HomeRosterPlayer): HoldAction[] => {
+    const id = profileIdOf?.(player.name) ?? null;
+    const me = player.name === view.viewerName;
+    return [
+      { label: "View trip card", icon: "person.text.rectangle", onPress: () => setPicked(player.name) },
+      ...(player.username ? [{ label: "View profile", icon: "person.crop.circle" as const, onPress: () => router.push({ pathname: "/profile/[username]", params: { username: player.username! } }) }] : []),
+      ...(id && !me ? [{ label: "Message", icon: "message" as const, onPress: () => router.push({ pathname: "/messages/[id]", params: { id } }) }] : []),
+    ];
+  };
   return (
+    <PlayerMenu.Provider value={playerActions}>
     <View>
-      <View style={styles.head}>
-        <Text style={styles.label} accessibilityRole="header">
-          {view.destination ? "Your trip to" : "Your trip"}
-        </Text>
-        {view.destination && <Text style={[styles.label, styles.destination]} numberOfLines={1}>{shortPlace(view.destination)}</Text>}
-        {!!view.dateRange && <Text style={styles.dates}>{view.dateRange}</Text>}
-      </View>
+      {/* "Your trip to …" + dates moved into the trip name's drop-down in the bar (owner 2026-12-13). */}
+      <View style={styles.headSpace} />
       <BigBoard score={view.score} strokes={strokes} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)}
         onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} />
       <LiveCard path={view.livePath} tripName={view.tripName} onView={onOpenLive} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.isOrganizer} onSettings={onSettings} onRoom={onRoom} />}
       <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked}
         invite={!view.roster.showInvite ? null : invite.state.status === "hidden" ? (invite.tripId ? <InviteFriends kind="trip" id={invite.tripId} /> : null)
-          : <InviteBox state={invite.state} fresh={invite.fresh} />} />
+          : <InviteBox state={invite.state} fresh={invite.fresh} tripName={view.tripName} />} />
       {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} tripStats={tripStats} onClose={() => setPicked(null)} />}
     </View>
+    </PlayerMenu.Provider>
   );
 }
+
+/** Press-and-hold menu items for a roster row (none outside Trip Home). */
+const PlayerMenu = createContext<(player: HomeRosterPlayer) => HoldAction[]>(() => []);
+
+// ——— Apple touches (spec "Golf Trip Home, Apple look", Phase 1) ———
+
+/** A light tap (Big Board swipes). */
+const tapLight = () => { Haptics.selectionAsync().catch(() => {}); };
+/** A stronger tap when a team takes the lead. Exported so the Trip simulator can play it. */
+export const tapLead = () => { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); };
 
 // ——— Big Board ———
 
@@ -101,9 +122,21 @@ export function BigBoard({ score, strokes = null, highlights, mom, slides, paint
   const goTo = (target: number) => {
     const next = Math.max(0, Math.min(slides.length - 1, target));
     track.current?.scrollTo({ x: next * pageWidth, animated: true });
+    if (next !== index) tapLight();
     setShown({ listKey, index: next });
   };
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setShown({ listKey, index: Math.round(e.nativeEvent.contentOffset.x / pageWidth) });
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const next = Math.round(e.nativeEvent.contentOffset.x / pageWidth);
+    if (next !== index) tapLight();
+    setShown({ listKey, index: next });
+  };
+  // A stronger tap when a team takes the lead while you're watching (not when the page first opens).
+  const leader = boardGlow(score, paint, strokes)?.corner ?? null;
+  const lastLeader = useRef(leader);
+  useEffect(() => {
+    if (leader && lastLeader.current !== leader) tapLead();
+    lastLeader.current = leader;
+  }, [leader]);
   return (
     <View style={styles.boardWrap}>
       <GoldBox accessibilityLabel="Big Board" glow={boardGlow(score, paint, strokes)}>
@@ -165,9 +198,11 @@ const slideIcon = (slide: HomeSlide): SFSymbol => slide.live ? "flag.fill" : ICO
 function Arrow({ side, disabled, onPress }: { side: "left" | "right"; disabled: boolean; onPress: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const glass = useGlass();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={side === "left" ? "Previous plan" : "Next plan"} disabled={disabled} onPress={onPress} hitSlop={6}
-      style={[styles.arrow, side === "left" ? { left: 6 } : { right: 6 }, disabled && { opacity: 0.3 }]}>
+      style={[styles.arrow, glass && styles.glassClear, side === "left" ? { left: 6 } : { right: 6 }, disabled && { opacity: 0.3 }]}>
+      <GlassBacking radius={16} />
       <SymbolView name={side === "left" ? "chevron.left" : "chevron.right"} size={15} weight="semibold" tintColor={colors.tripGold} />
     </Pressable>
   );
@@ -295,29 +330,27 @@ function MomSection({ travel, arrivalDay, plans, rounds, afterRound }: TripHomeV
 export function LiveCard({ path, tripName, onView }: { path: string | null; tripName: string; onView: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const [copied, setCopied] = useState(false);
   const [note, setNote] = useState("");
+  const glass = useGlass();
   const url = path ? shareUrl(path) : null;
-  const copy = async () => {
+  const share = async () => {
     if (!url) return;
-    try { await Clipboard.setStringAsync(url); setCopied(true); setNote("Balata Live link copied"); }
-    catch { setNote("Couldn't copy. Open Balata Live link and copy its address."); }
+    if (!await shareLink({ url, text: `Follow ${tripName} on Balata Live` })) setNote("Couldn't share. Press and hold the link to copy it.");
   };
   return (
     <GoldBox style={styles.liveCard} accessibilityLabel="Balata Live invite">
       <View style={styles.liveTop}>
         <Text style={styles.liveTitle}>Balata Live</Text>
-        {/* View stays in the app: the live leaderboard, matches and stats are the Golf tab. Copy / Share send the web link for people without the app. */}
-        <Pressable accessibilityRole="button" accessibilityLabel="View Balata Live" onPress={onView} hitSlop={6} style={({ pressed }) => [styles.livePill, pressed && { opacity: 0.8 }]}>
+        {/* View stays in the app: the live leaderboard, matches and stats are the Golf tab. Share sends the web link for people without the app. */}
+        <Pressable accessibilityRole="button" accessibilityLabel="View Balata Live" onPress={onView} hitSlop={6} style={({ pressed }) => [styles.livePill, glass && styles.glassClear, pressed && { opacity: 0.8 }]}>
+          <GlassBacking radius={999} />
           <Text style={styles.liveView}>View</Text>
         </Pressable>
       </View>
       <Text style={styles.liveText}>Invite your peers to follow along.</Text>
       <View style={[styles.inviteRow, styles.inviteBox]}>
         <Text style={styles.inviteLink} numberOfLines={1} selectable>{path ?? "Balata Live link unavailable"}</Text>
-        <CopyButton label={copied ? "Copied" : "Copy link"} icon={copied ? "checkmark" : "doc.on.doc"} disabled={!url} onPress={() => void copy()} />
-        <CopyButton icon="point.3.connected.trianglepath.dotted" accessibilityLabel="Share Balata Live link" disabled={!url}
-          onPress={() => { if (url) Share.share({ message: `Follow ${tripName} on Balata Live: ${url}` }).catch(() => setNote("Couldn't share. Use Copy link.")); }} />
+        <CopyButton label="Share" icon={SHARE_ICON} accessibilityLabel="Share Balata Live link" disabled={!url} onPress={() => void share()} />
       </View>
       {!!note && <Text style={styles.srNote} accessibilityLiveRegion="polite">{note}</Text>}
     </GoldBox>
@@ -327,9 +360,11 @@ export function LiveCard({ path, tripName, onView }: { path: string | null; trip
 function CopyButton({ label, icon, disabled, onPress, accessibilityLabel }: { label?: string; icon: SFSymbol; disabled?: boolean; onPress: () => void; accessibilityLabel?: string }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const glass = useGlass();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [styles.copy, !label && styles.copySquare, disabled && { opacity: 0.45 }, pressed && { opacity: 0.8 }]}>
+      style={({ pressed }) => [styles.copy, glass && styles.glassClear, !label && styles.copySquare, disabled && { opacity: 0.45 }, pressed && { opacity: 0.8 }]}>
+      <GlassBacking radius={9} tone="light" tint="rgba(251,248,241,0.82)" />
       <SymbolView name={icon} size={15} tintColor={colors.maroon900} />
       {label && <Text style={styles.copyText}>{label}</Text>}
     </Pressable>
@@ -338,22 +373,21 @@ function CopyButton({ label, icon, disabled, onPress, accessibilityLabel }: { la
 
 // ——— Players / Teams + invite link ———
 
-function InviteBox({ state, fresh }: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null> }) {
+function InviteBox({ state, fresh, tripName }: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null>; tripName: string }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const [copied, setCopied] = useState<"" | "copied" | "failed">("");
+  const [failed, setFailed] = useState(false);
   const text = state.status === "ok" ? state.link.url : state.status === "loading" ? "Getting your link…" : state.status === "off" ? "The trip link isn't switched on yet" : state.status === "error" ? state.message : "";
-  const copy = async () => {
+  const share = async () => {
     const link = await fresh();
     if (!link) return;
-    try { await Clipboard.setStringAsync(link.url); setCopied("copied"); } catch { setCopied("failed"); }
-    setTimeout(() => setCopied(""), 2500);
+    setFailed(!await shareLink({ url: link.url, text: `Join ${tripName} on Balata` }));
   };
   return (
     <View style={[styles.inviteRow, styles.inviteBox]} accessibilityLabel="Invite players">
       <Text style={styles.inviteLink} numberOfLines={1} selectable>{text}</Text>
-      <CopyButton label={copied === "copied" ? "Copied" : copied === "failed" ? "Hold link to copy" : "Copy Trip link"} icon={copied === "copied" ? "checkmark" : "doc.on.doc"}
-        disabled={state.status !== "ok"} onPress={() => void copy()} />
+      <CopyButton label={failed ? "Hold link to copy" : "Share"} icon={SHARE_ICON} accessibilityLabel="Share Trip link"
+        disabled={state.status !== "ok"} onPress={() => void share()} />
     </View>
   );
 }
@@ -361,8 +395,10 @@ function InviteBox({ state, fresh }: { state: InviteLinkState; fresh: () => Prom
 function PlayerRow({ player, index, onPick, showCaptain = false }: { player: HomeRosterPlayer; index: number; onPick: (name: string) => void; showCaptain?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const actionsFor = useContext(PlayerMenu);
   return (
-    <Pressable style={({ pressed }) => [styles.player, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`${player.name} trip profile`} onPress={() => onPick(player.name)}>
+    <HoldMenu actions={actionsFor(player)}>
+    <Pressable style={({ pressed }) => [styles.player, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`${player.name} trip profile`} accessibilityHint="Press and hold for more" onPress={() => onPick(player.name)}>
       <Text style={styles.playerNumber}>{index + 1}</Text>
       <Avatar name={player.name} photoUrl={player.avatarUrl} size={26} />
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -370,6 +406,7 @@ function PlayerRow({ player, index, onPick, showCaptain = false }: { player: Hom
         <Text style={styles.playerUsername} numberOfLines={1}>{shownUsername(player.name, player.username)}</Text>
       </View>
     </Pressable>
+    </HoldMenu>
   );
 }
 
@@ -478,6 +515,7 @@ function Section({ title, right, children }: { title: string; right?: React.Reac
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   head: { paddingHorizontal: gutter, paddingTop: 23 },
+  headSpace: { height: 12 },
   label: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 31, color: colors.cream },
   destination: {},
   dates: { marginTop: 4, fontFamily: fonts.semibold, fontSize: 15, color: colors.avatarGold },
@@ -564,6 +602,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   tileSplit: { position: "absolute", left: 0, right: 0, top: "50%", height: 1, backgroundColor: "rgba(0,0,0,0.45)" },
   livePill: { minHeight: 32, paddingHorizontal: 13, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.tripPillLine, backgroundColor: "rgba(220,196,149,0.08)", justifyContent: "center" },
   copySquare: { width: 40, paddingHorizontal: 0 },
+  // Liquid Glass on: the glass is the background (spec "Golf Trip Home, Apple look").
+  glassClear: { backgroundColor: "transparent", borderColor: "rgba(251,248,241,0.18)", overflow: "hidden" },
   round: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
   roundFormat: { textAlign: "right", fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, color: colors.cream },
   unsetFormat: { color: "rgba(251,248,241,0.5)" },

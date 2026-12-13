@@ -231,6 +231,16 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} is in", body: "{League}" },
   ] },
   // ---------- Play rounds ----------
+  { kind: "playTeeReminder", name: "Play tee time reminder", switch: "scoresPosted", icon: "calendarClock", audience: "The host and joined players", trigger: "30 and 5 minutes before a scheduled Play round", link: "/invites", surfaces: ["phone"], approved: false, personal: true, wording: [
+    { title: "Tee time in {Minutes} minutes", body: "Your round at {Course} is coming up." },
+    { title: "Your round is almost here", body: "Tee off at {Course} in {Minutes} minutes." },
+    { title: "Get ready to play", body: "{Course} · tee time in {Minutes} minutes." },
+  ] },
+  { kind: "playInviteReminder", name: "Play invitation reminder", switch: "tripInvites", icon: "mail", audience: "Invited players who have not answered", trigger: "30 and 5 minutes before a scheduled Play round", link: "/invites", surfaces: ["phone"], approved: false, personal: true, wording: [
+    { title: "Your round invite is waiting", body: "Tee time at {Course} is in {Minutes} minutes. Join if you're playing." },
+    { title: "You've been invited to play", body: "The round at {Course} starts in {Minutes} minutes. Tap to respond." },
+    { title: "Tee time is coming up", body: "You were invited to {Course} in {Minutes} minutes. Join your group." },
+  ] },
   { kind: "roundInvite", name: "Round invite", switch: "tripInvites", icon: "mail", audience: "The person invited", trigger: "Someone invites me to their Play round (at the start, from Round Settings or from my profile)", link: "/invites", surfaces: ALL, approved: true, personal: true, wording: [
     { title: "{Player} invited you to play", body: "{Course} · tap to join" },
     { title: "Round invite ⛳", body: "{Player} wants you in their round at {Course}." },
@@ -346,7 +356,7 @@ export function blanksIn(text: string): string[] {
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
-  Time: "2:10 PM", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", Role: "captain", Place: "3rd",
+  Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", Role: "captain", Place: "3rd",
   Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
   Coins: "250", Pick: "on you to shoot over 71.5", Line: "Collin -1.5 in Round 2", Against: "Ty Fox", Bet: "cm91bmRTY29yZTox", Outcome: "0",
 };
@@ -382,7 +392,7 @@ export type NotificationLevel = "all" | "important" | "big" | "none";
 export const NOTIFICATION_LEVELS: { id: NotificationLevel; label: string }[] = [
   { id: "all", label: "All" }, { id: "important", label: "Important" }, { id: "big", label: "Big moments" }, { id: "none", label: "None" }];
 const IMPORTANT = new Set(["teeTime", "startRound", "cardReminder", "opponentSubmitted", "cardMismatch", "leagueTeeTime", "matchSet", "matchesSet", "teamsSet", "teamRole",
-  "invited", "tourneyInvited", "leagueInvited", "roundInvite", "joinRequest", "requestAccepted", "requestDeclined", "linkRequest",
+  "invited", "tourneyInvited", "leagueInvited", "roundInvite", "playTeeReminder", "playInviteReminder", "joinRequest", "requestAccepted", "requestDeclined", "linkRequest",
   "planInvite", "planAssigned", "planChanged", "planCancelled", "travel", "draftStarting", "yourPick", "friendRequest", "directMessage"]);
 const BIG = new Set(["roundFinal", "tourneyResults", "leagueResults", "highlight", "predictWhale", "predictChallenge"]);
 /** Which group a type is in. */

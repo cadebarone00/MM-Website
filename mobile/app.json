@@ -88,6 +88,13 @@
           "color": "#174d39"
         }
       ],
+      [
+        "expo-calendar",
+        {
+          "writeOnlyAccess": true,
+          "writeOnlyCalendarPermission": "Balata adds your tee times, plans and flights to your calendar when you tap Add to Calendar."
+        }
+      ],
       "@bacons/apple-targets",
       "expo-sharing",
       [

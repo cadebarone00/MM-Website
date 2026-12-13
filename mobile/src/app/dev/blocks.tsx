@@ -32,7 +32,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["App Skins", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Friends simulator", "Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim"]);
+const simulatorSections = new Set(["Account Creation simulator", "Friends simulator", "Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -77,6 +77,10 @@ export default function BuildingBlocks() {
           <Button label="Open round recap" variant="dark" onPress={() => setShowRecap("stroke")} />
           <Button label="Open round recap (trip match)" variant="dark" onPress={() => setShowRecap("match")} />
           <Button label="Open round recap (league)" variant="dark" onPress={() => setShowRecap("league")} />
+        </Section>
+        <Section title="Account Creation simulator">
+          <Text style={styles.body}>Every Sign up and Log in screen, start to finish: email, code (123456), password, name, birthday, photo, Last step, Profile Created, plus Log in and Forgot password. Tap Terms of Service or Privacy Policy to read the drafts. Pretend only: no account, no email, nothing saved. Tap SIM for who's signing up and what goes wrong.</Text>
+          <Button label="Open Account Creation simulator" variant="dark" onPress={() => router.push("/dev/signup-sim")} />
         </Section>
         <Section title="Trip simulator">
           <Text style={styles.body}>The real trip page on a made-up trip: every tab, Golf Schedule, Trip Settings, Start round. Changes are pretend. Tap SIM (top right) for the controls.</Text>

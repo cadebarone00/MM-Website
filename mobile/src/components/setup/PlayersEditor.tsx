@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, TextInput, View, Keyboard } from "react-native";
+import FriendsPage from "~/app/profile/friends.tsx";
 import type { RoundGuest, RoundPlayer } from "@/lib/platform/personalRound";
 import { MAX_ROUND_PLAYERS } from "@/lib/platform/roundSetupForm";
 import { Avatar } from "~/components/Avatar.tsx";
@@ -40,24 +41,24 @@ export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scor
   return (
     <View style={styles.wrap}>
       <View style={styles.formation}>
-        {[[0, 1, 2], [3, 4]].map((row, rowIndex) => <View key={rowIndex} style={styles.formationRow}>
+        {[[0, 2, 4], [1, 3]].map((row, rowIndex) => <View key={rowIndex} style={styles.formationRow}>
           {row.map(index => {
             const members = [{ name: myName, photo: myPhoto, kind: "host", status: "joined" }, ...players.map(p => ({ name: p.name, photo: p.profileId ? invitationStatus?.[p.profileId]?.photo ?? photos[p.profileId] : null, kind: "player", status: p.profileId ? invitationStatus?.[p.profileId]?.status : undefined })), ...guests.map(g => ({ name: g.name, photo: null, kind: "guest", status: undefined }))];
             const member = members[index];
             return <View key={index} style={styles.formationSlot}>
-              {member ? <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${member.name}${member.status === "invited" ? ", invited" : member.kind === "player" && member.status === "joined" ? ", joined" : ""}`} onPress={() => setEditing(index)}><View style={member.status === "invited" ? { opacity: 0.45 } : undefined}><Avatar name={member.name} photoUrl={member.photo} size={52} /></View>{member.kind === "player" && member.status === "joined" && <View style={styles.accepted}><SymbolView name="checkmark" size={11} tintColor="#ffffff" /></View>}</Pressable> : <Pressable accessibilityRole="button" accessibilityLabel="Add a player" disabled={open === 0} onPress={() => setAdding(index)} style={[styles.formationEmpty, open === 0 && { opacity: 0.35 }]}><SymbolView name="plus" size={20} tintColor={colors.wizardMuted} /></Pressable>}
-              <Text numberOfLines={1} style={styles.formationName}>{member?.status === "invited" ? "Invited" : member?.name ?? "Add Player"}</Text>
-              {member?.kind === "guest" && <Text style={styles.rowNote}>Guest</Text>}
+              {member ? <LobbyMember key={`${index}:${member.name}:${member.photo ?? ""}:${member.status ?? ""}`} member={member} onPress={() => setEditing(index)} /> : <>
+                <Pressable accessibilityRole="button" accessibilityLabel={index === size && open > 0 ? "Add a player" : "Player slot unavailable"} disabled={index !== size || open === 0} onPress={() => setAdding(index)} style={[styles.formationEmpty, (index !== size || open === 0) && styles.formationUnavailable]}><SymbolView name="plus" size={20} tintColor={colors.wizardMuted} /></Pressable>
+                <Text numberOfLines={1} style={[styles.formationName, (index !== size || open === 0) && styles.formationUnavailable]}>Add Player</Text>
+              </>}
+
             </View>;
           })}
         </View>)}
       </View>
-      <Modal visible={adding !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAdding(null)}>
-        <View style={styles.sheet}><View style={styles.sheetTop}><Text style={styles.sheetTitle}>Add Player</Text><Pressable accessibilityRole="button" hitSlop={12} onPress={() => { Keyboard.dismiss(); setAdding(null); }} style={styles.done}><Text style={styles.doneText}>Done</Text></Pressable></View>
-        {adding !== null && <AddPlayer autoFocus onDone={() => setAdding(null)} taken={players.flatMap(p => p.profileId ? [p.profileId] : [])}
-        onInvite={(player, photo) => { void (async () => { if (invitePlayer && !await invitePlayer(player, photo)) return; if (player.profileId) setPhotos(all => ({ ...all, [player.profileId!]: photo ?? null })); onPlayers([...players, player]); setAdding(null); })(); }}
-        onGuest={name => { onGuests([...guests, { id: newGuestId(), name, handicap: null }]); setAdding(null); }} />}
-        </View>
+      <Modal visible={adding !== null} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setAdding(null)}>
+        {adding !== null && <FriendsPage invite={{ taken: players.flatMap(p => p.profileId ? [p.profileId] : []), onClose: () => setAdding(null),
+          onInvite: async (player, photo) => { if (invitePlayer && !await invitePlayer(player, photo)) return false; if (player.profileId) setPhotos(all => ({ ...all, [player.profileId!]: photo ?? null })); onPlayers([...players, player]); setAdding(null); return true; },
+          onGuest: name => { onGuests([...guests, { id: newGuestId(), name, handicap: null }]); setAdding(null); } }} />}
       </Modal>
       <Modal visible={editing !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditing(null)}>
         <View style={styles.sheet}>
@@ -76,6 +77,22 @@ export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scor
       {open === 0 && maxNote && max < MAX_ROUND_PLAYERS ? <Text style={styles.note}>{maxNote}</Text> : null}
     </View>
   );
+}
+
+function LobbyMember({ member, onPress }: { member: { name: string; photo: string | null; kind: string; status?: string }; onPress: () => void }) {
+  const [ready, setReady] = useState(!member.photo);
+  const onReady = useCallback(() => setReady(true), []);
+  const confirmed = member.kind === "player" && member.status === "joined";
+  const joining = confirmed && !ready;
+  const label = member.status === "invited" ? "Invited" : joining ? "Joined" : member.name;
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${member.name}${member.status === "invited" ? ", invited" : confirmed ? ", joined" : ""}`} onPress={onPress}>
+      <View style={member.status === "invited" ? { opacity: 0.45 } : undefined}><Avatar name={member.name} photoUrl={member.photo} size={52} onReady={onReady} /></View>
+      {confirmed && ready && <View style={styles.accepted}><SymbolView name="checkmark" size={11} tintColor="#ffffff" /></View>}
+    </Pressable>
+    <Text numberOfLines={1} style={styles.formationName}>{label}</Text>
+    {member.kind === "guest" && <Text style={styles.rowNote}>Guest</Text>}
+  </>;
 }
 
 function Row({ name, photo, note, onRemove, removeLabel, tee }: { name: string; photo?: string | null; note: string; onRemove?: () => void; removeLabel?: string; tee?: ReactNode }) {
@@ -197,6 +214,7 @@ const styles = StyleSheet.create({
   formation: { gap: 8, alignItems: "center" },
   formationRow: { flexDirection: "row", justifyContent: "center", gap: 12 },
   formationSlot: { width: 84, alignItems: "center", gap: 3 },
+  formationUnavailable: { opacity: 0.3 },
   accepted: { position: "absolute", top: -2, right: -3, width: 21, height: 21, borderRadius: 11, backgroundColor: "rgba(30, 160, 91, 0.8)", alignItems: "center", justifyContent: "center" },
   formationEmpty: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderStyle: "dashed", borderColor: colors.wizardLine, alignItems: "center", justifyContent: "center" },
   formationName: { maxWidth: 84, fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },

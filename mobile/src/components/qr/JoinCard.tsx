@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SymbolView } from "expo-symbols";
@@ -58,9 +59,7 @@ export function JoinCard({ source = apiJoinSource }: { source?: JoinSource }) {
   if (shown) {
     return (
       <View style={styles.qrView}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to the list" onPress={() => setShown(null)} style={styles.back} hitSlop={8}>
-          <SymbolView name="chevron.left" size={16} tintColor={colors.searchInk} /><Text style={styles.backText}>Back</Text>
-        </Pressable>
+        <BackButton label="Back to the list" onPress={() => setShown(null)} />
         <View style={styles.qrCenter}>
           <QrCode value={shown.url} size={200} />
           <Text style={styles.qrName} numberOfLines={2}>{shown.name}</Text>

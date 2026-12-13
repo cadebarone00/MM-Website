@@ -6,7 +6,8 @@ import type { WatchView } from "@/lib/platform/watchView";
 import { activeBoardAd, type BoardAds } from "@/lib/platform/boardAds";
 import { router, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import * as Haptics from "expo-haptics";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { roundStats } from "@/lib/profile/roundStats";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 import { apiGet, apiJson } from "~/lib/api.ts";
@@ -43,7 +44,8 @@ const FADE = [0, 0.08, 0.3, 0.62, 0.88, 1].map(a => `${lift.shineBottom}${Math.r
 const FADE_AT = [0.86, 0.9, 0.93, 0.96, 0.985, 1] as [number, number, ...number[]];
 
 type Active = { id: string; name: string; place: string };
-type Look = { status: "loading" } | { status: "active"; round: Active } | { status: "none" } | { status: "error" };
+type Upcoming = { id: string; scheduledAt: string; course: string | null; host: boolean; hostName?: string; joinedNames?: string[]; invitedCount?: number };
+type Look = { status: "loading" } | { status: "active"; round: Active } | { status: "upcoming"; round: Upcoming } | { status: "none" } | { status: "error" };
 
 /** What the Play box shows: loading / error / no round / a round at some point (playBoxLook.ts). */
 export type PlayBox = { status: "loading" } | { status: "error"; onRetry: () => void } | { status: "none" } | { status: "round"; round: PlayBoxRound };
@@ -53,17 +55,27 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   const [look, setLook] = useState<Look>({ status: "loading" });
   const [profile, setProfile] = useState<ProfileModel | null>(null);
   const load = useCallback(async (live: () => boolean) => {
-    const [mine, phone] = await Promise.all([apiJson<{ id?: string | null }>("/api/rounds/shared"), readPhoneRound()]);
+    const [mine, phone, saved] = await Promise.all([apiJson<{ id?: string | null }>("/api/rounds/shared"), readPhoneRound(), apiJson<{ upcoming?: { id: string; scheduledAt: string; course: string | null; joinedNames?: string[]; invitedCount?: number }[]; invitations?: { id: string; hostName: string; scheduledAt: string | null; course: string | null; status: string; roundStatus: string; joinedNames?: string[] }[] }>("/api/app/play-lobby")]);
     if (!live()) return;
+    const scheduled: Upcoming[] = saved.ok ? [
+      ...(saved.body.upcoming ?? []).map(item => ({ ...item, host: true })),
+      ...(saved.body.invitations ?? []).filter(item => item.status === "joined" && item.roundStatus === "open" && item.scheduledAt).map(item => ({ id: item.id, scheduledAt: item.scheduledAt!, course: item.course, host: false, hostName: item.hostName, joinedNames: item.joinedNames })),
+    ].filter(item => Number.isFinite(Date.parse(item.scheduledAt))).sort((a, b) => {
+      const now = Date.now(), aTime = Date.parse(a.scheduledAt), bTime = Date.parse(b.scheduledAt);
+      if ((aTime >= now) !== (bTime >= now)) return aTime >= now ? -1 : 1;
+      return aTime >= now ? aTime - bTime : bTime - aTime;
+    }) : [];
+    const nextRound = scheduled.find(item => Date.parse(item.scheduledAt) >= Date.now());
+    const next = nextRound ? { status: "upcoming" as const, round: nextRound } : { status: "none" as const };
     const phoneRound: Look | null = phone ? { status: "active", round: { id: "phone", name: phone.setup.course.name, place: phone.setup.course.place } } : null;
     if (!mine.ok) { setLook(phoneRound ?? { status: "error" }); return; }
-    if (!mine.body.id) { setLook(phoneRound ?? { status: "none" }); return; }
+    if (!mine.body.id) { setLook(phoneRound ?? (saved.ok ? next : { status: "error" })); return; }
     const id = mine.body.id;
     const detail = await apiJson<{ round?: { status: string; setup: { course: { name: string; place?: string } } } }>(`/api/rounds/shared/${encodeURIComponent(id)}`);
     if (!live()) return;
     if (!detail.ok || !detail.body.round) { setLook({ status: "error" }); return; }
     const round = detail.body.round;
-    setLook(round.status === "live" ? { status: "active", round: { id, name: round.setup.course.name, place: round.setup.course.place ?? "" } } : { status: "none" });
+    setLook(round.status === "live" ? { status: "active", round: { id, name: round.setup.course.name, place: round.setup.course.place ?? "" } } : next);
   }, []);
   useFocusEffect(useCallback(() => {
     let live = true;
@@ -101,14 +113,13 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   // Phase 1: only Play rounds are known here, with no live score yet (Phase 2 wires the live-round reply).
   const box: PlayBox = look.status === "active"
     ? { status: "round", round: { kind: "play", event: look.round.name, roundLabel: null, point: "playing", toPar: null, thru: null, hole: null, match: null, place: null } }
+    : look.status === "upcoming" ? { status: "round", round: { kind: "play", event: look.round.course ?? "Upcoming round", roundLabel: null, point: "before", teeTime: new Date(look.round.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), match: null, canStart: look.round.host } }
     : look.status === "error" ? { status: "error", onRetry: () => { setLook({ status: "loading" }); void load(() => true); } } : look;
-  const play = () => {
-    if (look.status === "active") router.push({ pathname: "/rounds/[id]", params: { id: look.round.id } });
-    else if (look.status === "none") router.push("/rounds/new");
-  };
+  const play = () => router.push("/play");
   return (
-    <PlayBoardView onSkyTop={onSkyTop} topInset={topInset} scene={weather.scene} place={weather.place} header={header} stats={{ average, handicap: profile?.modernStats?.handicapIndex, rounds: rounds === null ? null : rounds.length }} box={box}
-      onPlay={play} onImport={() => router.push("/rounds/import")} video={video} sponsors={sponsors} tickerFeed={tickerFeed} topEvent={topEvent} eventView={eventView} tripMatches={topEvent?.kind === "legacy" ? legacyBoard?.scores ?? [] : tripMatches} />
+    <><PlayBoardView onSkyTop={onSkyTop} topInset={topInset} scene={weather.scene} place={weather.place} header={header} stats={{ average, handicap: profile?.modernStats?.handicapIndex, rounds: rounds === null ? null : rounds.length }} box={box}
+      onPlay={play} playHub onImport={() => router.push("/rounds/import")} video={video} sponsors={sponsors} tickerFeed={tickerFeed} topEvent={topEvent} eventView={eventView} tripMatches={topEvent?.kind === "legacy" ? legacyBoard?.scores ?? [] : tripMatches} />
+    </>
   );
 }
 
@@ -116,12 +127,12 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
  * The Play tab's top: the stats box and the tee box Play banner. Draws only: the real tab and the Play tab simulator
  * (/dev/play-tab) both use it.
  */
-export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin, now = null, scene = DEFAULT_SCENE, place = null, topInset = 0, onSkyTop, video = null, sponsors, tickerFeed = null, topEvent = null, eventView = null, tripMatches = [], skin = DEFAULT_SKIN, santaKick = 0 }: {
+export function PlayBoardView({ header, stats, box, onPlay, playHub = false, onImport, board, pin, now = null, scene = DEFAULT_SCENE, place = null, topInset = 0, onSkyTop, video = null, sponsors, tickerFeed = null, topEvent = null, eventView = null, tripMatches = [], skin = DEFAULT_SKIN, santaKick = 0 }: {
   header: ReactNode;
   /** The scene's skin (project_specs.md "Play leaderboard skins"): the Christmas app build gets the Christmas scene. */
   skin?: BoardSkin;
   /** Simulator: bump to send Santa across right now. */
-  santaKick?: number; stats: PlayStats; box: PlayBox; onPlay: () => void; onImport: () => void;
+  santaKick?: number; stats: PlayStats; box: PlayBox; onPlay: () => void; playHub?: boolean; onImport: () => void;
   /** My previous round + friends' recent rounds for the ticker (boardTicker.ts); null = use `board.ticker` as is. */
   tickerFeed?: TickerFeed | null;
   topEvent?: BoardEventChoice | null;
@@ -179,10 +190,10 @@ export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin
   const notice = box.status === "loading"
     ? <><ActivityIndicator size="small" color={colors.cream} /><Text style={styles.message}>Looking For Your Round…</Text></>
     : box.status === "error"
-      ? <Text style={styles.message} numberOfLines={2}>Couldn&apos;t load your active round.{" "}<Text style={styles.link} accessibilityRole="button" onPress={box.onRetry}>Try again</Text></Text>
+      ? <Text style={styles.message} numberOfLines={2}>Couldn&apos;t load your rounds.{" "}<Text style={styles.link} accessibilityRole="button" onPress={box.onRetry}>Try again</Text></Text>
       : null;
-  const disabled = box.status === "loading" || box.status === "error";
-  const label = lines?.button ?? "Play";
+  const disabled = box.status === "loading";
+  const label = playHub ? "Play" : lines?.button ?? "Play";
   return (
     <View style={styles.board}>
       {/* One box from the very top of the phone (owner 2026-12-08): the live scene fills it and runs up behind the clock, so it
@@ -214,8 +225,8 @@ export function PlayBoardView({ header, stats, box, onPlay, onImport, board, pin
         <View pointerEvents="box-none" style={styles.bannerBottom}>
           <View style={styles.buttons}>
             {/* Play + Import painted side by side on the fairway (owner 2026-12-08). */}
-            <GrassButton shadow={shadow} slot={-1} gap={BUTTON_GAP} label={label} tone="gold" onPress={onPlay} disabled={disabled} accessibilityLabel={lines ? `${label}: ${lines.title.toLowerCase()}` : "Play a round"} />
-            <GrassButton shadow={shadow} slot={1} gap={BUTTON_GAP} label="Import" tone="green" onPress={onImport} accessibilityLabel="Import a round" />
+            <GrassButton shadow={shadow} slot={-1} gap={BUTTON_GAP} label={label} tone="gold" onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPlay(); }} disabled={disabled} accessibilityLabel={playHub ? "Open Play" : lines ? `${label}: ${lines.title.toLowerCase()}` : "Play a round"} />
+            <GrassButton shadow={shadow} slot={1} gap={BUTTON_GAP} label="Import" tone="green" onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onImport(); }} accessibilityLabel="Import a round" />
           </View>
         </View>
         </View>
@@ -321,6 +332,11 @@ function useBoardTripMatches(event: BoardEventChoice | null): string[] {
 }
 
 const styles = StyleSheet.create({
+  upcomingList: { marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 12, backgroundColor: colors.wizardFill, gap: 8 },
+  upcomingHeading: { color: colors.cream, fontFamily: fonts.bold, fontSize: 17 },
+  upcomingItem: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 },
+  upcomingCourse: { flex: 1, color: colors.cream, fontFamily: fonts.semibold, fontSize: 14 },
+  upcomingDate: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 13 },
   board: { marginBottom: 8, gap: 8 },
   summary: { flexDirection: "row", paddingTop: 4, paddingBottom: 16 }, // 12pt closer to the Balata header (owner 2026-11-30)
   banner: { height: BOX_H }, // taller for the course video board (owner 2026-12-08)

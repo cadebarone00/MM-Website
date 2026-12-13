@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as Haptics from "expo-haptics";
@@ -22,9 +23,7 @@ const pick = () => { Haptics.selectionAsync().catch(() => {}); };
 export function SetupHeader({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <View style={styles.header}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={onBack} style={styles.back}>
-        <SymbolView name="chevron.left" size={20} tintColor={colors.gold} />
-      </Pressable>
+      <BackButton onPress={onBack} />
       <Text style={styles.headerTitle} accessibilityRole="header">{title.toUpperCase()}</Text>
     </View>
   );
@@ -41,8 +40,8 @@ export function SetupBand({ title, right }: { title: string; right?: ReactNode }
 }
 
 /** One tappable row: an icon (or anything, e.g. the tee's color square), a title and an optional line under it. */
-export function SetupRow({ icon, title, detail, onPress, link = false, label, compact = false, raised = false }: {
-  icon: ReactNode; title: string; detail?: string | null; onPress: () => void; link?: boolean; label?: string;
+export function SetupRow({ icon, title, detail, onPress, link = false, label, compact = false, raised = false, right }: {
+  icon: ReactNode; title: string; detail?: string | null; onPress: () => void; link?: boolean; label?: string; right?: ReactNode;
   /** Course + date rows (owner 2026-12-10): 40% shorter, text 2px smaller. */ compact?: boolean;
   /** Date row: icon + text sit 2px higher so they look centered (owner 2026-12-10). */ raised?: boolean;
 }) {
@@ -54,6 +53,7 @@ export function SetupRow({ icon, title, detail, onPress, link = false, label, co
         <Text style={[styles.rowTitle, compact && styles.rowTitleCompact, link && styles.rowLink]} numberOfLines={2}>{title}</Text>
         {detail ? <Text style={[styles.rowDetail, compact && styles.rowDetailCompact]} numberOfLines={1}>{detail}</Text> : null}
       </View>
+      {right}
     </Pressable>
   );
 }
@@ -258,14 +258,14 @@ export function Segments<T extends string | number>({ label, value, options, onC
 }
 
 /** The date as a row (calendar icon + "Dec 6, 2026"), tap → calendar slide-up (no future dates). */
-export function DateRow({ value, onChange }: { value: Date; onChange: (date: Date) => void }) {
+export function DateRow({ value, onChange, allowFuture = false, right }: { value: Date; onChange: (date: Date) => void; allowFuture?: boolean; right?: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <SetupRow icon={<SetupIcon name="calendar" />} title={dateText(value)} label={`Date played: ${dateText(value)}. Change`} onPress={() => setOpen(true)} compact raised />
+      <SetupRow icon={<SetupIcon name="calendar" />} title={dateText(value)} label={`Date: ${dateText(value)}. Change`} onPress={() => setOpen(true)} compact raised right={right} />
       {open && (
-        <SetupSheet title="Date Played" onClose={() => setOpen(false)}>
-          <DateTimePicker value={value} mode="date" display={Platform.OS === "ios" ? "inline" : "default"} maximumDate={new Date()} themeVariant="dark" accentColor={colors.gold}
+        <SetupSheet title={allowFuture ? "Round Date" : "Date Played"} onClose={() => setOpen(false)}>
+          <DateTimePicker value={value} mode="date" display={Platform.OS === "ios" ? "inline" : "default"} maximumDate={allowFuture ? undefined : new Date()} minimumDate={allowFuture ? new Date(new Date().setHours(0, 0, 0, 0)) : undefined} themeVariant="dark" accentColor={colors.gold}
             onChange={(event, date) => { if (date && event.type !== "dismissed") onChange(date); if (Platform.OS !== "ios") setOpen(false); }} />
         </SetupSheet>
       )}

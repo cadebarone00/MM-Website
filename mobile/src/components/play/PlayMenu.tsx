@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { SymbolView } from "expo-symbols";
+import { SHARE_ICON } from "~/lib/shareLink.ts";
 import { router, useFocusEffect } from "expo-router";
 import { Animated, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -118,7 +120,7 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
                 {exit && <Pressable accessibilityRole="button" onPress={exit.onPress} style={styles.logout}><Text style={styles.logoutText}>{exit.label}</Text></Pressable>}
                 <Pressable accessibilityRole="button" accessibilityLabel="Share Balata" onPress={() => showToast("Sharing will be available after app release")} style={({ pressed }) => [styles.shareOuter, pressed && { opacity: 0.6 }]}>
                   <LiftedBox outline="none" corner={12} contentStyle={styles.share}>
-                    <Ionicons name="share-social-outline" size={20} color={colors.goldBright} /><Text style={styles.shareText}>Share Balata</Text>
+                    <SymbolView name={SHARE_ICON} size={20} weight="semibold" tintColor={colors.goldBright} /><Text style={styles.shareText}>Share Balata</Text>
                   </LiftedBox>
                 </Pressable>
               </View>

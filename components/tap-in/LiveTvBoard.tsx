@@ -42,7 +42,7 @@ export function LiveTvBoard({ data, show, surface = "desktop", player, homeHref,
     <header className={styles.header}>
       {/* Owner 2026-11-22: brand with the time under it (left), name with the location / course under it (middle),
           the stage with the round under it (right): Upcoming / Live (red) / Up next / Final. */}
-      <div className={styles.brand}><p>{homeHref ? <Link href={homeHref} prefetch={false} className={styles.homeLink}>The Maroon Live</Link> : "The Maroon Live"}</p><Clock /></div>
+      <div className={styles.brand}><p>{homeHref ? <Link href={homeHref} prefetch={false} className={styles.homeLink}>Balata Live</Link> : "Balata Live"}</p><Clock /></div>
       <div className={styles.title}><h1>{data.eventName}</h1>{data.place && <p>{data.place}</p>}</div>
       <div className={styles.status}><p className={styles.live} data-phase={data.phase}>{TV_PHASE_WORD[data.phase]}</p>{data.roundLabel && <p className={styles.round}>{data.roundLabel}</p>}</div>
     </header>

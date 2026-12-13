@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -37,9 +38,7 @@ export default function BlockedGolfers() {
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.back}>
-          <SymbolView name="arrow.left" size={20} tintColor={colors.cream} />
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
         <Text style={styles.title} accessibilityRole="header">Blocked golfers</Text>
       </View>
       <ScrollView contentContainerStyle={styles.content}>

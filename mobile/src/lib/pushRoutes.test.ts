@@ -45,7 +45,9 @@ test("accepted notifications open the new friend, the round, the tourney or the 
   assert.deepEqual(pushRoute("/profile/cadebarone/live"), { pathname: "/profile/[username]", params: { username: "cadebarone", live: "1" } });
   assert.deepEqual(pushRoute("/profile/cadebarone/other"), { pathname: "/profile" });
   assert.deepEqual(pushRoute("/rounds/00000000-0000-4000-8000-000000000005"), { pathname: "/rounds/[id]", params: { id: "00000000-0000-4000-8000-000000000005" } });
-  assert.deepEqual(pushRoute("/rounds/new"), { pathname: "/" });
+  assert.deepEqual(pushRoute("/rounds/new"), { pathname: "/rounds/new" });
+  assert.deepEqual(pushRoute("/rounds/new?lobbyId=00000000-0000-4000-8000-000000000005"), { pathname: "/rounds/new", params: { lobbyId: "00000000-0000-4000-8000-000000000005" } });
+  assert.deepEqual(pushRoute("/rounds/new/extra"), { pathname: "/" });
   assert.deepEqual(pushRoute("/tourneys/T1"), { pathname: "/tourneys", params: { open: "T1" } });
   assert.deepEqual(pushRoute("/leagues/L2"), { pathname: "/leagues/[id]", params: { id: "L2" } });
 });

@@ -24,8 +24,9 @@ const POLL_MS = 10_000;
  * (Leaderboard, Matches, Stats), read only and refreshing on their own. Everything private was removed on the server.
  * `sample` (the dev simulator): show this watcher's view, or "missing" for the unavailable message; nothing is loaded.
  * `toolbar`: shown under the top bar (The Maroon Live's Board | TV mode pills, owner 2026-11-23).
+ * `brand`: the small word over a trip's name (Balata Live: "Balata", or "The Maroon" for its own events).
  */
-export function WatchPage({ code, sample, toolbar }: { code: string; sample?: WatchView | "missing"; toolbar?: ReactNode }) {
+export function WatchPage({ code, sample, toolbar, brand = "The Maroon" }: { code: string; sample?: WatchView | "missing"; toolbar?: ReactNode; brand?: string }) {
   const [view, setView] = useState<WatchView | null>(sample && sample !== "missing" ? sample : null);
   const [problem, setProblem] = useState<string | null>(sample === "missing" ? "This event isn't available." : null);
   const load = useCallback(async () => {
@@ -46,21 +47,21 @@ export function WatchPage({ code, sample, toolbar }: { code: string; sample?: Wa
   // The Maroon Live: every live page (trip or tournament) has the same top bar, back to the directory.
   if (view?.kind === "tournament") return <div className={tapStyles.spectator}><LiveTopBar />{toolbar}{sample ? <CodeTournamentHome id="sample" meId={null} sample={{ tournament: view.tournament, spectator: true }} />
     : <CodeTournamentHome id="" meId={null} watchCode={code} />}</div>;
-  if (view?.kind === "trip") return <SpectatorTrip trip={view.trip} problem={problem} toolbar={toolbar} />;
+  if (view?.kind === "trip") return <SpectatorTrip trip={view.trip} problem={problem} toolbar={toolbar} brand={brand} />;
   if (view?.kind === "league") return <div className={tapStyles.spectator}><LiveTopBar />{toolbar}{sample ? <LeagueHome sample={{ league: view.league, meId: "", spectator: true }} /> : <LeagueHome watchCode={code} />}</div>;
   return <div className={tapStyles.spectator}><LiveTopBar />{toolbar}<main className={homeStyles.page}><p className={styles.status} role={problem ? "alert" : undefined}>{problem ?? "Loading…"}</p></main></div>;
 }
 
 /** The top of every live page: back to The Maroon Live directory, and the brand. */
 function LiveTopBar() {
-  return <nav className={tapStyles.topBar} aria-label="The Maroon Live">
+  return <nav className={tapStyles.topBar} aria-label="Balata Live">
     <Link href="/balata-live" prefetch={false} className={tapStyles.topBack}><ChevronLeft size={18} aria-hidden="true" /> All events</Link>
-    <span className={tapStyles.pill}>The Maroon Live</span>
+    <span className={tapStyles.pill}>Balata Live</span>
   </nav>;
 }
 
 /** A trip's Golf tab for spectators: the same leaderboard and matches members see, built the same way. */
-function SpectatorTrip({ trip, problem, toolbar }: { trip: SpectatorTrip; problem: string | null; toolbar?: ReactNode }) {
+function SpectatorTrip({ trip, problem, toolbar, brand }: { trip: SpectatorTrip; problem: string | null; toolbar?: ReactNode; brand: string }) {
   const { savedTrip, scoring, setup, draft } = trip;
   const values = setup.values;
   const types = values.localCompetitionType as { individual: string | null; team: string | null } | undefined;
@@ -71,7 +72,7 @@ function SpectatorTrip({ trip, problem, toolbar }: { trip: SpectatorTrip; proble
     <div className={tapStyles.spectator}>
       <LiveTopBar />{toolbar}
       <header className={tapStyles.masthead}>
-        <p className={tapStyles.brand}>The Maroon</p>
+        <p className={tapStyles.brand}>{brand}</p>
         <h1 className={tapStyles.tripName}>{savedTrip.trip.name}</h1>
         <p className={tapStyles.summary}>{savedTrip.members.length} players{scoring ? ` / Round ${scoring.roundNumber}` : ""}</p>
         <p className={tapStyles.following}>Follow the scores. Know the story.</p>

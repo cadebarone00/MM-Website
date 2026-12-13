@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { LiveTvPage } from "./LiveTvPage";
 import { WatchPage } from "@/components/platform/WatchPage";
 import type { WatchView } from "@/lib/platform/watchView";
+import type { LiveTheme } from "@/lib/platform/liveTheme";
 import styles from "./LiveEventPage.module.css";
 
 /** Phone width: the same cutoff TV mode uses for its narrow layout. */
@@ -18,17 +19,20 @@ export type LiveMode = "board" | "tv";
  * - TV mode: the scrolling TV board. A wide screen gets the full board (names open trip profiles, a Stats slide-out);
  *   a phone gets a 16×9 TV screen with Full screen and the stats insights under it.
  * `sample` / `wide` / `start` (the dev simulator): made-up data, the simulator's View, and its Conditionals.
+ * `theme` (owner 2026-12-12): Balata green, or maroon for The Maroon's own events (the default, so older callers look the same).
  */
-export function LiveEventPage({ code, sample, wide, start }: { code: string; sample?: WatchView | "missing"; wide?: boolean;
-  start?: { mode?: LiveMode; statsOpen?: boolean; full?: boolean } }) {
+export function LiveEventPage({ code, sample, wide, start, theme = "maroon" }: { code: string; sample?: WatchView | "missing"; wide?: boolean;
+  start?: { mode?: LiveMode; statsOpen?: boolean; full?: boolean }; theme?: LiveTheme }) {
   const [mode, setMode] = useState<LiveMode>(start?.mode ?? "board");
   const phone = useSyncExternalStore(subscribe, () => window.matchMedia(PHONE).matches, () => null);
   const isWide = wide ?? (phone === null ? null : !phone);
   if (isWide === null) return null;
   const pills = <ModePills mode={mode} onMode={setMode} />;
-  if (mode === "board") return <WatchPage code={code} sample={sample} toolbar={<div className={styles.pillBar}>{pills}</div>} />;
-  return isWide ? <LiveTvPage code={code} show="both" interactive sample={sample} controls={pills} withStats start={start} />
+  const page = mode === "board" ? <WatchPage code={code} sample={sample} brand={theme === "maroon" ? "The Maroon" : "Balata"} toolbar={<div className={styles.pillBar}>{pills}</div>} />
+    : isWide ? <LiveTvPage code={code} show="both" interactive sample={sample} controls={pills} withStats start={start} />
     : <LiveTvPage code={code} show="both" sample={sample} layout="phone" controls={<div className={styles.pillBar}>{pills}</div>} withStats start={start} />;
+  // Green: one wrapper swaps the maroon colors for Balata greens on everything inside (LiveEventPage.module.css).
+  return theme === "green" ? <div className={styles.green}>{page}</div> : page;
 }
 
 /** Board | TV mode. */

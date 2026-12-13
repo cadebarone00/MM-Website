@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import { useEffect, useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { SymbolView } from "expo-symbols";
@@ -229,9 +230,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.top}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={searching && (slot || course) ? () => setSearching(false) : onClose} style={styles.back}>
-          <SymbolView name="chevron.left" size={20} weight="semibold" tintColor={colors.gold} />
-        </Pressable>
+        <BackButton onPress={searching && (slot || course) ? () => setSearching(false) : onClose} />
         <Text style={styles.heading} accessibilityRole="header">{slot ? `ROUND ${slot.number} SETUP` : "ROUND SETUP"}</Text>
         {/* Save sits top right; the same Save as Edit profile (owner 2026-11-30). */}
         {!searching && !locked && <SaveButton onPress={() => void save()} disabled={!canSave} saving={!!busy && busy !== "Deleting…"} label={busy === "Deleting…" ? busy : "Save"} />}

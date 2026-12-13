@@ -17,7 +17,7 @@ type Base = {
 };
 
 export type PlayBoxRound =
-  | (Base & { point: "before"; teeTime: string | null; match: PlayBoxMatch | null })
+  | (Base & { point: "before"; teeTime: string | null; match: PlayBoxMatch | null; canStart?: boolean })
   /** toPar / thru null = score not known yet. */
   | (Base & { point: "playing"; toPar: number | null; thru: number | null; hole: number | null; match: PlayBoxMatch | null; place: string | null })
   | (Base & { point: "attest"; waitingOn: number; match: PlayBoxMatch | null })
@@ -61,7 +61,7 @@ export function playBoxLines(round: PlayBoxRound): PlayBoxLines {
   const join = (parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join(" · ") || null;
   switch (round.point) {
     case "before":
-      return { title, matchup, big: round.teeTime ?? "Ready", detail: round.teeTime ? "Tee time" : "to tee off", button: "Start Round" };
+      return { title, matchup, big: round.teeTime ?? "Ready", detail: round.teeTime ? "Tee time" : "to tee off", button: round.canStart === false ? "View Round" : "Start Round" };
     case "playing": {
       const score = round.toPar === null || round.thru === null ? null : round.thru === 0 ? "Teed off" : `${formatToPar(round.toPar)} thru ${round.thru}`;
       const hole = round.hole !== null && `On ${round.hole}`;

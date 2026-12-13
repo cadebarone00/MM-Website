@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import type { ReactNode } from "react";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -14,9 +15,7 @@ export function SearchBar({ value, onChange, onBack, onCancel, placeholder = "Se
   return (
     <View style={styles.bar}>
       {onBack && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={styles.back}>
-          <SymbolView name="chevron.left" size={20} tintColor={colors.searchInk} weight="semibold" />
-        </Pressable>
+        <BackButton onPress={onBack} />
       )}
       <View style={styles.field}>
         <SymbolView name="magnifyingglass" size={16} tintColor={colors.searchMuted} />

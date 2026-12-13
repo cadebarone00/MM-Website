@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -68,9 +69,7 @@ export function StartRoundPage({ data, onStart, onBack, busy = false, problem }:
         {!play ? (
           <View style={[styles.hiRow, compact && styles.hiRowCompact]}>
             {onBack ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={onBack} style={styles.back}>
-                <SymbolView name="chevron.left" size={18} tintColor={colors.gold} />
-              </Pressable>
+              <BackButton onPress={onBack} />
             ) : null}
             <Text style={[styles.hi, onBack && styles.hiWithBack, compact && styles.hiCompact]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{greeting(new Date())} {data.firstName}</Text>
           </View>

@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -12,9 +13,7 @@ export function PageHeader({ title, back = false, onBack, onSettings, tone = "li
     <View style={styles.row}>
       <View style={styles.side}>
         {back && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack ?? (() => router.back())} style={styles.icon}>
-            <SymbolView name="chevron.left" size={20} tintColor={ink} weight="semibold" />
-          </Pressable>
+          <BackButton onPress={onBack ?? (() => router.back())} tone={tone} />
         )}
       </View>
       <Text style={[styles.title, { color: ink }]} numberOfLines={1} accessibilityRole="header">{title}</Text>
@@ -31,7 +30,7 @@ export function PageHeader({ title, back = false, onBack, onSettings, tone = "li
 
 const styles = StyleSheet.create({
   row: { height: 52, flexDirection: "row", alignItems: "center" },
-  side: { width: minTap, height: minTap, justifyContent: "center" },
+  side: { width: 60, height: minTap, justifyContent: "center" },
   right: { alignItems: "flex-end" },
   icon: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
   title: { flex: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 22 },

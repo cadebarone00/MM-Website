@@ -13,7 +13,7 @@ export default async function FeedPostsAdminPage() {
   if (check.status === "forbidden") notFound();
   return <main className="mx-auto max-w-[1200px] space-y-6 px-4 py-12 sm:px-7">
     <h1 className="font-serif text-3xl font-bold text-ink-900">Feed posts</h1>
-    <p className="text-sm text-ink-600">Posts in the app&apos;s Feed on Play home: updates, new features, what&apos;s going on. A post shows for everyone as soon as you post it, newest first. Remove takes it out of the app.</p>
+    <p className="text-sm text-ink-600">Build a post for the app&apos;s Play feed, preview it, save a draft, or schedule it. Live posts appear newest first. Remove takes a post out of the app.</p>
     <FeedPostsAdmin />
   </main>;
 }

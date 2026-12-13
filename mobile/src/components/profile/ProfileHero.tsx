@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import { type ReactNode } from "react";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -144,9 +145,10 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
 }
 
 function Icon({ name, label, onPress, badge = 0 }: { name: "magnifyingglass" | "chevron.left"; label: string; onPress: () => void; badge?: number }) {
+  if (name === "chevron.left") return <BackButton onPress={onPress} label={label} />;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} friend requests` : label} onPress={onPress} style={styles.icon}>
-      <SymbolView name={name} size={name === "chevron.left" ? 24 : 23} tintColor={colors.cream} />
+      <SymbolView name={name} size={23} tintColor={colors.cream} />
       {badge > 0 && <View style={styles.badge}><Text style={styles.badgeText}>{badge > 9 ? "9+" : badge}</Text></View>}
     </Pressable>
   );

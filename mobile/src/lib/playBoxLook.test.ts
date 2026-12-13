@@ -11,6 +11,12 @@ test("to par: minus sign, E, plus", () => {
   assert.equal(formatToPar(3), "+3");
 });
 
+test("a joined player views an upcoming round while only its host can start it", () => {
+  const round = { kind: "play" as const, event: "Oak", roundLabel: null, point: "before" as const, teeTime: "9:30 AM", match: null };
+  assert.equal(playBoxLines({ ...round, canStart: false }).button, "View Round");
+  assert.equal(playBoxLines({ ...round, canStart: true }).button, "Start Round");
+});
+
 test("match: status and names, 1v1 and 2v2", () => {
   assert.equal(formatMatchStatus(2), "2 UP");
   assert.equal(formatMatchStatus(-1), "1 DN");

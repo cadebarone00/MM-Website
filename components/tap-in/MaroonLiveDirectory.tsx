@@ -6,6 +6,7 @@ import { ChevronLeft, Search } from "lucide-react";
 import { WebsiteBrand } from "@/components/marketing/WebsiteBrand";
 import { LIVE_TRIP_MOCKS, type LiveTripCount } from "@/lib/website/liveTripMocks";
 import { LIVE_SECTIONS, liveEventDetail, liveSection, type LiveEvent, type LiveSection } from "@/lib/platform/liveDirectory";
+import { liveThemeFor } from "@/lib/platform/liveTheme";
 import styles from "./MaroonLiveDirectory.module.css";
 
 /**
@@ -13,8 +14,10 @@ import styles from "./MaroonLiveDirectory.module.css";
  * in Live / Upcoming / Past, searchable; each opens its live page. Same screen on the website (/tap-in) and in the app
  * (Golf Trips → The Maroon Live). `sampleCount`: the dev website preview's fictional entries (nothing loaded).
  * `sample` (the dev simulator): these events instead of loading, or "unavailable" for the not-set-up message.
+ * `surface="site"` (owner 2026-12-12): Balata Live on the website, inside the website's top bar (WebsiteShell), in Balata green;
+ * The Maroon's own events show as maroon cards.
  */
-export function MaroonLiveDirectory({ sampleCount, sample, surface = "website" }: { sampleCount?: LiveTripCount; sample?: LiveEvent[] | "unavailable"; surface?: "app" | "website" }) {
+export function MaroonLiveDirectory({ sampleCount, sample, surface = "website" }: { sampleCount?: LiveTripCount; sample?: LiveEvent[] | "unavailable"; surface?: "app" | "website" | "site" }) {
   const [query, setQuery] = useState("");
   const [events, setEvents] = useState<LiveEvent[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -44,13 +47,14 @@ export function MaroonLiveDirectory({ sampleCount, sample, surface = "website" }
   const shown = sections && (sections.find((s) => s.name === picked) ?? sections.find((s) => s.events.length) ?? sections[0]);
   const samples = sampleCount !== undefined ? LIVE_TRIP_MOCKS.slice(0, sampleCount) : null;
 
-  return <main className={`${styles.page} ${surface === "app" ? styles.appPage : ""}`}>
-    {surface === "app" ? <header className={styles.appHeader}>
+  const site = surface === "site";
+  return <main className={`${styles.page} ${surface === "app" ? styles.appPage : ""} ${site ? styles.sitePage : ""}`}>
+    {site ? null : surface === "app" ? <header className={styles.appHeader}>
       <Link href="/golf-trips" className={styles.appBack} aria-label="Back to Golf Trips"><ChevronLeft size={24} aria-hidden="true" /></Link>
       <h1 id="maroon-live-title">The Maroon Live</h1>
     </header> : <header className={styles.header}><WebsiteBrand href="/website" /><Link href="/website" className={styles.back}>Back to website</Link></header>}
     <section className={styles.directory} aria-labelledby="maroon-live-title">
-      {surface === "website" && <h1 id="maroon-live-title" className={styles.title}>The Maroon Live</h1>}
+      {surface !== "app" && <h1 id="maroon-live-title" className={styles.title}>{site ? "Balata Live" : "The Maroon Live"}</h1>}
       {samples ? <>
         <div className={styles.listHeading}><h2>Trips going on</h2><span>{samples.length} {samples.length === 1 ? "trip" : "trips"}</span></div>
         {samples.length ? <ul className={styles.list} aria-label="Trips going on">
@@ -70,7 +74,7 @@ export function MaroonLiveDirectory({ sampleCount, sample, surface = "website" }
                 className={styles.pill} onClick={() => setPicked(section.name)}>{section.name}<span className={styles.pillCount}>{section.events.length}</span></button>)}
             </div>
             {shown.events.length ? <ul className={styles.list} aria-label={shown.name}>
-              {shown.events.map((event) => <li key={`${event.kind}-${event.name}-${event.href}`} className={styles.trip}>
+              {shown.events.map((event) => <li key={`${event.kind}-${event.name}-${event.href}`} className={`${styles.trip} ${site && liveThemeFor(event.name) === "maroon" ? styles.maroonCard : ""}`}>
                 <Link href={event.href} prefetch={false} className={styles.eventLink}>
                   <h3>{event.name}{shown.name === "Live" && <span className={styles.livePill}>Live</span>}</h3><p>{liveEventDetail(event)}</p>
                 </Link>

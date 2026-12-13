@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 ﻿import type { ReactNode } from "react";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -9,7 +10,7 @@ export function TripAreaHeader({ title, onBack, backLabel = "Back", right }: { t
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.row}>
-    <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} style={styles.back}><SymbolView name="chevron.left" size={22} tintColor={colors.cream} /></Pressable>
+    <BackButton onPress={onBack} label={backLabel} />
     {title ? <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{title}</Text> : <View style={styles.title} />}
     {right}
   </View>;

@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import { useState, type ReactNode } from "react";
 import { ChristmasLanding } from "~/components/dev/ChristmasLanding.tsx";
 import { BalataLogo } from "~/components/BalataLogo.tsx";
@@ -18,8 +19,10 @@ export type ProgressStep = (typeof PROGRESS)[number];
  * optional progress line, the title, then the screen's boxes and button. Content sits at the top so the keyboard never
  * covers it (owner rule 2026-11-20: question pages all-at-top).
  */
-export function AuthFrame({ title, subtitle, progress, back, children }: {
-  title: string; subtitle?: string; progress?: ProgressStep; back?: boolean; children: ReactNode;
+export function AuthFrame({ title, subtitle, progress, back, onBack, children }: {
+  title: string; subtitle?: string; progress?: ProgressStep; back?: boolean;
+  /** Where the back arrow goes instead of the previous screen (the Account Creation simulator). */
+  onBack?: () => void; children: ReactNode;
 }) {
   useLightStatusBar();
   return (
@@ -30,9 +33,7 @@ export function AuthFrame({ title, subtitle, progress, back, children }: {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.top}>
             {back ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.back}>
-                <SymbolView name="chevron.left" size={22} tintColor={colors.cream} />
-              </Pressable>
+              <BackButton onPress={onBack ?? (() => router.back())} />
             ) : <View style={styles.back} />}
             <BalataLogo light style={styles.logo} />
             <View style={styles.back} />

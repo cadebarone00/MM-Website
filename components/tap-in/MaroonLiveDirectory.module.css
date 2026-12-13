@@ -66,3 +66,18 @@
 /* No lines between trips (owner 2026-11-22). */
 .trip{border-bottom:0}
 .trip p{min-height:1.35em}
+/* Balata Live on the website (owner 2026-12-12): under the website's top bar, Balata green with ivory + gold.
+   The Maroon's own events (The Maroon Masters) stand out as maroon cards. */
+.sitePage{min-height:70vh;padding-top:8px;background:radial-gradient(ellipse at 50% 0,rgba(226,215,149,.08),transparent 48%),#102a20;color:#fbf8f1}
+.sitePage .title{color:#e2d795}
+.sitePage .search{border-color:rgba(226,215,149,.45);color:#e2d795}
+.sitePage .search:focus-within{border-color:#e2d795}
+.sitePage .pills{border-color:rgba(226,215,149,.6);background:radial-gradient(120% 70% at 50% -18%,rgba(226,215,149,.25),transparent 70%),#123c2d}
+.sitePage .pill::after{background:#e2d795}
+.sitePage .pill[aria-selected="true"] .pillCount{color:#e2d795}
+.sitePage .livePill{background:#e2d795;color:#102a20}
+.sitePage .trip p,.sitePage .notice,.sitePage .empty p,.sitePage .pillCount{color:#c9d3c8}
+.sitePage .empty h3{color:#e2d795}
+.sitePage .maroonCard{margin:8px 0;padding:12px 16px;border:1px solid rgba(220,196,149,.55);border-radius:14px;background:radial-gradient(ellipse at top right,rgba(201,168,110,.14),transparent 70%),#240001}
+.sitePage .maroonCard .livePill{background:#e8c98a;color:#3b0d18}
+.sitePage .maroonCard p{color:#c7b3a8}

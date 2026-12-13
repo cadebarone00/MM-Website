@@ -44,7 +44,7 @@ export default function PlayHome() {
       {/* Sky backdrop behind the see-through scroll area: pulling down shows sky, not a green gap (owner 2026-12-08). */}
       <View pointerEvents="none" style={[styles.skyBackdrop, { backgroundColor: skyTop }]} />
       <RoundRecap />
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} onLayout={(e) => setScrollHeight(e.nativeEvent.layout.height)}
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 48 }]} onLayout={(e) => setScrollHeight(e.nativeEvent.layout.height)}
         onScroll={(e) => scrollY.setValue(e.nativeEvent.contentOffset.y)} scrollEventThrottle={16}>
         {/* The live sky runs up to the very top of the phone; the header starts below the clock (owner 2026-12-08). The
             header itself is the fixed TabTopBar below; the board keeps an empty space the same size where it sits. */}
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   // See-through so the sky backdrop shows above the content when pulled down; the content keeps its own dark background.
   scroll: { backgroundColor: "transparent" },
   skyBackdrop: { position: "absolute", top: 0, left: 0, right: 0, height: "50%" },
-  content: { paddingBottom: 32, backgroundColor: colors.darkBackground },
+  content: { backgroundColor: colors.darkBackground },
   // Two half-width boxes, 16pt from the screen edges, always the same height.
   halfTitle: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 24, color: colors.cream },
   // 12pt under the Play box scene (owner 2026-12-12); room under them for the slab.

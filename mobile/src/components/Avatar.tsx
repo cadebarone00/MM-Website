@@ -7,9 +7,10 @@ import { colors, fonts } from "~/lib/theme.ts";
  * The shared avatar: the profile picture when available, otherwise first and last initials. A failed picture falls back
  * to initials, and a changed picture is tried again. `blank` keeps an empty circle while identity is still loading.
  */
-export function Avatar({ name, photoUrl, size = 40, onLight = false, blank = false }: { name: string; photoUrl?: string | null; size?: number; onLight?: boolean; blank?: boolean }) {
+export function Avatar({ name, photoUrl, size = 40, onLight = false, blank = false, onReady }: { name: string; photoUrl?: string | null; size?: number; onLight?: boolean; blank?: boolean; onReady?: () => void }) {
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   useEffect(() => { setBrokenUrl(null); }, [photoUrl]);
+  useEffect(() => { if (!photoUrl || blank) onReady?.(); }, [photoUrl, blank, onReady]);
   const showPhoto = Boolean(photoUrl) && photoUrl !== brokenUrl;
   return (
     <View
@@ -18,7 +19,7 @@ export function Avatar({ name, photoUrl, size = 40, onLight = false, blank = fal
       style={[styles.circle, { width: size, height: size, borderRadius: size / 2 }, onLight && styles.onLight]}
     >
       {blank ? null : showPhoto
-        ? <Image key={photoUrl!} source={{ uri: photoUrl! }} style={styles.photo} onError={() => setBrokenUrl(photoUrl!)} />
+        ? <Image key={photoUrl!} source={{ uri: photoUrl! }} style={styles.photo} onLoadEnd={onReady} onError={() => setBrokenUrl(photoUrl!)} />
         : <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.initials, { fontSize: Math.max(9, Math.round(size * 0.34)) }]}>{initials(name)}</Text>}
     </View>
   );

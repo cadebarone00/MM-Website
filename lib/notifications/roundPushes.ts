@@ -28,3 +28,16 @@ export async function roundCourseName(roundId: string): Promise<string> {
   const { data } = await db().from("shared_rounds").select("setup").eq("id", roundId).maybeSingle();
   return ((data as { setup?: { course?: { name?: string } } } | null)?.setup?.course?.name) ?? "";
 }
+
+/** A successful pre-start acceptance informs only the lobby host. */
+export function pushLobbyAccepted(lobbyId: string, playerId: string) {
+  inBackground(async () => {
+    const [lobby, player] = await Promise.all([
+      db().from("play_round_lobbies").select("host,setup").eq("id", lobbyId).maybeSingle(),
+      db().from("profiles").select("display_name").eq("id", playerId).maybeSingle(),
+    ]);
+    if (lobby.error || player.error || !lobby.data?.host || lobby.data.host === playerId) return;
+    const setup = lobby.data.setup as { form?: { course?: { name?: string } } } | null;
+    await sendPush({ to: [lobby.data.host], kind: "roundInviteAccepted", values: { Player: player.data?.display_name?.trim() || "A golfer", Course: setup?.form?.course?.name || "your course" }, link: `/rounds/new?lobbyId=${lobbyId}` });
+  });
+}

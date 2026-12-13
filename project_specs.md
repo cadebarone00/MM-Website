@@ -1,3 +1,34 @@
+## Feature: Upcoming and discoverable Play rounds (owner request 2026-12-13) - IN PROGRESS
+
+**Side:** App + Server
+
+The Play board button opens a signed-in Play page with Create Round, an in-progress or next-round card, hosted and joined scheduled rounds, and a link to invitations. Create Round opens the existing Play Setup; an existing unscheduled setup may be recovered there. Find a Round is planned after discovery is implemented, not offered as a working action yet. Loading, retry, empty, live, scheduled and invitation states need real-phone verification.
+
+My rounds should show hosted, joined and invited scheduled rounds with group status and appropriate actions. The first local increment adds host and joined names to the existing hosted/joined list and a pending count for hosts; invited rounds remain on Invites. Future work: a round detail view, private/friends/public visibility, search, host-approved join requests and opt-in discovery notifications. Public availability is a player group, not a course booking. Capacity, authorization, blocks, abuse controls and notification preferences require server-side enforcement and verification. Migration, deployment and phone checks are pending.
+
+## Feature: Scheduled Play rounds (owner request 2026-12-13) - IMPLEMENTED LOCALLY; MIGRATION, DEPLOYMENT AND PHONE CHECKS PENDING
+**Side:** App + Server
+
+- Play setup places a tee-time selector beside the date. Now represents a round ready to start; a future date and time can be saved as an upcoming round, restored after leaving setup, shown on the Play scoreboard, and used for tee-time notifications.
+- The prior lobby supports one open setup per host; the local migration keeps one unscheduled draft while permitting multiple separately identified scheduled rounds. API, invitation, cancellation and round-start paths must preserve that distinction. Accepted participants need their own authorized upcoming view; invited and declined users must not be treated as joined.
+- Store an unambiguous instant plus the selected time-zone context; handle travel, daylight-saving transitions, changing or cancelling a tee time, retries and repeated reminder runs. Never silently replace another saved round or mark an unstarted round as live. Existing one-live-round checks apply at actual start.
+- Verify host-only edits, invitee access, permissions, notification preferences, reminder deduplication and rescheduling, concurrent saves/starts, local date boundaries, loading/error/offline states, existing Now flow, and phone appearance. Migrations and deployment require their existing owner approval; local implementation requires the unrun migration and matching app/server deployment.
+- Owner decisions 2026-12-13: multiple upcoming rounds; send reminders 30 and 5 minutes before to the host and joined players, plus separate join reminders to unanswered invitees. Declined and removed invitees get no reminders. Compliance review: docs/scheduled-play-round-review.md (review_required).
+
+## Feature: Welcome email on sign-up (owner request 2026-12-13) — APPROVED + BUILT 2026-12-13 (uncommitted); owner runs supabase/welcome_email.sql, adds the Gmail app password in Vercel, then deploy
+**Side:** Server
+
+- **What:** every new golfer gets the Balata welcome email (the owner's Canva design) once, right after their account finishes sign-up.
+- **Who:** new accounts only. The 17 people who already signed up get it by hand from Gmail; it is not sent to them again automatically.
+- **When:** inside `POST /api/account/finish`, only after the database reports the profile was activated. Works for the app and the website (both call this route).
+- **Once only:** a new column `profiles.welcome_email_sent_at` (timestamptz). The server claims it first (`update ... set welcome_email_sent_at = now() where id = ? and welcome_email_sent_at is null`); only the request that claims it sends. Retries and double-taps never send twice. SQL file `supabase/welcome_email.sql`, which the owner runs in Supabase.
+- **How it sends (changed 2026-12-13: the new Balata Gmail can't make app passwords yet):** Resend first, using `RESEND_API_KEY` + `EMAIL_FROM` ("Balata <hello@balatagolfapp.com>", domain verified in Resend through Vercel DNS), with replies going to balatagolfapp@gmail.com. Gmail SMTP is the backup (`GMAIL_SMTP_USER`, `GMAIL_SMTP_APP_PASSWORD`). Vercel env only, never in code; if neither is set it's quietly skipped. Free Resend allows 100 emails a day. Note: setting the Resend pair also turns on the existing join-code and tournament invite emails (lib/email/sendEmail.ts).
+- **The email:** subject "Welcome To Balata". HTML built from the hosted pictures at balatagolfapp.com/email/ (hd-1 … hd-7, letter parts 4a + 4b): nothing is attached. Explore Balata button → https://www.balatagolfapp.com/website. Unsubscribe = mailto balatagolfapp@gmail.com, subject "Unsubscribe". Plain-text version included for email apps that hide pictures.
+- **Never breaks sign-up:** sent after the success reply is decided, with an 8-second limit; failure is only logged, and the column is cleared on failure so it can be retried later by hand.
+- **As built:** `lib/account/welcomeEmail.ts` (builder + send-once with claim/release), called with `after()` from `app/api/account/finish/route.ts` only when the activation is fresh (under 10 minutes), so people who signed up earlier never get it from a repeated Finish. The SQL also marks every already-activated profile as sent. Tests: `lib/account/welcomeEmail.test.ts`.
+- **Not included:** bulk or newsletter sending, an unsubscribe list in the database, or tracking opens.
+- **Done =** a new test account gets exactly one welcome email (pictures show, no attachments, the button and Unsubscribe work); finishing twice sends one; with no SMTP settings, sign-up still works and nothing is sent; unit tests for the email builder and the send-once rule; tsc and the existing finish-route tests pass.
+
 ## Import a trip: follow-ups (owner 2026-12-12) — BUILT
 **Side:** App + shared lib
 - How Was It Won?: nothing picked at first, the pick filled with the app's gold (no checks); a small Handicaps switch on Individual Winner (off hides Lowest Net) and on Team Winner (`teamHandicaps`: off = gross team side); both start off.
@@ -26,6 +57,13 @@
 - They slide down from anywhere (`dragToClose` bodyPanHandlers): a clear downward drag moves the sheet unless a list inside is scrolled down (it scrolls back up first); taps, sideways swipes and upward drags still reach the content. Closes past 12% or on a flick, else springs back. Short sheets, pop-ups and full-screen pages keep their X.
 - Profile → Socials updates the profile page as soon as a social is saved, so closing by drag keeps it.
 - Sheets whose content is a scrolling list (e.g. Play setup → Competition): on iPhone the list takes the swipe, so the shared ScrollView now bounces at its top and closes the sheet when pulled down past 45 pt or flicked down at the top (`SheetDrag.close`). Dragging any sheet puts the keyboard away; Add Player has a clear Done and the return key closes it when empty.
+
+## Change: Play pre-start invitations (owner approved 2026-12-12; locally implemented, deployment and phone checks pending)
+
+**Side:** App + Server
+
+Selecting a player saves an open round setup and sends their invitation immediately. The host sees a dimmed avatar while the invitation is pending, then the player?s name, full avatar and green check after acceptance. Invitees can decline or accept and wait for the host to start. The host can resume or cancel setup; an accepted player can leave before start. Starting atomically creates the live shared round with accepted players joined and outstanding invites retained, subject to existing capacity and one-live rules. This requires the new lobby migration and deployed server; neither is verified. Privacy, retention, notification and legal review remain `review_required`; see `docs/play-round-lobby-review.md`.
+
 ## Change: Share links + link previews use balatagolfapp.com (owner 2026-12-12) — APPROVED + BUILT 2026-12-12 (uncommitted); needs owner steps below, website deploy, EAS env var, new TestFlight build
 
 **Side:** App + Website + Server
@@ -11044,3 +11082,144 @@ Nothing else changes. Docs and old SQL that mention the old address are left alo
 **Owner later:** create the Gmail app password → add the 3 settings in Vercel → redeploy → send a test suggestion.
 
 **Done =** website `npx tsc --noEmit` + tests pass; mobile `npx tsc --noEmit` clean; a local test shows the email is skipped with no settings, sent with fake settings against a test mail catcher, and feedback still saves when sending fails; no old address left in app or website code.
+
+## Feature: Apple Share button everywhere (owner request 2026-12-13) — APPROVED 2026-12-13
+
+**Side:** App
+
+**What:** Every link or code we hand out uses one Apple-style **Share** button: the SF Symbol `square.and.arrow.up` + "Share". Tapping it opens Apple's Share Sheet. On iPhone the link goes in as its own `url` so the sheet shows the link preview card at the top. The Share Sheet already has Copy, so the separate Copy / Share pairs become one Share button.
+
+**Where:** trip invite (new-trip intro, Trip Home invite box, Trip Settings invite link + Trip link + Trip ID), Balata Live (Trip Home card, Trip Settings, Tourney settings + TV link), invite code cards (Trips / Tourneys / Leagues), Tourney create + Tourney settings code, Tourney email invite links. The Play menu's "Share Balata" gets the same Apple icon (still "after app release").
+
+**How:** `mobile/src/lib/shareLink.ts` (one helper: iOS = `{ url, message }`, Android = text + link in `message`) + an `icon` option on the shared `Button`.
+
+**Not changing:** the round recap image share (already sends the picture), the website, the server.
+
+**Done =** mobile `npm test` + `npx tsc --noEmit` clean; no Copy+Share pairs left in the app.
+
+## Feature: Account Creation simulator + Terms / Privacy drafts inside it (owner request 2026-12-13) — APPROVED + BUILT 2026-12-13 (uncommitted, not phone-checked)
+**Side:** App (dev only — Building blocks → Simulators; no server, no database, nothing deployed)
+
+**What it does / who uses it:** the owner and Cam walk through exactly what a new person sees when they create an account or log in, start to finish, on their phone, without making real accounts, sending real emails, or touching the database. The Terms & Conditions and Privacy Policy drafts (`docs/legal/`) open from inside it, so we can read them where players will.
+
+**Where:** new screen `mobile/src/app/dev/signup-sim.tsx`, wrapped in the standard `SimulatorShell` (floating SIM button), listed as "Account Creation simulator" in Building blocks → Simulators. Shown only to developer accounts, like every other simulator.
+
+**How it's built (Claude's recommendation):** one simulator screen that redraws every sign-up / log-in step with the SAME building blocks and words the real screens use (`AuthFrame`, `AuthField`, `Button`, `PillToggle`, `BalataLogo`, `LaunchBackdrop`, the same 6-box code entry, the same password rules from `passwordCheck`, the same `statusWords`). Taps move between steps inside the simulator; nothing calls the server.
+- Why not run the real screens: they really sign the phone in/out (Supabase), and the app's sign-in guard would bounce a signed-in dev away from the Welcome screen. Faking that safely means changing all 13 real, phone-checked sign-up screens. Trade-off: if a real screen's words change later, the simulator needs the same change (a test checks the shared words/rules come from the same helpers).
+
+**Screens covered, in order (the real flow):**
+1. Welcome (logo, Sign up, Log in)
+2. Sign up (email) — "By continuing, you agree to Balata's **Terms of Service** and **Privacy Policy**" with both underlined and tappable in the simulator
+3. Email Verification (6-digit code; pretend code `123456`; Resend code)
+4. Create a password (same 8+ character rules)
+5. What's your name? (first, last, username fills itself)
+6. What's your birthday? (wheel)
+7. Add a profile image (choose / Skip for now)
+8. Last step! (Public profile, Notifications) — Finish
+9. Profile Created! → "Let's go" → a simple "You're in — this is where Play opens" end card with Start over
+Log in path: Log in → Play end card · Forgot password → Enter Code To Reset → Set a new password → back to Log in with "Password saved."
+
+**SIM controls:**
+- **Person:** New person · Email already has an account (Sign up shows the message, Continue becomes Log in) · Under 13 (Birthday ends the account → Welcome shows "This account can't use Balata") · Not verified yet (Log in sends a new code → code screen)
+- **Problems:** None · Wrong code (any code except 123456 shows the error) · No internet (the next step shows the usual connection message)
+- **Jump to:** any of the screens above
+- **Start over**
+
+**Terms & Privacy inside it:**
+- Tapping Terms of Service / Privacy Policy (Sign up, and Last step!) opens the standard 85% slide-up sheet showing that document, with a small "DRAFT" tag at the top.
+- The text comes from `docs/legal/terms-and-conditions.md` and `docs/legal/privacy-policy.md`, copied into the app as `mobile/src/lib/legalDocs.ts` (the app can't read .md files directly). A test fails if the copy ever stops matching the .md files, so editing the .md and re-running the copy script (`node scripts/sync-legal-docs.mjs`) keeps them the same.
+- A tiny reader shows headings, paragraphs, bullets, bold, and tables as simple rows. Placeholders like `[LEGAL ENTITY NAME]` show highlighted in gold so they're easy to spot.
+- The "Before You Publish" checklist at the end of the Terms file is NOT shown in the app.
+- The real sign-up screens and Settings → "Coming soon" stay unchanged until the documents are final.
+
+**Done means:** opens from Building blocks → Simulators; every screen and every SIM choice above works; Terms and Privacy open and scroll in the sheet; no real network call or sign-in/out happens (checked); `npm test` + `npx tsc --noEmit` in `mobile/` pass; then the owner checks it on the phone (Balata Dev build).
+
+## Feature: Golf Trip Home, Apple look (owner request 2026-12-13) — APPROVED 2026-12-13 (reminder times + tabs-scroll-up OK); Phase 1 BUILT 2026-12-13 (uncommitted, not phone-checked): `components/Glass.tsx`, `lib/mapsUrl.ts` (+ test), Trip Home glass/haptics/Maps, Trip simulator Liquid Glass switch + lead-tap button + Normal / Maroon Masters look. Phase 2 BUILT 2026-12-13 (owner chose an Apple-exact COPY, not the built-in iOS header, so it works in the simulator and on every tab): `app/trips/[id].tsx` glass bar; owner 2026-12-13: NO large-title row, trip name sits in the bar next to ☰ (22pt), bar always stays; ⌄ beside the name drops a glass panel (full name, destination → Apple Maps, dates); Home's "Your trip to … + dates" block REMOVED (lives in the drop-down now). RULE (owner 2026-12-13): Maroon Masters gets every one of these changes exactly, only in its own colors (useTripColors). Also fixed: Trip simulator / trip page crash ("Rendered more hooks") in `TripScoringSheet.tsx`
+
+**Side:** App
+
+**What:** Make Golf Trip Home look and feel like Apple built it, using Apple's own parts where they exist. Owner picked all of these 2026-12-13.
+
+**Phase 1: Liquid Glass + taps + Maps** (no new TestFlight build needed; `expo-glass-effect` and `expo-haptics` are already in the app)
+- Liquid Glass (Apple's see-through glass, iOS 26) on Trip Home's floating parts: the Big Board arrows, the Balata Live "View" pill, the Share pills and the team chips. Phones without iOS 26 keep today's look.
+- Light taps (haptics): a soft tap on each Big Board swipe and a stronger one when a team takes the lead while you're watching.
+- Tap the trip destination → it opens in Apple Maps (Google Maps on Android).
+
+**Phase 2: Apple's large title**
+- The trip header becomes Apple's native one: the trip name starts big and bold (Spectral) and shrinks into a small glass title bar as you scroll. ☰ stays on the left; feed, chat and gear stay on the right as glass buttons.
+- Replaces our hand-made tuck header on the trip page. One fixed size, nothing jumps.
+
+**Phase 3: Press-and-hold menus + Add to Calendar** (needs new add-ons → **new TestFlight build**)
+- Hold a player row on Trip Home → the screen blurs, the row lifts, Apple's menu: View trip card, View profile, Message. Uses Expo's own Apple UI kit (`@expo/ui`).
+- "Add to Calendar" on tee times (Golf Schedule), itinerary plans and flights. Opens Apple's own "New Event" screen already filled in, so we never ask for full Calendar access. Uses `expo-calendar`.
+
+**Phase 3 BUILT 2026-12-13 (uncommitted, needs a NEW BUILD to see: dev build + TestFlight):** `@expo/ui` + `expo-calendar` added (app.json calendar write-only wording); `components/HoldMenu.tsx` (Apple context menu, hidden on builds without it) on Trip Home player rows: View trip card / View profile / Message (not on your own row); `lib/tripCalendar.ts` (+ tests: trip-zone times, lengths, TBD = all day) + `lib/addToCalendar.ts` (Apple's New Event screen, trip time zone) → "Add to Calendar" on the Itinerary plan sheet (tee times, plans, flights incl. all legs). Trip simulator shows whether this build has them.
+
+**Phase 4 (NEW, owner 2026-12-13): Apple Maps place card in Venue.** Apple doesn't let apps read its reviews/ratings as data, but iOS 18+ can show Apple's own place card (ratings, photos, hours, call, directions) inside our app. Plan: "View in Apple Maps" on each Venue place opens that card. Research the Expo / native way first, then spec + approval. NOT built.
+
+**Phase 5: Reminders for what's coming up** (uses `expo-notifications`, already in the app)
+- The phone schedules its own reminders from the trip: tee time 60 min before, itinerary plans 30 min before, flights 3 hours before departure.
+- Rebuilt every time the trip loads (moved or deleted plans fix themselves), cleared when you leave the trip, and they follow the Settings notification switches (Rounds / Travel).
+
+**Phase 6: Roster as an Apple grouped list** (PREVIEW FIRST)
+- Rounded inset sections (one per team, or one "Players" section), thin dividers, avatar + name + role, chevron, like the Contacts app.
+- Built first as a **/dev simulator preview only**. The real Trip Home roster changes only after the owner looks at it and says go.
+
+**Not changing:** the Big Board's look, the other trip tabs, the website, the server, the database.
+
+**Done =** each phase: mobile `npx tsc --noEmit` clean + `npm test` passing (same 1 known Windows-only route test failure); reminder timing has its own tests; roster preview reachable in /dev.
+
+---
+
+## Feature: Trip Builder Dashboard — the Balata globe (owner idea 2026-12-13) — DRAFT, NOT APPROVED, nothing built. Parked to "work on later"
+
+**Side:** Website + Server (the finished plan becomes a real Golf Trip in the app)
+
+**Name note:** this is NOT the existing "Trip Builder" (the Golf Trip setup wizard in the app, spec 2026-11-03). This is a new **Pro** planning dashboard on the website. Call it "Trip Builder Dashboard" or "the globe".
+
+**Who it's for.** "Bob": a decent golfer who met some people and wants to take a golf trip, but doesn't know where to go or how to put one together. Services like Hidden Links are expensive, not quite what he wants, and he wouldn't be with his own friends. He wants something to build the trip, then leave his group alone with an itinerary. Balata does that.
+
+**The experience (owner's vision).**
+1. Signed in on the website → Trip Builder Dashboard. A **revolving earth**: "Where would you like to golf next?" with recommended trips + filters (USA / International → narrows down).
+2. Pick a place (e.g. Pinehurst) → the earth rotates and hovers over it.
+3. Questions on the **left panel**: trip dates → which day you want to play.
+4. Courses list on the left. Pick one → the globe zooms in and **slowly circles the course**. Pick another → it flies there. "Add to itinerary."
+5. "What's next?" → search a hotel or dinner. The map zooms out and draws a **pulsing line** to it with the distance/drive time. Try another (15 min away) → "Inspect" zooms in and circles it → select.
+6. Repeat until the whole trip (e.g. 5 days) is built.
+7. **Zoom out = drone view** over the whole region (e.g. North Carolina), just big enough to see the whole trip.
+8. **Hover** a pin → the day, what you're doing (playing / staying / eating), and your reservation if you added one. Hover a line → how long that drive is.
+9. **Warnings:** a tee time you can't reach in time because of the drive → it tells you.
+
+**Key idea from discussion.** The globe is the camera; the left panel is the conversation. Every answer moves the earth. The **"you don't have time" checker** (drive times vs tee times / check-in / dinner) is what makes it feel like a real travel agent. The globe is the wow; the checker is why people pay.
+
+**Map direction (owner liked, 2026-12-13): our OWN map, not Google.**
+- Draw the globe and maps ourselves from free public map data (OpenStreetMap, Natural Earth, Overture, which we already import), styled in Balata colors (maroon/cream earth, gold drive lines, Spectral labels). The owner saw this technique in a YouTube video: map-data `.json` + a visual style reference → a custom animated map.
+- Benefits: looks like nobody else's, no per-view Google fees, we control every animation.
+- **Golf bonus:** OpenStreetMap maps many courses hole by hole (fairways, greens, bunkers, water, tees) → draw the course ourselves in 3D in our colors for the circling shot.
+- **Catch:** not every course has that detail (small courses may only have an outline) → fall back to a satellite photo (free from USGS in the US; overseas needs a paid source).
+- **Recommended: hybrid.** Our styled globe everywhere + our own 3D course drawing when data exists + satellite photo as the backup.
+- Other options considered: MapLibre globe + satellite (good, cheap; already used in the GPS prototype), CesiumJS (great, paid imagery), Google Photorealistic 3D (most realistic, paid per view).
+
+**Data sources (thoughts).**
+- Courses: GolfCourseAPI (free plan = 35 lookups/day, far too few) → save course info ourselves or upgrade.
+- Hotels / dinner: Overture Maps import + Google Places (both already in the project).
+- Drive lines / times: needs a directions service (new).
+- Recommended destinations: hand-picked list first (Pinehurst, Bandon, Scottsdale, Myrtle Beach, Scotland…).
+
+**Booking (thought):** real booking (tee times, hotels, dinner) needs partner deals → V1 = "Book here →" links + Bob types in his confirmation, which shows on hover.
+
+**Ends in the app:** the finished plan becomes a real Golf Trip (friends invited, itinerary filled in). The website is the planning desk; the app is where the trip happens. Fits the app-first website trip dashboard exception (owner should confirm).
+
+**Possible "Build it for me" mode:** Claude drafts the whole trip from dates/budget/skill; Bob tweaks it on the globe. Strong Pro reason.
+
+**OPEN QUESTIONS (answer these before writing the real spec):**
+1. How realistic should up-close views be (our drawn 3D course vs satellite vs Google photorealistic)? Leaning: our own drawn map, hybrid.
+2. Real booking, or links + saved confirmations?
+3. "Build it for me" (AI) in version 1?
+4. How Pro works / payments: does a payment system exist yet?
+5. Desktop-only first, simpler app version later?
+6. Owner to send the YouTube video link / screenshot of the map look.
+
+**Suggested next step when resumed:** answer the questions → build a throwaway demo (Balata globe spins → flies to Pinehurst → circles one course drawn from OSM data) to approve the look → then the full phased spec.
+
+**Done =** (not defined yet; set when the real spec is approved)

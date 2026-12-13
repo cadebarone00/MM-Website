@@ -1,3 +1,4 @@
+import { sendScheduledPlayReminders } from "./scheduledPlayRemindersServer.ts";
 import { refreshPlayIslands } from "./playIslandPushServer.ts";
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
@@ -51,12 +52,13 @@ async function engagementPush(to: string, kind: "engagementSummary" | "engagemen
 }
 
 export async function runReminders(now = new Date()): Promise<ReminderRun> {
+  const playSent = await sendScheduledPlayReminders(now).catch(error => { console.error("Scheduled Play reminders failed", error instanceof Error ? error.message : "unknown error"); return 0; });
   const yesterday = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
   const trips = await db().from("golf_trips").select("id, name, time_zone").gte("end_date", yesterday).limit(500);
   if (trips.error) return MISSING.has(trips.error.code ?? "") ? { status: "not_installed" } : { status: "failed" };
   const rows = (trips.data ?? []) as TripRow[];
   // No trips today: still the card reminders and league tee times (they aren't about trips).
-  if (!rows.length) return { status: "ok", trips: 0, sent: await sendCardReminders(now).catch(() => 0) + await sendLeagueTeeTimes(now).catch(() => 0)
+  if (!rows.length) return { status: "ok", trips: 0, sent: playSent + await sendCardReminders(now).catch(() => 0) + await sendLeagueTeeTimes(now).catch(() => 0)
     + await sendEngagementSummaries(engagementPush, now).catch(() => 0) };
   const ids = rows.map((t) => t.id);
   const [setups, members] = await Promise.all([

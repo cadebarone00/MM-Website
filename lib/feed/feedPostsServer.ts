@@ -14,7 +14,7 @@ const fail = (code?: string): { status: "not_installed" } | { status: "failed" }
 
 /** The app's feed: the newest posts that haven't been removed. */
 export async function appFeed(): Promise<Load<AppFeedPost[]>> {
-  const { data, error } = await db().from("app_feed_posts").select("*").is("removed_at", null).order("published_at", { ascending: false }).limit(FEED_PAGE);
+  const { data, error } = await db().from("app_feed_posts").select("*").is("removed_at", null).eq("is_draft", false).lte("published_at", new Date().toISOString()).order("published_at", { ascending: false }).limit(FEED_PAGE);
   if (error) return fail(error.code);
   return { status: "ok", value: (data ?? []).map((row) => appFeedPost(feedPostFromRow(row as Record<string, unknown>))) };
 }
@@ -27,8 +27,8 @@ export async function listFeedPosts(): Promise<Load<FeedPost[]>> {
   return { status: "ok", value: (data ?? []).map((row) => feedPostFromRow(row as Record<string, unknown>)) };
 }
 
-export async function saveFeedPost(actorId: string, input: FeedPostInput, id?: string): Promise<Load<FeedPost>> {
-  const row = feedPostRow(input);
+export async function saveFeedPost(actorId: string, input: FeedPostInput, publishing: { isDraft: boolean; publishedAt: string }, id?: string): Promise<Load<FeedPost>> {
+  const row = { ...feedPostRow(input), is_draft: publishing.isDraft, published_at: publishing.publishedAt };
   const query = id
     ? db().from("app_feed_posts").update(row).eq("id", id).select("*").maybeSingle()
     : db().from("app_feed_posts").insert({ ...row, created_by: actorId }).select("*").maybeSingle();

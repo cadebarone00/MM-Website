@@ -13,8 +13,9 @@ export type PushRoute =
   | { pathname: "/live-round/[profileId]"; params: { profileId: string; mine?: "1" } }
   | { pathname: "/profile/[username]"; params: { username: string; live?: "1" } }
   | { pathname: "/rounds/[id]"; params: { id: string } }
+  | { pathname: "/rounds/new"; params: { lobbyId: string } }
   | { pathname: "/tourneys"; params: { open: string } }
-  | { pathname: "/golf-trips" | "/profile" | "/tourneys" | "/leagues" | "/invites" | "/messages" | "/" };
+  | { pathname: "/golf-trips" | "/profile" | "/tourneys" | "/leagues" | "/invites" | "/messages" | "/rounds/new" | "/" };
 
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 
@@ -41,7 +42,14 @@ export function pushRoute(link: unknown): PushRoute {
     : parts[1] && /^[A-Za-z0-9_.]{1,40}$/.test(parts[1]) && parts.length === 3 && parts[2] === "live" ? { pathname: "/profile/[username]", params: { username: parts[1], live: "1" } }
     : { pathname: "/profile" };
   // Play invite accepted: the host's round.
-  if (parts[0] === "rounds") return parts[1] && ID.test(parts[1]) && !["new", "join", "import"].includes(parts[1]) ? { pathname: "/rounds/[id]", params: { id: parts[1] } } : { pathname: "/" };
+  if (parts[0] === "rounds") {
+    if (parts.length === 2 && parts[1] === "new") {
+      const query = link.split("?")[1]?.split("#")[0] ?? "";
+      const lobbyId = new URLSearchParams(query).get("lobbyId");
+      return lobbyId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(lobbyId) ? { pathname: "/rounds/new", params: { lobbyId } } : { pathname: "/rounds/new" };
+    }
+    return parts[1] && ID.test(parts[1]) && !["new", "join", "import"].includes(parts[1]) ? { pathname: "/rounds/[id]", params: { id: parts[1] } } : { pathname: "/" };
+  }
   // A friend started a round / eagle / finished: their live round page.
   // My own round's reactions & comments summary (/live-round/<me>/mine): my live round sheet, no hand-off to a profile.
   if (parts[0] === "live-round" && parts[2] === "mine" && parts[1] && ID.test(parts[1])) return { pathname: "/live-round/[profileId]", params: { profileId: parts[1], mine: "1" } };

@@ -37,6 +37,7 @@ function Screens() {
         <Stack.Protected guard={playing}>
           <Stack.Screen name="(tabs)" />
           {/* Play (project_specs.md "Expo app Step 0 + Step 1", part 1a). */}
+          <Stack.Screen name="play" />
           <Stack.Screen name="rounds/join" />
           <Stack.Screen name="rounds/[id]" />
           <Stack.Screen name="rounds/new" />
@@ -106,6 +107,7 @@ function Screens() {
             <Stack.Screen name="dev/qr-invites" />
             <Stack.Screen name="dev/play-tab" />
             <Stack.Screen name="dev/leaderboard-sim" />
+            <Stack.Screen name="dev/signup-sim" />
           </Stack.Protected>
         </Stack.Protected>
         {/* Sign up + onboarding (project_specs.md "Expo app Step 4"). */}

@@ -14,7 +14,7 @@ import { GoldBox } from "~/components/trips/GoldBox.tsx";
  * the round; Decline drops it. Also keeps the Play tab's red badge equal to the number waiting. Refreshes when Play is shown.
  */
 const BUSY = ALREADY_IN_ROUND;
-type LobbyInvite = { id: string; hostName: string; status: "invited" | "joined"; roundStatus: "open" | "started"; roundId: string | null };
+type LobbyInvite = { id: string; hostName: string; status: "invited" | "joined"; roundStatus: "open" | "started"; roundId: string | null; scheduledAt?: string | null; course?: string | null };
 
 /** "My round ›": Play setup shows the open round (go to it, or delete / leave it). */
 export function MyRound() {
@@ -109,6 +109,7 @@ export function RoundInvites({ onCount, onJoined }: { onCount: (n: number) => vo
     <View style={styles.list} accessibilityLabel="Round invites">
       {lobbies.map(invite => <GoldBox key={invite.id} style={styles.invite}>
         <Text style={styles.text}><Text style={styles.bold}>{firstName(invite.hostName)}</Text> {invite.status === "invited" ? "has invited you to play a round" : invite.roundStatus === "started" ? "started the round" : "is setting up the round"}</Text>
+        {invite.scheduledAt && <Text style={styles.text}>{[invite.course, new Date(invite.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })].filter(Boolean).join(" · ")}</Text>}
         {invite.status === "invited" ? <View style={styles.buttons}>
           <Pressable accessibilityRole="button" disabled={busy === invite.id} onPress={() => void answerLobby(invite.id, true)} style={[styles.button, styles.join]}><Text style={[styles.buttonText, styles.joinText]}>Accept</Text></Pressable>
           <Pressable accessibilityRole="button" disabled={busy === invite.id} onPress={() => void answerLobby(invite.id, false)} style={styles.button}><Text style={styles.buttonText}>Decline</Text></Pressable>

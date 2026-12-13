@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { ActionSheetIOS, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -53,9 +54,7 @@ export default function ChatScreen() {
   return (
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={leave} style={styles.icon}>
-          <SymbolView name="arrow.left" size={20} tintColor={colors.cream} />
-        </Pressable>
+        <BackButton onPress={leave} />
         {thread && <Avatar name={thread.other.name} photoUrl={thread.other.photoUrl} size={34} />}
         <Text style={styles.title} numberOfLines={1} accessibilityRole="header">{thread?.other.name ?? ""}</Text>
         {thread && <Pressable accessibilityRole="button" accessibilityLabel="Chat options" onPress={menu} style={styles.icon}>

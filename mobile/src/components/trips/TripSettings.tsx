@@ -1,10 +1,10 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
 import { PREDICT_DISCLAIMER } from "@/lib/platform/predictBets";
-import { Alert, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { SymbolView } from "expo-symbols";
+import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import * as Clipboard from "expo-clipboard";
 import * as SecureStore from "expo-secure-store";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import type { GolfTripDraft } from "@/lib/platform/golfTripDraft";
@@ -223,7 +223,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
             {organizer && section === "Scorecards" && <TripScorecards tripId={trip.trip.id} values={setup.values} basis={basis} members={trip.members}
               competitive={!!(lct && (lct.individual || lct.team))} onPlayerScoring={() => setPage("Player Scoring")} />}
           </>}
-          {page === "General Settings" && <Section title="Trip ID"><Text selectable style={styles.code}>{trip.trip.trip_code ?? "Unavailable"}</Text>{trip.trip.trip_code && <Pressable accessibilityRole="button" accessibilityLabel="Copy Trip ID" onPress={() => void Clipboard.setStringAsync(trip.trip.trip_code!)}><Text style={styles.code}>Copy</Text></Pressable>}</Section>}
+          {page === "General Settings" && <Section title="Trip ID"><Text selectable style={styles.code}>{trip.trip.trip_code ?? "Unavailable"}</Text>{trip.trip.trip_code && <Pressable accessibilityRole="button" accessibilityLabel="Share Trip ID" onPress={() => void shareLink({ text: `Join ${trip.trip.name} on Balata with Trip ID ${trip.trip.trip_code}` })} style={styles.shareInline}><SymbolView name={SHARE_ICON} size={16} weight="semibold" tintColor={colors.cream} /><Text style={styles.code}>Share</Text></Pressable>}</Section>}
           {page === "General Settings" && organizer && <TripLink tripId={trip.trip.id} tripName={trip.trip.name} onReset={() => void invite.fresh()} />}
           {page === "General Settings" && (organizer ? <GeneralEditor {...editorProps} details={details} onDetails={setDetails} /> : <General trip={trip} draft={draft} values={setup.values} />)}
           {page === "General Settings" && organizer && <TripTimeZone tripId={trip.trip.id} />}
@@ -270,12 +270,6 @@ function Players({ trip, inviteLink, viewer, values, writeMany, saveWith, onChan
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const tripId = trip.trip.id, manage = viewer.isOrganizer;
   const [linkNote, setLinkNote] = useState("");
-  const [linkCopied, setLinkCopied] = useState(false);
-  useEffect(() => {
-    if (!linkCopied) return;
-    const timer = setTimeout(() => setLinkCopied(false), 2500);
-    return () => clearTimeout(timer);
-  }, [linkCopied]);
   const [members, setMembers] = useState<Member[]>(trip.members);
   const [coOrganizers, setCoOrganizers] = useState<string[] | null>(null);
   const [coCaptains, setCoCaptains] = useState<{ team: number; profileId: string }[]>([]);
@@ -328,14 +322,10 @@ function Players({ trip, inviteLink, viewer, values, writeMany, saveWith, onChan
   const playerTotal = Number(values.playerTotal) || trip.trip.expected_traveler_count || null;
   const teamsSaved = teamsAreSaved(values);
   const inviteUrl = inviteLink.state.status === "ok" ? inviteLink.state.link.url : null;
-  const shareInvite = async (share: boolean) => {
+  const shareInvite = async () => {
     const link = await inviteLink.fresh();
     if (!link) { setLinkNote("Couldn't load the trip link. Try again."); return; }
-    const url = link.url;
-    try {
-      if (share) await Share.share({ message: `Join ${trip.trip.name} on Balata: ${url}` });
-      else { await Clipboard.setStringAsync(url); setLinkNote(""); setLinkCopied(true); }
-    } catch { setLinkNote(share ? "Couldn't share the link. Try Copy link." : "Couldn't copy the link."); }
+    setLinkNote(await shareLink({ url: link.url, text: `Join ${trip.trip.name} on Balata` }) ? "" : "Couldn't share. Press and hold the link to copy it.");
   };
 
   return <>
@@ -344,8 +334,7 @@ function Players({ trip, inviteLink, viewer, values, writeMany, saveWith, onChan
         <Text style={styles.sectionTitle}>Invite link</Text>
         <View style={styles.inviteLinkRow}>
           <Text style={[styles.muted, styles.inviteLinkText]} selectable numberOfLines={1} ellipsizeMode="tail">{inviteUrl ?? (inviteLink.state.status === "loading" ? "Getting your link…" : "Trip link unavailable.")}</Text>
-          <Pressable accessibilityRole="button" disabled={!inviteUrl} onPress={() => void shareInvite(false)} style={[styles.small, styles.invitePill, linkCopied && styles.invitePillCopied, !inviteUrl && styles.dim]}><Text style={[styles.smallText, linkCopied && styles.invitePillCopiedText]}>{linkCopied ? "Copied" : "Copy"}</Text></Pressable>
-          <Pressable accessibilityRole="button" disabled={!inviteUrl} onPress={() => void shareInvite(true)} style={[styles.small, styles.invitePill, !inviteUrl && styles.dim]}><Text style={styles.smallText}>Share</Text></Pressable>
+          <SharePill label="Share" accessibilityLabel="Share invite link" disabled={!inviteUrl} onPress={() => void shareInvite()} style={styles.invitePill} />
         </View>
         {!!linkNote && <Text style={styles.muted} accessibilityRole="alert">{linkNote}</Text>}
       </>}
@@ -475,7 +464,7 @@ function BalataLiveSettings({ trip, onChanged }: { trip: SavedGolfTrip; onChange
       {LIVE_VISIBILITIES.map((v) => <Pressable key={v} accessibilityRole="radio" accessibilityState={{ checked: live.visibility === v }} onPress={() => void saveLive({ ...live, visibility: v })} style={[styles.option, live.visibility === v && styles.optionOn]}>
         <Text style={styles.optionTitle}>{LIVE_VISIBILITY_COPY[v].label}</Text><Text style={styles.muted}>{LIVE_VISIBILITY_COPY[v].detail}</Text></Pressable>)}
       <Toggle label="Players can share the link" value={live.playersCanShare} onChange={(playersCanShare) => void saveLive({ ...live, playersCanShare })} disabled={live.visibility === "private"} />
-      {watchCode && canShareLiveLink(live, true) && <Pressable accessibilityRole="button" onPress={() => void Share.share({ message: shareUrl(tapInPath(watchCode) ?? "") })} style={styles.button}><Text style={styles.buttonText}>Share the live link</Text></Pressable>}
+      {watchCode && canShareLiveLink(live, true) && <Pressable accessibilityRole="button" onPress={() => void shareLink({ url: shareUrl(tapInPath(watchCode) ?? ""), text: "Follow along on Balata Live" })} style={[styles.button, styles.shareInline]}><SymbolView name={SHARE_ICON} size={17} weight="semibold" tintColor={colors.maroon900} /><Text style={styles.buttonText}>Share the live link</Text></Pressable>}
     </Section>
     {!!message && <Text style={styles.status} accessibilityRole="alert">{message}</Text>}
   </>;
@@ -483,8 +472,17 @@ function BalataLiveSettings({ trip, onChanged }: { trip: SavedGolfTrip; onChange
 
 /**
  * The Trip link (spec "Invites cleanup" 2026-12-06), organizer only, under the Trip ID: one link with the Trip ID and a
- * hidden key. It never expires; Copy / Share send it anywhere; Reset makes a new key so the old link stops working.
+ * hidden key. It never expires; Share (Apple's share sheet, Copy built in) sends it anywhere; Reset makes a new key so the old link stops working.
  */
+/** Small pill with Apple's share icon; opens the share sheet (which has Copy built in). */
+function SharePill({ label, accessibilityLabel, disabled, onPress, style }: { label: string; accessibilityLabel: string; disabled?: boolean; onPress: () => void; style?: object }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} disabled={disabled} onPress={onPress} style={[styles.small, styles.shareInline, style, disabled && styles.dim]}>
+    <SymbolView name={SHARE_ICON} size={14} weight="semibold" tintColor={colors.cream} /><Text style={styles.smallText}>{label}</Text>
+  </Pressable>;
+}
+
 function TripLink({ tripId, tripName, onReset }: { tripId: string; tripName: string; onReset: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -499,9 +497,9 @@ function TripLink({ tripId, tripName, onReset }: { tripId: string; tripName: str
     return false;
   };
   useEffect(() => { void ask("GET"); }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const copy = async () => {
+  const share = async () => {
     if (!url) return;
-    try { await Clipboard.setStringAsync(url); setNote("Copied"); } catch { setNote("Couldn't copy. Press and hold the link to copy it."); }
+    if (!await shareLink({ url, text: `Join ${tripName} on Balata` })) setNote("Couldn't share. Press and hold the link to copy it.");
   };
   const reset = () => Alert.alert("Reset the trip link?", undefined, [
     { text: "Keep", style: "cancel" },
@@ -509,8 +507,7 @@ function TripLink({ tripId, tripName, onReset }: { tripId: string; tripName: str
   return <Section title="Trip link">
     <Text style={styles.muted} selectable numberOfLines={2}>{url ?? (note || "Getting your link…")}</Text>
     <View style={styles.row}>
-      <Pressable accessibilityRole="button" disabled={!url} onPress={() => void copy()} style={[styles.small, !url && styles.dim]}><Text style={styles.smallText}>Copy</Text></Pressable>
-      <Pressable accessibilityRole="button" disabled={!url} onPress={() => { if (url) Share.share({ message: `Join ${tripName} on Balata: ${url}` }).catch(() => setNote("Couldn't share. Use Copy.")); }} style={[styles.small, !url && styles.dim]}><Text style={styles.smallText}>Share</Text></Pressable>
+      <SharePill label="Share" accessibilityLabel="Share Trip link" disabled={!url} onPress={() => void share()} />
       <Pressable accessibilityRole="button" disabled={!link || busy} onPress={reset} style={[styles.small, { borderColor: colors.errorOnMaroon }, (!link || busy) && styles.dim]}><Text style={[styles.smallText, styles.bad]}>{busy ? "Resetting…" : "Reset link"}</Text></Pressable>
     </View>
     {url && !!note && <Text style={styles.muted}>{note}</Text>}
@@ -732,6 +729,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   badge: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   row: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   small: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, justifyContent: "center" },
+  shareInline: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   smallText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   input: { minHeight: 44, paddingHorizontal: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine, color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
   inviteLink: { gap: 6, padding: 10, borderRadius: radius.control, borderWidth: 1, borderColor: colors.goldBright },

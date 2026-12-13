@@ -1,3 +1,4 @@
+import { BackButton } from "~/components/BackButton.tsx";
 import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -63,7 +64,7 @@ export default function UserProfile() {
   if (load.status !== "ok") {
     return (
       <SafeAreaView style={styles.plain} edges={["top"]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.back}><SymbolView name="chevron.left" size={24} tintColor={colors.cream} /></Pressable>
+        <BackButton onPress={() => router.back()} />
         <StateSlot height={240} tone="dark" state={load.status === "loading" ? { kind: "loading" }
           : load.status === "not-found" ? { kind: "empty", message: "That profile wasn't found." }
           : { kind: "error", message: load.status === "error" ? load.message : "Couldn't load that profile." }} />

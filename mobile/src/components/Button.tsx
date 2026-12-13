@@ -1,5 +1,6 @@
 import * as Haptics from "expo-haptics";
-import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
+import { SymbolView, type SFSymbol } from "expo-symbols";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { colors, maroonMastersColors, fonts, minTap, radius } from "~/lib/theme.ts";
 
 import { useMaroonMastersMod } from "~/lib/tripModContext.ts";
@@ -10,8 +11,8 @@ type Variant = "primary" | "secondary" | "secondaryOnDark" | "danger" | "dark";
  * The one button. primary = gold, secondary = maroon outline, secondaryOnDark = gold outline (on maroon cards), danger = red, dark = maroon fill.
  * Always the same height (loading swaps the label for a spinner without changing size); a light tap on press.
  */
-export function Button({ label, onPress, variant = "primary", disabled = false, loading = false, style }: {
-  label: string; onPress: () => void; variant?: Variant; disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle>;
+export function Button({ label, onPress, variant = "primary", disabled = false, loading = false, style, icon }: {
+  label: string; onPress: () => void; variant?: Variant; disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle>; icon?: SFSymbol;
 }) {
   const look = (useMaroonMastersMod() ? maroonLooks : looks)[variant];
   return (
@@ -23,7 +24,10 @@ export function Button({ label, onPress, variant = "primary", disabled = false, 
       onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }}
       style={({ pressed }) => [styles.base, look.box, pressed && styles.pressed, (disabled || loading) && styles.disabled, style]}
     >
-      {loading ? <ActivityIndicator color={look.text.color} /> : <Text style={[styles.label, look.text]}>{label}</Text>}
+      {loading ? <ActivityIndicator color={look.text.color} /> : <View style={styles.row}>
+        {icon && <SymbolView name={icon} size={18} weight="semibold" tintColor={look.text.color} />}
+        <Text style={[styles.label, look.text]}>{label}</Text>
+      </View>}
     </Pressable>
   );
 }
@@ -31,6 +35,7 @@ export function Button({ label, onPress, variant = "primary", disabled = false, 
 const styles = StyleSheet.create({
   base: { height: 52, minHeight: minTap, borderRadius: radius.control, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
   label: { fontFamily: fonts.semibold, fontSize: 17 },
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   disabled: { opacity: 0.5 },
 });

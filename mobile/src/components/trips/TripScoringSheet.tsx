@@ -49,6 +49,16 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   const corr = useTripCorrections(tripId, profileId, initial.roundNumber, initialCorrections);
   // Trip games (owner 2026-12-02): this round's game picks are made here, where scores go in, like Play.
   const tripGames = useTripGames(tripId);
+  // Holes the organizer changed on my card (Trip Settings → Scorecards): shown on the card (owner 2026-11-30).
+  // Must stay ABOVE the early return below: a hook after it crashes the page once scores load ("Rendered more hooks").
+  const [changedHoles, setChangedHoles] = useState<number[]>([]);
+  useEffect(() => {
+    let live = true;
+    void apiRaw<{ edits?: { golferProfileId: string; hole: number }[] }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/organizer?round=${initial.roundNumber}`).then((r) => {
+      if (live) setChangedHoles([...new Set((r.body?.edits ?? []).filter((e) => e.golferProfileId === profileId).map((e) => e.hole))].sort((a, b) => a - b));
+    });
+    return () => { live = false; };
+  }, [tripId, profileId, initial.roundNumber, sheetOpen]);
   const view = score.view;
   const pars = score.scoring.pars?.pars ?? [];
   const attestationRequired = score.scoring.attestationRequired !== false;
@@ -92,16 +102,6 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     if (!result.ok) Alert.alert("Not submitted", result.message);
     else { setSheetOpen(false); onSubmitted?.(score.scoring.roundId); }
   };
-
-  // Holes the organizer changed on my card (Trip Settings → Scorecards): shown on the card (owner 2026-11-30).
-  const [changedHoles, setChangedHoles] = useState<number[]>([]);
-  useEffect(() => {
-    let live = true;
-    void apiRaw<{ edits?: { golferProfileId: string; hole: number }[] }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/organizer?round=${initial.roundNumber}`).then((r) => {
-      if (live) setChangedHoles([...new Set((r.body?.edits ?? []).filter((e) => e.golferProfileId === profileId).map((e) => e.hole))].sort((a, b) => a - b));
-    });
-    return () => { live = false; };
-  }, [tripId, profileId, initial.roundNumber, sheetOpen]);
 
   const cardNotice = <View style={styles.notice}>
     {changedHoles.length > 0 && <Text style={styles.text}>Changed by the organizer: hole{changedHoles.length > 1 ? "s" : ""} {changedHoles.join(", ")}.</Text>}
