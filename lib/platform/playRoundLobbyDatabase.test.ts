@@ -23,4 +23,11 @@ test("lobby invitations transfer accepted players to one live round and leave pe
   assert.equal(rows.rows.find(p => p.profile_id === pending)?.status, "invited");
   assert.equal(rows.rows.some(p => p.profile_id === outsider), false);
   await assert.rejects(db.query("select play_lobby_start($1,$2,$3)", [host, lobby, JSON.stringify({ holes: "18" })]));
-  awa
+  await assert.rejects(db.query("select play_lobby_update($1,$2,$3)", [host, lobby, JSON.stringify({ course: "late write" })]));
+  const otherLobby = (await db.query<{ id: string }>("select play_lobby_save($1,$2) id", [outsider, JSON.stringify({})])).rows[0].id;
+  await db.query("select play_lobby_invite($1,$2,$3)", [outsider, otherLobby, accepted]);
+  await db.query("select play_lobby_answer($1,$2,true)", [accepted, otherLobby]);
+  await assert.rejects(db.query("select play_lobby_start($1,$2,$3)", [outsider, otherLobby, JSON.stringify({ holes: "18" })]), /already in a round/);
+  assert.equal((await db.query<{ status: string }>("select status from play_round_lobbies where id=$1", [otherLobby])).rows[0].status, "open");
+  assert.equal((await db.query<{ id: string | null }>("select my_live_shared_round($1) id", [outsider])).rows[0].id, null);
+});
