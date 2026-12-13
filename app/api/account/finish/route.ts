@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { apiError, blockedLifecycle, finishReply } from "@/lib/account/onboardingApi";
+import { sendWelcomeEmailOnce, welcomeEmailSettings, type WelcomeStore } from "@/lib/account/welcomeEmail";
 import { ACTIVATION_MARKER_COOKIE, activationIsFresh, markerCookieOptions } from "@/lib/account/activationMarker";
 import { accountIdOf, callerLifecycle, crossSiteCookieRequest, logFailure, reply, replyError, service } from "@/lib/account/onboardingApiServer";
 
@@ -33,12 +35,35 @@ export async function POST(request: Request) {
   }
   const result = finishReply(error, data, confirmed);
   const response = reply(result.status, result.body);
-  if (result.status === 200 && !request.headers.get("authorization")) {
+  if (result.status === 200) {
     const { data: row } = await db.from("profiles").select("activated_at").eq("id", accountId).maybeSingle();
     const activatedAt = (row as { activated_at?: string | null } | null)?.activated_at;
-    if (activatedAt && activationIsFresh(activatedAt, Date.now())) {
-      response.cookies.set(ACTIVATION_MARKER_COOKIE, activatedAt, markerCookieOptions(new URL(request.url).protocol === "https:"));
+    const fresh = !!activatedAt && activationIsFresh(activatedAt, Date.now());
+    if (fresh && !request.headers.get("authorization")) {
+      response.cookies.set(ACTIVATION_MARKER_COOKIE, activatedAt!, markerCookieOptions(new URL(request.url).protocol === "https:"));
     }
+    // The welcome email (owner 2026-12-13): once per new golfer, after the reply is sent, so sign-up never waits on it.
+    if (fresh && welcomeEmailSettings()) after(() => sendWelcomeEmailOnce(accountId, welcomeStore(db)).then(() => {}));
   }
   return response;
+}
+
+/** Claims the profile's one welcome email (only if not sent yet) and returns where to send it. */
+function welcomeStore(db: ReturnType<typeof service>): WelcomeStore {
+  return {
+    claim: async (profileId) => {
+      const { data, error } = await db.from("profiles").update({ welcome_email_sent_at: new Date().toISOString() })
+        .eq("id", profileId).is("welcome_email_sent_at", null).select("email").maybeSingle();
+      if (error) throw new Error(error.message);
+      const email = (data as { email?: string | null } | null)?.email?.trim();
+      if (data && !email) {
+        const { data: auth } = await db.auth.admin.getUserById(profileId);
+        return auth.user?.email ?? null;
+      }
+      return email || null;
+    },
+    release: async (profileId) => {
+      await db.from("profiles").update({ welcome_email_sent_at: null }).eq("id", profileId);
+    },
+  };
 }
