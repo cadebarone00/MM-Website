@@ -15,12 +15,14 @@ type Account = { id: string; name: string; username: string; photoUrl?: string |
  * Who's playing (website Players page): You (scorekeeper), friends with the app (search Maroon accounts → they get an
  * invite in the app) and guests by name (you keep their score). Up to 5 in all.
  */
-export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scorekeeper", players, guests, onPlayers, onGuests, tees, myTee = 0, onMyTee, beforePlayer, max = MAX_ROUND_PLAYERS, maxNote }: {
+export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scorekeeper", players, guests, onPlayers, onGuests, tees, myTee = 0, onMyTee, beforePlayer, max = MAX_ROUND_PLAYERS, maxNote, invitePlayer, invitationStatus }: {
   /** Something shown between me and each player / guest I add (Round Setup: the Attest switch, owner 2026-12-06). */
   beforePlayer?: (who: { key: string; name: string }) => ReactNode;
   /** Most players allowed (owner 2026-12-09: the game's limit, e.g. Match Play 4) and the note shown at it. */ max?: number; maxNote?: string;
   myName?: string; /** My profile photo (owner 2026-12-02: photos, not initials). */ myPhoto?: string | null;
   hostNote?: string; players: RoundPlayer[]; guests: RoundGuest[]; onPlayers: (next: RoundPlayer[]) => void; onGuests: (next: RoundGuest[]) => void;
+  invitePlayer?: (player: RoundPlayer, photo?: string | null) => Promise<boolean>;
+  invitationStatus?: Record<string, { status: string; photo: string | null }>;
   /** The course's tees (owner 2026-11-30: a tee chip on every row). None = no chips (no course yet, or a built scorecard). */
   tees?: TeeOption[]; myTee?: number; onMyTee?: (index: number) => void;
 }) {
@@ -40,11 +42,11 @@ export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scor
       <View style={styles.formation}>
         {[[0, 1, 2], [3, 4]].map((row, rowIndex) => <View key={rowIndex} style={styles.formationRow}>
           {row.map(index => {
-            const members = [{ name: myName, photo: myPhoto, kind: "host" }, ...players.map(p => ({ name: p.name, photo: p.profileId ? photos[p.profileId] : null, kind: "player" })), ...guests.map(g => ({ name: g.name, photo: null, kind: "guest" }))];
+            const members = [{ name: myName, photo: myPhoto, kind: "host", status: "joined" }, ...players.map(p => ({ name: p.name, photo: p.profileId ? invitationStatus?.[p.profileId]?.photo ?? photos[p.profileId] : null, kind: "player", status: p.profileId ? invitationStatus?.[p.profileId]?.status : undefined })), ...guests.map(g => ({ name: g.name, photo: null, kind: "guest", status: undefined }))];
             const member = members[index];
             return <View key={index} style={styles.formationSlot}>
-              {member ? <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${member.name}`} onPress={() => setEditing(index)}><Avatar name={member.name} photoUrl={member.photo} size={52} /></Pressable> : <Pressable accessibilityRole="button" accessibilityLabel="Add a player" disabled={open === 0} onPress={() => setAdding(index)} style={[styles.formationEmpty, open === 0 && { opacity: 0.35 }]}><SymbolView name="plus" size={20} tintColor={colors.wizardMuted} /></Pressable>}
-              <Text numberOfLines={1} style={styles.formationName}>{member?.name ?? "Add Player"}</Text>
+              {member ? <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${member.name}${member.status === "invited" ? ", invited" : member.kind === "player" && member.status === "joined" ? ", joined" : ""}`} onPress={() => setEditing(index)}><View style={member.status === "invited" ? { opacity: 0.45 } : undefined}><Avatar name={member.name} photoUrl={member.photo} size={52} /></View>{member.kind === "player" && member.status === "joined" && <View style={styles.accepted}><SymbolView name="checkmark" size={11} tintColor="#ffffff" /></View>}</Pressable> : <Pressable accessibilityRole="button" accessibilityLabel="Add a player" disabled={open === 0} onPress={() => setAdding(index)} style={[styles.formationEmpty, open === 0 && { opacity: 0.35 }]}><SymbolView name="plus" size={20} tintColor={colors.wizardMuted} /></Pressable>}
+              <Text numberOfLines={1} style={styles.formationName}>{member?.status === "invited" ? "Invited" : member?.name ?? "Add Player"}</Text>
               {member?.kind === "guest" && <Text style={styles.rowNote}>Guest</Text>}
             </View>;
           })}
@@ -53,7 +55,7 @@ export function PlayersEditor({ myName = "You", myPhoto = null, hostNote = "Scor
       <Modal visible={adding !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAdding(null)}>
         <View style={styles.sheet}><View style={styles.sheetTop}><Text style={styles.sheetTitle}>Add Player</Text><Pressable accessibilityRole="button" onPress={() => setAdding(null)}><Text style={styles.rowName}>Done</Text></Pressable></View>
         {adding !== null && <AddPlayer autoFocus onDone={() => setAdding(null)} taken={players.flatMap(p => p.profileId ? [p.profileId] : [])}
-        onInvite={(player, photo) => { if (player.profileId) setPhotos(all => ({ ...all, [player.profileId!]: photo ?? null })); onPlayers([...players, player]); setAdding(null); }}
+        onInvite={(player, photo) => { void (async () => { if (invitePlayer && !await invitePlayer(player, photo)) return; if (player.profileId) setPhotos(all => ({ ...all, [player.profileId!]: photo ?? null })); onPlayers([...players, player]); setAdding(null); })(); }}
         onGuest={name => { onGuests([...guests, { id: newGuestId(), name, handicap: null }]); setAdding(null); }} />}
         </View>
       </Modal>
@@ -194,6 +196,7 @@ const styles = StyleSheet.create({
   formation: { gap: 8, alignItems: "center" },
   formationRow: { flexDirection: "row", justifyContent: "center", gap: 12 },
   formationSlot: { width: 84, alignItems: "center", gap: 3 },
+  accepted: { position: "absolute", top: -2, right: -3, width: 21, height: 21, borderRadius: 11, backgroundColor: "rgba(30, 160, 91, 0.8)", alignItems: "center", justifyContent: "center" },
   formationEmpty: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderStyle: "dashed", borderColor: colors.wizardLine, alignItems: "center", justifyContent: "center" },
   formationName: { maxWidth: 84, fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   list: { gap: 6 },

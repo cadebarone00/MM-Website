@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { apiJson } from "~/lib/api.ts";
@@ -14,6 +14,7 @@ import { GoldBox } from "~/components/trips/GoldBox.tsx";
  * the round; Decline drops it. Also keeps the Play tab's red badge equal to the number waiting. Refreshes when Play is shown.
  */
 const BUSY = ALREADY_IN_ROUND;
+type LobbyInvite = { id: string; hostName: string; status: "invited" | "joined"; roundStatus: "open" | "started"; roundId: string | null };
 
 /** "My round ›": Play setup shows the open round (go to it, or delete / leave it). */
 export function MyRound() {
@@ -34,9 +35,9 @@ export function useRoundInviteCount(): number | null {
   useFocusEffect(useCallback(() => {
     let live = true;
     // Round invites only: Trip / Tourney / League invites arrive in Messages (spec "Feature: Messages", 2026-12-01).
-    apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites").then((reply) => {
+    Promise.all([apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites"), apiJson<{ invitations?: LobbyInvite[] }>("/api/app/play-lobby")]).then(([reply, lobby]) => {
       if (!live || !reply.ok) return;
-      const n = Array.isArray(reply.body.invites) ? reply.body.invites.length : 0;
+      const n = (Array.isArray(reply.body.invites) ? reply.body.invites.length : 0) + (lobby.ok ? (lobby.body.invitations ?? []).filter(i => i.status === "invited").length : 0);
       setCount(n);
       setPlay(n);
     });
@@ -51,8 +52,33 @@ export function RoundInvites({ onCount, onJoined }: { onCount: (n: number) => vo
   const [invites, setInvites] = useState<InviteSummary[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lobbies, setLobbies] = useState<LobbyInvite[]>([]);
 
-  const show = useCallback((list: InviteSummary[]) => { setInvites(list); onCount(list.length); }, [onCount]);
+  const show = useCallback((list: InviteSummary[]) => { setInvites(list); }, []);
+  useEffect(() => { onCount(invites.length + lobbies.filter(i => i.status === "invited").length); }, [invites, lobbies, onCount]);
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    const refresh = async () => { const [reply, live] = await Promise.all([apiJson<{ invitations?: LobbyInvite[] }>("/api/app/play-lobby"), apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites")]); if (active && reply.ok) setLobbies(reply.body.invitations ?? []); if (active && live.ok) setInvites(live.body.invites ?? []); };
+    void refresh();
+    const timer = setInterval(() => void refresh(), 5000);
+    return () => { active = false; clearInterval(timer); };
+  }, []));
+
+  async function answerLobby(id: string, join: boolean) {
+    setBusy(id); setError(null);
+    const reply = await apiJson("/api/app/play-lobby", { method: "POST", body: { action: "answer", id, join } });
+    setBusy(null);
+    if (!reply.ok) { setError(reply.error); return; }
+    setLobbies(current => join ? current.map(item => item.id === id ? { ...item, status: "joined" } : item) : current.filter(item => item.id !== id));
+  }
+  async function leaveLobby(id: string) {
+    setBusy(id); setError(null);
+    const reply = await apiJson("/api/app/play-lobby", { method: "POST", body: { action: "leave", id } });
+    setBusy(null);
+    if (!reply.ok) { setError(reply.error); return; }
+    setLobbies(current => current.filter(item => item.id !== id));
+  }
 
   useFocusEffect(useCallback(() => {
     let live = true;
@@ -78,9 +104,16 @@ export function RoundInvites({ onCount, onJoined }: { onCount: (n: number) => vo
     if (join) { if (onJoined) onJoined(roundId); else router.push({ pathname: "/rounds/[id]", params: { id: roundId } }); }
   }
 
-  if (!invites.length && !error) return <Text style={styles.empty}>No round invites yet.</Text>;
+  if (!invites.length && !lobbies.length && !error) return <Text style={styles.empty}>No round invites yet.</Text>;
   return (
     <View style={styles.list} accessibilityLabel="Round invites">
+      {lobbies.map(invite => <GoldBox key={invite.id} style={styles.invite}>
+        <Text style={styles.text}><Text style={styles.bold}>{firstName(invite.hostName)}</Text> {invite.status === "invited" ? "has invited you to play a round" : invite.roundStatus === "started" ? "started the round" : "is setting up the round"}</Text>
+        {invite.status === "invited" ? <View style={styles.buttons}>
+          <Pressable accessibilityRole="button" disabled={busy === invite.id} onPress={() => void answerLobby(invite.id, true)} style={[styles.button, styles.join]}><Text style={[styles.buttonText, styles.joinText]}>Accept</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={busy === invite.id} onPress={() => void answerLobby(invite.id, false)} style={styles.button}><Text style={styles.buttonText}>Decline</Text></Pressable>
+        </View> : invite.roundStatus === "started" && invite.roundId ? <Pressable accessibilityRole="button" style={[styles.button, styles.join]} onPress={() => router.push({ pathname: "/rounds/[id]", params: { id: invite.roundId! } })}><Text style={[styles.buttonText, styles.joinText]}>Open Round</Text></Pressable> : <View style={styles.buttons}><Text style={styles.text}>Joined · Waiting for the host to start</Text><Pressable accessibilityRole="button" disabled={busy === invite.id} onPress={() => void leaveLobby(invite.id)} style={styles.button}><Text style={styles.buttonText}>Leave</Text></Pressable></View>}
+      </GoldBox>)}
       {invites.map((invite) => {
         const line = inviteLine(invite);
         return (

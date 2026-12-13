@@ -15,7 +15,6 @@ export function WebsiteHero() {
   return <section className={styles.hero} aria-labelledby="hero-title">
     <Image src="/marketing/course-hero.jpg" alt="A golf course beside a lake, with mountains beyond the fairway" fill priority sizes="100vw" className={styles.heroImage} />
     <div className={styles.heroOverlay} />
-    <div className={styles.heroBlend} aria-hidden="true" />
     <div className={styles.heroCopy}>
       <h1 id="hero-title"><span className={styles.heroLogo} role="img" aria-label="Balata" /></h1>
       <p className={styles.intro}>{heroCopy.description}</p>

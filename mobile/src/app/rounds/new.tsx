@@ -40,6 +40,10 @@ import { dayDate, dayText } from "~/lib/setupHelpers.ts";
 import { nudgeMyLiveActivity } from "~/lib/liveActivityNudge.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import type { RoundPlayer } from "@/lib/platform/personalRound";
+
+type LobbyPlayer = { profileId: string; name: string; status: string; photo: string | null };
+type LobbyReply = { lobby: { id: string; setup: { form?: RoundSetupForm }; players: LobbyPlayer[] } | null };
 
 type CourseLoad = { status: "none" } | { status: "loading" } | { status: "ready" } | { status: "error"; message: string };
 /** Betting games (Skins, Nassau, Wolf…) are off in Play setup for now (owner 2026-12-06); flip to bring them back. */
@@ -103,6 +107,10 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   }, []);
   const [unfinished, setUnfinished] = useState<PhoneRound | null>(null);
   const [starting, setStarting] = useState(false);
+  const [lobbyId, setLobbyId] = useState<string | null>(null);
+  const [lobbyPlayers, setLobbyPlayers] = useState<LobbyPlayer[]>([]);
+  const lobbyWrites = useRef<Promise<unknown>>(Promise.resolve());
+  const lobbyLoaded = useRef(false);
   const [startError, setStartError] = useState<string | null>(null);
   // My Golf Settings presets fill the page in once, unless I've already changed something.
   const touched = useRef(false);
@@ -119,6 +127,61 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
     return [...all].sort((a, b) => at(a.key) - at(b.key));
   }, [myId, myName, form.players, form.guests, form.playerOrder]);
   const built = useMemo(() => buildRoundSetup(SHOW_GAMES ? form : withoutGames(form)), [form]);
+
+  // Restore the host's open setup and refresh responses while this screen is open.
+  useEffect(() => {
+    if (sim) return;
+    let active = true;
+    const loadLobby = async () => {
+      const reply = await apiJson<LobbyReply>("/api/app/play-lobby");
+      if (!active || !reply.ok) return;
+      const lobby = reply.body.lobby;
+      if (!lobbyLoaded.current) {
+        lobbyLoaded.current = true;
+        if (lobby?.setup.form && !touched.current) {
+          const saved = lobby.setup.form;
+          setForm(saved);
+          if (saved.course) { setPicked({ ref: saved.course.ref, name: saved.course.name, place: saved.course.place }); setLoad({ status: "ready" }); }
+          touched.current = true;
+        }
+      }
+      if (!lobby) return;
+      setLobbyId(lobby.id);
+      setLobbyPlayers(lobby.players);
+      setForm(current => {
+        const active = lobby.players.filter(p => p.status === "invited" || p.status === "joined");
+        const players = active.map(p => current.players.find(old => old.profileId === p.profileId) ?? { profileId: p.profileId, name: p.name, handicap: null });
+        return players.length === current.players.length && players.every((p, i) => p.profileId === current.players[i]?.profileId) ? current : { ...current, players, teams: [] };
+      });
+    };
+    void loadLobby();
+    const timer = setInterval(() => void loadLobby(), 5000);
+    return () => { active = false; clearInterval(timer); };
+  }, [sim]);
+
+  // Writes are serialized so a slower earlier setup cannot overwrite a later choice.
+  const saveLobby = (next: RoundSetupForm) => {
+    const write = lobbyWrites.current.then(() => apiJson<{ id: string }>("/api/app/play-lobby", { method: "POST", body: { action: "save", ...(lobbyId ? { id: lobbyId } : {}), setup: { form: next } } }));
+    lobbyWrites.current = write;
+    return write;
+  };
+  useEffect(() => {
+    if (!lobbyId || sim || starting) return;
+    const timer = setTimeout(() => { void saveLobby(form); }, 500);
+    return () => clearTimeout(timer);
+  }, [form, lobbyId, sim, starting]);
+
+  async function invitePlayer(player: RoundPlayer): Promise<boolean> {
+    if (sim) return true;
+    if (!player.profileId) return false;
+    const saved = await saveLobby(form);
+    if (!saved.ok) { Alert.alert("Could Not Send Invite", saved.error); return false; }
+    setLobbyId(saved.body.id);
+    const sent = await apiJson("/api/app/play-lobby", { method: "POST", body: { action: "invite", id: saved.body.id, profileId: player.profileId } });
+    if (!sent.ok) { Alert.alert("Could Not Send Invite", sent.error); return false; }
+    setLobbyPlayers(current => [...current.filter(p => p.profileId !== player.profileId), { profileId: player.profileId!, name: player.name, status: "invited", photo: null }]);
+    return true;
+  }
 
   useEffect(() => {
     let live = true;
@@ -232,7 +295,10 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
     setStartError(null);
     // Every round starts in the database, so there's always a code to share and friends can join any time.
     if (sim) { setStarting(false); sim.onStart(setup); return; }
-    const reply = await apiJson<{ id?: string }>("/api/rounds/shared", { method: "POST", body: { setup, invites: form.players.flatMap((p) => p.profileId ? [p.profileId] : []) } });
+    await lobbyWrites.current;
+    const reply = lobbyId
+      ? await apiJson<{ id?: string }>("/api/app/play-lobby", { method: "POST", body: { action: "start", id: lobbyId, setup } })
+      : await apiJson<{ id?: string }>("/api/rounds/shared", { method: "POST", body: { setup, invites: form.players.flatMap((p) => p.profileId ? [p.profileId] : []) } });
     setStarting(false);
     if (reply.ok && reply.body.id) {
       nudgeMyLiveActivity();
@@ -366,7 +432,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <LiftedBox style={styles.lobby} contentStyle={styles.lobbyContent}>
 
-          <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(t) => set({ tee: t })} myName={myName} myPhoto={myPhoto} hostNote={form.scoring === "keeper" ? "Scorekeeper" : "Host"} players={form.players} guests={form.guests} onPlayers={(players) => set({ players, teams: [] })} onGuests={(guests) => set({ guests, teams: [] })}
+          <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(t) => set({ tee: t })} myName={myName} myPhoto={myPhoto} hostNote={form.scoring === "keeper" ? "Scorekeeper" : "Host"} players={form.players} guests={form.guests} invitePlayer={invitePlayer} invitationStatus={Object.fromEntries(lobbyPlayers.map(p => [p.profileId, { status: p.status, photo: p.photo }]))} onPlayers={(players) => { const removed = form.players.filter(p => p.profileId && !players.some(next => next.profileId === p.profileId)); if (lobbyId && removed.length) { void (async () => { for (const player of removed) { const result = await apiJson("/api/app/play-lobby", { method: "POST", body: { action: "remove", id: lobbyId, profileId: player.profileId } }); if (!result.ok) { Alert.alert("Could Not Remove Player", result.error); return; } } set({ players, teams: [] }); })(); } else set({ players, teams: [] }); }} onGuests={(guests) => set({ guests, teams: [] })}
             beforePlayer={attesting ? attestSwitch : undefined} {...(def ? { max: Math.max(...def.players), maxNote: `${def.name}: up to ${Math.max(...def.players)} players` } : {})} />
         </LiftedBox>
         <View style={styles.settingsTabs}>{([['course', 'Course'], ['scoring', 'Scoring'], ['comp', 'Comp']] as const).map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: settingsTab === key }} onPress={() => setSettingsTab(key)} style={[styles.settingsPill, settingsTab === key && styles.settingsPillActive]}><Text style={[styles.settingsPillText, settingsTab === key && styles.settingsPillTextActive]}>{label}</Text></Pressable>)}</View>
@@ -571,6 +637,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
 
         {/* Hidden while typing a player (owner 2026-12-09: testers tapped Next instead of adding). */}
         {!keyboardUp && <View style={styles.bottom}>
+          {lobbyId && <Pressable accessibilityRole="button" disabled={starting} style={styles.textButton} onPress={() => Alert.alert("Cancel Round Setup?", "This cancels its invitations.", [{ text: "Keep Setup", style: "cancel" }, { text: "Cancel Setup", style: "destructive", onPress: () => { void (async () => { setStarting(true); await lobbyWrites.current; const reply = await apiJson("/api/app/play-lobby", { method: "POST", body: { action: "cancel", id: lobbyId } }); if (!reply.ok) { setStarting(false); Alert.alert("Could Not Cancel", reply.error); return; } router.back(); })(); } }])}><Text style={styles.textButtonText}>Cancel Setup</Text></Pressable>}
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: !built.setup || !fits || starting, busy: starting }} disabled={!built.setup || !fits || starting}
             onPress={() => { tap(); setPage("start"); }}
             style={({ pressed }) => [styles.start, (!built.setup || !fits) && styles.startOff, pressed && styles.pressed]}>

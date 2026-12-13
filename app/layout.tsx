@@ -16,6 +16,14 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Balata",
   description: "Golf trips, friendly competition, live scoring, and your golf community.",
+  // Link previews (iMessage, texts, socials): our domain + one Balata card, so a shared link never shows a random page photo.
+  metadataBase: new URL("https://www.balatagolfapp.com"),
+  openGraph: {
+    siteName: "Balata",
+    type: "website",
+    images: [{ url: "/og-balata.png", width: 1200, height: 630, alt: "Balata" }],
+  },
+  twitter: { card: "summary_large_image", images: ["/og-balata.png"] },
 };
 
 // Lock the page to the device's own width and disable pinch-zoom — without

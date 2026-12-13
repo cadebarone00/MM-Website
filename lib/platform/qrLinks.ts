@@ -10,8 +10,8 @@ export type EventQrKind = Exclude<QrKind, "friend">;
 /** One row in the Join card (GET /api/app/qr/events; supabase/qr_invites.sql my_invitable_events). */
 export interface InvitableEvent { kind: EventQrKind; id: string; name: string; canInvite: boolean; reason: string | null }
 
-export const QR_LINK_ORIGIN = "https://www.themaroon.site";
-const HOSTS = new Set(["www.themaroon.site", "themaroon.site"]);
+export const QR_LINK_ORIGIN = "https://www.balatagolfapp.com";
+const HOSTS = new Set(["www.balatagolfapp.com", "balatagolfapp.com", "www.themaroon.site", "themaroon.site"]);
 
 /** The link that goes in the QR code. */
 export function qrWebUrl(kind: QrKind, value: string, origin: string = QR_LINK_ORIGIN): string {

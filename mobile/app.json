@@ -14,7 +14,7 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSSupportsLiveActivities": true
       },
-      "associatedDomains": ["applinks:www.themaroon.site", "applinks:themaroon.site"]
+      "associatedDomains": ["applinks:www.balatagolfapp.com", "applinks:balatagolfapp.com", "applinks:www.themaroon.site", "applinks:themaroon.site"]
     },
     "android": {
       "adaptiveIcon": {
@@ -29,6 +29,12 @@
           "action": "VIEW",
           "autoVerify": true,
           "data": [
+            { "scheme": "https", "host": "www.balatagolfapp.com", "pathPrefix": "/golf-trips/join/" },
+            { "scheme": "https", "host": "www.balatagolfapp.com", "path": "/leagues/join" },
+            { "scheme": "https", "host": "www.balatagolfapp.com", "path": "/tourneys/join" },
+            { "scheme": "https", "host": "www.balatagolfapp.com", "path": "/rounds/join" },
+            { "scheme": "https", "host": "www.balatagolfapp.com", "pathPrefix": "/f/" },
+            { "scheme": "https", "host": "balatagolfapp.com", "pathPrefix": "/f/" },
             { "scheme": "https", "host": "www.themaroon.site", "pathPrefix": "/golf-trips/join/" },
             { "scheme": "https", "host": "www.themaroon.site", "path": "/leagues/join" },
             { "scheme": "https", "host": "www.themaroon.site", "path": "/tourneys/join" },

@@ -6,6 +6,14 @@ Open **app-workflow.html** for the interactive version. Select a workflow box to
 
 ## What changed
 
+**2026-12-12 - Play pre-start invitations (implemented locally; deployment and phone verification not completed).** Previously choosing a player only queued an invitation until Start Round. The host now saves a pre-start setup and sends the invitation on selection; invited avatars are dimmed and accepted players show their name, full avatar and a check. Invitees accept or decline from Invites, and accepted players wait there until the host starts. Hosts can cancel the setup and accepted players can leave it. Starting transfers the group to a live round with existing one-live and capacity checks. The app and new endpoint require the `supabase/play_round_lobbies.sql` migration and server deployment; neither is verified. See the Play section and pre-start review; unresolved issues remain review_required.
+
+**2026-12-12 - Share Balata depth (presentation implemented locally; deployment not verified).** The bottom menu box previously had a gold outline; it now uses the shared lifted box treatment without an outline, retaining its translucent gold tint. Placement and sharing toast are unchanged; section 22 and the existing navigation annotation are updated.
+
+**2026-12-12 - Share Balata menu placement (presentation implemented locally; deployment not verified).** Previously Share Balata followed the scrolling menu items. It now stays at the bottom of the menu in a translucent gold box, with event Exit directly above it; the sharing toast is unchanged. Section 22 and the navigation flow annotation are updated.
+
+**2026-12-12 - Share Balata menu box (implemented locally; deployment not verified).** Previously the app menu had no app-sharing action. It now ends with Share Balata, with the event Exit button immediately above it in trips, leagues and tourneys. Tapping Share Balata shows ?Sharing will be available after app release?; no link is sent yet. Section 22 and the navigation flow annotation are updated.
+
 **2026-12-12 - Trips prediction tie gap (implemented locally; deployment not verified).** Previously the Trips list assigned tie probability to the opposing team. Team and next-match bars now retain both win probabilities, leaving the tie chance as a gap like the Golf board. Section 22 is affected; data sources and workflow paths remain unchanged.
 
 **2026-12-12 - Play tee dropdown direction (implemented locally; deployment and phone verification not verified).** The Play tee list previously opened below its row. It now opens above the row in the same list style, with scrolling when the available space is too short. Updated Play setup and the Mermaid annotation; tee selection and saved values are unchanged.
@@ -1744,6 +1752,8 @@ flowchart TD
   %% Selecting Golf defaults to Team leaderboard when available; individual-only defaults Indi and social defaults Overview.
   %% Golf personal header: both competitions show trip total, position and match points; individual only total/position; team-only/social no header; no weather/location.
   %% Trips list prediction bars retain both win chances, leaving the tie chance as a gap.
+  %% Play setup saves a lobby and sends invitations; acceptance waits for the host to start the live round.
+  %% App menu pins lifted, unoutlined translucent gold Share Balata to the bottom; event Exit sits immediately above, and sharing currently shows a toast.
   %% Home and individual leaderboard: numbers left-aligned with the Big Board at the 16px content edge; avatars start 28px after the number column start.
   %% Personal Golf board: internal rules fade toward phone edges; gold lower outline curves into screen sides and fades upward.
   %% Draft scheduling: missing date or time shows No Date Set; only organizers get a settings action.
@@ -2304,6 +2314,10 @@ The separate test-season controls operate on a designated database season. This 
 **Code:** `components/portal/admin/LiveScoringPreview.tsx`, `components/portal/admin/ScoringPreviewPhone.tsx`, `components/portal/admin/TestSeasonPanel.tsx`, `lib/live/testSeason.ts`.
 
 ## 22. Legacy integrations and unfinished pages
+
+**Expo menu sharing:** The shared app menu pins a lifted, unoutlined translucent gold Share Balata box at the bottom while menu items scroll. Trip, league and tournament menus place Exit immediately above it; any separate Leave action stays available. Share Balata currently shows ?Sharing will be available after app release? and does not send a link.
+
+**Play pre-start invitations:** Selecting an account in Play setup saves an open lobby and sends an invitation. The host sees a dim avatar and Invited until acceptance, then the name, full avatar and green check. The invitee accepts or declines in Invites; accepted players wait there and can leave before start. The host can return to the saved setup or cancel it, which closes invitations. Start transfers active invitees to a shared round, with accepted players joined and unanswered invitations retained. The server derives the caller from authentication; lobbies are stored in `play_round_lobbies` and `play_round_lobby_players`, with direct client table access denied. Existing one-live and guest capacity checks apply at start. Requires `supabase/play_round_lobbies.sql` and a deployed server; neither is verified. Review: docs/play-round-lobby-review.md, review_required.
 
 **Expo navigation gestures:** iOS ordinary stack pages support a rightward swipe to return to the preceding page. Play, Golf Trips, Tourneys and Leagues tab roots open their account menu with a rightward swipe starting at the left edge. Live and imported trips, leagues and member tournament detail also open their menu from the left edge; their Exit action leaves the event. Stack swipe-back and Android system Back are blocked in live and imported trips and leagues, while event overlays retain their own close actions. Trip loading and error pages keep their Back action. Real-device gesture interaction remains to be checked.
 

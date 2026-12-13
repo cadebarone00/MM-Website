@@ -98,6 +98,10 @@ export default function BuildingBlocks() {
           <Text style={styles.body}>The page every round starts from: Play, Trip, Tourney or League; stroke or match play; attesting on (who you're marking) or off. Tap SIM to switch.</Text>
           <Button label="Open Start Round page" variant="dark" onPress={() => router.push("/dev/start-round")} />
         </Section>
+        <Section title="Join screen simulator">
+          <Text style={styles.body}>The page that opens when you tap someone's invite: Play, Trip, Tourney or League; invite, already in, closed, broken link, loading, join failed. Tap SIM to switch.</Text>
+          <Button label="Open Join screen simulator" variant="dark" onPress={() => router.push("/dev/join")} />
+        </Section>
         <Section title="Play: 2 Players">
           <Text style={styles.body}>One pretend round played from both phones: the floating button switches between Cade (host) and Cam (invited friend). Create the round, attest on or off, join, score both sides, submit. Nothing is saved.</Text>
           <Button label="Open Play: 2 Players" variant="dark" onPress={() => router.push("/dev/play-two")} />
