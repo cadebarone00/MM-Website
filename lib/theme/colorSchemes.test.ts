@@ -19,7 +19,7 @@ test("The Maroon is the default and needs no attribute; unknown values fall back
   assert.doesNotMatch(buildSchemeCss(globals), /data-scheme="maroon"/);
 });
 
-test("colour maths round-trips; each scheme's reference colours land on its own", () => {
+test("color maths round-trips; each scheme's reference colors land on its own", () => {
   for (const hex of ["#500001", "#fbf8f1", "#b8945a", "#240001", "#ffffff", "#000000"]) assert.equal(oklchToHex(hexToOklch(hex)), hex);
   for (const scheme of COLOR_SCHEMES) for (const family of ["deep", "accent", "paper"] as const) {
     const lightness = (hex: string) => hexToOklch(hex).l;
@@ -28,7 +28,7 @@ test("colour maths round-trips; each scheme's reference colours land on its own"
   }
 });
 
-test("only maroon / gold / cream roles change; greys, greens and score colours are left alone", () => {
+test("only maroon / gold / cream roles change; greys, greens and score colors are left alone", () => {
   assert.equal(colorFamily("--lm-bg-111111", "#111111"), null);
   assert.equal(colorFamily("--lm-ink-a7d6a6", "#a7d6a6"), null);
   assert.equal(colorFamily("--lm-ink-ffb4b4", "#ffb4b4"), null);
@@ -43,8 +43,8 @@ test("every scheme keeps text as readable as The Maroon (lightness is kept)", ()
   const pairs: [string, string][] = [["#fbf8f1", "#240001"], ["#fbf8f1", "#500001"], ["#f4efe6", "#1d0b11"], ["#765018", "#fbf8f1"], ["#d6b85c", "#240001"]];
   for (const scheme of COLOR_SCHEMES) for (const [a, b] of pairs) {
     const original = contrastRatio(a, b);
-    const recoloured = contrastRatio(schemeColor(a, colorFamily("", a)!, scheme), schemeColor(b, colorFamily("", b)!, scheme));
-    assert.ok(recoloured >= Math.min(4.5, original * 0.85), `${scheme.name}: ${a} on ${b} ${recoloured.toFixed(2)} (Maroon ${original.toFixed(2)})`);
+    const recolored = contrastRatio(schemeColor(a, colorFamily("", a)!, scheme), schemeColor(b, colorFamily("", b)!, scheme));
+    assert.ok(recolored >= Math.min(4.5, original * 0.85), `${scheme.name}: ${a} on ${b} ${recolored.toFixed(2)} (Maroon ${original.toFixed(2)})`);
   }
 });
 
@@ -55,7 +55,7 @@ test("each scheme twin is one step more specific, and light mode still beats dar
   assert.ok(css.indexOf('html[data-scheme="green"]{--lm-bg-') < css.indexOf('html[data-scheme="green"][data-mode="light"], '));
 });
 
-test("colour scheme is a saved preference: read back with The Maroon as default, odd values refused", () => {
+test("color scheme is a saved preference: read back with The Maroon as default, odd values refused", () => {
   assert.equal(preferencesFromRow({}).colorScheme, "maroon");
   assert.equal(preferencesFromRow({ color_scheme: "navy" }).colorScheme, "navy");
   assert.deepEqual(preferenceChangeFromBody({ colorScheme: "desert" }), { ok: true, change: { colorScheme: "desert" } });

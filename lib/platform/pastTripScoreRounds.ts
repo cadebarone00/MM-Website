@@ -16,7 +16,8 @@ export function sheetRounds(draft: TripDraft): SheetRound[] {
     const holes: 9 | 18 = r.holes === 9 ? 9 : 18;
     // Stats rows only when hole by hole was remembered (owner 2026-12-12).
     const base = { number: r.number, holes, par: (r.holePars ?? []).slice(0, holes), stats: draft.remember === "holes" && r.stats !== false,
-      title: [`Round ${r.number}`, r.format, r.course.trim()].filter(Boolean).join(" · ") };
+      // "Round 1 - Fourball at Mid Pines" (owner 2026-12-14): plain dash and words, no dots.
+      title: `Round ${r.number} - ${r.format}${r.course.trim() ? ` at ${r.course.trim()}` : ""}` };
     const matches = draft.matches.filter((m) => m.round === r.number);
     if (draft.remember === "holes" && isMatchRound(kind, r.format)) {
       if (!ownBall(r.format as PastFormat)) return [{ ...base, stats: false, rows: matches.flatMap((m) => ([0, 1] as const).map((s) => ({ key: `${m.id}:${s}`, name: m.sides[s].map(name).join(" & "), side: { match: m.id, side: s } }))) }];
@@ -45,6 +46,8 @@ function columnsOf(rounds: SheetRound[]) {
   let at = 1;
   return rounds.map((r) => { const start = at + 1; at = start + r.holes + 1; return { round: r, start }; }); // Total at start + holes, then a gap
 }
+/** A sheet column's letters: 0 → A, 26 → AA. */
+function colLetter(c: number): string { let out = ""; for (let n = c + 1; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(65 + ((n - 1) % 26)) + out; return out; }
 /** Everyone with a row in any round, in the order they first show up. */
 function namesOf(rounds: SheetRound[]) {
   const names: string[] = [];
@@ -89,7 +92,14 @@ export function templateTable(rounds: SheetRound[]): TemplateRow[] {
     row("hole", hole); row("par", par);
     for (const name of namesOf(g.rounds)) {
       row("blank"); // a blank row before each player, so each one stands out (owner 2026-12-09)
-      const line = blank(); line[0] = name; row("player", line);
+      const line = blank(); line[0] = name;
+      // Tot adds itself up once pasted at A1 (owner 2026-12-14); blank until a hole is typed, so it never reads as 0.
+      const at = out.length + 1;
+      for (const { round: r, start } of cols) if (r.rows.some((x) => x.name === name)) {
+        const span = `${colLetter(start)}${at}:${colLetter(start + r.holes - 1)}${at}`;
+        line[start + r.holes] = `=IF(COUNT(${span})=0,"",SUM(${span}))`;
+      }
+      row("player", line);
       if (g.rounds.some((r) => r.stats && r.rows.some((x) => x.name === name && !x.side))) for (const stat of Object.values(STAT_ROWS)) { const cells = blank(); cells[0] = stat; row("stat", cells); }
     }
   });
@@ -100,22 +110,24 @@ export const templateGrid = (rounds: SheetRound[]) => templateTable(rounds).map(
 /** Copy template (plain text): the grid, tab-separated, so it pastes into any sheet as cells. */
 export const scoreTemplateText = (rounds: SheetRound[]) => templateGrid(rounds).map((row) => row.join("\t")).join("\n");
 
-/** The app's Scores page colours (owner 2026-12-12: "look the exact same… the greens"): its dark green board, cream
- *  names, gold hole numbers, light Par and stat text, and its soft gold lines (rgba(201,193,140,0.53) over the board, made solid). */
-const INK = { board: "#0d3023", cream: "#fbf8f1", gold: "#e7dd9e", ink: "#e5d4c7", line: "#717d5b" };
-const esc = (v: string | number) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** Template colors (owner 2026-12-14: white cards so typed scores show without changing the font color): white cells
+ *  and dark green text, with the app's green kept on the Hole row (gold numbers) and a light green Par row. */
+const INK = { board: "#ffffff", green: "#0d3023", gold: "#e7dd9e", tint: "#eef3ef", muted: "#4a5e52", line: "#b9c4bc" };
+const esc = (v: string | number) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  // Anything past plain ASCII (accents, dashes, apostrophes) as an HTML number, so no sheet can misread it as "Â…" (owner 2026-12-14).
+  .replace(/[^\x00-\x7f]/g, (c) => `&#${c.codePointAt(0)};`);
 
 /**
- * Copy template (styled; owner 2026-12-12: the same look as the app's Scores page, its greens): the same table as HTML —
- * the dark green board, cream names, gold Hole row, light Par and stat rows, soft gold lines — which Google Sheets and
+ * Copy template (styled; owner 2026-12-14: white cards): the same table as HTML — white cells with dark green text,
+ * a green Hole row with gold numbers, a light green Par row, soft lines — which Google Sheets and
  * Excel keep when pasted. The plain text copy goes along with it for anything that can't take styles.
  */
 export function scoreTemplateHtml(rounds: SheetRound[]): string {
   const rows = templateTable(rounds);
   const cell = (v: string | number, style: string, span = 1) => `<td${span > 1 ? ` colspan="${span}"` : ""} style="${style}">${esc(v)}</td>`;
   const border = `border:1px solid ${INK.line};`;
-  // Every cell on the board colour, like the app's sheet; Georgia stands in for the app's serif.
-  const base = `font-family:Georgia,'Times New Roman',serif;font-size:11pt;height:24px;background:${INK.board};color:${INK.cream};`;
+  // Every cell on the board color, like the app's sheet; Georgia stands in for the app's serif.
+  const base = `font-family:Georgia,'Times New Roman',serif;font-size:11pt;height:24px;background:${INK.board};color:${INK.green};`;
   const html = rows.map((r) => {
     const width = r.cells.length;
     if (r.kind === "group") return `<tr>${cell(r.cells[0], `${base}font-weight:bold;font-size:14pt;padding:6px 8px;`, width)}</tr>`;
@@ -135,14 +147,15 @@ export function scoreTemplateHtml(rounds: SheetRound[]): string {
       const inRound = c > 0 && (r.spans ?? rows.find((x) => x.kind === "title" && x.gaps === r.gaps)?.spans ?? []).some((s2) => c >= s2.start && c < s2.start + s2.width);
       if (c > 0 && !inRound) return cell("", base);
       const head = c === 0;
-      const style = r.kind === "hole" ? `${base}${border}border-bottom:2px solid ${INK.line};color:${INK.gold};font-weight:bold;font-size:10pt;${head ? "" : "text-align:center;"}`
-        : r.kind === "par" ? `${base}${border}color:${INK.ink};font-size:10pt;${head ? "" : "text-align:center;"}`
-        : r.kind === "player" ? `${base}${border}${head ? "font-weight:bold;" : "text-align:center;font-weight:bold;"}color:${INK.cream};`
-        : `${base}${border}color:${INK.ink};font-size:10pt;${head ? "padding-left:14px;" : "text-align:center;"}`;
+      const style = r.kind === "hole" ? `${base}${border}background:${INK.green};color:${INK.gold};font-weight:bold;font-size:10pt;${head ? "" : "text-align:center;"}`
+        : r.kind === "par" ? `${base}${border}background:${INK.tint};color:${INK.muted};font-size:10pt;${head ? "" : "text-align:center;"}`
+        : r.kind === "player" ? `${base}${border}${head ? "font-weight:bold;" : "text-align:center;font-weight:bold;"}`
+        : `${base}${border}color:${INK.muted};font-size:10pt;${head ? "padding-left:14px;" : "text-align:center;"}`;
       return cell(v, `${style}${head ? "min-width:140px;" : "width:34px;"}`);
     }).join("")}</tr>`;
   }).join("");
-  return `<table style="border-collapse:collapse;background:${INK.board};">${html}</table>`;
+  // Tells the sheet the text is UTF-8 (Google Sheets / Excel otherwise read it as Latin-1: the stray "Â").
+  return `<meta charset="utf-8"><table style="border-collapse:collapse;background:${INK.board};">${html}</table>`;
 }
 
 const yes = (v: unknown) => /^(y|yes|1|✓|x|hit|true)$/i.test(String(v ?? "").trim());

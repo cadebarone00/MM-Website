@@ -43,7 +43,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const [catalog, cookieStore] = await Promise.all([getSeasonCatalog(), cookies()]);
-  // Settings → Appearance: Light on this device (dark = none); colour scheme (The Maroon = none), the account's copy is checked by ColorSchemeSync.
+  // Settings → Appearance: Light on this device (dark = none); color scheme (The Maroon = none), the account's copy is checked by ColorSchemeSync.
   return (
     <html
       lang="en"

@@ -16,6 +16,8 @@ import type { CountingResult } from "./countingScores.ts";
 
 export interface ImportedTripView {
   previewMatch: GolfMatchPreview;
+  /** The teams' colors picked when importing (owner 2026-12-14), for the Golf tab's team colors. */
+  teamColors?: [string | null, string | null];
   /** Each round's format for the schedule draft ("round<n>Format"). */
   roundFormats: Record<string, string>;
   /** Counting Scores rounds (owner 2026-12-08), shown like a live trip's: each team's total, who counted. `strokes`: shown as
@@ -56,7 +58,8 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
   const line = (id: string) => results.players.find((p) => p.player === id);
   const golfer = (id: string, course: string) => {
     const p = trip.players.find((x) => x.id === id);
-    return { name: p?.name ?? "Unknown player", hcp: p?.handicap ?? 0, thru: "F", score: "", teeTime: "", course, points: line(id)?.matchPoints,
+    return {
+    ...(trip.teamColors ? { teamColors: trip.teamColors } : {}), name: p?.name ?? "Unknown player", hcp: p?.handicap ?? 0, thru: "F", score: "", teeTime: "", course, points: line(id)?.matchPoints,
       avatarUrl: member(id)?.avatarUrl ?? null, username: member(id)?.username ?? null };
   };
 

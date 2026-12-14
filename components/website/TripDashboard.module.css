@@ -1,4 +1,4 @@
-/* Website → Golf trips → one trip (WebsiteTripDashboard). Balata Live colours: dark maroon bar, cream text, gold. */
+/* Website → Golf trips → one trip (WebsiteTripDashboard). Balata Live colors: dark maroon bar, cream text, gold. */
 .page{max-width:1280px;margin:0 auto;padding:24px var(--page-gutter,16px) 56px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px}
 .back{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;color:#500001;font:700 13px/1 var(--font-barlow),Arial,sans-serif;text-decoration:none}
 .back:hover{text-decoration:underline}

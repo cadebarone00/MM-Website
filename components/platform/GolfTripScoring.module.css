@@ -256,7 +256,7 @@
 .sheetFull .exitButton{top:calc(8px + var(--app-safe-top))}
 .holeSelection{display:flex;flex-direction:column;gap:6px}
 /* Card score shapes (match the leaderboard card): birdie circle, eagle-or-better double circle, bogey box, double bogey or
-   worse double box. Rings are box-shadows so the cell never changes size; the double's gap is the tinted section colour. */
+   worse double box. Rings are box-shadows so the cell never changes size; the double's gap is the tinted section color. */
 .shape{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;padding-top:2px;line-height:1;font-variant-numeric:lining-nums tabular-nums}
 .shapeCircle{border-radius:50%}
 .shapeBox{border-radius:2px}

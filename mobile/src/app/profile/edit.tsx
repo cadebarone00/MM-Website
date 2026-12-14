@@ -158,7 +158,7 @@ function EditForm({ initial }: { initial: Initial }) {
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           {/* One circle: your photo, or the default picture until you add one. */}
           <Pressable accessibilityRole="button" accessibilityLabel="Edit photo" disabled={busy === "photo" || !initial.photoAvailable} onPress={editPicture} style={styles.circles}>
-            {pendingPhoto || photoUrl ? <View style={styles.photoRing}><Image source={{ uri: pendingPhoto ?? assetUrl(photoUrl ?? "") }} style={styles.photo} contentFit="cover" /></View>
+            {pendingPhoto || photoUrl ? <View style={styles.photoRing}><Image source={{ uri: pendingPhoto ?? assetUrl(photoUrl ?? "") }} cachePolicy="memory-disk" style={styles.photo} contentFit="cover" /></View>
               : <Avatar name={name} size={92} />}
             {busy === "photo" && <View style={styles.photoBusy}><ActivityIndicator color={colors.cream} /></View>}
           </Pressable>

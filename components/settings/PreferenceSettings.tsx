@@ -82,7 +82,7 @@ export function GolfPreferences({ initial, save = saveAccountPreference }: { ini
   </div>;
 }
 
-/** Settings → Appearance → Colour scheme: recolours the app straight away; saved on the account so every device follows. */
+/** Settings → Appearance → Color scheme: recolors the app straight away; saved on the account so every device follows. */
 export function ColorSchemeSetting({ initial, save = saveAccountPreference }: { initial: Preferences; save?: SavePreference }) {
   const { prefs, change, error } = usePreferences(initial, save);
   // The app shows whatever is picked here, and goes back with it if saving fails.
@@ -90,7 +90,7 @@ export function ColorSchemeSetting({ initial, save = saveAccountPreference }: { 
   const pick = (id: ColorSchemeId) => void change({ colorScheme: id });
   const current = COLOR_SCHEMES.find((s) => s.id === prefs.colorScheme);
   return <div className={styles.schemeGroup}>
-    <p className={styles.fieldLabel} id="pref-scheme">Colour scheme</p>
+    <p className={styles.fieldLabel} id="pref-scheme">Color scheme</p>
     <div className={styles.schemes} role="group" aria-labelledby="pref-scheme">
       {COLOR_SCHEMES.map((s) => <button key={s.id} type="button" aria-pressed={prefs.colorScheme === s.id} aria-label={s.name} title={s.name}
         className={styles.schemeSwatch} style={{ background: `linear-gradient(135deg, ${s.deep} 0 55%, ${s.accent} 55% 75%, ${s.paper} 75%)` }} onClick={() => pick(s.id)} />)}

@@ -10,6 +10,8 @@ import type { TripHomeData } from "@/lib/platform/tripHome";
 /** The server's trip page data (lib/platform/tripPageData.ts, which is server-only, so the shape is restated here). */
 /** The imported trip's results (lib/platform/importedTripPresentation.ts ImportedTripView, restated: the parts the app shows). */
 export type ImportedTripView = {
+  /** The teams' colors picked when importing (owner 2026-12-14). */
+  teamColors?: [string | null, string | null];
   previewMatch: GolfMatchPreview; roundFormats: Record<string, string>; competitionType: { individual: string | null; team: string | null };
   teamNames: [string, string] | null; tripStats: TripStatsView | null; headline: { team: string | null; champion: string | null };
   /** Counting Scores rounds (owner 2026-12-08); absent from servers before that. */

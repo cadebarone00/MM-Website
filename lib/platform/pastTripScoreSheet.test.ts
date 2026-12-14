@@ -20,8 +20,8 @@ function draft(): TripDraft {
 test("template grid (owner 2026-12-09): rounds side by side; each player's stats right under their scores", () => {
   const grid = templateGrid(sheetRounds(draft()));
   assert.equal(grid[0][0], "Individual Scores");
-  assert.equal(grid[1][2], "Round 1 · Stroke Play · Pinehurst The Cradle");
-  assert.equal(grid[1][13], "Round 2 · Stroke Play · No. 2", "round 2 starts after round 1's 9 holes, Total and a gap");
+  assert.equal(grid[1][2], "Round 1 - Stroke Play at Pinehurst The Cradle");
+  assert.equal(grid[1][13], "Round 2 - Stroke Play at No. 2", "round 2 starts after round 1's 9 holes, Total and a gap");
   assert.deepEqual([grid[2][0], grid[2][2], grid[2][11], grid[2][13]], ["Hole", 1, "Tot", 1]);
   assert.deepEqual([grid[3][0], grid[3][2], grid[3][11]], ["Par", 3, 27]);
   assert.deepEqual(grid.slice(4).map((r) => r[0]), ["", "Ann", "Putts", "Fairways (Y/N)", "Greens (Y/N)", "", "Ben", "Putts", "Fairways (Y/N)", "Greens (Y/N)"]);
@@ -68,8 +68,8 @@ test("styled copy (owner 2026-12-09): one-ball team rounds grouped under the ind
   assert.ok(labels.indexOf("Team Rounds") > labels.indexOf("Ann"), "team rounds below");
   assert.ok(labels.includes("Ann & Ben") && labels.includes("Cy & Di"));
   const html = scoreTemplateHtml(rounds);
-  assert.match(html, /border:1px solid #717d5b/);
-  assert.match(html, /background:#0d3023/);
+  assert.match(html, /border:1px solid #b9c4bc/);
+  assert.match(html, /background:#ffffff;color:#0d3023/);
   // Pairs' holes typed under the team round read back as that side's holes.
   const at = labels.indexOf("Ann & Ben"), titleRow = grid.findIndex((r, i) => i > labels.indexOf("Team Rounds") && r.some((v) => String(v).startsWith("Round 2")));
   const start = grid[titleRow].findIndex((v) => String(v).startsWith("Round 2"));
@@ -77,4 +77,21 @@ test("styled copy (owner 2026-12-09): one-ball team rounds grouped under the ind
   const read = readPastedScores(text, rounds);
   assert.deepEqual(read.problems, []);
   assert.deepEqual(read.sides[0], { match: "m2", side: 0, holes: Array(18).fill(4) });
+});
+
+test("copy template (owner 2026-12-14): plain round titles, and no character a sheet can misread as \"Â\"", async () => {
+  const { scoreTemplateHtml } = await import("./pastTripScoreRounds.ts");
+  const html = scoreTemplateHtml([{ number: 1, title: "Round 1 - Fourball at Mid Pines", holes: 9, par: [4, 4, 3, 5, 4, 4, 3, 4, 5], stats: false, rows: [{ key: "a", name: "José O’Neil" }] }]);
+  assert.ok(html.startsWith('<meta charset="utf-8">'));
+  assert.ok(html.includes("Round 1 - Fourball at Mid Pines"));
+  assert.ok(![...html].some((c) => c.codePointAt(0)! > 127), "every non-ASCII character is written as an HTML number");
+  assert.ok(html.includes("Jos&#233; O&#8217;Neil"));
+});
+
+test("Tot adds itself up (owner 2026-12-14): a formula per player per round, blank until a hole is typed", () => {
+  const grid = templateGrid(sheetRounds(draft()));
+  // Ann is sheet row 6 (pasted at A1); round 1's holes are C..K, round 2's are N..AE.
+  assert.equal(grid[5][11], '=IF(COUNT(C6:K6)=0,"",SUM(C6:K6))');
+  assert.equal(grid[5][13 + 18], '=IF(COUNT(N6:AE6)=0,"",SUM(N6:AE6))');
+  assert.match(scoreTemplateHtml(sheetRounds(draft())), /=IF\(COUNT\(C6:K6\)=0,&quot;&quot;|=IF\(COUNT\(C6:K6\)=0,""/);
 });

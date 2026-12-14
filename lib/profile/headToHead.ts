@@ -4,7 +4,7 @@ import type { RoundStats } from "./roundStats.ts";
 /**
  * Profile → someone's Compare button → Head to Head (owner 2026-12-02): every stat two golfers can be compared on,
  * mine next to theirs. `better` says whose number wins: green for that side, red for the other; "even" or a missing
- * number colours neither.
+ * number colors neither.
  */
 export interface HeadToHeadRow { key: string; label: string; mine: string; theirs: string; better: "mine" | "theirs" | "even" | null }
 

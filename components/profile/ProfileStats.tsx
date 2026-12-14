@@ -5,7 +5,7 @@ import { CompareRings } from "./CompareRings";
 
 /**
  * Profile → Stats: every stat the rounds support (lib/profile/roundStats.ts), as tiles, one score-trend line, simple
- * single-colour bars and meters. Sections without data (e.g. putting when no round kept stats) are left out.
+ * single-color bars and meters. Sections without data (e.g. putting when no round kept stats) are left out.
  */
 
 const card = "rounded-2xl border border-maroon-900/12 bg-white p-4 shadow-[0_1px_2px_rgba(29,11,17,.05)]";

@@ -102,7 +102,7 @@ function Grid({ rounds, draft, update, tall = false }: { rounds: SheetRound[]; d
         {rows.map((row) => <View key={row.key} style={styles.player}>
           <View style={[styles.row, { height: rowH }]}>{tall
             // Partners stacked, one name a line, never cut short.
-            ? <View style={styles.nameStack}>{row.name.split(" & ").map((n, i) => <Text key={i} style={styles.name}>{n}</Text>)}</View>
+            ? <View style={styles.nameStack}>{row.name.split(" & ").map((n, i) => <Text key={i} style={styles.name} numberOfLines={1}>{shortName(n)}</Text>)}</View>
             : <Text style={styles.name} numberOfLines={2}>{row.name}</Text>}</View>
           {statsFor(row) && <>{["Putts", "FW", "GIR"].map((t) => <View key={t} style={styles.row}><Text style={[styles.name, styles.statName]}>{t}</Text></View>)}</>}
         </View>)}
@@ -153,6 +153,9 @@ function Grid({ rounds, draft, update, tall = false }: { rounds: SheetRound[]; d
     })()}
   </View>;
 }
+
+/** Team Rounds (owner 2026-12-14): "Cam Latto" → "C. Latto", so a pair takes less room; one-word names stay as they are. */
+const shortName = (name: string) => { const parts = name.trim().split(/\s+/); return parts.length > 1 ? `${parts[0][0]}. ${parts.slice(1).join(" ")}` : name.trim(); };
 
 const mark = (v: FairwayResult | GreenResult | null | undefined) => v === "center" ? "✓" : v ? "✗" : "";
 

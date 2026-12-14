@@ -52,6 +52,8 @@ export interface ImportedTrip {
   winner?: { team?: 0 | 1 | "tied"; champion?: string };
   /** The team result by strokes (owner 2026-12-12): "strokes" = every score, "counting" = each team's best `teamWinCount`. Absent = points. */
   teamWinBy?: PastTeamWinBy; teamWinCount?: number;
+  /** Each team's color (lib/platform/teamColors ids; owner 2026-12-14); null / missing = the default. */
+  teamColors?: [string | null, string | null];
   /** false: the team side was gross (its Handicaps switch off, owner 2026-12-12). */
   teamHandicaps?: false;
 }
@@ -216,6 +218,10 @@ export interface TripDraft {
   winner?: { team?: 0 | 1 | "tied"; champion?: string };
   /** How Was It Won? (owner 2026-12-12): the team result by strokes instead of points; absent = points. */
   teamWinBy?: PastTeamWinBy | "points"; teamWinCount?: number;
+  /** Teams page color boxes (owner 2026-12-14). */
+  teamColors?: [string | null, string | null];
+  /** The Players page's count (owner 2026-12-14): how many spots to fill. Missing = as many as are listed. */
+  playerCount?: number;
   scores: { round: number; player: string; total: number | null; holes: (number | null)[] | null; putts?: (number | null)[] | null; fairway?: (FairwayResult | null)[] | null; green?: (GreenResult | null)[] | null }[];
 }
 /** Handicap boxes show unless Handicaps? is No — a net individual winner always needs them. */
@@ -229,6 +235,7 @@ export const draftFromTrip = (trip: ImportedTrip): TripDraft => ({
   teamNames: trip.teamNames ?? ["", ""], method: trip.method, players: trip.players.map((p) => ({ ...p })),
   rounds: trip.rounds.map((r) => ({ ...r })), matches: trip.matches.map((m, i) => ({ id: `m${i}`, ...m })), scores: trip.scores.map((s) => ({ ...s })),
   ...(trip.teamWinBy ? { teamWinBy: trip.teamWinBy, ...(trip.teamWinCount ? { teamWinCount: trip.teamWinCount } : {}) } : {}),
+  ...(trip.teamColors ? { teamColors: trip.teamColors } : {}),
 });
 
 /** The formats a kind of trip can use (the same lists as the templates). */
@@ -401,6 +408,7 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
     kind, name, place, startDate: start, endDate: end, teamNames, method: solo && !onlyWinner ? draft.method : null,
     ...(remember === "holes" ? { remember: "holes" as const } : {}),
     ...(team && draft.teamHandicaps === false ? { teamHandicaps: false as const } : {}),
+    ...(team && draft.teamColors?.some(Boolean) ? { teamColors: draft.teamColors } : {}),
     ...(strokes ? { teamWinBy: draft.teamWinBy as PastTeamWinBy, ...(draft.teamWinBy === "counting" ? { teamWinCount: draft.teamWinCount } : {}) } : {}),
     ...(onlyWinner ? { remember: "winner" as const, winner: { ...(team && draft.winner?.team !== undefined ? { team: draft.winner.team } : {}), ...(solo && draft.winner?.champion ? { champion: draft.winner.champion } : {}) } } : {}),
     players: players.map((p) => ({ id: p.id, name: p.name.trim().slice(0, 120), handicap: p.handicap === null || !handicapsShown(draft) ? null : Math.round(p.handicap * 10) / 10, team: team ? p.team : null, ...(p.profileId ? { profileId: p.profileId } : {}) })),
@@ -434,6 +442,8 @@ export function draftFromJson(value: unknown): TripDraft | null {
   if (![v.name, v.place, v.startDate, v.endDate].every(str) || !Array.isArray(v.teamNames) || v.teamNames.length !== 2 || !v.teamNames.every(str)) return null;
   if (v.handicaps !== undefined && typeof v.handicaps !== "boolean") return null;
   if (v.teamHandicaps !== undefined && typeof v.teamHandicaps !== "boolean") return null;
+  if (v.playerCount !== undefined && !(Number.isInteger(v.playerCount) && v.playerCount >= 1 && v.playerCount <= MAX_PLAYERS)) return null;
+  if (v.teamColors !== undefined && !(Array.isArray(v.teamColors) && v.teamColors.length === 2 && v.teamColors.every((c) => c === null || (typeof c === "string" && c.length <= 32)))) return null;
   if (!(v.method === null || WINNER_METHODS.includes(v.method as WinnerMethod))) return null;
   if (![v.players, v.rounds, v.matches, v.scores].every((a) => Array.isArray(a) && a.length <= 2000)) return null;
   if (!v.players!.every((p) => p && str(p.id) && p.id.length <= 64 && str(p.name) && num(p.handicap) && (p.team === null || p.team === 0 || p.team === 1)
