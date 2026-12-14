@@ -14,10 +14,11 @@ export interface TeamScore {
  * counts: Gross rounds → gross, Net / Both → net. `counting` = Counting Scores rounds (already worked out, points won
  * when final). Rounds left out of the competition don't count.
  */
-export function teamPointsScore(matches: MatchResult[], counting: { round: number; points: [number, number]; final: boolean; available: number }[], rounds: RoundRules[]): TeamScore {
+export function teamPointsScore(matches: MatchResult[], counting: { round: number; points: [number, number]; final: boolean; available: number }[], rounds: RoundRules[],
+  /** Each round's match count from the setup (rounds not played yet too). Left out: the matches that have results. */
+  matchCounts?: Record<number, number>): TeamScore {
   const ruleOf = new Map(rounds.map((r) => [r.round, r]));
   const won: [number, number] = [0, 0], projected: [number, number] = [0, 0];
-  let available = 0;
   for (const match of matches) {
     const rule = ruleOf.get(match.round);
     if (!rule?.inCompetition) continue;
@@ -26,12 +27,22 @@ export function teamPointsScore(matches: MatchResult[], counting: { round: numbe
     const onlyGross = match.mode === "gross" && !matches.some((o) => o.round === match.round && o.index === match.index && o.mode === "net");
     if (match.mode !== want && !onlyGross) continue;
     for (const s of [0, 1] as const) { won[s] += match.points[s]; projected[s] += match.projected[s]; }
-    available += rule.pointsPerMatch * (rule.nassau ? 3 : 1);
   }
   for (const round of counting) {
     if (!ruleOf.get(round.round)?.inCompetition) continue;
-    for (const s of [0, 1] as const) { won[s] += round.points[s]; projected[s] += round.points[s]; }
-    available += round.available;
+    // Still being played: half its points to each team in Projected (like a match with no lead yet).
+    for (const s of [0, 1] as const) { won[s] += round.points[s]; projected[s] += round.final ? round.points[s] : round.available / 2; }
+  }
+  // TO WIN covers the whole trip (every competition round, played or not): matches × points (× 3 Nassau); a Counting
+  // Scores round pays its points; a round with no matches set yet uses its settings' total (teamPoints.ts roundScoringFrom).
+  let available = 0;
+  for (const rule of rounds) {
+    if (!rule.inCompetition) continue;
+    const countingRound = counting.find((c) => c.round === rule.round);
+    if (countingRound) { available += countingRound.available; continue; }
+    if (rule.format === "Counting Scores") { available += rule.pointsPerMatch; continue; }
+    const count = matchCounts?.[rule.round] ?? new Set(matches.filter((m) => m.round === rule.round).map((m) => m.index)).size;
+    available += count > 0 ? count * rule.pointsPerMatch * (rule.nassau && rule.matchType === "Match Play" ? 3 : 1) : rule.pointsAvailable ?? 0;
   }
   return { by: "points", won, projected, available, strokes: null, counted: null };
 }

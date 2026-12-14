@@ -14,6 +14,8 @@ export const SHARED_BALL_FORMATS: ReadonlySet<string> = new Set(["Scramble", "Al
 export interface RoundRules {
   round: number; inCompetition: boolean; format: RoundFormat; matchType: "Match Play" | "Stroke Play";
   pointsPerMatch: number; nassau: boolean; scoring: "Gross" | "Net" | "Both"; count?: number; par: number[];
+  /** The round's points from its settings (roundPointsAvailable): TO WIN uses it while the round has no matches set yet. */
+  pointsAvailable?: number;
 }
 
 /** lead > 0 = side a ahead. */

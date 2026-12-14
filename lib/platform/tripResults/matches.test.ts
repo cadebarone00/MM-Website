@@ -32,10 +32,11 @@ test("half-entered hole stops the match at the last hole both finished", () => {
 });
 
 test("start hole wraps: a group starting on 10 plays 10..18 then 1..", () => {
-  const nulls = Array(8).fill(null);
-  const scoring = card(1, { A: [4, ...nulls, 3], B: [4, ...nulls, 4] }, 10);
+  // Holes 10–18 halved, then hole 1 (after the wrap) won by A; holes 2–9 not played yet.
+  const nulls = Array(8).fill(null), back = Array(9).fill(4);
+  const scoring = card(1, { A: [3, ...nulls, ...back], B: [4, ...nulls, ...back] }, 10);
   const r = matchResult({ rules: rules(), index: 0, a: ["A"], b: ["B"], scoring, mode: "gross", strokes: null, startHole: 10 });
-  assert.deepEqual([r.thru, r.lead], [1, 1]);
+  assert.deepEqual([r.thru, r.lead, r.text], [10, 1, "1 UP"]);
 });
 
 test("fourball: better ball of each pair decides the hole", () => {

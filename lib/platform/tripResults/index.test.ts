@@ -92,3 +92,47 @@ test("strokes trips: team toPar from entered holes", () => {
   assert.equal(r.team?.by, "strokes");
   assert.deepEqual(r.team?.strokes, [0, 18]);
 });
+
+test("TO WIN covers every competition round, even ones not played yet (only round 1 scored)", () => {
+  const T: [string[], string[]] = [["m1", "m2"], ["w1", "w2"]];
+  const r = tripResults(base({
+    players: [...T[0], ...T[1]], teams: T,
+    // R1 Singles (2 matches × 1), R2 Fourball Nassau (1 match × 1 × 3), R3 no matches set yet (its settings say 4), R4 out.
+    rounds: [rules({ round: 1 }), rules({ round: 2, format: "Fourball", nassau: true }), rules({ round: 3, pointsAvailable: 4 }), rules({ round: 4, inCompetition: false, pointsAvailable: 9 })],
+    matches: { 1: [{ a: ["m1"], b: ["w1"] }, { a: ["m2"], b: ["w2"] }], 2: [{ a: T[0], b: T[1] }] },
+    scores: { 1: card(1, { m1: holes(0), m2: holes(0), w1: holes(1), w2: holes(1) }) },
+  }));
+  assert.deepEqual(r.team?.won, [2, 0]);
+  assert.equal(r.team?.available, 2 + 3 + 4);
+});
+
+test("a live Counting Scores round adds half its points to each team's Projected", () => {
+  const T: [string[], string[]] = [["m1", "m2"], ["w1", "w2"]];
+  const front = (delta: number) => holes(delta).map((s, i) => i < 9 ? s : null);
+  const r = tripResults(base({
+    players: [...T[0], ...T[1]], teams: T, rounds: [rules({ format: "Counting Scores", pointsPerMatch: 2, count: 2 })],
+    scores: { 1: card(1, { m1: front(0), m2: front(0), w1: front(1), w2: front(1) }) }, liveRound: 1,
+  }));
+  assert.deepEqual(r.team?.won, [0, 0]);
+  assert.deepEqual(r.team?.projected, [1, 1]);
+  assert.equal(r.team?.available, 2);
+});
+
+test("strokes trips, Net round: one scored player without strokes → gross for everyone that round", () => {
+  const T: [string[], string[]] = [["m1"], ["w1"]];
+  const ones = par.map(() => 1);
+  const input = { players: ["m1", "w1"], teams: T, teamWin: { by: "strokes", count: 1 } as const, rounds: [rules({ scoring: "Net" })], scores: { 1: card(1, { m1: holes(0), w1: holes(1) }) } };
+  assert.deepEqual(tripResults(base({ ...input, strokes: { 1: { w1: ones } } })).team?.strokes, [0, 18]);
+  assert.deepEqual(tripResults(base({ ...input, strokes: { 1: { m1: par.map(() => 0), w1: ones } } })).team?.strokes, [0, 0]);
+});
+
+test("a match takes the start hole of the group holding all its players", () => {
+  const scores = card(1, { m1: holes(0), w1: holes(0) }, 10);
+  const other = { id: "g0", groupNumber: 0, lockedAt: null, startHole: 1, players: [{ profileId: "m1" }, { profileId: "x" }] };
+  const s = { ...scores, groups: [other, ...scores.groups] } as typeof scores;
+  // Holes 10–18 entered only: from hole 10 the match is thru 9; from hole 1 it would be thru 0.
+  const back = holes(0).map((x, i) => i >= 9 ? x : null);
+  const withBack = { ...s, entries: card(1, { m1: back, w1: back }).entries };
+  const r = tripResults(base({ teams: [["m1"], ["w1"]], players: ["m1", "w1"], matches: { 1: [{ a: ["m1"], b: ["w1"] }] }, scores: { 1: withBack } }));
+  assert.equal(r.matches[0].thru, 9);
+});

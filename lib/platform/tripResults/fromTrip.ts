@@ -5,7 +5,7 @@ import type { BoardNetInputs } from "../boardTripMatches.ts";
 import { memberPlaceIds } from "../predictFromSaved.ts";
 import { tripRoundMatches } from "../tripRoundMatches.ts";
 import { tripSchedule } from "../tripScheduleView.ts";
-import { countOf, defaultRoundComp, isCountingScores, type RoundCompSettings } from "../roundCompetition.ts";
+import { countOf, defaultRoundComp, isCountingScores, roundPointsAvailable, type RoundCompSettings } from "../roundCompetition.ts";
 import { courseHandicap, strokesReceived } from "../roundGames.ts";
 import { selectionTeamsFrom } from "../matchSelectionSetup.ts";
 import { teamWinOf } from "../teamWin.ts";
@@ -32,14 +32,18 @@ export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapsh
   const scoresByRound: Record<number, TripRoundScoring> = Object.fromEntries(scores.map(s => [s.roundNumber, s]));
 
   const rounds: RoundRules[] = [], matches: ResultsInput["matches"] = {}, strokes: ResultsInput["strokes"] = {};
+  // Same default and tee slots as the Golf tab's roundScoringFrom (tripHome.ts), so TO WIN matches the round settings.
+  const playerTotal = Number(values.playerTotal) || trip.members.filter(m => m.profileId && m.invitationStatus === "accepted").length;
+  const teeTimes = (values.teeTimes ?? {}) as Record<string, string[]>;
   for (const slot of slots) {
-    const comp = formats[slot.key] ?? defaultRoundComp(0);
+    const comp = formats[slot.key] ?? defaultRoundComp(playerTotal);
     const pars = scoresByRound[slot.number]?.pars?.pars;
     const par = pars?.length === 18 ? pars : DEFAULT_PAR;
     rounds.push({
       round: slot.number, inCompetition: included[slot.key] !== false, format: comp.format, matchType: comp.matchType,
       pointsPerMatch: comp.pointsPerMatch ?? 1, nassau: comp.nassau, scoring: comp.scoring, par,
       ...(isCountingScores(comp) ? { count: countOf(comp) } : {}),
+      pointsAvailable: roundPointsAvailable(comp, teeTimes[slot.key]),
     });
 
     const inputs = net[slot.number];

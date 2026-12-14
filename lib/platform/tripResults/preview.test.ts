@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { GOLF_MATCH_PREVIEW } from "../golfTripPreviewFixture.ts";
 import { rankLeaderboard } from "../golfLeaderboardOrder.ts";
 import { tripResults, type ResultsInput } from "./index.ts";
-import { liveProjected, tripResultsPreview } from "./preview.ts";
+import { engineTeamStrokes, liveProjected, teamStrokesLabel, tripResultsPreview } from "./preview.ts";
+import { toParLabel } from "../teamWin.ts";
 import { card, rules } from "./fixtures.test-helpers.ts";
 import { DEFAULT_PAR } from "./types.ts";
 
@@ -63,4 +64,16 @@ test("preview: leaderboard rows use toParLabel ('E', '−3', '+2'), Not in Conte
   assert.equal(last.golfer.name, "Cy");
   assert.equal(last.inContention, false);
   assert.ok(q.leaderboard.slice(0, -1).every(e => e.inContention));
+});
+
+test("Best Players: the team box shows the engine's totals (E, not 0) with BEST N from the engine's count", () => {
+  const win = { by: "players" as const, count: 4 };
+  const r = tripResults(input({ teamWin: win, scores: { 1: card(1, { a: holes(0), b: holes(1), c: holes(-1) }) } }));
+  const shown = engineTeamStrokes(tripResultsPreview(GOLF_MATCH_PREVIEW, r, people), win)!;
+  assert.deepEqual(shown.total, [0, -18]);
+  assert.equal(toParLabel(shown.total[0]), "E");
+  assert.equal(teamStrokesLabel(shown), "BEST 1", "the engine counts at most the smaller team's size");
+  assert.equal(teamStrokesLabel({ win: { by: "counting", count: 3 }, total: [null, null] }), "BEST 3");
+  assert.equal(teamStrokesLabel({ win: { by: "strokes", count: 3 }, total: [null, null] }), "STROKES");
+  assert.equal(engineTeamStrokes(tripResultsPreview(GOLF_MATCH_PREVIEW, tripResults(input()), people), win), null, "points trip: no strokes");
 });

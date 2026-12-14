@@ -82,7 +82,9 @@ test("a points trip mid-round 2 shows round 1's final matches, round 2's live ma
   assert.equal(team.by, "points");
   assert.equal(team.won![0], 2, "team 1 won both round-1 matches");
   assert.ok(team.projected![0] + team.projected![1] >= team.won![0] + team.won![1], "projected adds round 2's live leads");
-  assert.equal(team.available, 4);
+  // TO WIN = the whole trip (3 rounds × 2 matches), not only the rounds with scores; same as the round settings' total.
+  assert.equal(team.available, 6);
+  assert.equal(team.available, view.match.roundScoring!.reduce((sum, r) => sum + r.pointsAvailable, 0));
   assert.equal(view.roundLive, true);
 });
 

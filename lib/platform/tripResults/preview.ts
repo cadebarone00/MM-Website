@@ -1,5 +1,5 @@
 import { normalizeCompetitor, type GolfLeaderboardEntry, type GolfMatchGolfer, type GolfMatchPairing, type GolfMatchPreview, type GolfMatchStanding } from "../golfTripPreviewFixture.ts";
-import { toParLabel } from "../teamWin.ts";
+import { toParLabel, type TeamWin } from "../teamWin.ts";
 import type { TripResults } from "./index.ts";
 import type { MatchResult } from "./types.ts";
 
@@ -19,6 +19,26 @@ export function liveProjected(match: GolfMatchPreview): [number, number] | null 
   if (team.projected[0] === team.won[0] && team.projected[1] === team.won[1]) return null;
   const live = match.matches.some(m => !m.result && !!m.left && !!normalizeCompetitor(m.left).thru);
   return live ? team.projected : null;
+}
+
+/** A strokes trip's team box numbers: each team's total to par, how it's won, and (engine) how many count per team. */
+export type TeamStrokesShown = { win: TeamWin; total: [number | null, number | null]; counted?: number | null };
+
+/**
+ * Strokes trips (Total Strokes / Counting Strokes / Best Players): the engine's team totals when the board has them, so
+ * every screen shows the same numbers (Ruling R10). null = no engine result (the screens fall back to /team-strokes).
+ */
+export function engineTeamStrokes(match: GolfMatchPreview, win: TeamWin): TeamStrokesShown | null {
+  const team = match.teamResult;
+  if (!team || team.by === "points" || !team.strokes) return null;
+  return { win, total: team.strokes, counted: team.counted };
+}
+
+/** The word between the two team totals: "BEST N" (Counting Strokes, Best Players) or "STROKES" (Total Strokes). */
+export function teamStrokesLabel(shown: TeamStrokesShown): string {
+  if (shown.win.by === "players") return `BEST ${shown.counted ?? shown.win.count}`;
+  if (shown.win.by === "counting") return `BEST ${shown.win.count}`;
+  return "STROKES";
 }
 
 /**
