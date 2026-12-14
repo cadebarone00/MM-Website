@@ -20,7 +20,11 @@ export function teamPointsScore(matches: MatchResult[], counting: { round: numbe
   let available = 0;
   for (const match of matches) {
     const rule = ruleOf.get(match.round);
-    if (!rule?.inCompetition || match.mode !== (rule.scoring === "Gross" ? "gross" : "net")) continue;
+    if (!rule?.inCompetition) continue;
+    // Gross rounds count gross, Net / Both count net. A net round with no strokes yet only has the gross result: count that.
+    const want = rule.scoring === "Gross" ? "gross" : "net";
+    const onlyGross = match.mode === "gross" && !matches.some((o) => o.round === match.round && o.index === match.index && o.mode === "net");
+    if (match.mode !== want && !onlyGross) continue;
     for (const s of [0, 1] as const) { won[s] += match.points[s]; projected[s] += match.projected[s]; }
     available += rule.pointsPerMatch * (rule.nassau ? 3 : 1);
   }
