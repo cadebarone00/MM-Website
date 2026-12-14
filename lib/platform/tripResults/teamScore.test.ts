@@ -1,0 +1,95 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { teamPointsScore, teamStrokesScore } from "./teamScore.ts";
+import { countingResult } from "../countingScores.ts";
+import { toParLabel } from "../teamWin.ts";
+import { rules } from "./fixtures.test-helpers.ts";
+import type { MatchResult } from "./types.ts";
+
+const m = (round: number, index: number, over: Partial<MatchResult> = {}): MatchResult => ({
+  round, index, a: ["A"], b: ["B"], kind: "match", mode: "gross", lead: 0, thru: 18, finished: true, text: "AS", nassau: null,
+  points: [0, 0], projected: [0, 0], ...over,
+});
+
+test("points: two rounds of matches add up; available = matches × points (× 3 with Nassau)", () => {
+  const matches = [
+    m(1, 0, { points: [1, 0], projected: [1, 0] }), m(1, 1, { points: [0.5, 0.5], projected: [0.5, 0.5] }),
+    m(2, 0, { points: [0, 3], projected: [0, 3] }),
+  ];
+  const s = teamPointsScore(matches, [], [rules({ round: 1 }), rules({ round: 2, pointsPerMatch: 1, nassau: true })]);
+  assert.equal(s.by, "points");
+  assert.deepEqual([s.won, s.projected, s.available, s.strokes, s.counted], [[1.5, 3.5], [1.5, 3.5], 5, null, null]);
+});
+
+test("points: projected adds live matches by their current lead", () => {
+  const matches = [m(1, 0, { points: [1, 0], projected: [1, 0] }), m(1, 1, { points: [1, 0], projected: [1, 0] }), m(1, 2, { finished: false, thru: 9, lead: 1, points: [0, 0], projected: [1, 0] }), m(1, 3, { points: [0, 1], projected: [0, 1] })];
+  const s = teamPointsScore(matches, [], [rules()]);
+  assert.deepEqual([s.won, s.projected], [[2, 1], [3, 1]]);
+});
+
+test("points: Counting Scores round pays its points to the lower team total; tie splits", () => {
+  const par = Array(18).fill(4);
+  const low = Array(18).fill(4), high = Array(18).fill(5);
+  const win = countingResult({ teams: [["a"], ["b"]], holes: { a: low, b: high }, par, count: 1, points: 2 });
+  const tie = countingResult({ teams: [["a"], ["b"]], holes: { a: low, b: low }, par, count: 1, points: 2 });
+  const s = teamPointsScore([], [
+    { round: 1, points: win.points, final: win.final, available: 2 }, { round: 2, points: tie.points, final: tie.final, available: 2 },
+  ], [rules({ round: 1 }), rules({ round: 2 })]);
+  assert.deepEqual([s.won, s.projected, s.available], [[3, 1], [3, 1], 4]);
+});
+
+test("points: Both rounds count net matches only; Gross rounds count gross", () => {
+  const matches = [
+    m(1, 0, { mode: "gross", points: [1, 0], projected: [1, 0] }), m(1, 0, { mode: "net", points: [0, 1], projected: [0, 1] }),
+    m(2, 0, { mode: "gross", points: [1, 0], projected: [1, 0] }), m(2, 0, { mode: "net", points: [0, 1], projected: [0, 1] }),
+  ];
+  const s = teamPointsScore(matches, [], [rules({ round: 1, scoring: "Both" }), rules({ round: 2, scoring: "Gross" })]);
+  assert.deepEqual([s.won, s.available], [[1, 1], 2]);
+});
+
+test("rounds off for competition don't count (points)", () => {
+  const s = teamPointsScore([m(1, 0, { points: [1, 0], projected: [1, 0] }), m(2, 0, { points: [1, 0], projected: [1, 0] })], [{ round: 2, points: [2, 0], final: true, available: 2 }], [rules({ round: 1 }), rules({ round: 2, inCompetition: false })]);
+  assert.deepEqual([s.won, s.available], [[1, 0], 1]);
+});
+
+test("counting, count 4: −1,−1,−1,+3,+7,+10 → team E", () => {
+  const s = teamStrokesScore({ by: "counting", count: 4 }, [["a", "b", "c", "d", "e", "f"], ["g", "h", "i", "j", "k"]], [rules({ round: 1 })],
+    { 1: { a: -1, b: -1, c: -1, d: 3, e: 7, f: 10, g: 0, h: 0, i: 0, j: 0, k: 0 } }, new Set());
+  assert.equal(toParLabel(s.strokes![0]!), "E");
+  assert.equal(s.counted, 4);
+});
+
+test("counting never counts more than the smaller team has", () => {
+  const s = teamStrokesScore({ by: "counting", count: 4 }, [["a", "b", "c", "d"], ["g"]], [rules({ round: 1 })],
+    { 1: { a: -1, b: -1, c: -1, d: 3, g: 0 } }, new Set());
+  assert.deepEqual([s.strokes, s.counted], [[-1, 0], 1]);
+});
+
+test("total strokes: uneven teams drop the bigger team's worst so both count the same number", () => {
+  const s = teamStrokesScore({ by: "strokes", count: 4 }, [["a", "b", "c"], ["d", "e"]], [rules({ round: 1 }), rules({ round: 2 })],
+    { 1: { a: -1, b: 0, c: 8, d: 1, e: 2 }, 2: { a: 0, b: 1, c: 9, d: 0, e: 0 } }, new Set());
+  assert.deepEqual([s.strokes, s.counted, s.by, s.won], [[0, 3], 2, "strokes", null]);
+});
+
+test("best players (trip), count 2: each player's trip total, team keeps its best 2 players", () => {
+  const s = teamStrokesScore({ by: "players", count: 2 }, [["a", "b", "c"], ["d", "e", "f"]], [rules({ round: 1 }), rules({ round: 2 })],
+    { 1: { a: -2, b: 0, c: 4, d: 0, e: 0, f: 0 }, 2: { a: 0, b: 1, c: 5, d: 1, e: 1, f: 1 } }, new Set());
+  assert.deepEqual(s.strokes, [-1, 2]);
+});
+
+test("best players: a Not in Contention player can't be counted", () => {
+  const s = teamStrokesScore({ by: "players", count: 2 }, [["a", "b", "c"], ["d", "e"]], [rules({ round: 1 })],
+    { 1: { a: -5, b: 1, c: 2, d: 0, e: 0 } }, new Set(["a"]));
+  assert.equal(s.strokes![0], 3);
+});
+
+test("rounds off for competition don't count (strokes)", () => {
+  const s = teamStrokesScore({ by: "strokes", count: 4 }, [["a"], ["b"]], [rules({ round: 1 }), rules({ round: 2, inCompetition: false })],
+    { 1: { a: 1, b: 2 }, 2: { a: 10, b: -10 } }, new Set());
+  assert.deepEqual(s.strokes, [1, 2]);
+});
+
+test("strokes: a team with nothing yet is null", () => {
+  const s = teamStrokesScore({ by: "strokes", count: 4 }, [["a"], ["b"]], [rules()], { 1: { a: 1, b: null } }, new Set());
+  assert.deepEqual(s.strokes, [1, null]);
+});

@@ -241,7 +241,7 @@ export default function NewTrip() {
           {(values.competeType === "team" || values.competeType === "both") && values.teamStructure !== "pairs" && (
             <TripChoice question="Team" options={TEAM_WIN_OPTIONS} value={values.teamWinBy || "points"} onChange={(teamWinBy) => set({ teamWinBy })} />
           )}
-          {(values.competeType === "team" || values.competeType === "both") && values.teamStructure !== "pairs" && values.teamWinBy === "counting" && (
+          {(values.competeType === "team" || values.competeType === "both") && values.teamStructure !== "pairs" && (values.teamWinBy === "counting" || values.teamWinBy === "players") && (
             <Counter label="Scores That Count Per Team" value={Number(values.teamWinCount) || DEFAULT_TEAM_WIN_COUNT} min={1} max={8} onChange={(n) => set({ teamWinCount: String(n) })} />
           )}
         </>

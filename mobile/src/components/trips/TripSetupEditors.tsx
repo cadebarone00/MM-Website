@@ -198,7 +198,7 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
         <Text style={styles.label}>Wins By</Text>
         <Chips items={TEAM_WIN_OPTIONS.map((o) => [o.value, o.label] as [string, string])} value={teamWinOf(values).by} disabled={readOnly}
           onChange={(v) => write("teamWinBy", v)} />
-        {teamWinOf(values).by === "counting" && <>
+        {(teamWinOf(values).by === "counting" || teamWinOf(values).by === "players") && <>
           <Text style={styles.label}>Count</Text>
           <Chips items={Array.from({ length: 8 }, (_, i) => [String(i + 1), String(i + 1)] as [string, string])} value={String(teamWinOf(values).count)} disabled={readOnly}
             onChange={(v) => write("teamWinCount", Number(v))} />
