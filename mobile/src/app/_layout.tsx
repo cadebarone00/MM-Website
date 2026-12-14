@@ -1,5 +1,6 @@
 import { Stack } from "expo-router";
 import { ToastHost } from "~/components/Toast.tsx";
+import { TripCurtainProvider } from "~/components/TripCurtain.tsx";
 import { StatusBar } from "expo-status-bar";
 import { useFonts, Spectral_400Regular, Spectral_600SemiBold, Spectral_700Bold } from "@expo-google-fonts/spectral";
 import { Barlow_600SemiBold, Barlow_700Bold } from "@expo-google-fonts/barlow";
@@ -33,6 +34,8 @@ function Screens() {
     <PlayDataProvider key={`${session?.user.id ?? "signed-out"}:${playing}`}>
       {/* White clock / Wi-Fi / battery everywhere (dark maroon app); cream screens use useDarkStatusBar (lib/statusBar.ts). */}
       <StatusBar style="light" />
+      {/* Maroon Masters curtain load-in / load-out (owner 2026-12-14): one layer above every screen. */}
+      <TripCurtainProvider>
       <Stack screenOptions={{ headerShown: false, gestureEnabled: true, fullScreenGestureEnabled: true, contentStyle: { backgroundColor: colors.cream } }}>
         <Stack.Protected guard={playing}>
           <Stack.Screen name="(tabs)" />
@@ -132,6 +135,7 @@ function Screens() {
       </Stack>
       {/* Toasts at the top of every screen (components/Toast.tsx, e.g. "This round is private"). */}
       <ToastHost />
+      </TripCurtainProvider>
     </PlayDataProvider>
   );
 }

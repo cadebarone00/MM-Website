@@ -1,0 +1,40 @@
+/* Everything is sized from --w (the envelope's width) so the envelope looks the same at any size.
+   Phones: the card slides straight up out of the envelope. Desktop (min-width:701px): wider envelope, the card slides up, then drifts over to overlap the envelope's right side. */
+.section{--w:min(520px,88vw,50vh);display:flex;justify-content:center;padding:calc(var(--w) * .7) 16px 24px}
+.stage{--h:calc(var(--w) * .58);position:relative;width:var(--w);height:var(--h);perspective:1400px;clip-path:inset(-300% -30% 0 -30%)}
+.back{position:absolute;inset:0;z-index:0;background:color-mix(in srgb,var(--wine) 80%,#000);box-shadow:0 24px 50px #0004}
+.flap{position:absolute;left:0;top:0;width:100%;height:52%;z-index:4;background:var(--wine);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top center;transition:transform .9s cubic-bezier(.5,0,.2,1),z-index 0s .45s,filter .9s}
+.flap::after{content:"";position:absolute;inset:0;background:linear-gradient(#fff2,#0003)}
+.seal{position:absolute;left:50%;top:60%;width:calc(var(--w) * .1);height:calc(var(--w) * .1);transform:translate(-50%,-50%);border-radius:50%;background:#e2d795;color:var(--wine);display:flex;align-items:center;justify-content:center;font:italic 700 calc(var(--w) * .06)/1 Georgia,serif;box-shadow:0 2px 6px #0006;transition:opacity .3s}
+.pocket{position:absolute;inset:0;z-index:3;background:color-mix(in srgb,var(--wine) 88%,#fff);clip-path:polygon(0 0,50% 52%,100% 0,100% 100%,0 100%);box-shadow:inset 0 1px 0 #fff3}
+.card{position:absolute;left:7%;bottom:0;width:86%;min-height:calc(var(--w) * .64);z-index:2;display:flex;flex-direction:column;box-sizing:border-box;padding:calc(var(--w) * .07) calc(var(--w) * .06) calc(var(--w) * .2);background:#fbf8f1;color:var(--wine);text-align:center;outline:1px solid #e2d795;outline-offset:-10px;box-shadow:0 10px 30px #0003;transform:translateY(calc(var(--w) * .12));transition:transform 1.2s cubic-bezier(.2,.8,.2,1) .75s}
+/* Formal engraved-invitation look: ivory stock, an embossed inner border, centered ink lines, a script signature. */
+.card{background:#fbf9f3 url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 .4 0 0 0 0 .35 0 0 0 0 .25 0 0 0 .05 0'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>");outline:0}
+.card::before{content:"";position:absolute;inset:4.5%;border:1px solid #d6ccb4;box-shadow:inset 0 0 0 1px #fff,0 0 0 1px #fff;pointer-events:none}
+.line{margin:0;font:500 clamp(14px,1.6vw,19px)/1.4 var(--font-spectral,Georgia),serif;letter-spacing:.06em;color:var(--wine)}
+.logo{display:block;width:min(70%,360px);margin:auto;aspect-ratio:3/1;background:var(--wine);-webkit-mask:url(/marketing/balata-ivory.png) center/contain no-repeat;mask:url(/marketing/balata-ivory.png) center/contain no-repeat}
+.welcome{margin:0 auto 22px;max-width:440px;font:500 clamp(13px,1.35vw,16px)/1.55 var(--font-spectral,Georgia),serif;letter-spacing:.03em;color:var(--wine)}
+.rsvp{width:100%;margin-top:auto}
+.card form{flex-wrap:nowrap;max-width:none;margin:0;justify-content:stretch}
+.card form button{flex:none;white-space:nowrap}
+.card form input{color:var(--wine);background:#fff;border:1px solid var(--wine)}
+.card form button{background:var(--wine);color:#e2d795;border-color:var(--wine)}
+.card form+p{color:var(--wine);margin:8px 0 0;font-size:13px}
+.open .flap{transform:rotateX(180deg);z-index:1}
+.open .seal{opacity:0}
+.open .card{transform:translateY(calc(var(--w) * -.44))}
+
+@media(min-width:701px){
+  .section{--w:min(900px,94vw,80vh);padding:calc(var(--w) * .43) 16px calc(var(--w) * .11)}
+  .stage{--h:calc(var(--w) * .5)}
+  .card{left:8%;width:84%;min-height:calc(var(--w) * .5);padding:calc(var(--w) * .05);transform:translateY(calc(var(--w) * .06));transition:none}
+  .open .card{transform:translateY(calc(var(--w) * .06));animation:cardOut 2.4s cubic-bezier(.3,.7,.2,1) .75s forwards}
+}
+/* 0-45%: slide straight up out of the envelope (behind its front). 45-100%: pull up and over to the right, in front of the envelope. */
+@keyframes cardOut{
+  0%{transform:translateY(calc(var(--w) * .06));z-index:2}
+  45%{transform:translateY(calc(var(--w) * -.5));z-index:2}
+  46%{z-index:5}
+  100%{transform:translate(calc(var(--w) * .16),calc(var(--w) * -.06)) rotate(3deg);z-index:5}
+}
+@media(prefers-reduced-motion:reduce){.flap,.card,.seal{transition:none}.open .card{animation-duration:.01s;animation-delay:0s}}

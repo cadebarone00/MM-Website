@@ -282,7 +282,10 @@
 /* Hero ends in a clean cutoff into the cream Features section (owner 2026-12-12, no more blend) */
 .heroToFeatures{background:var(--paper)}
 .heroToFeatures .featuresSection{padding-top:80px}
-@media(min-width:761px){.hero{padding-bottom:70px}}
+.heroLift{display:contents}
+@media(min-width:761px){.heroLift{display:block;position:relative;transform:translateY(4px)}}
+.exploreSpacer{display:none}
+@media(min-width:761px){.hero{padding-bottom:150px}.exploreSpacer{display:block;height:18px;margin-top:35px}}
 @media(max-width:760px){.heroToFeatures .featuresSection{padding-top:90px}}
 .featureListSimple{border-top:0}
 /* Features: one overlapping zigzag (owner 2026-12-12) */
@@ -339,3 +342,18 @@
   .heroCopy{padding:0}
   .heroProduct{align-self:start}
 }
+
+/* Desktop header (owner 2026-12-14): the tabs (Home ... FAQs) sit just right of the Balata logo; tagline in the middle; account buttons far right. */
+@media(min-width:1201px){
+  .website .header{grid-template-columns:auto auto 1fr auto;gap:20px;padding-left:max(2%,calc((100vw - 1440px)/2))}
+  .website .header nav{display:contents}
+  .website .header .tabs{grid-column:2;grid-row:1}
+  .website .header{position:relative}
+  .website .header .headerTagline{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);grid-column:auto;grid-row:auto}
+  .website .header .navActions{grid-column:4;grid-row:1;justify-self:end}
+}
+
+/* "Live" is a pill next to My Dashboard / Sign In (owner 2026-12-14), not a tab. On phones it stays in the ☰ menu. */
+.livePill{display:inline-flex;align-items:center;gap:8px;border:1px solid color-mix(in srgb,#e2d795 50.2%,transparent);border-radius:999px;padding:10px 18px;color:var(--paper);text-decoration:none;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.livePill:focus-visible{outline:3px solid #e2d795;outline-offset:4px}
+@media(max-width:760px){.livePill{display:none}}

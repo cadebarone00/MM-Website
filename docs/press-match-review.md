@@ -1,0 +1,5 @@
+﻿# Press match feature review
+
+2026-12-14. Scope: proposed points-only 1v1 and 2v2 game; shared, locally implemented scoring calculation only. No UI, persistence, network service, payments, prizes, advertising or release is added by this calculation. Production use is not approved.
+
+All categories remain **review_required** until applicability and evidence are recorded. Before integration, identify the purpose, access and visibility of player names, teams, scores and decisions; check participant permissions and authorization, corrections, auditability, retention and deletion. Review abuse and organizer responsibilities for user-entered content, minors, app-store rules, and whether marketing claims are supportable. Verify rights to the game name, branding and any third-party material; do not assume the rules or name are exclusive. No payment, subscription, advertising, sponsorship or money feature is proposed; reassess if scope changes. Qualified legal review, launch jurisdictions, release owner, retention policy and professional review remain unresolved. No finding here establishes legal compliance.

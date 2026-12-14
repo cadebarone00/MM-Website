@@ -1,4 +1,4 @@
-import { holeRange, type PersonalRoundSetup } from "./personalRound.ts";
+import { holeRange, playOrder, type PersonalRoundSetup } from "./personalRound.ts";
 import { gameDef, moneyByHole, scoreGame, type GameResult, type HoleInput } from "./roundGames.ts";
 import { sideGameMoney } from "./sideGames.ts";
 import { guestStrokes, playerStrokes } from "./sharedRoundCards.ts";
@@ -66,7 +66,7 @@ export function roundGameView(setup: PersonalRoundSetup, ordered: BoardPerson[],
   const range = holeRange(setup.holes);
   const par = setup.course.par;
   const gamePlayers = ordered.map((x) => ({ name: x.name, handicap: x.handicap, tee: x.tee ?? null }));
-  const gameCourse = { par, strokeIndex: setup.course.strokeIndex, rating: setup.tee?.rating ?? null, slope: setup.tee?.slope ?? null, handicapRange: range };
+  const gameCourse = { par, strokeIndex: setup.course.strokeIndex, rating: setup.tee?.rating ?? null, slope: setup.tee?.slope ?? null, handicapRange: range, playOrder: playOrder(range, setup.startHole) };
   const def = setup.game ? gameDef(setup.game.id) : null;
   const gameFits = !def || def.players.includes(gamePlayers.length);
   const entered = ordered.map((x) => x.strokes);

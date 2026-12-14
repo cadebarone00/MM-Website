@@ -78,7 +78,7 @@ const TRIPS: Patch[] = [
 const WORKFLOWS = { play: PLAY, trips: TRIPS } as const;
 type Flow = keyof typeof WORKFLOWS;
 type Mode = "auto" | Flow;
-const MODES: [Mode, string][] = [["auto", "Auto"], ["play", "Play"], ["trips", "Trips"]];
+const MODES: [Mode, string][] = [["play", "Play"], ["trips", "Trips"]];
 const AUTO_ORDER: Flow[] = ["play", "trips"];
 
 const BLANK: State = { caption: "", mac: { view: "home" }, phone: { view: "playHome" }, watch: { view: "clock" } };
@@ -125,7 +125,8 @@ export function ImmersiveIntegrations() {
   }, [step, shownStep, steps, visible, still, mode]);
 
   const s = useMemo(() => stateAt(steps, shownStep), [steps, shownStep]);
-  const pick = (m: Mode) => { setMode(m); setFlow(m === "auto" ? "play" : m); setStep(0); };
+  // Both functions scroll through on their own by default; tapping one holds it, tapping it again goes back to scrolling both.
+  const pick = (m: Mode) => { const next: Mode = mode === m ? "auto" : m; setMode(next); setFlow(next === "auto" ? "play" : next); setStep(0); };
   const tap = (id: string) => s.tapOn === id ? <i className={styles.tap} /> : null;
   const cursor = (id: string) => s.cursorOn === id ? <>{s.pressed && <i className={styles.click} />}<svg className={styles.cursor} viewBox="0 0 20 24"><path d="M2 2 L2 19 L7 14.5 L10.5 22 L13.5 20.6 L10 13.2 L16.5 13.2 Z" fill="#fbf8f1" stroke="#123c2d" strokeWidth="1.4" strokeLinejoin="round" /></svg></> : null;
 
@@ -134,7 +135,7 @@ export function ImmersiveIntegrations() {
       <h2 id="integrations-title" className={styles.title}>Immersive Integrations</h2>
       <div className={styles.modes} role="group" aria-label="Choose a workflow to watch">
         {MODES.map(([m, label]) => <button suppressHydrationWarning key={m} type="button" aria-pressed={mode === m} className={`${styles.mode} ${mode === m ? styles.modeOn : ""}`} onClick={() => pick(m)}>
-          {label}{m === "auto" && mode === "auto" && <small>{flow === "play" ? "Play" : "Trips"}</small>}
+          {label}
         </button>)}
       </div>
     </div>

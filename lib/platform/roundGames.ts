@@ -1,3 +1,4 @@
+import { scorePressRound, type PressDecision } from "../games/pressRound.ts";
 /**
  * Play a round → games. Plain scoring rules for every game a group can play, so they're easy to test.
  * Players are indexes into the group (0 = the scorekeeper). Holes are 0-based; only holes in `range` are played.
@@ -14,7 +15,7 @@
 
 export type GameId =
   | "stroke" | "stableford" | "match" | "nassau" | "bestball" | "skins" | "wolf" | "vegas" | "daytona"
-  | "bbb" | "nines" | "sixes" | "snake" | "scramble" | "shamble" | "alternate" | "chapman";
+  | "balata_press" | "bbb" | "nines" | "sixes" | "snake" | "scramble" | "shamble" | "alternate" | "chapman";
 
 export interface GameDef {
   id: GameId;
@@ -34,6 +35,7 @@ export interface GameDef {
 }
 
 export const GAMES: GameDef[] = [
+  { id: "balata_press", name: "Balata Press", blurb: "Win a hole: bank one point or press for the stroke margin. Win the next hole to claim it; tie for zero or lose and the point goes to your opponent.", players: [2, 4], teams: true, teamFormat: false, points: false },
   { id: "stroke", name: "Stroke Play", blurb: "Lowest total wins.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: false },
   { id: "stableford", name: "Stableford", blurb: "Points for each hole: par 2, birdie 3, eagle 4. Most points wins.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: true },
   { id: "match", name: "Match Play", blurb: "Win holes, not strokes. 1 v 1, or 2 v 2 best ball.", players: [2, 4], teams: true, teamFormat: false, points: false },
@@ -53,7 +55,8 @@ export const GAMES: GameDef[] = [
   { id: "chapman", name: "Chapman", blurb: "Both drive, swap balls, pick one, then alternate. Enter the team score for either player.", players: [2, 4], teams: true, teamFormat: true, points: false },
 ];
 
-export const gameDef = (id: GameId) => GAMES.find((game) => game.id === id)!;
+const balataPressDef: GameDef = { id: "balata_press", name: "Balata Press", blurb: "Win a hole: bank one point or press for the stroke margin. Win the next hole to claim it; tie for zero or lose and the point goes to your opponent.", players: [2, 4], teams: true, teamFormat: false, points: false };
+export const gameDef = (id: GameId) => id === "balata_press" ? balataPressDef : GAMES.find((game) => game.id === id)!;
 export const gamesFor = (players: number) => GAMES.filter((game) => game.players.includes(players));
 
 export interface GameConfig {
@@ -125,6 +128,8 @@ export function stakeUnit(id: GameId): string {
 
 /** The extra tap per hole (by hole index). */
 export interface HoleInput {
+  /** Choice and scores it was made against; score or team corrections require a new choice. */
+  balataPress?: PressDecision;
   /** Wolf: the Wolf's partner, or null for Lone Wolf. Undefined = not picked yet (hole doesn't score). */
   wolfPartner?: number | null;
   /** Daytona: who stood where on the tee. */
@@ -154,7 +159,7 @@ export interface GamePlayer {
 export interface GameCourse { par: number[]; strokeIndex?: (number | null)[]; rating: number | null; slope: number | null;
   /** The whole round's holes, for handicap strokes (owner 2026-12-10 Play check): a game played over part of the round (a
    *  mid-round game change) still gets the round's strokes on its holes, so the earlier game's money never moves. */
-  handicapRange?: [number, number] }
+  handicapRange?: [number, number]; playOrder?: number[] }
 
 export interface GameStanding {
   label: string;
@@ -302,6 +307,17 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
 
   const base = ((): GameResult => {
   switch (config.id) {
+    case "balata_press": {
+      const order = (course.playOrder ?? Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i)).filter(h => h >= range[0] && h < range[1]);
+      const sides = n === 2 ? [0, 1] : teams;
+      if (![2, 4].includes(n) || sides.filter(t => t === 0).length !== n / 2 || sides.filter(t => t === 1).length !== n / 2 || !order.length) return { title: def.name, note: "Check the teams", standings: [] };
+      const scored = scorePressRound({ holes: order, scores: strokes, teams: sides, decisions: inputs.map(i => i?.balataPress) });
+      const diff = scored.result.a - scored.result.b;
+      const label = diff === 0 ? "All square" : `${Math.abs(diff)} UP`;
+      const rows = [0, 1].map((t) => ({ label: sideName(t === 0 ? (n === 2 ? [0] : side(0)) : (n === 2 ? [1] : side(1))), value: diff === 0 ? label : (t === 0 ? diff > 0 : diff < 0) ? label : `${Math.abs(diff)} DOWN`, rank: t === 0 ? diff : -diff }));
+      const note = scored.awaiting === "decision" ? `Hole ${scored.nextHole! + 1}: choose bank or press` : scored.result.pending ? "Press waiting on next hole" : scored.result.complete ? "Final" : undefined;
+      return { title: def.name, note, standings: rows.sort((a, b) => b.rank - a.rank) };
+    }
     case "stroke": {
       const totals = players.map((_, p) => holes.reduce((sum, h) => sum + score(p, h), 0));
       const par = holes.reduce((sum, h) => sum + course.par[h], 0);
@@ -551,7 +567,7 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
     }
   }
   })();
-  return withTeamBet(base);
+  return config.id === "balata_press" ? base : withTeamBet(base);
 
   /** Team money (config.teamBet) replaces the game's own $ for team games; each team gets a row with its $. */
   function withTeamBet(result: GameResult): GameResult {

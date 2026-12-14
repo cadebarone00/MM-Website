@@ -1866,6 +1866,7 @@ flowchart TD
   App[V2 app home and simulator] --> Profile[Existing V2 profile and player details]
   App --> Trips[Existing V2 trips and organizer settings]
   %% Home shows the profile, circles and an unconnected Feed area; On The Range opens Explore through News. The dev Invitations group previews receiving screens with fictional data. Shared scoring Slide opens at 85% height with a blurred backdrop and text view controls.
+  %% Balata Press shared scoring is connected but no app picker or decision controls are available yet.
   App --> Play[Existing Play and Predict experiences]
   Profile --> Handicap[Shared handicap and round history]
   Trips --> PublicTap[Home Maroon Live box and View /tap-in/code]
@@ -2479,6 +2480,8 @@ The local `supabase/tournament_attestation_setting.sql` adds a per-round setting
 **Profile Rounds cards:** Each saved round appears in its own match-style box with its course, date, score and existing differential or eligibility status. Selecting a card opens the saved-round sheet; owners retain Play Golf and Import Round.
 
 **Play Live Activity:** On supported iPhones the app can start and refresh a Live Activity for the signed-in player’s database-backed shared Play round while active, using their saved scores; Play takes precedence over Trip. It ends after the round or the player’s card is no longer live. Play?s local-only fallback and remote start are not implemented; APNs updates and final state require the Play token migration and configured server. A server deployment and native app build are required; real-device delivery is unverified.
+
+**Balata Press:** Shared Play scoring can calculate a 1v1 or 2v2 points result from gross scores and score-bound press decisions, in playing order, and waits for missing or corrected decisions. It is not selectable or playable in the app; decision controls and saved-round integration are unfinished.
 
 **Play setup headers:** Play Setup keeps five squad circles in two rows of three and two, filled top left, bottom left, top middle, bottom right, then top right in a continuously shaded, lifted Lobby with a compact player count and an integrated Course, Scoring and Comp tab bar (a soft selected-tab glow and native Liquid Glass on supported iOS devices) above separate scrollable settings views; the tabs switch views. Comp opens a competition sheet from a single entry; Individual/Partners filters the existing games, and existing per-game, team, handicap, side-game and stake settings remain available. Supported formats retain their existing stroke/match options. Tap a filled circle to edit the player, select a tee, remove them or set an applicable attesting pair. The next empty circle opens the existing Friends screen in invite mode; selecting a friend outlines their card, slides Played and Handicap away while revealing a larger Invite arrow, and Search Players finds other accounts or adds a guest. The Play tee list opens above its row and scrolls when needed. Next opens the personal Start Round review after the course and game are valid. Selected accounts are invited before the round starts; accepted players appear in the lobby when the required server and database setup is available.
 

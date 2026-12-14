@@ -3,6 +3,7 @@ import { Text } from "react-native";
 import { DynamicIsland, LockScreen, type IslandMode } from "~/components/dev/LiveActivityPreview.tsx";
 import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
 import { TripPage } from "~/app/trips/[id].tsx";
+import { useTripCurtain } from "~/components/TripCurtain.tsx";
 import { GlassSwitch, nativeGlass } from "~/components/Glass.tsx";
 import { PretendApple } from "~/components/PretendApple.tsx";
 import { RateVisitsNow } from "~/components/trips/TripExtras.tsx";
@@ -47,6 +48,7 @@ export default function TripSimulator() {
   // Apple look (spec "Golf Trip Home, Apple look"): compare with and without Liquid Glass.
   const [glass, setGlass] = useState(true);
   const [look, setLook] = useState<"normal" | "maroon">("normal");
+  const curtain = useTripCurtain();
   // Drawn copies of Apple's menu / New Event / place card for builds without the real add-ons ("Sim look-alikes").
   const [pretend, setPretend] = useState(true);
   // "Help Us Make Balata Better!" sheet with 3 sample places (pretend saves).
@@ -89,6 +91,9 @@ export default function TripSimulator() {
   return (
     <SimulatorShell title="Trip simulator" ownsSafeArea overlay={overlay} controls={<>
       <SimRow label="Look" items={[["normal", "Normal"], ["maroon", "Maroon Masters"]]} value={look} onChange={setLook} />
+      {/* Maroon Masters curtain load-in / load-out (owner 2026-12-14), without opening the real trip. */}
+      <SimButton label="Curtain: play in" onPress={() => { curtain.closeIn(); setTimeout(() => curtain.ready("The Maroon Masters 2027"), 600); }} />
+      <SimButton label="Curtain: play out" onPress={curtain.coverOut} />
       <SimRow label="Competition" items={COMPETITIONS} value={competition} onChange={setCompetition} />
       <SimRow label="Players" items={PLAYERS.map((n) => [n, String(n)] as [number, string])} value={players} onChange={setPlayers} />
       <SimRow label="Trip" items={STATES} value={state} onChange={setState} />
@@ -118,7 +123,7 @@ export default function TripSimulator() {
       </> : <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: "rgba(251,248,241,0.6)" }}>Real Live Activity: needs a Mac build (not Expo Go).</Text>}
       <SimButton label={`New random trip (#${seed})`} onPress={() => setSeed((s) => s + 1)} />
     </>}>
-      <GlassSwitch.Provider value={glass}><PretendApple.Provider value={pretend}><TripPage key={key} id={SAMPLE_TRIP_ID} /></PretendApple.Provider></GlassSwitch.Provider>
+      <GlassSwitch.Provider value={glass}><PretendApple.Provider value={pretend}><TripPage key={key} id={SAMPLE_TRIP_ID} curtain={false} /></PretendApple.Provider></GlassSwitch.Provider>
       {rating && <RateVisitsNow tripId={SAMPLE_TRIP_ID} onClose={() => setRating(false)} visits={[
         { placeId: "sim-deuce", name: "The Deuce", when: "Dinner · 7:30 PM", visitedOn: "2026-12-12" },
         { placeId: "sim-brewing", name: "Pinehurst Brewing Co.", when: "Drinks · 9:30 PM", visitedOn: "2026-12-12" },

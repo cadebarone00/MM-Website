@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import styles from "./MarketingWebsite.module.css";
 
 /** "Notify me" box (top of the hero, owner 2026-12-12) (project_specs.md "Public coming soon website"): saves an email for launch news. */
 export function NotifyMe({ placement = "download" }: { placement?: "hero" | "download" }) {
   const hero = placement === "hero";
+  const inputId = useId(); // two of these boxes can now be on one page (hero + the invite card)
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
   const [message, setMessage] = useState("");
@@ -27,8 +28,8 @@ export function NotifyMe({ placement = "download" }: { placement?: "hero" | "dow
   return <>
     {hero && <p className={styles.notifyAsk}>Want more information about the release?</p>}
     <form className={`${styles.notify} ${hero ? styles.notifyHero : ""}`} onSubmit={submit}>
-      <label htmlFor="notify-email" className="sr-only">Your email</label>
-      <input suppressHydrationWarning id="notify-email" type="email" required maxLength={320} autoComplete="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <label htmlFor={inputId} className="sr-only">Your email</label>
+      <input suppressHydrationWarning id={inputId} type="email" required maxLength={320} autoComplete="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} />
       <button suppressHydrationWarning type="submit" disabled={state === "busy"}>{state === "busy" ? "Saving…" : "Notify me"}</button>
     </form>
     <p className={`${styles.notifyNote} ${hero ? styles.notifyHero : ""}`} role={state === "error" ? "alert" : undefined}>{message}</p>

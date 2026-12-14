@@ -2,7 +2,9 @@ import { savedTeamStrokes, savedTripMatchesByName } from "@/lib/platform/predict
 import { useEffect, useMemo, useRef, useState } from "react";
 import { decodeBetKey } from "@/lib/platform/predictBetLink";
 import { emptyTripStats } from "~/components/trips/TripStats.tsx";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, useNavigation } from "expo-router";
+import { useTripCurtain, useTripCurtainPhase } from "~/components/TripCurtain.tsx";
+import { isRepeatTripVisit } from "~/lib/tripCurtain.ts";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { Animated, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -75,23 +77,79 @@ const BAR_HEIGHT = 44;
  * the Home tab. Data from /api/app/golf-trips/<id>, the same loader the website's trip page uses.
  */
 export default function TripScreen() {
-  const { id, name, start, round, predict: predictBet, outcome: predictOutcome } = useLocalSearchParams<{ id: string; name?: string; start?: string; round?: string; predict?: string; outcome?: string }>();
+  const { id, name, start, round, chat, predict: predictBet, outcome: predictOutcome } = useLocalSearchParams<{ id: string; name?: string; start?: string; round?: string; chat?: string; predict?: string; outcome?: string }>();
   // A tapped Predict notification (owner 2026-12-08): Golf → Predict on that bet.
   const openBet = useMemo(() => { const key = predictBet ? decodeBetKey(predictBet) : null; return key ? { key, outcome: Number(predictOutcome) || 0 } : null; }, [predictBet, predictOutcome]);
-  return <TripPage id={id} name={name} start={start} round={round} openBet={openBet} />;
+  return <TripPage id={id} name={name} start={start} round={round} chat={chat} openBet={openBet} />;
+}
+
+/**
+ * Maroon Masters curtain load-in / load-out (project_specs.md, owner 2026-12-14). Entry starts at most once per visit
+ * (on mount when this trip is remembered as Maroon Masters, otherwise once it loads); reloads never replay it. Any way
+ * of leaving the trip screen (Exit Trip, Back, leaving the trip, Android back) plays the exit. Returns true while the
+ * entry curtains are still closing, so the page stays hidden behind them (a first visit never flashes the trip).
+ */
+type BeforeRemove = { preventDefault(): void; data: { action: unknown } };
+function useModCurtain(id: string, state: ReturnType<typeof useTripPage>["state"], live: { savedTrip: { trip: { name: string } } } | null, maroonMod: boolean, enabled: boolean): boolean {
+  const curtain = useTripCurtain();
+  const phase = useTripCurtainPhase();
+  // React Navigation's "beforeRemove" (this screen leaving the stack). expo-router's untyped root hook doesn't list it.
+  const navigation = useNavigation() as unknown as {
+    addListener(event: "beforeRemove", listener: (e: BeforeRemove) => void): () => void; dispatch(action: unknown): void;
+    getState(): { routes: { name: string; params?: object }[] } | undefined;
+  };
+  // A notification tap inside the trip can stack a second copy of it: that copy never plays the curtain.
+  const [on] = useState(() => enabled && !isRepeatTripVisit(navigation.getState()?.routes, id));
+  const started = useRef(false);
+  const settled = useRef(false);
+  const modRef = useRef(maroonMod);
+  modRef.current = maroonMod;
+  useEffect(() => {
+    if (on && curtain.isModTrip(id)) { started.current = true; curtain.closeIn(); }
+    // Mount only: later reloads must never start the curtain again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!on || settled.current) return;
+    if (live) {
+      settled.current = true;
+      curtain.rememberModTrip(id, maroonMod);
+      if (maroonMod) {
+        if (!started.current) { started.current = true; curtain.closeIn(); }
+        curtain.ready(live.savedTrip.trip.name);
+      } else if (started.current) curtain.cancel();
+    } else if (state.kind === "not-found" || state.kind === "signed-out" || state.kind === "error") {
+      settled.current = true;
+      if (started.current) curtain.cancel();
+    }
+  }, [on, id, live, maroonMod, state.kind, curtain]);
+  // Always listening (also while loading, e.g. Android Back), so the curtains are never left over the main screen.
+  // The screen waits until the cover is painted (two frames), then leaves behind it.
+  useEffect(() => {
+    if (!on) return;
+    return navigation.addListener("beforeRemove", (e) => {
+      if (!modRef.current && !started.current) return;
+      e.preventDefault();
+      curtain.coverOut();
+      requestAnimationFrame(() => requestAnimationFrame(() => navigation.dispatch(e.data.action)));
+    });
+  }, [on, navigation, curtain]);
+  // Also the very render the trip arrives in, before the effect above has started the curtains.
+  return on && ((phase.phase === "closing" && phase.dir === "in") || (maroonMod && !settled.current));
 }
 
 /** The trip page itself; also shown by Building blocks → Simulators → Trip simulator on its made-up trip. */
-export function TripPage({ id, name, start, round: fromIsland, openBet = null }: { id: string; name?: string; start?: string; round?: string; openBet?: { key: string; outcome: number } | null }) {
+export function TripPage({ id, name, start, round: fromIsland, chat, openBet = null, curtain: curtainOn = true }: { id: string; name?: string; start?: string; round?: string; /** "1" = open the Trip chat on arrival (from Messages → Trip messages). */ chat?: string; openBet?: { key: string; outcome: number } | null; /** false = the Trip simulator (it plays the curtain from its own buttons). */ curtain?: boolean }) {
   useLightStatusBar();
   const { state, refreshing, reload } = useTripPage(id);
   const live = state.kind === "live" ? state.data : null;
   const maroonMod = tripModForCode(live?.savedTrip.trip.trip_code) === "maroon-masters";
+  const behindCurtain = useModCurtain(id, state, live, maroonMod, curtainOn);
   const momentum = useTripMomentum(live ? id : null);
   const invite = useInviteLink(live ? id : null);
   const [tab, setTab] = useState<Tab>(openBet ? "Golf" : "Home");
   useEffect(() => { if (openBet) setTab("Golf"); }, [openBet]);
-  const [sheet, setSheet] = useState<"feed" | "chat" | null>(null);
+  const [sheet, setSheet] = useState<"feed" | "chat" | null>(chat === "1" ? "chat" : null);
   // Part 2e: the draft rooms open over the trip page.
   const [selectionRound, setSelectionRound] = useState<string | null>(null);
   const [room, setRoom] = useState<"draft" | "selection" | "mock" | null>(null);
@@ -221,14 +279,12 @@ export function TripPage({ id, name, start, round: fromIsland, openBet = null }:
               </GlassCircle>
               <Pressable accessibilityRole="button" accessibilityLabel={`${title}, trip details`} accessibilityState={{ expanded: titleOpen }}
                 onPress={() => setTitleOpen((open) => !open)} style={({ pressed }) => [styles.titleButton, pressed && { opacity: 0.6 }]}>
-                <Text style={styles.barTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>
-                <SymbolView name={titleOpen ? "chevron.up" : "chevron.down"} size={13} weight="bold" tintColor="rgba(251,248,241,0.75)" />
+                {/* No chevron (owner 2026-12-14): the whole name gets the room. It shrinks a little to fit, and only shows "…" if it still can't. */}
+                <Text style={styles.barTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} accessibilityRole="header">{title}</Text>
               </Pressable>
               {/* Trip simulator only: its SIM pill sits here, in the header row (nothing in the real app). */}
               <SimPillSlot />
               <GlassCapsule>
-                <HeaderIcon icon="newspaper" label="Trip feed" onPress={() => setSheet("feed")} />
-                <HeaderIcon icon="message" label="Trip chat" onPress={() => setSheet("chat")} />
                 <HeaderIcon icon="gearshape" label="Trip settings" onPress={settings} />
               </GlassCapsule>
             </View>
@@ -240,6 +296,7 @@ export function TripPage({ id, name, start, round: fromIsland, openBet = null }:
         { label: "Golf Schedule", icon: "calendar-outline", onPress: () => { setMenuOpen(false); setMenuArea("schedule"); } },
         ...(view.competitive ? [{ label: "Comp Info", icon: "trophy-outline" as const, onPress: () => { setMenuOpen(false); setMenuArea("competition"); } }] : []),
         { label: "Highlights", icon: "sparkles-outline", onPress: () => { setMenuOpen(false); setMenuArea("highlights"); } },
+        { label: "Feed", icon: "newspaper-outline", onPress: () => { setMenuOpen(false); setSheet("feed"); } },
       ] : undefined} exit={{ label: "Exit Trip", onPress: () => { setMenuOpen(false); router.back(); } }} />
       {state.kind === "loading" && <StateSlot state={{ kind: "loading" }} height={240} tone="dark" />}
       {state.kind === "not-found" && <Problem text="Trip not found. It may have been deleted, or you're not on it." action="Back to Golf Trips" onPress={() => router.back()} />}
@@ -251,7 +308,7 @@ export function TripPage({ id, name, start, round: fromIsland, openBet = null }:
       <View style={{ flex: 1, marginBottom: bottomBar }}>
       {view && (tab === "Home" ? (
         <ScrollView contentContainerStyle={styles.scroll} onScroll={collapse.onScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload(true)} tintColor={colors.goldBright} />}>
-          <TripHome profileIdOf={(name) => live?.savedTrip.members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId ?? null} view={view} invite={invite} strokesTripId={live ? id : null} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} playerStats={live?.setupSnapshot.values.playerStats !== false} tripStats={tripStats}
+          <TripHome profileIdOf={(name) => live?.savedTrip.members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId ?? null} view={view} invite={invite} strokesTripId={live ? id : null} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} basis={live?.setupSnapshot.basis} playerStats={live?.setupSnapshot.values.playerStats !== false} tripStats={tripStats}
             onOpenItinerary={() => setTab("Itinerary")}
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings}
             onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} roleActionsFor={roleActionsFor} />
@@ -317,6 +374,8 @@ export function TripPage({ id, name, start, round: fromIsland, openBet = null }:
           onOpenScorecard={() => { setStartOpen(false); setScorecardNow(true); }} />}
         <RoundRecapFor roundId={recapRound} extra={recapExtra} onClose={() => setRecapRound(null)} />
       </>}
+      {/* First visit: the trip stays under a plain green page until the entry curtains have shut over it. */}
+      {behindCurtain && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.darkBackground }]} />}
     </SafeAreaView></TripModContext.Provider>
   );
 }

@@ -1,3 +1,36 @@
+## Feature: Maroon Masters curtain load-in / load-out (owner 2026-12-14) — APPROVED + BUILT 2026-12-14 (uncommitted; no SQL; needs phone check)
+
+**Side:** App
+
+**What it does:** a fun curtain animation when you go into and out of The Maroon Masters trip, so the switch from the green app to the maroon mod (and back) feels like an event instead of a sudden color change. It's only a load-in and load-out. You never see curtains while you're in the trip.
+
+**Who sees it:** only The Maroon Masters trip (the same trip-code check that turns the mod on, `tripModForCode` in `mobile/src/app/trips/[id].tsx`), so only people on that trip. Other trips open the way they do now.
+
+**Going in:**
+1. Tap the trip. Two **green** curtains slide shut, one from the left and one from the right, while the trip loads.
+2. Once they're shut, the screen behind is maroon, and the curtains open on **"Welcome to"** with **"<trip name>"** under it (for example "The Maroon Masters 2027"), in the maroon mod.
+3. The words fade and you're on Trip Home in the maroon mod. The curtains are gone.
+
+**Coming out (Exit Trip, Back, or leaving the trip in Trip Settings):**
+1. A **maroon** curtain is already shut, covering the screen.
+2. It opens on **"Welcome back"**, then fades to the main screen in the normal green look.
+
+**How it's built (approach 1, picked by owner):** one curtain layer that sits over the whole app (mounted once in the app's root layout). The trip screen asks it to "close → swap screens → open". It sits above every screen, so it covers the loading and the trip ↔ main screen swap in both directions. Considered and dropped: curtains inside the trip page only (can't cover the exit swap, so it looks jumpy), and a separate in-between screen (Back/swipe would land on it).
+
+**Claude's calls (owner can change):**
+- It plays every time you go in or out, not just the first time.
+- Timing: curtains shut in about 0.5s, words hold about 1.2s, curtains open in about 0.5s. The whole thing is about 2–2.5s. If the trip is still loading, the curtains stay shut until it's ready.
+- Look: full-height curtains with soft vertical fold shading (gradients, no images), our font Spectral for the words, gold "The Maroon Masters 2027" on maroon. Phone haptic tap when the curtains meet.
+- Reduce Motion on: a simple fade with the same words, no sliding.
+- If loading fails (no signal, not found), the curtains open straight onto the normal error screen with no welcome words.
+- Trip simulator: a "Play curtain in / out" button so it can be checked without a real trip (simulator-conditionals rule).
+
+**Data:** none. No database, no SQL, no website change.
+
+**Done when:** entering and exiting the Maroon Masters trip plays the curtains as above on a phone, other trips are unchanged, nothing shows while you're inside the trip, the app type-check and tests pass, and it's checked in the Trip simulator.
+
+---
+
 ## Feature: Golf games rules library for search (owner 2026-12-13) — APPROVED 2026-12-13
 
 **Side:** Website
@@ -10115,6 +10148,43 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 
 **As built:** `lib/dev/sampleTripPage.ts` (+ test: the setup passes the server's own check; the real `tripHomeView` shows the live round), `mobile/src/lib/mockTripServer.ts` (trip page, settings read / save, round pars, Start round, momentum, places; anything else for the sample trip = "Not in the simulator yet"), `lib/api.ts` asks it first, `app/trips/[id].tsx` exports `TripPage`, `app/dev/trip.tsx` replaces `app/dev/golf.tsx`. Not pretend yet: entering scores, feed / chat, flights, members, invites.
 
+### Trip simulator timeline — 6 rounds, 4 days, pick the moment (owner request 2026-12-14) — DRAFT, waiting for approval
+
+**Side:** App (Part A dev only) · App + Server (Part B, real trip page)
+
+**Why:** the simulator's timing doesn't follow a real trip, so it can't be used to test. Found while reading the code (2026-12-14):
+1. The made-up trip is 3 days / 3 rounds, and only **today's** round has scores. Earlier rounds have none, so nothing can add up across rounds.
+2. Bigger: the **real** trip page doesn't add up results either. Its board (`savedTripPresentation`) always has **no matches** and "—" for positions, totals and team score. So even a perfect pretend trip would show an empty Matches list and a blank leaderboard. This is a real-app gap, not just a simulator one.
+
+**Part A — the simulator's timeline (dev only):**
+- The made-up trip is always **4 days, 6 rounds**: Day 1 = Round 1 · Day 2 = Rounds 2 + 3 · Day 3 = Rounds 4 + 5 · Day 4 = Round 6.
+- SIM's old "Trip" row (Pre-trip / Live / Round over / Between / Trip over) is replaced by a **When** picker:
+  - **Week before · Day before · During the trip · Day after · Week after**
+  - During the trip → **Day** (1–4) → **Round** (only that day's rounds) → **Before · Live · After**.
+  - "Day 1 · Round 1 · Before" = the morning of day 1.
+- Everything matches the picked moment:
+  - Rounds before it: finished, all 18 holes, every card submitted.
+  - The picked round: **Before** = tee times + groups + matches set, nobody started; **Live** = groups part way (different holes), matches in progress; **After** = all 18 in, cards submitted, matches final.
+  - Rounds after it: not played. Match Selection done for every round up to the picked one; later rounds still waiting.
+  - Team / Indi / Both / None all follow the same timeline (Indi = no teams or matches; None = no competition).
+  - Tee times are set from the phone's real clock (e.g. Before = tee time in 30 minutes), so the real page's time-based bits behave.
+- The pretend server answers for **every** round (its scores, pars, Counting Scores), not only today's.
+- The other SIM rows stay (Look, Players, View as, Predict, Stats, colors, island, New random trip).
+
+**Part B — the real trip page adds up results (affects real trips):**
+- **Matches:** each round's matches show with their live status (e.g. "2 UP thru 11", "Final 3&2"), from the entered scores. Reuses the match engine the Play board already uses (`boardTripMatches`).
+- **Team score:** points from every finished match across all rounds + live matches projected, on the board.
+- **Individual leaderboard:** positions, total to par across all rounds played, today's score, thru.
+- **Server:** the trip page download includes every played round's scores (today's still comes as now).
+
+**Order:** Part A first (so you can see the timeline), then Part B, checked in the simulator at each moment.
+
+**Done =** In SIM you can step Week before → Day before → each round's Before / Live / After → Day after → Week after, and at every stop the board, matches, team score, individual leaderboard and Start round are what a real trip would show at that moment, for Team, Indi and Both. Tests pass for the new timeline and the results math.
+
+**Open questions:**
+1. Part A only, or A + B? (Without B the simulator will show the right *timing* but matches and leaderboard stay empty, because the real page shows them empty.)
+2. Round formats: mix them (e.g. Fourball, Singles, Alternate Shot) so each type gets tested, or all Singles?
+
 ## Feature: Trip Settings — General · Competition · Scorecards, and organizer score edits (owner request 2026-11-30) — APPROVED + BUILT 2026-11-30, not phone-checked; `supabase/golf_trip_organizer_score_edits.sql` NOT yet run
 
 **Side:** App (Part A) · App + Server (Part B, one SQL file)
@@ -11464,3 +11534,13 @@ Owner: "Important is basically everything except the setup golf stuff. Either yo
 **How:** the rules move into one shared helper, `mobile/src/lib/tripRoleOptions.ts` (+ tests), used by both Trip Settings → Players and Trip Home, so they can't drift. Writes use the same server routes (`/co-captains`, `/co-organizers`, the trip setup save for `draftCaptains`). No SQL, no server change. The menu itself needs the build with `@expo/ui` (same as Phase 3).
 
 **Done =** the options show for the right people on Trip Home and work; Trip Settings shows the same options as before; helper tests pass; the app type-checks.
+## Feature: Balata Press (2026-12-14)
+
+**Side:** App + Server
+
+A new 1v1 or 2v2 game: win a hole and bank one point, or press that hole for its stroke margin. The next hole fills the press: a win earns the margin, a tie earns zero, and a loss awards the opponent one point. The next hole also scores normally and its winner may press it. In 2v2, best ball decides the winner; the margin is the winning best score against the losing side's worst score. All points have equal value. There is no money or prize feature in this scope.
+
+App needs: explain the rules in plain language, allow the correct group sizes and teams, collect each player's hole score and each winning side's bank/press decision, show the pending order and its resolution, and show the running points and a hole-by-hole explanation. Shared scoring must be authoritative and persisted through app-authorized server routes; edits must recompute downstream results safely. Do not present this as playable until setup, scoring, persistence, permissions and recovery work together.
+
+Owner decisions: Balata Press uses gross scores; play every scheduled hole; the final scheduled hole cannot be pressed and its winner banks one point. Open product decisions: tie handling; score correction after subsequent press decisions; game name and placement. Scoring core and a round adapter are locally implemented for recorded gross scores. The adapter follows the supplied playing order and waits for missing scores or a winning side?s bank/press decision; an unresolved press remains pending. No app or server integration is implemented or deployed; phone verification is outstanding. Compliance review: docs/press-match-review.md.
+

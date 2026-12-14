@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { ArrowDown } from "lucide-react";
 import { WebsiteDownloads } from "./WebsiteDownloads";
 import { NotifyMe } from "./NotifyMe";
 import { HeroPhones } from "./HeroPhones";
@@ -17,11 +16,13 @@ export function WebsiteHero() {
     <div className={styles.heroOverlay} />
     <div className={styles.heroCopy}>
       <h1 id="hero-title"><span className={styles.heroLogo} role="img" aria-label="Balata" /></h1>
-      <p className={styles.intro}>{heroCopy.description}</p>
-      <NotifyMe placement="hero" />
+      <div className={styles.heroLift}>
+        <p className={styles.intro}>{heroCopy.description}</p>
+        <WebsiteDownloads />
+        <NotifyMe placement="hero" />
+      </div>
       <p className={styles.appNote}>{heroCopy.availability}</p>
-      <WebsiteDownloads />
-      <a href="#features" className={styles.explore}>Discover what’s ahead <ArrowDown size={16} aria-hidden="true" /></a>
+      <span className={styles.exploreSpacer} aria-hidden="true" />
     </div>
     <div className={styles.heroProduct}><HeroPhones /></div>
   </section>;

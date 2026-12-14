@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { Animated, AppState, Modal, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AppState, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
-import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
@@ -15,9 +14,7 @@ import { halves } from "@/lib/platform/bigBoard";
 import { roundStatsOn } from "@/lib/platform/tripHome";
 import { matchDraftStatus } from "@/lib/platform/matchDraftStatus";
 import { competitionMatchOffset } from "@/lib/platform/competitionMatchNumber";
-import { courseOverviewName } from "@/lib/platform/courseShortName";
 import { resolveGolfFormat } from "@/lib/platform/formats";
-import { golfDayAssignment, golfDayDateLabel, golfDayMatchNames, golfDayRounds, golfDaySummary } from "@/lib/platform/golfDay";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import { holesDone, pairingStatus, playerPoints, parColor, parLabel, roundDay, sideScore, teeSheet, teeTimeLabel } from "@/lib/platform/golfTab";
 import { plannedRounds, type GolfTripDraft } from "@/lib/platform/golfTripDraft";
@@ -48,10 +45,6 @@ import { countOf, isCountingScores, type RoundCompSettings } from "@/lib/platfor
 import { useTripScroll } from "~/lib/tripScroll.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
-
-const COLLAPSED_KEY = "golfDayBoardCollapsed";
-const readCollapsed = () => { try { return SecureStore.getItem(COLLAPSED_KEY) === "1"; } catch { return false; } };
-const storeCollapsed = (value: boolean) => { try { SecureStore.setItem(COLLAPSED_KEY, value ? "1" : "0"); } catch { /* kept for this visit */ } };
 
 type Slot = GolfTripSection | "Predict";
 
@@ -93,45 +86,6 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   const paint = useMemo(() => teamPaint(setup), [setup]);
   const glass = useGlass();
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
-  const [collapsed, setCollapsed] = useState(readCollapsed);
-  const fold = (value: boolean) => { storeCollapsed(value); setCollapsed(value); };
-  // The golf day follows your finger (owner 2026-11-30): drag the handle and it opens or folds as far as you pull, then
-  // settles open or shut when you let go (a flick wins, otherwise past halfway). A tap opens or folds it.
-  const reveal = useRef(new Animated.Value(collapsed ? 0 : 1)).current; // 0 = folded, 1 = open
-  const [dayHeight, setDayHeight] = useState(0); // the golf day's full height, measured
-  const heightRef = useRef(0); heightRef.current = dayHeight;
-  const collapsedRef = useRef(collapsed); collapsedRef.current = collapsed;
-  const foldRef = useRef(fold); foldRef.current = fold;
-  const [dragging, setDragging] = useState(false); // the page holds still while the handle is held
-  const [drag] = useState(() => {
-    const settle = (open: boolean) => {
-      Animated.spring(reveal, { toValue: open ? 1 : 0, useNativeDriver: false, bounciness: 0, speed: 16 }).start();
-      foldRef.current(!open);
-    };
-    const clamp = (value: number) => Math.min(1, Math.max(0, value));
-    let start = 0;
-    const finish = (dx: number, dy: number, vy: number) => {
-      setDragging(false);
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return settle(start < 0.5); // a tap flips it
-      const h = heightRef.current;
-      const now = h ? clamp(start + dy / h) : dy > 0 ? 1 : 0;
-      settle(vy > 0.3 ? true : vy < -0.3 ? false : now >= 0.5);
-    };
-    return {
-      toggle: () => settle(collapsedRef.current),
-      panHandlers: PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onPanResponderGrant: () => { setDragging(true); reveal.stopAnimation((value) => { start = value; }); },
-        onPanResponderMove: (_e, g) => { const h = heightRef.current; if (h) reveal.setValue(clamp(start + g.dy / h)); },
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderRelease: (_e, g) => finish(g.dx, g.dy, g.vy),
-        onPanResponderTerminate: (_e, g) => finish(g.dx, g.dy, g.vy),
-      }).panHandlers,
-    };
-  });
-  const toggle = drag.toggle;
-  const dayClip = useMemo(() => dayHeight ? { height: reveal.interpolate({ inputRange: [0, 1], outputRange: [0, dayHeight] }) } : collapsed ? { height: 0 } : null,
-    [dayHeight, reveal, collapsed]);
   const noComp = !structure.individual && !structure.team;
   const teamOnly = structure.team && !structure.individual;
   const both = structure.individual && structure.team;
@@ -199,29 +153,10 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
     ? { ...source, round: standingsRound, format: schedule[`round${standingsRound}Format`] ?? source.format, formatDef: undefined } : source;
 
   return (
-    <ScrollView scrollEnabled={!dragging} onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll}>
-      <View style={[styles.tray, glass && styles.trayGlass]}>
-        {/* The slide-down box (owner 2026-12-13): Apple Liquid Glass on iOS 26, maroon-tinted; square top, round bottom. */}
-        <GlassBacking radius={36} tint={`${colors.maroon900}99`} style={styles.trayGlassShape} />
-        <LinearGradient pointerEvents="none" colors={["transparent", "rgba(201,168,110,0.08)"]} style={StyleSheet.absoluteFill} />
-        {/* The golf day sits in a clipping box whose height follows the handle; the inner box keeps its full height so it can be measured. */}
-        <Animated.View style={[styles.dayClip, dayClip]}>
-          <View onLayout={(e) => setDayHeight(Math.round(e.nativeEvent.layout.height))}>
-            <DayBoard reveal={reveal} match={source} schedule={schedule} structure={structure} viewerName={viewerName} spectator={spectator} formatOf={teamFormatOf} tripStats={tripStats} showStats={statsHere} sample={sample} />
-          </View>
-        </Animated.View>
-        {/* Board · Games · Stats · Predict (owner 2026-12-13): Apple Liquid Glass segmented control. */}
-        <GlassSegments bare label="Golf sections" style={styles.pill} value={(pillTabs.find(({ id }) => id === "Overview" || id === "Competition" ? boardActive : id === area)?.id ?? pillTabs[0]?.id) as Slot}
-          onPress={openSection} items={pillTabs.map(({ id, label }) => ({ id, text: label }))} />
-        {/* The pull bar, inside the tray at the bottom middle (owner 2026-11-29: no lip under it): tap, or drag down to open / up to fold. */}
-        {/* A full-width row that centers the bar, so it sits in the middle of the screen whatever pills are above it (owner 2026-11-30). */}
-        <View pointerEvents="box-none" style={styles.handleRow}>
-          <View {...drag.panHandlers} accessible accessibilityRole="button" accessibilityLabel={collapsed ? "Expand golf overview" : "Collapse golf overview"}
-            accessibilityHint="Tap, or drag down to open and up to fold" accessibilityState={{ expanded: !collapsed }} onAccessibilityTap={toggle} hitSlop={{ top: 6, bottom: 14, left: 40, right: 40 }} style={styles.handle}>
-            <View style={styles.handleBar} />
-          </View>
-        </View>
-      </View>
+    <ScrollView onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll}>
+      {/* Board · Games · Stats · Predict (owner 2026-12-14): a slider only, like Team / Indi; the golf day moved to Home → My Performance. */}
+      <GlassSegments label="Golf sections" style={styles.boardTabs} value={(pillTabs.find(({ id }) => id === "Overview" || id === "Competition" ? boardActive : id === area)?.id ?? pillTabs[0]?.id) as Slot}
+        onPress={openSection} items={pillTabs.map(({ id, label }) => ({ id, text: label }))} />
       {notice && <View style={styles.notice} accessibilityRole="summary"><Text style={styles.noticeText}>{notice}</Text></View>}
 
       {/* Team / Indi: two even pills reaching the 16px gutter (owner 2026-11-29), the chosen one gold like the Board / Predict pills. */}
@@ -257,71 +192,6 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} match={source} structure={structure} off={predict.off} sample={sample} saved={predictMatches ?? null} teamStrokes={predictTeamStrokes ?? null} me={viewerName} openBet={openBet ?? null} roundDays={rounds.map((r) => r.dayNumber)} /></View>}
     </ScrollView>
   );
-}
-
-/** Your golf day: you (name, @username, TOT · POS · points earned), the round's date, then each round's tee time @ course and match. */
-/**
- * Your golf day in the slide-down box (owner 2026-12-13, "Fade + tidy"): two clean blocks, you + your standings, then the
- * day (date heading, each round as tee time · course / match). It pulls out like a drawer (the box's bottom edge carries it)
- * and each block fades and settles in as it opens, the day first, then you, so no line shows cut in half.
- */
-function DayBoard({ reveal, match, schedule, structure, viewerName, spectator, formatOf, tripStats, showStats, sample }: { reveal: Animated.Value; match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; spectator: boolean; formatOf: (round: number) => string | null; tripStats?: TripStatsView; showStats: boolean; sample: boolean }) {
-  const colors = useTripColors();
-  const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const [profileOpen, setProfileOpen] = useState(false);
-  const rounds = golfDayRounds(match, schedule);
-  // An imported past trip (read only): nobody's own day, so no standings line and "See tee sheet" instead of a tee time (website GolfDayBoard).
-  const summary = golfDaySummary(match, viewerName, structure, spectator);
-  const me = golfDayAssignment(match, viewerName, spectator).player;
-  const stableford = resolveGolfFormat(match.formatDef?.key ?? match.format).scoringMethod === "stableford";
-  const net = matchScoring(match) === "Net";
-  const row = rankLeaderboard(match.leaderboard, { net, stableford }).find((entry) => entry.golfer.name === viewerName);
-  const fadeIn = (from: number, to: number) => ({
-    opacity: reveal.interpolate({ inputRange: [from, to], outputRange: [0, 1], extrapolate: "clamp" }),
-    transform: [{ translateY: reveal.interpolate({ inputRange: [from, to], outputRange: [-8, 0], extrapolate: "clamp" }) }],
-  });
-  return (
-    <View style={styles.day} accessibilityLabel="Your golf day">
-      {(viewerName || summary) && <Animated.View style={[styles.profile, fadeIn(0.35, 0.95)]}>
-        {viewerName && <Pressable accessibilityRole="button" accessibilityLabel="Open your trip profile" onPress={() => setProfileOpen(true)} style={styles.identity}>
-          <Avatar name={viewerName} photoUrl={me?.avatarUrl} size={36} />
-          <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.name} numberOfLines={1}>{viewerName}</Text><Text style={styles.username} numberOfLines={1}>{shownUsername(viewerName, me?.username)}</Text></View>
-        </Pressable>}
-        {summary && <View style={styles.summary} accessibilityLabel="Your trip standings">
-          <Stat label="TOT" value={summary.total} />
-          {structure.individual && <Stat label="POS" value={summary.position.split("/")[0].trim()} />}
-          {structure.team && <Stat label="Pts Ern" value={summary.points == null ? "—" : String(summary.points)} />}
-        </View>}
-      </Animated.View>}
-      {profileOpen && viewerName && <TripPlayerCard match={match} name={viewerName} avatarUrl={row?.golfer.avatarUrl ?? me?.avatarUrl} username={row?.golfer.username ?? me?.username}
-        net={net} stableford={stableford} holes={row?.holes ?? Array<null>(18).fill(null)} tripStats={tripStats} showStats={showStats} sample={sample}
-        snapshot={row ? { position: row.position, total: stableford && row.pointsTotal !== undefined ? `${row.pointsTotal} PTS` : parLabel(net ? row.netTotal : row.total),
-          roundScore: parLabel(net ? row.netToday : row.today), thru: row.thru } : { position: "", total: "", roundScore: "", thru: "" }} onClose={() => setProfileOpen(false)} />}
-      <Animated.View style={[styles.dayBlock, !!(viewerName || summary) && styles.dayBlockLine, fadeIn(0.1, 0.7)]}>
-      <Text style={styles.date}>{golfDayDateLabel(match.roundDate)}</Text>
-      {rounds.length ? rounds.map((round) => {
-        const { player, ownSide } = golfDayAssignment(round, viewerName, spectator);
-        const course = courseOverviewName(player?.course || ownSide?.course || round.course || "Course not set", round.course);
-        const format = formatOf(round.round) || round.format || "Format not set";
-        const matchup = golfDayMatchNames(round, viewerName);
-        // Tee time in its own left column, course and match stacked on the right (a spectator has no tee time: one line).
-        return <View key={round.round} accessibilityLabel={`Round ${round.round} overview`} style={styles.dayRound}>
-          {!spectator && <Text style={styles.dayTime} numberOfLines={1}>{player?.teeTime || ownSide?.teeTime || "TBD"}</Text>}
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.dayCourse} numberOfLines={1}>{spectator ? `See tee sheet @ ${course}` : course}</Text>
-            <Text style={styles.dayMatch} numberOfLines={2}>{matchup === "No match assigned" ? `${format} · ${matchup}` : matchup}</Text>
-          </View>
-        </View>;
-      }) : <Text style={styles.muted}>Round not set</Text>}
-      </Animated.View>
-    </View>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  const colors = useTripColors();
-  const styles = colors === defaultColors ? defaultStyles : modStyles;
-  return <View style={{ alignItems: "center", minWidth: 44 }}><Text style={styles.statLabel}>{label}</Text><Text style={styles.statValue}>{value}</Text></View>;
 }
 
 /** Individual leaderboard: POS · player · (HCP when net) · TOT / PTS · (SKINS) · THRU · TDY, best first; Gross / Net when both count. */
@@ -762,27 +632,10 @@ function Empty({ text }: { text: string }) {
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   scroll: { paddingBottom: 48 },
   section: { marginTop: 14 },
-  day: { marginTop: 6, paddingVertical: 8 }, // your golf day sits straight on the tray, no box of its own (owner 2026-11-27)
-  profile: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 },
-  dayBlock: { gap: 8 },
-  dayBlockLine: { paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.16)" },
-  dayRound: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  dayTime: { width: 70, fontFamily: fonts.bold, fontSize: 15, lineHeight: 20, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
-  identity: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 },
-  name: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   username: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(255,255,255,0.6)" },
-  summary: { flexDirection: "row", gap: 8 },
   statLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
   statValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
-  date: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.boardGold, textTransform: "uppercase" },
-  dayCourse: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },
-  dayMatch: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
   navRow: { flexDirection: "row", alignItems: "center", marginTop: 12, marginHorizontal: gutter, gap: 8 },
-  pill: { marginHorizontal: 0, marginTop: 4 },
-  dayClip: { overflow: "hidden", justifyContent: "flex-end" }, // drawer: the day rides the box's bottom edge as it opens
-  handleRow: { position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" },
-  handle: { width: 60, height: 18, alignItems: "center", justifyContent: "center" },
-  handleBar: { width: 16, height: 2, borderRadius: 1, backgroundColor: "rgba(251,248,241,0.6)" },
   switch: { flexDirection: "row", marginHorizontal: gutter, marginTop: 10, padding: 3, borderRadius: 999, borderWidth: 1, borderColor: colors.avatarRing },
   switchTab: { flex: 1, height: 30, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   switchOn: { backgroundColor: colors.goldBright },
@@ -879,9 +732,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchResult: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
   // 1pt wider than the screen on each side, so the straight side lines sit just off screen: only the bottom line and its
   // curves up into the screen edges show (owner 2026-11-27).
-  trayGlass: { borderColor: "rgba(201,168,110,0.35)" },
-  trayGlassShape: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
-  tray: { marginHorizontal: -1, paddingTop: 6, paddingBottom: 20, paddingHorizontal: gutter + 1, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, borderWidth: 1, borderTopWidth: 0, borderColor: "rgba(201,168,110,0.45)", overflow: "hidden" },
   // Team names centered on the TO WIN block; the scores sit in their own row underneath.
   teamTop: { flexDirection: "row", alignItems: "center", paddingTop: 10, paddingHorizontal: 14 },
   teamScores: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingBottom: 4 },

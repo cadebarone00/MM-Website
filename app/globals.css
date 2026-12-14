@@ -748,3 +748,6 @@ html[data-mode="light"] .profile-root > header { box-shadow: 0 6px 18px rgba(36,
 /* Preserve each dark button color while mapping it to soft white in light mode. */
 :root{--mode-surface-color-maroon-700:var(--color-maroon-700);--mode-surface-color-maroon-650:var(--color-maroon-650);--mode-surface-color-maroon-800:var(--color-maroon-800);--mode-surface-color-maroon-675:var(--color-maroon-675);--mode-surface-color-maroon-950:var(--color-maroon-950);}
 html[data-mode="light"]{--mode-surface-color-maroon-700:#fbf8f1;--mode-surface-color-maroon-650:#fbf8f1;--mode-surface-color-maroon-800:#fbf8f1;--mode-surface-color-maroon-675:#fbf8f1;--mode-surface-color-maroon-950:#fbf8f1;}
+
+/* Smooth slide when a link jumps to a section on the same page (Features, Compete). */
+@media (prefers-reduced-motion: no-preference){html{scroll-behavior:smooth}}

@@ -1,5 +1,7 @@
 import { BackButton } from "~/components/BackButton.tsx";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { GolfTripSummary } from "@/lib/platform/golfTripCreate";
+import { apiJson } from "~/lib/api.ts";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -24,6 +26,17 @@ export default function MessagesScreen() {
   const { threads, counts, state, error, reload } = useInbox(box);
   const [query, setQuery] = useState("");
   const words = query.trim().toLowerCase().replace(/^@/, "");
+  const [area, setArea] = useState<"general" | "trips">("general");
+  const [trips, setTrips] = useState<GolfTripSummary[]>([]);
+  const [tripsState, setTripsState] = useState<"loading" | "ready" | "error">("loading");
+  const loadTrips = useCallback(async () => {
+    setTripsState("loading");
+    const reply = await apiJson<{ trips?: GolfTripSummary[] }>("/api/golf-trips");
+    if (reply.ok && Array.isArray(reply.body.trips)) { setTrips(reply.body.trips); setTripsState("ready"); } else setTripsState("error");
+  }, []);
+  useEffect(() => { void loadTrips(); }, [loadTrips]);
+  const showTrips = box === "inbox" && area === "trips";
+  const tripRows = words ? trips.filter((t) => t.name.toLowerCase().includes(words)) : trips;
   const shown = words ? threads.filter((t) => t.other.name.toLowerCase().includes(words) || (t.other.username ?? "").toLowerCase().includes(words)) : threads;
 
   return (
@@ -40,8 +53,19 @@ export default function MessagesScreen() {
           </Pressable>
         )}
         {box === "request" && <Text style={styles.note}>People who aren't your friends. They won't know you've seen their message until you accept.</Text>}
-        {threads.length > 0 && <SearchBar value={query} onChange={setQuery} placeholder="Search messages" />}
-        {state === "loading" ? <StateSlot height={160} tone="dark" state={{ kind: "loading" }} />
+        {(threads.length > 0 || box === "inbox") && <SearchBar value={query} onChange={setQuery} placeholder={showTrips ? "Search trips" : "Search messages"} />}
+        {box === "inbox" && <View style={styles.boxes}>
+          {(["general", "trips"] as const).map((key) => <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: area === key }} onPress={() => setArea(key)}
+            style={[styles.box, area === key && styles.boxOn]}>
+            <Text style={[styles.boxText, area === key && styles.boxTextOn]}>{key === "general" ? "General" : "Trip messages"}</Text>
+          </Pressable>)}
+        </View>}
+        {showTrips ? (tripsState === "loading" ? <StateSlot height={160} tone="dark" state={{ kind: "loading" }} />
+          : tripsState === "error" ? <StateSlot height={160} tone="dark" state={{ kind: "error", message: "Couldn't load your trips.", onRetry: () => void loadTrips() }} />
+          : tripRows.length === 0 ? <SearchNote>{trips.length === 0 ? "No trips yet. Join or create a golf trip to chat with your group." : "No trips match."}</SearchNote>
+          : tripRows.map((t) => <SearchRow key={t.id} title={t.name} icon="person.3.fill" subtitle={`${t.memberCount} golfers · Trip chat`}
+              onPress={() => router.push({ pathname: "/trips/[id]", params: { id: t.id, name: t.name, chat: "1" } })} />))
+        : state === "loading" ? <StateSlot height={160} tone="dark" state={{ kind: "loading" }} />
           : state === "error" ? <StateSlot height={160} tone="dark" state={{ kind: "error", message: error ?? "Couldn't load your messages.", onRetry: () => void reload() }} />
           : threads.length === 0 ? <SearchNote>{box === "request" ? "No message requests." : "No messages yet. Message a golfer from their profile."}</SearchNote>
           : shown.length === 0 ? <SearchNote>No chats match.</SearchNote>
@@ -65,5 +89,10 @@ const styles = StyleSheet.create({
   requests: { minHeight: minTap, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.searchFaint },
   requestsText: { fontFamily: fonts.bold, fontSize: 16, color: colors.goldBright },
   note: { fontFamily: fonts.regular, fontSize: 14, color: colors.searchFaint, paddingBottom: 4 },
+  boxes: { flexDirection: "row", gap: 8 },
+  box: { flex: 1, minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: 1, borderColor: colors.searchFaint },
+  boxOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
+  boxText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
+  boxTextOn: { color: colors.maroon900 },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.goldBright },
 });

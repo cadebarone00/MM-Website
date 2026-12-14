@@ -4,7 +4,7 @@
 .section{position:relative;overflow:hidden;padding:56px 6% 84px;background:radial-gradient(ellipse at 20% 0%,#1d5a43 0%,transparent 55%),radial-gradient(ellipse at 80% 100%,#1a4f3b 0%,transparent 55%),#102a20;color:#fbf8f1;text-align:center}
 .top{position:relative;margin:0 auto}
 .section .title{margin:0;color:#e2d795;font:600 clamp(34px,4.4vw,56px)/1.05 var(--font-spectral,Georgia),serif;letter-spacing:-.02em}
-.modes{position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex;gap:8px}
+.modes{position:static;display:flex;justify-content:center;gap:8px;margin-top:18px}
 .mode{position:relative;min-width:92px;padding:12px 20px;border:1px solid #e2d79580;border-radius:999px;background:#ffffff0d;color:#f4ead8;font:600 15px var(--font-barlow-condensed,Arial),sans-serif;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
 .mode:hover{border-color:#e2d795;color:#e2d795}
 .mode:focus-visible{outline:3px solid #e2d795;outline-offset:3px}

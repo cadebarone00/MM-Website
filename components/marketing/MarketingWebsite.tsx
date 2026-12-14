@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { FeaturePhone } from "./FeaturePhone";
 import { ImmersiveIntegrations } from "./ImmersiveIntegrations";
 import { CompeteSection } from "./CompeteFlow";
+import { InviteEnvelope } from "./InviteEnvelope";
 import { WebsiteHero } from "./WebsiteHero";
 import { WebsiteShell } from "./WebsiteShell";
 import styles from "./MarketingWebsite.module.css";
@@ -25,6 +26,6 @@ export function MarketingWebsite({ accountActions }: { accountActions?: ReactNod
       </div>
       <ImmersiveIntegrations />
       <CompeteSection />
-      <section id="our-story" className={`${styles.section} ${styles.story}`}><div className={styles.storyMark} aria-hidden="true"><span className={styles.storyWord}>Balata</span><p>MORE THAN<br />A ROUND.</p></div><div><p className={styles.eyebrow}>OUR STORY</p><h2>Some things start<br />with a tee time.</h2><p>We believe the best part of golf is who you share it with. The early starts. The friendly pressure. The stories that get a little better every year.</p><p>The story behind Balata is coming soon. This is where we’ll share how it all began, and where we’re headed next.</p><span className={styles.storySign}>Here’s to the next round.</span></div></section>
+      <InviteEnvelope />
   </WebsiteShell>;
 }

@@ -17,8 +17,8 @@ export function WebsiteShell({ active, accountActions, children }: { active: str
       <div className={styles.headerBrand}><WebsiteBrand href="/website" /></div>
       <p className={styles.headerTagline}>Golf is Better Together</p>
       <nav aria-label="Website navigation">
-        <span className={styles.tabs}>{WEBSITE_TABS.map((tab) => <Link key={tab.label} href={active === "Home" && tab.href.startsWith("/website#") ? tab.href.slice("/website".length) : tab.href} aria-current={tab.label === active && !tab.href.includes("#") ? "page" : undefined}>{tab.label}</Link>)}</span>
-        <span className={styles.navActions}>{accountActions}</span>
+        <span className={styles.tabs}>{WEBSITE_TABS.filter((tab) => tab.label !== "Live").map((tab) => <Link key={tab.label} href={active === "Home" && tab.href.startsWith("/website#") ? tab.href.slice("/website".length) : tab.href} aria-current={tab.label === active && !tab.href.includes("#") ? "page" : undefined}>{tab.label}</Link>)}</span>
+        <span className={styles.navActions}><Link href="/balata-live" className={styles.livePill}>Balata Live</Link>{accountActions}</span>
         <WebsiteMenu active={active} />
       </nav>
     </header>
