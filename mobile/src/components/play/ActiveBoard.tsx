@@ -29,6 +29,7 @@ import { useReduceMotion, useScreenFocused } from "~/lib/motion.ts";
 import { useClock } from "~/lib/useClock.ts";
 import { holidayFor, type BoardData, type PageId } from "~/lib/boardPages.ts";
 import { appTheme, colors, fonts, lift } from "~/lib/theme.ts";
+import { badgeText, useTabBadges } from "~/lib/tabBadges.tsx";
 import { boardSkinFor, type BoardSkin } from "~/lib/boardSkin.ts";
 
 /** The Play scene's skin for this app build (project_specs.md "Play leaderboard skins"). */
@@ -53,6 +54,7 @@ export type PlayBox = { status: "loading" } | { status: "error"; onRetry: () => 
 export type PlayStats = { average: number | null; handicap: number | null | undefined; rounds: number | null };
 
 export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactNode; topInset?: number; onSkyTop?: (color: string) => void }) {
+  const { play: inviteCount } = useTabBadges();
   const [look, setLook] = useState<Look>({ status: "loading" });
   const [profile, setProfile] = useState<ProfileModel | null>(null);
   const load = useCallback(async (live: () => boolean) => {
@@ -120,7 +122,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   const play = () => router.push("/play");
   return (
     <><PlayBoardView onSkyTop={onSkyTop} topInset={topInset} scene={weather.scene} place={weather.place} header={header} stats={{ average, handicap: profile?.modernStats?.handicapIndex, rounds: rounds === null ? null : rounds.length }} box={box}
-      onPlay={play} playHub onImport={() => router.push("/rounds/import")} sponsors={sponsors} tickerFeed={tickerFeed} daily={daily} topEvent={topEvent} eventView={eventView} tripMatches={topEvent?.kind === "legacy" ? legacyBoard?.scores ?? [] : tripMatches} />
+      onPlay={play} playHub inviteBadge={badgeText(inviteCount)} onImport={() => router.push("/rounds/import")} sponsors={sponsors} tickerFeed={tickerFeed} daily={daily} topEvent={topEvent} eventView={eventView} tripMatches={topEvent?.kind === "legacy" ? legacyBoard?.scores ?? [] : tripMatches} />
     </>
   );
 }
@@ -129,12 +131,12 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
  * The Play tab's top: the stats box and the tee box Play banner. Draws only: the real tab and the Play tab simulator
  * (/dev/play-tab) both use it.
  */
-export function PlayBoardView({ header, stats, box, onPlay, playHub = false, onImport, board, pin, now = null, scene = DEFAULT_SCENE, place = null, topInset = 0, onSkyTop, video = null, sponsors, tickerFeed = null, daily = null, topEvent = null, eventView = null, tripMatches = [], skin = DEFAULT_SKIN, santaKick = 0 }: {
+export function PlayBoardView({ header, stats, box, onPlay, playHub = false, inviteBadge = null, onImport, board, pin, now = null, scene = DEFAULT_SCENE, place = null, topInset = 0, onSkyTop, video = null, sponsors, tickerFeed = null, daily = null, topEvent = null, eventView = null, tripMatches = [], skin = DEFAULT_SKIN, santaKick = 0 }: {
   header: ReactNode;
   /** The scene's skin (project_specs.md "Play leaderboard skins"): the Christmas app build gets the Christmas scene. */
   skin?: BoardSkin;
   /** Simulator: bump to send Santa across right now. */
-  santaKick?: number; stats: PlayStats; box: PlayBox; onPlay: () => void; playHub?: boolean; onImport: () => void;
+  santaKick?: number; inviteBadge?: string | null; stats: PlayStats; box: PlayBox; onPlay: () => void; playHub?: boolean; onImport: () => void;
   /** My previous round + friends' recent rounds for the ticker (boardTicker.ts); null = use `board.ticker` as is. */
   tickerFeed?: TickerFeed | null;
   /** Daily Leaderboard rows (owner 2026-12-13); shown only when no Trip / League / Tourney is live. */
@@ -232,7 +234,7 @@ export function PlayBoardView({ header, stats, box, onPlay, playHub = false, onI
         <View pointerEvents="box-none" style={styles.bannerBottom}>
           <View style={styles.buttons}>
             {/* Play + Import painted side by side on the fairway (owner 2026-12-08). */}
-            <GrassButton shadow={shadow} slot={-1} gap={BUTTON_GAP} label={label} tone="gold" onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPlay(); }} disabled={disabled} accessibilityLabel={playHub ? "Open Play" : lines ? `${label}: ${lines.title.toLowerCase()}` : "Play a round"} />
+            <GrassButton badge={inviteBadge} shadow={shadow} slot={-1} gap={BUTTON_GAP} label={label} tone="gold" onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPlay(); }} disabled={disabled} accessibilityLabel={playHub ? "Open Play" : lines ? `${label}: ${lines.title.toLowerCase()}` : "Play a round"} />
             <GrassButton shadow={shadow} slot={1} gap={BUTTON_GAP} label="Import" tone="green" onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onImport(); }} accessibilityLabel="Import a round" />
           </View>
         </View>

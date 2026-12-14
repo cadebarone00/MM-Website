@@ -175,10 +175,10 @@ export default function FriendsPage({ simulation, invite }: { simulation?: Frien
 
   if (invite && inviteSearch) return <InvitePicker searchOnly taken={invite.taken} onClose={() => setInviteSearch(false)} onInvite={invite.onInvite} onGuest={invite.onGuest} />;
   return (
-    <FairwayBackground>
+    <FairwayBackground friendsCut>
       <SafeAreaView edges={["top"]} style={styles.header}><PageHeader title="Friends" back onBack={invite?.onClose ?? simulation?.onBack} tone="dark" /></SafeAreaView>
       {/* QR Invites (spec 2026-12-08): Join swaps the card to my events' QR codes; Add Friends = my friend QR; camera = scan. */}
-      <View style={[styles.actions, { top: screenHeight * CARD_TOP - ACTION_GAP - minTap }]}>
+      <View style={[styles.actions, { top: screenHeight * CARD_TOP + 24 - ACTION_GAP - minTap }]}>
         {!invite && <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "join" }} onPress={() => setMode((m) => m === "join" ? "friends" : "join")} style={[styles.action, mode === "join" && styles.actionOn]}>
           <LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.actionFace} />
           <Text style={[styles.actionText, mode === "join" && styles.actionTextOn]}>Join Session</Text>
@@ -192,10 +192,10 @@ export default function FriendsPage({ simulation, invite }: { simulation?: Frien
           <SymbolView name="camera.viewfinder" size={20} tintColor={colors.goldBright} />
         </Pressable>}
       </View>
-      {mode === "friends" && tab === "friends" && <View style={[styles.search, { top: screenHeight * CARD_TOP }]}>
+      {mode === "friends" && tab === "friends" && <View style={[styles.search, { top: screenHeight * CARD_TOP + 24 }]}>
         <SearchBar value={query} onChange={setQuery} onCancel={query ? () => setQuery("") : undefined} placeholder="Search friends" />
       </View>}
-      <View style={[cardStyles.card, cardFrame(screenHeight), mode === "friends" && tab === "friends" && { top: screenHeight * CARD_TOP + SEARCH_SPACE, height: screenHeight * 0.6 - SEARCH_SPACE }]}>
+      <View style={[cardStyles.card, cardFrame(screenHeight), { top: screenHeight * CARD_TOP + 24 }, mode === "friends" && tab === "friends" && { top: screenHeight * CARD_TOP + SEARCH_SPACE + 24, height: screenHeight * 0.6 - SEARCH_SPACE }]}>
       {mode === "join" ? (simulation ? <SearchNote>No sample join codes.</SearchNote> : <JoinCard />) : <>
       {tab === "friends" && <View style={styles.listHeader}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Sort friends: ${sort === "activity" ? "activity" : "name"}. Change sort order`} onPress={() => setSort((s) => s === "activity" ? "name" : "activity")} hitSlop={10} style={styles.sort}>

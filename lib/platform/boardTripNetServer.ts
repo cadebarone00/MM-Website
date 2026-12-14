@@ -6,18 +6,30 @@ import { publicHistory } from "./tripCardOddsServer";
 import type { SavedGolfTrip } from "./golfTripCreate";
 import type { TripRoundScoring } from "./tripScoring";
 import type { BoardNetInputs } from "./boardTripMatches";
+import { handicapDate } from "./tripPlayedRounds";
 
-/** Caller has checked trip membership. Read only: never initializes a round or changes a score. */
+/**
+ * Caller has checked trip membership. Read only: never initializes a round or changes a score.
+ * Each round's handicaps are frozen as of that round's play date (history played before it), so a finished net match
+ * never changes winner on a later day (Ruling R9). A round with no date (or a future one) uses `today`.
+ */
 export async function boardTripNetInputs(trip: SavedGolfTrip, today: string, scores: (TripRoundScoring | null)[]): Promise<Map<number, BoardNetInputs>> {
   const db = createSupabaseServiceRoleClient();
   const members = trip.members.filter(m => m.profileId && (m.role === "organizer" || m.invitationStatus === "accepted"));
-  const handicaps = await Promise.all(members.map(async m => {
-    const history = await publicHistory(m.profileId!);
-    const handicap = modernStats(history.rounds.filter(r => r.datePlayed < today))?.handicapIndex;
-    return [m.profileId!, handicap] as const;
-  }));
-  const handicapById: Record<string, number> = {};
-  for (const [id, handicap] of handicaps) if (typeof handicap === "number" && Number.isFinite(handicap)) handicapById[id] = handicap;
+  const histories = await Promise.all(members.map(async m => [m.profileId!, (await publicHistory(m.profileId!)).rounds] as const));
+  const byDate = new Map<string, Record<string, number>>();
+  const handicapsAsOf = (date: string): Record<string, number> => {
+    const cached = byDate.get(date);
+    if (cached) return cached;
+    const handicapById: Record<string, number> = {};
+    for (const [id, rounds] of histories) {
+      const handicap = modernStats(rounds.filter(r => r.datePlayed < date))?.handicapIndex;
+      if (typeof handicap === "number" && Number.isFinite(handicap)) handicapById[id] = handicap;
+    }
+    byDate.set(date, handicapById);
+    return handicapById;
+  };
+  const asOfDate = (roundNumber: number) => handicapDate(trip.rounds, roundNumber, today);
   const { data, error } = await db.from("golf_trip_rounds").select("round_number, par_tee_rating, par_tee_slope, par_course_ref").eq("golf_trip_id", trip.trip.id);
   if (error) return new Map();
   const out = new Map<number, BoardNetInputs>();
@@ -35,7 +47,7 @@ export async function boardTripNetInputs(trip: SavedGolfTrip, today: string, sco
     if (holeError) continue;
     const indices = Array.from({ length: 18 }, (_, i) => holes?.find(h => h.number === i + 1)?.stroke_index);
     if (!indices.every((n): n is number => Number.isInteger(n) && n >= 1 && n <= 18) || new Set(indices).size !== 18) continue;
-    out.set(row.round_number, { par, rating, slope, strokeIndex: indices, handicapById });
+    out.set(row.round_number, { par, rating, slope, strokeIndex: indices, handicapById: handicapsAsOf(asOfDate(row.round_number)) });
   }
   return out;
 }

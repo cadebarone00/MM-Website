@@ -26,10 +26,14 @@ export function roundScoringFrom(rounds: { number: number; dayNumber: number }[]
   });
 }
 
-export interface TeamPoints { points: [number, number]; available: number }
+export interface TeamPoints { points: [number, number]; available: number; /** The engine's projected points (live matches by their lead), when it has them. */ projected?: [number, number] }
 
 /** Team totals across the trip, round by round. Null when there's nothing to count (no settings and no matches). */
 export function teamPoints(source: GolfMatchPreview): TeamPoints | null {
+  const engine = source.teamResult;
+  if (engine?.by === "points" && engine.won && engine.available !== null) {
+    return { points: engine.won, available: engine.available, ...(engine.projected ? { projected: engine.projected } : {}) };
+  }
   const match = withHoleStandings(source);
   const settings = match.roundScoring ?? [];
   if (!settings.length && !match.matches.length) return null;

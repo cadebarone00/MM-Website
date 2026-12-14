@@ -53,9 +53,9 @@ export function tripBuilderSetupValues(draft: GolfTripDraft): SetupValues | null
   const pairs = team === "Pairs";
   if (pairs) values.pairsMode = draft.pairsMode === "score" ? "score" : "match";
   // Team wins by (owner 2026-12-10): Points (left out), Total Strokes or Counting Strokes with its Count.
-  if (team === "2 Teams" && (draft.teamWinBy === "strokes" || draft.teamWinBy === "counting")) {
+  if (team === "2 Teams" && (draft.teamWinBy === "strokes" || draft.teamWinBy === "counting" || draft.teamWinBy === "players")) {
     values.teamWinBy = draft.teamWinBy;
-    if (draft.teamWinBy === "counting") values.teamWinCount = Math.min(8, Math.max(1, Math.trunc(Number(draft.teamWinCount)) || 4));
+    if (draft.teamWinBy === "counting" || draft.teamWinBy === "players") values.teamWinCount = Math.min(8, Math.max(1, Math.trunc(Number(draft.teamWinCount)) || 4));
   }
   const compFormats: Record<string, unknown> = {};
   keys.forEach((key, index) => {

@@ -4,6 +4,7 @@ import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { organizerEditsFromJson, organizerHoleEditFromBody } from "@/lib/platform/tripOrganizerEdits";
 import { tripScoringFromJson } from "@/lib/platform/tripScoring";
 import { scoringFailure } from "@/lib/platform/tripScoringServer";
+import { notifyRoundChanged } from "@/lib/platform/tripLiveSignal";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "no-store" };
@@ -34,6 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       return NextResponse.json({ ok: false, error: f.error }, { status: f.status, headers });
     }
     const scoring = tripScoringFromJson(data);
+    if (scoring) notifyRoundChanged(tripId, scoring.roundNumber);
     return NextResponse.json({ ok: true, scoring }, { headers });
   } catch (error) {
     console.error("Organizer score change failed:", error instanceof Error ? error.message : error);

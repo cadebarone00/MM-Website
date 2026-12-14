@@ -40,6 +40,8 @@ export interface TvBoardData {
   individual: TvPlayerRow[] | null;
   /** `teamHeader: false`: more than two teams (Pairs / 3-Ball / 4-Ball), so no "Tigers · to win · Rebels" line, just the matches. */
   match: { teams: [TvTeam, TvTeam]; toWin: number | null; matches: TvMatchRow[]; teamHeader?: boolean } | null;
+  /** A trip with a 2-team competition that has no matches made yet: the teams still show in the event header (the match board stays off). */
+  headerTeams?: { teams: [TvTeam, TvTeam]; toWin: number | null } | null;
 }
 
 /** "E", "-3", "+2", or "–" with no score. */

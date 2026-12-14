@@ -16,7 +16,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
   try {
     const data = view === "settings" ? await loadTripSettingsData(tripId)
       : view === "flights" ? await loadTripFlightsData(tripId)
-      : await loadTripPageData(tripId, Number(url.searchParams.get("round")) || undefined);
+      : await loadTripPageData(tripId, Number(url.searchParams.get("round")) || undefined, { played: url.searchParams.get("played") !== "skip" });
     if (data.status === "signed-out") return NextResponse.json({ ok: false, error: "Sign in to see this trip." }, { status: 401, headers });
     if (data.status === "not-found") return NextResponse.json({ ok: false, error: "Trip not found." }, { status: 404, headers });
     // My Trips card odds: re-checked after the reply, at most once a minute (score saves re-work them straight away).

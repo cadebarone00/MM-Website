@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { AppState, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,7 +9,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
 import type { TeamStrokesSetup, TripMatch } from "@/lib/platform/predictBets";
-import { byStrokes, teamWinOf, toParLabel, type TeamWin } from "@/lib/platform/teamWin";
+import { byStrokes, teamWinOf, toParLabel } from "@/lib/platform/teamWin";
 import { halves } from "@/lib/platform/bigBoard";
 import { roundStatsOn } from "@/lib/platform/tripHome";
 import { matchDraftStatus } from "@/lib/platform/matchDraftStatus";
@@ -24,6 +24,8 @@ import { standingsFormat as describeStandingsFormat } from "@/lib/platform/histo
 import { withHoleStandings } from "@/lib/platform/matchCenter";
 import { shownUsername } from "@/lib/platform/playerUsername";
 import { teamPoints } from "@/lib/platform/teamPoints";
+import { engineTeamStrokes, liveProjected, teamStrokesLabel, type TeamStrokesShown } from "@/lib/platform/tripResults/preview";
+import { sitOutCounts, sitOutLine } from "@/lib/platform/tripResults/sitOuts";
 import { skinsCount } from "@/lib/platform/tripSkins";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { tripSchedule } from "@/lib/platform/tripScheduleView";
@@ -140,7 +142,9 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   const countingPoints: [number, number] = [counting.reduce((a, r) => a + r.result.points[0], 0), counting.reduce((a, r) => a + r.result.points[1], 0)];
   // Team wins by strokes (owner 2026-12-10): the team box shows each team's strokes to par instead of points.
   const strokesWin = setup && byStrokes(teamWinOf(setup)) ? teamWinOf(setup) : null;
-  const teamStrokes = useTeamStrokes(strokesWin && !sample && games ? games.tripId : null);
+  // The engine's team totals when the board has them (every screen the same numbers); else the server's /team-strokes.
+  const engineStrokes = strokesWin ? engineTeamStrokes(source, strokesWin) : null;
+  const teamStrokes = useTeamStrokes(strokesWin && !engineStrokes && !sample && games ? games.tripId : null);
   // Pairs (owner 2026-12-08): a pairs leaderboard (match play points or score) instead of the 2-team box and matches.
   const isPairs = (setup?.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs";
   const pairs = usePairsStandings(isPairs && !sample && games ? games.tripId : null);
@@ -165,7 +169,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
         items={[{ id: "Competition", text: "Team" }, { id: "Overview", text: "Indi" }]} />}
 
       {active === "Competition" && isPairs && <PairsLeaderboard standings={pairs} avatarOf={(name) => source.leaderboard.find((e) => e.golfer.name === name)?.golfer.avatarUrl ?? null} />}
-      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting ? countingPoints : undefined} strokes={strokesWin ? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} />}
+      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} all={source} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting && !source.teamResult ? countingPoints : undefined} strokes={strokesWin ? engineStrokes ?? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} />}
       {active === "Competition" && !isPairs && rounds.length > 0 && <View style={styles.rounds}>
         {/* Rounds (owner 2026-12-13): the same glass selection as Board · Games · Stats · Predict, in our rounded rectangle. */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter }}>
@@ -226,10 +230,14 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: 
         {skins && <Text style={[styles.lbCol, styles.lbSkins]}>SKINS</Text>}
         <Text style={[styles.lbCol, styles.lbNum]} numberOfLines={1}>THRU</Text><Text style={[styles.lbCol, styles.lbNum]}>TDY</Text>
       </View>
-      {rows.map(({ position, golfer, total, thru, today, netTotal, netToday, pointsTotal, pointsToday }) => {
+      {rows.map(({ position, golfer, total, thru, today, netTotal, netToday, pointsTotal, pointsToday, inContention }, rowIndex) => {
         const tot = fresh ? (stableford ? "0" : "E") : stableford ? (pointsTotal !== undefined ? `${pointsTotal}` : total) : parLabel(showNet ? netTotal : total);
         const tdy = fresh ? "" : stableford ? (pointsToday !== undefined ? `${pointsToday}` : today) : parLabel(showNet ? netToday : today);
-        return <View key={golfer.name} style={styles.lbRow}>
+        // Players who can't win the trip's individual prize (missed a round) sit under their own header (trip results engine).
+        const firstOut = inContention === false && rows[rowIndex - 1]?.inContention !== false;
+        return <Fragment key={golfer.name}>
+        {firstOut && <Text style={styles.notInContention} accessibilityRole="header">NOT IN CONTENTION</Text>}
+        <View style={styles.lbRow}>
           <Text style={[styles.lbRank, styles.lbPos]}>{position}</Text>
           <Pressable style={styles.player} accessibilityRole="button" accessibilityLabel={`${golfer.name} public trip profile`} onPress={() => setPicked(golfer.name)}>
             <Avatar name={golfer.name} photoUrl={golfer.avatarUrl} size={30} />
@@ -240,7 +248,8 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: 
           {skins && <Text style={[styles.lbValue, styles.lbSkins]}>{skins.has(golfer.name) ? skins.get(golfer.name) : "—"}</Text>}
           <Text style={[styles.lbValue, styles.lbNum]} accessibilityLabel={fresh ? "Not started" : `Thru ${thru}`}>{fresh ? "" : thru}</Text>
           <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tdy), colors)]} accessibilityLabel={`Today ${tdy}`}>{tdy}</Text>
-        </View>;
+        </View>
+        </Fragment>;
       })}
       {card && <TripPlayerCard key={match.round + card.golfer.name} match={match} name={card.golfer.name} avatarUrl={card.golfer.avatarUrl} username={card.golfer.username}
         net={showNet} stableford={stableford} holes={card.holes} tripStats={tripStats} showStats={showStats} sample={sample}
@@ -357,8 +366,8 @@ function TeeSheet({ match }: { match: GolfMatchPreview }) {
 /** The two teams, their points (from the organizer's round settings) and TO WIN between them. */
 /** `extra`: points won outside matches (Counting Scores rounds, owner 2026-12-08), added to each team. */
 /** `strokes` (owner 2026-12-10): the team comp is won on strokes — each team's total to par, lower leads, no points. */
-export function TeamSummary({ match, teams = null, predictOn, showStats, paint, extra, strokes }: { match: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
-  strokes?: { win: TeamWin; total: [number | null, number | null] } }) {
+export function TeamSummary({ match, all = match, teams = null, predictOn, showStats, paint, extra, strokes }: { match: GolfMatchPreview; /** The whole trip's data (the Projected line follows every round's live matches, not just the shown round's). */ all?: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
+  strokes?: TeamStrokesShown }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [left, right] = match.sides;
@@ -372,6 +381,8 @@ export function TeamSummary({ match, teams = null, predictOn, showStats, paint, 
   const started = match.matches.some((m) => [m.left, m.right].some((c) => c && normalizeCompetitor(c).golfers.some((g) => holesDone(g.thru) > 0)));
   const teamStats = (side: GolfMatchSide): [string, string | undefined][] => [["PPG", "0.00"], ["FWY", started ? side.fairwayPct : undefined], ["GIR", started ? side.greenPct : undefined]];
   const score = (i: 0 | 1) => strokes ? toParLabel(strokes.total[i]) : team ? halves(team.points[i] + (extra?.[i] ?? 0)) : match.sides[i].score || "—";
+  const live = liveProjected(all);
+  const projected = live ? `${halves(live[0])}–${halves(live[1])}` : "";
   return (
     <Pressable ref={box} onPress={() => { if (!strokes) show(); }} accessibilityRole="button" accessibilityState={{ expanded: !!open }} accessibilityLabel={strokes ? "Team strokes" : "Points by player"}>
     {/* Both team corners glow in their colors throughout the trip, including before play and when tied. */}
@@ -379,7 +390,7 @@ export function TeamSummary({ match, teams = null, predictOn, showStats, paint, 
       <View style={styles.teamTop} accessibilityLabel="Tournament standings">
         <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{left.name}</Text>
         {strokes
-          ? <View style={styles.toWinBox} accessibilityLabel="Won on strokes"><Text style={styles.toWinLabel}>{strokes.win.by === "counting" ? `BEST ${strokes.win.count}` : "STROKES"}</Text></View>
+          ? <View style={styles.toWinBox} accessibilityLabel="Won on strokes"><Text style={styles.toWinLabel}>{teamStrokesLabel(strokes)}</Text></View>
           : <View style={styles.toWinBox} accessibilityLabel="Points to win"><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWin}>{team ? halves(team.available / 2 + 0.5) : "—"}</Text></View>}
         <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{right.name}</Text>
       </View>
@@ -388,6 +399,10 @@ export function TeamSummary({ match, teams = null, predictOn, showStats, paint, 
         <View style={styles.toWinGap} />
         <Text style={[styles.teamScore, styles.teamSide]}>{score(1)}</Text>
       </View>
+      {/* "PROJECTED 12–10" while a match is live; the row is always here so the box never changes size. */}
+      {!strokes && <View style={styles.projectedRow} accessibilityLabel={projected ? `Projected ${projected}` : undefined} accessibilityElementsHidden={!projected}>
+        {!!projected && <><Text style={styles.projectedLabel}>PROJECTED </Text><Text style={styles.projectedValue}>{projected}</Text></>}
+      </View>}
       {predictOn && <WinBar left={left.winPct ?? 50} right={right.winPct ?? 50} paint={paint} />}
       {showStats && <View style={styles.teamStats}>
         {(["left", "right"] as const).map((side) => {
@@ -508,15 +523,19 @@ function Matches({ full, match, roundStarted, showStats, predictOn, paint, setup
   const sideNames = pairings.map((m) => [normalizeCompetitor(m.left).name, m.right ? normalizeCompetitor(m.right).name : undefined]);
   const same = sideNames.length > 0 && !!sideNames[0][0] && !!sideNames[0][1] && sideNames.every(([l, r]) => l === sideNames[0][0] && r === sideNames[0][1]);
   const teamNames: [string, string] = same ? [sideNames[0][0]!, sideNames[0][1]!] : [match.sides[0]?.name ?? "Team A", match.sides[1]?.name ?? "Team B"];
+  // Trip results engine: team players in no match this round ("1 Maroon player sits out").
+  const sitOut = sitOutLine(sitOutCounts(full.sitOuts, match.round), [teamNames[0], teamNames[1]]);
   if (!pairings.length) return setup ? <MatchDraftLine setup={setup} match={match} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} /> : <Empty text="Your matchups will show here" />;
   return (
     <View style={{ gap: 10, marginTop: 12 }}>
       {scoring === "Both" && <View style={styles.matchScoring}><GrossNetPill net={net} onNet={setNet} /></View>}
       {scoring === "Net" && <View style={styles.matchScoring}><Text style={[styles.netLabel, { fontSize: 9 }]}>NET SCORING</Text></View>}
+      {!!sitOut && <Text style={styles.sitOutLine} accessibilityRole="summary">{sitOut}</Text>}
       {pairings.map((pairing, i) => {
         const left = normalizeCompetitor(pairing.left);
         const right = pairing.right ? normalizeCompetitor(pairing.right) : undefined;
-        const standing = (showNet ? pairing.net : pairing.gross) ?? null;
+        // A Net round before handicaps exist has no net standing yet: show gross instead.
+        const standing = (showNet ? pairing.net ?? pairing.gross : pairing.gross) ?? null;
         const status = pairingStatus(left, right, standing, pairing.result, roundStarted);
         // Before it starts there's no leader, so no glow.
         const shown = status.kind === "tee" ? null : standing;
@@ -695,6 +714,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   roundStatValue: { fontFamily: fonts.bold, fontSize: 14, minHeight: 17, color: colors.tripInk },
   // 16px under the Team / Indi pills (owner 2026-12-01).
   leaderboard: { marginHorizontal: gutter, marginTop: 16, paddingBottom: 5 },
+  notInContention: { marginTop: 18, marginBottom: 2, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.tripLabel },
+  sitOutLine: { marginHorizontal: gutter, fontFamily: fonts.regular, fontSize: 13, color: colors.tripInk },
   lbScoring: { alignSelf: "flex-end", alignItems: "center", marginBottom: 6 },
   netLabel: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.avatarGold },
   // Labels sit 6px above the line (owner 2026-12-01).
@@ -735,6 +756,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Team names centered on the TO WIN block; the scores sit in their own row underneath.
   teamTop: { flexDirection: "row", alignItems: "center", paddingTop: 10, paddingHorizontal: 14 },
   teamScores: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingBottom: 4 },
+  projectedRow: { height: 14, marginBottom: 4, flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  projectedLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.tripLabel },
+  projectedValue: { fontFamily: fonts.semibold, fontSize: 12, color: colors.tripInk, fontVariant: ["tabular-nums"] },
   toWinGap: { width: 80 },
   toWinBox: { width: 80, alignItems: "center" },
   toWinLabel: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.1, color: colors.tripLabel },

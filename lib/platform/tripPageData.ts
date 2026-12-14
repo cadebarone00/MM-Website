@@ -4,7 +4,10 @@ import { loadSavedTripTravel } from "./savedTripTravelServer";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
 import { getGolfTrip, getImportedTrip, getMyGolfTripFlights } from "./golfTripsServer";
 import { importedTripView, type ImportedTripView } from "./importedTripPresentation";
-import { getScorecardCorrections, loadLiveTripScoring, loadPlayedTripRound } from "./tripScoringServer";
+import { getScorecardCorrections, getTripRoundScoring, loadLiveTripScoring, loadPlayedTripRound, tripToday } from "./tripScoringServer";
+import { roundsToLoad } from "./tripPlayedRounds";
+import { boardTripNetInputs } from "./boardTripNetServer";
+import type { BoardNetInputs } from "./boardTripMatches";
 import { flightSummary, type GolfTripFlight } from "./golfTripFlights";
 import type { SavedGolfTrip, GolfTripViewer } from "./golfTripCreate";
 import type { SavedTravelSnapshot } from "./savedTripTravel";
@@ -28,10 +31,16 @@ export type TripPageData =
       flightSummary: ReturnType<typeof flightSummary>;
       scoring: { tripId: string; profileId: string; scoring: TripRoundScoring; corrections: TripCorrections | null } | null;
       /** Predict's Team Winner odds [team 1, tie, team 2] for the board's bar (owner 2026-12-08); null = none yet. */
-      predictTeam?: [number, number, number] | null };
+      predictTeam?: [number, number, number] | null;
+      /** Every round already played (not today's live one), for the whole-trip results. With ?played=skip: only today's
+       *  other rounds — the app merges them into what it has (lib/platform/tripLive.ts afterQuietReload). */
+      played?: TripRoundScoring[];
+      /** Per round number: what the board needs to work out net scores (par, tee rating/slope, stroke index, handicaps).
+       *  With ?played=skip: only the rounds sent; the app keeps the rest it has. */
+      netInputs?: Record<number, BoardNetInputs> };
 
 /** `askedRound`: a round already played (?round=<n>, opened from Trip Settings → Corrections). */
-export async function loadTripPageData(tripId: string, askedRound?: number): Promise<TripPageData> {
+export async function loadTripPageData(tripId: string, askedRound?: number, opts?: { played?: boolean }): Promise<TripPageData> {
   const view = await getGolfTrip(tripId);
   if (view.status !== "ok") return { status: view.status };
 
@@ -47,6 +56,16 @@ export async function loadTripPageData(tripId: string, askedRound?: number): Pro
   const live = askedRound !== undefined && Number.isInteger(askedRound) && askedRound >= 1 ? await loadPlayedTripRound(view.trip, askedRound) : await loadLiveTripScoring(view.trip);
   // Corrections + submission history for the same round (none until golf_trip_scoring_corrections.sql is installed).
   const corrections = live.status === "ok" ? await getScorecardCorrections(live.profileId, tripId, live.scoring.roundNumber) : null;
+  // Every played round's hole scores (one failing round is skipped, never fails the page) + the net inputs.
+  const today = await tripToday(tripId);
+  const liveRound = live.status === "ok" ? live.scoring.roundNumber : null;
+  // ?played=skip (the app's quiet reloads): only today's other rounds; the phone keeps earlier days and merges these in.
+  const skip = opts?.played === false;
+  const loaded = await Promise.all(roundsToLoad(view.trip.rounds, today, liveRound, skip).map(n =>
+    getTripRoundScoring(view.viewer.profileId, tripId, n).catch(() => "failed" as const)));
+  const played: TripRoundScoring[] = loaded.filter((r): r is TripRoundScoring => r !== null && r !== "failed" && r.groups.length > 0);
+  const netMap = await boardTripNetInputs(view.trip, today, [...played, ...(live.status === "ok" ? [live.scoring] : [])]).catch(() => new Map<number, BoardNetInputs>());
+  const netInputs: Record<number, BoardNetInputs> = Object.fromEntries(netMap);
   return {
     status: "live", savedTrip: view.trip, viewer: view.viewer,
     setupSnapshot: setupForViewer(await loadSavedTripSetup(view.trip), view.viewer.isOrganizer),
@@ -54,6 +73,7 @@ export async function loadTripPageData(tripId: string, askedRound?: number): Pro
     flightSummary: flightSummary(mine.status === "ok" ? mine.flights : [], new Date().toISOString().slice(0, 10)),
     scoring: live.status === "ok" ? { tripId, profileId: live.profileId, scoring: live.scoring, corrections } : null,
     predictTeam: await predictTeamChances(tripId, memberPlaceIds(view.trip.members).length).catch(() => null),
+    played, netInputs,
   };
 }
 

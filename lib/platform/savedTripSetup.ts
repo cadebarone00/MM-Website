@@ -29,7 +29,7 @@ const bools = new Set("teamsSaved allowSittingOut teamChoiceSaved unevenTeams sk
 const arrays = new Set("completedMatchDrafts pastTrips teamNames teamColors unevenSizes".split(" "));
 const records = new Set("matchSelectionResults draftCaptains scoringFieldsOff typePlayers teamPicks lockedComp roundsPerDay pickedCourses yardageCorrections roundTees compRounds skinsRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames gameSettings predictSettings gameRounds unlockedRounds roundStartHoles competitionParked roundStats lockedTeams".split(" "));
 const enums: Record<string, readonly unknown[]> = {
-  pairsMode: ["match", "score"], teamWinBy: ["points", "strokes", "counting"], skinsScoring: ["Gross", "Net"], teamTie: ["Retain", "Teams Tie", "Playoff"], teamSelection: [null, "Manual", "Draft", "Random"], draftType: ["Snake", "Straight"], draftMethod: ["Captain's Picks", "Duck Race"],
+  pairsMode: ["match", "score"], teamWinBy: ["points", "strokes", "counting", "players"], skinsScoring: ["Gross", "Net"], teamTie: ["Retain", "Teams Tie", "Playoff"], teamSelection: [null, "Manual", "Draft", "Random"], draftType: ["Snake", "Straight"], draftMethod: ["Captain's Picks", "Duck Race"],
 };
 const text = (value: unknown, max = 200): value is string => typeof value === "string" && value.length <= max;
 const int = (value: unknown, min = 0, max = 64): value is number => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;

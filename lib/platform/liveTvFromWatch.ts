@@ -121,11 +121,21 @@ export function tvFromTrip(trip: SpectatorTrip, today: string): TvBoardData {
   const { savedTrip } = trip;
   const values = trip.setup.values;
   const preview = tripPreview(trip, today);
-  return tvFromPreview(preview, {
+  const colors = values.teamColors as (string | null)[] | undefined;
+  const data = tvFromPreview(preview, {
     name: savedTrip.trip.name, place: trip.place || preview.course || null,
     rounds: savedTrip.rounds.map((r) => ({ number: r.roundNumber, date: r.playDate })), ended: savedTrip.trip.status === "completed",
-    colors: values.teamColors as (string | null)[] | undefined,
+    colors,
   }, today);
+  // A 2-team competition with no matches made yet: no match board, but the teams (and their colors) still show in the header.
+  const competition = values.localCompetitionType as { team?: string | null } | undefined;
+  if (!data.match && competition?.team) {
+    const points = teamPoints(preview);
+    return { ...data, headerTeams: {
+      teams: [0, 1].map((i) => ({ name: preview.sides[i].name, color: colors?.[i] || DEFAULT_COLORS[i], points: points?.points[i] ?? 0 })) as [TvTeam, TvTeam],
+      toWin: points ? toWinFrom(points.available) : null } };
+  }
+  return data;
 }
 
 /** A league: one round, one day, one course; no "between rounds". Its group tee times show before it starts. */
