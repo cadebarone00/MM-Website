@@ -6,8 +6,8 @@ export type Mode = "gross" | "net";
 
 export const DEFAULT_PAR: number[] = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 
-/** Every player plays their own ball (Shamble: own ball after a shared drive). */
-export const OWN_BALL_FORMATS: ReadonlySet<string> = new Set(["Singles", "Fourball", "Best Ball", "Stroke Play", "Stableford", "Counting Scores", "Shamble"]);
+/** Every player plays their own ball from tee to hole. Shamble is not here (the drive is shared); matches still score it best-of-side. */
+export const OWN_BALL_FORMATS: ReadonlySet<string> = new Set(["Singles", "Fourball", "Best Ball", "Stroke Play", "Stableford", "Counting Scores"]);
 /** One ball per side. */
 export const SHARED_BALL_FORMATS: ReadonlySet<string> = new Set(["Scramble", "Alternate Shot", "Chapman"]);
 
