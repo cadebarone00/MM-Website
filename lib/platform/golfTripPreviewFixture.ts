@@ -6,6 +6,8 @@ import type { GolfTripFlight } from "./golfTripFlights";
 import type { TripWeather } from "./weather/types";
 import type { TravelItem, TravelParticipant, TripTravel } from "./tripTravel";
 import { FORMATS, type FormatDefinition } from "./formats";
+import type { TeamScore } from "./tripResults/teamScore";
+import type { TripResults } from "./tripResults/index";
 
 function tournamentTripDraftFromTournament(tournament: Tournament): GolfTripDraft {
   const dayDates = tournament.dayDates ?? {};
@@ -177,6 +179,8 @@ export type GolfLeaderboardEntry = {
   putts?: (number | null)[];
   /** Recorded personal shot details from the same card as `holes`. */
   holeDetails?: import("./playerRounds").PlayerRoundHole[];
+  /** Trip results engine: false = Not in Contention (missed a counted round); listed last. */
+  inContention?: boolean;
 };
 
 /** One competition round's settings from the organizer's Team Competition → Format (what each match pays). */
@@ -215,6 +219,10 @@ export type GolfMatchPreview = {
   matches: GolfMatchPairing[];
   /** The Leaderboard slide: every golfer on their own row, best total first. */
   leaderboard: GolfLeaderboardEntry[];
+  /** Trip results engine: the whole trip's team score (points won / projected / available, or strokes). */
+  teamResult?: TeamScore;
+  /** Trip results engine: team players in no match that round. */
+  sitOuts?: TripResults["sitOuts"];
 };
 
 const unplayed = (count: number): null[] => Array<null>(count).fill(null);

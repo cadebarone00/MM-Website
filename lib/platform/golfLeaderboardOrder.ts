@@ -15,7 +15,7 @@ const byLastName = (a: GolfLeaderboardEntry, b: GolfLeaderboardEntry) =>
 function scoreOf(row: GolfLeaderboardEntry, net: boolean, stableford: boolean, today: boolean): number | null {
   const points = today ? row.pointsToday : row.pointsTotal;
   if (stableford && points !== undefined) return points;
-  const label = (today ? (net ? row.netToday : row.today) : (net ? row.netTotal : row.total)).replace(/\s*PTS/i, "").trim();
+  const label = (today ? (net ? row.netToday : row.today) : (net ? row.netTotal : row.total)).replace(/\s*PTS/i, "").replace("−", "-").trim();
   if (label === "E") return 0;
   if (!/^[+-]?\d+(\.\d+)?$/.test(label)) return null;
   return Number(label);

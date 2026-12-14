@@ -42,3 +42,10 @@ test("stroke play rounds pay no match points; no settings and no matches = nothi
   assert.deepEqual(teamPoints(stroke), { points: [0, 0], available: 0 });
   assert.equal(teamPoints(trip([], [], undefined, { matches: [] })), null);
 });
+
+test("teamPoints returns the engine's won / available / projected when teamResult is set", () => {
+  const teamResult = { by: "points" as const, won: [2, 1] as [number, number], projected: [3, 1.5] as [number, number], available: 8, strokes: null, counted: null };
+  assert.deepEqual(teamPoints(trip(PAR, PAR, undefined, { teamResult })), { points: [2, 1], available: 8, projected: [3, 1.5] });
+  const strokes = { by: "strokes" as const, won: null, projected: null, available: null, strokes: [1, 2] as [number, number], counted: 4 };
+  assert.deepEqual(teamPoints(trip(PAR, PAR, undefined, { teamResult: strokes })), teamPoints(trip(PAR, PAR)), "a strokes trip keeps the old behaviour");
+});
