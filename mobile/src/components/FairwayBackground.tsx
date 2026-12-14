@@ -7,6 +7,8 @@ import { chooseFairwayMode, clampTint } from "~/lib/fairwayBackground.ts";
 import { colors } from "~/lib/theme.ts";
 
 const VIDEO = require("../../assets/video/fairway-loop.mp4");
+const FRIENDS_VIDEO = require("../../assets/video/fairway-friends.mp4");
+const FRIENDS_POSTER = require("../../assets/video/fairway-friends.jpg");
 const POSTER = require("../../assets/video/fairway-loop.jpg");
 
 /** Old app builds don't have the native video player yet; they get the still poster instead of crashing. */
@@ -16,7 +18,7 @@ const VIDEO_AVAILABLE = Platform.OS === "web" || requireOptionalNativeModule("Ex
  * The slow, blurred, green-tinted drone fairway that plays behind a page (spec: 2026-12-08-fairway-background-design.md).
  * Fills its parent; children sit on top. `tint` 0–1 sets how dark the green layer is (default 0.45).
  */
-export function FairwayBackground({ tint, children, style }: { tint?: number; children?: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function FairwayBackground({ tint, children, style, friendsCut = false }: { tint?: number; children?: ReactNode; style?: StyleProp<ViewStyle>; friendsCut?: boolean }) {
   const [reduceMotion, setReduceMotion] = useState(false);
   useEffect(() => {
     let active = true;
@@ -29,8 +31,8 @@ export function FairwayBackground({ tint, children, style }: { tint?: number; ch
   return (
     <View style={[styles.fill, style]}>
       {/* Poster is always underneath, so nothing flashes before the first video frame. */}
-      <Image source={POSTER} contentFit="cover" pointerEvents="none" accessibilityIgnoresInvertColors style={StyleSheet.absoluteFill} />
-      {mode === "video" && <FairwayVideo />}
+      <Image source={friendsCut ? FRIENDS_POSTER : POSTER} contentFit="cover" pointerEvents="none" accessibilityIgnoresInvertColors style={StyleSheet.absoluteFill} />
+      {mode === "video" && <FairwayVideo source={friendsCut ? FRIENDS_VIDEO : VIDEO} />}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.maroon900, opacity: clampTint(tint) }]} />
       {children}
     </View>
@@ -38,9 +40,9 @@ export function FairwayBackground({ tint, children, style }: { tint?: number; ch
 }
 
 /** Only mounted when the native player exists, so `expo-video` is never loaded on builds without it. */
-function FairwayVideo() {
+function FairwayVideo({ source }: { source: number }) {
   const { useVideoPlayer, VideoView } = require("expo-video") as typeof import("expo-video");
-  const player = useVideoPlayer(VIDEO, (p) => { p.loop = true; p.muted = true; p.play(); });
+  const player = useVideoPlayer(source, (p) => { p.loop = true; p.muted = true; p.play(); });
 
   // Play only while this screen is in front and the app is open.
   useFocusEffect(useCallback(() => {

@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { LiveTvPage } from "./LiveTvPage";
+import { LiveHeader } from "./LiveHeader";
 import { WatchPage } from "@/components/platform/WatchPage";
 import type { WatchView } from "@/lib/platform/watchView";
 import type { LiveTheme } from "@/lib/platform/liveTheme";
@@ -24,10 +25,28 @@ export type LiveMode = "board" | "tv";
 export function LiveEventPage({ code, sample, wide, start, theme = "maroon" }: { code: string; sample?: WatchView | "missing"; wide?: boolean;
   start?: { mode?: LiveMode; statsOpen?: boolean; full?: boolean }; theme?: LiveTheme }) {
   const [mode, setMode] = useState<LiveMode>(start?.mode ?? "board");
+  /** A computer: TV mode's stats panel (a box on the page) and whether it is open; the header and board collapse beside it. */
+  const [statsSlot, setStatsSlot] = useState<HTMLElement | null>(null);
+  const [statsOpen, setStatsOpen] = useState(start?.statsOpen ?? false);
   const phone = useSyncExternalStore(subscribe, () => window.matchMedia(PHONE).matches, () => null);
   const isWide = wide ?? (phone === null ? null : !phone);
   if (isWide === null) return null;
   const pills = <ModePills mode={mode} onMode={setMode} />;
+  // A computer (owner 2026-12-14): one header that never changes between Board and TV mode, the page or the TV board under it.
+  if (isWide) {
+    const open = mode === "tv" && statsOpen;
+    const shell = <div className={styles.wideShell} data-stats={open ? "open" : undefined}>
+      <div className={styles.main}>
+        <LiveHeader code={code} sample={sample} />
+        {/* Board | TV mode, bottom left of the screen in both modes (owner 2026-12-14). */}
+        <div className={styles.modeDock}>{pills}</div>
+        {mode === "board" ? <WatchPage code={code} sample={sample} brand={theme === "maroon" ? "The Maroon" : "Balata"} chrome={false} />
+          : <div className={styles.tvStage}><LiveTvPage code={code} show="both" interactive sample={sample} withStats start={start} below statsSlot={statsSlot} statsOpen={statsOpen} onStatsOpen={setStatsOpen} /></div>}
+      </div>
+      <div ref={setStatsSlot} className={styles.statsSlot} data-open={open ? "" : undefined} />
+    </div>;
+    return theme === "green" ? <div className={styles.green}>{shell}</div> : shell;
+  }
   const page = mode === "board" ? <WatchPage code={code} sample={sample} brand={theme === "maroon" ? "The Maroon" : "Balata"} toolbar={<div className={styles.pillBar}>{pills}</div>} />
     : isWide ? <LiveTvPage code={code} show="both" interactive sample={sample} controls={pills} withStats start={start} />
     : <LiveTvPage code={code} show="both" sample={sample} layout="phone" controls={<div className={styles.pillBar}>{pills}</div>} withStats start={start} />;

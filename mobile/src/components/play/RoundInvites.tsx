@@ -35,13 +35,15 @@ export function useRoundInviteCount(): number | null {
   useFocusEffect(useCallback(() => {
     let live = true;
     // Round invites only: Trip / Tourney / League invites arrive in Messages (spec "Feature: Messages", 2026-12-01).
-    Promise.all([apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites"), apiJson<{ invitations?: LobbyInvite[] }>("/api/app/play-lobby")]).then(([reply, lobby]) => {
+    const refresh = () => Promise.all([apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites"), apiJson<{ invitations?: LobbyInvite[] }>("/api/app/play-lobby")]).then(([reply, lobby]) => {
       if (!live || !reply.ok) return;
       const n = (Array.isArray(reply.body.invites) ? reply.body.invites.length : 0) + (lobby.ok ? (lobby.body.invitations ?? []).filter(i => i.status === "invited").length : 0);
       setCount(n);
       setPlay(n);
     });
-    return () => { live = false; };
+    void refresh();
+    const timer = setInterval(() => void refresh(), 5000);
+    return () => { live = false; clearInterval(timer); };
   }, [setPlay]));
   return count;
 }

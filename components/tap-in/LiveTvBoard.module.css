@@ -16,21 +16,21 @@
 
 /* The board: no panel, no row colors or glows; the rows start 20px under the team names / headings and fade in and out as they scroll. */
 .board{grid-row:3;display:grid;grid-template-rows:auto 1fr;min-height:0}
-.viewport{position:relative;min-height:0;overflow:hidden;margin-top:20px;
-  mask-image:linear-gradient(transparent,#000 5%,#000 92%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 5%,#000 92%,transparent)}
-.scrolling{animation:scroll linear infinite}
-@keyframes scroll{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+/* No buffer under the heading (owner 2026-12-14): names are cut off right at the line under the heading as they scroll up. The first row starts right under the heading line, and the window always shows a whole number of rows. */
+.viewport{position:relative;min-height:0;overflow:hidden}
+/* The individual board: the Scroller sets --tv-row so exactly 9 rows fit on a page. */
+.screen[data-surface="desktop"] .viewport .row{box-sizing:border-box;min-height:var(--tv-row,9cqh);height:var(--tv-row,auto)}
 
-.row{display:grid;grid-template-columns:9cqh 1fr 13cqh 13cqh 11cqh;align-items:center;gap:1.5cqw;min-height:6.4cqh;padding:0 calc(var(--edge) + 1cqw);border-bottom:1px solid rgba(220,196,149,.07)}
+.row{display:grid;grid-template-columns:12cqh 1fr 19cqh 19cqh 16cqh;align-items:center;gap:1.5cqw;min-height:9cqh;padding:0 calc(var(--edge) + 1cqw);border-bottom:1px solid rgba(220,196,149,.07)}
 /* Before a round, the individual board lists players by tee-time group: a thin gold line starts each new group. */
 .groupStart{border-top:1px solid rgba(220,196,149,.35)}
-.headRow{min-height:4.2cqh;border-bottom:1px solid rgba(220,196,149,.28)}
-.headRow span{font:600 1.5cqh/1 var(--font-spectral),Georgia,serif;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
-.pos{font:700 2.8cqh/1 var(--font-spectral),Georgia,serif;color:var(--gold)}
-.player{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 3.4cqh/1.1 var(--font-spectral),Georgia,serif}
-.num{text-align:center;font:600 3cqh/1 var(--font-spectral),Georgia,serif;font-variant-numeric:tabular-nums}
-.headRow .num{font-size:1.5cqh}
-.total{font-weight:800;font-size:3.4cqh}
+.headRow{min-height:5.4cqh;border-bottom:1px solid rgba(220,196,149,.28)}
+.headRow span{font:600 2cqh/1 var(--font-spectral),Georgia,serif;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+.pos{font:700 4.4cqh/1 var(--font-spectral),Georgia,serif;color:var(--gold)}
+.player{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 5.2cqh/1.1 var(--font-spectral),Georgia,serif}
+.num{text-align:center;font:600 4.6cqh/1 var(--font-spectral),Georgia,serif;font-variant-numeric:tabular-nums}
+.headRow .num{font-size:2cqh}
+.total{font-weight:800;font-size:5.2cqh}
 .under{color:var(--under)}
 
 /* Match play: no team boxes. Each team's name and points sit on its own side, its color glowing from that edge. */
@@ -53,7 +53,6 @@
 .dots i{width:1cqh;height:1cqh;border-radius:50%;background:rgba(220,196,149,.35)}
 .dots i[data-on]{background:var(--gold)}
 
-@media (prefers-reduced-motion: reduce){.scrolling{animation:none}}
 
 /* On a phone (website on mobile, or the app): the same look, narrow. Today and match labels drop. */
 .screen:is([data-surface="mobile"],[data-surface="app"]){--edge:16px;gap:12px;padding:16px 0 10px}
@@ -135,22 +134,37 @@
 .nameButton:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:2px}
 .homeLink{color:inherit;text-decoration:none}
 .homeLink:hover{color:var(--cream)}
-.screen[data-interactive] .viewport:hover .scrolling{animation-play-state:paused}
 
 /* Board | TV mode pills (bottom left) and the Stats button (bottom right), owner 2026-11-23. */
 .footerStart{justify-self:start;letter-spacing:normal;text-transform:none}
 .footerEnd{justify-self:end}
-.statsButton{all:unset;cursor:pointer;padding:.9cqh 1.4cqw;border:1px solid rgba(220,196,149,.45);border-radius:999px;color:var(--gold);
+/* Same height as the Board | TV mode pills (38px). */
+.statsButton{all:unset;cursor:pointer;box-sizing:border-box;height:38px;display:inline-flex;align-items:center;padding:0 22px;border:1px solid rgba(220,196,149,.45);border-radius:999px;color:var(--gold);
   font:600 1.4cqh/1 var(--font-spectral),Georgia,serif;letter-spacing:.2em;text-transform:uppercase}
 .statsButton:hover,.statsButton[aria-expanded="true"]{background:rgba(220,196,149,.14);color:var(--cream)}
 .statsButton:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 /* The stats panel slides out on the right; the board shrinks to make room (it never sits on top of the scores). */
 .screen{transition:right .3s ease}
 .screen[data-stats="open"]{right:26cqw}
-.statsPanel{position:fixed;top:0;right:0;bottom:0;width:26cqw;box-sizing:border-box;overflow-y:auto;padding:3cqh 1.6cqw;
+.statsPanel{position:fixed;top:0;right:0;bottom:0;width:26cqw;box-sizing:border-box;overflow-y:auto;padding:0 1.6cqw 1cqh;
   background:var(--live-bg-deep,#1b0001);border-left:1px solid rgba(220,196,149,.2);color:var(--cream);transform:translateX(100%);transition:transform .3s ease}
 .statsPanel[data-open]{transform:none}
 .statsTitle{margin:0 0 2cqh;color:var(--gold);font:600 1.5cqh/1 var(--font-spectral),Georgia,serif;letter-spacing:.24em;text-transform:uppercase}
 @media (prefers-reduced-motion: reduce){.screen,.statsPanel{transition:none}}
 /* Inside the phone's 16×9 TV screen: fills that box instead of the whole screen. */
 .screen[data-framed]{position:absolute}
+
+/* Shuffle / Indi / Team switch, up by "Balata Live" (owner 2026-12-14): shuffle alternates both boards; Indi or Team holds one. */
+.brand{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:1.6cqw}
+.brand .time{grid-column:1/-1}
+.modeSwitch{justify-self:start;display:inline-flex;padding:.3cqh;border:1px solid rgba(220,196,149,.45);border-radius:999px}
+.modeSwitch button{all:unset;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:3.6cqh;padding:.8cqh 1.2cqw;border-radius:999px;color:var(--gold);font:600 1.5cqh/1 var(--font-spectral),Georgia,serif;letter-spacing:.14em;text-transform:uppercase}
+.modeSwitch button[aria-checked="true"]{background:var(--gold);color:#240001}
+.modeSwitch button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.screen:is([data-surface="mobile"],[data-surface="app"]) .modeSwitch button{padding:5px 9px;font-size:9px}
+
+/* Under the event header (computer): the stats panel stays inside the box instead of covering the header. */
+.screen[data-framed] .statsPanel{position:absolute}
+
+/* In the page's own stats box (computer): the box slides it in, so the panel just fills it. */
+.statsPanel[data-slot]{--stats-pad:6.15cqw;position:static;box-sizing:border-box;width:100%;height:100%;padding:0 var(--stats-pad) 1cqh;border-left:0;transform:none;transition:none}

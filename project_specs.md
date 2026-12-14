@@ -10148,7 +10148,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 
 **As built:** `lib/dev/sampleTripPage.ts` (+ test: the setup passes the server's own check; the real `tripHomeView` shows the live round), `mobile/src/lib/mockTripServer.ts` (trip page, settings read / save, round pars, Start round, momentum, places; anything else for the sample trip = "Not in the simulator yet"), `lib/api.ts` asks it first, `app/trips/[id].tsx` exports `TripPage`, `app/dev/trip.tsx` replaces `app/dev/golf.tsx`. Not pretend yet: entering scores, feed / chat, flights, members, invites.
 
-### Trip simulator timeline — 6 rounds, 4 days, pick the moment (owner request 2026-12-14) — DRAFT, waiting for approval
+### Trip simulator timeline — 6 rounds, 4 days, pick the moment (owner request 2026-12-14) — FOLDED INTO the trip results engine design (`docs/superpowers/specs/2026-12-14-trip-results-engine-design.md`, Project 2, not built yet). Project 1 of that design (the scoring engine: matches, team points / strokes, trip leaderboard, live signal) BUILT + merged 2026-12-14, not phone-checked
 
 **Side:** App (Part A dev only) · App + Server (Part B, real trip page)
 

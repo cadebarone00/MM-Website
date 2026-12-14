@@ -14,8 +14,8 @@ import { NOON_SHADOW, type Shadow } from "~/lib/sun.ts";
  *   toward its shadow.
  * "gold" = gold face, dark letters (Play); "green" = the lighter green face, white letters (Import).
  */
-export function GrassButton({ label, tone, onPress, disabled = false, accessibilityLabel, slot, gap, shadow = NOON_SHADOW }: {
-  label: string; tone: "gold" | "green"; onPress: () => void; disabled?: boolean; accessibilityLabel?: string;
+export function GrassButton({ label, tone, onPress, disabled = false, accessibilityLabel, slot, gap, shadow = NOON_SHADOW, badge }: {
+  label: string; tone: "gold" | "green"; onPress: () => void; disabled?: boolean; accessibilityLabel?: string; badge?: string | null;
   /** Where the sun throws its shadow (sun.ts); defaults to a gentle midday shadow. */
   shadow?: Shadow;
   /** Which side of the tipped row it's on (-1 left, 1 right) and the gap between the two, for the side-wall fix below. */
@@ -39,7 +39,7 @@ export function GrassButton({ label, tone, onPress, disabled = false, accessibil
   const sunShift = { translateX: shadow.dx * shadow.length * 9, translateY: 2 - shadow.away * shadow.length * 5 };
   const sunStretch = { scaleX: 1 + Math.abs(shadow.dx) * shadow.length * 0.06, scaleY: 1 + Math.abs(shadow.away) * shadow.length * 0.08 };
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={`${accessibilityLabel ?? label}${badge ? `, ${badge} pending round invitations` : ""}`} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
       onPressIn={() => pushTo(1)} onPressOut={() => pushTo(0)} onLayout={e => setWidth(e.nativeEvent.layout.width)} style={[styles.hit, disabled && styles.dim]}>
       {/* The shadow on the grass: soft and blurred, with a gap under the slab so it reads as hovering. */}
       <Animated.View pointerEvents="none" style={[styles.shadow, { shadowRadius: 4 + shadow.blur * 6, opacity: shadowOpacity, transform: [{ translateX: sunShift.translateX }, { translateY: sunShift.translateY }, { scaleX: sunStretch.scaleX }, { scaleY: sunStretch.scaleY }, { scale: shadowScale }] }]} />
@@ -81,6 +81,8 @@ const SIDE_SQUEEZE = magnify(FACE) / magnify(FACE + EDGE);
 const styles = StyleSheet.create({
   hit: { flex: 1, height: HIT, justifyContent: "flex-start" },
   dim: { opacity: 0.6 },
+  badge: { position: "absolute", top: -10, left: -10, minWidth: 24, height: 24, paddingHorizontal: 4, borderRadius: 12, backgroundColor: "#d71920", alignItems: "center", justifyContent: "center" },
+  badgeText: { color: "#fff", fontSize: 14, fontWeight: "700", textAlign: "center" },
   slab: { height: FACE + EDGE },
   side: { position: "absolute", left: 0, right: 0, top: RADIUS, height: FACE + EDGE - RADIUS, borderBottomLeftRadius: RADIUS, borderBottomRightRadius: RADIUS },
   face: { height: FACE, borderRadius: RADIUS, overflow: "hidden", alignItems: "center", justifyContent: "center",

@@ -37,3 +37,18 @@
   --lm-bg-240001:#102a20;--lm-bg-270d15:#112e23;--lm-bg-2a0a0c:#133125;--lm-bg-2a0a10:#133125;--lm-bg-2a0a12:#133125;--lm-bg-2a0d16:#133125;--lm-bg-2b1219:#133226;--lm-bg-2f0c0e:#15372a;
   --lm-bg-34080f:#173d2e;--lm-bg-350001:#183e2f;--lm-bg-380001:#194232;--lm-bg-38151f:#194232;--lm-bg-3a0010:#1a4434;--lm-bg-3a0a12:#1a4434;--lm-bg-3a1218:#1a4434;--lm-bg-3a1620:#1a4434;--lm-bg-420001:#1d4d3b}
 :global(html:not([data-mode="light"])) .green{background:#102a20}
+
+/* A computer: header (192px, LiveHeader) then the page; TV mode plays in the box that is left, sized in that box's own cqh. */
+.wideShell{min-height:100svh;background:var(--lm-bg-240001,#240001)}
+.tvStage{position:relative;height:calc(100svh - 192px);container-type:size}
+
+/* Stats on (TV mode, computer): the whole page, header included, collapses to the left; the stats panel runs the full height on the right. */
+.main{transition:margin-right .3s ease}
+.wideShell[data-stats="open"] .main{margin-right:26vw}
+.statsSlot{--cream:#fbf8f1;--gold:#dcc495;position:fixed;top:0;right:0;bottom:0;width:26vw;box-sizing:border-box;z-index:20;container-type:size;overflow-y:auto;
+  padding:0;background:var(--live-bg-deep,#1b0001);border-left:1px solid rgba(220,196,149,.2);color:var(--cream);font-family:var(--font-spectral),Georgia,serif;
+  transform:translateX(100%);transition:transform .3s ease}
+.statsSlot[data-open]{transform:none}
+@media (prefers-reduced-motion: reduce){.main,.statsSlot{transition:none}}
+
+.modeDock{position:fixed;left:3vw;bottom:calc((100svh - 192px) * .02);z-index:10}
