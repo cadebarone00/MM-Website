@@ -44,3 +44,8 @@ test("no competition: ranked by the day's score, not the trip total", () => {
   const ranked = rankLeaderboard([day("Cam Latto", "-6", "+4"), day("Drew Weisser", "+9", "-1"), day("Hugo Moebel", "E", "E")], { today: true });
   assert.deepEqual(ranked.map(({ golfer, position }) => `${position} ${golfer.name}`), ["1 Drew Weisser", "2 Hugo Moebel", "3 Cam Latto"]);
 });
+
+test("Not in Contention rows always go last with no place, even with the best score", () => {
+  const ranked = rankLeaderboard([row("Ace Out", "-9", { inContention: false }), row("Cam Latto", "+4"), row("Nate Wojciechowski", "-2")]);
+  assert.deepEqual(order(ranked), ["1 Nate Wojciechowski", "2 Cam Latto", " Ace Out"]);
+});
