@@ -15,7 +15,7 @@ const byLastName = (a: GolfLeaderboardEntry, b: GolfLeaderboardEntry) =>
 function scoreOf(row: GolfLeaderboardEntry, net: boolean, stableford: boolean, today: boolean): number | null {
   const points = today ? row.pointsToday : row.pointsTotal;
   if (stableford && points !== undefined) return points;
-  const label = (today ? (net ? row.netToday : row.today) : (net ? row.netTotal : row.total)).replace(/\s*PTS/i, "").trim();
+  const label = (today ? (net ? row.netToday : row.today) : (net ? row.netTotal : row.total)).replace(/\s*PTS/i, "").replace("−", "-").trim();
   if (label === "E") return 0;
   if (!/^[+-]?\d+(\.\d+)?$/.test(label)) return null;
   return Number(label);
@@ -28,6 +28,9 @@ function scoreOf(row: GolfLeaderboardEntry, net: boolean, stableford: boolean, t
  * `today`: rank by the day's score instead of the trip total (no competition: just that day's round).
  */
 export function rankLeaderboard(rows: GolfLeaderboardEntry[], { net = false, stableford = false, today = false } = {}): GolfLeaderboardEntry[] {
+  // Not in Contention rows (inContention === false) never get a place and always go last, in their given order.
+  const out = rows.filter((row) => row.inContention === false);
+  if (out.length) return [...rankLeaderboard(rows.filter((row) => row.inContention !== false), { net, stableford, today }), ...out.map((row) => ({ ...row, position: "" }))];
   const scored = rows.map((row) => ({ row, score: scoreOf(row, net, stableford, today) }));
   const sorted = [...scored].sort((a, b) => {
     if (a.score === null || b.score === null) return a.score === b.score ? byLastName(a.row, b.row) : a.score === null ? 1 : -1;

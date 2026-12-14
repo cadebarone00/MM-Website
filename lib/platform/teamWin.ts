@@ -10,9 +10,11 @@ import type { CountingResult } from "./countingScores.ts";
  *   * counting (Counting Strokes): each round, each team's best `count` scores to par, added across the rounds.
  * Lower total wins. Gross or net follows each round's Scoring (Net or Both → net). Rounds off for competition don't count.
  */
-export type TeamWinBy = "points" | "strokes" | "counting";
+export type TeamWinBy = "points" | "strokes" | "counting" | "players";
 export const TEAM_WIN_OPTIONS: { value: TeamWinBy; label: string }[] = [
   { value: "points", label: "Points" }, { value: "strokes", label: "Total Strokes" }, { value: "counting", label: "Counting Strokes" },
+  // Best Players (Trip): each player's trip total, the team keeps its best `count` (tripResults/teamScore.ts). Predict treats it like Total Strokes for now.
+  { value: "players", label: "Best Players (Trip)" },
 ];
 export const DEFAULT_TEAM_WIN_COUNT = 4;
 
@@ -20,7 +22,7 @@ export interface TeamWin { by: TeamWinBy; /** Counting Strokes: scores counted p
 
 /** The trip's choice from its saved setup (missing = Points). */
 export function teamWinOf(values: Record<string, unknown> | null | undefined): TeamWin {
-  const by = values?.teamWinBy === "strokes" || values?.teamWinBy === "counting" ? values.teamWinBy : "points";
+  const by = values?.teamWinBy === "strokes" || values?.teamWinBy === "counting" || values?.teamWinBy === "players" ? values.teamWinBy : "points";
   const n = Number(values?.teamWinCount);
   return { by, count: Number.isInteger(n) && n >= 1 && n <= 64 ? n : DEFAULT_TEAM_WIN_COUNT };
 }

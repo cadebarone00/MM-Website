@@ -1,0 +1,81 @@
+import type { SavedGolfTrip } from "../golfTripCreate.ts";
+import type { TripSetupSnapshot } from "../savedTripSetup.ts";
+import type { TripRoundScoring } from "../tripScoring.ts";
+import type { BoardNetInputs } from "../boardTripMatches.ts";
+import { memberPlaceIds } from "../predictFromSaved.ts";
+import { tripRoundMatches } from "../tripRoundMatches.ts";
+import { tripSchedule } from "../tripScheduleView.ts";
+import { countOf, defaultRoundComp, isCountingScores, roundPointsAvailable, type RoundCompSettings } from "../roundCompetition.ts";
+import { courseHandicap, strokesReceived } from "../roundGames.ts";
+import { selectionTeamsFrom } from "../matchSelectionSetup.ts";
+import { teamWinOf } from "../teamWin.ts";
+import type { ResultsInput } from "./index.ts";
+import { DEFAULT_PAR, SHARED_BALL_FORMATS, type RoundRules } from "./types.ts";
+
+/**
+ * Reads a saved golf trip's setup (formats, rounds in/out of the competition, tee matches, teams) and its scores into the
+ * engine's input. The only place that knows how a trip is stored. `net` = each round's course numbers + handicaps (JSON-safe).
+ */
+export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapshot, scores: TripRoundScoring[], net: Record<number, BoardNetInputs>, liveRound: number | null): ResultsInput {
+  const values = setup.values as Record<string, unknown>;
+  const slots = tripSchedule(values, setup.basis).slots;
+  const formats = (values.compFormats ?? {}) as Record<string, RoundCompSettings>;
+  const included = (values.compRounds ?? {}) as Record<string, boolean>;
+  const places = memberPlaceIds(trip.members);
+
+  const rawTeams = values.submittedTeams;
+  const complete = Array.isArray(rawTeams) && rawTeams.length === 2 && rawTeams.every(team => Array.isArray(team) && team.length > 0 && team.every(index => Number.isInteger(index) && !!places[index])) && new Set(rawTeams.flat()).size === rawTeams.flat().length;
+  const rosters = complete ? selectionTeamsFrom(values, places.map(id => id ?? ""))?.rosters ?? null : null;
+  const teams: [string[], string[]] | null = rosters ? [[...rosters[0]], [...rosters[1]]] : null;
+
+  const players = [...new Set([...places.filter((id): id is string => !!id), ...(teams?.flat() ?? [])])];
+  const scoresByRound: Record<number, TripRoundScoring> = Object.fromEntries(scores.map(s => [s.roundNumber, s]));
+
+  const rounds: RoundRules[] = [], matches: ResultsInput["matches"] = {}, strokes: ResultsInput["strokes"] = {};
+  // Same default and tee slots as the Golf tab's roundScoringFrom (tripHome.ts), so TO WIN matches the round settings.
+  const playerTotal = Number(values.playerTotal) || trip.members.filter(m => m.profileId && m.invitationStatus === "accepted").length;
+  const teeTimes = (values.teeTimes ?? {}) as Record<string, string[]>;
+  for (const slot of slots) {
+    const comp = formats[slot.key] ?? defaultRoundComp(playerTotal);
+    const pars = scoresByRound[slot.number]?.pars?.pars;
+    const par = pars?.length === 18 ? pars : DEFAULT_PAR;
+    rounds.push({
+      round: slot.number, inCompetition: included[slot.key] !== false, format: comp.format, matchType: comp.matchType,
+      pointsPerMatch: comp.pointsPerMatch ?? 1, nassau: comp.nassau, scoring: comp.scoring, par,
+      ...(isCountingScores(comp) ? { count: countOf(comp) } : {}),
+      pointsAvailable: roundPointsAvailable(comp, teeTimes[slot.key]),
+    });
+
+    const inputs = net[slot.number];
+    const course = inputs && inputs.par.length === 18 && inputs.strokeIndex.length === 18
+      ? { par: inputs.par, rating: inputs.rating, slope: inputs.slope, strokeIndex: inputs.strokeIndex } : null;
+    const handicapOf = (id: string): number | null => course && Number.isFinite(inputs.handicapById[id]) ? inputs.handicapById[id] : null;
+    const strokesFor = (handicap: number) => strokesReceived(courseHandicap(handicap, course!, [0, 18]), course!, [0, 18]);
+
+    if (course) {
+      const own: Record<string, number[]> = {};
+      for (const id of players) { const h = handicapOf(id); if (h !== null) own[id] = strokesFor(h); }
+      if (Object.keys(own).length) strokes[slot.number] = own;
+    }
+
+    const shared = SHARED_BALL_FORMATS.has(comp.format);
+    const teamFor = (ids: string[]) => teams?.find(roster => ids.every(id => roster.includes(id))) ?? null;
+    matches[slot.number] = tripRoundMatches(values, setup.basis, slot.number, places).map(pair => {
+      const out: ResultsInput["matches"][number][number] = { a: pair.a, b: pair.b };
+      if (shared && course) {
+        const left = teamFor(pair.a), right = teamFor(pair.b);
+        if (left && right && left !== right && [...left, ...right].every(id => handicapOf(id) !== null)) {
+          const average = (ids: string[]) => ids.reduce((sum, id) => sum + (handicapOf(id) as number), 0) / ids.length;
+          out.sideStrokes = [strokesFor(average(left)), strokesFor(average(right))];
+        }
+      }
+      return out;
+    });
+  }
+
+  const kind = (values.localCompetitionType as { individual?: unknown } | undefined)?.individual;
+  return {
+    players, teams, rounds, matches, scores: scoresByRound, strokes, teamWin: teamWinOf(values),
+    individual: kind === "Stroke Play" || kind === "Stableford" ? kind : null, liveRound,
+  };
+}

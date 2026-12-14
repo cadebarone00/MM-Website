@@ -29,6 +29,10 @@ import { getPlayerDisplayName } from "../data/players";
 import { placesToRate, RATE_WITHIN_DAYS } from "./venuePlaces";
 import { itineraryWeekday } from "./golfTripItinerary";
 import { homeDrafts, savedTeamDraft, type HomeDrafts } from "./tripHomeDrafts";
+import type { BoardNetInputs } from "./boardTripMatches";
+import { resultsInputFromTrip } from "./tripResults/fromTrip";
+import { tripResults } from "./tripResults/index";
+import { liveProjected, tripResultsPreview } from "./tripResults/preview";
 
 /**
  * Trip Home (project_specs.md Golf Trips part 2c): everything the Home tab shows for a saved trip, worked out from the
@@ -84,6 +88,8 @@ export type TripHomeData = {
   scoring: { profileId: string; scoring: TripRoundScoring; corrections?: TripCorrections | null } | null;
   /** Predict's Team Winner odds [team 1, tie, team 2] (owner 2026-12-08): the board's bar shows them. */
   predictTeam?: [number, number, number] | null;
+  /** Trip results engine: every round already played (not today's live one) and each round's net inputs. Absent = the Golf tab shows today's round only. */
+  played?: TripRoundScoring[]; netInputs?: Record<number, BoardNetInputs>;
 };
 
 export type TripHomeView = {
@@ -132,11 +138,17 @@ export function predictSettingsFrom(setup: Record<string, unknown>): { on: boole
  * The Golf tab's scores and matches, which competitions the trip has, and my leaderboard name. Part of Home, and used
  * on its own by the server for the Live Activity (lib/notifications/myLiveRoundServer.ts, spec "Live Activity in Swift" S3).
  */
-export function tripGolfView(savedTrip: SavedGolfTrip, setup: Record<string, unknown>, live: TripRoundScoring | null, viewerId: string) {
+export function tripGolfView(savedTrip: SavedGolfTrip, setup: Record<string, unknown>, live: TripRoundScoring | null, viewerId: string,
+  results?: { played: TripRoundScoring[]; netInputs?: Record<number, BoardNetInputs>; snapshot: TripSetupSnapshot }) {
   const accepted = savedTrip.members.filter((m) => m.profileId && m.invitationStatus === "accepted");
   // By golf day (owner 2026-12-13): Settings keys each round "<golf day index>-<slot>", saved day numbers count trip days.
   const tripRoundNumbers = savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: golfDayNumber(r.dayNumber, setup) }));
-  const match = { ...savedTripPresentation(savedTrip, live, undefined, setup.teamNames), roundScoring: roundScoringFrom(tripRoundNumbers, setup.compFormats as Record<string, RoundCompSettings> | undefined,
+  const base = savedTripPresentation(savedTrip, live, undefined, setup.teamNames);
+  // Trip results engine (when the page sent every played round): real matches, team score and the whole-trip leaderboard.
+  const people = new Map(savedTrip.members.flatMap((m) => m.profileId ? [[m.profileId, { name: m.displayName, avatarUrl: m.avatarUrl ?? null, username: m.username ?? null }] as const] : []));
+  const withResults = results ? tripResultsPreview(base, tripResults(resultsInputFromTrip(savedTrip, results.snapshot,
+    [...results.played.filter((r) => r.roundNumber !== live?.roundNumber), ...(live ? [live] : [])], results.netInputs ?? {}, live?.roundNumber ?? null)), people) : base;
+  const match = { ...withResults, roundScoring: roundScoringFrom(tripRoundNumbers, setup.compFormats as Record<string, RoundCompSettings> | undefined,
     setup.compRounds as Record<string, boolean> | undefined, Number(setup.playerTotal) || accepted.length, setup.teeTimes as Record<string, string[]> | undefined),
     skins: skinsRoundsFrom(tripRoundNumbers, setup, accepted.map((m) => m.displayName)) };
   const types = setup.localCompetitionType as { individual: string | null; team: string | null } | undefined;
@@ -165,7 +177,7 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   const draft = savedTripAsDraft(savedTrip);
   const setup = data.setupSnapshot.values as Record<string, unknown>;
   const live = data.scoring?.scoring ?? null;
-  const golfView = tripGolfView(savedTrip, setup, live, viewer.profileId);
+  const golfView = tripGolfView(savedTrip, setup, live, viewer.profileId, data.played ? { played: data.played, netInputs: data.netInputs, snapshot: data.setupSnapshot } : undefined);
   const { accepted, types, competitive, structure, viewerName } = golfView;
   // The board's team bar = Predict's Team Winner odds (owner 2026-12-08), when there are some.
   const odds = data.predictTeam;
@@ -186,7 +198,9 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   const rounds: MomRound[] = plannedRounds(draft).map((round) => ({ number: round.number, date: round.date, course: draft[`round${round.number}Course`] || "Course TBD",
     format: draft[`round${round.number}Format`] || (round.number === match.round ? match.formatDef?.label : undefined) }));
 
-  const score = competitive ? bigBoardScore(match, roundLive || afterRound > 0, !!(competitionTypes?.individual && competitionTypes?.team), viewerName, !!competitionTypes?.team && byStrokes(teamWinOf(setup))) : null;
+  const board = competitive ? bigBoardScore(match, roundLive || afterRound > 0, !!(competitionTypes?.individual && competitionTypes?.team), viewerName, !!competitionTypes?.team && byStrokes(teamWinOf(setup))) : null;
+  // "Projected 12–10" shows only while a match is live (the board keeps its space for the line either way).
+  const score = board && "projected" in board && !liveProjected(match) ? (({ projected: _projected, ...rest }) => rest as BigBoardScore)(board) : board;
 
   // Players: everyone who's joined (the Golf leaderboard's players); teams once they're set.
   const players: HomeRosterPlayer[] = match.leaderboard.map((row) => ({ name: row.golfer.name, avatarUrl: row.golfer.avatarUrl, username: row.golfer.username }));

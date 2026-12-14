@@ -8,7 +8,7 @@ import { rankLeaderboard } from "./golfLeaderboardOrder";
 import { resolveGolfFormat } from "./formats";
 import { teamPoints } from "./teamPoints";
 
-type TeamScore = { left: { name: string; points: number }; right: { name: string; points: number }; toWin: number; line: string };
+type TeamScore = { left: { name: string; points: number }; right: { name: string; points: number }; toWin: number; line: string; /** The engine's projected points [left, right], when known. */ projected?: [number, number] };
 /** One row of the individual Top 4 including the viewer. */
 export type TopPlayer = { position: string; name: string; total: string };
 export type BigBoardScore =
@@ -33,7 +33,7 @@ export function bigBoardScore(match: GolfMatchPreview | undefined, started: bool
   const ranked = rankLeaderboard(match.leaderboard, { stableford: resolveGolfFormat(match.formatDef?.key ?? match.format).scoringMethod === "stableford" });
   const played = ranked.filter(row => row.holes.some(strokes => strokes !== null));
   if (team) {
-    const teamScore = { left: { name: match.sides[0].name, points: team.points[0] }, right: { name: match.sides[1].name, points: team.points[1] }, toWin: team.available / 2 + 0.5, line };
+    const teamScore = { left: { name: match.sides[0].name, points: team.points[0] }, right: { name: match.sides[1].name, points: team.points[1] }, toWin: team.available / 2 + 0.5, line, ...("projected" in team && team.projected ? { projected: team.projected } : {}) };
     if (both && played.length) {
       const top = played.slice(0, 4);
       const viewer = viewerName?.trim() ? ranked.find(row => row.golfer.name.trim().toLowerCase() === viewerName.trim().toLowerCase()) : undefined;

@@ -3,6 +3,8 @@ import { AppState } from "react-native";
 import type { MomentumEvent } from "@/lib/platform/tripPush";
 import type { JoinLink } from "@/lib/platform/golfTripJoinLinks";
 import { apiGet, apiRaw } from "./api.ts";
+import { tripScoringFromJson } from "@/lib/platform/tripScoring";
+import { afterQuietReload, useRoundChanged, withFreshRound } from "./tripLive.ts";
 import { inviteLinkState, tripPageState, type InviteLinkState, type TripPageData, type TripPageState } from "./tripPageRules.ts";
 
 export type { InviteLinkState, TripPageState };
@@ -11,20 +13,55 @@ export type { InviteLinkState, TripPageState };
 export function useTripPage(tripId: string) {
   const [state, setState] = useState<TripPageState>({ kind: "loading" });
   const [refreshing, setRefreshing] = useState(false);
-  const load = useCallback(async (pulled = false) => {
+  /** `skipPlayed`: the quiet reloads ask the server for today's rounds only (earlier days are the slow part) and keep the rest already on screen. */
+  const loadPage = useCallback(async (pulled: boolean, skipPlayed: boolean) => {
     if (pulled) setRefreshing(true);
-    const next = tripPageState(await apiGet<TripPageData>(`/api/app/golf-trips/${encodeURIComponent(tripId)}`));
+    const next = tripPageState(await apiGet<TripPageData>(`/api/app/golf-trips/${encodeURIComponent(tripId)}${skipPlayed ? "?played=skip" : ""}`));
     // A failed background reload keeps the trip on screen; only the first load shows the problem.
-    setState((current) => current.kind === "live" && next.kind === "error" && !pulled ? current : next);
+    setState((current) => {
+      if (current.kind === "live" && next.kind === "error" && !pulled) return current;
+      // Keep the played rounds + net inputs on screen right now (a merge may have landed while this reload was in flight),
+      // and keep yesterday's live round when the live round moved on overnight.
+      if (next.kind === "live" && skipPlayed && current.kind === "live") return { kind: "live", data: afterQuietReload(current.data, next.data) };
+      return next;
+    });
     setRefreshing(false);
   }, [tripId]);
+  const load = useCallback((pulled = false) => loadPage(pulled, false), [loadPage]);
   useEffect(() => {
     void load();
-    const sub = AppState.addEventListener("change", (s) => { if (s === "active") void load(); });
+    const sub = AppState.addEventListener("change", (s) => { if (s === "active") void loadPage(false, true); });
     // Live: quietly reload every 20 seconds while the app is in front, so scores (and Predict's odds) keep up.
-    const timer = setInterval(() => { if (AppState.currentState === "active") void load(); }, 20_000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") void loadPage(false, true); }, 20_000);
     return () => { sub.remove(); clearInterval(timer); };
-  }, [load]);
+  }, [load, loadPage]);
+
+  // Live signal: the server says "round N changed". Taps within half a second become one fetch per round: just that
+  // round's scores (the live round swapped in place, any other round merged into played), never the whole page.
+  // A failed fetch is tried once more after 2 seconds; the 20-second quiet reload stays the backup.
+  const changed = useRef(new Set<number>());
+  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (debounce.current) clearTimeout(debounce.current); changed.current.clear(); }, [tripId]);
+  const fetchRound = useCallback(async (n: number, retry: boolean): Promise<void> => {
+    const { status, body } = await apiRaw<{ scoring?: unknown }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring?round=${n}`);
+    const fresh = status >= 200 && status < 300 ? tripScoringFromJson(body?.scoring) : null;
+    if (!fresh) {
+      console.warn(`Trip round ${n} refresh failed (status ${status})${retry ? ", trying again in 2s" : ""}`);
+      if (retry) setTimeout(() => void fetchRound(n, false), 2_000);
+      return;
+    }
+    setState((cur) => cur.kind === "live" ? { kind: "live", data: withFreshRound(cur.data, fresh) } : cur);
+  }, [tripId]);
+  const onRound = useCallback((round: number) => {
+    changed.current.add(round);
+    if (debounce.current) clearTimeout(debounce.current);
+    debounce.current = setTimeout(() => {
+      const rounds = [...changed.current];
+      changed.current.clear();
+      for (const n of rounds) void fetchRound(n, true);
+    }, 500);
+  }, [fetchRound]);
+  useRoundChanged(tripId, onRound);
   return { state, refreshing, reload: load };
 }
 
