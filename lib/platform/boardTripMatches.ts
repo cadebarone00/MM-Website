@@ -7,6 +7,8 @@ import { tripSchedule } from "./tripScheduleView.ts";
 import { defaultRoundComp, type RoundCompSettings } from "./roundCompetition.ts";
 import { courseHandicap, strokesReceived } from "./roundGames.ts";
 import { selectionTeamsFrom } from "./matchSelectionSetup.ts";
+import { matchResult } from "./tripResults/matches.ts";
+import { DEFAULT_PAR, SHARED_BALL_FORMATS } from "./tripResults/types.ts";
 
 export type BoardNetInputs = { par: number[]; rating: number; slope: number; strokeIndex: number[]; handicapById: Record<string, number> };
 
@@ -23,7 +25,6 @@ export function boardTripMatches(trip: SavedGolfTrip, setup: TripSetupSnapshot, 
   const rawTeams = values.submittedTeams;
   const completeTeams = Array.isArray(rawTeams) && rawTeams.length === 2 && rawTeams.every(team => Array.isArray(team) && team.length > 0 && team.every(index => Number.isInteger(index) && !!places[index])) && new Set(rawTeams.flat()).size === rawTeams.flat().length;
   const teams = completeTeams ? selectionTeamsFrom(values, places.map(id => id ?? "")) : null;
-  const entry = (id: string, hole: number) => scoring.entries.find(e => e.scoredProfileId === id && e.enteredByProfileId === id && e.hole === hole)?.strokes ?? null;
   return pairs.flatMap(pair => {
     const count = comp.format === "Singles" ? 1 : 2;
     if (pair.a.length !== count || pair.b.length !== count) return [];
@@ -33,7 +34,7 @@ export function boardTripMatches(trip: SavedGolfTrip, setup: TripSetupSnapshot, 
     const left = pair.a.map(id => names.get(id)).join(" / "), right = pair.b.map(id => names.get(id)).join(" / ");
     const start = group.startHole ?? 1;
     if (!Number.isInteger(start) || start < 1 || start > 18) return [];
-    const sharedBall = ["Scramble", "Alternate Shot", "Chapman"].includes(comp.format);
+    const sharedBall = SHARED_BALL_FORMATS.has(comp.format);
     const teamFor = (ids: string[]) => teams?.rosters.find(roster => ids.every(id => roster.includes(id))) ?? null;
     const leftRoster = sharedBall ? teamFor(pair.a) : pair.a, rightRoster = sharedBall ? teamFor(pair.b) : pair.b;
     const needed = [...(leftRoster ?? []), ...(rightRoster ?? [])];
@@ -45,28 +46,16 @@ export function boardTripMatches(trip: SavedGolfTrip, setup: TripSetupSnapshot, 
     const teamStrokes = (ids: string[]) => mode === "Net" && sharedBall && course && net
       ? strokesReceived(courseHandicap(ids.reduce((sum, id) => sum + net.handicapById[id], 0) / ids.length, course, [0, 18]), course, [0, 18]) : null;
     const leftTeamStrokes = teamStrokes(leftRoster ?? []), rightTeamStrokes = teamStrokes(rightRoster ?? []);
-    let lead = 0, played = 0;
-    for (let countPlayed = 1; countPlayed <= 18; countPlayed++) {
-      const hole = (start + countPlayed - 2) % 18 + 1;
-      const adjusted = (id: string) => { const score = entry(id, hole); return score === null ? null : score - (sharedBall ? 0 : strokes?.get(id)?.[hole - 1] ?? 0); };
-      const leftScores = pair.a.map(adjusted), rightScores = pair.b.map(adjusted);
-      const sideScore = (scores: (number | null)[]) => {
-        const entered = scores.filter((s): s is number => s !== null);
-        if (sharedBall) return entered.length && new Set(entered).size === 1 ? entered[0] : null;
-        return entered.length === scores.length ? Math.min(...entered) : null;
-      };
-      const l = sideScore(leftScores), r = sideScore(rightScores);
-      if (l === null || r === null) break;
-      const x = l - (leftTeamStrokes?.[hole - 1] ?? 0), y = r - (rightTeamStrokes?.[hole - 1] ?? 0);
-      lead += x < y ? 1 : x > y ? -1 : 0;
-      played = countPlayed;
-      if (Math.abs(lead) > 18 - countPlayed) break;
-    }
+    const result = matchResult({
+      rules: { round: scoring.roundNumber, inCompetition: true, format: comp.format, matchType: "Match Play", pointsPerMatch: comp.pointsPerMatch ?? 1, nassau: false, scoring: comp.scoring, par: DEFAULT_PAR },
+      index: 0, a: pair.a, b: pair.b, scoring, mode: mode === "Net" ? "net" : "gross", startHole: start,
+      strokes: strokes ? Object.fromEntries(strokes) : null,
+      sideStrokes: leftTeamStrokes && rightTeamStrokes ? [leftTeamStrokes, rightTeamStrokes] : null,
+    });
+    const { lead, finished, thru: played, text } = result;
     if (!played) return [];
-    const finished = played === 18 || Math.abs(lead) > 18 - played;
-    const result = lead === 0 ? "AS" : finished && played < 18 ? `${Math.abs(lead)}&${18 - played}` : `${Math.abs(lead)} UP`;
     const leader = lead > 0 ? left : lead < 0 ? right : "";
-    return [`${left} VS ${right}  ${mode === "Net" && sharedBall ? "EST NET" : mode.toUpperCase()}  ${leader ? leader + " " : ""}${result}  ${finished ? "F" : `THRU ${played}`}`];
+    return [`${left} VS ${right}  ${mode === "Net" && sharedBall ? "EST NET" : mode.toUpperCase()}  ${leader ? leader + " " : ""}${text}  ${finished ? "F" : `THRU ${played}`}`];
     });
   });
 }

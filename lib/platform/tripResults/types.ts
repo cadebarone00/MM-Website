@@ -1,0 +1,27 @@
+import type { RoundFormat } from "../roundCompetition.ts";
+
+/** 0 = side a (first team / player), 1 = side b. */
+export type Side = 0 | 1;
+export type Mode = "gross" | "net";
+
+export const DEFAULT_PAR: number[] = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
+
+/** Every player plays their own ball (Shamble: own ball after a shared drive). */
+export const OWN_BALL_FORMATS: ReadonlySet<string> = new Set(["Singles", "Fourball", "Best Ball", "Stroke Play", "Stableford", "Counting Scores", "Shamble"]);
+/** One ball per side. */
+export const SHARED_BALL_FORMATS: ReadonlySet<string> = new Set(["Scramble", "Alternate Shot", "Chapman"]);
+
+export interface RoundRules {
+  round: number; inCompetition: boolean; format: RoundFormat; matchType: "Match Play" | "Stroke Play";
+  pointsPerMatch: number; nassau: boolean; scoring: "Gross" | "Net" | "Both"; count?: number; par: number[];
+}
+
+/** lead > 0 = side a ahead. */
+export interface PartResult { lead: number; thru: number; finished: boolean }
+
+export interface MatchResult {
+  round: number; index: number; a: string[]; b: string[]; kind: "match" | "stroke"; mode: Mode;
+  lead: number; thru: number; finished: boolean; text: string;
+  nassau: { front: PartResult; back: PartResult; overall: PartResult } | null;
+  points: [number, number]; projected: [number, number];
+}
