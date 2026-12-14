@@ -27,10 +27,12 @@ export function notifyGroupRoundChanged(tripId: string, groupId: string): void {
   void (async () => {
     try {
       const db = createSupabaseServiceRoleClient();
-      const { data: group } = await db.from("scoring_groups").select("golf_trip_round_id").eq("id", groupId).maybeSingle();
+      const { data: group, error } = await db.from("scoring_groups").select("golf_trip_round_id").eq("id", groupId).maybeSingle();
+      if (error) { warnOnce(error.message); return; }
       const roundId = (group as { golf_trip_round_id: string | null } | null)?.golf_trip_round_id;
       if (!roundId) return;
-      const { data: round } = await db.from("golf_trip_rounds").select("round_number").eq("id", roundId).maybeSingle();
+      const { data: round, error: roundError } = await db.from("golf_trip_rounds").select("round_number").eq("id", roundId).maybeSingle();
+      if (roundError) { warnOnce(roundError.message); return; }
       const n = (round as { round_number: number } | null)?.round_number;
       if (n) notifyRoundChanged(tripId, n);
     } catch (error) { warnOnce(error); }

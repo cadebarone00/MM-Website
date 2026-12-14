@@ -4,7 +4,7 @@ import type { MomentumEvent } from "@/lib/platform/tripPush";
 import type { JoinLink } from "@/lib/platform/golfTripJoinLinks";
 import { apiGet, apiRaw } from "./api.ts";
 import { tripScoringFromJson } from "@/lib/platform/tripScoring";
-import { mergePlayed, useRoundChanged } from "./tripLive.ts";
+import { mergePlayed, playedAfterReload, useRoundChanged } from "./tripLive.ts";
 import { inviteLinkState, tripPageState, type InviteLinkState, type TripPageData, type TripPageState } from "./tripPageRules.ts";
 
 export type { InviteLinkState, TripPageState };
@@ -18,12 +18,15 @@ export function useTripPage(tripId: string) {
   /** `skipPlayed`: the quiet reloads ask the server to leave out every played round (the slow part) and keep the ones already on screen. */
   const loadPage = useCallback(async (pulled: boolean, skipPlayed: boolean) => {
     if (pulled) setRefreshing(true);
-    const kept = skipPlayed && latest.current.kind === "live" ? latest.current.data.played : undefined;
     const next = tripPageState(await apiGet<TripPageData>(`/api/app/golf-trips/${encodeURIComponent(tripId)}${skipPlayed ? "?played=skip" : ""}`));
     // A failed background reload keeps the trip on screen; only the first load shows the problem.
     setState((current) => {
       if (current.kind === "live" && next.kind === "error" && !pulled) return current;
-      if (next.kind === "live" && skipPlayed && kept && !next.data.played) return { kind: "live", data: { ...next.data, played: kept } };
+      // Keep the played rounds on screen right now (a past-round merge may have landed while this reload was in flight).
+      if (next.kind === "live" && skipPlayed && current.kind === "live") {
+        const played = playedAfterReload(current.data.played, next.data.played);
+        if (played) return { kind: "live", data: { ...next.data, played } };
+      }
       return next;
     });
     setRefreshing(false);
