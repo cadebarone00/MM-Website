@@ -18,7 +18,7 @@ export function sheetRounds(draft: TripDraft): SheetRound[] {
     const base = { number: r.number, holes, par: (r.holePars ?? []).slice(0, holes), stats: draft.remember === "holes" && r.stats !== false,
       // "Round 1 - Fourball at Mid Pines" (owner 2026-12-14): plain dash and words, no dots.
       title: `Round ${r.number} - ${r.format}${r.course.trim() ? ` at ${r.course.trim()}` : ""}` };
-    const matches = draft.matches.filter((m) => m.round === r.number);
+    const matches = draft.matches.filter((m) => m.round === r.number && !m.forfeit); // a forfeit has no card to fill
     if (draft.remember === "holes" && isMatchRound(kind, r.format)) {
       if (!ownBall(r.format as PastFormat)) return [{ ...base, stats: false, rows: matches.flatMap((m) => ([0, 1] as const).map((s) => ({ key: `${m.id}:${s}`, name: m.sides[s].map(name).join(" & "), side: { match: m.id, side: s } }))) }];
       return [{ ...base, rows: matches.flatMap((m) => [...m.sides[0], ...m.sides[1]]).map((id) => ({ key: id, name: name(id) })) }];

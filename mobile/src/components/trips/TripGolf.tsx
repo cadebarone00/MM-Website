@@ -236,7 +236,7 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: 
         // Players who can't win the trip's individual prize (missed a round) sit under their own header (trip results engine).
         const firstOut = inContention === false && rows[rowIndex - 1]?.inContention !== false;
         return <Fragment key={golfer.name}>
-        {firstOut && <Text style={styles.notInContention} accessibilityRole="header">NOT IN CONTENTION</Text>}
+        {firstOut && (rows[rowIndex].dnf ? <View style={styles.dnfLine} accessibilityLabel="Did not finish" /> : <Text style={styles.notInContention} accessibilityRole="header">NOT IN CONTENTION</Text>)}
         <View style={styles.lbRow}>
           <Text style={[styles.lbRank, styles.lbPos]}>{position}</Text>
           <Pressable style={styles.player} accessibilityRole="button" accessibilityLabel={`${golfer.name} public trip profile`} onPress={() => setPicked(golfer.name)}>
@@ -715,6 +715,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // 16px under the Team / Indi pills (owner 2026-12-01).
   leaderboard: { marginHorizontal: gutter, marginTop: 16, paddingBottom: 5 },
   notInContention: { marginTop: 18, marginBottom: 2, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.tripLabel },
+  dnfLine: { height: 1.5, marginTop: 10, marginBottom: 6, backgroundColor: colors.tripLabel, opacity: 0.6 },
   sitOutLine: { marginHorizontal: gutter, fontFamily: fonts.regular, fontSize: 13, color: colors.tripInk },
   lbScoring: { alignSelf: "flex-end", alignItems: "center", marginBottom: 6 },
   netLabel: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.avatarGold },

@@ -95,3 +95,18 @@ test("Tot adds itself up (owner 2026-12-14): a formula per player per round, bla
   assert.equal(grid[5][13 + 18], '=IF(COUNT(N6:AE6)=0,"",SUM(N6:AE6))');
   assert.match(scoreTemplateHtml(sheetRounds(draft())), /=IF\(COUNT\(C6:K6\)=0,&quot;&quot;|=IF\(COUNT\(C6:K6\)=0,""/);
 });
+
+test("1 / 0 for fairways and greens (owner 2026-12-14), and blank totals: holes still read, stats land", () => {
+  const d = draft(); (d.rounds[1] as { stats?: boolean }).stats = true;
+  const rounds = sheetRounds(d);
+  const grid = scoreTemplateText(rounds).split("\n").map((l) => l.split("\t"));
+  const fill = (row: number, from: number, values: string[]) => values.forEach((v, k) => { grid[row][from + k] = v; });
+  fill(5, 13, Array(18).fill("4")); grid[5][31] = "";       // Ann round 2, Tot left blank
+  fill(7, 13, ["1", "0", "1"]); fill(8, 13, ["0", "1"]);    // fairways and greens as 1 / 0
+  const read = readPastedScores(grid.map((r) => r.join("\t")).join("\n"), rounds);
+  assert.deepEqual(read.problems, []);
+  const ann = read.players.find((p) => p.player === "a" && p.round === 2)!;
+  assert.equal(ann.holes!.reduce((a, b) => a! + b!, 0), 72);
+  assert.deepEqual(ann.fairway!.slice(0, 4), ["center", "right", "center", null]);
+  assert.deepEqual(ann.green!.slice(0, 3), ["right", "center", null]);
+});

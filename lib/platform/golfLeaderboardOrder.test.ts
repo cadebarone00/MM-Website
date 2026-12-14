@@ -49,3 +49,8 @@ test("Not in Contention rows always go last with no place, even with the best sc
   const ranked = rankLeaderboard([row("Ace Out", "-9", { inContention: false }), row("Cam Latto", "+4"), row("Nate Wojciechowski", "-2")]);
   assert.deepEqual(order(ranked), ["1 Nate Wojciechowski", "2 Cam Latto", " Ace Out"]);
 });
+
+test("DNF (imported trips, owner 2026-12-14): below everyone who finished, ordered by what they posted, POS reads DNF", () => {
+  const rows = [row("Al Low", "-9", { inContention: false, dnf: true }), row("Bo Mid", "+2"), row("Cy Top", "-1"), row("Di Out", "+4", { inContention: false, dnf: true })];
+  assert.deepEqual(order(rankLeaderboard(rows)), ["1 Cy Top", "2 Bo Mid", "DNF Al Low", "DNF Di Out"]);
+});

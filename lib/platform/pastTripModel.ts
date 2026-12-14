@@ -113,10 +113,19 @@ export function pastTripResults(trip: ImportedTrip): PastTripResults {
   if (solo && trip.method) {
     const [key, low] = ({ "Lowest net total": ["net", true], "Lowest gross total": ["gross", true], "Most Stableford points": ["stableford", false], "Most match points": ["matchPoints", false] } as const)[trip.method];
     const value = (line: PlayerLine) => line[key];
+    // A stroke total with a round missing isn't comparable (owner 2026-12-14): players who played every round rank first,
+    // then the rest by how many rounds they missed, then by total.
+    const most = Math.max(0, ...players.map((x) => x.rounds));
+    const missed = (line: PlayerLine) => (key === "gross" || key === "net" ? most - line.rounds : 0);
     for (const line of players) {
       const mine = value(line);
       if (mine === null) continue;
-      line.place = 1 + players.filter((other) => { const v = value(other); return v !== null && (low ? v < mine : v > mine); }).length;
+      line.place = 1 + players.filter((other) => {
+        const v = value(other);
+        if (v === null) return false;
+        if (missed(other) !== missed(line)) return missed(other) < missed(line);
+        return low ? v < mine : v > mine;
+      }).length;
     }
   }
   const leaders = players.filter((p) => p.place === 1);
@@ -212,7 +221,8 @@ export interface TripDraft {
   /** `profileId` / `username` / `photoUrl`: an account picked from search (owner 2026-12-09); only `profileId` is saved. */
   players: { id: string; name: string; handicap: number | null; team: 0 | 1 | null; profileId?: string; username?: string | null; photoUrl?: string | null }[];
   rounds: { number: number; date: string | null; course: string; format: PastFormat | null; par: number | null; holePars?: (number | null)[] | null; count?: number | null; holes?: 9; stats?: false; points?: "nassau"; strokeIndex?: (number | null)[] | null }[];
-  matches: { id: string; round: number; sides: [string[], string[]]; winner: 0 | 1 | "halved" | null; nassau?: (MatchWinner | null)[]; sideHoles?: [(number | null)[], (number | null)[]] }[];
+  /** `forfeit` (owner 2026-12-14): the forfeiting side is left empty and the other side wins. */
+  matches: { id: string; round: number; sides: [string[], string[]]; winner: 0 | 1 | "halved" | null; forfeit?: true; nassau?: (MatchWinner | null)[]; sideHoles?: [(number | null)[], (number | null)[]] }[];
   /** The "What do you remember?" page (owner 2026-12-09). Absent = "matches". */
   remember?: "holes" | "matches" | "winner";
   winner?: { team?: 0 | 1 | "tied"; champion?: string };
@@ -342,7 +352,11 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
     if (!r || !r.format) return flag("matches", `${label}: that round doesn't exist any more.`);
     if (!isMatchRound(kind, r.format)) return flag("matches", `${label}: ${r.format} has no matches.`);
     const per = playersPerSide(r.format);
+    // Forfeit (owner 2026-12-14): one side named, the forfeiting side left empty; the named side wins.
+    const forfeitWinner = m.forfeit ? (m.sides[0].length && !m.sides[1].length ? 0 : m.sides[1].length && !m.sides[0].length ? 1 : null) : null;
+    if (m.forfeit && forfeitWinner === null) flag("matches", `${label}: for a forfeit, fill in only the side that didn't forfeit.`);
     m.sides.forEach((side, s) => {
+      if (m.forfeit && !side.length) return;
       if (side.length !== per) flag("matches", `${label}: ${r.format} is ${per === 1 ? "one player" : "two players"} a side.`);
       side.forEach((id) => {
         const p = player(id);
@@ -355,6 +369,7 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
     for (const id of new Set(everyone)) {
       if (draft.matches.some((o, j) => j < i && o.round === m.round && [...o.sides[0], ...o.sides[1]].includes(id))) flag("matches", `${label}: ${player(id)?.name.trim() ?? "a player"} is already in a match in round ${m.round}.`);
     }
+    if (m.forfeit) { if (forfeitWinner !== null) decided.set(m.id, { winner: forfeitWinner, result: "Forfeit" }); return; }
     const nassau = r.points === "nassau" && r.holes !== 9;
     const fromHoles = remember === "holes" ? matchFromHoles(draft, m, r, player) : null;
     if (fromHoles) { decided.set(m.id, fromHoles); return; }
@@ -560,5 +575,6 @@ function matchFromHoles(draft: TripDraft, m: TripDraft["matches"][number], r: Tr
 export function draftMatchResult(draft: TripDraft, m: TripDraft["matches"][number]) {
   const r = draft.rounds.find((x) => x.number === m.round);
   if (!r?.format) return null;
+  if (m.forfeit) return m.sides[0].length && !m.sides[1].length ? { winner: 0 as const, result: "Forfeit" } : m.sides[1].length && !m.sides[0].length ? { winner: 1 as const, result: "Forfeit" } : null;
   return matchFromHoles(draft, m, r, (id) => draft.players.find((p) => p.id === id));
 }

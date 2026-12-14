@@ -1,3 +1,5 @@
+- **Import Matches: Forfeit Match (owner 2026-12-14):** matches auto-fill per round (no Add / Remove); Forfeit Match leaves the forfeiting side empty and the named side wins ("Forfeit"); no scorecard for it.
+- **Import: missed rounds (owner 2026-12-14):** anyone who missed a round is DNF: under a line on the individual leaderboard, POS "DNF", posted scores still count (ordered among themselves); never champion. 1 / 0 works for fairways and greens.
 - **Profile photos cached (owner 2026-12-14):** Avatar keeps each photo on the phone, so it downloads once.
 - **Board video removed (owner 2026-12-14):** no video on the Play board; /api/app/board-video always says no video (cuts Supabase cached egress, older builds too).
 - **Copy template totals (owner 2026-12-14):** each player's Tot is a formula (blank until a hole is typed); paste at A1.

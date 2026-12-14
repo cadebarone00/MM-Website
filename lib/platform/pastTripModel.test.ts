@@ -288,3 +288,27 @@ test("team Handicaps switch (owner 2026-12-12): off = the team strokes are gross
   assert.deepEqual(pastTripResults(trip as never).teamTotals, [-2, 3], "net: A 80 − 10 = 70 (−2), B 75 (+3)");
   assert.deepEqual(pastTripResults({ ...trip, teamHandicaps: false } as never).teamTotals, [8, 3], "gross: A +8, B +3");
 });
+
+test("a player who missed a round (owner 2026-12-14) ranks below everyone who played them all, however low their total", () => {
+  const trip = {
+    kind: "individual", remember: "holes", method: "Lowest gross total", matches: [], teamNames: ["", ""],
+    rounds: [{ number: 1, format: "Stroke Play", par: 72, holes: 18 }, { number: 2, format: "Stroke Play", par: 72, holes: 18 }],
+    players: [{ id: "a", name: "Ann", handicap: null, team: null }, { id: "b", name: "Ben", handicap: null, team: null }, { id: "c", name: "Cal", handicap: null, team: null }],
+    scores: [{ player: "a", round: 1, total: 80 }, { player: "a", round: 2, total: 82 }, { player: "b", round: 1, total: 85 }, { player: "b", round: 2, total: 84 }, { player: "c", round: 1, total: 75 }],
+  } as unknown as Parameters<typeof pastTripResults>[0];
+  const lines = pastTripResults(trip).players;
+  assert.deepEqual(lines.map((l) => [l.player, l.place]), [["a", 1], ["b", 2], ["c", 3]]);
+  assert.equal(pastTripResults(trip).champion, "a");
+});
+
+test("forfeit match (owner 2026-12-14): the named side wins, the empty side forfeited; both sides empty is flagged", () => {
+  const d = teamDraft();
+  d.matches[2] = { id: "m3", round: 2, sides: [[], ["d"]], winner: null, forfeit: true };
+  const { trip, problems } = checkDraft(d, TODAY);
+  assert.deepEqual(problems, []);
+  const m3 = trip!.matches.find((m) => m.round === 2 && m.sides[1][0] === "d")!;
+  assert.equal(m3.winner, 1);
+  assert.equal(m3.result, "Forfeit");
+  d.matches[2].sides = [[], []];
+  assert.ok(checkDraft(d, TODAY).problems.some((p) => /only the side that didn't forfeit/.test(p.message)));
+});

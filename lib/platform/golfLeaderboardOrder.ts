@@ -30,7 +30,11 @@ function scoreOf(row: GolfLeaderboardEntry, net: boolean, stableford: boolean, t
 export function rankLeaderboard(rows: GolfLeaderboardEntry[], { net = false, stableford = false, today = false } = {}): GolfLeaderboardEntry[] {
   // Not in Contention rows (inContention === false) never get a place and always go last, in their given order.
   const out = rows.filter((row) => row.inContention === false);
-  if (out.length) return [...rankLeaderboard(rows.filter((row) => row.inContention !== false), { net, stableford, today }), ...out.map((row) => ({ ...row, position: "" }))];
+  if (out.length) {
+    // DNF rows (imported trips) are ordered by their posted total among themselves; others keep their given order.
+    const dnf = rankLeaderboard(out.filter((row) => row.dnf).map((row) => ({ ...row, inContention: true })), { net, stableford, today }).map((row) => ({ ...row, inContention: false, position: "DNF" }));
+    return [...rankLeaderboard(rows.filter((row) => row.inContention !== false), { net, stableford, today }), ...dnf, ...out.filter((row) => !row.dnf).map((row) => ({ ...row, position: "" }))];
+  }
   const scored = rows.map((row) => ({ row, score: scoreOf(row, net, stableford, today) }));
   const sorted = [...scored].sort((a, b) => {
     if (a.score === null || b.score === null) return a.score === b.score ? byLastName(a.row, b.row) : a.score === null ? 1 : -1;

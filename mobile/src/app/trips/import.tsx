@@ -137,7 +137,7 @@ export default function ImportTrip() {
   const kind = draft.kind, team = kind !== null && kind !== "individual";
   // Matches page (owner 2026-12-09: "the app has to do the math for how many matches there are per round"): each match
   // round gets one card per pairing it can hold — the smaller team ÷ players a side (everyone ÷ 2 for an individual
-  // trip's Singles). Cards already filled in stay; extra empty ones go. + Add match still adds one more.
+  // trip's Singles). Cards already filled in stay; extra empty ones go. No add / remove (owner 2026-12-14): Forfeit Match instead.
   useEffect(() => {
     if (step !== "matches" || !kind) return;
     const named = draft.players.filter((p) => p.name.trim());
@@ -145,7 +145,7 @@ export default function ImportTrip() {
       const per = playersPerSide(r.format as PastFormat);
       const want = team ? Math.floor(Math.min(...([0, 1] as const).map((t) => named.filter((p) => p.team === t).length)) / per) : Math.floor(named.length / (2 * per));
       const have = draft.matches.filter((m) => m.round === r.number);
-      return { round: r.number, add: Math.max(0, want - have.length), drop: have.filter((m) => !m.sides[0].length && !m.sides[1].length && m.winner === null).slice(0, Math.max(0, have.length - want)).map((m) => m.id) };
+      return { round: r.number, add: Math.max(0, want - have.length), drop: have.filter((m) => !m.forfeit && !m.sides[0].length && !m.sides[1].length && m.winner === null).slice(0, Math.max(0, have.length - want)).map((m) => m.id) };
     });
     if (!plan.some((x) => x.add || x.drop.length)) return;
     update((d) => {
@@ -306,12 +306,14 @@ export default function ImportTrip() {
                     </View>).reduce<React.ReactNode[]>((all, el, k) => k ? [...all, <Text key="vs" style={styles.vs}>vs</Text>, el] : [el], [])}
                   </View>
                   {/* Who won: picked only when match winners are what's remembered; hole by hole works it out on Scores. */}
-                  {(draft.remember ?? "matches") === "matches" && <WinnerPick match={m} nassau={r.points === "nassau" && r.holes !== 9} names={[label(0), label(1)].map((l, s) => team ? l : named.find((p) => p.id === m.sides[s][0])?.name ?? l) as [string, string]}
+                  {m.forfeit && <Text style={styles.muted}>Leave the forfeiting side empty.</Text>}
+                  {!m.forfeit && (draft.remember ?? "matches") === "matches" && <WinnerPick match={m} nassau={r.points === "nassau" && r.holes !== 9} names={[label(0), label(1)].map((l, s) => team ? l : named.find((p) => p.id === m.sides[s][0])?.name ?? l) as [string, string]}
                     onChange={(change) => update((d) => { Object.assign(d.matches[i], change); })} />}
-                  <Pressable accessibilityRole="button" onPress={() => update((d) => { d.matches.splice(i, 1); })}><Text style={styles.bad}>Remove match</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => update((d) => { if (d.matches[i].forfeit) delete d.matches[i].forfeit; else { d.matches[i].forfeit = true; d.matches[i].winner = null; delete d.matches[i].nassau; } })}>
+                    <Text style={styles.bad}>{m.forfeit ? "Undo Forfeit" : "Forfeit Match"}</Text>
+                  </Pressable>
                 </View>;
               })}
-              <Pressable accessibilityRole="button" onPress={() => update((d) => { d.matches.push({ id: newId(), round: r.number, sides: [[], []], winner: null }); })} style={styles.add}><Text style={styles.addText}>+ Add match</Text></Pressable>
             </GoldBox>;
           })}
 
