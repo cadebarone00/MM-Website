@@ -3,6 +3,8 @@ import { AppState } from "react-native";
 import type { MomentumEvent } from "@/lib/platform/tripPush";
 import type { JoinLink } from "@/lib/platform/golfTripJoinLinks";
 import { apiGet, apiRaw } from "./api.ts";
+import { tripScoringFromJson } from "@/lib/platform/tripScoring";
+import { mergePlayed, useRoundChanged } from "./tripLive.ts";
 import { inviteLinkState, tripPageState, type InviteLinkState, type TripPageData, type TripPageState } from "./tripPageRules.ts";
 
 export type { InviteLinkState, TripPageState };
@@ -11,20 +13,55 @@ export type { InviteLinkState, TripPageState };
 export function useTripPage(tripId: string) {
   const [state, setState] = useState<TripPageState>({ kind: "loading" });
   const [refreshing, setRefreshing] = useState(false);
-  const load = useCallback(async (pulled = false) => {
+  const latest = useRef(state);
+  latest.current = state;
+  /** `skipPlayed`: the quiet reloads ask the server to leave out every played round (the slow part) and keep the ones already on screen. */
+  const loadPage = useCallback(async (pulled: boolean, skipPlayed: boolean) => {
     if (pulled) setRefreshing(true);
-    const next = tripPageState(await apiGet<TripPageData>(`/api/app/golf-trips/${encodeURIComponent(tripId)}`));
+    const kept = skipPlayed && latest.current.kind === "live" ? latest.current.data.played : undefined;
+    const next = tripPageState(await apiGet<TripPageData>(`/api/app/golf-trips/${encodeURIComponent(tripId)}${skipPlayed ? "?played=skip" : ""}`));
     // A failed background reload keeps the trip on screen; only the first load shows the problem.
-    setState((current) => current.kind === "live" && next.kind === "error" && !pulled ? current : next);
+    setState((current) => {
+      if (current.kind === "live" && next.kind === "error" && !pulled) return current;
+      if (next.kind === "live" && skipPlayed && kept && !next.data.played) return { kind: "live", data: { ...next.data, played: kept } };
+      return next;
+    });
     setRefreshing(false);
   }, [tripId]);
+  const load = useCallback((pulled = false) => loadPage(pulled, false), [loadPage]);
   useEffect(() => {
     void load();
-    const sub = AppState.addEventListener("change", (s) => { if (s === "active") void load(); });
+    const sub = AppState.addEventListener("change", (s) => { if (s === "active") void loadPage(false, true); });
     // Live: quietly reload every 20 seconds while the app is in front, so scores (and Predict's odds) keep up.
-    const timer = setInterval(() => { if (AppState.currentState === "active") void load(); }, 20_000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") void loadPage(false, true); }, 20_000);
     return () => { sub.remove(); clearInterval(timer); };
-  }, [load]);
+  }, [load, loadPage]);
+
+  // Live signal: the server says "round N changed". Taps within half a second become one refresh.
+  const changed = useRef(new Set<number>());
+  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (debounce.current) clearTimeout(debounce.current); changed.current.clear(); }, [tripId]);
+  const onRound = useCallback((round: number) => {
+    changed.current.add(round);
+    if (debounce.current) clearTimeout(debounce.current);
+    debounce.current = setTimeout(() => {
+      const rounds = [...changed.current];
+      changed.current.clear();
+      const current = latest.current;
+      const liveRound = current.kind === "live" ? current.data.scoring?.scoring.roundNumber : undefined;
+      if (rounds.some((n) => n === liveRound || liveRound === undefined)) void loadPage(false, true);
+      for (const n of rounds) {
+        if (n === liveRound || liveRound === undefined) continue;
+        void (async () => {
+          const { status, body } = await apiRaw<{ scoring?: unknown }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring?round=${n}`);
+          const fresh = status >= 200 && status < 300 ? tripScoringFromJson(body?.scoring) : null;
+          if (!fresh) return;
+          setState((cur) => cur.kind === "live" ? { kind: "live", data: { ...cur.data, played: mergePlayed(cur.data.played ?? [], fresh) } } : cur);
+        })();
+      }
+    }, 500);
+  }, [loadPage, tripId]);
+  useRoundChanged(tripId, onRound);
   return { state, refreshing, reload: load };
 }
 
