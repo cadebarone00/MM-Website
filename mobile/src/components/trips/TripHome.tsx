@@ -269,6 +269,11 @@ function ScoreTop({ score, strokes, highlights }: { score: BigBoardScore; stroke
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const highlight = useHighlight(highlights);
+  // "PROJECTED 12–10" while a match is live (points trips). The row is always there so the board never changes size.
+  const projectedText = !strokes && score.kind !== "individual" && score.projected ? `${halves(score.projected[0])}–${halves(score.projected[1])}` : "";
+  const projectedRow = score.kind === "individual" ? null : <View style={styles.projectedRow} accessibilityLabel={projectedText ? `Projected ${projectedText}` : undefined} accessibilityElementsHidden={!projectedText}>
+    {!!projectedText && <><Text style={styles.projectedLabel}>PROJECTED </Text><Text style={styles.projectedValue}>{projectedText}</Text></>}
+  </View>;
   const line = <Text style={styles.scoreLine} numberOfLines={2}>{highlight ? <><Text style={styles.bold}>{highlight.title}</Text> {highlight.detail}</> : score.line}</Text>;
   if (score.kind === "both") return (
     <View style={styles.split}>
@@ -276,6 +281,7 @@ function ScoreTop({ score, strokes, highlights }: { score: BigBoardScore; stroke
         <View style={styles.splitRow}><Text style={styles.teamName} numberOfLines={1}>{score.left.name}</Text><Text style={styles.splitPoints}>{pts(0, score.left.points)}</Text></View>
         <View style={styles.splitRow}><Text style={styles.teamName} numberOfLines={1}>{score.right.name}</Text><Text style={styles.splitPoints}>{pts(1, score.right.points)}</Text></View>
         <Text style={styles.toWinSmall}>{how ?? `TO WIN ${halves(score.toWin)}`}</Text>
+        {projectedRow}
         {line}
       </View>
       <View style={styles.splitLine} />
@@ -301,6 +307,7 @@ function ScoreTop({ score, strokes, highlights }: { score: BigBoardScore; stroke
             <View style={styles.toWin} />
             <Text style={[styles.points, styles.teamCell]}>{pts(1, score.right.points)}</Text>
           </View>
+          {projectedRow}
         </View>
       ) : (
         <View style={styles.leader}>
@@ -591,6 +598,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   toWinLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
   toWinValue: { marginTop: -2, fontFamily: fonts.bold, fontSize: 18, color: colors.goldBright },
   toWinSmall: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
+  projectedRow: { height: 14, flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  projectedLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
+  projectedValue: { fontFamily: fonts.semibold, fontSize: 12, color: colors.boardInk, fontVariant: ["tabular-nums"] },
   leader: { alignItems: "center" },
   leaderName: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   thru: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { GOLF_MATCH_PREVIEW } from "../golfTripPreviewFixture.ts";
 import { rankLeaderboard } from "../golfLeaderboardOrder.ts";
 import { tripResults, type ResultsInput } from "./index.ts";
-import { tripResultsPreview } from "./preview.ts";
+import { liveProjected, tripResultsPreview } from "./preview.ts";
 import { card, rules } from "./fixtures.test-helpers.ts";
 import { DEFAULT_PAR } from "./types.ts";
 
@@ -31,6 +31,14 @@ test("preview: matches become GolfMatchPairing with round, gross/net standings, 
   assert.equal(live.matches[0].result, undefined);
   assert.deepEqual(live.matches[0].gross, { leader: null, up: 0 });
   assert.equal((live.matches[0].left as Side).thru, "Thru 4");
+});
+
+test("liveProjected: only while a match is live and projected differs from won", () => {
+  const ab = { 1: [{ a: ["a"], b: ["b"] }] };
+  const make = (cards: Record<string, (number | null)[]>) => tripResultsPreview(GOLF_MATCH_PREVIEW, tripResults(input({ matches: ab, scores: { 1: card(1, cards) } })), people);
+  assert.deepEqual(liveProjected(make({ a: holes(-1, 4), b: holes(0, 4) })), [1, 0], "a is up and live");
+  assert.equal(liveProjected(make({ a: holes(-1), b: holes(0) })), null, "final: nothing projected beyond won");
+  assert.equal(liveProjected(make({ a: [], b: [] })), null, "not started");
 });
 
 test("preview: sit-outs come across and a not-started match has no standing", () => {

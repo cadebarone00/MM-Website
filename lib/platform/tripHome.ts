@@ -32,7 +32,7 @@ import { homeDrafts, savedTeamDraft, type HomeDrafts } from "./tripHomeDrafts";
 import type { BoardNetInputs } from "./boardTripMatches";
 import { resultsInputFromTrip } from "./tripResults/fromTrip";
 import { tripResults } from "./tripResults/index";
-import { tripResultsPreview } from "./tripResults/preview";
+import { liveProjected, tripResultsPreview } from "./tripResults/preview";
 
 /**
  * Trip Home (project_specs.md Golf Trips part 2c): everything the Home tab shows for a saved trip, worked out from the
@@ -198,7 +198,9 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   const rounds: MomRound[] = plannedRounds(draft).map((round) => ({ number: round.number, date: round.date, course: draft[`round${round.number}Course`] || "Course TBD",
     format: draft[`round${round.number}Format`] || (round.number === match.round ? match.formatDef?.label : undefined) }));
 
-  const score = competitive ? bigBoardScore(match, roundLive || afterRound > 0, !!(competitionTypes?.individual && competitionTypes?.team), viewerName, !!competitionTypes?.team && byStrokes(teamWinOf(setup))) : null;
+  const board = competitive ? bigBoardScore(match, roundLive || afterRound > 0, !!(competitionTypes?.individual && competitionTypes?.team), viewerName, !!competitionTypes?.team && byStrokes(teamWinOf(setup))) : null;
+  // "Projected 12–10" shows only while a match is live (the board keeps its space for the line either way).
+  const score = board && "projected" in board && !liveProjected(match) ? (({ projected: _projected, ...rest }) => rest as BigBoardScore)(board) : board;
 
   // Players: everyone who's joined (the Golf leaderboard's players); teams once they're set.
   const players: HomeRosterPlayer[] = match.leaderboard.map((row) => ({ name: row.golfer.name, avatarUrl: row.golfer.avatarUrl, username: row.golfer.username }));

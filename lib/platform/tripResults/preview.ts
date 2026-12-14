@@ -1,4 +1,4 @@
-import type { GolfLeaderboardEntry, GolfMatchGolfer, GolfMatchPairing, GolfMatchPreview, GolfMatchStanding } from "../golfTripPreviewFixture.ts";
+import { normalizeCompetitor, type GolfLeaderboardEntry, type GolfMatchGolfer, type GolfMatchPairing, type GolfMatchPreview, type GolfMatchStanding } from "../golfTripPreviewFixture.ts";
 import { toParLabel } from "../teamWin.ts";
 import type { TripResults } from "./index.ts";
 import type { MatchResult } from "./types.ts";
@@ -8,6 +8,18 @@ type Person = { name: string; avatarUrl: string | null; username: string | null 
 const standingOf = (m: MatchResult | undefined): GolfMatchStanding =>
   !m || m.thru === 0 ? null : { leader: m.lead > 0 ? "left" : m.lead < 0 ? "right" : null, up: Math.abs(m.lead) };
 const thruOf = (holes: number) => holes <= 0 ? "" : holes >= 18 ? "F" : `Thru ${holes}`;
+
+/**
+ * The "Projected 12–10" numbers: only on a points trip, only while a match is live (started, no result yet), and only when
+ * they differ from the points already won. null otherwise (the screens still reserve the line's space).
+ */
+export function liveProjected(match: GolfMatchPreview): [number, number] | null {
+  const team = match.teamResult;
+  if (team?.by !== "points" || !team.projected || !team.won) return null;
+  if (team.projected[0] === team.won[0] && team.projected[1] === team.won[1]) return null;
+  const live = match.matches.some(m => !m.result && !!m.left && !!normalizeCompetitor(m.left).thru);
+  return live ? team.projected : null;
+}
 
 /**
  * The board's match + leaderboard data from the engine's results. Everything else the base preview has (course, sides,
