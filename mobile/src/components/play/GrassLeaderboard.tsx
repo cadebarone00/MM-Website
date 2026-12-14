@@ -3,13 +3,12 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Polygon } from "react-native-svg";
 import { boardHeader, boardPages, type BoardData, type PageId } from "~/lib/boardPages.ts";
-import { BoardPage } from "~/components/play/BoardPages.tsx";
+import { BoardPage, pageMs } from "~/components/play/BoardPages.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
 import { NOON_SHADOW, type Shadow } from "~/lib/sun.ts";
 
 const CENTER_W = 248;
 const SCREEN_W = CENTER_W - 12;
-const PAGE_MS = 6000;
 
 /**
  * Course video board (project_specs.md "Play box during a round", board design pass, owner 2026-12-08): a tournament-style
@@ -40,7 +39,7 @@ export function GrassLeaderboard({ data, pin = null, notice = null, screen = nul
   const pages = boardPages(data);
   const header = boardHeader(data);
   const pinned = pin && pages.includes(pin) ? pin : null;
-  const { current, previous, wipe } = usePages(pages, pinned);
+  const { current, previous, wipe } = usePages(pages, pinned, (id) => pageMs(id, data));
   return (
     <Animated.View style={[styles.stand, { opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [36, 0] }) }, { scale: far }] }]}>
       <View style={styles.row}>
@@ -102,20 +101,22 @@ function SponsorPanel({ side, children }: { side: "left" | "right"; children?: R
   );
 }
 
-/** Turns pages every 6 s (or holds `pin`), starting over when the set of pages changes; `wipe` runs 0 → 1 on each change. */
-function usePages(pages: PageId[], pin: PageId | null) {
+/** Turns pages every 6 s (the Daily Leaderboard stays until its scroll is done; or holds `pin`), starting over when the set
+ *  of pages changes; `wipe` runs 0 → 1 on each change. */
+function usePages(pages: PageId[], pin: PageId | null, msFor: (id: PageId) => number) {
   const key = pages.join(",");
   const [index, setIndex] = useState(0);
   const [previous, setPrevious] = useState<PageId | null>(null);
   const wipe = useRef(new Animated.Value(1)).current;
   const shown = useRef<PageId | null>(null);
   useEffect(() => { setIndex(0); }, [key]);
+  const current = pin ?? pages[index % pages.length] ?? pages[0];
+  const ms = msFor(current);
   useEffect(() => {
     if (pin || pages.length < 2) return;
-    const timer = setInterval(() => setIndex(i => (i + 1) % pages.length), PAGE_MS);
-    return () => clearInterval(timer);
-  }, [key, pin, pages.length]);
-  const current = pin ?? pages[index % pages.length] ?? pages[0];
+    const timer = setTimeout(() => setIndex(i => (i + 1) % pages.length), ms);
+    return () => clearTimeout(timer);
+  }, [key, pin, pages.length, index, ms]);
   // Before paint, so the new page never flashes in full before its wipe starts.
   useLayoutEffect(() => {
     if (shown.current === current) return;

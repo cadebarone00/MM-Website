@@ -65,6 +65,7 @@ function EditForm({ initial }: { initial: Initial }) {
   const [photoUrl, setPhotoUrl] = useState(initial.photoUrl);
   // The photo just picked, shown (dimmed, spinner on top) while it uploads; cleared when the upload ends.
   const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
+  const [photoChoice, setPhotoChoice] = useState<{ uri: string; name?: string | null; type?: string | null } | null>(null);
   const [visibility, setVisibility] = useState(initial.visibility);
   const [panel, setPanel] = useState<null | "links" | "gender">(null);
   const [busy, setBusy] = useState<null | "save" | "photo" | "visibility">(null);
@@ -100,13 +101,20 @@ function EditForm({ initial }: { initial: Initial }) {
   ]) : router.back();
 
   async function pickPhoto() {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+    let result: ImagePicker.ImagePickerResult;
+    try { result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.8 }); }
+    catch { Alert.alert("Couldn’t open photo", "Please try choosing your photo again."); return; }
     if (result.canceled || !result.assets[0]) return;
     const asset = result.assets[0];
-    setBusy("photo"); setError(""); setPendingPhoto(asset.uri);
-    const reply = await uploadProfilePhoto(asset.uri);
+    setPhotoChoice({ uri: asset.uri, name: asset.fileName, type: asset.mimeType });
+  }
+  async function confirmPhoto() {
+    if (!photoChoice) return;
+    const choice = photoChoice;
+    setPhotoChoice(null); setBusy("photo"); setError(""); setPendingPhoto(choice.uri);
+    const reply = await uploadProfilePhoto(choice);
     setBusy(null); setPendingPhoto(null);
-    if (reply.ok) setPhotoUrl(reply.url ?? asset.uri);
+    if (reply.ok) setPhotoUrl(reply.url ?? choice.uri);
     else { setError(reply.error); Alert.alert("Photo didn't upload", reply.error); }
   }
   async function removePhoto() {
@@ -131,6 +139,14 @@ function EditForm({ initial }: { initial: Initial }) {
   }
 
   return (
+    <>
+    <Modal visible={photoChoice !== null} transparent animationType="fade" onRequestClose={() => setPhotoChoice(null)}>
+      <View style={styles.previewBackdrop}><View style={styles.previewCard} accessibilityViewIsModal>
+        <Text style={styles.previewTitle}>Profile photo</Text>
+        {photoChoice && <Image source={{ uri: photoChoice.uri }} style={styles.previewPhoto} contentFit="cover" accessibilityLabel="Circular profile photo preview" />}
+        <View style={styles.previewActions}><Pressable accessibilityRole="button" onPress={() => setPhotoChoice(null)} style={styles.previewCancel}><Text style={styles.previewCancelText}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={() => void confirmPhoto()} style={styles.previewSave}><Text style={styles.previewSaveText}>Use Photo</Text></Pressable></View>
+      </View></View>
+    </Modal>
     <SafeAreaView style={styles.page} edges={["top"]}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={styles.topBar}>
@@ -190,6 +206,7 @@ function EditForm({ initial }: { initial: Initial }) {
         <SocialsPanel initial={links} onSaved={setLinks} onClose={(saved) => { if (saved) setLinks(saved); setPanel(null); }} />
       </Modal>
     </SafeAreaView>
+    </>
   );
 }
 
@@ -327,6 +344,15 @@ function LiveEngagementChoice({ visibility }: { visibility: RoundsVisibility }) 
 }
 
 const styles = StyleSheet.create({
+  previewBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.65)", justifyContent: "center", paddingHorizontal: 24 },
+  previewCard: { borderRadius: 22, padding: 24, alignItems: "center", gap: 20, backgroundColor: colors.darkBackground, borderWidth: 1, borderColor: colors.wizardLine },
+  previewTitle: { fontFamily: fonts.bold, color: colors.cream, fontSize: 22 },
+  previewPhoto: { width: 220, height: 220, borderRadius: 110, borderWidth: 2, borderColor: colors.avatarGold },
+  previewActions: { flexDirection: "row", gap: 12, alignSelf: "stretch" },
+  previewCancel: { flex: 1, minHeight: 48, justifyContent: "center", alignItems: "center", borderRadius: 12, borderWidth: 1, borderColor: colors.wizardLine },
+  previewCancelText: { fontFamily: fonts.semibold, color: colors.cream },
+  previewSave: { flex: 1, minHeight: 48, justifyContent: "center", alignItems: "center", borderRadius: 12, backgroundColor: colors.goldBright },
+  previewSaveText: { fontFamily: fonts.semibold, color: colors.maroon950 },
   flex: { flex: 1, minWidth: 0 },
   page: { flex: 1, backgroundColor: colors.maroon900 },
   topBar: { flexDirection: "row", alignItems: "center", paddingHorizontal: 8, height: 52 },

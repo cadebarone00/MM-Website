@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { FeaturePhone } from "./FeaturePhone";
 import { ImmersiveIntegrations } from "./ImmersiveIntegrations";
-import { CompeteSection } from "./WebsiteTabs";
+import { CompeteSection } from "./CompeteFlow";
 import { WebsiteHero } from "./WebsiteHero";
 import { WebsiteShell } from "./WebsiteShell";
 import styles from "./MarketingWebsite.module.css";

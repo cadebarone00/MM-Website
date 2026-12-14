@@ -1,6 +1,7 @@
 import { useEffect, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { seededRandom, tickerLoop, type TickerFeed } from "@/lib/platform/boardTicker";
 import { showBoardEventBanner, type BoardEventChoice } from "@/lib/platform/boardEvent";
+import { comingUp, type DailyRow } from "@/lib/platform/dailyBoard";
 import { boardEventScores } from "@/lib/platform/boardEventScores";
 import type { WatchView } from "@/lib/platform/watchView";
 import { activeBoardAd, type BoardAds } from "@/lib/platform/boardAds";
@@ -45,10 +46,10 @@ const FADE_AT = [0.86, 0.9, 0.93, 0.96, 0.985, 1] as [number, number, ...number[
 
 type Active = { id: string; name: string; place: string };
 type Upcoming = { id: string; scheduledAt: string; course: string | null; host: boolean; hostName?: string; joinedNames?: string[]; invitedCount?: number };
-type Look = { status: "loading" } | { status: "active"; round: Active } | { status: "upcoming"; round: Upcoming } | { status: "none" } | { status: "error" };
+type Look = { status: "loading" } | { status: "active"; round: Active } | { status: "upcoming"; round: Upcoming } | { status: "none" } | { status: "error"; why?: string };
 
 /** What the Play box shows: loading / error / no round / a round at some point (playBoxLook.ts). */
-export type PlayBox = { status: "loading" } | { status: "error"; onRetry: () => void } | { status: "none" } | { status: "round"; round: PlayBoxRound };
+export type PlayBox = { status: "loading" } | { status: "error"; onRetry: () => void; why?: string } | { status: "none" } | { status: "round"; round: PlayBoxRound };
 export type PlayStats = { average: number | null; handicap: number | null | undefined; rounds: number | null };
 
 export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactNode; topInset?: number; onSkyTop?: (color: string) => void }) {
@@ -68,12 +69,14 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
     const nextRound = scheduled.find(item => Date.parse(item.scheduledAt) >= Date.now());
     const next = nextRound ? { status: "upcoming" as const, round: nextRound } : { status: "none" as const };
     const phoneRound: Look | null = phone ? { status: "active", round: { id: "phone", name: phone.setup.course.name, place: phone.setup.course.place } } : null;
-    if (!mine.ok) { setLook(phoneRound ?? { status: "error" }); return; }
-    if (!mine.body.id) { setLook(phoneRound ?? (saved.ok ? next : { status: "error" })); return; }
+    // Dev builds say which read failed and why (owner 2026-12-13 debugging "Couldn't load your rounds").
+    const why = (step: string, reply: { ok: false; error: string; code?: string | null }) => `${step}: ${reply.code ?? "no code"} · ${reply.error || "no message"}`;
+    if (!mine.ok) { setLook(phoneRound ?? { status: "error", why: why("my live round", mine) }); return; }
+    if (!mine.body.id) { setLook(phoneRound ?? (saved.ok ? next : { status: "error", why: why("upcoming rounds", saved) })); return; }
     const id = mine.body.id;
     const detail = await apiJson<{ round?: { status: string; setup: { course: { name: string; place?: string } } } }>(`/api/rounds/shared/${encodeURIComponent(id)}`);
     if (!live()) return;
-    if (!detail.ok || !detail.body.round) { setLook({ status: "error" }); return; }
+    if (!detail.ok || !detail.body.round) { setLook({ status: "error", why: detail.ok ? `round ${id}: no round in reply` : why(`round ${id}`, detail) }); return; }
     const round = detail.body.round;
     setLook(round.status === "live" ? { status: "active", round: { id, name: round.setup.course.name, place: round.setup.course.place ?? "" } } : next);
   }, []);
@@ -92,6 +95,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   // The Maroon Masters board video: members only, auto-plays the first time, pauses off-tab.
   const video = useMemberBoardVideo(useScreenFocused());
   const tickerFeed = useTickerFeed();
+  const daily = useDailyBoard();
   const topEvent = useBoardEvent();
   const eventView = useBoardEventView(topEvent);
   const legacyBoard = useLegacyBoard(topEvent);
@@ -114,11 +118,11 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   const box: PlayBox = look.status === "active"
     ? { status: "round", round: { kind: "play", event: look.round.name, roundLabel: null, point: "playing", toPar: null, thru: null, hole: null, match: null, place: null } }
     : look.status === "upcoming" ? { status: "round", round: { kind: "play", event: look.round.course ?? "Upcoming round", roundLabel: null, point: "before", teeTime: new Date(look.round.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), match: null, canStart: look.round.host } }
-    : look.status === "error" ? { status: "error", onRetry: () => { setLook({ status: "loading" }); void load(() => true); } } : look;
+    : look.status === "error" ? { status: "error", why: look.why, onRetry: () => { setLook({ status: "loading" }); void load(() => true); } } : look;
   const play = () => router.push("/play");
   return (
     <><PlayBoardView onSkyTop={onSkyTop} topInset={topInset} scene={weather.scene} place={weather.place} header={header} stats={{ average, handicap: profile?.modernStats?.handicapIndex, rounds: rounds === null ? null : rounds.length }} box={box}
-      onPlay={play} playHub onImport={() => router.push("/rounds/import")} video={video} sponsors={sponsors} tickerFeed={tickerFeed} topEvent={topEvent} eventView={eventView} tripMatches={topEvent?.kind === "legacy" ? legacyBoard?.scores ?? [] : tripMatches} />
+      onPlay={play} playHub onImport={() => router.push("/rounds/import")} video={video} sponsors={sponsors} tickerFeed={tickerFeed} daily={daily} topEvent={topEvent} eventView={eventView} tripMatches={topEvent?.kind === "legacy" ? legacyBoard?.scores ?? [] : tripMatches} />
     </>
   );
 }
@@ -127,7 +131,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
  * The Play tab's top: the stats box and the tee box Play banner. Draws only: the real tab and the Play tab simulator
  * (/dev/play-tab) both use it.
  */
-export function PlayBoardView({ header, stats, box, onPlay, playHub = false, onImport, board, pin, now = null, scene = DEFAULT_SCENE, place = null, topInset = 0, onSkyTop, video = null, sponsors, tickerFeed = null, topEvent = null, eventView = null, tripMatches = [], skin = DEFAULT_SKIN, santaKick = 0 }: {
+export function PlayBoardView({ header, stats, box, onPlay, playHub = false, onImport, board, pin, now = null, scene = DEFAULT_SCENE, place = null, topInset = 0, onSkyTop, video = null, sponsors, tickerFeed = null, daily = null, topEvent = null, eventView = null, tripMatches = [], skin = DEFAULT_SKIN, santaKick = 0 }: {
   header: ReactNode;
   /** The scene's skin (project_specs.md "Play leaderboard skins"): the Christmas app build gets the Christmas scene. */
   skin?: BoardSkin;
@@ -135,6 +139,8 @@ export function PlayBoardView({ header, stats, box, onPlay, playHub = false, onI
   santaKick?: number; stats: PlayStats; box: PlayBox; onPlay: () => void; playHub?: boolean; onImport: () => void;
   /** My previous round + friends' recent rounds for the ticker (boardTicker.ts); null = use `board.ticker` as is. */
   tickerFeed?: TickerFeed | null;
+  /** Daily Leaderboard rows (owner 2026-12-13); shown only when no Trip / League / Tourney is live. */
+  daily?: DailyRow[] | null;
   topEvent?: BoardEventChoice | null;
   eventView?: WatchView | null;
   tripMatches?: string[];
@@ -186,11 +192,14 @@ export function PlayBoardView({ header, stats, box, onPlay, playHub = false, onI
   const today = localDay(clock);
   const personalTicker = useMemo(() => !eventRound && shownFeed ? tickerLoop(shownFeed, today, seededRandom(tickerPass)) : [], [eventRound, shownFeed, today, tickerPass]);
   const ticker = topEvent?.phase === "live" ? [...tripMatches, ...(eventView ? boardEventScores(eventView, today) : [])] : eventRound || !shownFeed ? board?.ticker ?? [] : personalTicker;
-  const data: BoardData = { idle: { lastRound: null, upNext: null, stats: idleStats }, holiday: holidayFor(clock), ...board, topEvent, ticker, round: box.status === "round" ? box.round : null };
+  // Owner 2026-12-13: with no Trip / League / Tourney live, the Daily Leaderboard + Coming Up (League 2 / Tourney 4 / Trip 7 days out).
+  const eventLive = topEvent?.phase === "live";
+  const data: BoardData = { idle: { lastRound: null, upNext: eventLive ? null : comingUp(topEvent, today), stats: idleStats }, daily: eventLive ? null : daily, holiday: holidayFor(clock), ...board, topEvent, ticker, round: box.status === "round" ? box.round : null };
   const notice = box.status === "loading"
     ? <><ActivityIndicator size="small" color={colors.cream} /><Text style={styles.message}>Looking For Your Round…</Text></>
     : box.status === "error"
-      ? <Text style={styles.message} numberOfLines={2}>Couldn&apos;t load your rounds.{" "}<Text style={styles.link} accessibilityRole="button" onPress={box.onRetry}>Try again</Text></Text>
+      ? <><Text style={styles.message} numberOfLines={2}>Couldn&apos;t load your rounds.{" "}<Text style={styles.link} accessibilityRole="button" onPress={box.onRetry}>Try again</Text></Text>
+        {__DEV__ && !!box.why && <Text style={styles.message} numberOfLines={3}>{box.why}</Text>}</>
       : null;
   const disabled = box.status === "loading";
   const label = playHub ? "Play" : lines?.button ?? "Play";
@@ -253,6 +262,21 @@ function useTickerFeed(): TickerFeed | null {
   return feed;
 }
 const TICKER_REFRESH_MS = 10 * 60 * 1000;
+
+/** Today's Daily Leaderboard (owner 2026-12-13), refreshed with the ticker. A failed read keeps what's showing. */
+function useDailyBoard(): DailyRow[] | null {
+  const [rows, setRows] = useState<DailyRow[] | null>(null);
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    const load = () => void apiGet<DailyRow[]>(`/api/app/play/daily?today=${localDay(new Date())}`).then(reply => {
+      if (live && reply.ok && Array.isArray(reply.data)) setRows(reply.data);
+    }).catch(() => {});
+    load();
+    const timer = setInterval(load, TICKER_REFRESH_MS);
+    return () => { live = false; clearInterval(timer); };
+  }, []));
+  return rows;
+}
 
 function useBoardEvent(): BoardEventChoice | null {
   const [event, setEvent] = useState<BoardEventChoice | null>(null);

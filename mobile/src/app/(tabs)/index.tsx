@@ -35,17 +35,14 @@ export default function PlayHome() {
   const [halvesBottom, setHalvesBottom] = useState(0);
   const [rangeHeight, setRangeHeight] = useState(0);
   const tabBarTop = scrollHeight - insets.bottom - TAB_BAR_HEIGHT;
-  // The top bar stays fixed (owner 2026-12-12): a dark fill fades in behind it once the page scrolls under it.
-  const [scrollY] = useState(() => new Animated.Value(0));
-  const fill = scrollY.interpolate({ inputRange: [0, 40], outputRange: [0, 1], extrapolate: "clamp" });
+  // The top bar stays fixed at the top (owner 2026-12-12) with NO background behind it, even while scrolling (owner 2026-12-13).
   const rangeGap = scrollHeight && halvesBottom && rangeHeight ? Math.max(0, tabBarTop - RANGE_ABOVE_TAB_BAR - halvesBottom - rangeHeight) : 0;
   return (
     <View style={styles.page} {...menuSwipe}>
       {/* Sky backdrop behind the see-through scroll area: pulling down shows sky, not a green gap (owner 2026-12-08). */}
       <View pointerEvents="none" style={[styles.skyBackdrop, { backgroundColor: skyTop }]} />
       <RoundRecap />
-      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 48 }]} onLayout={(e) => setScrollHeight(e.nativeEvent.layout.height)}
-        onScroll={(e) => scrollY.setValue(e.nativeEvent.contentOffset.y)} scrollEventThrottle={16}>
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 48 }]} onLayout={(e) => setScrollHeight(e.nativeEvent.layout.height)}>
         {/* The live sky runs up to the very top of the phone; the header starts below the clock (owner 2026-12-08). The
             header itself is the fixed TabTopBar below; the board keeps an empty space the same size where it sits. */}
         <ActiveBoard topInset={top} onSkyTop={setSkyTop} header={<View style={{ height: TAB_TOP_BAR_HEIGHT }} />} />
@@ -79,7 +76,7 @@ export default function PlayHome() {
         </Pressable>
         <Feed />
       </ScrollView>
-      <TabTopBar floating fill={fill} menuOpen={menuOpen} onMenuChange={setMenuOpen} />
+      <TabTopBar floating menuOpen={menuOpen} onMenuChange={setMenuOpen} />
     </View>
   );
 }

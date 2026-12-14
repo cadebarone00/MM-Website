@@ -82,37 +82,3 @@ export const FAQ = [
   { q: "How do I watch a trip or tournament?", a: "Open the live link the organizer shared, or find a Public event on the Live tab. No account needed." },
   { q: "When is the app available?", a: "Balata is coming to iOS and Android. Leave your email in the Download section on the Home page and we will let you know when it is out." },
 ] as const;
-
-/** Compete section on the home page (owner 2026-12-12): two plain bullet lists, what you can compete in and the games you can play. */
-export const COMPETE_COMPETITION = [
-  "Individual leaderboards, gross or net",
-  "Team competitions",
-  "Team Draft with captains",
-  "Match Selection",
-  "Stroke play",
-  "Match play",
-  "Best Ball",
-  "Round robin",
-  "Scramble",
-  "Shamble",
-  "Alternate shot",
-  "Chapman",
-  "Team wins by Points, Total Strokes or Counting Strokes",
-  "Season-long league standings",
-] as const;
-
-export const COMPETE_GAMES = [
-  "Skins",
-  "Nassau",
-  "Stableford",
-  "Wolf",
-  "Vegas",
-  "Daytona",
-  "Bingo Bango Bongo",
-  "Nines (5-3-1)",
-  "Sixes",
-  "Snake",
-  "Greenies",
-  "Longest drive",
-  "Closest to the pin",
-] as const;

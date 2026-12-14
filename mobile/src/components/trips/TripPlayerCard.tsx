@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useFonts, Spectral_500Medium_Italic } from "@expo-google-fonts/spectral";
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 import { parLabel } from "@/lib/platform/golfTab";
+import { courseShortName } from "@/lib/platform/courseShortName";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import { normalizeCompetitor, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { nonIndividualRound } from "@/lib/platform/nonIndividualRound";
@@ -12,12 +14,18 @@ import { PLAYER_STAT_DEFS, playerStats, type TripRound } from "@/lib/platform/tr
 import { compareStats, type StatComparison } from "@/lib/platform/liveRoundProfile";
 import { roundStats } from "@/lib/profile/roundStats";
 import { Avatar } from "~/components/Avatar.tsx";
+import { ScoreMark } from "~/components/round/Leaderboard.tsx";
 import { RoundGraphs } from "~/components/friends/RoundGraphs.tsx";
 import type { LiveRoundHole } from "@/lib/platform/liveRounds";
 import { SlideUp } from "~/components/SlideUp.tsx";
+import { roundKey } from "@/lib/platform/liveRoundEngagement";
+import { useEngagementUi } from "~/components/friends/useEngagementUi.tsx";
+import { useEngagement } from "~/lib/useEngagement.ts";
+import { GlassSegments } from "./GlassSegments.tsx";
+import { useWatchRound } from "~/lib/useWatchRound.ts";
 import { apiGet } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
-import { colors as defaultColors, lift as defaultLift, maroonMastersColors, maroonMastersLift, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, lift as defaultLift, maroonMastersColors, maroonMastersLift, fonts, gutter, radius } from "~/lib/theme.ts";
 import { useMaroonMastersMod, useTripColors } from "~/lib/tripModContext.ts";
 import { useTripCollapse } from "~/lib/tripScroll.ts";
 import { GoldBox } from "./GoldBox.tsx";
@@ -77,8 +85,14 @@ type CardProps = {
   /** Live reactions + comments (owner 2026-12-07): a box between the top and the scorecard, a reaction spot at the
    *  scorecard's bottom right (under 15–TOT), and one on each stat row between the stat and Overall. */
   aboveScorecard?: ReactNode;
-  /** Additional content in the top card, below the avatar and player numbers. */
+  /** The round's comments: in the top card on the old card; attached under the scorecard on the live look (owner 2026-12-13). */
   headerContent?: ReactNode;
+  /** The course this round is on, centered under the avatar on the live look (owner 2026-12-13). Defaults to the match's. */
+  course?: string | null;
+  /** Each round's course (trips): the course line follows the round tab, so each tab is that round's sheet (owner 2026-12-13). */
+  courseOf?: (round: number) => string | null;
+  /** Each round's competition formats (trips), under the course: Indi Comp / Team Comp (owner 2026-12-13). */
+  formatsOf?: (round: number) => RoundFormats | null;
   /** Round status displayed on the right of the compact header. */
   compactStatus?: string;
   cardReaction?: ReactNode;
@@ -90,14 +104,48 @@ type CardProps = {
   holeStats?: LiveRoundHole[];
   graphParsKnown?: boolean;
   statsTracking?: { putts: boolean; fairways: boolean; greens: boolean };
+  /** The round tab picked (trip player sheet: reactions follow the shown round). */
+  onRoundChange?: (round: number) => void;
 };
 
+/**
+ * The trip around a player sheet (owner 2026-12-13): which trip, and each player's account id by name. Set by the trip
+ * page; with it, a player's sheet shows their live round's per-hole stats and the round's reactions + comments.
+ */
+export const TripPlayerLive = createContext<{ tripId: string; profileIdOf: (name: string) => string | null; courseOf?: (round: number) => string | null;
+  formatsOf?: (round: number) => RoundFormats | null } | null>(null);
+
+/** A round's competition formats: the individual and team format (null = that comp isn't on), or left out of the comp. */
+export type RoundFormats = { indi: string | null; team: string | null; out: boolean };
+
+/**
+ * A trip player's sheet (owner 2026-12-13: Play's live sheet is the blueprint): the same live look as Play (stats switch
+ * and reactions above the scorecard, Stats / Graphs), plus the trip's extras (Round 1 / 2 / … just above the scorecard,
+ * Card / Match / Games, the Overall column).
+ */
 export function TripPlayerCard({ onClose, ...card }: CardProps & { onClose: () => void }) {
-  return <SlideUp onClose={onClose} flushTop><TripPlayerCardBody {...card} /></SlideUp>;
+  const trip = useContext(TripPlayerLive);
+  const profileId = !card.sample ? trip?.profileIdOf(card.name) ?? null : null;
+  return <SlideUp onClose={onClose} flushTop>
+    {trip && profileId ? <TripLiveCard tripId={trip.tripId} profileId={profileId} card={{ courseOf: trip.courseOf, formatsOf: trip.formatsOf, ...card }} />
+      : <TripPlayerCardBody atmosphericStats courseOf={trip?.courseOf} formatsOf={trip?.formatsOf} {...card} />}
+  </SlideUp>;
+}
+
+/** A trip player with an account: their live round (when it's this trip's round) and the shown round's reactions. */
+function TripLiveCard({ tripId, profileId, card }: { tripId: string; profileId: string; card: CardProps }) {
+  const [shownRound, setShownRound] = useState(card.match.round);
+  const watch = useWatchRound(profileId);
+  const live = watch.status === "live" && roundKey(watch.round) === `trip:${tripId}:${card.match.round}` ? watch.round : null;
+  // The comments box is there from the start and while another round's load (owner 2026-12-13): empty, same size.
+  const engagement = useEngagement(profileId, `trip:${tripId}:${shownRound}`);
+  const engagementUi = useEngagementUi(engagement, !engagement.engagement);
+  return <TripPlayerCardBody atmosphericStats {...card} {...engagementUi} onRoundChange={setShownRound} course={live?.course || card.match.course}
+    holeStats={live?.holes} statsTracking={live?.tracked} graphParsKnown={live?.parsKnown ?? false} />;
 }
 
 /** The card itself, for a sheet that's already open (the live round sheet keeps one slide-up while it loads). */
-export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false, holeStats, graphParsKnown = false, statsTracking }: CardProps) {
+export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, course, courseOf, formatsOf, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false, holeStats, graphParsKnown = false, statsTracking, onRoundChange }: CardProps) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const round = match.round;
@@ -111,7 +159,8 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const teamRound = nonIndividualRound(match, selected, name);
   const pairing = !solo ? match.matches.find(p => (p.round ?? round) === selected && [p.left, p.right].some(side => side && normalizeCompetitor(side).golfers.some(g => g.name === name))) : undefined;
   const skins = !solo ? match.skins?.find(g => g.round === selected && (!g.players || g.players.includes(name))) : undefined;
-  const cardPages: ("Card" | "Match" | "Games")[] = ["Card", ...(pairing ? ["Match" as const] : []), ...(skins ? ["Games" as const] : [])];
+  // Card · Match · Games (owner 2026-12-13): Match is always there between them (blank when this round has no match).
+  const cardPages: ("Card" | "Match" | "Games")[] = ["Card", ...(pairing || (atmosphericStats && !solo) ? ["Match" as const] : []), ...(skins ? ["Games" as const] : [])];
   const shownCardPage = cardPages.includes(cardPage) ? cardPage : "Card";
   const past = match.roundStandings?.find((item) => item.round === selected && (item.standingsRound ?? item.round) === selected);
   const pastRow = past ? rankLeaderboard(past.leaderboard, { net, stableford }).find((row) => row.golfer.name === name) : undefined;
@@ -141,8 +190,30 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const compactStart = Math.max(0, topHeight - SLIM_BAR - 32);
   const compactEnd = Math.max(compactStart + 1, topHeight - SLIM_BAR);
   const compactOpacity = topHeight ? scrollY.interpolate({ inputRange: [compactStart, compactEnd], outputRange: [0, 1], extrapolate: "clamp" }) : 0;
+  // Round 1 / 2 / …: inside the card box on the old card; on the live look, out on the page above Card / Match / Games
+  // (owner 2026-12-13).
+  const pickRound = (n: number) => { setSelected(n); onRoundChange?.(n); };
+  const roundNumbers = Array.from({ length: roundCount }, (_, i) => i + 1);
+  // The live look (owner 2026-12-13): the Golf tab's round tabs (gold Liquid Glass rounded rectangles), one fixed height.
+  const roundTabs = atmosphericStats
+    ? <ScrollView horizontal style={styles.roundGlassRow} showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter }}>
+      <GlassSegments bare fit corner={radius.control} label="Player rounds" style={styles.roundGlass} value={String(selected)} onPress={(id) => pickRound(Number(id))}
+        items={roundNumbers.map((n) => ({ id: String(n), text: `Round ${n}` }))} />
+    </ScrollView>
+    : <ScrollView horizontal style={styles.roundTabsRow} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roundTabs} accessibilityRole="tablist" accessibilityLabel="Player rounds">
+      {roundNumbers.map((n) => <Pressable key={n} accessibilityRole="tab" accessibilityState={{ selected: selected === n }} onPress={() => pickRound(n)}
+        style={[styles.roundTab, selected === n && styles.roundTabOn]}><Text style={[styles.roundTabText, selected === n && styles.roundTabTextOn]}>Round {n}</Text></Pressable>)}
+    </ScrollView>;
+  // The course of the round shown: today's from the live round, any other from the trip's schedule (owner 2026-12-13).
+  const shownCourse = selected === round ? course || courseOf?.(round) || match.course : courseOf?.(selected) || "Course TBD";
+  // Under the course (owner 2026-12-13): "Indi Comp" / its format, a space, "Team Comp" / its format, for the round shown.
+  const formats = formatsOf?.(selected) ?? null;
+  useFonts({ Spectral_500Medium_Italic });
+  // One line always (owner 2026-12-13): a hidden copy of the full name measures it; too long = the short name.
+  const [longCourse, setLongCourse] = useState<string | null>(null);
+  const courseText = shownCourse && longCourse === shownCourse ? courseShortName(shownCourse) : shownCourse;
   const playerHeader = <GoldBox flushTop topGlow={false} outline="none" style={styles.headerBox}>
-    <View style={[styles.header, headerContent ? { paddingBottom: 16 } : undefined]}>
+    <View style={[styles.header, atmosphericStats ? styles.headerLive : headerContent ? { paddingBottom: 16 } : undefined]}>
       <Avatar name={name} photoUrl={avatarUrl} size={120} />
       <View style={{ flexShrink: 1, minWidth: 0, alignItems: "center" }}>
         <Text style={styles.name} numberOfLines={1}>{name}</Text>
@@ -152,7 +223,19 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
         {liveLine}
       </View>
     </View>
-    {headerContent}
+    {/* The live look (owner 2026-12-13): the top ends with the course, centered; the comments sit under the scorecard. */}
+    {atmosphericStats ? <View style={[styles.courseWrap, formats && styles.courseLineTight]}>
+      <Text pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.courseLine, styles.courseMeasure]}
+        onTextLayout={(e) => { const long = e.nativeEvent.lines.length > 1; if (shownCourse && long !== (longCourse === shownCourse)) setLongCourse(long ? shownCourse : null); }}>{shownCourse || " "}</Text>
+      <Text style={styles.courseLine} numberOfLines={1} accessibilityLabel={shownCourse || undefined}>{courseText || " "}</Text>
+    </View> : headerContent}
+    {/* Two fixed halves (owner 2026-12-13): Indi Comp always left, Team Comp always right, whatever the formats' lengths. */}
+    {atmosphericStats && formats && <View style={styles.formatRow} accessibilityLabel="Round competition formats">
+      {formats.out ? <Text style={[styles.formatLabel, styles.formatOut]}>Not in the competition</Text> : <>
+        <View style={styles.formatBlock}>{formats.indi && <><Text style={styles.formatLabel}>Indi Comp</Text><Text style={styles.formatName} numberOfLines={1}>{formats.indi}</Text></>}</View>
+        <View style={styles.formatBlock}>{formats.team && <><Text style={styles.formatLabel}>Team Comp</Text><Text style={styles.formatName} numberOfLines={1}>{formats.team}</Text></>}</View>
+      </>}
+    </View>}
   </GoldBox>;
 
   return (
@@ -171,6 +254,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
         <ScrollView onScroll={atmosphericStats ? (event) => scrollY.setValue(Math.max(0, event.nativeEvent.contentOffset.y)) : collapse.onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: atmosphericStats ? 0 : 12, paddingBottom: 40, gap: 12 }}>
           {atmosphericStats && <View onLayout={(event) => { const height = event.nativeEvent.layout.height; setTopHeight((old) => old === height ? old : height); }}>{playerHeader}</View>}
           {aboveScorecard}
+          {atmosphericStats && !solo && roundTabs}
           {atmosphericStats && cardPages.length > 1 && <View style={styles.statsTabs} accessibilityRole="tablist" accessibilityLabel="Round card sections">{cardPages.map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: shownCardPage === tab }} onPress={() => setCardPage(tab)} style={styles.statsTab}><Text style={[styles.statsTabText, shownCardPage === tab && styles.statsTabTextOn]}>{tab}</Text><View style={[styles.statsTabLine, shownCardPage === tab && styles.statsTabLineOn]} /></Pressable>)}</View>}
           <GoldBox outline="none" corner={atmosphericStats ? 0 : undefined} style={[styles.scorecardBox, atmosphericStats && { paddingTop: 8 }]}>
             {(!atmosphericStats || shownCardPage === "Card") && <>
@@ -179,22 +263,20 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
               <View style={{ flex: 1 }} />
               {cardReaction}
             </View>}
-            {!solo && <ScrollView horizontal style={styles.roundTabsRow} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roundTabs} accessibilityRole="tablist" accessibilityLabel="Player rounds">
-              {Array.from({ length: roundCount }, (_, i) => i + 1).map((n) => <Pressable key={n} accessibilityRole="tab" accessibilityState={{ selected: selected === n }} onPress={() => setSelected(n)}
-                style={[styles.roundTab, selected === n && styles.roundTabOn]}><Text style={[styles.roundTabText, selected === n && styles.roundTabTextOn]}>Round {n}</Text></Pressable>)}
-            </ScrollView>}
+            {!solo && !atmosphericStats && roundTabs}
             {teamRound ? <View accessibilityLabel="Team round summary" style={{ gap: 8 }}>
               <Text style={styles.empty}>No Individual data due to {teamRound.format}</Text>
               <View style={styles.teamRow}><Text style={styles.snapLabel}>Partner</Text><Text style={styles.teamValue}>{teamRound.partners.join(" & ") || "Not assigned"}</Text></View>
               <View style={styles.teamRow}><Text style={styles.snapLabel}>Competitors</Text><Text style={styles.teamValue}>{teamRound.competitors.join(" & ") || "Not assigned"}</Text></View>
               <Text style={styles.teamResult}>{teamRound.result}</Text>
             </View> : <>
-              <Scorecard par={selected === round ? match.par : past?.par ?? match.par} holes={cardHoles} stats={atmosphericStats && !trackingOff && statsVisible && selected === round ? holeStats : undefined} />
-              {!available && <Text style={styles.empty}>Scores for this round are not available.</Text>}
+              <Scorecard par={selected === round ? match.par : past?.par ?? match.par} holes={cardHoles} stats={atmosphericStats && !trackingOff && statsVisible ? (selected === round && holeStats?.length ? holeStats : blankStats(selected === round ? match.par : past?.par ?? match.par)) : undefined} />
             </>}
             </>}
             {atmosphericStats && shownCardPage === "Match" && pairing && <View style={{ gap: 8 }}><Text style={styles.sectionTitle}>Match</Text><Text style={styles.teamValue}>{normalizeCompetitor(pairing.left).golfers.map(g => g.name).join(" & ")} {pairing.right ? `vs ${normalizeCompetitor(pairing.right).golfers.map(g => g.name).join(" & ")}` : ""}</Text><Text style={styles.teamResult}>{pairing.result || (pairing.gross ? pairing.gross.leader === null ? "All square" : `${pairing.gross.leader === "left" ? normalizeCompetitor(pairing.left).name : pairing.right ? normalizeCompetitor(pairing.right).name : ""} ${pairing.gross.up} up` : "Not started")}</Text></View>}
             {atmosphericStats && shownCardPage === "Games" && skins && <View style={{ gap: 8 }}><Text style={styles.sectionTitle}>Skins</Text><Text style={styles.teamValue}>{skins.net ? "Net scoring" : "Gross scoring"}</Text></View>}
+            {/* Comments attached to the card (owner 2026-12-13), every live round sheet. */}
+            {atmosphericStats && headerContent ? <View style={styles.cardComments}>{headerContent}</View> : null}
           </GoldBox>
           {atmosphericStats && solo && (
           <View style={[styles.snapshot, { marginTop: -4, marginBottom: -4 }]} accessibilityLabel="Round snapshot">
@@ -266,6 +348,9 @@ function StatsSurface({ atmospheric, children }: { atmospheric: boolean; childre
 
 /** Front nine over back nine, 10 columns each so they line up (OUT, then IN; the total is in the snapshot, owner
  *  2026-12-08); birdies circled, bogeys boxed. Slightly larger type to use the room the TOT column left. */
+/** Stats on with no stats yet (owner 2026-12-13): the rows still open, every hole blank. */
+const blankStats = (par: number[]): LiveRoundHole[] => par.map((p, i) => ({ hole: i + 1, par: p, yards: null, strokes: null, putts: null, fairway: null, green: null }));
+
 function Scorecard({ par, holes, stats }: { par: number[]; holes: (number | null)[]; stats?: LiveRoundHole[] }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -285,7 +370,7 @@ function Scorecard({ par, holes, stats }: { par: number[]; holes: (number | null
           const text = value === null || value === "" ? "" : String(value);
           const mark = key === "score" && !c.total && c.score !== null && c.par !== null ? c.score - c.par : 0;
           return <View key={i} style={[styles.scCell, c.total && styles.scTotal]}>
-            {mark ? <View style={[styles.mark, { borderRadius: mark < 0 ? 999 : 3 }, Math.abs(mark) >= 2 && styles.markDouble]}><Text style={styles.scText}>{text}</Text></View>
+            {mark ? <ScoreMark value={c.score!} par={c.par!} size={22} fontSize={15} color={colors.white} ringColor={cream(0.75)} />
               : <Text style={[styles.scText, key === "label" && { color: colors.avatarGold, fontSize: 13 }, key === "par" && { color: cream(0.6) }, c.total && { fontFamily: fonts.bold }]}>{text}</Text>}
           </View>;
         })}
@@ -419,6 +504,17 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slimStatus: { flexShrink: 0, textAlign: "right", fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   slimName: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   header: { flexDirection: "row", alignItems: "center", gap: 44, paddingHorizontal: gutter, paddingVertical: 24 },
+  headerLive: { paddingBottom: 10 },
+  courseWrap: { paddingHorizontal: gutter, paddingBottom: 16 },
+  courseMeasure: { position: "absolute", left: gutter, right: gutter, opacity: 0 },
+  courseLineTight: { paddingBottom: 10 },
+  formatRow: { flexDirection: "row", alignItems: "flex-start", height: 37, paddingHorizontal: gutter, marginBottom: 16 },
+  formatBlock: { flex: 1, minWidth: 0, alignItems: "center" },
+  formatOut: { flex: 1, textAlign: "center", lineHeight: 37 },
+  formatLabel: { fontFamily: fonts.italic, fontSize: 13, lineHeight: 17, color: "rgba(251,248,241,0.7)" },
+  formatName: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },
+  courseLine: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },
+  cardComments: { marginTop: 14, marginHorizontal: -10, marginBottom: -4, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.16)" },
   name: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   topStats: { flexDirection: "row", gap: 22, marginTop: 8 },
   liveTopValue: { lineHeight: 28, transform: [{ translateY: 4 }] },
@@ -426,6 +522,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   topLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.avatarGold },
   roundTabs: { gap: 10, paddingHorizontal: gutter, paddingBottom: 16 },
   roundTabsRow: { marginHorizontal: -10 },
+  roundGlassRow: { flexGrow: 0, height: 40 },
+  roundGlass: { marginHorizontal: 0, gap: 4 },
   roundTab: { minHeight: 32, paddingHorizontal: 15, borderRadius: 999, borderWidth: 1, borderColor: "rgba(220,196,149,0.55)", justifyContent: "center" },
   roundTabOn: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
   roundTabText: { fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
@@ -443,9 +541,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   scHead: { width: 48, fontFamily: fonts.semibold, fontSize: 13, color: colors.white },
   scCell: { flex: 1, alignItems: "center", justifyContent: "center", minWidth: 0 },
   scTotal: { flex: 1.3 },
-  scText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, fontVariant: ["tabular-nums"] },
-  mark: { minWidth: 24, height: 24, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: cream(0.75) },
-  markDouble: { borderWidth: 2.5 },
+  /** Lifted the same ~2px as ScoreMark's numbers so plain and shaped scores sit on one straight line (owner 2026-12-13). */
+  scText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, fontVariant: ["lining-nums", "tabular-nums"], transform: [{ translateY: -2 }] },
   empty: { marginTop: 4, fontFamily: fonts.capsSemibold, fontSize: 13, color: cream(0.65) },
   teamRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
   teamValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },

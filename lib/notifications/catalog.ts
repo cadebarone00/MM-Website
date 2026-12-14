@@ -408,6 +408,7 @@ export function pickWording(kind: NotificationKind, lastVersion?: number | null,
 
 /**
  * One notification setting instead of a switch per type (owner 2026-12-08): All · Important · Big moments · None.
+ * Since 2026-12-13 the screens only show On (saved as "all") / Off ("none"); older saved values still read back.
  * Each type's group; "always" = organizer messages, which come at every level except None… and even then (they're the
  * organizer's way to reach everyone).
  */
@@ -421,8 +422,8 @@ const IMPORTANT = new Set(["teeTime", "startRound", "cardReminder", "opponentSub
 const BIG = new Set(["roundFinal", "tourneyResults", "leagueResults", "highlight", "predictWhale", "predictChallenge"]);
 /** Which group a type is in. */
 export const levelOf = (kind: string): "important" | "big" | "all" | "always" => kind === "announcement" ? "always" : IMPORTANT.has(kind) ? "important" : BIG.has(kind) ? "big" : "all";
-/** Whether a type comes at a level (All: everything; Important / Big moments: just that group; None: only organizer messages). */
-export const allowedAtLevel = (kind: string, level: NotificationLevel) => {
-  const group = levelOf(kind);
-  return group === "always" || level === "all" || (level !== "none" && group === level);
-};
+/** Notifications On / Off (owner 2026-12-13, replaces the 4 levels): any saved level but "none" = On = every type;
+ *  "none" = Off = nothing at all (not even organizer messages). The groups above stay for dialing it in later. */
+export const allowedAtLevel = (_kind: string, level: NotificationLevel) => level !== "none";
+/** Not picked yet = On. */
+export const notificationsOn = (level: NotificationLevel | null | undefined) => level !== "none";

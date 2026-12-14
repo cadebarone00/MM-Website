@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { COURSE_DEBOUNCE_MS, courseLine, coursePlace, courseSearchError, isRecentCourse, RECENT_COURSES_KEY, type CourseResult } from "~/lib/courses.ts";
@@ -12,6 +12,7 @@ import { setPickedCourse } from "~/lib/roundStore.ts";
 import { useRecents } from "~/lib/useRecents.ts";
 import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
+import { useReduceMotion } from "~/lib/motion.ts";
 
 type Result = { status: "loading" } | { status: "done"; courses: CourseResult[]; attribution: string } | { status: "error"; message: string };
 
@@ -24,7 +25,24 @@ type Result = { status: "loading" } | { status: "done"; courses: CourseResult[];
 export default function CourseSearch() {
   useLightStatusBar();
   // Invite → Play round (a friend's profile) passes them along so they start in the group (Round Setup flow, 2026-12-06).
-  const { for: purpose, inviteId, inviteName, inviteHcp, fromPlay } = useLocalSearchParams<{ for?: string; inviteId?: string; inviteName?: string; inviteHcp?: string; fromPlay?: string }>();
+  const { for: purpose, inviteId, inviteName, inviteHcp, fromPlay, originY } = useLocalSearchParams<{ for?: string; inviteId?: string; inviteName?: string; inviteHcp?: string; fromPlay?: string; originY?: string }>();
+  const { top } = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
+  const progress = useRef(new Animated.Value(fromPlay === "1" ? 0 : 1)).current;
+  const [ready, setReady] = useState(fromPlay !== "1");
+  const origin = Number(originY);
+  const distance = Number.isFinite(origin) ? Math.max(0, origin - top) : 0;
+  useEffect(() => {
+    if (fromPlay !== "1") return;
+    const animation = Animated.timing(progress, { toValue: 1, duration: reduceMotion ? 0 : 280, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    animation.start(({ finished }) => { if (finished) setReady(true); });
+    return () => animation.stop();
+  }, [fromPlay, progress, reduceMotion]);
+  function cancelPlaySearch() {
+    Keyboard.dismiss();
+    setReady(false);
+    Animated.timing(progress, { toValue: 0, duration: reduceMotion ? 0 : 240, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(({ finished }) => { if (finished) router.back(); });
+  }
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<Result>({ status: "loading" });
   const { recents, remember, forget } = useRecents(RECENT_COURSES_KEY, isRecentCourse);
@@ -63,11 +81,11 @@ export default function CourseSearch() {
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
-      {fromPlay === "1" && <Stack.Screen options={{ animation: "slide_from_bottom" }} />}
-      <View style={styles.top}>
-        <SearchBar value={query} onChange={setQuery} onBack={fromPlay === "1" ? undefined : () => router.back()} onCancel={fromPlay === "1" ? () => router.back() : undefined} placeholder="Course, Club, Or City" autoFocus maxLength={100} />
-      </View>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      {fromPlay === "1" && <Stack.Screen options={{ animation: "none" }} />}
+      <Animated.View style={[styles.top, fromPlay === "1" && { transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] }) }] }]}>
+        <SearchBar key={ready ? "ready" : "moving"} value={query} onChange={setQuery} onBack={fromPlay === "1" ? undefined : () => router.back()} onCancel={fromPlay === "1" ? cancelPlaySearch : undefined} placeholder="Course, Club, Or City" autoFocus={ready} maxLength={100} />
+      </Animated.View>
+      <Animated.View style={{ flex: 1, opacity: progress }} pointerEvents={ready ? "auto" : "none"}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {typing ? (
           result.status === "loading" ? <SearchNote>Searching…</SearchNote>
             : result.status === "error" ? <SearchProblem>{result.message}</SearchProblem>
@@ -98,7 +116,7 @@ export default function CourseSearch() {
             ))}
           </>
         ) : <SearchNote>Search for a course by name, club or city.</SearchNote>}
-      </ScrollView>
+      </ScrollView></Animated.View>
     </SafeAreaView>
   );
 }

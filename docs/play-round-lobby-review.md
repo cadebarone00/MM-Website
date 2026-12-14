@@ -2,6 +2,12 @@
 
 **Side:** App + Server
 
+## 2026-12-13: Competition setup picker
+
+Follow-up: the local sheet uses the existing Predict glass segments for Individual/Partners and supported winner choices, hides Snake for new games while preserving existing selections, and keeps Nassau as a standalone game. A universal match/stroke selector, Nassau as an independent option and separate side-game filtering require scoring and product design work; not implemented. Existing money presentation and legal review remain review_required.
+
+**Status: review_required; locally implemented, phone and deployment verification pending.** The Comp tab opens the existing competition sheet with an Individual/Partners selection and filtered existing game choices. Existing game, team, handicap, side-game and stake settings remain in the sheet; scoring and money presentation rules are unchanged. The selection is presentation state; game configuration is the existing setup data. Privacy, participant and guest data, security, retention, account deletion, user-generated text, intellectual property, platform rules, gambling-related settings, payments, subscriptions, advertising, sponsorship and professional legal review remain review_required. No money is collected or paid by this change; verify every game, eligible group size, setting and saved round on devices before release.
+
 ## 2026-12-13: Tee Sheet invitation responses — partial
 
 Open lobby invitations, including those without a scheduled time, are locally displayed with Accept and Decline using the existing authenticated answer endpoint. Acceptance currently opens the existing Invites waiting screen. Host Next readiness, participant-controlled start and a participant round page are not implemented; host-controlled live-round creation remains unchanged. Reassess authorization, live-round conflicts, concurrent changes, notification preferences, retention, personal data, user-generated course data, profile rights, security, platform rules, payments, subscriptions, advertising, sponsorship and professional legal review; unresolved categories remain review_required. Device, migration and deployment verification are outstanding.

@@ -1,6 +1,48 @@
+## Feature: Golf games rules library for search (owner 2026-12-13) — APPROVED 2026-12-13
+
+**Side:** Website
+
+**What it does:** a public library of golf game and competition rules on balatagolfapp.com, one page per game, so people searching "best ball rules" / "best ball scoring" find us. Most readers are on a phone mid-round. First game: Best Ball (owner's own wording from "Best ball.pdf"; typo fixes only).
+
+**Pages (public, no sign-in):**
+- `/website/games` = the library list (replaces the old redirect to `/website#compete`).
+- `/website/games/<game>` = one game, phone first: title, one-line quick answer, How to play, example scorecard (fits a phone), Quick rulings, FAQ, "Get Balata" box.
+- Home page Compete list: a game with a rules page becomes a link to it.
+
+**Search extras:** each page has its own title, description and canonical address; FAQ + breadcrumb structured data (Google labels). New `robots.txt` and `sitemap.xml` (public pages only; `/api`, `/admin`, `/dev` kept out).
+
+**Data:** game text lives in one file, `lib/website/gameRules.ts`; adding a game = adding text there. No database, no new services.
+
+**Look:** the marketing site's existing look (WebsiteShell, Spectral, site colors), 16px phone gutter, zoom allowed.
+
+**Note:** Google can't see any of it until Vercel Deployment Protection is turned off for Production (already on the owner's list).
+
+**Home page Competitions & Games (owner 2026-12-13, approved "perfect"):** replaces the old two-list Compete section.
+- Cream strip above it (taller now) holds the big title **Competitions & Games**.
+- **Built in** row (tools, not games): Team Draft with captains · Match Selection · Gross or net · Handicap % · League standings.
+- **Flow chart** (left): three top boxes Individual / Pairs / Two Teams, each with its path down. Individual → Scored by: Stroke Play, Match Play, Stableford → Format: Singles. Pairs → Scored by: Stroke Play, Match Play → Format: Best Ball, Alternate Shot, Scramble, Shamble, Chapman. Two Teams → Team wins by: Points, Total Strokes, Counting Strokes → Matches: Singles, Best Ball, Alternate Shot, Scramble, Shamble, Chapman. Tap a box = its path goes gold, the others fade, one line explains it. Untouched, it cycles the three paths slowly, only while on screen; still with reduce motion. Phones: the three boxes in a row, then only the chosen path under them.
+- **Side games** (right; under the chart on phones): Skins, Nassau, Vegas, Wolf, Sixes (Round Robin), Greenies, Daytona, Bingo Bango Bongo, Nines (5-3-1), Snake, Longest drive, Closest to the pin.
+- Any name with a rules page links to it. **Golf rules library →** = rounded button on the right of the cream title strip (owner 2026-12-13; under the title on phones, still right). Data in `lib/website/competeFlow.ts`.
+
+**All games from Drive (owner 2026-12-13):** the owner's 21 docs + hub in Drive folder "Golf Games and Formats" go in `lib/website/gameRulesContent.ts`, owner's words, typo fixes only; `[CADE: …]` placeholders and "Review notes" left out; each doc's title tag / meta description / related slugs used. Page = one-line answer (hub's "In one line"), intro, the doc's sections (lists, tables, notes), FAQ, Related links. Library grouped like the hub: Team formats, Scoring formats, Betting games (with player counts), Side games and contests.
+
+**Plain words (owner 2026-12-13):** every page rewritten like you're explaining it to a 5th grader, relaxed "these are the rules of the game" vibe, our own words, no rule numbers or rulebook names (test enforces). Wolf (owner rule, "your call" 2026-12-13): Lone Wolf = 1 point per opponent, no doubling, in the website AND the app (`lib/platform/roundGames.ts`, Lone Wolf hint + button badge); win a hole = 1 point from each player you beat. Daytona (Claude's call, owner OK'd "your call"): page = the common 4-player Vegas version, plus a "Playing with five? The Balata way" section for the app's 5-player middle-player game; nothing renamed.
+
+**Game page titles (owner 2026-12-13):** the big title is just the game's name; under it the same gold subheading on every game, "Rules, Scoring, and Strategy" (one heading, so search reads "Wolf Rules, Scoring, and Strategy"). Browser-tab/Google titles unchanged.
+
+**Rules / Scoring / Strategy (owner 2026-12-13):** every game page has the same three parts. Rules = how it works + "Quick calls" (old quick rulings), plus Presses (Nassau) and the five-player Daytona. Scoring = points tables, stroke/match/team-score lines, handicaps, then the example table(s). Strategy = tips (Best Ball's 3 tips written by Claude). FAQ + Related stay at the bottom (FAQ feeds Google). Data fields: `rules`, `scoring`, `strategy`.
+
+**Summary, not a box (owner 2026-12-13):** "The short version" box is gone from the green header. Each game opens in the cream area with a **Quick Summary** heading and a two-sentence summary under it, then Rules, Scoring, Strategy (`summary` field, replaced the longer intro; test checks exactly two sentences). The one-liner stays only on the library list.
+
+**Game header (owner 2026-12-13):** no visible "Golf games / <game>" line; the title sits higher (smaller top space). Google's hidden breadcrumb label stays.
+
+**Done when:** `/website/games` and `/website/games/best-ball` open signed out on a phone width with no sideways scroll; Compete's Best Ball links there; robots + sitemap load; site tests + build pass.
+
 ## Feature: Upcoming and discoverable Play rounds (owner request 2026-12-13) - IN PROGRESS
 
 **Side:** App + Server
+
+Play setup Comp uses one Create Comp or Game entry when no game is configured. It opens the existing competition slide-up with Individual/Partners and filtered game options; the existing game-specific settings and side games remain. A selected game is shown on the Comp entry. Stroke/match choices are exposed only where the existing scoring model supports them. Phone and deployment checks are outstanding; review: docs/play-round-lobby-review.md.
 
 Tee Sheet invitation and readiness change (owner 2026-12-13): show invitations inline with Accept/Decline and remove its Invites button. Local partial implementation supports lobby invitation responses; acceptance still opens the existing Invites waiting screen. Outstanding: a participant round page, server-controlled host Next readiness, and a concurrency-safe participant Start flow. Readiness must be revoked or recomputed when settings change, and all actions must remain authenticated and enforce existing one-live and membership rules. No deployment or phone verification.
 
@@ -11377,3 +11419,48 @@ Built as: PromptSheet in `mobile/src/components/trips/TripExtras.tsx` (+ `RateVi
 4. **Friend accepted → "Important" group** so it comes through at the Important level. New `tripMemberRemoved` + team-change notification also go in Important (like `teamsSet`); `tripJoined` and `tripInviteAccepted` move to Important too (fixes the organizer missing it).
 
 **Done =** each case above sends exactly the right notification to the right people (unit tests for the swap/move/many/no-change logic, typecheck clean), the Lock / Unlock button works in the Trip simulator in both the normal and Maroon Masters look, website deployed + new app build for the button.
+
+## Change: Notifications = one On / Off switch (owner 2026-12-13) — BUILT 2026-12-13 (uncommitted, not phone-checked); owner chose Off = nothing (no organizer-message exception); no SQL; needs website deploy + new app build
+
+**Side:** App (Settings) + Website (Settings + the server that sends)
+
+Owner: "Important is basically everything except the setup golf stuff. Either you have notifications or off, no categories anymore, we'll dial it in."
+
+- Settings → Notifications: the 4 choices (All / Important / Big moments / None) become ONE switch: **Notifications On / Off**. Same on the website Settings page. The iPhone permission row stays as it is.
+- **On** = every notification type. **Off** = nothing at all.
+- Everyone currently on All, Important or Big moments → On. None → Off. Never picked → On (the old per-type switches are no longer used).
+- Saved the same way as today (`level` = "all" or "none"), so there's no SQL to run.
+- The Important / Big moments groups stay in the catalog for later "dialing in", but sending ignores them.
+
+**Done =** the switch shows in the app and on the website, On sends everything, Off sends nothing, tests + typecheck pass, the trip simulator Settings works. Needs a website deploy + a new app build.
+
+## Feature: Home board = Daily Leaderboard + Coming Up (owner 2026-12-13) — APPROVED + BUILT 2026-12-13 (uncommitted, not phone-checked); no SQL; needs website deploy + new app build
+
+**Side:** App (the Play tab video board) + Server (one small read)
+
+**Today (checked 2026-12-13):** with no round going, the board's screen cycles Live now (friends playing) → Your stats (Merry Christmas in December) → Welcome. "Last round" and "Up next" pages exist in the drawing but the real tab never fills them. The board already picks one Trip / League / Tourney for you (live → next upcoming → ended in the last 14 days) for its banners + ticker.
+
+**What changes (only when you have NO Trip / League / Tourney live right now):**
+1. **Daily Leaderboard page**: every round you and your friends posted today, any course. Columns `POS  PLAYER  TOT  +/-` e.g. `1  Collin Ross  76  +4`. Sorted by +/- (ties share a place: T2). You're highlighted like on the event leaderboard. Friends' rounds only show if their privacy lets you see them (same rule as the ticker). Nobody played today → the page doesn't show (no "yesterday"). Friends button stays the way to see more.
+   - **9-hole rounds count too**, everyone ranked by +/- (lowest on top, highest at the bottom).
+   - **More rows than fit (owner 2026-12-13):** no pages — it holds at the top for 5 seconds, slowly scrolls to the bottom, holds at the bottom for 5 seconds, then the board moves on to its next page. Fits on one screen → it just shows for the normal time.
+2. **Coming Up page**: your next Trip / League / Tourney joins the rotation once it's close: League 2 days before, Tourney 4 days, Trip 7 days. Shows the name + "Starts in 3 days" / "Starts tomorrow".
+3. Rotation with nothing live: Live now (if friends are playing) → Daily Leaderboard → Coming Up → Your stats. When an event is live, the board stays as it is today.
+
+**Server:** `GET /api/app/play/daily?today=YYYY-MM-DD` → today's rows (reuses the ticker's friends + privacy read). No SQL.
+
+**Done =** both pages show in the Play tab simulator (`/dev/play-tab` switches: 0 / 3 / 8 rounds, coming-up trip/league/tourney at each window edge), unit tests for sorting/places/windows, typecheck clean, website deploy + new app build.
+
+## Feature: Trip roles from press-and-hold on Trip Home (owner request 2026-12-13) — APPROVED 2026-12-13 ("build it")
+
+**Side:** App
+
+**What it does:** Pressing and holding a player on Trip Home's player list (the Apple menu from "Golf Trip Home, Apple look" Phase 3) also shows the role options that Trip Settings → Players already has, following the same rules:
+- **Captain** holding a player on their own team: Assign / Remove {Team} Co-captain.
+- **Organizer**: Assign / Remove Co-Organizer; Assign / Remove {Team} Captain.
+- **Organizer who is also a captain**: all of the above, plus their own team's co-captain.
+- Same limits as Settings (owner 2026-12-06): 1 captain per team, 1 co-captain per team (only that team's captain picks it), 1 co-organizer per trip; captains and co-captains only on locked teams (captains may still be picked before a draft starts); "Assign" only shows when the spot is empty, "Remove" on the person who has it. Co-organizers get exactly what they get in Settings (no change).
+
+**How:** the rules move into one shared helper, `mobile/src/lib/tripRoleOptions.ts` (+ tests), used by both Trip Settings → Players and Trip Home, so they can't drift. Writes use the same server routes (`/co-captains`, `/co-organizers`, the trip setup save for `draftCaptains`). No SQL, no server change. The menu itself needs the build with `@expo/ui` (same as Phase 3).
+
+**Done =** the options show for the right people on Trip Home and work; Trip Settings shows the same options as before; helper tests pass; the app type-checks.

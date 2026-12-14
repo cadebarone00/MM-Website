@@ -154,17 +154,33 @@ export function PlayerCard({ strokes, par, yards, range, pnl, doubled }: { strok
  * Owner 2026-12-13, thin lines: birdie = circle, eagle = 2 circles, better than eagle = see-through filled circle with a
  * circle around it; bogey = box, double bogey = 2 boxes, triple or worse = see-through filled box with a box around it; par plain.
  */
-export function ScoreMark({ value, par, size = 22, color = colors.white, fontSize = 12 }: { value: number; par: number; size?: number; color?: string; fontSize?: number }) {
+export function ScoreMark({ value, par, size = 22, color = colors.white, ringColor = color, fontSize = 12, lift }: { value: number; par: number; size?: number; color?: string; ringColor?: string; fontSize?: number; /** px the number moves up (default ~2px at 15pt); 0 = natural center. */ lift?: number }) {
   const diff = value - par;
-  const text = <Text style={[styles.markText, { color, fontSize }]}>{value}</Text>;
-  if (diff === 0) return text;
   const round = diff < 0;
-  const radius = (pad: number) => (round ? (size + pad * 2) / 2 : 2 + pad / 2);
-  const filled = diff <= -3 || diff >= 3;
-  const inner = <View style={[styles.mark, { width: size, height: size, borderRadius: radius(0), borderColor: color }, filled && { backgroundColor: `${toRgba(color, 0.28)}` }]}>{text}</View>;
-  if (Math.abs(diff) === 1) return inner;
-  const pad = Math.max(1.5, size * 0.08);
-  return <View style={[styles.markOuter, { padding: pad, borderRadius: radius(pad + 1), borderColor: color }]}>{inner}</View>;
+  // Every number sits in the same fixed square, so a row of numbers is one perfectly straight line; the shapes are drawn
+  // separately, each centered on that square, so they never move the number (owner 2026-12-13).
+  const gap = Math.round(size * 0.16);
+  const box = size + gap * 2 + 2;
+  // Where the digits' middle really is: Spectral's line box is 1.059em above the baseline and 0.463em below (so the box's
+  // middle is 0.761em down), digits are 0.66em tall (middle 0.33em above the baseline), and the number is lifted 0.13em.
+  // So the digits' middle sits lift + (0.761 - 1.059 + 0.33) = lift + 0.032em above the square's middle (0.162em with the
+  // default lift; the Scoring − / + box uses its own small lift, so its shapes follow its number, not the default).
+  const numberLift = lift ?? fontSize * 0.13;
+  const digitLift = numberLift + fontSize * 0.032;
+  const ring = (ringSize: number, filled = false) => (
+    <View pointerEvents="none" style={[styles.ring, {
+      // Centered on the number's digits (owner 2026-12-13: same gap shape-top → digit-top as digit-bottom → shape-bottom).
+      width: ringSize, height: ringSize, left: (box - ringSize) / 2, top: box / 2 - digitLift - ringSize / 2,
+      borderRadius: round ? ringSize / 2 : 2, borderColor: ringColor,
+    }, filled && { backgroundColor: toRgba(ringColor, 0.28) }]} />
+  );
+  return (
+    <View style={{ width: box, height: box, alignItems: "center", justifyContent: "center" }}>
+      {diff !== 0 && ring(size, Math.abs(diff) >= 3)}
+      {Math.abs(diff) >= 2 && ring(size + gap * 2)}
+      <Text style={[styles.markText, { color, fontSize, transform: [{ translateY: -numberLift }] }]}>{value}</Text>
+    </View>
+  );
 }
 
 /** "#rrggbb" (or a named white) → a see-through rgba fill of the same color. */
@@ -214,10 +230,11 @@ const styles = StyleSheet.create({
   cardRow: { flexDirection: "row", alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.12)" },
   cardHead: { width: 44, paddingVertical: 6, paddingLeft: 4, fontFamily: fonts.semibold, fontSize: 12, color: colors.white },
   faint: { opacity: 0.6 },
-  cell: { width: 30, paddingVertical: 6, textAlign: "center", fontFamily: fonts.regular, fontSize: 12, color: colors.white },
+  cell: { width: 30, paddingVertical: 6, textAlign: "center", fontFamily: fonts.regular, fontSize: 12, color: colors.white, fontVariant: ["lining-nums", "tabular-nums"] },
   cellBox: { width: 30, height: 30, alignItems: "center", justifyContent: "center" },
   total: { width: 38, fontFamily: fonts.semibold },
-  markText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.white },
-  mark: { alignItems: "center", justifyContent: "center", borderWidth: 0.75 },
-  markOuter: { borderWidth: 0.75 },
+  /** Straight-line digits (Spectral's default 3/4/5/7/9 drop below the line) at one width each. */
+  markText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.white, textAlign: "center", includeFontPadding: false, fontVariant: ["lining-nums", "tabular-nums"] },
+  /** One thin outline (circle or box), placed exactly centered on the number. */
+  ring: { position: "absolute", borderWidth: 0.75 },
 });

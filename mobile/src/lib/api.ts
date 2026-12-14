@@ -107,7 +107,9 @@ export async function apiUpload<T>(path: string, photo: { uri: string; name: str
   try {
     const response = await fetch(`${apiUrl}${path}`, { method: "POST", headers: { Authorization: `Bearer ${auth}`, Accept: "application/json" }, body: form, signal: controller.signal });
     if (response.status === 413) return { ok: false, error: "That photo is too big. Try another.", code: "too_big" };
-    return parseJsonReply<T>(response.status, await response.text());
+    const reply = parseJsonReply<T>(response.status, await response.text());
+    if (!reply.ok && reply.error === NETWORK_ERROR && !reply.code) return { ok: false, error: `The photo service returned an unexpected response (${response.status}). Please try again.`, code: "unexpected_response" };
+    return reply;
   } catch {
     return { ok: false, error: NETWORK_ERROR, code: null };
   } finally {

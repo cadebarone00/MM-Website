@@ -12,6 +12,7 @@ import { golfTripJoinPath, type JoinLink } from "@/lib/platform/golfTripJoinLink
 import { acceptedMembers, memberState, type MemberState } from "@/lib/platform/golfTripMembers";
 import { draftBoardFor, type TeamDraftResponse } from "@/lib/platform/teamDraftPicks";
 import { teamsAreSaved } from "@/lib/platform/teamsSaved";
+import { captainPatch, tripRoleOptions } from "~/lib/tripRoleOptions.ts";
 import { teamDraftTeamCount } from "@/lib/platform/teamDraft";
 import { teamGroups } from "@/lib/platform/homeCompetition";
 import { homeTeamSlots, sortHomeTeamLeaders } from "@/lib/platform/homeRoster";
@@ -357,35 +358,18 @@ function Players({ trip, inviteLink, viewer, values, writeMany, saveWith, onChan
         if (expandedMember === m.id && !unaccepted && m.profileId) {
           const assignedTeam = teamType === "2 Teams" ? [0, 1].find(t => teamFor(m.profileId, t)) : undefined;
           if (manage && manualTeams && assignedTeam !== undefined) options.push({ key: "remove-team", label: "Remove from team", onPress: () => { const index = joined.findIndex(p => p.id === m.id); if (index >= 0) changeTeam(index, null); setExpandedMember(null); } });
-          if (manage) for (let team = 0; team < teamCount; team++) {
-            const current = captainMap[String(team)] === m.profileId;
-            const draftLocked = values.teamSelection === "Draft" && (!draftRoom || (!!draftRoom.draft.startedAt && !draftRoom.draft.completedAt));
-            const beforeDraft = values.teamSelection === "Draft" && !!draftRoom && !draftRoom.draft.startedAt;
-            // One captain per team (owner 2026-12-06): Assign only while the team has none; the captain sees Remove.
-            if (!current && captainMap[String(team)]) continue;
-            // Someone who's already a captain only gets Remove (no "Assign" for another team).
-            if (!current && Object.values(captainMap).includes(m.profileId)) continue;
-            // Save Teams (owner 2026-12-06): only players on saved teams (before a draft, captains are picked to run it).
-            if (draftLocked || !(beforeDraft || (teamsSaved && teamFor(m.profileId, team)) || current)) continue;
-            options.push({ key: `cap-${team}`, label: `${current ? "Remove" : "Assign"} ${teamName(team)} Captain`, onPress: async () => { setBusy(m.id); const ok = await saveWith(latest => { const old = latest.draftCaptains && typeof latest.draftCaptains === "object" ? latest.draftCaptains as Record<string, string> : {}; const next = Object.fromEntries(Object.entries(old).filter(([key, id]) => key !== String(team) && id !== m.profileId)); if (old[String(team)] !== m.profileId) next[String(team)] = m.profileId!; return { draftCaptains: next }; }); setBusy(null); if (!ok) setMessage("Could not update captain. Try again."); else { onChanged(); refreshRoles(); } } });
-          }
-          for (let team = 0; team < teamCount; team++) {
-            const current = coCaptains.some(c => c.team === team && c.profileId === m.profileId);
-            // Only that team's captain picks its one co-captain (owner 2026-12-06); Assign only while the team has none.
-            if (captainMap[String(team)] !== viewer.profileId || (!teamFor(m.profileId, team) && !current) || captainMap[String(team)] === m.profileId) continue;
-            if (!current && (coCaptains.some(c => c.team === team) || !teamsSaved)) continue;
-            options.push({ key: `co-${team}`, label: `${current ? "Remove" : "Assign"} ${teamName(team)} Co-captain`, onPress: async () => { setBusy(m.id); const r = await send(`/api/app/golf-trips/${tripId}/co-captains`, "POST", { team, profileId: current ? null : m.profileId }); setBusy(null); if (r.ok) { refreshRoles(); onChanged(); } else setMessage(r.body?.error ?? "Could not update co-captain."); } });
-          }
-          // One co-organizer per trip (owner 2026-12-06): Assign only while there's none; the co-organizer sees Remove.
-          // A captain whose team has nobody else yet (e.g. before the draft): say when a co-captain can be picked (owner 2026-12-06).
-          for (let team = 0; team < teamCount; team++) {
-            if (m.profileId !== viewer.profileId || captainMap[String(team)] !== viewer.profileId || coCaptains.some(c => c.team === team)) continue;
-            if (!teamsSaved) options.push({ key: `co-wait-${team}`, label: `Pick your ${teamName(team)} co-captain once the teams are locked.` });
-            else if (!joined.some(p => p.profileId !== viewer.profileId && teamFor(p.profileId, team))) options.push({ key: `co-wait-${team}`, label: `Pick your ${teamName(team)} co-captain once your team has players.` });
-          }
-          if (manage && state !== "organizer" && coOrganizers && (coOrganizers.length === 0 || coOrganizers.includes(m.id))) {
-            const isCo = coOrganizers.includes(m.id);
-            options.push({ key: "coorg", label: isCo ? "Remove Co-Organizer" : "Assign Co-Organizer", onPress: async () => { const enabled = !isCo; setBusy(m.id); const result = await send(`/api/app/golf-trips/${tripId}/co-organizers`, "POST", { memberId: m.id, enabled }); setBusy(null); if (result.ok) setCoOrganizers(ids => enabled ? [...(ids ?? []), m.id] : (ids ?? []).filter(id => id !== m.id)); else setMessage(result.body?.error ?? "Could not update co-organizer."); } });
+          // Captain / Co-captain / Co-Organizer: one set of rules, shared with Trip Home's press-and-hold (lib/tripRoleOptions.ts).
+          const roleOptions = tripRoleOptions({
+            viewer, member: { id: m.id, profileId: m.profileId, isOrganizer: state === "organizer", unaccepted }, captains: captainMap, coCaptains, coOrganizers,
+            teamCount, teamName, teamsSaved, onTeam: teamFor, players: joined.flatMap(p => p.profileId ? [p.profileId] : []),
+            draft: { locked: values.teamSelection === "Draft" && (!draftRoom || (!!draftRoom.draft.startedAt && !draftRoom.draft.completedAt)), before: values.teamSelection === "Draft" && !!draftRoom && !draftRoom.draft.startedAt },
+          });
+          for (const option of roleOptions) {
+            const action = option.action;
+            if (!action) { options.push({ key: option.key, label: option.label }); continue; }
+            if (action.kind === "captain") options.push({ key: option.key, label: option.label, onPress: async () => { setBusy(m.id); const ok = await saveWith(latest => captainPatch(latest, action.team, m.profileId!)); setBusy(null); if (!ok) setMessage("Could not update captain. Try again."); else { onChanged(); refreshRoles(); } } });
+            else if (action.kind === "coCaptain") options.push({ key: option.key, label: option.label, onPress: async () => { setBusy(m.id); const r = await send(`/api/app/golf-trips/${tripId}/co-captains`, "POST", { team: action.team, profileId: action.assign ? m.profileId : null }); setBusy(null); if (r.ok) { refreshRoles(); onChanged(); } else setMessage(r.body?.error ?? "Could not update co-captain."); } });
+            else options.push({ key: option.key, label: option.label, onPress: async () => { const enabled = action.assign; setBusy(m.id); const result = await send(`/api/app/golf-trips/${tripId}/co-organizers`, "POST", { memberId: m.id, enabled }); setBusy(null); if (result.ok) setCoOrganizers(ids => enabled ? [...(ids ?? []), m.id] : (ids ?? []).filter(id => id !== m.id)); else setMessage(result.body?.error ?? "Could not update co-organizer."); } });
           }
         }
         return <View key={m.id} style={styles.member}>

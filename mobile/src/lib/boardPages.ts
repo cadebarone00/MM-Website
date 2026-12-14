@@ -1,4 +1,5 @@
 import { playBoxLines, type PlayBoxRound } from "./playBoxLook.ts";
+import type { DailyRow } from "@/lib/platform/dailyBoard";
 
 /**
  * The course video board on the Play tab (project_specs.md "Play box during a round", board design pass, owner 2026-12-08):
@@ -11,7 +12,7 @@ export type LiveNowRow = { name: string; score: string; thru: string };
 /** Who won a match hole: your side, theirs, halved, or not played yet. */
 export type HoleResult = "us" | "them" | "halved" | null;
 
-export type PageId = "teeoff" | "round" | "match" | "leaderboard" | "live" | "attest" | "final" | "last" | "upnext" | "stats" | "christmas" | "welcome";
+export type PageId = "teeoff" | "round" | "match" | "leaderboard" | "live" | "attest" | "final" | "last" | "upnext" | "stats" | "christmas" | "welcome" | "daily";
 
 export type BoardData = {
   /** Relevant member event in the top strip. */
@@ -37,6 +38,8 @@ export type BoardData = {
   ticker?: string[];
   /** A seasonal screen that takes the place of Your stats when not in a round (see holidayFor). */
   holiday?: "christmas" | null;
+  /** Daily Leaderboard (owner 2026-12-13): today's rounds by me + friends, ranked. Only when no Trip / League / Tourney is live. */
+  daily?: DailyRow[] | null;
   /** Not in a round. */
   idle?: {
     lastRound: { course: string; score: string; when: string } | null;
@@ -52,7 +55,8 @@ export function boardPages(data: BoardData): PageId[] {
   const keep = (ids: (PageId | false | null | undefined)[]) => ids.filter((id): id is PageId => !!id);
   if (!r) {
     const idle = data.idle;
-    const pages = keep([live && "live", idle?.lastRound && "last", idle?.upNext && "upnext", idle?.stats && (data.holiday === "christmas" ? "christmas" : "stats")]);
+    // Owner 2026-12-13: Live now → Daily Leaderboard → (Last round) → Coming Up → Your stats.
+    const pages = keep([live && "live", (data.daily?.length ?? 0) > 0 && "daily", idle?.lastRound && "last", idle?.upNext && "upnext", idle?.stats && (data.holiday === "christmas" ? "christmas" : "stats")]);
     return pages.length ? pages : ["welcome"];
   }
   const match = !!r.match;

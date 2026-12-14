@@ -7,6 +7,7 @@ type TeamStrokesShown = { win: TeamWin; total: [number | null, number | null] };
 import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useFonts, Spectral_500Medium_Italic } from "@expo-google-fonts/spectral";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import * as Haptics from "expo-haptics";
@@ -22,7 +23,7 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
 import { shareUrl } from "~/lib/api.ts";
 import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import type { InviteLinkState } from "~/lib/tripPage.ts";
 import { resolveGolfFormat } from "@/lib/platform/formats";
@@ -39,8 +40,10 @@ import { teamPaint, type TeamPaint } from "./teamPaint.ts";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, strokesTripId = null, setup, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout, profileIdOf }: {
+export function TripHome({ view, invite, strokesTripId = null, setup, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout, profileIdOf, roleActionsFor }: {
   view: TripHomeView;
+  /** Press-and-hold → Assign / Remove Captain, Co-captain, Co-Organizer (organizer + captains only; lib/useTripRoleMenu.ts). */
+  roleActionsFor?: (name: string) => HoldAction[];
   /** A trip member's account id by name (press-and-hold → Message). */ profileIdOf?: (name: string) => string | null;
   /** The trip's Player Stats setting: the player card shows their trip and game numbers when it's on. */
   playerStats?: boolean;
@@ -66,6 +69,7 @@ export function TripHome({ view, invite, strokesTripId = null, setup, playerStat
       { label: "View trip card", icon: "person.text.rectangle", onPress: () => setPicked(player.name) },
       ...(player.username ? [{ label: "View profile", icon: "person.crop.circle" as const, onPress: () => router.push({ pathname: "/profile/[username]", params: { username: player.username! } }) }] : []),
       ...(id && !me ? [{ label: "Message", icon: "message" as const, onPress: () => router.push({ pathname: "/messages/[id]", params: { id } }) }] : []),
+      ...(roleActionsFor?.(player.name) ?? []),
     ];
   };
   return (
@@ -74,8 +78,7 @@ export function TripHome({ view, invite, strokesTripId = null, setup, playerStat
       {/* "Your trip to …" + dates moved into the trip name's drop-down in the bar (owner 2026-12-13). */}
       <View style={styles.headSpace} />
       <BigBoard score={view.score} strokes={strokes} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)}
-        onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} />
-      <LiveCard path={view.livePath} tripName={view.tripName} onView={onOpenLive} />
+        onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: onOpenLive }} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.isOrganizer} onSettings={onSettings} onRoom={onRoom} />}
       <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked}
         invite={!view.roster.showInvite ? null : invite.state.status === "hidden" ? (invite.tripId ? <InviteFriends kind="trip" id={invite.tripId} /> : null)
@@ -99,20 +102,27 @@ export const tapLead = () => { Haptics.notificationAsync(Haptics.NotificationFee
 // ——— Big Board ———
 
 const BOARD_TOP = 92;
-const BOARD_BOTTOM = 110;
 
-/** One outlined lifted box (GoldBox): scores (or Momentum / the Mom section) on top, upcoming plans one at a time below. Same height always. */
-export function BigBoard({ score, strokes = null, highlights, mom, slides, paint, onOpen }: {
+/**
+ * The Big Board, "Hero + glass strip" (owner 2026-12-13: too many boxes): no box. The score (or Momentum / the Mom
+ * section) sits straight on the page, the leading team's color a soft glow behind it. Under it one slim Liquid Glass strip:
+ * the upcoming plans one at a time on the left (swipe; tap opens it), no header line (owner 2026-12-13: the icon says what
+ * it is). Under the dots, Balata Live in the same glass strip. Same height always.
+ */
+export function BigBoard({ score, strokes = null, highlights, mom, slides, paint, onOpen, live = null }: {
   /** Team wins by strokes (owner 2026-12-10): team totals to par instead of points. */ strokes?: TeamStrokesShown | null;
   score: BigBoardScore | null; highlights: MomentumEvent[]; mom: TripHomeView["mom"]; slides: HomeSlide[]; onOpen: (slide: HomeSlide) => void;
-  /** Team colors: the leading team's top corner glows in its color (like Team standings on the Golf tab). */
+  /** Team colors: the leading team's side of the hero glows in its color (like Team standings on the Golf tab). */
   paint?: [TeamPaint, TeamPaint];
+  /** Balata Live on the strip's right end (was its own box under the board). */
+  live?: { path: string | null; tripName: string; onView: () => void } | null;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const glass = useGlass();
   const { width } = useWindowDimensions();
-  // The box's inside: the screen less the side gutters and the thin gold line on each side.
-  const pageWidth = width - gutter * 2 - lift.goldWidth * 2;
+  // One plan's width: the strip's plan area (measured; a first guess until then).
+  const [pageWidth, setPageWidth] = useState(width - gutter * 2);
   const track = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const listKey = slides.map((s) => s.key).join("|");
   const [shown, setShown] = useState({ listKey, index: 0 });
@@ -131,42 +141,43 @@ export function BigBoard({ score, strokes = null, highlights, mom, slides, paint
     setShown({ listKey, index: next });
   };
   // A stronger tap when a team takes the lead while you're watching (not when the page first opens).
-  const leader = boardGlow(score, paint, strokes)?.corner ?? null;
+  const glow = boardGlow(score, paint, strokes);
+  const leader = glow?.corner ?? null;
   const lastLeader = useRef(leader);
   useEffect(() => {
     if (leader && lastLeader.current !== leader) tapLead();
     lastLeader.current = leader;
   }, [leader]);
+  const [note, setNote] = useState("");
+  const liveUrl = live?.path ? shareUrl(live.path) : null;
+  const share = async () => {
+    if (!liveUrl || !live) return;
+    if (!await shareLink({ url: liveUrl, text: `Follow ${live.tripName} on Balata Live` })) setNote("Couldn't share the Balata Live link. Try again.");
+  };
   return (
-    <View style={styles.boardWrap}>
-      <GoldBox accessibilityLabel="Big Board" glow={boardGlow(score, paint, strokes)}>
-        <View style={styles.boardTop}>{score ? <ScoreTop score={score} strokes={strokes} highlights={highlights} /> : highlights.length ? <Highlights events={highlights} /> : <MomSection {...mom} />}</View>
-        <FadeLine style={styles.divider} />
-        <View style={styles.boardBottom}>
+    <View style={styles.boardWrap} accessibilityLabel="Big Board">
+      <View style={styles.hero}>
+        {glow && <HeroGlow color={glow.color} side={glow.corner} />}
+        {score ? <ScoreTop score={score} strokes={strokes} highlights={highlights} /> : highlights.length ? <Highlights events={highlights} /> : <MomSection {...mom} />}
+      </View>
+      <View style={[styles.strip, !glass && styles.stripPlain]}>
+        <GlassBacking radius={STRIP_RADIUS} />
+        <View style={{ flex: 1 }} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w && w !== pageWidth) setPageWidth(w); }}>
           <ScrollView ref={track} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScroll} accessibilityLabel="Upcoming">
             {slides.map((slide, position) => (
-              <Pressable key={slide.key} style={{ width: pageWidth }} accessibilityRole="button" accessibilityLabel={slide.ariaLabel}
+              <Pressable key={slide.key} style={({ pressed }) => [styles.stripSlide, { width: pageWidth }, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={slide.ariaLabel}
                 accessibilityElementsHidden={position !== index} onPress={() => onOpen(slide)}>
-                {/* The plan: kind + status, when, details; then its title centered on the arrow row. */}
-                <View style={styles.slide}>
-                  <View style={styles.slideHead}>
-                    <View style={styles.slideKindRow}>
-                      <SymbolView name={slideIcon(slide)} size={14} tintColor={colors.tripLabel} />
-                      <Text style={styles.slideKind} numberOfLines={1}>{slide.kind}</Text>
-                    </View>
-                    {slide.status && <Text style={[styles.slideStatus, slide.live && styles.slideLive]}>{slide.status}</Text>}
-                  </View>
-                  <Text style={styles.slideWhen} numberOfLines={1}>{slide.when}</Text>
-                  {!!slide.detail && <Text style={styles.slideDetail} numberOfLines={1}>{slide.detail}</Text>}
+                <SymbolView name={slideIcon(slide)} size={17} tintColor={slide.live ? colors.tripLive : colors.tripGold} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.stripTitle} numberOfLines={1}>{slide.title}</Text>
+                  <Text style={styles.slideDetail} numberOfLines={1}>{slide.when}{slide.detail ? `  ·  ${slide.detail}` : ""}</Text>
                 </View>
-                <Text style={styles.slideTitle} numberOfLines={1}>{slide.title}</Text>
+                <SymbolView name="chevron.right" size={13} weight="semibold" tintColor={colors.tripLabel} />
               </Pressable>
             ))}
           </ScrollView>
-          <Arrow side="left" disabled={index === 0} onPress={() => goTo(index - 1)} />
-          <Arrow side="right" disabled={index >= slides.length - 1} onPress={() => goTo(index + 1)} />
         </View>
-      </GoldBox>
+      </View>
       {/* One dot per plan (the current one long and gold); the row keeps its height even with one plan. */}
       <View style={styles.dots} accessibilityRole="tablist">
         {slides.map((slide, position) => (
@@ -174,8 +185,37 @@ export function BigBoard({ score, strokes = null, highlights, mom, slides, paint
             hitSlop={8} onPress={() => goTo(position)} style={[styles.dot, position === index && slides.length > 1 && styles.dotOn]} />
         ))}
       </View>
+      {/* Balata Live under the plans (owner 2026-12-13): the same glass strip, one row. Tap opens it; the arrow shares the link. */}
+      {live && <View style={[styles.strip, styles.liveStrip, !glass && styles.stripPlain]}>
+        <GlassBacking radius={STRIP_RADIUS} />
+        <Pressable accessibilityRole="button" accessibilityLabel="View Balata Live" onPress={live.onView} style={({ pressed }) => [styles.stripSlide, { flex: 1, height: 56 }, pressed && { opacity: 0.7 }]}>
+          <SymbolView name="dot.radiowaves.left.and.right" size={17} tintColor={colors.tripLive} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.stripTitle} numberOfLines={1}>Balata Live</Text>
+            <Text style={styles.slideDetail} numberOfLines={1}>Invite others to follow along</Text>
+          </View>
+        </Pressable>
+        <View style={styles.stripSplit} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Share Balata Live link" disabled={!liveUrl} onPress={() => void share()} hitSlop={6}
+          style={({ pressed }) => [styles.liveShare, !liveUrl && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}>
+          <SymbolView name={SHARE_ICON} size={18} tintColor={colors.tripGold} />
+        </Pressable>
+      </View>}
+      {!!note && <Text style={styles.srNote} accessibilityLiveRegion="polite">{note}</Text>}
     </View>
   );
+}
+
+const STRIP_RADIUS = 18;
+
+/** The leading team's color as a soft glow behind its side of the hero (no box, no outline). */
+function HeroGlow({ color, side }: { color: string; side: "left" | "right" }) {
+  return <Svg pointerEvents="none" style={StyleSheet.absoluteFill} viewBox="0 0 100 100" preserveAspectRatio="none">
+    <Defs><RadialGradient id="heroGlow" cx={side === "left" ? "22%" : "78%"} cy="45%" rx="45%" ry="70%">
+      <Stop offset="0" stopColor={color} stopOpacity={0.32} /><Stop offset="1" stopColor={color} stopOpacity={0} />
+    </RadialGradient></Defs>
+    <Rect x="0" y="0" width="100" height="100" fill="url(#heroGlow)" />
+  </Svg>;
 }
 
 /** The leading team's corner glow, or none (no team score yet, or level). */
@@ -194,19 +234,6 @@ function boardGlow(score: BigBoardScore | null, paint?: [TeamPaint, TeamPaint], 
 const ICONS: Partial<Record<string, SFSymbol>> = { flights: "airplane", itinerary: "calendar", teeTime: "flag", flight: "airplane", dinner: "fork.knife",
   lodging: "bed.double", transportation: "car", ride: "car", activity: "star" };
 const slideIcon = (slide: HomeSlide): SFSymbol => slide.live ? "flag.fill" : ICONS[slide.icon] ?? "calendar";
-
-function Arrow({ side, disabled, onPress }: { side: "left" | "right"; disabled: boolean; onPress: () => void }) {
-  const colors = useTripColors();
-  const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const glass = useGlass();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={side === "left" ? "Previous plan" : "Next plan"} disabled={disabled} onPress={onPress} hitSlop={6}
-      style={[styles.arrow, glass && styles.glassClear, side === "left" ? { left: 6 } : { right: 6 }, disabled && { opacity: 0.3 }]}>
-      <GlassBacking radius={16} />
-      <SymbolView name={side === "left" ? "chevron.left" : "chevron.right"} size={15} weight="semibold" tintColor={colors.tripGold} />
-    </Pressable>
-  );
-}
 
 /** The newest highlights, one at a time (every 10 seconds). */
 function useHighlight(events: MomentumEvent[]) {
@@ -520,9 +547,14 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   destination: {},
   dates: { marginTop: 4, fontFamily: fonts.semibold, fontSize: 15, color: colors.avatarGold },
   boardWrap: { paddingHorizontal: gutter, marginTop: 23 },
-  boardTop: { height: BOARD_TOP, justifyContent: "center", overflow: "hidden" },
-  divider: { marginHorizontal: 14 },
-  boardBottom: { height: BOARD_BOTTOM },
+  hero: { height: BOARD_TOP + 18, justifyContent: "center" },
+  strip: { height: 68, marginTop: 6, flexDirection: "row", alignItems: "center", borderRadius: STRIP_RADIUS, overflow: "hidden" },
+  stripPlain: { backgroundColor: "rgba(255,255,255,0.06)", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.tripLineFaint },
+  stripSlide: { height: 68, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 14, paddingRight: 10 },
+  stripTitle: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 19, color: colors.cream },
+  stripSplit: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", marginVertical: 12, backgroundColor: colors.tripLineFaint },
+  liveStrip: { height: 56, marginTop: 14 }, // a little shorter than the plans, a little further down (owner 2026-12-13)
+  liveShare: { width: 52, height: minTap, alignItems: "center", justifyContent: "center" },
   slide: { height: 74, paddingHorizontal: 14, justifyContent: "center", gap: 4 },
   slideHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   slideKind: { flexShrink: 1, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase", color: colors.tripLabel },

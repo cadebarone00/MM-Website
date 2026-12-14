@@ -24,6 +24,9 @@ export const SIM_PROBLEMS: [SimProblem, string][] = [["none", "None"], ["wrong-c
 
 /** The pretend emailed code. */
 export const SIM_CODE = "123456";
+/** The one pretend password: it creates the password and logs in (owner 2026-12-13: simple, so we can see it work). */
+export const SIM_PASSWORD = "1234567890!";
+export const SIM_WRONG_PASSWORD = `Simulator: use ${SIM_PASSWORD} as the password.`;
 /** Same words as the server's WRONG_CODE (lib/auth/verifyCode.ts; that file can't load on a phone). A test keeps them equal. */
 export const SIM_WRONG_CODE = "That code is wrong or has expired. Check your email, or send a new code.";
 export const SIM_BAD_LOGIN = "That email and password don't match.";
@@ -45,12 +48,18 @@ export function simCode(code: string, problem: SimProblem): SimReply {
   return { ok: true };
 }
 
-/** Log in. A new person has no account yet; "Not verified yet" gets a fresh code instead. Any password works otherwise. */
-export function simLogIn(person: SimPerson, problem: SimProblem): SimReply {
+/** Log in: 1234567890! works (any email); anything else doesn't match. "Not verified yet" gets a fresh code instead. */
+export function simLogIn(person: SimPerson, problem: SimProblem, password: string): SimReply {
   if (problem === "offline") return { ok: false, error: NETWORK_ERROR };
+  if (password !== SIM_PASSWORD) return { ok: false, error: SIM_BAD_LOGIN };
   if (person === "unverified") return { ok: false, code: "unverified", error: "" };
-  if (person === "new" || person === "under13") return { ok: false, error: SIM_BAD_LOGIN };
   return { ok: true };
+}
+
+/** Create a password / Set a new password: only 1234567890! is accepted (it already meets the real rules). */
+export function simPassword(password: string, problem: SimProblem): SimReply {
+  if (problem === "offline") return { ok: false, error: NETWORK_ERROR };
+  return password === SIM_PASSWORD ? { ok: true } : { ok: false, error: SIM_WRONG_PASSWORD };
 }
 
 /** Any other save (password, name, photo, Finish, Forgot password's Send code): only "No internet" fails. */

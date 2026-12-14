@@ -1,8 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState, type ComponentRef } from "react";
 import { router, useFocusEffect } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
@@ -10,7 +11,7 @@ import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { readPhoneRound } from "~/lib/roundStore.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 
 type Scheduled = { id: string; scheduledAt: string; course: string | null; joinedNames?: string[]; invitedCount?: number };
@@ -20,6 +21,7 @@ type Round = Omit<Scheduled, "scheduledAt"> & { scheduledAt: string | null; host
 export default function PlayScreen() {
   useLightStatusBar();
   const glass = useGlass();
+  const searchAnchor = useRef<ComponentRef<typeof View>>(null);
   const { top } = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [rounds, setRounds] = useState<Round[]>([]);
@@ -67,10 +69,11 @@ export default function PlayScreen() {
   return <View style={styles.page}>
     <ScrollView contentContainerStyle={styles.content}>
       <LiftedBox flushTop topGlow={false} outline="none" style={styles.teeSheetBox} contentStyle={[styles.teeSheet, { minHeight: height * 0.4 + 50, paddingTop: top }]}>
-        <PageHeader title="Play" back tone="dark" />
-        <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Tee Sheet</Text></View>
+        <Image source={require("../../assets/images/tee-box.jpg")} resizeMode="cover" style={styles.teeImage} accessibilityIgnoresInvertColors />
+        <LinearGradient pointerEvents="none" colors={["rgba(8,28,20,0.62)", "rgba(8,28,20,0.15)", lift.shineBottom]} locations={[0, 0.52, 1]} style={StyleSheet.absoluteFill} />
+        <PageHeader title="Tee Sheet" back tone="dark" />
       </LiftedBox>
-      <Pressable accessibilityRole="button" accessibilityLabel="Search courses" style={[styles.searchField, glass && styles.glassField]} onPress={() => router.push({ pathname: "/courses/search", params: { for: "explore", fromPlay: "1" } })}>{glass && <GlassBacking radius={12} />}<SymbolView name="magnifyingglass" size={17} tintColor={colors.searchMuted} /><Text style={styles.searchPlaceholder}>Search courses</Text></Pressable>
+      <View ref={searchAnchor} collapsable={false}><Pressable accessibilityRole="button" accessibilityLabel="Search courses" style={[styles.searchField, glass && styles.glassField]} onPress={() => searchAnchor.current?.measureInWindow((_x, y) => router.push({ pathname: "/courses/search", params: { for: "explore", fromPlay: "1", originY: String(y) } }))}>{glass && <GlassBacking radius={12} />}<SymbolView name="magnifyingglass" size={17} tintColor={colors.searchMuted} /><Text style={styles.searchPlaceholder}>Search courses</Text></Pressable></View>
         {loading ? <ActivityIndicator color={colors.goldBright} style={styles.loading} /> : <>
         {activeId && <Pressable accessibilityRole="button" style={styles.round} onPress={() => router.push({ pathname: "/rounds/[id]", params: { id: activeId } })}><Text style={styles.roundTitle}>Continue Round</Text><Text style={styles.chevron}>›</Text></Pressable>}
         {rounds.map(round => round.invited ? <View key={round.id} style={styles.inviteCard}><Text style={styles.roundTitle}>{round.course ?? "Round invitation"}</Text>{round.scheduledAt && <Text style={styles.muted}>{date(round.scheduledAt)}</Text>}<Text style={styles.players}>{round.hostName ?? "Player"} invited you</Text><View style={styles.inviteActions}><Pressable accessibilityRole="button" disabled={busyInvite !== null} onPress={() => void answerInvite(round.id, true)} style={styles.accept}><Text style={styles.acceptText}>Accept</Text></Pressable><Pressable accessibilityRole="button" disabled={busyInvite !== null} onPress={() => void answerInvite(round.id, false)} style={styles.decline}><Text style={styles.declineText}>Decline</Text></Pressable></View></View> : <Pressable accessibilityRole="button" key={round.id} onPress={() => openRound(round)} style={styles.round}>
@@ -101,6 +104,7 @@ const styles = StyleSheet.create({
   searchField: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, borderRadius: 12, overflow: "hidden", backgroundColor: colors.searchField }, glassField: { backgroundColor: "transparent" }, searchPlaceholder: { fontFamily: fonts.regular, fontSize: 16, color: colors.searchFaint },
   inviteCard: { padding: 16, borderRadius: 14, backgroundColor: colors.wizardFill, borderWidth: 1, borderColor: colors.wizardLine, gap: 6 }, inviteActions: { flexDirection: "row", gap: 10, marginTop: 6 }, accept: { minHeight: 44, paddingHorizontal: 18, justifyContent: "center", borderRadius: 10, backgroundColor: colors.goldBright }, acceptText: { color: colors.maroon950, fontFamily: fonts.semibold }, decline: { minHeight: 44, paddingHorizontal: 18, justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: colors.wizardLine }, declineText: { color: colors.cream, fontFamily: fonts.semibold },
   teeSheetBox: { marginHorizontal: -gutter }, teeSheet: { paddingHorizontal: gutter, paddingBottom: 18, gap: 20 }, emptySheet: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15, textAlign: "center", marginVertical: 12 },
+  teeImage: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%" },
   grid: { flexDirection: "row", gap: 14 }, cardWrap: { flex: 1 }, cardShell: { flex: 1 }, cardContent: { minHeight: 132, padding: 17, justifyContent: "space-between" }, iconCircle: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: "rgba(222,190,119,0.24)", backgroundColor: "rgba(255,255,255,0.05)", alignItems: "center", justifyContent: "center" }, cardBottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }, tileTitle: { flex: 1, color: colors.cream, fontFamily: fonts.bold, fontSize: 19 }, tileArrow: { color: colors.goldBright, fontSize: 24 },
   eyebrow: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 2 }, title: { color: colors.cream, fontFamily: fonts.bold, fontSize: 32 }, subtitle: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15, marginTop: -8 },
   create: { marginTop: 12, minHeight: 56, borderRadius: 14, paddingHorizontal: 20, backgroundColor: colors.goldBright, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, createText: { color: colors.maroon950, fontFamily: fonts.bold, fontSize: 17 }, createArrow: { color: colors.maroon950, fontSize: 26 }, pressed: { opacity: 0.8 },

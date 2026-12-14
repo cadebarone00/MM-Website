@@ -7,14 +7,14 @@ import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { applyPreferenceChange, type PreferenceChange, type Preferences } from "@/lib/profile/preferences";
-import { NOTIFICATION_LEVELS } from "@/lib/notifications/catalog";
+import { notificationsOn } from "@/lib/notifications/catalog";
 import { GolfSettings } from "./GolfSettings.tsx";
 import { clearSeen, TOUR_SEEN_KEY } from "@/lib/platform/tripTour";
 import { Button } from "~/components/Button.tsx";
 import { TripAreaHeader } from "~/components/trips/TripAreaHeader.tsx";
 import { ChangePassword, Devices } from "~/components/settings/AccountParts.tsx";
 import { PhoneNotifications } from "~/components/settings/PhoneNotifications.tsx";
-import { SettingsError, SettingsNote, SettingsRow, SettingsSection, SettingsText } from "~/components/settings/SettingsParts.tsx";
+import { SettingsError, SettingsNote, SettingsRow, SettingsSection, SettingsText, SettingsToggle } from "~/components/settings/SettingsParts.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet, apiJson, shareUrl } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
@@ -129,14 +129,11 @@ export default function Settings({ onBack, area = "all", onLeave }: { onBack?: (
 
         {(area === "all" || area === "notifications") && <SettingsSection title="Notifications">
           <PhoneNotifications />
-          {/* One choice instead of a switch per type, phone only (owner 2026-12-08: no notification emails). Not picked
-              yet: All is shown ticked (everything comes, as before). */}
-          {!prefs ? <SettingsNote>Notification settings are coming soon.</SettingsNote> : <View accessibilityRole="radiogroup" accessibilityLabel="Notifications">
-            {NOTIFICATION_LEVELS.map((level) => {
-              const on = (prefs.notificationLevel ?? "all") === level.id;
-              return <SettingsRow key={level.id} label={level.label} detail={on ? "✓" : undefined} onPress={() => void change({ notificationLevel: level.id })} />;
-            })}
-          </View>}
+          {/* One On / Off switch, phone only (owner 2026-12-13, was All / Important / Big moments / None; no notification
+              emails). Not picked yet = On. Off = nothing at all. */}
+          {!prefs ? <SettingsNote>Notification settings are coming soon.</SettingsNote>
+            : <SettingsToggle label="Notifications" note={notificationsOn(prefs.notificationLevel) ? "You get every Balata notification." : "You won't get any Balata notifications."}
+                value={notificationsOn(prefs.notificationLevel)} onChange={(on) => void change({ notificationLevel: on ? "all" : "none" })} />}
         </SettingsSection>}
 
         {/* Golf preferences moved to ☰ → Golf Settings (2026-11-28), with the round presets. */}

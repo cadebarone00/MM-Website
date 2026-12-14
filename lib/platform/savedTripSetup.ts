@@ -132,6 +132,15 @@ export function initialSetup(trip: SavedGolfTrip): TripSetupSnapshot {
   } };
 }
 /** Build canonical round changes from the same slot/date rules as the shared settings screen. */
+/**
+ * A saved round's golf day (1 = the first day with golf) from its saved day number, which counts trip days (setupPlan:
+ * with no golf on arrival, the first golf day is saved as day 2). Settings' per-round keys ("<golf day index>-<slot>":
+ * compFormats, compRounds, skins, tee times) count golf days, so turn a saved day number into this before making a key.
+ */
+export function golfDayNumber(dayNumber: number, values: { golfOnArrival?: unknown }): number {
+  return dayNumber - (values.golfOnArrival === false ? 1 : 0);
+}
+
 export function setupPlan(trip: SavedGolfTrip, basis: SetupBasis, values: SetupValues) {
   if (!validSetup(values)) throw new Error("Invalid trip settings.");
   const capacity = Number(values.playerTotal ?? trip.trip.expected_traveler_count ?? 1);

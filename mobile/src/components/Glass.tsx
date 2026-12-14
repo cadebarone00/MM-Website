@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
-import { Platform, StyleSheet } from "react-native";
+import { Platform, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 
 /** True on iPhones that can draw Apple's Liquid Glass (iOS 26+). Everyone else keeps the plain look. */
 export const nativeGlass = Platform.OS === "ios" && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
@@ -20,8 +20,8 @@ export function useGlass(): boolean {
  * Apple's Liquid Glass behind a button: drop it in as the first child of a rounded, overflow-hidden box and make that box's
  * background see-through when glass is on. `tint` colors the glass (e.g. cream for a light pill).
  */
-export function GlassBacking({ radius, tone = "dark", tint }: { radius: number; tone?: "light" | "dark"; tint?: string }) {
+export function GlassBacking({ radius, tone = "dark", tint, style }: { radius: number; tone?: "light" | "dark"; tint?: string; style?: StyleProp<ViewStyle> }) {
   if (!useGlass()) return null;
   return <GlassView pointerEvents="none" glassEffectStyle="regular" colorScheme={tone} tintColor={tint}
-    style={[StyleSheet.absoluteFill, { borderRadius: radius }]} />;
+    style={[StyleSheet.absoluteFill, { borderRadius: radius }, style]} />;
 }

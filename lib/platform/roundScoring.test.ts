@@ -23,7 +23,7 @@ test("Wolf: rotates in order, words for you and others, partners exclude the Wol
   assert.equal(first.title, "You are the Wolf");
   assert.equal(first.hint, "Pick a partner, or go it alone");
   assert.deepEqual(first.partners, [1, 2, 3]);
-  assert.equal(wolfView(1, [0, 18], names, null).hint, "Cam goes Lone Wolf · points ×2");
+  assert.equal(wolfView(1, [0, 18], names, null).hint, "Cam goes Lone Wolf · 1 point per player");
   assert.equal(wolfView(1, [0, 18], names, 2).hint, "Cam + Rob vs the rest");
   assert.equal(wolfView(9, [9, 18], names, undefined).title, "You are the Wolf");
 });

@@ -12,7 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { isCustomRef } from "@/lib/platform/golfGps/courseRefs";
 import { scheduledPlayInstant } from "@/lib/platform/scheduledPlayTime";
 import { ALL_STATS, customCourse, holeRange, nineHoleCourse, type PersonalRoundSetup, type ScoringCourse } from "@/lib/platform/personalRound";
-import { allowsDoubles, hasBonuses, stakeUnit, type GameId } from "@/lib/platform/roundGames";
+import { allowsDoubles, GAMES, hasBonuses, stakeUnit, type GameId } from "@/lib/platform/roundGames";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import {
   buildRoundSetup, dollars, emptyRoundSetupForm, firstName, formatCompetes, handicapValue, playersLabel, roundSetupFormFromPresets, SETUP_PAGES,
@@ -24,7 +24,7 @@ import { PillToggle } from "~/components/PillToggle.tsx";
 import { BallMarker } from "~/components/BallMarker.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
-import { GameCarousel } from "~/components/setup/GameCarousel.tsx";
+import { GlassSegments } from "~/components/trips/GlassSegments.tsx";
 import { HolePicker } from "~/components/setup/HolePicker.tsx";
 import { TeamSettings } from "~/components/setup/TeamSettings.tsx";
 import { OrderList } from "~/components/setup/OrderList.tsx";
@@ -125,6 +125,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   const [scrollOk, setScrollOk] = useState(true);
   // Round Setup look (owner 2026-12-06): Who's playing and Competition open in slide-ups from chevron rows.
   const [sheet, setSheet] = useState<null | "players" | "competition">(null);
+  const [competitionSide, setCompetitionSide] = useState<"individual" | "partners">("individual");
   const orderPeople = useMemo(() => {
     const all = [{ key: myId, name: myName }, ...form.players.flatMap((p) => p.profileId ? [{ key: p.profileId, name: p.name }] : []), ...form.guests.map((g) => ({ key: g.id, name: g.name }))];
     const at = (key: string) => { const i = form.playerOrder?.indexOf(key) ?? -1; return i < 0 ? 100 + all.findIndex((x) => x.key === key) : i; };
@@ -538,12 +539,8 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
           </SetupSection>
           </View>
           <View style={settingsTab !== "comp" && styles.hiddenSetting}>
-            <Text style={styles.settingsHeading}>Comp</Text>
-          {SHOW_GAMES && <GameCarousel gameId={form.gameId} playerCount={size} onPick={(gameId) => {
-            if (gameId === form.gameId) return;
-            tap();
-            set({ gameId, teams: [], sixesPairs: undefined, ...(gameId === "bbb" || form.gameId === "bbb" ? { nassau: ["", "", ""] as [string, string, string] } : {}), ...(orderMatters(gameId) ? {} : { playerOrder: undefined }) });
-          }} onSettings={() => { tap(); setSheet("competition"); }} />}
+          {SHOW_GAMES && <Pressable accessibilityRole="button" onPress={() => { tap(); setCompetitionSide(form.gameId && (GAMES.find(game => game.id === form.gameId)?.teams && !(size === 2 && (form.gameId === "match" || form.gameId === "nassau")) || form.gameId === "sixes") ? "partners" : "individual"); setSheet("competition"); }} style={styles.compEntry}><Text style={styles.compEntryText}>Create Comp or Game</Text><Text style={styles.compEntryArrow}>›</Text></Pressable>}
+          {SHOW_GAMES && (def || form.greenies.on || form.longest.on || form.closest.on) && <Pressable accessibilityRole="button" onPress={() => { tap(); setCompetitionSide(def && (def.teams && !(size === 2 && (def.id === "match" || def.id === "nassau")) || def.id === "sixes") ? "partners" : "individual"); setSheet("competition"); }} style={styles.compEntry}><Text style={styles.compEntryText}>{def?.name ?? "Side Games"}</Text><Text style={styles.compEntryArrow}>›</Text></Pressable>}
           {SHOW_GAMES && def && !fits && <View style={styles.notes}><WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}</WizardNote></View>}
 
           </View>
@@ -552,14 +549,16 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
           {SHOW_GAMES && sheet === "competition" && (
             <SetupSheet title="Competition" onClose={() => setSheet(null)} scrollEnabled={scrollOk}>
               <View style={styles.group}>
-              <Text style={styles.label}>Game</Text>
-              <GamePicker gameId={form.gameId} onPick={(gameId) => set({ gameId, teams: [], sixesPairs: undefined, ...(gameId !== form.gameId && (gameId === "bbb" || form.gameId === "bbb") ? { nassau: ["", "", ""] as [string, string, string] } : {}), ...(orderMatters(gameId) ? {} : { playerOrder: undefined }) })} />
+              <Text style={styles.label}>Play As</Text>
+              <GlassSegments label="Play as" value={competitionSide} onPress={setCompetitionSide} items={[{ id: "individual", text: "Individual" }, { id: "partners", text: "Partners" }]} style={styles.compSegments} />
+              <Text style={styles.label}>Game Type</Text>
+              <GamePicker inline gameId={form.gameId} hide={GAMES.filter(game => game.id !== form.gameId && (game.id === "snake" || (competitionSide === "individual" ? (game.teams && (!(game.id === "match" || game.id === "nassau") || size === 4)) || game.id === "sixes" : (!game.teams && game.id !== "sixes" && game.id !== "wolf") || ((game.id === "match" || game.id === "nassau") && size === 2)))).map(game => game.id)} onPick={(gameId) => set({ gameId, teams: [], sixesPairs: undefined, ...(gameId !== form.gameId && (gameId === "bbb" || form.gameId === "bbb") ? { nassau: ["", "", ""] as [string, string, string] } : {}), ...(orderMatters(gameId) ? {} : { playerOrder: undefined }) })} />
               {def && !fits && <WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}</WizardNote>}
               {/* Game rules that aren't team or bet (owner 2026-12-01): Wolf's last holes, handicaps. */}
               {(def?.id === "scramble" || def?.id === "shamble") && size === 4 && (
                 <>
                   <WizardChoices label="Teams" value={form.oneTeam ? "one" : "two"} options={[["two", "2 v 2"], ["one", "One Team"]]} onChange={(v) => set({ oneTeam: v === "one" })} />
-                  {!form.oneTeam && <WizardChoices label="Winner By" value={form.formatMatch ? "match" : "stroke"} options={[["match", "Match Play"], ["stroke", "Stroke Play"]]} onChange={(v) => set({ formatMatch: v === "match" })} />}
+                  {!form.oneTeam && <><Text style={styles.label}>Winner By</Text><GlassSegments label="Winner by" value={form.formatMatch ? "match" : "stroke"} items={[{ id: "match", text: "Match Play" }, { id: "stroke", text: "Stroke Play" }]} onPress={(v) => set({ formatMatch: v === "match" })} style={styles.compSegments} /></>}
                 </>
               )}
               {def?.id === "snake" && (
@@ -569,7 +568,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
                 </>
               )}
               {def?.id === "nassau" && (
-                <WizardChoices label="Winner By" value={form.nassauStroke ? "stroke" : "match"} options={[["match", "Match Play"], ["stroke", "Stroke Play"]]} onChange={(v) => set({ nassauStroke: v === "stroke" })} />
+                <><Text style={styles.label}>Winner By</Text><GlassSegments label="Winner by" value={form.nassauStroke ? "stroke" : "match"} items={[{ id: "match", text: "Match Play" }, { id: "stroke", text: "Stroke Play" }]} onPress={(v) => set({ nassauStroke: v === "stroke" })} style={styles.compSegments} /></>
               )}
               {def?.id === "wolf" && (
                 <WizardChoices label="Last Holes" value={form.wolfLosing ? "losing" : "order"} options={[["order", "Keep Order"], ["losing", "Who's Losing"]]} onChange={(v) => set({ wolfLosing: v === "losing" })} />
@@ -717,6 +716,10 @@ function HandicapRow({ name, value, onChange }: { name: string; value: string; o
 }
 
 const styles = StyleSheet.create({
+  compEntry: { minHeight: 62, marginHorizontal: gutter, marginBottom: 10, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  compSegments: { marginHorizontal: 0 },
+  compEntryText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
+  compEntryArrow: { fontSize: 24, color: colors.goldBright },
   page: { flex: 1, backgroundColor: colors.maroon900 },
   gutter: { paddingHorizontal: gutter },
   flex: { flex: 1 },

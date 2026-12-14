@@ -1,9 +1,17 @@
 import { useEffect, useRef } from "react";
-import { Animated, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { matchLeader, scoreMark, type BoardData, type PageId } from "~/lib/boardPages.ts";
 import { formatMatchStatus, formatMatchup, playBoxLines } from "~/lib/playBoxLook.ts";
 import { colors, fonts } from "~/lib/theme.ts";
 import { useReduceMotion } from "~/lib/motion.ts";
+import { DAILY_HOLD_MS, DAILY_ROW_H, DAILY_VISIBLE_ROWS, dailyScroll, type DailyRow } from "@/lib/platform/dailyBoard";
+
+/** Normal time each page stays up. */
+export const PAGE_MS = 6000;
+/** How long a page stays up: the Daily Leaderboard stays until its slow scroll is done (owner 2026-12-13). */
+export function pageMs(id: PageId, data: BoardData): number {
+  return id === "daily" ? dailyScroll(data.daily?.length ?? 0, PAGE_MS).totalMs : PAGE_MS;
+}
 
 /**
  * The pages on the course video board's screen (project_specs.md "Play box during a round", board design pass, owner
@@ -93,11 +101,13 @@ export function BoardPage({ id, data }: { id: PageId; data: BoardData }) {
         </View>
       );
     }
+    case "daily":
+      return <DailyPage rows={data.daily ?? []} />;
     case "upnext": {
       const next = data.idle?.upNext;
       return (
         <View style={styles.page}>
-          <Text style={styles.label}>UP NEXT</Text>
+          <Text style={styles.label}>COMING UP</Text>
           <Text style={styles.mid} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{next?.name ?? " "}</Text>
           <Text style={styles.detail} numberOfLines={1}>{next?.when ?? " "}</Text>
         </View>
@@ -133,6 +143,45 @@ export function BoardPage({ id, data }: { id: PageId; data: BoardData }) {
         </View>
       );
   }
+}
+
+/**
+ * Daily Leaderboard (owner 2026-12-13): `POS  PLAYER  TOT  +/-`, today's rounds by me + friends. More rows than fit: holds
+ * 5 s at the top, scrolls slowly to the bottom, holds 5 s (the board's page timer waits for it, see pageMs).
+ */
+function DailyPage({ rows }: { rows: DailyRow[] }) {
+  const y = useRef(new Animated.Value(0)).current;
+  const { distance, scrollMs } = dailyScroll(rows.length, PAGE_MS);
+  useEffect(() => {
+    y.setValue(0);
+    if (!distance) return;
+    const run = Animated.sequence([Animated.delay(DAILY_HOLD_MS), Animated.timing(y, { toValue: -distance, duration: scrollMs, easing: Easing.linear, useNativeDriver: true })]);
+    run.start();
+    return () => run.stop();
+  }, [y, distance, scrollMs]);
+  return (
+    <View style={[styles.page, styles.list, styles.daily]} accessible accessibilityLabel={`Today's leaderboard. ${rows.map(r => `${r.place}, ${r.name}, ${r.total}, ${r.toPar}`).join(". ")}`}>
+      <Text style={[styles.label, styles.dailyLabel]}>TODAY&apos;S LEADERBOARD</Text>
+      <View style={[styles.row, styles.dailyHead]}>
+        <Text style={[styles.headText, styles.dailyPos]}>POS</Text>
+        <Text style={[styles.headText, { flex: 1 }]}>PLAYER</Text>
+        <Text style={[styles.headText, styles.dailyNum]}>TOT</Text>
+        <Text style={[styles.headText, styles.dailyNum]}>+/-</Text>
+      </View>
+      <View style={styles.dailyWindow}>
+        <Animated.View style={{ transform: [{ translateY: y }] }}>
+          {rows.map((row, i) => (
+            <View key={`${i}-${row.name}`} style={[styles.row, styles.dailyRow, row.me && styles.meRow]}>
+              <Text style={[styles.place, styles.dailyPos]}>{row.place}</Text>
+              <Text style={[styles.name, styles.dailyText, row.me && styles.meText]} numberOfLines={1}>{row.name}</Text>
+              <Text style={[styles.name, styles.dailyText, styles.dailyNum, row.me && styles.meText]}>{row.total}</Text>
+              <Text style={[styles.score, styles.dailyText, styles.dailyNum]}>{row.toPar}</Text>
+            </View>
+          ))}
+        </Animated.View>
+      </View>
+    </View>
+  );
 }
 
 const LIGHT_COLORS = ["#ff4d4d", "#4fd47a", colors.goldBright, "#ffffff"];
@@ -234,6 +283,16 @@ const styles = StyleSheet.create({
   thru: { width: 50, textAlign: "right", fontFamily: fonts.semibold, fontSize: 12, color: "#c9d3cc" },
   chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 10 },
   chip: { fontFamily: fonts.semibold, fontSize: 12, color: "#c9d3cc" },
+  // Daily Leaderboard
+  daily: { gap: 0, justifyContent: "flex-start", paddingTop: 6 },
+  dailyLabel: { textAlign: "center", paddingBottom: 3 },
+  dailyHead: { height: 13, borderBottomWidth: 1, borderBottomColor: "#9b8752", borderRadius: 0 },
+  headText: { fontFamily: fonts.capsBold, fontSize: 8, letterSpacing: 1, color: "#c9d3cc" },
+  dailyWindow: { height: DAILY_ROW_H * DAILY_VISIBLE_ROWS, overflow: "hidden" },
+  dailyRow: { height: DAILY_ROW_H, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: "#303a34" },
+  dailyPos: { width: 26 },
+  dailyNum: { width: 34, flex: 0, textAlign: "right" },
+  dailyText: { fontSize: 13 },
   // Mini scorecard
   nine: { flexDirection: "row", gap: 2, marginTop: 4 },
   cell: { width: 22, alignItems: "center", gap: 1 },

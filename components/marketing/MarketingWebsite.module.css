@@ -285,23 +285,6 @@
 @media(min-width:761px){.hero{padding-bottom:70px}}
 @media(max-width:760px){.heroToFeatures .featuresSection{padding-top:90px}}
 .featureListSimple{border-top:0}
-/* Compete: green strip, gold headers, two columns of bullets (owner 2026-12-12) */
-.competeStrip{position:relative;overflow:hidden;background:radial-gradient(ellipse at 15% 0%,#1d5a43 0%,transparent 55%),radial-gradient(ellipse at 85% 100%,#1a4f3b 0%,transparent 55%),#102a20;color:var(--paper);padding:70px 6% 78px;border-top:1px solid #e2d79540;border-bottom:1px solid #e2d79540}
-.competeStrip::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 90px,#ffffff06 90px 180px)}
-.competeInner{position:relative;max-width:1120px;margin:auto}
-.competeEyebrow{margin:0 0 30px;text-align:center;color:#e2d795;font:600 11px var(--font-barlow-condensed,Arial),sans-serif;letter-spacing:.32em}
-.competeCols{display:grid;grid-template-columns:1fr 1fr;gap:0}
-.competeCol{padding:0 48px}
-.competeCol+.competeCol{border-left:1px solid #e2d79555}
-.competeCol h3{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 22px;padding-bottom:14px;border-bottom:2px solid #e2d795;color:#e2d795;font:600 clamp(32px,3.4vw,46px)/1 var(--font-spectral,Georgia),serif;letter-spacing:-.02em}
-.competeCol h3 small{font:600 12px var(--font-barlow-condensed,Arial),sans-serif;letter-spacing:.2em;color:#e2d795b3;border:1px solid #e2d79570;border-radius:99px;padding:4px 11px}
-.competeList{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
-.competeList li{position:relative;padding:11px 0 11px 22px;font-size:16px;line-height:1.35;color:#f4ead8;border-bottom:1px solid #ffffff14;transition:color .2s,padding-left .2s}
-.competeList li::before{content:"";position:absolute;left:2px;top:1.05em;width:7px;height:7px;background:#e2d795;transform:rotate(45deg)}
-.competeList li:hover{color:#e2d795;padding-left:26px}
-@media(max-width:900px){.competeList{grid-template-columns:1fr}}
-@media(max-width:760px){.competeStrip{padding:52px 16px 56px}.competeCols{grid-template-columns:1fr;gap:44px}.competeCol{padding:0}.competeCol+.competeCol{border-left:0}.competeList{grid-template-columns:1fr 1fr}}
-@media(max-width:420px){.competeList{grid-template-columns:1fr}}
 /* Features: one overlapping zigzag (owner 2026-12-12) */
 .featureFlow{max-width:1060px;margin:0 auto;padding:10px 0 40px}
 .flowRow{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(28px,5vw,72px)}

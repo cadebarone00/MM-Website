@@ -19,15 +19,17 @@ export default function Photo() {
 
   async function choose() {
     setError(null);
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
-    const asset = result.canceled ? null : result.assets[0];
-    if (asset) setPhoto({ uri: asset.uri, name: asset.fileName ?? "photo.jpg", type: asset.mimeType ?? "image/jpeg" });
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+      const asset = result.canceled ? null : result.assets[0];
+      if (asset) setPhoto({ uri: asset.uri, name: asset.fileName ?? "", type: asset.mimeType ?? "" });
+    } catch { setError("Couldn’t open that photo. Please try again."); }
   }
 
   async function next() {
     if (!photo) { router.replace("/onboarding/settings"); return; }
     setBusy(true); setError(null);
-    const r = await uploadProfilePhoto(photo.uri);
+    const r = await uploadProfilePhoto(photo);
     setBusy(false);
     if (!r.ok) { setError(r.error); return; }
     router.replace("/onboarding/settings");

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, AppState, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { Animated, AppState, Modal, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SlideUp } from "~/components/SlideUp.tsx";
@@ -7,6 +7,8 @@ import { SheetClose } from "~/components/SheetClose.tsx";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
+import { GlassBacking, useGlass } from "~/components/Glass.tsx";
+import { GlassSegments } from "./GlassSegments.tsx";
 import type { TeamStrokesSetup, TripMatch } from "@/lib/platform/predictBets";
 import { byStrokes, teamWinOf, toParLabel, type TeamWin } from "@/lib/platform/teamWin";
 import { halves } from "@/lib/platform/bigBoard";
@@ -59,7 +61,7 @@ type Slot = GolfTripSection | "Predict";
  * Everything is worked out by the website's shared lib/ code. Match details, player and team cards: slice 1b; Games,
  * Stats and Predict (Predict's wallet on the account): slice 2.
  */
-export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet }: {
+export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet, teams = null }: {
   /** An imported past trip's Counting Scores rounds (a live trip loads its own from the server). */
   countingRounds?: CountingRoundView[];
   /** A tapped Predict notification: open Predict on this bet. */
@@ -82,11 +84,14 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   sample?: boolean;
   onMatchSelection?: (round: number) => void;
   selectionRounds?: number[];
+  /** Each team's players (Home's team roster), for the team board's points pop-up (owner 2026-12-13). */
+  teams?: TeamRoster[] | null;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const predictOn = predict.on && !spectator && !!games;
   const paint = useMemo(() => teamPaint(setup), [setup]);
+  const glass = useGlass();
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const fold = (value: boolean) => { storeCollapsed(value); setCollapsed(value); };
@@ -195,22 +200,19 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
 
   return (
     <ScrollView scrollEnabled={!dragging} onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll}>
-      <View style={styles.tray}>
+      <View style={[styles.tray, glass && styles.trayGlass]}>
+        {/* The slide-down box (owner 2026-12-13): Apple Liquid Glass on iOS 26, maroon-tinted; square top, round bottom. */}
+        <GlassBacking radius={36} tint={`${colors.maroon900}99`} style={styles.trayGlassShape} />
         <LinearGradient pointerEvents="none" colors={["transparent", "rgba(201,168,110,0.08)"]} style={StyleSheet.absoluteFill} />
         {/* The golf day sits in a clipping box whose height follows the handle; the inner box keeps its full height so it can be measured. */}
         <Animated.View style={[styles.dayClip, dayClip]}>
           <View onLayout={(e) => setDayHeight(Math.round(e.nativeEvent.layout.height))}>
-            <DayBoard match={source} schedule={schedule} structure={structure} viewerName={viewerName} spectator={spectator} formatOf={teamFormatOf} tripStats={tripStats} showStats={statsHere} sample={sample} />
+            <DayBoard reveal={reveal} match={source} schedule={schedule} structure={structure} viewerName={viewerName} spectator={spectator} formatOf={teamFormatOf} tripStats={tripStats} showStats={statsHere} sample={sample} />
           </View>
         </Animated.View>
-        <View style={styles.pill} accessibilityRole="tablist" accessibilityLabel="Golf sections">
-          {pillTabs.map(({ id, label }) => {
-            const on = id === "Overview" || id === "Competition" ? boardActive : id === area;
-            return <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => openSection(id)} style={[styles.pillTab, on && styles.pillTabOn]}>
-              <Text style={[styles.pillText, on && styles.pillTextOn]}>{label}</Text>
-            </Pressable>;
-          })}
-        </View>
+        {/* Board · Games · Stats · Predict (owner 2026-12-13): Apple Liquid Glass segmented control. */}
+        <GlassSegments bare label="Golf sections" style={styles.pill} value={(pillTabs.find(({ id }) => id === "Overview" || id === "Competition" ? boardActive : id === area)?.id ?? pillTabs[0]?.id) as Slot}
+          onPress={openSection} items={pillTabs.map(({ id, label }) => ({ id, text: label }))} />
         {/* The pull bar, inside the tray at the bottom middle (owner 2026-11-29: no lip under it): tap, or drag down to open / up to fold. */}
         {/* A full-width row that centers the bar, so it sits in the middle of the screen whatever pills are above it (owner 2026-11-30). */}
         <View pointerEvents="box-none" style={styles.handleRow}>
@@ -223,17 +225,17 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       {notice && <View style={styles.notice} accessibilityRole="summary"><Text style={styles.noticeText}>{notice}</Text></View>}
 
       {/* Team / Indi: two even pills reaching the 16px gutter (owner 2026-11-29), the chosen one gold like the Board / Predict pills. */}
-      {both && boardActive && <View style={styles.boardTabs} accessibilityRole="radiogroup" accessibilityLabel="Leaderboard type">
-        {(["Competition", "Overview"] as const).map((id) => <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: active === id }} onPress={() => setBoard(id)} style={[styles.boardTab, active === id && styles.pillTabOn]}>
-          <Text style={[styles.pillText, active === id && styles.pillTextOn]}>{id === "Competition" ? "Team" : "Indi"}</Text></Pressable>)}
-      </View>}
+      {/* Team / Indi (owner 2026-12-13): the same glass segmented control as the section pill above. */}
+      {both && boardActive && <GlassSegments role="radio" label="Leaderboard type" style={styles.boardTabs} value={active as "Competition" | "Overview"} onPress={setBoard}
+        items={[{ id: "Competition", text: "Team" }, { id: "Overview", text: "Indi" }]} />}
 
       {active === "Competition" && isPairs && <PairsLeaderboard standings={pairs} avatarOf={(name) => source.leaderboard.find((e) => e.golfer.name === name)?.golfer.avatarUrl ?? null} />}
-      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting ? countingPoints : undefined} strokes={strokesWin ? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} />}
+      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting ? countingPoints : undefined} strokes={strokesWin ? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} />}
       {active === "Competition" && !isPairs && rounds.length > 0 && <View style={styles.rounds}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter }} accessibilityRole="tablist" accessibilityLabel="Rounds">
-          {rounds.map((r) => <Pressable key={r.number} accessibilityRole="tab" accessibilityState={{ selected: r.number === match.round }} onPress={() => setChosenRound(r.number)}
-            style={[styles.roundPill, r.number === match.round && styles.roundPillOn]}><Text style={[styles.roundText, r.number === match.round && styles.roundTextOn]}>Round {r.number}</Text></Pressable>)}
+        {/* Rounds (owner 2026-12-13): the same glass selection as Board · Games · Stats · Predict, in our rounded rectangle. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter }}>
+          <GlassSegments bare fit corner={radius.control} label="Rounds" style={styles.roundRow} value={String(match.round)} onPress={(id) => setChosenRound(Number(id))}
+            items={rounds.map((r) => ({ id: String(r.number), text: `Round ${r.number}` }))} />
         </ScrollView>
         <Text style={styles.roundCourse}>{schedule[`round${match.round}Course`] || match.course || "Course TBD"}</Text>
         <Text style={styles.roundFormat}>{teamFormatOf(match.round) || schedule[`round${match.round}Format`] || match.format || "Format not set"}</Text>
@@ -258,7 +260,12 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
 }
 
 /** Your golf day: you (name, @username, TOT · POS · points earned), the round's date, then each round's tee time @ course and match. */
-function DayBoard({ match, schedule, structure, viewerName, spectator, formatOf, tripStats, showStats, sample }: { match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; spectator: boolean; formatOf: (round: number) => string | null; tripStats?: TripStatsView; showStats: boolean; sample: boolean }) {
+/**
+ * Your golf day in the slide-down box (owner 2026-12-13, "Fade + tidy"): two clean blocks, you + your standings, then the
+ * day (date heading, each round as tee time · course / match). It pulls out like a drawer (the box's bottom edge carries it)
+ * and each block fades and settles in as it opens, the day first, then you, so no line shows cut in half.
+ */
+function DayBoard({ reveal, match, schedule, structure, viewerName, spectator, formatOf, tripStats, showStats, sample }: { reveal: Animated.Value; match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; spectator: boolean; formatOf: (round: number) => string | null; tripStats?: TripStatsView; showStats: boolean; sample: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [profileOpen, setProfileOpen] = useState(false);
@@ -269,9 +276,13 @@ function DayBoard({ match, schedule, structure, viewerName, spectator, formatOf,
   const stableford = resolveGolfFormat(match.formatDef?.key ?? match.format).scoringMethod === "stableford";
   const net = matchScoring(match) === "Net";
   const row = rankLeaderboard(match.leaderboard, { net, stableford }).find((entry) => entry.golfer.name === viewerName);
+  const fadeIn = (from: number, to: number) => ({
+    opacity: reveal.interpolate({ inputRange: [from, to], outputRange: [0, 1], extrapolate: "clamp" }),
+    transform: [{ translateY: reveal.interpolate({ inputRange: [from, to], outputRange: [-8, 0], extrapolate: "clamp" }) }],
+  });
   return (
     <View style={styles.day} accessibilityLabel="Your golf day">
-      {(viewerName || summary) && <View style={styles.profile}>
+      {(viewerName || summary) && <Animated.View style={[styles.profile, fadeIn(0.35, 0.95)]}>
         {viewerName && <Pressable accessibilityRole="button" accessibilityLabel="Open your trip profile" onPress={() => setProfileOpen(true)} style={styles.identity}>
           <Avatar name={viewerName} photoUrl={me?.avatarUrl} size={36} />
           <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.name} numberOfLines={1}>{viewerName}</Text><Text style={styles.username} numberOfLines={1}>{shownUsername(viewerName, me?.username)}</Text></View>
@@ -281,22 +292,28 @@ function DayBoard({ match, schedule, structure, viewerName, spectator, formatOf,
           {structure.individual && <Stat label="POS" value={summary.position.split("/")[0].trim()} />}
           {structure.team && <Stat label="Pts Ern" value={summary.points == null ? "—" : String(summary.points)} />}
         </View>}
-      </View>}
+      </Animated.View>}
       {profileOpen && viewerName && <TripPlayerCard match={match} name={viewerName} avatarUrl={row?.golfer.avatarUrl ?? me?.avatarUrl} username={row?.golfer.username ?? me?.username}
         net={net} stableford={stableford} holes={row?.holes ?? Array<null>(18).fill(null)} tripStats={tripStats} showStats={showStats} sample={sample}
         snapshot={row ? { position: row.position, total: stableford && row.pointsTotal !== undefined ? `${row.pointsTotal} PTS` : parLabel(net ? row.netTotal : row.total),
           roundScore: parLabel(net ? row.netToday : row.today), thru: row.thru } : { position: "", total: "", roundScore: "", thru: "" }} onClose={() => setProfileOpen(false)} />}
+      <Animated.View style={[styles.dayBlock, !!(viewerName || summary) && styles.dayBlockLine, fadeIn(0.1, 0.7)]}>
       <Text style={styles.date}>{golfDayDateLabel(match.roundDate)}</Text>
       {rounds.length ? rounds.map((round) => {
         const { player, ownSide } = golfDayAssignment(round, viewerName, spectator);
         const course = courseOverviewName(player?.course || ownSide?.course || round.course || "Course not set", round.course);
         const format = formatOf(round.round) || round.format || "Format not set";
         const matchup = golfDayMatchNames(round, viewerName);
-        return <View key={round.round} accessibilityLabel={`Round ${round.round} overview`} style={{ marginTop: 6 }}>
-          <Text style={styles.dayCourse}>{spectator ? "See tee sheet" : player?.teeTime || ownSide?.teeTime || "TBD"} @ {course}</Text>
-          <Text style={styles.dayMatch}>{matchup === "No match assigned" ? `${format} · ${matchup}` : matchup}</Text>
+        // Tee time in its own left column, course and match stacked on the right (a spectator has no tee time: one line).
+        return <View key={round.round} accessibilityLabel={`Round ${round.round} overview`} style={styles.dayRound}>
+          {!spectator && <Text style={styles.dayTime} numberOfLines={1}>{player?.teeTime || ownSide?.teeTime || "TBD"}</Text>}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.dayCourse} numberOfLines={1}>{spectator ? `See tee sheet @ ${course}` : course}</Text>
+            <Text style={styles.dayMatch} numberOfLines={2}>{matchup === "No match assigned" ? `${format} · ${matchup}` : matchup}</Text>
+          </View>
         </View>;
       }) : <Text style={styles.muted}>Round not set</Text>}
+      </Animated.View>
     </View>
   );
 }
@@ -470,21 +487,23 @@ function TeeSheet({ match }: { match: GolfMatchPreview }) {
 /** The two teams, their points (from the organizer's round settings) and TO WIN between them. */
 /** `extra`: points won outside matches (Counting Scores rounds, owner 2026-12-08), added to each team. */
 /** `strokes` (owner 2026-12-10): the team comp is won on strokes — each team's total to par, lower leads, no points. */
-export function TeamSummary({ match, predictOn, showStats, paint, extra, strokes }: { match: GolfMatchPreview; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
+export function TeamSummary({ match, teams = null, predictOn, showStats, paint, extra, strokes }: { match: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
   strokes?: { win: TeamWin; total: [number | null, number | null] } }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [left, right] = match.sides;
   const team = teamPoints(match);
-  // Tapping the box drops down every player's match points, best first.
-  const [open, setOpen] = useState(false);
-  const ranking = open ? playerPoints(withHoleStandings(match)) : [];
+  // Tapping the box (owner 2026-12-13): a glass pop-up under it, like the trip name's, with each team's players and the
+  // points they've earned, best first. Tap anywhere to close.
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const [open, setOpen] = useState<{ top: number; bottom: number } | null>(null);
+  const show = () => box.current?.measureInWindow((_x, y, _w, h) => setOpen({ top: y, bottom: y + h }));
   // PPG is a placeholder; FWY and GIR show recorded values once play starts.
   const started = match.matches.some((m) => [m.left, m.right].some((c) => c && normalizeCompetitor(c).golfers.some((g) => holesDone(g.thru) > 0)));
   const teamStats = (side: GolfMatchSide): [string, string | undefined][] => [["PPG", "0.00"], ["FWY", started ? side.fairwayPct : undefined], ["GIR", started ? side.greenPct : undefined]];
   const score = (i: 0 | 1) => strokes ? toParLabel(strokes.total[i]) : team ? halves(team.points[i] + (extra?.[i] ?? 0)) : match.sides[i].score || "—";
   return (
-    <Pressable onPress={() => { if (!strokes) setOpen(!open); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={strokes ? "Team strokes" : "Points by player"}>
+    <Pressable ref={box} onPress={() => { if (!strokes) show(); }} accessibilityRole="button" accessibilityState={{ expanded: !!open }} accessibilityLabel={strokes ? "Team strokes" : "Points by player"}>
     {/* Both team corners glow in their colors throughout the trip, including before play and when tied. */}
     <LiftedBox glow={{ color: paint[0].glow, corner: "left" }} secondGlow={{ color: paint[1].glow, corner: "right" }} topStop={36} style={styles.teamBoxLifted}>
       <View style={styles.teamTop} accessibilityLabel="Tournament standings">
@@ -499,11 +518,6 @@ export function TeamSummary({ match, predictOn, showStats, paint, extra, strokes
         <View style={styles.toWinGap} />
         <Text style={[styles.teamScore, styles.teamSide]}>{score(1)}</Text>
       </View>
-      {open && <View style={styles.pointsOpen}>
-        {(["left", "right"] as const).map((side) => <View key={side} style={{ flex: 1 }} accessibilityLabel={`${side === "left" ? left.name : right.name} points by player`}>
-          {ranking.filter((r) => r.side === side).map((r) => <View key={r.name} style={styles.teePlayer}><Text style={styles.playerName} numberOfLines={1}>{r.name}</Text><Text style={styles.statValue}>{halves(r.points)}</Text></View>)}
-        </View>)}
-      </View>}
       {predictOn && <WinBar left={left.winPct ?? 50} right={right.winPct ?? 50} paint={paint} />}
       {showStats && <View style={styles.teamStats}>
         {(["left", "right"] as const).map((side) => {
@@ -517,8 +531,57 @@ export function TeamSummary({ match, predictOn, showStats, paint, extra, strokes
         })}
       </View>}
     </LiftedBox>
+    {open && <TeamPointsPopup match={match} teams={teams} paint={paint} scores={[score(0), score(1)]} anchor={open} onClose={() => setOpen(null)} />}
     </Pressable>
   );
+}
+
+/** A team's players for the points pop-up (Home's team roster). */
+export type TeamRoster = { name: string; players: { name: string; avatarUrl?: string | null }[] };
+
+/**
+ * The team board's pop-up (owner 2026-12-13, "like when you click the name of the trip"): a Liquid Glass panel just under
+ * the board, each team side by side in its color with its score, then every player on it (no points yet = 0) with the
+ * match points they've earned, best first. Players found only in the matches (no roster) still show on their side.
+ */
+function TeamPointsPopup({ match, teams, paint, scores, anchor, onClose }: { match: GolfMatchPreview; teams: TeamRoster[] | null; paint: [TeamPaint, TeamPaint];
+  scores: [string, string]; anchor: { top: number; bottom: number }; onClose: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const glass = useGlass();
+  const { height } = useWindowDimensions();
+  const earned = playerPoints(withHoleStandings(match));
+  const avatars = new Map(teams?.flatMap((t) => t.players.map((p) => [p.name, p.avatarUrl ?? null] as const)) ?? []);
+  const columns = ([0, 1] as const).map((i) => {
+    const side = i ? "right" : "left";
+    const names = new Set([...(teams?.[i]?.players.map((p) => p.name) ?? []), ...earned.filter((e) => e.side === side && !teams?.some((t) => t.players.some((p) => p.name === e.name))).map((e) => e.name)]);
+    const rows = [...names].map((name) => ({ name, points: earned.find((e) => e.name === name)?.points ?? 0 }))
+      .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+    return { name: teams?.[i]?.name || match.sides[i].name, rows };
+  });
+  // Under the board when it fits, otherwise over it.
+  const room = height - anchor.bottom - 40;
+  const top = room >= 220 ? anchor.bottom + 8 : Math.max(60, anchor.top);
+  return <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close points by player" onPress={onClose} style={StyleSheet.absoluteFill}>
+      <View style={[styles.popup, { top, maxHeight: height - top - 40 }, glass ? styles.popupGlass : [styles.popupSolid, { backgroundColor: colors.maroon900 }]]}>
+        <GlassBacking radius={20} />
+        <View style={styles.popupColumns}>
+          {columns.map((team, i) => <View key={i} style={{ flex: 1, minWidth: 0 }} accessibilityLabel={`${team.name}: ${scores[i]} points`}>
+            <View style={[styles.popupTeamHead, { borderBottomColor: paint[i].onDark }]}>
+              <Text style={[styles.popupTeam, { color: paint[i].onDark }]} numberOfLines={1}>{team.name}</Text>
+              <Text style={styles.popupTeamScore}>{scores[i]}</Text>
+            </View>
+            {team.rows.length ? team.rows.map((row) => <View key={row.name} style={styles.popupRow} accessibilityLabel={`${row.name}, ${halves(row.points)} points`}>
+              <Avatar name={row.name} photoUrl={avatars.get(row.name) ?? null} size={24} />
+              <Text style={styles.popupName} numberOfLines={1}>{row.name}</Text>
+              <Text style={[styles.popupPoints, row.points === 0 && styles.popupZero]}>{halves(row.points)}</Text>
+            </View>) : <Text style={styles.muted}>No players yet</Text>}
+          </View>)}
+        </View>
+      </View>
+    </Pressable>
+  </Modal>;
 }
 
 /**
@@ -700,23 +763,23 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   scroll: { paddingBottom: 48 },
   section: { marginTop: 14 },
   day: { marginTop: 6, paddingVertical: 8 }, // your golf day sits straight on the tray, no box of its own (owner 2026-11-27)
-  profile: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 },
+  profile: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 },
+  dayBlock: { gap: 8 },
+  dayBlockLine: { paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.16)" },
+  dayRound: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  dayTime: { width: 70, fontFamily: fonts.bold, fontSize: 15, lineHeight: 20, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   identity: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 },
   name: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   username: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(255,255,255,0.6)" },
   summary: { flexDirection: "row", gap: 8 },
   statLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
   statValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
-  date: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
-  dayCourse: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  date: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.boardGold, textTransform: "uppercase" },
+  dayCourse: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },
   dayMatch: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
   navRow: { flexDirection: "row", alignItems: "center", marginTop: 12, marginHorizontal: gutter, gap: 8 },
-  pill: { flexDirection: "row", marginTop: 4 },
-  pillTab: { flex: 1, height: 34, marginHorizontal: 2, borderRadius: radius.control, borderWidth: 1.5, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
-  pillTabOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.08)" },
-  pillText: { fontFamily: fonts.capsBold, fontSize: 15, color: "rgba(251,248,241,0.6)" },
-  pillTextOn: { color: colors.avatarGold },
-  dayClip: { overflow: "hidden" },
+  pill: { marginHorizontal: 0, marginTop: 4 },
+  dayClip: { overflow: "hidden", justifyContent: "flex-end" }, // drawer: the day rides the box's bottom edge as it opens
   handleRow: { position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" },
   handle: { width: 60, height: 18, alignItems: "center", justifyContent: "center" },
   handleBar: { width: 16, height: 2, borderRadius: 1, backgroundColor: "rgba(251,248,241,0.6)" },
@@ -726,10 +789,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   switchText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk },
   switchTextOn: { color: colors.maroon900 },
   rounds: { marginTop: 14, alignItems: "center", gap: 2 },
-  roundPill: { minHeight: minTap, paddingHorizontal: 22, justifyContent: "center" },
-  roundPillOn: {},
-  roundText: { fontFamily: fonts.capsBold, fontSize: 15, color: "rgba(251,248,241,0.6)" },
-  roundTextOn: { color: colors.avatarGold, textShadowColor: "rgba(220,196,149,0.25)", textShadowRadius: 8, textShadowOffset: { width: 0, height: 0 } },
+  roundRow: { marginHorizontal: 0, gap: 4 },
   roundCourse: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream, textAlign: "center", paddingHorizontal: gutter },
   roundFormat: { fontFamily: fonts.regular, fontSize: 13, color: colors.avatarGold },
   notice: { marginHorizontal: gutter, marginTop: 12, padding: 12, borderRadius: radius.control, backgroundColor: colors.inviteFill, borderWidth: 1, borderColor: colors.avatarRing },
@@ -811,8 +871,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pillSwitchOn: { backgroundColor: colors.cream },
   pillSwitchText: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.6, color: "rgba(255,255,255,0.7)" },
   pillSwitchTextOn: { color: colors.maroon900 },
-  boardTabs: { flexDirection: "row", gap: 8, marginHorizontal: gutter, marginTop: 12 },
-  boardTab: { flex: 1, height: 34, borderRadius: radius.control, borderWidth: 1.5, borderColor: "rgba(220,196,149,0.25)", alignItems: "center", justifyContent: "center" },
+  boardTabs: { marginTop: 12 },
   cardCell: { flex: 1, alignItems: "center", gap: 2 },
   cardHole: { fontFamily: fonts.capsSemibold, fontSize: 10, color: colors.boardGold },
   cardPar: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
@@ -820,6 +879,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchResult: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
   // 1pt wider than the screen on each side, so the straight side lines sit just off screen: only the bottom line and its
   // curves up into the screen edges show (owner 2026-11-27).
+  trayGlass: { borderColor: "rgba(201,168,110,0.35)" },
+  trayGlassShape: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   tray: { marginHorizontal: -1, paddingTop: 6, paddingBottom: 20, paddingHorizontal: gutter + 1, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, borderWidth: 1, borderTopWidth: 0, borderColor: "rgba(201,168,110,0.45)", overflow: "hidden" },
   // Team names centered on the TO WIN block; the scores sit in their own row underneath.
   teamTop: { flexDirection: "row", alignItems: "center", paddingTop: 10, paddingHorizontal: 14 },
@@ -827,7 +888,17 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   toWinGap: { width: 80 },
   toWinBox: { width: 80, alignItems: "center" },
   toWinLabel: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.1, color: colors.tripLabel },
-  pointsOpen: { flexDirection: "row", gap: 12, paddingHorizontal: 14, paddingBottom: 8 },
+  popup: { position: "absolute", left: gutter, right: gutter, borderRadius: 20, overflow: "hidden", padding: 16, gap: 12 },
+  popupGlass: { borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.22)" },
+  popupSolid: { borderWidth: 1, borderColor: "rgba(251,248,241,0.18)" },
+  popupColumns: { flexDirection: "row", gap: 14 },
+  popupTeamHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 6, paddingBottom: 6, marginBottom: 4, borderBottomWidth: 2 },
+  popupTeam: { flex: 1, fontFamily: fonts.bold, fontSize: 16 },
+  popupTeamScore: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, fontVariant: ["tabular-nums"] },
+  popupRow: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 34 },
+  popupName: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  popupPoints: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream, fontVariant: ["tabular-nums"] },
+  popupZero: { color: "rgba(251,248,241,0.4)" },
   win: { alignItems: "center", gap: 6, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "rgba(201,168,110,0.35)", marginHorizontal: 14 },
   winPct: { fontFamily: fonts.bold, fontSize: 13, color: colors.white },
   winBar: { width: "100%", height: 5, borderRadius: 5, flexDirection: "row", overflow: "hidden", backgroundColor: "rgba(255,255,255,0.12)" },

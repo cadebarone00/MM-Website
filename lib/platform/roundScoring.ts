@@ -39,7 +39,7 @@ export function wolfView(hole: number, range: [number, number], names: string[],
     wolf,
     who,
     title: `${who} ${you ? "are" : "is"} the Wolf`,
-    hint: chosen === undefined ? "Pick a partner, or go it alone" : chosen === null ? `${who} ${you ? "go" : "goes"} Lone Wolf · points ×2` : `${who} + ${names[chosen]} vs the rest`,
+    hint: chosen === undefined ? "Pick a partner, or go it alone" : chosen === null ? `${who} ${you ? "go" : "goes"} Lone Wolf · 1 point per player` : `${who} + ${names[chosen]} vs the rest`,
     partners: names.map((_, i) => i).filter((i) => i !== wolf),
   };
 }

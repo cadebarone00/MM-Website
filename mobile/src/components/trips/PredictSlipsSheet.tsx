@@ -40,7 +40,7 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose, format, title 
   const shownSlips = tab === "open" ? openSlips : closedSlips;
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   return (
-    <SlideUp onClose={onClose}>
+    <SlideUp glass onClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <View style={styles.top}>
           <Text style={styles.title} numberOfLines={1}>{title}</Text>
@@ -119,7 +119,7 @@ function Row({ label, value, styles, bold = false, color, faded = false }: { lab
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1 }, // SlideUp draws the background (Liquid Glass on iOS 26)
   top: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 10 },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
   pnl: { alignItems: "flex-end" },

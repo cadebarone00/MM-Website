@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { SheetGrabber } from "~/components/SheetGrabber.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { useDragToClose } from "~/components/dragToClose.ts";
+import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
@@ -38,10 +39,13 @@ export function PredictKeypadSheet({ title, legs, balance, busy, error, format, 
   const [sheetHeight, setSheetHeight] = useState(height);
   const drag = useDragToClose(onClose, sheetHeight);
   const ok = !busy && spend > 0 && !over;
+  const glass = useGlass();
   return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.overlay}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
-      <Animated.View style={{ transform: [{ translateY: drag.y }] }}><SafeAreaView edges={["bottom"]} style={styles.sheet} onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}>
+      <Animated.View style={{ transform: [{ translateY: drag.y }] }}><SafeAreaView edges={["bottom"]} style={[styles.sheet, glass && styles.glassSheet]} onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}>
+        {/* Apple Liquid Glass body on iOS 26 (maroon tint); solid maroon elsewhere. */}
+        <GlassBacking radius={34} tint={`${colors.maroon900}cc`} />
         <View style={styles.grabArea} />
         <View style={styles.top}>
           <Text style={styles.title} numberOfLines={1}>{parlay ? `${legs.length}-Leg Parlay` : title}</Text>
@@ -95,6 +99,7 @@ export function PredictKeypadSheet({ title, legs, balance, busy, error, format, 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" },
   sheet: { paddingHorizontal: gutter, paddingBottom: gutter, gap: 10, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.maroon900, borderTopWidth: 1, borderColor: white(0.12) },
+  glassSheet: { backgroundColor: "transparent", borderTopLeftRadius: 34, borderTopRightRadius: 34, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: white(0.22) },
   grabArea: { minHeight: 28, alignItems: "center", justifyContent: "center" },
   grab: { width: 36, height: 4, borderRadius: 2, backgroundColor: white(0.3) },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

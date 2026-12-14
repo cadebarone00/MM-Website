@@ -1,7 +1,7 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
-import { getMyPreferences, wantsNotification } from "@/lib/profile/preferencesServer";
-import { allowedAtLevel, catalogEntry, fillBlanks, pickWording, type NotificationKind } from "./catalog.ts";
+import { getMyPreferences } from "@/lib/profile/preferencesServer";
+import { catalogEntry, fillBlanks, notificationsOn, pickWording, type NotificationKind } from "./catalog.ts";
 import { batches, expoMessage, EXPO_PUSH_URL, failureReason, splitByBuild, ticketOutcomes, type ExpoMessage, type PushContent } from "./expoPush.ts";
 
 /**
@@ -61,12 +61,10 @@ export async function sendPush(input: { to: string[]; kind: NotificationKind; va
   try {
     const entry = catalogEntry(input.kind);
     const people = [...new Set(input.to)];
-    // Settings → Notifications: the person's level (All / Important / Big moments / None, owner 2026-12-08); someone who
-    // hasn't picked one yet keeps their old switch for this type (always on when the type has no switch).
+    // Settings → Notifications On / Off (owner 2026-12-13): Off = nothing; On or never picked = everything.
     const allowed = (await Promise.all(people.map(async (id) => {
       const prefs = await getMyPreferences(id).catch(() => null);
-      if (prefs?.notificationLevel) return allowedAtLevel(input.kind, prefs.notificationLevel) ? id : null;
-      return !entry.switch || (await wantsNotification(id, entry.switch, "push")) ? id : null;
+      return notificationsOn(prefs?.notificationLevel) ? id : null;
     }))).filter((id): id is string => !!id);
     const devices = await devicesFor(allowed);
     if (devices === "not_installed") return { status: "not_installed" };

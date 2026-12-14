@@ -15,7 +15,8 @@ import { savedTripPresentation } from "./savedTripPresentation";
 import { skinsRoundsFrom } from "./tripSkins";
 import type { GolfMatchPreview } from "./golfTripPreviewFixture";
 import type { CompetitionStructure } from "./golfTripNavigation";
-import type { TripSetupSnapshot } from "./savedTripSetup";
+import { golfDayNumber, type SetupBasis, type TripSetupSnapshot } from "./savedTripSetup";
+import { tripSchedule } from "./tripScheduleView";
 import type { SavedTravelSnapshot } from "./savedTripTravel";
 import { tapInPath } from "./tapIn";
 import { roundScoringFrom } from "./teamPoints";
@@ -133,7 +134,8 @@ export function predictSettingsFrom(setup: Record<string, unknown>): { on: boole
  */
 export function tripGolfView(savedTrip: SavedGolfTrip, setup: Record<string, unknown>, live: TripRoundScoring | null, viewerId: string) {
   const accepted = savedTrip.members.filter((m) => m.profileId && m.invitationStatus === "accepted");
-  const tripRoundNumbers = savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: r.dayNumber }));
+  // By golf day (owner 2026-12-13): Settings keys each round "<golf day index>-<slot>", saved day numbers count trip days.
+  const tripRoundNumbers = savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: golfDayNumber(r.dayNumber, setup) }));
   const match = { ...savedTripPresentation(savedTrip, live, undefined, setup.teamNames), roundScoring: roundScoringFrom(tripRoundNumbers, setup.compFormats as Record<string, RoundCompSettings> | undefined,
     setup.compRounds as Record<string, boolean> | undefined, Number(setup.playerTotal) || accepted.length, setup.teeTimes as Record<string, string[]> | undefined),
     skins: skinsRoundsFrom(tripRoundNumbers, setup, accepted.map((m) => m.displayName)) };
@@ -145,6 +147,16 @@ export function tripGolfView(savedTrip: SavedGolfTrip, setup: Record<string, unk
     : scoringMethod === "match_play" ? { individual: false, team: true } : scoringMethod ? { individual: true, team: false } : { individual: true, team: true };
   const viewerName = accepted.find((m) => m.profileId === viewerId)?.displayName ?? null;
   return { accepted, match, types, competitive, structure, viewerName };
+}
+
+/**
+ * Each round's competition line by round number ("Alternate Shot", "Singles · Stroke Play", "Not in the competition"),
+ * looked up by Trip Settings' own schedule keys ("<golf day index>-<slot>", tripSchedule), the same way the Golf tab and
+ * Golf Schedule do. The trip's saved day numbers count trip days (a golf-free arrival day is day 1), so they can't be
+ * turned into keys directly.
+ */
+export function competitionRoundFormats(values: Record<string, unknown>, basis: SetupBasis): Map<number, string | null> {
+  return new Map(tripSchedule(values, basis).slots.map((slot) => [slot.number, roundFormatLine(values, slot.key)]));
 }
 
 /** Everything on Home, from the trip page data. `now` = "YYYY-MM-DDTHH:mm" (device local, read once when Home opens). */
@@ -201,13 +213,14 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   })) })) ?? null : rawSlots;
 
   // Competition: everything the trip's competition is, from its real settings. Each round's format is the one the
-  // organizer saved in Golf Schedule / Settings (compFormats, same line the schedule shows), keyed "<day index>-<slot>".
+  // organizer saved in Golf Schedule / Settings (compFormats, same line the schedule shows), found by the Settings
+  // schedule's own slot key (owner 2026-12-13: Comp Info showed Singles for rounds saved as Alternate Shot / Fourball).
   const compValues = competitionTypes ? { ...setup, localCompetitionType: competitionTypes } : setup;
+  const roundFormats = competitionRoundFormats(compValues, data.setupSnapshot.basis);
   const base = competitionTypes ? homeCompetitionSummary({ types: competitionTypes, scoring: match.roundScoring,
-    rounds: plannedRounds(draft).map((round, _, all) => {
+    rounds: plannedRounds(draft).map((round) => {
       const planned = rounds.find((r) => r.number === round.number);
-      const slot = all.filter((r) => r.dayNumber === round.dayNumber).findIndex((r) => r.number === round.number);
-      return { number: round.number, dayNumber: round.dayNumber, format: roundFormatLine(compValues, `${round.dayNumber - 1}-${slot}`) ?? planned?.format, course: planned?.course };
+      return { number: round.number, dayNumber: round.dayNumber, format: roundFormats.get(round.number) ?? planned?.format, course: planned?.course };
     }) }) : null;
   // Team wins by strokes (owner 2026-12-10): no points total or points to win.
   const competition = base && { ...base, ...(byStrokes(teamWinOf(setup)) ? { totalPoints: null, toWin: null } : {}), yourTeam: yourTeam({ teamFormat: base.teamFormat, me: viewerName, players: rosterNames,

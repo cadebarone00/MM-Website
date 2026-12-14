@@ -32,7 +32,7 @@ export function PredictLeaderboardSheet({ tripId, onClose, onPick }: { tripId: s
     return () => { live = false; };
   }, [tripId]);
   return (
-    <SlideUp onClose={onClose}>
+    <SlideUp glass onClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <Text style={styles.title} accessibilityRole="header">Leaderboard</Text>
         {rows === null ? <Text style={styles.empty}>Loading…</Text> : rows === "error" ? <Text style={styles.empty}>Couldn't load. Try again.</Text> : (
@@ -65,7 +65,7 @@ export function PredictLeaderboardSheet({ tripId, onClose, onPick }: { tripId: s
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1 }, // SlideUp draws the background (Liquid Glass on iOS 26)
   title: { paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 12, fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
   list: { paddingBottom: 40 },
   // Edge to edge, so a row's highlight runs right across (owner 2026-12-08); every column fits, no sliding.

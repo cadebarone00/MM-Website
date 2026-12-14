@@ -23,6 +23,8 @@ import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, ra
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { BallMarker } from "~/components/BallMarker.tsx";
+import { GlassBacking, useGlass } from "~/components/Glass.tsx";
+import { GlassSegments } from "./GlassSegments.tsx";
 import { moveLabel, notePrices, PredictBetSheet } from "./PredictBetSheet.tsx";
 import { PredictSlipsSheet, type Slip } from "./PredictSlipsSheet.tsx";
 import { PredictKeypadSheet } from "./PredictKeypadSheet.tsx";
@@ -359,6 +361,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   /** Team wins by strokes (owner 2026-12-10). */ teamStrokes?: TeamStrokesSetup | null }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const glass = useGlass();
   const { profiles, settled, loadedAt } = usePredictProfiles(tripId, sample);
   const { markets: ready, changedAt } = useMarkets(tripId, match, structure, profiles, settled, saved, sample, roundDays, teamStrokes);
   const loading = ready === null;
@@ -639,42 +642,26 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
           <Pressable accessibilityRole="button" accessibilityLabel={`${open.length} slips. Open`} onPress={() => setSlips(true)} style={styles.walletStat}>
             <Text style={styles.label}>Slips</Text><Text style={styles.value}>{loading ? "…" : open.length}</Text>
           </Pressable>
-          <View style={styles.moneySwitch} accessibilityRole="tablist" accessibilityLabel="Prices as percent or multiplier">
-            {(["price", "multiple"] as const).map((m) => (
-              <Pressable key={m} accessibilityRole="tab" accessibilityState={{ selected: money === m }} onPress={() => setMoney(m)} style={[styles.moneyItem, money === m && styles.moneyOn]}>
-                <Text style={[styles.moneyText, money === m && styles.moneyTextOn]}>{m === "price" ? "%" : "×"}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <GlassSegments small style={styles.moneySwitch} label="Prices as percent or multiplier" value={money} onPress={setMoney}
+            items={[{ id: "price", text: "%" }, { id: "multiple", text: "×" }]} />
         </View>
       </View>
       {wallet.error && <Text style={styles.error} accessibilityRole="alert">{wallet.error}</Text>}
 
-      {/* Team · Individual · Props (owner 2026-12-08): the trip page's underline tabs. */}
-      <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Bet groups">
-        {groups.map((g) => <Pressable key={g} accessibilityRole="tab" accessibilityState={{ selected: group === g }} onPress={() => { setGroup(g); setMenu(null); }} style={styles.tab}>
-          <Text style={[styles.tabText, group === g && styles.tabTextOn]} numberOfLines={1}>{g}</Text>
-          <View style={[styles.tabLine, group === g && styles.tabLineOn]} />
-        </Pressable>)}
-      </View>
+      {/* Team · Individual · Props: Apple Liquid Glass segmented control (owner 2026-12-13; was underline tabs). */}
+      <GlassSegments label="Bet groups" value={group} onPress={(g) => { setGroup(g); setMenu(null); }} items={groups.map((g) => ({ id: g, text: g }))} />
       {/* Whole Trip · Day · Round: big headings (the tabs above are underlined); Day and Round open their lists. */}
       {/* Trip · Day · Session (owner 2026-12-08): even thirds across the row, no lines; the chosen one bright, the rest grey. */}
-      {scopes.length > 0 && <View style={styles.sideSwitch} accessibilityRole="tablist" accessibilityLabel="Trip, day or session">
-        {(["trip", "day", "round"] as Scope[]).map((sc) => <View key={sc} style={styles.sideItem}>
-          {/* Day / Session are the drop-downs (owner 2026-12-08): the first tap picks it and shows a small red arrow, the
-              second opens the list. */}
-          {scopes.includes(sc) && <Pressable accessibilityRole="tab" accessibilityState={{ selected: scope === sc, expanded: sc !== "trip" && scope === sc ? menu === sc : undefined }} hitSlop={8} style={styles.sideTap}
-            accessibilityHint={sc !== "trip" && scope === sc ? "Tap again to choose another" : undefined}
-            onPress={() => { if (sc !== "trip" && scope === sc) setMenu(menu === sc ? null : sc); else { setScope(sc); setMenu(null); } }}>
-            <Text style={[styles.sideText, scope === sc && styles.sideTextOn]}>
-              {sc === "day" && scope === "day" ? `Day ${day}` : sc === "round" && scope === "round" ? `Session ${round + 1}` : SCOPE_LABEL[sc]}
-              {sc !== "trip" && scope === sc && <Text style={styles.sideArrow}> {menu === sc ? "▴" : "▾"}</Text>}
-            </Text>
-          </Pressable>}
-        </View>)}
-      </View>}
+      {/* Owner 2026-12-13: a second glass segmented control. Day / Session are the drop-downs (owner 2026-12-08): the first
+          tap picks it and shows a small red arrow, the second opens the list. */}
+      {scopes.length > 0 && <GlassSegments label="Trip, day or session" value={scope}
+        onPress={(sc) => { if (sc !== "trip" && scope === sc) setMenu(menu === sc ? null : sc); else { setScope(sc); setMenu(null); } }}
+        items={scopes.map((sc) => ({ id: sc, expanded: sc !== "trip" && scope === sc ? menu === sc : undefined, hint: sc !== "trip" && scope === sc ? "Tap again to choose another" : undefined,
+          text: <>{sc === "day" && scope === "day" ? `Day ${day}` : sc === "round" && scope === "round" ? `Session ${round + 1}` : SCOPE_LABEL[sc]}
+            {sc !== "trip" && scope === sc && <Text style={styles.sideArrow}> {menu === sc ? "▴" : "▾"}</Text>}</> }))} />}
       {/* The list (owner 2026-12-08: "bet on Day 3 on Day 1"): any day or session, LIVE / UPCOMING; finished ones greyed out. */}
-      {menu && <View style={[styles.h2hMenu, { marginHorizontal: gutter }]} accessibilityRole="menu">
+      {menu && <View style={[styles.h2hMenu, glass && styles.glassClear, { marginHorizontal: gutter }]} accessibilityRole="menu">
+        <GlassBacking radius={MENU_RADIUS} />
         {(menu === "day" ? daysHere : roundsHere).map((n, i) => {
           const on = menu === "day" ? n === day : n === round, state = tagOf(menu, n), over = state === "done";
           return <Pressable key={n} accessibilityRole="menuitem" accessibilityState={{ selected: on, disabled: over }} disabled={over} onPress={() => { if (menu === "day") setPickedDay(n); else setPickedRound(n); setMenu(null); }}
@@ -758,6 +745,7 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
   const isLocked = (pool: Pool, outcome: number) => !!locked?.(pool, outcome);
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const glass = useGlass();
   const pct = useContext(PriceFormat); // % or × (the Predict screen's switch)
   // A price (a number) opens the bet slip; anywhere else on the card opens the chart page (owner 2026-12-04).
   // A player's name opens their scores + stats; the rest of the row still picks the bet. A tappable Text (iOS gives it the
@@ -948,7 +936,8 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
     // Two drop-down menus (owner 2026-12-03): the chosen name with a ▾; tap to open the player list under it.
     const select = (side: "a" | "b", id: string | undefined) => <Pressable accessibilityRole="combobox" accessibilityLabel={`Player ${side === "a" ? 1 : 2}: ${people.find((p) => p.id === id)?.name ?? "none"}`}
       accessibilityState={{ expanded: h2h.picking === side }} onPress={() => setH2h((x) => ({ ...x, picking: x.picking === side ? null : side }))}
-      style={[styles.h2hSelect, h2h.picking === side && styles.h2hSelectOpen]}>
+      style={[styles.h2hSelect, glass && styles.glassClear, h2h.picking === side && styles.h2hSelectOpen]}>
+      <GlassBacking radius={SELECT_RADIUS} />
       <Text style={styles.h2hSelectText} numberOfLines={1}>{people.find((p) => p.id === id)?.name ?? "Pick"}</Text>
       <Text style={styles.h2hChevron}>{h2h.picking === side ? "▴" : "▾"}</Text>
     </Pressable>;
@@ -957,7 +946,8 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
     h2hPool = pool;
     body = <>
       <View style={styles.h2hRow}>{select("a", a)}<Text style={styles.small}>vs</Text>{select("b", b)}</View>
-      {h2h.picking && <View style={styles.h2hMenu} accessibilityRole="menu">
+      {h2h.picking && <View style={[styles.h2hMenu, glass && styles.glassClear]} accessibilityRole="menu">
+        <GlassBacking radius={MENU_RADIUS} />
         {people.map((p, i) => <Pressable key={p.id} accessibilityRole="menuitem" accessibilityState={{ selected: p.id === chosen }} onPress={() => pick(p.id)}
           style={({ pressed }) => [styles.h2hOption, i > 0 && styles.h2hOptionLine, pressed && styles.h2hOptionPressed]}>
           <Text style={[styles.h2hOptionText, p.id === chosen && styles.h2hOptionOn]} numberOfLines={1}>{p.name}</Text>
@@ -1071,6 +1061,7 @@ function LineWheel({ label, labels, index, onChange }: { label: string; labels: 
   </View>;
 }
 
+const MENU_RADIUS = 14, SELECT_RADIUS = 12;
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // TestFlight look (website GolfTripPredict.module.css, compact pass): Spectral titles, Barlow for everything else.
   wallet: { marginHorizontal: gutter, gap: 6 },
@@ -1079,20 +1070,14 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   walletCoinsRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   walletCoins: { fontFamily: fonts.bold, fontSize: 22, color: TAN, fontVariant: ["tabular-nums"] },
   walletStats: { flexDirection: "row", alignItems: "center", gap: 22 },
-  moneySwitch: { marginLeft: "auto", flexDirection: "row", padding: 2, borderRadius: 999, borderWidth: 1, borderColor: white(0.18) },
-  moneyItem: { minWidth: 30, height: 24, paddingHorizontal: 8, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  moneyOn: { backgroundColor: white(0.85) },
-  moneyText: { fontFamily: fonts.semibold, fontSize: 12, color: white(0.7) },
-  moneyTextOn: { color: colors.maroon900 },
+  moneySwitch: { marginLeft: "auto", marginHorizontal: 0 },
+  glassClear: { backgroundColor: "transparent", borderColor: white(0.18) },
   walletStat: { flexDirection: "row", alignItems: "baseline", gap: 7 },
   label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.9, color: "rgba(220,196,149,0.85)", textTransform: "uppercase" },
   value: { fontFamily: fonts.capsBold, fontSize: 16, color: colors.white, fontVariant: ["tabular-nums"] },
   note: { fontFamily: fonts.capsSemibold, fontSize: 12, color: white(0.6) },
   error: { marginHorizontal: gutter, fontFamily: fonts.semibold, fontSize: 13, color: colors.errorOnMaroon },
   empty: { marginHorizontal: gutter, fontFamily: fonts.capsSemibold, fontSize: 14, color: "rgba(220,196,149,0.8)", textAlign: "center", paddingVertical: 12 },
-  tabs: { flexDirection: "row", paddingHorizontal: gutter, borderBottomWidth: 2, borderBottomColor: "rgba(251,248,241,0.18)" },
-  tab: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", marginBottom: -2 },
-  tabOn: { backgroundColor: TAN, borderColor: TAN },
   tabText: { fontFamily: fonts.capsBold, fontSize: 15, letterSpacing: 0.3, color: "rgba(255,255,255,0.55)" },
   tabTextOn: { color: colors.cream, textShadowColor: "rgba(251,248,241,0.55)", textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
   tabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
@@ -1130,11 +1115,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   h2hRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   periodSelect: { flex: 0, marginHorizontal: gutter },
   stateTag: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.6, color: white(0.5) },
-  h2hSelect: { flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: white(0.25), backgroundColor: "rgba(0,0,0,0.2)" },
+  h2hSelect: { flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, paddingHorizontal: 12, borderRadius: SELECT_RADIUS, overflow: "hidden", borderWidth: 1, borderColor: white(0.25), backgroundColor: "rgba(0,0,0,0.2)" },
   h2hSelectOpen: { borderColor: colors.goldBright },
   h2hSelectText: { flex: 1, fontFamily: fonts.capsBold, fontSize: 13, color: colors.cream },
   h2hChevron: { fontSize: 12, color: colors.goldBright },
-  h2hMenu: { borderRadius: 8, borderWidth: 1, borderColor: white(0.2), backgroundColor: "rgba(0,0,0,0.35)", overflow: "hidden" },
+  h2hMenu: { borderRadius: MENU_RADIUS, borderWidth: 1, borderColor: white(0.2), backgroundColor: "rgba(0,0,0,0.35)", overflow: "hidden" },
   h2hOption: { minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12 },
   h2hOptionLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.15) },
   h2hOptionPressed: { backgroundColor: white(0.08) },
@@ -1165,11 +1150,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   switch: { flexDirection: "row", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorderSoft, padding: 3 },
   blockHeading: { marginHorizontal: gutter, marginTop: 8, fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  sideSwitch: { flexDirection: "row", alignItems: "center", marginHorizontal: gutter },
-  sideItem: { flex: 1, alignItems: "center" },
-  sideTap: { minHeight: 36, justifyContent: "center", paddingHorizontal: 8 },
-  sideText: { fontFamily: fonts.bold, fontSize: 17, color: white(0.35) },
-  sideTextOn: { color: colors.cream },
   sideArrow: { fontSize: 13, color: "#ff4d4d" },
   underTabs: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.boardBorderSoft },
   underTab: { flex: 1, minHeight: 34, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },

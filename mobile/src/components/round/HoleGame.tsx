@@ -72,7 +72,7 @@ function Wolf({ hole, range, names, input, onChange, wolf, photos }: { hole: num
       <Text style={styles.wolfName}>{view.who}</Text>
       <View style={styles.columns}>
         {view.partners.map((i) => <Column key={i} label={names[i]} badge="" person={{ name: names[i], photo: photos?.[i] }} on={input.wolfPartner === i} onPress={() => onChange(withWolfPick(input, i))} />)}
-        <Column label="Lone Wolf" badge="×2" on={input.wolfPartner === null} onPress={() => onChange(withWolfPick(input, null))} />
+        <Column label="Lone Wolf" badge="" on={input.wolfPartner === null} onPress={() => onChange(withWolfPick(input, null))} />
       </View>
     </View>
   );

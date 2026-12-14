@@ -9,7 +9,7 @@ import {
 } from "@/lib/profile/preferences";
 import { applyScheme, COLOR_SCHEMES, type ColorSchemeId } from "@/lib/theme/colorSchemes";
 import styles from "./Settings.module.css";
-import { NOTIFICATION_LEVELS } from "@/lib/notifications/catalog";
+import { notificationsOn } from "@/lib/notifications/catalog";
 
 /** Saves one change and returns the saved preferences (throws to show an error). Live = PUT /api/account/preferences. */
 export type SavePreference = (change: PreferenceChange) => Promise<Preferences>;
@@ -36,16 +36,17 @@ function Switch({ on, label, onChange }: { on: boolean; label: string; onChange:
   return <button type="button" role="switch" aria-checked={on} aria-label={label} className={styles.switch} onClick={() => onChange(!on)}><span className={styles.switchKnob} /></button>;
 }
 
-/** Settings → Notifications (owner 2026-12-08): one choice — All, Important, Big moments or None; phone only (no emails). */
+/** Settings → Notifications (owner 2026-12-13): one On / Off switch (was All / Important / Big moments / None); phone only
+ *  (no emails). Not picked yet = On. Off = nothing at all. */
 export function NotificationSettings({ initial, save = saveAccountPreference }: { initial: Preferences; save?: SavePreference }) {
   const { prefs, change, error } = usePreferences(initial, save);
-  const chosen = prefs.notificationLevel ?? "all";
+  const on = notificationsOn(prefs.notificationLevel);
   return <div>
-    <ul className={styles.notifyList} role="radiogroup" aria-label="Notifications">
-      {NOTIFICATION_LEVELS.map(({ id, label }) => <li key={id} className={styles.notifyRow}>
-        <span className={styles.notifyLabel}>{label}</span>
-        <Switch on={chosen === id} label={label} onChange={() => void change({ notificationLevel: id })} />
-      </li>)}
+    <ul className={styles.notifyList}>
+      <li className={styles.notifyRow}>
+        <span className={styles.notifyLabel}>Notifications</span>
+        <Switch on={on} label="Notifications" onChange={(next) => void change({ notificationLevel: next ? "all" : "none" })} />
+      </li>
     </ul>
     {error && <p role="alert" className={styles.error}>{error}</p>}
   </div>;

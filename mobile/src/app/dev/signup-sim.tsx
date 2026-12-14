@@ -16,7 +16,7 @@ import { LegalDocSheet, type LegalDoc } from "~/components/dev/LegalDocSheet.tsx
 import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
 import { CODE_LENGTH, cleanCode, isEmail, passwordCheck, statusWords } from "~/lib/onboardingFlow.ts";
 import {
-  SIM_CODE, SIM_PEOPLE, SIM_PROBLEMS, SIM_SCREENS, simBack, simBirthday, simCode, simLogIn, simProgress, simSave, simSignUp,
+  SIM_CODE, SIM_PASSWORD, SIM_PEOPLE, SIM_PROBLEMS, SIM_SCREENS, simBack, simBirthday, simCode, simLogIn, simPassword, simProgress, simSave, simSignUp,
   simStartBirthday, type SimPerson, type SimProblem, type SimScreen,
 } from "~/lib/signupSim.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
@@ -205,7 +205,7 @@ function NewPassword({ sim, kind }: Props & { kind: "create" | "reset" }) {
   const call = useCall();
   const check = passwordCheck(password, confirm);
   const save = () => { if (check.ready && !call.busy) void call.run(() => {
-    const reply = simSave(sim.problem);
+    const reply = simPassword(password, sim.problem);
     if (!reply.ok) return reply.error;
     if (kind === "create") sim.go("name"); else sim.go("log-in", "password-saved");
   }); };
@@ -215,6 +215,7 @@ function NewPassword({ sim, kind }: Props & { kind: "create" | "reset" }) {
       <AuthField label="Confirm Password" password value={confirm} onChangeText={setConfirm} autoCapitalize="none" textContentType="none" autoComplete="off" importantForAutofill="no" onSubmitEditing={save} />
       <AuthMessage error={call.error ?? check.problem} />
       <Button label={call.busy ? "Saving…" : kind === "create" ? "Continue" : "Save password"} onPress={save} disabled={!check.ready || call.busy} loading={call.busy} />
+      <Text style={styles.simHint}>Simulator: the password is {SIM_PASSWORD}</Text>
     </Frame>
   );
 }
@@ -372,7 +373,7 @@ function LogIn({ sim, setEmail }: Props) {
   const call = useCall();
   const ready = email.trim() !== "" && password !== "" && !call.busy;
   const logIn = () => { if (ready) void call.run(() => {
-    const reply = simLogIn(sim.person, sim.problem);
+    const reply = simLogIn(sim.person, sim.problem, password);
     if (!reply.ok && reply.code === "unverified") { setEmail(email.trim()); sim.go("verify"); return; }
     if (!reply.ok) return reply.error;
     sim.go("play");
@@ -384,7 +385,7 @@ function LogIn({ sim, setEmail }: Props) {
       <AuthMessage error={call.error} notice={sim.notice === "password-saved" ? "Password saved. Log in with your new password." : null} />
       <Button label={call.busy ? "Logging in…" : "Log in"} onPress={logIn} disabled={!ready} loading={call.busy} />
       <AuthLink label="Forgot password?" onPress={() => { setEmail(email.trim()); sim.go("forgot"); }} />
-      <Text style={styles.simHint}>Simulator: logging in works when Person is &quot;Email has an account&quot;.</Text>
+      <Text style={styles.simHint}>Simulator: the password is {SIM_PASSWORD}</Text>
     </Frame>
   );
 }

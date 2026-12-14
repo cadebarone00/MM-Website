@@ -40,14 +40,14 @@ test("daytona: middle can't lose; left best ball beats right = +2 each / -2 each
   assert.ok(tied.standings.every((s) => s.value === "0"), "tied best balls = no points");
 });
 
-test("wolf: rotates, partner side wins 1 each, lone wolf doubles, unpicked holes don't score", () => {
+test("wolf: rotates, winners take 1 from each player they beat, Lone Wolf not doubled (owner 2026-12-13), unpicked holes don't score", () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5].map((h) => wolfFor(h, ALL, 5)), [0, 1, 2, 3, 4, 0]);
   const inputs: HoleInput[] = [{ wolfPartner: 1 }, { wolfPartner: null }];
   const r = scoreGame(game("wolf"), names(4), course, ALL, card(4, [[0, 0, 3], [1, 1, 4]], 3), inputs);
-  // Hole 1: Cam (wolf) + Cade win: +2 each, Jake & Mike -2. Hole 2: Cade lone wolf birdies: +2 from each of 3 = +6.
-  assert.equal(value(r, "Cade"), "+8");
-  assert.equal(value(r, "Cam"), "0");
-  assert.equal(value(r, "Jake"), "-4");
+  // Hole 1: Cam (wolf) + Cade win: +2 each, Jake & Mike -2. Hole 2: Cade Lone Wolf birdies: +1 from each of 3 = +3.
+  assert.equal(value(r, "Cade"), "+5");
+  assert.equal(value(r, "Cam"), "+1");
+  assert.equal(value(r, "Jake"), "-3");
 });
 
 test("skins carry over on ties; birdies never double a skin (pot game, owner 2026-12-01)", () => {
@@ -173,7 +173,7 @@ test("wolf Who's Losing (owner 2026-11-30): leftover holes go to the player lowe
   const kept = wolvesFor(game("wolf"), names(5), course, ALL, strokes, inputs);
   assert.deepEqual(kept.slice(15), [0, 1, 2], "keep order: rotation carries on");
   const losing = wolvesFor(game("wolf", { wolfLast: "losing" }), names(5), course, ALL, strokes, inputs);
-  // Lone Wolf wins 2 from each: Cam +8, the other four −2 each; Cade is first in the order among the lowest.
+  // Lone Wolf wins 1 from each: Cam +4, the other four −1 each; Cade is first in the order among the lowest.
   assert.equal(losing[15], 1, "lowest points, ties to the first in order");
   assert.deepEqual(losing.slice(0, 15), kept.slice(0, 15), "earlier holes keep the rotation");
 });

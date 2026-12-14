@@ -205,7 +205,7 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   return (
     // A pull-down sheet (owner 2026-12-04: "easier to slide down to get out of"): drag the grab bar, the title, or the
     // page when it's scrolled to the top; a tap on the dimmed background closes it too.
-    <SlideUp onClose={onClose}>
+    <SlideUp glass onClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <View style={styles.top}>
           <Text style={styles.title} numberOfLines={1}>{title}</Text>
@@ -412,7 +412,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pickTextOn: { color: colors.white },
   pickLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   pickLineOn: { backgroundColor: colors.avatarGold },
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1 }, // SlideUp draws the background (Liquid Glass on iOS 26)
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 8 },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   content: { paddingHorizontal: gutter, paddingBottom: 40, gap: 14 },

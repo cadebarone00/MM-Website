@@ -2,6 +2,7 @@ import { tournamentPreview, teeTimeLabel, type CodeTournament } from "./codeTour
 import { matchScoring, matchStatus, normalizeCompetitor, type GolfMatchPairing, type GolfMatchPreview } from "./golfTripPreviewFixture.ts";
 import { leaderboard, type League } from "./leagues.ts";
 import { savedTripPresentation } from "./savedTripPresentation.ts";
+import { golfDayNumber } from "./savedTripSetup.ts";
 import { roundScoringFrom, teamPoints } from "./teamPoints.ts";
 import type { RoundCompSettings } from "./roundCompetition.ts";
 import type { TvBoardData, TvMatchRow, TvPhase, TvPlayerRow, TvTeam } from "./liveTv.ts";
@@ -153,7 +154,7 @@ function tripPreview(trip: SpectatorTrip, today: string): GolfMatchPreview {
   const { savedTrip, scoring, setup } = trip;
   const values = setup.values;
   return { ...savedTripPresentation(savedTrip, scoring, today, values.teamNames),
-    roundScoring: roundScoringFrom(savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: r.dayNumber })), values.compFormats as Record<string, RoundCompSettings> | undefined,
+    roundScoring: roundScoringFrom(savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: golfDayNumber(r.dayNumber, values) })), values.compFormats as Record<string, RoundCompSettings> | undefined,
       values.compRounds as Record<string, boolean> | undefined, Number(values.playerTotal) || savedTrip.members.length, values.teeTimes as Record<string, string[]> | undefined) };
 }
 

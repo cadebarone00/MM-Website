@@ -53,3 +53,10 @@ test("score marks and match leader", () => {
   assert.equal(matchLeader(-1), "them");
   assert.equal(matchLeader(0), null);
 });
+
+test("no round: the Daily Leaderboard comes after Live now and before Coming Up; nobody played = no page (owner 2026-12-13)", () => {
+  const idle = { lastRound: null, upNext: { name: "Trip", when: "Starts in 3 days" }, stats: { avg: "84", hcp: "11", rounds: "3" } };
+  const row = { place: "1", name: "Collin Ross", total: 76, toPar: "+4", me: false };
+  assert.deepEqual(boardPages({ round: null, liveNow: [{ name: "Ty", score: "E", thru: "5" }], daily: [row], idle }), ["live", "daily", "upnext", "stats"]);
+  assert.deepEqual(boardPages({ round: null, daily: [], idle }), ["upnext", "stats"]);
+});

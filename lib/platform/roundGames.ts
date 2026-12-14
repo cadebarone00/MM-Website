@@ -40,7 +40,7 @@ export const GAMES: GameDef[] = [
   { id: "nassau", name: "Nassau", blurb: "Three bets: front 9, back 9 and overall, won by match play (holes) or stroke play (strokes). 1 v 1, or 2 v 2 best ball.", players: [2, 4], teams: true, teamFormat: false, points: false },
   { id: "bestball", name: "Best Ball", blurb: "2 v 2. Each team's best score on each hole counts.", players: [4], teams: true, teamFormat: false, points: false },
   { id: "skins", name: "Skins", blurb: "Outright low score wins the hole's skin. Ties carry over. Everyone puts in the same amount; the pot is split across the skins won.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: true },
-  { id: "wolf", name: "Wolf", blurb: "The Wolf rotates. Each hole they pick a partner or go Lone Wolf for double.", players: [4, 5], teams: false, teamFormat: false, points: true, holeInput: "wolf" },
+  { id: "wolf", name: "Wolf", blurb: "The Wolf rotates. Each hole they pick a partner or go Lone Wolf. Win the hole and you get a point from each player you beat.", players: [4, 5], teams: false, teamFormat: false, points: true, holeInput: "wolf" },
   { id: "vegas", name: "Vegas", blurb: "2 v 2. Team scores make a 2-digit number (4 and 5 = 45). Low number wins the difference. A birdie flips the other team's number (45 becomes 54).", players: [4], teams: true, teamFormat: false, points: true },
   { id: "daytona", name: "Daytona", blurb: "Left pair v right pair, best ball. The middle player can't lose, and wins from everyone with the outright low.", players: [5], teams: false, teamFormat: false, points: true, holeInput: "daytona" },
   { id: "bbb", name: "Bingo Bango Bongo", blurb: "A point each for first on the green (Bingo), closest once all are on (Bango), and first in (Bongo). Each has its own $, won from every other player.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: true, holeInput: "bbb" },
@@ -446,7 +446,8 @@ export function scoreGame(config: GameConfig, players: GamePlayer[], course: Gam
         const others = players.map((_, i) => i).filter((i) => !wolfSide.includes(i));
         const x = best(wolfSide, h), y = best(others, h);
         if (x === y) continue;
-        const each = (partner === null ? 2 : 1) * birdie(Math.min(x, y), h);
+        // Owner 2026-12-13: Lone Wolf is worth 1 point per opponent (no doubling); winners take 1 from each player they beat.
+        const each = birdie(Math.min(x, y), h);
         if (x < y) pay(wolfSide, others, each); else pay(others, wolfSide, each);
       }
       return pointStandings(`${def.name}${thru}`);

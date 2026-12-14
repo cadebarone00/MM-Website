@@ -8,6 +8,8 @@ import type { BoardSkin } from "~/lib/boardSkin.ts";
 import { SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
 import type { BoardData, HoleResult, LiveNowRow, PageId } from "~/lib/boardPages.ts";
 import type { TickerFeed, TickerFriendRound, TickerRound } from "@/lib/platform/boardTicker";
+import { comingUp, dailyRows, type DailyRound } from "@/lib/platform/dailyBoard";
+import type { BoardEventChoice } from "@/lib/platform/boardEvent";
 import type { PlayBoxKind, PlayBoxRound } from "~/lib/playBoxLook.ts";
 import { placeFromClock, sunTimes } from "~/lib/sun.ts";
 import { moonPhase } from "~/lib/astro.ts";
@@ -68,7 +70,7 @@ function simRound(o: Switches): PlayBoxRound {
 }
 
 /** Everything else on the board for the chosen switches. */
-function simBoard(o: Switches & { liveNow: boolean; colors: "a" | "b"; ticker: TickerChoice; lastRound: boolean; upNext: boolean; newPlayer: boolean }): Omit<BoardData, "round"> {
+function simBoard(o: Switches & { liveNow: boolean; colors: "a" | "b"; ticker: TickerChoice; lastRound: boolean; upNext: ComingChoice; newPlayer: boolean; daily: number }): Omit<BoardData, "round"> {
   const played = o.point === "playing" ? o.hole - 1 : o.point === "before" ? 0 : 18;
   const start = o.point === "playing" && o.hole <= 9 ? 1 : 10;
   const nine = PARS.slice(start - 1, start + 8).map((par, i) => {
@@ -88,11 +90,12 @@ function simBoard(o: Switches & { liveNow: boolean; colors: "a" | "b"; ticker: T
     matchHoles: MATCH_HOLES.map((won, i) => (i < played ? won : null)),
     teamColors: TEAM_COLORS[o.colors],
     ticker: o.ticker === "off" ? [] : TICKER,
+    daily: dailyRows(DAILY_ROUNDS.slice(0, o.daily)),
     idle: o.newPlayer
       ? { lastRound: null, upNext: null, stats: null }
       : {
         lastRound: o.lastRound ? { course: "Balata GC", score: "84 (+12)", when: "2 days ago" } : null,
-        upNext: o.upNext ? { name: "Cabo Trip", when: "Starts Jan 14" } : null,
+        upNext: simComingUp(o.upNext),
         stats: { avg: "84.6", hcp: "11.2", rounds: "23" },
       },
   };
@@ -134,7 +137,26 @@ function dayStart(day: DayChoice): number {
   return best;
 }
 
-const PAGES: [PageId | "auto", string][] = [["auto", "Auto"], ["round", "My round"], ["match", "Match"], ["leaderboard", "Leaderboard"], ["live", "Live now"], ["teeoff", "Tee off"], ["attest", "Attest"], ["final", "Final"], ["last", "Last round"], ["upnext", "Up next"], ["stats", "Stats"], ["christmas", "Christmas"], ["welcome", "Welcome"]];
+/** Pretend rounds posted today (owner 2026-12-13 Daily Leaderboard), incl. a 9-hole round, a tie and me. */
+const DAILY_ROUNDS: DailyRound[] = [
+  { key: "a", name: "Collin Ross", me: false, total: 76, par: 72 }, { key: "me", name: "Cade Barone", me: true, total: 79, par: 72 },
+  { key: "b", name: "Ty Fox", me: false, total: 40, par: 36 }, { key: "c", name: "Sam Lee", me: false, total: 88, par: 71 },
+  { key: "d", name: "Jake Miller", me: false, total: 74, par: 72 }, { key: "e", name: "Tom Reyes", me: false, total: 83, par: 72 },
+  { key: "f", name: "Cam Latto", me: false, total: 46, par: 36 }, { key: "g", name: "Ben Hartley", me: false, total: 95, par: 72 },
+];
+/** Coming Up switch: off, or an event a number of days out, run through the real window rule (League 2 / Tourney 4 / Trip 7). */
+type ComingChoice = "off" | "league-2" | "league-3" | "tourney-4" | "tourney-5" | "trip-1" | "trip-7" | "trip-8";
+function simComingUp(choice: ComingChoice) {
+  if (choice === "off") return null;
+  const [kind, days] = choice.split("-") as [BoardEventChoice["kind"], string];
+  const today = new Date();
+  const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const start = day(new Date(today.getFullYear(), today.getMonth(), today.getDate() + Number(days)));
+  const name = kind === "trip" ? "The Maroon Masters 2027" : kind === "league" ? "Tuesday Night League" : "Member-Guest";
+  return comingUp({ kind, id: "sim", name, start, end: start, ended: false, phase: "upcoming" }, day(today));
+}
+
+const PAGES: [PageId | "auto", string][] = [["auto", "Auto"], ["round", "My round"], ["match", "Match"], ["leaderboard", "Leaderboard"], ["live", "Live now"], ["teeoff", "Tee off"], ["attest", "Attest"], ["final", "Final"], ["last", "Last round"], ["daily", "Daily leaderboard"], ["upnext", "Coming up"], ["stats", "Stats"], ["christmas", "Christmas"], ["welcome", "Welcome"]];
 
 /**
  * Dev only (Building blocks → Simulators → Play tab: during a round; project_specs.md "Play box during a round + Play tab
@@ -155,7 +177,8 @@ export default function PlayTabSimulator() {
   const [ticker, setTicker] = useState<TickerChoice>("both");
   const [tickerStats, setTickerStats] = useState(true);
   const [lastRound, setLastRound] = useState(true);
-  const [upNext, setUpNext] = useState(true);
+  const [upNext, setUpNext] = useState<ComingChoice>("trip-7");
+  const [daily, setDaily] = useState(8);
   const [newPlayer, setNewPlayer] = useState(false);
   const [skin, setSkin] = useState<BoardSkin>("christmas-1");
   const [santaKick, setSantaKick] = useState(0);
@@ -195,7 +218,7 @@ export default function PlayTabSimulator() {
     : point === "error" ? { status: "error", onRetry: () => setPoint("loading") }
     : { status: "round", round: simRound(switches) };
   const tickerFeed = useMemo(() => simTickerFeed(ticker, tickerStats), [ticker, tickerStats]);
-  const board = simBoard({ ...switches, liveNow, colors: teamColors, ticker, lastRound, upNext, newPlayer });
+  const board = simBoard({ ...switches, liveNow, colors: teamColors, ticker, lastRound, upNext, newPlayer, daily });
   const holes = Array.from({ length: 18 }, (_, i) => [i + 1, String(i + 1)] as [number, string]);
   const onOff: [boolean, string][] = [[true, "On"], [false, "Off"]];
   return (
@@ -225,7 +248,8 @@ export default function PlayTabSimulator() {
         <SimRow label="Ticker" items={[["event", "Event"], ["both", "Mine + friends"], ["mine", "Only mine"], ["friends", "Only friends"], ["off", "Nothing"]]} value={ticker} onChange={setTicker} />
         <SimRow label="Ticker: stats tracked" items={onOff} value={tickerStats} onChange={setTickerStats} />
         <SimRow label="No round: last round" items={onOff} value={lastRound} onChange={setLastRound} />
-        <SimRow label="No round: up next" items={onOff} value={upNext} onChange={setUpNext} />
+        <SimRow label="No round: daily leaderboard" items={[[0, "Nobody today"], [3, "3 rounds"], [8, "8 rounds (scrolls)"]]} value={daily} onChange={setDaily} />
+        <SimRow label="No round: coming up" items={[["off", "Off"], ["league-2", "League 2 days"], ["league-3", "League 3 days (hidden)"], ["tourney-4", "Tourney 4 days"], ["tourney-5", "Tourney 5 days (hidden)"], ["trip-1", "Trip tomorrow"], ["trip-7", "Trip 7 days"], ["trip-8", "Trip 8 days (hidden)"]]} value={upNext} onChange={setUpNext} />
         <SimRow label="Brand-new player" items={onOff} value={newPlayer} onChange={setNewPlayer} />
       </>
     )}>

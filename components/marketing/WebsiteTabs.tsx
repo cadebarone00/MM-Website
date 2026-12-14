@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { COMPETE_COMPETITION, COMPETE_GAMES, FAQ, FEATURES, TUTORIALS } from "./websiteContent";
+import { FAQ, FEATURES, TUTORIALS } from "./websiteContent";
 import { GetTheApp, PageIntro, SectionHeading, WebsiteShell } from "./WebsiteShell";
 import styles from "./MarketingWebsite.module.css";
 
@@ -33,22 +33,6 @@ export function WebsiteTutorials({ accountActions }: { accountActions?: ReactNod
     </section>
     <GetTheApp copy="Try it on your next round." />
   </WebsiteShell>;
-}
-
-/** Compete: a full-width green strip under Features (owner 2026-12-12). Gold headers, Competition on the left, Games on the right, bullets under each. */
-export function CompeteSection() {
-  const columns = [["Competition", COMPETE_COMPETITION], ["Games", COMPETE_GAMES]] as const;
-  return <section id="compete" className={styles.competeStrip} aria-labelledby="compete-title">
-    <div className={styles.competeInner}>
-      <p className={styles.competeEyebrow} id="compete-title">COMPETE</p>
-      <div className={styles.competeCols}>
-        {columns.map(([title, items]) => <div key={title} className={styles.competeCol}>
-          <h3><span>{title}</span><small>{items.length}</small></h3>
-          <ul className={styles.competeList}>{items.map((item) => <li key={item}>{item}</li>)}</ul>
-        </div>)}
-      </div>
-    </div>
-  </section>;
 }
 
 /** Help: questions and answers, contact, legal. */

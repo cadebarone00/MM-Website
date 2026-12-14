@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { eventPreview, liveStatsRound, profileCard } from "@/lib/platform/liveRoundProfile";
 import { roundKey } from "@/lib/platform/liveRoundEngagement";
 import type { LiveRound } from "@/lib/platform/liveRounds";
@@ -10,7 +10,7 @@ import { TripPlayerCardBody } from "~/components/trips/TripPlayerCard.tsx";
 import { GRABBER_SPACE } from "~/components/SheetGrabber.tsx";
 import { useEventView } from "~/lib/useEventView.ts";
 import { useEngagement, type EngagementControls } from "~/lib/useEngagement.ts";
-import { CommentsBox, CommentsSheet, ReactionSpot } from "~/components/friends/LiveEngagement.tsx";
+import { useEngagementUi } from "~/components/friends/useEngagementUi.tsx";
 import { useWatchRound, type WatchState } from "~/lib/useWatchRound.ts";
 import { useSavedRound } from "~/lib/useSavedRound.ts";
 import { SavedRoundSheet } from "~/components/friends/SavedRoundSheet.tsx";
@@ -73,17 +73,9 @@ export function LiveRoundSheetView({ state, event, engagement, ownerControls, se
 }
 
 export function LiveRoundProfile({ round, problem, event, engagement, ownerControls, compactTotal }: { round: LiveRound; problem: string | null; event: WatchView | null; engagement?: EngagementControls; ownerControls?: ReactNode; compactTotal?: number }) {
-  const [thread, setThread] = useState(false);
-  const [focusComposer, setFocusComposer] = useState(false);
-  const [commentsTop, setCommentsTop] = useState<number | null>(null);
-  const commentsAnchor = useRef<ComponentRef<typeof View>>(null);
-  const { height: windowHeight } = useWindowDimensions();
-  const openComments = (focus: boolean) => {
-    setFocusComposer(focus);
-    commentsAnchor.current?.measureInWindow((_x, y) => { setCommentsTop(y + 2); setThread(true); });
-  };
   // On and visible to me: the comments box + every reaction spot; off or not for me: none of them (owner 2026-12-07).
-  const on = engagement?.engagement?.on ? engagement : null;
+  // The comments box is there from the start (owner 2026-12-13: no popping in): empty while they load.
+  const engagementUi = useEngagementUi(engagement, !!engagement && !engagement.engagement);
   const date = new Date().toLocaleDateString("en-CA");
   const card = useMemo(() => profileCard(round, event ? eventPreview(event, date) : null), [round, event, date]);
   // A Play round's "Today" column: this round so far (owner 2026-12-07).
@@ -92,14 +84,9 @@ export function LiveRoundProfile({ round, problem, event, engagement, ownerContr
   return (
     <TripPlayerCardBody match={card.match} name={card.name} avatarUrl={round.player.photoUrl} username={round.player.username} net={card.net} stableford={false}
       holes={card.holes} snapshot={card.snapshot} showStats sample={false} solo={card.solo} liveLine={problem ? <Text accessibilityRole="alert" style={styles.problem}>{problem}</Text> : null} today={card.solo ? today : undefined} atmosphericStats
-      todayLabel={live ? "Today" : "This round"} footer={ownerControls} holeStats={round.holes} graphParsKnown={round.parsKnown} statsTracking={round.tracked}
+      todayLabel={live ? "Today" : "This round"} footer={ownerControls} course={round.course} holeStats={round.holes} graphParsKnown={round.parsKnown} statsTracking={round.tracked}
       compactStatus={compactRoundStatus({ teeTime: round.teeTime, status: round.status, thru: round.thru, toPar: round.toPar, total: compactTotal ?? (round.thru ? round.holes.reduce((sum, hole) => sum + (hole.strokes ?? 0), 0) : null), hasPar: round.thru > 0 && round.parsKnown })}
-      headerContent={on ? <>
-        <View ref={commentsAnchor} collapsable={false}><CommentsBox comments={on.engagement!.comments} onOpen={() => openComments(false)} onWrite={() => openComments(true)} /></View>
-        {thread && <CommentsSheet heightRatio={commentsTop === null ? 0.6 : Math.max(0.2, Math.min(0.84, (windowHeight - commentsTop) / windowHeight))} focusComposer={focusComposer} comments={on.engagement!.comments} problem={on.problem} onClose={() => setThread(false)} onSend={on.comment} onDelete={on.remove} onReport={on.report} />}
-      </> : undefined}
-      cardReaction={on ? <ReactionSpot label="the round" summary={on.engagement!.reactions.card} onPick={(emoji) => on.react("card", emoji)} /> : undefined}
-      statReaction={on ? (id, label) => <ReactionSpot label={label} summary={on.engagement!.reactions[`stat:${id}`]} onPick={(emoji) => on.react(`stat:${id}`, emoji)} /> : undefined} />
+      {...engagementUi} />
   );
 }
 

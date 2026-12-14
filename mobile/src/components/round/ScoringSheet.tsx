@@ -339,7 +339,7 @@ export function ScoreCard({ label: text, strokes, par, step, setPar, disabled, s
           <Text style={styles.stepText}>{"\u2212"}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Set par ${par} for ${text}`} disabled={disabled} onPress={() => { tap(); setPar(); }}><View style={styles.strokesBox} accessibilityLiveRegion="polite" accessibilityLabel={`${strokes ?? (parDefault ? par : "no score")}`}>{strokes != null
-          ? <ScoreMark value={strokes} par={par} size={36} fontSize={22} color={styles.strokes.color as string} />
+          ? <ScoreMark value={strokes} par={par} size={30} fontSize={24} lift={-0.7} color={styles.strokes.color as string} />
           : <Text style={styles.strokes}>{parDefault ? par : "-"}</Text>}</View></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`One more stroke for ${text}`} hitSlop={2} disabled={disabled} onPress={() => { tap(); step(1); }} style={[styles.stepButton, disabled && styles.off]}>
           <Text style={styles.stepText}>+</Text>
@@ -448,9 +448,9 @@ const makeScoringStyles = (theme: typeof colors) => {
   stepper: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   stepButton: { width: 40, height: 40, borderRadius: 10, backgroundColor: colors.maroon500, alignItems: "center", justifyContent: "center" },
   stepText: { fontFamily: fonts.bold, fontSize: 25, lineHeight: 28, textAlign: "center", includeFontPadding: false, transform: [{ translateY: 4 }], textShadowColor: colors.sheetInk, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 0.3, color: colors.sheetInk },
-  strokes: { minWidth: 44, textAlign: "center", fontFamily: fonts.bold, fontSize: 24, color: colors.sheetInk },
-  /** Fixed size so the − / + buttons never shift when the shape around the number changes (owner rule: no shifting). */
-  strokesBox: { width: 48, height: 46, alignItems: "center", justifyContent: "center" },
+  strokes: { minWidth: 44, textAlign: "center", fontFamily: fonts.bold, fontSize: 24, color: colors.sheetInk, fontVariant: ["lining-nums", "tabular-nums"] },
+  /** Same size as the plain number always was (owner 2026-12-13: the scorecard sizing stays); the shape just draws around it. */
+  strokesBox: { minWidth: 44, height: 40, alignItems: "center", justifyContent: "center", overflow: "visible" },
   strokesDefault: { opacity: 0.4 },
   statsRows: { gap: 22 },
   statsRowsNoSwitch: { marginTop: 14 },
