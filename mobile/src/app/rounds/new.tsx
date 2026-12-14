@@ -12,7 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { isCustomRef } from "@/lib/platform/golfGps/courseRefs";
 import { scheduledPlayInstant } from "@/lib/platform/scheduledPlayTime";
 import { ALL_STATS, customCourse, holeRange, nineHoleCourse, type PersonalRoundSetup, type ScoringCourse } from "@/lib/platform/personalRound";
-import { allowsDoubles, GAMES, hasBonuses, stakeUnit, type GameId } from "@/lib/platform/roundGames";
+import { allowsDoubles, GAMES, gameDef, hasBonuses, stakeUnit, type GameId } from "@/lib/platform/roundGames";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import {
   buildRoundSetup, dollars, emptyRoundSetupForm, firstName, formatCompetes, handicapValue, playersLabel, roundSetupFormFromPresets, SETUP_PAGES,
@@ -539,8 +539,8 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
           </SetupSection>
           </View>
           <View style={settingsTab !== "comp" && styles.hiddenSetting}>
-          {SHOW_GAMES && <Pressable accessibilityRole="button" onPress={() => { tap(); setCompetitionSide(form.gameId && (GAMES.find(game => game.id === form.gameId)?.teams && !(size === 2 && (form.gameId === "match" || form.gameId === "nassau")) || form.gameId === "sixes") ? "partners" : "individual"); setSheet("competition"); }} style={styles.compEntry}><Text style={styles.compEntryText}>Create Comp or Game</Text><Text style={styles.compEntryArrow}>›</Text></Pressable>}
-          {SHOW_GAMES && (def || form.greenies.on || form.longest.on || form.closest.on) && <Pressable accessibilityRole="button" onPress={() => { tap(); setCompetitionSide(def && (def.teams && !(size === 2 && (def.id === "match" || def.id === "nassau")) || def.id === "sixes") ? "partners" : "individual"); setSheet("competition"); }} style={styles.compEntry}><Text style={styles.compEntryText}>{def?.name ?? "Side Games"}</Text><Text style={styles.compEntryArrow}>›</Text></Pressable>}
+          {SHOW_GAMES && <Pressable accessibilityRole="button" onPress={() => { tap(); setCompetitionSide(form.gameId && (gameDef(form.gameId).teams && !(size === 2 && (form.gameId === "match" || form.gameId === "nassau" || form.gameId === "balata_press")) || form.gameId === "sixes") ? "partners" : "individual"); setSheet("competition"); }} style={styles.compEntry}><Text style={styles.compEntryText}>Create Comp or Game</Text><Text style={styles.compEntryArrow}>›</Text></Pressable>}
+          {SHOW_GAMES && (def || form.greenies.on || form.longest.on || form.closest.on) && <Pressable accessibilityRole="button" onPress={() => { tap(); setCompetitionSide(def && (def.teams && !(size === 2 && (def.id === "match" || def.id === "nassau" || def.id === "balata_press")) || def.id === "sixes") ? "partners" : "individual"); setSheet("competition"); }} style={styles.compEntry}><Text style={styles.compEntryText}>{def?.name ?? "Side Games"}</Text><Text style={styles.compEntryArrow}>›</Text></Pressable>}
           {SHOW_GAMES && def && !fits && <View style={styles.notes}><WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}</WizardNote></View>}
 
           </View>
@@ -552,8 +552,9 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
               <Text style={styles.label}>Play As</Text>
               <GlassSegments label="Play as" value={competitionSide} onPress={setCompetitionSide} items={[{ id: "individual", text: "Individual" }, { id: "partners", text: "Partners" }]} style={styles.compSegments} />
               <Text style={styles.label}>Game Type</Text>
-              <GamePicker inline gameId={form.gameId} hide={GAMES.filter(game => game.id !== form.gameId && (game.id === "snake" || (competitionSide === "individual" ? (game.teams && (!(game.id === "match" || game.id === "nassau") || size === 4)) || game.id === "sixes" : (!game.teams && game.id !== "sixes" && game.id !== "wolf") || ((game.id === "match" || game.id === "nassau") && size === 2)))).map(game => game.id)} onPick={(gameId) => set({ gameId, teams: [], sixesPairs: undefined, ...(gameId !== form.gameId && (gameId === "bbb" || form.gameId === "bbb") ? { nassau: ["", "", ""] as [string, string, string] } : {}), ...(orderMatters(gameId) ? {} : { playerOrder: undefined }) })} />
+              <GamePicker inline includeBalataPress gameId={form.gameId} hide={[...GAMES, gameDef("balata_press")].filter(game => game.id !== form.gameId && (game.id === "snake" || (competitionSide === "individual" ? (game.teams && (!(game.id === "match" || game.id === "nassau" || game.id === "balata_press") || size === 4)) || game.id === "sixes" : (!game.teams && game.id !== "sixes" && game.id !== "wolf") || ((game.id === "match" || game.id === "nassau" || game.id === "balata_press") && size === 2)))).map(game => game.id)} onPick={(gameId) => set({ gameId, teams: [], sixesPairs: undefined, ...(gameId !== form.gameId && (gameId === "bbb" || form.gameId === "bbb") ? { nassau: ["", "", ""] as [string, string, string] } : {}), ...(orderMatters(gameId) ? {} : { playerOrder: undefined }) })} />
               {def && !fits && <WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}</WizardNote>}
+              {def?.id === "balata_press" && <WizardNote>Win a hole: bank 1 point or press for its stroke margin. Win the next hole to claim the margin; tie for zero, or lose and the other side gets 1 point. In pairs, best ball wins; compare the winning best score with the other team worst score for the press. Gross scores only. Play every hole; the last hole is banked.</WizardNote>}
               {/* Game rules that aren't team or bet (owner 2026-12-01): Wolf's last holes, handicaps. */}
               {(def?.id === "scramble" || def?.id === "shamble") && size === 4 && (
                 <>
@@ -573,8 +574,8 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
               {def?.id === "wolf" && (
                 <WizardChoices label="Last Holes" value={form.wolfLosing ? "losing" : "order"} options={[["order", "Keep Order"], ["losing", "Who's Losing"]]} onChange={(v) => set({ wolfLosing: v === "losing" })} />
               )}
-              {def && !def.teamFormat && <PillToggle tone="dark" label="Use Handicaps (Net)" value={form.net} onChange={(net) => set({ net })} />}
-              {def && form.net && !def.teamFormat && (
+              {def && def.id !== "balata_press" && !def.teamFormat && <PillToggle tone="dark" label="Use Handicaps (Net)" value={form.net} onChange={(net) => set({ net })} />}
+              {def && def.id !== "balata_press" && form.net && !def.teamFormat && (
                 <>
                   <WizardChoices label="Handicap Allowance" value={form.allowance} options={[[100, "100%"], [90, "90%"], [80, "80%"]]} onChange={(allowance) => set({ allowance })} />
                   <HandicapRow name={myName} value={form.myHandicap} onChange={(myHandicap) => set({ myHandicap })} />
@@ -614,7 +615,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
               )}
 
               {/* Bet (owner 2026-12-01): the money and everything that changes it. */}
-              {def && (!def.teamFormat || formatCompetes(def.id, size, form.oneTeam)) && <Text style={styles.subhead}>Bet</Text>}
+              {def && def.id !== "balata_press" && (!def.teamFormat || formatCompetes(def.id, size, form.oneTeam)) && <Text style={styles.subhead}>Bet</Text>}
               {formatCompetes(def?.id, size, form.oneTeam) && (
                 <WizardField label={`$ Per ${form.formatMatch ? "Win" : "Stroke"}`} value={form.stake} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ stake: stakeText(text) })} />
               )}
@@ -647,7 +648,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
               {def?.id === "match" && (
                 <WizardChoices label="Pay" value={form.matchByStroke ? "stroke" : "match"} options={[["match", "Per Match"], ["stroke", "Per Stroke"]]} onChange={(v) => set({ matchByStroke: v === "stroke" })} />
               )}
-              {def && def.id !== "nassau" && def.id !== "bbb" && !def.teamFormat && (
+              {def && def.id !== "nassau" && def.id !== "bbb" && def.id !== "balata_press" && !def.teamFormat && (
                 <WizardField label={`$ Per ${(def.id === "match" && form.matchByStroke ? "stroke" : stakeUnit(def.id as GameId)).replace(/\b\w/g, (c) => c.toUpperCase())}`} value={form.stake} placeholder="$0" keyboard="decimal-pad" onChange={(text) => set({ stake: stakeText(text) })} />
               )}
               {def?.id === "stableford" && (

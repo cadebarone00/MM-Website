@@ -35,7 +35,6 @@ export interface GameDef {
 }
 
 export const GAMES: GameDef[] = [
-  { id: "balata_press", name: "Balata Press", blurb: "Win a hole: bank one point or press for the stroke margin. Win the next hole to claim it; tie for zero or lose and the point goes to your opponent.", players: [2, 4], teams: true, teamFormat: false, points: false },
   { id: "stroke", name: "Stroke Play", blurb: "Lowest total wins.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: false },
   { id: "stableford", name: "Stableford", blurb: "Points for each hole: par 2, birdie 3, eagle 4. Most points wins.", players: [2, 3, 4, 5], teams: false, teamFormat: false, points: true },
   { id: "match", name: "Match Play", blurb: "Win holes, not strokes. 1 v 1, or 2 v 2 best ball.", players: [2, 4], teams: true, teamFormat: false, points: false },

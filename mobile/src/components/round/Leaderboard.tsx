@@ -91,9 +91,10 @@ export function Leaderboard({ rows: playerRows, par, range, result, holeMoney: p
         </Fragment>
       ))}
       {board.note ? <Text style={styles.note}>{board.note}</Text> : null}
-      {result && !board.perPlayer && (
+      {result && (!board.perPlayer || result.title === "Balata Press") && (
         <View style={styles.standings}>
           <Text style={styles.standingsTitle}>{result.title}</Text>
+          {result.title === "Balata Press" && result.note ? <Text style={styles.note}>{result.note}</Text> : null}
           {result.standings.map((s, i) => (
             <View key={i} style={styles.standingRow}>
               <Text style={styles.standingLabel}>{s.label}</Text>

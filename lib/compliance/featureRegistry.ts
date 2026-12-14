@@ -249,6 +249,11 @@ const seeds: FeatureSeed[] = [
     attentionCategories: ["privacy", "personal-data", "user-accounts", "account-deletion", "security", "retention", "minors", "platform-rules", "legal-review"],
   },
   {
+    id: "balata-press", name: "Balata Press points format",
+    scope: "Expo Play 1v1 and 2v2 gross scores and per-hole bank or press choices reuse shared-round picks and participant scores. No payment feature is added. Privacy, retention, access, brand rights, platform rules and professional review remain required; see docs/press-match-review.md. Local implementation; deployment and phone verification unconfirmed.",
+    attentionCategories: ["privacy", "personal-data", "security", "retention", "intellectual-property", "organizer-responsibility", "platform-rules", "legal-review"],
+  },
+  {
     id: "live-scoring", name: "Live scoring",
     scope: "Shared in-round scorecard summary shows entered player scores, progress and the scorer's recorded optional stats across app round types; tournament submission now goes through the card and confirmation while retaining existing server checks. No new storage or providers. Privacy, personal data, security, retention, IP, platform and professional review remain required; see docs/shared-scorecard-summary-review.md. Local implementation and deployment unverified.",
     attentionCategories: ["privacy", "personal-data", "security", "retention", "audit-logging", "organizer-responsibility", "legal-review"],

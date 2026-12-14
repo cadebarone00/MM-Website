@@ -9,7 +9,7 @@ import { GAME_GROUPS, playersLabel } from "@/lib/platform/roundSetupForm";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
 /** "Choose a game" + the game list in a native sheet, grouped as on the website (Points · Match & stroke · Team formats). */
-export function GamePicker({ gameId, onPick, playerCount, startOpen = false, emptyLabel = "Choose A Game", inline = false, hide = [] }: {
+export function GamePicker({ gameId, onPick, playerCount, startOpen = false, emptyLabel = "Choose A Game", inline = false, hide = [], includeBalataPress = false }: {
   gameId: GameId | ""; onPick: (id: GameId | "") => void;
   /** Mid-round (owner 2026-11-30): games that don't fit this many players are greyed out; tapping one explains why. */
   playerCount?: number;
@@ -20,12 +20,12 @@ export function GamePicker({ gameId, onPick, playerCount, startOpen = false, emp
   /** Trip games (owner 2026-12-02): the list right on the page as pills, no sheet. */
   inline?: boolean;
   /** Games left out of the list (trips: the team formats, scored as one team card). */
-  hide?: GameId[];
+  hide?: GameId[]; includeBalataPress?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { if (startOpen) setOpen(true); }, [startOpen]);
   const def = gameId ? gameDef(gameId) : null;
-  const groups = GAME_GROUPS.map((g) => ({ ...g, ids: g.ids.filter((id) => !hide.includes(id)) })).filter((g) => g.ids.length);
+  const groups = GAME_GROUPS.map((g) => ({ ...g, ids: [...g.ids, ...(includeBalataPress && g.title === "Match & stroke play" ? ["balata_press" as GameId] : [])].filter((id) => !hide.includes(id)) })).filter((g) => g.ids.length);
   const fitsCount = (id: GameId) => playerCount === undefined || gameDef(id).players.includes(playerCount);
   if (inline) return (
     <View style={styles.inline}>

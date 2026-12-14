@@ -164,13 +164,13 @@ export function buildRoundSetup(form: RoundSetupForm) {
     : !rated ? course?.custom ? "Add the course rating and slope for it to count" : "This tee has no rating, so it won't count" : holes !== "18" ? "9-hole rounds are saved but don't count yet" : "Counts once you submit";
   const nassauStakes = form.nassau.map(dollars) as [number, number, number];
   const game: GameConfig | null = def ? {
-    id: def.id, net: form.net && !def.teamFormat, birdiesDouble: hasBonuses(def.id) && form.birdiesDouble,
+    id: def.id, net: def.id !== "balata_press" && form.net && !def.teamFormat, birdiesDouble: hasBonuses(def.id) && form.birdiesDouble,
     ...(hasBonuses(def.id) && form.eaglesTriple ? { eaglesTriple: true } : {}),
     ...(form.net && !def.teamFormat && form.allowance !== 100 ? { allowance: form.allowance } : {}),
     ...(def.id === "skins" && !form.carryovers ? { carryovers: false } : {}),
     // Every game uses its own money (owner 2026-11-30: Vegas $ per point, Best Ball $ per stroke…); team games add their names.
     ...(def.teams ? teamGameFields(form.teamNames, undefined) : {}),
-    ...(def.id === "nassau" ? (nassauStakes.some(Boolean) ? { nassauStakes } : {}) : def.id === "bbb" ? (nassauStakes.some(Boolean) ? { bbbStakes: nassauStakes } : {}) : dollars(form.stake) && (!def.teamFormat || formatCompetes(def.id, size, form.oneTeam)) ? { stake: dollars(form.stake) } : {}),
+    ...(def.id === "balata_press" ? {} : def.id === "nassau" ? (nassauStakes.some(Boolean) ? { nassauStakes } : {}) : def.id === "bbb" ? (nassauStakes.some(Boolean) ? { bbbStakes: nassauStakes } : {}) : dollars(form.stake) && (!def.teamFormat || formatCompetes(def.id, size, form.oneTeam)) ? { stake: dollars(form.stake) } : {}),
     ...(def.id === "nassau" && form.autoPress && !form.nassauStroke ? { autoPress: true } : {}),
     ...(def.id === "nassau" && form.nassauStroke ? { nassauScoring: "stroke" as const } : {}),
     ...(def.id === "match" && form.matchByStroke ? { matchPay: "stroke" as const } : {}),

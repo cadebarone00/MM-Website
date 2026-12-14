@@ -11,6 +11,7 @@ import { playOrder, trackedStats, type TrackedStats } from "@/lib/platform/perso
 import { buildLiveRound, type LiveRoundKind } from "@/lib/platform/liveRounds";
 import type { HolePenalties, ShotResult } from "@/lib/platform/playerRounds";
 import type { GameConfig, HoleInput } from "@/lib/platform/roundGames";
+import { confirmedPressDecision, scorePressRound } from "@/lib/games/pressRound";
 import { cardDone, holeStatsDone, nextPar, PUTT_CHOICES, puttLabel, stepStrokes, thruAndToPar, toParText } from "@/lib/platform/roundScoring";
 import type { SideGames } from "@/lib/platform/sideGames";
 import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
@@ -134,6 +135,13 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   const holesText = (hs: number[]) => `${hs.length === 1 ? "Hole" : "Holes"} ${hs.map((h) => h + 1).join(", ")}`;
   const backTo = (h: number) => { go(h); setView("scoring"); };
   const finish = () => {
+    if (game?.id === "balata_press" && gameFits) {
+      const group = (gamePeople ?? people).map(p => (cardPeople ?? people).find(q => q.key === p.key));
+      const teams = group.length === 2 ? [0, 1] : (game.teams ?? [0, 0, 1, 1]);
+      if (group.some(p => !p) || ![2, 4].includes(group.length) || teams.filter(t => t === 0).length !== group.length / 2 || teams.filter(t => t === 1).length !== group.length / 2) { Alert.alert("Check teams", "Balata Press needs two equal sides."); return; }
+      const result = scorePressRound({ holes: order, scores: group.map(p => p!.strokes), teams, decisions: inputs.map(i => i?.balataPress) });
+      if (result.awaiting) { Alert.alert(result.awaiting === "decision" ? "Choose bank or press" : "Missing scores", `Complete hole ${result.nextHole! + 1} before finishing.`, [{ text: "Go Back", onPress: () => backTo(result.nextHole!) }]); return; }
+    }
     if (!scoresIn) {
       setShowMissing(true);
       Alert.alert("Missing Scores", holesText(missingScores), [{ text: "Go Back", onPress: () => backTo(missingScores[0]) }]);
@@ -250,6 +258,22 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
 
           <View style={{ backgroundColor: "#f8f3ea", borderRadius: 12 }}><HoleGame wolf={wolves?.[hole]} photos={(gamePeople ?? people).map((p) => photoOf?.(p.key))} game={game} gameFits={gameFits} sideGames={sideGames} hole={hole} range={range} par={par} names={(gamePeople ?? people).map((p) => p.name)} input={inputs[hole] ?? {}}
             onChange={(next) => onPick(hole, next)} locked={locked} /></View>
+          {game?.id === "balata_press" && gameFits && (() => {
+            const group = (gamePeople ?? people).map(p => (cardPeople ?? people).find(q => q.key === p.key));
+            const teams = group.length === 2 ? [0, 1] : (game.teams ?? [0, 0, 1, 1]);
+            const values = group.map(p => p?.strokes[hole] ?? null);
+            if (![2, 4].includes(group.length) || teams.filter(t => t === 0).length !== group.length / 2 || teams.filter(t => t === 1).length !== group.length / 2) return <Text style={{ color: colors.cream }}>Choose two equal sides in setup.</Text>;
+            if (values.some(v => v == null)) return <Text style={{ color: colors.cream }}>Enter and submit all scores to choose bank or press.</Text>;
+            const a = values.filter((_, i) => teams[i] === 0) as number[], b = values.filter((_, i) => teams[i] === 1) as number[];
+            const lowA = Math.min(...a), lowB = Math.min(...b);
+            if (lowA === lowB) return <Text style={{ color: colors.cream }}>Hole tied ? no press.</Text>;
+            const winner = lowA < lowB ? 0 : 1;
+            const margin = winner === 0 ? Math.max(...b) - lowA : Math.max(...a) - lowB;
+            const name = group.filter((_, i) => teams[i] === winner).map(p => p!.name).join(" & ");
+            if (hole === order[order.length - 1]) return <Text style={{ color: colors.cream }}>{name} banks 1 point on the final hole.</Text>;
+            const chosen = confirmedPressDecision(inputs[hole]?.balataPress, values, teams);
+            return <View style={{ backgroundColor: "#f8f3ea", padding: 14, borderRadius: 12, gap: 8 }}><Text style={{ color: "#321719", fontWeight: "700" }}>{name} won ? bank 1 or press for {margin}</Text><Text style={{ color: "#321719" }}>Win the next hole to claim {margin}; tie for 0, or lose and the other side gets 1.</Text><View style={{ flexDirection: "row", gap: 10 }}>{([false, true] as const).map(press => <Pressable key={String(press)} disabled={locked} accessibilityRole="button" accessibilityState={{ selected: chosen === press }} onPress={() => onPick(hole, { ...inputs[hole], balataPress: { press, scores: values as number[], teams: [...teams] } })} style={{ padding: 12, borderRadius: 8, backgroundColor: chosen === press ? "#c6a653" : "#e6ddd0" }}><Text style={{ color: "#321719", fontWeight: "700" }}>{press ? "Press" : "Bank 1"}</Text></Pressable>)}</View></View>;
+          })()}
           {holeExtra && <View style={{ backgroundColor: "#f8f3ea", borderRadius: 12 }}>{holeExtra(hole)}</View>}
 
         </ScrollView>
