@@ -9,7 +9,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
 import type { TeamStrokesSetup, TripMatch } from "@/lib/platform/predictBets";
-import { byStrokes, teamWinOf, toParLabel, type TeamWin } from "@/lib/platform/teamWin";
+import { byStrokes, teamWinOf, toParLabel } from "@/lib/platform/teamWin";
 import { halves } from "@/lib/platform/bigBoard";
 import { roundStatsOn } from "@/lib/platform/tripHome";
 import { matchDraftStatus } from "@/lib/platform/matchDraftStatus";
@@ -24,7 +24,7 @@ import { standingsFormat as describeStandingsFormat } from "@/lib/platform/histo
 import { withHoleStandings } from "@/lib/platform/matchCenter";
 import { shownUsername } from "@/lib/platform/playerUsername";
 import { teamPoints } from "@/lib/platform/teamPoints";
-import { liveProjected } from "@/lib/platform/tripResults/preview";
+import { engineTeamStrokes, liveProjected, teamStrokesLabel, type TeamStrokesShown } from "@/lib/platform/tripResults/preview";
 import { sitOutCounts, sitOutLine } from "@/lib/platform/tripResults/sitOuts";
 import { skinsCount } from "@/lib/platform/tripSkins";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
@@ -142,7 +142,9 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   const countingPoints: [number, number] = [counting.reduce((a, r) => a + r.result.points[0], 0), counting.reduce((a, r) => a + r.result.points[1], 0)];
   // Team wins by strokes (owner 2026-12-10): the team box shows each team's strokes to par instead of points.
   const strokesWin = setup && byStrokes(teamWinOf(setup)) ? teamWinOf(setup) : null;
-  const teamStrokes = useTeamStrokes(strokesWin && !sample && games ? games.tripId : null);
+  // The engine's team totals when the board has them (every screen the same numbers); else the server's /team-strokes.
+  const engineStrokes = strokesWin ? engineTeamStrokes(source, strokesWin) : null;
+  const teamStrokes = useTeamStrokes(strokesWin && !engineStrokes && !sample && games ? games.tripId : null);
   // Pairs (owner 2026-12-08): a pairs leaderboard (match play points or score) instead of the 2-team box and matches.
   const isPairs = (setup?.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs";
   const pairs = usePairsStandings(isPairs && !sample && games ? games.tripId : null);
@@ -167,7 +169,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
         items={[{ id: "Competition", text: "Team" }, { id: "Overview", text: "Indi" }]} />}
 
       {active === "Competition" && isPairs && <PairsLeaderboard standings={pairs} avatarOf={(name) => source.leaderboard.find((e) => e.golfer.name === name)?.golfer.avatarUrl ?? null} />}
-      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} all={source} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting ? countingPoints : undefined} strokes={strokesWin ? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} />}
+      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} all={source} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting && !source.teamResult ? countingPoints : undefined} strokes={strokesWin ? engineStrokes ?? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} />}
       {active === "Competition" && !isPairs && rounds.length > 0 && <View style={styles.rounds}>
         {/* Rounds (owner 2026-12-13): the same glass selection as Board · Games · Stats · Predict, in our rounded rectangle. */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter }}>
@@ -365,7 +367,7 @@ function TeeSheet({ match }: { match: GolfMatchPreview }) {
 /** `extra`: points won outside matches (Counting Scores rounds, owner 2026-12-08), added to each team. */
 /** `strokes` (owner 2026-12-10): the team comp is won on strokes — each team's total to par, lower leads, no points. */
 export function TeamSummary({ match, all = match, teams = null, predictOn, showStats, paint, extra, strokes }: { match: GolfMatchPreview; /** The whole trip's data (the Projected line follows every round's live matches, not just the shown round's). */ all?: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
-  strokes?: { win: TeamWin; total: [number | null, number | null] } }) {
+  strokes?: TeamStrokesShown }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [left, right] = match.sides;
@@ -388,7 +390,7 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
       <View style={styles.teamTop} accessibilityLabel="Tournament standings">
         <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{left.name}</Text>
         {strokes
-          ? <View style={styles.toWinBox} accessibilityLabel="Won on strokes"><Text style={styles.toWinLabel}>{strokes.win.by === "counting" ? `BEST ${strokes.win.count}` : "STROKES"}</Text></View>
+          ? <View style={styles.toWinBox} accessibilityLabel="Won on strokes"><Text style={styles.toWinLabel}>{teamStrokesLabel(strokes)}</Text></View>
           : <View style={styles.toWinBox} accessibilityLabel="Points to win"><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWin}>{team ? halves(team.available / 2 + 0.5) : "—"}</Text></View>}
         <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{right.name}</Text>
       </View>

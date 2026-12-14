@@ -32,9 +32,11 @@ export type TripPageData =
       scoring: { tripId: string; profileId: string; scoring: TripRoundScoring; corrections: TripCorrections | null } | null;
       /** Predict's Team Winner odds [team 1, tie, team 2] for the board's bar (owner 2026-12-08); null = none yet. */
       predictTeam?: [number, number, number] | null;
-      /** Every round already played (not today's live one), for the whole-trip results; omitted with ?played=skip. */
+      /** Every round already played (not today's live one), for the whole-trip results. With ?played=skip: only today's
+       *  other rounds — the app merges them into what it has (lib/platform/tripLive.ts afterQuietReload). */
       played?: TripRoundScoring[];
-      /** Per round number: what the board needs to work out net scores (par, tee rating/slope, stroke index, handicaps). */
+      /** Per round number: what the board needs to work out net scores (par, tee rating/slope, stroke index, handicaps).
+       *  With ?played=skip: only the rounds sent; the app keeps the rest it has. */
       netInputs?: Record<number, BoardNetInputs> };
 
 /** `askedRound`: a round already played (?round=<n>, opened from Trip Settings → Corrections). */
@@ -57,13 +59,12 @@ export async function loadTripPageData(tripId: string, askedRound?: number, opts
   // Every played round's hole scores (one failing round is skipped, never fails the page) + the net inputs.
   const today = await tripToday(tripId);
   const liveRound = live.status === "ok" ? live.scoring.roundNumber : null;
-  let played: TripRoundScoring[] | undefined;
-  if (opts?.played !== false) {
-    const loaded = await Promise.all(roundsToLoad(view.trip.rounds, today, liveRound).map(n =>
-      getTripRoundScoring(view.viewer.profileId, tripId, n).catch(() => "failed" as const)));
-    played = loaded.filter((r): r is TripRoundScoring => r !== null && r !== "failed" && r.groups.length > 0);
-  }
-  const netMap = await boardTripNetInputs(view.trip, today, [...(played ?? []), ...(live.status === "ok" ? [live.scoring] : [])]).catch(() => new Map<number, BoardNetInputs>());
+  // ?played=skip (the app's quiet reloads): only today's other rounds; the phone keeps earlier days and merges these in.
+  const skip = opts?.played === false;
+  const loaded = await Promise.all(roundsToLoad(view.trip.rounds, today, liveRound, skip).map(n =>
+    getTripRoundScoring(view.viewer.profileId, tripId, n).catch(() => "failed" as const)));
+  const played: TripRoundScoring[] = loaded.filter((r): r is TripRoundScoring => r !== null && r !== "failed" && r.groups.length > 0);
+  const netMap = await boardTripNetInputs(view.trip, today, [...played, ...(live.status === "ok" ? [live.scoring] : [])]).catch(() => new Map<number, BoardNetInputs>());
   const netInputs: Record<number, BoardNetInputs> = Object.fromEntries(netMap);
   return {
     status: "live", savedTrip: view.trip, viewer: view.viewer,

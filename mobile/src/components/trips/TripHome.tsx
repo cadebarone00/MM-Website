@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
 import { HoldMenu, type HoldAction } from "~/components/HoldMenu.tsx";
-import { byStrokes, teamWinOf, toParLabel, type TeamWin } from "@/lib/platform/teamWin";
+import { byStrokes, teamWinOf, toParLabel } from "@/lib/platform/teamWin";
+import { engineTeamStrokes, teamStrokesLabel, type TeamStrokesShown } from "@/lib/platform/tripResults/preview";
 import { useTeamStrokes } from "./CountingScoresCard.tsx";
-type TeamStrokesShown = { win: TeamWin; total: [number | null, number | null] };
 import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { LinearGradient } from "expo-linear-gradient";
@@ -61,8 +61,10 @@ export function TripHome({ view, invite, strokesTripId = null, setup, basis, pla
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [picked, setPicked] = useState<string | null>(null);
   const strokesOn = !!setup && byStrokes(teamWinOf(setup));
-  const loaded = useTeamStrokes(strokesOn ? strokesTripId : null);
-  const strokes = strokesOn ? loaded ?? { win: teamWinOf(setup), total: [null, null] as [null, null] } : null;
+  // The engine's team totals when the board has them (same numbers as the Golf tab); else the server's /team-strokes.
+  const engine = strokesOn ? engineTeamStrokes(view.match, teamWinOf(setup)) : null;
+  const loaded = useTeamStrokes(strokesOn && !engine ? strokesTripId : null);
+  const strokes = strokesOn ? engine ?? loaded ?? { win: teamWinOf(setup), total: [null, null] as [null, null] } : null;
   // Press and hold a player (spec "Golf Trip Home, Apple look", Phase 3): Apple's menu.
   const playerActions = (player: HomeRosterPlayer): HoldAction[] => {
     const id = profileIdOf?.(player.name) ?? null;
@@ -265,7 +267,7 @@ function Highlights({ events }: { events: MomentumEvent[] }) {
 function ScoreTop({ score, strokes, highlights }: { score: BigBoardScore; strokes: TeamStrokesShown | null; highlights: MomentumEvent[] }) {
   // Strokes (owner 2026-12-10): each team's total to par, and the middle says how it's won instead of TO WIN.
   const pts = (side: 0 | 1, points: number) => strokes ? toParLabel(strokes.total[side]) : halves(points);
-  const how = strokes ? (strokes.win.by === "counting" ? `BEST ${strokes.win.count}` : "STROKES") : null;
+  const how = strokes ? teamStrokesLabel(strokes) : null;
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const highlight = useHighlight(highlights);

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { tripChannel } from "@/lib/platform/tripLive";
 import { supabase } from "./supabase.ts";
 
-export { mergePlayed, playedAfterReload } from "@/lib/platform/tripLive";
+export { afterQuietReload, mergePlayed, withFreshRound } from "@/lib/platform/tripLive";
 
 /** Live signal: calls `onRound(n)` whenever the server says round n changed on this trip. Quietly does nothing without a connection. */
 export function useRoundChanged(tripId: string | null, onRound: (round: number) => void): void {
