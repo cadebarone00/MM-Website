@@ -11730,7 +11730,7 @@ Two rounds in one day: the one I'm playing now, else my next one, else my last.
 
 **As built (2026-12-15):** `lib/platform/mySnapshot.ts` (the picker `mySnapshot`, plus `mineTap` and `myGlow`) + tests; `tripHomeView` returns `mine`; `lib/platform/matchTeamNames.ts` (`roundTeamNames`) is shared by the Golf tab and Home's match slide-up so both show the same team names; `TripHome.tsx` draws `MyDay` in the hero's place (team score no longer on Home; the old board path stays only for `dev/depth.tsx`); `TripScoringSheet` opens from Home by `openSignal` (no remount). Match status comes from the Golf tab's own functions (`withHoleStandings` + `pairingStatus`), with "started" = my group's start, so Home and the Golf tab agree. The review's 5 Important findings are fixed; the Minor ones are noted: "today" is the phone's clock set at mount (no midnight rollover), a11y wording, display-name matching, a blank score for an earlier individual round. The simulator's golfers now play to their handicap (it was backwards). Needs a phone check: layout in every state, glow, the five taps.
 
-## Feature: Trip match sheet — the round-sheet look (owner request 2026-12-15) — DRAFT, waiting for approval
+## Feature: Trip match sheet — the round-sheet look (owner request 2026-12-15) — APPROVED 2026-12-15, BUILT + merged 2026-12-15, not phone-checked
 
 **Side:** App
 
@@ -11748,7 +11748,7 @@ Two rounds in one day: the one I'm playing now, else my next one, else my last.
 
 **My calls (change any):** the scorecard keeps scrolling across all 18 holes (it carries the Match row) rather than front 9 / back 9 with OUT · IN · TOT; Net shows in the format line instead of the old top bar's "· Net".
 
-**Open question:** keep the Chance-to-win chart, and drop the sheet's own Stats section (the top box already has it)?
+**Decided (owner 2026-12-15):** keep the Chance-to-win chart (its own box); drop the sheet's own Stats section.
 
 **Done =** In the Trip simulator, opening a match from the Golf tab and from Home shows: course + format centered, MATCH n, the match row like the Golf tab, then a square-cornered scorecard box; Gross and Net rounds; a match not started, going, and final; Team and Both; the Maroon Masters look in its colors; tests (pure bits) pass, tsc clean.
 
@@ -11864,3 +11864,5 @@ No Launch activation, no public sign-up, no change to Balata Press logic or scor
 
 ### 12. Done looks like
 A stranger on the custom domain sees only the approved pages and gets JSON 401s from private APIs; a logged-in non-tester is turned away from private pages and APIs; a tester and an admin use the app and `/admin` exactly as before; sign-up is closed (our endpoints and Supabase); the Balata Press page shows Overview, Rules and Scoring in crawlable HTML and its examples match the real engine; sitemap, robots, canonical and JSON-LD validate; the waitlist records its source; the marketing dashboard works for admins only; all tests (`npm test`, the new access matrix, typecheck, lint) pass; the owner has read the verification results.
+
+**As built (2026-12-15):** `lib/platform/matchBoxView.ts` (`matchBoxView`, `matchBoxSummary`) is the one function for what a match box shows, used by the Golf tab's list and the sheet; `MatchBox` + `MatchSheet` (exported from `TripGolf.tsx`; Home's My Day opens the same `MatchSheet`) draw the top box: course, format (with " · Net" on a net round), MATCH n, a small team-name label over each side, then the Golf tab's match row. `TripMatchDetail` takes that `header`, then the scorecard in its own square-cornered `GoldBox` and the chance chart in its own box. Course, format, Player Stats and Predict follow the Golf tab's rules on both entry points; placeholders ("Course TBD", "Format not set") are left out. A walk test proves the sheet's box equals the list's box for every match at every stop. Differences kept on purpose: from Home "started" means MY group has teed off (the Golf tab uses the whole round). Not done / for later: the scorecard heading is gone while Chance to win keeps its heading; check the glow's `topStop` with a long course name and in the Maroon Masters colors; no phone check yet.
