@@ -1,11 +1,11 @@
 /**
- * Settings → Appearance → Colour scheme (project_specs.md "Colour schemes in Settings → Appearance", 2026-11-23).
- * Saved on the account (profile_preferences.color_scheme) and copied to the "scheme" cookie so the right colours show
+ * Settings → Appearance → Color scheme (project_specs.md "Color schemes in Settings → Appearance", 2026-11-23).
+ * Saved on the account (profile_preferences.color_scheme) and copied to the "scheme" cookie so the right colors show
  * from the first paint. The Maroon = no attribute; any other scheme sets <html data-scheme="…">, which
- * app/color-schemes.css (built from app/globals.css by `npm run build:schemes`) uses to swap the shared colour tokens.
+ * app/color-schemes.css (built from app/globals.css by `npm run build:schemes`) uses to swap the shared color tokens.
  *
- * How a scheme recolours: every maroon / gold / cream token keeps its lightness (so text stays exactly as readable as
- * in The Maroon) and takes the scheme's hue and a matching amount of colour.
+ * How a scheme recolors: every maroon / gold / cream token keeps its lightness (so text stays exactly as readable as
+ * in The Maroon) and takes the scheme's hue and a matching amount of color.
  */
 
 export const COLOR_SCHEMES = [
@@ -28,14 +28,14 @@ export const colorScheme = (value: unknown): ColorSchemeId => isColorSchemeId(va
 /** The value for <html data-scheme>: nothing for The Maroon. */
 export const schemeAttribute = (id: ColorSchemeId): string | undefined => id === DEFAULT_COLOR_SCHEME ? undefined : id;
 
-/** In the browser: recolour now and remember it on this device for a year (the account is the real copy). */
+/** In the browser: recolor now and remember it on this device for a year (the account is the real copy). */
 export function applyScheme(id: ColorSchemeId) {
   const attribute = schemeAttribute(id);
   if (attribute) document.documentElement.setAttribute("data-scheme", attribute); else document.documentElement.removeAttribute("data-scheme");
   document.cookie = `${SCHEME_COOKIE}=${id}; path=/; max-age=31536000; samesite=lax`;
 }
 
-// ---------------------------------------------------------------- Colour maths (OKLCH: lightness, chroma, hue)
+// ---------------------------------------------------------------- Color maths (OKLCH: lightness, chroma, hue)
 
 type Lch = { l: number; c: number; h: number };
 
@@ -53,7 +53,7 @@ export function hexToOklch(hex: string): Lch {
   return { l: L, c: Math.hypot(A, B), h: (Math.atan2(B, A) * 180 / Math.PI + 360) % 360 };
 }
 
-/** Linear sRGB for an OKLCH colour (may be outside 0–1 when the colour can't be shown). */
+/** Linear sRGB for an OKLCH color (may be outside 0–1 when the color can't be shown). */
 function oklchToLinear({ l: L, c, h }: Lch): number[] {
   const A = c * Math.cos(h * Math.PI / 180), B = c * Math.sin(h * Math.PI / 180);
   const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
@@ -62,7 +62,7 @@ function oklchToLinear({ l: L, c, h }: Lch): number[] {
   return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
 }
 
-/** OKLCH → hex. Too much colour for a screen to show is turned down until it fits, keeping lightness and hue. */
+/** OKLCH → hex. Too much color for a screen to show is turned down until it fits, keeping lightness and hue. */
 export function oklchToHex(color: Lch): string {
   const fits = (c: number) => oklchToLinear({ ...color, c }).every((n) => n >= -0.0001 && n <= 1.0001);
   let c = color.c;
@@ -74,13 +74,13 @@ export function oklchToHex(color: Lch): string {
   return "#" + oklchToLinear({ ...color, c }).map((n) => Math.round(Math.min(1, Math.max(0, fromLinear(n))) * 255).toString(16).padStart(2, "0")).join("");
 }
 
-// ---------------------------------------------------------------- One Maroon colour → the same role in a scheme
+// ---------------------------------------------------------------- One Maroon color → the same role in a scheme
 
 type Family = "deep" | "accent" | "paper";
 const MAROON = COLOR_SCHEMES[0];
 const inHue = (h: number, from: number, to: number) => from <= to ? h >= from && h <= to : h >= from || h <= to;
 
-/** Which role a Maroon colour plays, or null for colours a scheme leaves alone (greys, greens, error pinks…). */
+/** Which role a Maroon color plays, or null for colors a scheme leaves alone (greys, greens, error pinks…). */
 export function colorFamily(name: string, hex: string): Family | null {
   if (name.startsWith("--color-maroon-") || name.startsWith("--brand-")) return "deep";
   if (name.startsWith("--color-gold-")) return "accent";
@@ -92,7 +92,7 @@ export function colorFamily(name: string, hex: string): Family | null {
   return null;
 }
 
-/** The Maroon colour as it looks in this scheme: same lightness, the scheme's hue, colour scaled to the scheme's. */
+/** The Maroon color as it looks in this scheme: same lightness, the scheme's hue, color scaled to the scheme's. */
 export function schemeColor(hex: string, family: Family, scheme: ColorScheme): string {
   const from = hexToOklch(hex), ref = hexToOklch(MAROON[family]), target = hexToOklch(scheme[family]);
   return oklchToHex({ l: from.l, c: ref.c > 0 ? from.c * target.c / ref.c : 0, h: target.h });
@@ -100,7 +100,7 @@ export function schemeColor(hex: string, family: Family, scheme: ColorScheme): s
 
 // ---------------------------------------------------------------- app/color-schemes.css
 
-/** Only these tokens are recoloured; everything else (ink greys, fairway green, score colours) stays put. */
+/** Only these tokens are recolored; everything else (ink greys, fairway green, score colors) stays put. */
 const SCHEMED_TOKEN = /^--(color-(maroon|gold|cream)|brand|lm)-/;
 
 /** The same selector, only when this scheme is picked (one step more specific, so the original order still holds). */
@@ -110,7 +110,7 @@ function schemedSelector(selector: string, id: string): string {
     part === ":root" || part === "@theme" ? html : part.startsWith("html") ? html + part.slice(4) : `${html} ${part}`).join(", ");
 }
 
-/** Every globals.css rule that sets a maroon / gold / cream token to a hex colour, repeated per scheme with its colours. */
+/** Every globals.css rule that sets a maroon / gold / cream token to a hex color, repeated per scheme with its colors. */
 export function buildSchemeCss(globalsCss: string): string {
   const rules: { selector: string; tokens: [string, string][] }[] = [];
   for (const [, selector, body] of globalsCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{};]+)\{([^{}]*)\}/g)) {

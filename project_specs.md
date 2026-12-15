@@ -1,3 +1,15 @@
+- **Import Matches: Forfeit Match (owner 2026-12-14):** matches auto-fill per round (no Add / Remove); Forfeit Match leaves the forfeiting side empty and the named side wins ("Forfeit"); no scorecard for it.
+- **Import: missed rounds (owner 2026-12-14):** anyone who missed a round is DNF: under a line on the individual leaderboard, POS "DNF", posted scores still count (ordered among themselves); never champion. 1 / 0 works for fairways and greens.
+- **Profile photos cached (owner 2026-12-14):** Avatar keeps each photo on the phone, so it downloads once.
+- **Board video removed (owner 2026-12-14):** no video on the Play board; /api/app/board-video always says no video (cuts Supabase cached egress, older builds too).
+- **Copy template totals (owner 2026-12-14):** each player's Tot is a formula (blank until a hole is typed); paste at A1.
+- **Copy template (owner 2026-12-14):** white cells with dark green text so typed scores show; green Hole row, light green Par row.
+
+## Import a trip: Players count and spots, team colors, "color" spelling (owner 2026-12-14) — BUILT
+**Side:** App + shared lib
+- Players page: a big count under the title (− left, + right, or type it; never below the players listed; `TripDraft.playerCount`), then the search box (nothing shown until typing), then a spot per player: one column (individual) or two under the team names (any team side; the left takes the odd spot). New players go to the team with more open spots; a full trip grows by one. Empty spots show "Open Spot" (tap = search). Next asks for every spot to be filled or the number lowered.
+- Teams page: a small color box beside each team name (like the tee box) opens the 12 team colors; saved on the imported trip (`teamColors`) and used for its team colors.
+- American spelling: "colour" → "color" across the app and website (not OpenStreetMap's `colour` tag or the database's own messages).
 ## Feature: Maroon Masters curtain load-in / load-out (owner 2026-12-14) — APPROVED + BUILT 2026-12-14 (uncommitted; no SQL; needs phone check)
 
 **Side:** App

@@ -18,7 +18,7 @@ import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { playBoxLines, type PlayBoxRound } from "~/lib/playBoxLook.ts";
 import { GrassLeaderboard } from "~/components/play/GrassLeaderboard.tsx";
 import { AdBoardBanner, balataBoardSponsors, EventBoardBanner } from "~/components/play/BalataBoardBanner.tsx";
-import { useMemberBoardVideo, type BoardVideoParts } from "~/components/play/BoardVideo.tsx";
+import type { BoardVideoParts } from "~/components/play/BoardVideo.tsx";
 import { GRASS_TILT, GrassButton } from "~/components/play/GrassButton.tsx";
 import { placeFromClock, shadowFromSun, sunPosition, type Place } from "~/lib/sun.ts";
 import { useLiveWeather } from "~/lib/useLiveWeather.ts";
@@ -94,8 +94,6 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
 
   // The real weather where the phone is (US only; elsewhere / location off = the default sky).
   const weather = useLiveWeather();
-  // The Maroon Masters board video: members only, auto-plays the first time, pauses off-tab.
-  const video = useMemberBoardVideo(useScreenFocused());
   const tickerFeed = useTickerFeed();
   const daily = useDailyBoard();
   const topEvent = useBoardEvent();
@@ -124,7 +122,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   const play = () => router.push("/play");
   return (
     <><PlayBoardView onSkyTop={onSkyTop} topInset={topInset} scene={weather.scene} place={weather.place} header={header} stats={{ average, handicap: profile?.modernStats?.handicapIndex, rounds: rounds === null ? null : rounds.length }} box={box}
-      onPlay={play} playHub inviteBadge={badgeText(inviteCount)} onImport={() => router.push("/rounds/import")} video={video} sponsors={sponsors} tickerFeed={tickerFeed} daily={daily} topEvent={topEvent} eventView={eventView} tripMatches={topEvent?.kind === "legacy" ? legacyBoard?.scores ?? [] : tripMatches} />
+      onPlay={play} playHub inviteBadge={badgeText(inviteCount)} onImport={() => router.push("/rounds/import")} sponsors={sponsors} tickerFeed={tickerFeed} daily={daily} topEvent={topEvent} eventView={eventView} tripMatches={topEvent?.kind === "legacy" ? legacyBoard?.scores ?? [] : tripMatches} />
     </>
   );
 }

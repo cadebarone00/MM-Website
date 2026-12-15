@@ -11,8 +11,8 @@ import { useSimulator } from "@/components/dev/SimulatorBridge";
 /**
  * Profile → Stats → Compare (owner only): a ring per stat, my arc (outer, maroon) and a friend's (inner, amber) on the
  * same ring, with both numbers written under it. Pick who in one search box (tap it for my friends and people I've
- * played with; type to search every player, friends first), then which stats. Colours validated for colour-blind
- * separation; numbers are always written, never colour alone.
+ * played with; type to search every player, friends first), then which stats. Colors validated for color-blind
+ * separation; numbers are always written, never color alone.
  */
 
 const ME = "#9e2a44";

@@ -29,7 +29,7 @@ export const API_RULES: readonly AccessRule[] = [
   { pattern: /^\/api\/account\/(links|preferences)$/, category: "active", methods: ["PUT"],
     why: "profile links and preferences require an active account and a completed profile" },
   { pattern: /^\/api\/account\/preferences$/, category: "account", methods: ["GET"],
-    why: "read your own saved colour scheme (asked on every page load, signed out gets a quiet nothing)" },
+    why: "read your own saved color scheme (asked on every page load, signed out gets a quiet nothing)" },
   { pattern: /^\/api\/golf-trips\/invitations\/[^/]+(\/decline)?$/, category: "invite", why: "view / hold (Pending) / accept (Active) / decline a trip invitation" },
   { pattern: /^\/api\/(platform\/tournament-invitations|code-tournaments\/invite)\/[^/]+$/, category: "invite", methods: READS, why: "view a tournament invitation" },
   { pattern: /^\/api\/platform\/tournament-invitations\/[^/]+\/decline$/, category: "invite", why: "decline a tournament invitation" },

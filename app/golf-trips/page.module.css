@@ -1,6 +1,6 @@
 /* Golf Trips, money-app dashboard look on an all-maroon page: Create + Join buttons, The Maroon Live, then
    "accounts"-style groups of white cards for Upcoming and Past trips.
-   The negative bottom margin runs the page colour through the site's bottom-menu padding on phones. */
+   The negative bottom margin runs the page color through the site's bottom-menu padding on phones. */
 
 .page {
   min-height: 100svh;

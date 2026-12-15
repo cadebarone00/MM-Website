@@ -1,6 +1,6 @@
 /**
  * Appearance (Settings → Appearance): Dark (the maroon app, the default) or Light (white pages, dark text, maroon
- * buttons and accents). Light sets <html data-mode="light">, which swaps the --lm-* colours in app/globals.css. Kept on
+ * buttons and accents). Light sets <html data-mode="light">, which swaps the --lm-* colors in app/globals.css. Kept on
  * the device in the "mode" cookie so the server draws the right look from the first paint.
  */
 /** Kept for reference: the two looks. */

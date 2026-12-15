@@ -391,9 +391,9 @@ h1, h2 {
   --brand-8b3940: #8b3940;
 }
 
-/* Light mode (Settings → Appearance): every --lm-* is its own colour in dark mode (so nothing changes); light
+/* Light mode (Settings → Appearance): every --lm-* is its own color in dark mode (so nothing changes); light
    mode turns the dark page maroons white and light text dark. Generated rule by rule from each stylesheet:
-   text on a maroon button or photo keeps its light colour. Set on <html data-mode="light"> from the "mode" cookie. */
+   text on a maroon button or photo keeps its light color. Set on <html data-mode="light"> from the "mode" cookie. */
 :root {
   --lm-bg-000000: #000000;
   --lm-bg-050101: #050101;
@@ -733,7 +733,7 @@ html[data-mode="light"],
 
 /* Profile (components/profile/ProfileView.tsx, Tailwind), owner request 2026-11-02: the top section is maroon in every
    mode; everything under it (.profile-body) always uses the light palette above on cream, so the tabs' cream / gold
-   words go dark. Cream cards (the stat rings) keep their own colours; the Compare list goes white. */
+   words go dark. Cream cards (the stat rings) keep their own colors; the Compare list goes white. */
 .profile-body { --color-cream-50: #240001; --color-gold-300: #7a5a26; --lm-bg-240001: #fbf8f1; background: #fbf8f1; }
 .profile-body .bg-maroon-900 { background-color: #fbf8f1; }
 /* Cards that are cream on the dark page (the stat rings) turn white here, so they still stand off the cream. */

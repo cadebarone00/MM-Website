@@ -101,10 +101,10 @@ export function preferenceChangeFromBody(body: unknown): { ok: true; change: Pre
   }
   if ("notificationLevel" in r) return NOTIFICATION_LEVELS.some((l) => l.id === r.notificationLevel) ? { ok: true, change: { notificationLevel: r.notificationLevel as NotificationLevel } } : { ok: false, error: "Choose All, Important, Big moments or None." };
   if ("distance" in r) return DISTANCE_UNITS.some((d) => d.id === r.distance) ? { ok: true, change: { distance: r.distance as DistanceUnit } } : { ok: false, error: "Choose Yards or Meters." };
-  if ("usualTees" in r) return r.usualTees === "" || TEE_CHOICES.includes(r.usualTees as (typeof TEE_CHOICES)[number]) ? { ok: true, change: { usualTees: r.usualTees as UsualTees } } : { ok: false, error: "Choose one of the tee colours." };
+  if ("usualTees" in r) return r.usualTees === "" || TEE_CHOICES.includes(r.usualTees as (typeof TEE_CHOICES)[number]) ? { ok: true, change: { usualTees: r.usualTees as UsualTees } } : { ok: false, error: "Choose one of the tee colors." };
   if ("scoreEntry" in r) return SCORE_ENTRIES.some((s) => s.id === r.scoreEntry) ? { ok: true, change: { scoreEntry: r.scoreEntry as ScoreEntry } } : { ok: false, error: "Choose Simple or Full." };
   if ("golf" in r) return record(r.golf) ? { ok: true, change: { golf: golfPresetsFrom(r.golf) } } : { ok: false, error: "Those golf settings are not valid." };
-  if ("colorScheme" in r) return isColorSchemeId(r.colorScheme) ? { ok: true, change: { colorScheme: r.colorScheme } } : { ok: false, error: "Choose one of the colour schemes." };
+  if ("colorScheme" in r) return isColorSchemeId(r.colorScheme) ? { ok: true, change: { colorScheme: r.colorScheme } } : { ok: false, error: "Choose one of the color schemes." };
   return { ok: false, error: "Nothing to save." };
 }
 

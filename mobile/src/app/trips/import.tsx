@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
 import { toParLabel } from "@/lib/platform/teamWin";
 import { router, Stack } from "expo-router";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -81,10 +82,12 @@ export default function ImportTrip() {
   const copyTemplate = async () => {
     const rounds = sheetRounds(draft);
     if (!rounds.length) { setSheetNote("No rounds need scores."); return; }
-    // Styled (borders, Balata colours) for Google Sheets / Excel; iOS keeps a plain-text copy alongside it.
+    // Styled (borders, Balata colors) for Google Sheets / Excel; iOS keeps a plain-text copy alongside it.
     const styled = await Clipboard.setStringAsync(scoreTemplateHtml(rounds), { inputFormat: Clipboard.StringFormat.HTML }).catch(() => false);
     if (!styled) await Clipboard.setStringAsync(scoreTemplateText(rounds));
-    setSheetNote("Copied. Paste it into a sheet, fill it in, then copy it all and tap Paste scores.");
+    // A pop-up so it's clear it worked (owner 2026-12-14).
+    setSheetNote("");
+    Alert.alert("Template Copied", "The template has been copied to your clipboard. Paste it into cell A1 of a sheet, fill it in, then copy it all and tap Paste scores.");
   };
   const pasteScores = async () => {
     const got = readPastedScores(await Clipboard.getStringAsync(), sheetRounds(draft));
@@ -110,6 +113,9 @@ export default function ImportTrip() {
       update((d) => { d.handicaps ??= false; if (d.kind !== "individual") d.teamHandicaps ??= false; });
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps -- only when the page opens
   const wonMissing = draft.kind !== "individual" && !draft.teamWinBy ? ["Pick how the team winner is decided."] : [];
+  // Players (owner 2026-12-14): every spot filled before moving on.
+  const spotsLeft = Math.max(draft.playerCount ?? 0, draft.players.length) - draft.players.filter((p) => p.name.trim()).length;
+  const playersMissing = spotsLeft > 0 ? [`${spotsLeft} open ${spotsLeft === 1 ? "spot" : "spots"}: add ${spotsLeft === 1 ? "a player" : "players"}, or lower the number.`] : [];
   // A page the trip no longer has (an answer changed while on it): count it as the nearest earlier page, so Back never exits.
   const later = steps.findIndex((x) => ORDER.indexOf(x) > ORDER.indexOf(step));
   const at = steps.includes(step) ? steps.indexOf(step) : later === -1 ? steps.length - 1 : Math.max(0, later - 1);
@@ -118,6 +124,7 @@ export default function ImportTrip() {
   const problemsFor = (s: Step) => checked.problems.filter((p) => s === "teams" ? p.teams === true : p.step === s && !(p.teams && steps.includes("teams")));
   const go = (s: Step) => { setError(""); setStep(s); if (s === "review" && checked.trip) setSummary(importSummary(checked.trip)); };
   const next = () => { if (step === "won" && wonMissing.length) { setTried((t) => ({ ...t, won: true })); return; }
+    if (step === "players" && playersMissing.length) { setTried((t) => ({ ...t, players: true })); return; }
     if (step !== "review" && problemsFor(step).length) { setTried((t) => ({ ...t, [step]: true })); return; } go(steps[Math.min(steps.length - 1, at + 1)]); };
   const startOver = () => Alert.alert("Start over?", "Everything you've entered for this trip is cleared.", [{ text: "Keep going", style: "cancel" }, { text: "Start over", style: "destructive", onPress: () => { setDraft(emptyDraft()); setTried({}); setSummary(null); setMe(""); go("kind"); } }]);
   const addTrip = async () => {
@@ -130,7 +137,7 @@ export default function ImportTrip() {
   const kind = draft.kind, team = kind !== null && kind !== "individual";
   // Matches page (owner 2026-12-09: "the app has to do the math for how many matches there are per round"): each match
   // round gets one card per pairing it can hold — the smaller team ÷ players a side (everyone ÷ 2 for an individual
-  // trip's Singles). Cards already filled in stay; extra empty ones go. + Add match still adds one more.
+  // trip's Singles). Cards already filled in stay; extra empty ones go. No add / remove (owner 2026-12-14): Forfeit Match instead.
   useEffect(() => {
     if (step !== "matches" || !kind) return;
     const named = draft.players.filter((p) => p.name.trim());
@@ -138,7 +145,7 @@ export default function ImportTrip() {
       const per = playersPerSide(r.format as PastFormat);
       const want = team ? Math.floor(Math.min(...([0, 1] as const).map((t) => named.filter((p) => p.team === t).length)) / per) : Math.floor(named.length / (2 * per));
       const have = draft.matches.filter((m) => m.round === r.number);
-      return { round: r.number, add: Math.max(0, want - have.length), drop: have.filter((m) => !m.sides[0].length && !m.sides[1].length && m.winner === null).slice(0, Math.max(0, have.length - want)).map((m) => m.id) };
+      return { round: r.number, add: Math.max(0, want - have.length), drop: have.filter((m) => !m.forfeit && !m.sides[0].length && !m.sides[1].length && m.winner === null).slice(0, Math.max(0, have.length - want)).map((m) => m.id) };
     });
     if (!plan.some((x) => x.add || x.drop.length)) return;
     update((d) => {
@@ -150,7 +157,8 @@ export default function ImportTrip() {
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps -- once each time the Matches page opens
   const days = tripDays(draft.startDate, draft.endDate);
   const named = draft.players.filter((p) => p.name.trim());
-  const shown = tried[step] ? [...problemsFor(step), ...(step === "won" ? wonMissing.map((message) => ({ step: "won" as const, message })) : [])] : [];
+  const shown = tried[step] ? [...problemsFor(step), ...(step === "won" ? wonMissing.map((message) => ({ step: "won" as const, message })) : []),
+    ...(step === "players" ? playersMissing.map((message) => ({ step: "players" as const, message })) : [])] : [];
 
   return (
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
@@ -253,9 +261,14 @@ export default function ImportTrip() {
 
           {/* Teams, then Players (owner 2026-12-09): the team names on their own page. */}
           {step === "teams" && <>
-            {[0, 1].map((t) => <Field key={t} label={`Team ${t + 1} name`} value={draft.teamNames[t]} placeholder={t ? "Palms" : "Pines"} onChange={(v) => update((d) => { d.teamNames[t] = v; })} />)}
+            {/* Each team name with a small color box beside it (owner 2026-12-14): tap it for the palette. */}
+            {([0, 1] as const).map((t) => <View key={t} style={styles.teamRow}>
+              <View style={{ flex: 1 }}><Field label={`Team ${t + 1} name`} value={draft.teamNames[t]} placeholder={t ? "Palms" : "Pines"} onChange={(v) => update((d) => { d.teamNames[t] = v; })} /></View>
+              <TeamColorBox team={t} value={draft.teamColors?.[t] ?? null} onPick={(id) => update((d) => { const both: [string | null, string | null] = d.teamColors ?? [null, null]; both[t] = id; d.teamColors = both; })} />
+            </View>)}
           </>}
           {step === "players" && <ImportPlayers players={draft.players} team={team} teamNames={draft.teamNames} showHcp={handicapsShown(draft)}
+            count={Math.max(draft.playerCount ?? 4, draft.players.length)} onCount={(n) => update((d) => { d.playerCount = n; })}
             onAdd={(player, mine) => { const id = newId(); update((d) => { d.players.push({ id, ...player }); }); if (mine) setMe(id); }}
             onDragging={setHolding} onMe={setMe}
             onPlace={(id, t, index) => update((d) => {
@@ -293,12 +306,14 @@ export default function ImportTrip() {
                     </View>).reduce<React.ReactNode[]>((all, el, k) => k ? [...all, <Text key="vs" style={styles.vs}>vs</Text>, el] : [el], [])}
                   </View>
                   {/* Who won: picked only when match winners are what's remembered; hole by hole works it out on Scores. */}
-                  {(draft.remember ?? "matches") === "matches" && <WinnerPick match={m} nassau={r.points === "nassau" && r.holes !== 9} names={[label(0), label(1)].map((l, s) => team ? l : named.find((p) => p.id === m.sides[s][0])?.name ?? l) as [string, string]}
+                  {m.forfeit && <Text style={styles.muted}>Leave the forfeiting side empty.</Text>}
+                  {!m.forfeit && (draft.remember ?? "matches") === "matches" && <WinnerPick match={m} nassau={r.points === "nassau" && r.holes !== 9} names={[label(0), label(1)].map((l, s) => team ? l : named.find((p) => p.id === m.sides[s][0])?.name ?? l) as [string, string]}
                     onChange={(change) => update((d) => { Object.assign(d.matches[i], change); })} />}
-                  <Pressable accessibilityRole="button" onPress={() => update((d) => { d.matches.splice(i, 1); })}><Text style={styles.bad}>Remove match</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => update((d) => { if (d.matches[i].forfeit) delete d.matches[i].forfeit; else { d.matches[i].forfeit = true; d.matches[i].winner = null; delete d.matches[i].nassau; } })}>
+                    <Text style={styles.bad}>{m.forfeit ? "Undo Forfeit" : "Forfeit Match"}</Text>
+                  </Pressable>
                 </View>;
               })}
-              <Pressable accessibilityRole="button" onPress={() => update((d) => { d.matches.push({ id: newId(), round: r.number, sides: [[], []], winner: null }); })} style={styles.add}><Text style={styles.addText}>+ Add match</Text></Pressable>
             </GoldBox>;
           })}
 
@@ -382,6 +397,29 @@ function ScoreRound({ round, format, par, players, draft, update }: { round: num
   </GoldBox>;
 }
 
+
+/** A team's color (owner 2026-12-14): a small box like the tee picker, showing the color; tap it for the palette. */
+function TeamColorBox({ team, value, onPick }: { team: 0 | 1; value: string | null; onPick: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  // No pick yet: the trip page's defaults (Team 1 maroon, Team 2 white).
+  const shown = teamColor(value) ?? teamColor(team === 0 ? "maroon" : "white");
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Team ${team + 1} color: ${shown?.name ?? ""}. Change`} onPress={() => setOpen(true)} style={styles.colorBox}>
+      <View style={[styles.colorDot, { backgroundColor: shown?.base }]} />
+      <Text style={styles.colorBoxArrow}>▾</Text>
+    </Pressable>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Pressable style={styles.colorBackdrop} onPress={() => setOpen(false)} accessibilityLabel="Close">
+        <Pressable style={styles.colorPanel} onPress={() => {}}>
+          <Text style={styles.question}>{`Team ${team + 1} Color`}</Text>
+          <View style={styles.colorGrid}>{TEAM_COLORS.map((c) => <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={c.name} accessibilityState={{ selected: shown?.id === c.id }}
+            onPress={() => { onPick(c.id); setOpen(false); }} style={[styles.colorChoice, { backgroundColor: c.base }, shown?.id === c.id && styles.colorChoiceOn]}>
+            <Text style={[styles.colorChoiceText, { color: c.text }]}>{c.name}</Text></Pressable>)}</View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  </>;
+}
 
 function Field({ label, value, onChange, placeholder, number = false }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; number?: boolean }) {
   return <View style={{ gap: 4 }}><Text style={styles.label}>{label}</Text>
@@ -508,6 +546,16 @@ const styles = StyleSheet.create({
   /** How Was It Won? questions, in Title Case (owner 2026-12-12). */
   question: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream, marginTop: 6 },
   questionRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
+  teamRow: { flexDirection: "row", alignItems: "flex-end", gap: 10 },
+  colorBox: { height: 46, minWidth: 64, paddingHorizontal: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
+  colorDot: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: "rgba(255,255,255,0.5)" },
+  colorBoxArrow: { fontFamily: fonts.bold, fontSize: 12, color: colors.goldBright },
+  colorBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: gutter },
+  colorPanel: { gap: 12, padding: 16, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
+  colorGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  colorChoice: { width: "31%", minHeight: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "transparent" },
+  colorChoiceOn: { borderColor: colors.goldBright },
+  colorChoiceText: { fontFamily: fonts.semibold, fontSize: 13 },
   countRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, minHeight: 52, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   countButton: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.gold, alignItems: "center", justifyContent: "center" },
   countText: { fontFamily: fonts.bold, fontSize: 20, color: colors.goldBright, marginTop: -2 },

@@ -129,7 +129,7 @@ export function roundSetupFormFromPresets(datePlayed: string, golf: GolfPresets)
   };
 }
 
-/** The course tee that matches my usual tee colour ("Blue" -> "Blue Tees"), else the first. */
+/** The course tee that matches my usual tee color ("Blue" -> "Blue Tees"), else the first. */
 export function usualTeeIndex(tees: { name: string }[], usualTees: string): number {
   if (!usualTees) return 0;
   const at = tees.findIndex((t) => t.name.toLowerCase().split(/[^a-z]+/).includes(usualTees.toLowerCase()));

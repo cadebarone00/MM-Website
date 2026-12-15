@@ -84,7 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => { alive = false; };
   }, [session, pathname, router]);
 
-  // Colour scheme (Settings → Appearance): this phone's straight away, then the account's once signed in.
+  // Color scheme (Settings → Appearance): this phone's straight away, then the account's once signed in.
   useEffect(() => { applyScheme(savedScheme()); }, []);
   useEffect(() => { if (session === "in") void syncColorScheme(); }, [session]);
 

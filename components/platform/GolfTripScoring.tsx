@@ -395,7 +395,7 @@ export function GolfTripScoring({ par, parIsReference = false, initialHoles, pla
   const [celebration, setCelebration] = useState<{ total: number; toPar: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  // Colours show once the card is complete (or submitted): green when that player's scores agree, red when they don't.
+  // Colors show once the card is complete (or submitted): green when that player's scores agree, red when they don't.
   const check = (matches: boolean) => (complete || submitted) && (scoresVerified || submitted) ? matches ? "ok" as const : "wrong" as const : null;
 
   // While dragging, the sheet follows the finger and grows toward full screen as it rises (--sheet-open: 0 closed → 1 open).

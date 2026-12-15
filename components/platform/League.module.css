@@ -75,7 +75,7 @@
 .list + .holes{margin-top:14px}
 
 /* Group: the group's own game (Play a round's picker and standings). */
-/* Play a round's colours are set on its own page, so the card brings them along to look exactly like Play. */
+/* Play a round's colors are set on its own page, so the card brings them along to look exactly like Play. */
 .groupGame{--app-maroon:var(--color-maroon-950);--app-cream:#f4efe6;display:grid;gap:12px}
 
 /* League Settings: the join code card. */

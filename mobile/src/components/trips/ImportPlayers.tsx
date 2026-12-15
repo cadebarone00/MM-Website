@@ -33,12 +33,13 @@ function rank(people: Person[], words: string): Person[] {
 type Drag = { id: string; from: 0 | 1; to: 0 | 1; index: number; w: number; h: number; x0: number; y0: number };
 
 /**
- * Import a trip → Players (owner 2026-12-09, project_specs.md "Import a trip: Teams page, then Players page"): one search
- * box — me and my friends first, other accounts once 2 letters are typed, and always "+ Add" for someone without an
- * account — then the players. Team trips: two columns under the team names; new players land on the left. Hold or slide
+ * Import a trip → Players (owner 2026-12-09; count and spots 2026-12-14): a big player count (− / + or typed), one search
+ * box (nothing shown until typing; then me and my friends first, other accounts once 2 letters are typed, and always
+ * "+ Add" for someone without an account), then a spot for every player — filled cards, then Open Spot. Team trips: two columns under the team names; new players land on the left. Hold or slide
  * a card to pick it up; it follows the finger and the other cards open a gap where it will land.
  */
-export function ImportPlayers({ players, team, teamNames, showHcp, onAdd, onChange, onRemove, onPlace, onDragging, onMe }: {
+export function ImportPlayers({ players, team, teamNames, showHcp, count, onCount, onAdd, onChange, onRemove, onPlace, onDragging, onMe }: {
+  /** How many players the trip had (owner 2026-12-14): the big number; a spot for each. */ count: number; onCount: (n: number) => void;
   /** My own card found again (after the app reopened): mark it as me. */ onMe: (id: string) => void;
   players: Player[]; team: boolean; teamNames: [string, string]; /** Handicaps? Yes (owner 2026-12-09). */ showHcp: boolean;
   /** `me`: it's me (my own account): the parent marks me as this player instead of inviting. */
@@ -47,6 +48,7 @@ export function ImportPlayers({ players, team, teamNames, showHcp, onAdd, onChan
   /** While a card is held (the page shouldn't scroll). */ onDragging: (on: boolean) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [typed, setTyped] = useState<string | null>(null);
   const [me, setMe] = useState<Person | null>(null);
   const [friends, setFriends] = useState<Person[]>([]);
   const [users, setUsers] = useState<Person[]>([]);
@@ -84,8 +86,11 @@ export function ImportPlayers({ players, team, teamNames, showHcp, onAdd, onChan
   }, [friends, users, words, players, me, meAdded]);
   const add = (p: Person | null) => {
     smooth();
-    if (!p) onAdd({ name: query.trim().replace(/^@/, "").slice(0, 120), handicap: null, team: team ? 0 : null }, false);
-    else onAdd({ name: p.name, ...(p.me ? {} : { profileId: p.id }), username: p.username, photoUrl: p.photoUrl, handicap: null, team: team ? 0 : null }, !!p.me);
+    // Every spot taken: the count grows by one for this player.
+    if (players.length >= count) onCount(players.length + 1);
+    const side = team ? nextTeam() : null;
+    if (!p) onAdd({ name: query.trim().replace(/^@/, "").slice(0, 120), handicap: null, team: side }, false);
+    else onAdd({ name: p.name, ...(p.me ? {} : { profileId: p.id }), username: p.username, photoUrl: p.photoUrl, handicap: null, team: side }, !!p.me);
     setQuery("");
   };
 
@@ -102,6 +107,12 @@ export function ImportPlayers({ players, team, teamNames, showHcp, onAdd, onChan
   const pending = useRef<string | null>(null);
   const granted = useRef(false);
   const columns: [Player[], Player[]] = [players.filter((p) => (p.team ?? 0) === 0), players.filter((p) => p.team === 1)];
+  // Spots per team: half each (the left takes the odd one); the empty ones show under each team's players.
+  const spots: [number, number] = [Math.ceil(count / 2), Math.floor(count / 2)];
+  const nextTeam = (): 0 | 1 => (spots[0] - columns[0].length >= spots[1] - columns[1].length ? 0 : 1);
+  const search = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const open = (n: number) => Array.from({ length: Math.max(0, n) }, (_, i) => <Pressable key={`open-${i}`} accessibilityRole="button" accessibilityLabel="Open spot. Add a player"
+    onPress={() => search.current?.focus()} style={styles.openSpot}><Text style={styles.openText}>Open Spot</Text></Pressable>);
 
   const pickUp = (id: string, pageX: number, pageY: number) => {
     const slot = slots.current.get(id);
@@ -209,9 +220,21 @@ export function ImportPlayers({ players, team, teamNames, showHcp, onAdd, onChan
   const gap = drag ? <View key="gap" style={[styles.gap, { height: drag.h }]} /> : null;
 
   return <View style={styles.wrap}>
-    <TextInput value={query} onChangeText={setQuery} placeholder="Search name or username" placeholderTextColor={colors.searchFaint} autoCapitalize="none" autoCorrect={false}
+    {/* How many played (owner 2026-12-14): − / + or type it; never fewer than the players already listed. */}
+    <View style={styles.counter}>
+      <Pressable accessibilityRole="button" accessibilityLabel="One fewer player" disabled={count <= Math.max(1, players.length)} hitSlop={10}
+        onPress={() => onCount(Math.max(1, players.length, count - 1))} style={[styles.countButton, count <= Math.max(1, players.length) && styles.countOff]}><Text style={styles.countSign}>−</Text></Pressable>
+      {/* Typed: kept as typed until done, then set (never below the players already listed). */}
+      <TextInput value={typed ?? String(count)} keyboardType="number-pad" returnKeyType="done" maxLength={2} selectTextOnFocus accessibilityLabel="Number of players" style={styles.countValue}
+        onChangeText={(v) => setTyped(v.replace(/\D/g, ""))}
+        onEndEditing={() => { const n = Math.trunc(Number(typed)); if (typed !== null && n >= 1) onCount(Math.min(64, Math.max(players.length, n))); setTyped(null); }} />
+      <Pressable accessibilityRole="button" accessibilityLabel="One more player" disabled={count >= 64} hitSlop={10}
+        onPress={() => onCount(Math.min(64, count + 1))} style={[styles.countButton, count >= 64 && styles.countOff]}><Text style={styles.countSign}>+</Text></Pressable>
+    </View>
+    <TextInput ref={search} value={query} onChangeText={setQuery} placeholder="Search name or username" placeholderTextColor={colors.searchFaint} autoCapitalize="none" autoCorrect={false}
       style={styles.search} accessibilityLabel="Search name or username" maxLength={120} />
-    {(shown.length > 0 || query.trim()) && <View style={styles.results}>
+    {/* Suggestions and friends only once something is typed (owner 2026-12-14). */}
+    {query.trim() !== "" && <View style={styles.results}>
       {shown.map((p) => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`Add ${p.me ? "yourself" : p.name}`} onPress={() => add(p)} style={({ pressed }) => [styles.result, pressed && styles.pressed]}>
         <Avatar name={p.name} photoUrl={p.photoUrl} size={30} />
         <View style={{ flex: 1 }}><Text style={styles.resultName} numberOfLines={1}>{p.name}{p.me ? <Text style={styles.handle}>  You</Text> : null}</Text>{p.username ? <Text style={styles.handle} numberOfLines={1}>@{p.username}</Text> : null}</View>
@@ -231,7 +254,7 @@ export function ImportPlayers({ players, team, teamNames, showHcp, onAdd, onChan
           const list = columns[t].filter((p) => p.id !== drag?.id).map((p) => card(p, t));
           if (drag && drag.to === t) list.splice(drag.index, 0, gap!);
           if (held) list.push(card(held, t, true));
-          return list;
+          return [...list, ...open(spots[t] - columns[t].length)];
         })()}
       </View>)}
       {drag && (() => { const p = players.find((x) => x.id === drag.id); return p ? <Animated.View pointerEvents="none" style={[styles.lifted, { width: drag.w, transform: [...pos.getTranslateTransform(), { scale: lift }] }]}>
@@ -239,6 +262,7 @@ export function ImportPlayers({ players, team, teamNames, showHcp, onAdd, onChan
       </Animated.View> : null; })()}
     </View> : <View style={styles.list}>
       {players.map((p) => <Card key={p.id} player={p} showHcp={showHcp} onHandicap={(h) => onChange(p.id, { handicap: h })} onRemove={() => { smooth(); onRemove(p.id); }} />)}
+      {open(count - players.length)}
     </View>}
   </View>;
 }
@@ -261,6 +285,13 @@ function Card({ player, showHcp, onHandicap, onRemove }: { player: Player; showH
 
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
+  counter: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 22, paddingVertical: 4 },
+  countButton: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.gold, alignItems: "center", justifyContent: "center" },
+  countOff: { opacity: 0.35 },
+  countSign: { fontFamily: fonts.bold, fontSize: 26, color: colors.goldBright, marginTop: -3 },
+  countValue: { minWidth: 86, textAlign: "center", fontFamily: fonts.bold, fontSize: 52, color: colors.cream, padding: 0 },
+  openSpot: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: "rgba(255,255,255,0.03)", alignItems: "center", justifyContent: "center" },
+  openText: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
   search: { minHeight: 46, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.inputOnMaroon, color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
   results: { borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom, overflow: "hidden" },
   result: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.boardBorderSoft },

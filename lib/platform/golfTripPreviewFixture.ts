@@ -181,6 +181,8 @@ export type GolfLeaderboardEntry = {
   holeDetails?: import("./playerRounds").PlayerRoundHole[];
   /** Trip results engine: false = Not in Contention (missed a counted round); listed last. */
   inContention?: boolean;
+  /** Imported trips (owner 2026-12-14): missed a round = DNF. Sits under a line, POS reads "DNF", total counts what they posted. */
+  dnf?: boolean;
 };
 
 /** One competition round's settings from the organizer's Team Competition → Format (what each match pays). */

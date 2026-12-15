@@ -22,7 +22,7 @@ export async function PUT(request: Request) {
   return privateJson({ ok: false, error: "Couldn't save that. Try again." }, 500);
 }
 
-/** The signed-in golfer's colour scheme, so every device shows the one saved on the account (components/ColorSchemeSync). */
+/** The signed-in golfer's color scheme, so every device shows the one saved on the account (components/ColorSchemeSync). */
 export async function GET(request: Request) {
   const caller = await selfServiceCaller(request);
   if ("error" in caller) return caller.error;

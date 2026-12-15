@@ -1,4 +1,4 @@
-/* Fixed colours: the website looks the same whatever the app's Light / Dark mode or colour scheme is (owner report 2026-11-24). */
+/* Fixed colors: the website looks the same whatever the app's Light / Dark mode or color scheme is (owner report 2026-11-24). */
 .website{--wine:#123c2d;--paper:#fbf8f1;--gold:#e2d795;background:var(--paper);color:#123c2d;font:400 16px/1.65 var(--font-spectral, Georgia),Georgia,serif;isolation:isolate}
 .website *{box-sizing:border-box}
 .website h1,.website h2,.website h3,.website p{margin:0}

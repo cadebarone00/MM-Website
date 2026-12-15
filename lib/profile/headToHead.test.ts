@@ -16,6 +16,6 @@ test("head to head: lower wins for handicap / scoring, higher for fairways; sign
   assert.deepEqual(by.handicap, { key: "handicap", label: "Handicap", mine: "-4.2", theirs: "+1.0", better: "theirs" });
   assert.equal(by.average.better, "even");
   assert.equal(by.fairways.better, "mine");
-  assert.deepEqual([by.gir.mine, by.gir.better], ["—", null], "only one side has it: no colour");
+  assert.deepEqual([by.gir.mine, by.gir.better], ["—", null], "only one side has it: no color");
   assert.equal(by.low, undefined, "neither side has it: left off");
 });

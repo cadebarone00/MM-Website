@@ -2,7 +2,7 @@ import { AtSign, Globe } from "lucide-react";
 import type { SocialPlatform } from "@/lib/profile/profileSocials";
 
 /**
- * Simple one-colour icons for the social apps (project_specs.md "Profile socials"): drawn here in our own style, in
+ * Simple one-color icons for the social apps (project_specs.md "Profile socials"): drawn here in our own style, in
  * currentColor, so nothing is loaded from the apps' sites. Threads and Website use lucide's @ and globe.
  */
 export function SocialIcon({ platform, size = 18 }: { platform: SocialPlatform; size?: number }) {

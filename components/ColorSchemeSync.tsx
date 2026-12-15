@@ -6,7 +6,7 @@ import { applyScheme, colorScheme, SCHEME_COOKIE } from "@/lib/theme/colorScheme
 /** The scheme this device last showed (the "scheme" cookie), or The Maroon. */
 export const savedScheme = () => colorScheme(document.cookie.split("; ").find((c) => c.startsWith(`${SCHEME_COOKIE}=`))?.split("=")[1]);
 
-/** Shows the colour scheme saved on the account (Settings → Appearance), so a change on one device follows to the others. Signed out / offline: keeps this device's. */
+/** Shows the color scheme saved on the account (Settings → Appearance), so a change on one device follows to the others. Signed out / offline: keeps this device's. */
 export async function syncColorScheme() {
   const body = await fetch("/api/account/preferences", { cache: "no-store" }).then((r) => r.json() as Promise<{ ok?: boolean; colorScheme?: string }>).catch(() => null);
   if (body?.ok) applyScheme(colorScheme(body.colorScheme));

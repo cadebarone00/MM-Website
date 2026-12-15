@@ -16,6 +16,8 @@ import type { CountingResult } from "./countingScores.ts";
 
 export interface ImportedTripView {
   previewMatch: GolfMatchPreview;
+  /** The teams' colors picked when importing (owner 2026-12-14), for the Golf tab's team colors. */
+  teamColors?: [string | null, string | null];
   /** Each round's format for the schedule draft ("round<n>Format"). */
   roundFormats: Record<string, string>;
   /** Counting Scores rounds (owner 2026-12-08), shown like a live trip's: each team's total, who counted. `strokes`: shown as
@@ -56,13 +58,16 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
   const line = (id: string) => results.players.find((p) => p.player === id);
   const golfer = (id: string, course: string) => {
     const p = trip.players.find((x) => x.id === id);
-    return { name: p?.name ?? "Unknown player", hcp: p?.handicap ?? 0, thru: "F", score: "", teeTime: "", course, points: line(id)?.matchPoints,
+    return {
+    ...(trip.teamColors ? { teamColors: trip.teamColors } : {}), name: p?.name ?? "Unknown player", hcp: p?.handicap ?? 0, thru: "F", score: "", teeTime: "", course, points: line(id)?.matchPoints,
       avatarUrl: member(id)?.avatarUrl ?? null, username: member(id)?.username ?? null };
   };
 
   // One round's leaderboard: totals run through that round (own-ball rounds only), "today" is that round.
   const standings = (upTo: number, shown: number | null): GolfLeaderboardEntry[] => trip.players.map((p) => {
     const counted = rounds.filter((r) => r.number <= upTo && ownBall(r.format));
+    // Missed a round someone else posted a score in = DNF (owner 2026-12-14); their posted scores still count.
+    const dnf = counted.some((r) => trip.scores.some((s) => s.round === r.number) && !trip.scores.some((s) => s.player === p.id && s.round === r.number));
     const score = (n: number) => trip.scores.find((s) => s.player === p.id && s.round === n);
     const strokes = counted.filter((r) => r.format !== "Stableford" && r.par !== null && score(r.number));
     const points = counted.filter((r) => r.format === "Stableford" && score(r.number));
@@ -81,6 +86,7 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
       ...(today?.putts && todayRound?.stats !== false ? { putts: today.putts } : {}),
       ...(todayRound && today && cardHoles(todayRound, today).length ? { holeDetails: cardHoles(todayRound, today) } : {}),
     };
+    if (dnf) { entry.inContention = false; entry.dnf = true; }
     if (points.length) entry.pointsTotal = points.reduce((sum, r) => sum + score(r.number)!.total, 0);
     if (stablefordToday && today) entry.pointsToday = today.total;
     return entry;
@@ -100,7 +106,7 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
     // A finished match: 100 / 0 for the winner, 50 each when halved (matchWinPct's rule for a match that's over).
     const left = m.winner === "halved" ? 50 : m.winner === 0 ? 100 : 0;
     const sides: [GolfMatchSide, GolfMatchSide] = [FINAL_SIDE("", left), FINAL_SIDE("", 100 - left)];
-    return { left: side(m.sides[0], course), right: side(m.sides[1], course), gross: standing, net: standing, round: m.round, result: m.winner === "halved" ? "AS" : "WON", sides };
+    return { left: side(m.sides[0], course), right: side(m.sides[1], course), gross: standing, net: standing, round: m.round, result: m.result === "Forfeit" ? "FORFEIT" : m.winner === "halved" ? "AS" : "WON", sides };
   });
 
   const team = trip.kind !== "individual" && trip.teamNames;
