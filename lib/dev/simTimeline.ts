@@ -45,8 +45,7 @@ export function momentLabel(m: SimMoment): string {
 
 /** A round at this stop: finished, about to start, under way, or not played yet. */
 export function roundStatus(round: number, m: SimMoment): "final" | "before" | "live" | "unplayed" {
-  if (m.kind === "weekBefore" || m.kind === "dayBefore") return "unplayed";
-  if (m.kind === "dayAfter" || m.kind === "weekAfter") return "final";
+  if (m.kind !== "round") return m.kind === "weekBefore" || m.kind === "dayBefore" ? "unplayed" : "final";
   if (round < m.round) return "final";
   if (round > m.round) return "unplayed";
   return m.phase === "after" ? "final" : m.phase;
