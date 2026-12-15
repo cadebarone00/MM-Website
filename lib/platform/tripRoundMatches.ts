@@ -10,11 +10,12 @@ import { defaultRoundComp, playersPerSide, type RoundCompSettings } from "./roun
 import type { SetupBasis } from "./savedTripSetup";
 import { tripSchedule } from "./tripScheduleView";
 
-export function tripRoundMatches(values: Record<string, unknown>, basis: SetupBasis, roundNumber: number, placeIds: (string | null)[]): MatchSetup[] {
+/** `strokePlay`: also a stroke-play match round's saved matches (the results engine); match-play callers leave it off. */
+export function tripRoundMatches(values: Record<string, unknown>, basis: SetupBasis, roundNumber: number, placeIds: (string | null)[], strokePlay = false): MatchSetup[] {
   const slot = tripSchedule(values, basis).slots.find((s) => s.number === roundNumber);
   if (!slot) return [];
   const comp = (values.compFormats as Record<string, RoundCompSettings> | undefined)?.[slot.key] ?? defaultRoundComp(0);
-  if (comp.matchType !== "Match Play") return [];
+  if (comp.matchType !== "Match Play" && !strokePlay) return [];
   const format = playersPerSide(comp.format) >= 2 ? "fourball" : "singles";
   const matches = (values.teeMatches as Record<string, Record<string, { a?: (number | null)[]; b?: (number | null)[] }>> | undefined)?.[slot.key] ?? {};
   const ids = (places: (number | null)[] | undefined) => (places ?? []).flatMap((p) => (Number.isInteger(p) && placeIds[p as number] ? [placeIds[p as number] as string] : []));

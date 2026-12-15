@@ -93,5 +93,7 @@ export function tripResultsPreview(base: GolfMatchPreview, results: TripResults,
   // In contention first, Not in Contention last (the engine already orders them; keep that order within each group).
   const ordered = [...leaderboard.filter(e => e.inContention), ...leaderboard.filter(e => !e.inContention)];
 
-  return { ...base, matches, leaderboard: ordered, ...(results.team ? { teamResult: results.team } : {}), sitOuts: results.sitOuts };
+  // No individual competition (team-only trip): the engine has no board, so keep the base list of players (Home's roster
+  // and the Golf tab read every member from it).
+  return { ...base, matches, leaderboard: results.individual.length ? ordered : base.leaderboard, ...(results.team ? { teamResult: results.team } : {}), sitOuts: results.sitOuts };
 }

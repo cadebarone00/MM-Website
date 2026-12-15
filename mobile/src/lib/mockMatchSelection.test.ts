@@ -8,7 +8,7 @@ import { tripHomeView } from "@/lib/platform/tripHome";
 afterEach(stopMockTrip);
 test("simulated match selections are interactive and isolated by round", () => {
   const { page, rounds } = sampleMatchSelection(12, "Singles", "Response", "2026-12-02", "2026-12-02T12:00:00Z");
-  assert.equal(rounds.length, 3);
+  assert.equal(rounds.length, 5); // the 6-round simulator trip; round 4 is a stroke-play match (no match play selection)
   assert.equal(rounds[0].matches, 6);
   startMockTrip(page);
   const route = `/api/golf-trips/${SAMPLE_TRIP_ID}/match-selection`;
