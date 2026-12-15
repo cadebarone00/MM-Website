@@ -25,7 +25,8 @@ export async function loadPredictProfiles(trip: SavedGolfTrip, tripId: string, a
     const rounds = h.rounds.filter((r) => r.datePlayed < asOfDay);
     return { rounds, handicapIndex: modernStats(rounds)?.handicapIndex ?? null };
   });
-  const players = predictPlayers(members.map((m, i) => ({ name: m.displayName, rounds: history[i].rounds, handicapIndex: history[i].handicapIndex })));
+  const players = predictPlayers(members.map((m, i) => ({ name: m.displayName, rounds: history[i].rounds, handicapIndex: history[i].handicapIndex })),
+    asOf ? asOf.getTime() : Date.now());
 
   // Each round's tee rating / slope (rounds_everywhere.sql); missing columns = no rating.
   const db = createSupabaseServiceRoleClient();

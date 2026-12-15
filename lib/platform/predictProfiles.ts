@@ -20,10 +20,11 @@ export interface PredictProfiles {
 export interface PredictMember { name: string; rounds: ProfileHistoryRound[]; handicapIndex: number | null }
 
 /** Server side: each member's profile from their saved rounds. */
-export function predictPlayers(members: PredictMember[]): PredictProfiles["players"] {
+/** `asOf`: when the odds are for (ms); each round counts by its age then (owner 2026-12-15). */
+export function predictPlayers(members: PredictMember[], asOf: number = Date.now()): PredictProfiles["players"] {
   return Object.fromEntries(members.map((m) => {
-    const model = buildPlayerModel(m.name, m.name, m.rounds, m.handicapIndex);
-    return [m.name, { handicapIndex: m.handicapIndex, model, rates: playerRates(m.rounds, m.handicapIndex) }];
+    const model = buildPlayerModel(m.name, m.name, m.rounds, m.handicapIndex, asOf);
+    return [m.name, { handicapIndex: m.handicapIndex, model, rates: playerRates(m.rounds, m.handicapIndex, asOf) }];
   }));
 }
 
@@ -44,7 +45,7 @@ export function predictProfilesFromJson(value: unknown): PredictProfiles | null 
     if (!p3 || !p4 || !p5 || !putts || gir === null || fairway === null || daySd === null) continue;
     const index = num(raw.handicapIndex);
     players[name] = { handicapIndex: index,
-      model: { id: name, name, byPar: { 3: p3, 4: p4, 5: p5 }, daySd, holes: num(m.holes) ?? 0, handicapIndex: num(m.handicapIndex), courseExtra: num(m.courseExtra) ?? 0 },
+      model: { id: name, name, byPar: { 3: p3, 4: p4, 5: p5 }, daySd, holes: num(m.holes) ?? 0, handicapIndex: num(m.handicapIndex), courseExtra: num(m.courseExtra) ?? 0, blowUpChance: num(m.blowUpChance) ?? undefined },
       rates: { gir, fairway, putts } };
   }
   const rounds = value.rounds.map((raw) => {

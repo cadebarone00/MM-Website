@@ -1,3 +1,13 @@
+- **Predict: blow-up risk per player — BUILT (owner 2026-12-15):** each player's chance of a blow-up round comes from how often their own 18-hole totals land well above their usual (weighted by age), blended with the usual 8% until they have ~10 rounds; kept between 2% and 30%. Blow-up size still follows handicap.
+## Predict: newer rounds count more (owner 2026-12-15) — BUILT (half-life 1 year)
+**Side:** Server + shared lib (lib/platform/predictModel.ts, predictStats.ts); the phones use the same code.
+- **Today:** every hole a player has ever saved counts the same in Predict's model (a hole from 4 years ago = a hole from yesterday). Only the handicap index already leans recent (best 8 of the last 20).
+- **Change:** each round gets a weight from its age that halves every **1 year** (owner pick). With 1 year: yesterday 1.0, 3 months 0.84, 6 months 0.71, 1 year 0.5, 2 years 0.25, 4 years 0.06.
+  - Used for the player's scoring shape (birdie / par / bogey… by par 3/4/5), their average, their good / bad day swing, course difficulty, and GIR / fairway / putt rates.
+  - During a trip, rounds already played on the trip are days old, so they count almost fully; today's holes already count as played.
+  - Old rounds fading means fewer "effective" holes, so the handicap's profile fills in more for players with only old data (no wild swings from 1–2 recent rounds).
+- Done: a test where a player's old rounds are bad and new rounds are good → the model plays closer to the new rounds; same rounds without dates → same odds as today.
+
 - **Odds after imported rounds (owner 2026-12-15):** importing a trip, claiming a spot, accepting a trip invite and answering / applying an appeal now re-work the odds of every trip that player is on, from fresh rounds (not the 2-minute cached copy).
 - **Profile rounds (owner 2026-12-14):** no "9+9", "Waiting for 9" or "Not counted" under a score; a paired 9 shows just its number ("Under appeal" still shows).
 - **Appeal boxes (owner 2026-12-15):** 9 boxes a row sized to the card; numbers in the system font so their tops aren't cut.

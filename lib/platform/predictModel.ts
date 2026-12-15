@@ -29,6 +29,8 @@ export interface PlayerModel {
   handicapIndex: number | null;
   /** Strokes per hole of course difficulty already in the profile (from their own rounds' ratings); unset = 0. */
   courseExtra?: number;
+  /** Chance of a blow-up round (owner 2026-12-15): learned from their own 18-hole totals; unset = BLOW_UP_CHANCE. */
+  blowUpChance?: number;
 }
 
 /** `strokeIndex`: hardest (1) to easiest per hole, for net matches; unset = hole order. */
@@ -100,11 +102,25 @@ export const daySdFor = (index: number) => clamp(0.3 + 0.03 * index, 0.3, 2);
 /** Strokes per hole a course adds for this index vs a course rated at par with slope 113 (what handicaps use). */
 const courseExtra = (index: number, rating: number, slope: number, par: number, holes: number) => (index * (slope / 113 - 1) + (rating - par)) / holes;
 
-/** A player's scoring profile from their rounds (holes with a par and a score), blended with their handicap profile. */
-export function buildPlayerModel(id: string, name: string, rounds: ProfileHistoryRound[], handicapIndex: number | null): PlayerModel {
-  const holes = rounds.flatMap((r) => r.holes.filter((h) => Number.isInteger(h.par) && Number.isInteger(h.strokes) && h.par >= 3 && h.par <= 5));
+/**
+ * Newer rounds count more (owner 2026-12-15): a round's weight halves every year of age (yesterday 1.0, 6 months 0.71,
+ * 1 year 0.5, 2 years 0.25, 4 years 0.06). A round with no date counts fully. `asOf`: when the odds are for (ms).
+ */
+export const ROUND_HALF_LIFE_DAYS = 365;
+export function roundWeight(datePlayed: string | null | undefined, asOf: number = Date.now()): number {
+  const at = typeof datePlayed === "string" ? Date.parse(`${datePlayed.slice(0, 10)}T12:00:00Z`) : NaN;
+  if (!Number.isFinite(at)) return 1;
+  return 0.5 ** (Math.max(0, (asOf - at) / 86_400_000) / ROUND_HALF_LIFE_DAYS);
+}
+
+/** A player's scoring profile from their rounds (holes with a par and a score), blended with their handicap profile.
+ *  Each round counts by its age (roundWeight), so recent form leads and old rounds fade. */
+export function buildPlayerModel(id: string, name: string, rounds: ProfileHistoryRound[], handicapIndex: number | null, asOf: number = Date.now()): PlayerModel {
+  const weightOf = new Map(rounds.map((r) => [r, roundWeight(r.datePlayed, asOf)]));
+  const holes = rounds.flatMap((r) => r.holes.filter((h) => Number.isInteger(h.par) && Number.isInteger(h.strokes) && h.par >= 3 && h.par <= 5).map((h) => ({ ...h, w: weightOf.get(r)! })));
+  const weightedHoles = holes.reduce((a, h) => a + h.w, 0);
   // No index given: estimate one from their average over par (≈ 1 stroke per hole over = index ~18).
-  const avgOver = holes.length ? holes.reduce((a, h) => a + (h.strokes - h.par), 0) / holes.length : null;
+  const avgOver = weightedHoles > 0 ? holes.reduce((a, h) => a + (h.strokes - h.par) * h.w, 0) / weightedHoles : null;
   const index = handicapIndex ?? (avgOver !== null ? clamp(avgOver * 18 - 4, -4, 36) : 18);
   // Past rounds already include how hard their courses were (owner audit 2026-12-03: it was added again on top):
   // the average course extra over their holes, so forCourse only adds the trip course's difference.
@@ -113,13 +129,14 @@ export function buildPlayerModel(id: string, name: string, rounds: ProfileHistor
     const n = r.holes.filter((h) => Number.isInteger(h.par) && Number.isInteger(h.strokes) && h.par >= 3 && h.par <= 5).length;
     const par = r.holes.reduce((a, h) => a + (Number.isInteger(h.par) ? h.par : 0), 0);
     if (!n || r.tee?.rating == null || r.tee?.slope == null || r.holes.length !== 18) continue;
-    extraSum += courseExtra(index, r.tee.rating, r.tee.slope, par, 18) * n; rated += n;
+    const w = weightOf.get(r)! * n;
+    extraSum += courseExtra(index, r.tee.rating, r.tee.slope, par, 18) * w; rated += w;
   }
   const historyExtra = rated ? extraSum / rated : 0;
   const byPar = {} as Record<3 | 4 | 5, Dist>;
   for (const par of [3, 4, 5] as const) {
     const counts = OUTCOMES.map(() => 0);
-    for (const h of holes) if (h.par === par) counts[OUTCOMES.indexOf(clamp(h.strokes - h.par, -2, 3) as (typeof OUTCOMES)[number])]++;
+    for (const h of holes) if (h.par === par) counts[OUTCOMES.indexOf(clamp(h.strokes - h.par, -2, 3) as (typeof OUTCOMES)[number])] += h.w;
     const n = counts.reduce((a, b) => a + b, 0);
     const prior = handicapProfile(index, par);
     // Weight the prior as PRIOR_HOLES / 3 holes of this par type.
@@ -129,20 +146,28 @@ export function buildPlayerModel(id: string, name: string, rounds: ProfileHistor
   // Good / bad days: their handicap's usual swing, moved toward the swing in their own 18-hole totals (each measured
   // against its course, beyond what hole-by-hole luck explains) as rounds pile up.
   const full = rounds.filter((r) => r.holesPlayed === 18 && r.holes.length === 18);
+  const totalWeights = full.map((r) => weightOf.get(r)!);
   const totals = full.map((r) => {
     const par = r.holes.reduce((a, h) => a + h.par, 0);
     return r.total - par - (r.tee?.rating != null && r.tee?.slope != null ? courseExtra(index, r.tee.rating, r.tee.slope, par, 1) : 18 * historyExtra);
   });
-  let daySd = daySdFor(index);
-  if (totals.length >= 4) {
-    const m = totals.reduce((a, b) => a + b, 0) / totals.length;
-    const observed = totals.reduce((a, t) => a + (t - m) ** 2, 0) / (totals.length - 1);
+  let daySd = daySdFor(index), blowUpChance = BLOW_UP_CHANCE;
+  const W = totalWeights.reduce((a, b) => a + b, 0), W2 = totalWeights.reduce((a, b) => a + b * b, 0);
+  if (totals.length >= 4 && W > 1 && W - W2 / W > 0) {
+    // Weighted by age: the mean and the swing lean on recent rounds.
+    const m = totals.reduce((a, t, i) => a + t * totalWeights[i], 0) / W;
+    const observed = totals.reduce((a, t, i) => a + totalWeights[i] * (t - m) ** 2, 0) / (W - W2 / W);
     const independent = 4 * variance(byPar[3]) + 10 * variance(byPar[4]) + 4 * variance(byPar[5]);
     const own = clamp(Math.sqrt(Math.max(0, observed - independent - SHARED_DAY_SD ** 2)), 0.5, 4);
-    const k = totals.length / (totals.length + 6);
+    const k = W / (W + 6);
     daySd = Math.sqrt(k * own ** 2 + (1 - k) * daySd ** 2);
+    // Blow-up risk per player: how often a round lands well above their usual (a blow-up's smallest size past a
+    // normal bad day), weighted by age and moved from the usual chance toward their own as rounds pile up.
+    const [lo] = blowUpRange(index), cut = m + Math.max(lo, 1.5 * daySd) + 1;
+    const blownW = totals.reduce((a, t, i) => a + (t >= cut ? totalWeights[i] : 0), 0);
+    blowUpChance = clamp((blownW + BLOW_UP_CHANCE * BLOW_UP_PRIOR_ROUNDS) / (W + BLOW_UP_PRIOR_ROUNDS), 0.02, 0.3);
   }
-  return { id, name, byPar, daySd, holes: holes.length, handicapIndex: index, courseExtra: historyExtra * holes.length / (holes.length + PRIOR_HOLES) };
+  return { id, name, byPar, daySd, holes: weightedHoles, handicapIndex: index, courseExtra: historyExtra * weightedHoles / (weightedHoles + PRIOR_HOLES), blowUpChance };
 }
 
 /**
@@ -181,6 +206,9 @@ export interface LiveScores { holes?: (number | null)[][][]; roundTotals?: (numb
  * scratch, up to 5–11 for a 30 — the doubles-heavy day everyone has, even players with few rounds in the app.
  */
 export const BLOW_UP_CHANCE = 0.08;
+/** The usual chance counts as this many rounds when a player's own blow-up rate is blended in. */
+const BLOW_UP_PRIOR_ROUNDS = 10;
+const chanceOf = (m: PlayerModel) => m.blowUpChance ?? BLOW_UP_CHANCE;
 const blowUpRange = (index: number): [number, number] => [Math.round(clamp(2 + index / 10, 2, 6)), Math.round(clamp(5 + index / 5, 5, 12))];
 /** Wind, rain, pins: the whole group's scores move together by this much on a day (strokes, standard deviation). */
 export const SHARED_DAY_SD = 0.8;
@@ -212,7 +240,8 @@ export function todayForm(model: PlayerModel, course: CourseSetup, known: (numbe
   if (!k) return { mean: 0, sd: model.daySd, played: 0 };
   // How much a whole day can swing: their own swing + the group's conditions + a blow-up's spread.
   const [lo, hi] = blowUpRange(model.handicapIndex ?? 18), size = (lo + hi) / 2;
-  const swing = model.daySd ** 2 + SHARED_DAY_SD ** 2 + BLOW_UP_CHANCE * (size ** 2 + ((hi - lo + 1) ** 2 - 1) / 12) - (BLOW_UP_CHANCE * size) ** 2;
+  const c = chanceOf(model);
+  const swing = model.daySd ** 2 + SHARED_DAY_SD ** 2 + c * (size ** 2 + ((hi - lo + 1) ** 2 - 1) / 12) - (c * size) ** 2;
   const n = course.par.length, precision = 1 / swing + (k / n) ** 2 / luck;
   return { mean: ((k / n) * off / luck) / precision, sd: Math.sqrt(1 / precision), played: k / n };
 }
@@ -247,7 +276,7 @@ export function simulateTrip(models: PlayerModel[], courses: CourseSetup[], sims
     return list;
   };
   const form = courses.map((course, r) => tuned[r].map((m, p) => todayForm(m, course, live.holes?.[p]?.[r] ?? [], holeShift[r][p])));
-  const average = models.map((m) => { const [lo, hi] = blowUpRange(m.handicapIndex ?? 18); return BLOW_UP_CHANCE * (lo + hi) / 2; });
+  const average = models.map((m) => { const [lo, hi] = blowUpRange(m.handicapIndex ?? 18); return chanceOf(m) * (lo + hi) / 2; });
   // Each player draws from their own random numbers (owner 2026-12-07: a player who hadn't played showed a big move):
   // with one shared stream, another player's new rounds changed how many numbers were used before them and shifted their
   // draws. The day's shared conditions keep the main stream.
@@ -265,7 +294,7 @@ export function simulateTrip(models: PlayerModel[], courses: CourseSetup[], sims
         const f = form[r][p], rest = 1 - f.played;
         // Today's form (centred so blow-ups don't raise their average: their past rounds already include some).
         const [lo, hi] = blowUpRange(m.handicapIndex ?? 18);
-        const blowUp = rand() < BLOW_UP_CHANCE * rest ? lo + Math.floor(rand() * (hi - lo + 1)) : 0;
+        const blowUp = rand() < chanceOf(m) * rest ? lo + Math.floor(rand() * (hi - lo + 1)) : 0;
         const day = clamp(Math.round(f.mean + normal(rand) * f.sd + shared * rest - average[p] * rest) + blowUp, -8, 16);
         const holeTables = tablesFor(r, p, day);
         course.par.forEach((par, h) => {

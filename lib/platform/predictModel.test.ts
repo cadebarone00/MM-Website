@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ProfileHistoryRound } from "./playerRoundsRows";
-import { profileMean, buildPlayerModel, chanceOfLowest, chanceOfMostBirdies, chanceToBreak, forCourse, handicapProfile, headToHead, OUTCOMES, scoreRange, simulateTrip, tiltTo, totalBirdiesLine, type CourseSetup } from "./predictModel";
+import { profileMean, buildPlayerModel, roundWeight, chanceOfLowest, chanceOfMostBirdies, chanceToBreak, forCourse, handicapProfile, headToHead, OUTCOMES, scoreRange, simulateTrip, tiltTo, totalBirdiesLine, type CourseSetup } from "./predictModel";
 
 const PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 const COURSE: CourseSetup = { par: PAR, rating: 72, slope: 113 };
@@ -101,4 +101,31 @@ test("realism audit: past rounds on hard courses aren't counted twice; today's f
   let hard = 0, easy = 0;
   simulateTrip([fresh], [{ par, rating: null, slope: null, strokeIndex: si }], 3000, 4, (_s, _r, holes) => { hard += holes[0][0]; easy += holes[0][16]; });
   assert.ok(hard / 3000 > easy / 3000 + 0.2, `hardest hole plays harder: ${hard / 3000} vs ${easy / 3000}`);
+});
+
+test("newer rounds count more (owner 2026-12-15): weight halves each year; old bad rounds fade behind new good ones", () => {
+  const now = Date.parse("2026-12-15T12:00:00Z");
+  assert.equal(roundWeight("2026-12-15", now), 1);
+  assert.ok(Math.abs(roundWeight("2025-12-15", now) - 0.5) < 0.01, "1 year = half");
+  assert.ok(Math.abs(roundWeight("2022-12-15", now) - 0.0625) < 0.01, "4 years ≈ 0.06");
+  assert.equal(roundWeight(undefined, now), 1, "no date counts fully");
+  const dated = (list: ProfileHistoryRound[], date: string) => list.map((r, i) => ({ ...r, id: `${date}-${i}`, datePlayed: date }));
+  const oldBad = dated(rounds(10, [2, 2, 1, 2, 3, 2]), "2022-06-01"), newGood = dated(rounds(10, [0, 0, 1, 0, -1, 0]), "2026-12-01");
+  const weighted = buildPlayerModel("w", "W", [...oldBad, ...newGood], 10, now);
+  const flat = buildPlayerModel("f", "F", [...oldBad, ...newGood].map((r) => ({ ...r, datePlayed: undefined as unknown as string })), 10, now);
+  assert.ok(avg(weighted.byPar[4]) < avg(flat.byPar[4]) - 0.2, "plays closer to the recent rounds");
+  // Undated rounds: exactly as before (every round counts fully).
+  assert.deepEqual(buildPlayerModel("u", "U", rounds(6, [1, 0, 2]), 12, now), buildPlayerModel("u", "U", rounds(6, [1, 0, 2]), 12));
+});
+
+test("blow-up risk is per player: a player with frequent big rounds gets a higher chance", () => {
+  const round = (day: number, extra: number) => ({ datePlayed: `2026-0${1 + (day % 9)}-1${day % 9}`, holesPlayed: 18, total: 0, tee: null,
+    holes: Array.from({ length: 18 }, (_, h) => ({ par: 4, strokes: 5 + (h < extra ? 1 : 0) })) });
+  const fix = (r: ReturnType<typeof round>) => ({ ...r, total: r.holes.reduce((a, h) => a + h.strokes, 0) });
+  const steady = Array.from({ length: 16 }, (_, i) => fix(round(i, i % 3)));
+  const wild = Array.from({ length: 16 }, (_, i) => fix(round(i, i % 4 === 0 ? 12 : i % 3)));
+  const asOf = Date.parse("2026-12-15");
+  const a = buildPlayerModel("a", "A", steady as never, 18, asOf), b = buildPlayerModel("b", "B", wild as never, 18, asOf);
+  assert.ok((b.blowUpChance ?? 0) > (a.blowUpChance ?? 0), `${b.blowUpChance} > ${a.blowUpChance}`);
+  assert.ok((a.blowUpChance ?? 1) <= 0.08);
 });
