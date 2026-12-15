@@ -34,7 +34,7 @@ export function golfDaySummary(match: GolfMatchPreview | undefined, viewerName: 
       const sides = [normalizeCompetitor(pairing.left), pairing.right ? normalizeCompetitor(pairing.right) : undefined];
       const side = sides.findIndex(team => team?.golfers.some(g => same(g.name)));
       if (side < 0) continue;
-      points = (points ?? 0) + (teamPoints({ ...match, matches: [pairing] })?.points[side] ?? 0);
+      points = (points ?? 0) + (teamPoints({ ...match, teamResult: undefined, matches: [pairing] })?.points[side] ?? 0);
     }
   }
   return { total, position: structure.individual && player && player.position !== "—" ? `${player.position} / ${ranked.length}` : "—", points: structure.team ? points : undefined };

@@ -100,7 +100,6 @@ export function playerStats(rounds: TripRound[], nameOf: (id: string) => string,
   for (const [profileId, list] of byPlayer) {
     const name = nameOf(profileId);
     const holes = list.flatMap((r) => r.holes);
-    const per18 = (count: number) => holes.length ? count / holes.length * 18 : null;
     for (const par of [3, 4, 5] as const) { const of = holes.filter((h) => h.par === par); add(`par${par}`, name, of.length >= need(3) ? avg(of.map(toPar)) : null); }
     // Bounce back: birdie or better right after a bogey or worse. Fall off: bogey or worse right after a birdie or better.
     let bbChances = 0, bb = 0, foChances = 0, fo = 0, scrChances = 0, scr = 0;
@@ -116,13 +115,20 @@ export function playerStats(rounds: TripRound[], nameOf: (id: string) => string,
     const fw = holes.filter((h) => h.par !== 3 && h.fairway), gir = holes.filter((h) => h.green);
     add("fairways", name, fw.length >= need(5) ? fw.filter((h) => h.fairway === "center").length / fw.length * 100 : null);
     add("gir", name, gir.length >= need(5) ? gir.filter((h) => h.green === "center").length / gir.length * 100 : null);
-    const puttRounds = list.filter((r) => r.holes.length > 0 && r.holes.every((h) => h.putts !== null));
-    add("putts", name, puttRounds.length ? avg(puttRounds.map((r) => r.holes.reduce((a, h) => a + (h.putts ?? 0), 0) / r.holes.length * 18)) : null);
+    // Per-round averages use real 18-hole rounds only (owner 2026-12-14: no 9-hole rounds, no par-3 courses);
+    // a live round's "Today" (anySample) uses the round being played.
+    const eighteens = anySample ? list.filter((r) => r.holes.length > 0) : list.filter((r) => r.holes.length === 18 && !r.holes.every((h) => h.par === 3));
+    const puttRounds = eighteens.filter((r) => r.holes.every((h) => h.putts !== null));
+    // Each round's own putts, averaged (owner 2026-12-14): the same number as the Stats table's Putts column.
+    add("putts", name, puttRounds.length ? avg(puttRounds.map((r) => r.holes.reduce((a, h) => a + (h.putts ?? 0), 0))) : null);
     const puttHoles = holes.filter((h) => h.putts !== null);
-    add("threePutts", name, puttHoles.length >= need(9) ? puttHoles.filter((h) => (h.putts ?? 0) >= 3).length / puttHoles.length * 18 : null);
-    add("birdies", name, per18(holes.filter((h) => isBirdieOrBetter(toPar(h))).length));
+    // True numbers, never scaled to 18 holes (owner 2026-12-14): each round's own count, averaged over the rounds.
+    const threePuttRounds = anySample ? eighteens.filter((r) => r.holes.some((h) => h.putts !== null)) : puttRounds;
+    add("threePutts", name, puttHoles.length >= need(9) && threePuttRounds.length ? avg(threePuttRounds.map((r) => r.holes.filter((h) => (h.putts ?? 0) >= 3).length)) : null);
+    const playedRounds = eighteens;
+    add("birdies", name, playedRounds.length ? avg(playedRounds.map((r) => r.holes.filter((h) => isBirdieOrBetter(toPar(h))).length)) : null);
     add("parOrBetter", name, holes.length ? holes.filter((h) => isParOrBetter(toPar(h))).length / holes.length * 100 : null);
-    add("scoring", name, holes.length >= need(9) ? avg(holes.map(toPar))! * 18 : null);
+    add("scoring", name, holes.length >= need(9) && playedRounds.length ? avg(playedRounds.map((r) => r.holes.reduce((a, h) => a + toPar(h), 0))) : null);
   }
   return PLAYER_STAT_DEFS.flatMap((d) => {
     const ranking = (rows[d.id] ?? []).filter((r): r is { name: string; value: number } => r.value !== null)
@@ -134,7 +140,7 @@ export function playerStats(rounds: TripRound[], nameOf: (id: string) => string,
 
 /** Every Individual stat, in the Stats tab's order; `higher`: a bigger number is better. */
 export const PLAYER_STAT_DEFS: { id: string; label: string; detail: string; unit: PlayerStat["unit"]; higher: boolean }[] = [
-  { id: "scoring", label: "Scoring average", detail: "To par per 18 holes", unit: "toPar", higher: false },
+  { id: "scoring", label: "Scoring average", detail: "To par per round", unit: "toPar", higher: false },
   { id: "par3", label: "Par 3s", detail: "Average to par", unit: "toPar", higher: false },
   { id: "par4", label: "Par 4s", detail: "Average to par", unit: "toPar", higher: false },
   { id: "par5", label: "Par 5s", detail: "Average to par", unit: "toPar", higher: false },
@@ -142,9 +148,9 @@ export const PLAYER_STAT_DEFS: { id: string; label: string; detail: string; unit
   { id: "fallOff", label: "Fall off", detail: "Bogey or worse after a birdie or better", unit: "pct", higher: false },
   { id: "fairways", label: "Fairways hit", detail: "Par 4s and 5s", unit: "pct", higher: true },
   { id: "gir", label: "GIR", detail: "Greens in regulation", unit: "pct", higher: true },
-  { id: "putts", label: "Putts per round", detail: "Per 18 holes", unit: "num", higher: false },
-  { id: "threePutts", label: "3-putts per round", detail: "Per 18 holes", unit: "num", higher: false },
+  { id: "putts", label: "Putts per round", detail: "Average per round", unit: "num", higher: false },
+  { id: "threePutts", label: "3-putts per round", detail: "Average per round", unit: "num", higher: false },
   { id: "scrambling", label: "Scrambling", detail: "Par or better after missing the green", unit: "pct", higher: true },
-  { id: "birdies", label: "Birdies per round", detail: "Birdie or better, per 18 holes", unit: "num", higher: true },
+  { id: "birdies", label: "Birdies per round", detail: "Birdie or better, average per round", unit: "num", higher: true },
   { id: "parOrBetter", label: "Par or better", detail: "Share of holes", unit: "pct", higher: true },
 ];

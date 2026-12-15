@@ -16,6 +16,7 @@ import { liquidity, marketPrices } from "@/lib/platform/predictMarket";
 import { loadPredictProfiles, newestRoundDates } from "@/lib/platform/predictProfilesServer";
 import { lastRealPrices, recordCandles, savedModelVersion, tripFlow, REAL_MOVE } from "@/lib/platform/predictBookServer";
 import { MODEL_KEY } from "@/lib/platform/predictMovers";
+import { forgetHistory } from "@/lib/platform/tripCardOddsServer";
 
 /**
  * The server's own Predict odds (owner 2026-12-07: "the odds need to change after every round is entered … Biggest Movers
@@ -213,6 +214,7 @@ export function refreshPredictOddsAfter(tripId: string, load: () => Promise<Golf
 
 /** A saved round (Play, import, league…): refresh the odds of every trip this golfer is on (their form changed). */
 export function refreshPredictOddsForPlayerAfter(profileId: string) {
+  forgetHistory(profileId); // their rounds just changed: never work the odds from the cached copy
   // The saver's verified profile id (saveMyPlayerRound's callers take it from the signed-in session): loads the trip as them.
   const current = { status: "incomplete", account: null, profileId, displayName: null } as unknown as CurrentProfile;
   const task = async () => {

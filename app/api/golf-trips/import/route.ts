@@ -1,3 +1,4 @@
+import { refreshPredictOddsForPlayerAfter } from "@/lib/platform/predictOddsServer";
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
@@ -32,6 +33,8 @@ export async function POST(request: Request) {
     console.error("import_golf_trip failed:", error?.message ?? "no trip id returned");
     return fail(500, "We couldn't save the trip. Try again.");
   }
+  // Imported rounds landed on a profile (owner 2026-12-15): re-work the odds of every trip this player is on.
+  refreshPredictOddsForPlayerAfter(current.profile.profileId);
   // Players picked from search get their invite from the Lobby's Send button now (owner 2026-12-14), not on save.
   return NextResponse.json({ ok: true, tripId, url: golfTripUrl(tripId) }, { status: 201 });
 }

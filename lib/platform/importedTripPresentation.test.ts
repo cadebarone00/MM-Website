@@ -69,3 +69,25 @@ test("imported stats: the Stats section uses the live trip's stats code on the i
   assert.equal(ann.holeDetails![0].fairway, "center");
   assert.equal(importedTripView(trip("team")).tripStats, null); // no hole-by-hole cards: no stats yet
 });
+
+test("past trip matches (owner 2026-12-14): an old forfeit with an empty side gets its name back; Nassau shows points earned; others the result", () => {
+  const t = trip("team");
+  const r1 = t.matches.filter((m) => m.round === t.matches[0].round);
+  // Old import: the forfeiting side was saved empty.
+  const lost = r1[0].sides[1];
+  r1[0].winner = 0; r1[0].result = "Forfeit"; r1[0].sides = [r1[0].sides[0], []];
+  const view = importedTripView(t);
+  const first = view.previewMatch.matches.find((m) => m.round === r1[0].round)!;
+  const names = (s: typeof first.right) => (s && "golfers" in s ? s.golfers : []).map((g) => g.name);
+  const expect = lost.map((id) => t.players.find((p) => p.id === id)!.name);
+  assert.deepEqual(names(first.right), expect);
+  assert.equal(first.result, "FORFEIT");
+  // A Nassau round: front Pines, back Palms, overall Pines → 1½ points to ½.
+  const n = t.matches.find((m) => m.round !== r1[0].round)!;
+  t.rounds = t.rounds.map((r) => r.number === n.round ? { ...r, points: "nassau" as const } : r);
+  n.nassau = [0, 1, 0]; n.winner = 0; delete n.result;
+  const shown = importedTripView(t).previewMatch.matches.find((m) => m.round === n.round && m.left && names(m.left).join() === names(importedTripView(t).previewMatch.matches.find((x) => x.round === n.round)!.left).join())!;
+  assert.equal(shown.result, "1½ PTS");
+  assert.deepEqual(shown.sideScores, ["1½ PTS", "½ PTS"]);
+  assert.equal(shown.gross?.leader, "left");
+});

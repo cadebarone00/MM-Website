@@ -16,6 +16,8 @@ import type { TripCorrections } from "./tripCorrections";
 import type { ImportedEditing } from "@/components/platform/EditImportedResults";
 import { predictTeamChances } from "./predictTeamOddsServer";
 import { memberPlaceIds } from "./predictFromSaved";
+import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import type { ImportedTrip } from "./pastTripModel";
 
 /**
  * Everything the trip page needs, loaded once for whoever is signed in — shared by the website's trip page
@@ -39,6 +41,16 @@ export type TripPageData =
        *  With ?played=skip: only the rounds sent; the app keeps the rest it has. */
       netInputs?: Record<number, BoardNetInputs> };
 
+/** Imported trip: the real usernames of accounts picked from search at import (owner 2026-12-14), never made-up ones. */
+async function pickedUsernames(trip: ImportedTrip): Promise<Record<string, string>> {
+  const picked = trip.players.filter((p) => p.profileId);
+  if (!picked.length) return {};
+  const { data, error } = await createSupabaseServiceRoleClient().from("profiles").select("id, username").in("id", picked.map((p) => p.profileId!)).is("deleted_at", null);
+  if (error) return {};
+  const byProfile = new Map(((data ?? []) as { id: string; username: string | null }[]).filter((r) => r.username).map((r) => [r.id, r.username as string]));
+  return Object.fromEntries(picked.flatMap((p) => byProfile.has(p.profileId!) ? [[p.id, byProfile.get(p.profileId!)!]] : []));
+}
+
 /** `askedRound`: a round already played (?round=<n>, opened from Trip Settings → Corrections). */
 export async function loadTripPageData(tripId: string, askedRound?: number, opts?: { played?: boolean }): Promise<TripPageData> {
   const view = await getGolfTrip(tripId);
@@ -46,7 +58,7 @@ export async function loadTripPageData(tripId: string, askedRound?: number, opts
 
   // Imported past trip (Golf Trips → Import past trip): its results, read only. Nothing to score or plan.
   const imported = view.trip.trip.imported ? await getImportedTrip(tripId, view.viewer.profileId) : null;
-  if (imported) return { status: "imported", savedTrip: view.trip, view: importedTripView(imported.trip, view.trip.members),
+  if (imported) return { status: "imported", savedTrip: view.trip, view: importedTripView(imported.trip, view.trip.members, await pickedUsernames(imported.trip)),
     editing: imported.revision > 0 ? { imported: imported.trip, revision: imported.revision, memberId: view.viewer.memberId, organizer: view.viewer.isOrganizer } : null };
 
   // Info tab's Flights card: your own flights (empty if flights aren't installed yet; the page never fails over them).

@@ -22,7 +22,7 @@ import { showToast, ToastHost } from "~/components/Toast.tsx";
 type Identity = { displayName: string; username: string; avatarSrc: string | null };
 type Reply = { page?: { status: string; profile?: { identity: Identity } } };
 
-export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { visible: boolean; onClose: () => void; exit?: { label: string; onPress: () => void }; leave?: { label: string; onPress: () => void }; tripShortcuts?: { label: string; icon: React.ComponentProps<typeof Ionicons>["name"]; onPress: () => void }[] }) {
+export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { visible: boolean; onClose: () => void; exit?: { label: string; onPress: () => void }; leave?: { label: string; onPress: () => void }; tripShortcuts?: { label: string; icon: React.ComponentProps<typeof Ionicons>["name"]; onPress: () => void; card?: boolean }[] }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [identity, setIdentity] = useState<Identity | null>(null);
@@ -108,7 +108,14 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
                     {newActivity > 0 && <View style={styles.quickBadge}><Text style={styles.quickBadgeText}>{newActivity > 9 ? "9+" : newActivity}</Text></View>}
                   </Pressable>
                 </View>
-                {!!tripShortcuts?.length && <View style={styles.shortcuts}>{tripShortcuts.map((shortcut) => <Pressable key={shortcut.label} accessibilityRole="button" accessibilityLabel={shortcut.label} onPress={shortcut.onPress} style={({ pressed }) => [styles.shortcut, pressed && { opacity: 0.6 }]}><Ionicons name={shortcut.icon} size={26} color={colors.avatarGold} /><Text style={styles.shortcutText} numberOfLines={1}>{shortcut.label}</Text></Pressable>)}</View>}
+                {/* Card shortcuts (owner 2026-12-14: Lobby): a full-width card, icon left of the label, like Messages / Activity. */}
+                {tripShortcuts?.filter((shortcut) => shortcut.card).map((shortcut) => <Pressable key={shortcut.label} accessibilityRole="button" accessibilityLabel={shortcut.label} onPress={shortcut.onPress} style={({ pressed }) => [styles.cardShortcut, pressed && { opacity: 0.6 }]}>
+                  <LiftedBox outline="none" contentStyle={[styles.quickBox, styles.cardShortcutBox]}>
+                    <Ionicons name={shortcut.icon} size={20} color={colors.goldBright} />
+                    <Text style={styles.quickText} numberOfLines={1}>{shortcut.label}</Text>
+                  </LiftedBox>
+                </Pressable>)}
+                {!!tripShortcuts?.filter((shortcut) => !shortcut.card).length && <View style={styles.shortcuts}>{tripShortcuts.filter((shortcut) => !shortcut.card).map((shortcut) => <Pressable key={shortcut.label} accessibilityRole="button" accessibilityLabel={shortcut.label} onPress={shortcut.onPress} style={({ pressed }) => [styles.shortcut, pressed && { opacity: 0.6 }]}><Ionicons name={shortcut.icon} size={26} color={colors.avatarGold} /><Text style={styles.shortcutText} numberOfLines={1}>{shortcut.label}</Text></Pressable>)}</View>}
                 <View style={styles.listGap} />
                 {items.map(({ label, icon, action }) => <Pressable key={label} accessibilityRole="button" onPress={action} style={styles.item}>
                   <Ionicons name={icon} size={24} color={colors.goldBright} /><Text style={styles.itemText}>{label}</Text>
@@ -144,6 +151,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   identity: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   quickRow: { flexDirection: "row", gap: 10, marginTop: 10 },
   quickCell: { flex: 1 },
+  cardShortcut: { marginTop: 12 },
+  cardShortcutBox: { justifyContent: "flex-start", paddingHorizontal: 16 },
   // Match-card lift (no outline) filled with the light green: maroon500 is the lighter green in the normal palette, maroon700 the darker maroon in The Maroon Masters (owner 2026-12-10).
   quickBox: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 10, backgroundColor: colors === defaultColors ? colors.maroon500 : colors.maroon700 },
   quickText: { flexShrink: 1, color: colors.cream, fontFamily: fonts.semibold, fontSize: 15 },

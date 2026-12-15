@@ -21,6 +21,7 @@ import { resolveGolfFormat } from "@/lib/platform/formats";
 import type { TripGame } from "@/lib/platform/tripGames";
 import { savedTripGamesFromJson, tripGameFromSaved } from "@/lib/platform/tripGamesRows";
 import { apiRaw } from "~/lib/api.ts";
+import { tripDateRange } from "@/lib/platform/golfTripCreate";
 import { RoundRecapFor } from "~/components/RoundRecap.tsx";
 import { recapIds } from "~/lib/roundRecap.ts";
 import { Card } from "~/components/Card.tsx";
@@ -270,13 +271,33 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   useEffect(() => { expand(); }, [tab, expand]);
 
   // Part 2g slice 3: an imported past trip shows its results, read only.
-  if (state.kind === "imported") return <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
-    <NoSwipeBack />
-    <ImportedTrip data={state.data} onMenu={() => setMenuOpen(true)} />
-    <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)}
-      tripShortcuts={canLobby && importedId ? [{ label: "Lobby", icon: "people-outline", onPress: () => { setMenuOpen(false); router.push({ pathname: "/trips/lobby", params: { id: importedId, name: state.name } }); } }] : undefined}
-      exit={{ label: "Exit Trip", onPress: () => { setMenuOpen(false); router.back(); } }} />
-  </SafeAreaView>;
+  if (state.kind === "imported") {
+    // A past trip looks exactly like a built trip's Golf tab (owner 2026-12-14): the same header, then the Golf tab,
+    // with no Predict or Games. The gear opens the Lobby for the person who imported it.
+    const past = state.data.savedTrip.trip;
+    return <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
+      <NoSwipeBack />
+      <View style={styles.gutter} onLayout={(e) => setHeaderBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+        <View style={styles.bar}>
+          <GlassCircle label="Open Menu" expanded={menuOpen} onPress={() => setMenuOpen(true)}>
+            <View style={styles.menuLine} /><View style={styles.menuLine} /><View style={styles.menuLine} />
+          </GlassCircle>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${title}, trip details`} accessibilityState={{ expanded: titleOpen }}
+            onPress={() => setTitleOpen((open) => !open)} style={({ pressed }) => [styles.titleButton, pressed && { opacity: 0.6 }]}>
+            <Text style={styles.barTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} accessibilityRole="header">{title}</Text>
+          </Pressable>
+          {canLobby && importedId ? <GlassCapsule>
+            <HeaderIcon icon="gearshape" label="Lobby" onPress={() => router.push({ pathname: "/trips/lobby", params: { id: importedId, name: state.name } })} />
+          </GlassCapsule> : <View style={{ width: 44 }} />}
+        </View>
+      </View>
+      <ImportedTrip data={state.data} />
+      {titleOpen && <TitleMenu top={headerBottom} name={title} destination={past.destination || null} dates={tripDateRange(past.start_date, past.end_date)} onClose={() => setTitleOpen(false)} />}
+      <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)}
+        tripShortcuts={canLobby && importedId ? [{ label: "Lobby", icon: "people-outline", card: true, onPress: () => { setMenuOpen(false); router.push({ pathname: "/trips/lobby", params: { id: importedId, name: state.name } }); } }] : undefined}
+        exit={{ label: "Exit Trip", onPress: () => { setMenuOpen(false); router.back(); } }} />
+    </SafeAreaView>;
+  }
 
   return (
     <TripModContext.Provider value={maroonMod}><SafeAreaView style={[styles.page, maroonMod && { backgroundColor: maroonMastersColors.maroon900 }]} edges={["top"]} {...menuSwipe}>

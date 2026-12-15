@@ -74,7 +74,7 @@ export function TripMyPerformance({ match, schedule, structure, viewerName, setu
       {(viewerName || summary) && <View style={styles.profile}>
         {viewerName && <Pressable accessibilityRole="button" accessibilityLabel="Open your trip profile" onPress={() => setProfileOpen(true)} style={styles.identity}>
           <Avatar name={viewerName} photoUrl={me?.avatarUrl} size={36} />
-          <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.name} numberOfLines={1}>{viewerName}</Text><Text style={styles.username} numberOfLines={1}>{shownUsername(viewerName, me?.username)}</Text></View>
+          <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.name} numberOfLines={1}>{viewerName}</Text>{shownUsername(viewerName, me?.username) ? <Text style={styles.username} numberOfLines={1}>{shownUsername(viewerName, me?.username)}</Text> : null}</View>
         </Pressable>}
         {summary && <View style={styles.summary} accessibilityLabel="Your trip standings">
           <Stat label="TOT" value={summary.total} />

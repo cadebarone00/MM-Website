@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { DmInviteCard } from "@/lib/platform/directMessages";
 import { EVENT_KIND_LABEL } from "@/lib/platform/eventInvites";
+import { appealHeading } from "@/lib/platform/roundAppeals";
 import { apiJson } from "~/lib/api.ts";
 import { colors, fonts, minTap } from "~/lib/theme.ts";
 
@@ -34,22 +35,32 @@ export function InviteCard({ card, fromMe, onAnswered }: { card: DmInviteCard; f
     setAsking(false);
     onAnswered();
     const id = reply.body.eventId;
-    if (!accept || !id) return;
+    if (!accept || !id || card.kind === "appeal") return;
     if (card.kind === "trip") router.push({ pathname: "/trips/[id]", params: { id } });
     else if (card.kind === "league") router.push({ pathname: "/leagues/[id]", params: { id } });
     else router.navigate({ pathname: "/tourneys", params: { open: id } });
   }
 
-  const decline = () => Alert.alert("Decline this invite?", undefined, [
+  const decline = () => Alert.alert(card.kind === "appeal" ? "Decline this appeal?" : "Decline this invite?", undefined, [
     { text: "Back", style: "cancel" },
     { text: "Decline", style: "destructive", onPress: () => void answer(false) },
   ]);
 
   const status = card.status === "accepted" ? "Accepted" : card.status === "declined" ? "Declined" : card.status === "closed" ? "No longer open" : card.status === "resent" ? "Resent" : fromMe ? "Waiting for an answer" : null;
+  const appeal = card.kind === "appeal" ? card.appeal : undefined;
   return (
-    <View style={styles.card} accessibilityLabel={`${EVENT_KIND_LABEL[card.kind]} invite: ${card.name}`}>
-      <Text style={styles.kind}>{EVENT_KIND_LABEL[card.kind].toUpperCase()} INVITE</Text>
-      <Text style={styles.text}>{fromMe ? "You invited them to " : "Invited you to "}<Text style={styles.bold}>{card.name}</Text></Text>
+    <View style={styles.card} accessibilityLabel={card.kind === "appeal" ? `Score appeal: ${card.name}` : `${EVENT_KIND_LABEL[card.kind]} invite: ${card.name}`}>
+      {card.kind === "appeal" ? <>
+        <Text style={styles.kind}>SCORE APPEAL</Text>
+        <Text style={styles.text}><Text style={styles.bold}>{card.name}</Text></Text>
+        {appeal && <>
+          <Text style={styles.text}>{appealHeading({ roundNumber: appeal.round, course: appeal.course, date: appeal.date })}</Text>
+          <Text style={styles.text}>Imported <Text style={styles.bold}>{appeal.imported}</Text> → Should Be <Text style={styles.bold}>{appeal.requested}</Text></Text>
+        </>}
+      </> : <>
+        <Text style={styles.kind}>{EVENT_KIND_LABEL[card.kind].toUpperCase()} INVITE</Text>
+        <Text style={styles.text}>{fromMe ? "You invited them to " : "Invited you to "}<Text style={styles.bold}>{card.name}</Text></Text>
+      </>}
       {asking && <>
         <Text style={styles.text}>Your handicap index ({card.scoring} scoring)</Text>
         <TextInput accessibilityLabel="Handicap index" value={handicap} onChangeText={setHandicap} keyboardType="numbers-and-punctuation" placeholder="e.g. 12.3"

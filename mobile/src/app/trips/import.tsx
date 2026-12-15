@@ -395,7 +395,6 @@ export default function ImportTrip() {
               {summary.teams && <Fact label="Team winner" value={summary.teams.winner ?? (summary.teams.byStrokes ? "No scores yet" : "No matches")} />}
               {summary.champion && <Fact label={`Champion (${summary.champion.method.toLowerCase()})`} value={summary.champion.name ?? "Tied"} />}
             </GoldBox>
-            <Text style={styles.muted}>Everyone else is added without an account. Send each of them an invite link from the trip's Settings → Players so it shows up for them too.</Text>
           </>)}
 
           {!!error && <Text style={styles.bad} accessibilityRole="alert">{error}</Text>}
@@ -592,6 +591,10 @@ const styles = StyleSheet.create({
   boardResult: { fontFamily: fonts.bold, fontSize: 15, color: colors.goldBright, letterSpacing: 0.5 },
   boardHint: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 1, color: colors.boardInk },
   boardFoot: { borderBottomWidth: 0, paddingBottom: 0 },
+  countSide: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
+  countScore: { minWidth: 26, textAlign: "center", fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk, fontVariant: ["tabular-nums"] },
+  countGap: { width: 12 },
+  countTotal: { flex: 1, fontFamily: fonts.bold, fontSize: 18, color: colors.boardInk, fontVariant: ["tabular-nums"] },
   boardFootPts: { flex: 1, fontFamily: fonts.bold, fontSize: 20, fontVariant: ["tabular-nums"] },
   page: { flex: 1, backgroundColor: colors.maroon900 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, minHeight: 48 },
@@ -747,19 +750,27 @@ function CountingResults({ draft, round }: { draft: TripDraft; round: TripDraft[
   const [a, b] = [board.teams[0].total, board.teams[1].total];
   const toward = a === null || b === null || a === b ? null : a < b ? "left" : "right";
   const rows = Math.max(board.teams[0].scores.length, board.teams[1].scores.length);
+  // Mirrored like a match row (owner 2026-12-14): left team name · score | gap | score · name, right aligned; counted scores bright.
   const cell = (t: 0 | 1, k: number) => { const x = board.teams[t].scores[k]; if (!x) return <View style={{ flex: 1 }} />;
     const on = board.teams[t].counted.has(x.id);
-    return <Text style={[styles.boardName, { textAlign: t ? "right" : "left" }, on && styles.boardWon]} numberOfLines={1}>{t ? `${x.score}  ${x.name}` : `${x.name}  ${x.score}`}</Text>; };
+    const nameText = <Text style={[styles.boardName, { textAlign: t ? "right" : "left" }, on && styles.boardWon]} numberOfLines={1}>{x.name}</Text>;
+    const scoreText = <Text style={[styles.countScore, on && styles.boardWon]}>{x.score}</Text>;
+    return <View style={[styles.countSide, t ? { justifyContent: "flex-end" } : null]}>{t ? <>{scoreText}{nameText}</> : <>{nameText}{scoreText}</>}</View>; };
   return <GoldBox style={styles.card}>
     <Text style={styles.cardTitle}>Round {round.number} · Best {board.count} Count</Text>
     <View style={styles.boardHead}>
       {([0, 1] as const).map((s) => <Text key={s} style={[styles.boardHeadText, { color: sideColor(draft, s), textAlign: s ? "right" : "left" }]} numberOfLines={1}>{draft.teamNames[s].trim() || `Team ${s + 1}`}</Text>)}
     </View>
-    {Array.from({ length: rows }, (_, k) => <View key={k} style={[styles.boardRow, { paddingVertical: 6 }]}>{cell(0, k)}{cell(1, k)}</View>)}
+    {Array.from({ length: rows }, (_, k) => <View key={k} style={[styles.boardRow, { paddingVertical: 6 }]}>{cell(0, k)}<View style={styles.countGap} />{cell(1, k)}</View>)}
+    <View style={styles.boardRow}>
+      <Text style={[styles.countTotal, a !== null && b !== null && a < b && styles.boardWon]}>{a ?? "—"}</Text>
+      <View style={styles.boardMid}>{a !== null && b !== null ? <ResultPencil text={toward ? `BY ${Math.abs(a - b)}` : "TIED"} toward={toward} /> : <Text style={styles.boardHint}>SCORES MISSING</Text>}</View>
+      <Text style={[styles.countTotal, { textAlign: "right" }, a !== null && b !== null && b < a && styles.boardWon]}>{b ?? "—"}</Text>
+    </View>
     <View style={[styles.boardRow, styles.boardFoot]}>
-      <Text style={[styles.boardFootPts, { color: sideColor(draft, 0) }]}>{a ?? "—"}</Text>
-      {a !== null && b !== null ? <ResultPencil text={toward ? `BY ${Math.abs(a - b)}` : "TIED"} toward={toward} /> : <Text style={styles.boardHint}>SCORES MISSING</Text>}
-      <Text style={[styles.boardFootPts, { color: sideColor(draft, 1), textAlign: "right" }]}>{b ?? "—"}</Text>
+      <Text style={[styles.boardFootPts, { color: sideColor(draft, 0) }]}>{pts(board.points[0])}</Text>
+      <Text style={styles.boardHint}>POINTS</Text>
+      <Text style={[styles.boardFootPts, { color: sideColor(draft, 1), textAlign: "right" }]}>{pts(board.points[1])}</Text>
     </View>
   </GoldBox>;
 }

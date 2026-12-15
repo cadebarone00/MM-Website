@@ -1,5 +1,5 @@
 import type { ProfileHistoryRound } from "./playerRoundsRows";
-import { seeded } from "./predictModel";
+import { roundWeight, seeded } from "./predictModel";
 
 function normal(rand: () => number) { let u = 0; while (u === 0) u = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand()); }
 import type { PlayerLine, TripSetup } from "./predictBets";
@@ -30,7 +30,7 @@ export function typicalRates(index: number): Rates {
 }
 
 /** A player's rates: their own holes (where recorded) blended with the typical rates for their handicap. */
-export function playerRates(rounds: ProfileHistoryRound[], index: number | null): Rates {
+export function playerRates(rounds: ProfileHistoryRound[], index: number | null, asOf: number = Date.now()): Rates {
   const prior = typicalRates(index ?? 18);
   let girHits = 0, girHoles = 0, fwHits = 0, fwHoles = 0;
   const putts = [0, 0, 0, 0];
@@ -38,12 +38,13 @@ export function playerRates(rounds: ProfileHistoryRound[], index: number | null)
     const legacy = r.source === "legacy";
     const greensTracked = !legacy || r.holes.some((h) => h.green);
     const fairwaysTracked = !legacy || r.holes.some((h) => h.fairway);
+    const w = roundWeight(r.datePlayed, asOf); // newer rounds count more (owner 2026-12-15)
     for (const h of r.holes) {
       const green = h.green ?? (legacy && greensTracked ? "miss" : null);
-      if (green) { girHoles++; if (green === "center") girHits++; }
+      if (green) { girHoles += w; if (green === "center") girHits += w; }
       const fairway = h.par === 3 ? null : h.fairway ?? (legacy && fairwaysTracked ? "miss" : null);
-      if (fairway) { fwHoles++; if (fairway === "center") fwHits++; }
-      if (h.putts != null) putts[Math.min(3, Math.max(0, h.putts - 1))]++;
+      if (fairway) { fwHoles += w; if (fairway === "center") fwHits += w; }
+      if (h.putts != null) putts[Math.min(3, Math.max(0, h.putts - 1))] += w;
     }
   }
   const blend = (hits: number, n: number, p: number) => (hits + p * PRIOR_HOLES) / (n + PRIOR_HOLES);

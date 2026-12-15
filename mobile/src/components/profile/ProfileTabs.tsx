@@ -135,7 +135,7 @@ export function RoundsTab({ profile, mine = false, onChanged, openLatest, onOpen
       {rounds.length === 0 ? <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>Rounds you finish will show here.</Text></GoldBox> : history.length === 0 ? <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>No rounds match these filters.</Text></GoldBox> : history.map((round) => {
         const differential = underScore(round, pairs.get(round.id));
         return (
-          <Pressable key={round.id} accessibilityRole="button" accessibilityLabel={`${round.course.name}, ${profileDay(round.datePlayed)}, score ${round.total}, differential ${differential}`} onPress={() => setOpen(round)}>
+          <Pressable key={round.id} accessibilityRole="button" accessibilityLabel={`${round.course.name}, ${profileDay(round.datePlayed)}, score ${round.total}${differential ? `, differential ${differential}` : ""}`} onPress={() => setOpen(round)}>
             <GoldBox outline="none" style={styles.roundCard} onLayout={event => { const height = event.nativeEvent.layout.height; if (height > 0) setLibraryCardHeight(height); }}>
               <View style={styles.flex}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{round.course.name}</Text>
@@ -143,7 +143,7 @@ export function RoundsTab({ profile, mine = false, onChanged, openLatest, onOpen
               </View>
               <View style={styles.score}>
                 <Text style={styles.scoreText}>{round.total}</Text>
-                <Text style={styles.scoreSub}>{differential}</Text>
+                {differential ? <Text style={styles.scoreSub}>{differential}</Text> : null}
               </View>
             </GoldBox>
           </Pressable>

@@ -1,3 +1,4 @@
+import { refreshPredictOddsForPlayerAfter } from "@/lib/platform/predictOddsServer";
 import { privateJson } from "@/lib/account/selfServiceRequest";
 import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
@@ -32,6 +33,8 @@ export async function POST(request: Request) {
     const claimed = data as { status: string; tripId?: string };
     if (claimed.status === "not_found") return privateJson({ ok: false, error: "No trip has that code." }, 404);
     if (claimed.status === "taken") return privateJson({ ok: false, error: "Someone already claimed that spot." }, 409);
+    // Imported rounds landed on a profile (owner 2026-12-15): re-work the odds of every trip this player is on.
+    if (claimed.status === "claimed") refreshPredictOddsForPlayerAfter(current.profile.profileId);
     return privateJson({ ok: true, status: claimed.status, tripId: claimed.tripId });
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);

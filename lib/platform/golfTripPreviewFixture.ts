@@ -125,6 +125,8 @@ export type GolfMatchPairing = {
   round?: number;
   /** A finished match's final result as golfers say it ("4&2", "1 UP", "AS" for halved), when the data has it. */
   result?: string;
+  /** What each side's match box shows instead of the result (a past trip's Nassau: each side's points earned, owner 2026-12-14). */
+  sideScores?: [string, string];
   /** This match's own win chances and stats (left side, right side), when the data has them; the match box shows these. */
   sides?: [GolfMatchSide, GolfMatchSide];
 };
