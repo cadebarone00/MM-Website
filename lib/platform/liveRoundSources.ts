@@ -29,6 +29,7 @@ export function fromSharedRound(round: SharedRound, player: LiveRoundPlayer): Li
   const tee = setup.players?.find((p) => p.profileId === player.profileId)?.tee ?? setup.tee;
   return {
     kind: "play", sourceId: round.id, player, course: setup.course.name, tee: tee?.name ?? null,
+    teeRating: tee?.rating ?? null, teeSlope: tee?.slope ?? null,
     order: playOrder(holeRange(setup.holes), setup.startHole).map((i) => i + 1),
     par: setup.course.par, yards: holeYardsFor(setup, player.profileId),
     scores: round.holes.filter((h) => h.profileId === player.profileId)
@@ -41,6 +42,7 @@ export function fromSharedRound(round: SharedRound, player: LiveRoundPlayer): Li
 /** Trip round: live once the player's group pressed Start round. The caller supplies course details and match/team. */
 export function fromTripScoring(input: {
   tripId: string; tripName: string; scoring: TripRoundScoring; player: LiveRoundPlayer; course: string; tee: string | null;
+  teeRating?: number | null; teeSlope?: number | null;
   /** null = the round has no confirmed pars yet (par 4s are shown, no eagle is guessed). */
   par: number[] | null; yards: (number | null)[] | null; match: string | null; team: string | null;
 }): LiveRoundInput | null {
@@ -56,6 +58,7 @@ export function fromTripScoring(input: {
   }
   return {
     kind: "trip", sourceId: `${input.tripId}:${input.scoring.roundNumber}`, player: input.player, course: input.course, tee: input.tee,
+    teeRating: input.teeRating, teeSlope: input.teeSlope,
     order: aroundFrom(group.startHole), par: input.par ?? ALL_18.map(() => 4), parsKnown: input.par !== null, yards: input.yards,
     scores: [...byHole.values()].map((e) => ({ hole: e.hole, strokes: e.strokes, putts: e.putts, fairway: e.fairway, green: e.green })),
     tracked: { putts: true, fairways: true, greens: true },
@@ -70,6 +73,7 @@ export function fromCodeTournament(t: CodeTournament, roundNo: number, player: L
   if (!round || !holes.length) return null;
   return {
     kind: "tourney", sourceId: `${t.id}:${roundNo}`, player, course: round.setup.course.name, tee: round.setup.tee?.name ?? null,
+    teeRating: round.setup.tee?.rating ?? null, teeSlope: round.setup.tee?.slope ?? null,
     order: ALL_18, par: round.setup.course.par, yards: null, scores: holes.map((h) => ({ hole: h.hole, strokes: h.strokes })),
     tracked: NO_STATS, startedAt: round.scoringStartedAt ?? `${round.date}T00:00:00Z`, finishedAt: submittedAt,
     event: { name: t.name, extra: { kind: "tourney", place } },
@@ -83,6 +87,7 @@ export function fromLeague(l: League, player: LiveRoundPlayer, place: string | n
   const group = l.groups.find((g) => g.players.includes(player.profileId));
   return {
     kind: "league", sourceId: l.id, player, course: l.course.name, tee: l.course.tee?.name ?? null,
+    teeRating: l.course.tee?.rating ?? null, teeSlope: l.course.tee?.slope ?? null,
     order: aroundFrom(group?.hole), par: l.course.par, yards: null, scores: holes.map((h) => ({ hole: h.hole, strokes: h.strokes })),
     tracked: NO_STATS, startedAt: `${l.date}T00:00:00Z`, finishedAt: submittedAt,
     event: { name: l.name, extra: { kind: "league", place } },

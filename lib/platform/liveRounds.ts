@@ -24,6 +24,7 @@ export interface LiveRoundEvent { name: string; extra: LiveRoundExtra | null }
 export interface LiveRoundInput {
   kind: LiveRoundKind; sourceId: string; player: LiveRoundPlayer;
   course: string; tee: string | null;
+  teeRating?: number | null; teeSlope?: number | null;
   /** Hole numbers in the order they're played (9 holes, or 10→18 then 1→9). */
   order: number[];
   /** Index 0 = hole 1. */
@@ -39,6 +40,7 @@ export interface LiveRoundInput {
 
 export interface LiveRound {
   kind: LiveRoundKind; sourceId: string; player: LiveRoundPlayer; course: string; tee: string | null;
+  teeRating?: number | null; teeSlope?: number | null;
   totalYards: number | null;
   /** In play order. */
   holes: LiveRoundHole[];
@@ -98,7 +100,7 @@ export function buildLiveRound(input: LiveRoundInput): LiveRound {
   };
 
   return {
-    kind: input.kind, sourceId: input.sourceId, player: input.player, course: input.course, tee: input.tee, totalYards, holes,
+    kind: input.kind, sourceId: input.sourceId, player: input.player, course: input.course, tee: input.tee, teeRating: input.teeRating, teeSlope: input.teeSlope, totalYards, holes,
     toPar: strokes - parSoFar, thru: scored.length, pace: scored.length && parSoFar ? Math.round((strokes / parSoFar) * totalPar) : null,
     currentHole: next ? { hole: next.hole, yards: next.yards } : null, stats, tracked: input.tracked,
     status: input.finishedAt ? "final" : "live", startedAt: input.startedAt, finishedAt: input.finishedAt, event: input.event,

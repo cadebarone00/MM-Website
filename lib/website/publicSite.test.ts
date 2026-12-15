@@ -29,3 +29,11 @@ test("email box accepts real emails only", () => {
     assert.equal(normalizeLaunchEmail(bad), null, String(bad));
   }
 });
+
+test("the waitlist is closed unless WAITLIST_OPEN is exactly on", async () => {
+  const { waitlistOpen } = await import("./publicSite");
+  assert.equal(waitlistOpen({}), false);
+  for (const v of ["", "off", "true", "1", "yes", "onn"]) assert.equal(waitlistOpen({ WAITLIST_OPEN: v }), false, v);
+  assert.equal(waitlistOpen({ WAITLIST_OPEN: "on" }), true);
+  assert.equal(waitlistOpen({ WAITLIST_OPEN: " ON " }), true);
+});

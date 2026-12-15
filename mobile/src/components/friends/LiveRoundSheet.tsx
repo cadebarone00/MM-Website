@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { eventPreview, liveStatsRound, profileCard } from "@/lib/platform/liveRoundProfile";
+import { PAIR_FORMATS } from "@/lib/platform/leagues";
+import { roundCompParts } from "@/lib/platform/tripTeeSheet";
+import { tripSchedule } from "@/lib/platform/tripScheduleView";
 import { roundKey } from "@/lib/platform/liveRoundEngagement";
 import type { LiveRound } from "@/lib/platform/liveRounds";
 import type { WatchView } from "@/lib/platform/watchView";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
-import { TripPlayerCardBody } from "~/components/trips/TripPlayerCard.tsx";
+import { TripPlayerCardBody, type RoundFormats } from "~/components/trips/TripPlayerCard.tsx";
 import { GRABBER_SPACE } from "~/components/SheetGrabber.tsx";
 import { useEventView } from "~/lib/useEventView.ts";
 import { useEngagement, type EngagementControls } from "~/lib/useEngagement.ts";
@@ -78,13 +81,24 @@ export function LiveRoundProfile({ round, problem, event, engagement, ownerContr
   const engagementUi = useEngagementUi(engagement, !!engagement && !engagement.engagement);
   const date = new Date().toLocaleDateString("en-CA");
   const card = useMemo(() => profileCard(round, event ? eventPreview(event, date) : null), [round, event, date]);
+  const roundFormats = useMemo<RoundFormats | null>(() => {
+    if (!event || card.solo) return null;
+    if (event.kind === "trip") {
+      const values = event.trip.setup.values as Record<string, unknown>;
+      const slot = tripSchedule(values, event.trip.setup.basis).slots.find((item) => item.number === card.match.round);
+      return slot ? roundCompParts(values, slot.key) : null;
+    }
+    if (event.kind === "league") return { indi: "Stroke Play", team: event.league.pairs.on ? PAIR_FORMATS.find((format) => format.id === event.league.pairs.format)?.name ?? null : null, out: false };
+    return { indi: "Stroke Play", team: null, out: false };
+  }, [event, card.solo, card.match.round]);
   // A Play round's "Today" column: this round so far (owner 2026-12-07).
   const today = useMemo(() => liveStatsRound(round), [round]);
   const live = round.status === "live";
+  const roundDate = new Date(round.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   return (
     <TripPlayerCardBody match={card.match} name={card.name} avatarUrl={round.player.photoUrl} username={round.player.username} net={card.net} stableford={false}
       holes={card.holes} snapshot={card.snapshot} showStats sample={false} solo={card.solo} liveLine={problem ? <Text accessibilityRole="alert" style={styles.problem}>{problem}</Text> : null} today={card.solo ? today : undefined} atmosphericStats
-      todayLabel={live ? "Today" : "This round"} footer={ownerControls} course={round.course} holeStats={round.holes} graphParsKnown={round.parsKnown} statsTracking={round.tracked}
+      todayLabel={live ? "Today" : "This round"} footer={ownerControls} course={round.course} teeDetails={{ date: roundDate, tee: round.tee, yards: round.totalYards, rating: round.teeRating, slope: round.teeSlope }} roundFormats={roundFormats} holeStats={round.holes} graphParsKnown={round.parsKnown} statsTracking={round.tracked}
       compactStatus={compactRoundStatus({ teeTime: round.teeTime, status: round.status, thru: round.thru, toPar: round.toPar, total: compactTotal ?? (round.thru ? round.holes.reduce((sum, hole) => sum + (hole.strokes ?? 0), 0) : null), hasPar: round.thru > 0 && round.parsKnown })}
       {...engagementUi} />
   );

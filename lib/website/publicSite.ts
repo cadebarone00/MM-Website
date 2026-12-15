@@ -36,6 +36,15 @@ export function publicSiteLockEnabled(env: Record<string, string | undefined> = 
   return env.VERCEL_ENV === "production";
 }
 
+/**
+ * The email waitlist ("Notify me") switch (owner E3, 2026-12-15): OFF until the privacy text, consent wording and
+ * subscription management are approved. Only the exact text "on" opens it. The saved emails are never touched by this.
+ * Server: WAITLIST_OPEN. The page code reads NEXT_PUBLIC_WAITLIST_OPEN (set at build time) to show or hide the box.
+ */
+export function waitlistOpen(env: Record<string, string | undefined> = process.env): boolean {
+  return env.WAITLIST_OPEN?.trim().toLowerCase() === "on";
+}
+
 /** The email box: trims + lowercases a typed email, or null when it doesn't look like a real email. */
 export function normalizeLaunchEmail(value: unknown): string | null {
   if (typeof value !== "string") return null;
