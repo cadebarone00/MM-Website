@@ -35,6 +35,7 @@
             { "scheme": "https", "host": "www.balatagolfapp.com", "path": "/rounds/join" },
             { "scheme": "https", "host": "www.balatagolfapp.com", "pathPrefix": "/f/" },
             { "scheme": "https", "host": "balatagolfapp.com", "pathPrefix": "/f/" },
+            { "scheme": "https", "host": "www.balatagolfapp.com", "path": "/website/open" },
             { "scheme": "https", "host": "www.themaroon.site", "pathPrefix": "/golf-trips/join/" },
             { "scheme": "https", "host": "www.themaroon.site", "path": "/leagues/join" },
             { "scheme": "https", "host": "www.themaroon.site", "path": "/tourneys/join" },
