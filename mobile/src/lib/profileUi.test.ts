@@ -11,9 +11,9 @@ test("dates never slip a day", () => {
 
 test("under the score: differential, 9+9, waiting, not counted", () => {
   assert.equal(underScore({ countsForHandicap: true, differential: 12.3 }, undefined), "-12.3");
-  assert.equal(underScore({ countsForHandicap: false, differential: null }, "waiting"), "Waiting for 9");
-  assert.equal(underScore({ countsForHandicap: false, differential: null }, { differential: 14.1 }), "-14.1 · 9+9");
-  assert.equal(underScore({ countsForHandicap: false, differential: null }, undefined), "Not counted");
+  assert.equal(underScore({ countsForHandicap: false, differential: null }, "waiting"), "");
+  assert.equal(underScore({ countsForHandicap: false, differential: null }, { differential: 14.1 }), "-14.1");
+  assert.equal(underScore({ countsForHandicap: false, differential: null }, undefined), "");
   assert.equal(underScore({ countsForHandicap: false, differential: null, notCountedReason: "Under appeal" }, undefined), "Under appeal");
   assert.equal(sheetDifferential({ countsForHandicap: true, differential: 12 }, undefined), "-12.0");
   assert.equal(sheetDifferential({ countsForHandicap: false, differential: null }, "waiting"), "—");

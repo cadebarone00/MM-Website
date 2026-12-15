@@ -4,6 +4,7 @@ import { badRequest, json, reply, signedInProfile, signedOut } from "@/lib/platf
 import { pushEventInviteAccepted } from "@/lib/notifications/acceptPushes";
 import { pushRoundAppealAnswered } from "@/lib/notifications/tripPushes";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { refreshPredictOddsForPlayerAfter } from "@/lib/platform/predictOddsServer";
 
 /**
  * POST { accept, handicap? }: answer one of my invites. Accept → { eventId } (the trip / tourney / league); decline → null.
@@ -17,6 +18,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ kin
   if (kind === "appeal" && isId(id) && answer) return answerAppeal(me, id, answer.accept);
   if (!isEventKind(kind) || !isId(id) || !answer) return badRequest();
   const result = await answerEventInvite(me, kind, id, answer.accept, answer.handicap);
+  if (result.ok && answer.accept && kind === "trip") refreshPredictOddsForPlayerAfter(me); // an imported trip's rounds may have just landed
   if (result.ok && answer.accept) pushEventInviteAccepted(me, kind, id); // "accepted" notification to whoever invited me
   return reply(result, (eventId) => ({ eventId: eventId ?? null }));
 }
@@ -29,6 +31,7 @@ async function answerAppeal(me: string, appealId: string, accept: boolean) {
     return json({ ok: false, error: said ? error.message : "Couldn't answer. Try again." }, said ? 400 : 500);
   }
   const d = data as { playerId: string; accepted: boolean; tripId: string; tripName: string; roundNumber: number; course: string; requestedTotal: number; importedTotal: number };
+  refreshPredictOddsForPlayerAfter(d.playerId); // the corrected / restored round counts again
   pushRoundAppealAnswered(me, d.playerId, { ...d });
   return json({ ok: true, eventId: null });
 }

@@ -42,6 +42,10 @@ function AppealForm({ info, roundId, onDone }: { info: AppealInfo; roundId: stri
   const [total, setTotal] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // The box grid's width, measured, so 9 boxes a row always fit inside the card (owner 2026-12-15: it ran off the left).
+  const [gridWidth, setGridWidth] = useState(0);
+  const GAP = 5;
+  const cellWidth = gridWidth > 0 ? Math.floor((gridWidth - GAP * 8) / 9) : 0;
   const byHole = info.holes !== null;
   const numbers = holes.map((h) => Number(h));
   const newTotal = byHole ? (numbers.every((n) => Number.isInteger(n) && n >= 1 && n <= 20) ? numbers.reduce((a, b) => a + b, 0) : null) : (/^\d+$/.test(total.trim()) ? Number(total) : null);
@@ -69,9 +73,9 @@ function AppealForm({ info, roundId, onDone }: { info: AppealInfo; roundId: stri
         <View style={styles.score}><Text style={styles.label}>Correct</Text><Text style={[styles.big, styles.gold]}>{newTotal ?? "—"}</Text></View>
       </View>
       {byHole ? (
-        <View style={styles.grid}>
-          {holes.map((value, i) => (
-            <View key={i} style={styles.cell}>
+        <View style={[styles.grid, { gap: GAP }]} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
+          {cellWidth > 0 && holes.map((value, i) => (
+            <View key={i} style={[styles.cell, { width: cellWidth }]}>
               <Text style={styles.hole}>{i + 1}</Text>
               <TextInput accessibilityLabel={`Hole ${i + 1}`} value={value} keyboardType="number-pad" maxLength={2} selectTextOnFocus
                 onChangeText={(text) => setHoles((all) => all.map((h, j) => j === i ? text.replace(/\D/g, "") : h))}
@@ -104,11 +108,11 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.semibold, fontSize: 12, color: colors.searchMuted },
   big: { fontFamily: fonts.bold, fontSize: 28, color: colors.cream, fontVariant: ["tabular-nums"] },
   gold: { color: colors.goldBright },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  cell: { width: "9.6%", alignItems: "center", gap: 2 },
+  grid: { alignSelf: "stretch", flexDirection: "row", flexWrap: "wrap", minHeight: 44 },
+  cell: { alignItems: "center", gap: 2 },
   hole: { fontFamily: fonts.semibold, fontSize: 11, color: colors.searchMuted },
-  input: { width: "100%", height: 38, borderRadius: 8, backgroundColor: colors.white, color: colors.maroon900, textAlign: "center", fontFamily: fonts.bold, fontSize: 16 },
+  input: { width: "100%", height: 40, paddingVertical: 0, paddingHorizontal: 0, borderRadius: 8, backgroundColor: colors.white, color: colors.maroon900, textAlign: "center", textAlignVertical: "center", fontSize: 16, fontWeight: "700", includeFontPadding: false },
   inputChanged: { borderWidth: 2, borderColor: colors.goldBright },
-  totalInput: { height: 44, fontSize: 18 },
+  totalInput: { height: 46, fontSize: 18 },
   problem: { fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },
 });

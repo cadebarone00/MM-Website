@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { refreshPredictOddsForPlayerAfter } from "@/lib/platform/predictOddsServer";
 import { golfTripUrl } from "@/lib/platform/golfTripCreate";
 import { isInviteToken } from "@/lib/platform/golfTripInvitations";
 import { acceptGolfTripInvitation, getGolfTripInvitation } from "@/lib/platform/golfTripsServer";
@@ -62,6 +63,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     if (result.status === "claimed") return privateJson({ ok: false, error: "Someone else already accepted this invitation." }, 409);
     if (result.status !== "accepted" && result.status !== "already_member") return notFound();
     const accepter = tripProfileId(caller.current);
+    // Imported rounds landed on a profile (owner 2026-12-15): re-work the odds of every trip this player is on.
+    if (result.status === "accepted" && accepter) refreshPredictOddsForPlayerAfter(accepter);
     if (result.status === "accepted" && accepter) pushTripLinkInviteAccepted(accepter, result.tripId); // "accepted" (in-app friend invites) + "joined" to the organizers
     return privateJson({ ok: true, status: result.status, tripId: result.tripId, url: golfTripUrl(result.tripId) });
   } catch (error) {

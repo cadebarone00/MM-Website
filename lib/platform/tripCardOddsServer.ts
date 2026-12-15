@@ -33,6 +33,9 @@ const RECHECK_MS = 60_000;
  * Also used by the Predict tab's profiles (app/api/golf-trips/[tripId]/predict-profiles).
  */
 const historyCache = new Map<string, { at: number; value: { rounds: ProfileHistoryRound[]; handicapIndex: number | null } }>();
+/** A round just landed on this profile: the next read gets the newest rounds, not the 2-minute copy. */
+export const forgetHistory = (profileId: string) => { historyCache.delete(profileId); };
+
 export async function publicHistory(profileId: string) {
   const hit = historyCache.get(profileId);
   if (hit && Date.now() - hit.at < 2 * 60_000) return hit.value;

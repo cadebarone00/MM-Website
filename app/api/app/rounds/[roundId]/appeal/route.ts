@@ -3,6 +3,7 @@ import { getCurrentProfileForRequest } from "@/lib/profile/currentProfile";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { appealFromBody, type AppealInfo } from "@/lib/platform/roundAppeals";
 import { pushRoundAppealed } from "@/lib/notifications/tripPushes";
+import { refreshPredictOddsForPlayerAfter } from "@/lib/platform/predictOddsServer";
 
 const headers = { "Cache-Control": "no-store" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -56,6 +57,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ rou
     }
     const sent = data as { appealId: string; importerId: string; applied: boolean };
     const requested = body.holes ? body.holes.reduce((a, b) => a + b, 0) : body.total!;
+    if (sent.applied) refreshPredictOddsForPlayerAfter(viewer);
     if (!sent.applied) {
       pushRoundAppealed(viewer, sent.importerId, { tripId: round.tripId, tripName: round.tripName, roundNumber: round.roundNumber, course: round.course, importedTotal: round.total, requestedTotal: requested });
     }

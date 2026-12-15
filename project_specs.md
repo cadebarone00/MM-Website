@@ -1,3 +1,6 @@
+- **Odds after imported rounds (owner 2026-12-15):** importing a trip, claiming a spot, accepting a trip invite and answering / applying an appeal now re-work the odds of every trip that player is on, from fresh rounds (not the 2-minute cached copy).
+- **Profile rounds (owner 2026-12-14):** no "9+9", "Waiting for 9" or "Not counted" under a score; a paired 9 shows just its number ("Under appeal" still shows).
+- **Appeal boxes (owner 2026-12-15):** 9 boxes a row sized to the card; numbers in the system font so their tops aren't cut.
 - **Import Counting board (owner 2026-12-14):** mirrored like a match row (left name · score, right score · name), team totals with the arrow, then a Points row (1 to the winner, ½ each if tied).
 - **No made-up usernames (owner 2026-12-14):** players without an account show just their name; players picked by username on an import show their real @username before they join.
 - **Lobby card (owner 2026-12-14):** in the imported trip's slide-over menu, Lobby is a full-width card with its icon left of the word.
