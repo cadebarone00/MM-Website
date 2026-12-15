@@ -164,15 +164,19 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   const [now] = useState(() => localNow(new Date()));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [coCaptains, setCoCaptains] = useState<{ team: number; profileId: string }[]>([]);
+  const [coOrganizers, setCoOrganizers] = useState<string[]>([]);
   useEffect(() => {
     if (!live || settingsOpen) return;
     let active = true;
+    void apiRaw<{ memberIds?: string[] }>(`/api/app/golf-trips/${id}/co-organizers`).then(reply => {
+      if (active && reply.status === 200) setCoOrganizers(reply.body?.memberIds ?? []);
+    }).catch(() => {});
     void apiRaw<{ roles?: { team: number; profileId: string }[] }>(`/api/app/golf-trips/${id}/co-captains`).then(reply => {
       if (active && reply.status === 200) setCoCaptains(reply.body?.roles ?? []);
     }).catch(() => {});
     return () => { active = false; };
   }, [id, live, settingsOpen]);
-  const view = useMemo(() => live ? tripHomeView(live, now, momentum.events, coCaptains) : null, [live, now, momentum.events, coCaptains]);
+  const view = useMemo(() => live ? tripHomeView(live, now, momentum.events, coCaptains, coOrganizers) : null, [live, now, momentum.events, coCaptains, coOrganizers]);
   // Press and hold a player on Home: Assign / Remove Captain, Co-captain, Co-Organizer (same rules as Trip Settings).
   const roleActionsFor = useTripRoleMenu({ trip: live?.savedTrip ?? null, values: (live?.setupSnapshot.values as Record<string, unknown> | undefined) ?? null,
     viewer: live ? { profileId: live.viewer.profileId, isOrganizer: live.viewer.isOrganizer } : null, coCaptains, onChanged: () => void reload() });

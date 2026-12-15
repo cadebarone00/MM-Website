@@ -97,17 +97,18 @@ export function FeedPostsAdmin() {
 
     <aside className="lg:sticky lg:top-6 lg:self-start">
       <p className="mb-2 text-sm font-semibold">Preview (the post box in the app)</p>
-      <div className="mx-auto w-[320px] rounded-[28px] border-8 border-black p-4" style={{ background: "#3a0b11" }}>
-        <div className="overflow-hidden rounded-2xl shadow-lg" style={{ background: "linear-gradient(#4a131b, #3d0d14)" }}>
+      <div className="mx-auto w-[320px] overflow-hidden rounded-[28px] border-8 border-black py-4" style={{ background: "#3a0b11" }}>
+        {/* In the app a post is full width: square corners, no side gap (Feed.tsx: LiftedBox corner 0). */}
+        <div className="overflow-hidden" style={{ background: "linear-gradient(#4a131b, #3d0d14)" }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- an admin-typed preview link, not a page image */}
           {form.imageUrl && <img src={form.imageUrl} alt="" className="aspect-square w-full bg-[#25070d] object-contain" />}
-          <div className="space-y-2 p-4">
-            <p className="font-serif text-[17px] font-bold leading-snug" style={{ color: "#fbf8f1" }}>{form.title || "Your title"}</p>
-            {form.body && <p className="whitespace-pre-line font-serif text-[14px] leading-snug" style={{ color: "rgba(251,248,241,0.8)" }}>{form.body}</p>}
-            {form.hasButton && <p className="rounded-lg border py-2 text-center text-[13px] font-bold" style={{ color: "#dcc495", borderColor: "#dcc495" }}>{form.button.label || "Button"}</p>}
+          <div className="space-y-2 p-4" style={{ background: "#fbf8f1", fontFamily: "var(--font-serif)" }}>
+            <p className="font-serif text-[17px] font-bold leading-snug" style={{ color: "#143527" }}>{form.title || "Your title"}</p>
+            {form.body && <p className="whitespace-pre-line font-serif text-[14px] leading-snug" style={{ color: "#2e6b4f" }}>{form.body}</p>}
+            {form.hasButton && <p className="rounded-lg border py-2 text-center text-[13px] font-bold" style={{ color: "#143527", borderColor: "#143527" }}>{form.button.label || "Button"}</p>}
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: "rgba(251,248,241,0.5)" }}>Just now</p>
-              {form.sponsored && <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "#dcc495" }}>Sponsored Post</p>}
+              <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: "#2e6b4f", opacity: 0.7 }}>Just now</p>
+              {form.sponsored && <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "#b8945a" }}>Sponsored Post</p>}
             </div>
           </div>
         </div>

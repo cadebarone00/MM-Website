@@ -1,6 +1,9 @@
 import { teamDraftSize, teamDraftTeamCount, teamLetter } from "./teamDraft.ts";
 
-export type HomeRosterPlayer = { name: string; avatarUrl?: string | null; username?: string | null; captain?: boolean; coCaptain?: boolean };
+export type HomeRosterPlayer = { name: string; avatarUrl?: string | null; username?: string | null; organizer?: boolean; coOrganizer?: boolean; captain?: boolean; coCaptain?: boolean };
+export function homeRosterRoles(player: HomeRosterPlayer): string {
+  return [player.organizer ? "Organizer" : player.coOrganizer ? "Co-Organizer" : null, player.captain ? "Captain" : player.coCaptain ? "Co-Captain" : null].filter(Boolean).join(" & ");
+}
 export type HomeRosterTeam = { name: string; players: HomeRosterPlayer[] };
 
 export function sortHomeRoster<T extends HomeRosterPlayer>(players: T[]): T[] {

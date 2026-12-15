@@ -11,6 +11,11 @@ export const maroonMastersColors = {
   maroon900: "#3a0b11",
   maroon700: "#500001",
   cream: "#fbf8f1",
+  /** Fairway greens (website --color-fairway-800 / -500): feed post headings and body on cream. */
+  fairway800: "#143527",
+  fairway500: "#2e6b4f",
+  /** Gold dark enough to read on cream (website --color-gold-500). */
+  goldOnCream: "#b8945a",
   /** Someone is playing right now: the red ring + LIVE box on their profile photo (owner 2026-12-07). */
   liveRed: "#d32f2f",
   card: "#ffffff",

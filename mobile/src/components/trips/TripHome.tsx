@@ -14,7 +14,7 @@ import * as Haptics from "expo-haptics";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { halves, type BigBoardScore } from "@/lib/platform/bigBoard";
 import type { HomeCompetitionSummary } from "@/lib/platform/homeCompetition";
-import { sortHomeRoster, type HomeRosterPlayer, type HomeTeamSlots } from "@/lib/platform/homeRoster";
+import { homeRosterRoles, sortHomeRoster, type HomeRosterPlayer, type HomeTeamSlots } from "@/lib/platform/homeRoster";
 import { countdownParts, countdownTarget, momNotes, nextRoundReminder, pickLine } from "@/lib/platform/momNotifications";
 import { shownUsername } from "@/lib/platform/playerUsername";
 import type { HomeSlide, TripHomeView } from "@/lib/platform/tripHome";
@@ -432,7 +432,7 @@ function InviteBox({ state, fresh, tripName }: { state: InviteLinkState; fresh: 
   );
 }
 
-function PlayerRow({ player, index, onPick, showCaptain = false }: { player: HomeRosterPlayer; index: number; onPick: (name: string) => void; showCaptain?: boolean }) {
+function PlayerRow({ player, index, onPick }: { player: HomeRosterPlayer; index: number; onPick: (name: string) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const actionsFor = useContext(PlayerMenu);
@@ -442,7 +442,7 @@ function PlayerRow({ player, index, onPick, showCaptain = false }: { player: Hom
       <Text style={styles.playerNumber}>{index + 1}</Text>
       <Avatar name={player.name} photoUrl={player.avatarUrl} size={26} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.playerName} numberOfLines={1}>{player.name}{showCaptain && (player.captain || player.coCaptain) ? <Text style={styles.captainMark}>  {player.captain ? "Captain" : "Co-Captain"}</Text> : null}</Text>
+        <Text style={styles.playerName} numberOfLines={1}>{player.name}{homeRosterRoles(player) ? <Text style={styles.captainMark}>  {homeRosterRoles(player)}</Text> : null}</Text>
         {shownUsername(player.name, player.username) ? <Text style={styles.playerUsername} numberOfLines={1}>{shownUsername(player.name, player.username)}</Text> : null}
       </View>
     </Pressable>
@@ -486,7 +486,7 @@ function Roster({ players, teams, unassigned, allotted, invite, onPick }: { play
       </View>}
       {teams.map((team, i) => <View key={i} style={{ marginTop: 12 }} accessibilityLabel={team.name}>
         <Text style={styles.teamLabel}>{team.name}</Text>
-        {team.players.map((p, n) => <PlayerRow key={p.name} player={p} index={n} onPick={onPick} showCaptain />)}
+        {team.players.map((p, n) => <PlayerRow key={p.name} player={p} index={n} onPick={onPick} />)}
         {Array.from({ length: team.open }, (_, n) => <OpenRow key={`open-${n}`} index={team.players.length + n} />)}
       </View>)}
     </Section>

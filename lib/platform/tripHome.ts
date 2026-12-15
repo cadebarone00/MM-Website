@@ -172,7 +172,7 @@ export function competitionRoundFormats(values: Record<string, unknown>, basis: 
 }
 
 /** Everything on Home, from the trip page data. `now` = "YYYY-MM-DDTHH:mm" (device local, read once when Home opens). */
-export function tripHomeView(data: TripHomeData, now: string, momentum: MomentumEvent[], coCaptains: { team: number; profileId: string }[] = []): TripHomeView {
+export function tripHomeView(data: TripHomeData, now: string, momentum: MomentumEvent[], coCaptains: { team: number; profileId: string }[] = [], coOrganizers: string[] = []): TripHomeView {
   const { savedTrip, viewer } = data;
   const draft = savedTripAsDraft(savedTrip);
   const setup = data.setupSnapshot.values as Record<string, unknown>;
@@ -203,7 +203,11 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   const score = board && "projected" in board && !liveProjected(match) ? (({ projected: _projected, ...rest }) => rest as BigBoardScore)(board) : board;
 
   // Players: everyone who's joined (the Golf leaderboard's players); teams once they're set.
-  const players: HomeRosterPlayer[] = match.leaderboard.map((row) => ({ name: row.golfer.name, avatarUrl: row.golfer.avatarUrl, username: row.golfer.username }));
+  const players: HomeRosterPlayer[] = match.leaderboard.map((row) => {
+    const matching = accepted.filter(member => member.displayName === row.golfer.name);
+    const member = matching.length === 1 ? matching[0] : undefined;
+    return { name: row.golfer.name, avatarUrl: row.golfer.avatarUrl, username: row.golfer.username, organizer: member?.role === "organizer", coOrganizer: !!member && coOrganizers.includes(member.id) };
+  });
   const draftPlayers = match.leaderboard.map((row) => {
     const name = getPlayerDisplayName(row.golfer.name);
     const team = match.matches.flatMap((pairing) => (["left", "right"] as const).flatMap((side, index) => pairing[side]
