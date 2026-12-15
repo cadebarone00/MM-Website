@@ -11694,7 +11694,7 @@ Start Around the World creates a friend-visible session using the existing permi
 ### Done looks like
 Owner adds one by hand in admin → approves → (with 3 approved) the website section appears with real quotes. A test golfer hits a milestone → sees the ask → submits → it shows as Pending in admin → Approve → appears on the website. Rate limits, permission tick, and non-admin 404 verified.
 
-## Feature: Trip Home — "My Day" snapshot at the top (owner request 2026-12-14) — DRAFT v2 (owner answers in), waiting for approval
+## Feature: Trip Home — "My Day" snapshot at the top (owner request 2026-12-14) — APPROVED 2026-12-14, BUILT + merged 2026-12-15, not phone-checked
 
 **Side:** App
 
@@ -11727,3 +11727,5 @@ Two rounds in one day: the one I'm playing now, else my next one, else my last.
 **How (tech):** a pure, tested `mySnapshot(view, viewer)` in `lib/platform/` picks the state and the tap target from data Home already has (my pairing, my leaderboard row, the live round, tee times). `TripHome.tsx` draws it in the hero's place; `BigBoard` stops drawing the team score. The glass strip under it (plans + Balata Live) is untouched. The trip simulator's 22-stop walk test gets a "snapshot at every stop" check so every state is testable on one phone.
 
 **Done =** In the Trip simulator: Day 2 · Round 3 · Live shows my match (Team / Both) or my name + course + Thru N + score to par (Indi) at the top; tapping my match opens the match slide-up on Home; stepping through all 22 stops shows the right state each time and the top never changes height; the team score is gone from Home and still on the Golf tab; tests pass.
+
+**As built (2026-12-15):** `lib/platform/mySnapshot.ts` (the picker `mySnapshot`, plus `mineTap` and `myGlow`) + tests; `tripHomeView` returns `mine`; `lib/platform/matchTeamNames.ts` (`roundTeamNames`) is shared by the Golf tab and Home's match slide-up so both show the same team names; `TripHome.tsx` draws `MyDay` in the hero's place (team score no longer on Home; the old board path stays only for `dev/depth.tsx`); `TripScoringSheet` opens from Home by `openSignal` (no remount). Match status comes from the Golf tab's own functions (`withHoleStandings` + `pairingStatus`), with "started" = my group's start, so Home and the Golf tab agree. The review's 5 Important findings are fixed; the Minor ones are noted: "today" is the phone's clock set at mount (no midnight rollover), a11y wording, display-name matching, a blank score for an earlier individual round. The simulator's golfers now play to their handicap (it was backwards). Needs a phone check: layout in every state, glow, the five taps.

@@ -7,6 +7,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Settings } from "lu
 import { GolfTripLeaderboard } from "./GolfTripMatch";
 import { CodeTournamentTeeSheet } from "./CodeTournamentTeeSheet";
 import { GolfTripScoring } from "./GolfTripScoring";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { cutSummary } from "./CodeTournamentCut";
 import { CodeTournamentSettings } from "./CodeTournamentSettings";
 import { applyChange, attestCard, attestPairs, cardFor, currentRound, cutFrom, cutLabel, cutStatus, submitted, tournamentDocUrl, tournamentPreview, type CodeRoundSetup, type CodeTournament, type TournamentChange, type TournamentDocKind } from "@/lib/platform/codeTournaments";
@@ -134,7 +135,7 @@ export function CodeTournamentHome({ id, meId, watchCode, publicView = false, sa
       <button type="button" aria-label="Previous round" disabled={index <= 0} onClick={() => setShown(t.rounds[index - 1].number)}><ChevronLeft size={20} aria-hidden /></button>
       <div>
         <p>Round {round} · {t.rounds[index]?.date === today() ? "Today" : roundDay(t.rounds[index]?.date)}</p>
-        <h2>{t.rounds[index]?.setup.course.name}</h2>
+        <h2>{courseDisplayName(t.rounds[index]?.setup.course.name)}</h2>
       </div>
       <button type="button" aria-label="Next round" disabled={index >= t.rounds.length - 1} onClick={() => setShown(t.rounds[index + 1].number)}><ChevronRight size={20} aria-hidden /></button>
     </header>
@@ -208,7 +209,7 @@ function TournamentScoring({ t, act, meId, round, setup, sample, onProblem, onSa
     return result.ok ? { ok: true } : { ok: false, message: result.message ?? "Couldn't submit. Try again." };
   }
   const submittedCard: ScoredCard | undefined = locked ? { strokes: mine.map((s) => s ?? 0), putts: mine.map(() => null), fairways: mine.map(() => null), greens: mine.map(() => null), penalties: mine.map(() => ({ fairway: false, green: false })) } : undefined;
-  return <GolfTripScoring solo={!attestee} stats={false} gps={false} parIsReference holeRange={[0, holes]} par={setup.course.par} courseName={setup.course.name}
+  return <GolfTripScoring solo={!attestee} stats={false} gps={false} parIsReference holeRange={[0, holes]} par={setup.course.par} courseName={courseDisplayName(setup.course.name)}
     playerName={t.players.find((p) => p.profileId === meId)?.name ?? "You"} attesteeName={attestee?.name} savedCard={start}
     submittedCard={submittedCard} onCardChange={onCardChange} onSubmit={onSubmit} onAttestChange={onAttestChange}
     attestedStrokes={attesterId ? toEighteen(attestCard(t, attesterId, meId, round)) : undefined} attesteeStrokes={attesteeId ? toEighteen(cardFor(t, attesteeId, round)) : undefined}

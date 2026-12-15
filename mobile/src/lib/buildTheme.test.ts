@@ -17,9 +17,10 @@ test("Christmas remains available as an explicit build option", () => {
     assert.equal(config.icon, "./assets/icon-christmas-green.png");
     assert.equal((config.extra as Record<string, unknown>).launchTheme, "christmas-1");
     assert.equal((config.extra as Record<string, unknown>).appTheme, "christmas-1");
-    const splash = (config.plugins as [string, { image?: string }][]).find((plugin) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen");
-    // Full-screen Christmas scene from the first frame (owner 2026-12-10: no square icon first).
-    assert.equal(splash?.[1].image, "./assets/landing-christmas-1.png");
+    const isSplash = (plugin: unknown) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen";
+    // The launch splash is the app's regular green one in every build: the full-screen Christmas override was dropped
+    // (the Balata splash replaced it), so the Christmas build only changes the icon and the loading theme.
+    assert.deepEqual((config.plugins as unknown[]).find(isSplash), (base.plugins as unknown[]).find(isSplash));
     assert.equal((config.extra as { eas: { projectId: string } }).eas.projectId, base.extra.eas.projectId);
   } finally { if (before === undefined) delete process.env.APP_LAUNCH_THEME; else process.env.APP_LAUNCH_THEME = before; }
 });

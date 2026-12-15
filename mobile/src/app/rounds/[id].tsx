@@ -30,6 +30,7 @@ import { apiGet, apiJson } from "~/lib/api.ts";
 import { readPhoneRound, saveBuiltPars, savePhoneRound, type PhoneRound } from "~/lib/roundStore.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useLiveRound } from "~/lib/useLiveRound.ts";
 import { emptyStats, readMyStats, saveMyStats, useRoundScoring, type MyStats } from "~/lib/useRoundScoring.ts";
 
@@ -376,7 +377,7 @@ function RoundBody({ setup, people, inputs, subtitle, ended, problem, footer, on
   return (
     <Shell subtitle={subtitle} onSettings={onSettings}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>{setup.course.name}</Text>
+        <Text style={styles.title}>{courseDisplayName(setup.course.name)}</Text>
         {/* No game and not ended = no line, so the board moves up (owner 2026-12-02). */}
         {placeLine ? <Text style={styles.place}>{placeLine}</Text> : null}
         {problem && <Text style={styles.problem} accessibilityRole="alert">{problem}</Text>}

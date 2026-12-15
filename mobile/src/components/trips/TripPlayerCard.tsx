@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 import { parLabel } from "@/lib/platform/golfTab";
 import { courseShortName } from "@/lib/platform/courseShortName";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import { normalizeCompetitor, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { nonIndividualRound } from "@/lib/platform/nonIndividualRound";
@@ -205,7 +206,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
         style={[styles.roundTab, selected === n && styles.roundTabOn]}><Text style={[styles.roundTabText, selected === n && styles.roundTabTextOn]}>Round {n}</Text></Pressable>)}
     </ScrollView>;
   // The course of the round shown: today's from the live round, any other from the trip's schedule (owner 2026-12-13).
-  const shownCourse = selected === round ? course || courseOf?.(round) || match.course : courseOf?.(selected) || "Course TBD";
+  const shownCourse = courseDisplayName(selected === round ? course || courseOf?.(round) || match.course : courseOf?.(selected) || "Course TBD");
   // Under the course (owner 2026-12-13): "Indi Comp" / its format, a space, "Team Comp" / its format, for the round shown.
   const formats = formatsOf?.(selected) ?? null;
   useFonts({ Spectral_500Medium_Italic });

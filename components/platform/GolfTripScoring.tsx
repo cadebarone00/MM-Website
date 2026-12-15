@@ -12,6 +12,7 @@ import { GolfGpsScreen } from "./gps/GolfGpsScreen";
 import { SubmitCelebration } from "./SubmitCelebration";
 import { shapeForToPar } from "@/lib/golf/holeResult";
 import styles from "./GolfTripScoring.module.css";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 
 const HOLES = 18;
 /** How far a drag has to travel before it counts as a drag rather than a tap on the handle. */
@@ -439,7 +440,7 @@ export function GolfTripScoring({ par, parIsReference = false, initialHoles, pla
       {/* GPS prototype (satellite map, live yardages, mock hole) in development; real trips keep the placeholder until course data exists. */}
       {view === "gps" ? showGpsMap ? <GolfGpsScreen holeNumber={current + 1} className={`${styles.gpsMap} ${fullScreen ? styles.gpsMapFull : styles.gpsMapFill}`} /> : <GpsSection hole={current + 1} holePar={holePar} />
         : view === "scorecard" ? <>
-          {courseName && <h3 className={styles.scorecardCourse}>{courseName}</h3>}
+          {courseName && <h3 className={styles.scorecardCourse}>{courseDisplayName(courseName)}</h3>}
           <ScorecardSection solo={solo} stats={stats} holeRange={holeRange} showTotals={cardTotals} groupNames={group?.names} groupHoles={group?.strokes} par={par} parIsReference={parIsReference} holes={holes} opponentHoles={holesCompetitor} playerName={playerName} opponentName={opponentName} putts={putts} fairways={fairways} greens={greens}
             myTotal={sumOf(submittedHoles.map((h, i) => inPlay(i) ? h : null))} opponentTotal={sumOf(submittedOpponentHoles)} myCheck={check(meMatches)} opponentCheck={check(opponentMatches)} edits={edits} />
           {/* Always shown; only lights up once both cards are complete and the opponent's card agrees. */}
