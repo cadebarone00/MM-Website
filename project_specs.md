@@ -1,3 +1,20 @@
+## Imported rounds count + Appeal a score (owner 2026-12-14) — BUILT (run supabase/imported_round_appeals.sql)
+**Side:** App + Server + SQL
+- **Counting:** imported rounds (once a player has their spot) no longer say "Not counted". They count in Rounds played, Stats, averages, Predict **and handicap**.
+  - Handicap needs a course rating + slope. When the round's course is in the course library, its tees are used (the tee picked at import, else the course's middle tee). When it isn't, the round uses rating = par, slope = 113 (a plain "score minus par"), marked "Estimated rating".
+- **Appeal:** on an imported round's card in Profile → Rounds, an **Appeal** button sits left of the gear. It opens: Round, Course, Date, Imported score (filled in, read only) and **Correct score** (and holes if hole by hole), then **Send**.
+  - The importer gets a notification and a message card: "{Player} appealed Round {n} at {Course} ({date}): imported {x}, should be {y}" with **Accept** / **Decline**.
+  - While an appeal is open the round shows "Under appeal" and doesn't count.
+  - **Accept:** the round's score changes to the corrected one (and the trip's saved results with it); it counts again. **Decline:** the original score stays; it counts again. The player gets a notification either way.
+- Built: library match is the course name (case ignored), middle rated men's tee; team-ball rounds (Alt Shot, Scramble...) still don't count, 9s count in pairs like Play. The appeal card rides in Messages (invite card kind "appeal"); notifications "roundAppealed" / "roundAppealAnswered". The importer's own appeal is applied straight away ("Update Score"). Match results saved at import don't change when a score is corrected.
+- Done: an imported round counts toward handicap on the player's profile; Appeal → importer Accepts → corrected score shows and counts; Decline → original counts.
+
+- **Stats averages = real 18s (owner 2026-12-14):** Scoring Avg, Putts, 3-putts and Birdies per round average only full 18-hole rounds, never 9-hole rounds or par-3 courses (every hole a par 3); a total-only 18 counts for Scoring Avg. Percentages still use every hole tracked.
+- **Past trip pills (owner 2026-12-14):** no Board / Stats pill; one Team · Indi · Stats pill instead.
+- **Trip stats are true numbers (owner 2026-12-14):** nothing scaled to 18 holes on any trip (imported or built): Putts, 3-putts, Birdies per round and Scoring average are each round's own numbers averaged; percentages are hits out of holes tracked.
+- **Past trip matches (owner 2026-12-14):** Nassau match cards show each side's points earned ("1½ PTS" / "½ PTS"), others how it ended ("3 & 2", "1 UP", "FORFEIT"); an old forfeit saved with an empty side shows the player who sat out instead of TBD.
+- **Past trip page (owner 2026-12-14):** looks exactly like a built trip's Golf tab: same header (menu circle, name, gear → Lobby for the importer), then the Golf tab with no Predict or Games. Team points use the import's own totals (Nassau ½/½/1, forfeits, Counting), not 1 a match.
+
 ## Import a trip: Lobby + claim invites (owner 2026-12-14) — BUILT (run supabase/imported_trip_claims.sql)
 **Side:** App + Server (+ one SQL file)
 

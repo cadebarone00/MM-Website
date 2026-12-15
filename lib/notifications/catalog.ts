@@ -165,6 +165,18 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Trip} ({Year}) is on Balata", body: "{Player} added your past trip. Join to put it on your profile." },
     { title: "Claim your spot on {Trip}", body: "{Player} invited you. Tap to join." },
   ] },
+  // Appeal an imported score (owner 2026-12-14, supabase/imported_round_appeals.sql): the importer hears about it (opens
+  // the chat with the Accept / Decline card); the player hears the answer.
+  { kind: "roundAppealed", name: "Score appeal", switch: "tripInvites", icon: "mail", audience: "The person who imported the trip", trigger: "A player appeals one of their imported scores", link: "/messages/{Profile ID}", surfaces: ALL, approved: true, wording: [
+    { title: "{Player} appealed a score", body: "{Trip} Round {Round} at {Course}: imported {Score}, should be {New Score}." },
+    { title: "Score appeal from {Player}", body: "Round {Round} at {Course}: {Score} → {New Score}. Accept or decline." },
+    { title: "Check a score on {Trip}", body: "{Player} says Round {Round} should be {New Score}, not {Score}." },
+  ] },
+  { kind: "roundAppealAnswered", name: "Score appeal answered", switch: "tripInvites", icon: "check", audience: "The player who appealed", trigger: "The importer accepts or declines my score appeal", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "Your appeal was {Answer}", body: "{Trip} Round {Round} at {Course} counts as {Score}." },
+    { title: "{Player} {Answer} your appeal", body: "Round {Round} at {Course}: {Score}." },
+    { title: "Score appeal {Answer}", body: "{Trip} Round {Round} counts as {Score}." },
+  ] },
   // "Accepted" notifications (owner-approved wording 2026-12-06; lib/notifications/acceptPushes.ts): to whoever sent the
   // request or in-app invite. Declines and share-link joins send nothing.
   { kind: "tripInviteAccepted", name: "Trip invite accepted", switch: "tripInvites", icon: "check", audience: "The person who sent the invite", trigger: "Someone accepts my in-app trip invite", link: TRIP, surfaces: ALL, approved: true, wording: [
@@ -382,7 +394,7 @@ export function blanksIn(text: string): string[] {
 
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
-  Year: "2024",
+  Year: "2024", "New Score": "75", Answer: "accepted",
   Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
   Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", "Team 2": "Team Gold", "Player 2": "Ty Fox", Moves: "Ty Fox → Team Gold, Sam Lee → Team Maroon, Cam Ross → Team Gold + 1 more", Role: "captain", Place: "3rd",
   Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
@@ -423,7 +435,7 @@ export const NOTIFICATION_LEVELS: { id: NotificationLevel; label: string }[] = [
   { id: "all", label: "All" }, { id: "important", label: "Important" }, { id: "big", label: "Big moments" }, { id: "none", label: "None" }];
 const IMPORTANT = new Set(["teeTime", "startRound", "cardReminder", "opponentSubmitted", "cardMismatch", "leagueTeeTime", "matchSet", "matchesSet", "teamsSet", "teamRole", "teamTrade", "teamMove", "teamsChanged",
   "tripJoined", "tripInviteAccepted", "tripMemberRemoved", "friendRequestAccepted",
-  "invited", "pastTripInvited", "tourneyInvited", "leagueInvited", "roundInvite", "playTeeReminder", "playInviteReminder", "joinRequest", "requestAccepted", "requestDeclined", "linkRequest",
+  "invited", "pastTripInvited", "roundAppealed", "roundAppealAnswered", "tourneyInvited", "leagueInvited", "roundInvite", "playTeeReminder", "playInviteReminder", "joinRequest", "requestAccepted", "requestDeclined", "linkRequest",
   "planInvite", "planAssigned", "planChanged", "planCancelled", "travel", "draftStarting", "yourPick", "friendRequest", "directMessage"]);
 const BIG = new Set(["roundFinal", "tourneyResults", "leagueResults", "highlight", "predictWhale", "predictChallenge"]);
 /** Which group a type is in. */

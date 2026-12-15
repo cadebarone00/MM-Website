@@ -8,7 +8,9 @@ export type DmBox = "inbox" | "request";
 export type DmPerson = { id: string; name: string; username: string | null; photoUrl: string | null };
 export type DmSummary = { other: DmPerson; box: DmBox; lastText: string; lastAt: string; lastFromMe: boolean; unread: boolean };
 export type DmInviteCard = {
-  kind: "trip" | "tourney" | "league"; inviteId: string; eventId: string | null; name: string;
+  kind: "trip" | "tourney" | "league" | "appeal"; inviteId: string; eventId: string | null; name: string;
+  /** kind "appeal" (owner 2026-12-14): a score appeal on an imported trip, answered by the importer. */
+  appeal?: { round: number; course: string; date: string; imported: number; requested: number };
   /** resent = sent again later in this chat; only the newest card can be answered (supabase/invites_cleanup.sql). */
   status: "waiting" | "accepted" | "declined" | "closed" | "resent"; needsHandicap: boolean; scoring: "Gross" | "Net" | null;
 };

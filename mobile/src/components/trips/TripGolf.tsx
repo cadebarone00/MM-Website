@@ -159,14 +159,19 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   return (
     <ScrollView onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll}>
       {/* Board · Games · Stats · Predict (owner 2026-12-14): a slider only, like Team / Indi; the golf day moved to Home → My Performance. */}
-      <GlassSegments label="Golf sections" style={styles.boardTabs} value={(pillTabs.find(({ id }) => id === "Overview" || id === "Competition" ? boardActive : id === area)?.id ?? pillTabs[0]?.id) as Slot}
-        onPress={openSection} items={pillTabs.map(({ id, label }) => ({ id, text: label }))} />
+      {!spectator && <GlassSegments label="Golf sections" style={styles.boardTabs} value={(pillTabs.find(({ id }) => id === "Overview" || id === "Competition" ? boardActive : id === area)?.id ?? pillTabs[0]?.id) as Slot}
+        onPress={openSection} items={pillTabs.map(({ id, label }) => ({ id, text: label }))} />}
       {notice && <View style={styles.notice} accessibilityRole="summary"><Text style={styles.noticeText}>{notice}</Text></View>}
 
       {/* Team / Indi: two even pills reaching the 16px gutter (owner 2026-11-29), the chosen one gold like the Board / Predict pills. */}
       {/* Team / Indi (owner 2026-12-13): the same glass segmented control as the section pill above. */}
-      {both && boardActive && <GlassSegments role="radio" label="Leaderboard type" style={styles.boardTabs} value={active as "Competition" | "Overview"} onPress={setBoard}
+      {both && boardActive && !spectator && <GlassSegments role="radio" label="Leaderboard type" style={styles.boardTabs} value={active as "Competition" | "Overview"} onPress={setBoard}
         items={[{ id: "Competition", text: "Team" }, { id: "Overview", text: "Indi" }]} />}
+      {/* A past trip (owner 2026-12-14): one pill only — Team · Indi · Stats — with no Board / Stats pill above it. */}
+      {spectator && <GlassSegments role="radio" label="Leaderboard type" style={styles.boardTabs} value={(area === "Stats" ? "Stats" : active) as "Competition" | "Overview" | "Stats"}
+        onPress={(id) => { if (id === "Stats") setArea("Stats"); else { setBoard(id); setArea("Board"); } }}
+        items={[...(structure.team ? [{ id: "Competition" as const, text: "Team" }] : []), ...(structure.individual || noComp ? [{ id: "Overview" as const, text: "Indi" }] : []),
+          ...(sections.some((x) => x.id === "Stats") ? [{ id: "Stats" as const, text: "Stats" }] : [])]} />}
 
       {active === "Competition" && isPairs && <PairsLeaderboard standings={pairs} avatarOf={(name) => source.leaderboard.find((e) => e.golfer.name === name)?.golfer.avatarUrl ?? null} />}
       {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} all={source} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting && !source.teamResult ? countingPoints : undefined} strokes={strokesWin ? engineStrokes ?? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} />}
@@ -192,7 +197,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       {active === "Games" && games && <View style={styles.section}><TripGames match={source} saved={games}
         rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined, comp: roundComp(r.number) }))} /></View>}
       {/* Live trips have no recorded-round stats yet (same as the website); imported trips bring theirs in part 2g. */}
-      {active === "Stats" && <View style={styles.section}><TripStats stats={tripStats} spectator={spectator} /></View>}
+      {active === "Stats" && <View style={styles.section}><TripStats stats={tripStats} /></View>}
       {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} match={source} structure={structure} off={predict.off} sample={sample} saved={predictMatches ?? null} teamStrokes={predictTeamStrokes ?? null} me={viewerName} openBet={openBet ?? null} roundDays={rounds.map((r) => r.dayNumber)} /></View>}
     </ScrollView>
   );
@@ -544,8 +549,8 @@ function Matches({ full, match, roundStarted, showStats, predictOn, paint, setup
         const holes = status.kind === "thru" ? status.holes : status.kind === "final" ? 18 : 0;
         const leftPct = !showNet && pairing.sides ? pairing.sides[0].winPct : matchWinPct(standing, holes, status.kind === "final");
         return <MatchCard key={i} number={offset + i + 1} status={status} leader={leader} paint={paint} onPress={() => setOpened(i)}
-          left={{ names: left.golfers.map((g) => g.name), fallback: left.name, score: sideScore(status, shown, "left") }}
-          right={{ names: right?.golfers.map((g) => g.name) ?? [], fallback: right?.name ?? "—", score: sideScore(status, shown, "right") }}
+          left={{ names: left.golfers.map((g) => g.name), fallback: left.name, score: pairing.sideScores?.[0] ?? sideScore(status, shown, "left") }}
+          right={{ names: right?.golfers.map((g) => g.name) ?? [], fallback: right?.name ?? "—", score: pairing.sideScores?.[1] ?? sideScore(status, shown, "right") }}
           winPct={predictOn ? leftPct : null} stats={showStats ? pairing.sides ?? [undefined, undefined] : null} />;
       })}
       {opened !== null && original[opened] && <TripMatchDetail match={full} pairing={original[opened]} number={offset + opened + 1} round={match.round}

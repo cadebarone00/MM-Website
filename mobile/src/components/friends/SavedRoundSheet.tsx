@@ -5,6 +5,8 @@ import { savedRoundAsLive } from "@/lib/platform/liveRoundProfile";
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
 import type { RoundSettingsChange } from "@/lib/platform/liveRoundSettings";
 import { useRoundSettingsSheet } from "~/components/friends/RoundSettings.tsx";
+import { useRoundAppeal } from "~/components/friends/RoundAppeal.tsx";
+import { View } from "react-native";
 import { LiveRoundSheetView } from "~/components/friends/LiveRoundSheet.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import { useEngagement } from "~/lib/useEngagement.ts";
@@ -46,7 +48,10 @@ export function SavedRoundSheet({ round, owner, onClose }: { round: ProfileHisto
   const editStats = canEditStats(round) ? () => { holdRoundForStats(round); onClose(); setTimeout(() => router.push("/rounds/edit-stats"), 350); /* after the sheets slide away (iOS drops a push mid-dismiss) */ } : undefined;
   const { settingsButton, innerSheet } = useRoundSettingsSheet(post?.isOwner
     ? { value: { private: post.private, engagementOn: post.engagementOn }, saving, problem, change: (body) => void change(body), editStats } : null);
+  // Appeal (owner 2026-12-14): my own round from an imported trip gets an Appeal button left of the gear.
+  const { appealButton, appealSheet } = useRoundAppeal(round.id, round.source, post?.isOwner === true);
+  const topRight = appealButton ? <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>{appealButton}{settingsButton}</View> : settingsButton;
   return <LiveRoundSheetView state={{ status: "live", round: live, problem: null, open: null }} event={null} engagement={post ? engagement : undefined}
-    settingsButton={settingsButton} innerSheet={innerSheet} compactTotal={round.total} onClose={onClose} />;
+    settingsButton={topRight} innerSheet={appealSheet ?? innerSheet} compactTotal={round.total} onClose={onClose} />;
 }
 

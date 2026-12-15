@@ -395,7 +395,6 @@ export default function ImportTrip() {
               {summary.teams && <Fact label="Team winner" value={summary.teams.winner ?? (summary.teams.byStrokes ? "No scores yet" : "No matches")} />}
               {summary.champion && <Fact label={`Champion (${summary.champion.method.toLowerCase()})`} value={summary.champion.name ?? "Tied"} />}
             </GoldBox>
-            <Text style={styles.muted}>Everyone else is added without an account. Send each of them an invite link from the trip's Settings → Players so it shows up for them too.</Text>
           </>)}
 
           {!!error && <Text style={styles.bad} accessibilityRole="alert">{error}</Text>}

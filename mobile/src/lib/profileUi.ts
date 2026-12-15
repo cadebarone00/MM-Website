@@ -42,8 +42,9 @@ function signedDifferential(value: number | null | undefined): string {
 type Pair = { differential: number } | "waiting" | undefined;
 
 /** What's under a round's score: its differential, a 9+9 pair's, "Waiting for 9", or "Not counted". */
-export function underScore(round: Pick<ProfileHistoryRound, "countsForHandicap" | "differential">, pair: Pair): string {
+export function underScore(round: Pick<ProfileHistoryRound, "countsForHandicap" | "differential"> & { notCountedReason?: string | null }, pair: Pair): string {
   if (round.countsForHandicap && round.differential !== null) return signedDifferential(round.differential);
+  if (round.notCountedReason === "Under appeal") return "Under appeal";
   if (pair === "waiting") return "Waiting for 9";
   if (pair) return `${signedDifferential(pair.differential)} · 9+9`;
   return "Not counted";

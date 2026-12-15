@@ -6,6 +6,7 @@ import { tripStats } from "./tripStats.ts";
 import type { TripStatsView } from "@/components/platform/GolfTripStats";
 import { COUNTING, countingRound, DEFAULT_PAST_COUNT, ownBall, pastTripResults, type ImportedTrip, type PastRound, type PastScore, type PastTripResults } from "./pastTripModel.ts";
 import type { CountingResult } from "./countingScores.ts";
+import { matchPoints } from "./pastMatchPlay.ts";
 
 /**
  * An imported past trip (golf_trip_imported_results) in the shapes Golf Trip Home already draws for a live trip:
@@ -102,13 +103,37 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
   });
 
   const side = (ids: string[], course: string): GolfMatchCompetitor => ({ golfers: ids.map((id) => golfer(id, course)), thru: "F", course });
+  // A forfeit saved with the forfeiting side left empty (imports before 2026-12-14): that side is the player(s) of that
+  // team who have no other match that round, when that's exactly the right number — so the name shows, not "TBD".
+  const filledSides = (m: ImportedTrip["matches"][number]): [string[], string[]] => {
+    if (m.result !== "Forfeit" || m.winner === "halved") return m.sides;
+    const empty = m.winner === 0 ? 1 : 0, size = m.sides[m.winner].length;
+    if (m.sides[empty].length || !size) return m.sides;
+    const busy = new Set(trip.matches.filter((x) => x.round === m.round).flatMap((x) => [...x.sides[0], ...x.sides[1]]));
+    const onTeam = (p: (typeof trip.players)[number]) => trip.kind === "individual" || p.team === empty;
+    const free = trip.players.filter((p) => onTeam(p) && !busy.has(p.id)).map((p) => p.id);
+    if (free.length !== size) return m.sides;
+    return empty === 0 ? [free, m.sides[1]] : [m.sides[0], free];
+  };
+  const halves = (n: number) => { const whole = Math.floor(n), half = n - whole >= 0.5; return `${whole || !half ? whole : ""}${half ? "½" : ""}`; };
   const matches: GolfMatchPairing[] = trip.matches.map((m) => {
-    const course = rounds.find((r) => r.number === m.round)?.course ?? "";
-    const standing = m.winner === "halved" ? { leader: null, up: 0 } : { leader: m.winner === 0 ? "left" as const : "right" as const, up: 1 };
+    const round = rounds.find((r) => r.number === m.round);
+    const course = round?.course ?? "";
+    const sidesShown = filledSides(m);
+    // What the match card shows (owner 2026-12-14): a Nassau round its points earned ("1½ PTS", the side with more
+    // leads); any other round its result ("3&2", "1 UP", "FORFEIT").
+    const nassau = round?.points === "nassau" && round.holes !== 9;
+    const pts = nassau ? matchPoints(m, true) : null;
+    const leaderOf = pts ? (pts[0] === pts[1] ? "halved" : pts[0] > pts[1] ? 0 : 1) : m.winner;
+    const standing = leaderOf === "halved" ? { leader: null, up: 0 } : { leader: leaderOf === 0 ? "left" as const : "right" as const, up: 1 };
+    // Nassau: each side shows its own points ("1½" and "½"); otherwise the leader shows how it ended ("3 & 2").
+    const text = m.result === "Forfeit" ? "FORFEIT" : leaderOf === "halved" && !pts ? "AS"
+      : pts ? `${halves(Math.max(pts[0], pts[1]))} PTS` : m.result ? m.result.replace(/\s*&\s*/, " & ").toUpperCase() : "WON";
+    const sideScores: [string, string] | undefined = pts && m.result !== "Forfeit" ? [`${halves(pts[0])} PTS`, `${halves(pts[1])} PTS`] : undefined;
     // A finished match: 100 / 0 for the winner, 50 each when halved (matchWinPct's rule for a match that's over).
     const left = m.winner === "halved" ? 50 : m.winner === 0 ? 100 : 0;
     const sides: [GolfMatchSide, GolfMatchSide] = [FINAL_SIDE("", left), FINAL_SIDE("", 100 - left)];
-    return { left: side(m.sides[0], course), right: side(m.sides[1], course), gross: standing, net: standing, round: m.round, result: m.result === "Forfeit" ? "FORFEIT" : m.winner === "halved" ? "AS" : "WON", sides };
+    return { left: side(sidesShown[0], course), right: side(sidesShown[1], course), gross: standing, net: standing, round: m.round, result: text, ...(sideScores ? { sideScores } : {}), sides };
   });
 
   const team = trip.kind !== "individual" && trip.teamNames;
@@ -127,6 +152,10 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
     handicap: hasHandicaps, scoring: hasHandicaps ? "Both" : "Gross", par: fullPars(rounds.find((r) => r.number === roundStandings.at(-1)?.standingsRound) ?? last), parIsReference: true,
     sides: [FINAL_SIDE(names[0], winPct(0)), FINAL_SIDE(names[1], winPct(1))],
     matches, leaderboard: roundStandings.at(-1)?.leaderboard ?? [], roundStandings, ...(team ? { roundScoring } : {}),
+    // The team score is the import's own result (owner 2026-12-14: "the points didn't add up"): Nassau ½ / ½ / 1, forfeits
+    // worth the full match and Counting rounds, never a recount of 1 point a match.
+    ...(team && results.teamTotals && !results.byStrokes ? { teamResult: { by: "points" as const, won: results.teamTotals, projected: null,
+      available: roundScoring.reduce((sum, r) => sum + r.pointsAvailable, 0), strokes: null, counted: null } } : {}),
   };
   const championName = trip.players.find((p) => p.id === results.champion)?.name ?? null;
   // Won on strokes (owner 2026-12-12): totals to par, the lower team first ("won −12 to −8").

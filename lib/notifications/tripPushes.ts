@@ -154,3 +154,26 @@ export async function sendMoments(tripId?: string): Promise<number> {
 export function pushMoments(tripId: string) {
   quietly(() => sendMoments(tripId));
 }
+
+export type AppealPushInfo = { tripId: string; tripName: string; roundNumber: number; course: string; importedTotal: number; requestedTotal: number };
+
+/** Appeal an imported score (owner 2026-12-14): the importer hears it, opening the chat with the Accept / Decline card. */
+export function pushRoundAppealed(playerId: string, importerId: string, info: AppealPushInfo) {
+  if (playerId === importerId) return;
+  quietly(async () => {
+    const who = await names([playerId]);
+    await sendPush({ to: [importerId], kind: "roundAppealed", groupId: info.tripId, values: { Player: who.get(playerId) ?? "A player", Trip: info.tripName,
+      Round: String(info.roundNumber), Course: info.course, Score: String(info.importedTotal), "New Score": String(info.requestedTotal), "Profile ID": playerId } });
+  });
+}
+
+/** The importer answered: the player hears accepted / declined and the score that now counts. */
+export function pushRoundAppealAnswered(importerId: string, playerId: string, info: AppealPushInfo & { accepted: boolean }) {
+  if (playerId === importerId) return;
+  quietly(async () => {
+    const who = await names([importerId]);
+    await sendPush({ to: [playerId], kind: "roundAppealAnswered", groupId: info.tripId, values: { Player: who.get(importerId) ?? "The organizer", Trip: info.tripName,
+      Round: String(info.roundNumber), Course: info.course, Score: String(info.accepted ? info.requestedTotal : info.importedTotal),
+      Answer: info.accepted ? "accepted" : "declined", "Trip ID": info.tripId } });
+  });
+}
