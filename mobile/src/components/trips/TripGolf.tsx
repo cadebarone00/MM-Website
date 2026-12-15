@@ -246,7 +246,7 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: 
           <Text style={[styles.lbRank, styles.lbPos]}>{position}</Text>
           <Pressable style={styles.player} accessibilityRole="button" accessibilityLabel={`${golfer.name} public trip profile`} onPress={() => setPicked(golfer.name)}>
             <Avatar name={golfer.name} photoUrl={golfer.avatarUrl} size={30} />
-            <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.lbName} numberOfLines={1}>{golfer.name}</Text><Text style={styles.lbUser} numberOfLines={1}>{shownUsername(golfer.name, golfer.username)}</Text></View>
+            <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.lbName} numberOfLines={1}>{golfer.name}</Text>{shownUsername(golfer.name, golfer.username) ? <Text style={styles.lbUser} numberOfLines={1}>{shownUsername(golfer.name, golfer.username)}</Text> : null}</View>
           </Pressable>
           {showNet && <Text style={[styles.lbValue, styles.lbHcp]} accessibilityLabel={`Handicap ${golfer.hcp}`}>{golfer.hcp}</Text>}
           <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tot), colors)]} accessibilityLabel={`Total ${tot}`}>{tot}</Text>

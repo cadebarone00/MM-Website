@@ -443,7 +443,7 @@ function PlayerRow({ player, index, onPick, showCaptain = false }: { player: Hom
       <Avatar name={player.name} photoUrl={player.avatarUrl} size={26} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.playerName} numberOfLines={1}>{player.name}{showCaptain && (player.captain || player.coCaptain) ? <Text style={styles.captainMark}>  {player.captain ? "Captain" : "Co-Captain"}</Text> : null}</Text>
-        <Text style={styles.playerUsername} numberOfLines={1}>{shownUsername(player.name, player.username)}</Text>
+        {shownUsername(player.name, player.username) ? <Text style={styles.playerUsername} numberOfLines={1}>{shownUsername(player.name, player.username)}</Text> : null}
       </View>
     </Pressable>
     </HoldMenu>

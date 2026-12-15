@@ -1,3 +1,6 @@
+- **Import Counting board (owner 2026-12-14):** mirrored like a match row (left name · score, right score · name), team totals with the arrow, then a Points row (1 to the winner, ½ each if tied).
+- **No made-up usernames (owner 2026-12-14):** players without an account show just their name; players picked by username on an import show their real @username before they join.
+- **Lobby card (owner 2026-12-14):** in the imported trip's slide-over menu, Lobby is a full-width card with its icon left of the word.
 ## Imported rounds count + Appeal a score (owner 2026-12-14) — BUILT (run supabase/imported_round_appeals.sql)
 **Side:** App + Server + SQL
 - **Counting:** imported rounds (once a player has their spot) no longer say "Not counted". They count in Rounds played, Stats, averages, Predict **and handicap**.

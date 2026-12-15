@@ -50,7 +50,8 @@ const fullPars = (round: PastRound) => {
 const toPar = (value: number | null) => value === null ? "—" : value === 0 ? "E" : value > 0 ? `+${value}` : String(value);
 const FINAL_SIDE = (name: string, winPct: number): GolfMatchSide => ({ name, winPct, fairwayPct: "—", greenPct: "—", putts: "—", score: "—" });
 
-export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["members"] = []): ImportedTripView {
+/** `usernames`: player id → the real username of the account picked for them at import (shown before they join). */
+export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["members"] = [], usernames: Record<string, string> = {}): ImportedTripView {
   const results = pastTripResults(trip);
   const rounds = [...trip.rounds].sort((a, b) => a.number - b.number);
   // A "who won" import has no rounds (owner 2026-12-12): show the trip as one round on its last day, no course.
@@ -61,7 +62,7 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
     const p = trip.players.find((x) => x.id === id);
     return {
     ...(trip.teamColors ? { teamColors: trip.teamColors } : {}), name: p?.name ?? "Unknown player", hcp: p?.handicap ?? 0, thru: "F", score: "", teeTime: "", course, points: line(id)?.matchPoints,
-      avatarUrl: member(id)?.avatarUrl ?? null, username: member(id)?.username ?? null };
+      avatarUrl: member(id)?.avatarUrl ?? null, username: member(id)?.username ?? usernames[id] ?? null };
   };
 
   // One round's leaderboard: totals run through that round (own-ball rounds only), "today" is that round.

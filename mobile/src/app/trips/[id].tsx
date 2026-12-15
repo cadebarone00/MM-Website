@@ -294,7 +294,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
       <ImportedTrip data={state.data} />
       {titleOpen && <TitleMenu top={headerBottom} name={title} destination={past.destination || null} dates={tripDateRange(past.start_date, past.end_date)} onClose={() => setTitleOpen(false)} />}
       <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)}
-        tripShortcuts={canLobby && importedId ? [{ label: "Lobby", icon: "people-outline", onPress: () => { setMenuOpen(false); router.push({ pathname: "/trips/lobby", params: { id: importedId, name: state.name } }); } }] : undefined}
+        tripShortcuts={canLobby && importedId ? [{ label: "Lobby", icon: "people-outline", card: true, onPress: () => { setMenuOpen(false); router.push({ pathname: "/trips/lobby", params: { id: importedId, name: state.name } }); } }] : undefined}
         exit={{ label: "Exit Trip", onPress: () => { setMenuOpen(false); router.back(); } }} />
     </SafeAreaView>;
   }
