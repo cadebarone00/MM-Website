@@ -1,3 +1,41 @@
+## Import a trip: Lobby + claim invites (owner 2026-12-14) — BUILT (run supabase/imported_trip_claims.sql)
+**Side:** App + Server (+ one SQL file)
+
+**What it does:** after you tap **Add Trip** on Review, a **Lobby** page lists everyone on the trip so you can send each person their spot.
+- **Players with a Balata account** (picked from search): a **Send** button next to their name sends the normal trip invite (chat card + notification), worded **"{You} invited you to {Trip} ({Year})"**, with **Join** / **Decline**. Already sent → **Sent**; joined → **Joined**.
+- **Players without an account** (typed names): a **Text Invite** button opens the phone's share sheet (Messages, WhatsApp...) with: *"{You} has invited you to claim {Trip} on the Balata app. Claim it now to be added to the trip: {link} · Trip code: {CODE}"*.
+- **Trip code:** each imported trip gets a 6-character claim code. In the app: **Trips → Join with code** → enter it → pick your name from the trip's unclaimed players → you're in that spot. (Cade retired trip codes for normal trips on 2026-12-06; this brings back a code only for claiming imported trips.)
+- **You:** your own spot is already yours, so you show as **Joined**.
+- **Done** leaves the Lobby for the trip page. The Lobby can be reopened later from the trip's Settings → Players.
+
+**When someone joins (or you import):** the trip's rounds become theirs everywhere, the same as a round played in Play:
+- saved as their own rounds (scores, hole by hole, stats if kept), so they count in **Rounds played**, Profile → Rounds, Stats and handicap;
+- Predict reads them, so future trips' odds use them;
+- the trip shows on their profile with their results (team win, champion, match record).
+- Rounds with only a total (no holes) count in rounds played and averages, like other total-only past rounds.
+
+**Data:** new SQL (run once in Supabase):
+- a claim code column on imported trips, plus a function to look up a trip by code and claim a spot (one spot per account, an unclaimed spot only);
+- when a spot is claimed (invite or code), that player's imported scores are written into player_rounds (source "history", one per round, never twice).
+
+**Done looks like:** import a trip → Lobby → send an account player their invite → they get "{You} invited you to {Trip} ({Year})", tap Join, and the rounds show on their profile and in Rounds played. A guest gets a text with a link and code, signs up, enters the code, picks their name, and gets the same.
+
+- **Import: me always on the trip (owner 2026-12-14):** you're added from your profile (Team 1 on team trips, or put on Team 1 if you have no team); drag to switch teams; removing your card keeps you off.
+- **Import Review (owner 2026-12-14):** no "Which player is you?" question; the app finds you from your profile (username, else display name).
+- **Import Results → Stats (owner 2026-12-14):** third tab when any round kept stats: each player's FW %, GIR % and putts per round (tap a column to rank by it; best in gold), with the round pills.
+- **Import forfeit points (owner 2026-12-14):** the side that didn't forfeit gets the match's full value (1, or 2 in a Nassau round).
+- **Points rules (owner 2026-12-14):** Counting Scores rounds are always worth 1 point. Nassau pays Front ½, Back ½, Overall 1 (2× a match) everywhere: live trips, imports, Predict, trip cards. Play money Nassau unchanged.
+- **Import errors pop up (owner 2026-12-14):** Next, paste and Add Trip problems show as a pop-up ("Fix These First") instead of at the bottom.
+- **Import paste stats (owner 2026-12-14):** everything pasted is kept in the draft; a round's Stats switch only shows / hides its stats (and off = not saved with the trip).
+- **Import Results: Counting Scores (owner 2026-12-14):** the "best N count" round shows on the Team tab (each team's scores, counted ones bright, totals, arrow at the winner) and its point is in the team totals.
+- **Import Review winner (owner 2026-12-14):** picked the same way as Results → Individual: to par over every stroke round, whole handicap strokes per round for net, DNF never wins.
+- **Import Results → Individual (owner 2026-12-14):** tap a name to open their round by round (course, score, to par) underneath.
+- **Import forfeit rows (owner 2026-12-14):** every player in a match round keeps a scorecard row (forfeits too); a forfeit winner is never DNF.
+- **Import forfeits keep both names (owner 2026-12-14):** Forfeit Match → "Who forfeited?"; both players stay on the match, the other side wins, Results tags the forfeiting side FORFEITED; result shown in a gold arrow pointing at the winner.
+- **Import forfeit fix (owner 2026-12-14):** the player who didn't forfeit keeps his scorecard row in own-ball rounds, so his round counts (not DNF).
+- **Import Results tabs (owner 2026-12-14):** Team / Individual tabs and iOS round pills (All, R1…); Individual = leaderboard to par (net for Lowest Net), DNF under a line.
+- **Import Results as a scoreboard (owner 2026-12-14):** team totals on top (team colors), each round lists matches left · result · right with the winner bright, round points underneath.
+- **Import: Nassau switch (owner 2026-12-14):** no Points page; when points decide a winner, How Was It Won? has a Nassau switch (off = Regular, 1 a match) for every 18-hole match round. Forfeit side: pick "Forfeited".
 - **Import Matches: Forfeit Match (owner 2026-12-14):** matches auto-fill per round (no Add / Remove); Forfeit Match leaves the forfeiting side empty and the named side wins ("Forfeit"); no scorecard for it.
 - **Import: missed rounds (owner 2026-12-14):** anyone who missed a round is DNF: under a line on the individual leaderboard, POS "DNF", posted scores still count (ordered among themselves); never champion. 1 / 0 works for fairways and greens.
 - **Profile photos cached (owner 2026-12-14):** Avatar keeps each photo on the phone, so it downloads once.

@@ -41,7 +41,7 @@ export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapsh
     const par = pars?.length === 18 ? pars : DEFAULT_PAR;
     rounds.push({
       round: slot.number, inCompetition: included[slot.key] !== false, format: comp.format, matchType: comp.matchType,
-      pointsPerMatch: comp.pointsPerMatch ?? 1, nassau: comp.nassau, scoring: comp.scoring, par,
+      pointsPerMatch: comp.format === "Counting Scores" ? 1 : comp.pointsPerMatch ?? 1, nassau: comp.nassau, scoring: comp.scoring, par,
       ...(isCountingScores(comp) ? { count: countOf(comp) } : {}),
       pointsAvailable: roundPointsAvailable(comp, teeTimes[slot.key]),
     });

@@ -63,8 +63,9 @@ export function teamPoints(source: GolfMatchPreview): TeamPoints | null {
           ? holes.reduce((lead, h) => lead + Math.sign((h.right as number) - (h.left as number)), 0) : null;
       };
       const front = nine(0), back = nine(9);
-      if (front !== null) award(front, value);
-      if (back !== null) award(back, value);
+      // Nassau (owner 2026-12-14): each nine is worth half, the overall the full match value.
+      if (front !== null) award(front, value / 2);
+      if (back !== null) award(back, value / 2);
     }
     if (status.kind === "final") award(overallLead, value);
   }

@@ -97,13 +97,13 @@ test("TO WIN covers every competition round, even ones not played yet (only roun
   const T: [string[], string[]] = [["m1", "m2"], ["w1", "w2"]];
   const r = tripResults(base({
     players: [...T[0], ...T[1]], teams: T,
-    // R1 Singles (2 matches × 1), R2 Fourball Nassau (1 match × 1 × 3), R3 no matches set yet (its settings say 4), R4 out.
+    // R1 Singles (2 matches × 1), R2 Fourball Nassau (1 match × 1 × 2), R3 no matches set yet (its settings say 4), R4 out.
     rounds: [rules({ round: 1 }), rules({ round: 2, format: "Fourball", nassau: true }), rules({ round: 3, pointsAvailable: 4 }), rules({ round: 4, inCompetition: false, pointsAvailable: 9 })],
     matches: { 1: [{ a: ["m1"], b: ["w1"] }, { a: ["m2"], b: ["w2"] }], 2: [{ a: T[0], b: T[1] }] },
     scores: { 1: card(1, { m1: holes(0), m2: holes(0), w1: holes(1), w2: holes(1) }) },
   }));
   assert.deepEqual(r.team?.won, [2, 0]);
-  assert.equal(r.team?.available, 2 + 3 + 4);
+  assert.equal(r.team?.available, 2 + 2 + 4);
 });
 
 test("a live Counting Scores round adds half its points to each team's Projected", () => {

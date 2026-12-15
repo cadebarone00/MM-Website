@@ -45,6 +45,15 @@ async function sendTripInvite(tripId: string, organizerId: string, invitee: stri
   await sendPush({ to: [invitee], kind: "invited", values: { Player: who.get(organizerId) ?? "Someone", Trip: trip, "Trip ID": tripId }, groupId: tripId, link: golfTripInvitePath(inviteToken) });
 }
 
+/** Import a trip → Lobby → Send (owner 2026-12-14): "{Player} invited you to {Trip} from {Year}", opening the invite. */
+export function pushPastTripInvite(tripId: string, organizerId: string, inviteeId: string, inviteToken: string, year: number) {
+  quietly(async () => {
+    if (inviteeId === organizerId) return;
+    const [who, trip] = await Promise.all([names([organizerId]), tripName(tripId)]);
+    await sendPush({ to: [inviteeId], kind: "pastTripInvited", values: { Player: who.get(organizerId) ?? "Someone", Trip: trip, Year: String(year), "Trip ID": tripId }, groupId: tripId, link: golfTripInvitePath(inviteToken) });
+  });
+}
+
 /** Team Draft: the captain now on the clock (not when they're the one who just picked, e.g. a snake turn). */
 export function pushYourPick(tripId: string, captainId: string | null, actorId: string) {
   if (!captainId || captainId === actorId) return;

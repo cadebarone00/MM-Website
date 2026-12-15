@@ -81,7 +81,7 @@ export function RoundCompetitionSettings({ course, date, round, settings: saved,
     {/* The math, spelled out: matches × what each match pays = total points available. */}
     <dl className={styles.overview}>
       <div className={styles.overviewRow}><dt>Matches</dt><dd>{matchPlay ? `${matches} · ${playersPerSide(settings.format)} v ${playersPerSide(settings.format)}` : "None (stroke play)"}</dd></div>
-      <div className={styles.overviewRow}><dt>Each match pays</dt><dd>{settings.nassau ? `${points(settings.pointsPerMatch)} × 3 (front, back, overall) = ${points(pointsPerMatchTotal(settings))}` : points(settings.pointsPerMatch)}</dd></div>
+      <div className={styles.overviewRow}><dt>Each match pays</dt><dd>{settings.nassau ? `Front ${points(settings.pointsPerMatch / 2)}, back ${points(settings.pointsPerMatch / 2)}, overall ${points(settings.pointsPerMatch)} = ${points(pointsPerMatchTotal(settings))}` : points(settings.pointsPerMatch)}</dd></div>
       <div className={styles.overviewRow}><dt>Total points available</dt><dd>{matchPlay ? points(roundPointsAvailable(settings)) : "—"}</dd></div>
       {leftOver > 0 && <div className={styles.overviewRow}><dt>Not in a match</dt><dd>{leftOver} {leftOver === 1 ? "player" : "players"}</dd></div>}
     </dl>

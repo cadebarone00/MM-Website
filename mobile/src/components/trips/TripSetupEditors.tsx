@@ -281,14 +281,13 @@ function RoundFormat({ value, inComp, onSave, disabled, competition = true, time
         if (format === "None") { setOn(false); return; }
         setOn(true);
         // Counting Scores (owner 2026-12-08): no matches; everyone plays and the best `count` scores count.
-        if (format === COUNTING_SCORES) set({ format: COUNTING_SCORES, matchType: "Stroke Play", nassau: false, count: draft.count ?? DEFAULT_COUNT });
+        if (format === COUNTING_SCORES) set({ format: COUNTING_SCORES, matchType: "Stroke Play", nassau: false, pointsPerMatch: 1, count: draft.count ?? DEFAULT_COUNT }); // always 1 point
         else { const { count: _count, ...rest } = draft; setDraft({ ...rest, format: format as RoundCompSettings["format"], matchType: draft.format === COUNTING_SCORES ? "Match Play" : draft.matchType }); }
       }} />
     {on && isCountingScores(draft) && <>
       <Text style={styles.label}>Scoring</Text>
       <FormatSlider compact label="Scoring" options={["Gross", "Net", "Both"]} value={draft.scoring} disabled={disabled} onChange={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} />
       <Stepper small label="Count" value={countOf(draft)} min={1} max={MAX_TRIP_PLAYERS} step={1} disabled={disabled} onChange={(count) => set({ count })} />
-      <Stepper small label="Points" value={draft.pointsPerMatch} min={0} max={10} step={0.5} disabled={disabled} onChange={(pointsPerMatch) => set({ pointsPerMatch })} />
     </>}
     {on && !isCountingScores(draft) && <>
       <Text style={styles.label}>Match type</Text>
@@ -998,7 +997,7 @@ export function ScheduleCompetition({ values, write, saveWith, basis, trip, read
 /**
  * One round's Tee Sheet (owner 2026-12-09; inside the round since 2026-12-10): its tee slots. "+ Add tee time" makes a
  * slot with no time yet ("Time TBD"); tap Set time to give it one. The slots decide the round's matches and points:
- * a slot holds 4 players = 2 singles matches or 1 two-player match (fourball, alt shot…); ×3 points with Nassau.
+ * a slot holds 4 players = 2 singles matches or 1 two-player match (fourball, alt shot…); ×2 points with Nassau (front ½, back ½, overall 1).
  * Each change saves straight away, built on the latest saved settings.
  */
 function RoundTeeSheet({ slot, values, write, saveWith, readOnly, scoring, total }: Pick<Props, "values" | "write" | "saveWith" | "readOnly" | "scoring"> & { slot: ScheduleSlot; total: number }) {

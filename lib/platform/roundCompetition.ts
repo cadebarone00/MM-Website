@@ -85,6 +85,8 @@ export type RoundCompSettings = {
 
 export const COUNTING_SCORES = "Counting Scores";
 export const DEFAULT_COUNT = 4;
+/** A Counting Scores round is always worth exactly 1 point (owner 2026-12-14), whatever "points per match" says. */
+export const COUNTING_POINTS = 1;
 export const isCountingScores = (settings: Pick<RoundCompSettings, "format"> | null | undefined) => settings?.format === COUNTING_SCORES;
 /** The round's Count, kept in range. */
 export const countOf = (settings: Pick<RoundCompSettings, "count">) => Math.max(1, Math.min(100, Math.trunc(settings.count ?? DEFAULT_COUNT) || DEFAULT_COUNT));
@@ -111,7 +113,7 @@ export function playersLeftOver(settings: RoundCompSettings): number {
 
 /** What one match pays in total: its points, times 3 with Nassau (front, back, overall). */
 export function pointsPerMatchTotal(settings: RoundCompSettings): number {
-  return settings.pointsPerMatch * (settings.nassau ? 3 : 1);
+  return settings.pointsPerMatch * (settings.nassau ? 2 : 1); // Nassau: Front ½ + Back ½ + Overall 1 (owner 2026-12-14)
 }
 
 /**
@@ -131,7 +133,7 @@ export function playersForTeeSlots(settings: RoundCompSettings, teeTimes?: reado
 
 /** Total points available this round = matches × what each match pays (×3 with Nassau). Matches come from the tee slots when set. */
 export function roundPointsAvailable(settings: RoundCompSettings, teeTimes?: readonly string[] | null): number {
-  if (isCountingScores(settings)) return settings.pointsPerMatch; // the round itself pays its points
+  if (isCountingScores(settings)) return COUNTING_POINTS; // the round itself pays 1 point
   return roundMatchCount(settings, teeTimes) * pointsPerMatchTotal(settings);
 }
 

@@ -160,6 +160,11 @@ export const NOTIFICATION_CATALOG = [
     { title: "New trip invite ⛳", body: "{Player} wants you on {Trip}." },
     { title: "Join {Trip}?", body: "{Player} sent you an invite." },
   ] },
+  { kind: "pastTripInvited", name: "Past trip invite", switch: "tripInvites", icon: "mail", audience: "The person invited", trigger: "Someone imported a past trip I played and sends me my spot", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "{Trip} ({Year})", body: "{Player} invited you to {Trip} from {Year}. Join to add it to your profile." },
+    { title: "{Trip} ({Year}) is on Balata", body: "{Player} added your past trip. Join to put it on your profile." },
+    { title: "Claim your spot on {Trip}", body: "{Player} invited you. Tap to join." },
+  ] },
   // "Accepted" notifications (owner-approved wording 2026-12-06; lib/notifications/acceptPushes.ts): to whoever sent the
   // request or in-app invite. Declines and share-link joins send nothing.
   { kind: "tripInviteAccepted", name: "Trip invite accepted", switch: "tripInvites", icon: "check", audience: "The person who sent the invite", trigger: "Someone accepts my in-app trip invite", link: TRIP, surfaces: ALL, approved: true, wording: [
@@ -377,6 +382,7 @@ export function blanksIn(text: string): string[] {
 
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
+  Year: "2024",
   Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
   Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", "Team 2": "Team Gold", "Player 2": "Ty Fox", Moves: "Ty Fox → Team Gold, Sam Lee → Team Maroon, Cam Ross → Team Gold + 1 more", Role: "captain", Place: "3rd",
   Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
@@ -417,7 +423,7 @@ export const NOTIFICATION_LEVELS: { id: NotificationLevel; label: string }[] = [
   { id: "all", label: "All" }, { id: "important", label: "Important" }, { id: "big", label: "Big moments" }, { id: "none", label: "None" }];
 const IMPORTANT = new Set(["teeTime", "startRound", "cardReminder", "opponentSubmitted", "cardMismatch", "leagueTeeTime", "matchSet", "matchesSet", "teamsSet", "teamRole", "teamTrade", "teamMove", "teamsChanged",
   "tripJoined", "tripInviteAccepted", "tripMemberRemoved", "friendRequestAccepted",
-  "invited", "tourneyInvited", "leagueInvited", "roundInvite", "playTeeReminder", "playInviteReminder", "joinRequest", "requestAccepted", "requestDeclined", "linkRequest",
+  "invited", "pastTripInvited", "tourneyInvited", "leagueInvited", "roundInvite", "playTeeReminder", "playInviteReminder", "joinRequest", "requestAccepted", "requestDeclined", "linkRequest",
   "planInvite", "planAssigned", "planChanged", "planCancelled", "travel", "draftStarting", "yourPick", "friendRequest", "directMessage"]);
 const BIG = new Set(["roundFinal", "tourneyResults", "leagueResults", "highlight", "predictWhale", "predictChallenge"]);
 /** Which group a type is in. */

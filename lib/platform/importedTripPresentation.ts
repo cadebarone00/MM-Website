@@ -67,13 +67,15 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
   const standings = (upTo: number, shown: number | null): GolfLeaderboardEntry[] => trip.players.map((p) => {
     const counted = rounds.filter((r) => r.number <= upTo && ownBall(r.format));
     // Missed a round someone else posted a score in = DNF (owner 2026-12-14); their posted scores still count.
-    const dnf = counted.some((r) => trip.scores.some((s) => s.round === r.number) && !trip.scores.some((s) => s.player === p.id && s.round === r.number));
+    const forfeitWin = (n: number) => trip.matches.some((m) => m.round === n && m.result === "Forfeit" && m.winner !== "halved" && m.sides[m.winner].includes(p.id));
+    const dnf = counted.some((r) => trip.scores.some((s) => s.round === r.number) && !trip.scores.some((s) => s.player === p.id && s.round === r.number) && !forfeitWin(r.number));
     const score = (n: number) => trip.scores.find((s) => s.player === p.id && s.round === n);
     const strokes = counted.filter((r) => r.format !== "Stableford" && r.par !== null && score(r.number));
     const points = counted.filter((r) => r.format === "Stableford" && score(r.number));
     const gross = strokes.length ? strokes.reduce((sum, r) => sum + score(r.number)!.total - r.par!, 0) : null;
     // A 9-hole round takes half the handicap (owner 2026-12-09: The Cradle).
-    const net = gross === null ? null : gross - strokes.reduce((sum, r) => sum + (r.holes === 9 ? 0.5 : 1), 0) * (p.handicap ?? 0);
+    // Whole handicap strokes each round (half on 9 holes), the same as Review's winner (owner 2026-12-14).
+    const net = gross === null ? null : gross - strokes.reduce((sum, r) => sum + Math.round((p.handicap ?? 0) * (r.holes === 9 ? 0.5 : 1)), 0);
     const today = shown === null ? undefined : score(shown);
     const todayRound = rounds.find((r) => r.number === shown);
     const stablefordToday = todayRound?.format === "Stableford";
@@ -113,7 +115,8 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
   const roundScoring: RoundScoring[] = team ? results.teamRounds.map((r) => {
     const count = trip.matches.filter((m) => m.round === r.round).length;
     if (rounds.find((x) => x.number === r.round)?.format === COUNTING) return { round: r.round, matchPlay: false, pointsPerMatch: 1, nassau: false, pointsAvailable: 1 };
-    return { round: r.round, matchPlay: true, pointsPerMatch: 1, nassau: false, pointsAvailable: count };
+    // Nassau rounds: 2 a match (Front ½, Back ½, Overall 1; owner 2026-12-14).
+    return { round: r.round, matchPlay: true, pointsPerMatch: 1, nassau: false, pointsAvailable: count * (rounds.find((x) => x.number === r.round)?.points === "nassau" ? 2 : 1) };
   }) : [];
   const winPct = (s: 0 | 1) => results.teamWinner === null || results.teamWinner === "tied" ? 50 : results.teamWinner === s ? 100 : 0;
   const names = trip.teamNames ?? ["Team A", "Team B"];
