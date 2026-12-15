@@ -1,6 +1,8 @@
 import type { CompetitionStructure } from "./golfTripNavigation.ts";
-import { matchScoring, matchStatus, normalizeCompetitor, type GolfMatchPairing, type GolfMatchPreview } from "./golfTripPreviewFixture.ts";
-import { teeTimeLabel } from "./golfTab.ts";
+import { matchScoring, normalizeCompetitor, type GolfMatchPairing, type GolfMatchPreview } from "./golfTripPreviewFixture.ts";
+import { pairingStatus, teeTimeLabel } from "./golfTab.ts";
+import { withHoleStandings } from "./matchCenter.ts";
+import type { TeamPaint } from "./teamPaint.ts";
 import { toParLabel } from "./teamWin.ts";
 import type { MomRound } from "./momNotifications.ts";
 
@@ -31,6 +33,7 @@ export type MySnapshotInput = {
   structure: CompetitionStructure;
   rounds: MomRound[];
   /** The rounds I'm on the tee sheet for, with my tee time ("HH:mm", null = none set). */ myTees: { round: number; time: string | null }[];
+  /** My group has teed off today (the Golf tab's "round started"): a match shows under way even before its first hole is in. */ started: boolean;
 };
 
 const firstName = (name: string) => name.split(/\s+/)[0] ?? name;
@@ -38,14 +41,16 @@ const firstName = (name: string) => name.split(/\s+/)[0] ?? name;
 const sideName = (names: string[]) => names.length > 1 ? names.map(firstName).join(" & ") : names[0] ?? "";
 
 export function mySnapshot(input: MySnapshotInput): MySnapshot | null {
-  const { today, viewerName, match } = input;
+  const { today, viewerName } = input;
   if (!viewerName) return null;
+  // The Golf tab's own reading of every match (standing, thru and result from the hole scores), so Home never disagrees with it.
+  const match = withHoleStandings(input.match);
   const net = matchScoring(match) === "Net";
   const candidates = input.rounds.filter((round) => round.date === today).flatMap((round): MySnapshot[] => {
     const mine = pairingsOf(match, round.number).find(({ pairing }) => [pairing.left, pairing.right].some((side) => side && normalizeCompetitor(side).golfers.some((g) => g.name === viewerName)));
     const tee = input.myTees.find((t) => t.round === round.number);
     const label = `Round ${round.number}${round.format ? ` · ${round.format}` : ""}`;
-    if (mine) return [matchSnapshot(mine.pairing, mine.index, round, label, viewerName, net, tee?.time ?? null)];
+    if (mine) return [matchSnapshot(mine.pairing, mine.index, round, label, viewerName, net, tee?.time ?? null, input.started && round.number === match.round)];
     const row = round.number === match.round ? match.leaderboard.find((r) => r.golfer.name === viewerName) : undefined;
     if (!tee && !(row && row.thru)) return [];
     // A round with no match of mine: my own round (score to par for the round on the board).
@@ -73,11 +78,11 @@ function scoreFromHoles(holes: (number | null)[], par: number[] | undefined): st
   return played.length ? toParLabel(played.reduce((sum, d) => sum + d, 0)) : "";
 }
 
-function matchSnapshot(pairing: GolfMatchPairing, index: number, round: MomRound, label: string, viewerName: string, net: boolean, tee: string | null): MySnapshot {
+function matchSnapshot(pairing: GolfMatchPairing, index: number, round: MomRound, label: string, viewerName: string, net: boolean, tee: string | null, started: boolean): MySnapshot {
   const left = normalizeCompetitor(pairing.left), right = pairing.right ? normalizeCompetitor(pairing.right) : null;
   const iAmLeft = left.golfers.some((g) => g.name === viewerName);
   const standing = (net ? pairing.net ?? pairing.gross : pairing.gross) ?? null;
-  const status = matchStatus({ thru: left.thru ?? left.golfers[0]?.thru, standing, result: pairing.result });
+  const status = pairingStatus(left, right ?? undefined, standing, pairing.result, started);
   const mine = sideName((iAmLeft ? left : right!)?.golfers.map((g) => g.name) ?? []);
   const theirs = (iAmLeft ? right : left)?.golfers.map((g) => g.name) ?? [];
   const lead: "me" | "them" | null = !standing?.leader ? null : (standing.leader === "left") === iAmLeft ? "me" : "them";
@@ -86,4 +91,19 @@ function matchSnapshot(pairing: GolfMatchPairing, index: number, round: MomRound
   if (status.kind === "final") return { ...base, phase: "final", main: lead === "me" ? "WON" : lead === "them" ? "LOST" : "HALVED", sub: lead ? status.text : "" };
   if (status.kind === "thru") return { ...base, phase: "live", main: lead === "me" ? `${up} UP` : lead === "them" ? `${up} DOWN` : "ALL SQUARE", sub: status.holes ? `THRU ${status.holes}` : "" };
   return { ...base, phase: "before", main: teeText(tee), sub: "TEE TIME" };
+}
+
+/** The glow behind My Day: MY team's color, always on the left where my name is (owner 2026-12-14); none outside a match. */
+export function myGlow(mine: MySnapshot, paint?: [TeamPaint, TeamPaint]): { color: string; corner: "left" } | null {
+  if (!paint || mine.mySide === null) return null;
+  return { color: paint[mine.mySide].glow, corner: "left" };
+}
+
+/** Where a tap on My Day goes (owner 2026-12-14: straight to what it shows). Start round / my scoring only open for the round they are for. */
+export type MineTap = "match" | "start" | "scoring" | "card" | "golf";
+export function mineTap(mine: MySnapshot, open: { startRound: number | null; scoringRound: number | null }): MineTap {
+  if (mine.kind === "match") return "match";
+  if (mine.phase === "before") return open.startRound === mine.round ? "start" : "golf";
+  if (mine.phase === "live" && open.scoringRound === mine.round) return "scoring";
+  return "card";
 }

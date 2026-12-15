@@ -32,15 +32,18 @@ const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : 
  *   - Corrections (slice 4): after submitting I can ask to correct holes; once the organizer approves, only those holes
  *     of my card reopen, my attester enters them again (made for that request) and I resubmit. Locked holes never change.
  */
-export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, onSubmitted, match, statsOn = true }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, openSignal = 0, onSubmitted, match, statsOn = true }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
   /** This round asks for putts, fairways and greens (owner 2026-12-09: stats on / off per round). */ statsOn?: boolean;
   /** The trip's board (everyone's scores), for Wolf's Who's Losing on the game picks. */ match?: GolfMatchPreview | null;
   /** Start round → Open scorecard: the sheet opens straight away. */
   openAtStart?: boolean;
+  /** Home's My Day tapped on my live round: each new number opens the sheet (no remount, nothing resets). */
+  openSignal?: number;
   /** After-round recap: the card went in (project_specs.md "After-round recap"). */ onSubmitted?: (roundId: string) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [sheetOpen, setSheetOpen] = useState(openAtStart);
+  useEffect(() => { if (openSignal > 0) setSheetOpen(true); }, [openSignal]);
   useEffect(() => { onVisibilityChange?.(sheetOpen); return () => onVisibilityChange?.(false); }, [sheetOpen, onVisibilityChange]);
   const [busy, setBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { GolfLeaderboardEntry, GolfMatchPairing, GolfMatchPreview } from "./golfTripPreviewFixture.ts";
-import { mySnapshot, type MySnapshotInput } from "./mySnapshot.ts";
+import { mineTap, mySnapshot, myGlow, type MySnapshot, type MySnapshotInput } from "./mySnapshot.ts";
 
 const golfer = (name: string, thru = "") => ({ name, hcp: 0, thru, score: "", teeTime: "", course: "North" });
 const row = (name: string, thru: string, today: string, netToday = today): GolfLeaderboardEntry =>
@@ -13,7 +13,7 @@ const input = (over: Partial<MySnapshotInput> & { matches?: GolfMatchPairing[]; 
   const { matches = [], leaderboard = [], round = 2, scoring = "Gross", ...rest } = over;
   return { today: "2027-04-23", viewerName: "Cade Barone", structure: { team: true, individual: false },
     rounds: [{ number: 2, date: "2027-04-23", course: "Pine Needles", format: "Singles" }], myTees: [{ round: 2, time: "13:30" }],
-    match: { round, scoring, matches, leaderboard } as unknown as GolfMatchPreview, ...rest };
+    started: false, match: { round, scoring, matches, leaderboard, par: Array(18).fill(4), sides: [] } as unknown as GolfMatchPreview, ...rest };
 };
 
 test("a match going: me 2 UP thru 11, opponent named, the course, my side", () => {
@@ -97,4 +97,39 @@ test("a team-only trip's own round (Counting Scores): no individual score on the
   assert.equal(mySnapshot({ ...input({ leaderboard: [mine] }), match: { ...input({ leaderboard: [mine] }).match, par } as GolfMatchPreview })!.main, "+1");
   mine.holes = [3, 5, 3, 4, ...Array(14).fill(null)]; // −1 after 4
   assert.equal(mySnapshot({ ...input({ leaderboard: [mine] }), match: { ...input({ leaderboard: [mine] }).match, par } as GolfMatchPreview })!.main, "−1");
+});
+
+// ——— Review fixes (2026-12-15): same status as the Golf tab, glow side, tap targets ———
+
+test("status is the Golf tab's: the lowest 'thru' of everyone in the match, and a round that has teed off shows under way", () => {
+  const sides = (leftThru: string, rightThru: string) => ({ round: 2, gross: null, net: null,
+    left: { golfers: [golfer("Cade Barone", leftThru)] }, right: { golfers: [golfer("Nate Poe", rightThru)] } } as GolfMatchPairing);
+  const lowest = mySnapshot(input({ matches: [{ ...sides("Thru 11", "Thru 10"), gross: { leader: "left", up: 1 } }] }))!;
+  assert.deepEqual([lowest.phase, lowest.sub], ["live", "THRU 10"], "the slower player decides how far the match is");
+  const teedOff = mySnapshot(input({ started: true, matches: [sides("", "")] }))!;
+  assert.deepEqual([teedOff.phase, teedOff.main], ["live", "ALL SQUARE"], "my group started the round: it is under way even with no hole in yet");
+  const notYet = mySnapshot(input({ started: false, matches: [sides("", "")] }))!;
+  assert.equal(notYet.phase, "before");
+});
+
+test("the glow is my team's color and always sits behind MY name (the left)", () => {
+  const paint = [{ glow: "#aa0000" }, { glow: "#0000aa" }] as unknown as Parameters<typeof myGlow>[1];
+  const base = mySnapshot(input({ matches: [pairing(2, ["Cade Barone"], ["Nate Poe"])] }))!;
+  assert.deepEqual(myGlow({ ...base, mySide: 0 }, paint), { color: "#aa0000", corner: "left" });
+  assert.deepEqual(myGlow({ ...base, mySide: 1 }, paint), { color: "#0000aa", corner: "left" }, "second team: its color, still behind my name");
+  assert.equal(myGlow({ ...base, mySide: null }, paint), null);
+  assert.equal(myGlow({ ...base, mySide: 0 }, undefined), null);
+});
+
+test("a tap goes to what it shows: a match → its slide-up; Start round / my scoring only for the round they are for", () => {
+  const snap = (over: Partial<MySnapshot>): MySnapshot => ({ kind: "individual", phase: "before", round: 3, label: "", course: "", me: "", them: null, main: "", sub: "", lead: null, mySide: null, matchIndex: null, ...over });
+  const open = { startRound: 3, scoringRound: 3 };
+  assert.equal(mineTap(snap({ kind: "match", phase: "live", matchIndex: 0 }), open), "match");
+  assert.equal(mineTap(snap({ kind: "match", phase: "before", matchIndex: 0 }), open), "match");
+  assert.equal(mineTap(snap({ phase: "before" }), open), "start");
+  assert.equal(mineTap(snap({ phase: "before", round: 3 }), { startRound: 2, scoringRound: null }), "golf", "Start round is for the morning round, not this one");
+  assert.equal(mineTap(snap({ phase: "before" }), { startRound: null, scoringRound: null }), "golf");
+  assert.equal(mineTap(snap({ phase: "live" }), open), "scoring");
+  assert.equal(mineTap(snap({ phase: "live" }), { startRound: null, scoringRound: 2 }), "card", "my scoring is for another round");
+  assert.equal(mineTap(snap({ phase: "final" }), open), "card");
 });

@@ -262,7 +262,7 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
     games: { tripId: savedTrip.trip.id, meId: viewer.profileId, group: tripGamesGroup(savedTrip.members, live?.groups, viewer.profileId),
       organizerGames: setup.gameRounds as Record<string, GameId[]> | undefined },
     predict: predictSettingsFrom(setup),
-    mine: mySnapshot({ today: now.slice(0, 10), viewerName, match, structure, rounds: mySnapshotRounds(rounds, setup, data.setupSnapshot.basis),
+    mine: mySnapshot({ today: now.slice(0, 10), viewerName, match, structure, started: !!live?.groups.find((g) => g.players.some((p) => p.profileId === viewer.profileId))?.startedAt, rounds: mySnapshotRounds(rounds, setup, data.setupSnapshot.basis),
       myTees: myTeeTimes(setup, data.setupSnapshot.basis, accepted.map((m) => m.displayName), competitive, viewerName) }),
   };
 }

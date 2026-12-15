@@ -30,7 +30,8 @@ import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import { parLabel } from "@/lib/platform/golfTab";
 import { matchScoring, normalizeCompetitor, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { competitionMatchOffset } from "@/lib/platform/competitionMatchNumber";
-import type { MySnapshot } from "@/lib/platform/mySnapshot";
+import { mineTap, myGlow, type MySnapshot } from "@/lib/platform/mySnapshot";
+import { roundTeamNames } from "@/lib/platform/matchTeamNames";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { TripHomeDrafts } from "./TripHomeDrafts.tsx";
 import { TripMatchDetail } from "./TripMatchDetail.tsx";
@@ -44,7 +45,7 @@ import { teamPaint, type TeamPaint } from "./teamPaint.ts";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onStartRound, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor }: {
+export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, startRound = null, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor }: {
   view: TripHomeView;
   /** Press-and-hold → Assign / Remove Captain, Co-captain, Co-Organizer (organizer + captains only; lib/useTripRoleMenu.ts). */
   roleActionsFor?: (name: string) => HoldAction[];
@@ -57,8 +58,8 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
   onOpenItinerary: () => void; onOpenFlights: () => void; onSettings: () => void; onRoom: (which: "draft" | "selection" | "mock", roundKey?: string) => void;
   /** Balata Live → View: the trip's live board in the app (the Golf tab), not the website. */
   onOpenLive: () => void; onCompetitionLayout?: (y: number) => void;
-  /** My Day taps (owner 2026-12-14): straight to Start round / my live scoring when I have them (else the Golf tab / my card). */
-  onStartRound?: () => void; onOpenScoring?: () => void;
+  /** My Day taps (owner 2026-12-14): straight to Start round / my live scoring, each only for the round it is for (else the Golf tab / my card). */
+  startRound?: number | null; onStartRound?: () => void; scoringRound?: number | null; onOpenScoring?: () => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -68,10 +69,12 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
   const mine = view.mine;
   const openMine = () => {
     if (!mine) return;
-    if (mine.kind === "match") return setMatchOpen(true);
-    if (mine.phase === "before") return (onStartRound ?? onOpenLive)();
-    if (mine.phase === "live" && onOpenScoring) return onOpenScoring();
-    if (view.viewerName) setPicked(view.viewerName);
+    const tap = mineTap(mine, { startRound: onStartRound ? startRound : null, scoringRound: onOpenScoring ? scoringRound : null });
+    if (tap === "match") setMatchOpen(true);
+    else if (tap === "start") onStartRound?.();
+    else if (tap === "scoring") onOpenScoring?.();
+    else if (tap === "golf") onOpenLive();
+    else if (view.viewerName) setPicked(view.viewerName);
   };
   const minePairing = mine?.kind === "match" && mine.matchIndex !== null ? view.match.matches.filter((p) => (p.round ?? view.match.round) === mine.round)[mine.matchIndex] : undefined;
   // Press and hold a player (spec "Golf Trip Home, Apple look", Phase 3): Apple's menu.
@@ -100,7 +103,7 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
           : <InviteBox state={invite.state} fresh={invite.fresh} tripName={view.tripName} />} />
       {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} tripStats={tripStats} onClose={() => setPicked(null)} />}
       {matchOpen && mine && minePairing && <TripMatchDetail match={view.match} pairing={minePairing} number={competitionMatchOffset(view.match, mine.round) + (mine.matchIndex ?? 0) + 1} round={mine.round}
-        net={matchScoring(view.match) === "Net"} teamNames={matchTeamNames(view.match, minePairing)} showStats={playerStats} paint={teamPaint(setup)} onClose={() => setMatchOpen(false)} />}
+        net={matchScoring(view.match) === "Net"} teamNames={roundTeamNames(view.match, mine.round)} showStats={playerStats} paint={teamPaint(setup)} onClose={() => setMatchOpen(false)} />}
     </View>
     </PlayerMenu.Provider>
   );
@@ -246,18 +249,6 @@ function boardGlow(score: BigBoardScore | null, paint?: [TeamPaint, TeamPaint], 
   }
   if (score.left.points === score.right.points) return null;
   return score.left.points > score.right.points ? { color: paint[0].glow, corner: "left" as const } : { color: paint[1].glow, corner: "right" as const };
-}
-
-/** My Day's glow follows MY team's color (owner 2026-12-14); none when I am not in a match. */
-function myGlow(mine: MySnapshot, paint?: [TeamPaint, TeamPaint]) {
-  if (!paint || mine.mySide === null) return null;
-  return { color: paint[mine.mySide].glow, corner: mine.mySide === 0 ? "left" as const : "right" as const };
-}
-
-/** The two team names for a match slide-up: the match's own side names, else the competition's two sides. */
-function matchTeamNames(match: GolfMatchPreview, pairing: GolfMatchPreview["matches"][number]): [string, string] {
-  const left = normalizeCompetitor(pairing.left).name, right = pairing.right ? normalizeCompetitor(pairing.right).name : undefined;
-  return [left || match.sides[0]?.name || "Team A", right || match.sides[1]?.name || "Team B"];
 }
 
 /**
