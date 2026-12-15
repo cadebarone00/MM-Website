@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validSetup } from "../platform/savedTripSetup.ts";
+import { COUNTING_POINTS } from "../platform/roundCompetition.ts";
 import { tripHomeView } from "../platform/tripHome.ts";
 import { sampleTripPage, type SampleTripOptions } from "./sampleTripPage.ts";
 import { simMoments, type SimMoment } from "./simTimeline.ts";
@@ -80,7 +81,7 @@ test("round 4 is Counting Scores (a setup organizers can make): no matches, the 
   assert.equal(view.match.matches.filter((m) => m.round === 4).length, 0);
   const before = tripHomeView(page({ competition: "team", moment: R(4, "before") }), "2027-04-23T10:00", []).match.teamResult!.won!;
   const after = view.match.teamResult!.won!;
-  assert.equal(after[0] + after[1] - before[0] - before[1], formats["2-0"].pointsPerMatch, "round 4's points were paid");
+  assert.equal(after[0] + after[1] - before[0] - before[1], COUNTING_POINTS, "round 4 paid its 1 point (Counting Scores is always 1 point)");
 });
 
 test("2 players: Fourball rounds fall back to Singles so there is still a match", () => {

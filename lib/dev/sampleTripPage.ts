@@ -38,7 +38,7 @@ export const SIM_FORMATS: Omit<CompFormat, "players">[] = [
   { format: "Singles", matchType: "Match Play", pointsPerMatch: 1, nassau: false, scoring: "Gross" },
   { format: "Alternate Shot", matchType: "Match Play", pointsPerMatch: 1, nassau: false, scoring: "Gross" },
   // Counting Scores, not a stroke-play match: organizers can't set stroke-play matches up yet (final review 2026-12-14).
-  { format: "Counting Scores", matchType: "Stroke Play", pointsPerMatch: 2, nassau: false, scoring: "Gross", count: 3 },
+  { format: "Counting Scores", matchType: "Stroke Play", pointsPerMatch: 1, nassau: false, scoring: "Gross", count: 3 },
   { format: "Fourball", matchType: "Match Play", pointsPerMatch: 1, nassau: true, scoring: "Both" },
   { format: "Singles", matchType: "Match Play", pointsPerMatch: 2, nassau: false, scoring: "Gross" },
 ];
