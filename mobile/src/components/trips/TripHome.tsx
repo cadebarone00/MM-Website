@@ -16,7 +16,7 @@ import type { HomeCompetitionSummary } from "@/lib/platform/homeCompetition";
 import { homeRosterRoles, sortHomeRoster, type HomeRosterPlayer, type HomeTeamSlots } from "@/lib/platform/homeRoster";
 import { countdownParts, countdownTarget, momNotes, nextRoundReminder, pickLine } from "@/lib/platform/momNotifications";
 import { shownUsername } from "@/lib/platform/playerUsername";
-import type { HomeSlide, TripHomeView } from "@/lib/platform/tripHome";
+import { competitionRoundFormats, roundStatsOn, type HomeSlide, type TripHomeView } from "@/lib/platform/tripHome";
 import type { MomentumEvent } from "@/lib/platform/tripPush";
 import { Avatar } from "~/components/Avatar.tsx";
 import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
@@ -34,7 +34,7 @@ import { mineTap, myGlow, type MySnapshot } from "@/lib/platform/mySnapshot";
 import { roundTeamNames } from "@/lib/platform/matchTeamNames";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { TripHomeDrafts } from "./TripHomeDrafts.tsx";
-import { TripMatchDetail } from "./TripMatchDetail.tsx";
+import { MatchSheet } from "./TripGolf.tsx";
 import { TripMyPerformance } from "./TripMyPerformance.tsx";
 import { TripPlayerCard } from "./TripPlayerCard.tsx";
 import type { TripStatsView } from "./TripStats.tsx";
@@ -102,8 +102,10 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
         invite={!view.roster.showInvite ? null : invite.state.status === "hidden" ? (invite.tripId ? <InviteFriends kind="trip" id={invite.tripId} /> : null)
           : <InviteBox state={invite.state} fresh={invite.fresh} tripName={view.tripName} />} />
       {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} tripStats={tripStats} onClose={() => setPicked(null)} />}
-      {matchOpen && mine && minePairing && <TripMatchDetail match={view.match} pairing={minePairing} number={competitionMatchOffset(view.match, mine.round) + (mine.matchIndex ?? 0) + 1} round={mine.round}
-        net={matchScoring(view.match) === "Net"} teamNames={roundTeamNames(view.match, mine.round)} showStats={playerStats} paint={teamPaint(setup)} onClose={() => setMatchOpen(false)} />}
+      {matchOpen && mine && minePairing && <MatchSheet match={view.match} pairing={minePairing} number={competitionMatchOffset(view.match, mine.round) + (mine.matchIndex ?? 0) + 1}
+        net={matchScoring(view.match) === "Net"} teamNames={roundTeamNames(view.match, mine.round)} paint={teamPaint(setup)} predictOn={view.predict.on} showStats={playerStats && roundStatsOn(setup, mine.round)}
+        roundStarted={mine.phase !== "before"} course={view.draft[`round${mine.round}Course`] || view.match.course || null}
+        format={(setup && basis ? competitionRoundFormats(setup, basis).get(mine.round) : null) || view.draft[`round${mine.round}Format`] || view.match.format || null} onClose={() => setMatchOpen(false)} />}
     </View>
     </PlayerMenu.Provider>
   );

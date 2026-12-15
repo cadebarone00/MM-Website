@@ -16,10 +16,10 @@ import { matchDraftStatus } from "@/lib/platform/matchDraftStatus";
 import { competitionMatchOffset } from "@/lib/platform/competitionMatchNumber";
 import { resolveGolfFormat } from "@/lib/platform/formats";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
-import { holesDone, pairingStatus, playerPoints, parColor, parLabel, roundDay, sideScore, teeSheet, teeTimeLabel } from "@/lib/platform/golfTab";
+import { holesDone, pairingStatus, playerPoints, parColor, parLabel, roundDay, teeSheet, teeTimeLabel } from "@/lib/platform/golfTab";
 import { plannedRounds, type GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { golfSections, type CompetitionStructure, type GolfTripSection } from "@/lib/platform/golfTripNavigation";
-import { matchScoring, matchWinPct, normalizeCompetitor, type GolfMatchPreview, type GolfMatchSide } from "@/lib/platform/golfTripPreviewFixture";
+import { matchScoring, normalizeCompetitor, type GolfMatchPairing, type GolfMatchPreview, type GolfMatchSide } from "@/lib/platform/golfTripPreviewFixture";
 import { roundTeamNames } from "@/lib/platform/matchTeamNames";
 import { standingsFormat as describeStandingsFormat } from "@/lib/platform/historicalTripStandings";
 import { withHoleStandings } from "@/lib/platform/matchCenter";
@@ -38,6 +38,8 @@ import { MatchSelectionBoard } from "./MatchSelectionBoard.tsx";
 import { TripPlayerCard } from "./TripPlayerCard.tsx";
 import { TripGames, type TripGamesContext } from "./TripGames.tsx";
 import { TripMatchDetail } from "./TripMatchDetail.tsx";
+import { matchBoxSummary, matchBoxView, type MatchBoxView } from "@/lib/platform/matchBoxView";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { glowOf, teamPaint, type TeamPaint } from "./teamPaint.ts";
 import { TripPredict } from "./TripPredict.tsx";
 import { TripStats, type TripStatsView } from "./TripStats.tsx";
@@ -194,7 +196,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       {/* No competition and scores aren't kept in the app (Settings → In-app scoring off): nothing under the board (website). */}
       {active === "Overview" && (teamOnly ? <TeeSheet match={match} /> : noComp && setup?.inAppScoring === false ? null : <Leaderboard match={leaderboardMatch} byToday={noComp} tripStats={tripStats} showStats={statsHere} sample={sample} />)}
       {active === "Competition" && !isPairs && countingHere && <CountingScoresCard view={counting.find((r) => r.round === match.round) ?? null} teamNames={[source.sides[0].name, source.sides[1].name]} count={countOf(countingHere)} />}
-      {active === "Competition" && !isPairs && !countingHere && <Matches full={source} match={match} roundStarted={roundLive && match.round === source.round} showStats={statsHere} predictOn={predictOn} paint={paint} setup={setup} onMatchSelection={selectionRounds?.includes(match.round) ? onMatchSelection : undefined} />}
+      {active === "Competition" && !isPairs && !countingHere && <Matches full={source} match={match} course={schedule[`round${match.round}Course`] || match.course || null} format={teamFormatOf(match.round) || schedule[`round${match.round}Format`] || match.format || null} roundStarted={roundLive && match.round === source.round} showStats={statsHere} predictOn={predictOn} paint={paint} setup={setup} onMatchSelection={selectionRounds?.includes(match.round) ? onMatchSelection : undefined} />}
       {active === "Games" && games && <View style={styles.section}><TripGames match={source} saved={games}
         rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined, comp: roundComp(r.number) }))} /></View>}
       {/* Live trips have no recorded-round stats yet (same as the website); imported trips bring theirs in part 2g. */}
@@ -514,7 +516,7 @@ function RoundStats({ side, align }: { side?: GolfMatchSide; align: "left" | "ri
 }
 
 /** The round's matches: Match n, each side and its score, the status (tee time / THRU / final) in the middle. */
-function Matches({ full, match, roundStarted, showStats, predictOn, paint, setup, onMatchSelection }: { full: GolfMatchPreview; match: GolfMatchPreview; roundStarted: boolean; showStats: boolean; predictOn: boolean; paint: [TeamPaint, TeamPaint]; setup?: Record<string, unknown>; onMatchSelection?: (round: number) => void }) {
+function Matches({ full, match, course, format, roundStarted, showStats, predictOn, paint, setup, onMatchSelection }: { full: GolfMatchPreview; match: GolfMatchPreview; /** The round's course and format line, as the round header shows them. */ course: string | null; format: string | null; roundStarted: boolean; showStats: boolean; predictOn: boolean; paint: [TeamPaint, TeamPaint]; setup?: Record<string, unknown>; onMatchSelection?: (round: number) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [net, setNet] = useState(false);
@@ -536,29 +538,18 @@ function Matches({ full, match, roundStarted, showStats, predictOn, paint, setup
       {scoring === "Net" && <View style={styles.matchScoring}><Text style={[styles.netLabel, { fontSize: 9 }]}>NET SCORING</Text></View>}
       {!!sitOut && <Text style={styles.sitOutLine} accessibilityRole="summary">{sitOut}</Text>}
       {pairings.map((pairing, i) => {
-        const left = normalizeCompetitor(pairing.left);
-        const right = pairing.right ? normalizeCompetitor(pairing.right) : undefined;
-        // A Net round before handicaps exist has no net standing yet: show gross instead.
-        const standing = (showNet ? pairing.net ?? pairing.gross : pairing.gross) ?? null;
-        const status = pairingStatus(left, right, standing, pairing.result, roundStarted);
-        // Before it starts there's no leader, so no glow.
-        const shown = status.kind === "tee" ? null : standing;
-        const leader = shown?.leader === "left" || shown?.leader === "right" ? shown.leader : null;
-        // Win chance (website GolfMatchup): the match's own numbers when it has them (gross), else from its standing.
-        const holes = status.kind === "thru" ? status.holes : status.kind === "final" ? 18 : 0;
-        const leftPct = !showNet && pairing.sides ? pairing.sides[0].winPct : matchWinPct(standing, holes, status.kind === "final");
-        return <MatchCard key={i} number={offset + i + 1} status={status} leader={leader} paint={paint} onPress={() => setOpened(i)}
-          left={{ names: left.golfers.map((g) => g.name), fallback: left.name, score: pairing.sideScores?.[0] ?? sideScore(status, shown, "left") }}
-          right={{ names: right?.golfers.map((g) => g.name) ?? [], fallback: right?.name ?? "—", score: pairing.sideScores?.[1] ?? sideScore(status, shown, "right") }}
-          winPct={predictOn ? leftPct : null} stats={showStats ? pairing.sides ?? [undefined, undefined] : null} />;
+        // What each box shows comes from lib/platform/matchBoxView.ts (also the match slide-up's top box).
+        const view = matchBoxView(pairing, { net: showNet, roundStarted, predictOn, showStats });
+        return <MatchCard key={i} number={offset + i + 1} status={view.status} leader={view.leader} paint={paint} onPress={() => setOpened(i)}
+          left={view.left} right={view.right} winPct={view.winPct} stats={view.stats} />;
       })}
-      {opened !== null && original[opened] && <TripMatchDetail match={full} pairing={original[opened]} number={offset + opened + 1} round={match.round}
-        net={showNet} teamNames={teamNames} showStats={showStats} paint={paint} onClose={() => setOpened(null)} />}
+      {opened !== null && original[opened] && <MatchSheet match={full} pairing={original[opened]} number={offset + opened + 1} net={showNet} teamNames={teamNames}
+        paint={paint} predictOn={predictOn} showStats={showStats} roundStarted={roundStarted} course={course} format={format} onClose={() => setOpened(null)} />}
     </View>
   );
 }
 
-type MatchCardSide = { names: string[]; fallback?: string; score: string };
+type MatchCardSide = MatchBoxView["left"];
 /** About half the width of the centered "MATCH n" title: the leader's top line has faded out by its first letter. */
 const MATCH_TITLE_HALF = 26;
 
@@ -590,15 +581,53 @@ export function MatchCard({ number, status, leader, paint, left, right, winPct, 
   );
 }
 
-function MatchCardBody({ number, status, leader, paint, left, right, winPct, stats }: {
+/**
+ * The match slide-up's top box (owner 2026-12-15: "exactly the match box we have on the Golf tab"): the course and the
+ * round's format centered on top, then the Golf tab's own box (MATCH n, each side, the middle, the win bar, the stats).
+ */
+export function MatchBox({ number, course, format, teamNames, view, paint }: { number: number; course: string | null; format: string | null; teamNames: [string, string]; view: MatchBoxView; paint: [TeamPaint, TeamPaint] }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  return (
+    <View accessible accessibilityLabel={matchBoxSummary(view, number)}>
+      <LiftedBox outline="none" topStop={60} glow={view.leader ? { color: paint[view.leader === "left" ? 0 : 1].glow, corner: view.leader } : null} contentStyle={styles.matchCardInside}>
+        {!!course && <Text style={styles.matchBoxCourse} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{courseDisplayName(course)}</Text>}
+        {!!format && <Text style={styles.matchBoxFormat} numberOfLines={1}>{format}</Text>}
+        <MatchCardBody number={number} status={view.status} leader={view.leader} paint={paint} left={view.left} right={view.right} winPct={view.winPct} stats={view.stats} teamNames={teamNames} />
+      </LiftedBox>
+    </View>
+  );
+}
+
+/**
+ * The match slide-up, opened from the Golf tab's match list and from Home's My Day: the match box on top, then the scorecard
+ * and the chance to win, each in its own box (TripMatchDetail). The box shows what the Golf tab's list shows for the match.
+ */
+export function MatchSheet({ match, pairing, number, net, teamNames, paint, predictOn, showStats, roundStarted, course, format, onClose }: {
+  match: GolfMatchPreview; pairing: GolfMatchPairing; number: number; net: boolean; teamNames: [string, string]; paint: [TeamPaint, TeamPaint];
+  predictOn: boolean; showStats: boolean; roundStarted: boolean; course: string | null; format: string | null; onClose: () => void;
+}) {
+  // Standing, thru and result worked out from the hole scores, as the Golf tab's list does.
+  const scored = withHoleStandings({ ...match, matches: [pairing] }).matches[0];
+  const view = matchBoxView(scored, { net, roundStarted, predictOn, showStats });
+  // A placeholder ("Course TBD", "Format not set") says nothing: leave the line out.
+  const real = (text: string | null) => text && !/^(Course TBD|Format not set)$/i.test(text.trim()) ? text : null;
+  const formatLine = [real(format), net ? "Net" : null].filter(Boolean).join(" · ") || null;
+  return <TripMatchDetail match={match} pairing={pairing} net={net} teamNames={teamNames} paint={paint} onClose={onClose}
+    header={<MatchBox number={number} course={real(course)} format={formatLine} teamNames={teamNames} view={view} paint={paint} />} />;
+}
+
+function MatchCardBody({ number, status, leader, paint, left, right, winPct, stats, teamNames }: {
   number: number; status: ReturnType<typeof pairingStatus>; leader: "left" | "right" | null; paint: [TeamPaint, TeamPaint];
   left: MatchCardSide; right: MatchCardSide; winPct: number | null; stats: [GolfMatchSide | undefined, GolfMatchSide | undefined] | null;
+  /** The match slide-up's box shows each team's name over its side. */ teamNames?: [string, string];
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <>
       <Text style={styles.matchNumber}>MATCH {number}</Text>
+      {teamNames && <View style={styles.matchTeams}><Text style={styles.matchTeam} numberOfLines={1}>{teamNames[0]}</Text><Text style={[styles.matchTeam, { textAlign: "right" }]} numberOfLines={1}>{teamNames[1]}</Text></View>}
       <View style={styles.matchRow}>
         <MatchCardHalf side={left} align="left" leading={leader === "left"} />
         {/* The middle value (holes / tee time / F) sits on the row's center line, level with the match score and the
@@ -696,6 +725,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchCard: { marginHorizontal: gutter, paddingTop: 5, paddingBottom: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: "#2d0a09", overflow: "hidden" },
   matchCardLifted: { marginHorizontal: gutter },
   matchCardInside: { paddingTop: 5, paddingBottom: 10 },
+  matchTeams: { flexDirection: "row", gap: 12, paddingHorizontal: 12, marginTop: 4 },
+  matchTeam: { flex: 1, fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1, color: colors.tripLabel, textTransform: "uppercase" },
+  matchBoxCourse: { marginTop: 8, paddingHorizontal: 14, textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },
+  matchBoxFormat: { paddingHorizontal: 14, marginBottom: 6, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.avatarGold },
   matchNumber: { alignSelf: "center", fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: colors.tripGold },
   matchRow: { flexDirection: "row", alignItems: "center", minHeight: 41, paddingHorizontal: 10 },
   matchHalf: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { tripHomeView } from "../platform/tripHome.ts";
 import { sampleTripPage, type SampleCompetition, type SampleTripOptions } from "./sampleTripPage.ts";
 import { momentLabel, simMoments, type SimMoment } from "./simTimeline.ts";
+import { matchBoxView } from "../platform/matchBoxView.ts";
+import { withHoleStandings } from "../platform/matchCenter.ts";
 
 /** The whole made-up trip, walked stop by stop through the REAL trip page code (spec Project 2: "Done ="). */
 const options = (competition: SampleCompetition, moment: SimMoment): SampleTripOptions => ({ competition, players: 8, moment, seed: 4, predict: false, stats: false,
@@ -103,4 +105,23 @@ test("My Day: a finished match says WON / LOST / HALVED; a live one UP / DOWN / 
   const individual = viewAt("indi", { kind: "round", round: 4, phase: "live" }).mine!;
   assert.match(individual.main, /^(E|[+−]\d+)$/);
   assert.match(individual.sub, /^THRU \d+$/);
+});
+
+/** The match slide-up's box is the Golf tab's box (owner 2026-12-15): one match worked out alone = the same match worked out in the list. */
+test("the match sheet shows what the Golf tab's list shows, for every match at every stop", () => {
+  let checked = 0;
+  for (const competition of ["team", "both"] as const) for (const { label, view } of walk(competition)) {
+    const board = view.match;
+    const listed = withHoleStandings(board).matches;
+    board.matches.forEach((pairing, i) => {
+      if ((pairing.round ?? board.round) !== board.round) return;
+      const alone = withHoleStandings({ ...board, matches: [pairing] }).matches[0];
+      for (const net of [false, true]) for (const roundStarted of [false, true]) {
+        const opts = { net, roundStarted, predictOn: true, showStats: true };
+        assert.deepEqual(matchBoxView(alone, opts), matchBoxView(listed[i], opts), `${competition} ${label} match ${i + 1} net=${net} started=${roundStarted}`);
+      }
+      checked++;
+    });
+  }
+  assert.ok(checked > 20, `checked ${checked} matches`);
 });
