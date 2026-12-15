@@ -9,18 +9,27 @@ import { colors, fonts, gutter } from "~/lib/theme.ts";
 /**
  * Milestone headline in white + "Share a Review!" in gold (owner 2026-12-14): a frozen 85% slide-up, nothing scrolls. Stars centered at the top, the review box
  * (fills the spare room), the name to show on one line (the golfer's full name, editable), the permission tick, Send.
- * `onSend` gets what to save.
+ * `onSend` gets what to save; it may answer with a problem to show (e.g. the server said no) and the sheet stays open.
  */
 export function TestimonialSheet({ milestone, fullName, onClose, onSend }: {
   milestone: TestimonialMilestone; fullName: string; onClose: () => void;
-  onSend: (entry: { quote: string; name: string; anonymous: boolean; rating: number | null }) => void;
+  onSend: (entry: { quote: string; name: string; anonymous: boolean; rating: number | null }) => void | string | null | Promise<void | string | null>;
 }) {
   const [rating, setRating] = useState<number | null>(null);
   const [quote, setQuote] = useState("");
   const [name, setName] = useState(fullName);
   const [permission, setPermission] = useState(false);
   const [anonymous, setAnonymous] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const problem = testimonialProblem({ quote, name, anonymous, permission });
+  async function send() {
+    if (busy) return;
+    setBusy(true); setError(null);
+    const answer = await onSend({ quote: quote.trim(), name: anonymous ? "Anonymous" : name.trim(), anonymous, rating });
+    setBusy(false);
+    if (typeof answer === "string") setError(answer);
+  }
   return <SlideUp onClose={onClose}>
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <View style={styles.content}>
@@ -47,7 +56,8 @@ export function TestimonialSheet({ milestone, fullName, onClose, onSend }: {
           <SymbolView name={permission ? "checkmark.square.fill" : "square"} size={26} tintColor={colors.goldBright} />
           <Text style={styles.permissionText}>{PERMISSION_TEXT}</Text>
         </Pressable>
-        <Button label="Send" disabled={problem !== null} onPress={() => onSend({ quote: quote.trim(), name: anonymous ? "Anonymous" : name.trim(), anonymous, rating })} />
+        {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
+        <Button label="Send" loading={busy} disabled={problem !== null} onPress={() => { void send(); }} />
         <Pressable accessibilityRole="button" onPress={onClose} hitSlop={10} style={styles.later}><Text style={styles.laterText}>Not now</Text></Pressable>
         <View style={styles.closeSpace} />
       </View>
@@ -69,6 +79,7 @@ const styles = StyleSheet.create({
   anonymousText: { color: colors.onMaroon, fontFamily: fonts.regular, fontSize: 15 },
   nameLine: { paddingVertical: 8, paddingHorizontal: 2, borderBottomWidth: 1, borderBottomColor: colors.wizardLine, color: colors.cream, fontFamily: fonts.regular, fontSize: 17 },
   nameOff: { opacity: 0.5 },
+  error: { color: colors.errorOnMaroon, fontFamily: fonts.regular, fontSize: 14, textAlign: "center" },
   later: { alignSelf: "center", paddingVertical: 4 },
   laterText: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15 },
   label: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 16 },

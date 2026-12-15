@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ASK_EMAIL_COPY, askEmailMilestones, buildAskEmail } from "@/lib/testimonials/askEmail";
+import type { MilestoneId } from "@/lib/testimonials/testimonialAsk";
 import { LIMITS, MIN_TO_SHOW, shownQuote, type Testimonial, type TestimonialStatus } from "@/lib/testimonials/testimonials";
 
 /**
@@ -20,6 +22,8 @@ export function TestimonialsAdmin() {
   const [problem, setProblem] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [emailMilestone, setEmailMilestone] = useState<MilestoneId>("fifthRound");
+  const [emailNote, setEmailNote] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   useEffect(() => {
     let live = true;
@@ -46,6 +50,12 @@ export function TestimonialsAdmin() {
     if (!editing) return;
     if (await send("PATCH", { id: editing.id, editedQuote: editing.text })) setEditing(null);
   }
+  async function sendTest() {
+    setEmailNote("Sending…");
+    const r = await fetch(`${API}/email`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ milestone: emailMilestone }) }).then((x) => x.json()).catch(() => null) as { ok?: boolean; to?: string; error?: string } | null;
+    setEmailNote(r?.ok ? `Sent to ${r.to}. Check your inbox.` : r?.error ?? "Couldn't send.");
+  }
+  const preview = buildAskEmail({ milestone: emailMilestone, to: "you@example.com", from: "hello@balatagolfapp.com" });
   const shown = (rows ?? []).filter((t) => t.status === tab);
   const approved = (rows ?? []).filter((t) => t.status === "approved" && t.permission).length;
 
@@ -91,5 +101,17 @@ export function TestimonialsAdmin() {
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.permission} onChange={(e) => setForm({ ...form, permission: e.target.checked })} /> They said it's OK to show this on the website and in marketing</label>
       <button type="button" disabled={busy} className="rounded bg-maroon-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={() => void add()}>{busy ? "Saving…" : "Add and approve"}</button>
     </section>
+    <section className="space-y-3">
+      <h2 className="font-serif text-xl font-bold">Ask email</h2>
+      <p className="text-sm text-ink-600">The email that asks a golfer for a review, one wording per milestone. Replies go to the Balata inbox; add good ones above with &ldquo;Add one I collected by text&rdquo;. This only previews it and sends a test to yourself. It never emails anyone else.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="text-sm">Milestone <select className="rounded border border-ink-300 px-3 py-2 text-sm" value={emailMilestone} onChange={(e) => { setEmailMilestone(e.target.value as MilestoneId); setEmailNote(null); }}>{askEmailMilestones.map((m) => <option key={m} value={m}>{ASK_EMAIL_COPY[m].label}</option>)}</select></label>
+        <button type="button" className="rounded bg-maroon-900 px-4 py-2 text-sm font-semibold text-white" onClick={() => void sendTest()}>Send me a test</button>
+        {emailNote && <span className="text-sm">{emailNote}</span>}
+      </div>
+      <p className="text-sm"><strong>Subject:</strong> {preview.subject}</p>
+      <iframe title="Ask email preview" sandbox="" srcDoc={preview.html} className="h-[900px] w-full max-w-[640px] rounded border" />
+    </section>
   </div>;
 }
+

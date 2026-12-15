@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
+import { MILESTONE_IDS } from "@/lib/testimonials/testimonialAsk";
 import { MILESTONES, milestoneCopy, testimonialProblem } from "./testimonialAsk.ts";
 
 test("every milestone has words for the push", () => {
@@ -17,4 +18,8 @@ test("the form needs a real quote, a name and the permission tick", () => {
   assert.match(testimonialProblem({ ...ok, name: " " })!, /name/);
   assert.equal(testimonialProblem({ ...ok, name: " ", anonymous: true }), null);
   assert.match(testimonialProblem({ ...ok, permission: false })!, /Tick/);
+});
+
+test("the app and the server agree on the milestone ids", () => {
+  assert.deepEqual(MILESTONES.map((m) => m.id).sort(), [...MILESTONE_IDS].sort());
 });

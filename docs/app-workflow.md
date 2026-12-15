@@ -6,6 +6,8 @@ Open **app-workflow.html** for the interactive version. Select a workflow box to
 
 ## What changed
 
+**2026-12-14 - Website dev sign-in (implemented locally; deployment not verified).** Previously, with the public-site lock and V2 onboarding enabled, the footer's Dev sign in could redirect from `/login/email` to `/start/log-in` and then back to the marketing page. The lock now permits the V2 login and password-recovery screens, so existing accounts can enter their credentials; the dashboard and other restricted pages still require their existing access. Updated the website account entry description and account-entry flowchart annotation. Account credentials, roles and deployment are unchanged.
+
 **2026-12-14 - Edge-to-edge Play feed cards (presentation implemented locally; deployment and phone verification not verified).** Feed posts previously had rounded corners and side gutters. Published posts and the New Year card now have square corners and extend to both screen edges. Updated the Play feed description and flowchart annotation; feed content and loading are unchanged.
 
 **2026-12-14 - Stable import course rows (presentation implemented locally; deployment and phone verification not verified).** The chosen course previously added space beneath search. Course, date and tees now have reserved rows: Select Course and Select Tees are replaced in place when course data loads. Updated Profile Rounds and the flowchart annotation; import saving is unchanged.
@@ -1928,7 +1930,7 @@ flowchart TD
   %% Venue presentation: places sit on the page separated by edge-to-edge 2px lines; picture, rating and action boxes remain.
   %% Compact Venue layout: search leads directly to 48px category circles without a heading; compact cards use 90px image panels.
   %% Website Features links to home-page sections; the former website Tutorials address redirects to FAQs at /website/help.
-  Website[Marketing website /website] --> Login[Existing account sign-in]
+  Website[Marketing website /website] --> Login[Existing account sign-in, including V2 login and recovery]
   Website --> Footer[Adapted footer with working destinations]
   Login --> Dashboard[Guarded website dashboard]
   Website --> TapIn[Public Maroon Live directory /tap-in]
@@ -1986,6 +1988,8 @@ The branches are related but not interchangeable. A personal round is not a tour
 **Website account integration (phase 2):** Website login now carries an allowlisted `/dashboard` return while app login defaults to `/profile`. Website signup/resend use a fixed verification callback marker; PKCE exchange and fragment/cookie completion reuse existing session methods. Recovery still visits the password form and globally signs out on success, then preserves the website login continuation. `/dashboard` derives identity from the current server-validated session. Existing incomplete/deleted profile semantics, RLS and account endpoints are preserved. Review: `docs/website-player-portal-auth.md`.
 
 **Signup (current Accounts V2 implementation):** `/signup` and `/api/auth/signup` create the Supabase login only, using shared 12-character minimum / 72-byte maximum password validation in `lib/auth/signup.ts` and `passwordPolicy.ts`. Existing-email replies do not reveal registration. Verification precedes idempotent profile initialization through `initialize_my_profile`; name/username setup is separate. No second user/profile table is introduced. Older descriptions below of combined profile creation, six-character rules, slot claims or rollback describe superseded UI/data paths, not the current signup endpoint. Source audit: `docs/website-player-dashboard-integration.md`.
+
+**Website dev sign-in:** The public-site lock permits the V2 login and password-recovery routes reached from the footer. Existing credentials and account access checks still apply.
 
 **Universal login entry:** Signed-out `/` visits redirect to `/new-user`; it and `/login` render the same shared full maroon welcome page without site chrome. Existing in-app login links, signed-out access redirects and create-action Sign in toasts open `/login`. Sign in opens the credential form at `/login/email`; Create an Account opens `/signup`. Signed-in `/` visits retain Platform home. The welcome uses the Trips dark maroon token (#240001), transparent gold-outline buttons with gold lettering, the Sign in / or / Create an Account group centered in the screen, and The Maroon title centered at 15% of page height. Short screens can scroll to preserve spacing. The welcome page has no input fields, storage, or new authentication logic.
 

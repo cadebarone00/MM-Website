@@ -11613,7 +11613,7 @@ One screen-local drill iteration: ten putts at 3, 5 or 8 feet; ten points per ma
 
 Start Around the World creates a friend-visible session using the existing permitted friend audience. Finishing with ten recorded putts stores the calculated score and marks the session final; cancelling does not mark it played. A fresh drill cancels older unfinished drill sessions, and stale unfinished sessions disappear after three hours. Friends use a drill card with the selected difficulty and current best medal, and a live drill takes precedence over an earlier completed round while active. Once activity is final, a played round today takes precedence over a completed drill; a completed drill appears in Played if no round exists. Existing privacy, block and deleted-profile filtering apply. Results and difficulty-specific bests are server stored; a migration is required. Unfinished entry is not recovered on app restart; abandoned sessions expire. Existing friend drill visibility is limited to the normal audience and self-reported results. Device verification and deployment remain outstanding.
 
-## Feature: Testimonial collector (owner request 2026-12-14) — APPROVED 2026-12-14 ("yes"). Simulator built in Building blocks (mobile, uncommitted). Part 1 BUILT 2026-12-14 uncommitted (supabase/testimonials.sql NOT run yet; /admin/testimonials; website hidden until 3 approved). Parts 2 + 3 not started. Anonymous option added to the write screen; hand-added ones are saved already approved.
+## Feature: Testimonial collector (owner request 2026-12-14) — APPROVED 2026-12-14 ("yes"). Simulator built in Building blocks (mobile, uncommitted). Part 1 BUILT 2026-12-14 uncommitted (supabase/testimonials.sql NOT run yet; /admin/testimonials; website hidden until 3 approved). Part 2 BUILT 2026-12-14 uncommitted (supabase/testimonial_asks.sql NOT run; slide-up on app open, saves as Pending; NO push, owner can ask for one later). Part 3 BUILT 2026-12-14 uncommitted: ask email template (lib/testimonials/askEmail.ts, one wording per milestone, replies go to the Balata inbox) + preview and "Send me a test" on /admin/testimonials. It never emails other people; automatic sending is NOT built (open question 4 + owner go-ahead needed). Anonymous option added to the write screen; hand-added ones are saved already approved.
 
 **Side:** App + Server + Website (admin page, public display)
 
@@ -11658,3 +11658,37 @@ Start Around the World creates a friend-visible session using the existing permi
 
 ### Done looks like
 Owner adds one by hand in admin → approves → (with 3 approved) the website section appears with real quotes. A test golfer hits a milestone → sees the ask → submits → it shows as Pending in admin → Approve → appears on the website. Rate limits, permission tick, and non-admin 404 verified.
+
+## Feature: Trip Home — "My Day" snapshot at the top (owner request 2026-12-14) — DRAFT v2 (owner answers in), waiting for approval
+
+**Side:** App
+
+**What it does:** The top of trip Home (the hero above the glass strip, where the team score / Mom / countdown sits today) becomes a snapshot of **things this specific user needs or may want to know** — what *I'm* doing right now. Owner: "the home is meant to be a snapshot of things that specific user needs or may want to know."
+
+**What it shows (the first one that applies, for the round I'm in):**
+1. **Playing a match** (team competition): my match — me (or my side) vs the opponent, its status ("2 UP thru 11", "Final 3&2", or the tee time before it starts), the course and hole.
+2. **Individual competition only** (no match): my name, the course, **Thru 7**, and my score to par (−2 / E / +3).
+3. **Round today, not started:** the course and my tee time (and my opponent if matches are set).
+4. **Round finished today:** the result — my match result, or my final score to par.
+5. **Not playing today:** what's next — today's existing Mom content (next plan, arrival countdown, next-round reminder).
+Two rounds in one day: the one I'm playing now, else my next one, else my last.
+
+**Decided (owner 2026-12-14):**
+- **The team score is on the Golf tab only** — it leaves the Home top completely (no slim line). The Golf tab's team box already has it.
+- **Every tap goes straight to what you tap** — no stop on another tab:
+  - a match → the **match slide-up** (see below);
+  - my individual line → **my scorecard** slide-up (the player card; my live round's scoring if it's live);
+  - a round that hasn't started → **Start round**;
+  - "not playing today" content → the same place the glass strip's plan opens.
+
+**The match slide-up (owner: "I think we need to build" it):** it already exists — `mobile/src/components/trips/TripMatchDetail.tsx`, opened from a match on the Golf tab: status in the leading team's color, the hole-by-hole match card, the chance to win after each hole, stats. Home opens that same slide-up (no second copy), as an 85% sheet with the standard grab line + bottom-right X. If the owner wants it to look or show something different, that is a separate edit to the one sheet, so Home and the Golf tab stay identical. (It scores today's round only; it does not score stroke-play matches until those are built — separate approved plan.)
+
+**Rules that carry over:** one fixed height in every state (no shifting); Spectral for text, Barlow only for tiny ALL-CAPS labels; E not 0; the Maroon Masters look gets the same change in its own colors (`useTripColors`); the 16px side gutter.
+
+**My calls (change any):**
+- The soft color glow behind the top follows **my team's** color (it followed the leading team before).
+- The one rotating highlight line under the score stays as the one small line under the snapshot (as today).
+
+**How (tech):** a pure, tested `mySnapshot(view, viewer)` in `lib/platform/` picks the state and the tap target from data Home already has (my pairing, my leaderboard row, the live round, tee times). `TripHome.tsx` draws it in the hero's place; `BigBoard` stops drawing the team score. The glass strip under it (plans + Balata Live) is untouched. The trip simulator's 22-stop walk test gets a "snapshot at every stop" check so every state is testable on one phone.
+
+**Done =** In the Trip simulator: Day 2 · Round 3 · Live shows my match (Team / Both) or my name + course + Thru N + score to par (Indi) at the top; tapping my match opens the match slide-up on Home; stepping through all 22 stops shows the right state each time and the top never changes height; the team score is gone from Home and still on the Golf tab; tests pass.

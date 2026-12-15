@@ -3,6 +3,7 @@ import { badgeText, useTabBadges } from "~/lib/tabBadges.tsx";
 import { colors } from "~/lib/theme.ts";
 import { AnnouncementGate } from "~/components/AnnouncementGate.tsx";
 import { NotificationNudge } from "~/components/NotificationNudge.tsx";
+import { TestimonialAskGate } from "~/components/testimonials/TestimonialAskGate.tsx";
 
 /**
  * Apple's real iOS tab bar (owner picked B, 2026-11-24): Play · Golf Trips · Profile · Tourneys · Leagues, maroon when
@@ -36,6 +37,8 @@ export default function TabsLayout() {
     {/* Scheduled announcements first (holidays, sales, new features), then the notifications ask; one at a time. */}
     <AnnouncementGate active />
     <NotificationNudge active />
+    {/* After a milestone, the "Share a Review!" slide-up, once (project_specs.md "Testimonial collector"). */}
+    <TestimonialAskGate active />
     </>
   );
 }
