@@ -1,6 +1,7 @@
 import type { CompetitionStructure } from "./golfTripNavigation.ts";
 import { matchScoring, matchStatus, normalizeCompetitor, type GolfMatchPairing, type GolfMatchPreview } from "./golfTripPreviewFixture.ts";
 import { teeTimeLabel } from "./golfTab.ts";
+import { toParLabel } from "./teamWin.ts";
 import type { MomRound } from "./momNotifications.ts";
 
 /**
@@ -50,7 +51,8 @@ export function mySnapshot(input: MySnapshotInput): MySnapshot | null {
     // A round with no match of mine: my own round (score to par for the round on the board).
     const phase = round.number > match.round ? "before" : round.number < match.round ? "final" : !row?.thru ? "before" : row.thru === "F" ? "final" : "live";
     const score = row && round.number === match.round ? (net ? row.netToday : row.today) : "";
-    const toPar = score && score !== "—" ? score : "";
+    // No individual score on the board (a team-only trip's Counting Scores round): work it out from my own holes.
+    const toPar = score && score !== "—" ? score : row && round.number === match.round ? scoreFromHoles(row.holes, match.par) : "";
     const tee24 = tee?.time ?? null;
     return [{ kind: "individual", phase, round: round.number, label, course: round.course, me: viewerName, them: null,
       main: phase === "before" ? teeText(tee24) : toPar, sub: phase === "before" ? "TEE TIME" : phase === "final" ? "FINAL" : (row?.thru ?? "").toUpperCase(),
@@ -63,6 +65,13 @@ export function mySnapshot(input: MySnapshotInput): MySnapshot | null {
 /** A round's matches in the Golf tab's list order, each with its place in that list. */
 const pairingsOf = (match: GolfMatchPreview, round: number) => match.matches.filter((p) => (p.round ?? match.round) === round).map((pairing, index) => ({ pairing, index }));
 const teeText = (time: string | null) => time ? teeTimeLabel(time) : "TBD";
+
+/** My score to par over the holes I've entered ("E", "−1", "+3"), or "" with no holes or no par yet. */
+function scoreFromHoles(holes: (number | null)[], par: number[] | undefined): string {
+  if (!par || par.length !== 18) return "";
+  const played = holes.flatMap((strokes, i) => strokes === null ? [] : [strokes - par[i]]);
+  return played.length ? toParLabel(played.reduce((sum, d) => sum + d, 0)) : "";
+}
 
 function matchSnapshot(pairing: GolfMatchPairing, index: number, round: MomRound, label: string, viewerName: string, net: boolean, tee: string | null): MySnapshot {
   const left = normalizeCompetitor(pairing.left), right = pairing.right ? normalizeCompetitor(pairing.right) : null;

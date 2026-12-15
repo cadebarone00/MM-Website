@@ -112,7 +112,10 @@ test("two rounds today: round 2 final and round 3 live both counted", () => {
   const view = tripHomeView(liveThree, "2027-04-23T10:00", []);
   assert.deepEqual([...new Set(view.match.matches.map((m) => m.round))], [1, 2, 3]);
   assert.ok(view.match.matches.filter((m) => m.round === 2).every((m) => !!m.result), "round 2 is final");
-  assert.equal(view.match.teamResult!.won![0], 4, "rounds 1 and 2: team 1 won all four matches");
+  const early = view.match.matches.filter((m) => m.round < 3);
+  assert.equal(early.length, 4);
+  assert.ok(early.every((m) => m.gross?.leader === "left"), "rounds 1 and 2: team 1 won all four matches");
+  assert.ok(view.match.teamResult!.won![0] >= 4, "and those four are counted (round 3's live matches may add more)");
 });
 
 test("without played / netInputs the Golf tab is exactly today's (no engine)", () => {

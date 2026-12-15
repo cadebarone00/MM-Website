@@ -1,9 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
 import { HoldMenu, type HoldAction } from "~/components/HoldMenu.tsx";
-import { byStrokes, teamWinOf, toParLabel } from "@/lib/platform/teamWin";
-import { engineTeamStrokes, teamStrokesLabel, type TeamStrokesShown } from "@/lib/platform/tripResults/preview";
-import { useTeamStrokes } from "./CountingScoresCard.tsx";
+import { toParLabel } from "@/lib/platform/teamWin";
+import { teamStrokesLabel, type TeamStrokesShown } from "@/lib/platform/tripResults/preview";
 import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { LinearGradient } from "expo-linear-gradient";
@@ -29,9 +28,12 @@ import type { InviteLinkState } from "~/lib/tripPage.ts";
 import { resolveGolfFormat } from "@/lib/platform/formats";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import { parLabel } from "@/lib/platform/golfTab";
-import { matchScoring, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
+import { matchScoring, normalizeCompetitor, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
+import { competitionMatchOffset } from "@/lib/platform/competitionMatchNumber";
+import type { MySnapshot } from "@/lib/platform/mySnapshot";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { TripHomeDrafts } from "./TripHomeDrafts.tsx";
+import { TripMatchDetail } from "./TripMatchDetail.tsx";
 import { TripMyPerformance } from "./TripMyPerformance.tsx";
 import { TripPlayerCard } from "./TripPlayerCard.tsx";
 import type { TripStatsView } from "./TripStats.tsx";
@@ -42,7 +44,7 @@ import { teamPaint, type TeamPaint } from "./teamPaint.ts";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, strokesTripId = null, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onCompetitionLayout, profileIdOf, roleActionsFor }: {
+export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, onStartRound, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor }: {
   view: TripHomeView;
   /** Press-and-hold → Assign / Remove Captain, Co-captain, Co-Organizer (organizer + captains only; lib/useTripRoleMenu.ts). */
   roleActionsFor?: (name: string) => HoldAction[];
@@ -51,20 +53,27 @@ export function TripHome({ view, invite, strokesTripId = null, setup, basis, pla
   playerStats?: boolean;
   /** The trip's stats (blank until rounds are submitted), for the player card. */ tripStats?: TripStatsView;
   /** The trip's saved settings: its team colors light the leading team's corner on the Big Board. */
-  /** Team wins by strokes (owner 2026-12-10): the trip whose team stroke totals the Big Board shows. */ strokesTripId?: string | null;
   setup?: Record<string, unknown>; /** The trip's schedule basis (with `setup`): My Performance's team format line. */ basis?: SetupBasis; invite: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null>; tripId: string | null };
   onOpenItinerary: () => void; onOpenFlights: () => void; onSettings: () => void; onRoom: (which: "draft" | "selection" | "mock", roundKey?: string) => void;
   /** Balata Live → View: the trip's live board in the app (the Golf tab), not the website. */
   onOpenLive: () => void; onCompetitionLayout?: (y: number) => void;
+  /** My Day taps (owner 2026-12-14): straight to Start round / my live scoring when I have them (else the Golf tab / my card). */
+  onStartRound?: () => void; onOpenScoring?: () => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [picked, setPicked] = useState<string | null>(null);
-  const strokesOn = !!setup && byStrokes(teamWinOf(setup));
-  // The engine's team totals when the board has them (same numbers as the Golf tab); else the server's /team-strokes.
-  const engine = strokesOn ? engineTeamStrokes(view.match, teamWinOf(setup)) : null;
-  const loaded = useTeamStrokes(strokesOn && !engine ? strokesTripId : null);
-  const strokes = strokesOn ? engine ?? loaded ?? { win: teamWinOf(setup), total: [null, null] as [null, null] } : null;
+  // My Day (owner 2026-12-14): every tap goes straight to what it shows. A match opens its slide-up (the Golf tab's, reused).
+  const [matchOpen, setMatchOpen] = useState(false);
+  const mine = view.mine;
+  const openMine = () => {
+    if (!mine) return;
+    if (mine.kind === "match") return setMatchOpen(true);
+    if (mine.phase === "before") return (onStartRound ?? onOpenLive)();
+    if (mine.phase === "live" && onOpenScoring) return onOpenScoring();
+    if (view.viewerName) setPicked(view.viewerName);
+  };
+  const minePairing = mine?.kind === "match" && mine.matchIndex !== null ? view.match.matches.filter((p) => (p.round ?? view.match.round) === mine.round)[mine.matchIndex] : undefined;
   // Press and hold a player (spec "Golf Trip Home, Apple look", Phase 3): Apple's menu.
   const playerActions = (player: HomeRosterPlayer): HoldAction[] => {
     const id = profileIdOf?.(player.name) ?? null;
@@ -81,7 +90,7 @@ export function TripHome({ view, invite, strokesTripId = null, setup, basis, pla
     <View>
       {/* "Your trip to …" + dates moved into the trip name's drop-down in the bar (owner 2026-12-13). */}
       <View style={styles.headSpace} />
-      <BigBoard score={view.score} strokes={strokes} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)}
+      <BigBoard score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)}
         onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: onOpenLive }} />
       {/* My Performance (owner 2026-12-14): moved here from the Golf tab's slide-down box. */}
       <TripMyPerformance match={view.match} schedule={view.draft} structure={view.structure} viewerName={view.viewerName} setup={setup} basis={basis} tripStats={tripStats} showStats={playerStats} />
@@ -90,6 +99,8 @@ export function TripHome({ view, invite, strokesTripId = null, setup, basis, pla
         invite={!view.roster.showInvite ? null : invite.state.status === "hidden" ? (invite.tripId ? <InviteFriends kind="trip" id={invite.tripId} /> : null)
           : <InviteBox state={invite.state} fresh={invite.fresh} tripName={view.tripName} />} />
       {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} tripStats={tripStats} onClose={() => setPicked(null)} />}
+      {matchOpen && mine && minePairing && <TripMatchDetail match={view.match} pairing={minePairing} number={competitionMatchOffset(view.match, mine.round) + (mine.matchIndex ?? 0) + 1} round={mine.round}
+        net={matchScoring(view.match) === "Net"} teamNames={matchTeamNames(view.match, minePairing)} showStats={playerStats} paint={teamPaint(setup)} onClose={() => setMatchOpen(false)} />}
     </View>
     </PlayerMenu.Provider>
   );
@@ -115,7 +126,8 @@ const BOARD_TOP = 92;
  * the upcoming plans one at a time on the left (swipe; tap opens it), no header line (owner 2026-12-13: the icon says what
  * it is). Under the dots, Balata Live in the same glass strip. Same height always.
  */
-export function BigBoard({ score, strokes = null, highlights, mom, slides, paint, onOpen, live = null }: {
+export function BigBoard({ score, mine = null, onOpenMine, strokes = null, highlights, mom, slides, paint, onOpen, live = null }: {
+  /** "My Day" (owner 2026-12-14): what I am doing today. Drawn in the hero's place; tapping it goes straight to it. */ mine?: MySnapshot | null; onOpenMine?: () => void;
   /** Team wins by strokes (owner 2026-12-10): team totals to par instead of points. */ strokes?: TeamStrokesShown | null;
   score: BigBoardScore | null; highlights: MomentumEvent[]; mom: TripHomeView["mom"]; slides: HomeSlide[]; onOpen: (slide: HomeSlide) => void;
   /** Team colors: the leading team's side of the hero glows in its color (like Team standings on the Golf tab). */
@@ -147,7 +159,7 @@ export function BigBoard({ score, strokes = null, highlights, mom, slides, paint
     setShown({ listKey, index: next });
   };
   // A stronger tap when a team takes the lead while you're watching (not when the page first opens).
-  const glow = boardGlow(score, paint, strokes);
+  const glow = mine ? myGlow(mine, paint) : boardGlow(score, paint, strokes);
   const leader = glow?.corner ?? null;
   const lastLeader = useRef(leader);
   useEffect(() => {
@@ -164,7 +176,7 @@ export function BigBoard({ score, strokes = null, highlights, mom, slides, paint
     <View style={styles.boardWrap} accessibilityLabel="Big Board">
       <View style={styles.hero}>
         {glow && <HeroGlow color={glow.color} side={glow.corner} />}
-        {score ? <ScoreTop score={score} strokes={strokes} highlights={highlights} /> : highlights.length ? <Highlights events={highlights} /> : <MomSection {...mom} />}
+        {mine ? <MyDay mine={mine} highlights={highlights} onPress={onOpenMine} /> : score ? <ScoreTop score={score} strokes={strokes} highlights={highlights} /> : highlights.length ? <Highlights events={highlights} /> : <MomSection {...mom} />}
       </View>
       <View style={[styles.strip, !glass && styles.stripPlain]}>
         <GlassBacking radius={STRIP_RADIUS} />
@@ -234,6 +246,46 @@ function boardGlow(score: BigBoardScore | null, paint?: [TeamPaint, TeamPaint], 
   }
   if (score.left.points === score.right.points) return null;
   return score.left.points > score.right.points ? { color: paint[0].glow, corner: "left" as const } : { color: paint[1].glow, corner: "right" as const };
+}
+
+/** My Day's glow follows MY team's color (owner 2026-12-14); none when I am not in a match. */
+function myGlow(mine: MySnapshot, paint?: [TeamPaint, TeamPaint]) {
+  if (!paint || mine.mySide === null) return null;
+  return { color: paint[mine.mySide].glow, corner: mine.mySide === 0 ? "left" as const : "right" as const };
+}
+
+/** The two team names for a match slide-up: the match's own side names, else the competition's two sides. */
+function matchTeamNames(match: GolfMatchPreview, pairing: GolfMatchPreview["matches"][number]): [string, string] {
+  const left = normalizeCompetitor(pairing.left).name, right = pairing.right ? normalizeCompetitor(pairing.right).name : undefined;
+  return [left || match.sides[0]?.name || "Team A", right || match.sides[1]?.name || "Team B"];
+}
+
+/**
+ * Home's top, "My Day" (owner 2026-12-14): my match (me · status · opponent) or my own round (name · score to par · thru),
+ * the round and format above, the course under (or the newest highlight). One fixed height in every state.
+ */
+function MyDay({ mine, highlights, onPress }: { mine: MySnapshot; highlights: MomentumEvent[]; onPress?: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const highlight = useHighlight(highlights);
+  const mainColor = mine.lead === "me" ? styles.myMainAhead : mine.lead === "them" ? styles.myMainBehind : null;
+  const summary = mine.kind === "match"
+    ? `My match, ${mine.label}: ${mine.me} against ${mine.them}. ${mine.main} ${mine.sub}`.trim()
+    : `My round, ${mine.label}: ${mine.me}. ${mine.main} ${mine.sub}`.trim();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={summary} accessibilityHint="Opens it" onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.myDay, pressed && { opacity: 0.7 }]}>
+      <Text style={styles.myLabel} numberOfLines={1}>{mine.label.toUpperCase()}</Text>
+      <View style={styles.myRow}>
+        <Text style={[styles.myName, styles.myNameMe]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{mine.me}</Text>
+        <View style={styles.myCenter}>
+          <Text style={[styles.myMain, mainColor]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{mine.main}</Text>
+          <Text style={styles.mySub} numberOfLines={1}>{mine.sub || " "}</Text>
+        </View>
+        {mine.kind === "match" ? <Text style={[styles.myName, styles.myNameThem]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{mine.them}</Text> : <View style={{ flex: 1 }} />}
+      </View>
+      <Text style={styles.myFoot} numberOfLines={1}>{highlight ? <><Text style={styles.bold}>{highlight.title}</Text> {highlight.detail}</> : mine.course}</Text>
+    </Pressable>
+  );
 }
 
 // Outline icons, like TestFlight (the live round keeps a filled flag).
@@ -603,6 +655,18 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   projectedRow: { height: 14, flexDirection: "row", alignItems: "center", justifyContent: "center" },
   projectedLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
   projectedValue: { fontFamily: fonts.semibold, fontSize: 12, color: colors.boardInk, fontVariant: ["tabular-nums"] },
+  myDay: { alignItems: "stretch", justifyContent: "center", gap: 4 },
+  myLabel: { textAlign: "center", fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
+  myRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  myName: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  myNameMe: { textAlign: "right" },
+  myNameThem: { textAlign: "left", color: colors.boardInk },
+  myCenter: { width: 112, alignItems: "center" },
+  myMain: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 32, color: colors.cream, fontVariant: ["tabular-nums"] },
+  myMainAhead: { color: colors.goldBright },
+  myMainBehind: { color: colors.boardInk },
+  mySub: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
+  myFoot: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
   leader: { alignItems: "center" },
   leaderName: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   thru: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },

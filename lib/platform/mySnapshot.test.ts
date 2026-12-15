@@ -86,3 +86,15 @@ test("not playing today → null: no round today, or I'm not in it", () => {
   assert.equal(mySnapshot(input({ viewerName: "Cade Barone", myTees: [], matches: [pairing(2, ["Al Gray"], ["Nate Poe"])] })), null, "sitting out");
   assert.equal(mySnapshot(input({ viewerName: null })), null);
 });
+
+test("a team-only trip's own round (Counting Scores): no individual score on the board, so my score to par comes from my holes", () => {
+  const par = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
+  const mine = row("Cade Barone", "Thru 4", "—");
+  mine.holes = [4, 6, 3, 3, ...Array(14).fill(null)]; // E, +1, E, −1 → E after 4... 4-4, 6-5, 3-3, 3-4 = 0
+  const snap = mySnapshot({ ...input({ leaderboard: [mine] }), match: { ...input({ leaderboard: [mine] }).match, par } as GolfMatchPreview })!;
+  assert.deepEqual([snap.kind, snap.main, snap.sub], ["individual", "E", "THRU 4"]);
+  mine.holes = [5, 5, 3, 4, ...Array(14).fill(null)]; // +1 after 4
+  assert.equal(mySnapshot({ ...input({ leaderboard: [mine] }), match: { ...input({ leaderboard: [mine] }).match, par } as GolfMatchPreview })!.main, "+1");
+  mine.holes = [3, 5, 3, 4, ...Array(14).fill(null)]; // −1 after 4
+  assert.equal(mySnapshot({ ...input({ leaderboard: [mine] }), match: { ...input({ leaderboard: [mine] }).match, par } as GolfMatchPreview })!.main, "−1");
+});

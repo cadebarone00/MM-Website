@@ -109,3 +109,12 @@ test("same picks + seed = same trip; player view isn't the organizer", () => {
   assert.deepEqual(page(), page());
   assert.equal(page({ viewAs: "player" }).viewer.isOrganizer, false);
 });
+
+test("made-up golfers play to their handicap: the higher handicaps shoot more strokes", () => {
+  const p = page({ competition: "indi", players: 16, moment: { kind: "dayAfter" } });
+  const handicap = p.netInputs![1].handicapById;
+  const strokes = (id: string) => p.played!.flatMap((s) => s.entries).filter((e) => e.scoredProfileId === id && e.enteredByProfileId === id).reduce((sum, e) => sum + (e.strokes ?? 0), 0);
+  const ids = p.savedTrip.members.map((m) => m.profileId!).sort((a, b) => handicap[a] - handicap[b]);
+  const avg = (list: string[]) => list.reduce((sum, id) => sum + strokes(id), 0) / list.length;
+  assert.ok(avg(ids.slice(8)) > avg(ids.slice(0, 8)), "the 8 highest handicaps total more strokes than the 8 lowest");
+});

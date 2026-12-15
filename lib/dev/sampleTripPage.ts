@@ -183,7 +183,8 @@ function scoringFor(round: number, status: "before" | "live" | "final", date: st
   for (const p of groups.flat()) {
     if (partnerOf.has(p)) continue;
     const skill = handicapById[ids[p]] / 18;
-    strokes.set(p, PARS.map((par) => { const roll = rand() - skill * 0.25; return par + (roll < 0.1 ? -1 : roll < 0.6 ? 0 : roll < 0.88 ? 1 : 2); }));
+    // A higher handicap is a worse roll (the first version had it backwards: a 20 out-shot a 2).
+    strokes.set(p, PARS.map((par) => { const roll = rand() + skill * 0.25; return par + (roll < 0.1 ? -1 : roll < 0.6 ? 0 : roll < 0.88 ? 1 : 2); }));
   }
   for (const [p, partner] of partnerOf) strokes.set(p, strokes.get(partner)!);
   const entries: HoleScoreEntry[] = [];
