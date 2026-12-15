@@ -177,9 +177,8 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const top: [string, string][] = [["Handicap", formatHandicapIndex(numbers?.handicap)],
     ["Sc. Avg.", numbers?.stats?.average18 == null ? "—" : String(numbers.stats.average18)], ["Career Low", numbers?.stats?.best18 ? String(numbers.stats.best18.total) : "—"]];
   const roundSnapshot = atmosphericStats ? <View style={[styles.snapshot, styles.snapshotLive]} accessibilityLabel="Round snapshot">
-    <SnapshotColumn compact title="This round" hideTitle cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
-    {!solo && <View style={styles.snapDivider} />}
     {!solo && <SnapshotColumn compact title="Overall" hideTitle cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />}
+    <SnapshotColumn compact title="This round" hideTitle cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
   </View> : null;
   const roundCount = Math.max(match.roundCount, round);
   // Scroll down: the big top (photo, name, numbers) tucks away and a slim bar (small photo + name, left) stays pinned;
@@ -307,15 +306,6 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
           )}
           {(!atmosphericStats || statsPage === "Stats") ? <>
           {showStats && (solo && today !== undefined ? <TodayNumbers name={name} numbers={numbers} today={today} statReaction={statReaction} label={todayLabel} atmospheric={atmosphericStats} /> : <TripNumbers name={name} stats={tripStats} statReaction={statReaction} atmospheric={atmosphericStats} />)}
-          {showStats && <View style={styles.section} accessibilityLabel="Fairways, greens and putts">
-            <Text style={styles.sectionTitle}>Their game</Text>
-            <View style={[styles.gameGrid, atmosphericStats && styles.openGrid]}>
-              {([["Fairways", numbers?.stats?.driving ? `${numbers.stats.driving.fairwayPct}%` : null], ["Greens", numbers?.stats?.approach ? `${numbers.stats.approach.girPct}%` : null],
-                ["Putts / round", numbers?.stats?.putting ? numbers.stats.putting.perRound.toFixed(1) : null], ["3-putts", numbers?.stats?.putting ? `${numbers.stats.putting.threePuttPct}%` : null]] as const)
-                .map(([label, value]) => <View key={label} style={[styles.gameCell, atmosphericStats && styles.openGameCell]}><Text style={styles.cellLabel}>{label}</Text><Text style={styles.cellValue}>{value ?? "—"}</Text></View>)}
-            </View>
-            <Text style={styles.note}>From their rounds on Balata.</Text>
-          </View>}
           </> : <RoundGraphs holes={selected === round ? holeStats ?? [] : []} parsKnown={selected === round && graphParsKnown} />}
           </StatsSurface>
           {footer}
@@ -401,7 +391,7 @@ function Scorecard({ par, holes, stats }: { par: number[]; holes: (number | null
 function SnapshotColumn({ title, cells, hideTitle = false, compact = false }: { title: string; cells: [string, string][]; hideTitle?: boolean; compact?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  return <View style={{ flex: 1, minWidth: 0 }} accessibilityLabel={`${title} snapshot`}>
+  return <View style={[{ flex: 1, minWidth: 0 }, compact && styles.snapshotColumnCompact]} accessibilityLabel={`${title} snapshot`}>
     {!hideTitle && <Text style={styles.snapTitle}>{title}</Text>}
     <View style={[styles.snapPill, compact && styles.snapPillCompact]}>{cells.map(([label, value]) => <View key={label} style={{ flex: 1, alignItems: "center" }}><Text style={[styles.snapLabel, compact && styles.snapLabelCompact]}>{label}</Text><Text style={[styles.snapValue, compact && styles.snapValueCompact]}>{value}</Text></View>)}</View>
   </View>;
@@ -568,7 +558,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   teamValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   teamResult: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
   snapshot: { flexDirection: "row", gap: 10, marginHorizontal: gutter, marginTop: 4, marginBottom: 8 },
-  snapshotLive: { alignSelf: "stretch", marginHorizontal: 12, marginTop: 8, marginBottom: 0, gap: 3 },
+  snapshotLive: { flexDirection: "column", alignSelf: "stretch", marginHorizontal: 12, marginTop: 8, marginBottom: 0, gap: 3 },
+  snapshotColumnCompact: { width: "100%", flex: 0 },
   snapDivider: { width: 1, marginTop: 28, marginBottom: 8, backgroundColor: cream(0.18) },
   snapTitle: { marginBottom: 6, fontFamily: fonts.capsBold, fontSize: 12, color: colors.avatarGold },
   snapPill: { flexDirection: "row", gap: 8, paddingVertical: 12, paddingHorizontal: 8, borderRadius: 24, borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
@@ -601,11 +592,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   headText: { fontFamily: fonts.capsSemibold, fontSize: 11, color: cream(0.6) },
   todayCell: { width: 58, textAlign: "right", fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   effectCell: { width: 58, textAlign: "right", fontFamily: fonts.bold, fontSize: 13, color: cream(0.6) },
-  gameGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  gameCell: { width: "48%", flexGrow: 1, alignItems: "center", gap: 4, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: cream(0.18) },
   openGrid: { gap: 4 },
   openTopCell: { borderRadius: 9, borderWidth: 1, borderColor: colors.avatarGold, paddingVertical: 8, paddingHorizontal: 2 },
-  openGameCell: { width: "50%", borderRadius: 0, borderWidth: 0, borderRightWidth: 1, borderBottomWidth: 1, paddingVertical: 18 },
   note: { marginTop: 8, fontFamily: fonts.capsSemibold, fontSize: 12, color: cream(0.55) },
 });
 

@@ -16,7 +16,7 @@ export function SiteChrome({ children, catalog }: { children: ReactNode; catalog
   const pathname = usePathname();
   if (pathname.startsWith("/tap-in/") || pathname.startsWith("/balata-live/")) return children;
   // "/" is the marketing website now (owner 2026-11-28), so it gets no app bar either.
-  if (["/", "/website", "/dev-website", "/dashboard", "/tap-in", "/balata-live", "/broadcast"].includes(pathname) || pathname.startsWith("/website/") || pathname.startsWith("/dashboard/")) return children;
+  if (["/", "/balata-press", "/website", "/dev-website", "/dashboard", "/tap-in", "/balata-live", "/broadcast"].includes(pathname) || pathname.startsWith("/website/") || pathname.startsWith("/dashboard/")) return children;
   const content = <div className="app-camera-buffer"><AreaNavigation><RoundExitProvider>
     <PageScrollBackground /><AppChrome>{children}</AppChrome>
   </RoundExitProvider></AreaNavigation></div>;

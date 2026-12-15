@@ -15,8 +15,6 @@
  * makes anything public: public files are named folders with an approved extension list.
  */
 
-import { GAME_RULES } from "./gameRules";
-
 export type SiteMode = "private" | "prelaunch" | "launch";
 export const SITE_MODES: readonly SiteMode[] = ["private", "prelaunch", "launch"];
 
@@ -85,10 +83,13 @@ export type RouteClass = { kind: RouteKind; surface: "page" | "api" | "file"; wh
 const GET_HEAD = ["GET", "HEAD"] as const;
 type Rule = { exact?: readonly string[]; test?: RegExp; methods?: readonly string[]; kind: RouteKind; why: string; surface?: "page" | "api" | "file" };
 
-/** Marketing pages, EXACT paths (owner E4, 2026-12-15). `/privacy`, `/about`, `/contact` and `/balata-press` are built in Phase 5; until a page exists the path simply 404s. */
-const MARKETING_PAGES = ["/", "/balata-press", "/about", "/privacy", "/contact"] as const;
-/** Pages that were already public before this project and keep their URLs (owner: preserve public URLs). Held to the owner's confirmation. */
-const CARRYOVER_PAGES = ["/website", "/website/games", "/website/help", "/website/open"] as const;
+/**
+ * The ONLY public pages, EXACT paths (owner 2026-12-15: "the only thing visitors will see for now is the Balata Press page").
+ * The home page and the guide are built. `/privacy` becomes a real page once the owner approves its wording; until a page exists the path just 404s.
+ * Later additions (`/about` for the founder letter, `/contact`) are added here, one line each, when they are real and approved.
+ * Everything else is behind the wall: the old marketing site at /website, the games library, /website/features, /website/open...
+ */
+const MARKETING_PAGES = ["/", "/balata-press", "/privacy"] as const;
 
 /** Balata Live / watch codes: "W" + 5 letters or digits (the pages also accept dashes). The page and API validate the code itself. */
 const WATCH_CODE = "[Ww][A-Za-z0-9-]{5,10}";
@@ -133,27 +134,36 @@ export const ASSET_FOLDERS: readonly AssetFolder[] = [
   { prefix: "/assets/", extensions: IMAGE_EXT, why: "shared interface images" },
   { prefix: "/icons/", extensions: IMAGE_EXT, why: "app and web icons (not the .txt image-prompt file)" },
   { prefix: "/email/", extensions: ["png", "jpg", "jpeg", "gif"], why: "pictures that emails link to (mail apps fetch them with no login)" },
-  { prefix: "/images/", extensions: IMAGE_EXT, why: "homepage hero images (components/marketing/WebsiteHero.tsx)" },
 ];
 export const ASSET_FILES: readonly string[] = ["/og-balata.png"];
 
-/** Everything the owner has NOT approved as public stays out of ASSET_FOLDERS on purpose; see docs/architecture/public-assets-inventory.md. */
-export type RouteClassifyConfig = { gameSlugs?: ReadonlySet<string> };
-
-const DEFAULT_GAME_SLUGS: ReadonlySet<string> = new Set(GAME_RULES.map((g) => g.slug));
+/**
+ * TEMPORARY (owner review pending, docs/architecture/public-assets-inventory.md groups 3, 6 and 7): folders the phone app loads by plain
+ * address with no login (course photos, team and champion photos, sponsor and broadcast art, loading art, board videos). They are public
+ * TODAY, so listing them keeps the app's pictures working for you and Cam and changes nothing for anyone else. Each folder comes off this
+ * list when its files move out of public/ (private storage with signed links). Never add a folder here without telling the owner.
+ */
+export const LEGACY_ASSET_FOLDERS: readonly AssetFolder[] = [
+  { prefix: "/players/", extensions: IMAGE_EXT, why: "TEMPORARY: member photos loaded by the app by address" },
+  { prefix: "/teams/", extensions: IMAGE_EXT, why: "TEMPORARY: team photos loaded by the app by address" },
+  { prefix: "/champions/", extensions: IMAGE_EXT, why: "TEMPORARY: champion photos loaded by the app by address" },
+  { prefix: "/schedule/", extensions: IMAGE_EXT, why: "TEMPORARY: course photos loaded by the app by address" },
+  { prefix: "/sponsors/", extensions: IMAGE_EXT, why: "TEMPORARY: sponsor art used by the app board" },
+  { prefix: "/broadcast/", extensions: IMAGE_EXT, why: "TEMPORARY: broadcast art used by the app" },
+  { prefix: "/loading/", extensions: IMAGE_EXT, why: "TEMPORARY: loading-screen art used by the app" },
+  { prefix: "/images/", extensions: IMAGE_EXT, why: "TEMPORARY: images used by the old marketing site and the app feed" },
+  { prefix: "/videos/", extensions: ["mp4", "jpg", "jpeg", "png", "webp"], why: "TEMPORARY: board videos loaded by the app by address" },
+];
 
 const METHOD_OK = (rule: { methods?: readonly string[] }, method: string) => !rule.methods || rule.methods.includes(method);
 
 /** Names a path's class. A path nothing names is "protected". Takes an already-normalized path. */
-export function classifyRoute(path: string, method: string, config: RouteClassifyConfig = {}): RouteClass {
+export function classifyRoute(path: string, method: string): RouteClass {
   const m = method.toUpperCase();
   const isApi = path === "/api" || path.startsWith("/api/");
 
   // 1. exact marketing pages
   if (GET_HEAD.includes(m as "GET") && (MARKETING_PAGES as readonly string[]).includes(path)) return { kind: "marketing", surface: "page", why: "approved marketing page" };
-  if (GET_HEAD.includes(m as "GET") && (CARRYOVER_PAGES as readonly string[]).includes(path)) return { kind: "marketing", surface: "page", why: "pre-existing public page; URL preserved" };
-  const slug = /^\/website\/games\/([a-z0-9-]{1,80})$/.exec(path)?.[1];
-  if (slug && GET_HEAD.includes(m as "GET") && (config.gameSlugs ?? DEFAULT_GAME_SLUGS).has(slug)) return { kind: "marketing", surface: "page", why: "a published golf game rules page (slug is one of the known games)" };
 
   // 2. Balata Live / watch spectator pages and the one read-only API they call (codes are validated here AND by the routes)
   if (GET_HEAD.includes(m as "GET")) {
@@ -165,7 +175,7 @@ export function classifyRoute(path: string, method: string, config: RouteClassif
   // 3. public asset folders, approved extensions only
   if (GET_HEAD.includes(m as "GET")) {
     if (ASSET_FILES.includes(path)) return { kind: "asset", surface: "file", why: "approved site image" };
-    const folder = ASSET_FOLDERS.find((f) => path.startsWith(f.prefix));
+    const folder = [...ASSET_FOLDERS, ...LEGACY_ASSET_FOLDERS].find((f) => path.startsWith(f.prefix));
     if (folder) {
       const ext = /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase();
       if (ext && folder.extensions.includes(ext) && path.length > folder.prefix.length) return { kind: "asset", surface: "file", why: folder.why };
@@ -196,7 +206,6 @@ export type AccessConfig = {
   spectatorPublic?: boolean;
   /** The email waitlist. Default OFF (owner E3). */
   waitlistOpen?: boolean;
-  gameSlugs?: ReadonlySet<string>;
   /** TESTS ONLY: lets the unit tests exercise the (inactive) launch rules. The real middleware never passes this, so "launch" stays off. */
   launchEnabled?: boolean;
 };
@@ -235,7 +244,7 @@ export function decideAccess(request: { path: string; method: string }, who: Vis
   // CORS preflight carries no login by design; the real request that follows is judged on its own (middleware answers it today).
   if (method === "OPTIONS" && isApi) return allow({ kind: "technical", surface: "api", why: "preflight" }, "CORS preflight has no credentials and no data");
 
-  const cls = classifyRoute(path, method, { gameSlugs: config.gameSlugs });
+  const cls = classifyRoute(path, method);
   const home = homeFor(mode);
   const needSignIn = (c: RouteClass) => (c.surface === "api" ? deny(c, 401, "sign_in_required", "sign-in required") : redirect(c, home, "sign-in required"));
 

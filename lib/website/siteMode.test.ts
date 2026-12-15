@@ -3,10 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  ASSET_FOLDERS, LAUNCH_ACTIVATION_ENABLED, STRANGER, classifyRoute, decideAccess, homeFor, normalizeRequestPath, resolveSiteMode,
+  ASSET_FOLDERS, LAUNCH_ACTIVATION_ENABLED, LEGACY_ASSET_FOLDERS, STRANGER, classifyRoute, decideAccess, homeFor, normalizeRequestPath, resolveSiteMode,
   type AccessConfig, type Decision, type SiteMode, type Visitor,
 } from "./siteMode";
-import { GAME_RULES } from "./gameRules";
 
 const nobody: Visitor = STRANGER;
 const stranger = nobody;
@@ -81,20 +80,14 @@ test("a refused spelling is never allowed, for anyone", () => {
 // ------------------------------------------------------------------------------------------------ classification
 test("classification names only exact, approved routes", () => {
   const k = (p: string, m = "GET") => classifyRoute(p, m).kind;
-  for (const p of ["/", "/balata-press", "/about", "/privacy", "/contact", "/website", "/website/games", "/website/help", "/website/open"]) assert.equal(k(p), "marketing", p);
-  assert.equal(k(`/website/games/${GAME_RULES[0].slug}`), "marketing");
-  // look-alikes and prefixes stay protected
-  for (const p of ["/website/features", "/website/tutorials", "/websitex", "/website/games/not-a-real-game", "/website/games/", "/Balata-Press", "/balata-press/extra", "/about-us", "/privacy/draft", "/contactus", "/website/open/x"]) {
-    if (p === "/website/games/") continue; // trailing slash is cleaned to /website/games before classification
-    assert.equal(k(p), "protected", p);
-  }
+  // the only public pages: the home page, the guide, and the privacy page once it exists (owner 2026-12-15)
+  for (const p of ["/", "/balata-press", "/privacy"]) assert.equal(k(p), "marketing", p);
+  // everything else is behind the wall, including the old marketing site, the games library and every look-alike
+  for (const p of [
+    "/website", "/website/features", "/website/games", "/website/games/best-ball", "/website/help", "/website/open", "/website/tutorials", "/websitex",
+    "/about", "/contact", "/Balata-Press", "/balata-press/extra", "/balata-press.json", "/about-us", "/privacy/draft", "/contactus", "/home", "/index", "/index.html",
+  ]) assert.equal(k(p), "protected", p);
   assert.equal(k("/balata-press", "POST"), "protected");
-});
-
-test("the games library is a list of known slugs, not a folder", () => {
-  const slugs = new Set(["best-ball"]);
-  assert.equal(classifyRoute("/website/games/best-ball", "GET", { gameSlugs: slugs }).kind, "marketing");
-  assert.equal(classifyRoute("/website/games/scramble", "GET", { gameSlugs: slugs }).kind, "protected");
 });
 
 test("a file extension never makes a page public", () => {
@@ -111,16 +104,23 @@ test("a file extension never makes a page public", () => {
 });
 
 test("public files are named folders with approved extensions only", () => {
-  for (const p of ["/marketing/hero.webp", "/brand/balata-ivory.png", "/fonts/spectral/Spectral_Regular.ttf", "/og-balata.png", "/icons/icon-192.png", "/email/logo.png", "/images/hero.jpg"]) {
+  for (const p of ["/marketing/hero.webp", "/brand/balata-ivory.png", "/fonts/spectral/Spectral_Regular.ttf", "/og-balata.png", "/icons/icon-192.png", "/email/logo.png"]) {
     assert.equal(classifyRoute(p, "GET").kind, "asset", p);
+    assert.ok(ASSET_FOLDERS.some((f) => p.startsWith(f.prefix)) || p === "/og-balata.png", `${p} is on the approved list, not the temporary one`);
   }
   for (const p of [
     "/icons/maroon-m.prompt.txt", "/fonts/barlow/OFL.txt", "/fonts/barlow/provenance.json", "/email/button.html", "/marketing/x.html", "/marketing/", "/marketing",
-    "/players/cade-barone.png", "/teams/team.jpg", "/champions/a.jpg", "/templates/past-trip-team.xlsx", "/templates/course-library.csv", "/schedule/a.webp", "/videos/a.mp4",
-    "/loading/a.png", "/portal/a.webp", "/broadcast/a.png", "/sponsors/a.png", "/vendor/a.mjs", "/trip-push-sw.js", "/file.svg", "/next.svg", "/marketing/a.png.exe", "/marketingx/a.png",
+    "/templates/past-trip-team.xlsx", "/templates/course-library.csv", "/players/a.html", "/players/a.xlsx", "/schedule/a.json", "/videos/a.exe",
+    "/portal/a.webp", "/vendor/a.mjs", "/trip-push-sw.js", "/file.svg", "/next.svg", "/marketing/a.png.exe", "/marketingx/a.png",
   ]) {
     assert.equal(classifyRoute(p, "GET").kind, "protected", p);
   }
+  // TEMPORARY: the app loads these by address; public today, so they stay reachable until the owner moves them (E6). They are listed by name, not "everything in public/".
+  for (const p of ["/players/cade-barone.png", "/teams/team.jpg", "/champions/a.jpg", "/schedule/a.webp", "/videos/a.mp4", "/loading/a.png", "/broadcast/a.png", "/sponsors/a.png", "/images/hero.jpg"]) {
+    assert.equal(classifyRoute(p, "GET").kind, "asset", p);
+    assert.ok(LEGACY_ASSET_FOLDERS.some((f) => p.startsWith(f.prefix) && f.why.startsWith("TEMPORARY")), p);
+  }
+  assert.ok(LEGACY_ASSET_FOLDERS.every((f) => f.prefix.startsWith("/") && f.prefix.endsWith("/") && f.why.startsWith("TEMPORARY")));
   assert.equal(classifyRoute("/marketing/hero.webp", "POST").kind, "protected");
   assert.ok(ASSET_FOLDERS.every((f) => f.prefix.startsWith("/") && f.prefix.endsWith("/") && f.extensions.length > 0 && f.why.length > 8));
 });
@@ -141,8 +141,12 @@ test("PRIVATE: only sign-in plumbing is open; testers and admins get in; strange
 });
 
 test("PRE-LAUNCH: the approved marketing pages are public and nothing else is", () => {
-  for (const p of ["/", "/balata-press", "/about", "/privacy", "/contact", "/website/games", "/website/help", "/website/open", "/robots.txt", "/sitemap.xml", "/marketing/hero.webp"]) {
+  for (const p of ["/", "/balata-press", "/privacy", "/robots.txt", "/sitemap.xml", "/marketing/course-hero.jpg", "/brand/balata.png", "/og-balata.png"]) {
     assert.equal(allowed(run("prelaunch", stranger, p)), true, p);
+  }
+  for (const p of ["/website", "/website/games", "/website/games/best-ball", "/website/help", "/website/open", "/about", "/contact"]) {
+    assert.equal(allowed(run("prelaunch", stranger, p)), false, p);
+    assert.equal(allowed(run("prelaunch", admin, p)), true, `an admin still opens ${p}`);
   }
   for (const p of ["/website/features", "/dashboard", "/golf-trips", "/profile", "/play/x/2026", "/admin", "/dev", "/api/account/search", "/api/golf-trips/abc/scoring", "/t/maroon/2027", "/balata-live", "/schedule"]) {
     assert.equal(allowed(run("prelaunch", stranger, p)), false, p);
@@ -320,7 +324,7 @@ function discoverRoutes(): string[] {
     if (!/(^|\/)(page\.(tsx|ts)|route\.ts)$/.test(rel) || /page\.app\.tsx$/.test(rel)) continue;
     let url = "/" + rel.replace(/\/?(page\.(tsx|ts)|route\.ts)$/, "");
     url = url.replace(/\/\([^)]+\)/g, "");
-    url = url.replace(/\[\.\.\.[^\]]+\]/g, "x").replace(/\[([^\]]+)\]/g, (_m, name: string) => (name === "code" ? "WC4ZGX" : name === "slug" && url.startsWith("/website/games") ? GAME_RULES[0].slug : "x"));
+    url = url.replace(/\[\.\.\.[^\]]+\]/g, "x").replace(/\[([^\]]+)\]/g, (_m, name: string) => (name === "code" ? "WC4ZGX" : "x"));
     urls.add(url === "" ? "/" : url);
   }
   for (const generated of ["/robots.txt", "/sitemap.xml", "/manifest.webmanifest"]) urls.add(generated);
@@ -335,11 +339,11 @@ const EXPECTED_STRANGER_PRELAUNCH: readonly string[] = [
   "GET /.well-known/assetlinks.json",
   "GET /api/app/version",
   "GET /api/watch/WC4ZGX",
+  "GET /balata-press",
   "GET /auth/callback",
   "GET /auth/website-complete",
   "GET /balata-live/WC4ZGX",
   "GET /balata-live/WC4ZGX/tv",
-  "GET /contact",
   "GET /forgot-password",
   "GET /login",
   "GET /login/email",
@@ -350,11 +354,6 @@ const EXPECTED_STRANGER_PRELAUNCH: readonly string[] = [
   "GET /tap-in/WC4ZGX",
   "GET /tap-in/WC4ZGX/tv",
   "GET /watch/WC4ZGX",
-  "GET /website",
-  "GET /website/games",
-  `GET /website/games/${GAME_RULES[0].slug}`,
-  "GET /website/help",
-  "GET /website/open",
   "POST /api/auth/login",
   "POST /api/auth/forgot-password",
   "POST /api/auth/oauth",
@@ -419,7 +418,7 @@ test("the real route tree: testers reach everything except admin and development
 
 test("the same route tree in private mode shows no marketing page to a stranger", () => {
   const priv = strangerAllowed("private");
-  for (const marketing of ["GET /", "GET /contact", "GET /website", "GET /website/games", "GET /robots.txt", "GET /sitemap.xml"]) assert.ok(!priv.includes(marketing), marketing);
+  for (const marketing of ["GET /", "GET /balata-press", "GET /robots.txt", "GET /sitemap.xml"]) assert.ok(!priv.includes(marketing), marketing);
   for (const signin of ["GET /login", "POST /api/auth/login", "GET /watch/WC4ZGX", "GET /api/app/version"]) assert.ok(priv.includes(signin), signin);
 });
 
