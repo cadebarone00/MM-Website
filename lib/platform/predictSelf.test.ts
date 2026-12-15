@@ -38,3 +38,9 @@ test("Head To Head and matches: your opponent's side; Halved stays open", () => 
   assert.equal(worseForMe("todayMatches:1:0:m-1.5", 1, "Cam", ["Cam & Ace -1.5", "Bo & Di +1.5"]), true);
   assert.equal(worseForMe("roundScore:1:Cam:72.5", 0, null), false, "no viewer: nothing locked");
 });
+
+test("a round's stat leader: Most Putts on you is locked, Fewest isn't (owner 2026-12-15)", () => {
+  assert.equal(worseForMe("puttsLeader:r1:most", 0, "Cam", ["Cam", "Bo"]), true);
+  assert.equal(worseForMe("puttsLeader:r1:least", 0, "Cam", ["Cam", "Bo"]), false);
+  assert.equal(worseForMe("highTotalPlayer", 1, "Bo", ["Cam", "Bo"]), true);
+});

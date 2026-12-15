@@ -47,6 +47,8 @@ const pct = (p: number) => p > 0 && p < 0.005 ? "<1%" : p < 1 && p > 0.995 ? ">9
 const times = (p: number) => p <= 0 ? "—" : `${(1 / p).toFixed(1)}×`; // always one decimal (owner 2026-12-04)
 /** The ¢ / × switch on the Predict screen (owner 2026-12-04): every price in Predict shows as a percent or a multiplier. */
 const PriceFormat = createContext<(p: number) => string>(pct);
+/** true while something covers Predict (owner 2026-12-15: the slide-over menu): the ticker and parlay bar hide. */
+export const PredictCovered = createContext(false);
 const coins = (n: number) => Math.round(n).toLocaleString();
 
 /** This phone's wallet, per trip: only used before the account table is installed (the app never had a device wallet to move). */
@@ -276,15 +278,27 @@ function chartLabel(market: Market, pool: Pool, fallback: string): string {
 type Group = "Team" | "Individual" | "Props";
 type Scope = "trip" | "day" | "round";
 const TEAM_BETS = new Set<BetId>(["teamWinner", "teamSpread", "topPointEarner", "bottomPointEarner", "matchMargin", "todayMatches"]);
-const PROP_BETS = new Set<BetId>(["birdies", "doubles", "holeInOne", "tripStats", "roundBirdies", "roundDoubles", "roundStats"]);
+const PROP_BETS = new Set<BetId>(["birdies", "doubles", "holeInOne", "tripStats", "roundBirdies", "roundDoubles", "roundStats", "greensLeader", "fairwaysLeader", "puttsLeader"]);
+/**
+ * Every leader bet with its worst side on one card (owner 2026-12-15): the best bet, its worst bet, and the switch's words.
+ * A worst bet only shows on its own card when its best bet is off.
+ */
+// The card's own name (owner 2026-12-15: "Point Earner", not "Highest Point Earner"), then the switch's words.
+const WORST_OF: Partial<Record<BetId, [BetId, string, string, string]>> = {
+  individualWinner: ["lastPlace", "Winner", "Last", "Individual Finish"], topPointEarner: ["bottomPointEarner", "Highest", "Lowest", "Point Earner"],
+  lowTotal: ["highTotalPlayer", "Lowest", "Highest", "Total To Par"], lowRound: ["highRound", "Lowest", "Highest", "Round Of The Trip"],
+  lowRoundToday: ["highRoundToday", "Lowest", "Highest", "Round Score"],
+};
+const BEST_OF = new Map(Object.entries(WORST_OF).map(([best, w]) => [w![0], best as BetId]));
 const groupOf = (bet: BetId): Group => TEAM_BETS.has(bet) ? "Team" : PROP_BETS.has(bet) ? "Props" : "Individual";
 // One list per group for every filter (owner 2026-12-08: every bet for the Trip, the Day and the Session); a bet that
 // doesn't exist for the filter drops out.
 const LAYOUT: Record<Group, [string, BetId[]][]> = {
   Team: [["Who Wins", ["teamWinner"]], ["Points", ["topPointEarner", "bottomPointEarner"]], ["Matches", ["todayMatches"]], ["Margins", ["matchMargin"]]],
-  Individual: [["Who Wins", ["individualWinner", "lowRoundToday", "topThree", "lastPlace", "winMargin"]], ["Scores", ["lowTotal", "highTotal", "tripScore", "roundScore", "frontNine", "backNine"]],
+  // Worst sides sit right after their best bet (they only show alone when the best one is off).
+  Individual: [["Who Wins", ["individualWinner", "lastPlace", "lowRoundToday", "highRoundToday", "topThree", "winMargin"]], ["Scores", ["lowTotal", "highTotalPlayer", "highTotal", "tripScore", "roundScore", "frontNine", "backNine"]],
     ["Rounds Of The Trip", ["lowRound", "highRound"]], ["Head To Head", ["headToHead"]]],
-  Props: [["Birdies & Doubles", ["birdies", "doubles", "roundBirdies", "roundDoubles"]], ["Stats", ["tripStats", "roundStats"]], ["Aces", ["holeInOne"]]],
+  Props: [["Birdies & Doubles", ["birdies", "doubles", "roundBirdies", "roundDoubles"]], ["Stats", ["greensLeader", "fairwaysLeader", "puttsLeader", "tripStats", "roundStats"]], ["Aces", ["holeInOne"]]],
 };
 /** Same bet scope (trip / a day / a session / a round): for a card's Gross | Net version and Team Winner's spread. */
 const sameScope = (a: Market, b: Market) => JSON.stringify(a.span ?? null) === JSON.stringify(b.span ?? null) && marketRound(a) === marketRound(b);
@@ -319,6 +333,7 @@ const SHORT_BET: Record<BetId, string> = {
   birdies: "Birdies", doubles: "Doubles+", holeInOne: "Ace", matchMargin: "Match Margin", tripStats: "Trip Stats",
   todayMatches: "Match", roundBirdies: "Birdies", roundDoubles: "Doubles+", lowRoundToday: "Low Round", frontNine: "Front 9",
   backNine: "Back 9", roundScore: "Score", roundStats: "Stats",
+  highTotalPlayer: "High Total", highRoundToday: "High Round", greensLeader: "Greens", fairwaysLeader: "Fairways", puttsLeader: "Putts",
 };
 const cap = (w: string) => w ? w[0].toUpperCase() + w.slice(1) : w;
 /**
@@ -440,7 +455,9 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const profit = book.balance + invested - STARTING_COINS;
   // Net trip: a bet's other-way version (variant) isn't its own card; the card switches Gross | Net. Team Spread sits on
   // Team Winner's card.
-  const visible = shown.filter((m) => !m.variant && !(m.bet === "teamSpread" && shown.some((x) => x.bet === "teamWinner" && sameScope(x, m))));
+  const visible = shown.filter((m) => !m.variant && !(m.bet === "teamSpread" && shown.some((x) => x.bet === "teamWinner" && sameScope(x, m)))
+    && !(BEST_OF.has(m.bet) && shown.some((x) => x.bet === BEST_OF.get(m.bet) && !x.variant && sameScope(x, m))));
+  const worstOf = (m: Market) => { const w = WORST_OF[m.bet]; return w ? shown.find((x) => x.bet === w[0] && !x.variant && sameScope(x, m)) : undefined; };
   // Team · Individual · Props (owner 2026-12-08): a trip without a team (or individual) competition has no such tab.
   const groups = (["Team", "Individual", "Props"] as Group[]).filter((g) => (g !== "Team" || structure.team) && (g !== "Individual" || structure.individual) && visible.some((m) => groupOf(m.bet) === g));
   const group: Group = groupPick && groups.includes(groupPick) ? groupPick : groups[0] ?? "Props";
@@ -550,7 +567,8 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
     const why = parlayBlock(pool, outcome);
     if (why) setParlayNote(why); else addLeg(pool, outcome);
   };
-  const sheetOpen = !!(trade || bet || slips || board || viewing || player || placingParlay);
+  const covered = useContext(PredictCovered);
+  const sheetOpen = !!(trade || bet || slips || board || viewing || player || placingParlay) || covered;
   const cents = (p: number) => `${Math.round(p * 100)}¢`;
   const slipFormat = money === "price" ? cents : times;
   const slipsOf = (list: ReturnType<typeof valued>): Slip[] => list.map((p) => p.legs ? {
@@ -677,7 +695,8 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
         {block.heading && <Text style={styles.blockHeading}>{block.heading}</Text>}
         {block.sections.map((sec) => <View key={sec.title} style={{ gap: 10 }}>
           <Text style={styles.section}>{sec.title}</Text>
-          {sec.cards.map((m) => <ScoringCard key={marketKey(m)} locked={locked} market={m} alt={shown.find((x) => x.bet === m.bet && x.variant && sameScope(x, m))} spread={m.bet === "teamWinner" ? shown.find((x) => x.bet === "teamSpread" && sameScope(x, m)) : undefined} pools={pools} onPick={pick} player={{ tappable, onPress: onPlayer }} onOpen={(title, items, focus) => setBet({ title, items, focus })} />)}
+          {sec.cards.map((m) => <ScoringCard key={marketKey(m)} locked={locked} market={m} alt={shown.find((x) => x.bet === m.bet && x.variant && sameScope(x, m))}
+            worst={worstOf(m)} worstAlt={(w) => shown.find((x) => x.bet === w.bet && x.variant && sameScope(x, w))} spread={m.bet === "teamWinner" ? shown.find((x) => x.bet === "teamSpread" && sameScope(x, m)) : undefined} pools={pools} onPick={pick} player={{ tappable, onPress: onPlayer }} onOpen={(title, items, focus) => setBet({ title, items, focus })} />)}
         </View>)}
       </View>)}
       {loading && <Text style={styles.empty} accessibilityRole="text">Working out the odds…</Text>}
@@ -721,11 +740,23 @@ const pickName = (pool: Pool, outcome: number) => pool.outcomes.length > 2 ? `${
 /** Net trip (owner 2026-12-02): a scoring bet's card with a Gross | Net switch when it comes both ways. */
 type PlayerTap = { tappable: (name: string) => boolean; onPress?: (name: string) => void };
 type OpenBet = (title: string, items: { label: string; pool: Pool }[], focus?: { key: string; outcome: number }) => void;
-function ScoringCard({ market, alt, ...rest }: { market: Market; alt?: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
+function ScoringCard({ market: best, alt: bestAlt, worst, worstAlt, ...rest }: { market: Market; alt?: Market; worst?: Market; worstAlt?: (w: Market) => Market | undefined; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const [choice, setChoice] = useState<"gross" | "net">(market.bet === "individualWinner" ? "net" : "gross");
-  if (!alt) return <MarketCard market={market} {...rest} />;
+  const [choice, setChoice] = useState<"gross" | "net">(best.bet === "individualWinner" ? "net" : "gross");
+  // Best / worst (owner 2026-12-15): the switch's two sides, underlined like Gross | Net.
+  const [worstSide, setWorstSide] = useState(false);
+  const words = WORST_OF[best.bet];
+  const market = worst && worstSide ? worst : best;
+  const alt = worst && worstSide ? worstAlt?.(worst) : bestAlt;
+  const sides = worst && words ? <View style={styles.underTabs} accessibilityRole="tablist" accessibilityLabel={`${words[1]} or ${words[2]}`}>
+    {[false, true].map((w) => <Pressable key={String(w)} accessibilityRole="tab" accessibilityState={{ selected: worstSide === w }} onPress={() => setWorstSide(w)} style={styles.underTab}>
+      <Text style={[styles.tabText, worstSide === w && styles.tabTextOn]}>{w ? words[2] : words[1]}</Text>
+      <View style={[styles.tabLine, worstSide === w && styles.tabLineOn]} />
+    </Pressable>)}
+  </View> : null;
+  const title = worst && words ? words[3] : undefined;
+  if (!alt) return <MarketCard key={marketKey(market)} market={market} toggle={sides} title={title} {...rest} spread={market === best ? rest.spread : undefined} />;
   // The default version is net for Individual Winner (alt = gross) and gross for the rest (alt = net).
   const active = choice === alt.variant ? alt : market;
   const net = active === alt ? alt.variant === "net" : market.bet === "individualWinner";
@@ -736,12 +767,12 @@ function ScoringCard({ market, alt, ...rest }: { market: Market; alt?: Market; s
       <View style={[styles.tabLine, choice === id && styles.tabLineOn]} />
     </Pressable>)}
   </View>;
-  return <MarketCard key={marketKey(active)} market={active} toggle={toggle} net={net} {...rest} />;
+  return <MarketCard key={marketKey(active)} market={active} toggle={<>{sides}{toggle}</>} net={net} title={title} {...rest} spread={market === best ? rest.spread : undefined} />;
 }
 
 /** One bet's card (same layout rules as the website: a moneyline's spread sits under it; long player lists show the top 3). */
 /** `locked`: a side you can't buy (betting on yourself to do worse, owner 2026-12-08): shows 🔒 and can't be tapped. */
-function MarketCard({ market, spread, pools, onPick, toggle, net = false, player, onOpen, locked }: { market: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
+function MarketCard({ market, spread, pools, onPick, toggle, net = false, player, onOpen, locked, title }: { title?: string; market: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
   const isLocked = (pool: Pool, outcome: number) => !!locked?.(pool, outcome);
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -965,7 +996,7 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
   else body = pair(pools.get(bet)!, ["Yes", "No"]);
 
   // Tap the title (owner 2026-12-04): the bet page with its chart. Every pool this card can chart, each with a short label.
-  const cardTitle = spreadBody && market.kind === "outcomes" ? `${def.title} & spread` : def.title;
+  const cardTitle = spreadBody && market.kind === "outcomes" ? `${title ?? def.title} & spread` : title ?? def.title;
   const chartItems = market.kind === "headToHead" ? (h2hPool ? [{ label: afterScope(h2hPool.title) || def.title, pool: h2hPool }] : [])
     : headlineKeys(market).flatMap((key) => { const pool = pools.get(key); return pool ? [{ label: chartLabel(market, pool, def.title), pool }] : []; });
   // The whole card opens the bet page (owner 2026-12-04: "the cards don't do anything when I press them"). A plain touch

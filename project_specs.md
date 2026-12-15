@@ -1,3 +1,15 @@
+- **Photo and file uploads fixed (owner 2026-12-15):** every tester got "Couldn't reach Balata" uploading a profile photo. Cause: Expo SDK 58 replaces the app's fetch, and its fetch can't send a picked file ({ uri } form part), so it failed before reaching the server. Uploads (profile photo, Import a trip → Upload scores) now go through React Native's own uploader (XMLHttpRequest). Needs a new TestFlight build.
+## Predict: every leader bet gets its worst side — BUILT (owner 2026-12-15)
+As built: Best / Worst switch on Individual Winner · Last, Most · Fewest Points, Lowest · Highest Total (new who-bet, gross + net), Lowest · Highest Round Of The Trip, Low · High Round (new, each session); new Greens / Fairways / Putts leaders (Most · Fewest) for the trip, each day and each session, under Props → Stats. The Highest Total line bet and the tab names stay as they were. Old picks keep their pools.
+**Side:** App + Server (lib/platform/predictBets.ts, mobile TripPredict).
+Every "who's best" bet becomes one card with a Best / Worst switch, like Birdies (Most / Fewest) already is:
+- Winners: **Individual Winner / Last Place** (one card, Winner · Last); **Point Earner** (Most · Fewest, replaces Highest / Lowest Point Earner).
+- Scoring: **Trip Total** (Lowest · Highest, who), **Round Of The Trip** (Lowest · Highest ladders in one card, replaces Lowest Round / Highest Round To Par), Highest Total ladder folds into Trip Total.
+- Stats (new leader bets): **Greens**, **Fairways**, **Putts** for the trip (Most · Fewest), next to the existing over / unders.
+- Round: **Round Score** (Low · High, replaces Low Round), plus **Birdies** and **Doubles** leaders for the round (Most · Fewest) next to the over / unders.
+Categories: Winners · Scoring · Stats · Props · Round. Existing picks on the old bets keep paying out as before.
+Done = every leader card has its worst side, no duplicate cards, all Predict tests pass.
+
 - **Predict: blow-up risk per player — BUILT (owner 2026-12-15):** each player's chance of a blow-up round comes from how often their own 18-hole totals land well above their usual (weighted by age), blended with the usual 8% until they have ~10 rounds; kept between 2% and 30%. Blow-up size still follows handicap.
 ## Predict: newer rounds count more (owner 2026-12-15) — BUILT (half-life 1 year)
 **Side:** Server + shared lib (lib/platform/predictModel.ts, predictStats.ts); the phones use the same code.

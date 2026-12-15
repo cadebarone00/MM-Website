@@ -21,6 +21,10 @@ const sign = (n: number) => n > 0 ? `+${n}` : String(n);
 const POOL_WORDS: Record<string, string> = {
   individualWinner: "to win the trip", lowTotal: "to have the lowest total", lowRoundToday: "to shoot the low round", lastPlace: "to finish last",
   topPointEarner: "to earn the most points", bottomPointEarner: "to earn the fewest points",
+  highTotalPlayer: "to have the highest total", highRoundToday: "to shoot the high round",
+  "greensLeader:most": "to hit the most greens", "greensLeader:least": "to hit the fewest greens",
+  "fairwaysLeader:most": "to hit the most fairways", "fairwaysLeader:least": "to hit the fewest fairways",
+  "puttsLeader:most": "to have the most putts", "puttsLeader:least": "to have the fewest putts",
   "birdies:most": "to make the most birdies", "birdies:least": "to make the fewest birdies", "doubles:most": "to make the most doubles", "doubles:least": "to make the fewest doubles",
 };
 const LINE_BETS = new Set(["roundScore", "tripScore", "frontNine", "backNine", "roundBirdies", "roundDoubles"]);
@@ -50,7 +54,7 @@ function betAboutPlain(bet: string, base: string, parts: string[], no: { base: s
     return { player, pick: `on you to have ${shown}` };
   }
   if (bet === "topThree") return { player: parts.slice(1).join(":"), pick: outcome === 0 ? "on you to finish top 3" : "on you to miss the top 3" };
-  const pool = base.replace(/@[a-z]+/, "").replace(/:r\d+$/, "");
+  const pool = base.replace(/@[a-z]+/, "").replace(/:r\d+(?=:|$)/, "");
   const words = POOL_WORDS[pool];
   if (!words) return null;
   if (no) { const player = baseOutcomes?.[no.option]; return player ? { player, pick: outcome === 0 ? `on you ${words}` : `on you not ${words.replace(/^to /, "to ")}` } : null; }
