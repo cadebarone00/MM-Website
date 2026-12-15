@@ -1,4 +1,5 @@
 import { scorePressRound, type PressDecision } from "../games/pressRound.ts";
+import { BALATA_PRESS_SUMMARY } from "../games/balataPressContent.ts"; // one shared source for the rules wording (website + app)
 /**
  * Play a round → games. Plain scoring rules for every game a group can play, so they're easy to test.
  * Players are indexes into the group (0 = the scorekeeper). Holes are 0-based; only holes in `range` are played.
@@ -54,7 +55,7 @@ export const GAMES: GameDef[] = [
   { id: "chapman", name: "Chapman", blurb: "Both drive, swap balls, pick one, then alternate. Enter the team score for either player.", players: [2, 4], teams: true, teamFormat: true, points: false },
 ];
 
-const balataPressDef: GameDef = { id: "balata_press", name: "Balata Press", blurb: "Win a hole: bank one point or press for the stroke margin. Win the next hole to claim it; tie for zero or lose and the point goes to your opponent.", players: [2, 4], teams: true, teamFormat: false, points: false };
+const balataPressDef: GameDef = { id: "balata_press", name: "Balata Press", blurb: BALATA_PRESS_SUMMARY, players: [2, 4], teams: true, teamFormat: false, points: false };
 export const gameDef = (id: GameId) => id === "balata_press" ? balataPressDef : GAMES.find((game) => game.id === id)!;
 export const gamesFor = (players: number) => GAMES.filter((game) => game.players.includes(players));
 

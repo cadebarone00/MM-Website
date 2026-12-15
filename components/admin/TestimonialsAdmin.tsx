@@ -103,7 +103,7 @@ export function TestimonialsAdmin() {
     </section>
     <section className="space-y-3">
       <h2 className="font-serif text-xl font-bold">Ask email</h2>
-      <p className="text-sm text-ink-600">The email that asks a golfer for a review, one wording per milestone. Replies go to the Balata inbox; add good ones above with &ldquo;Add one I collected by text&rdquo;. This only previews it and sends a test to yourself. It never emails anyone else.</p>
+      <p className="text-sm text-ink-600">The email that asks a golfer for a review, one wording per milestone. Replies go to the Balata inbox; add good ones above with &ldquo;Add one I collected by text&rdquo;. This only previews it and sends a test to cadebarone00@gmail.com. It never emails anyone else.</p>
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-sm">Milestone <select className="rounded border border-ink-300 px-3 py-2 text-sm" value={emailMilestone} onChange={(e) => { setEmailMilestone(e.target.value as MilestoneId); setEmailNote(null); }}>{askEmailMilestones.map((m) => <option key={m} value={m}>{ASK_EMAIL_COPY[m].label}</option>)}</select></label>
         <button type="button" className="rounded bg-maroon-900 px-4 py-2 text-sm font-semibold text-white" onClick={() => void sendTest()}>Send me a test</button>

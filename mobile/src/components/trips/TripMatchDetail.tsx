@@ -1,27 +1,28 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { holesDone } from "@/lib/platform/golfTab";
-import { normalizeCompetitor, type GolfMatchPairing, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
+import type { GolfMatchPairing, GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { matchCard, winCurve } from "@/lib/platform/matchCenter";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
+import { GoldBox } from "./GoldBox.tsx";
 import type { TeamPaint } from "./teamPaint.ts";
 
 /**
- * One match, opened from the Golf tab's match list (website MatchDetail, project_specs.md Golf Trips part 2d slice 1b):
- * the status (filled in the leading team's color), the hole-by-hole match scorecard (birdie circles, bogey boxes, lead
- * chips in team colors), the chance to win after each hole (same model as Predict) and stats. TestFlight look.
+ * One match, opened from the Golf tab's match list and from Home's My Day (project_specs.md "Trip match sheet — the
+ * round-sheet look", owner 2026-12-15). Top to bottom: `header` (the caller's match box: course, format, MATCH n and the
+ * Golf tab's match row), the hole-by-hole match scorecard in its own square-cornered box like the round sheets (birdie
+ * circles, bogey boxes, lead chips in team colors), and the chance to win after each hole (same model as Predict) in its own box.
  */
 type Curve = ReturnType<typeof winCurve>;
 const white = (alpha: number) => `rgba(255,255,255,${alpha})`;
 const CELL = 28;
 
-export function TripMatchDetail({ match, pairing, number, round, net, teamNames, showStats, paint, onClose }: {
-  match: GolfMatchPreview; pairing: GolfMatchPairing; number: number; round: number; net: boolean; teamNames: [string, string]; showStats: boolean;
-  paint: [TeamPaint, TeamPaint]; onClose: () => void;
+export function TripMatchDetail({ match, pairing, net, teamNames, paint, header, onClose }: {
+  match: GolfMatchPreview; pairing: GolfMatchPairing; net: boolean; teamNames: [string, string];
+  paint: [TeamPaint, TeamPaint]; /** The match box on top (MatchBox in TripGolf.tsx). */ header: ReactNode; onClose: () => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -35,21 +36,6 @@ export function TripMatchDetail({ match, pairing, number, round, net, teamNames,
     const timer = setTimeout(() => { try { setCurve(winCurve(match, card)); } catch { setCurve([]); } }, 350);
     return () => clearTimeout(timer);
   }, [match, card]);
-  const lead = card.played ? card.holes[card.played - 1].lead ?? 0 : 0;
-  const leader = lead > 0 ? teamNames[0] : teamNames[1];
-  const names = (side: "left" | "right") => (side === "left" ? normalizeCompetitor(pairing.left) : pairing.right ? normalizeCompetitor(pairing.right) : null)?.golfers.map((g) => g.name) ?? [];
-  const dataStanding = net ? pairing.net : pairing.gross;
-  const status = !scored ? (pairing.result ? (dataStanding?.leader ? `${dataStanding.leader === "left" ? teamNames[0] : teamNames[1]} won ${pairing.result}` : "Halved") : "Not started")
-    : card.played === 0 ? "Not started" : card.finished ? (lead === 0 ? "Halved" : `${leader} won ${card.result}`)
-    : `${lead === 0 ? "All square" : `${leader} ${Math.abs(lead)} UP`} thru ${card.played}`;
-  const statusLead = scored ? (card.played === 0 || lead === 0 ? undefined : lead > 0 ? 0 : 1) : dataStanding?.leader === "left" ? 0 : dataStanding?.leader === "right" ? 1 : undefined;
-  const statsFor = (i: 0 | 1) => {
-    const side = pairing.sides?.[i];
-    const comp = i === 0 ? normalizeCompetitor(pairing.left) : pairing.right ? normalizeCompetitor(pairing.right) : null;
-    const holes = holesDone(comp?.thru ?? comp?.golfers[0]?.thru);
-    const putts = Number(side?.putts);
-    return [["Fairways", side?.fairwayPct || "—"], ["Greens", side?.greenPct || "—"], ["Putts / hole", holes && Number.isFinite(putts) && putts > 0 ? (putts / holes).toFixed(1) : "—"]] as const;
-  };
   const now = curve?.at(-1);
   const playerRow = (p: (typeof card.left)[number]) => <View key={p.name} style={styles.row}>
     <Text style={[styles.rowLabel, styles.rowPlayer]} numberOfLines={1}>{p.name.split(/\s+/)[0]}</Text>
@@ -65,16 +51,10 @@ export function TripMatchDetail({ match, pairing, number, round, net, teamNames,
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <View style={styles.top}><Text style={styles.topText}>Match {number} · Round {round}{net ? " · Net" : ""}</Text></View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 28 }}>
-          <View style={styles.head}>
-            <View style={styles.headSide}><Text style={styles.team} numberOfLines={1}>{teamNames[0]}</Text>{names("left").map((n) => <Text key={n} style={styles.player} numberOfLines={1}>{n}</Text>)}</View>
-            <Text style={[styles.status, statusLead !== undefined && { backgroundColor: paint[statusLead].base, color: paint[statusLead].text }]} accessibilityRole="summary">{status}</Text>
-            <View style={[styles.headSide, { alignItems: "flex-end" }]}><Text style={styles.team} numberOfLines={1}>{teamNames[1]}</Text>{names("right").map((n) => <Text key={n} style={[styles.player, { textAlign: "right" }]} numberOfLines={1}>{n}</Text>)}</View>
-          </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 22, paddingBottom: 28, gap: 14 }}>
+          {header}
 
-          <View accessibilityLabel="Match scorecard">
-            <Text style={styles.title}>Scorecard</Text>
+          <GoldBox outline="none" corner={0} style={styles.cardBox} accessibilityLabel="Match scorecard">
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentOffset={{ x: Math.max(0, (card.played - 5) * CELL), y: 0 }}>
               <View>
                 <View style={styles.row}><Text style={styles.rowLabel}>Hole</Text>{card.holes.map((h) => <Text key={h.hole} style={[styles.cell, { color: colors.avatarGold, fontSize: 12 }]}>{h.hole}</Text>)}</View>
@@ -92,9 +72,9 @@ export function TripMatchDetail({ match, pairing, number, round, net, teamNames,
             </ScrollView>
             {!scored ? <Text style={styles.note}>Hole-by-hole scores for this round aren't available yet.</Text>
               : card.played === 0 && <Text style={styles.note}>Scores show here hole by hole once the match starts.</Text>}
-          </View>
+          </GoldBox>
 
-          <View accessibilityLabel="Chance to win">
+          <GoldBox outline="none" corner={0} style={styles.cardBox} accessibilityLabel="Chance to win">
             <Text style={styles.title}>Chance to win</Text>
             {scored && curve === null ? <View style={{ height: 140, justifyContent: "center" }}><Text style={styles.note}>Working out the odds…</Text></View>
               : scored && curve && curve.length > 0 && now ? <>
@@ -104,13 +84,7 @@ export function TripMatchDetail({ match, pairing, number, round, net, teamNames,
               </View>
               <Text style={styles.note}>From each player's history and handicap, with the holes played so far locked in (same model as Predict).</Text>
             </> : <Text style={styles.note}>Odds show for the round being played.</Text>}
-          </View>
-
-          {showStats && <View accessibilityLabel="Team stats">
-            <Text style={styles.title}>Stats</Text>
-            <View style={styles.statRow}><Text style={styles.statTeam} numberOfLines={1}>{teamNames[0]}</Text><Text style={styles.statLabel} /><Text style={styles.statTeam} numberOfLines={1}>{teamNames[1]}</Text></View>
-            {statsFor(0).map(([label, value], i) => <Fragment key={label}><View style={styles.statRow}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text><Text style={styles.statValue}>{statsFor(1)[i][1]}</Text></View></Fragment>)}
-          </View>}
+          </GoldBox>
         </ScrollView>
       </SafeAreaView>
     </Modal>
@@ -180,14 +154,8 @@ function Chance({ label, value, narrow = false }: { label: string; value: number
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
-  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 8, minHeight: 56 },
-  topText: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.avatarGold, textTransform: "uppercase" },
-  head: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 10, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: white(0.12) },
-  headSide: { flex: 1, minWidth: 0, gap: 2 },
-  team: { fontFamily: fonts.semibold, fontSize: 18, color: colors.white },
-  player: { fontFamily: fonts.capsSemibold, fontSize: 13, color: white(0.75) },
-  status: { maxWidth: 120, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 12, overflow: "hidden", backgroundColor: white(0.08), textAlign: "center", fontFamily: fonts.capsBold, fontSize: 13, lineHeight: 16, color: colors.white },
-  title: { marginTop: 18, marginBottom: 8, fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.2, color: colors.avatarGold, textTransform: "uppercase" },
+  cardBox: { paddingVertical: 16, paddingHorizontal: 10 },
+  title: { marginBottom: 8, fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.2, color: colors.avatarGold, textTransform: "uppercase" },
   row: { flexDirection: "row", alignItems: "center", minHeight: 28 },
   rule: { height: 1, backgroundColor: white(0.2), marginTop: 4, marginBottom: 4 },
   matchRow: { borderTopWidth: 1, borderTopColor: white(0.2), borderBottomWidth: 1, borderBottomColor: white(0.2), paddingVertical: 4, marginVertical: 2 },
@@ -211,10 +179,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   chanceBox: { alignItems: "center", gap: 2, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, backgroundColor: white(0.05) },
   chanceLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: white(0.6) },
   chance: { fontFamily: fonts.capsBold, fontSize: 18, color: colors.white },
-  statRow: { flexDirection: "row", alignItems: "center", paddingVertical: 8, borderTopWidth: 1, borderTopColor: white(0.08) },
-  statTeam: { flex: 1, textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.white },
-  statValue: { flex: 1, textAlign: "center", fontFamily: fonts.capsBold, fontSize: 16, color: colors.white },
-  statLabel: { width: 110, textAlign: "center", fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: white(0.6), textTransform: "uppercase" },
 });
 
 const defaultStyles = createStyles(defaultColors);

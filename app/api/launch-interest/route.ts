@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
-import { normalizeLaunchEmail } from "@/lib/website/publicSite";
+import { normalizeLaunchEmail, waitlistOpen } from "@/lib/website/publicSite";
 
 /**
  * POST { email } from the website's "Notify me" box (project_specs.md "Public coming soon website"). Saves the email
@@ -21,6 +21,8 @@ function tooMany(ip: string): boolean {
 }
 
 export async function POST(request: NextRequest) {
+  // Closed until the owner approves the privacy text, consent and unsubscribe (WAITLIST_OPEN=on). Existing saved emails stay as they are.
+  if (!waitlistOpen()) return NextResponse.json({ ok: false, code: "waitlist_closed", error: "The waiting list isn't open yet." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (tooMany(ip)) return NextResponse.json({ ok: false, error: "Too many tries. Wait a minute and try again." }, { status: 429 });
   const body = await request.json().catch(() => null) as { email?: unknown } | null;

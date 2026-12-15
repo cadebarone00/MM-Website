@@ -70,7 +70,7 @@ async function playCandidates(player: LiveRoundPlayer, now: Date): Promise<LiveR
   return out;
 }
 
-type TripMeta = { tripId: string; tripName: string; roundNumber: number; course: string };
+type TripMeta = { tripId: string; tripName: string; roundNumber: number; course: string; tee: string | null; teeRating: number | null; teeSlope: number | null };
 async function tripRoundsFor(playerId: string, now: Date): Promise<TripMeta[]> {
   const mine = await db().from("scoring_group_players").select("group_id").eq("profile_id", playerId);
   if (mine.error || !mine.data?.length) return [];
@@ -78,13 +78,14 @@ async function tripRoundsFor(playerId: string, now: Date): Promise<TripMeta[]> {
     .in("id", (mine.data as { group_id: string }[]).map((g) => g.group_id))
     .gte("started_at", new Date(now.getTime() - TRIP_WINDOW_MS).toISOString());
   if (groups.error || !groups.data?.length) return [];
-  const rounds = await db().from("golf_trip_rounds").select("id, golf_trip_id, round_number, course_name")
+  const rounds = await db().from("golf_trip_rounds").select("id, golf_trip_id, round_number, course_name, par_tee, par_tee_rating, par_tee_slope")
     .in("id", (groups.data as { golf_trip_round_id: string }[]).map((g) => g.golf_trip_round_id));
   if (rounds.error || !rounds.data?.length) return [];
-  const rows = rounds.data as { golf_trip_id: string; round_number: number; course_name: string | null }[];
+  const rows = rounds.data as { golf_trip_id: string; round_number: number; course_name: string | null; par_tee: string | null; par_tee_rating: number | null; par_tee_slope: number | null }[];
   const trips = await db().from("golf_trips").select("id, name").in("id", rows.map((r) => r.golf_trip_id));
   const nameOf = new Map(((trips.data ?? []) as { id: string; name: string }[]).map((t) => [t.id, t.name]));
-  return rows.map((r) => ({ tripId: r.golf_trip_id, tripName: nameOf.get(r.golf_trip_id) ?? "Golf Trip", roundNumber: r.round_number, course: r.course_name ?? "Golf course" }));
+  return rows.map((r) => ({ tripId: r.golf_trip_id, tripName: nameOf.get(r.golf_trip_id) ?? "Golf Trip", roundNumber: r.round_number, course: r.course_name ?? "Golf course",
+    tee: r.par_tee, teeRating: r.par_tee_rating, teeSlope: r.par_tee_slope }));
 }
 
 /** Each trip's rounds by date, for "Round 3 Final, Round 4 Upcoming" (liveRoundDay.ts). Failed read = no schedule. */
@@ -112,7 +113,7 @@ async function tripCandidates(player: LiveRoundPlayer, now: Date): Promise<LiveR
     const scoring = await getTripRoundScoring(player.profileId, meta.tripId, meta.roundNumber);
     if (!scoring || scoring === "failed") continue;
     const input = fromTripScoring({
-      tripId: meta.tripId, tripName: meta.tripName, scoring, player, course: meta.course, tee: null,
+      tripId: meta.tripId, tripName: meta.tripName, scoring, player, course: meta.course, tee: meta.tee, teeRating: meta.teeRating, teeSlope: meta.teeSlope,
       par: scoring.pars?.pars?.length === 18 ? scoring.pars.pars : null, yards: null, match: null, team: null,
     });
     if (input) out.push({ ...input, schedule: scheduleFor(meta.tripId, meta.roundNumber) });

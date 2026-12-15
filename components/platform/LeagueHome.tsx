@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Copy, Lock, Shuffle, Settings, X } from "lucide-react";
 import { GolfTripScoring } from "./GolfTripScoring";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { GamePicker, HolePicks, playersLabel, Standings } from "./PlayRound";
 import { applyLeagueChange, cardOf, drawPairs, gameCourse, groupOrder, leaderboard, makeTeeTimes, PAIR_FORMATS, PAIR_RULES, pairResults, pairsByPoints, SEGMENT_OPTIONS, skins, toParLabel, ungrouped, type League, type LeagueChange, type LeagueScoring, type PairFormat, type PairRule, type PairSegments } from "@/lib/platform/leagues";
 import { teeTimeLabel, type TeeTiming } from "@/lib/platform/codeTournaments";
@@ -135,7 +136,7 @@ export function LeagueHome({ id, sample, watchCode }: { id?: string; sample?: { 
     </div>
     <h1 className={tourney.name}>{league.name}</h1>
     <header className={styles.courseBar}>
-      <h2>{league.course.name}</h2>
+      <h2>{courseDisplayName(league.course.name)}</h2>
     </header>
     {problem && <p className={tourney.status} role="alert">{problem}</p>}
     <div className={styles.tabs} role="tablist" aria-label="League sections">
@@ -236,7 +237,7 @@ function GroupScoring({ league, group, meId, onStrokes, onInput, onSubmit }: { l
     const mine = cardOf(league, meId);
     onStrokes(card.strokes.flatMap((s, h) => h < 18 && s !== mine[h] ? [{ profileId: meId, hole: h, strokes: s }] : []));
   };
-  return <GolfTripScoring solo stats={false} gps={false} parIsReference par={league.course.par} courseName={league.course.name}
+  return <GolfTripScoring solo stats={false} gps={false} parIsReference par={league.course.par} courseName={courseDisplayName(league.course.name)}
     playerName={nameOf(meId)} initialHoles={initial}
     submittedCard={submitted ? { strokes: cardOf(league, meId).map((s) => s ?? 0), putts: [], fairways: [], greens: [], penalties: [] } : undefined}
     onCardChange={onCardChange}

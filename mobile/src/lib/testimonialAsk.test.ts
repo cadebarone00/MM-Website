@@ -5,7 +5,7 @@ import { MILESTONES, milestoneCopy, testimonialProblem } from "./testimonialAsk.
 
 test("every milestone has words for the push", () => {
   assert.equal(MILESTONES.length, 5);
-  for (const m of MILESTONES) for (const text of [m.headline, m.gold, m.pushTitle, m.pushBody, m.trigger]) assert.ok(text.length > 0);
+  for (const m of MILESTONES) for (const text of [m.headline, m.gold, m.trigger, milestoneCopy(m.id).pushTitle, milestoneCopy(m.id).pushBody]) assert.ok(text.length > 0);
   assert.equal(new Set(MILESTONES.map((m) => m.id)).size, MILESTONES.length);
   assert.equal(milestoneCopy("firstTrip").label, "First trip");
 });

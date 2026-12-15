@@ -2,6 +2,8 @@
  * Testimonial ask (spec: project_specs.md "Testimonial collector", 2026-12-14): the milestones that trigger the ask and
  * the words for each. Plain data + pure helpers so the simulator, the real ask card and the push all use the same words.
  */
+import { PUSH_WORDS } from "@/lib/testimonials/testimonialAsk";
+
 export type TestimonialMilestone = "fifthRound" | "firstTrip" | "firstTourney" | "firstLeague" | "thirtyDays";
 
 export type MilestoneCopy = {
@@ -19,15 +21,16 @@ export type MilestoneCopy = {
   pushBody: string;
 };
 
-export const MILESTONES: readonly MilestoneCopy[] = [
-  { id: "fifthRound", headline: "Congrats on 5 Rounds!", gold: "Share a Review", label: "5th round", trigger: "Finishes their 5th round", pushTitle: "Five rounds on Balata", pushBody: "How's it going? Share a sentence about your experience." },
-  { id: "firstTrip", headline: "Have an Awesome Trip?", gold: "Share a Review!", label: "First trip", trigger: "Their first Golf Trip finishes", pushTitle: "Your trip is done", pushBody: "How did Balata do for your group? Share a sentence." },
-  { id: "firstTourney", headline: "First Tourney Complete!", gold: "Share a Review", label: "First tourney", trigger: "Their first Tourney finishes", pushTitle: "Your tourney is final", pushBody: "How did Balata work for the tournament? Share a sentence." },
-  { id: "firstLeague", headline: "First League Complete!", gold: "Share a Review", label: "First league", trigger: "Their first League season finishes", pushTitle: "League season complete", pushBody: "How did Balata work for your league? Share a sentence." },
-  { id: "thirtyDays", headline: "Enjoying the app?", gold: "Share a Review!", label: "30 days", trigger: "30 days after sign-up, with 3+ rounds", pushTitle: "A month with Balata", pushBody: "What do you think so far? Share a sentence." },
+export const MILESTONES: readonly Omit<MilestoneCopy, "pushTitle" | "pushBody">[] = [
+  { id: "fifthRound", headline: "Congrats on 5 Rounds!", gold: "Share a Review", label: "5th round", trigger: "Finishes their 5th round" },
+  { id: "firstTrip", headline: "Have an Awesome Trip?", gold: "Share a Review!", label: "First trip", trigger: "Their first Golf Trip finishes" },
+  { id: "firstTourney", headline: "First Tourney Complete!", gold: "Share a Review", label: "First tourney", trigger: "Their first Tourney finishes" },
+  { id: "firstLeague", headline: "First League Complete!", gold: "Share a Review", label: "First league", trigger: "Their first League season finishes" },
+  { id: "thirtyDays", headline: "Enjoying the app?", gold: "Share a Review!", label: "30 days", trigger: "30 days after sign-up, with 3+ rounds" },
 ] as const;
 
-export const milestoneCopy = (id: TestimonialMilestone): MilestoneCopy => MILESTONES.find((m) => m.id === id) ?? MILESTONES[0]!;
+const withPush = (m: Omit<MilestoneCopy, "pushTitle" | "pushBody">): MilestoneCopy => ({ ...m, pushTitle: PUSH_WORDS[m.id].title, pushBody: PUSH_WORDS[m.id].body });
+export const milestoneCopy = (id: TestimonialMilestone): MilestoneCopy => withPush(MILESTONES.find((m) => m.id === id) ?? MILESTONES[0]!);
 
 export const QUOTE_MIN = 10;
 export const QUOTE_MAX = 500;

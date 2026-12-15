@@ -8,7 +8,7 @@ test("a good post saves; an empty button is no button", () => {
   const r = feedPostFromBody({ ...base, imageUrl: " https://example.com/a.png ", button: { label: "", action: "screen", target: "" } });
   assert.ok(r.ok);
   if (!r.ok) return;
-  assert.deepEqual(r.value, { title: base.title, body: base.body, imageUrl: "https://example.com/a.png", button: null });
+  assert.deepEqual(r.value, { title: base.title, body: base.body, imageUrl: "https://example.com/a.png", button: null, sponsored: false });
   const withButton = feedPostFromBody({ ...base, button: { label: "Start a trip", action: "screen", target: "/golf-trips" } });
   assert.ok(withButton.ok && withButton.value.button?.target === "/golf-trips");
 });
@@ -40,8 +40,16 @@ test("posted time reads like a person would say it", () => {
   assert.equal(postedAgo("not a date", now), "");
 });
 
+test("sponsored is on only when the admin ticks it", () => {
+  const on = feedPostFromBody({ ...base, sponsored: true });
+  assert.ok(on.ok && on.value.sponsored === true);
+  const off = feedPostFromBody({ ...base, sponsored: "yes" });
+  assert.ok(off.ok && off.value.sponsored === false);
+  assert.equal(feedPostFromRow({ id: "p", title: "T", published_at: "2026-12-14T00:00:00Z", sponsored: true }).sponsored, true);
+});
+
 test("rows → posts: a broken button is dropped, the app only gets what it shows", () => {
   const post = feedPostFromRow({ id: "p1", title: "T", body: "B", image_url: null, button: { label: "Go", action: "launch", target: "/" }, published_at: "2026-11-30T00:00:00Z", removed_at: null });
   assert.equal(post.button, null);
-  assert.deepEqual(Object.keys(appFeedPost(post)).sort(), ["body", "button", "id", "imageUrl", "publishedAt", "title"]);
+  assert.deepEqual(Object.keys(appFeedPost(post)).sort(), ["body", "button", "id", "imageUrl", "publishedAt", "sponsored", "title"]);
 });

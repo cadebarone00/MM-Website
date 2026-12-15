@@ -28,6 +28,7 @@ import { TravelKindIcon } from "./travelKinds";
 import type { TripWeather } from "@/lib/platform/weather/types";
 import type { FlightSummary } from "@/lib/platform/golfTripFlights";
 import { dateRangeLabel, flightsSlide as sharedFlightsSlide } from "@/lib/platform/tripHome";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 
 /** The Info tab's Flights card: the viewer's flight summary, and the Flights page it opens (null = not a link). */
 export interface TripFlights { summary: FlightSummary; href: string | null }
@@ -166,7 +167,7 @@ export function GolfTripHome({ preview, settingsHref, backHref, previewMatch, we
   if (travelState.seed !== travelSeed) setTravelState({ seed: travelSeed, travel: travelSeed });
   const travel = travelState.travel;
   // Golf rounds always show on the itinerary: my tee times, and "Tee time TBD" for rounds I'm not on a tee time for yet.
-  const tripRounds = plannedRounds(draft).map(round => ({ number: round.number, date: round.date, course: draft[`round${round.number}Course`] || "Course TBD" }));
+  const tripRounds = plannedRounds(draft).map(round => ({ number: round.number, date: round.date, course: courseDisplayName(draft[`round${round.number}Course`] || "Course TBD") }));
   const itinerary = travel || tripRounds.length ? withGolfRounds(travel ? itineraryFor(travel) : [], tripRounds) : undefined;
   // Home's boxes, Venue and reminders only get what I'm going on (not invites I haven't accepted, or declined).
   const goingItinerary = itinerary && goingOnly(itinerary);
@@ -254,7 +255,7 @@ export function GolfTripHome({ preview, settingsHref, backHref, previewMatch, we
       {tab === "Home" ? <><InfoAccount onGoToMatches={round => { const target: GolfTripNavigation = { tab: "Golf", golfSection: "Competition", round }; setSelection({ navigation, tab: "Golf", golfNavigation: target }); onNavigationChange?.(target); }} tapInCode={tapInCode} tripId={placesTripId} spectator={spectator} match={previewMatch} viewerName={savedGames?.group.find(player => player.profileId === savedGames.meId)?.name ?? signedInName} competitionTypes={structure.individual || structure.team ? { individual: sharedType?.individual ?? (structure.individual ? "Stroke Play" : null), team: sharedType?.team ?? (structure.team ? "2 Teams" : null) } : null} draftScope={competitionKey ?? "default"} teamNames={previewMatch?.sides.map(side=>side.name)} draft={draft} draftPlayers={draftRoster} teamDraft={teamDraft} isOrganizer={isOrganizer} momentumEvents={momentum.events} settingsHref={settingsHref} flights={flights} weather={weather} itinerary={goingItinerary} travel={travel} tripNow={tripNow} onOpenItinerary={openItinerary} players={previewMatch?.leaderboard.map(row => row.golfer)}
         rounds={plannedRounds(draft).map(round => ({ number: round.number, date: round.date, course: draft[`round${round.number}Course`] || "Course TBD", format: draft[`round${round.number}Format`] || (previewMatch && round.number === previewMatch.round ? previewMatch.formatDef?.label : undefined) }))}
         afterRound={previewMatch ? (roundLive || previewMatch.leaderboard.some(row => row.holes.every(strokes => strokes !== null)) ? previewMatch.round : previewMatch.round - 1) : 0}
-        liveRound={roundLive && previewMatch ? { id: `round-${previewMatch.round}`, kind: "teeTime", title: `Round ${previewMatch.round} · ${previewMatch.course}`, startsAt: (tripNow ?? "").slice(0, 16) } : undefined} /></>
+        liveRound={roundLive && previewMatch ? { id: `round-${previewMatch.round}`, kind: "teeTime", title: `Round ${previewMatch.round} · ${courseDisplayName(previewMatch.course)}`, startsAt: (tripNow ?? "").slice(0, 16) } : undefined} /></>
         : tab === "Golf" ? <>
           <div style={{ display: "contents", ...teamColorVars }}>
             <GolfSlides weather={weather} schedule={preview} now={tripNow} key={`${structure.individual}-${structure.team}`} previewMatch={previewMatch} structure={structure} rsvpKey={rsvpKey} navigation={selection.navigation === navigation ? selection.golfNavigation ?? navigation : navigation} onNavigationChange={onNavigationChange} tripStats={tripStats} scoreChanges={scoreChanges} roundStarted={roundLive} signedInName={signedInName} savedGames={savedGames} organizerGames={organizerGames} spectator={spectator} />
@@ -429,10 +430,11 @@ function GolfSlides({ weather, previewMatch: sourceMatch, schedule, now, structu
   const pickedRound = chosenRound ?? sourceMatch?.round;
   const selected = rounds.find(round => round.number === chosenRound) ?? rounds.find(round => round.number === sourceMatch?.round);
   const previewMatch = useMemo(() => {
-    if (!sourceMatch || !selected || selected.number === sourceMatch.round) return sourceMatch;
+    if (!sourceMatch) return sourceMatch;
+    if (!selected || selected.number === sourceMatch.round) return { ...sourceMatch, course: courseDisplayName(sourceMatch.course) };
     const snapshot = sourceMatch.roundStandings?.find(row => row.round === selected.number);
     return { ...sourceMatch, round: selected.number, roundDate: selected.date,
-      course: schedule?.['round' + selected.number + 'Course'] || 'Course TBD',
+      course: courseDisplayName(schedule?.['round' + selected.number + 'Course'] || 'Course TBD'),
       format: schedule?.['round' + selected.number + 'Format'] || 'Format not set', formatDef: undefined,
       matches: sourceMatch.matches.filter(pairing => pairing.round === selected.number), leaderboard: snapshot?.leaderboard ?? [], par: snapshot?.par ?? sourceMatch.par,
     };
@@ -579,7 +581,7 @@ function GolfSlides({ weather, previewMatch: sourceMatch, schedule, now, structu
       </div></div>
       <p className={styles.roundPickerInfo}>
         {/* Full course name centered above the selected round's format. */}
-        <span className={styles.roundPickerCourse}>{schedule?.[`round${previewMatch.round}Course`] || previewMatch.course || "Course TBD"}</span>
+        <span className={styles.roundPickerCourse}>{courseDisplayName(schedule?.[`round${previewMatch.round}Course`] || previewMatch.course || "Course TBD")}</span>
         <span className={styles.roundPickerFormat}>{schedule?.[`round${previewMatch.round}Format`] || previewMatch.format || "Format not set"}</span>
       </p>
     </div>}

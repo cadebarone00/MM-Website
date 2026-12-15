@@ -15,6 +15,7 @@ export function GET() {
           { "/": "/tourneys/join", "?": { code: "?*" } },
           { "/": "/rounds/join", "?": { code: "?*" } },
           { "/": "/f/*" },
+          { "/": "/website/open" },
         ],
       }],
     },

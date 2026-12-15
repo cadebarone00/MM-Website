@@ -368,6 +368,11 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} sent a message", body: "{Message}" },
     { title: "Message from {Player}", body: "{Message}" },
   ], note: "Never for Message Requests. The message itself is the body. Not in the bell." },
+  { kind: "testimonialAsk", name: "Share a review", switch: "scoresPosted", icon: "megaphone", audience: "A golfer who just hit a milestone", trigger: "Once, after their 5th round, first trip, first tourney, first league season, or 30 days (project_specs.md \"Testimonial collector\"). Each milestone has its own words, sent by lib/testimonials; the 3 versions here are for the test menu only.", link: "/", surfaces: ["phone"], approved: false, personal: true, wording: [
+    { title: "How's Balata going?", body: "Share a quick review. It takes a minute." },
+    { title: "Tell us what you think", body: "Open Balata to share a review." },
+    { title: "Enjoying Balata?", body: "Share a review next time you open the app." },
+  ] },
 ] as const satisfies readonly CatalogEntry[];
 
 export type NotificationKind = (typeof NOTIFICATION_CATALOG)[number]["kind"];

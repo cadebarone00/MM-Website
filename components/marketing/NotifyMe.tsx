@@ -5,6 +5,11 @@ import styles from "./MarketingWebsite.module.css";
 
 /** "Notify me" box (top of the hero, owner 2026-12-12) (project_specs.md "Public coming soon website"): saves an email for launch news. */
 export function NotifyMe({ placement = "download" }: { placement?: "hero" | "download" }) {
+  // Hidden until the waitlist is approved (owner 2026-12-15): set NEXT_PUBLIC_WAITLIST_OPEN=on at build time to show it again.
+  return process.env.NEXT_PUBLIC_WAITLIST_OPEN === "on" ? <NotifyMeBox placement={placement} /> : null;
+}
+
+function NotifyMeBox({ placement }: { placement: "hero" | "download" }) {
   const hero = placement === "hero";
   const inputId = useId(); // two of these boxes can now be on one page (hero + the invite card)
   const [email, setEmail] = useState("");

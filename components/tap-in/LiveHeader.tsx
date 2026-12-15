@@ -6,6 +6,7 @@ import { ChevronLeft } from "lucide-react";
 import { pointsText, type TvBoardData, type TvStatusItem } from "@/lib/platform/liveTv";
 import { tvFromWatch } from "@/lib/platform/liveTvFromWatch";
 import type { WatchView } from "@/lib/platform/watchView";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import styles from "./LiveHeader.module.css";
 
 const POLL_MS = 15_000;
@@ -96,7 +97,7 @@ function StatusLine({ items }: { items: TvStatusItem[] }) {
     return () => { window.clearTimeout(fade); window.clearTimeout(swap); };
   }, [index, count]);
   const item = items[index % Math.max(count, 1)];
-  const course = item?.course ? shortCourse(item.course) : "";
+  const course = item?.course ? shortCourse(courseDisplayName(item.course)) : "";
   const detail = item ? (item.round !== null ? (course ? `Round ${item.round} at ${course}` : `Round ${item.round}`) : course) : "";
   return <div className={styles.status} data-visible={visible ? "" : undefined}>
     <p className={styles.statusWord} data-word={item?.word}>{item?.word ?? " "}</p>

@@ -1,4 +1,5 @@
 import { appPathFromQrUrl } from "@/lib/platform/qrLinks";
+import { openAppPath } from "~/lib/openAppLink.ts";
 import { islandLinkPath } from "~/lib/pushRoutes.ts";
 
 /**
@@ -9,6 +10,8 @@ import { islandLinkPath } from "~/lib/pushRoutes.ts";
  */
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
   try {
+    const open = openAppPath(path);
+    if (open) return open;
     const qr = appPathFromQrUrl(path);
     if (qr) return qr;
     return islandLinkPath(path);

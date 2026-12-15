@@ -54,6 +54,48 @@ export function GameRulesLibrary({ accountActions }: { accountActions?: ReactNod
   </WebsiteShell>;
 }
 
+/**
+ * One game's rules article: Quick Summary, Rules / Scoring / Strategy, FAQ, related games. Shared by the games library pages and by
+ * the public Balata Press page (owner 2026-12-15: same format), which passes its own `footer` instead of the related-games links.
+ */
+export function GameRuleArticle({ game, footer, hideIntro = false, parts, showFaq = true }: { game: GameRule; footer?: ReactNode; hideIntro?: boolean; parts?: readonly (typeof GAME_PARTS)[number]["key"][]; showFaq?: boolean }) {
+  const related = relatedGames(game);
+  return (
+  <article>
+    {!hideIntro && <section className={`${styles.intro} ${styles.gameIntro}`}>
+      {/* Name big, same subheading on every game; one heading so search reads "<Game> Rules, Scoring, and Strategy". */}
+      <h1 className={styles.gameTitle}>{game.name} <span className={styles.subheading}>{GAME_PAGE_SUBHEADING}</span></h1>
+    </section>}
+    <div className={styles.body}>
+      {/* Quick Summary first, then the same three parts (owner 2026-12-13). */}
+      <section id="summary" className={styles.firstBlock} aria-labelledby="summary-title">
+        <h2 id="summary-title">Quick Summary</h2>
+        <p className={styles.summary}>{game.summary}</p>
+      </section>
+
+      {/* Same three parts on every game (owner 2026-12-13): Rules, Scoring, Strategy. */}
+      {GAME_PARTS.filter((part) => !parts || parts.includes(part.key)).map((part) => <section key={part.key} id={part.key} className={styles.block} aria-labelledby={`${part.key}-title`}>
+        <h2 id={`${part.key}-title`}>{part.title}</h2>
+        {game[part.key].map((b, j) => <Block key={j} block={b} />)}
+      </section>)}
+
+      {showFaq && <section className={styles.block} aria-labelledby="faq">
+        <h2 id="faq">FAQ</h2>
+        <div className={styles.faq}>{game.faq.map((f) => <details key={f.q} open><summary>{f.q}</summary><p>{f.a}</p></details>)}</div>
+      </section>}
+
+      {footer !== undefined ? footer : <>
+        {related.length > 0 && <nav className={styles.related} aria-label="Related games">
+          <p className={styles.relatedLabel}>RELATED</p>
+          <ul>{related.map((r) => <li key={r.slug}><Link href={`/website/games/${r.slug}`}>{r.name}</Link></li>)}<li><Link href="/website/games">All golf games</Link></li></ul>
+        </nav>}
+        {related.length === 0 && <p className={styles.back}><Link href="/website/games">← All golf games</Link></p>}
+      </>}
+    </div>
+  </article>
+  );
+}
+
 /** One game's rules page, phone first: Quick Summary, Rules / Scoring / Strategy, FAQ, related games. */
 export function GameRulePage({ game, accountActions }: { game: GameRule; accountActions?: ReactNode }) {
   const url = `${SITE}/website/games/${game.slug}`;
@@ -66,40 +108,10 @@ export function GameRulePage({ game, accountActions }: { game: GameRule; account
       { "@type": "ListItem", position: 3, name: game.name, item: url },
     ],
   };
-  const related = relatedGames(game);
   return <WebsiteShell active="Games" accountActions={accountActions}>
     <JsonLd data={gameFaqJsonLd(game)} />
     <JsonLd data={breadcrumbs} />
-    <article>
-      <section className={`${styles.intro} ${styles.gameIntro}`}>
-        {/* Name big, same subheading on every game; one heading so search reads "<Game> Rules, Scoring, and Strategy". */}
-        <h1 className={styles.gameTitle}>{game.name} <span className={styles.subheading}>{GAME_PAGE_SUBHEADING}</span></h1>
-      </section>
-      <div className={styles.body}>
-        {/* Quick Summary first, then the same three parts (owner 2026-12-13). */}
-        <section id="summary" className={styles.firstBlock} aria-labelledby="summary-title">
-          <h2 id="summary-title">Quick Summary</h2>
-          <p className={styles.summary}>{game.summary}</p>
-        </section>
-
-        {/* Same three parts on every game (owner 2026-12-13): Rules, Scoring, Strategy. */}
-        {GAME_PARTS.map((part) => <section key={part.key} id={part.key} className={styles.block} aria-labelledby={`${part.key}-title`}>
-          <h2 id={`${part.key}-title`}>{part.title}</h2>
-          {game[part.key].map((b, j) => <Block key={j} block={b} />)}
-        </section>)}
-
-        <section className={styles.block} aria-labelledby="faq">
-          <h2 id="faq">FAQ</h2>
-          <div className={styles.faq}>{game.faq.map((f) => <details key={f.q} open><summary>{f.q}</summary><p>{f.a}</p></details>)}</div>
-        </section>
-
-        {related.length > 0 && <nav className={styles.related} aria-label="Related games">
-          <p className={styles.relatedLabel}>RELATED</p>
-          <ul>{related.map((r) => <li key={r.slug}><Link href={`/website/games/${r.slug}`}>{r.name}</Link></li>)}<li><Link href="/website/games">All golf games</Link></li></ul>
-        </nav>}
-        {related.length === 0 && <p className={styles.back}><Link href="/website/games">← All golf games</Link></p>}
-      </div>
-    </article>
+    <GameRuleArticle game={game} />
     <GetTheApp copy={game.cta} />
   </WebsiteShell>;
 }

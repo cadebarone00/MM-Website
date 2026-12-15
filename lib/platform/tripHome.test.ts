@@ -3,6 +3,7 @@ import test from "node:test";
 import { golfDayNumber } from "./savedTripSetup";
 import { roundScoringFrom } from "./teamPoints";
 import { sampleTripPage, type SampleTripOptions } from "../dev/sampleTripPage";
+import type { SimMoment } from "../dev/simTimeline";
 import { card } from "./tripResults/fixtures.test-helpers";
 import { DEFAULT_PAR } from "./tripResults/types";
 import { competitionRoundFormats, dateRangeLabel, flightsSlide, homeSlides, tripHomeView, validDay } from "./tripHome";
@@ -111,7 +112,10 @@ test("two rounds today: round 2 final and round 3 live both counted", () => {
   const view = tripHomeView(liveThree, "2027-04-23T10:00", []);
   assert.deepEqual([...new Set(view.match.matches.map((m) => m.round))], [1, 2, 3]);
   assert.ok(view.match.matches.filter((m) => m.round === 2).every((m) => !!m.result), "round 2 is final");
-  assert.equal(view.match.teamResult!.won![0], 4, "rounds 1 and 2: team 1 won all four matches");
+  const early = view.match.matches.filter((m) => (m.round ?? 0) < 3);
+  assert.equal(early.length, 4);
+  assert.ok(early.every((m) => m.gross?.leader === "left"), "rounds 1 and 2: team 1 won all four matches");
+  assert.ok(view.match.teamResult!.won![0] >= 4, "and those four are counted (round 3's live matches may add more)");
 });
 
 test("without played / netInputs the Golf tab is exactly today's (no engine)", () => {
@@ -125,4 +129,34 @@ test("team-only trip with the server's played rounds (even none): Home still lis
   const view = tripHomeView({ ...p, played: [], netInputs: {} }, "2027-04-20T10:00", []);
   assert.equal(view.match.leaderboard.length, 4);
   assert.equal(view.roster.players.length, 4);
+});
+
+// Trip Home "My Day" snapshot (owner 2026-12-14): `mine` is what I'm doing today, from the sample trip at a stop.
+const mineAt = (moment: SimMoment, competition: SampleTripOptions["competition"] = "team") =>
+  tripHomeView({ ...sampleTripPage({ ...sampleOptions, competition, players: 8, moment }) }, "2027-04-23T10:00", []).mine;
+const R = (round: number, phase: "before" | "live" | "after"): SimMoment => ({ kind: "round", round, phase });
+
+test("my day: a team trip mid-round shows my match; the opponent and the course", () => {
+  const mine = mineAt(R(3, "live"))!;
+  assert.deepEqual([mine.kind, mine.phase, mine.round], ["match", "live", 3]);
+  assert.ok(mine.them && mine.me && mine.course, "both sides and the course");
+  assert.match(mine.main, /UP|DOWN|ALL SQUARE/);
+});
+
+test("my day: before the round it's my tee time; after it, WON / LOST / HALVED", () => {
+  const before = mineAt(R(1, "before"))!;
+  assert.deepEqual([before.phase, before.sub], ["before", "TEE TIME"]);
+  assert.match(before.main, /^\d{1,2}:\d{2} (AM|PM)$/);
+  assert.match(mineAt(R(1, "after"))!.main, /WON|LOST|HALVED/);
+});
+
+test("my day: an individual trip shows my name, thru and score to par", () => {
+  const mine = mineAt(R(2, "live"), "indi")!;
+  assert.deepEqual([mine.kind, mine.phase, mine.matchIndex, mine.them], ["individual", "live", null, null]);
+  assert.match(mine.sub, /^THRU \d+$/);
+  assert.match(mine.main, /^(E|[+−]\d+)$/);
+});
+
+test("my day: no round today (week before, day after) → null so Home shows its Mom content", () => {
+  for (const kind of ["weekBefore", "dayBefore", "dayAfter", "weekAfter"] as const) assert.equal(mineAt({ kind }), null, kind);
 });

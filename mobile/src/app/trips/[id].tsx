@@ -165,15 +165,19 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   const [now] = useState(() => localNow(new Date()));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [coCaptains, setCoCaptains] = useState<{ team: number; profileId: string }[]>([]);
+  const [coOrganizers, setCoOrganizers] = useState<string[]>([]);
   useEffect(() => {
     if (!live || settingsOpen) return;
     let active = true;
+    void apiRaw<{ memberIds?: string[] }>(`/api/app/golf-trips/${id}/co-organizers`).then(reply => {
+      if (active && reply.status === 200) setCoOrganizers(reply.body?.memberIds ?? []);
+    }).catch(() => {});
     void apiRaw<{ roles?: { team: number; profileId: string }[] }>(`/api/app/golf-trips/${id}/co-captains`).then(reply => {
       if (active && reply.status === 200) setCoCaptains(reply.body?.roles ?? []);
     }).catch(() => {});
     return () => { active = false; };
   }, [id, live, settingsOpen]);
-  const view = useMemo(() => live ? tripHomeView(live, now, momentum.events, coCaptains) : null, [live, now, momentum.events, coCaptains]);
+  const view = useMemo(() => live ? tripHomeView(live, now, momentum.events, coCaptains, coOrganizers) : null, [live, now, momentum.events, coCaptains, coOrganizers]);
   // Press and hold a player on Home: Assign / Remove Captain, Co-captain, Co-Organizer (same rules as Trip Settings).
   const roleActionsFor = useTripRoleMenu({ trip: live?.savedTrip ?? null, values: (live?.setupSnapshot.values as Record<string, unknown> | undefined) ?? null,
     viewer: live ? { profileId: live.viewer.profileId, isOrganizer: live.viewer.isOrganizer } : null, coCaptains, onChanged: () => void reload() });
@@ -220,6 +224,8 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   // Start round (spec "Start round"): the screen, opened from the bar, a notification (?start=1) or the 5-minute prompt.
   const [startOpen, setStartOpen] = useState(start === "1");
   const [scorecardNow, setScorecardNow] = useState(false);
+  // Home's My Day tapped on my live round: opens my scoring (each tap opens it again, without remounting the sheet).
+  const [scorecardOpens, setScorecardOpens] = useState(0);
   useEffect(() => onStartPrompt((tripId) => { if (tripId !== id) return false; setStartOpen(true); return true; }), [id]);
   const seated = live?.scoring && live.scoring.profileId === live.viewer.profileId ? live.scoring.scoring : null;
   const startView = useMemo(() => seated && view ? startRoundView({ scoring: seated, meId: live!.viewer.profileId, tripId: id, tripName: view.tripName,
@@ -341,10 +347,12 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
       <View style={{ flex: 1, marginBottom: bottomBar }}>
       {view && (tab === "Home" ? (
         <ScrollView contentContainerStyle={styles.scroll} onScroll={collapse.onScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload(true)} tintColor={colors.goldBright} />}>
-          <TripHome profileIdOf={(name) => live?.savedTrip.members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId ?? null} view={view} invite={invite} strokesTripId={live ? id : null} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} basis={live?.setupSnapshot.basis} playerStats={live?.setupSnapshot.values.playerStats !== false} tripStats={tripStats}
+          <TripHome profileIdOf={(name) => live?.savedTrip.members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId ?? null} view={view} invite={invite} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} basis={live?.setupSnapshot.basis} playerStats={live?.setupSnapshot.values.playerStats !== false} tripStats={tripStats}
             onOpenItinerary={() => setTab("Itinerary")}
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings}
-            onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} roleActionsFor={roleActionsFor} />
+            onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} roleActionsFor={roleActionsFor}
+            startRound={startView?.round ?? null} onStartRound={startView ? () => setStartOpen(true) : undefined}
+            scoringRound={seated && myGroup && groupStarted(myGroup) ? seated.roundNumber : null} onOpenScoring={seated && myGroup && groupStarted(myGroup) ? () => setScorecardOpens((n) => n + 1) : undefined} />
         </ScrollView>
       ) : tab === "Golf" ? (
         <PredictCovered.Provider value={menuOpen}><TripGolf openBet={openBet} match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
@@ -400,7 +408,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
         {/* Player & Attest (part 2d slice 3): today's round, for a seated member only; the sheet tucks into the bottom. */}
         {/* Start round: the only way in. Until my group starts, a Start round bar sits where the scorecard goes. */}
         {live.scoring && live.scoring.profileId === live.viewer.profileId && (tab === "Home" || tab === "Golf") && (myGroupStarted
-          ? <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}:${scorecardNow}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={scorecardNow} onSubmitted={(roundId) => void cardSubmitted(roundId)} match={view?.match ?? null}
+          ? <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}:${scorecardNow}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={scorecardNow} openSignal={scorecardOpens} onSubmitted={(roundId) => void cardSubmitted(roundId)} match={view?.match ?? null}
             statsOn={roundStatsOn(live.setupSnapshot.values as Record<string, unknown>, live.scoring.scoring.roundNumber)} />
           : startView && <StartRoundBar label={`Round ${startView.round} · ${startView.teeClock ? `Tee time ${startView.teeClock}` : startView.groupLabel}`} onPress={() => setStartOpen(true)} />)}
         {startOpen && startView && <TripStartRound photoOf={(profileId) => live?.savedTrip.members.find((m) => m.profileId === profileId)?.avatarUrl} view={startView} tripId={id} onClose={() => setStartOpen(false)} onRefresh={() => reload()}

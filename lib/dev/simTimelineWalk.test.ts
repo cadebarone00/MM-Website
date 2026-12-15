@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { tripHomeView } from "../platform/tripHome.ts";
 import { sampleTripPage, type SampleCompetition, type SampleTripOptions } from "./sampleTripPage.ts";
 import { momentLabel, simMoments, type SimMoment } from "./simTimeline.ts";
+import { matchBoxView } from "../platform/matchBoxView.ts";
+import { withHoleStandings } from "../platform/matchCenter.ts";
 
 /** The whole made-up trip, walked stop by stop through the REAL trip page code (spec Project 2: "Done ="). */
 const options = (competition: SampleCompetition, moment: SimMoment): SampleTripOptions => ({ competition, players: 8, moment, seed: 4, predict: false, stats: false,
@@ -66,4 +68,60 @@ test("TO WIN is the whole trip from the first stop to the last", () => {
   assert.equal(new Set(available).size, 1, `available changed along the trip: ${available}`);
   const view = viewAt("team", { kind: "dayAfter" });
   assert.equal(view.match.teamResult!.available, view.match.roundScoring!.reduce((sum, r) => sum + r.pointsAvailable, 0));
+});
+
+/** Trip Home "My Day" (owner 2026-12-14): the snapshot at every stop. */
+const ROUND_DAY_MATE: Record<number, number> = { 2: 3, 4: 5 }; // the afternoon round of a two-round day
+test("My Day at every stop: nothing off the trip days; my round otherwise; the next round once this one is done", () => {
+  for (const competition of ["team", "indi", "both"] as const) for (const { moment, label, view } of walk(competition)) {
+    const mine = view.mine;
+    if (moment.kind !== "round") { assert.equal(mine, null, `${competition} ${label}`); continue; }
+    assert.ok(mine, `${competition} ${label}: something to show`);
+    const mate = ROUND_DAY_MATE[moment.round];
+    if (moment.phase === "before") assert.deepEqual([mine!.round, mine!.phase], [moment.round, "before"], `${competition} ${label}`);
+    if (moment.phase === "after") assert.deepEqual([mine!.round, mine!.phase], mate ? [mate, "before"] : [moment.round, "final"], `${competition} ${label}`);
+    if (moment.phase === "live") {
+      // My round is live, or (a match decided before the 18th) my match is over and the day's next round is shown.
+      const here = mine!.round === moment.round && (mine!.phase === "live" || (mine!.kind === "match" && mine!.phase === "final"));
+      const next = !!mate && mine!.round === mate && mine!.phase === "before";
+      assert.ok(here || next, `${competition} ${label}: got round ${mine!.round} ${mine!.phase}`);
+      if (mine!.round === moment.round) assert.equal(mine!.kind, competition === "indi" || moment.round === COUNTING_ROUND ? "individual" : "match", `${competition} ${label}`);
+    }
+    assert.ok(mine!.course && mine!.label && mine!.main, `${competition} ${label}: course, label and the big text are filled`);
+  }
+});
+
+test("My Day: a finished match says WON / LOST / HALVED; a live one UP / DOWN / ALL SQUARE; an individual round has a score to par", () => {
+  let liveShown = 0;
+  for (const round of [1, 2, 3, 5, 6]) {
+    const done = viewAt("team", { kind: "round", round, phase: "after" });
+    if (!(round in ROUND_DAY_MATE)) assert.match(done.mine!.main, /^(WON|LOST|HALVED)$/, `round ${round} after`);
+    const live = viewAt("team", { kind: "round", round, phase: "live" }).mine!;
+    // Live, or already decided (a match can finish before the 18th: then its result, or the afternoon's tee time).
+    assert.match(live.main, /^(\d+ UP|\d+ DOWN|ALL SQUARE|WON|LOST|HALVED|\d{1,2}:\d{2} (AM|PM))$/, `round ${round} live`);
+    if (/UP|DOWN|ALL SQUARE/.test(live.main)) liveShown++;
+  }
+  assert.ok(liveShown >= 1, "at least one live stop shows a match still going");
+  const individual = viewAt("indi", { kind: "round", round: 4, phase: "live" }).mine!;
+  assert.match(individual.main, /^(E|[+−]\d+)$/);
+  assert.match(individual.sub, /^THRU \d+$/);
+});
+
+/** The match slide-up's box is the Golf tab's box (owner 2026-12-15): one match worked out alone = the same match worked out in the list. */
+test("the match sheet shows what the Golf tab's list shows, for every match at every stop", () => {
+  let checked = 0;
+  for (const competition of ["team", "both"] as const) for (const { label, view } of walk(competition)) {
+    const board = view.match;
+    const listed = withHoleStandings(board).matches;
+    board.matches.forEach((pairing, i) => {
+      if ((pairing.round ?? board.round) !== board.round) return;
+      const alone = withHoleStandings({ ...board, matches: [pairing] }).matches[0];
+      for (const net of [false, true]) for (const roundStarted of [false, true]) {
+        const opts = { net, roundStarted, predictOn: true, showStats: true };
+        assert.deepEqual(matchBoxView(alone, opts), matchBoxView(listed[i], opts), `${competition} ${label} match ${i + 1} net=${net} started=${roundStarted}`);
+      }
+      checked++;
+    });
+  }
+  assert.ok(checked > 20, `checked ${checked} matches`);
 });
