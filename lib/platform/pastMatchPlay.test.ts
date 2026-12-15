@@ -14,10 +14,10 @@ test("match play from hole scores (owner 2026-12-09): lower wins the hole; close
   assert.equal(matchPlay([fours().slice(0, 9), fours({ 8: 3 })], 9)!.winner, 1);
 });
 
-test("Nassau: Front 9, Back 9, Overall, a point each", () => {
+test("Nassau: Front 9 ½, Back 9 ½, Overall 1 (owner 2026-12-14)", () => {
   const r = matchPlay([fours({ 0: 3 }), fours({ 10: 3, 11: 3 })], 18, true)!;
   assert.deepEqual(r.nassau, [0, 1, 1]);
-  assert.deepEqual(matchPoints({ winner: r.winner, nassau: r.nassau }), [1, 2]);
+  assert.deepEqual(matchPoints({ winner: r.winner, nassau: r.nassau }), [0.5, 1.5]);
   assert.deepEqual(matchPoints({ winner: "halved" }), [0.5, 0.5]);
 });
 
@@ -26,4 +26,9 @@ test("strokes go on the hardest holes; none without every hole handicap", () => 
   assert.deepEqual(strokesByHole(3, si, 18)!.slice(0, 4), [1, 1, 1, 0]);
   assert.deepEqual(strokesByHole(20, si, 18)!.slice(0, 3), [2, 2, 1]);
   assert.equal(strokesByHole(3, null, 18), null);
+});
+
+test("a forfeit gives the side that didn't forfeit the full match (owner 2026-12-14)", () => {
+  assert.deepEqual(matchPoints({ winner: 1, result: "Forfeit" }), [0, 1]);
+  assert.deepEqual(matchPoints({ winner: 0, result: "Forfeit" }, true), [2, 0], "Nassau round: front ½ + back ½ + overall 1");
 });

@@ -17,7 +17,7 @@ function trip(a: (number | null)[], b: (number | null)[], roundScoring?: GolfMat
 test("round settings come from the organizer's Format choices (key = day-slot); skipped rounds and defaults handled", () => {
   const rounds = [{ number: 1, dayNumber: 1 }, { number: 2, dayNumber: 1 }, { number: 3, dayNumber: 2 }];
   const settings = roundScoringFrom(rounds, { "0-1": { ...defaultRoundComp(8), format: "Fourball", nassau: true } }, { "1-0": false }, 8);
-  assert.deepEqual(settings.map((s) => [s.round, s.nassau, s.pointsAvailable]), [[1, false, 4], [2, true, 6]], "round 1 default 4 singles, round 2 two 2v2 Nassau = 6, round 3 not a comp round");
+  assert.deepEqual(settings.map((s) => [s.round, s.nassau, s.pointsAvailable]), [[1, false, 4], [2, true, 4]], "round 1 default 4 singles, round 2 two 2v2 Nassau = 4 (½ + ½ + 1 per match), round 3 not a comp round");
 });
 
 test("non-Nassau: a finished match pays its points per match; available = the organizer's totals", () => {
@@ -28,13 +28,14 @@ test("non-Nassau: a finished match pays its points per match; available = the or
 test("Nassau: front, back and overall each pay; the back nine counts even after the match is decided", () => {
   // Ace wins 1–9; Bo wins 10–14; 15–18 halved. Overall: Ace wins 4&3 on 15, but the back nine still finishes: Bo wins it.
   const a = PAR.map((p, h) => h < 9 ? p - 1 : h < 14 ? p + 1 : p), b = PAR;
-  const nassau = [{ round: 1, matchPlay: true, pointsPerMatch: 1, nassau: true, pointsAvailable: 3 }];
-  assert.deepEqual(teamPoints(trip(a, b, nassau)), { points: [2, 1], available: 3 }, "Ace: front + overall; Bo: back");
+  // Front ½, back ½, overall 1 (owner 2026-12-14).
+  const nassau = [{ round: 1, matchPlay: true, pointsPerMatch: 1, nassau: true, pointsAvailable: 2 }];
+  assert.deepEqual(teamPoints(trip(a, b, nassau)), { points: [1.5, 0.5], available: 2 }, "Ace: front + overall; Bo: back");
   // Ace wins the front, Bo the whole back: the overall is all square.
-  assert.deepEqual(teamPoints(trip(PAR.map((p, h) => h < 9 ? p - 1 : p + 1), b, nassau))?.points, [1.5, 1.5]);
+  assert.deepEqual(teamPoints(trip(PAR.map((p, h) => h < 9 ? p - 1 : p + 1), b, nassau))?.points, [1, 1]);
   // Halved overall: front Ace, back Bo, overall square.
   const level = PAR.map((p, h) => h < 3 ? p - 1 : h >= 9 && h < 12 ? p + 1 : p);
-  assert.deepEqual(teamPoints(trip(level, PAR, nassau))?.points, [1.5, 1.5]);
+  assert.deepEqual(teamPoints(trip(level, PAR, nassau))?.points, [1, 1]);
 });
 
 test("stroke play rounds pay no match points; no settings and no matches = nothing to show", () => {

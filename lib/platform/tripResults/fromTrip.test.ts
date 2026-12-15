@@ -27,7 +27,7 @@ test("fromTrip: compFormats / compRounds / teeMatches / submittedTeams become Ro
   const input = resultsInputFromTrip(trip, setup, [], {}, 1);
   assert.deepEqual(input.players, ["a", "b", "c", "d"]);
   assert.deepEqual(input.teams, [["a", "b"], ["c", "d"]]);
-  assert.deepEqual(input.rounds.map(r => [r.round, r.inCompetition, r.format, r.scoring, r.pointsPerMatch, r.count]), [[1, true, "Singles", "Net", 2, undefined], [2, false, "Counting Scores", "Gross", 2, 3]]);
+  assert.deepEqual(input.rounds.map(r => [r.round, r.inCompetition, r.format, r.scoring, r.pointsPerMatch, r.count]), [[1, true, "Singles", "Net", 2, undefined], [2, false, "Counting Scores", "Gross", 1, 3]]);
   assert.deepEqual(input.rounds[0].par, DEFAULT_PAR);
   assert.deepEqual(input.matches[1], [{ a: ["a"], b: ["c"] }, { a: ["b"], b: ["d"] }]);
   assert.equal(input.individual, "Stableford");

@@ -7,7 +7,7 @@ import { memberPlaceIds } from "@/lib/platform/predictFromSaved";
 import { loadPlayedTripRound } from "@/lib/platform/tripScoringServer";
 import { publicHistory } from "@/lib/platform/tripCardOddsServer";
 import { courseHandicap, strokesReceived } from "@/lib/platform/roundGames";
-import { countOf, defaultRoundComp, isCountingScores, type RoundCompSettings } from "@/lib/platform/roundCompetition";
+import { COUNTING_POINTS, countOf, defaultRoundComp, isCountingScores, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { countingResult, type CountingResult } from "@/lib/platform/countingScores";
 import { countedPerTeam, teamStrokeRoundsOf, teamStrokeTotals, teamWinOf, type TeamWin } from "@/lib/platform/teamWin";
 
@@ -57,7 +57,7 @@ export async function countingRounds(trip: SavedGolfTrip): Promise<CountingRound
     const net = comp.scoring !== "Gross";
     const received = net ? await handicapStrokes(everyone, nameOf, par) : undefined;
     // Never more than the smaller team has (countingResult does the same), so the card's "best N" is what really counts.
-    const count = Math.min(countOf(comp), names[0].length || 1, names[1].length || 1), points = comp.pointsPerMatch;
+    const count = Math.min(countOf(comp), names[0].length || 1, names[1].length || 1), points = COUNTING_POINTS; // always 1 (owner 2026-12-14)
     return { round: slot.number, count, points, net, result: countingResult({ teams: names, holes, par, count, points, received }) };
   }));
 }

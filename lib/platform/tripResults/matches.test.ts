@@ -82,10 +82,10 @@ test("shared-ball net subtracts the side's strokes", () => {
   assert.deepEqual([r.mode, r.text], ["net", "AS"]);
 });
 
-test("nassau 2 pts: front A, back B, overall halved → points [3, 3]", () => {
+test("nassau 2 pts: front A (1), back B (1), overall halved (1 each) → points [2, 2]", () => {
   const a = [...Array(9).fill(3), ...Array(9).fill(4)], b = [...Array(9).fill(4), ...Array(9).fill(3)];
   const r = matchResult({ rules: rules({ nassau: true, pointsPerMatch: 2 }), index: 0, a: ["A"], b: ["B"], scoring: card(1, { A: a, B: b }), mode: "gross", strokes: null });
-  assert.deepEqual(r.points, [3, 3]);
+  assert.deepEqual(r.points, [2, 2]);
   assert.deepEqual([r.nassau!.front.lead, r.nassau!.back.lead, r.nassau!.overall.lead], [9, -9, 0]);
 });
 

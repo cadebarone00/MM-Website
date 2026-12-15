@@ -52,7 +52,12 @@ export function strokesByHole(strokes: number, strokeIndex: (number | null)[] | 
 }
 
 /** Points a match gives each side: Regular 1 (½ each when halved); Nassau 1 for each part. */
-export function matchPoints(m: { winner: MatchWinner; nassau?: [MatchWinner, MatchWinner, MatchWinner] }): [number, number] {
+/** Nassau parts' worth as a share of a match's points (owner 2026-12-14): Front ½, Back ½, Overall 1 — 2 a match. */
+export const NASSAU_WEIGHTS = [0.5, 0.5, 1] as const;
+export function matchPoints(m: { winner: MatchWinner; nassau?: [MatchWinner, MatchWinner, MatchWinner]; result?: string }, nassauRound = false): [number, number] {
+  // A forfeit hands the side that didn't forfeit the match's full value: all of front, back and overall in a Nassau round (owner 2026-12-14).
+  if (m.result === "Forfeit" && m.winner !== "halved") { const full = nassauRound ? 2 : 1; return m.winner === 0 ? [full, 0] : [0, full]; }
   const parts = m.nassau ?? [m.winner];
-  return parts.reduce<[number, number]>((p, w) => w === "halved" ? [p[0] + 0.5, p[1] + 0.5] : w === 0 ? [p[0] + 1, p[1]] : [p[0], p[1] + 1], [0, 0]);
+  return parts.reduce<[number, number]>((p, w, k) => { const v = m.nassau ? NASSAU_WEIGHTS[k] : 1;
+    return w === "halved" ? [p[0] + v / 2, p[1] + v / 2] : w === 0 ? [p[0] + v, p[1]] : [p[0], p[1] + v]; }, [0, 0]);
 }

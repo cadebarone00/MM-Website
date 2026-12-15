@@ -14,7 +14,7 @@ import type { TripSetup } from "./predictBets";
 export type Chances = [number, number, number];
 export interface MatchOdds {
   chances: Chances; /** Already decided (or every hole played): the chances are certain. */ done: boolean;
-  /** Points the left side is expected to get (exact once done) out of `worth` (points × 3 for an 18-hole Nassau). */
+  /** Points the left side is expected to get (exact once done) out of `worth` (points × 2 for an 18-hole Nassau: ½ + ½ + 1). */
   leftPoints: number; worth: number;
 }
 export interface CardOdds {
@@ -89,11 +89,12 @@ function matchOdds(holes: Chances[], nassau: boolean, points: number): { odds: M
     const [front, back] = state.split(",").map(Number);
     const total = front + back;
     chances[total > 0 ? 0 : total < 0 ? 2 : 1] += p;
-    const won = split < holes.length ? result(front) + result(back) + result(total) : result(total);
+    // Nassau (owner 2026-12-14): Front ½, Back ½, Overall 1.
+    const won = split < holes.length ? 0.5 * result(front) + 0.5 * result(back) + result(total) : result(total);
     add(leftPoints, key(points * won), p);
   }
   const done = Math.max(...chances) > 1 - 1e-9;
-  const worth = points * (split < holes.length ? 3 : 1);
+  const worth = points * (split < holes.length ? 2 : 1);
   const expected = [...leftPoints].reduce((a, [k, p]) => a + (k / 1000) * p, 0);
   return { odds: { chances, done, leftPoints: expected, worth }, leftPoints };
 }
@@ -128,7 +129,7 @@ export function cardOdds(setup: TripSetup, models: PlayerModel[] = buildCardMode
       if (setup.teamEvent) {
         anyMatch = true;
         const leftIsTeam0 = (players[left[0]].team ?? 0) === 0;
-        const segments = match.nassau && course.par.length === 18 ? 3 : 1;
+        const segments = match.nassau && course.par.length === 18 ? 2 : 1; // Nassau ½ + ½ + 1
         const worth = match.points * segments;
         totalPoints += worth;
         // Convolve: team 0's points so far + this match's points for team 0.

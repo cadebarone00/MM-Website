@@ -110,3 +110,13 @@ test("1 / 0 for fairways and greens (owner 2026-12-14), and blank totals: holes 
   assert.deepEqual(ann.fairway!.slice(0, 4), ["center", "right", "center", null]);
   assert.deepEqual(ann.green!.slice(0, 3), ["right", "center", null]);
 });
+
+test("stats pasted into a round with Stats off are still read (owner 2026-12-14: pasting turns that round's stats on)", () => {
+  const d = draft(); (d.rounds[1] as { stats?: boolean }).stats = true;
+  const rounds = sheetRounds(d);
+  const grid = scoreTemplateText(rounds).split("\n").map((l) => l.split("\t"));
+  grid[5][13] = "4"; grid[6][13] = "2";
+  const off = rounds.map((r) => r.number === 2 ? { ...r, stats: false } : r);
+  const ann = readPastedScores(grid.map((r) => r.join("\t")).join("\n"), off).players.find((p) => p.player === "a" && p.round === 2)!;
+  assert.equal(ann.putts?.[0], 2);
+});

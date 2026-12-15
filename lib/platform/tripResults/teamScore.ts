@@ -33,16 +33,16 @@ export function teamPointsScore(matches: MatchResult[], counting: { round: numbe
     // Still being played: half its points to each team in Projected (like a match with no lead yet).
     for (const s of [0, 1] as const) { won[s] += round.points[s]; projected[s] += round.final ? round.points[s] : round.available / 2; }
   }
-  // TO WIN covers the whole trip (every competition round, played or not): matches × points (× 3 Nassau); a Counting
+  // TO WIN covers the whole trip (every competition round, played or not): matches × points (× 2 Nassau: ½ + ½ + 1); a Counting
   // Scores round pays its points; a round with no matches set yet uses its settings' total (teamPoints.ts roundScoringFrom).
   let available = 0;
   for (const rule of rounds) {
     if (!rule.inCompetition) continue;
     const countingRound = counting.find((c) => c.round === rule.round);
     if (countingRound) { available += countingRound.available; continue; }
-    if (rule.format === "Counting Scores") { available += rule.pointsPerMatch; continue; }
+    if (rule.format === "Counting Scores") { available += 1; continue; } // always 1 point (owner 2026-12-14)
     const count = matchCounts?.[rule.round] ?? new Set(matches.filter((m) => m.round === rule.round).map((m) => m.index)).size;
-    available += count > 0 ? count * rule.pointsPerMatch * (rule.nassau && rule.matchType === "Match Play" ? 3 : 1) : rule.pointsAvailable ?? 0;
+    available += count > 0 ? count * rule.pointsPerMatch * (rule.nassau && rule.matchType === "Match Play" ? 2 : 1) : rule.pointsAvailable ?? 0; // Nassau ½ + ½ + 1
   }
   return { by: "points", won, projected, available, strokes: null, counted: null };
 }

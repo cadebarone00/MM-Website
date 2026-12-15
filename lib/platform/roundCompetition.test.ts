@@ -15,10 +15,10 @@ test("two-player sides need four players per match; extras are left over", () =>
   assert.equal(playersLeftOver(round), 2);
 });
 
-test("Nassau triples what each match pays", () => {
+test("Nassau doubles what each match pays: front ½, back ½, overall 1 (owner 2026-12-14)", () => {
   const round = { ...defaultRoundComp(8), nassau: true, pointsPerMatch: 0.5 };
-  assert.equal(pointsPerMatchTotal(round), 1.5);
-  assert.equal(roundPointsAvailable(round), 6);
+  assert.equal(pointsPerMatchTotal(round), 1);
+  assert.equal(roundPointsAvailable(round), 4);
 });
 
 test("stroke play has no matches and no match points", () => {
@@ -48,7 +48,7 @@ test("Tee Sheet slots decide the matches and points (owner 2026-12-09), with or 
   const fourball = { ...defaultRoundComp(12), format: "Fourball" as const };
   assert.equal(roundMatchCount(fourball, slots), 3);
   assert.equal(roundPointsAvailable(fourball, slots), 3);
-  assert.equal(roundPointsAvailable({ ...fourball, nassau: true }, slots), 9);
+  assert.equal(roundPointsAvailable({ ...fourball, nassau: true }, slots), 6);
   const singles = defaultRoundComp(12);
   assert.equal(roundMatchCount(singles, slots), 6);
   assert.equal(roundPointsAvailable(singles, slots), 6);

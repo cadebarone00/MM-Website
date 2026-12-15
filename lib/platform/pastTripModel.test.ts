@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { sheetRounds } from "./pastTripScoreRounds.ts";
 import { applyResultChanges, checkDraft, draftFromJson, emptyDraft, pastTripResults, type TripDraft } from "./pastTripModel.ts";
 
 const TODAY = "2026-11-09";
@@ -236,7 +237,7 @@ test("what was remembered (owner 2026-12-09): hole by hole works out winners (Na
   assert.deepEqual(problems, []);
   assert.deepEqual(trip!.matches[0].nassau, [0, 1, 0]);
   assert.equal(trip!.matches[0].result, "1 up");
-  assert.deepEqual(pastTripResults(trip!).teamTotals, [2, 1]);
+  assert.deepEqual(pastTripResults(trip!).teamTotals, [1.5, 0.5]);
   d.scores = d.scores.slice(0, 1);
   assert.ok(checkDraft(d, TODAY).problems.some((p) => p.step === "scores" && /add every hole to work out who won/.test(p.message)));
 
@@ -303,12 +304,21 @@ test("a player who missed a round (owner 2026-12-14) ranks below everyone who pl
 
 test("forfeit match (owner 2026-12-14): the named side wins, the empty side forfeited; both sides empty is flagged", () => {
   const d = teamDraft();
-  d.matches[2] = { id: "m3", round: 2, sides: [[], ["d"]], winner: null, forfeit: true };
+  d.matches[2] = { id: "m3", round: 2, sides: [["b"], ["d"]], winner: null, forfeit: 0 };
   const { trip, problems } = checkDraft(d, TODAY);
   assert.deepEqual(problems, []);
   const m3 = trip!.matches.find((m) => m.round === 2 && m.sides[1][0] === "d")!;
   assert.equal(m3.winner, 1);
   assert.equal(m3.result, "Forfeit");
-  d.matches[2].sides = [[], []];
-  assert.ok(checkDraft(d, TODAY).problems.some((p) => /only the side that didn't forfeit/.test(p.message)));
+  assert.deepEqual(m3.sides, [["b"], ["d"]], "both names kept");
+  d.matches[2].forfeit = true;
+  assert.ok(checkDraft(d, TODAY).problems.some((p) => /pick who forfeited/.test(p.message)));
+});
+
+test("forfeit (owner 2026-12-14): both players in a forfeited match keep a scorecard row, so a real score is never dropped", () => {
+  const d = teamDraft();
+  d.remember = "holes";
+  d.matches[2] = { id: "m3", round: 2, sides: [["b"], ["d"]], winner: null, forfeit: 0 };
+  const r2 = sheetRounds(d).find((r) => r.number === 2)!;
+  assert.deepEqual(r2.rows.map((x) => x.key).sort(), ["a", "b", "c", "d"]);
 });

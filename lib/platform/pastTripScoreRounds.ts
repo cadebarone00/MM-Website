@@ -18,10 +18,16 @@ export function sheetRounds(draft: TripDraft): SheetRound[] {
     const base = { number: r.number, holes, par: (r.holePars ?? []).slice(0, holes), stats: draft.remember === "holes" && r.stats !== false,
       // "Round 1 - Fourball at Mid Pines" (owner 2026-12-14): plain dash and words, no dots.
       title: `Round ${r.number} - ${r.format}${r.course.trim() ? ` at ${r.course.trim()}` : ""}` };
-    const matches = draft.matches.filter((m) => m.round === r.number && !m.forfeit); // a forfeit has no card to fill
+    const all = draft.matches.filter((m) => m.round === r.number);
+    // A forfeit (owner 2026-12-14): the shared-ball card is skipped, but whoever didn't forfeit still played their own
+    // ball and keeps their row, so their round counts (and they aren't shown as DNF).
+    const matches = all.filter((m) => m.forfeit === undefined);
     if (draft.remember === "holes" && isMatchRound(kind, r.format)) {
       if (!ownBall(r.format as PastFormat)) return [{ ...base, stats: false, rows: matches.flatMap((m) => ([0, 1] as const).map((s) => ({ key: `${m.id}:${s}`, name: m.sides[s].map(name).join(" & "), side: { match: m.id, side: s } }))) }];
-      return [{ ...base, rows: matches.flatMap((m) => [...m.sides[0], ...m.sides[1]]).map((id) => ({ key: id, name: name(id) })) }];
+      // Everyone in a match this round keeps a row, forfeits included (owner 2026-12-14: a blank row is fine, a missing one
+      // drops a real score); when individual scores count, every player does.
+      const ids = solo ? named.map((p) => p.id) : [...new Set(all.flatMap((m) => [...m.sides[0], ...m.sides[1]]))];
+      return [{ ...base, rows: ids.map((id) => ({ key: id, name: name(id) })) }];
     }
     // When the team wins on strokes, every own-ball round needs everyone's score (owner 2026-12-12).
     const scored = r.format === COUNTING || ((solo || teamByStrokes(draft)) && ownBall(r.format as PastFormat));
@@ -202,7 +208,8 @@ export function readScoreGrid(grid: unknown[][], rounds: SheetRound[]): SheetSco
         out.players.push({ round: r.number, player: who.key, holes: holes.some((v) => v !== null) ? holes : null, total: holes.some((v) => v !== null) ? null : total });
         continue;
       }
-      if (!r.stats || who.side || !values.some((v) => v !== null)) continue;
+      // Stats are read even when the round's Stats switch is off (owner 2026-12-14): pasting them turns it on.
+      if (who.side || !values.some((v) => v !== null)) continue;
       let line = out.players.find((x) => x.round === r.number && x.player === who.key);
       if (!line) { line = { round: r.number, player: who.key, holes: null, total: null }; out.players.push(line); }
       if (stat === "putts") line.putts = values.map((v) => v === null || !Number.isFinite(Number(v)) ? null : Number(v));

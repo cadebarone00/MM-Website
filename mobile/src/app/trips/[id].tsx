@@ -205,6 +205,15 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   const settings = () => { setSettingsStart(undefined); setSettingsOpen(true); };
   // The ☰ app menu replaces the back arrow; Exit trip lives inside it (owner 2026-11-26).
   const [menuOpen, setMenuOpen] = useState(false);
+  // Imported trip → Lobby in the menu (owner 2026-12-14), only for the person who imported it (the lobby answers 200).
+  const [canLobby, setCanLobby] = useState(false);
+  const importedId = state.kind === "imported" ? state.data.savedTrip.trip.id : null;
+  useEffect(() => {
+    if (!importedId) return;
+    let live = true;
+    void apiRaw<{ ok?: boolean }>(`/api/golf-trips/${importedId}/lobby`).then((r) => { if (live) setCanLobby(r.status === 200 && !!r.body?.ok); });
+    return () => { live = false; };
+  }, [importedId]);
   const [scoringOpen, setScoringOpen] = useState(false);
   // Start round (spec "Start round"): the screen, opened from the bar, a notification (?start=1) or the 5-minute prompt.
   const [startOpen, setStartOpen] = useState(start === "1");
@@ -264,7 +273,9 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   if (state.kind === "imported") return <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
     <NoSwipeBack />
     <ImportedTrip data={state.data} onMenu={() => setMenuOpen(true)} />
-    <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit Trip", onPress: () => { setMenuOpen(false); router.back(); } }} />
+    <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)}
+      tripShortcuts={canLobby && importedId ? [{ label: "Lobby", icon: "people-outline", onPress: () => { setMenuOpen(false); router.push({ pathname: "/trips/lobby", params: { id: importedId, name: state.name } }); } }] : undefined}
+      exit={{ label: "Exit Trip", onPress: () => { setMenuOpen(false); router.back(); } }} />
   </SafeAreaView>;
 
   return (

@@ -11,14 +11,14 @@ const m = (round: number, index: number, over: Partial<MatchResult> = {}): Match
   points: [0, 0], projected: [0, 0], ...over,
 });
 
-test("points: two rounds of matches add up; available = matches × points (× 3 with Nassau)", () => {
+test("points: two rounds of matches add up; available = matches × points (× 2 with Nassau: front ½, back ½, overall 1)", () => {
   const matches = [
     m(1, 0, { points: [1, 0], projected: [1, 0] }), m(1, 1, { points: [0.5, 0.5], projected: [0.5, 0.5] }),
     m(2, 0, { points: [0, 3], projected: [0, 3] }),
   ];
   const s = teamPointsScore(matches, [], [rules({ round: 1 }), rules({ round: 2, pointsPerMatch: 1, nassau: true })]);
   assert.equal(s.by, "points");
-  assert.deepEqual([s.won, s.projected, s.available, s.strokes, s.counted], [[1.5, 3.5], [1.5, 3.5], 5, null, null]);
+  assert.deepEqual([s.won, s.projected, s.available, s.strokes, s.counted], [[1.5, 3.5], [1.5, 3.5], 4, null, null]);
 });
 
 test("points: projected adds live matches by their current lead", () => {

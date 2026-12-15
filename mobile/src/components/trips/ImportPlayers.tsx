@@ -76,8 +76,7 @@ export function ImportPlayers({ players, team, teamNames, showHcp, count, onCoun
   // list), and found again when coming back. Removing yourself (you didn't play) sticks.
   useEffect(() => {
     if (!me) return;
-    if (mine) onMe(mine.id);
-    else if (players.length === 0) onAdd({ name: me.name, username: me.username, photoUrl: me.photoUrl, handicap: null, team: team ? 0 : null }, true);
+    if (mine) onMe(mine.id); // adding me (and putting me on a team) is done by the import screen itself
   }, [me]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when my profile has loaded
   const shown = useMemo(() => {
     const added = new Set(players.flatMap((p) => p.profileId ? [p.profileId] : []));

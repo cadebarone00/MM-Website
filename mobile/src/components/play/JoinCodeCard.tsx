@@ -23,8 +23,11 @@ export function JoinCodeCard({ kind = "round", onJoin, style, compact = false, f
 
   function join() {
     if (trip) {
+      // A past trip's 6-character claim code (owner 2026-12-14) → Claim Trip; anything else is the Trip link.
+      const claim = code.trim().replace(/-/g, "").toUpperCase();
+      if (/^[A-Z2-9]{6}$/.test(claim)) { onJoin?.(); router.push({ pathname: "/trips/claim", params: { code: claim } }); setCode(""); return; }
       const link = tripJoinValueFromText(code);
-      if (!link) { setError("Paste the whole trip link you were sent."); return; }
+      if (!link) { setError("Paste the whole trip link, or the 6-character trip code."); return; }
       onJoin?.();
       router.push({ pathname: SCREEN.trip, params: { code: link } });
       setCode("");
@@ -39,12 +42,12 @@ export function JoinCodeCard({ kind = "round", onJoin, style, compact = false, f
   return (
     <Box style={[styles.card, style]}>
       <Text style={styles.title}>{TITLE[kind]}</Text>
-      {!compact && <Text style={styles.hint}>{trip ? "Paste the trip link you were sent." : "Enter the code you were sent."}</Text>}
+      {!compact && <Text style={styles.hint}>{trip ? "Paste the trip link or enter the trip code you were sent." : "Enter the code you were sent."}</Text>}
       <View style={styles.row}>
         <TextInput
           value={trip ? code : shownJoinCode(code)}
           onChangeText={(text) => { setCode(trip ? text : typedJoinCode(text)); setError(null); }}
-          placeholder={trip ? "Trip link" : "Join Code"}
+          placeholder={trip ? "Trip link or code" : "Join Code"}
           placeholderTextColor={colors.searchFaint}
           autoCapitalize={trip ? "none" : "characters"}
           autoCorrect={false}

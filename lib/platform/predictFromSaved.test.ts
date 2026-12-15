@@ -60,7 +60,7 @@ test("the saved card: team odds add up, matches named, my next match from my sid
   assert.deepEqual(cy.next?.mine, ["Cy"]);
   assert.deepEqual(cy.next?.theirs, ["Ace"]);
   assert.equal(cy.next?.format, "Singles");
-  assert.deepEqual(built.card.matches.map((m) => m.worth), [1, 1, 6], "18-hole Nassau = 3 × 2 points");
+  assert.deepEqual(built.card.matches.map((m) => m.worth), [1, 1, 4], "18-hole Nassau = 2 × 2 points (front ½, back ½, overall 1)");
   assert.deepEqual(cy.points, [0, 0], "nothing finished yet");
 });
 
@@ -123,7 +123,7 @@ test("a Counting Scores round (owner 2026-12-08): both teams play it, the model 
   const setup = tripSetupFromSaved(input({}, extra))!;
   assert.deepEqual(setup.rounds[1].matches, []);
   assert.equal(setup.rounds[1].fill, undefined, "no random pairings for a counting round");
-  assert.deepEqual(setup.rounds[1].counting && [setup.rounds[1].counting.left, setup.rounds[1].counting.right, setup.rounds[1].counting.counting, setup.rounds[1].counting.points], [["pA", "pB"], ["pC", "pD"], 1, 3]);
+  assert.deepEqual(setup.rounds[1].counting && [setup.rounds[1].counting.left, setup.rounds[1].counting.right, setup.rounds[1].counting.counting, setup.rounds[1].counting.points], [["pA", "pB"], ["pC", "pD"], 1, 1], "Counting Scores is always 1 point");
   const byName = savedTripMatchesByName({ ...values, ...extra }, (setupSnapshot as { basis: never }).basis, (savedTrip as { members: never }).members);
   assert.deepEqual(byName[2].map((m) => [m.left, m.right, m.counting]), [[["Ace", "Bo"], ["Cy", "Di"], 1]]);
   const phone = tripSetupFromPreview(savedTripPresentation(savedTrip, null, "2027-04-22"), { individual: true, team: true }, {}, null, byName);

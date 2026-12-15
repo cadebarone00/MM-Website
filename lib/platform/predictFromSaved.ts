@@ -73,7 +73,7 @@ export function tripSetupFromSaved(input: SavedTripPredictInput): TripSetup | nu
       .map((m) => ({ left: m.a, right: m.b, points: comp.pointsPerMatch > 0 ? comp.pointsPerMatch : 1, nassau: !!comp.nassau, net: comp.scoring !== "Gross" }));
     const open = included[slot.key] === false || isCountingScores(comp) ? null : unpairedOf(comp, teams.rosters, matches.flatMap((m) => [m.left, m.right]));
     const counting = included[slot.key] !== false && isCountingScores(comp)
-      ? { left: teams.rosters[0], right: teams.rosters[1], points: comp.pointsPerMatch, nassau: false, net: comp.scoring !== "Gross", counting: countOf(comp) } : null;
+      ? { left: teams.rosters[0], right: teams.rosters[1], points: 1, nassau: false, net: comp.scoring !== "Gross", counting: countOf(comp) } : null;
     // Real holes: each golfer's own entry (the same reading as the trip leaderboard).
     if (played) {
       for (const p of players) {
@@ -123,7 +123,7 @@ export function savedTripMatchesByName(values: Record<string, unknown>, basis: T
     const open = teams && !isCountingScores(comp) ? unpairedOf(comp, teams.rosters, real.flatMap((m) => [m.a, m.b])) : null;
     if (open) matches.push({ left: open.left.map(name), right: open.right.map(name), ...how, open: open.open });
     // Counting Scores (owner 2026-12-08): both teams play the whole round; the model adds up each team's best Count.
-    if (teams && isCountingScores(comp)) matches.push({ left: teams.rosters[0].map(name), right: teams.rosters[1].map(name), ...how, counting: countOf(comp) });
+    if (teams && isCountingScores(comp)) matches.push({ left: teams.rosters[0].map(name), right: teams.rosters[1].map(name), ...how, points: 1, counting: countOf(comp) });
     if (matches.length) out[slot.number] = matches;
   }
   return out;

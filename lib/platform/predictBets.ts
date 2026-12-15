@@ -388,6 +388,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       if (!left.length || !right.length) continue;
       const leftTeam = players[left[0]].team ?? 0;
       const segments = match.nassau ? [[0, 9], [9, 18], [0, 18]] : [[0, 18]];
+      const worth = (from: number, to: number) => match.points * (match.nassau && to - from === 9 ? 0.5 : 1); // Nassau ½ / ½ / 1 (owner 2026-12-14)
       for (const [from, to] of segments) {
         let lead = 0, closed: number | null = null;
         for (let h = from; h < to; h++) {
@@ -405,10 +406,11 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
           [left, right].forEach((sidePlayers, which) => teamScores[r][index][which].push(teamScore(how, sidePlayers, holes, r, match.net ? received[r] : null)));
         }
         const result = lead > 0 ? 1 : lead < 0 ? 0 : 0.5;
-        simTeam[leftTeam] += match.points * result;
-        simTeam[1 - leftTeam] += match.points * (1 - result);
-        for (const p of left) simPlayer[p] += match.points * result;
-        for (const p of right) simPlayer[p] += match.points * (1 - result);
+        const w = worth(from, to);
+        simTeam[leftTeam] += w * result;
+        simTeam[1 - leftTeam] += w * (1 - result);
+        for (const p of left) simPlayer[p] += w * result;
+        for (const p of right) simPlayer[p] += w * (1 - result);
       }
     }
     roundTeam[r][s] = [simTeam[0] - team0[0], simTeam[1] - team0[1]];
