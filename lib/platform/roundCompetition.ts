@@ -97,15 +97,23 @@ export function playersPerSide(format: RoundFormat): number {
   return ROUND_FORMATS.find(item => item.name === format)?.perSide ?? 1;
 }
 
-/** Match play: every match is two sides of the format's size. Stroke play has no matches. */
+/**
+ * Does this round have head-to-head matches? Match play OR stroke play matches (owner 2026-12-14: "you can do that with
+ * stroke play matches or match play matches"); not an individual Stroke Play / Stableford round or Counting Scores.
+ */
+export function hasMatches(settings: Pick<RoundCompSettings, "format">): boolean {
+  return !isCountingScores(settings) && settings.format !== "Stroke Play" && settings.format !== "Stableford";
+}
+
+/** Every match is two sides of the format's size (match play or stroke play matches). */
 export function roundMatches(settings: RoundCompSettings): number {
-  if (settings.matchType !== "Match Play" || isCountingScores(settings)) return 0;
+  if (!hasMatches(settings)) return 0;
   return Math.floor(Math.max(0, settings.players) / (playersPerSide(settings.format) * 2));
 }
 
 /** Players left over after the matches are filled (they don't fit a full match). */
 export function playersLeftOver(settings: RoundCompSettings): number {
-  if (settings.matchType !== "Match Play" || isCountingScores(settings)) return 0;
+  if (!hasMatches(settings)) return 0;
   return Math.max(0, settings.players) - roundMatches(settings) * playersPerSide(settings.format) * 2;
 }
 
@@ -119,7 +127,7 @@ export function pointsPerMatchTotal(settings: RoundCompSettings): number {
  * (a slot = 4 players: 2 singles matches or 1 two-player match, with or without a time set); otherwise the player count.
  */
 export function roundMatchCount(settings: RoundCompSettings, teeTimes?: readonly string[] | null): number {
-  if (settings.matchType !== "Match Play" || isCountingScores(settings)) return 0;
+  if (!hasMatches(settings)) return 0;
   return teeTimes?.length ? teeTimes.length * matchesPerTeeTime(settings.format) : roundMatches(settings);
 }
 
