@@ -4,10 +4,10 @@ import { matchDraftRounds } from "@/lib/platform/matchDraft";
 export type SimulatorFormat = "Singles" | "Fourball" | "Alternate Shot";
 export type SimulatorMethod = "Response" | "Ranks" | "Randomized" | "Manual";
 
-/** A fresh fictional trip with independent rooms for its three rounds. */
+/** A fresh fictional trip (the 6-round simulator trip) with independent rooms for its match play rounds. */
 /** `grouped` (Match Selection boxes, 2026-12-05 spec): every round in one box instead of a selection per round. Manual is box-only. */
 export function sampleMatchSelection(players: number, format: SimulatorFormat, method: SimulatorMethod, today: string, now: string, grouped = false) {
-  const page = sampleTripPage({ competition: "team", players, state: "scheduled", seed: 1, predict: false, stats: false, teamColors: ["maroon", "white"], viewAs: "organizer", today, now });
+  const page = sampleTripPage({ competition: "team", players, moment: { kind: "weekBefore" }, seed: 1, predict: false, stats: false, teamColors: ["maroon", "white"], viewAs: "organizer", today, now });
   const values = page.setupSnapshot.values;
   const formats = values.compFormats as Record<string, Record<string, unknown>>;
   page.setupSnapshot.values = { ...values, compFormats: Object.fromEntries(Object.entries(formats).map(([key, settings]) => [key, { ...settings, format }])),

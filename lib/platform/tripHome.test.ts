@@ -66,7 +66,7 @@ test("Team points read each round's settings by its golf day, not its trip day, 
 });
 
 // Trip results engine on the trip page (Task 7): the sample trip is on round 2 (live); round 1 is "played".
-const sampleOptions: SampleTripOptions = { competition: "team", players: 4, state: "live", seed: 3, predict: true, stats: true, teamColors: ["maroon", "white"], viewAs: "organizer", today: "2027-04-23", now: "2027-04-23T15:00:00.000Z" };
+const sampleOptions: SampleTripOptions = { competition: "team", players: 4, moment: { kind: "round", round: 2, phase: "live" }, formats: "singles", nowLocal: "10:00", seed: 3, predict: true, stats: true, teamColors: ["maroon", "white"], viewAs: "organizer", today: "2027-04-23", now: "2027-04-23T15:00:00.000Z" };
 const ids = (p: ReturnType<typeof sampleTripPage>) => p.savedTrip.members.map((m) => m.profileId!);
 const toPar = (label: string) => label === "E" ? 0 : Number(label.replace("−", "-"));
 
@@ -82,8 +82,8 @@ test("a points trip mid-round 2 shows round 1's final matches, round 2's live ma
   assert.equal(team.by, "points");
   assert.equal(team.won![0], 2, "team 1 won both round-1 matches");
   assert.ok(team.projected![0] + team.projected![1] >= team.won![0] + team.won![1], "projected adds round 2's live leads");
-  // TO WIN = the whole trip (3 rounds × 2 matches), not only the rounds with scores; same as the round settings' total.
-  assert.equal(team.available, 6);
+  // TO WIN = the whole trip (6 rounds × 2 matches), not only the rounds with scores; same as the round settings' total.
+  assert.equal(team.available, 12); // 6 rounds × 2 singles matches (the 6-round simulator trip)
   assert.equal(team.available, view.match.roundScoring!.reduce((sum, r) => sum + r.pointsAvailable, 0));
   assert.equal(view.roundLive, true);
 });
@@ -102,11 +102,12 @@ test("individual board totals rounds 1–2, today = round 2, thru from round 2",
 });
 
 test("two rounds today: round 2 final and round 3 live both counted", () => {
-  const p = sampleTripPage(sampleOptions);
+  const p = sampleTripPage({ ...sampleOptions, moment: { kind: "round", round: 3, phase: "live" } });
   const [a0, b0, a1, b1] = ids(p);
   const par = (delta: number) => DEFAULT_PAR.map((x) => x + delta);
   const score = (round: number) => card(round, { [a0]: par(-1), [a1]: par(-1), [b0]: par(0), [b1]: par(0) });
-  const liveThree = { ...p, scoring: { ...p.scoring!, scoring: { ...p.scoring!.scoring, roundNumber: 3 } }, played: [score(1), score(2)], netInputs: {} };
+  assert.equal(p.scoring!.scoring.roundNumber, 3, "the afternoon round is live");
+  const liveThree = { ...p, played: [score(1), score(2)], netInputs: {} };
   const view = tripHomeView(liveThree, "2027-04-23T10:00", []);
   assert.deepEqual([...new Set(view.match.matches.map((m) => m.round))], [1, 2, 3]);
   assert.ok(view.match.matches.filter((m) => m.round === 2).every((m) => !!m.result), "round 2 is final");
@@ -114,7 +115,14 @@ test("two rounds today: round 2 final and round 3 live both counted", () => {
 });
 
 test("without played / netInputs the Golf tab is exactly today's (no engine)", () => {
-  const view = tripHomeView(sampleTripPage(sampleOptions), "2027-04-23T10:00", []);
+  const view = tripHomeView({ ...sampleTripPage(sampleOptions), played: undefined, netInputs: undefined }, "2027-04-23T10:00", []);
   assert.equal(view.match.teamResult, undefined);
   assert.equal(view.match.sitOuts, undefined);
+});
+
+test("team-only trip with the server's played rounds (even none): Home still lists every player", () => {
+  const p = sampleTripPage({ ...sampleOptions, moment: { kind: "weekBefore" } });
+  const view = tripHomeView({ ...p, played: [], netInputs: {} }, "2027-04-20T10:00", []);
+  assert.equal(view.match.leaderboard.length, 4);
+  assert.equal(view.roster.players.length, 4);
 });

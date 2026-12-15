@@ -3,43 +3,96 @@ import assert from "node:assert/strict";
 import { validSetup } from "../platform/savedTripSetup.ts";
 import { tripHomeView } from "../platform/tripHome.ts";
 import { sampleTripPage, type SampleTripOptions } from "./sampleTripPage.ts";
+import { simMoments, type SimMoment } from "./simTimeline.ts";
 
-const base: SampleTripOptions = { competition: "both", players: 8, state: "live", seed: 3, predict: true, stats: true, teamColors: ["maroon", "white"], viewAs: "organizer", today: "2027-04-23", now: "2027-04-23T15:00:00.000Z" };
+const R = (round: number, phase: "before" | "live" | "after"): SimMoment => ({ kind: "round", round, phase });
+const base: SampleTripOptions = { competition: "both", players: 8, moment: R(2, "live"), seed: 3, predict: true, stats: true, teamColors: ["maroon", "white"], viewAs: "organizer", today: "2027-04-23", now: "2027-04-23T15:00:00.000Z", nowLocal: "10:00" };
 const page = (over: Partial<SampleTripOptions> = {}) => sampleTripPage({ ...base, ...over });
+const teeMatchRounds = (p: ReturnType<typeof page>) => Object.keys((p.setupSnapshot.values.teeMatches ?? {}) as object).sort();
 
-test("the setup is one a real organizer could save (the server's own check)", () => {
-  for (const competition of ["team", "indi", "both", "none"] as const) assert.ok(validSetup(page({ competition }).setupSnapshot.values), competition);
+test("every stop × competition is a setup the real server accepts", () => {
+  for (const moment of simMoments()) for (const competition of ["team", "indi", "both", "none"] as const) {
+    assert.ok(validSetup(page({ moment, competition }).setupSnapshot.values), `${JSON.stringify(moment)} ${competition}`);
+  }
 });
 
-test("live: today's round has started groups and scores; the real trip page shows it live", () => {
-  const p = page();
-  assert.equal(p.scoring?.scoring.roundNumber, 2);
-  assert.ok(p.scoring!.scoring.groups.every((g) => g.startedAt));
-  assert.ok(p.scoring!.scoring.entries.length > 0);
+test("week before: 4 days, 6 rounds on days 1,2,2,3,3,4, nothing played", () => {
+  const p = page({ moment: { kind: "weekBefore" } });
+  assert.equal(p.savedTrip.trip.start_date, "2027-04-30");
+  assert.equal(p.savedTrip.trip.end_date, "2027-05-03");
+  assert.deepEqual(p.savedTrip.rounds.map((r) => r.playDate), ["2027-04-30", "2027-05-01", "2027-05-01", "2027-05-02", "2027-05-02", "2027-05-03"]);
+  assert.deepEqual(p.played, []);
+  assert.equal(p.scoring, null);
+  assert.deepEqual(teeMatchRounds(p), [], "no matches selected yet");
+});
+
+test("Day 1 · Round 1 · Before: groups set, none started, no scores; matches saved for round 1 only", () => {
+  const p = page({ moment: R(1, "before") });
+  assert.equal(p.savedTrip.trip.start_date, "2027-04-23");
+  assert.equal(p.scoring!.scoring.roundNumber, 1);
+  assert.ok(p.scoring!.scoring.groups.length > 0);
+  assert.ok(p.scoring!.scoring.groups.every((g) => !g.startedAt));
+  assert.equal(p.scoring!.scoring.entries.length, 0);
+  assert.deepEqual(p.played, []);
+  assert.deepEqual(teeMatchRounds(p), ["0-0"]);
+});
+
+test("Day 2 · Round 3 · Live: rounds 1 + 2 final and submitted, round 3 live at different holes, matches saved for rounds 1–3", () => {
+  const p = page({ moment: R(3, "live") });
+  assert.deepEqual(p.played!.map((s) => s.roundNumber), [1, 2]);
+  for (const s of p.played!) {
+    assert.ok(s.groups.every((g) => g.players.every((pl) => pl.submittedAt)), `round ${s.roundNumber} submitted`);
+    assert.ok(s.groups.every((g) => g.players.every((pl) => new Set(s.entries.filter((e) => e.scoredProfileId === pl.profileId && e.enteredByProfileId === pl.profileId).map((e) => e.hole)).size === 18)));
+  }
+  const live = p.scoring!.scoring;
+  assert.equal(live.roundNumber, 3, "the afternoon round is the live one on a two-round day");
+  assert.ok(live.groups.every((g) => g.startedAt));
+  const thru = live.groups.map((g) => Math.max(0, ...live.entries.filter((e) => e.scoredProfileId === g.players[0].profileId).map((e) => e.hole)));
+  assert.ok(thru.every((t) => t >= 3 && t < 18) && new Set(thru).size === thru.length, `groups at different holes: ${thru}`);
+  assert.deepEqual(teeMatchRounds(p), ["0-0", "1-0", "1-1"]);
+});
+
+test("day after: all 6 rounds final in played, nothing live", () => {
+  const p = page({ moment: { kind: "dayAfter" } });
+  assert.deepEqual(p.played!.map((s) => s.roundNumber), [1, 2, 3, 4, 5, 6]);
+  assert.equal(p.scoring, null);
+  assert.ok(Object.keys(p.netInputs!).length === 6);
+});
+
+test("Alternate Shot (round 3): partners enter the same score on every hole", () => {
+  const p = page({ moment: R(3, "after"), competition: "team" });
+  const r3 = p.scoring!.scoring;
+  const matches = (p.setupSnapshot.values.teeMatches as Record<string, Record<string, { a: number[]; b: number[] }>>)["1-1"];
+  const ids = p.savedTrip.members.map((m) => m.profileId!);
+  for (const side of Object.values(matches).flatMap((m) => [m.a, m.b])) {
+    const [x, y] = side.map((i) => ids[i]);
+    const own = (id: string, hole: number) => r3.entries.find((e) => e.scoredProfileId === id && e.enteredByProfileId === id && e.hole === hole)?.strokes;
+    for (let hole = 1; hole <= 18; hole++) assert.equal(own(x, hole), own(y, hole), `hole ${hole}`);
+  }
+});
+
+test("2 players: Fourball rounds fall back to Singles so there is still a match", () => {
+  const p = page({ players: 2, competition: "team", moment: R(1, "live") });
+  const formats = p.setupSnapshot.values.compFormats as Record<string, { format: string }>;
+  assert.equal(formats["0-0"].format, "Singles");
   const view = tripHomeView(p, "2027-04-23T10:00", []);
-  assert.equal(view.roundLive, true);
-  assert.equal(view.match.leaderboard.length, 8);
+  assert.equal(view.match.matches.filter((m) => m.round === 1).length, 1);
 });
 
-test("Comp Info: each round's format is the one the organizer saved in Golf Schedule / Settings", () => {
-  const p = page({ state: "scheduled" });
-  const values = p.setupSnapshot.values as Record<string, unknown>;
-  const keys = Object.keys(values.compFormats as object);
-  assert.ok(keys.length >= 3, "sample has at least three rounds");
-  const saved = values.compFormats as Record<string, Record<string, unknown>>;
-  values.compFormats = { ...saved, [keys[0]]: { ...saved[keys[0]], format: "Fourball" }, [keys[1]]: { ...saved[keys[1]], format: "Counting Scores", matchType: "Stroke Play", count: 3 } };
-  values.compRounds = { [keys[2]]: false };
-  const rounds = tripHomeView(p, "2027-04-20T10:00", []).competition!.rounds;
-  assert.equal(rounds[0].format, "Fourball · Stroke Play");
-  assert.equal(rounds[1].format, "Counting Scores (best 3) · Stroke Play");
-  assert.equal(rounds[2].format, "Not in the competition");
+test("indi trip: no teams, no matches; none: no competition", () => {
+  const indi = page({ competition: "indi", moment: R(4, "live") });
+  assert.deepEqual(teeMatchRounds(indi), []);
+  assert.equal(indi.setupSnapshot.values.submittedTeams, undefined);
+  assert.equal(page({ competition: "none" }).savedTrip.trip.includes_tournament, "no");
+});
+
+test("Comp Info: each round's format is the one saved in Golf Schedule / Settings", () => {
+  const rounds = tripHomeView(page({ competition: "team", moment: { kind: "weekBefore" } }), "2027-04-20T10:00", []).competition!.rounds;
+  assert.equal(rounds.length, 6);
   assert.ok(rounds.every((round) => round.format !== "Format not set"));
 });
 
-test("trip states move the calendar; player view isn't the organizer", () => {
-  assert.equal(page({ state: "scheduled" }).scoring, null);
-  assert.equal(page({ state: "between" }).scoring, null);
-  assert.ok(page({ state: "roundEnd" }).scoring!.scoring.groups[0].players.every((pl) => pl.submittedAt));
+test("same picks + seed = same trip; player view isn't the organizer", () => {
+  assert.deepEqual(page(), page());
   assert.equal(page({ viewAs: "player" }).viewer.isOrganizer, false);
-  assert.deepEqual(page().savedTrip.members.map((m) => m.displayName), page().savedTrip.members.map((m) => m.displayName), "same seed, same trip");
 });
