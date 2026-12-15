@@ -20,7 +20,8 @@ import { tripSchedule } from "./tripScheduleView";
 import type { SavedTravelSnapshot } from "./savedTripTravel";
 import { tapInPath } from "./tapIn";
 import { roundScoringFrom } from "./teamPoints";
-import { roundFormatLine } from "./tripTeeSheet";
+import { roundCompParts, roundFormatLine, tripTeeSheet } from "./tripTeeSheet";
+import { mySnapshot, type MySnapshot } from "./mySnapshot";
 import type { TripCorrections } from "./tripCorrections";
 import type { TripRoundScoring } from "./tripScoring";
 import { goingOnly, itineraryFor, type TripTravel } from "./tripTravel";
@@ -117,6 +118,8 @@ export type TripHomeView = {
   games: { tripId: string; meId: string; group: { profileId: string; name: string; photoUrl?: string | null }[]; organizerGames: Record<string, GameId[]> | undefined };
   /** Organizer → Predict (saved on the trip): shown or not, and the bets switched off. */
   predict: { on: boolean; off: string[] };
+  /** Home's top, "My Day" (owner 2026-12-14): what I'm doing today (my match, or my round); null = not playing today. */
+  mine: MySnapshot | null;
 };
 
 /** Golf → Games' group: the players in my scoring group today; before groups exist, everyone who accepted (website and app). */
@@ -263,5 +266,24 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
     games: { tripId: savedTrip.trip.id, meId: viewer.profileId, group: tripGamesGroup(savedTrip.members, live?.groups, viewer.profileId),
       organizerGames: setup.gameRounds as Record<string, GameId[]> | undefined },
     predict: predictSettingsFrom(setup),
+    mine: mySnapshot({ today: now.slice(0, 10), viewerName, match, structure, started: !!live?.groups.find((g) => g.players.some((p) => p.profileId === viewer.profileId))?.startedAt, rounds: mySnapshotRounds(rounds, setup, data.setupSnapshot.basis),
+      myTees: myTeeTimes(setup, data.setupSnapshot.basis, accepted.map((m) => m.displayName), competitive, viewerName) }),
   };
+}
+
+/** The trip's rounds with each one's saved team format ("Alternate Shot"; the individual type when there's no team format), for the "My Day" label. */
+function mySnapshotRounds(rounds: MomRound[], setup: Record<string, unknown>, basis: SetupBasis): MomRound[] {
+  const formats = new Map(tripSchedule(setup, basis).slots.map((slot) => { const parts = roundCompParts(setup, slot.key); return [slot.number, parts && !parts.out ? parts.team ?? parts.indi : null] as const; }));
+  return rounds.map((round) => ({ ...round, format: formats.get(round.number) ?? round.format }));
+}
+
+/** The rounds I'm on the tee sheet for, with my tee time ("HH:mm", null = none set yet). */
+function myTeeTimes(setup: Record<string, unknown>, basis: SetupBasis, names: string[], competitive: boolean, me: string | null): { round: number; time: string | null }[] {
+  if (!me) return [];
+  try {
+    return tripTeeSheet(setup, basis, names, competitive).flatMap((slot) => {
+      const group = slot.groups.find((g) => g.players.includes(me));
+      return group ? [{ round: slot.number, time: group.time }] : [];
+    });
+  } catch { return []; }
 }

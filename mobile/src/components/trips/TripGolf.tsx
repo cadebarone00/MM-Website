@@ -20,6 +20,7 @@ import { holesDone, pairingStatus, playerPoints, parColor, parLabel, roundDay, s
 import { plannedRounds, type GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { golfSections, type CompetitionStructure, type GolfTripSection } from "@/lib/platform/golfTripNavigation";
 import { matchScoring, matchWinPct, normalizeCompetitor, type GolfMatchPreview, type GolfMatchSide } from "@/lib/platform/golfTripPreviewFixture";
+import { roundTeamNames } from "@/lib/platform/matchTeamNames";
 import { standingsFormat as describeStandingsFormat } from "@/lib/platform/historicalTripStandings";
 import { withHoleStandings } from "@/lib/platform/matchCenter";
 import { shownUsername } from "@/lib/platform/playerUsername";
@@ -524,10 +525,8 @@ function Matches({ full, match, roundStarted, showStats, predictOn, paint, setup
   const pairings = scored.matches.filter((p) => (p.round ?? full.round) === match.round);
   const original = full.matches.filter((p) => (p.round ?? full.round) === match.round);
   const offset = competitionMatchOffset(full, match.round);
-  // The two teams: the matches' own side names when every match is the same two, else the competition's two sides.
-  const sideNames = pairings.map((m) => [normalizeCompetitor(m.left).name, m.right ? normalizeCompetitor(m.right).name : undefined]);
-  const same = sideNames.length > 0 && !!sideNames[0][0] && !!sideNames[0][1] && sideNames.every(([l, r]) => l === sideNames[0][0] && r === sideNames[0][1]);
-  const teamNames: [string, string] = same ? [sideNames[0][0]!, sideNames[0][1]!] : [match.sides[0]?.name ?? "Team A", match.sides[1]?.name ?? "Team B"];
+  // The two teams (one rule for the Golf tab and Home's match slide-up): lib/platform/matchTeamNames.ts.
+  const teamNames = roundTeamNames({ ...scored, sides: match.sides }, match.round);
   // Trip results engine: team players in no match this round ("1 Maroon player sits out").
   const sitOut = sitOutLine(sitOutCounts(full.sitOuts, match.round), [teamNames[0], teamNames[1]]);
   if (!pairings.length) return setup ? <MatchDraftLine setup={setup} match={match} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} /> : <Empty text="Your matchups will show here" />;
