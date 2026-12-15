@@ -11544,3 +11544,67 @@ App needs: explain the rules in plain language, allow the correct group sizes an
 
 Owner decisions: Balata Press uses gross scores; play every scheduled hole; the final scheduled hole cannot be pressed and its winner banks one point. Open product decisions: tie handling; downstream correction and recovery behavior. Scoring core and a round adapter are locally implemented for recorded gross scores. The adapter follows the supplied playing order and waits for missing scores or a winning side's bank/press decision; an unresolved press remains pending. Expo Play setup, host decisions and shared-round scoring are implemented locally using existing saved picks; deployment and phone verification are outstanding. Compliance review: docs/press-match-review.md.
 
+
+## Drills menu (2026-12-14)
+**Side:** App
+
+Replace the flat drills list with four category boxes, local drill search and a rounded Friends/Worldwide leaderboard panel. Category libraries retain the existing drill start flow. People search, scoring and leaderboard results are future work. Existing library states: Long Game, Irons and Short Game have no drills; Putting contains Around the World. Back returns from a category to the menu; the existing session start and finish remain unchanged. Phone verification remains outstanding. Routine presentation choices: Codex's call.
+
+## Around the World first flow (2026-12-14)
+**Side:** App
+
+One screen-local drill iteration: ten putts at 3, 5 or 8 feet; ten points per make, universal medal thresholds and perfect-score mastery recognition. Choose live entry with undo or enter the total afterward. Results can retry or return to difficulty or library. No saved progress or live friend broadcast in this iteration; phone verification remains outstanding. Distances and rules are initial choices for owner feedback.
+
+2026-12-14 revision: setup uses the shared Start Round visual language, difficulty-specific parameters and screen-visit best, bullet instructions and the player card. One make/miss entry screen supports entry during or after play; results are still screen-local. Phone check remains outstanding.
+
+2026-12-14 medal revision: Bronze starts at 60%, Silver at 75%, Gold at 90%, and a perfect score receives Balata 100. Around the World has ten attempts, so its attainable scores are multiples of ten. Results remain screen-local.
+## Friends live drills and played priority (2026-12-14)
+**Side:** App + Server
+
+Start Around the World creates a friend-visible session using the existing permitted friend audience. Finishing with ten recorded putts stores the calculated score and marks the session final; cancelling does not mark it played. A fresh drill cancels older unfinished drill sessions, and stale unfinished sessions disappear after three hours. Friends use a drill card with the selected difficulty and current best medal, and a live drill takes precedence over an earlier completed round while active. Once activity is final, a played round today takes precedence over a completed drill; a completed drill appears in Played if no round exists. Existing privacy, block and deleted-profile filtering apply. Results and difficulty-specific bests are server stored; a migration is required. Unfinished entry is not recovered on app restart; abandoned sessions expire. Existing friend drill visibility is limited to the normal audience and self-reported results. Device verification and deployment remain outstanding.
+
+## Feature: Testimonial collector (owner request 2026-12-14) — APPROVED 2026-12-14 ("yes"). Simulator built in Building blocks (mobile, uncommitted). Part 1 BUILT 2026-12-14 uncommitted (supabase/testimonials.sql NOT run yet; /admin/testimonials; website hidden until 3 approved). Parts 2 + 3 not started. Anonymous option added to the write screen; hand-added ones are saved already approved.
+
+**Side:** App + Server + Website (admin page, public display)
+
+**What it does.** Ask golfers for a short testimonial right after a good moment, keep every answer in one private table, let the owner approve the good ones, and show approved ones on the website (and anywhere else later). Hand-collected quotes (owner texts people) go into the same table, so there is one list.
+
+**Who uses it.** Golfers (write one, in the app). Owner/admins (review + approve, on `/admin/testimonials`). Website visitors (see approved ones only).
+
+**Rule (FTC fake-review rule).** Never show an invented quote as real. Nothing is public until an admin approves it AND the person ticked permission. Example cards stay tagged EXAMPLE and are hidden anyway.
+
+### Flow
+1. **Milestone hits** (server decides; see list below) → the next time they open the app, the "Share a Review!" slide-up appears over wherever they land (owner 2026-12-14: no card on Play home). Once per milestone; closing it counts as "not now". Optionally one push if their notifications are on. Email ask comes in Part 3.
+2. **Write screen in the app** (`mobile/`, owner 2026-12-14): a frozen 85% slide-up (no scrolling) titled "Share a Review!": centered 1–5 stars (not required, no "optional" label), the review box (10–500 chars), "Name to show" on one line (the golfer's full name, editable), a required checkbox: "Balata may show this on its website and in marketing." No role field. Send → thank-you.
+3. **Admin page `/admin/testimonials`:** tabs Pending / Approved / Hidden. Each row: quote, name, role, stars, milestone, source (app / owner-added). Buttons: Approve, Hide, Edit typos (original text kept), and "Add one I collected by text" (name, role, quote, "they said OK" tick).
+4. **Website:** the Testimonials section (already built, currently hidden) reads approved rows only. When fewer than 3 approved, it stays hidden.
+
+### Milestones (recommended, owner to confirm)
+- 5th completed round · first finished Golf Trip · first finished Tourney or League season · 30 days after sign-up with 3+ rounds.
+- Max **one ask per person per 90 days**; a person who submits or taps "Not now" twice is never asked again. Never asked mid-round.
+
+### Data (new Supabase file `supabase/testimonials.sql`, owner runs it; same private pattern as `app_feedback.sql`)
+- `testimonials`: id, profile_id (null for owner-added), display_name, role, quote, rating (nullable), permission (bool, required true to publish), status (`pending`/`approved`/`hidden`), source (`app`/`manual`), milestone, edited_quote (nullable; original kept), created_at, approved_at.
+- `testimonial_asks`: profile_id, milestone, asked_at, outcome (`shown`/`submitted`/`dismissed`) — drives the rate limits.
+- No direct client access; all reads/writes go through server routes (service role).
+
+### Server routes
+- `GET /api/app/testimonials/ask` → which milestone ask (if any) to show this person.
+- `POST /api/app/testimonials` (Bearer token; rate-limited, length-checked) → saves as `pending`.
+- `POST /api/app/testimonials/ask` → record shown / dismissed.
+- `/api/admin/testimonials` (admins only): list, approve, hide, edit, add manual.
+- Public read for the website: approved rows only, name/role/quote/rating, no profile ids.
+
+### Build parts (each tested, owner OK'd between)
+1. **Part 1: Storage + admin + website wiring** (SQL, admin page, manual add, website reads approved, hidden until ≥3).
+2. **Part 2: App ask + write screen + milestone check + push.**
+3. **Part 3: Email ask template** (matches the welcome email look; sent via Resend; unsubscribe line; one per person per 90 days).
+
+### Open questions for owner
+1. Milestone list above OK?
+2. Stars: keep or drop? (Recommended: keep, optional, but website shows quotes only, no star claims until there are many.)
+3. ~~Name default~~: decided 2026-12-14, full name, editable.
+4. Email ask: only to people who haven't been asked in the app, or both?
+
+### Done looks like
+Owner adds one by hand in admin → approves → (with 3 approved) the website section appears with real quotes. A test golfer hits a milestone → sees the ask → submits → it shows as Pending in admin → Approve → appears on the website. Rate limits, permission tick, and non-admin 404 verified.

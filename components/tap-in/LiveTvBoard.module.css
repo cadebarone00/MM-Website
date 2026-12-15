@@ -168,3 +168,20 @@
 
 /* In the page's own stats box (computer): the box slides it in, so the panel just fills it. */
 .statsPanel[data-slot]{--stats-pad:6.15cqw;position:static;box-sizing:border-box;width:100%;height:100%;padding:0 var(--stats-pad) 1cqh;border-left:0;transform:none;transition:none}
+
+/* Under the event header (computer, owner 2026-12-14): the board starts at the top of the gold band. The column titles
+   (POS, PLAYER, TOTAL ...) are the band itself: 44px, gold, dark text, exactly over the header's own band. */
+.screen[data-band]{padding-top:0;row-gap:0}
+/* The board sits above the header in the stack, so it is see-through here: the header's gold band shows behind the titles, and the round and course show through the middle of it. */
+.screen[data-band]{background:none}
+.screen[data-band][data-board="match"]{background:radial-gradient(ellipse 30% 55% at 0 18%,color-mix(in srgb,var(--glow-left) 34%,transparent),transparent 75%),radial-gradient(ellipse 30% 55% at 100% 18%,color-mix(in srgb,var(--glow-right) 34%,transparent),transparent 75%)}
+.screen[data-band][data-board="match"][data-header="none"]{background:none}
+.screen[data-band] .headRow{height:44px;min-height:44px;box-sizing:border-box;border-bottom:0;background:none}
+.screen[data-band] .headRow span{color:var(--live-bg,#240001);font-weight:800;font-size:19px}
+.screen[data-band][data-board="match"]{padding-top:calc(44px + 1.6cqh)}
+.screen[data-band] .footer{padding-top:1.6cqh}
+.footerEnd{display:inline-flex;align-items:center;gap:12px}
+.footerEnd .modeSwitch{height:38px;box-sizing:border-box;align-items:center}
+.footerEnd .modeSwitch button{height:30px}
+/* TOT / TDY / THRU tighter and a little further right (the titles and every player row share these columns, so they stay lined up). */
+.screen[data-band] .row{grid-template-columns:12cqh 1fr 14cqh 14cqh 12cqh;padding-right:calc(var(--edge) - .6cqw)}

@@ -114,7 +114,7 @@ export function RoundsTab({ profile, mine = false, onChanged, openLatest, onOpen
       {mine && (
         <View style={styles.roundPills}>
           <Pressable accessibilityRole="button" onPress={() => router.push("/rounds/new")} style={styles.roundPill}><Text style={styles.roundPillText}>Play Golf</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/courses/search", params: { for: "import-new" } })} style={styles.roundPill}><Text style={styles.roundPillText}>Import Round</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/rounds/import")} style={styles.roundPill}><Text style={styles.roundPillText}>Import Round</Text></Pressable>
         </View>
       )}
       {(liveRound || todaysRounds.length > 0) && <View style={{ gap: 10, marginHorizontal: gutter + 2 }}>

@@ -52,26 +52,27 @@ export function LiveTvBoard({ data, show, surface = "desktop", player, homeHref,
   const count = Math.max(boards.length, 1);
   const next = useCallback(() => { setPass((p) => p + 1); setIndex((i) => (i + 1) % count); }, [count]);
   const choose = (value: Pick) => { setPick(value); setIndex(0); setPass((p) => p + 1); };
-  // Pairs / 3-Ball / 4-Ball: no team header and no team glow from the screen's sides, just the matches.
-  const teamHeader = data.match?.teamHeader !== false;
-  const teams = teamHeader ? data.match?.teams : undefined;
-  return <div className={styles.screen} data-surface={surface} data-board={board} data-header={teamHeader ? undefined : "none"} data-interactive={player || homeHref ? "" : undefined} data-framed={framed ? "" : undefined} data-stats={stats && statsOpen && !statsSlot ? "open" : undefined}
-    style={teams ? { "--team-left": teams[0].color, "--team-right": teams[1].color } as CSSProperties : undefined}>
-    <header className={styles.header}>
-      {/* Owner 2026-11-22: brand with the time under it (left), name with the location / course under it (middle),
-          the stage with the round under it (right): Upcoming / Live (red) / Up next / Final. */}
-      <div className={styles.brand}>{!hideTitle && <p>{homeHref ? <Link href={homeHref} prefetch={false} className={styles.homeLink}>Balata Live</Link> : "Balata Live"}</p>}
-        {canSwitch && <div className={styles.modeSwitch} role="radiogroup" aria-label="What TV mode shows">
+  const modeSwitchNode = canSwitch ? <div className={styles.modeSwitch} role="radiogroup" aria-label="What TV mode shows">
           <button type="button" role="radio" aria-checked={pick === "shuffle"} aria-label="Shuffle: alternate individual and team" onClick={() => choose("shuffle")}><Shuffle size={14} aria-hidden /></button>
           <button type="button" role="radio" aria-checked={pick === "individual"} onClick={() => choose("individual")}>Indi</button>
           <button type="button" role="radio" aria-checked={pick === "match"} onClick={() => choose("match")}>Team</button>
-        </div>}
+        </div> : null;
+  // Pairs / 3-Ball / 4-Ball: no team header and no team glow from the screen's sides, just the matches.
+  const teamHeader = data.match?.teamHeader !== false;
+  const teams = teamHeader ? data.match?.teams : undefined;
+  return <div className={styles.screen} data-surface={surface} data-board={board} data-header={teamHeader ? undefined : "none"} data-interactive={player || homeHref ? "" : undefined} data-framed={framed ? "" : undefined} data-band={hideTitle ? "" : undefined} data-stats={stats && statsOpen && !statsSlot ? "open" : undefined}
+    style={teams ? { "--team-left": teams[0].color, "--team-right": teams[1].color } as CSSProperties : undefined}>
+    {!hideTitle && <header className={styles.header}>
+      {/* Owner 2026-11-22: brand with the time under it (left), name with the location / course under it (middle),
+          the stage with the round under it (right): Upcoming / Live (red) / Up next / Final. */}
+      <div className={styles.brand}>{!hideTitle && <p>{homeHref ? <Link href={homeHref} prefetch={false} className={styles.homeLink}>Balata Live</Link> : "Balata Live"}</p>}
+        {!hideTitle && modeSwitchNode}
         {!hideTitle && <Clock />}</div>
       <div className={styles.title}>{!hideTitle && <><h1>{data.eventName}</h1>{data.place && <p>{data.place}</p>}</>}</div>
       {!hideTitle && <div className={styles.status}><p className={styles.live} data-phase={data.phase}>{TV_PHASE_WORD[data.phase]}</p>{data.roundLabel && <p className={styles.round}>{data.roundLabel}</p>}</div>}
-    </header>
+    </header>}
     {!board ? <p className={styles.empty}>Scores will show here once the round starts.</p>
-      : board === "individual" ? <Scroller key={`individual-${index}-${pass}`} onCycle={next} rowsPerPage={9} heading={<IndividualHeading today={data.phase === "between" || data.phase === "final" ? "Last rd" : "Today"} />}>
+      : board === "individual" ? <Scroller key={`individual-${index}-${pass}`} onCycle={next} rowsPerPage={9} heading={<IndividualHeading today={data.phase === "between" || data.phase === "final" ? "LRD" : "TDY"} />}>
         {data.individual!.map((row, i) => <div key={i} className={`${styles.row} ${row.groupStart ? styles.groupStart : ""}`}>
           <span className={styles.pos}>{row.position}</span>
           <span className={styles.player}><Name name={row.name} player={player} /></span>
@@ -108,7 +109,7 @@ export function LiveTvBoard({ data, show, surface = "desktop", player, homeHref,
     <footer className={styles.footer}>
       <span className={styles.footerStart}>{controls}</span>
       {boards.length > 1 ? <span className={styles.dots} aria-hidden>{boards.map((b, i) => <i key={b} data-on={i === index % boards.length ? "" : undefined} />)}</span> : <span />}
-      <span className={styles.footerEnd}>{stats && <button type="button" className={styles.statsButton} aria-expanded={statsOpen} aria-controls="tv-stats" onClick={() => setStatsOpen(!statsOpen)}>{statsOpen ? "Close stats" : "Stats"}</button>}</span>
+      <span className={styles.footerEnd}>{hideTitle && modeSwitchNode}{stats && <button type="button" className={styles.statsButton} aria-expanded={statsOpen} aria-controls="tv-stats" onClick={() => setStatsOpen(!statsOpen)}>{statsOpen ? "Close stats" : "Stats"}</button>}</span>
     </footer>
     {stats && (() => {
       const panel = <aside id="tv-stats" className={styles.statsPanel} data-open={statsOpen ? "" : undefined} data-slot={statsSlot ? "" : undefined} aria-label="Stats insights" aria-hidden={!statsOpen} inert={!statsOpen}>
@@ -135,7 +136,7 @@ const tone = (value: number | null) => value != null && value < 0 ? styles.under
 /** `today`: the round column's name, "Today" before / during a round, "Last rd" once it's finished. */
 function IndividualHeading({ today }: { today: string }) {
   return <div className={`${styles.row} ${styles.headRow}`}><span className={styles.pos}>Pos</span><span className={styles.player}>Player</span>
-    <span className={styles.num}>Total</span><span className={`${styles.num} ${styles.today}`}>{today}</span><span className={styles.num}>Thru</span></div>;
+    <span className={styles.num}>TOT</span><span className={`${styles.num} ${styles.today}`}>{today}</span><span className={styles.num}>Thru</span></div>;
 }
 
 /**

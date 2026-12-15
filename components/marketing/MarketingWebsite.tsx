@@ -3,6 +3,7 @@ import { FeaturePhone } from "./FeaturePhone";
 import { ImmersiveIntegrations } from "./ImmersiveIntegrations";
 import { CompeteSection } from "./CompeteFlow";
 import { InviteEnvelope } from "./InviteEnvelope";
+import { Testimonials, type WebsiteTestimonial } from "./Testimonials";
 import { WebsiteHero } from "./WebsiteHero";
 import { WebsiteShell } from "./WebsiteShell";
 import styles from "./MarketingWebsite.module.css";
@@ -14,7 +15,8 @@ const features = [
   { title: "Leagues", copy: "Create a league or join your group with a code. Find your live, upcoming, and past leagues in one place, and follow the competition and standings throughout the season." },
 ] as const;
 
-export function MarketingWebsite({ accountActions }: { accountActions?: ReactNode }) {
+/** `testimonials`: approved quotes. The page passes an empty list until there are enough, and the section then stays hidden. */
+export function MarketingWebsite({ accountActions, testimonials = [] }: { accountActions?: ReactNode; testimonials?: readonly WebsiteTestimonial[] }) {
   return <WebsiteShell active="Home" accountActions={accountActions}>
       <WebsiteHero />
       <div className={styles.heroToFeatures}>
@@ -27,5 +29,6 @@ export function MarketingWebsite({ accountActions }: { accountActions?: ReactNod
       <ImmersiveIntegrations />
       <CompeteSection />
       <InviteEnvelope />
+      {testimonials.length > 0 && <Testimonials items={testimonials} />}
   </WebsiteShell>;
 }

@@ -82,3 +82,15 @@ export const FAQ = [
   { q: "How do I watch a trip or tournament?", a: "Open the live link the organizer shared, or find a Public event on the Live tab. No account needed." },
   { q: "When is the app available?", a: "Balata is coming to iOS and Android. Leave your email in the Download section on the Home page and we will let you know when it is out." },
 ] as const;
+
+/**
+ * Example testimonials (owner 2026-12-12). NOT real reviews: every card says "Example" until real quotes from testers
+ * (with their OK) replace them. Swap the entries in TESTIMONIALS; keep `example: true` on any that aren't real.
+ */
+export const TESTIMONIALS = [
+  { initials: "RT", name: "Ryan T.", role: "Trip organizer · 12 players", quote: "Planning our annual trip used to be a group chat nightmare. Now the tee times, teams and scores all live in one place.", stat: ["Trips planned", "3"], example: true },
+  { initials: "ML", name: "Marcus L.", role: "Weekend golfer", quote: "The live leaderboard is the best part. Everyone checks it between shots.", stat: ["Rounds tracked", "41"], example: true },
+  { initials: "JM", name: "Jake M.", role: "League commissioner", quote: "Standings update themselves after every round. I haven't touched a spreadsheet all season.", stat: ["League weeks", "10"], example: true },
+  { initials: "WP", name: "Will P.", role: "Team captain", quote: "The team draft felt like a real draft night. The trash talk started a month early.", stat: ["Match record", "4-1"], example: true },
+  { initials: "CD", name: "Chris D.", role: "Plays every Saturday", quote: "Skins and Nassau settle themselves. No more arguing in the parking lot.", stat: ["Skins won", "12"], example: true },
+] as const;

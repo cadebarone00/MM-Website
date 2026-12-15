@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-import { pointsText, type TvBoardData } from "@/lib/platform/liveTv";
+import { pointsText, type TvBoardData, type TvStatusItem } from "@/lib/platform/liveTv";
 import { tvFromWatch } from "@/lib/platform/liveTvFromWatch";
 import type { WatchView } from "@/lib/platform/watchView";
 import styles from "./LiveHeader.module.css";
@@ -57,15 +57,49 @@ export function LiveHeader({ code, sample }: { code: string; sample?: WatchView 
     {match && match.teams.map((team, i) => <div key={team.name} className={`${styles.team} ${i === 1 ? styles.right : ""}`} style={{ "--team": team.color } as CSSProperties}>
       <span ref={(el) => { names.current[i] = el; }} className={styles.teamName}>{team.name}</span><b className={styles.teamPoints}>{pointsText(team.points)}</b>
     </div>)}
-    <div className={styles.center}>
-      <h1>{data?.eventName ?? " "}</h1>
-      {data?.place && <p className={styles.place}>{data.place}</p>}
-      <div className={styles.presentedRow}><p className={styles.presented}>Presented by</p><span className={styles.logo} role="img" aria-label="Balata" /></div>
-    </div>
     <div className={styles.line}>
       <Link href="/balata-live" prefetch={false} className={styles.back}><ChevronLeft size={16} aria-hidden="true" /> All events</Link>
       <span className={styles.livePill}>Balata Live</span>
     </div>
+    <div className={styles.center}>
+      <h1>{data?.eventName ?? " "}</h1>
+      {data?.place && <p className={styles.place}>{data.place}</p>}
+      <div className={styles.presentedRow}><p className={styles.presented}>Presented by</p><span className={styles.logo} role="img" aria-label="Balata" /></div>
+      <StatusLine items={data?.statusItems ?? []} />
+    </div>
   </header>;
 }
 
+
+/** "Pinehurst Golf Club" -> "Pinehurst GC", "Oak Hill Country Club" -> "Oak Hill CC" (owner 2026-12-14). */
+export const shortCourse = (name: string) => name.replace(/Golf Club/gi, "GC").replace(/Country Club/gi, "CC");
+
+/** How long each status shows when there are two (between rounds), and the fade. */
+const STATUS_MS = 4500, STATUS_FADE_MS = 500;
+
+/**
+ * Under the logo: Upcoming / Live / Final, with "Round 2 · Course" under it. Before the trip: Upcoming. During a round: Live.
+ * Between rounds: Final (the round just played) and Upcoming (the next) fade in and out in turn. After the trip: Final with the
+ * last round. Always the same two-line slot, so nothing moves.
+ */
+function StatusLine({ items }: { items: TvStatusItem[] }) {
+  const [index, setIndex] = useState(0);
+  const [visible, setVisible] = useState(true);
+  const count = items.length;
+  useEffect(() => {
+    if (count < 2) return;
+    let swap = 0;
+    const fade = window.setTimeout(() => {
+      setVisible(false);
+      swap = window.setTimeout(() => { setIndex((i) => (i + 1) % count); setVisible(true); }, STATUS_FADE_MS);
+    }, STATUS_MS);
+    return () => { window.clearTimeout(fade); window.clearTimeout(swap); };
+  }, [index, count]);
+  const item = items[index % Math.max(count, 1)];
+  const course = item?.course ? shortCourse(item.course) : "";
+  const detail = item ? (item.round !== null ? (course ? `Round ${item.round} at ${course}` : `Round ${item.round}`) : course) : "";
+  return <div className={styles.status} data-visible={visible ? "" : undefined}>
+    <p className={styles.statusWord} data-word={item?.word}>{item?.word ?? " "}</p>
+    <p className={styles.statusDetail}>{detail || " "}</p>
+  </div>;
+}

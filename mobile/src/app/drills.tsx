@@ -1,58 +1,36 @@
-import * as Haptics from "expo-haptics";
+﻿import { useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
-import { DRILL_SECTIONS, DRILLS } from "~/lib/drills.ts";
+import { DRILL_SECTIONS, DRILLS, type DrillSection } from "~/lib/drills.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
-/**
- * Play home → Drills box (owner 2026-12-12; was in the ☰ menu): the library of mini games / drills, split into Long Game, Irons, Short Game
- * and Putting (owner 2026-12-12). One drill = one row in its section (lib/drills.ts); tapping it opens its start page
- * (drills/[id]).
- */
+const icons: Record<DrillSection, keyof typeof Ionicons.glyphMap> = { "Long Game": "rocket-outline", Irons: "navigate-outline", "Short Game": "flag-outline", Putting: "golf-outline" };
 export default function Drills() {
   useLightStatusBar();
-  return (
-    <SafeAreaView style={styles.page} edges={["top"]}>
-      <View style={styles.gutter}><PageHeader title="Drills" back tone="dark" /></View>
-      <ScrollView contentContainerStyle={styles.content}>
-        {DRILL_SECTIONS.map((title) => {
-          const drills = DRILLS.filter((d) => d.section === title);
-          return (
-            <View key={title} style={styles.section}>
-              <Text style={styles.heading} accessibilityRole="header">{title}</Text>
-              {drills.length ? drills.map((d) => (
-                <Pressable key={d.id} accessibilityRole="button" accessibilityLabel={d.name} style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                  onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: "/drills/[id]", params: { id: d.id } }); }}>
-                  <View style={styles.flex}>
-                    <Text style={styles.rowTitle} numberOfLines={1}>{d.name}</Text>
-                    <Text style={styles.quietRow} numberOfLines={1}>{d.summary}</Text>
-                  </View>
-                  <SymbolView name="chevron.right" size={15} tintColor={colors.searchMuted} />
-                </Pressable>
-              )) : <Text style={styles.quiet}>Coming soon.</Text>}
-            </View>
-          );
-        })}
-      </ScrollView>
-    </SafeAreaView>
-  );
+  const [section, setSection] = useState<DrillSection | null>(null);
+  const [query, setQuery] = useState("");
+  const [audience, setAudience] = useState<"Friends" | "Worldwide">("Friends");
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const results = DRILLS.filter((d) => (!section || d.section === section) && `${d.name} ${d.summary} ${d.section}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const rows = results.map((d) => <Pressable key={d.id} accessibilityRole="button" onPress={() => router.push({ pathname: "/drills/[id]", params: { id: d.id } })} style={styles.row}><View style={styles.rowIcon}><Ionicons name={icons[d.section]} size={20} color={colors.goldBright} /></View><View style={styles.flex}><Text style={styles.rowTitle}>{d.name}</Text><Text style={styles.muted}>{d.summary}</Text></View><Ionicons name="chevron-forward" size={18} color={colors.searchMuted} /></Pressable>);
+  if (section) return <SafeAreaView style={styles.page} edges={["top"]}><View style={styles.header}><PageHeader title={section} back tone="dark" onBack={() => setSection(null)} /></View><ScrollView contentContainerStyle={styles.library}><Text style={styles.eyebrow}>DRILL LIBRARY</Text><Text style={styles.libraryTitle}>{section}</Text><Text style={styles.intro}>Find your next practice session.</Text>{rows.length ? rows : <Text style={styles.emptyLibrary}>More drills are on the way.</Text>}</ScrollView></SafeAreaView>;
+  return <SafeAreaView style={styles.page} edges={["top"]}>
+    <View style={styles.header}><PageHeader title="Drills" back tone="dark" /></View>
+    <ScrollView contentContainerStyle={styles.menu} keyboardShouldPersistTaps="handled">
+      <Text style={styles.eyebrow}>PRACTICE WITH PURPOSE</Text><Text style={styles.title}>Find your game.</Text>
+      <View style={styles.grid}>{DRILL_SECTIONS.map((item) => <Pressable key={item} accessibilityRole="button" onPress={() => { setQuery(""); setSection(item); }} style={({ pressed }) => [styles.category, pressed && styles.pressed]}><Ionicons name={icons[item]} size={23} color={colors.goldBright} /><Text style={styles.categoryText}>{item}</Text><Ionicons name="arrow-forward" size={15} color={colors.goldBright} /></Pressable>)}</View>
+      <View style={styles.search}><Ionicons name="search" size={19} color={colors.searchMuted} /><TextInput accessibilityLabel="Search drills" value={query} onChangeText={setQuery} placeholder="Search people or drills" placeholderTextColor={colors.searchMuted} style={styles.input} autoCorrect={false} returnKeyType="search" />{!!query && <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery("")}><Ionicons name="close-circle" size={20} color={colors.searchMuted} /></Pressable>}</View>
+      {!!query.trim() && <View style={styles.searchResults}><Text style={styles.resultsLabel}>DRILLS</Text>{rows.length ? rows : <Text style={styles.muted}>No drills found.</Text>}<Text style={styles.searchHint}>People search will be available with leaderboards.</Text></View>}
+    </ScrollView>
+    <View style={[styles.board, { height: height * 0.55, paddingBottom: Math.max(insets.bottom, 16) }]}><View style={styles.handle} /><View style={styles.boardHead}><View><Text style={styles.boardEyebrow}>THE PRACTICE CLUB</Text><Text style={styles.boardTitle}>Leaderboard</Text></View><Ionicons name="trophy-outline" size={28} color={colors.gold} /></View><View style={styles.tabs}>{(["Friends", "Worldwide"] as const).map((tab) => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: audience === tab }} onPress={() => setAudience(tab)} style={[styles.tab, audience === tab && styles.tabSelected]}><Text style={[styles.tabText, audience === tab && styles.tabTextSelected]}>{tab}</Text></Pressable>)}</View><View style={styles.boardEmpty}><View style={styles.trophy}><Ionicons name="podium-outline" size={30} color={colors.gold} /></View><Text style={styles.emptyTitle}>Your leaderboard awaits</Text><Text style={styles.emptyText}>Drill scores and {audience === "Friends" ? "friends" : "worldwide"} rankings will appear here when scoring is ready.</Text></View></View>
+  </SafeAreaView>;
 }
-
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
-  gutter: { paddingHorizontal: gutter },
-  content: { paddingHorizontal: gutter, paddingBottom: 120, paddingTop: 8 },
-  section: { marginTop: 16, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: "rgba(251,248,241,0.18)" },
-  heading: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  quiet: { marginTop: 6, fontFamily: fonts.regular, fontSize: 15, color: colors.searchMuted },
-  row: { minHeight: 56, marginTop: 6, flexDirection: "row", alignItems: "center", gap: 12 },
-  pressed: { opacity: 0.7 },
-  flex: { flex: 1, minWidth: 0 },
-  rowTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
-  quietRow: { marginTop: 2, fontFamily: fonts.regular, fontSize: 13, color: colors.searchMuted },
+ page:{flex:1,backgroundColor:colors.maroon900},header:{paddingHorizontal:gutter},menu:{paddingHorizontal:gutter,paddingTop:5,paddingBottom:18},eyebrow:{color:colors.goldBright,fontFamily:fonts.capsBold,fontSize:10,letterSpacing:1.5},title:{color:colors.cream,fontFamily:fonts.bold,fontSize:25,marginBottom:12},grid:{flexDirection:"row",flexWrap:"wrap",gap:8},category:{width:"48%",flexGrow:1,minHeight:60,borderRadius:13,backgroundColor:colors.maroon500,paddingHorizontal:12,flexDirection:"row",alignItems:"center",gap:8},categoryText:{flex:1,color:colors.cream,fontFamily:fonts.semibold,fontSize:15},pressed:{opacity:0.7},search:{marginTop:12,height:44,borderRadius:12,backgroundColor:colors.searchField,flexDirection:"row",alignItems:"center",paddingHorizontal:12,gap:9},input:{flex:1,color:colors.cream,fontFamily:fonts.regular,fontSize:15,padding:0},searchResults:{paddingTop:14},resultsLabel:{color:colors.goldBright,fontFamily:fonts.capsBold,fontSize:11,letterSpacing:1},searchHint:{color:colors.searchMuted,fontFamily:fonts.regular,fontSize:13,marginTop:8},library:{paddingHorizontal:gutter,paddingTop:18,paddingBottom:120},libraryTitle:{color:colors.cream,fontFamily:fonts.bold,fontSize:30},intro:{color:colors.searchMuted,fontFamily:fonts.regular,fontSize:15,marginBottom:16},emptyLibrary:{color:colors.searchMuted,fontFamily:fonts.regular,fontSize:16,marginTop:20},row:{flexDirection:"row",alignItems:"center",gap:12,paddingVertical:13,borderBottomWidth:1,borderBottomColor:colors.searchLine},rowIcon:{width:42,height:42,borderRadius:12,backgroundColor:colors.searchField,alignItems:"center",justifyContent:"center"},flex:{flex:1},rowTitle:{color:colors.cream,fontFamily:fonts.semibold,fontSize:16},muted:{color:colors.searchMuted,fontFamily:fonts.regular,fontSize:13},board:{backgroundColor:colors.paper,borderTopLeftRadius:28,borderTopRightRadius:28,paddingHorizontal:gutter,paddingTop:10},handle:{width:38,height:4,borderRadius:2,backgroundColor:colors.paperBorder,alignSelf:"center",marginBottom:14},boardHead:{flexDirection:"row",justifyContent:"space-between",alignItems:"center"},boardEyebrow:{color:colors.inkMuted,fontFamily:fonts.capsBold,fontSize:10,letterSpacing:1.3},boardTitle:{color:colors.paperInk,fontFamily:fonts.bold,fontSize:27},tabs:{flexDirection:"row",backgroundColor:colors.line,borderRadius:11,padding:3,marginTop:14},tab:{flex:1,alignItems:"center",paddingVertical:9,borderRadius:8},tabSelected:{backgroundColor:colors.paper},tabText:{color:colors.inkMuted,fontFamily:fonts.semibold,fontSize:14},tabTextSelected:{color:colors.paperInk},boardEmpty:{flex:1,alignItems:"center",justifyContent:"center",paddingHorizontal:28},trophy:{width:58,height:58,borderRadius:29,backgroundColor:colors.line,alignItems:"center",justifyContent:"center",marginBottom:12},emptyTitle:{color:colors.paperInk,fontFamily:fonts.bold,fontSize:19,textAlign:"center"},emptyText:{color:colors.inkMuted,fontFamily:fonts.regular,fontSize:14,textAlign:"center",marginTop:6}
 });

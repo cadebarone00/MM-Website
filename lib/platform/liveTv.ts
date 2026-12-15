@@ -14,6 +14,9 @@ export type TvPhase = (typeof TV_PHASES)[number];
 export const isTvPhase = (value: unknown): value is TvPhase => (TV_PHASES as readonly unknown[]).includes(value);
 export const TV_PHASE_WORD: Record<TvPhase, string> = { before: "Upcoming", live: "Live", between: "Up next", final: "Final" };
 
+/** One line of the header status: the word, the round (null = a single-round event) and its course. */
+export interface TvStatusItem { word: "Upcoming" | "Live" | "Final"; round: number | null; course: string | null }
+
 /** One golfer on the individual board. `total` / `today`: strokes to par (null = no score yet). */
 export interface TvPlayerRow { position: string; name: string; team?: string | null; total: number | null; today: number | null; thru: string;
   /** First player of a new tee-time group (listed by group, before a round): the board draws a thin line above them. */
@@ -40,6 +43,8 @@ export interface TvBoardData {
   individual: TvPlayerRow[] | null;
   /** `teamHeader: false`: more than two teams (Pairs / 3-Ball / 4-Ball), so no "Tigers · to win · Rebels" line, just the matches. */
   match: { teams: [TvTeam, TvTeam]; toWin: number | null; matches: TvMatchRow[]; teamHeader?: boolean } | null;
+  /** The status under the event header (owner 2026-12-14): one item, or two that fade in and out between rounds ("Final" for the round just played, "Upcoming" for the next). */
+  statusItems?: TvStatusItem[];
   /** A trip with a 2-team competition that has no matches made yet: the teams still show in the event header (the match board stays off). */
   headerTeams?: { teams: [TvTeam, TvTeam]; toWin: number | null } | null;
 }

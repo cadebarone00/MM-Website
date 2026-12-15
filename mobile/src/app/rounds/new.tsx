@@ -780,7 +780,7 @@ const styles = StyleSheet.create({
   hcpRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   hcpName: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   hcpBox: { width: 96 },
-  bottom: { paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.wizardLine },
+  bottom: { paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 6 },
   saveGame: { marginTop: 12 },
   start: { minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.gold },
   startOff: { opacity: 0.45 },

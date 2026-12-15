@@ -1,100 +1,105 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
+import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
+import { router } from "expo-router";
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router, useLocalSearchParams } from "expo-router";
-import { PageHeader } from "~/components/PageHeader.tsx";
-import { StartRoundPage, type StartRoundData } from "~/components/round/StartRoundPage.tsx";
+import { ScrollView } from "~/components/ScrollView.tsx";
+import { Medal } from "~/components/DrillMedal.tsx";
+import { Avatar } from "~/components/Avatar.tsx";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
-import { drillById, type Drill } from "~/lib/drills.ts";
 import type { MyProfileReply } from "~/lib/profileTypes.ts";
-import { firstNameOf } from "~/lib/startRoundData.ts";
+import { PageHeader } from "~/components/PageHeader.tsx";
+import { AROUND_WORLD_ATTEMPTS, aroundWorldResult } from "~/lib/aroundWorld.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter } from "~/lib/theme.ts";
 
-/**
- * Drills → a drill → its start page (owner 2026-12-12): the Start Round page, but the top box is the drill (not a course +
- * tee), then my card, then Start Drill. Start Drill makes me live to my friends (spec 2026-12-12 live drills); Finish Drill
- * turns it gold FINAL. Each drill's rules + scoring come later (the score is sent with PATCH { score } then).
- */
+type Difficulty = "Easy" | "Medium" | "Hard";
+type Step = "setup" | "playing" | "results";
+const HAS_LIQUID_GLASS = Platform.OS === "ios" && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
+const distances: Record<Difficulty, number> = { Easy: 3, Medium: 5, Hard: 8 };
+
 export default function DrillStart() {
   useLightStatusBar();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const drill = drillById(id);
+  const [difficulty, setDifficulty] = useState<Difficulty>("Easy");
   const [me, setMe] = useState<{ name: string; photo: string | null }>({ name: "You", photo: null });
-  const [session, setSession] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [bests, setBests] = useState<Partial<Record<Difficulty, number>>>({});
   useEffect(() => {
-    let live = true;
+    let active = true;
     void apiGet<MyProfileReply>("/api/app/profile").then((reply) => {
-      if (!live || !reply.ok || reply.data?.page?.status !== "ok") return;
+      if (!active || !reply.ok || reply.data?.page?.status !== "ok") return;
       const { displayName, avatarSrc } = reply.data.page.profile.identity;
       setMe({ name: displayName || "You", photo: avatarSrc ?? null });
     });
-    return () => { live = false; };
+    void apiJson<{ bests: Partial<Record<Difficulty, number>> }>("/api/app/drills").then((reply) => { if (active && reply.ok) setBests(reply.body.bests); });
+    return () => { active = false; };
   }, []);
-
-  // An unknown drill (old link): back to the list.
-  useEffect(() => { if (!drill) router.back(); }, [drill]);
-  if (!drill) return null;
-
-  async function start(d: Drill) {
-    setBusy(true); setProblem(null);
-    const reply = await apiJson<{ sessionId?: string }>("/api/app/drills", { method: "POST", body: { drillId: d.id, drillName: d.name, section: d.section } });
+  const [session, setSession] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>("setup");
+  const [shots, setShots] = useState<boolean[]>([]);
+  const result = aroundWorldResult(shots.filter(Boolean).length);
+  const reset = () => { setShots([]); setStep("setup"); };
+  const start = async () => {
+    if (busy) return; setBusy(true); setProblem(null);
+    const reply = await apiJson<{ sessionId: string }>("/api/app/drills", { method: "POST", body: { drillId: "around-the-world", drillName: "Around the World", section: "Putting", difficulty } });
     setBusy(false);
-    if (reply.ok && reply.body.sessionId) setSession(reply.body.sessionId);
-    else setProblem(reply.ok ? "Couldn't start the drill. Try again." : reply.error);
-  }
-
-  async function finish(sessionId: string) {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    setBusy(true); setProblem(null);
-    const reply = await apiJson(`/api/app/drills/${sessionId}`, { method: "PATCH", body: { finish: true } });
-    setBusy(false);
-    if (reply.ok) router.back();
-    else setProblem(reply.error);
-  }
-
-  if (session) {
-    return (
-      <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
-        <View style={styles.gutter}><PageHeader title={drill.name} tone="dark" /></View>
-        <View style={styles.body}>
-          <Text style={styles.live}>● LIVE</Text>
-          <Text style={styles.note}>Your friends can see you're doing {drill.name}.</Text>
-          <Text style={styles.quiet}>Rules and scoring for this drill are coming soon.</Text>
-          {problem ? <Text style={styles.problem} accessibilityRole="alert">{problem}</Text> : null}
-        </View>
-        <View style={styles.bottom}>
-          <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy} onPress={() => void finish(session)} style={({ pressed }) => [styles.finish, pressed && styles.pressed]}>
-            {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.finishText}>Finish Drill</Text>}
-          </Pressable>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  const data: StartRoundData = {
-    firstName: firstNameOf(me.name),
-    kind: "drill",
-    snapshot: { title: drill.name, subtitle: drill.summary, lines: drill.lines, chips: drill.chips },
-    round: { type: "none" },
-    me: { name: me.name, photo: me.photo, line: drill.section, teeTime: "", hole: "" },
+    if (!reply.ok) { setProblem(reply.error); return; }
+    setShots([]); setSession(reply.body.sessionId); setStep("playing");
   };
-  return <StartRoundPage data={data} busy={busy} problem={problem} onBack={() => router.back()} onStart={() => void start(drill)} />;
+  const finish = async () => {
+    if (shots.length !== AROUND_WORLD_ATTEMPTS || !result || !session || busy) return;
+    setBusy(true); setProblem(null);
+    const reply = await apiJson(`/api/app/drills/${session}`, { method: "PATCH", body: { finish: true, made: shots.filter(Boolean).length } });
+    setBusy(false); if (!reply.ok) { setProblem(reply.error); return; }
+    setBests((old) => ({ ...old, [difficulty]: Math.max(old[difficulty] ?? 0, result.score) }));
+    setSession(null); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); setStep("results");
+  };
+  const back = () => {
+    if (step === "setup") { router.back(); return; }
+    if (step === "results") { reset(); return; }
+    Alert.alert("Cancel drill?", "Your unfinished drill will not count as played.", [
+      { text: "Keep playing", style: "cancel" },
+      { text: "Cancel drill", style: "destructive", onPress: () => { void (async () => {
+        if (!session || busy) return; setBusy(true); setProblem(null);
+        const reply = await apiJson(`/api/app/drills/${session}`, { method: "PATCH", body: { cancel: true } });
+        setBusy(false); if (!reply.ok) { setProblem(reply.error); return; }
+        setSession(null); reset();
+      })(); } },
+    ]);
+  };
+  return <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
+    <View style={styles.header}><PageHeader title="Around the World" back onBack={back} tone="dark" /></View>
+    <ScrollView contentContainerStyle={styles.content}>
+      {problem && <Text accessibilityRole="alert" style={styles.description}>{problem}</Text>}
+      {step === "setup" && <>
+        <LiftedBox outline="none" style={styles.lobbyBox} contentStyle={styles.setupBox}>
+          <View style={styles.setupHeader}><View style={styles.flex}><Text style={styles.cardTitle}>Around the World</Text><Text style={styles.drillType}>Putting</Text></View><View style={styles.best}><Medal medal={bests[difficulty] == null ? "No medal" : aroundWorldResult(bests[difficulty]! / 10)?.medal ?? "No medal"} width={42} /><Text style={styles.bestValue}>{bests[difficulty] == null ? "--" : bests[difficulty]}</Text></View></View>
+          <View style={styles.parameters}><Text style={styles.distance}>{distances[difficulty]} feet from the hole</Text><Text style={styles.copy}>1 point per make</Text></View>
+          <View style={styles.lobbyTabs} accessibilityRole="tablist">{(["Easy", "Medium", "Hard"] as const).map((d) => <Pressable key={d} accessibilityRole="tab" accessibilityState={{ selected: difficulty === d }} onPress={() => { if (difficulty !== d) { Haptics.selectionAsync().catch(() => {}); setDifficulty(d); } }} style={({ pressed }) => [styles.lobbyTab, difficulty === d && styles.lobbyTabActive, pressed && styles.lobbyTabPressed]}>{difficulty === d && HAS_LIQUID_GLASS && <GlassView pointerEvents="none" glassEffectStyle="regular" colorScheme="dark" style={styles.lobbyGlass} />}<Text style={[styles.lobbyTabText, difficulty === d && styles.lobbyTabTextActive]}>{d}</Text>{difficulty === d && <Svg pointerEvents="none" style={styles.lobbyGlow} viewBox="0 0 100 20" preserveAspectRatio="none"><Defs><RadialGradient id="drillTabGlow" cx="50%" cy="100%" rx="50%" ry="100%"><Stop offset="0" stopColor={colors.goldBright} stopOpacity={0.4} /><Stop offset="1" stopColor={colors.goldBright} stopOpacity={0} /></RadialGradient></Defs><Ellipse cx="50" cy="20" rx="50" ry="20" fill="url(#drillTabGlow)" /></Svg>}</Pressable>)}</View>
+        </LiftedBox>
+        <Text style={styles.sectionTitle}>Rules</Text><View style={styles.ruleLine} />
+        <View style={styles.bulletRow}><View style={styles.diamond} /><Text style={styles.bullet}>Place ten balls around the hole, {distances[difficulty]} feet away.</Text></View><View style={styles.bulletRow}><View style={styles.diamond} /><Text style={styles.bullet}>Putt each ball once.</Text></View>
+        <Text style={styles.sectionTitle}>Scoring</Text><View style={styles.ruleLine} />
+        <View style={styles.bulletRow}><View style={styles.diamond} /><Text style={styles.bullet}>Earn 1 point for each putt made.</Text></View><View style={styles.bulletRow}><View style={styles.diamond} /><Text style={styles.bullet}>The goal is 10/10.</Text></View>
+        <View style={styles.playerSpace} />
+        <LiftedBox outline="none" contentStyle={styles.playerCard}><View style={styles.playerContents}><View style={styles.avatarOffset}><Avatar name={me.name} photoUrl={me.photo} size={40} /></View><View style={styles.flex}><Text style={styles.playerName}>{me.name}</Text><Text style={styles.playerDrill}>Around the World</Text><Text style={styles.playerType}>Putting</Text></View><View style={styles.medalGroup}><View style={styles.difficultyPill}><Text style={styles.difficultyPillText}>{difficulty}</Text></View><Medal medal={bests[difficulty] == null ? "No medal" : aroundWorldResult(bests[difficulty]! / 10)?.medal ?? "No medal"} width={42} /></View></View></LiftedBox>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => void start()} style={styles.button}><Text style={styles.buttonText}>Start Drill</Text></Pressable>
+      </>}
+      {step === "playing" && <>
+        <Text style={styles.eyebrow}>{difficulty.toUpperCase()} ? {distances[difficulty]} FEET</Text><Text style={styles.title}>Your putts</Text>
+        <Text style={styles.description}>Record each putt as you play or enter them after all ten.</Text>
+        <View style={styles.counterCard}><Text style={styles.cardTitle}>{shots.length} OF 10 RECORDED</Text><Text style={styles.count}>{shots.filter(Boolean).length}<Text style={styles.countTotal}> made</Text></Text><View style={styles.dots}>{Array.from({ length: 10 }, (_, i) => <View key={i} style={[styles.dot, i < shots.length && (shots[i] ? styles.dotMade : styles.dotMiss)]} />)}</View></View>
+        {shots.length < 10 ? <View style={styles.options}><Pressable accessibilityRole="button" onPress={() => setShots([...shots, false])} style={styles.secondary}><Text style={styles.optionTitle}>Missed</Text></Pressable><Pressable accessibilityRole="button" onPress={() => setShots([...shots, true])} style={[styles.secondary, styles.selected]}><Text style={styles.optionTitle}>Made</Text></Pressable></View> : <Pressable accessibilityRole="button" disabled={busy} onPress={() => void finish()} style={styles.button}><Text style={styles.buttonText}>See Results</Text></Pressable>}
+        {shots.length > 0 && <Pressable accessibilityRole="button" onPress={() => setShots(shots.slice(0, -1))} style={styles.undo}><Text style={styles.undoText}>Undo last putt</Text></Pressable>}
+      </>}
+      {step === "results" && result && <><Text style={styles.eyebrow}>DRILL COMPLETE · {difficulty.toUpperCase()}</Text><Text style={styles.title}>Nice work.</Text><View style={styles.resultCard}><Medal medal={result.medal} width={130} /><Text style={styles.resultScore}>{result.score}<Text style={styles.countTotal}> / 100</Text></Text><Text style={styles.resultMedal}>{result.medal.toUpperCase()}</Text><Text style={styles.optionSub}>{result.mastered ? "Drill mastered" : `${shots.filter(Boolean).length} of 10 putts made`}</Text></View><Pressable accessibilityRole="button" onPress={start} style={styles.button}><Text style={styles.buttonText}>Try Again</Text></Pressable><Pressable accessibilityRole="button" onPress={reset} style={styles.undo}><Text style={styles.undoText}>Change difficulty</Text></Pressable><Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.undo}><Text style={styles.undoText}>Back to library</Text></Pressable></>}
+    </ScrollView>
+  </SafeAreaView>;
 }
+const styles = StyleSheet.create({drillType:{fontFamily:fonts.semibold,color:colors.goldBright,fontSize:14,marginTop:2},lobbyBox:{marginTop:4,shadowColor:colors.gold,shadowOpacity:0.2,shadowRadius:18,shadowOffset:{width:0,height:7}},setupBox:{paddingTop:10,paddingHorizontal:14},lobbyTabs:{flexDirection:"row",marginTop:0,marginHorizontal:-14,paddingHorizontal:8,paddingTop:4,backgroundColor:"rgba(20,4,6,0.20)",borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:"rgba(251,248,241,0.18)"},lobbyTab:{flex:1,alignItems:"center",justifyContent:"center",minHeight:49,borderRadius:10},lobbyTabActive:{backgroundColor:"rgba(251,248,241,0.06)"},lobbyTabPressed:{opacity:0.7,transform:[{scale:0.97}]},lobbyGlass:{position:"absolute",top:0,bottom:0,left:0,right:0,borderRadius:10,overflow:"hidden"},lobbyTabText:{fontFamily:fonts.semibold,fontSize:15,color:"rgba(251,248,241,0.65)"},lobbyTabTextActive:{fontFamily:fonts.bold,color:colors.cream},lobbyGlow:{position:"absolute",bottom:0,width:"75%",height:5},setupHeader:{flexDirection:"row",alignItems:"flex-start",gap:12},flex:{flex:1},bestRow:{flexDirection:"row",alignItems:"flex-start",gap:8},best:{alignItems:"center",marginTop:-10},bestLabel:{fontFamily:fonts.capsBold,color:colors.goldBright,fontSize:10},bestValue:{fontFamily:fonts.bold,color:colors.cream,fontSize:20},difficulty:{flex:1,alignItems:"center",borderWidth:1,borderColor:colors.searchLine,borderRadius:10,paddingVertical:9},distance:{fontFamily:fonts.bold,color:colors.cream,fontSize:22,lineHeight:28},ruleLine:{height:StyleSheet.hairlineWidth,backgroundColor:colors.wizardLine,marginBottom:9},parameters:{paddingTop:4,paddingBottom:8,gap:2},bulletRow:{flexDirection:"row",alignItems:"flex-start",gap:10,marginBottom:4},diamond:{width:6,height:6,backgroundColor:colors.goldBright,transform:[{rotate:"45deg"}],marginTop:8,marginLeft:2},bullet:{flex:1,fontFamily:fonts.regular,color:colors.cream,fontSize:15,lineHeight:22,marginBottom:4},playerSpace:{flexGrow:1,minHeight:16},playerName:{fontFamily:fonts.semibold,color:colors.cream,fontSize:15,lineHeight:17},medalGroup:{flexDirection:"row",alignItems:"flex-start",gap:4},difficultyPill:{borderWidth:1,borderColor:colors.wizardLine,borderRadius:8,paddingHorizontal:5,paddingVertical:0},difficultyPillText:{fontFamily:fonts.semibold,color:colors.goldBright,fontSize:10,lineHeight:13,transform:[{translateY:1}]},playerType:{fontFamily:fonts.regular,color:colors.searchMuted,fontSize:13,lineHeight:15},playerDrill:{fontFamily:fonts.semibold,color:colors.goldBright,fontSize:13,lineHeight:15},playerCard:{paddingHorizontal:12,paddingVertical:9},avatarOffset:{transform:[{translateY:-2}]},playerContents:{flexDirection:"row",alignItems:"center",gap:12,transform:[{translateY:2}]},page:{flex:1,backgroundColor:colors.maroon900},header:{paddingHorizontal:gutter},content:{flexGrow:1,paddingHorizontal:gutter,paddingTop:14,paddingBottom:16},eyebrow:{fontFamily:fonts.capsBold,color:colors.goldBright,fontSize:11,letterSpacing:1.3},title:{fontFamily:fonts.bold,color:colors.cream,fontSize:32,marginTop:4},description:{fontFamily:fonts.regular,color:colors.searchMuted,fontSize:16,lineHeight:23,marginTop:6,marginBottom:18},card:{backgroundColor:colors.searchField,borderRadius:16,padding:16,gap:9},cardTitle:{fontFamily:fonts.bold,color:colors.cream,fontSize:18},copy:{fontFamily:fonts.regular,color:colors.cream,fontSize:15,lineHeight:21},sectionTitle:{fontFamily:fonts.bold,color:colors.cream,fontSize:19,marginTop:18,marginBottom:6},options:{flexDirection:"row",gap:8},option:{flex:1,backgroundColor:colors.searchField,borderWidth:1,borderColor:colors.searchLine,borderRadius:12,padding:12,minHeight:72,justifyContent:"center"},selected:{borderColor:colors.goldBright,backgroundColor:colors.avatarFill},optionTitle:{fontFamily:fonts.semibold,color:colors.cream,fontSize:15},optionSub:{fontFamily:fonts.regular,color:colors.searchMuted,fontSize:13,marginTop:4},threshold:{fontFamily:fonts.capsBold,color:colors.goldBright,fontSize:10,letterSpacing:0.4,marginTop:20,textAlign:"center"},button:{backgroundColor:colors.gold,borderRadius:12,minHeight:54,alignItems:"center",justifyContent:"center",marginTop:22},buttonText:{fontFamily:fonts.bold,color:colors.maroon900,fontSize:17},counterCard:{backgroundColor:colors.searchField,borderRadius:16,padding:24,alignItems:"center",gap:8},counter:{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:24,marginTop:12},counterButton:{width:48,height:48,borderRadius:24,backgroundColor:colors.maroon500,alignItems:"center",justifyContent:"center"},count:{fontFamily:fonts.bold,color:colors.cream,fontSize:44},countTotal:{fontFamily:fonts.regular,color:colors.searchMuted,fontSize:20},dots:{flexDirection:"row",gap:6,marginTop:12},dot:{width:20,height:20,borderRadius:10,backgroundColor:colors.searchLine},dotMade:{backgroundColor:colors.goldBright},dotMiss:{backgroundColor:colors.searchMuted},secondary:{flex:1,borderWidth:1,borderColor:colors.searchLine,backgroundColor:colors.searchField,borderRadius:12,alignItems:"center",padding:17,marginTop:14},undo:{alignItems:"center",padding:14},undoText:{color:colors.goldBright,fontFamily:fonts.semibold,fontSize:15},resultCard:{backgroundColor:colors.searchField,borderRadius:18,padding:28,alignItems:"center",marginTop:20},resultScore:{fontFamily:fonts.bold,color:colors.cream,fontSize:54,marginTop:8},resultMedal:{fontFamily:fonts.capsBold,color:colors.goldBright,fontSize:19,letterSpacing:1}});
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
-  gutter: { paddingHorizontal: gutter },
-  body: { flex: 1, paddingHorizontal: gutter, alignItems: "center", justifyContent: "center", gap: 10 },
-  live: { fontFamily: fonts.capsBold, fontSize: 14, letterSpacing: 1, color: colors.liveRed },
-  note: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
-  quiet: { textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: colors.searchMuted },
-  problem: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.errorOnMaroon },
-  bottom: { paddingHorizontal: gutter, paddingBottom: 6 },
-  finish: { minHeight: 54, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.gold },
-  finishText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.maroon900 },
-  pressed: { opacity: 0.85 },
-});

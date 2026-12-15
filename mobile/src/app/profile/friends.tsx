@@ -19,7 +19,7 @@ import { JoinCard } from "~/components/qr/JoinCard.tsx";
 import { PlayingFriendCard } from "~/components/friends/PlayingFriendCard.tsx";
 import { PlayingCard } from "~/components/friends/PlayingCard.tsx";
 import { DrillFriendCard } from "~/components/friends/DrillFriendCard.tsx";
-import { drillShowsToday, type LiveDrillCard } from "@/lib/platform/liveDrills";
+import { chooseFriendActivity, drillShowsToday, type LiveDrillCard } from "@/lib/platform/liveDrills";
 import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
 import { RowFriendButton } from "~/components/profile/FriendButtons.tsx";
 import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
@@ -154,23 +154,22 @@ export default function FriendsPage({ simulation, invite }: { simulation?: Frien
     <SearchRow key={g.id} title={g.name} subtitle={[g.username ? `@${g.username}` : null, note].filter(Boolean).join(" · ") || undefined} goldSubtitle
       person={{ name: g.name, photoUrl: g.photoUrl }} onPress={() => { const friend = friends?.find(f => f.id === g.id); if (invite && friend) chooseFriend(friend); else openProfile(g.username); }} end={end} compact={compact} />
   );
-  // Red LIVE friends first (playing or between rounds), then gold FINAL (done for the day), then everyone else; A–Z
-  // inside each group (owner 2026-12-07).
-  const cardsByPlayer = new Map((playing ?? []).map((c) => [c.player.profileId, c]));
-  // A friend in a round shows their round card; otherwise their drill card (spec 2026-12-12 live drills).
-  const drillsByPlayer = new Map(drills.filter((d) => !cardsByPlayer.has(d.player.profileId)).map((d) => [d.player.profileId, d]));
-  const groupOf = (friend: FriendListItem) => cardsByPlayer.has(friend.id) || drillsByPlayer.has(friend.id) || friend.lastPlayed === localDate(new Date()) ? "Live Today" : "Friends";
-  const liveTodayRank = (friend: FriendListItem) => {
-    const card = cardsByPlayer.get(friend.id);
+  const allRounds = new Map((playing ?? []).map((c) => [c.player.profileId, c]));
+  const allDrills = new Map(drills.map((d) => [d.player.profileId, d]));
+  const chosen = new Map((friends ?? []).map((f) => [f.id, chooseFriendActivity(allRounds.get(f.id), allDrills.get(f.id), f.lastPlayed === localDate(new Date()))]));
+  const cardsByPlayer = new Map([...allRounds].filter(([id]) => chosen.get(id) === "round"));
+  const drillsByPlayer = new Map([...allDrills].filter(([id]) => chosen.get(id) === "drill"));
+  const groupOf = (friend: FriendListItem) => {
+    const round = cardsByPlayer.get(friend.id);
     const drill = drillsByPlayer.get(friend.id);
-    if (!card && drill) return drill.status === "live" ? 0 : 1;
-    return card?.teeTime ? 2 : card?.status === "live" ? 0 : 1;
+    if ((round?.status === "live" && !round.teeTime) || drill?.status === "live") return "Live";
+    if (round || drill || friend.lastPlayed === localDate(new Date())) return "Played";
+    return "Friends";
   };
   const shownFriends = friends?.filter((f) => matchesFriend(f, words) && (!invite || !invite.taken.includes(f.id))) ?? null;
-  const groups = (["Live Today", "Friends"] as const).map((title) => ({
+  const groups = (["Live", "Played", "Friends"] as const).map((title) => ({
     title, people: (shownFriends ?? []).filter((f) => groupOf(f) === title).sort((a, b) =>
-      (title === "Live Today" ? liveTodayRank(a) - liveTodayRank(b) : 0)
-      || (sort === "activity" ? (b.lastPlayed ?? "").localeCompare(a.lastPlayed ?? "") : 0) || a.name.localeCompare(b.name)),
+      (sort === "activity" ? (b.lastPlayed ?? "").localeCompare(a.lastPlayed ?? "") : 0) || a.name.localeCompare(b.name)),
   })).filter((group) => group.people.length > 0);
 
   if (invite && inviteSearch) return <InvitePicker searchOnly taken={invite.taken} onClose={() => setInviteSearch(false)} onInvite={invite.onInvite} onGuest={invite.onGuest} />;
@@ -228,12 +227,12 @@ export default function FriendsPage({ simulation, invite }: { simulation?: Frien
                 <>
                   {groups.map((group) => <View key={group.title}>
                     <View style={styles.sectionHeadingWrap}>
-                      <View style={[styles.sectionHeading, group.title === "Live Today" ? styles.headingLive : styles.headingFriends]}>
+                      <View style={[styles.sectionHeading, group.title !== "Friends" ? styles.headingLive : styles.headingFriends]}>
                         <Text style={styles.sectionHeadingText}>{group.title}</Text>
                       </View>
                     </View>
-                    {group.people.map((f) => <InviteFriendRow key={f.id} selected={!!invite && inviteSelection?.id === f.id} busy={inviteBusy} onInvite={() => { if (!invite || inviteBusy) return; setInviteBusy(true); void invite.onInvite({ name: f.name, profileId: f.id, handicap: null }, f.photoUrl).finally(() => setInviteBusy(false)); }}>{progress => group.title === "Live Today" && drillsByPlayer.has(f.id) ? <DrillFriendCard card={drillsByPlayer.get(f.id)!} onPress={() => invite ? chooseFriend(f) : openProfile(f.username)} />
-                      : group.title === "Live Today" ? <PlayingFriendCard key={f.id} friend={f} card={cardsByPlayer.get(f.id)} onPress={() => { if (invite) { chooseFriend(f); return; } if (f.username && !simulation) router.push({ pathname: "/profile/[username]", params: { username: f.username, live: cardsByPlayer.has(f.id) ? "1" : "saved" } }); }} /> : <LiftedBox key={f.id} outline="none" corner={8} style={styles.friendBox} contentStyle={styles.friendBoxContent}>
+                    {group.people.map((f) => <InviteFriendRow key={f.id} selected={!!invite && inviteSelection?.id === f.id} busy={inviteBusy} onInvite={() => { if (!invite || inviteBusy) return; setInviteBusy(true); void invite.onInvite({ name: f.name, profileId: f.id, handicap: null }, f.photoUrl).finally(() => setInviteBusy(false)); }}>{progress => group.title !== "Friends" && drillsByPlayer.has(f.id) ? <DrillFriendCard card={drillsByPlayer.get(f.id)!} onPress={() => invite ? chooseFriend(f) : openProfile(f.username)} />
+                      : group.title !== "Friends" ? <PlayingFriendCard key={f.id} friend={f} card={cardsByPlayer.get(f.id)} onPress={() => { if (invite) { chooseFriend(f); return; } if (f.username && !simulation) router.push({ pathname: "/profile/[username]", params: { username: f.username, live: cardsByPlayer.has(f.id) ? "1" : "saved" } }); }} /> : <LiftedBox key={f.id} outline="none" corner={8} style={styles.friendBox} contentStyle={styles.friendBoxContent}>
                       {row(f, undefined, <Animated.View accessibilityElementsHidden={!!invite && inviteSelection?.id === f.id} importantForAccessibility={invite && inviteSelection?.id === f.id ? "no-hide-descendants" : "auto"} style={{ width: progress.interpolate({ inputRange: [0, 1], outputRange: [122, 0] }), overflow: "hidden" }}><Animated.View style={[styles.friendStats, { width: 122, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, 80] }) }] }]}>
                         <View style={group.title === "Friends" ? styles.playedColumn : undefined}>
                           {group.title === "Friends" && <Text style={styles.friendStatLabel}>Played</Text>}
@@ -255,7 +254,7 @@ export default function FriendsPage({ simulation, invite }: { simulation?: Frien
             {playing === null ? <SearchNote>Checking who's playing…</SearchNote>
               : !playing.length && !drillsByPlayer.size ? <SearchNote>None of your friends are playing right now.</SearchNote>
               : <>
-                {playing.map((card) => (
+                {[...cardsByPlayer.values()].map((card) => (
                   <PlayingCard key={card.player.profileId} card={card} onPress={() => setWatching(card.player.profileId)} />
                 ))}
                 {[...drillsByPlayer.values()].map((d) => <DrillFriendCard key={d.sessionId} card={d} onPress={() => openProfile(d.player.username)} />)}
