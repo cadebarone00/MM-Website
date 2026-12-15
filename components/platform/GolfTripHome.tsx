@@ -167,7 +167,7 @@ export function GolfTripHome({ preview, settingsHref, backHref, previewMatch, we
   if (travelState.seed !== travelSeed) setTravelState({ seed: travelSeed, travel: travelSeed });
   const travel = travelState.travel;
   // Golf rounds always show on the itinerary: my tee times, and "Tee time TBD" for rounds I'm not on a tee time for yet.
-  const tripRounds = plannedRounds(draft).map(round => ({ number: round.number, date: round.date, course: draft[`round${round.number}Course`] || "Course TBD" }));
+  const tripRounds = plannedRounds(draft).map(round => ({ number: round.number, date: round.date, course: courseDisplayName(draft[`round${round.number}Course`] || "Course TBD") }));
   const itinerary = travel || tripRounds.length ? withGolfRounds(travel ? itineraryFor(travel) : [], tripRounds) : undefined;
   // Home's boxes, Venue and reminders only get what I'm going on (not invites I haven't accepted, or declined).
   const goingItinerary = itinerary && goingOnly(itinerary);
@@ -430,10 +430,11 @@ function GolfSlides({ weather, previewMatch: sourceMatch, schedule, now, structu
   const pickedRound = chosenRound ?? sourceMatch?.round;
   const selected = rounds.find(round => round.number === chosenRound) ?? rounds.find(round => round.number === sourceMatch?.round);
   const previewMatch = useMemo(() => {
-    if (!sourceMatch || !selected || selected.number === sourceMatch.round) return sourceMatch;
+    if (!sourceMatch) return sourceMatch;
+    if (!selected || selected.number === sourceMatch.round) return { ...sourceMatch, course: courseDisplayName(sourceMatch.course) };
     const snapshot = sourceMatch.roundStandings?.find(row => row.round === selected.number);
     return { ...sourceMatch, round: selected.number, roundDate: selected.date,
-      course: schedule?.['round' + selected.number + 'Course'] || 'Course TBD',
+      course: courseDisplayName(schedule?.['round' + selected.number + 'Course'] || 'Course TBD'),
       format: schedule?.['round' + selected.number + 'Format'] || 'Format not set', formatDef: undefined,
       matches: sourceMatch.matches.filter(pairing => pairing.round === selected.number), leaderboard: snapshot?.leaderboard ?? [], par: snapshot?.par ?? sourceMatch.par,
     };

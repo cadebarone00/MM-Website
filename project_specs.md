@@ -11729,3 +11729,25 @@ Two rounds in one day: the one I'm playing now, else my next one, else my last.
 **Done =** In the Trip simulator: Day 2 · Round 3 · Live shows my match (Team / Both) or my name + course + Thru N + score to par (Indi) at the top; tapping my match opens the match slide-up on Home; stepping through all 22 stops shows the right state each time and the top never changes height; the team score is gone from Home and still on the Golf tab; tests pass.
 
 **As built (2026-12-15):** `lib/platform/mySnapshot.ts` (the picker `mySnapshot`, plus `mineTap` and `myGlow`) + tests; `tripHomeView` returns `mine`; `lib/platform/matchTeamNames.ts` (`roundTeamNames`) is shared by the Golf tab and Home's match slide-up so both show the same team names; `TripHome.tsx` draws `MyDay` in the hero's place (team score no longer on Home; the old board path stays only for `dev/depth.tsx`); `TripScoringSheet` opens from Home by `openSignal` (no remount). Match status comes from the Golf tab's own functions (`withHoleStandings` + `pairingStatus`), with "started" = my group's start, so Home and the Golf tab agree. The review's 5 Important findings are fixed; the Minor ones are noted: "today" is the phone's clock set at mount (no midnight rollover), a11y wording, display-name matching, a blank score for an earlier individual round. The simulator's golfers now play to their handicap (it was backwards). Needs a phone check: layout in every state, glow, the five taps.
+
+## Feature: Trip match sheet — the round-sheet look (owner request 2026-12-15) — DRAFT, waiting for approval
+
+**Side:** App
+
+**What it does:** The match slide-up (`TripMatchDetail`, opened from a match on the Golf tab and from Home's My Day) is restyled to match our round sheets and the Golf tab's match box. Same 85% slide-up frame as every sheet (grab line on top, X bottom-right).
+
+**Top to bottom (owner: "style it exactly like the match box we have made on the Golf team leaderboard"):**
+1. **Top box** — one box, the Golf tab's match box look (leading team's corner glow):
+   - the **course** top-centered with the **format** under it ("Alternate Shot · Net"), like the round sheet's header;
+   - then the small gold **MATCH 3** label;
+   - then the match row exactly as the Golf tab draws it: each side's team name + players, the match score on each side, and the middle (THRU 11 / TEE TIME / F); the win-% bar when Predict is on; FWY · GREEN · PUTTS · SCORE when Player Stats is on.
+2. **Scorecard box** — its own box with **square corners**, like the round sheets (`GoldBox outline="none" corner={0}`): Hole, Par, my side's players, the Match row (lead chips in team colors), the other side's players. Same marks as today (birdie circles, bogey boxes, handicap-stroke dots).
+3. **Below** (my proposal): "Chance to win" chart in its own box. The separate Stats section goes — the top box already shows those numbers when Player Stats is on.
+
+**How (tech):** reuse the Golf tab's `MatchCardBody` (exported) in the sheet's top box so the two can never drift; reuse `GoldBox`. Home's My Day and the Golf tab keep opening this one sheet.
+
+**My calls (change any):** the scorecard keeps scrolling across all 18 holes (it carries the Match row) rather than front 9 / back 9 with OUT · IN · TOT; Net shows in the format line instead of the old top bar's "· Net".
+
+**Open question:** keep the Chance-to-win chart, and drop the sheet's own Stats section (the top box already has it)?
+
+**Done =** In the Trip simulator, opening a match from the Golf tab and from Home shows: course + format centered, MATCH n, the match row like the Golf tab, then a square-cornered scorecard box; Gross and Net rounds; a match not started, going, and final; Team and Both; the Maroon Masters look in its colors; tests (pure bits) pass, tsc clean.

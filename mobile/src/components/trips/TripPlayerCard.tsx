@@ -174,6 +174,11 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const roundTotal = played.length ? String(played.reduce((a, b) => a + b, 0)) : null;
   const top: [string, string][] = [["Handicap", formatHandicapIndex(numbers?.handicap)],
     ["Sc. Avg.", numbers?.stats?.average18 == null ? "—" : String(numbers.stats.average18)], ["Career Low", numbers?.stats?.best18 ? String(numbers.stats.best18.total) : "—"]];
+  const roundSnapshot = atmosphericStats ? <View style={[styles.snapshot, styles.snapshotLive]} accessibilityLabel="Round snapshot">
+    <SnapshotColumn compact title="This round" hideTitle cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
+    {!solo && <View style={styles.snapDivider} />}
+    {!solo && <SnapshotColumn compact title="Overall" hideTitle cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />}
+  </View> : null;
   const roundCount = Math.max(match.roundCount, round);
   // Scroll down: the big top (photo, name, numbers) tucks away and a slim bar (small photo + name, left) stays pinned;
   // scroll all the way back to the top: the big top comes back (owner 2026-12-06).
@@ -215,21 +220,22 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const courseText = shownCourse && longCourse === shownCourse ? courseShortName(shownCourse) : shownCourse;
   const playerHeader = <GoldBox flushTop topGlow={false} outline="none" style={styles.headerBox}>
     <View style={[styles.header, atmosphericStats ? styles.headerLive : headerContent ? { paddingBottom: 16 } : undefined]}>
-      <Avatar name={name} photoUrl={avatarUrl} size={120} />
-      <View style={{ flexShrink: 1, minWidth: 0, alignItems: "center" }}>
-        <Text style={styles.name} numberOfLines={1}>{name}</Text>
-        <View style={styles.topStats} accessibilityLabel="Player numbers">
-          {top.map(([label, value]) => <View key={label} style={{ alignItems: "center", gap: 3 }}><Text style={[styles.topValue, atmosphericStats && styles.liveTopValue]}>{value}</Text><Text style={styles.topLabel}>{label}</Text></View>)}
+      <Avatar name={name} photoUrl={avatarUrl} size={atmosphericStats ? 96 : 120} />
+      <View style={[styles.headerIdentity, atmosphericStats && styles.headerIdentityLive]}>
+        <Text style={[styles.name, atmosphericStats && styles.liveName]} numberOfLines={1}>{name}</Text>
+        <View style={[styles.topStats, atmosphericStats && styles.topStatsLive]} accessibilityLabel="Player numbers">
+          {top.map(([label, value]) => <View key={label} style={{ alignItems: "flex-start", gap: 1 }}><Text style={[styles.topValue, atmosphericStats && styles.liveTopValue]}>{value}</Text><Text style={[styles.topLabel, atmosphericStats && styles.liveTopLabel]}>{label}</Text></View>)}
         </View>
         {liveLine}
       </View>
     </View>
-    {/* The live look (owner 2026-12-13): the top ends with the course, centered; the comments sit under the scorecard. */}
-    {atmosphericStats ? <View style={[styles.courseWrap, formats && styles.courseLineTight]}>
+    {/* The live look: course, then the compact round or trip snapshot; comments remain with the scorecard below. */}
+    {atmosphericStats ? <View style={[styles.courseWrap, styles.courseWrapLive, formats && styles.courseLineTight]}>
       <Text pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.courseLine, styles.courseMeasure]}
         onTextLayout={(e) => { const long = e.nativeEvent.lines.length > 1; if (shownCourse && long !== (longCourse === shownCourse)) setLongCourse(long ? shownCourse : null); }}>{shownCourse || " "}</Text>
-      <Text style={styles.courseLine} numberOfLines={1} accessibilityLabel={shownCourse || undefined}>{courseText || " "}</Text>
+      <Text style={[styles.courseLine, styles.courseLineLive]} numberOfLines={1} accessibilityLabel={shownCourse || undefined}>{courseText || " "}</Text>
     </View> : headerContent}
+    {roundSnapshot}
     {/* Two fixed halves (owner 2026-12-13): Indi Comp always left, Team Comp always right, whatever the formats' lengths. */}
     {atmosphericStats && formats && <View style={styles.formatRow} accessibilityLabel="Round competition formats">
       {formats.out ? <Text style={[styles.formatLabel, styles.formatOut]}>Not in the competition</Text> : <>
@@ -279,16 +285,10 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
             {/* Comments attached to the card (owner 2026-12-13), every live round sheet. */}
             {atmosphericStats && headerContent ? <View style={styles.cardComments}>{headerContent}</View> : null}
           </GoldBox>
-          {atmosphericStats && solo && (
-          <View style={[styles.snapshot, { marginTop: -4, marginBottom: -4 }]} accessibilityLabel="Round snapshot">
-            <SnapshotColumn title={solo ? "This round" : `Round ${selected}`} hideTitle cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
-            {!solo && <View style={styles.snapDivider} />}
-            {!solo && <SnapshotColumn title="Overall" cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />}
-          </View>
-          )}
-          {atmosphericStats && <View style={styles.statsTabs} accessibilityRole="tablist" accessibilityLabel="Round statistics sections">{(["Stats", "Graphs"] as const).map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: statsPage === tab }} onPress={() => setStatsPage(tab)} style={styles.statsTab}><Text style={[styles.statsTabText, statsPage === tab && styles.statsTabTextOn]}>{tab}</Text><View style={[styles.statsTabLine, statsPage === tab && styles.statsTabLineOn]} /></Pressable>)}</View>}
+          {atmosphericStats && <GlassSegments label="Round statistics" style={styles.statsSelector} value={statsPage} onPress={setStatsPage}
+            items={[{ id: "Stats", text: "Stats" }, { id: "Graphs", text: "Graphs" }]} />}
           <StatsSurface atmospheric={atmosphericStats}>
-          {(!atmosphericStats || !solo) && (
+          {!atmosphericStats && (
           <View style={styles.snapshot} accessibilityLabel="Round snapshot">
             <SnapshotColumn title={solo ? "This round" : `Round ${selected}`} cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
             {!solo && <View style={styles.snapDivider} />}
@@ -388,12 +388,12 @@ function Scorecard({ par, holes, stats }: { par: number[]; holes: (number | null
   </View>;
 }
 
-function SnapshotColumn({ title, cells, hideTitle = false }: { title: string; cells: [string, string][]; hideTitle?: boolean }) {
+function SnapshotColumn({ title, cells, hideTitle = false, compact = false }: { title: string; cells: [string, string][]; hideTitle?: boolean; compact?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={{ flex: 1, minWidth: 0 }} accessibilityLabel={`${title} snapshot`}>
     {!hideTitle && <Text style={styles.snapTitle}>{title}</Text>}
-    <View style={styles.snapPill}>{cells.map(([label, value]) => <View key={label} style={{ flex: 1, alignItems: "center" }}><Text style={styles.snapLabel}>{label}</Text><Text style={styles.snapValue}>{value}</Text></View>)}</View>
+    <View style={[styles.snapPill, compact && styles.snapPillCompact]}>{cells.map(([label, value]) => <View key={label} style={{ flex: 1, alignItems: "center" }}><Text style={[styles.snapLabel, compact && styles.snapLabelCompact]}>{label}</Text><Text style={[styles.snapValue, compact && styles.snapValueCompact]}>{value}</Text></View>)}</View>
   </View>;
 }
 
@@ -505,8 +505,12 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slimStatus: { flexShrink: 0, textAlign: "right", fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   slimName: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   header: { flexDirection: "row", alignItems: "center", gap: 44, paddingHorizontal: gutter, paddingVertical: 24 },
-  headerLive: { paddingBottom: 10 },
+  headerLive: { alignItems: "center", gap: 8, paddingHorizontal: 6, paddingTop: 6, paddingBottom: 6 },
+  headerIdentity: { flexShrink: 1, minWidth: 0, alignItems: "center" },
+  headerIdentityLive: { flex: 1, alignItems: "flex-start", justifyContent: "center", gap: 0, minWidth: 0 },
+  liveName: { alignSelf: "stretch", textAlign: "left" },
   courseWrap: { paddingHorizontal: gutter, paddingBottom: 16 },
+  courseWrapLive: { marginLeft: "40%", marginRight: 16, paddingHorizontal: 0, paddingBottom: 4 },
   courseMeasure: { position: "absolute", left: gutter, right: gutter, opacity: 0 },
   courseLineTight: { paddingBottom: 10 },
   formatRow: { flexDirection: "row", alignItems: "flex-start", height: 37, paddingHorizontal: gutter, marginBottom: 16 },
@@ -515,10 +519,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   formatLabel: { fontFamily: fonts.italic, fontSize: 13, lineHeight: 17, color: "rgba(251,248,241,0.7)" },
   formatName: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },
   courseLine: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },
+  courseLineLive: { textAlign: "center" },
   cardComments: { marginTop: 14, marginHorizontal: -10, marginBottom: -4, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.16)" },
   name: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   topStats: { flexDirection: "row", gap: 22, marginTop: 8 },
-  liveTopValue: { lineHeight: 28, transform: [{ translateY: 4 }] },
+  topStatsLive: { gap: 12, marginTop: 3 },
+  liveTopValue: { fontSize: 14, lineHeight: 16, transform: [{ translateY: 0 }] },
+  liveTopLabel: { fontSize: 8, lineHeight: 10 },
   topValue: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 22, color: colors.cream },
   topLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.avatarGold },
   roundTabs: { gap: 10, paddingHorizontal: gutter, paddingBottom: 16 },
@@ -532,6 +539,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   scorecardBox: { paddingVertical: 16, paddingHorizontal: 10 },
   restBox: { paddingTop: 16, paddingBottom: 4 },
   statsTabs: { flexDirection: "row", marginTop: 2, marginBottom: -12, borderBottomWidth: 2, borderBottomColor: "rgba(251,248,241,0.18)" },
+  statsSelector: { marginTop: 2, marginBottom: -4 },
   statsTab: { flex: 1, height: 31, alignItems: "center", marginBottom: -2 },
   statsTabText: { fontFamily: fonts.capsBold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: "rgba(255,255,255,0.55)" },
   statsTabTextOn: { color: colors.cream, textShadowColor: "rgba(251,248,241,0.55)", textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
@@ -548,12 +556,16 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   teamRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
   teamValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   teamResult: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
-  snapshot: { flexDirection: "row", gap: 10, marginHorizontal: gutter, marginBottom: 24 },
+  snapshot: { flexDirection: "row", gap: 10, marginHorizontal: gutter, marginTop: 4, marginBottom: 8 },
+  snapshotLive: { marginHorizontal: 0, marginLeft: "40%", marginRight: 16, marginTop: 0, marginBottom: 4, gap: 5 },
   snapDivider: { width: 1, marginTop: 28, marginBottom: 8, backgroundColor: cream(0.18) },
   snapTitle: { marginBottom: 6, fontFamily: fonts.capsBold, fontSize: 12, color: colors.avatarGold },
   snapPill: { flexDirection: "row", gap: 8, paddingVertical: 12, paddingHorizontal: 8, borderRadius: 24, borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
+  snapPillCompact: { gap: 5, paddingVertical: 8, paddingHorizontal: 5, borderRadius: 20 },
   snapLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.avatarGold },
+  snapLabelCompact: { fontSize: 9 },
   snapValue: { marginTop: 6, fontFamily: fonts.bold, fontSize: 22, lineHeight: 26, color: colors.cream },
+  snapValueCompact: { marginTop: 2, fontSize: 18, lineHeight: 20 },
   section: { marginHorizontal: gutter, marginBottom: 24 },
   sectionTitle: { marginBottom: 8, fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
   tripTop: { flexDirection: "row", gap: 6 },
@@ -580,8 +592,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   effectCell: { width: 58, textAlign: "right", fontFamily: fonts.bold, fontSize: 13, color: cream(0.6) },
   gameGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   gameCell: { width: "48%", flexGrow: 1, alignItems: "center", gap: 4, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: cream(0.18) },
-  openGrid: { gap: 0, borderTopWidth: 1, borderTopColor: cream(0.12) },
-  openTopCell: { borderRadius: 0, borderWidth: 0, borderRightWidth: 1, borderBottomWidth: 1, paddingVertical: 16 },
+  openGrid: { gap: 4 },
+  openTopCell: { borderRadius: 9, borderWidth: 1, borderColor: colors.avatarGold, paddingVertical: 8, paddingHorizontal: 2 },
   openGameCell: { width: "50%", borderRadius: 0, borderWidth: 0, borderRightWidth: 1, borderBottomWidth: 1, paddingVertical: 18 },
   note: { marginTop: 8, fontFamily: fonts.capsSemibold, fontSize: 12, color: cream(0.55) },
 });
