@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { GolfMatchPairing } from "./golfTripPreviewFixture.ts";
-import { matchBoxView } from "./matchBoxView.ts";
+import { matchBoxSummary, matchBoxView } from "./matchBoxView.ts";
 
 const golfer = (name: string, thru = "") => ({ name, hcp: 0, thru, score: "", teeTime: "1:30 PM", course: "North" });
 const pairing = (over: Partial<GolfMatchPairing> = {}, thru = "", lefts = ["Cade Barone"], rights = ["Nate Poe"]): GolfMatchPairing => ({
@@ -50,6 +50,20 @@ test("win chance only with Predict on; stats only with Player Stats on", () => {
 test("a match's own side scores (imported trips: points) replace the computed ones, as on the Golf tab", () => {
   const view = matchBoxView({ ...pairing({ gross: { leader: "left", up: 2 } }, "Thru 11"), sideScores: ["2 PTS", "1 PTS"] }, opts);
   assert.deepEqual([view.left.score, view.right.score], ["2 PTS", "1 PTS"]);
+});
+
+test("a one-line summary for a screen reader: who is ahead, thru, the result, or the tee time", () => {
+  const going = matchBoxView(pairing({ gross: { leader: "left", up: 2 } }, "Thru 11"), opts);
+  assert.equal(matchBoxSummary(going, 3), "Match 3: Cade Barone against Nate Poe. Cade Barone 2 UP thru 11");
+  const level = matchBoxView(pairing({ gross: { leader: null, up: 0 } }, "Thru 5"), opts);
+  assert.equal(matchBoxSummary(level, 3), "Match 3: Cade Barone against Nate Poe. All square thru 5");
+  const won = matchBoxView(pairing({ gross: { leader: "right", up: 3 }, result: "3&2" }, "F"), opts);
+  assert.equal(matchBoxSummary(won, 3), "Match 3: Cade Barone against Nate Poe. Nate Poe won 3&2");
+  const halved = matchBoxView(pairing({ gross: { leader: null, up: 0 }, result: "AS" }, "F"), opts);
+  assert.equal(matchBoxSummary(halved, 3), "Match 3: Cade Barone against Nate Poe. Halved");
+  assert.equal(matchBoxSummary(matchBoxView(pairing(), opts), 3), "Match 3: Cade Barone against Nate Poe. Tees off 1:30 PM");
+  const pair = matchBoxView(pairing({ gross: { leader: "left", up: 1 } }, "Thru 9", ["Cade Barone", "Cam Latto"], ["Nate Poe", "Sam Roe"]), opts);
+  assert.equal(matchBoxSummary(pair, 1), "Match 1: Cade Barone and Cam Latto against Nate Poe and Sam Roe. Cade Barone and Cam Latto 1 UP thru 9");
 });
 
 test("a pair's names and a missing right side (a bye)", () => {

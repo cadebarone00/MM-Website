@@ -16,7 +16,7 @@ import type { HomeCompetitionSummary } from "@/lib/platform/homeCompetition";
 import { homeRosterRoles, sortHomeRoster, type HomeRosterPlayer, type HomeTeamSlots } from "@/lib/platform/homeRoster";
 import { countdownParts, countdownTarget, momNotes, nextRoundReminder, pickLine } from "@/lib/platform/momNotifications";
 import { shownUsername } from "@/lib/platform/playerUsername";
-import { competitionRoundFormats, type HomeSlide, type TripHomeView } from "@/lib/platform/tripHome";
+import { competitionRoundFormats, roundStatsOn, type HomeSlide, type TripHomeView } from "@/lib/platform/tripHome";
 import type { MomentumEvent } from "@/lib/platform/tripPush";
 import { Avatar } from "~/components/Avatar.tsx";
 import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
@@ -103,8 +103,9 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
           : <InviteBox state={invite.state} fresh={invite.fresh} tripName={view.tripName} />} />
       {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} tripStats={tripStats} onClose={() => setPicked(null)} />}
       {matchOpen && mine && minePairing && <MatchSheet match={view.match} pairing={minePairing} number={competitionMatchOffset(view.match, mine.round) + (mine.matchIndex ?? 0) + 1}
-        net={matchScoring(view.match) === "Net"} teamNames={roundTeamNames(view.match, mine.round)} paint={teamPaint(setup)} predictOn={view.predict.on} showStats={playerStats}
-        roundStarted={mine.phase !== "before"} course={mine.course} format={setup && basis ? competitionRoundFormats(setup, basis).get(mine.round) ?? null : null} onClose={() => setMatchOpen(false)} />}
+        net={matchScoring(view.match) === "Net"} teamNames={roundTeamNames(view.match, mine.round)} paint={teamPaint(setup)} predictOn={view.predict.on} showStats={playerStats && roundStatsOn(setup, mine.round)}
+        roundStarted={mine.phase !== "before"} course={view.draft[`round${mine.round}Course`] || view.match.course || null}
+        format={(setup && basis ? competitionRoundFormats(setup, basis).get(mine.round) : null) || view.draft[`round${mine.round}Format`] || view.match.format || null} onClose={() => setMatchOpen(false)} />}
     </View>
     </PlayerMenu.Provider>
   );

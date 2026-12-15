@@ -1,5 +1,5 @@
 import { matchWinPct, normalizeCompetitor, type GolfMatchPairing, type GolfMatchSide } from "./golfTripPreviewFixture.ts";
-import { pairingStatus, sideScore } from "./golfTab.ts";
+import { pairingStatus, sideScore, teeTimeLabel } from "./golfTab.ts";
 
 /**
  * What one match box shows (the Golf tab's match list and the match slide-up, owner 2026-12-15: the sheet's top box is
@@ -39,4 +39,16 @@ export function matchBoxView(pairing: GolfMatchPairing, opts: { net: boolean; ro
     winPct: opts.predictOn ? leftPct : null,
     stats: opts.showStats ? pairing.sides ?? [undefined, undefined] : null,
   };
+}
+
+/** The match box as one line for a screen reader (it used to be one status pill): the sides, then who leads and thru / the result / the tee time. */
+export function matchBoxSummary(view: MatchBoxView, number: number): string {
+  const names = (side: MatchBoxSide) => side.names.join(" and ") || side.fallback || "TBD";
+  const lead = view.leader ? names(view[view.leader]) : null;
+  const score = view.leader ? view[view.leader].score : "";
+  const { status } = view;
+  const state = status.kind === "tee" ? `Tees off ${teeTimeLabel(status.time) || "time not set"}`
+    : status.kind === "final" ? (lead ? `${lead} won ${score}` : "Halved")
+    : `${lead ? `${lead} ${score}` : "All square"} thru ${status.holes}`;
+  return `Match ${number}: ${names(view.left)} against ${names(view.right)}. ${state}`;
 }
