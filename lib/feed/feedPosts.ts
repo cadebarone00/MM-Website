@@ -8,10 +8,12 @@ export type FeedButton = { label: string; action: "screen" | "link"; target: str
 export interface FeedPost {
   id: string; title: string; body: string; imageUrl: string | null; button: FeedButton | null;
   publishedAt: string; removedAt: string | null; isDraft: boolean;
+  /** Shows the gold "SPONSORED POST" tag on the card. */
+  sponsored: boolean;
 }
 /** What the app gets: only what it shows. */
-export type AppFeedPost = Pick<FeedPost, "id" | "title" | "body" | "imageUrl" | "button" | "publishedAt">;
-export type FeedPostInput = Pick<FeedPost, "title" | "body" | "imageUrl" | "button">;
+export type AppFeedPost = Pick<FeedPost, "id" | "title" | "body" | "imageUrl" | "button" | "publishedAt" | "sponsored">;
+export type FeedPostInput = Pick<FeedPost, "title" | "body" | "imageUrl" | "button" | "sponsored">;
 
 export const FEED_LIMITS = { title: 80, body: 500, button: 24 } as const;
 /** How many posts the app gets (newest first). */
@@ -43,7 +45,7 @@ export function feedPostFromBody(body: unknown): { ok: true; value: FeedPostInpu
     if (action === "screen" && !SCREEN.test(target)) return { ok: false, error: `"${label}" needs an app page like /golf-trips.` };
     button = { label, action, target };
   }
-  return { ok: true, value: { title, body: message, imageUrl, button } };
+  return { ok: true, value: { title, body: message, imageUrl, button, sponsored: r.sponsored === true } };
 }
 
 /** "Just now", "5 min ago", "3 hours ago", "Yesterday", "4 days ago", then the date ("Nov 2" / "Nov 2, 2025"). */
@@ -69,10 +71,10 @@ export function feedPostFromRow(row: Record<string, unknown>): FeedPost {
     ? { label: b.label, action: b.action, target: b.target } as FeedButton : null;
   return {
     id: String(row.id), title: String(row.title ?? ""), body: String(row.body ?? ""), imageUrl: (row.image_url as string | null) ?? null,
-    button, publishedAt: String(row.published_at), removedAt: (row.removed_at as string | null) ?? null, isDraft: row.is_draft === true,
+    button, publishedAt: String(row.published_at), removedAt: (row.removed_at as string | null) ?? null, isDraft: row.is_draft === true, sponsored: row.sponsored === true,
   };
 }
 /** What the app gets. */
-export const appFeedPost = ({ id, title, body, imageUrl, button, publishedAt }: FeedPost): AppFeedPost => ({ id, title, body, imageUrl, button, publishedAt });
+export const appFeedPost = ({ id, title, body, imageUrl, button, publishedAt, sponsored }: FeedPost): AppFeedPost => ({ id, title, body, imageUrl, button, publishedAt, sponsored });
 /** A post input → database columns. */
-export const feedPostRow = (p: FeedPostInput) => ({ title: p.title, body: p.body, image_url: p.imageUrl, button: p.button, updated_at: new Date().toISOString() });
+export const feedPostRow = (p: FeedPostInput) => ({ title: p.title, body: p.body, image_url: p.imageUrl, button: p.button, sponsored: p.sponsored, updated_at: new Date().toISOString() });

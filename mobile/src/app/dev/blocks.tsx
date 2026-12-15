@@ -277,11 +277,12 @@ function FeedPostSample() {
   const [picture, setPicture] = useState(true);
   const [button, setButton] = useState(true);
   const [long, setLong] = useState(false);
+  const [sponsored, setSponsored] = useState(true);
   const [age, setAge] = useState<"now" | "hours" | "days" | "old">("hours");
   const [now] = useState(() => Date.now());
   const ago = { now: 20_000, hours: 3 * 3_600_000, days: 4 * 86_400_000, old: 40 * 86_400_000 }[age];
   const post = {
-    id: "sample-post", publishedAt: new Date(now - ago).toISOString(),
+    id: "sample-post", sponsored, publishedAt: new Date(now - ago).toISOString(),
     title: long ? "Golf Trips are here: plan the whole trip with your group in one place" : "Golf Trips are here",
     body: long ? "Set the schedule, pick teams with a live draft, score every round on your phone and follow the live leaderboard. Invite your group with a code, add flights and plans to the itinerary, and see who's playing each day." : "Plan your next trip with the group.",
     imageUrl: picture ? "https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=800" : null,
@@ -301,6 +302,7 @@ function FeedPostSample() {
     {chips("Picture", [[true, "On"], [false, "Off"]], picture, setPicture)}
     {chips("Button", [[true, "On"], [false, "Off"]], button, setButton)}
     {chips("Text", [[false, "Short"], [true, "Long"]], long, setLong)}
+    {chips("Sponsored", [[true, "On"], [false, "Off"]], sponsored, setSponsored)}
     {chips("Posted", [["now", "Just now"], ["hours", "Hours ago"], ["days", "Days ago"], ["old", "Weeks ago"]], age, setAge)}
     <View style={[styles.darkBackground, { marginHorizontal: -gutter, borderRadius: 0 }]}>
       <FeedPostCard post={post} now={now} />

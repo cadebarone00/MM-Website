@@ -7,11 +7,11 @@ import { FEED_LIMITS, postedAgo, type FeedButton, type FeedPost } from "@/lib/fe
  * Feed posts admin (website, platform admins; supabase/app_feed_posts.sql): write a post for Play home's Feed, publish it
  * now, then edit or remove it. Same layout as AnnouncementsAdmin, with a preview of the post box as the app draws it.
  */
-type Form = { id?: string; title: string; body: string; imageUrl: string; hasButton: boolean; button: FeedButton; publishAt: string; isDraft: boolean };
+type Form = { id?: string; title: string; body: string; imageUrl: string; hasButton: boolean; button: FeedButton; publishAt: string; isDraft: boolean; sponsored: boolean };
 const API = "/api/admin/feed";
-const blank = (): Form => ({ title: "", body: "", imageUrl: "", hasButton: false, button: { label: "", action: "screen", target: "" }, publishAt: "", isDraft: true });
+const blank = (): Form => ({ title: "", body: "", imageUrl: "", hasButton: false, button: { label: "", action: "screen", target: "" }, publishAt: "", isDraft: true, sponsored: false });
 const localTime = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
-const fromPost = (p: FeedPost): Form => ({ id: p.id, title: p.title, body: p.body, imageUrl: p.imageUrl ?? "", hasButton: !!p.button, button: p.button ?? blank().button, publishAt: p.isDraft && Date.parse(p.publishedAt) <= Date.now() ? "" : localTime(p.publishedAt), isDraft: p.isDraft });
+const fromPost = (p: FeedPost): Form => ({ id: p.id, title: p.title, body: p.body, imageUrl: p.imageUrl ?? "", hasButton: !!p.button, button: p.button ?? blank().button, publishAt: p.isDraft && Date.parse(p.publishedAt) <= Date.now() ? "" : localTime(p.publishedAt), isDraft: p.isDraft, sponsored: p.sponsored });
 
 export function FeedPostsAdmin() {
   const [rows, setRows] = useState<FeedPost[] | null>(null);
@@ -38,7 +38,7 @@ export function FeedPostsAdmin() {
     setBusy(true); setProblem(null); setNote(null);
     const date = form.publishAt ? new Date(form.publishAt) : new Date();
     if (!Number.isFinite(date.getTime())) { setBusy(false); setProblem("Choose a valid publishing date and time."); return; }
-    const body = { id: form.id, title: form.title, body: form.body, imageUrl: form.imageUrl, button: form.hasButton ? form.button : null, isDraft, publishedAt: date.toISOString() };
+    const body = { id: form.id, title: form.title, body: form.body, imageUrl: form.imageUrl, button: form.hasButton ? form.button : null, sponsored: form.sponsored, isDraft, publishedAt: date.toISOString() };
     const r = await fetch(API, { method: form.id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((x) => x.json()).catch(() => null) as { ok?: boolean; error?: string } | null;
     setBusy(false);
     if (!r?.ok) { setProblem(r?.error ?? "Couldn't save."); return; }
@@ -67,6 +67,7 @@ export function FeedPostsAdmin() {
       <label className="block text-sm">Or use an image URL<input className={field} value={form.imageUrl} placeholder="https://…" onChange={(e) => set({ imageUrl: e.target.value.trim() })} /></label>
       <p className="text-xs text-ink-600">Artwork fits inside a square frame without cropping. Uploaded images have public links, including images in drafts.</p>
       <label className="block text-sm">Publish date and time (your computer’s time zone; leave blank to post now)<input className={field} type="datetime-local" value={form.publishAt} onChange={(e) => set({ publishAt: e.target.value })} /></label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.sponsored} onChange={(e) => set({ sponsored: e.target.checked })} /> Sponsored post (shows a gold “SPONSORED POST” tag)</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.hasButton} onChange={(e) => set({ hasButton: e.target.checked })} /> Add a button</label>
       {form.hasButton && <div className="grid gap-2 text-sm sm:grid-cols-[1fr_170px_1fr]">
         <input className={field} maxLength={FEED_LIMITS.button} value={form.button.label} placeholder="Button words" onChange={(e) => setButton({ label: e.target.value })} />
@@ -104,7 +105,10 @@ export function FeedPostsAdmin() {
             <p className="font-serif text-[17px] font-bold leading-snug" style={{ color: "#fbf8f1" }}>{form.title || "Your title"}</p>
             {form.body && <p className="whitespace-pre-line font-serif text-[14px] leading-snug" style={{ color: "rgba(251,248,241,0.8)" }}>{form.body}</p>}
             {form.hasButton && <p className="rounded-lg border py-2 text-center text-[13px] font-bold" style={{ color: "#dcc495", borderColor: "#dcc495" }}>{form.button.label || "Button"}</p>}
-            <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: "rgba(251,248,241,0.5)" }}>Just now</p>
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: "rgba(251,248,241,0.5)" }}>Just now</p>
+              {form.sponsored && <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "#dcc495" }}>Sponsored Post</p>}
+            </div>
           </div>
         </div>
       </div>

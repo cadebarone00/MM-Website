@@ -8,7 +8,17 @@ export const MILESTONE_IDS = ["fifthRound", "firstTrip", "firstTourney", "firstL
 export type MilestoneId = (typeof MILESTONE_IDS)[number];
 export const isMilestone = (value: unknown): value is MilestoneId => typeof value === "string" && (MILESTONE_IDS as readonly string[]).includes(value);
 
-export type AskOutcome = "shown" | "submitted" | "dismissed";
+/** The lock-screen push for each milestone (owner-approved in the simulator 2026-12-14). Tapping it opens the app, where the slide-up shows. */
+export const PUSH_WORDS: Record<MilestoneId, { title: string; body: string }> = {
+  fifthRound: { title: "Five rounds on Balata", body: "How's it going? Share a sentence about your experience." },
+  firstTrip: { title: "Your trip is done", body: "How did Balata do for your group? Share a sentence." },
+  firstTourney: { title: "Your tourney is final", body: "How did Balata work for the tournament? Share a sentence." },
+  firstLeague: { title: "League season complete", body: "How did Balata work for your league? Share a sentence." },
+  thirtyDays: { title: "A month with Balata", body: "What do you think so far? Share a sentence." },
+};
+
+/** pending = the push went out and the slide-up hasn't shown yet (the next app open shows it). */
+export type AskOutcome = "pending" | "shown" | "submitted" | "dismissed";
 export type AskRow = { milestone: MilestoneId; askedAt: string; outcome: AskOutcome };
 export type AskFacts = {
   /** Rounds they played themselves (not imported history). */

@@ -1686,6 +1686,8 @@ Left menu gets a "Developer" item (its own group above Back to website), shown o
 
 **Side:** App + Website (/admin) + Server (one new SQL file). Minimal wording.
 
+**Sponsored post tag (owner 2026-12-14, APPROVED, BUILT uncommitted):** **Side:** App + Website (/admin) + Server (one new SQL file). The fake New Year countdown card is gone from Feed; the first real post is made in /admin: the Christmas phone picture, title "We have a gift for you this holiday season!", text "Balata is set to release on January 1st, 2027.", no button. New yes/no `sponsored` on a post (default off): the card shows a small gold "SPONSORED POST" at the bottom right, time stays bottom left. /admin form has a "Sponsored post" checkbox + preview. Building blocks: Sponsored On/Off. SQL `supabase/app_feed_sponsored.sql` NOT run (saving posts from /admin needs it).
+
 **Already done (small UI fix):** the big Play circle sits in the middle of its box (Stats pill floats top-right).
 
 **App: Play home, under the Play box**
