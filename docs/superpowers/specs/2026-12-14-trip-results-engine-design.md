@@ -152,6 +152,7 @@ Today the trip page can't do that math. Found 2026-12-14:
 - Tee times set from the real clock (Before = tee in 30 min) so time-based bits behave.
 - The pretend server (`mobile/src/lib/mockTripServer.ts`) answers every round's scores and sends the live signal.
 - **Done =** stepping through every stop shows what a real trip would show, for Team, Indi, Both.
+- **As built (2026-12-14, not phone-checked):** `lib/dev/simTimeline.ts` (schedule, 22 stops, step, labels, round status, calendar, clock tee times) + tests; `lib/dev/sampleTripPage.ts` rebuilt on a stop (`moment`), mixed formats R1 Fourball · R2 Singles · R3 Alternate Shot · R4 Singles stroke-play match · R5 Fourball Nassau Both · R6 Singles 2 pts, every round scored for its stop, `played` + `netInputs`; pretend server (`mobile/src/lib/mockTripServer.ts`) answers `?played=skip`, any round's scores, saving scores on the live round, organizer edits on any round; SIM panel When / Day / Round / Moment + ◀ Earlier / Later ▶, Players 2; `lib/dev/simTimelineWalk.test.ts` walks all 22 stops (no throws, finals and points never go down, live stops have projected, TO WIN fixed all trip). The walk found two Project 1 gaps, both fixed: team-only trips lost every player on Home once `played` was present; stroke-play match rounds never counted (now `hasMatches` — head-to-head formats have matches under Match Play OR Stroke Play).
 
 ### Project 3 — Rules checker
 - `lib/platform/tripRules.ts` (pure, tested): setup in → allowed, or impossible + plain reason; sit-out notices.
