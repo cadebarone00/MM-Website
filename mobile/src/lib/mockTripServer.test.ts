@@ -1,0 +1,55 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { SAMPLE_TRIP_ID, sampleTripPage, type SampleTripOptions } from "../../../lib/dev/sampleTripPage.ts";
+import { mockReply, startMockTrip, stopMockTrip } from "./mockTripServer.ts";
+
+const options: SampleTripOptions = { competition: "both", players: 8, moment: { kind: "round", round: 3, phase: "live" }, seed: 2, predict: false, stats: false,
+  teamColors: [null, null], viewAs: "organizer", today: "2027-04-23", now: "2027-04-23T15:00:00.000Z", nowLocal: "10:00" };
+const app = `/api/app/golf-trips/${SAMPLE_TRIP_ID}`, site = `/api/golf-trips/${SAMPLE_TRIP_ID}`;
+const body = (reply: { text: string } | null) => JSON.parse(reply!.text);
+
+test("played=skip leaves out played rounds but keeps net inputs; a full load has them", () => {
+  startMockTrip(sampleTripPage(options));
+  const full = body(mockReply(app, "GET", null)).data;
+  assert.deepEqual(full.played.map((s: { roundNumber: number }) => s.roundNumber), [1, 2]);
+  const skip = body(mockReply(`${app}?played=skip`, "GET", null)).data;
+  assert.equal(skip.played, undefined);
+  assert.deepEqual(Object.keys(skip.netInputs).sort(), ["1", "2", "3"]);
+  stopMockTrip();
+});
+
+test("any played round's scores can be fetched, and the live one; an unplayed round → 404", () => {
+  startMockTrip(sampleTripPage(options));
+  for (const round of [1, 2, 3]) {
+    const reply = mockReply(`${site}/scoring?round=${round}`, "GET", null)!;
+    assert.equal(reply.status, 200, `round ${round}`);
+    assert.equal(body(reply).scoring.roundNumber, round);
+  }
+  assert.equal(mockReply(`${site}/scoring?round=5`, "GET", null)!.status, 404);
+  stopMockTrip();
+});
+
+test("saving a hole on the live round shows on the next fetch (never the real server)", () => {
+  const page = sampleTripPage(options);
+  startMockTrip(page);
+  const group = page.scoring!.scoring.groups.at(-1)!; // the group furthest behind
+  const me = page.viewer.profileId, scored = group.players[0].profileId;
+  const op = { opId: "00000000-0000-4000-8e00-000000000001", baseVersion: 0, supersedes: [], clientUpdatedAt: "2027-04-23T15:05:00.000Z", entry: { hole: 17, strokes: 3, putts: 1 } };
+  const reply = mockReply(`${site}/scoring`, "POST", { groupId: group.id, scoredProfileId: scored, expectedProfileId: me, ops: [op] })!;
+  assert.equal(reply.status, 200);
+  assert.deepEqual(body(reply).results.map((r: { opId: string; status: string }) => [r.opId, r.status]), [["00000000-0000-4000-8e00-000000000001", "applied"]]);
+  const after = body(mockReply(`${site}/scoring?round=3`, "GET", null)).scoring;
+  assert.ok(after.entries.some((e: { scoredProfileId: string; enteredByProfileId: string; hole: number; strokes: number }) =>
+    e.scoredProfileId === scored && e.enteredByProfileId === me && e.hole === 17 && e.strokes === 3));
+  stopMockTrip();
+});
+
+test("saving into a finished round's group → 404", () => {
+  const page = sampleTripPage(options);
+  startMockTrip(page);
+  const old = page.played![0].groups[0];
+  const reply = mockReply(`${site}/scoring`, "POST", { groupId: old.id, scoredProfileId: old.players[0].profileId, expectedProfileId: page.viewer.profileId,
+    ops: [{ opId: "00000000-0000-4000-8e00-000000000002", baseVersion: 0, supersedes: [], clientUpdatedAt: "2027-04-23T15:05:00.000Z", entry: { hole: 1, strokes: 4 } }] })!;
+  assert.equal(reply.status, 404);
+  stopMockTrip();
+});

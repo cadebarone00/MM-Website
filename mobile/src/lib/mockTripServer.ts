@@ -9,6 +9,7 @@ import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRo
 import type { BoxState } from "@/lib/platform/matchSelectionBox";
 import { boxSessionFrom, runBoxRequest } from "@/lib/platform/matchSelectionBoxRun";
 import { matchSelectionLockError, startedBoxes } from "@/lib/platform/matchSelectionBoxes";
+import { holeEntriesFromBody, holeOpsFromBody, type TripRoundScoring } from "@/lib/platform/tripScoring";
 
 /**
  * Trip simulator (project_specs.md "Trip simulator", 2026-11-30): a pretend server INSIDE the app for the made-up trip.
@@ -34,6 +35,14 @@ export function setMockTripViewer(index: number): void {
 }
 
 const json = (status: number, body: unknown): Reply => ({ status, text: JSON.stringify(body) });
+/** A round's scoring the simulator holds: the live (picked) round or a finished one. */
+const roundOf = (s: Store, match: (round: TripRoundScoring) => boolean): TripRoundScoring | null =>
+  (s.page.scoring && match(s.page.scoring.scoring) ? s.page.scoring.scoring : s.page.played?.find(match)) ?? null;
+/** Put a changed round back where it came from. */
+function putRound(s: Store, scoring: TripRoundScoring) {
+  if (s.page.scoring?.scoring.roundNumber === scoring.roundNumber) s.page = { ...s.page, scoring: { ...s.page.scoring, scoring } };
+  else s.page = { ...s.page, played: (s.page.played ?? []).map((r) => r.roundNumber === scoring.roundNumber ? scoring : r) };
+}
 const notYet = (): Reply => json(501, { ok: false, error: "Not in the simulator yet.", code: "simulator", message: "Not in the simulator yet." });
 
 /** The pretend server's answer for this call, or null when it isn't for the made-up trip (the real server answers). */
@@ -49,6 +58,8 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
     const view = params.get("view") ?? "page";
     if (view === "settings") return json(200, { ok: true, data: { status: "ok", savedTrip: s.page.savedTrip, viewer: s.page.viewer, setupSnapshot: s.page.setupSnapshot } });
     if (view === "flights") return json(200, { ok: true, data: { status: "ok", flights: [], available: true } });
+    // Like the real route: quiet reloads (?played=skip) leave out the finished rounds the phone already has.
+    if (params.get("played") === "skip") { const { played: _skipped, ...page } = s.page; return json(200, { ok: true, data: page }); }
     return json(200, { ok: true, data: s.page });
   }
 
@@ -174,23 +185,45 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
   }
 
   if (sub === "/scoring" && method === "GET") {
-    const round = Number(params.get("round"));
-    return s.page.scoring?.scoring.roundNumber === round ? json(200, { ok: true, scoring: s.page.scoring.scoring }) : json(404, { ok: false, error: "Round not found." });
+    const scoring = roundOf(s, (r) => r.roundNumber === Number(params.get("round")));
+    return scoring ? json(200, { ok: true, scoring }) : json(404, { ok: false, error: "Round not found." });
+  }
+  // Saving scores (Trip simulator timeline): only the live round's groups take scores, like the real server's lock.
+  if (sub === "/scoring" && method === "POST") {
+    const live = s.page.scoring?.scoring;
+    const viewer = s.page.viewer.profileId, now = new Date().toISOString();
+    const queued = holeOpsFromBody(body), single = queued.ok ? null : holeEntriesFromBody(body);
+    const groupId = queued.ok ? queued.groupId : single?.ok ? single.groupId : null;
+    if (!groupId) return json(400, { ok: false, error: queued.ok ? "Invalid scoring request." : queued.error });
+    if (!live || !live.groups.some((g) => g.id === groupId)) return json(404, { ok: false, error: "Round not found." });
+    const scored = queued.ok ? queued.scoredProfileId : single!.ok ? single!.scoredProfileId : "";
+    const inputs = queued.ok ? queued.ops.map((op) => op.entry) : single!.ok ? single!.entries : [];
+    let entries = live.entries;
+    for (const input of inputs) {
+      const entry = { scoredProfileId: scored, enteredByProfileId: viewer, hole: input.hole, strokes: input.strokes ?? null, putts: input.putts ?? null, fairway: input.fairway ?? null,
+        green: input.green ?? null, penaltyFairway: !!input.penaltyFairway, penaltyGreen: !!input.penaltyGreen, clientUpdatedAt: now, version: 1 };
+      entries = [...entries.filter((x) => !(x.scoredProfileId === scored && x.enteredByProfileId === viewer && x.hole === input.hole)), entry];
+    }
+    const scoring = { ...live, entries };
+    s.page = { ...s.page, scoring: { ...s.page.scoring!, scoring } };
+    return json(200, queued.ok ? { ok: true, results: queued.ops.map((op) => ({ opId: op.opId, status: "applied", version: 1 })), scoring } : { ok: true, scoring });
   }
   if (sub === "/scoring/organizer") {
     if (method === "GET") return json(200, { ok: true, edits: s.edits.filter((e) => s.page.viewer.isOrganizer || e.golferProfileId === s.page.viewer.profileId) });
     const e = body as { groupId?: string; golferProfileId?: string; hole?: number; strokes?: number | null; putts?: number | null; fairway?: string | null; green?: string | null; penaltyFairway?: boolean; penaltyGreen?: boolean } | null;
-    if (method === "POST" && s.page.scoring && e?.golferProfileId && typeof e.hole === "number") {
+    // Any round's card (the live one or a finished one), found by the group the organizer opened.
+    const target = e?.groupId ? roundOf(s, (r) => r.groups.some((g) => g.id === e.groupId)) : s.page.scoring?.scoring ?? null;
+    if (method === "POST" && target && e?.golferProfileId && typeof e.hole === "number") {
       if (!s.page.viewer.isOrganizer) return json(403, { ok: false, error: "Only the organizer can change a player's card." });
       const now = new Date().toISOString();
       const golfer = e.golferProfileId, hole = e.hole;
-      const attester = s.page.scoring.scoring.groups.flatMap((g) => g.players).find((p) => p.profileId === golfer)?.attesterProfileId ?? null;
-      const others = s.page.scoring.scoring.entries.filter((x) => !(x.scoredProfileId === golfer && x.hole === hole && (x.enteredByProfileId === golfer || x.enteredByProfileId === attester)));
+      const attester = target.groups.flatMap((g) => g.players).find((p) => p.profileId === golfer)?.attesterProfileId ?? null;
+      const others = target.entries.filter((x) => !(x.scoredProfileId === golfer && x.hole === hole && (x.enteredByProfileId === golfer || x.enteredByProfileId === attester)));
       const own = { scoredProfileId: golfer, enteredByProfileId: golfer, hole, strokes: e.strokes ?? null, putts: e.putts ?? null, fairway: (e.fairway ?? null) as never, green: (e.green ?? null) as never,
         penaltyFairway: !!e.penaltyFairway, penaltyGreen: !!e.penaltyGreen, clientUpdatedAt: now, version: 2 };
       const entries = [...others, own, ...(attester ? [{ ...own, enteredByProfileId: attester, putts: null, fairway: null, green: null, penaltyFairway: false, penaltyGreen: false }] : [])];
-      const scoring = { ...s.page.scoring.scoring, entries };
-      s.page = { ...s.page, scoring: { ...s.page.scoring, scoring } };
+      const scoring = { ...target, entries };
+      putRound(s, scoring);
       s.edits.unshift({ golferProfileId: golfer, hole, editedAt: now, editedBy: "You (simulator)" });
       return json(200, { ok: true, scoring });
     }
