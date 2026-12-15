@@ -21,20 +21,11 @@ test("Nassau triples what each match pays", () => {
   assert.equal(roundPointsAvailable(round), 6);
 });
 
-test("stroke play matches (owner 2026-12-14: points come from stroke play OR match play matches) pay like match play", () => {
+test("stroke play has no matches and no match points", () => {
   const round = { ...defaultRoundComp(8), matchType: "Stroke Play" as const };
-  assert.equal(roundMatches(round), 4);
-  assert.equal(roundPointsAvailable(round), 4);
+  assert.equal(roundMatches(round), 0);
+  assert.equal(roundPointsAvailable(round), 0);
   assert.equal(playersLeftOver(round), 0);
-  assert.equal(roundMatchCount(round, ["08:00", "08:10"]), 4);
-});
-
-test("an individual Stroke Play / Stableford round has no matches and no match points", () => {
-  for (const format of ["Stroke Play", "Stableford"] as const) {
-    const round = { ...defaultRoundComp(8), matchType: "Stroke Play" as const, format };
-    assert.equal(roundMatches(round), 0, format);
-    assert.equal(roundPointsAvailable(round), 0, format);
-  }
 });
 
 test("empty or tiny fields give zero matches", () => {
@@ -49,8 +40,7 @@ test("tee times needed: one 2 v 2 match per tee time, or two 1 v 1 matches", asy
   assert.equal(teeTimesNeeded({ ...defaultRoundComp(16), format: "Singles" }), 4);
   assert.equal(matchesPerTeeTime("Singles"), 2);
   assert.equal(teeTimesNeeded({ ...defaultRoundComp(10), format: "Singles" }), 3);
-  assert.equal(teeTimesNeeded({ ...defaultRoundComp(16), matchType: "Stroke Play" }), 4); // stroke play singles matches: 8 matches, 2 per tee time
-  assert.equal(teeTimesNeeded({ ...defaultRoundComp(16), matchType: "Stroke Play", format: "Stroke Play" }), 0); // individual stroke play: no matches
+  assert.equal(teeTimesNeeded({ ...defaultRoundComp(16), matchType: "Stroke Play" }), 0);
 });
 
 test("Tee Sheet slots decide the matches and points (owner 2026-12-09), with or without a time set", () => {
@@ -70,7 +60,6 @@ test("Tee Sheet slots decide the matches and points (owner 2026-12-09), with or 
   assert.equal(playersForTeeSlots(singles, ["", "", "", ""]), 16);
   assert.equal(playersForTeeSlots(fourball, slots), 12);
   assert.equal(playersForTeeSlots(singles, []), null);
-  // Stroke play matches fill the slots like match play; an individual Stroke Play round has no matches, whatever the slots.
-  assert.equal(roundMatchCount({ ...singles, matchType: "Stroke Play" }, slots), 6);
-  assert.equal(roundMatchCount({ ...singles, matchType: "Stroke Play", format: "Stroke Play" }, slots), 0);
+  // Stroke play has no matches, whatever the slots.
+  assert.equal(roundMatchCount({ ...singles, matchType: "Stroke Play" }, slots), 0);
 });

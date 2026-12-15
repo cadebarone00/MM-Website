@@ -71,6 +71,18 @@ test("Alternate Shot (round 3): partners enter the same score on every hole", ()
   }
 });
 
+test("round 4 is Counting Scores (a setup organizers can make): no matches, the round pays its points to the lower team total", () => {
+  const p = page({ competition: "team", moment: R(4, "after") });
+  const formats = p.setupSnapshot.values.compFormats as Record<string, { format: string; pointsPerMatch: number }>;
+  assert.equal(formats["2-0"].format, "Counting Scores");
+  assert.equal((p.setupSnapshot.values.teeMatches as Record<string, unknown>)["2-0"], undefined);
+  const view = tripHomeView(p, "2027-04-23T10:00", []);
+  assert.equal(view.match.matches.filter((m) => m.round === 4).length, 0);
+  const before = tripHomeView(page({ competition: "team", moment: R(4, "before") }), "2027-04-23T10:00", []).match.teamResult!.won!;
+  const after = view.match.teamResult!.won!;
+  assert.equal(after[0] + after[1] - before[0] - before[1], formats["2-0"].pointsPerMatch, "round 4's points were paid");
+});
+
 test("2 players: Fourball rounds fall back to Singles so there is still a match", () => {
   const p = page({ players: 2, competition: "team", moment: R(1, "live") });
   const formats = p.setupSnapshot.values.compFormats as Record<string, { format: string }>;

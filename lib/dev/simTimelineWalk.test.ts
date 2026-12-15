@@ -8,6 +8,8 @@ import { momentLabel, simMoments, type SimMoment } from "./simTimeline.ts";
 const options = (competition: SampleCompetition, moment: SimMoment): SampleTripOptions => ({ competition, players: 8, moment, seed: 4, predict: false, stats: false,
   teamColors: [null, null], viewAs: "organizer", today: "2027-04-23", now: "2027-04-23T15:00:00.000Z", nowLocal: "10:00" });
 const viewAt = (competition: SampleCompetition, moment: SimMoment) => tripHomeView(sampleTripPage(options(competition, moment)), "2027-04-23T10:00", []);
+/** Round 4 is Counting Scores (team totals, no head-to-head matches). */
+const COUNTING_ROUND = 4;
 const walk = (competition: SampleCompetition) => simMoments().map((moment) => ({ moment, label: momentLabel(moment), view: viewAt(competition, moment) }));
 
 test("never throws, every stop, every competition", () => {
@@ -31,7 +33,10 @@ test("after Round N · After, every match of rounds 1..N is final; later rounds 
   for (let n = 1; n <= 6; n++) {
     const view = viewAt("team", { kind: "round", round: n, phase: "after" });
     const byRound = (r: number) => view.match.matches.filter((m) => m.round === r);
-    for (let r = 1; r <= n; r++) assert.ok(byRound(r).length > 0 && byRound(r).every((m) => !!m.result), `round ${r} final after round ${n}`);
+    for (let r = 1; r <= n; r++) {
+      if (r === COUNTING_ROUND) { assert.equal(byRound(r).length, 0, "Counting Scores has no matches"); continue; }
+      assert.ok(byRound(r).length > 0 && byRound(r).every((m) => !!m.result), `round ${r} final after round ${n}`);
+    }
     for (let r = n + 1; r <= 6; r++) assert.equal(byRound(r).length, 0, `round ${r} not selected yet after round ${n}`);
   }
 });
@@ -40,7 +45,7 @@ test("a live stop has matches in progress and a projected score (team / both)", 
   for (const competition of ["team", "both"] as const) for (const round of [1, 2, 3, 4, 5, 6]) {
     const view = viewAt(competition, { kind: "round", round, phase: "live" });
     const live = view.match.matches.filter((m) => m.round === round && !m.result);
-    assert.ok(live.length > 0, `${competition} round ${round}: a match in progress`);
+    if (round !== COUNTING_ROUND) assert.ok(live.length > 0, `${competition} round ${round}: a match in progress`);
     assert.ok(view.match.teamResult?.projected, `${competition} round ${round}: projected`);
     assert.equal(view.roundLive, true);
   }

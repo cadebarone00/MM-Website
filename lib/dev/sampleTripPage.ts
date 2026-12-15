@@ -29,13 +29,16 @@ export type SampleTripOptions = {
 };
 export type LiveTripPage = Extract<TripPageData, { status: "live" }>;
 
-type CompFormat = { players: number; pointsPerMatch: number; matchType: "Match Play" | "Stroke Play"; nassau: boolean; scoring: "Gross" | "Net" | "Both"; format: string };
+type CompFormat = { players: number; pointsPerMatch: number; matchType: "Match Play" | "Stroke Play"; nassau: boolean; scoring: "Gross" | "Net" | "Both"; format: string; count?: number };
+/** Formats with no head-to-head matches (everyone plays for the team or for themselves). */
+const NO_MATCHES = new Set(["Counting Scores", "Stroke Play", "Stableford"]);
 /** The six rounds' team formats (spec Project 2, controller call): one of each rule the engine has. */
 export const SIM_FORMATS: Omit<CompFormat, "players">[] = [
   { format: "Fourball", matchType: "Match Play", pointsPerMatch: 1, nassau: false, scoring: "Gross" },
   { format: "Singles", matchType: "Match Play", pointsPerMatch: 1, nassau: false, scoring: "Gross" },
   { format: "Alternate Shot", matchType: "Match Play", pointsPerMatch: 1, nassau: false, scoring: "Gross" },
-  { format: "Singles", matchType: "Stroke Play", pointsPerMatch: 1, nassau: false, scoring: "Gross" },
+  // Counting Scores, not a stroke-play match: organizers can't set stroke-play matches up yet (final review 2026-12-14).
+  { format: "Counting Scores", matchType: "Stroke Play", pointsPerMatch: 2, nassau: false, scoring: "Gross", count: 3 },
   { format: "Fourball", matchType: "Match Play", pointsPerMatch: 1, nassau: true, scoring: "Both" },
   { format: "Singles", matchType: "Match Play", pointsPerMatch: 2, nassau: false, scoring: "Gross" },
 ];
@@ -104,7 +107,7 @@ export function sampleTripPage(o: SampleTripOptions): LiveTripPage {
     teeTimes[key] = clock[round] ?? Array.from({ length: groupsOf }, (_, g) => plusMinutes(FIXED_TEES[slot], g * 10));
     pickedCourses[key] = { name: COURSES[r % COURSES.length] };
     if (competitive) compFormats[key] = { players: n, ...fmt };
-    if (!team) return;
+    if (!team || NO_MATCHES.has(fmt.format)) return;
     const matches = Array.from({ length: groupsOf }, (_, g) => pairs
       ? [{ a: a.slice(g * 2, g * 2 + 2), b: b.slice(g * 2, g * 2 + 2) }]
       : [0, 1].map((k) => ({ a: a.slice(g * 2 + k, g * 2 + k + 1), b: b.slice(g * 2 + k, g * 2 + k + 1) })))
