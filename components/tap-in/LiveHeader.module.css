@@ -1,5 +1,5 @@
 /* The event header on a computer: fixed height so Board and TV mode never shift (owner 2026-12-14). */
-.header{--head-h:192px;position:relative;height:var(--head-h);box-sizing:border-box;padding:18px 3% 0;container-type:inline-size;overflow:visible;
+.header{--head-h:192px;--band:44px;position:relative;height:var(--head-h);box-sizing:border-box;padding:18px 3% 0;container-type:inline-size;overflow:visible;
   background:var(--lm-bg-240001,#240001);color:var(--lm-ink-fbf8f1,#fbf8f1);font-family:var(--font-spectral),Georgia,serif}
 .header[data-teams]{background:radial-gradient(ellipse 48% 130% at 0 0,color-mix(in srgb,color-mix(in srgb,var(--left) 75%,white) 90%,transparent),transparent 75%),
   radial-gradient(ellipse 48% 130% at 100% 0,color-mix(in srgb,color-mix(in srgb,var(--right) 75%,white) 90%,transparent),transparent 75%),var(--lm-bg-240001,#240001)}
@@ -10,20 +10,34 @@
 .team.right .teamName{text-align:right}
 .teamPoints{margin-top:34px;font:800 95px/1 var(--font-spectral),Georgia,serif;font-variant-numeric:tabular-nums}
 .center{display:grid;justify-items:center;gap:10px;max-width:32%;margin:0 auto;text-align:center}
-.center h1{margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 34px/1.15 var(--font-spectral),Georgia,serif}
+.center h1{margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 31px/1.15 var(--font-spectral),Georgia,serif}
 .pills{display:flex;justify-content:center}
-.details{margin:0;min-height:1.2em;color:var(--lm-ink-dcc495,#dcc495);font:600 13px/1.2 var(--font-spectral),Georgia,serif;letter-spacing:.14em;text-transform:uppercase}
+.details{margin:0;min-height:1.2em;color:var(--lm-ink-dcc495,#dcc495);font:600 12px/1.2 var(--font-spectral),Georgia,serif;letter-spacing:.14em;text-transform:uppercase}
 /* The line that ends the header; the back button and the Balata Live pill sit just above it, under the details, whole and fully visible. */
-.line{position:absolute;left:0;right:0;bottom:0;height:0;border-bottom:1px solid rgba(201,168,110,.35)}
-.back,.livePill{position:absolute;bottom:14px;display:inline-flex;align-items:center;gap:4px;height:34px;box-sizing:border-box;padding:0 14px;
+/* A thick gold row (owner 2026-12-14) instead of a thin line: the round and course live in it, and in TV mode the board's column titles sit in it too. */
+.line{position:absolute;left:0;right:0;bottom:0;height:var(--band);
+  /* Glowy gold, not flat: a soft light from the middle, richer gold toward the edges, a bright top edge and a warm glow around it. */
+  background:radial-gradient(ellipse 60% 140% at 50% 0,rgba(255,247,214,.55),transparent 70%),linear-gradient(180deg,#ecdca8 0%,var(--lm-ink-dcc495,#dcc495) 55%,#c4a463 100%);
+  box-shadow:0 0 26px 2px rgba(226,205,140,.45),inset 0 1px 0 rgba(255,250,230,.8),inset 0 -1px 0 rgba(120,90,30,.35)}
+.back,.livePill{position:absolute;bottom:calc(var(--band) + 12px);display:inline-flex;align-items:center;gap:4px;height:34px;box-sizing:border-box;padding:0 14px;
   border:1px solid rgba(201,168,110,.5);border-radius:999px;background:var(--lm-bg-240001,#240001);color:var(--lm-ink-dcc495,#dcc495);font:600 13px/1 var(--font-barlow),Arial,sans-serif;letter-spacing:.05em;text-decoration:none}
 .back{left:32px}
 .livePill{right:32px}
 .back:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 
 /* Under the event name: where it is, then "Presented by" and the Balata logo (owner 2026-12-14). */
-.center{gap:4px}
-.place{margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lm-ink-dcc495,#dcc495);font:600 13px/1.2 var(--font-spectral),Georgia,serif;letter-spacing:.14em;text-transform:uppercase}
-.presentedRow{display:flex;align-items:center;gap:0;margin-top:6px}
-.presented{margin:0;color:rgba(251,248,241,.7);font:600 16px/1 var(--font-spectral),Georgia,serif;letter-spacing:.2em;text-transform:uppercase}
-.logo{display:block;width:150px;aspect-ratio:3/1;transform:translateY(-5px);background:url(/marketing/balata-3d.png) center/contain no-repeat}
+.center{gap:2px}
+.place{margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lm-ink-dcc495,#dcc495);font:600 12px/1.2 var(--font-spectral),Georgia,serif;letter-spacing:.14em;text-transform:uppercase}
+.presentedRow{display:flex;align-items:center;gap:0;margin-top:0}
+.presented{margin:0;color:rgba(251,248,241,.7);font:600 15px/1 var(--font-spectral),Georgia,serif;letter-spacing:.2em;text-transform:uppercase}
+.logo{display:block;width:138px;aspect-ratio:3/1;transform:translateY(-5px);background:url(/marketing/balata-3d.png) center/contain no-repeat}
+
+/* Status: Upcoming / Live / Final over "Round # · Course" (fixed two-line slot; fades when two take turns between rounds). */
+.status{opacity:0;transition:opacity .5s ease}
+.status[data-visible]{opacity:1}
+/* The word sits right on top of the round line (both centered, near the bottom of the header). */
+.statusWord{position:absolute;left:50%;bottom:calc(var(--band) + 4px);transform:translateX(-50%);margin:0;color:var(--lm-ink-dcc495,#dcc495);font:700 20px/1 var(--font-spectral),Georgia,serif;letter-spacing:.24em;text-transform:uppercase}
+.statusWord[data-word="Live"]{color:#e04a3f}
+/* The round and course sit 4px above the gold line at the bottom of the header, centered. */
+.statusDetail{position:absolute;left:50%;bottom:calc((var(--band) - 31px) / 2);transform:translateX(-50%);z-index:2;margin:0;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--live-bg,#240001);font:700 26px/1.2 var(--font-spectral),Georgia,serif}
+@media (prefers-reduced-motion: reduce){.status{transition:none}}

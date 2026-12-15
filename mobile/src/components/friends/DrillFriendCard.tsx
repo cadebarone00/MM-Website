@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { LiveDrillCard } from "@/lib/platform/liveDrills";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
+import { Medal } from "~/components/DrillMedal.tsx";
+import { aroundWorldResult } from "~/lib/aroundWorld.ts";
 import { Avatar } from "~/components/Avatar.tsx";
 import { colors, fonts, lift } from "~/lib/theme.ts";
 
@@ -17,9 +19,9 @@ export function DrillFriendCard({ card, onPress, statusOutline = true }: { card:
       <Avatar name={card.player.name} photoUrl={card.player.photoUrl} size={36} />
       <View style={styles.names}>
         <Text style={styles.name} numberOfLines={1}>{card.player.name}</Text>
-        <Text style={styles.drill} numberOfLines={1}>{card.drillName}</Text>
+        <Text style={styles.drill} numberOfLines={1}>{card.drillName}</Text><Text style={styles.type} numberOfLines={1}>{card.section ?? "Drill"}</Text>
       </View>
-      <Text style={styles.score} numberOfLines={1}>{score}</Text>
+      <View style={styles.medalGroup}>{card.difficulty && <View style={styles.pill}><Text style={styles.pillText}>{card.difficulty}</Text></View>}<Medal medal={card.bestScore == null ? "No medal" : aroundWorldResult(card.bestScore / 10)?.medal ?? "No medal"} width={42} /></View>
       {statusOutline && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 8, borderWidth: lift.goldWidth, borderColor: live ? colors.liveRed : lift.goldLine }]} />}
     </LiftedBox>
   </Pressable>;
@@ -31,5 +33,9 @@ const styles = StyleSheet.create({
   names: { flex: 1, minWidth: 0 },
   name: { color: colors.cream, fontFamily: fonts.bold, fontSize: 14, lineHeight: 17 },
   drill: { color: colors.avatarGold, fontFamily: fonts.semibold, fontSize: 12, lineHeight: 15 },
+  type: { color: colors.searchMuted, fontFamily: fonts.regular, fontSize: 13, lineHeight: 15 },
+  medalGroup: { flexDirection: "row", alignItems: "flex-start", gap: 4 },
+  pill: { borderWidth: 1, borderColor: colors.wizardLine, borderRadius: 8, paddingHorizontal: 5 },
+  pillText: { fontFamily: fonts.semibold, color: colors.goldBright, fontSize: 10, lineHeight: 13, transform: [{ translateY: 1 }] },
   score: { minWidth: 40, textAlign: "right", color: colors.cream, fontFamily: fonts.bold, fontSize: 22 },
 });

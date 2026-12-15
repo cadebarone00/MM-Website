@@ -4,13 +4,13 @@ import { isPublicSitePath, normalizeLaunchEmail, publicSiteLockEnabled } from ".
 
 test("front page, marketing tabs, sign-in pages, api and files are public", () => {
   for (const path of ["/", "/website", "/website/help", "/login", "/login/email", "/auth/callback", "/forgot-password",
-    "/reset-password", "/api/launch-interest", "/.well-known/apple-app-site-association", "/manifest.webmanifest", "/fonts/a.woff2"]) {
+    "/reset-password", "/start/log-in", "/start/forgot", "/start/reset-code", "/start/reset-password", "/api/launch-interest", "/.well-known/apple-app-site-association", "/manifest.webmanifest", "/fonts/a.woff2"]) {
     assert.equal(isPublicSitePath(path), true, path);
   }
 });
 
 test("everything else is blocked, including look-alike prefixes", () => {
-  for (const path of ["/dev", "/dev/people/cam", "/dashboard", "/admin", "/play/x/2026", "/fantasy", "/pickems", "/websites", "/loginx", "/t/cup/2026", "/balata-live"]) {
+  for (const path of ["/dev", "/dev/people/cam", "/dashboard", "/admin", "/play/x/2026", "/fantasy", "/pickems", "/websites", "/loginx", "/start/sign-up", "/start/log-in/extra", "/t/cup/2026", "/balata-live"]) {
     assert.equal(isPublicSitePath(path), false, path);
   }
 });

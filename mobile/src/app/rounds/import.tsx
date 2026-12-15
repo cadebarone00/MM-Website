@@ -1,12 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
+import { SymbolView } from "expo-symbols";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Avatar } from "~/components/Avatar.tsx";
+import { GlassBacking, useGlass } from "~/components/Glass.tsx";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
+import { PageHeader } from "~/components/PageHeader.tsx";
+import type { MyProfileReply } from "~/lib/profileTypes.ts";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { holeRange, nineHoleCourse, type HolesChoice, type ScoringCourse } from "@/lib/platform/personalRound";
-import { DateRow, holesFrom, PickList, RoundCard, SCORE_TYPES, Segments, SetupHeader, SetupIcon, SetupRow, SetupSection, TeeOptions, type ScoreType } from "~/components/setup/RoundSetupTop.tsx";
-import { WizardField, WizardNote } from "~/components/setup/Wizard.tsx";
+import { DateRow, holesFrom, PickList, RoundCard, Segments, SetupSection, TeeDropdown } from "~/components/setup/RoundSetupTop.tsx";
+import { WizardField } from "~/components/setup/Wizard.tsx";
 import { ScoringSheet } from "~/components/round/ScoringSheet.tsx";
 import { emptyStats, type MyStats } from "~/lib/useRoundScoring.ts";
 import { apiGet, apiJson } from "~/lib/api.ts";
@@ -17,7 +23,7 @@ import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 export type ImportEntry = "totals" | "holes" | "stats";
 type Entry = ImportEntry;
-/** The pages, in order: Round details → How you'll enter it → the full Scoring page (hole by hole) or the Totals boxes. */
+/** Simulator entry points; normal imports open the setup before scoring. */
 export type ImportScreen = "details" | "enter" | "scoring";
 type Step = ImportScreen | "totals";
 /** Building blocks → Import Round simulator: where the page starts (a sample course picked, a type, scores, a page). */
@@ -38,9 +44,8 @@ const cardName = (name?: string) => {
 
 /**
  * Profile → Rounds → Import Round: post a round already played (POST /api/rounds/import; rules in lib/platform/importRound.ts).
- * Round Setup flow (owner 2026-12-06), same as Play minus players: page 1 = course search (for=import-new) → Round details
- * (course · date · holes · starting hole · score type · tee) → How you'll enter it (round card + Totals / Hole By Hole /
- * Hole By Hole With Stats) → Start Import. Hole by hole = you're "in a round" on THE Scoring page as a full page
+ * Single-player import settings lead to totals or hole-by-hole entry. Hole by hole uses the Scoring page
+ * as a full page
  * (ScoringSheet `page`, no tuck): all 9 / 18 → Card → Submit & Save → back on Profile → Rounds. Totals = front / back 9 boxes.
  */
 export default function ImportRound() {
@@ -50,6 +55,8 @@ export default function ImportRound() {
 /** The page itself; `sim` = the Import Round simulator's starting point (saves go to its pretend server). */
 export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
   useLightStatusBar();
+  const glass = useGlass();
+  const searchRef = useRef<ComponentRef<typeof View>>(null);
   const params = useLocalSearchParams<{ ref?: string; name?: string; place?: string }>();
   const [importId] = useState(() => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
   const [date, setDate] = useState(() => dayText(new Date()));
@@ -61,8 +68,6 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
   const [problem, setProblem] = useState("");
   const [tee, setTee] = useState<string | null>(sim?.course.tees[0]?.name ?? null);
   const [holes, setHoles] = useState<HolesChoice>(sim?.holes ?? "18");
-  // Home / Away / Competition (handicap score type): saved with the round.
-  const [scoreType, setScoreType] = useState<ScoreType>("home");
   // 18 holes: tee off on 1 or 10 (the Scoring page then goes 10 → 18, 1 → 9); 9 holes: the nine is the start.
   const [start18, setStart18] = useState<1 | 10>(1);
   const [entry, setEntry] = useState<Entry>(sim?.entry ?? "holes");
@@ -70,6 +75,8 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
   const [stats, setStats] = useState<MyStats>(() => sim?.stats ?? emptyStats());
   const statsOn = entry === "stats";
   const [step, setStep] = useState<Step>(sim?.screen === "scoring" && sim.entry === "totals" ? "totals" : sim?.screen ?? "details");
+  const [myPhoto, setMyPhoto] = useState<string | null>(null);
+  useEffect(() => { void apiGet<MyProfileReply>("/api/app/profile").then((r) => { if (r.ok && r.data?.page?.status === "ok") setMyPhoto(r.data.page.profile.identity.avatarSrc ?? null); }); }, []);
   const [myName, setMyName] = useState<string | undefined>(undefined);
   useEffect(() => { void apiGet<{ name?: string | null }>("/api/app/profile?view=settings").then((r) => { if (r.ok && r.data.name) setMyName(r.data.name); }); }, []);
   const [nines, setNines] = useState<[string, string]>(["", ""]);
@@ -114,7 +121,7 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
     if (!course || !ready) return;
     setSaving(true);
     const body = {
-      importId, datePlayed: date, holes, tee: chosenTee, scoreType,
+      importId, datePlayed: date, holes, tee: chosenTee,
       course: { ref: course.ref, name: course.name, place: course.place, par: course.par },
       ...(entry !== "totals" ? { strokes: strokes.slice(start, end),
         ...(statsOn ? { stats: { putts: stats.putts.slice(start, end), fairways: stats.fairways.slice(start, end), greens: stats.greens.slice(start, end), penalties: stats.penalties.slice(start, end) } } : {}) }
@@ -136,7 +143,7 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
   // In the round: THE Scoring page as a full page (same file as Trips / Tourneys / Leagues / Play), just me on it.
   if (step === "scoring" && course) {
     return (
-      <ScoringSheet page={{ onBack: () => setStep("enter") }} key={`${holes}:${start18}`} open onOpenChange={() => {}} people={[{ key: "me", name: cardName(myName), strokes }]} meKey="me"
+      <ScoringSheet page={{ onBack: () => setStep("details") }} key={`${holes}:${start18}`} open onOpenChange={() => {}} people={[{ key: "me", name: cardName(myName), strokes }]} meKey="me"
         par={course.par} yardage={chosenTee?.holeYards} range={[start, end]} stats={statsOn} myStats={stats} onMyStats={setStats}
         onStrokes={(_key, h, value) => setStrokes((all) => all.map((x, i) => (i === h ? value : x)))}
         onFinish={() => {}} holeAlert={() => false} game={null} gameFits sideGames={undefined} inputs={Array.from({ length: 18 }, () => ({}))} onPick={() => {}}
@@ -145,41 +152,29 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
   }
 
   const page = step === "scoring" ? "details" : step; // no course yet: stay on Round details
-  const back = () => (page === "totals" ? setStep("enter") : page === "enter" ? setStep("details") : router.back());
+  const back = () => (page === "totals" ? setStep("details") : page === "enter" ? setStep("details") : router.back());
   return (
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
-      <SetupHeader title="Import Round" onBack={back} />
+      <PageHeader title="Import Setup" back tone="dark" onBack={back} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView style={styles.flex} contentContainerStyle={styles.setup} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-          {page === "details" && (
-            // Page 2 · Round details: course · date · holes · starting hole · score type · tee.
-            <>
-              <SetupRow icon={<SetupIcon name="figure.golf" />} title={picked?.name ?? "Search For A Course"} detail={picked?.place} link={!picked}
-                label={picked ? `Course: ${picked.name}. Change` : "Search for a course"} onPress={() => { if (!sim) router.push({ pathname: "/courses/search", params: { for: "import" } }); }} />
-              {(loading || problem) ? <View style={styles.notes}>{loading ? <ActivityIndicator color={colors.goldBright} /> : <WizardNote tone="error">{problem}</WizardNote>}</View> : null}
+        {page === "details" && <LiftedBox outline="none" style={styles.playerBox} contentStyle={styles.playerBoxContent}>
+          <View style={styles.player}><Avatar name={myName ?? "You"} photoUrl={myPhoto} size={52} /><Text style={styles.playerName}>{myName ?? "You"}</Text></View>
+          <View style={styles.settingsLabel}><Text style={styles.settingsLabelText}>Import Settings</Text></View>
+        </LiftedBox>}
+        {page === "details" && <View style={styles.courseTop}>
+              <View ref={searchRef} collapsable={false} style={styles.searchHolder}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Search course" onPress={() => {
+                  if (sim) return;
+                  searchRef.current?.measureInWindow((_x, y) => router.push({ pathname: "/courses/search", params: { for: "import", fromPlay: "1", originY: String(y) } }));
+                }} style={[styles.searchBar, glass && styles.searchGlass]}>
+                  <GlassBacking radius={14} /><SymbolView name="magnifyingglass" size={19} tintColor={colors.cream} /><Text style={styles.searchText}>Search course</Text>
+                </Pressable>
+              </View>
+              <View style={styles.selectedCourse}><View style={styles.courseText}><Text numberOfLines={1} style={styles.courseName}>{picked?.name ?? "Select Course"}</Text>{picked?.place ? <Text numberOfLines={1} style={styles.coursePlace}>{picked.place}</Text> : null}{problem ? <Text numberOfLines={1} style={styles.courseError} accessibilityRole="alert">{problem}</Text> : null}</View>{loading && <ActivityIndicator color={colors.goldBright} />}</View>
               <DateRow value={dayDate(date)} onChange={(d) => setDate(dayText(d))} />
-              {course && (
-                <>
-                  <SetupSection title="Holes">
-                    <Segments label="Holes" value={holes === "18" ? "18" : "9"} options={nineHoleCourse(course) ? [{ value: "9", label: "9" }] : [{ value: "18", label: "18" }, { value: "9", label: "9" }, { value: "partial", label: "10–17", soon: true }]}
-                      onChange={(count) => { if (count === "18") { setStart18(startShown); setHoles("18"); } else if (count === "9") setHoles(holesFrom("9", startShown)); }} />
-                  </SetupSection>
-                  {!nineHoleCourse(course) && <SetupSection title="Starting Hole">
-                    <Segments label="Starting Hole" value={startShown} options={[{ value: 1, label: "Hole 1" }, { value: 10, label: "Hole 10" }]}
-                      onChange={(s) => { if (holes === "18") setStart18(s); else setHoles(holesFrom("9", s)); }} />
-                  </SetupSection>}
-                  <SetupSection title="Score Type">
-                    <Segments label="Score Type" value={scoreType} options={SCORE_TYPES.map(([value, label]) => ({ value, label }))} onChange={setScoreType} />
-                  </SetupSection>
-                  {course.tees.length > 0 && (
-                    <SetupSection title="Tee">
-                      <TeeOptions course={course} teeIndex={teeIndex} onTee={(i) => setTee(course.tees[i]?.name ?? null)} />
-                    </SetupSection>
-                  )}
-                </>
-              )}
-            </>
-          )}
+              <View style={styles.teeRow}>{course && course.tees.length > 0 ? <TeeDropdown course={course} teeIndex={teeIndex} onTee={(i) => setTee(course.tees[i]?.name ?? null)} /> : <View style={styles.teePlaceholder}><Text style={styles.teePlaceholderText}>Select Tees</Text></View>}</View>
+            </View>}
+        <ScrollView style={styles.flex} contentContainerStyle={styles.setup} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
 
           {page === "enter" && course && (
             // Page 3 · How you'll enter it: the round card, then Totals / Hole By Hole / Hole By Hole With Stats.
@@ -209,6 +204,13 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
             </View>
           )}
         </ScrollView>
+        {page === "details" && <>
+          <SetupSection title="Holes" titleStyle={styles.sectionTitle}><Segments label="Holes" value={holes === "18" ? "18" : "9"} options={nineHoleCourse(course) ? [{ value: "9", label: "9" }] : [{ value: "18", label: "18" }, { value: "9", label: "9" }, { value: "partial", label: "10–17", soon: true }]}
+            onChange={(count) => { if (count === "18") { setStart18(startShown); setHoles("18"); } else if (count === "9") setHoles(holesFrom("9", startShown)); }} /></SetupSection>
+          {!nineHoleCourse(course) && <SetupSection title="Starting Hole" titleStyle={styles.sectionTitle}><Segments label="Starting Hole" value={startShown} options={[{ value: 1, label: "Hole 1" }, { value: 10, label: "Hole 10" }]}
+            onChange={(s) => { if (holes === "18") setStart18(s); else setHoles(holesFrom("9", s)); }} /></SetupSection>}
+          <SetupSection title="Scoring" titleStyle={styles.sectionTitle} style={styles.entryChoices}><Segments label="Import entry method" value={entry} options={ENTRY_OPTIONS} onChange={setEntry} /></SetupSection>
+        </>}
         <View style={styles.bottom}>
           {page === "totals" ? (
             <Pressable accessibilityRole="button" disabled={!ready || saving} onPress={() => void save()} style={[styles.save, (!ready || saving) && styles.saveOff]}>
@@ -219,8 +221,8 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
               <Text style={styles.saveText}>Start Import</Text>
             </Pressable>
           ) : (
-            <Pressable accessibilityRole="button" disabled={!course} onPress={() => { tap(); setStep("enter"); }} style={[styles.save, !course && styles.saveOff]}>
-              <Text style={styles.saveText}>{course ? "Next" : "Pick A Course"}</Text>
+            <Pressable accessibilityRole="button" disabled={!course} onPress={() => { tap(); setStep(entry === "totals" ? "totals" : "scoring"); }} style={[styles.save, !course && styles.saveOff]}>
+              <Text style={styles.saveText}>{course ? "Start Import" : "Pick A Course"}</Text>
             </Pressable>
           )}
         </View>
@@ -230,15 +232,35 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
 }
 
 const styles = StyleSheet.create({
+  playerBox: { marginHorizontal: gutter, marginTop: 4, shadowColor: colors.gold, shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 7 } },
+  playerBoxContent: { paddingTop: 14, paddingHorizontal: 14 },
+  player: { alignItems: "center", gap: 4, paddingBottom: 4 },
+  playerName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  settingsLabel: { alignItems: "center", justifyContent: "center", minHeight: 49, marginTop: 14, marginHorizontal: -14, backgroundColor: "rgba(251,248,241,0.06)", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.18)" },
+  settingsLabelText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   page: { flex: 1, backgroundColor: colors.maroon900 },
   flex: { flex: 1 },
   setup: { paddingBottom: 32 },
-  notes: { paddingHorizontal: gutter, paddingVertical: 10 },
+  courseTop: { paddingTop: 6 },
+  searchHolder: { marginHorizontal: gutter },
+  searchBar: { minHeight: 46, borderRadius: 14, overflow: "hidden", flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, backgroundColor: colors.wizardFill, borderWidth: 1, borderColor: colors.wizardLine },
+  searchGlass: { backgroundColor: "transparent" },
+  searchText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
+  selectedCourse: { height: 60, paddingHorizontal: gutter, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
+  courseText: { flex: 1 },
+  courseName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
+  coursePlace: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
+  courseError: { fontFamily: fonts.regular, fontSize: 12, color: colors.cream },
+  teeRow: { height: 62, justifyContent: "center" },
+  teePlaceholder: { minHeight: 46, justifyContent: "center", paddingHorizontal: gutter, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
+  teePlaceholderText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.wizardMuted },
+  sectionTitle: { fontFamily: fonts.bold },
   totals: { gap: 8 },
   content: { gap: 12, paddingHorizontal: gutter, paddingTop: 16 },
   twoUp: { flexDirection: "row", gap: 8 },
   total: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "right" },
-  bottom: { paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.wizardLine },
+  entryChoices: { paddingBottom: 8 },
+  bottom: { paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 6 },
   save: { minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.gold },
   saveOff: { opacity: 0.45 },
   saveText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.maroon900 },

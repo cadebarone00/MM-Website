@@ -5,7 +5,7 @@ import { savedTripPresentation } from "./savedTripPresentation.ts";
 import { golfDayNumber } from "./savedTripSetup.ts";
 import { roundScoringFrom, teamPoints } from "./teamPoints.ts";
 import type { RoundCompSettings } from "./roundCompetition.ts";
-import type { TvBoardData, TvMatchRow, TvPhase, TvPlayerRow, TvTeam } from "./liveTv.ts";
+import type { TvBoardData, TvMatchRow, TvPhase, TvPlayerRow, TvStatusItem, TvTeam } from "./liveTv.ts";
 import type { SpectatorTrip, WatchView } from "./watchView.ts";
 
 /**
@@ -74,7 +74,7 @@ function matchRow(pairing: GolfMatchPairing, index: number, net: boolean): TvMat
   return { number: index + 1, left: label(left), right: label(right), middle, score, leader };
 }
 
-type Round = { number: number; date: string | null };
+type Round = { number: number; date: string | null; course?: string | null };
 
 /** A trip's or tournament's board, from the leaderboard / matches the app already draws (GolfMatchPreview). */
 export function tvFromPreview(p: GolfMatchPreview, event: { name: string; place: string | null; rounds: Round[]; ended: boolean; colors?: (string | null)[] }, today: string): TvBoardData {
@@ -107,13 +107,19 @@ export function tvFromPreview(p: GolfMatchPreview, event: { name: string; place:
     toWin: points ? toWinFrom(points.available) : null,
     matches: pairings.map((m, i) => matchRow(m, i, net)),
   } : null;
-  return { eventName: event.name, place: event.place, roundLabel, phase, individual: individual.length ? individual : null, match };
+  const courseOf = (n: number) => event.rounds.find((r) => r.number === n)?.course || null;
+  const item = (word: TvStatusItem["word"], n: number): TvStatusItem => ({ word, round: n, course: courseOf(n) });
+  // Before: Upcoming. Live: Live. Between rounds: the round just played (Final) then the next one (Upcoming), shown in turn. After: Final with the last round.
+  const statusItems: TvStatusItem[] = phase === "before" ? [item("Upcoming", p.round)] : phase === "live" ? [item("Live", p.round)]
+    : phase === "between" ? [...(nextNumber > 1 ? [item("Final", nextNumber - 1)] : []), item("Upcoming", nextNumber)]
+    : [item("Final", Math.max(p.round, p.roundCount))];
+  return { eventName: event.name, place: event.place, roundLabel, phase, individual: individual.length ? individual : null, match, statusItems };
 }
 
 /** A tournament: today's round, else the latest round with scores, else round 1. */
 export function tvFromTournament(t: CodeTournament, today: string): TvBoardData {
   const preview = tournamentShownPreview(t, today);
-  return tvFromPreview(preview, { name: t.name, place: preview.course || null, rounds: t.rounds.map((r) => ({ number: r.number, date: r.date })), ended: t.status === "ended" }, today);
+  return tvFromPreview(preview, { name: t.name, place: preview.course || null, rounds: t.rounds.map((r) => ({ number: r.number, date: r.date, course: r.setup.course.name })), ended: t.status === "ended" }, today);
 }
 
 /** A trip: the same leaderboard and matches the live page shows (WatchPage's SpectatorTrip). */
@@ -124,7 +130,7 @@ export function tvFromTrip(trip: SpectatorTrip, today: string): TvBoardData {
   const colors = values.teamColors as (string | null)[] | undefined;
   const data = tvFromPreview(preview, {
     name: savedTrip.trip.name, place: trip.place || preview.course || null,
-    rounds: savedTrip.rounds.map((r) => ({ number: r.roundNumber, date: r.playDate })), ended: savedTrip.trip.status === "completed",
+    rounds: savedTrip.rounds.map((r) => ({ number: r.roundNumber, date: r.playDate, course: r.courseName })), ended: savedTrip.trip.status === "completed",
     colors,
   }, today);
   // A 2-team competition with no matches made yet: no match board, but the teams (and their colors) still show in the header.
@@ -148,8 +154,9 @@ export function tvFromLeague(league: League, today: string): TvBoardData {
   const individual = ranked(rows.map((r) => ({ position: "", name: r.name, total: r.toPar, today: r.toPar,
     thru: r.thru >= league.course.par.length ? "F" : r.thru > 0 ? String(r.thru) : teeOf(r.profileId) || "–" })), phase === "before");
   const day = dayLabel(league.date, today);
+  const word = phase === "live" ? "Live" : phase === "final" ? "Final" : "Upcoming";
   return { eventName: league.name, place: league.course.name || null, phase, individual: individual.length ? individual : null, match: null,
-    roundLabel: phase === "live" ? "Today" : day };
+    roundLabel: phase === "live" ? "Today" : day, statusItems: [{ word, round: null, course: league.course.name || null }] };
 }
 
 /** A tournament's round on the board: today's round, else the latest round with scores, else round 1. */

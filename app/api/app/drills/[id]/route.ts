@@ -10,9 +10,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!isId(id) || !body) return badRequest();
-  const score = body.score === undefined ? undefined : body.score === null ? null : cleanText(body.score, 40);
-  if (score === null && body.score !== null && body.score !== undefined) return badRequest();
-  const result = await updateDrill(me, id, { score, finish: body.finish === true });
+  const finish = body.finish === true;
+  const cancel = body.cancel === true;
+  if (finish === cancel || (finish && (!Number.isInteger(body.made) || Number(body.made) < 0 || Number(body.made) > 10))) return badRequest();
+  const result = await updateDrill(me, id, { ...(finish ? { made: Number(body.made), finish: true } : { cancel: true }) });
   if (result.ok) return json({ ok: true });
   if (result.code === "not_found") return json({ ok: false, error: "Drill not found." }, 404);
   if (result.code === "not_installed") return json({ ok: false, error: "Live drills are not switched on yet." }, 503);

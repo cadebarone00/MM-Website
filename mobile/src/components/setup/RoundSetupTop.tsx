@@ -3,7 +3,7 @@ import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { HolesChoice, ScoringCourse } from "@/lib/platform/personalRound";
 import { SCORE_TYPE_LABELS, type ScoreType } from "@/lib/platform/playerRounds";
@@ -228,10 +228,10 @@ export const SCORE_TYPES = (Object.keys(SCORE_TYPE_LABELS) as ScoreType[]).map((
 
 /** A labelled part of a setup page (CAPS label, then its control), inside the 16px gutter. */
 /** A group of setup rows; no title = no heading (Your Group, owner 2026-12-10). */
-export function SetupSection({ title, children, style }: { title?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function SetupSection({ title, children, style, titleStyle }: { title?: string; children: ReactNode; style?: StyleProp<ViewStyle>; titleStyle?: StyleProp<TextStyle> }) {
   return (
     <View style={[styles.section, style]}>
-      {title ? <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text> : null}
+      {title ? <Text style={[styles.sectionTitle, titleStyle]}>{title.toUpperCase()}</Text> : null}
       {children}
     </View>
   );

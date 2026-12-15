@@ -10,6 +10,8 @@ export interface LiveDrillCard {
   drillId: string;
   drillName: string;
   section: string | null;
+  difficulty?: "Easy" | "Medium" | "Hard" | null;
+  bestScore?: number | null;
   /** What the card shows on the right; null until the drill's scoring is built. */
   score: string | null;
   status: "live" | "final";
@@ -42,3 +44,11 @@ export const cleanText = (v: unknown, max: number): string | null => {
   const t = v.trim();
   return t && t.length <= max ? t : null;
 };
+
+/** Prefer an active drill over a completed round; otherwise a completed round wins. */
+export function chooseFriendActivity(round: { status: "live" | "final"; teeTime?: string | null } | undefined, drill: { status: "live" | "final" } | undefined, playedRoundToday: boolean): "round" | "drill" | "none" {
+  if (round?.status === "live" && !round.teeTime) return "round";
+  if (drill?.status === "live") return "drill";
+  if (round || playedRoundToday) return "round";
+  return drill ? "drill" : "none";
+}

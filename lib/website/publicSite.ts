@@ -19,6 +19,8 @@ const PUBLIC_PREFIXES = [
 /** True when anyone may open this path. Files (anything ending in .ext, e.g. /manifest.webmanifest, /fonts/x.woff2) are public. */
 export function isPublicSitePath(pathname: string): boolean {
   if (pathname === "/" || pathname === "") return true;
+  // Legacy sign-in and recovery pages redirect here when V2 onboarding is enabled.
+  if (["/start/log-in", "/start/forgot", "/start/reset-code", "/start/reset-password"].includes(pathname)) return true;
   if (/\/[^/]*\.[a-z0-9]+$/i.test(pathname)) return true;
   return PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }

@@ -60,7 +60,7 @@ export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapsh
 
     const shared = SHARED_BALL_FORMATS.has(comp.format);
     const teamFor = (ids: string[]) => teams?.find(roster => ids.every(id => roster.includes(id))) ?? null;
-    matches[slot.number] = tripRoundMatches(values, setup.basis, slot.number, places).map(pair => {
+    matches[slot.number] = tripRoundMatches(values, setup.basis, slot.number, places, true).map(pair => {
       const out: ResultsInput["matches"][number][number] = { a: pair.a, b: pair.b };
       if (shared && course) {
         const left = teamFor(pair.a), right = teamFor(pair.b);

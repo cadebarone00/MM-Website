@@ -10215,7 +10215,7 @@ Implementation status: the local `scoring_profile_atomic.sql` migration makes ex
 
 **As built:** `lib/dev/sampleTripPage.ts` (+ test: the setup passes the server's own check; the real `tripHomeView` shows the live round), `mobile/src/lib/mockTripServer.ts` (trip page, settings read / save, round pars, Start round, momentum, places; anything else for the sample trip = "Not in the simulator yet"), `lib/api.ts` asks it first, `app/trips/[id].tsx` exports `TripPage`, `app/dev/trip.tsx` replaces `app/dev/golf.tsx`. Not pretend yet: entering scores, feed / chat, flights, members, invites.
 
-### Trip simulator timeline — 6 rounds, 4 days, pick the moment (owner request 2026-12-14) — FOLDED INTO the trip results engine design (`docs/superpowers/specs/2026-12-14-trip-results-engine-design.md`, Project 2, not built yet). Project 1 of that design (the scoring engine: matches, team points / strokes, trip leaderboard, live signal) BUILT + merged 2026-12-14, not phone-checked
+### Trip simulator timeline — 6 rounds, 4 days, pick the moment (owner request 2026-12-14) — FOLDED INTO the trip results engine design (`docs/superpowers/specs/2026-12-14-trip-results-engine-design.md`, Project 2 BUILT 2026-12-14, not phone-checked: When picker, 22 stops, mixed formats, whole-trip walk test). Project 1 of that design (the scoring engine: matches, team points / strokes, trip leaderboard, live signal) BUILT + merged 2026-12-14, not phone-checked
 
 **Side:** App (Part A dev only) · App + Server (Part B, real trip page)
 
@@ -11611,3 +11611,101 @@ App needs: explain the rules in plain language, allow the correct group sizes an
 
 Owner decisions: Balata Press uses gross scores; play every scheduled hole; the final scheduled hole cannot be pressed and its winner banks one point. Open product decisions: tie handling; downstream correction and recovery behavior. Scoring core and a round adapter are locally implemented for recorded gross scores. The adapter follows the supplied playing order and waits for missing scores or a winning side's bank/press decision; an unresolved press remains pending. Expo Play setup, host decisions and shared-round scoring are implemented locally using existing saved picks; deployment and phone verification are outstanding. Compliance review: docs/press-match-review.md.
 
+
+## Drills menu (2026-12-14)
+**Side:** App
+
+Replace the flat drills list with four category boxes, local drill search and a rounded Friends/Worldwide leaderboard panel. Category libraries retain the existing drill start flow. People search, scoring and leaderboard results are future work. Existing library states: Long Game, Irons and Short Game have no drills; Putting contains Around the World. Back returns from a category to the menu; the existing session start and finish remain unchanged. Phone verification remains outstanding. Routine presentation choices: Codex's call.
+
+## Around the World first flow (2026-12-14)
+**Side:** App
+
+One screen-local drill iteration: ten putts at 3, 5 or 8 feet; ten points per make, universal medal thresholds and perfect-score mastery recognition. Choose live entry with undo or enter the total afterward. Results can retry or return to difficulty or library. No saved progress or live friend broadcast in this iteration; phone verification remains outstanding. Distances and rules are initial choices for owner feedback.
+
+2026-12-14 revision: setup uses the shared Start Round visual language, difficulty-specific parameters and screen-visit best, bullet instructions and the player card. One make/miss entry screen supports entry during or after play; results are still screen-local. Phone check remains outstanding.
+
+2026-12-14 medal revision: Bronze starts at 60%, Silver at 75%, Gold at 90%, and a perfect score receives Balata 100. Around the World has ten attempts, so its attainable scores are multiples of ten. Results remain screen-local.
+## Friends live drills and played priority (2026-12-14)
+**Side:** App + Server
+
+Start Around the World creates a friend-visible session using the existing permitted friend audience. Finishing with ten recorded putts stores the calculated score and marks the session final; cancelling does not mark it played. A fresh drill cancels older unfinished drill sessions, and stale unfinished sessions disappear after three hours. Friends use a drill card with the selected difficulty and current best medal, and a live drill takes precedence over an earlier completed round while active. Once activity is final, a played round today takes precedence over a completed drill; a completed drill appears in Played if no round exists. Existing privacy, block and deleted-profile filtering apply. Results and difficulty-specific bests are server stored; a migration is required. Unfinished entry is not recovered on app restart; abandoned sessions expire. Existing friend drill visibility is limited to the normal audience and self-reported results. Device verification and deployment remain outstanding.
+
+## Feature: Testimonial collector (owner request 2026-12-14) — APPROVED 2026-12-14 ("yes"). Simulator built in Building blocks (mobile, uncommitted). Part 1 BUILT 2026-12-14 uncommitted (supabase/testimonials.sql NOT run yet; /admin/testimonials; website hidden until 3 approved). Part 2 BUILT 2026-12-14 uncommitted (supabase/testimonial_asks.sql NOT run; slide-up on app open, saves as Pending; NO push, owner can ask for one later). Part 3 BUILT 2026-12-14 uncommitted: ask email template (lib/testimonials/askEmail.ts, one wording per milestone, replies go to the Balata inbox) + preview and "Send me a test" on /admin/testimonials. It never emails other people; automatic sending is NOT built (open question 4 + owner go-ahead needed). Anonymous option added to the write screen; hand-added ones are saved already approved.
+
+**Side:** App + Server + Website (admin page, public display)
+
+**What it does.** Ask golfers for a short testimonial right after a good moment, keep every answer in one private table, let the owner approve the good ones, and show approved ones on the website (and anywhere else later). Hand-collected quotes (owner texts people) go into the same table, so there is one list.
+
+**Who uses it.** Golfers (write one, in the app). Owner/admins (review + approve, on `/admin/testimonials`). Website visitors (see approved ones only).
+
+**Rule (FTC fake-review rule).** Never show an invented quote as real. Nothing is public until an admin approves it AND the person ticked permission. Example cards stay tagged EXAMPLE and are hidden anyway.
+
+### Flow
+1. **Milestone hits** (server decides; see list below) → the next time they open the app, the "Share a Review!" slide-up appears over wherever they land (owner 2026-12-14: no card on Play home). Once per milestone; closing it counts as "not now". Optionally one push if their notifications are on. Email ask comes in Part 3.
+2. **Write screen in the app** (`mobile/`, owner 2026-12-14): a frozen 85% slide-up (no scrolling) titled "Share a Review!": centered 1–5 stars (not required, no "optional" label), the review box (10–500 chars), "Name to show" on one line (the golfer's full name, editable), a required checkbox: "Balata may show this on its website and in marketing." No role field. Send → thank-you.
+3. **Admin page `/admin/testimonials`:** tabs Pending / Approved / Hidden. Each row: quote, name, role, stars, milestone, source (app / owner-added). Buttons: Approve, Hide, Edit typos (original text kept), and "Add one I collected by text" (name, role, quote, "they said OK" tick).
+4. **Website:** the Testimonials section (already built, currently hidden) reads approved rows only. When fewer than 3 approved, it stays hidden.
+
+### Milestones (recommended, owner to confirm)
+- 5th completed round · first finished Golf Trip · first finished Tourney or League season · 30 days after sign-up with 3+ rounds.
+- Max **one ask per person per 90 days**; a person who submits or taps "Not now" twice is never asked again. Never asked mid-round.
+
+### Data (new Supabase file `supabase/testimonials.sql`, owner runs it; same private pattern as `app_feedback.sql`)
+- `testimonials`: id, profile_id (null for owner-added), display_name, role, quote, rating (nullable), permission (bool, required true to publish), status (`pending`/`approved`/`hidden`), source (`app`/`manual`), milestone, edited_quote (nullable; original kept), created_at, approved_at.
+- `testimonial_asks`: profile_id, milestone, asked_at, outcome (`shown`/`submitted`/`dismissed`) — drives the rate limits.
+- No direct client access; all reads/writes go through server routes (service role).
+
+### Server routes
+- `GET /api/app/testimonials/ask` → which milestone ask (if any) to show this person.
+- `POST /api/app/testimonials` (Bearer token; rate-limited, length-checked) → saves as `pending`.
+- `POST /api/app/testimonials/ask` → record shown / dismissed.
+- `/api/admin/testimonials` (admins only): list, approve, hide, edit, add manual.
+- Public read for the website: approved rows only, name/role/quote/rating, no profile ids.
+
+### Build parts (each tested, owner OK'd between)
+1. **Part 1: Storage + admin + website wiring** (SQL, admin page, manual add, website reads approved, hidden until ≥3).
+2. **Part 2: App ask + write screen + milestone check + push.**
+3. **Part 3: Email ask template** (matches the welcome email look; sent via Resend; unsubscribe line; one per person per 90 days).
+
+### Open questions for owner
+1. Milestone list above OK?
+2. Stars: keep or drop? (Recommended: keep, optional, but website shows quotes only, no star claims until there are many.)
+3. ~~Name default~~: decided 2026-12-14, full name, editable.
+4. Email ask: only to people who haven't been asked in the app, or both?
+
+### Done looks like
+Owner adds one by hand in admin → approves → (with 3 approved) the website section appears with real quotes. A test golfer hits a milestone → sees the ask → submits → it shows as Pending in admin → Approve → appears on the website. Rate limits, permission tick, and non-admin 404 verified.
+
+## Feature: Trip Home — "My Day" snapshot at the top (owner request 2026-12-14) — DRAFT v2 (owner answers in), waiting for approval
+
+**Side:** App
+
+**What it does:** The top of trip Home (the hero above the glass strip, where the team score / Mom / countdown sits today) becomes a snapshot of **things this specific user needs or may want to know** — what *I'm* doing right now. Owner: "the home is meant to be a snapshot of things that specific user needs or may want to know."
+
+**What it shows (the first one that applies, for the round I'm in):**
+1. **Playing a match** (team competition): my match — me (or my side) vs the opponent, its status ("2 UP thru 11", "Final 3&2", or the tee time before it starts), the course and hole.
+2. **Individual competition only** (no match): my name, the course, **Thru 7**, and my score to par (−2 / E / +3).
+3. **Round today, not started:** the course and my tee time (and my opponent if matches are set).
+4. **Round finished today:** the result — my match result, or my final score to par.
+5. **Not playing today:** what's next — today's existing Mom content (next plan, arrival countdown, next-round reminder).
+Two rounds in one day: the one I'm playing now, else my next one, else my last.
+
+**Decided (owner 2026-12-14):**
+- **The team score is on the Golf tab only** — it leaves the Home top completely (no slim line). The Golf tab's team box already has it.
+- **Every tap goes straight to what you tap** — no stop on another tab:
+  - a match → the **match slide-up** (see below);
+  - my individual line → **my scorecard** slide-up (the player card; my live round's scoring if it's live);
+  - a round that hasn't started → **Start round**;
+  - "not playing today" content → the same place the glass strip's plan opens.
+
+**The match slide-up (owner: "I think we need to build" it):** it already exists — `mobile/src/components/trips/TripMatchDetail.tsx`, opened from a match on the Golf tab: status in the leading team's color, the hole-by-hole match card, the chance to win after each hole, stats. Home opens that same slide-up (no second copy), as an 85% sheet with the standard grab line + bottom-right X. If the owner wants it to look or show something different, that is a separate edit to the one sheet, so Home and the Golf tab stay identical. (It scores today's round only; it does not score stroke-play matches until those are built — separate approved plan.)
+
+**Rules that carry over:** one fixed height in every state (no shifting); Spectral for text, Barlow only for tiny ALL-CAPS labels; E not 0; the Maroon Masters look gets the same change in its own colors (`useTripColors`); the 16px side gutter.
+
+**My calls (change any):**
+- The soft color glow behind the top follows **my team's** color (it followed the leading team before).
+- The one rotating highlight line under the score stays as the one small line under the snapshot (as today).
+
+**How (tech):** a pure, tested `mySnapshot(view, viewer)` in `lib/platform/` picks the state and the tap target from data Home already has (my pairing, my leaderboard row, the live round, tee times). `TripHome.tsx` draws it in the hero's place; `BigBoard` stops drawing the team score. The glass strip under it (plans + Balata Live) is untouched. The trip simulator's 22-stop walk test gets a "snapshot at every stop" check so every state is testable on one phone.
+
+**Done =** In the Trip simulator: Day 2 · Round 3 · Live shows my match (Team / Both) or my name + course + Thru N + score to par (Indi) at the top; tapping my match opens the match slide-up on Home; stepping through all 22 stops shows the right state each time and the top never changes height; the team score is gone from Home and still on the Golf tab; tests pass.

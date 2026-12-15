@@ -40,7 +40,7 @@
 
 /* A computer: header (192px, LiveHeader) then the page; TV mode plays in the box that is left, sized in that box's own cqh. */
 .wideShell{min-height:100svh;background:var(--lm-bg-240001,#240001)}
-.tvStage{position:relative;height:calc(100svh - 192px);container-type:size}
+.tvStage{position:relative;margin-top:-44px;height:calc(100svh - 148px);container-type:size}
 
 /* Stats on (TV mode, computer): the whole page, header included, collapses to the left; the stats panel runs the full height on the right. */
 .main{transition:margin-right .3s ease}

@@ -32,7 +32,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["App Skins", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Account Creation simulator", "Friends simulator", "Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim"]);
+const simulatorSections = new Set(["Account Creation simulator", "Friends simulator", "Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim", "Testimonial ask"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -93,6 +93,10 @@ export default function BuildingBlocks() {
         <Section title="QR Invites">
           <Text style={styles.body}>The Join card (Play, Trip, Tourney, League with allowed and greyed-out rows, tap one for its QR) and my friend QR, on made-up data. Tap SIM to switch.</Text>
           <Button label="Open QR Invites" variant="dark" onPress={() => router.push("/dev/qr-invites")} />
+        </Section>
+        <Section title="Testimonial ask">
+          <Text style={styles.body}>After a milestone (5th round, first trip, first tourney, first league, 30 days) the Share a Review! slide-up appears the next time the app opens. Also the optional lock-screen push for each milestone. Nothing is saved or sent. Tap SIM to switch.</Text>
+          <Button label="Open Testimonial ask" variant="dark" onPress={() => router.push("/dev/testimonial-ask")} />
         </Section>
         <Section title="Fairway Background">
           <Text style={styles.body}>The slow, blurred, green-tinted fairway video that plays behind pages like Friends. Tap SIM to try lighter or darker tint.</Text>

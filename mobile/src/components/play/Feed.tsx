@@ -49,7 +49,7 @@ function NewYearPost() {
   }, []);
   const remaining = Math.max(0, Math.floor((new Date(2027, 0, 1).getTime() - now) / 1000));
   const units = [[Math.floor(remaining / 86400), "DAYS"], [Math.floor(remaining / 3600) % 24, "HOURS"], [Math.floor(remaining / 60) % 60, "MIN"], [remaining % 60, "SEC"]] as const;
-  return <LiftedBox outline="none" contentStyle={styles.launchCard}>
+  return <LiftedBox outline="none" corner={0} contentStyle={styles.launchCard}>
     <View style={styles.launchHero}>
       <Text style={styles.launchEyebrow}>A NEW YEAR. A NEW GAME.</Text>
       <Text style={styles.launchYear}>2027</Text>
@@ -77,7 +77,7 @@ export function FeedPostCard({ post, now = Date.now() }: { post: AppFeedPost; no
     else router.push(pushRoute(post.button.target));
   };
   return (
-    <LiftedBox outline="none" contentStyle={styles.post}>
+    <LiftedBox outline="none" corner={0} contentStyle={styles.post}>
       {post.imageUrl && <Image source={{ uri: post.imageUrl }} style={styles.picture} contentFit="contain" transition={150} accessibilityIgnoresInvertColors />}
       <View style={styles.words}>
         <Text style={styles.postTitle}>{post.title}</Text>
@@ -107,9 +107,9 @@ const styles = StyleSheet.create({
   launchWords: { padding: 16, gap: 9 },
   launchTag: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1, color: colors.avatarGold },
   launchNote: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.6)" },
-  section: { paddingHorizontal: gutter, marginTop: 20, gap: 12 },
-  title: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
-  quiet: { fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk },
+  section: { marginTop: 20, gap: 12 },
+  title: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream, marginHorizontal: gutter },
+  quiet: { fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk, marginHorizontal: gutter },
   post: { overflow: "hidden" },
   picture: { width: "100%", aspectRatio: 1, backgroundColor: "#25070d" },
   words: { padding: 16, gap: 8 },

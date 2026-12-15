@@ -35,6 +35,15 @@ test("fromTrip: compFormats / compRounds / teeMatches / submittedTeams become Ro
   assert.equal(input.liveRound, 1);
 });
 
+test("fromTrip: a stroke-play match round's saved matches are read (not only match play)", () => {
+  const setup = setupWith({ compFormats: { "0-0": comp({ matchType: "Stroke Play" }) }, compRounds: { "1-0": false }, teeMatches: { "0-0": { "0": { a: [0], b: [2] } } } });
+  const input = resultsInputFromTrip(trip, setup, [], {}, 1);
+  assert.deepEqual(input.matches[1], [{ a: ["a"], b: ["c"] }]);
+  // Planning (Settings, TO WIN before matches are saved) still counts no stroke-play matches; once saved, the engine counts them.
+  assert.equal(input.rounds[0].pointsAvailable, 0);
+  assert.equal(tripResults(input).team!.available, 2, "one saved match × 2 points");
+});
+
 test("fromTrip: no complete teams means teams null; no individual comp means null", () => {
   const input = resultsInputFromTrip(trip, setupWith({ submittedTeams: null }), [], {}, null);
   assert.equal(input.teams, null);
