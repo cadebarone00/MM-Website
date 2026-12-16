@@ -4,7 +4,7 @@ import { isCatalogScope, catalogScopeForPath } from "@/lib/website/settings";
 import { enforceAccountAccess } from "@/lib/account/accessGate";
 import { appCorsHeaders, isAppOrigin } from "@/lib/app/appCors";
 import { isPublicSitePath, publicSiteLockEnabled } from "@/lib/website/publicSite";
-import { accessConfig, engineSetting, evaluateSiteAccess, loggablePath, QUICK_PASS_KINDS, refusalMessage } from "@/lib/website/siteAccess";
+import { accessConfig, engineSetting, evaluateSiteAccess, isAppApiRequest, loggablePath, QUICK_PASS_KINDS, refusalMessage } from "@/lib/website/siteAccess";
 import { decideAccess, STRANGER, type Decision } from "@/lib/website/siteMode";
 import { createClient } from "@supabase/supabase-js";
 
@@ -91,7 +91,9 @@ async function handle(request: NextRequest) {
 
   // Public "coming soon" website (lib/website/publicSite.ts): strangers and non-admins only see the marketing site.
   // (Replaced by the engine above when SITE_ACCESS_ENGINE=on.)
-  if (engine !== "on" && publicSiteLockEnabled() && !isPublicSitePath(path) && !(await isPlatformAdmin(user?.id))) {
+  // The phone app's API calls (Bearer token) are never locked: the lock is for the website only (owner Cam 2026-12-16).
+  const appApi = isAppApiRequest({ path, authorization: request.headers.get("authorization") });
+  if (engine !== "on" && !appApi && publicSiteLockEnabled() && !isPublicSitePath(path) && !(await isPlatformAdmin(user?.id))) {
     const home = NextResponse.redirect(new URL("/", request.url), 307);
     response.cookies.getAll().forEach((cookie) => home.cookies.set(cookie));
     return home;
