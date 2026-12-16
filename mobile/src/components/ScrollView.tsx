@@ -14,10 +14,14 @@ const PULL_TO_CLOSE = 45;
 export const ScrollView = forwardRef<ComponentRef<typeof NativeScrollView>, ScrollViewProps>(function ScrollView(props, ref) {
   const sheet = useContext(SheetDragContext);
   const id = useRef(nextId++).current;
+  const pulling = useRef(false);
   useEffect(() => () => sheet?.report(id, false), [sheet, id]);
   if (!sheet || props.horizontal) return <NativeScrollView ref={ref} {...props} />;
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    sheet.report(id, event.nativeEvent.contentOffset.y > 1);
+    const offset = event.nativeEvent.contentOffset.y;
+    sheet.report(id, offset > 1);
+    // Pulled down past the top with a finger on it: the whole sheet comes down with it.
+    if (pulling.current && offset < 0) sheet.follow(-offset);
     props.onScroll?.(event);
   };
   // On iPhone the list takes a downward swipe before the sheet can (owner 2026-12-12: "tough to slide down"): so at the
@@ -25,9 +29,11 @@ export const ScrollView = forwardRef<ComponentRef<typeof NativeScrollView>, Scro
   // while at the top) closes the whole sheet.
   const onScrollEndDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, velocity } = event.nativeEvent;
+    pulling.current = false;
     if (contentOffset.y < -PULL_TO_CLOSE || (contentOffset.y <= 0 && (velocity?.y ?? 0) < -0.8)) sheet.close();
+    else sheet.follow(0);
     props.onScrollEndDrag?.(event);
   };
   return <NativeScrollView ref={ref} {...props} bounces alwaysBounceVertical scrollEventThrottle={props.scrollEventThrottle ?? 16} onScroll={onScroll}
-    onScrollEndDrag={onScrollEndDrag} scrollEnabled={props.scrollEnabled !== false && !sheet.dragging} />;
+    onScrollBeginDrag={(event) => { pulling.current = true; props.onScrollBeginDrag?.(event); }} onScrollEndDrag={onScrollEndDrag} scrollEnabled={props.scrollEnabled !== false && !sheet.dragging} />;
 });

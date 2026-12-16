@@ -1,4 +1,3 @@
-import { matchDraftTimeError } from "./draftSchedule";
 import { homeDraftHasSchedule, homeDraftTeamsReady, homeMatchRounds, homeTeamGroupsReady } from "./homeDraft";
 import { homeMatchSelection, matchDraftRounds, type MatchDraftPlayer, type MatchDraftRound } from "./matchDraft";
 import type { MomRound } from "./momNotifications";
@@ -49,7 +48,8 @@ export function homeDrafts(input: {
   const board = !teamsReady && team?.teamType && team.selection === "Draft"
     ? draftBoard(team, now) ?? { when: team.date ? draftWhenLabel(team.date, team.time) : null, target: team.date ? `${team.date}T${team.time || "00:00"}` : null } : null;
   const next = homeMatchSelection(matchRounds);
-  const blocked = !teamsReady ? "Complete the team draft first." : next && !next.locked ? matchDraftTimeError(team ?? {}, next.date, next.time) : null;
+  // Owner 2026-12-16: no selection timing, so nothing but the teams holds a match selection back.
+  const blocked = !teamsReady ? "Complete the team draft first." : null;
   const teamType = types ? types.team : team?.teamType ?? null;
   const groups = submitted ?? (assignments ? Array.from({ length: Math.max(-1, ...Object.values(assignments)) + 1 }, (_, i) => players.flatMap((_, p) => assignments[p] === i ? [p] : []))
     : teamsReady ? (["A", "B"] as const).map((side) => players.flatMap((player, index) => matchPlayers.some((m) => m.team === side && (m.id === String(index) || m.name === player.name)) ? [index] : [])) : null);

@@ -47,7 +47,7 @@ export type ScheduleRound = ReturnType<typeof tripTeeSheet>[number];
  * the line follows Trip Settings → Competition, owner 2026-12-01);
  * a Tee sheet pill (opens the 85% slide-up). Trip Settings → Competition uses the same box with its own rows. Also in Building blocks → "Golf Schedule round box".
  */
-export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "Tee sheet", children, size = "page", comp, right, onPressHead, headHint }: {
+export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "Tee sheet", children, size = "page", comp, stackedComp = false, right, onPressHead, headHint }: {
   round: Pick<ScheduleRound, "course" | "date" | "number" | "formatLine">; competitive: boolean;
   /** The pill under the header; leave out for no pill (Trip Settings → Competition puts its own rows there). */
   onTeeSheet?: () => void; pillLabel?: string; children?: React.ReactNode;
@@ -55,6 +55,8 @@ export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "
   size?: "page" | "settings";
   /** Settings size: the round's competitions for the right side (COMP / Team · … / Indi · …); null = no competition. */
   comp?: RoundCompParts | null;
+  /** Settings size: Team above its format and Indi above its type, not side by side (Match Selection settings, owner 2026-12-15). */
+  stackedComp?: boolean;
   /** Settings size: something next to COMP (Team / Individual Competition's in/out switch). */
   right?: React.ReactNode;
   /** Settings size: tapping the top of the box (Team Competition: open the round's format sliders). */
@@ -68,9 +70,11 @@ export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "
     // Owner 2026-12-01: "ROUND n  date" on top, course under it; a gold line a bit left of center; right of it the
     // switch at the top, then Team / Indi (left, against the line) with their format (right, against the box edge),
     // centered between the switch and the bottom. No COMP word.
-    const line = (label: string, value: string) => <View key={label} style={styles.compRow}>
-      <Text style={styles.compLabel}>{label}</Text><Text style={styles.formatSmall} numberOfLines={1}>{value}</Text>
-    </View>;
+    const line = (label: string, value: string) => stackedComp
+      ? <View key={label} style={styles.compStacked}><Text style={styles.compLabel}>{label}</Text><Text style={[styles.formatSmall, styles.formatStacked]}>{value}</Text></View>
+      : <View key={label} style={styles.compRow}>
+        <Text style={styles.compLabel}>{label}</Text><Text style={styles.formatSmall} numberOfLines={1}>{value}</Text>
+      </View>;
     const head = <View style={[styles.head, styles.headSmall]}>
       <View style={styles.headLeft}>
         <View style={styles.roundLine}>
@@ -213,6 +217,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   roundSmall: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
   compSide: { width: "35%" }, // the line sits 35% in from the box's right side (owner 2026-12-01)
   compRows: { flex: 1, justifyContent: "center", gap: 2 },
+  compStacked: { alignItems: "flex-start", gap: 0 },
+  formatStacked: { textAlign: "left" },
   compRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
   compLabel: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
   compDivider: { alignSelf: "stretch", width: StyleSheet.hairlineWidth * 2, backgroundColor: "rgba(220,196,149,0.4)" },

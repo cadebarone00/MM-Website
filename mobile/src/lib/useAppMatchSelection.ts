@@ -14,6 +14,9 @@ import { apiRaw } from "./api.ts";
  * loads once from /match-selection/box?box=<id> (`boxData`), `data` is the shown round's view of it, and every action is
  * sent for the box (place / remove carry their round).
  */
+/** Last reply per room (owner 2026-12-15: opening a room shouldn't wait for the server); refreshed straight after. */
+const lastReply = new Map<string, MatchSelectionResponse | BoxResponse>();
+
 export function useAppMatchSelection(tripId: string, round: string | null, box: string | null = null) {
   const [raw, setRaw] = useState<MatchSelectionResponse | BoxResponse | null>(null);
   const [message, setMessage] = useState("");
@@ -23,7 +26,8 @@ export function useAppMatchSelection(tripId: string, round: string | null, box: 
   const base = `/api/golf-trips/${encodeURIComponent(tripId)}/match-selection`;
   const path = box ? `${base}/box` : base;
   const query = box ? `?box=${encodeURIComponent(box)}` : round ? `?round=${encodeURIComponent(round)}` : null;
-  const accept = useCallback((body: MatchSelectionResponse | BoxResponse) => { setRaw(body); setClockOffset(Date.parse(body.now) - Date.now()); }, []);
+  const cacheKey = query ? `${path}${query}` : "";
+  const accept = useCallback((body: MatchSelectionResponse | BoxResponse) => { setRaw(body); setClockOffset(Date.parse(body.now) - Date.now()); if (cacheKey) lastReply.set(cacheKey, body); }, [cacheKey]);
 
   const refresh = useCallback(async () => {
     if (!query) return;
@@ -31,16 +35,16 @@ export function useAppMatchSelection(tripId: string, round: string | null, box: 
     const reply = await apiRaw<(MatchSelectionResponse | BoxResponse) & { error?: string }>(`${path}${query}`);
     if (ask !== latest.current) return;
     if (reply.status === 0) { setMessage("No connection. Match selection will update when you're back online."); return; }
-    if (reply.status !== 200 || !reply.body) { setRaw(null); setMessage(reply.body?.error || "Couldn't load match selection."); return; }
+    if (reply.status !== 200 || !reply.body) { setRaw(null); lastReply.delete(`${path}${query}`); setMessage(reply.body?.error || "Couldn't load match selection."); return; }
     accept(reply.body); setMessage("");
   }, [path, query, accept]);
 
   useEffect(() => {
     if (!query) return;
-    setRaw(null);
+    setRaw(lastReply.get(`${path}${query}`) ?? null);
     setMessage("");
     void refresh();
-    const poll = setInterval(() => void refresh(), 10_000);
+    const poll = setInterval(() => void refresh(), 3_000);
     const sub = AppState.addEventListener("change", (state) => { if (state === "active") void refresh(); });
     return () => { latest.current++; clearInterval(poll); sub.remove(); };
   }, [query, refresh]);

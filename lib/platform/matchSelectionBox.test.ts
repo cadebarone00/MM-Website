@@ -227,3 +227,10 @@ test("Timer switched off mid-selection: the running clock is dropped instead of 
   // Timer on (the default): a missed turn is still filled at random.
   assert.equal(catchUpBox(on, rosters, state, T0 + 60 * 60000).state.spots.filter(spot => spot.submitted).length > 0, true);
 });
+
+test("a captain can start a match draft; a plain player can't (owner 2026-12-15)", () => {
+  const s = session("Response");
+  assert.ok(run(s, null, capB, { action: "start" })?.startedAt);
+  const player: SelectionViewer = { profileId: "a2", isOrganizer: false, captainOf: null, team: 0 };
+  assert.match(applyBox(s, rosters, null, player, { action: "start" }, T0, Math.random, captains).error ?? "", /organizer or a captain/);
+});

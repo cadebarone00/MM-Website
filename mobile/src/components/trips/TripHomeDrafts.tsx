@@ -15,8 +15,8 @@ const zoneName = () => { try { return new Intl.DateTimeFormat("en-US", { timeZon
  * Trip Home → Drafts (project_specs.md Golf Trips part 2c): the Team Draft and Match Selection cards from the shared
  * lib/platform/tripHomeDrafts.ts. The Draft / Selection rooms open Golf Trips part 2e; organizer links open Settings (2g).
  */
-export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onRoom }: {
-  drafts: HomeDrafts; hasTeams: boolean; isOrganizer: boolean; onSettings: () => void; onRoom: (which: "draft" | "selection" | "mock", roundKey?: string) => void;
+export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onMatchSettings, onRoom }: {
+  drafts: HomeDrafts; hasTeams: boolean; isOrganizer: boolean; onSettings: () => void; /** Straight to Settings → Match Selection (owner 2026-12-15). */ onMatchSettings?: () => void; onRoom: (which: "draft" | "selection" | "mock", roundKey?: string) => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -37,35 +37,40 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onRo
           ? <DraftStrip countdown={team.countdown} canSchedule={isOrganizer} onSettings={onSettings} room="Draft Room" onRoom={() => onRoom("draft")} />
           : <Status text={team.text} action={isOrganizer ? team.action : undefined} onPress={onSettings} />}
       </Block>}
-      {match && <Block title="Match Selection">
-        {match.noRounds && <Status text="Add match-play rounds to set up match selection." action={isOrganizer ? "Set up rounds" : undefined} onPress={onSettings} />}
+      {match && <Block title="Match Selection" onPress={isOrganizer ? onMatchSettings ?? onSettings : undefined}>
+        {match.noRounds && <Status text="Add match-play rounds to set up match selection." action={isOrganizer ? "Set up rounds" : undefined} onPress={onMatchSettings ?? onSettings} />}
         {match.next && <View>
           <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / cardWidth))} accessibilityLabel="Match selection rounds">
             {rounds.map((round) => {
-              const target = round.date && round.time ? Date.parse(`${round.date}T${round.time}`) : NaN;
               const canOpen = round.key !== match.next?.key || match.next.canOpen;
+              const all = inBox(round);
               return <View key={round.key} style={{ width: cardWidth, gap: 8 }}>
-                <MatchSelectionBoard outlined title={boxTitle(round)} number={round.number} course={round.course} format={round.format} when={round.date && round.time ? round.when.replace(" @ ", " · ") : null} target={Number.isFinite(target) ? target : null} onOpen={canOpen ? () => onRoom("selection", round.key) : undefined} />
-                {inBox(round).every((r) => r.locked) && <Text style={styles.muted}>Matches Selected</Text>}
+                <MatchSelectionBoard outlined title={boxTitle(round)} number={round.number} course={round.course} format={round.format} when={null} target={null} onOpen={canOpen ? () => onRoom("selection", round.key) : undefined} />
                 {round.key === match.next?.key && !!match.next.blocked && <Text style={styles.muted}>{match.next.blocked}</Text>}
-                {!round.date && isOrganizer && <Pressable accessibilityRole="button" onPress={onSettings}><Text style={styles.actionText}>Set selection date</Text></Pressable>}
-                <View style={styles.rooms}><Room label="Mock Selection" onPress={() => onRoom("mock", round.key)} /><Room label="Selection Room" onPress={() => onRoom("selection", round.key)} disabled={!canOpen} /></View>
+                {/* Owner 2026-12-16: picked → a plain "Matches Selected" note; a captain started it → a red button into the room. */}
+                {all.every((r) => r.selected) ? <Text style={styles.selectedNote}>Matches Selected</Text>
+                  : all.some((r) => r.live) ? <Pressable accessibilityRole="button" onPress={() => onRoom("selection", round.key)} style={({ pressed }) => [styles.room, styles.liveRoom, pressed && { opacity: 0.8 }]}><Text style={[styles.roomText, { color: colors.white }]}>Match Draft Live</Text></Pressable>
+                  : !all.every((r) => r.locked) && <View style={styles.rooms}><Room label="Mock Selection" onPress={() => onRoom("mock", round.key)} /><Room label="Selection Room" onPress={() => onRoom("selection", round.key)} disabled={!canOpen} /></View>}
               </View>;
             })}
           </ScrollView>
           {rounds.length > 1 && <View style={styles.dots}>{rounds.map((round, index) => <View key={round.key} accessibilityLabel={`Round ${round.number}${index === page ? ", selected" : ""}`} style={[styles.dot, index === page && styles.dotOn]} />)}</View>}
         </View>}
-        {match.status && <Status text={match.status.text} action={isOrganizer ? "Match settings" : undefined} onPress={onSettings} />}
+        {match.status && <Status text={match.status.text} action={isOrganizer ? "Match settings" : undefined} onPress={onMatchSettings ?? onSettings} />}
       </Block>}
       {drafts.noDrafts && !hasTeams && <Block title="Drafts"><Text style={styles.muted}>No drafts coming up</Text></Block>}
     </View>
   );
 }
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
+function Block({ title, children, onPress }: { title: string; children: React.ReactNode; onPress?: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  return <View style={styles.block}><Text style={styles.blockTitle} accessibilityRole="header">{title}</Text><View style={{ gap: 10, marginTop: 10 }}>{children}</View></View>;
+  // `onPress` (Match Selection, organizer): tapping the title opens that menu in Settings.
+  return <View style={styles.block}>
+    {onPress ? <Pressable accessibilityRole="button" accessibilityLabel={`${title} settings`} onPress={onPress} hitSlop={8}><Text style={styles.blockTitle}>{title}</Text></Pressable>
+      : <Text style={styles.blockTitle} accessibilityRole="header">{title}</Text>}
+    <View style={{ gap: 10, marginTop: 10 }}>{children}</View></View>;
 }
 
 /** TestFlight look: the gold box with the message centered in gold and a gold outlined pill under it. */
@@ -155,6 +160,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   rooms: { flexDirection: "row", gap: 10, marginTop: 4 },
   room: { flex: 1, minHeight: minTap, borderRadius: radius.control, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center" },
   roomText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
+  selectedNote: { fontFamily: fonts.semibold, fontSize: 15, color: colors.gold, textAlign: "center", marginTop: 4 },
+  liveRoom: { flex: 0, marginTop: 4, backgroundColor: colors.liveRed },
 });
 
 const defaultStyles = createStyles(defaultColors);

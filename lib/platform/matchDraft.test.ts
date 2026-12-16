@@ -80,3 +80,12 @@ test("boxes: a box's rounds carry the box id, who goes first, and Manual rounds 
  // Old settings: Manual rounds still don't open the room.
  assert.equal(matchDraftRounds({matchPerRound:true,matchSelections:{"0-0":{method:"Manual",date:"",time:""}}},rounds,8).length,0);
 });
+
+test("matchDraftRounds: a team trip's round with no saved format is Singles match play (Home countdown)", () => {
+  const setup = { localCompetitionType: { team: "2 Teams", individual: "Stroke Play" }, matchSelectionBoxes: [{ id: "b1", method: "Match Draft", draftType: "Response", rounds: ["0-0"], date: "2026-12-20", time: "19:00" }] };
+  const out = matchDraftRounds(setup, [{ number: 1, date: "2026-12-21", course: "Pines", format: "Stroke Play" }], 12);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].format, "Singles");
+  assert.equal(out[0].time, "19:00");
+  assert.equal(matchDraftRounds({ ...setup, localCompetitionType: { team: null, individual: "Stroke Play" } }, [{ number: 1, date: "2026-12-21", course: "Pines", format: "Stroke Play" }], 12).length, 0);
+});

@@ -208,6 +208,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   // Golf Schedule's competition Edit opens Trip Settings straight on that competition (owner 2026-11-30).
   const [settingsStart, setSettingsStart] = useState<"Golf Schedule and Competition" | "Individual Competition" | "Match Selection" | undefined>(undefined);
   const settings = () => { setSettingsStart(undefined); setSettingsOpen(true); };
+  const matchSettings = () => { setSettingsStart("Match Selection"); setSettingsOpen(true); };
   // The ☰ app menu replaces the back arrow; Exit trip lives inside it (owner 2026-11-26).
   const [menuOpen, setMenuOpen] = useState(false);
   // Imported trip → Lobby in the menu (owner 2026-12-14), only for the person who imported it (the lobby answers 200).
@@ -347,7 +348,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
         <ScrollView contentContainerStyle={styles.scroll} onScroll={collapse.onScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload(true)} tintColor={colors.goldBright} />}>
           <TripHome profileIdOf={(name) => live?.savedTrip.members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId ?? null} view={view} invite={invite} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} basis={live?.setupSnapshot.basis} playerStats={live?.setupSnapshot.values.playerStats !== false} tripStats={tripStats}
             onOpenItinerary={() => setTab("Itinerary")}
-            onOpenFlights={() => setFlightsOpen(true)} onSettings={settings}
+            onOpenFlights={() => setFlightsOpen(true)} onSettings={settings} onMatchSettings={matchSettings}
             onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} roleActionsFor={roleActionsFor}
             startRound={startView?.round ?? null} startRoundReady={!!startView?.ready && !myGroupStarted} onStartRound={startView ? () => setStartOpen(true) : undefined}
             scoringRound={seated && myGroup && groupStarted(myGroup) ? seated.roundNumber : null} onOpenScoring={seated && myGroup && groupStarted(myGroup) ? () => setScorecardOpens((n) => n + 1) : undefined} />

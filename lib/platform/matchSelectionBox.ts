@@ -172,7 +172,8 @@ export function applyBox(session: BoxSession, rosters: SelectionRosters, state: 
     return { state: { ...state, confirmedAt: at }, error: null, event: "Confirmed selections" };
   }
   if (input.action === "start" || input.action === "randomize") {
-    if (!viewer.isOrganizer) return refuse(input.action === "start" ? "Only the organizer can start match selection." : "Only the organizer can randomize the matches.");
+    // Owner 2026-12-15: a captain or co-captain can start too (randomize stays the organizer's).
+    if (!viewer.isOrganizer && !(input.action === "start" && viewer.captainOf != null)) return refuse(input.action === "start" ? "Only the organizer or a captain can start match selection." : "Only the organizer can randomize the matches.");
     if (state) return refuse(state.completedAt ? "These matches are already set." : "Match selection has already started.");
     const problem = boxStartError(session, rosters, captains);
     if (problem) return refuse(problem);

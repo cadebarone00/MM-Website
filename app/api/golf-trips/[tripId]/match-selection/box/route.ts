@@ -10,6 +10,7 @@ import { boxSessionFrom, runBoxRequest } from "@/lib/platform/matchSelectionBoxR
 import { selectionRoomTeams, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
 import { startedBoxes } from "@/lib/platform/matchSelectionBoxes";
 import { pushMatchesSet } from "@/lib/notifications/eventPushes";
+import { pushMatchDraftLive } from "@/lib/notifications/tripPushes";
 
 /**
  * Match Selection boxes (docs/superpowers/specs/2026-12-05-match-selection-boxes-design.md): one saved selection that
@@ -40,10 +41,11 @@ async function load(tripId: string, boxId: unknown) {
   if (!data) return fail("Trip not found.", 404);
   const saved = data as { version: number; state: unknown; roundKeys: string[] | null };
   const me = view.viewer.profileId;
-  const coCaptain = (await loadCoCaptains(tripId))?.find(c => c.profileId === me && c.team < 2 && teams.rosters[c.team].includes(me))?.team;
+  const coCaptains = (await loadCoCaptains(tripId)) ?? [];
+  const coCaptain = coCaptains.find(c => c.profileId === me && c.team < 2 && teams.rosters[c.team].includes(me))?.team;
   const members: SelectionMember[] = accepted.map(member => ({ profileId: member.profileId!, name: member.displayName, avatarUrl: member.avatarUrl ?? null, username: member.username ?? null }));
   return {
-    tripId, session, memberIds, members, ...teams, teeMatches: snapshot.values.teeMatches, version: saved.version, savedRounds: saved.roundKeys, savedType: startedBoxes(snapshot.values)[boxId]?.type ?? null, state: boxStateFromJson(saved.state),
+    tripId, session, memberIds, members, ...teams, leaders: [...teams.captains, ...coCaptains.map(c => c.profileId)], teeMatches: snapshot.values.teeMatches, version: saved.version, savedRounds: saved.roundKeys, savedType: startedBoxes(snapshot.values)[boxId]?.type ?? null, state: boxStateFromJson(saved.state),
     viewer: { profileId: me, isOrganizer: view.viewer.isOrganizer, team: teams.rosters[0].includes(me) ? 0 : teams.rosters[1].includes(me) ? 1 : null, captainOf: teams.captains[0] === me || coCaptain === 0 ? 0 : teams.captains[1] === me || coCaptain === 1 ? 1 : null } as const,
   };
 }
@@ -60,6 +62,7 @@ async function handle(loaded: Loaded, action: Record<string, unknown> | null) {
       { status: error.code === "40001" ? 409 : error.code === "42501" ? 403 : error.code === "22023" ? 400 : missing(error.code) ? 503 : 500 });
     // "Your match(es) are set" (owner 2026-12-06): the organizer's final Confirm (Manual or a finished selection).
     const confirmed = out.state as BoxState | null;
+    if (!error && action?.action === "start") pushMatchDraftLive(loaded.tripId, loaded.leaders, loaded.viewer.profileId);
     if (!error && action?.action === "confirm" && confirmed?.confirmedAt) pushMatchesSet(loaded.tripId, loaded.session.rounds.map(round => ({ key: round.key, number: round.number, spots: confirmed.spots.filter(spot => spot.round === round.key) })));
   }
   return NextResponse.json(out.body, { headers: { "Cache-Control": "no-store" } });
