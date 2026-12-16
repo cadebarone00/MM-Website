@@ -7,7 +7,7 @@ import { predictSettingsFrom } from "./tripHome.ts";
  */
 
 /** The switches that make a competition part of the trip. Off parks them here; On puts them back. */
-export const PARKED_FIELDS = ["localCompetitionType", "skinsOn", "gameRounds", "predictSettings"] as const;
+export const PARKED_FIELDS = ["localCompetitionType", "competitionTypeParked", "skinsOn", "gameRounds", "predictSettings"] as const;
 export type Patch = Record<string, unknown>;
 
 const types = (values: Patch) => (values.localCompetitionType ?? {}) as { individual?: string | null; team?: string | null };
@@ -41,8 +41,43 @@ export function unparkCompetition(values: Patch): Patch {
   return patch;
 }
 
+/** Turn one competition type on/off while keeping its last selected format available for the next time it is enabled. */
+export function setCompetitionTypeEnabled(values: Patch, kind: "team" | "individual", enabled: boolean): Patch {
+  const current = types(values);
+  const parked = (values.competitionTypeParked ?? {}) as { team?: string | null; individual?: string | null };
+  const format = current[kind];
+  if (enabled) return {
+    localCompetitionType: { ...current, [kind]: format ?? parked[kind] ?? (kind === "team" ? "2 Teams" : "Stroke Play") },
+    ...(parked[kind] ? { competitionTypeParked: { ...parked, [kind]: undefined } } : {}),
+  };
+  return {
+    localCompetitionType: { ...current, [kind]: null },
+    ...(format ? { competitionTypeParked: { ...parked, [kind]: format } } : {}),
+  };
+}
+
+/** Enable just one type after the master switch was parked, keeping the other types and side games off. */
+export function enableCompetitionType(values: Patch, kind: "team" | "individual"): Patch {
+  const parkedMaster = (values.competitionParked ?? {}) as Patch;
+  const parkedTypes = (parkedMaster.localCompetitionType ?? {}) as { team?: string | null; individual?: string | null };
+  const cachedTypes = { ...((values.competitionTypeParked ?? {}) as { team?: string | null; individual?: string | null }), ...((parkedMaster.competitionTypeParked ?? {}) as { team?: string | null; individual?: string | null }) };
+  const selected = parkedTypes[kind] ?? cachedTypes[kind] ?? (kind === "team" ? "2 Teams" : "Stroke Play");
+  const other: "team" | "individual" = kind === "team" ? "individual" : "team";
+  const otherFormat = parkedTypes[other] ?? cachedTypes[other];
+  return {
+    competitionParked: undefined,
+    localCompetitionType: { ...types(values), [kind]: selected, [other]: null },
+    competitionTypeParked: { ...cachedTypes, ...(otherFormat ? { [other]: otherFormat } : {}), [kind]: undefined },
+    skinsOn: false,
+    gameRounds: {},
+    predictSettings: { ...predictSettingsFrom(values), on: false },
+  };
+}
+
 /** The default competition settings (owner-approved 2026-12-01). Teams, captains, draft and match results aren't touched. */
 export const DEFAULT_COMPETITION: Patch = {
+  competitionParked: undefined,
+  competitionTypeParked: {},
   localCompetitionType: { team: "2 Teams", individual: null },
   compFormats: {}, // every round back to the standard Singles · Match Play · Gross · 1 pt · no Nassau
   compRounds: {}, // every round in the competition

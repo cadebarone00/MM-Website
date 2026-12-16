@@ -35,7 +35,6 @@ import { TripCompetitionInfo, TripHighlights } from "~/components/trips/TripMenu
 import { TripGolfSchedule } from "~/components/trips/TripGolfSchedule.tsx";
 import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
 import { TUCKED_HEIGHT } from "~/components/round/TuckSheet.tsx";
-import { START_BAR_SPACE } from "~/components/trips/TripStartRound.tsx";
 import { TripGolf } from "~/components/trips/TripGolf.tsx";
 import { TripPlayerLive } from "~/components/trips/TripPlayerCard.tsx";
 import { roundCompParts } from "@/lib/platform/tripTeeSheet";
@@ -47,7 +46,7 @@ import { TripSettings } from "~/components/trips/TripSettings.tsx";
 import { TripVenue } from "~/components/trips/TripVenue.tsx";
 import { TripSelectionRoom } from "~/components/trips/TripSelectionRoom.tsx";
 import { TripScoringSheet, tripScoringNote } from "~/components/trips/TripScoringSheet.tsx";
-import { StartRoundBar, TripStartRound } from "~/components/trips/TripStartRound.tsx";
+import { TripStartRound } from "~/components/trips/TripStartRound.tsx";
 import { startRoundView } from "@/lib/platform/startRoundView";
 import { groupStarted } from "@/lib/platform/tripScoring";
 import { onStartPrompt } from "~/lib/liveActivityNudge.ts";
@@ -233,11 +232,10 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
     setup: live!.setupSnapshot.values as Record<string, unknown>, me: view.viewerName }) : null, [seated, view, live, id]);
   const myGroup = seated?.groups.find((g) => g.players.some((p) => p.profileId === live!.viewer.profileId)) ?? null;
   const myGroupStarted = !myGroup || groupStarted(myGroup);
-  // The scoring pull-up (tucked) or the Start round bar sits over the bottom of Home / Golf: the page ends just above it,
-  // so every tab scrolls all the way into view (owner 2026-11-30).
+  // The live scoring pull-up sits over the bottom of Home / Golf: the page ends just above it so every tab scrolls fully into view.
   const insets = useSafeAreaInsets();
   const bottomBar = !!live?.scoring && live.scoring.profileId === live.viewer.profileId && (tab === "Home" || tab === "Golf")
-    ? myGroupStarted ? TUCKED_HEIGHT + insets.bottom : startView ? START_BAR_SPACE : 0 : 0;
+    ? myGroupStarted ? TUCKED_HEIGHT + insets.bottom : 0 : 0;
   // A tapped Live Activity (?round=1, spec "Live Activity S4b"): once the round has loaded, my scorecard if my group has
   // started, otherwise the Start round screen; once per tap.
   const islandHandled = useRef<string | null>(null);
@@ -351,7 +349,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
             onOpenItinerary={() => setTab("Itinerary")}
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings}
             onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} roleActionsFor={roleActionsFor}
-            startRound={startView?.round ?? null} onStartRound={startView ? () => setStartOpen(true) : undefined}
+            startRound={startView?.round ?? null} startRoundReady={!!startView?.ready && !myGroupStarted} onStartRound={startView ? () => setStartOpen(true) : undefined}
             scoringRound={seated && myGroup && groupStarted(myGroup) ? seated.roundNumber : null} onOpenScoring={seated && myGroup && groupStarted(myGroup) ? () => setScorecardOpens((n) => n + 1) : undefined} />
         </ScrollView>
       ) : tab === "Golf" ? (
@@ -406,11 +404,11 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
           teamNames={live.setupSnapshot.values.teamNames} teamColors={live.setupSnapshot.values.teamColors} onSettings={() => { setRoom(null); setSettingsStart("Match Selection"); setSettingsOpen(true); }} onGoToMatches={() => { setRoom(null); setTab("Golf"); void reload(true); }}
           onClose={() => { setRoom(null); void reload(true); }} />}
         {/* Player & Attest (part 2d slice 3): today's round, for a seated member only; the sheet tucks into the bottom. */}
-        {/* Start round: the only way in. Until my group starts, a Start round bar sits where the scorecard goes. */}
+        {/* Until the group starts, Start Round is available in Trip Home's MOM box. */}
         {live.scoring && live.scoring.profileId === live.viewer.profileId && (tab === "Home" || tab === "Golf") && (myGroupStarted
           ? <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}:${scorecardNow}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={scorecardNow} openSignal={scorecardOpens} onSubmitted={(roundId) => void cardSubmitted(roundId)} match={view?.match ?? null}
             statsOn={roundStatsOn(live.setupSnapshot.values as Record<string, unknown>, live.scoring.scoring.roundNumber)} />
-          : startView && <StartRoundBar label={`Round ${startView.round} · ${startView.teeClock ? `Tee time ${startView.teeClock}` : startView.groupLabel}`} onPress={() => setStartOpen(true)} />)}
+          : null)}
         {startOpen && startView && <TripStartRound photoOf={(profileId) => live?.savedTrip.members.find((m) => m.profileId === profileId)?.avatarUrl} view={startView} tripId={id} onClose={() => setStartOpen(false)} onRefresh={() => reload()}
           onOpenScorecard={() => { setStartOpen(false); setScorecardNow(true); }} />}
         <RoundRecapFor roundId={recapRound} extra={recapExtra} onClose={() => setRecapRound(null)} />

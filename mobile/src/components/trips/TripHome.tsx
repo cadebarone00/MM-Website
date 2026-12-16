@@ -45,7 +45,7 @@ import { teamPaint, type TeamPaint } from "./teamPaint.ts";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, startRound = null, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor }: {
+export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onRoom, onOpenLive, startRound = null, startRoundReady = false, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor }: {
   view: TripHomeView;
   /** Press-and-hold → Assign / Remove Captain, Co-captain, Co-Organizer (organizer + captains only; lib/useTripRoleMenu.ts). */
   roleActionsFor?: (name: string) => HoldAction[];
@@ -59,7 +59,7 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
   /** Balata Live → View: the trip's live board in the app (the Golf tab), not the website. */
   onOpenLive: () => void; onCompetitionLayout?: (y: number) => void;
   /** My Day taps (owner 2026-12-14): straight to Start round / my live scoring, each only for the round it is for (else the Golf tab / my card). */
-  startRound?: number | null; onStartRound?: () => void; scoringRound?: number | null; onOpenScoring?: () => void;
+  startRound?: number | null; startRoundReady?: boolean; onStartRound?: () => void; scoringRound?: number | null; onOpenScoring?: () => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -93,7 +93,7 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
     <View>
       {/* "Your trip to …" + dates moved into the trip name's drop-down in the bar (owner 2026-12-13). */}
       <View style={styles.headSpace} />
-      <BigBoard score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)}
+      <BigBoard score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)} startRound={startRoundReady ? startRound : null} onStartRound={onStartRound}
         onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: onOpenLive }} />
       {/* My Performance (owner 2026-12-14): moved here from the Golf tab's slide-down box. */}
       <TripMyPerformance match={view.match} schedule={view.draft} structure={view.structure} viewerName={view.viewerName} setup={setup} basis={basis} tripStats={tripStats} showStats={playerStats} />
@@ -131,7 +131,7 @@ const BOARD_TOP = 92;
  * the upcoming plans one at a time on the left (swipe; tap opens it), no header line (owner 2026-12-13: the icon says what
  * it is). Under the dots, Balata Live in the same glass strip. Same height always.
  */
-export function BigBoard({ score, mine = null, onOpenMine, strokes = null, highlights, mom, slides, paint, onOpen, live = null }: {
+export function BigBoard({ score, mine = null, onOpenMine, strokes = null, highlights, mom, slides, paint, onOpen, live = null, startRound = null, onStartRound }: {
   /** "My Day" (owner 2026-12-14): what I am doing today. Drawn in the hero's place; tapping it goes straight to it. */ mine?: MySnapshot | null; onOpenMine?: () => void;
   /** Team wins by strokes (owner 2026-12-10): team totals to par instead of points. */ strokes?: TeamStrokesShown | null;
   score: BigBoardScore | null; highlights: MomentumEvent[]; mom: TripHomeView["mom"]; slides: HomeSlide[]; onOpen: (slide: HomeSlide) => void;
@@ -139,6 +139,7 @@ export function BigBoard({ score, mine = null, onOpenMine, strokes = null, highl
   paint?: [TeamPaint, TeamPaint];
   /** Balata Live on the strip's right end (was its own box under the board). */
   live?: { path: string | null; tripName: string; onView: () => void } | null;
+  startRound?: number | null; onStartRound?: () => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -179,9 +180,9 @@ export function BigBoard({ score, mine = null, onOpenMine, strokes = null, highl
   };
   return (
     <View style={styles.boardWrap} accessibilityLabel="Big Board">
-      <View style={styles.hero}>
+      <View style={[styles.hero, startRound != null && { height: 154 }]}>
         {glow && <HeroGlow color={glow.color} side={glow.corner} />}
-        {mine ? <MyDay mine={mine} highlights={highlights} onPress={onOpenMine} /> : score ? <ScoreTop score={score} strokes={strokes} highlights={highlights} /> : highlights.length ? <Highlights events={highlights} /> : <MomSection {...mom} />}
+        {startRound != null ? <MomSection {...mom} startRound={startRound} onStartRound={onStartRound} /> : mine ? <MyDay mine={mine} highlights={highlights} onPress={onOpenMine} /> : score ? <ScoreTop score={score} strokes={strokes} highlights={highlights} /> : highlights.length ? <Highlights events={highlights} /> : <MomSection {...mom} />}
       </View>
       <View style={[styles.strip, !glass && styles.stripPlain]}>
         <GlassBacking radius={STRIP_RADIUS} />
@@ -372,7 +373,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const localStamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 
 /** The Mom section: my live notes (rotating every 10 s), else a countdown to arrival, else the next-round reminder, else nothing. */
-function MomSection({ travel, arrivalDay, plans, rounds, afterRound }: TripHomeView["mom"]) {
+function MomSection({ travel, arrivalDay, plans, rounds, afterRound, startRound, onStartRound }: TripHomeView["mom"] & { startRound?: number | null; onStartRound?: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [now, setNow] = useState(() => localStamp(new Date()));
@@ -381,9 +382,10 @@ function MomSection({ travel, arrivalDay, plans, rounds, afterRound }: TripHomeV
   if (notes.length) {
     const turn = Math.floor(Date.parse(`${now}Z`) / 10_000);
     const note = notes[turn % notes.length];
-    return <View style={styles.center} accessibilityLiveRegion="polite">
+    return <View style={[styles.momBox, styles.center]} accessibilityLiveRegion="polite">
       <Text style={styles.momLine}>{pickLine(note, turn)}</Text>
       {note.action && <Pressable accessibilityRole="link" onPress={() => { Linking.openURL(note.action!.url).catch(() => {}); }} style={styles.momAction}><Text style={styles.momActionText}>{note.action.label}</Text></Pressable>}
+      {startRound != null && <StartRoundAction round={startRound} onPress={onStartRound} />}
     </View>;
   }
   const target = countdownTarget(arrivalDay, plans);
@@ -391,23 +393,33 @@ function MomSection({ travel, arrivalDay, plans, rounds, afterRound }: TripHomeV
   if (!parts) {
     const myTeeTimes = travel ? travel.items.filter((item) => item.kind === "teeTime" && travel.participants.some((p) => p.itemId === item.id && p.memberId === travel.meId && p.status === "going")).map((item) => item.startsAt) : [];
     const reminder = nextRoundReminder(rounds, now.slice(0, 10), afterRound, myTeeTimes);
-    if (!reminder) return null;
-    return <View style={styles.center}><Text style={styles.momLine}>{reminder.line}</Text>{!!reminder.sub && <Text style={styles.momSub}>{reminder.sub}</Text>}</View>;
+    if (!reminder && startRound == null) return null;
+    return <View style={[styles.momBox, styles.center]}>{reminder ? <><Text style={styles.momLine}>{reminder.line}</Text>{!!reminder.sub && <Text style={styles.momSub}>{reminder.sub}</Text>}</> : <Text style={styles.momLine}>Round {startRound} is ready to start</Text>}{startRound != null && <StartRoundAction round={startRound} onPress={onStartRound} />}</View>;
   }
   const units = [["Days", parts.days], ["Hrs", parts.hours], ["Min", parts.minutes], ["Sec", parts.seconds]] as const;
   // Labels above four flip-clock tiles (cream numbers split across the middle), in the middle 70% of the board.
   return (
-    <View style={styles.countdown} accessibilityRole="timer" accessibilityLabel={`${parts.days} days, ${parts.hours} hours, ${parts.minutes} minutes until the trip`}>
-      {units.map(([label, value]) => <View key={label} style={styles.unit}>
-        <Text style={styles.unitLabel}>{label}</Text>
-        <View style={styles.tile}>
-          <LinearGradient colors={[colors.tripTileTop, colors.tripTileMid, colors.tripTileLow, colors.tripTileMid]} locations={[0, 0.5, 0.5, 1]} style={StyleSheet.absoluteFill} />
-          <Text style={styles.tileText}>{pad(value)}</Text>
-          <View style={styles.tileSplit} />
-        </View>
-      </View>)}
+    <View style={styles.momBox}>
+      <View style={styles.countdown} accessibilityRole="timer" accessibilityLabel={`${parts.days} days, ${parts.hours} hours, ${parts.minutes} minutes until the trip`}>
+        {units.map(([label, value]) => <View key={label} style={styles.unit}>
+          <Text style={styles.unitLabel}>{label}</Text>
+          <View style={styles.tile}>
+            <LinearGradient colors={[colors.tripTileTop, colors.tripTileMid, colors.tripTileLow, colors.tripTileMid]} locations={[0, 0.5, 0.5, 1]} style={StyleSheet.absoluteFill} />
+            <Text style={styles.tileText}>{pad(value)}</Text>
+            <View style={styles.tileSplit} />
+          </View>
+        </View>)}
+      </View>
+      {startRound != null && <StartRoundAction round={startRound} onPress={onStartRound} />}
     </View>
   );
+}
+
+function StartRoundAction({ round, onPress }: { round: number; onPress?: () => void }) {
+  const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Start round ${round}`} onPress={onPress} style={({ pressed }) => [styles.momStart, pressed && { opacity: 0.78 }]}>
+    <Text style={styles.momStartText}>Start Round</Text>
+  </Pressable>;
 }
 
 // ——— Balata Live ———
@@ -626,6 +638,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.tripDotOff },
   dotOn: { width: 18, backgroundColor: colors.tripGold },
   center: { alignItems: "center", justifyContent: "center" },
+  momBox: { minHeight: 74, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.tripGold, backgroundColor: "rgba(255,255,255,0.045)", gap: 6 },
+  momStart: { minHeight: minTap, minWidth: 140, alignItems: "center", justifyContent: "center", alignSelf: "center", paddingHorizontal: 20, borderRadius: radius.pill, backgroundColor: colors.tripGold },
+  momStartText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
   bold: { fontFamily: fonts.bold },
   momLine: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21, color: colors.cream, textAlign: "center" },
   momSub: { marginTop: 4, fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk, textAlign: "center" },

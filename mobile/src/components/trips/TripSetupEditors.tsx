@@ -30,6 +30,7 @@ import { TripRoundScreen } from "./TripRoundScreen.tsx";
 import { ScheduleRoundBox } from "./TripGolfSchedule.tsx";
 import { FormatSlider } from "./FormatSlider.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
+import { GlassBacking, glassGoldTint } from "~/components/Glass.tsx";
 
 type Write = (field: string, value: unknown) => Promise<boolean> | void;
 type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis; trip: SavedGolfTrip; readOnly: boolean;
@@ -187,10 +188,18 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
   const [open, setOpen] = useState<string | null>(null);
   return <>
     <Box title={kind === "individual" ? "Individual competition" : "Team competition"}>
-      {/* Team: the same slider as the round formats (owner 2026-12-01); Individual keeps its chips. */}
+      {/* Team format choices use four Liquid Glass rectangles; saved values remain compatible with trip rules. */}
       {kind === "team"
-        ? <FormatSlider compact label="Team competition" options={options.map((o) => o ?? "None")} value={current ?? "None"} disabled={readOnly}
-          onChange={(v) => write("localCompetitionType", { ...types, team: v === "None" ? null : v })} />
+        ? <View style={styles.teamFormatGrid} accessibilityRole="radiogroup" accessibilityLabel="Team competition">
+          {([
+            ["2 Teams", "Teams"], ["Pairs", "2-Ball"], ["3-Ball", "3-Ball"], ["4-Ball", "4-Ball"],
+          ] as const).map(([value, label]) => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: current === value, disabled: readOnly }} disabled={readOnly}
+            onPress={() => write("localCompetitionType", { ...types, team: value })}
+            style={({ pressed }) => [styles.teamFormatOption, current === value && styles.teamFormatOptionOn, pressed && !readOnly && { opacity: 0.78 }, readOnly && styles.dim]}>
+            <GlassBacking radius={radius.control} tint={glassGoldTint} />
+            <Text style={[styles.teamFormatOptionText, current === value && styles.teamFormatOptionTextOn]}>{label}</Text>
+          </Pressable>)}
+        </View>
         : <Chips items={options.map((o) => [o ?? "none", o ?? "None"] as [string, string])} value={current ?? "none"} disabled={readOnly}
           onChange={(v) => write("localCompetitionType", { ...types, [kind]: v === "none" ? null : v })} />}
       {/* How the team comp is won (owner 2026-12-10): Points, Total Strokes or Counting Strokes (+ how many count). */}
@@ -846,6 +855,11 @@ function DateField({ label, value, onChange, disabled }: { label: string; value:
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
+  teamFormatGrid: { flexDirection: "row", flexWrap: "nowrap", gap: 8, marginHorizontal: -14 },
+  teamFormatOption: { flex: 1, minWidth: 0, minHeight: 38, paddingHorizontal: 1, borderRadius: 9, borderWidth: 1, borderColor: "rgba(220,196,149,0.35)", backgroundColor: "rgba(255,255,255,0.035)", overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  teamFormatOptionOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.14)" },
+  teamFormatOptionText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.cream },
+  teamFormatOptionTextOn: { color: colors.avatarGold },
   // Tee Sheet / Comp: copied from the trip page's Home · Golf · Venue · Itinerary tabs (trips/[id].tsx tab / tabText / tabLine).
   sectionTabs: { flexDirection: "row", marginTop: 8 },
   sectionTab: { flex: 1, height: 31, alignItems: "center", justifyContent: "flex-start" },
