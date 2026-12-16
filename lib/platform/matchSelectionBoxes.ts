@@ -166,3 +166,55 @@ export function matchSelectionLockError(before: Record<string, unknown>, after: 
 export function newBoxId(boxes: MatchSelectionBox[]): string {
   for (let n = boxes.length + 1; ; n++) if (!boxes.some(box => box.id === `b${n}`)) return `b${n}`;
 }
+
+/**
+ * "Pick Matches" (owner 2026-12-15): how the open rounds are grouped into match selections. `open` = round keys in play
+ * order that can still move (not played, matches not set, not in a started box).
+ */
+export type BoxGrouping = "all" | "one" | "two" | "custom";
+
+export function groupingOf(boxes: MatchSelectionBox[], open: string[]): BoxGrouping {
+  if (open.length <= 1) return "one";
+  const groupOf = (key: string) => boxes.find(b => b.rounds.includes(key))?.id ?? `round:${key}`;
+  const runs: { id: string; size: number }[] = [];
+  for (const key of open) {
+    const id = groupOf(key);
+    if (runs.length && runs[runs.length - 1].id === id) runs[runs.length - 1].size++;
+    else runs.push({ id, size: 1 });
+  }
+  if (new Set(runs.map(r => r.id)).size !== runs.length) return "custom";
+  if (runs.length === 1) return "all";
+  if (runs.every(r => r.size === 1)) return "one";
+  if (runs.every((r, i) => r.size === 2 || (i === runs.length - 1 && r.size === 1))) return "two";
+  return "custom";
+}
+
+/**
+ * Regroup the open rounds: all in one box, one per box, or two per box. Each new box keeps the settings of a box its
+ * rounds were already in (else `defaults`); started boxes and rounds not in `open` are left alone.
+ */
+export function regroupBoxes(boxes: MatchSelectionBox[], open: string[], mode: Exclude<BoxGrouping, "custom">, defaults: Omit<MatchSelectionBox, "id" | "rounds">): MatchSelectionBox[] {
+  const size = mode === "all" ? Math.max(open.length, 1) : mode === "two" ? 2 : 1;
+  const groups: string[][] = [];
+  for (let i = 0; i < open.length; i += size) groups.push(open.slice(i, i + size));
+  return setGroups(boxes, groups, defaults);
+}
+
+/** Custom grouping: each list of round keys becomes one box (settings kept from a box its rounds were in). */
+export function setGroups(boxes: MatchSelectionBox[], groups: string[][], defaults: Omit<MatchSelectionBox, "id" | "rounds">): MatchSelectionBox[] {
+  const moving = new Set(groups.flat());
+  const out = boxes.map(b => ({ ...b, rounds: b.rounds.filter(r => !moving.has(r)) })).filter(b => b.rounds.length);
+  for (const rounds of groups.filter(g => g.length)) {
+    const base = boxes.find(b => b.rounds.some(r => rounds.includes(r)));
+    const { id: _id, rounds: _rounds, ...settings } = base ?? { id: "", rounds: [], ...defaults };
+    out.push({ ...settings, id: newBoxId(out), rounds });
+  }
+  return out;
+}
+
+/** Save one box: its rounds leave any other box (a box left empty is dropped); a new box is added. */
+export function putBox(boxes: MatchSelectionBox[], box: MatchSelectionBox): MatchSelectionBox[] {
+  const others = boxes.filter(b => b.id !== box.id).map(b => ({ ...b, rounds: b.rounds.filter(r => !box.rounds.includes(r)) })).filter(b => b.rounds.length);
+  const exists = boxes.some(b => b.id === box.id);
+  return exists ? boxes.flatMap(b => b.id === box.id ? [box] : others.filter(o => o.id === b.id)) : [...others, box];
+}

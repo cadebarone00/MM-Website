@@ -266,11 +266,10 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
             <Pressable accessibilityRole="button" accessibilityLabel="Match selection settings" accessibilityState={{ expanded: settingsExpanded }} onPress={() => setSettingsExpanded(open => !open)} style={styles.selectionGear}>
               <SymbolView name="gearshape" size={20} tintColor={colors.tripGold} />
             </Pressable>
-            <Text style={styles.summaryDate} numberOfLines={1} adjustsFontSizeToFit>{whenParts.join(" · ")}</Text>
             <Text style={styles.summaryCountdown} accessibilityRole={data?.started || waitingToBegin ? "text" : "timer"} accessibilityLabel={data?.completed ? "Match selection complete" : data?.started ? "Match selection live" : waitingToBegin ? "Waiting to begin match selection" : Number.isFinite(scheduled) ? `Countdown to match selection: ${clock(scheduled - now)}` : "Selection date and time not set"}>
-              {data?.completed ? "Complete" : data?.started ? "Live" : waitingToBegin ? "Waiting to begin" : Number.isFinite(scheduled) ? clock(scheduled - now) : "--:--"}
+              {data?.completed ? "Complete" : data?.started ? "Live" : "Not Started"}
             </Text>
-            {viewer?.isOrganizer && data && !data.started && !locked && round?.type !== "Randomized" && !manual && <Pressable accessibilityRole="button" disabled={live.busy || !!data.startError}
+            {(viewer?.isOrganizer || viewer?.captainOf != null) && data && !data.started && !locked && round?.type !== "Randomized" && !manual && <Pressable accessibilityRole="button" disabled={live.busy || !!data.startError}
               onPress={() => void live.act({ action: "start" })} style={[styles.startNow, (live.busy || !!data.startError) && styles.dim]}><Text style={styles.startNowText}>Start now</Text></Pressable>}
           </View>
           <FadeLine />
@@ -357,7 +356,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
             {target?.team === playerTeam && <Text style={styles.listHead}>Choose a player for {label(target.team)} · {round?.type === "Ranks" ? "Rank" : "Match"} {target.match + 1}</Text>}
             <ScrollView contentContainerStyle={{ paddingBottom: 28 }}>
               <View style={styles.playerColumn}>
-                {!data ? <Text style={styles.small}>Loading players…</Text> : available?.[playerTeam].hidden ? <Text style={styles.small}>Selections are hidden until revealed.</Text>
+                {!data ? <Text style={styles.small}>{live.message || "Loading players…"}</Text> : available?.[playerTeam].hidden ? <Text style={styles.small}>Selections are hidden until revealed.</Text>
                   : !available?.[playerTeam].players.length ? <Text style={styles.small}>{data.rosters[playerTeam].length ? "No available players" : "No players on this team"}</Text>
                   : available[playerTeam].players.map((m) => <View key={m.profileId} style={styles.playerRow}>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Open ${m.name}'s profile`} onPress={() => setProfile(m)} style={styles.playerIdentity}>

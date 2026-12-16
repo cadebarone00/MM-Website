@@ -125,3 +125,39 @@ test("matchSelectionLockError: teams are locked while a box runs, free once it's
   const reset = startedSetup({ startedMatchBoxes: {} });
   assert.equal(matchSelectionLockError(reset, { ...reset, submittedTeams: [[0, 2], [1, 3]] }), null);
 });
+
+import { groupingOf, putBox, regroupBoxes, setGroups } from "./matchSelectionBoxes";
+const D = { method: "Match Draft" as const, draftType: "Response" as const, date: "", time: "" };
+const bx = (id: string, rounds: string[], extra = {}) => ({ ...D, id, rounds, ...extra });
+
+test("Pick Matches: reads the grouping from the boxes", () => {
+  const open = ["r1", "r2", "r3", "r4"];
+  assert.equal(groupingOf([], open), "one");
+  assert.equal(groupingOf([bx("b1", open)], open), "all");
+  assert.equal(groupingOf([bx("b1", ["r1", "r2"]), bx("b2", ["r3", "r4"])], open), "two");
+  assert.equal(groupingOf([bx("b1", ["r1", "r3"])], open), "custom");
+  assert.equal(groupingOf([bx("b1", ["r1", "r2", "r3"])], open), "custom");
+});
+
+test("Pick Matches: regroups open rounds, keeps settings and locked boxes", () => {
+  const started = bx("b9", ["r0"], { date: "2026-12-01" });
+  const old = bx("b1", ["r1", "r2", "r3"], { date: "2026-12-20", time: "19:00" });
+  const two = regroupBoxes([started, old], ["r1", "r2", "r3"], "two", D);
+  assert.deepEqual(two.map(b => b.rounds), [["r0"], ["r1", "r2"], ["r3"]]);
+  assert.equal(two[1].date, "2026-12-20");
+  assert.equal(new Set(two.map(b => b.id)).size, 3);
+  assert.deepEqual(regroupBoxes(two, ["r1", "r2", "r3"], "all", D).map(b => b.rounds), [["r0"], ["r1", "r2", "r3"]]);
+});
+
+test("Pick Matches: ticking a round pulls it out of its old box", () => {
+  const list = [bx("b1", ["r1"]), bx("b2", ["r2", "r3"])];
+  const moved = putBox(list, bx("b1", ["r1", "r2"]));
+  assert.deepEqual(moved.map(b => [b.id, b.rounds]), [["b1", ["r1", "r2"]], ["b2", ["r3"]]]);
+  assert.deepEqual(putBox(moved, bx("b1", ["r1", "r2", "r3"])).map(b => b.id), ["b1"]);
+});
+
+test("Pick Matches: custom groups", () => {
+  const out = setGroups([bx("b1", ["r1", "r2", "r3"])], [["r1", "r3"], ["r2"]], D);
+  assert.deepEqual(out.map(b => b.rounds), [["r1", "r3"], ["r2"]]);
+  assert.equal(groupingOf(out, ["r1", "r2", "r3"]), "custom");
+});

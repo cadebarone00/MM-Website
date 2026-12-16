@@ -728,7 +728,7 @@ function MatchDraftLine({ setup, match, onOpen }: { setup: Record<string, unknow
   const when = draft ? new Date(draft.target).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
   return <View style={{ marginHorizontal: gutter, marginTop: 14, gap: 10 }}>
     <Text style={styles.draftTitle}>Match Selection</Text>
-    <MatchSelectionBoard number={match.round} course={match.course} format={match.format} when={when} target={draft?.target ?? null} onOpen={onOpen} />
+    <MatchSelectionBoard number={match.round} course={match.course} format={match.format} when={null} target={null} onOpen={onOpen} />
   </View>;
 }
 

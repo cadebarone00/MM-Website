@@ -14,8 +14,7 @@ import { teamDraftSize, teamDraftTeamCount, teamLetter } from "@/lib/platform/te
 import { removeFromTeamPatch, teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
 import { TRIP_GAMES, tripGamesHidden } from "@/lib/platform/tripGames";
-import { matchDraftTimeError } from "@/lib/platform/draftSchedule";
-import { boxesFromLegacy, newBoxId, runningBoxIds, savedBoxes, startedBoxes, type BoxMethod, type MatchSelectionBox } from "@/lib/platform/matchSelectionBoxes";
+import { boxesFromLegacy, groupingOf, newBoxId, putBox, regroupBoxes, setGroups, runningBoxIds, savedBoxes, startedBoxes, type BoxGrouping, type BoxMethod, type MatchSelectionBox } from "@/lib/platform/matchSelectionBoxes";
 import { roundCompParts } from "@/lib/platform/tripTeeSheet";
 import { roundDay } from "@/lib/platform/golfTab";
 import { daysWithRoom } from "@/lib/platform/tripRoundSlots";
@@ -613,6 +612,7 @@ export function Skins({ values, write, basis, trip, readOnly, scoring }: Props) 
   const players = acceptedMembers(trip.members);
   const all = players.map((_, i) => i);
   const [editing, setEditing] = useState<ScheduleSlot | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   return <>
     <Box title="Skins">
       <Toggle label="Skins" value={on} disabled={readOnly} onChange={(v) => write("skinsOn", v)} />
@@ -659,10 +659,6 @@ export function MatchSelection({ values, write, saveWith, basis, readOnly, scori
   // Rounds already played or with their matches set can't go in a box.
   const closed = (slot: ScheduleSlot) => completed.includes(slot.key) || locksOf(slot, values, scoring).round;
   const slotOf = (key: string) => slots.find((s) => s.key === key) ?? view.slots.find((s) => s.key === key);
-  const roundLine = (key: string) => { const s = slotOf(key); return s ? `Round ${s.number} · ${courseDisplayName(s.course) || "Course TBD"} · ${formats[key]?.format ?? "Singles"}` : `Round ${key}`; };
-  const assigned = new Set(boxes.flatMap((b) => b.rounds));
-  const unassigned = slots.filter((s) => !assigned.has(s.key));
-  const canCreate = unassigned.some((s) => !closed(s));
   const [editing, setEditing] = useState<MatchSelectionBox | null>(null);
   const [isNew, setIsNew] = useState(false);
   // Auto save (owner 2026-12-06): every create / edit / delete saves straight away, built on the latest saved settings.
@@ -670,72 +666,69 @@ export function MatchSelection({ values, write, saveWith, basis, readOnly, scori
     ? saveWith((latest) => ({ matchSelectionBoxes: change(savedBoxes(latest) ?? boxesFromLegacy(latest, slots.map((s) => s.key))) }))
     : Promise.resolve(write("matchSelectionBoxes", change(boxes))).then((ok) => ok !== false);
   const title = (box: MatchSelectionBox) => box.method === "Match Draft" ? `Selection Room ${boxes.filter((b) => b.method === "Match Draft").indexOf(box) + 1}` : METHOD_LABEL[box.method];
-  // Owner 2026-12-06: Create Match Selection → tap Unassigned rounds (thicker gold outline) → Select matches opens the
-  // settings with those rounds. Tapping Create again backs out.
-  const [picking, setPicking] = useState(false);
-  const [picked, setPicked] = useState<string[]>([]);
-  const create = () => { setPicked([]); setPicking((on) => !on); };
-  const togglePick = (key: string) => setPicked((now) => now.includes(key) ? now.filter((k) => k !== key) : [...now, key]);
-  const selectMatches = () => {
-    if (!picked.length) return;
+  // Owner 2026-12-15: no Create / Edit buttons: every round is a card, and tapping it opens that round's match selection
+  // settings (its saved box, or a new one for just that round that saves when you tap Done).
+  const openRound = (key: string, box: MatchSelectionBox | null) => {
+    if (box) { setIsNew(false); setEditing(box); return; }
     setIsNew(true);
-    setEditing({ id: newBoxId(boxes), method: "Match Draft", draftType: "Response", firstTeam: 0, rounds: picked, date: "", time: "", putForwardMinutes: 3 });
-    setPicking(false); setPicked([]);
+    setEditing({ id: newBoxId(boxes), method: "Match Draft", draftType: "Response", firstTeam: 0, rounds: [key], date: "", time: "", putForwardMinutes: 3 });
   };
   const commit = (box: MatchSelectionBox) => {
     if (!box.rounds.length) { Alert.alert("Pick at least one round", "A match selection needs at least one round."); return; }
-    // Owner 2026-12-06: a pop-up instead of the old note — the selection has to come after the team draft.
-    const tooEarly = box.method === "Match Draft" ? matchDraftTimeError({ selection: values.teamSelection, date: values.draftDate, time: values.draftTime }, box.date, box.time) : null;
-    if (tooEarly) { Alert.alert("Too early", `${tooEarly.replace("Match drafts", "Match selections")} Pick a later day or time.`); return; }
+    // Owner 2026-12-16: no selection day / time: captains start it whenever, so no "too early" check.
     const sorted = { ...box, rounds: [...box.rounds].sort((x, y) => (slotOf(x)?.number ?? 0) - (slotOf(y)?.number ?? 0)) };
     const adding = isNew;
     setEditing(null);
     // A new box gets its id from the latest saved list, so two phones creating at once can't overwrite each other's box.
-    void saveBoxes((list) => adding ? [...list, { ...sorted, id: list.some((b) => b.id === sorted.id) ? newBoxId(list) : sorted.id }] : list.map((b) => b.id === sorted.id ? sorted : b)).then((ok) => {
+    void saveBoxes((list) => putBox(list, adding && list.some((b) => b.id === sorted.id) ? { ...sorted, id: newBoxId(list) } : sorted)).then((ok) => {
       // Manual (owner 2026-12-05): make the box, then go straight in and place the players.
       if (ok && adding && sorted.method === "Manual" && onOpenRoom) onOpenRoom(sorted.rounds[0]);
     });
   };
-  const remove = (box: MatchSelectionBox) => Alert.alert(`Delete ${title(box)}?`, "Its rounds go back to Unassigned.", [
-    { text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => { void saveBoxes((list) => list.filter((b) => b.id !== box.id)); setEditing(null); } },
-  ]);
-  // Owner 2026-12-06: the header is just "date at time" (Manual has no time: its name).
-  const headerOf = (box: MatchSelectionBox) => box.method !== "Match Draft" ? title(box)
-    : !box.date ? "Day not set" : box.time ? `${isoDay(box.date)} at ${timeLabel(box.time)}` : isoDay(box.date);
+
+  // Pick Matches (owner 2026-12-15): rounds that can still move = not played / set, and not in a started selection.
+  const startedRounds = new Set(boxes.filter((b) => started[b.id]).flatMap((b) => b.rounds));
+  const movable = (key: string) => { const slot = slotOf(key); return !!slot && !closed(slot) && !startedRounds.has(key); };
+  const open = slots.map((s) => s.key).filter(movable);
+  const grouping = groupingOf(boxes, open);
+  const NEW_BOX = { method: "Match Draft" as const, draftType: "Response" as const, firstTeam: 0 as const, date: "", time: "", putForwardMinutes: 3 };
+  // Custom (owner 2026-12-15): opens a sheet where each round gets a session number.
+  const [customOpen, setCustomOpen] = useState(false);
+  const regroup = (mode: BoxGrouping) => {
+    if (mode === "custom") { setCustomOpen(true); return; }
+    if (mode === grouping) return;
+    void saveBoxes((list) => regroupBoxes(list, open, mode, NEW_BOX));
+  };
+  const saveCustom = (groups: string[][]) => { setCustomOpen(false); void saveBoxes((list) => setGroups(list, groups, NEW_BOX)); };
+  // Cards grouped under their selection's day and time; a round with no selection stands alone.
+  const groups: { box: MatchSelectionBox | null; slots: ScheduleSlot[] }[] = [];
+  for (const s of slots) {
+    const box = boxes.find((b) => b.rounds.includes(s.key)) ?? null;
+    const same = box && groups.find((g) => g.box?.id === box.id);
+    if (same) same.slots.push(s); else groups.push({ box, slots: [s] });
+  }
+  const roundChoices = slots.map((s) => ({ key: s.key, label: `Round ${s.number}${s.course ? ` · ${s.course}` : ""}`, locked: !movable(s.key) }));
 
   return <>
-    {!readOnly && <Pressable accessibilityRole="button" onPress={create} disabled={!canCreate} style={[styles.createBox, !canCreate && styles.dim]}>
-      <Text style={styles.createBoxText}>{picking ? "Cancel Selection" : "+ Create Match Selection"}</Text></Pressable>}
-    {!readOnly && picking && <Pressable accessibilityRole="button" accessibilityState={{ disabled: !picked.length }} onPress={selectMatches} disabled={!picked.length}
-      style={[styles.selectMatches, !picked.length && styles.selectMatchesOff]}>
-      <Text style={[styles.selectMatchesText, !picked.length && styles.selectMatchesTextOff]}>Select matches{picked.length ? ` (${picked.length})` : ""}</Text></Pressable>}
-    {/* Owner 2026-12-06: each match selection = its rounds (Golf Schedule boxes) under an Itinerary-style header with
-        the selection's day and time; Manual has no time, so its name is the header. */}
-    {boxes.map((box) => <View key={box.id} style={styles.boxGroup}>
-      <View style={[styles.sectionHead, styles.groupHead]}>
-        <Text style={[styles.sectionTitle, styles.groupTitle]} accessibilityRole="header" numberOfLines={1}>{headerOf(box)}</Text>
-        {!readOnly && <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${headerOf(box)}`} onPress={() => { setIsNew(false); setEditing(box); }} hitSlop={10}>
-          <Text style={styles.groupEdit}>Edit</Text></Pressable>}
-      </View>
-      {box.rounds.map((key) => { const s = slotOf(key); return s
-        ? <View key={key} style={styles.pickRing}><ScheduleRoundBox round={{ ...s, formatLine: null }} competitive size="settings" comp={roundCompParts(values, key)} /></View>
-        : <Text key={key} style={styles.muted}>{roundLine(key)}</Text>; })}
-      {!readOnly && box.method === "Manual" && onOpenRoom && <View style={styles.row}><Small label="Make selections" onPress={() => onOpenRoom(box.rounds[0])} /></View>}
+    {!readOnly && open.length > 1 && <SelectField tone="dark" label="Pick Matches" value={grouping}
+      options={[{ value: "all", label: "All Rounds At Once" }, { value: "one", label: "One Round At A Time" }, { value: "two", label: "Two Rounds At A Time" }, { value: "custom", label: "Custom" }]}
+      onChange={(v) => regroup(v as BoxGrouping)} />}
+    {groups.map(({ box, slots: inGroup }, gi) => <View key={box?.id ?? inGroup[0].key} style={{ gap: 6 }}>
+      <Text style={{ fontFamily: fonts.semibold, fontSize: 18, color: colors.white }}>{box?.method === "Manual" ? `Session ${gi + 1} · Manual` : `Session ${gi + 1}`}</Text>
+      {inGroup.map((s) => {
+        const card = <ScheduleRoundBox round={{ ...s, formatLine: null }} competitive size="settings" stackedComp comp={roundCompParts(values, s.key)} />;
+        return readOnly || closed(s) ? <View key={s.key} style={[styles.pickRing, closed(s) && styles.dim]}>{card}</View>
+          : <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={`Round ${s.number} match selection settings`} onPress={() => openRound(s.key, box)} style={({ pressed }) => [styles.pickRing, pressed && { opacity: 0.8 }]}>{card}</Pressable>;
+      })}
     </View>)}
-    {/* Owner 2026-12-06: no box around them — an Itinerary-style header, then each round as its Golf Schedule box. */}
-    <View style={styles.sectionHead} accessibilityRole="header"><Text style={styles.sectionTitle}>Unassigned</Text></View>
-    {unassigned.length ? unassigned.map((s) => {
-      const box = <ScheduleRoundBox round={{ ...s, formatLine: null }} competitive size="settings" comp={roundCompParts(values, s.key)} />;
-      if (!picking || closed(s)) return <View key={s.key} style={[styles.pickRing, closed(s) && styles.dim]}>{box}</View>;
-      const on = picked.includes(s.key);
-      // The ring is always there (clear when not picked) so picking never shifts the boxes.
-      return <Pressable key={s.key} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Round ${s.number}, ${s.course}`}
-        onPress={() => togglePick(s.key)} style={[styles.pickRing, on && styles.pickRingOn]}>{box}</Pressable>;
-    }) : <Text style={styles.muted}>Every round is in a match selection.</Text>}
+    {!slots.length && <Text style={styles.muted}>No rounds yet.</Text>}
 
+    <Modal visible={customOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setCustomOpen(false)}>
+      {customOpen && <CustomGroups open={open} boxes={boxes} labelOf={(key) => roundChoices.find((r) => r.key === key)?.label ?? key} onSave={saveCustom} />}
+    </Modal>
     <Modal visible={!!editing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditing(null)}>
       {editing && <BoxSheet box={editing} isNew={isNew} started={!!started[editing.id]} teamLabel={teamLabel}
-        onClose={() => setEditing(null)} onSave={commit} onDelete={() => remove(editing)} />}
+        onClose={() => setEditing(null)} onSave={commit} />}
     </Modal>
   </>;
 }
@@ -744,9 +737,46 @@ export function MatchSelection({ values, write, saveWith, basis, readOnly, scori
  * The 85% slide-up for one box (owner 2026-12-06): day and time on top, then Selection Room or Manual, pick type, who puts
  * forward first, the timers, then Create. The rounds were already picked on the Match Selection screen.
  */
-function BoxSheet({ box, isNew, started, teamLabel, onClose, onSave, onDelete }: {
+/** Custom Pick Matches (owner 2026-12-15): a Session dropdown per round; rounds with the same session are picked together. */
+function CustomGroups({ open, boxes, labelOf, onSave }: { open: string[]; boxes: MatchSelectionBox[]; labelOf: (key: string) => string; onSave: (groups: string[][]) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const [session, setSession] = useState<Record<string, number>>(() => {
+    const ids: string[] = [];
+    return Object.fromEntries(open.map((key) => {
+      const id = boxes.find((b) => b.rounds.includes(key))?.id ?? `round:${key}`;
+      if (!ids.includes(id)) ids.push(id);
+      return [key, ids.indexOf(id) + 1];
+    }));
+  });
+  const options = open.map((_, i) => ({ value: String(i + 1), label: `Session ${i + 1}` }));
+  const save = () => onSave(open.map((_, i) => open.filter((key) => session[key] === i + 1)).filter((g) => g.length));
+  return <View style={styles.sheet}>
+    <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Custom</Text></View>
+    <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 40 }}>
+      {open.map((key) => <SelectField key={key} tone="dark" label={labelOf(key)} value={String(session[key] ?? 1)} options={options}
+        onChange={(v) => setSession((cur) => ({ ...cur, [key]: Number(v) }))} />)}
+      <Pressable accessibilityRole="button" onPress={save} style={styles.roundSave}><Text style={styles.roundSaveText}>Done</Text></Pressable>
+    </ScrollView>
+  </View>;
+}
+
+/** A section label with a "?" beside it: tap for a short explanation of what each choice under it means (owner 2026-12-15). */
+function HelpLabel({ label, help }: { label: string; help: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  return <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+    <Text style={styles.label}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`What ${label} means`} hitSlop={10} onPress={() => Alert.alert(label, help)}
+      style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: colors.gold, alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: colors.gold }}>?</Text>
+    </Pressable>
+  </View>;
+}
+
+function BoxSheet({ box, started, teamLabel, onClose, onSave }: {
   box: MatchSelectionBox; isNew: boolean; started: boolean; teamLabel: (t: 0 | 1) => string;
-  onClose: () => void; onSave: (b: MatchSelectionBox) => void; onDelete: () => void;
+  onClose: () => void; onSave: (b: MatchSelectionBox) => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -755,20 +785,16 @@ function BoxSheet({ box, isNew, started, teamLabel, onClose, onSave, onDelete }:
   const methods: [BoxMethod, string][] = [["Match Draft", "Selection Room"], ["Manual", "Manual"]];
   const minutes = (key: "rankMinutes" | "responseMinutes") => draft[key] ?? 10;
   return <View style={styles.sheet}>
-    <View style={styles.sheetTop}><Text style={styles.sheetTitle}>{isNew ? "Create Match Selection" : "Edit Match Selection"}</Text></View>
+    <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Match Selection Settings</Text></View>
     <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 40 }}>
       {started && <Text style={styles.muted}>This match selection has started. Its method and pick type are locked; reset it in the Selection Room to change them.</Text>}
-      {draft.method === "Match Draft" && <>
-        <DateField label="Selection day" value={draft.date} disabled={false} onChange={(date) => set({ date })} />
-        <TimeField label="Selection time" value={draft.time} disabled={false} onChange={(time) => set({ time })} />
-      </>}
-      <Text style={styles.label}>Method</Text>
+      <HelpLabel label="Method" help="Selection Room: both captains choose their matches together in a live room at the day and time you set. Manual: you place every player into matches yourself." />
       <Chips items={methods} value={draft.method} disabled={started} onChange={(method) => set({ method, draftType: method === "Match Draft" ? draft.draftType ?? "Response" : null })} />
       {draft.method === "Match Draft" && <>
-        <Text style={styles.label}>Pick type</Text>
+        <HelpLabel label="Pick Type" help="Response: teams take turns putting a player forward and the other team answers with who they will play. Ranks: each captain secretly ranks their players and matches form once both lock in, while Randomized draws the matches at random." />
         <Chips items={[["Response", "Response"], ["Ranks", "Ranks"], ["Randomized", "Randomized"]]} value={draft.draftType ?? "Response"} disabled={started} onChange={(draftType) => set({ draftType })} />
         {draft.draftType === "Response" && <>
-          <Text style={styles.label}>Who puts forward first</Text>
+          <HelpLabel label="Who Puts Forward First" help="The team you pick puts a player forward in Match 1 and the other team responds. After that it alternates each match." />
           <Chips items={[[0, teamLabel(0)], [1, teamLabel(1)]]} value={draft.firstTeam ?? 0} disabled={started} onChange={(firstTeam) => set({ firstTeam: firstTeam as 0 | 1 })} />
         </>}
         {/* Owner 2026-12-09: one Timer switch. Off = no clock; teams take their time. On = a missed turn is filled at random. */}
@@ -777,15 +803,13 @@ function BoxSheet({ box, isNew, started, teamLabel, onClose, onSave, onDelete }:
         {draft.draftType === "Response" && draft.timer !== false && <>
           <Stepper label="Put forward (minutes)" value={draft.putForwardMinutes ?? 3} min={1} max={10} onChange={(n) => set({ putForwardMinutes: n })} />
           <Stepper label="Response (minutes)" value={minutes("responseMinutes")} min={1} max={120} onChange={(n) => set({ responseMinutes: n })} />
-          <Text style={styles.muted}>A turn that runs out is filled at random from that team's players.</Text>
         </>}
         {draft.draftType === "Ranks" && draft.timer !== false && <>
           <Stepper label="Time to rank (minutes)" value={minutes("rankMinutes")} min={1} max={120} onChange={(n) => set({ rankMinutes: n })} />
           <Text style={styles.muted}>When time runs out, any spots not ranked are filled at random.</Text>
         </>}
       </>}
-      <Pressable accessibilityRole="button" onPress={() => onSave(draft)} style={styles.roundSave}><Text style={styles.roundSaveText}>{isNew ? "Create" : "Done"}</Text></Pressable>
-      {!isNew && !started && <Pressable accessibilityRole="button" onPress={onDelete}><Text style={styles.link}>Delete this match selection</Text></Pressable>}
+      <Pressable accessibilityRole="button" onPress={() => onSave(draft)} style={styles.roundSave}><Text style={styles.roundSaveText}>Done</Text></Pressable>
     </ScrollView>
   </View>;
 }

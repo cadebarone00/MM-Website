@@ -62,6 +62,13 @@ export function pushDraftLive(tripId: string, playerIds: string[], actorId: stri
   quietly(async () => sendPush({ to, kind: "draftLive", values: { Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId }));
 }
 
+/** Match draft started (owner 2026-12-15): the other captains and co-captains, not the one who started it. */
+export function pushMatchDraftLive(tripId: string, leaderIds: (string | null)[], actorId: string) {
+  const to = [...new Set(leaderIds.filter((id): id is string => !!id))].filter((id) => id !== actorId);
+  if (!to.length) return;
+  quietly(async () => sendPush({ to, kind: "matchDraftLive", values: { Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId }));
+}
+
 /** Team Draft: the captain now on the clock (not when they're the one who just picked, e.g. a snake turn). */
 export function pushYourPick(tripId: string, captainId: string | null, actorId: string) {
   if (!captainId || captainId === actorId) return;

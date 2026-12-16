@@ -17,8 +17,9 @@ export function MatchSelectionBoard({ title, number, course, format, when, targe
   const clock = seconds === null ? "--:--" : `${Math.floor(seconds / 86400) ? `${Math.floor(seconds / 86400)}d ` : ""}${String(Math.floor(seconds % 86400 / 3600)).padStart(2, "0")}:${String(Math.floor(seconds % 3600 / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   return <GoldBox outline={outlined ? "gold" : "none"} accessibilityLabel="Match selection round details">
     <Pressable disabled={!onOpen} onPress={onOpen} accessibilityRole={onOpen ? "button" : undefined} accessibilityLabel={onOpen ? `Open match selection for round ${number}` : undefined}>
-      <View style={styles.top}><Text style={styles.date}>{when || "Time not set"}</Text><Text style={styles.countdown} accessibilityRole="timer">{clock}</Text></View>
-      <FadeLine />
+      {/* Owner 2026-12-16: no match selection timing; captains open it whenever. */}
+      {(when !== null || target !== null) && <><View style={styles.top}><Text style={styles.date}>{when || "Time not set"}</Text><Text style={styles.countdown} accessibilityRole="timer">{clock}</Text></View>
+      <FadeLine /></>}
       <View style={styles.bottom}><Text style={styles.round}>{title ?? `Round ${number}`}</Text><FitSelectionCourse key={course} name={course} style={styles.course} /><Text style={styles.format} numberOfLines={1}>{format}</Text></View>
     </Pressable>
   </GoldBox>;

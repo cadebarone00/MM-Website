@@ -12,7 +12,8 @@ const downward = (g: PanResponderGestureState) => g.dy > 8 && Math.abs(g.dy) > M
  * list doesn't move faster than the sheet.
  */
 export type SheetDrag = { report: (id: number, scrolled: boolean) => void; dragging: boolean;
-  /** Slide the sheet away and close it (a list pulled down past its top, owner 2026-12-12). */ close: () => void };
+  /** Slide the sheet away and close it (a list pulled down past its top, owner 2026-12-12). */ close: () => void;
+  /** Move the sheet down with a list pulled past its top (owner 2026-12-15: drag from anywhere); 0 springs it back. */ follow: (dy: number) => void };
 export const SheetDragContext = createContext<SheetDrag | null>(null);
 
 /** Drag a sheet from its grabber, its top strip, or anywhere on it (`bodyPanHandlers`, owner 2026-12-12). */
@@ -70,7 +71,8 @@ export function useDragToClose(onClose: () => void, height: number, visible = tr
     onPanResponderTerminate: () => { setDragging(false); Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 240 }).start(); },
   }), [y, height]);
   const sheet = useMemo<SheetDrag>(() => ({ report: (id, isScrolled) => { scrolled.current.set(id, isScrolled); }, dragging,
-    close: () => { Keyboard.dismiss(); Animated.timing(y, { toValue: height, duration: 220, useNativeDriver: true }).start(() => close.current()); } }), [dragging, y, height]);
+    close: () => { Keyboard.dismiss(); Animated.timing(y, { toValue: height, duration: 220, useNativeDriver: true }).start(() => close.current()); },
+    follow: (dy) => { if (dy > 0) y.setValue(dy); else Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 240 }).start(); } }), [dragging, y, height]);
   /** The dimmed background fades as the sheet goes down. */
   const fade = y.interpolate({ inputRange: [0, Math.max(1, height)], outputRange: [1, 0], extrapolate: "clamp" });
   /** Slide the sheet away, then close it (a tap on the grab bar). */

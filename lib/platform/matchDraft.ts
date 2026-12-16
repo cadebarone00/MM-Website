@@ -1,9 +1,9 @@
 import { defaultRoundComp, matchesPerTeeTime, playersPerSide, roundMatches, ROUND_FORMATS, type RoundCompSettings } from "./roundCompetition";
 import { draftWhenLabel } from "./teamDraft";
-import { roundMatchChoice, savedBoxes } from "./matchSelectionBoxes";
+import { roundMatchChoice, savedBoxes, startedBoxes } from "./matchSelectionBoxes";
 
 export type MatchDraftPlayer = { id?: string; name: string; team: "A" | "B"; handicap?: number };
-export type MatchDraftRound = { key: string; number: number; course: string; format: string; matches: number; type: string; when: string; date?: string; time?: string; perSide?: number; locked?: boolean; /** Tee time per group ("HH:mm"), from Settings → Golf. */ teeTimes?: string[]; rankMinutes?: number; putForwardMinutes?: number; responseMinutes?: number; /** The Match Selection box this round belongs to (boxes only). */ box?: string | null; /** Response boxes: who puts forward first. */ firstTeam?: 0 | 1; /** Boxes: false = no timer. */ timer?: boolean };
+export type MatchDraftRound = { /** Matches confirmed (owner 2026-12-15: only this shows "Matches Selected"). */ selected?: boolean; /** Its match draft has started and isn't confirmed yet. */ live?: boolean; key: string; number: number; course: string; format: string; matches: number; type: string; when: string; date?: string; time?: string; perSide?: number; locked?: boolean; /** Tee time per group ("HH:mm"), from Settings → Golf. */ teeTimes?: string[]; rankMinutes?: number; putForwardMinutes?: number; responseMinutes?: number; /** The Match Selection box this round belongs to (boxes only). */ box?: string | null; /** Response boxes: who puts forward first. */ firstTeam?: 0 | 1; /** Boxes: false = no timer. */ timer?: boolean };
 export type MatchDraftPlacement = { player: string; match: number; team: "A" | "B"; slot: number };
 export const matchDraftPlayerId = (player: MatchDraftPlayer) => player.id ?? player.team + ":" + player.name;
 export const matchDraftSideSize = (round: MatchDraftRound) => round.perSide ?? ROUND_FORMATS.find(item => item.name === round.format)?.perSide ?? 1;
@@ -22,6 +22,9 @@ export function matchDraftRounds(setup: Record<string, unknown>, rounds: SourceR
   const formats = setup.compFormats as Record<string, RoundCompSettings> | undefined;
   const enabled = setup.compRounds as Record<string, boolean> | undefined;
   const days = [...new Set(rounds.map(round => round.date))];
+  // A team competition's round with no saved format is Singles match play, as Settings and Comp Info show it (owner
+  // 2026-12-15: Home skipped those rounds, so no match selection countdown showed).
+  const teamComp = !!(setup.localCompetitionType as { team?: unknown } | undefined)?.team;
   return rounds.flatMap((round, index) => {
     let day = 0, slot = index;
     if (counts) { while (day < 64 && slot >= (counts[day] ?? 1)) { slot -= counts[day] ?? 1; day++; } }
@@ -32,17 +35,19 @@ export function matchDraftRounds(setup: Record<string, unknown>, rounds: SourceR
     const manual = boxes && choice.method === "Manual";
     if ((choice.method !== "Match Draft" && !manual) || enabled?.[key] === false || !round.course || round.course === "Course TBD") return [];
     const format = round.format === "Best Ball" ? "Fourball" : round.format;
-    if (!formats?.[key] && !ROUND_FORMATS.some(item => item.name === format)) return [];
+    if (!formats?.[key] && !teamComp && !ROUND_FORMATS.some(item => item.name === format)) return [];
     // The trip's Player amount (Settings → General) decides the match count when it's set (owner 2026-12-01), so the board
     // is full size before everyone has joined.
     const total = Number.isInteger(setup.playerTotal) && (setup.playerTotal as number) > 0 ? setup.playerTotal as number : null;
-    const saved = formats?.[key] ?? { ...defaultRoundComp(playerCount), format: ROUND_FORMATS.find(item => item.name === format)?.name ?? "Singles" };
+    const individualOnly = format === "Stroke Play" || format === "Stableford";
+    const saved = formats?.[key] ?? { ...defaultRoundComp(playerCount), format: (teamComp && individualOnly ? undefined : ROUND_FORMATS.find(item => item.name === format)?.name) ?? "Singles" };
     const settings = total ? { ...saved, players: total } : saved;
     const teeTimes = (setup.teeTimes as Record<string, string[]> | undefined)?.[key];
     const matches = teeTimes?.length ? teeTimes.length * matchesPerTeeTime(settings.format) : roundMatches(settings);
-    if (settings.matchType !== "Match Play" || !matches || !formats?.[key] && (format === "Stroke Play" || format === "Stableford")) return [];
+    if (settings.matchType !== "Match Play" || !matches || !formats?.[key] && !teamComp && (format === "Stroke Play" || format === "Stableford")) return [];
     const date = choice.date, time = choice.time;
-    return [{ key, number: round.number, course: round.course, format: settings.format, matches, perSide: playersPerSide(settings.format), type: manual ? "Manual" : choice.draftType ?? "Not selected", box: choice.box, firstTeam: choice.firstTeam, timer: choice.timer, rankMinutes: choice.rankMinutes, putForwardMinutes: choice.putForwardMinutes, responseMinutes: choice.responseMinutes, date, time, teeTimes, when: date ? draftWhenLabel(date,time) : "Draft date not set yet", locked: round.number <= playedThrough || (Array.isArray(setup.completedMatchDrafts) && setup.completedMatchDrafts.includes(key)) }];
+    const selected = Array.isArray(setup.completedMatchDrafts) && setup.completedMatchDrafts.includes(key);
+    return [{ key, number: round.number, course: round.course, format: settings.format, matches, perSide: playersPerSide(settings.format), type: manual ? "Manual" : choice.draftType ?? "Not selected", box: choice.box, firstTeam: choice.firstTeam, timer: choice.timer, rankMinutes: choice.rankMinutes, putForwardMinutes: choice.putForwardMinutes, responseMinutes: choice.responseMinutes, date, time, teeTimes, when: date ? draftWhenLabel(date,time) : "Draft date not set yet", locked: round.number <= playedThrough || selected, selected, live: !selected && !!choice.box && !!startedBoxes(setup)[choice.box] }];
   });
 }
 
