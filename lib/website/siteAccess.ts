@@ -46,11 +46,12 @@ export type SiteAccessDeps = {
 export type SiteAccessResult = { decision: Decision; visitor: { signedIn: boolean; admin: boolean }; lookedUp: boolean };
 
 /**
- * The phone app calling the API: its sign-in rides as an "Authorization: Bearer" token (the website uses cookies).
- * The site gate is for the website only (owner Cam 2026-12-16), so these pass; each API route still checks the token.
+ * The site gate is for website pages only (owner Cam 2026-12-16: "no one blocked from the app"). Every /api/ request
+ * passes, including log in / sign up / verify, which the app needs before it has a token; each API route still checks
+ * who is calling (sign-in, membership, admin) itself.
  */
-export function isAppApiRequest(request: { path: string; authorization: string | null }): boolean {
-  return request.path.startsWith("/api/") && /^Bearer\s+\S+$/i.test(request.authorization ?? "");
+export function isApiRequest(request: { path: string }): boolean {
+  return request.path.startsWith("/api/");
 }
 
 export async function evaluateSiteAccess(
@@ -59,8 +60,8 @@ export async function evaluateSiteAccess(
   config: AccessConfig,
 ): Promise<SiteAccessResult> {
   const first = decideAccess(request, STRANGER, config);
-  if (isAppApiRequest(request)) {
-    return { decision: { action: "allow", kind: first.kind, reason: "phone app API request: the site gate is website-only" }, visitor: { signedIn: false, admin: false }, lookedUp: false };
+  if (isApiRequest(request)) {
+    return { decision: { action: "allow", kind: first.kind, reason: "API request: the site gate is website pages only" }, visitor: { signedIn: false, admin: false }, lookedUp: false };
   }
   if (first.action === "allow" || NO_LOOKUP_NEEDED.has(first.kind) || (first.action === "deny" && first.code === "bad_path")) {
     return { decision: first, visitor: { signedIn: false, admin: false }, lookedUp: false };
