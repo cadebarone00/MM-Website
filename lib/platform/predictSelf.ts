@@ -12,8 +12,10 @@ const LINE_WORSE: Record<string, 0 | 1> = { roundScore: 0, frontNine: 0, backNin
 /** Stats lines: putts and 3-putts over are worse; greens and fairways under. */
 const STAT_WORSE: Record<string, 0 | 1> = { putts: 0, threePutts: 0, gir: 1, fairways: 1 };
 /** Pick-one pools where being picked is good (No on you is worse) or bad (Yes on you is worse). */
-const GOOD_POOLS = new Set(["individualWinner", "lowTotal", "lowRoundToday", "topPointEarner", "birdies:most", "doubles:least"]);
-const BAD_POOLS = new Set(["lastPlace", "bottomPointEarner", "birdies:least", "doubles:most"]);
+const GOOD_POOLS = new Set(["individualWinner", "lowTotal", "lowRoundToday", "topPointEarner", "birdies:most", "doubles:least",
+  "greensLeader:most", "fairwaysLeader:most", "puttsLeader:least"]);
+const BAD_POOLS = new Set(["lastPlace", "bottomPointEarner", "birdies:least", "doubles:most", "highTotalPlayer", "highRoundToday",
+  "greensLeader:least", "fairwaysLeader:least", "puttsLeader:most"]);
 
 const betOf = (key: string) => key.split(":")[0].split("@")[0];
 const names = (side: string) => side.split(" & ").map((n) => n.trim());
@@ -45,7 +47,7 @@ export function worseForMe(key: string, outcome: number, me: string | null | und
   }
   // Pick-one pools (Winner, Low Round, Last Place, Most / Fewest…): a "No" on you where being picked is good, a "Yes" on
   // you where being picked is bad. The pool name is the key without its "@net" part or round.
-  const pool = base.replace(/@[a-z]+/, "").replace(/:r\d+$/, ""); // "lowRoundToday:r2" → "lowRoundToday"
+  const pool = base.replace(/@[a-z]+/, "").replace(/:r\d+(?=:|$)/, ""); // "lowRoundToday:r2" → "lowRoundToday"
   if (no && GOOD_POOLS.has(pool)) return baseOutcomes?.[no.option] === me && outcome === 1;
   if (!no && BAD_POOLS.has(pool)) return outcomes?.[outcome] === me;
   return false;

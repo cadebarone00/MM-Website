@@ -59,13 +59,23 @@ export function playerRates(rounds: ProfileHistoryRound[], index: number | null,
 /** Each player's over / under on a stat, for round `round` (0-based) or the whole trip. */
 /** `scope`: one round, the trip, or several rounds (a Day, owner 2026-12-08). */
 export function statLines(setup: TripSetup, scope: number | number[] | "trip", sims = 4000, seed = 3): Record<StatKey, PlayerLine[]> {
+  const out: Record<StatKey, PlayerLine[]> = { gir: [], fairways: [], putts: [], threePutts: [] };
+  for (const { player, known, samples } of statSamples(setup, scope, sims, seed)) for (const key of Object.keys(out) as StatKey[]) {
+    const line = evenLine(samples[key], known[key]);
+    out[key].push({ id: player.id, name: player.name, line, over: samples[key].filter((v) => v > line).length / sims, count: known[key], lines: lineRange(samples[key], known[key], line) });
+  }
+  return out;
+}
+
+/** Each player's simulated stat totals for the rounds in `scope` (run s of every player is one shared run). */
+export function statSamples(setup: TripSetup, scope: number | number[] | "trip", sims = 4000, seed = 3) {
   // The trip's stats leave out rounds that can't count for handicap (owner 2026-12-07: shared-ball formats).
   // …and rounds with stats off (owner 2026-12-09).
   const counts = (i: number) => setup.rounds[i]?.ownBall !== false && setup.rounds[i]?.stats !== false;
   const rounds = scope === "trip" ? setup.rounds.map((_, i) => i).filter(counts)
     : Array.isArray(scope) ? scope.filter(counts) : [scope];
-  const out: Record<StatKey, PlayerLine[]> = { gir: [], fairways: [], putts: [], threePutts: [] };
-  const keys = Object.keys(out) as StatKey[];
+  const keys: StatKey[] = ["gir", "fairways", "putts", "threePutts"];
+  const out: { player: TripSetup["players"][number]; known: Record<StatKey, number>; samples: Record<StatKey, number[]> }[] = [];
   for (const [index, player] of setup.players.entries()) {
     // Each player's own random numbers (owner 2026-12-07): another player's holes can't shift their stat odds.
     const rand = seeded(seed * 7919 + (index + 1) * 104729);
@@ -94,10 +104,7 @@ export function statLines(setup: TripSetup, scope: number | number[] | "trip", s
       }
       for (const key of keys) samples[key].push(count[key]);
     }
-    for (const key of keys) {
-      const line = evenLine(samples[key], known[key]);
-      out[key].push({ id: player.id, name: player.name, line, over: samples[key].filter((v) => v > line).length / sims, count: known[key], lines: lineRange(samples[key], known[key], line) });
-    }
+    out.push({ player, known, samples });
   }
   return out;
 }

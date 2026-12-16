@@ -22,7 +22,7 @@ export const periodOf = (market: Pick<Market, "span"> & { round?: number | null 
 function rawPools(market: Market): Pool[] {
   const plain = betDef(market.bet).title, named = market.variant ? `${plain} (${market.variant === "net" ? "Net" : "Gross"})` : plain;
   // A Day / Session version (or a round's pick-one bet) says which: "Team Winner (Day 2)", "Low Round (Session 3)".
-  const title = market.span || (market.kind === "outcomes" && typeof market.round === "number") ? `${named} (${periodOf(market)})` : named;
+  const title = market.span || ((market.kind === "outcomes" || market.kind === "twoSided") && typeof market.round === "number") ? `${named} (${periodOf(market)})` : named;
   const bet = marketKey(market); // "@net" / "@gross" versions get their own pools
   switch (market.kind) {
     case "outcomes": return [{ key: bet, title, outcomes: market.outcomes.map((o) => o.label), chances: market.outcomes.map((o) => o.chance) }];

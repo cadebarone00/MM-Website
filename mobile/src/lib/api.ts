@@ -102,19 +102,12 @@ export async function apiUpload<T>(path: string, photo: { uri: string; name: str
   const form = new FormData();
   // React Native's FormData takes a { uri, name, type } file.
   form.append("photo", photo as unknown as Blob);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 60000);
-  try {
-    const response = await fetch(`${apiUrl}${path}`, { method: "POST", headers: { Authorization: `Bearer ${auth}`, Accept: "application/json" }, body: form, signal: controller.signal });
-    if (response.status === 413) return { ok: false, error: "That photo is too big. Try another.", code: "too_big" };
-    const reply = parseJsonReply<T>(response.status, await response.text());
-    if (!reply.ok && reply.error === NETWORK_ERROR && !reply.code) return { ok: false, error: `The photo service returned an unexpected response (${response.status}). Please try again.`, code: "unexpected_response" };
-    return reply;
-  } catch {
-    return { ok: false, error: NETWORK_ERROR, code: null };
-  } finally {
-    clearTimeout(timer);
-  }
+  const sent = await sendForm(path, form, auth);
+  if (sent.status === 0) return { ok: false, error: NETWORK_ERROR, code: null };
+  if (sent.status === 413) return { ok: false, error: "That photo is too big. Try another.", code: "too_big" };
+  const reply = parseJsonReply<T>(sent.status, sent.text);
+  if (!reply.ok && reply.error === NETWORK_ERROR && !reply.code) return { ok: false, error: `The photo service returned an unexpected response (${sent.status}). Please try again.`, code: "unexpected_response" };
+  return reply;
 }
 
 /** Posts a picked file (field "file") plus text fields as a form, signed in (Import a trip → Upload scores, 2026-12-09). */
@@ -124,14 +117,25 @@ export async function apiUploadFile<T>(path: string, file: { uri: string; name: 
   const form = new FormData();
   form.append("file", file as unknown as Blob);
   for (const [key, value] of Object.entries(fields)) form.append(key, value);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 60000);
-  try {
-    const response = await fetch(`${apiUrl}${path}`, { method: "POST", headers: { Authorization: `Bearer ${auth}`, Accept: "application/json" }, body: form, signal: controller.signal });
-    return parseJsonReply<T>(response.status, await response.text());
-  } catch {
-    return { ok: false, error: NETWORK_ERROR, code: null };
-  } finally {
-    clearTimeout(timer);
-  }
+  const sent = await sendForm(path, form, auth);
+  return sent.status === 0 ? { ok: false, error: NETWORK_ERROR, code: null } : parseJsonReply<T>(sent.status, sent.text);
+}
+
+/**
+ * Sends a form with a file from the phone (owner 2026-12-15: photo uploads all failed with "Couldn't reach Balata").
+ * Expo's fetch can't send a { uri } file part, so files go through React Native's own uploader (XMLHttpRequest),
+ * which reads the file from the phone. Status 0 = no connection or timed out.
+ */
+function sendForm(path: string, form: FormData, auth: string): Promise<{ status: number; text: string }> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${apiUrl}${path}`);
+    xhr.setRequestHeader("Authorization", `Bearer ${auth}`);
+    xhr.setRequestHeader("Accept", "application/json");
+    xhr.timeout = 60000;
+    xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText ?? "" });
+    xhr.onerror = () => resolve({ status: 0, text: "" });
+    xhr.ontimeout = () => resolve({ status: 0, text: "" });
+    xhr.send(form);
+  });
 }

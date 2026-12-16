@@ -27,8 +27,8 @@ const teamTrip: TripSetup = {
 const get = <K extends Market["kind"]>(markets: Market[], bet: string) => markets.find((m) => m.bet === bet) as Extract<Market, { kind: K }>;
 const sum = (xs: { chance: number }[]) => xs.reduce((a, x) => a + x.chance, 0);
 
-test("27 bets in 4 tabs; team bets aren't offered for individual-only trips", () => {
-  assert.equal(BETS.length, 27);
+test("32 bets in 4 tabs; team bets aren't offered for individual-only trips", () => {
+  assert.equal(BETS.length, 32);
   assert.equal(betAllowed("teamWinner", false), false);
   assert.equal(betAllowed("birdies", false), true);
   const individual = priceTrip({ ...teamTrip, teamEvent: false, rounds: teamTrip.rounds.map((r) => ({ ...r, matches: [] })) }, 1500, 2);
@@ -337,4 +337,20 @@ test("stats off for a round (owner 2026-12-09): no Greens, Fairways & Putts bets
   assert.ok(one.some((m) => m.bet === "roundScore"), "score bets stay");
   const none = priceTrip({ ...solo, rounds: solo.rounds.map((r) => ({ ...r, stats: false as const })) }, 600, 2);
   assert.ok(!none.some((m) => m.bet === "roundStats" || m.bet === "tripStats"));
+});
+
+test("every leader bet has its worst side (owner 2026-12-15)", () => {
+  const markets = priceTrip(teamTrip, 3000, 8);
+  const high = get<"outcomes">(markets, "highTotalPlayer"), low = get<"outcomes">(markets, "lowTotal");
+  assert.equal(high.outcomes[0].id, "d", "the highest handicap most likely has the highest total");
+  assert.equal(low.outcomes[0].id, "a");
+  assert.ok(Math.abs(sum(high.outcomes) - 1) < 1e-9);
+  const highRound = markets.filter((m) => m.bet === "highRoundToday");
+  assert.equal(highRound.length, 2, "one per round");
+  for (const bet of ["greensLeader", "fairwaysLeader", "puttsLeader"]) {
+    const m = get<"twoSided">(markets, bet);
+    assert.ok(m, bet);
+    assert.ok(Math.abs(sum(m.most) - 1) < 1e-9 && Math.abs(sum(m.least) - 1) < 1e-9, bet);
+  }
+  assert.equal(markets.filter((m) => m.bet === "greensLeader" && m.kind === "twoSided" && m.round !== undefined).length, 2, "each round's stat leaders too");
 });
