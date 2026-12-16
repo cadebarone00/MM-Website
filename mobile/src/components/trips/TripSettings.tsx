@@ -2,7 +2,7 @@ import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
 import { PREDICT_DISCLAIMER } from "@/lib/platform/predictBets";
 import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
-import { SymbolView } from "expo-symbols";
+import { SymbolView, type SFSymbol } from "expo-symbols";
 import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import * as SecureStore from "expo-secure-store";
@@ -22,8 +22,9 @@ import { tapInPath } from "@/lib/platform/tapIn";
 import { tripCorrectionListFromJson, type TripCorrectionList } from "@/lib/platform/tripCorrections";
 import { predictSettingsFrom } from "@/lib/platform/tripHome";
 import { GENERAL_CARDS } from "@/lib/platform/tripSettingsSections";
-import { competitionIsOn, defaultCompetitionPatch, parkCompetition, unparkCompetition } from "@/lib/platform/competitionToggle";
+import { competitionIsOn, defaultCompetitionPatch, setCompetitionTypeEnabled, enableCompetitionType } from "@/lib/platform/competitionToggle";
 import { FormatSlider } from "./FormatSlider.tsx";
+import { GlassSegments } from "./GlassSegments.tsx";
 import { travelFromFlightPlan } from "@/lib/platform/golfTripDetails";
 import { TripScorecards } from "./TripScorecards.tsx";
 import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
@@ -33,12 +34,13 @@ import { Competition, ScheduleCompetition, GeneralEditor, Games, MatchSelection,
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { TripAttesterSettings } from "./TripAttesterSettings.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
+import { GlassBacking, glassGoldTint } from "~/components/Glass.tsx";
 import { TripTimeZone } from "./TripTimeZone.tsx";
 import { apiRaw, shareUrl } from "~/lib/api.ts";
 import { useTripSetup } from "~/lib/useTripSetup.ts";
 import type { useInviteLink } from "~/lib/tripPage.ts";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
-import { SettingsRow, SettingsSection } from "~/components/settings/SettingsParts.tsx";
+import { SettingsRow } from "~/components/settings/SettingsParts.tsx";
 import { SaveButton } from "~/components/SaveButton.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -48,11 +50,10 @@ import { LiftedBox } from "~/components/LiftedBox.tsx";
 type Member = SavedGolfTrip["members"][number];
 const APP_SECTIONS = ["General", "Competition", "Scorecards"] as const;
 // Competition tab (owner 2026-11-30): Overview = Individual Comp + Team Comp boxes side by side; Specific = these rows.
-const SPECIFIC_CARDS = ["Teams", "Match Selection", "Skins", "Predict", "Games"];
 const EDITORS = ["Games", "Individual Competition", "Golf Schedule and Competition", "Teams", "Skins", "Match Selection"] as const;
 // Balata Live is its own General row in the app, organizer only, right under Players (owner 2026-12-06). The website keeps its shared list.
 const APP_GENERAL_CARDS = GENERAL_CARDS.flatMap((name) => name === "Players" ? [name, "Balata Live"] : [name]);
-type Page = "Golf Schedule" | "home" | "General Settings" | "Players" | "Balata Live" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "History" | (typeof EDITORS)[number] | { later: string };
+type Page = "Golf Schedule" | "Team Settings" | "Indi Settings" | "home" | "General Settings" | "Players" | "Balata Live" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "History" | (typeof EDITORS)[number] | { later: string };
 const BADGE: Record<MemberState, string> = { organizer: "Organizer", accepted: "Member", pending: "Invited", declined: "Declined" };
 const SCORING_FIELDS = ["Opponent's score", "Putts", "Fairway", "Greens in regulation"];
 const tipsStore = { getItem: (k: string) => { try { return SecureStore.getItem(k); } catch { return null; } }, setItem: (k: string, v: string) => { try { SecureStore.setItem(k, v); } catch { /* this visit only */ } } };
@@ -122,21 +123,14 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   // No section headers. History + Delete Trip are buttons at the bottom of General. (The website keeps its shared lists.)
   const [section, setSection] = useState<(typeof APP_SECTIONS)[number]>(startPage ? "Competition" : "General");
   const lct = setup.values.localCompetitionType as { individual?: unknown; team?: unknown } | undefined;
-  // Competition On / Off (owner 2026-12-01): Off parks the switches (kept, not part of the trip); On puts them back.
-  // `compOpen` also covers On with nothing set yet (so the settings show to fill in). `sliderKey` resets the slider on Cancel.
-  const [compOpen, setCompOpen] = useState(() => competitionIsOn(setup.values));
-  const [sliderKey, setSliderKey] = useState(0);
-  const compOn = compOpen || competitionIsOn(setup.values);
-  const slideComp = (v: string) => {
-    if (v === "On") {
-      if (setup.values.competitionParked) void setup.writeMany(unparkCompetition(setup.values));
-      setCompOpen(true); return;
+  // Team and Indi can be independently enabled, so keep their controls visible even when both are off.
+  const compOn = competitionIsOn(setup.values);
+  const slideCompetitionType = (kind: "team" | "individual", value: string) => {
+    if (value === "On" && setup.values.competitionParked) {
+      void setup.writeMany(enableCompetitionType(setup.values, kind));
+      return;
     }
-    if (!competitionIsOn(setup.values)) { setCompOpen(false); return; }
-    Alert.alert("Turn off competition?", "Your settings are kept and come back if you turn it on again.", [
-      { text: "Cancel", style: "cancel", onPress: () => setSliderKey((k) => k + 1) },
-      { text: "Turn off", style: "destructive", onPress: () => { void setup.writeMany(parkCompetition(setup.values)); setCompOpen(false); } },
-    ]);
+    void setup.writeMany(setCompetitionTypeEnabled(setup.values, kind, value === "On"));
   };
   const restoreDefaults = () => Alert.alert("Restore competition to default settings?",
     "Team Comp 2 Teams, no Individual Comp, every round Singles · Match Play · Gross · 1 pt, Skins, Predict and Games off. Teams and drafts aren't changed.", [
@@ -207,20 +201,38 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
         {!!statusText && <Text style={[styles.status, failed && styles.bad]} accessibilityLiveRegion="polite">{statusText}</Text>}
         <TripSettingsDetailContext.Provider value={page !== "home"}><ScrollView contentContainerStyle={{ padding: gutter, gap: page === "home" ? 14 : 8, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
-            {(!organizer || section === "General") && <View>{APP_GENERAL_CARDS.map(card)}</View>}
-            {organizer && section === "Competition" && <View style={styles.compToggle}>
-              <FormatSlider key={`comp-${compOn}-${sliderKey}`} compact label="Competition" options={["Off", "On"]} value={compOn ? "On" : "Off"} disabled={false} onChange={slideComp} />
+            {(!organizer || section === "General") && <>
+              {organizer && <>
+                <View style={styles.competitionDestinations}>
+                  <SettingsDestinationTile icon="gearshape.fill" first="General" second="Settings" onPress={() => setPage("General Settings")} />
+                  <SettingsDestinationTile icon="calendar" first="Golf" second="Schedule" onPress={() => setPage(compOn ? "Golf Schedule and Competition" : "Golf Schedule")} />
+                </View>
+                {compOn && <View style={styles.competitionDestinations}>
+                  <SettingsDestinationTile icon="person.3.fill" first="Team" second="Settings" onPress={() => setPage("Team Settings")} />
+                  <SettingsDestinationTile icon="person.2.fill" first="Indi" second="Settings" onPress={() => setPage("Indi Settings")} />
+                </View>}
+              </>}
+              <View>{(organizer ? APP_GENERAL_CARDS.filter((name) => name !== "General Settings") : APP_GENERAL_CARDS).map(card)}</View>
+            </>}
+            {organizer && section === "Competition" && <View style={styles.competitionDestinations}>
+              <CompetitionTypeTile kind="team" active={!!lct?.team} onToggle={(value) => slideCompetitionType("team", value)} onOpen={() => setPage("Team Settings")} />
+              <CompetitionTypeTile kind="individual" active={!!lct?.individual} onToggle={(value) => slideCompetitionType("individual", value)} onOpen={() => setPage("Indi Settings")} />
             </View>}
             {organizer && section === "Competition" && compOn && <>
-              <SettingsSection title="Overview">
-                {card("Golf Schedule and Competition")}
-                {card("Individual Competition")}
-              </SettingsSection>
-              <SettingsSection title="Specific">{SPECIFIC_CARDS.map(card)}</SettingsSection>
-              <Pressable accessibilityRole="button" onPress={restoreDefaults} style={({ pressed }) => [styles.bottomButton, styles.restore, pressed && { opacity: 0.8 }]}>
-                <Text style={styles.bottomText}>Restore to default</Text>
-              </Pressable>
+              <View style={styles.competitionDestinations}>
+                <SettingsDestinationTile icon="person.2.fill" first="Match" second="Selection" onPress={() => setPage("Match Selection")} />
+                <SettingsDestinationTile icon="person.3.fill" first="Team" second="Selection" onPress={() => setPage("Teams")} />
+              </View>
+              <View style={styles.competitionDestinations}>
+                <SettingsDestinationTile icon="scope" first="Skins" onPress={() => setPage("Skins")} />
+                <SettingsDestinationTile icon="chart.bar.fill" first="Predict" onPress={() => setPage("Predict")} />
+              </View>
             </>}
+            {organizer && section === "Competition" && <Pressable accessibilityRole="button" onPress={restoreDefaults}
+              style={({ pressed }) => [styles.restoreGlass, pressed && { opacity: 0.78 }]}>
+              <GlassBacking radius={radius.control} tint={glassGoldTint} />
+              <Text style={styles.restoreGlassText}>Restore to default</Text>
+            </Pressable>}
             {organizer && section === "Scorecards" && <TripScorecards tripId={trip.trip.id} values={setup.values} basis={basis} members={trip.members}
               competitive={!!(lct && (lct.individual || lct.team))} onPlayerScoring={() => setPage("Player Scoring")} />}
           </>}
@@ -230,6 +242,8 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {page === "General Settings" && organizer && <TripTimeZone tripId={trip.trip.id} />}
           {page === "Games" && <Games {...editorProps} />}
           {page === "Individual Competition" && <Competition {...editorProps} kind="individual" />}
+          {page === "Team Settings" && <Competition {...editorProps} kind="team" />}
+          {page === "Indi Settings" && <Competition {...editorProps} kind="individual" />}
           {page === "Golf Schedule and Competition" && <ScheduleCompetition {...editorProps} competition />}
           {page === "Golf Schedule" && <ScheduleCompetition {...editorProps} competition={false} />}
           {page === "Teams" && <TeamsEditor {...editorProps} />}
@@ -264,6 +278,30 @@ function General({ trip, draft, values }: { trip: SavedGolfTrip; draft: GolfTrip
     <Section title="Dates"><Row label="Arrival" value={draft.startDate || "Not set"} /><Row label="Departure" value={draft.endDate || "Not set"} /></Section>
     <Section title="Players"><Row label="Player amount" value={`${Number(values.playerTotal) || trip.trip.expected_traveler_count || joined} (${joined} joined)`} /></Section>
   </>;
+}
+
+function SettingsDestinationTile({ icon, first, second, onPress }: { icon: SFSymbol; first: string; second?: string; onPress: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  return <Pressable accessibilityRole="button" accessibilityLabel={second ? `${first} ${second}` : first} onPress={onPress}
+    style={({ pressed }) => [styles.competitionTile, pressed && { opacity: 0.76 }]}>
+    <View style={styles.competitionIcon}>
+      <GlassBacking radius={14} tint={glassGoldTint} />
+      <SymbolView name={icon} size={22} weight="medium" tintColor={colors.avatarGold} />
+    </View>
+    <Text style={styles.competitionTileText}>{first}</Text>
+    {second && <Text style={styles.competitionTileText}>{second}</Text>}
+  </Pressable>;
+}
+
+function CompetitionTypeTile({ kind, active, onToggle, onOpen }: { kind: "team" | "individual"; active: boolean; onToggle: (value: string) => void; onOpen: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const label = kind === "team" ? "Team" : "Individual";
+  return <View style={styles.competitionTypeTile}>
+    <GlassSegments small role="radio" label={`${label} competition`} items={[{ id: "Off", text: "Off" }, { id: "On", text: "On" }]} value={active ? "On" : "Off"} onPress={onToggle} style={styles.competitionTypeSlider} />
+    <SettingsDestinationTile icon={kind === "team" ? "person.3.fill" : "person.2.fill"} first={kind === "team" ? "Team" : "Indi"} second="Settings" onPress={onOpen} />
+  </View>;
 }
 
 function Players({ trip, inviteLink, viewer, values, writeMany, saveWith, onChanged, onLeft, invitePermission }: { trip: SavedGolfTrip; inviteLink: ReturnType<typeof useInviteLink>; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; onChanged: () => void; onLeft: () => void; invitePermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
@@ -633,8 +671,8 @@ function Toggle({ label, note, value, onChange, disabled = false }: { label: str
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   compBoxes: { flexDirection: "row", gap: 12, paddingTop: 4, paddingBottom: 6 },
-  compToggle: { paddingTop: 2 },
-  restore: { flex: 0, marginTop: 8 },
+  restoreGlass: { minHeight: 48, marginTop: 10, marginBottom: 12, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(220,196,149,0.4)", overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  restoreGlassText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   compBox: { flex: 1 },
   compInside: { minHeight: 76, paddingTop: 7, paddingBottom: 12, paddingHorizontal: 10, alignItems: "center", justifyContent: "space-between" },
   compTitle: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: colors.tripGold },
@@ -659,6 +697,12 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   tabOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.08)" },
   tabText: { fontFamily: fonts.capsBold, fontSize: 15, color: "rgba(251,248,241,0.6)" },
   tabTextOn: { color: colors.avatarGold },
+  competitionDestinations: { flexDirection: "row", gap: 12, marginBottom: 12 },
+  competitionTypeTile: { flex: 1, alignItems: "stretch" },
+  competitionTypeSlider: { alignSelf: "center", marginHorizontal: 0, marginBottom: 2 },
+  competitionTile: { flex: 1, minHeight: 116, alignItems: "center", justifyContent: "center", paddingVertical: 10 },
+  competitionIcon: { width: 48, height: 48, marginBottom: 8, alignItems: "center", justifyContent: "center", borderRadius: 14, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(220,196,149,0.45)", backgroundColor: "rgba(220,196,149,0.08)" },
+  competitionTileText: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 18, color: colors.cream, textAlign: "center" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   card: { width: "48%", flexGrow: 1, minHeight: 84, padding: 14, justifyContent: "flex-end", borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },

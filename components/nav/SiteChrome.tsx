@@ -14,6 +14,8 @@ import { PageScrollBackground } from "./PageScrollBackground";
 /** V2 owns app navigation. Marketing and Tap In own their web surfaces. */
 export function SiteChrome({ children, catalog }: { children: ReactNode; catalog: SeasonCatalogData }) {
   const pathname = usePathname();
+  // HQ owns its desktop shell; consumer routes keep their existing chrome.
+  if (pathname === "/admin/hq" || pathname.startsWith("/admin/hq/")) return children;
   if (pathname.startsWith("/tap-in/") || pathname.startsWith("/balata-live/")) return children;
   // "/" is the marketing website now (owner 2026-11-28), so it gets no app bar either.
   if (["/", "/balata-press", "/website", "/dev-website", "/dashboard", "/tap-in", "/balata-live", "/broadcast"].includes(pathname) || pathname.startsWith("/website/") || pathname.startsWith("/dashboard/")) return children;
