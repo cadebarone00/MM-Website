@@ -997,6 +997,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   scheduleAddText: { color: colors.maroon900, fontFamily: fonts.semibold, fontSize: 14 },
   box: { gap: 8, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   boxTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
+  // Same look as the top bar's title (TripAreaHeader), moved under Search courses on ☰ Golf Schedule.
+  scheduleTitle: { marginTop: 4, fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.4, color: colors.cream },
   detailSection: { gap: 6, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
   detailTitle: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.1, color: colors.gold },
   tripFieldLabel: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 20, color: colors.goldBright, marginTop: 0 },
@@ -1086,7 +1088,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   createBoxText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
   sheetRow: { minHeight: minTap, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft },
 });/** Organizer Golf Schedule: search added courses, add a round, and open a saved round to edit it. */
-export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, scoring, onReload }: Props) {
+export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, scoring, onReload, title }: Props & {
+  /** ☰ Golf Schedule (owner 2026-12-16): the page title sits under the Search courses bar instead of in the top bar. */
+  title?: string }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
@@ -1103,6 +1107,7 @@ export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, s
           <View pointerEvents="none"><SearchBar value="" onChange={() => {}} placeholder="Search courses" /></View>
         </Pressable>
       : <Text style={styles.muted}>Every trip day already has its rounds. Change the trip dates to add more.</Text>)}
+    {title && <Text accessibilityRole="header" style={styles.scheduleTitle}>{title}</Text>}
     {(adding || editing) && saveWith && <TripRoundScreen key={editing?.key ?? "new-round"} tripId={trip.trip.id} tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }} slot={editing} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith}
       competitive={false} players={total} scoring={scoring ?? null} onClose={() => { setAdding(false); setEditing(null); }} onSaved={() => { setAdding(false); setEditing(null); onReload?.(); }} />}
     {!matching.length && <Text style={styles.muted}>No golf rounds scheduled yet. Search for a course to add one.</Text>}

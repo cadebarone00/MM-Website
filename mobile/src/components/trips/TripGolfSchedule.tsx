@@ -33,7 +33,8 @@ export function TripGolfSchedule({ values, basis, names, competitive, available,
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  if (editor && available) return <TripAreaScreen title="Golf Schedule" onClose={onClose}>
+  // Owner 2026-12-16: the title sits under the Search courses bar (EditableSchedule), not in the top bar.
+  if (editor && available) return <TripAreaScreen title="" onClose={onClose}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <EditableSchedule values={values} basis={basis} {...editor} />
     </ScrollView>
@@ -45,7 +46,7 @@ export function TripGolfSchedule({ values, basis, names, competitive, available,
 function EditableSchedule({ values, basis, trip, scoring, onChanged }: { values: Record<string, unknown>; basis: SetupBasis; trip: SavedGolfTrip; scoring: TripRoundScoring | null; onChanged: () => void }) {
   const setup = useTripSetup(trip.trip.id, values);
   return <ScheduleCompetition values={setup.values} write={setup.write} writeMany={setup.writeMany} saveWith={setup.saveWith} basis={basis} trip={trip}
-    readOnly={false} scoring={scoring} onReload={onChanged} />;
+    readOnly={false} scoring={scoring} onReload={onChanged} title="Golf Schedule" />;
 }
 
 function ReadOnlySchedule({ values, basis, names, competitive, available, onClose }: {
