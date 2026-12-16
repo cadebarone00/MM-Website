@@ -68,6 +68,7 @@ export type MatchType = (typeof MATCH_TYPES)[number];
 
 export const SCORING_OPTIONS = ["Gross", "Net", "Both"] as const;
 export type Scoring = (typeof SCORING_OPTIONS)[number];
+export type NassauPoints = [front9: number, back9: number, total: number];
 
 export type RoundCompSettings = {
   /** Players playing in this round's competition. */
@@ -77,6 +78,8 @@ export type RoundCompSettings = {
   matchType: MatchType;
   /** Nassau: front 9, back 9 and overall each pay the match's points. */
   nassau: boolean;
+  /** Optional custom Nassau awards; absent older trips keep the historical half / half / full split. */
+  nassauPoints?: NassauPoints;
   scoring: Scoring;
   format: RoundFormat;
   /** Counting Scores: how many of each team's scores count (1 up to everyone; default 4). */
@@ -90,6 +93,13 @@ export const COUNTING_POINTS = 1;
 export const isCountingScores = (settings: Pick<RoundCompSettings, "format"> | null | undefined) => settings?.format === COUNTING_SCORES;
 /** The round's Count, kept in range. */
 export const countOf = (settings: Pick<RoundCompSettings, "count">) => Math.max(1, Math.min(100, Math.trunc(settings.count ?? DEFAULT_COUNT) || DEFAULT_COUNT));
+
+/** Nassau segment awards; older saved rounds retain the historical half / half / full split. */
+export function nassauPointsOf(settings: Pick<RoundCompSettings, "pointsPerMatch" | "nassauPoints">): NassauPoints {
+  const points = settings.nassauPoints;
+  return points && points.length === 3 && points.every((n) => Number.isFinite(n) && n >= 0)
+    ? points : [settings.pointsPerMatch / 2, settings.pointsPerMatch / 2, settings.pointsPerMatch];
+}
 
 export function defaultRoundComp(players: number): RoundCompSettings {
   return { players, pointsPerMatch: 1, matchType: "Match Play", nassau: false, scoring: "Gross", format: "Singles" };
@@ -111,9 +121,9 @@ export function playersLeftOver(settings: RoundCompSettings): number {
   return Math.max(0, settings.players) - roundMatches(settings) * playersPerSide(settings.format) * 2;
 }
 
-/** What one match pays in total: its points, times 3 with Nassau (front, back, overall). */
+/** What one match pays in total across its segments. */
 export function pointsPerMatchTotal(settings: RoundCompSettings): number {
-  return settings.pointsPerMatch * (settings.nassau ? 2 : 1); // Nassau: Front ½ + Back ½ + Overall 1 (owner 2026-12-14)
+  return settings.nassau ? nassauPointsOf(settings).reduce((sum, points) => sum + points, 0) : settings.pointsPerMatch;
 }
 
 /**

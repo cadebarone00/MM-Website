@@ -42,6 +42,7 @@ export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapsh
     rounds.push({
       round: slot.number, inCompetition: included[slot.key] !== false, format: comp.format, matchType: comp.matchType,
       pointsPerMatch: comp.format === "Counting Scores" ? 1 : comp.pointsPerMatch ?? 1, nassau: comp.nassau, scoring: comp.scoring, par,
+      ...(comp.nassauPoints ? { nassauPoints: comp.nassauPoints } : {}),
       ...(isCountingScores(comp) ? { count: countOf(comp) } : {}),
       pointsAvailable: roundPointsAvailable(comp, teeTimes[slot.key]),
     });

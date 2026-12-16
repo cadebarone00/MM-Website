@@ -35,12 +35,11 @@ import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { TripAttesterSettings } from "./TripAttesterSettings.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { GlassBacking, glassGoldTint } from "~/components/Glass.tsx";
-import { TripTimeZone } from "./TripTimeZone.tsx";
+import { GoldBox } from "./GoldBox.tsx";
 import { apiRaw, shareUrl } from "~/lib/api.ts";
 import { useTripSetup } from "~/lib/useTripSetup.ts";
 import type { useInviteLink } from "~/lib/tripPage.ts";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
-import { SettingsRow } from "~/components/settings/SettingsParts.tsx";
 import { SaveButton } from "~/components/SaveButton.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -103,7 +102,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   const [saving, setSaving] = useState(false);
   const [detailsError, setDetailsError] = useState("");
   const back = () => setPage("home");
-  const title = typeof page === "string" ? (page === "home" ? "Trip Settings" : page) : page.later;
+  const title = typeof page === "string" ? (page === "home" ? "Trip Settings" : page === "Golf Schedule and Competition" ? "Golf Schedule" : page) : page.later;
   const [draftSwitchConfirmed, setDraftSwitchConfirmed] = useState(false);
   const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, saveWith: setup.saveWith, basis, trip, readOnly: !organizer, scoring, onReload: onChanged, onDraftSwitchConfirmed: setDraftSwitchConfirmed };
 
@@ -117,7 +116,14 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
     if (name === "Balata Live" && !organizer) return null;
     // In the app Golf Schedule lives in the trip's ☰ menu (owner 2026-11-30); the shared list keeps it for the website.
     if (name === "Golf Schedule" && (!organizer || compOn)) return null;
-    return <SettingsRow key={name} label={name} danger={name === "Delete Trip"} onPress={open} />;
+    const icon: SFSymbol = name === "General Settings" ? "gearshape.fill"
+      : name === "Players" ? "person.2.fill"
+        : name === "Balata Live" ? "dot.radiowaves.left.and.right"
+          : name === "Notifications" ? "bell.fill"
+            : name === "Scorecard View" ? "rectangle.and.pencil.and.ellipsis"
+              : name === "Show tips again" ? "arrow.counterclockwise"
+                : "questionmark.circle";
+    return <SettingsDestinationTile key={name} icon={icon} first={name} onPress={open} />;
   };
   // Owner 2026-11-30: organizers get General · Competition · Scorecards tabs; players get just the General rows (no tabs).
   // No section headers. History + Delete Trip are buttons at the bottom of General. (The website keeps its shared lists.)
@@ -188,31 +194,39 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   const failed = !!detailsError || !!setup.status?.failed;
   const statusText = detailsError || (setup.status?.failed ? setup.status.text : saving ? "Saving…" : dirty ? "Unsaved changes. Tap Save to keep them." : setup.status?.text ?? "");
   // The same Save as Edit profile (owner 2026-11-30): gold text, dim until something changes.
-  const saveButton = organizer ? <SaveButton onPress={() => void saveAll()} disabled={!dirty} saving={saving} /> : undefined;
+  const saveButton = organizer ? <SaveButton onPress={() => void saveAll()} disabled={!dirty} saving={saving} glass /> : undefined;
 
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={page === "home" ? leave : back}>
       <FullScreenPage style={styles.page}>
         <TripAreaHeader title={title} backLabel={page === "home" ? "Back to trip" : "Back to settings"} onBack={page === "home" ? leave : back} right={saveButton} />
-        {page === "home" && organizer && <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Settings sections">
-          {APP_SECTIONS.map((name) => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: section === name }} onPress={() => setSection(name)}
-            style={[styles.tab, section === name && styles.tabOn]}><Text style={[styles.tabText, section === name && styles.tabTextOn]}>{name}</Text></Pressable>)}
-        </View>}
+        {page === "home" && organizer && <GlassSegments items={APP_SECTIONS.map((name) => ({ id: name, text: name }))} value={section}
+          onPress={setSection} label="Settings sections" style={styles.tabs} />}
         {!!statusText && <Text style={[styles.status, failed && styles.bad]} accessibilityLiveRegion="polite">{statusText}</Text>}
-        <TripSettingsDetailContext.Provider value={page !== "home"}><ScrollView contentContainerStyle={{ padding: gutter, gap: page === "home" ? 14 : 8, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+        <TripSettingsDetailContext.Provider value={page !== "home"}><ScrollView contentContainerStyle={{ padding: gutter, paddingTop: page === "General Settings" ? 0 : gutter, gap: page === "home" ? 14 : 8, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
             {(!organizer || section === "General") && <>
               {organizer && <>
                 <View style={styles.competitionDestinations}>
                   <SettingsDestinationTile icon="gearshape.fill" first="General" second="Settings" onPress={() => setPage("General Settings")} />
-                  <SettingsDestinationTile icon="calendar" first="Golf" second="Schedule" onPress={() => setPage(compOn ? "Golf Schedule and Competition" : "Golf Schedule")} />
+                  <SettingsDestinationTile icon="calendar" first="Golf" second="Schedule" onPress={() => setPage("Golf Schedule")} />
                 </View>
                 {compOn && <View style={styles.competitionDestinations}>
                   <SettingsDestinationTile icon="person.3.fill" first="Team" second="Settings" onPress={() => setPage("Team Settings")} />
                   <SettingsDestinationTile icon="person.2.fill" first="Indi" second="Settings" onPress={() => setPage("Indi Settings")} />
                 </View>}
               </>}
-              <View>{(organizer ? APP_GENERAL_CARDS.filter((name) => name !== "General Settings") : APP_GENERAL_CARDS).map(card)}</View>
+              {(() => {
+                const names = (organizer ? APP_GENERAL_CARDS.filter((name) => name !== "General Settings") : APP_GENERAL_CARDS)
+                  .filter((name) => name !== "Watch the Golf Trips tour" && (organizer || name !== "Balata Live"));
+                return Array.from({ length: Math.ceil(names.length / 2) }, (_, row) => {
+                  const rowNames = names.slice(row * 2, row * 2 + 2);
+                  return <View key={row} style={styles.competitionDestinations}>
+                    {rowNames.map(card)}
+                    {rowNames.length === 1 && <View style={styles.competitionTile} />}
+                  </View>;
+                });
+              })()}
             </>}
             {organizer && section === "Competition" && <View style={styles.competitionDestinations}>
               <CompetitionTypeTile kind="team" active={!!lct?.team} onToggle={(value) => slideCompetitionType("team", value)} onOpen={() => setPage("Team Settings")} />
@@ -236,16 +250,21 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
             {organizer && section === "Scorecards" && <TripScorecards tripId={trip.trip.id} values={setup.values} basis={basis} members={trip.members}
               competitive={!!(lct && (lct.individual || lct.team))} onPlayerScoring={() => setPage("Player Scoring")} />}
           </>}
-          {page === "General Settings" && <Section title="Trip ID"><Text selectable style={styles.code}>{trip.trip.trip_code ?? "Unavailable"}</Text>{trip.trip.trip_code && <Pressable accessibilityRole="button" accessibilityLabel="Share Trip ID" onPress={() => void shareLink({ text: `Join ${trip.trip.name} on Balata with Trip ID ${trip.trip.trip_code}` })} style={styles.shareInline}><SymbolView name={SHARE_ICON} size={16} weight="semibold" tintColor={colors.cream} /><Text style={styles.code}>Share</Text></Pressable>}</Section>}
-          {page === "General Settings" && organizer && <TripLink tripId={trip.trip.id} tripName={trip.trip.name} onReset={() => void invite.fresh()} />}
           {page === "General Settings" && (organizer ? <GeneralEditor {...editorProps} details={details} onDetails={setDetails} /> : <General trip={trip} draft={draft} values={setup.values} />)}
-          {page === "General Settings" && organizer && <TripTimeZone tripId={trip.trip.id} />}
+          {page === "General Settings" && <GoldBox style={styles.tripShareCard} accessibilityLabel="Trip ID">
+            <Text style={styles.tripShareTitle}>Trip ID</Text>
+            <Text style={styles.tripShareDescription}>Share this ID so players can find your trip.</Text>
+            <View style={[styles.tripShareRow, styles.tripShareValueBox]}>
+              <Text selectable style={styles.tripShareCode}>{trip.trip.trip_code ?? "Unavailable"}</Text>
+              {trip.trip.trip_code && <SharePill light label="Share" accessibilityLabel="Share Trip ID" onPress={() => void shareLink({ text: `Join ${trip.trip.name} on Balata with Trip ID ${trip.trip.trip_code}` })} />}
+            </View>
+          </GoldBox>}
+          {page === "General Settings" && organizer && <TripLink tripId={trip.trip.id} tripName={trip.trip.name} onReset={() => void invite.fresh()} />}
           {page === "Games" && <Games {...editorProps} />}
           {page === "Individual Competition" && <Competition {...editorProps} kind="individual" />}
           {page === "Team Settings" && <Competition {...editorProps} kind="team" />}
           {page === "Indi Settings" && <Competition {...editorProps} kind="individual" />}
-          {page === "Golf Schedule and Competition" && <ScheduleCompetition {...editorProps} competition />}
-          {page === "Golf Schedule" && <ScheduleCompetition {...editorProps} competition={false} />}
+          {(page === "Golf Schedule and Competition" || page === "Golf Schedule") && <ScheduleCompetition {...editorProps} />}
           {page === "Teams" && <TeamsEditor {...editorProps} />}
           {page === "Skins" && <Skins {...editorProps} />}
           {/* Pairs (owner 2026-12-08): pair-vs-pair matchups set by the organizer or drawn at random. */}
@@ -285,12 +304,10 @@ function SettingsDestinationTile({ icon, first, second, onPress }: { icon: SFSym
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <Pressable accessibilityRole="button" accessibilityLabel={second ? `${first} ${second}` : first} onPress={onPress}
     style={({ pressed }) => [styles.competitionTile, pressed && { opacity: 0.76 }]}>
-    <View style={styles.competitionIcon}>
-      <GlassBacking radius={14} tint={glassGoldTint} />
-      <SymbolView name={icon} size={22} weight="medium" tintColor={colors.avatarGold} />
-    </View>
-    <Text style={styles.competitionTileText}>{first}</Text>
-    {second && <Text style={styles.competitionTileText}>{second}</Text>}
+    <LiftedBox outline="none" corner={24} style={styles.competitionIcon} contentStyle={styles.competitionIconContent}>
+      <SymbolView name={icon} size={40} weight="medium" tintColor={colors.avatarGold} />
+    </LiftedBox>
+    <Text style={styles.competitionTileText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>{second ? `${first} ${second}` : first}</Text>
   </Pressable>;
 }
 
@@ -497,11 +514,11 @@ function BalataLiveSettings({ trip, onChanged }: { trip: SavedGolfTrip; onChange
  * hidden key. It never expires; Share (Apple's share sheet, Copy built in) sends it anywhere; Reset makes a new key so the old link stops working.
  */
 /** Small pill with Apple's share icon; opens the share sheet (which has Copy built in). */
-function SharePill({ label, accessibilityLabel, disabled, onPress, style }: { label: string; accessibilityLabel: string; disabled?: boolean; onPress: () => void; style?: object }) {
+function SharePill({ label, accessibilityLabel, disabled, onPress, style, light = false }: { label: string; accessibilityLabel: string; disabled?: boolean; onPress: () => void; style?: object; light?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} disabled={disabled} onPress={onPress} style={[styles.small, styles.shareInline, style, disabled && styles.dim]}>
-    <SymbolView name={SHARE_ICON} size={14} weight="semibold" tintColor={colors.cream} /><Text style={styles.smallText}>{label}</Text>
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} disabled={disabled} onPress={onPress} style={[styles.small, styles.shareInline, light && styles.tripShareButton, style, disabled && styles.dim]}>
+    <SymbolView name={SHARE_ICON} size={14} weight="semibold" tintColor={light ? colors.maroon900 : colors.cream} /><Text style={[styles.smallText, light && styles.tripShareButtonText]}>{label}</Text>
   </Pressable>;
 }
 
@@ -526,14 +543,18 @@ function TripLink({ tripId, tripName, onReset }: { tripId: string; tripName: str
   const reset = () => Alert.alert("Reset the trip link?", undefined, [
     { text: "Keep", style: "cancel" },
     { text: "Reset", style: "destructive", onPress: async () => { setBusy(true); const ok = await ask("POST"); setBusy(false); if (ok) { onReset(); setNote("New link made"); } } }]);
-  return <Section title="Trip link">
-    <Text style={styles.muted} selectable numberOfLines={2}>{url ?? (note || "Getting your link…")}</Text>
-    <View style={styles.row}>
-      <SharePill label="Share" accessibilityLabel="Share Trip link" disabled={!url} onPress={() => void share()} />
+  return <GoldBox style={styles.tripShareCard} accessibilityLabel="Trip link">
+    <Text style={styles.tripShareTitle}>Trip link</Text>
+    <Text style={styles.tripShareDescription}>Invite players to join your trip.</Text>
+    <View style={[styles.tripShareRow, styles.tripShareValueBox]}>
+      <Text style={styles.tripShareUrl} selectable numberOfLines={1}>{url ?? (note || "Getting your link…")}</Text>
+      <SharePill light label="Share" accessibilityLabel="Share Trip link" disabled={!url} onPress={() => void share()} />
+    </View>
+    <View style={styles.tripShareActions}>
       <Pressable accessibilityRole="button" disabled={!link || busy} onPress={reset} style={[styles.small, { borderColor: colors.errorOnMaroon }, (!link || busy) && styles.dim]}><Text style={[styles.smallText, styles.bad]}>{busy ? "Resetting…" : "Reset link"}</Text></Pressable>
     </View>
-    {url && !!note && <Text style={styles.muted}>{note}</Text>}
-  </Section>;
+    {url && !!note && <Text style={styles.tripShareDescription}>{note}</Text>}
+  </GoldBox>;
 }
 
 function PlayerScoring({ tripId, profileId, values, write }: { tripId: string; profileId: string; values: Record<string, unknown>; write: (field: string, value: unknown) => void }) {
@@ -691,18 +712,15 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   bottomText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   bottomDanger: { borderColor: "#ff9b9b" },
   bottomDangerText: { color: "#ff9b9b" },
-  // Organizer tabs: the Golf tab's Board · Games · Stats · Predict look (gold outlined pill on the picked one).
-  tabs: { flexDirection: "row", paddingHorizontal: gutter, marginTop: 4, marginBottom: 2 },
-  tab: { flex: 1, height: 34, marginHorizontal: 2, borderRadius: radius.control, borderWidth: 1.5, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
-  tabOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.08)" },
-  tabText: { fontFamily: fonts.capsBold, fontSize: 15, color: "rgba(251,248,241,0.6)" },
-  tabTextOn: { color: colors.avatarGold },
-  competitionDestinations: { flexDirection: "row", gap: 12, marginBottom: 12 },
+  // Organizer sections use the same Liquid Glass capsule as the Golf tab's segmented selector.
+  tabs: { marginTop: 4, marginBottom: 2 },
+  competitionDestinations: { flexDirection: "row", gap: 16, marginBottom: 12 },
   competitionTypeTile: { flex: 1, alignItems: "stretch" },
   competitionTypeSlider: { alignSelf: "center", marginHorizontal: 0, marginBottom: 2 },
-  competitionTile: { flex: 1, minHeight: 116, alignItems: "center", justifyContent: "center", paddingVertical: 10 },
-  competitionIcon: { width: 48, height: 48, marginBottom: 8, alignItems: "center", justifyContent: "center", borderRadius: 14, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(220,196,149,0.45)", backgroundColor: "rgba(220,196,149,0.08)" },
-  competitionTileText: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 18, color: colors.cream, textAlign: "center" },
+  competitionTile: { flex: 1, minHeight: 118, alignItems: "center", justifyContent: "center", paddingVertical: 8 },
+  competitionIcon: { width: "100%", height: 76, marginBottom: 8 },
+  competitionIconContent: { alignItems: "center", justifyContent: "center" },
+  competitionTileText: { width: "100%", fontFamily: fonts.semibold, fontSize: 18, lineHeight: 23, color: colors.cream, textAlign: "center" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   card: { width: "48%", flexGrow: 1, minHeight: 84, padding: 14, justifyContent: "flex-end", borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
@@ -737,6 +755,16 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   buttonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardLink, paddingVertical: 6 },
   code: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 1, color: colors.goldBright },
+  tripShareCard: { marginTop: 4, marginBottom: 0, paddingVertical: 18, paddingHorizontal: 16, borderRadius: radius.card, borderWidth: 1, borderColor: colors.tripLineFaint, backgroundColor: colors.maroon900 },
+  tripShareTitle: { fontFamily: fonts.semibold, fontSize: 22, color: colors.avatarGold },
+  tripShareDescription: { marginTop: 6, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.cream },
+  tripShareRow: { marginTop: 10, flexDirection: "row", alignItems: "center", gap: 8 },
+  tripShareValueBox: { height: 42, paddingLeft: 12, paddingRight: 4, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(220,196,149,0.35)", backgroundColor: colors.tripFill },
+  tripShareCode: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 1, color: colors.goldBright },
+  tripShareUrl: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 13, color: "rgba(251,248,241,0.8)" },
+  tripShareButton: { height: 34, paddingHorizontal: 12, borderRadius: 9, borderColor: colors.cream, backgroundColor: colors.cream },
+  tripShareButtonText: { fontFamily: fonts.bold, color: colors.maroon900 },
+  tripShareActions: { flexDirection: "row", marginTop: 8 },
   member: { gap: 6, paddingVertical: 8 },
   openSlot: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 42 },
   slotNumber: { width: 18, fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold, fontVariant: ["tabular-nums"] },

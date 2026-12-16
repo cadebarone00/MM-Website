@@ -81,7 +81,7 @@ export interface TripPlayer { id: string; name: string; team: 0 | 1 | null; roun
 /** `open` (owner 2026-12-08): not a real match but a round's unpaired players (left = team 1, right = team 2), paired at
  *  random on every run, `open` players a side (see TripRound.fill). */
 /** `counting` (owner 2026-12-08): not a match but a Counting Scores round (left = team 1, right = team 2), its Count. */
-export interface TripMatch { left: string[]; right: string[]; points: number; nassau: boolean; net?: boolean; format?: string; open?: number; counting?: number }
+export interface TripMatch { left: string[]; right: string[]; points: number; nassau: boolean; nassauPoints?: [number, number, number]; net?: boolean; format?: string; open?: number; counting?: number }
 
 /** How a team format turns two players' holes into one team score (owner 2026-12-07). */
 export type TeamScoring = "bestball" | "scramble" | "shamble" | "alternate" | "singles" | "stableford";
@@ -410,9 +410,9 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     for (const { match, left, right, at } of games) {
       if (!left.length || !right.length) continue;
       const leftTeam = players[left[0]].team ?? 0;
-      const segments = match.nassau ? [[0, 9], [9, 18], [0, 18]] : [[0, 18]];
-      const worth = (from: number, to: number) => match.points * (match.nassau && to - from === 9 ? 0.5 : 1); // Nassau ½ / ½ / 1 (owner 2026-12-14)
-      for (const [from, to] of segments) {
+      const segments: [number, number, number][] = match.nassau ? [[0, 9, 0], [9, 18, 1], [0, 18, 2]] : [[0, 18, 0]];
+      const nassauPoints = match.nassauPoints ?? [match.points / 2, match.points / 2, match.points];
+      for (const [from, to, segment] of segments) {
         let lead = 0, closed: number | null = null;
         for (let h = from; h < to; h++) {
           const score = (p: number) => holes[p][h] - (match.net ? received[r][p][h] : 0);
@@ -429,7 +429,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
           [left, right].forEach((sidePlayers, which) => teamScores[r][index][which].push(teamScore(how, sidePlayers, holes, r, match.net ? received[r] : null)));
         }
         const result = lead > 0 ? 1 : lead < 0 ? 0 : 0.5;
-        const w = worth(from, to);
+        const w = match.nassau ? nassauPoints[segment] : match.points;
         simTeam[leftTeam] += w * result;
         simTeam[1 - leftTeam] += w * (1 - result);
         for (const p of left) simPlayer[p] += w * result;

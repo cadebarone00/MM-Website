@@ -60,11 +60,11 @@ export function matchResult(input: MatchInput): MatchResult {
   const nassau = rules.nassau && !stroke ? { front: part(1, 9), back: part(10, 18), overall } : null;
   const parts = nassau ? [nassau.front, nassau.back, nassau.overall] : [overall];
 
-  // Nassau (owner 2026-12-14): Front ½, Back ½, Overall 1 of the match's points.
-  const weights = nassau ? [0.5, 0.5, 1] : [1];
+  // Nassau points default to the legacy Front ½, Back ½, Overall 1 split unless explicitly configured.
+  const values = nassau ? rules.nassauPoints ?? [rules.pointsPerMatch / 2, rules.pointsPerMatch / 2, rules.pointsPerMatch] : [rules.pointsPerMatch];
   const points: [number, number] = [0, 0], projected: [number, number] = [0, 0];
   for (const [k, p] of parts.entries()) {
-    const ppm = rules.pointsPerMatch * weights[k];
+    const ppm = values[k] ?? rules.pointsPerMatch;
     const share = (l: number): [number, number] => (l > 0 ? [ppm, 0] : l < 0 ? [0, ppm] : [ppm / 2, ppm / 2]);
     const proj = p.thru ? share(p.lead) : ([ppm / 2, ppm / 2] as [number, number]);
     projected[0] += proj[0]; projected[1] += proj[1];
