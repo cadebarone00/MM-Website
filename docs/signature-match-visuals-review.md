@@ -18,6 +18,14 @@ Scope revision 1. Read-only match replay in the existing Expo trip match sheet: 
 
 Team points race follows an authoritative round-by-round award ledger covering Nassau, counting-score rounds and corrections; a final total alone cannot establish its path. Career trajectory, fingerprints and categorical miss maps follow as platform features. Predict visuals wait for recorded live-stat inputs and explicit model authority by format. Model-versus-market remains Maroon-only and last.
 
+## Validation evidence
+
+- Shared replay and existing match-card tests: 11 passed (2026-12-16), including gaps, incomplete Fourball, early finishes, ties, corrections and unsupported/conflicting results.
+- Focused TypeScript/React-hooks lint passed. The latest full mobile typecheck passed after unrelated settings edits in the shared checkout were resolved.
+- Browser harness of the real replay component with native primitive adapters: slider, previous/next, hole selection, Latest and 393px overflow checks passed. This is not native-device validation; the harness substitutes DOM primitives and fonts.
+- Workflow HTML regenerated; change panel, navigation and search exercised in Chromium. Compliance metadata and app-first checks passed (app-first reported unrelated website warnings).
+- Full mobile suite encountered the existing Windows path-separator failure in `appRoutes.test.ts`; it compares backslash paths with slash route names. No routes were added by this feature. Native gestures, fonts, screen-reader interaction and release review remain pending.
+
 ## Compliance review
 
 Status: `review_required`; internal implementation review, not professional clearance. Accountable release owner, entity, jurisdictions, audience ages, policy/security reviewers and next review date are unassigned. Review before release; reopen on scope changes.

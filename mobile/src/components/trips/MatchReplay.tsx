@@ -48,7 +48,7 @@ export function MatchReplay({ card, names, paint, selected, onSelect }: {
       <Text style={[styles.baseline, { color: c.cream }]}>AS</Text>
     </View>
     <View style={styles.axis}><Text style={[styles.caption, ink]}>Start</Text><Text style={[styles.caption, ink]}>Hole {n}</Text></View>
-    <Slider value={frame.hole} minimumValue={0} maximumValue={Math.max(1, frame.limit)} step={1} disabled={!frame.limit}
+    <Slider value={frame.hole} minimumValue={0} maximumValue={Math.max(1, n)} upperLimit={Math.max(1, frame.limit)} step={1} disabled={!frame.limit}
       onValueChange={onSelect} minimumTrackTintColor={c.avatarGold} maximumTrackTintColor={c.avatarRing} thumbTintColor={c.avatarGold}
       accessibilityLabel="Replay completed holes" accessibilityValue={{ min: 0, max: frame.limit, now: frame.hole, text: `${frame.hole ? `After hole ${frame.hole}` : "Before play"}. ${frame.status}` }} />
     <View style={styles.controls}>
