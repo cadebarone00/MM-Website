@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
  * behind-the-scenes tool. Signed-in accounts with platform_role = 'admin' only; everyone else gets a plain 404.
  */
 const TOOLS = [
+  { href: "/admin/hq", title: "Balata HQ", text: "Executive overview and internal business operations." },
   { href: "/admin/sponsorships", title: "Sponsorships & UI", text: "Design scoreboard side panels and plan daily rotations." },
   { href: "/admin/announcements", title: "Announcements", text: "Full-screen messages in the app: holidays, sales, new features. Schedule them, with an optional lock-screen push." },
   { href: "/admin/message-reports", title: "Message reports", text: "Messages people reported: read them and mark them resolved." },

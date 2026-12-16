@@ -240,13 +240,13 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   </View>;
   const playerHeader = <GoldBox flushTop topGlow={false} outline="none" style={styles.headerBox}>
     <View style={[styles.header, atmosphericStats ? styles.headerLive : headerContent ? { paddingBottom: 16 } : undefined]}>
-      {atmosphericStats ? <>
-        <View style={styles.profileRowLive}>
+      {atmosphericStats ? <View style={styles.profileRowLive}>
+        <View style={styles.photoSnapshotLive}>
           <View style={styles.photoLive}><Avatar name={name} photoUrl={avatarUrl} size={120} /></View>
-          {identity}
+          {roundSnapshot}
         </View>
-        {roundSnapshot}
-      </> : <>
+        {identity}
+      </View> : <>
         <Avatar name={name} photoUrl={avatarUrl} size={120} />
         {identity}
       </>}
@@ -505,9 +505,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slimStatus: { flexShrink: 0, textAlign: "right", fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   slimName: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   header: { flexDirection: "row", alignItems: "center", gap: 44, paddingHorizontal: gutter, paddingVertical: 24 },
-  headerLive: { flexDirection: "column", alignItems: "stretch", gap: 0, paddingHorizontal: 6, paddingTop: 6, paddingBottom: 16 },
+  headerLive: { flexDirection: "row", alignItems: "flex-start", gap: 0, paddingHorizontal: 6, paddingTop: 6, paddingBottom: 16 },
   profileRowLive: { flexDirection: "row", alignItems: "flex-start" },
-  photoLive: { width: 120, flexShrink: 0, marginLeft: 12, marginTop: 8 },
+  photoSnapshotLive: { width: "32%", minWidth: 120, flexShrink: 0, marginLeft: 12, marginTop: 8, alignItems: "stretch" },
+  photoLive: { width: "100%", flexShrink: 0 },
   headerIdentity: { flexShrink: 1, minWidth: 0, alignItems: "center" },
   headerIdentityLive: { flex: 1, marginLeft: 24, marginTop: 32, alignSelf: "flex-start", alignItems: "flex-start", justifyContent: "flex-start", gap: 0, minWidth: 0 },
   liveName: { alignSelf: "stretch", textAlign: "left", fontSize: 22, lineHeight: 26 },
@@ -558,7 +559,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   teamValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   teamResult: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
   snapshot: { flexDirection: "row", gap: 10, marginHorizontal: gutter, marginTop: 4, marginBottom: 8 },
-  snapshotLive: { flexDirection: "column", alignSelf: "stretch", marginHorizontal: 12, marginTop: 8, marginBottom: 0, gap: 3 },
+  snapshotLive: { flexDirection: "column", alignSelf: "stretch", marginHorizontal: 0, marginTop: 8, marginBottom: 0, gap: 3 },
   snapshotColumnCompact: { width: "100%", flex: 0 },
   snapDivider: { width: 1, marginTop: 28, marginBottom: 8, backgroundColor: cream(0.18) },
   snapTitle: { marginBottom: 6, fontFamily: fonts.capsBold, fontSize: 12, color: colors.avatarGold },

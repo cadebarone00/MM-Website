@@ -35,25 +35,7 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
-    "**/*.mts",
-    ".next-savedtrip-check/types/**/*.ts",
-    ".next-savedtrip-check/dev/types/**/*.ts",
-    ".next-v1-retirement/types/**/*.ts",
-    ".next-v1-retirement/dev/types/**/*.ts",
-    ".next-sim/types/**/*.ts",
-    ".next-sim/dev/types/**/*.ts",
-    ".next-sim-alt/types/**/*.ts",
-    ".next-sim-alt/dev/types/**/*.ts",
-    ".next-domaincheck/types/**/*.ts",
-    ".next-domaincheck/dev/types/**/*.ts",
-    ".next-dashcheck/types/**/*.ts",
-    ".next-dashcheck/dev/types/**/*.ts",
-    ".next-chromecheck/types/**/*.ts",
-    ".next-chromecheck/dev/types/**/*.ts",
-    ".next-logocheck/types/**/*.ts",
-    ".next-logocheck/dev/types/**/*.ts",
-    ".next-iphone-preview/types/**/*.ts",
-    ".next-iphone-preview/dev/types/**/*.ts"
+    "**/*.mts"
   ],
   "exclude": [
     "node_modules",
@@ -61,6 +43,8 @@
     "ios/App/App/public",
     "android/app/src/main/assets/public",
     "out/backups",
-    "mobile"
+    "mobile",
+    ".next-*",
+    "out"
   ]
 }
