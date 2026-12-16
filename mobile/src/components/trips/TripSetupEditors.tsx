@@ -611,6 +611,7 @@ export function Skins({ values, write, basis, trip, readOnly, scoring }: Props) 
   const players = acceptedMembers(trip.members);
   const all = players.map((_, i) => i);
   const [editing, setEditing] = useState<ScheduleSlot | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   return <>
     <Box title="Skins">
       <Toggle label="Skins" value={on} disabled={readOnly} onChange={(v) => write("skinsOn", v)} />
