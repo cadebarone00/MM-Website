@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useId } from "react";
 import { COMPETITION_FORMATS, type CompetitionFormat, type CompetitionRound, type CompetitionRoundChange } from "@/lib/platform/golfTripCompetitionPreview";
 import styles from "./GolfTripCompetition.module.css";
@@ -44,7 +45,7 @@ export function GolfTripCompetition({ rounds, onChange, showBulk = true }: {
         return <article key={round.id} className={styles.row} aria-label={prefix}>
           <div className={styles.cell}><span className={styles.label}>Date</span><time dateTime={round.date}>{new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${round.date}T12:00:00Z`))}</time></div>
           <div className={styles.cell}><span className={styles.label}>Round</span><span>{round.number}</span></div>
-          <div className={styles.cell}><span className={styles.label}>Course</span><span>{round.course}</span></div>
+          <div className={styles.cell}><span className={styles.label}>Course</span><span>{courseDisplayName(round.course)}</span></div>
           <div className={styles.cell}><span className={styles.label}>Format</span>{onChange
             ? <div className={styles.choices} role="group" aria-label={`${prefix} format`}>
               {COMPETITION_FORMATS.map(format => <button key={format} type="button" className={styles.choice} aria-pressed={round.format === format} disabled={locked} onClick={() => onChange({ format: format as CompetitionFormat }, round.id)}>{format}</button>)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, Copy, Plus, Share2, X } from "lucide-react";
@@ -69,7 +70,7 @@ export function CodeTournamentCreate({ sample = false }: { sample?: boolean } = 
           <input inputMode="decimal" placeholder="e.g. 8.4" value={handicap} onChange={(event) => setHandicap(event.target.value)} /></label>}
         <fieldset className={styles.field}><legend>Rounds</legend>
           {rounds.length > 0 && <ol className={own.roundList}>{rounds.map((round, i) => <li key={i}>
-            <span><b>Round {i + 1}</b> · {round.setup.course.name}<small>{roundDate(round.date)}{round.setup.tee ? ` · ${round.setup.tee.name} tees` : ""}</small></span>
+            <span><b>Round {i + 1}</b> · {courseDisplayName(round.setup.course.name)}<small>{roundDate(round.date)}{round.setup.tee ? ` · ${round.setup.tee.name} tees` : ""}</small></span>
             <button type="button" className={styles.remove} aria-label={`Remove round ${i + 1}`} onClick={() => setRounds((all) => all.filter((_, j) => j !== i))}><X size={16} aria-hidden="true" /></button>
           </li>)}</ol>}
           <button type="button" className={own.addRound} onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /> {rounds.length ? "Add another round" : "Add a round"}</button>

@@ -32,7 +32,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["App Skins", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Account Creation simulator", "Friends simulator", "Trip simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim", "Testimonial ask"]);
+const simulatorSections = new Set(["Account Creation simulator", "Friends simulator", "Trip simulator", "Trip onboarding simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim", "Testimonial ask"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -85,6 +85,10 @@ export default function BuildingBlocks() {
         <Section title="Trip simulator">
           <Text style={styles.body}>The real trip page on a made-up trip: every tab, Golf Schedule, Trip Settings, Start round. Changes are pretend. Tap SIM (top right) for the controls.</Text>
           <Button label="Open Trip simulator" variant="dark" onPress={() => router.push("/dev/trip")} />
+        </Section>
+        <Section title="Trip onboarding simulator">
+          <Text style={styles.body}>Every Create a Trip page, start to finish: name, place and dates, what's next, rounds, competition, flights, hotel, rental car, then Create Trip and the invite link. Type anything: nothing is saved and no trip is made. Tap SIM to jump to a page or start over.</Text>
+          <Button label="Open Trip onboarding simulator" variant="dark" onPress={() => router.push("/dev/trip-onboarding")} />
         </Section>
         <Section title="Import Round simulator">
           <Text style={styles.body}>The real Import Round page on a sample course: Totals, Hole By Hole, Hole By Hole With Stats. Saves are pretend. Tap SIM (top right) for the controls.</Text>

@@ -4,7 +4,7 @@
 
 Generated 2026-12-15 by a read-only script from the code, plus one round of plain GET requests to https://www.balatagolfapp.com as a signed-out stranger (dummy IDs, no secrets, nothing written). Companion to [public-site-access-audit.md](public-site-access-audit.md) (findings). CSV copy for filtering: public-site-access-inventory.csv.
 
-**Proposed-access legend:** **P** = Public (explicit exception); **PS** = Public sign-in step; **S** = Secret-only (cron/server); **A** = Any signed-in account; **T** = Tester or admin; **AD** = Admin (+ tester gate); **X** = Closed in Pre-Launch; **D** = Dev only.
+**Proposed-access legend:** **P** = Public (explicit exception); **PS** = Public sign-in step; **S** = Secret-only (cron/server); **A** = Any signed-in account; **T** = Admin (Cade/Cam) or explicitly approved account; **AD** = Admin only; **X** = Closed; **D** = Dev only. The route inventory records the audit snapshot; the local middleware implementation now enforces the exact page/API allowlist, but this generated inventory has not yet been re-probed against a deployed build.
 
 **How to read "Auth evidence" / "Authorization check":** found by reading each route file's imports and calls. "none visible in file" means the route file itself shows no sign-in call: it is either a thin wrapper around a shared handler (then the check lives there) or genuinely open. The stranger probe is the tie-breaker for GET routes. Every "delegated or none" row must be proven by the Phase 1 test matrix before any rule changes.
 

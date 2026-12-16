@@ -93,7 +93,7 @@ function FeedScreen() {
       <div aria-hidden="true"><TestimonialCards /></div>
     </div>
     <div className={styles.fade} aria-hidden="true">
-      <strong>Hear it from the crew</strong>
+      <strong>Hear it from golfers</strong>
       <span>What groups say after a season on Balata.</span>
       <small>EXAMPLE REVIEWS · REAL ONES COMING SOON</small>
     </div>

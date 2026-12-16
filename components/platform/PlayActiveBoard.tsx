@@ -1,4 +1,5 @@
 ﻿import { useEffect, useState } from "react";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Search } from "lucide-react";
@@ -33,7 +34,7 @@ export function PlayActiveBoard({ signedIn, preview, onRange }: { signedIn: bool
           const detailResponse = await fetch(`/api/rounds/shared/${encodeURIComponent(body.id)}`, { cache: "no-store" });
           const detail = await detailResponse.json() as { ok?: boolean; round?: SharedRound };
           if (!detailResponse.ok || !detail.ok || !detail.round) throw new Error("round unavailable");
-          if (!cancelled && detail.round.status === "live") setActive({ name: detail.round.setup.course.name, place: detail.round.setup.course.place, href: `/rounds/new?round=${encodeURIComponent(body.id)}` });
+          if (!cancelled && detail.round.status === "live") setActive({ name: courseDisplayName(detail.round.setup.course.name), place: detail.round.setup.course.place, href: `/rounds/new?round=${encodeURIComponent(body.id)}` });
         } else if (!cancelled && local?.setup?.course && !local.sharedId) {
           setActive({ name: local.setup.course.name, place: local.setup.course.place, href: "/rounds/new?resume=1" });
         }

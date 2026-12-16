@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { BackButton } from "~/components/BackButton.tsx";
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
@@ -102,36 +103,7 @@ export function StartRoundPage({ data, onStart, onBack, busy = false, problem }:
         {!play && round.type !== "none" && (
           <>
             <Text style={styles.label}>Your Round</Text>
-            <LiftedBox outline="none" contentStyle={styles.box}>
-              {round.type === "stroke" ? (
-                <>
-                  <Text style={styles.roundTitle} numberOfLines={1}>{round.course}</Text>
-                  {round.tee ? (
-                    <View style={styles.teeRow}>
-                      <View style={styles.teeSquare}><View style={[styles.teeFill, { backgroundColor: teeColor(round.tee.name) }]} /></View>
-                      <Text style={styles.lineText} numberOfLines={1}>{[round.tee.name, round.tee.yards ? `${round.tee.yards.toLocaleString()} yds` : null,
-                        round.tee.rating != null && round.tee.slope != null ? `${round.tee.rating} / ${round.tee.slope}` : null].filter(Boolean).join(" · ")}</Text>
-                    </View>
-                  ) : null}
-                  <Text style={styles.gold} numberOfLines={1}>{[round.roundLabel, round.holes, round.place].filter(Boolean).join(" · ")}</Text>
-                </>
-              ) : (
-                <>
-                  {/* The Match Selection match row (owner 2026-12-08): team names on their own side, players in curved boxes with
-                      the team color glowing in from the outside edge, VS in the middle. Same height for 1 v 1 and 2 v 2. */}
-                  <Text style={styles.roundTitle} numberOfLines={1}>{round.title}</Text>
-                  <View style={styles.teamNames}>
-                    <Text style={styles.teamName} numberOfLines={1}>{round.sides[0].name}</Text>
-                    <Text style={[styles.teamName, styles.teamNameRight]} numberOfLines={1}>{round.sides[1].name}</Text>
-                  </View>
-                  <View style={styles.match}>
-                    <Side side={round.sides[0]} align="left" />
-                    <GoldBox outline="none" style={styles.vsBox}><View style={styles.vsBoxInside}><Text style={styles.vs}>VS</Text></View></GoldBox>
-                    <Side side={round.sides[1]} align="right" />
-                  </View>
-                </>
-              )}
-            </LiftedBox>
+            <YourRoundBox round={round} />
           </>
         )}
 
@@ -171,6 +143,45 @@ export function StartRoundPage({ data, onStart, onBack, busy = false, problem }:
 }
 
 /** One side of the match: always room for two players (so 1 v 1 and 2 v 2 are the same size); one player sits in the middle. */
+/**
+ * The "Your Round" box (stroke: course, tee, round · holes · place; match: the two sides). Exported for the trip Round
+ * Setup's Round Preview (owner 2026-12-16): the organizer sees exactly the card players will.
+ */
+export function YourRoundBox({ round }: { round: Exclude<StartRoundData["round"], { type: "none" }> }) {
+  return (
+      <LiftedBox outline="none" contentStyle={styles.box}>
+        {round.type === "stroke" ? (
+          <>
+            <Text style={styles.roundTitle} numberOfLines={1}>{courseDisplayName(round.course)}</Text>
+            {round.tee ? (
+              <View style={styles.teeRow}>
+                <View style={styles.teeSquare}><View style={[styles.teeFill, { backgroundColor: teeColor(round.tee.name) }]} /></View>
+                <Text style={styles.lineText} numberOfLines={1}>{[round.tee.name, round.tee.yards ? `${round.tee.yards.toLocaleString()} yds` : null,
+                  round.tee.rating != null && round.tee.slope != null ? `${round.tee.rating} / ${round.tee.slope}` : null].filter(Boolean).join(" · ")}</Text>
+              </View>
+            ) : null}
+            <Text style={styles.gold} numberOfLines={1}>{[round.roundLabel, round.holes, round.place].filter(Boolean).join(" · ")}</Text>
+          </>
+        ) : (
+          <>
+            {/* The Match Selection match row (owner 2026-12-08): team names on their own side, players in curved boxes with
+                the team color glowing in from the outside edge, VS in the middle. Same height for 1 v 1 and 2 v 2. */}
+            <Text style={styles.roundTitle} numberOfLines={1}>{round.title}</Text>
+            <View style={styles.teamNames}>
+              <Text style={styles.teamName} numberOfLines={1}>{round.sides[0].name}</Text>
+              <Text style={[styles.teamName, styles.teamNameRight]} numberOfLines={1}>{round.sides[1].name}</Text>
+            </View>
+            <View style={styles.match}>
+              <Side side={round.sides[0]} align="left" />
+              <GoldBox outline="none" style={styles.vsBox}><View style={styles.vsBoxInside}><Text style={styles.vs}>VS</Text></View></GoldBox>
+              <Side side={round.sides[1]} align="right" />
+            </View>
+          </>
+        )}
+      </LiftedBox>
+  );
+}
+
 function Side({ side, align }: { side: StartRoundSide; align: "left" | "right" }) {
   const right = align === "right";
   return (

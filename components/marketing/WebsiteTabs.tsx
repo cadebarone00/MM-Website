@@ -7,7 +7,7 @@ import styles from "./MarketingWebsite.module.css";
 /** Features: each part of the app, what it does. */
 export function WebsiteFeatures({ accountActions }: { accountActions?: ReactNode }) {
   return <WebsiteShell active="Features" accountActions={accountActions}>
-    <PageIntro label="FEATURES" title={<>Everything your crew needs.<br /><em>All in one app.</em></>} copy="Plan the trip, play the round, follow it live and keep it for good." />
+    <PageIntro label="FEATURES" title={<>Everything your group needs.<br /><em>All in one app.</em></>} copy="Plan the trip, play the round, follow it live and keep it for good." />
     <section className={styles.section}>
       <div className={styles.featureList}>{FEATURES.map((f, i) => <article key={f.id} id={f.id} className={styles.featureRow}>
         <span className={styles.stepNumber}>0{i + 1}</span>

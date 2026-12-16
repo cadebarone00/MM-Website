@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useState } from "react";
@@ -79,7 +80,7 @@ export function GolfSchedule({ values, write, writeMany, basis, trip, readOnly, 
       <Toggle label="Golf on departure day" value={view.golfOnDeparture} disabled={readOnly} onChange={(v) => write("golfOnDeparture", v)} />
     </Box>
     {view.days.length === 0 && <Text style={styles.muted}>No golf days yet. Set the trip dates first.</Text>}
-    {picking && writeMany && <TripRoundScreen tripId={trip.trip.id} slot={picking} values={values} basis={basis} writeMany={writeMany} competitive={competitive}
+    {picking && writeMany && <TripRoundScreen tripId={trip.trip.id} tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }} slot={picking} values={values} basis={basis} writeMany={writeMany} competitive={competitive}
       players={acceptedMembers(trip.members).length} scoring={scoring ?? null} onClose={() => setPicking(null)} onSaved={() => { setPicking(null); onReload?.(); }} />}
     {view.days.map((day) => <Box key={day.index} title={`Golf Day ${day.index + 1} · ${isoDay(day.date)}`}>
       <Stepper label="Rounds" value={day.count} min={0} max={2} disabled={readOnly || day.slots.some((slot) => locksOf(slot, values, scoring).round) || day.date < todayIso()}
@@ -91,7 +92,7 @@ export function GolfSchedule({ values, write, writeMany, basis, trip, readOnly, 
         return <View key={slot.key} style={styles.item}>
           <Text style={styles.itemTitle}>Round {slot.number}</Text>
           <Pressable accessibilityRole="button" accessibilityHint="Change this round's course, tees, pars and more" disabled={locked || !writeMany} onPress={() => setPicking(slot)}>
-            <Text style={[styles.value, locked && styles.dim]}>{slot.course}</Text>
+            <Text style={[styles.value, locked && styles.dim]}>{courseDisplayName(slot.course)}</Text>
             {!locked && <Text style={styles.muted}>{slot.course === "Course TBD" ? "Tap to pick the course" : "Tap to change the course"}</Text>}
           </Pressable>
           <Text style={styles.label}>Tee times</Text>
@@ -265,7 +266,7 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
             <GlassBacking radius={radius.control} tint={glassGoldTint} />
             <View style={styles.teamRoundHeading}>
               <Text style={styles.teamRoundNumber}>ROUND {slot.number}</Text>
-              <Text style={styles.teamRoundCourse} numberOfLines={1}>{slot.course}</Text>
+              <Text style={styles.teamRoundCourse} numberOfLines={1}>{courseDisplayName(slot.course)}</Text>
             </View>
             <Text style={styles.teamRoundChevron}>{expanded ? "⌄" : "›"}</Text>
           </Pressable>
@@ -623,7 +624,7 @@ export function Skins({ values, write, basis, trip, readOnly, scoring }: Props) 
         const roundOn = rounds[slot.key] ?? true, locked = readOnly || locksOf(slot, values, scoring).round;
         const inSkins = setNums(playersBy[slot.key], all);
         return <View key={slot.key} style={styles.item}>
-          <Toggle label={`Round ${slot.number} · ${slot.course}`} note={roundOn ? `${inSkins.length} players` : "Off"} value={roundOn} disabled={locked} onChange={(v) => write("skinsRounds", { ...rounds, [slot.key]: v })} />
+          <Toggle label={`Round ${slot.number} · ${courseDisplayName(slot.course)}`} note={roundOn ? `${inSkins.length} players` : "Off"} value={roundOn} disabled={locked} onChange={(v) => write("skinsRounds", { ...rounds, [slot.key]: v })} />
           {roundOn && <Pressable accessibilityRole="button" onPress={() => setOpen(open === slot.key ? null : slot.key)}><Text style={styles.link}>Players {open === slot.key ? "▲" : "▼"}</Text></Pressable>}
           {roundOn && open === slot.key && players.map((p, i) => <Toggle key={p.id} label={p.displayName} value={inSkins.includes(i)} disabled={locked}
             onChange={(v) => write("skinsPlayers", { ...playersBy, [slot.key]: { $set: v ? [...inSkins, i].sort((a, b) => a - b) : inSkins.filter((x) => x !== i) } })} />)}
@@ -658,7 +659,7 @@ export function MatchSelection({ values, write, saveWith, basis, readOnly, scori
   // Rounds already played or with their matches set can't go in a box.
   const closed = (slot: ScheduleSlot) => completed.includes(slot.key) || locksOf(slot, values, scoring).round;
   const slotOf = (key: string) => slots.find((s) => s.key === key) ?? view.slots.find((s) => s.key === key);
-  const roundLine = (key: string) => { const s = slotOf(key); return s ? `Round ${s.number} · ${s.course || "Course TBD"} · ${formats[key]?.format ?? "Singles"}` : `Round ${key}`; };
+  const roundLine = (key: string) => { const s = slotOf(key); return s ? `Round ${s.number} · ${courseDisplayName(s.course) || "Course TBD"} · ${formats[key]?.format ?? "Singles"}` : `Round ${key}`; };
   const assigned = new Set(boxes.flatMap((b) => b.rounds));
   const unassigned = slots.filter((s) => !assigned.has(s.key));
   const canCreate = unassigned.some((s) => !closed(s));
@@ -790,10 +791,6 @@ function BoxSheet({ box, isNew, started, teamLabel, onClose, onSave, onDelete }:
 }
 
 /**
- * General Settings, editable for the organizer: name / destination (trip details), arrival and length, player amount.
- * Name and destination live in Trip Settings so its Save button saves them with everything else.
- */
-/**
  * Pairs → Match Selection (owner 2026-12-08, "Manual + Random"): the organizer sets each match-play round's matchups,
  * pair against pair, or draws them at random (an odd pair out sits the round out). Saved the way Match Selection saves
  * matches (`teeMatches`: each side's member places), so scoring reads them the same way.
@@ -824,7 +821,7 @@ export function PairsMatchups({ values, saveWith, basis, trip, readOnly }: Props
   return <>{slots.map((slot) => {
     const list = saved(slot.key);
     const used = new Set(list.flat());
-    return <Box key={slot.key} title={`Round ${slot.number}${slot.course ? ` · ${slot.course}` : ""}`}>
+    return <Box key={slot.key} title={`Round ${slot.number}${slot.course ? ` · ${courseDisplayName(slot.course)}` : ""}`}>
       {list.map(([a, b], i) => <View key={i} style={{ gap: 4 }}>
         <Text style={styles.label}>Match {i + 1}</Text>
         <View style={styles.row}>
@@ -842,11 +839,14 @@ export function PairsMatchups({ values, saveWith, basis, trip, readOnly }: Props
   })}</>;
 }
 
-export function GeneralEditor({ values, write, basis, trip, readOnly, details, onDetails }: Props & { details: { name: string; destination: string }; onDetails: (d: { name: string; destination: string }) => void }) {
+/**
+ * Main Trip Settings page, editable for the organizer: name / destination (trip details), arrival and length.
+ * Player amount lives in Players; trip details use Trip Settings' existing Save action.
+ */
+export function TripDetailsEditor({ values, write, basis, readOnly, details, onDetails }: Props & { details: { name: string; destination: string }; onDetails: (d: { name: string; destination: string }) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
-  const joined = acceptedMembers(trip.members).length;
   // Moving the trip's dates stays locked once a round's day has come (the server refuses it once scoring groups exist).
   const anyPlayed = view.slots.some((slot) => slot.date <= todayIso());
   const [editingName, setEditingName] = useState(false);
@@ -882,9 +882,13 @@ export function GeneralEditor({ values, write, basis, trip, readOnly, details, o
           </View>;
         })}
       </View>
-      <Stepper label="Player amount" value={Number(values.playerTotal) || joined} min={Math.max(1, joined)} max={MAX_TRIP_PLAYERS} disabled={readOnly} scorecardStyle onChange={(n) => write("playerTotal", n)} />
     </Box>
   </>;
+}
+
+export function PlayerAmountSetting({ values, write, trip, readOnly }: Pick<Props, "values" | "write" | "trip" | "readOnly">) {
+  const joined = acceptedMembers(trip.members).length;
+  return <Box title="Players"><Stepper label="Player amount" value={Number(values.playerTotal) || joined} min={Math.max(1, joined)} max={MAX_TRIP_PLAYERS} disabled={readOnly} scorecardStyle onChange={(n) => write("playerTotal", n)} /></Box>;
 }
 
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
@@ -1088,34 +1092,26 @@ export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, s
   const view = tripSchedule(values, basis);
   const [editing, setEditing] = useState<ScheduleSlot | null>(null);
   const [adding, setAdding] = useState(false);
-  const [courseQuery, setCourseQuery] = useState("");
   const total = Number(values.playerTotal) || acceptedMembers(trip.members).length;
   const canAddRound = daysWithRoom(values, basis).length > 0;
-  const query = courseQuery.trim().toLocaleLowerCase();
-  const matching = view.slots.filter((slot) => !query || slot.course.toLocaleLowerCase().includes(query));
+  const matching = view.slots;
   return <>
-    <SearchBar value={courseQuery} onChange={setCourseQuery} placeholder="Search Courses" />
-    {!readOnly && saveWith && <Pressable accessibilityRole="button" accessibilityState={{ disabled: !canAddRound }} disabled={!canAddRound} onPress={() => setAdding(true)} style={[styles.scheduleAdd, !canAddRound && styles.dim]}><Text style={styles.scheduleAddText}>+ Add round</Text></Pressable>}
-    {(adding || editing) && saveWith && <TripRoundScreen key={editing?.key ?? "new-round"} tripId={trip.trip.id} slot={editing} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith}
+    {/* Add a round like Play (owner 2026-12-16, project_specs.md "Trip rounds are added like Play rounds"): tap Search
+        courses → the course search slides up → pick one → the round's settings pull up with it → Save. */}
+    {!readOnly && saveWith && (canAddRound
+      ? <Pressable accessibilityRole="button" accessibilityLabel="Search courses to add a round" onPress={() => setAdding(true)}>
+          <View pointerEvents="none"><SearchBar value="" onChange={() => {}} placeholder="Search courses" /></View>
+        </Pressable>
+      : <Text style={styles.muted}>Every trip day already has its rounds. Change the trip dates to add more.</Text>)}
+    {(adding || editing) && saveWith && <TripRoundScreen key={editing?.key ?? "new-round"} tripId={trip.trip.id} tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }} slot={editing} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith}
       competitive={false} players={total} scoring={scoring ?? null} onClose={() => { setAdding(false); setEditing(null); }} onSaved={() => { setAdding(false); setEditing(null); onReload?.(); }} />}
-    {!matching.length && <Text style={styles.muted}>{view.slots.length ? "No scheduled courses match your search." : "No golf rounds scheduled yet."}</Text>}
-    {view.days.map((day) => {
-      const slots = day.slots.filter((slot) => matching.some((match) => match.key === slot.key));
-      if (!slots.length) return null;
-      return <View key={day.index} style={styles.teamRoundDay}>
-        <Text style={styles.teamRoundDate}>{roundDay(day.date)}</Text>
-        {slots.map((slot) => {
-          return <View key={slot.key} style={styles.teamRound}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Edit round ${slot.number}, ${slot.course}`} accessibilityState={{ disabled: readOnly }} disabled={readOnly}
-              onPress={() => setEditing(slot)} style={[styles.teamRoundHeader, readOnly && styles.dim]}>
-              <GlassBacking radius={radius.control} tint={glassGoldTint} />
-              <View style={styles.teamRoundHeading}><Text style={styles.teamRoundNumber}>ROUND {slot.number}</Text><Text style={styles.teamRoundCourse} numberOfLines={1}>{slot.course}</Text></View>
-              <SymbolView name="chevron.right" size={15} weight="semibold" tintColor={colors.avatarGold} />
-            </Pressable>
-          </View>;
-        })}
-      </View>;
-    })}
+    {!matching.length && <Text style={styles.muted}>No golf rounds scheduled yet. Search for a course to add one.</Text>}
+    {/* Owner 2026-12-16: the round boxes are our lifted box (same as ☰ Golf Schedule), not Liquid Glass. Tap one to edit it. */}
+    {view.slots.filter((slot) => matching.some((match) => match.key === slot.key)).map((slot) =>
+      <Pressable key={slot.key} accessibilityRole="button" accessibilityLabel={`Edit round ${slot.number}, ${courseDisplayName(slot.course)}`} accessibilityState={{ disabled: readOnly }} disabled={readOnly}
+        onPress={() => setEditing(slot)} style={({ pressed }) => [readOnly && styles.dim, pressed && { opacity: 0.78 }]}>
+        <ScheduleRoundBox round={{ ...slot, formatLine: null }} competitive={false} size="settings" />
+      </Pressable>)}
   </>;
 }
 

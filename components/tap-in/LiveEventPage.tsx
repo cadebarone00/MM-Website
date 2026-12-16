@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { LiveTvPage } from "./LiveTvPage";
 import { LiveHeader } from "./LiveHeader";
+import { FollowButton } from "./FollowButton";
 import { WatchPage } from "@/components/platform/WatchPage";
 import type { WatchView } from "@/lib/platform/watchView";
 import type { LiveTheme } from "@/lib/platform/liveTheme";
@@ -47,7 +48,9 @@ export function LiveEventPage({ code, sample, wide, start, theme = "maroon" }: {
     </div>;
     return theme === "green" ? <div className={styles.green}>{shell}</div> : shell;
   }
-  const page = mode === "board" ? <WatchPage code={code} sample={sample} brand={theme === "maroon" ? "The Maroon" : "Balata"} toolbar={<div className={styles.pillBar}>{pills}</div>} />
+  // A phone (owner 2026-12-16): Follow under the Board | TV mode pills.
+  const follow = sample ? null : <div className={styles.followBar}><FollowButton code={code} /></div>;
+  const page = mode === "board" ? <WatchPage code={code} sample={sample} brand={theme === "maroon" ? "The Maroon" : "Balata"} toolbar={<><div className={styles.pillBar}>{pills}</div>{follow}</>} />
     : isWide ? <LiveTvPage code={code} show="both" interactive sample={sample} controls={pills} withStats start={start} />
     : <LiveTvPage code={code} show="both" sample={sample} layout="phone" controls={<div className={styles.pillBar}>{pills}</div>} withStats start={start} />;
   // Green: one wrapper swaps the maroon colors for Balata greens on everything inside (LiveEventPage.module.css).

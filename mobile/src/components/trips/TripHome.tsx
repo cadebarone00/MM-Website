@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
 import { HoldMenu, type HoldAction } from "~/components/HoldMenu.tsx";
@@ -34,6 +35,10 @@ import { mineTap, myGlow, type MySnapshot } from "@/lib/platform/mySnapshot";
 import { roundTeamNames } from "@/lib/platform/matchTeamNames";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { TripHomeDrafts } from "./TripHomeDrafts.tsx";
+import { TripGolfBox } from "./TripGolfBox.tsx";
+import { TripFollowersSheet } from "./TripFollowersSheet.tsx";
+import { useTripFollowers } from "~/lib/useTripFollowers.ts";
+import { followCountLabel } from "@/lib/platform/liveFollows";
 import { MatchSheet } from "./TripGolf.tsx";
 import { TripMyPerformance } from "./TripMyPerformance.tsx";
 import { TripPlayerCard } from "./TripPlayerCard.tsx";
@@ -65,18 +70,19 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [picked, setPicked] = useState<string | null>(null);
   // My Day (owner 2026-12-14): every tap goes straight to what it shows. A match opens its slide-up (the Golf tab's, reused).
-  const [matchOpen, setMatchOpen] = useState(false);
+  // The golf box's match (owner 2026-12-16) or My Day's: which round and which of its matches is open.
+  const [matchOpen, setMatchOpen] = useState<{ round: number; matchIndex: number } | null>(null);
   const mine = view.mine;
   const openMine = () => {
     if (!mine) return;
     const tap = mineTap(mine, { startRound: onStartRound ? startRound : null, scoringRound: onOpenScoring ? scoringRound : null });
-    if (tap === "match") setMatchOpen(true);
+    if (tap === "match") setMatchOpen({ round: mine.round, matchIndex: mine.matchIndex ?? 0 });
     else if (tap === "start") onStartRound?.();
     else if (tap === "scoring") onOpenScoring?.();
     else if (tap === "golf") onOpenLive();
     else if (view.viewerName) setPicked(view.viewerName);
   };
-  const minePairing = mine?.kind === "match" && mine.matchIndex !== null ? view.match.matches.filter((p) => (p.round ?? view.match.round) === mine.round)[mine.matchIndex] : undefined;
+  const openPairing = matchOpen ? view.match.matches.filter((p) => (p.round ?? view.match.round) === matchOpen.round)[matchOpen.matchIndex] : undefined;
   // Press and hold a player (spec "Golf Trip Home, Apple look", Phase 3): Apple's menu.
   const playerActions = (player: HomeRosterPlayer): HoldAction[] => {
     const id = profileIdOf?.(player.name) ?? null;
@@ -93,19 +99,20 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
     <View>
       {/* "Your trip to …" + dates moved into the trip name's drop-down in the bar (owner 2026-12-13). */}
       <View style={styles.headSpace} />
-      <BigBoard score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)} startRound={startRoundReady ? startRound : null} onStartRound={onStartRound}
-        onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: onOpenLive }} />
-      {/* My Performance (owner 2026-12-14): moved here from the Golf tab's slide-down box. */}
-      <TripMyPerformance match={view.match} schedule={view.draft} structure={view.structure} viewerName={view.viewerName} setup={setup} basis={basis} tripStats={tripStats} showStats={playerStats} />
+      <BigBoard beforeLive={/* My Performance (owner 2026-12-14 from the Golf tab; 2026-12-16 above Balata Live). */
+        <TripMyPerformance match={view.match} schedule={view.draft} structure={view.structure} viewerName={view.viewerName} setup={setup} basis={basis} tripStats={tripStats} showStats={playerStats} />}
+        golf={<TripGolfBox box={view.golf} paint={teamPaint(setup)} startRound={startRound} startReady={startRoundReady} onStartRound={onStartRound}
+        scoringRound={scoringRound} onOpenScoring={onOpenScoring} onOpenMatch={(round, matchIndex) => setMatchOpen({ round, matchIndex })} />} score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)} startRound={startRoundReady ? startRound : null} onStartRound={onStartRound}
+        onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: onOpenLive, tripId: invite.tripId }} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.isOrganizer} onSettings={onSettings} onRoom={onRoom} />}
       <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked}
         invite={!view.roster.showInvite ? null : invite.state.status === "hidden" ? (invite.tripId ? <InviteFriends kind="trip" id={invite.tripId} /> : null)
           : <InviteBox state={invite.state} fresh={invite.fresh} tripName={view.tripName} />} />
       {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} tripStats={tripStats} onClose={() => setPicked(null)} />}
-      {matchOpen && mine && minePairing && <MatchSheet match={view.match} pairing={minePairing} number={competitionMatchOffset(view.match, mine.round) + (mine.matchIndex ?? 0) + 1}
-        net={matchScoring(view.match) === "Net"} teamNames={roundTeamNames(view.match, mine.round)} paint={teamPaint(setup)} predictOn={view.predict.on} showStats={playerStats && roundStatsOn(setup, mine.round)}
-        roundStarted={mine.phase !== "before"} course={view.draft[`round${mine.round}Course`] || view.match.course || null}
-        format={(setup && basis ? competitionRoundFormats(setup, basis).get(mine.round) : null) || view.draft[`round${mine.round}Format`] || view.match.format || null} onClose={() => setMatchOpen(false)} />}
+      {matchOpen && openPairing && <MatchSheet match={view.match} pairing={openPairing} number={competitionMatchOffset(view.match, matchOpen.round) + matchOpen.matchIndex + 1}
+        net={matchScoring(view.match) === "Net"} teamNames={roundTeamNames(view.match, matchOpen.round)} paint={teamPaint(setup)} predictOn={view.predict.on} showStats={playerStats && roundStatsOn(setup, matchOpen.round)}
+        roundStarted={view.golf.round === matchOpen.round ? view.golf.phase !== "before" : mine?.round === matchOpen.round ? mine.phase !== "before" : true} course={view.draft[`round${matchOpen.round}Course`] || view.match.course || null}
+        format={(setup && basis ? competitionRoundFormats(setup, basis).get(matchOpen.round) : null) || view.draft[`round${matchOpen.round}Format`] || view.match.format || null} onClose={() => setMatchOpen(null)} />}
     </View>
     </PlayerMenu.Provider>
   );
@@ -129,21 +136,22 @@ const BOARD_TOP = 92;
  * The Big Board, "Hero + glass strip" (owner 2026-12-13: too many boxes): no box. The score (or Momentum / the Mom
  * section) sits straight on the page, the leading team's color a soft glow behind it. Under it one slim Liquid Glass strip:
  * the upcoming plans one at a time on the left (swipe; tap opens it), no header line (owner 2026-12-13: the icon says what
- * it is). Under the dots, Balata Live in the same glass strip. Same height always.
+ * it is). Under the dots, Balata Live. Both are our gold-line box like Match Selection (owner 2026-12-16), not glass.
  */
-export function BigBoard({ score, mine = null, onOpenMine, strokes = null, highlights, mom, slides, paint, onOpen, live = null, startRound = null, onStartRound }: {
+export function BigBoard({ golf, beforeLive, score, mine = null, onOpenMine, strokes = null, highlights, mom, slides, paint, onOpen, live = null, startRound = null, onStartRound }: {
+  /** The golf box (owner 2026-12-16): when given, it takes the hero's place (Trip Home); the rest below stays. */ golf?: React.ReactNode;
+  /** Drawn between the plans and Balata Live, full width (owner 2026-12-16: My Performance above Balata Live). */ beforeLive?: React.ReactNode;
   /** "My Day" (owner 2026-12-14): what I am doing today. Drawn in the hero's place; tapping it goes straight to it. */ mine?: MySnapshot | null; onOpenMine?: () => void;
   /** Team wins by strokes (owner 2026-12-10): team totals to par instead of points. */ strokes?: TeamStrokesShown | null;
   score: BigBoardScore | null; highlights: MomentumEvent[]; mom: TripHomeView["mom"]; slides: HomeSlide[]; onOpen: (slide: HomeSlide) => void;
   /** Team colors: the leading team's side of the hero glows in its color (like Team standings on the Golf tab). */
   paint?: [TeamPaint, TeamPaint];
   /** Balata Live on the strip's right end (was its own box under the board). */
-  live?: { path: string | null; tripName: string; onView: () => void } | null;
+  live?: { path: string | null; tripName: string; onView: () => void; /** Its followers (owner 2026-12-16). */ tripId?: string | null } | null;
   startRound?: number | null; onStartRound?: () => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const glass = useGlass();
   const { width } = useWindowDimensions();
   // One plan's width: the strip's plan area (measured; a first guess until then).
   const [pageWidth, setPageWidth] = useState(width - gutter * 2);
@@ -179,13 +187,14 @@ export function BigBoard({ score, mine = null, onOpenMine, strokes = null, highl
     if (!await shareLink({ url: liveUrl, text: `Follow ${live.tripName} on Balata Live` })) setNote("Couldn't share the Balata Live link. Try again.");
   };
   return (
-    <View style={styles.boardWrap} accessibilityLabel="Big Board">
-      <View style={[styles.hero, startRound != null && { height: 154 }]}>
+    // With the golf box (owner 2026-12-16): the same 12 under the tab line as the Golf tab's Board / Predict selector (headSpace 12, no extra).
+    <View style={[styles.boardWrap, !!golf && { marginTop: 0 }]} accessibilityLabel="Big Board">
+      {golf ? <View style={styles.golfSpot}>{golf}</View> : <View style={[styles.hero, startRound != null && { height: 154 }]}>
         {glow && <HeroGlow color={glow.color} side={glow.corner} />}
         {startRound != null ? <MomSection {...mom} startRound={startRound} onStartRound={onStartRound} /> : mine ? <MyDay mine={mine} highlights={highlights} onPress={onOpenMine} /> : score ? <ScoreTop score={score} strokes={strokes} highlights={highlights} /> : highlights.length ? <Highlights events={highlights} /> : <MomSection {...mom} />}
-      </View>
-      <View style={[styles.strip, !glass && styles.stripPlain]}>
-        <GlassBacking radius={STRIP_RADIUS} />
+      </View>}
+      {/* Our box, like Match Selection (owner 2026-12-16): the lifted maroon box with the thin gold line, not Liquid Glass. */}
+      <GoldBox style={styles.strip}>
         <View style={{ flex: 1 }} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w && w !== pageWidth) setPageWidth(w); }}>
           <ScrollView ref={track} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScroll} accessibilityLabel="Upcoming">
             {slides.map((slide, position) => (
@@ -194,14 +203,15 @@ export function BigBoard({ score, mine = null, onOpenMine, strokes = null, highl
                 <SymbolView name={slideIcon(slide)} size={17} tintColor={slide.live ? colors.tripLive : colors.tripGold} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.stripTitle} numberOfLines={1}>{slide.title}</Text>
-                  <Text style={styles.slideDetail} numberOfLines={1}>{slide.when}{slide.detail ? `  ·  ${slide.detail}` : ""}</Text>
+                  {/* When and the detail side by side, no "·" between them (owner rule 2026-12-16). */}
+                  <View style={styles.slideLine}><Text style={styles.slideDetail} numberOfLines={1}>{slide.when}</Text>{!!slide.detail && <Text style={[styles.slideDetail, { flexShrink: 1 }]} numberOfLines={1}>{slide.detail}</Text>}</View>
                 </View>
                 <SymbolView name="chevron.right" size={13} weight="semibold" tintColor={colors.tripLabel} />
               </Pressable>
             ))}
           </ScrollView>
         </View>
-      </View>
+      </GoldBox>
       {/* One dot per plan (the current one long and gold); the row keeps its height even with one plan. */}
       <View style={styles.dots} accessibilityRole="tablist">
         {slides.map((slide, position) => (
@@ -209,9 +219,11 @@ export function BigBoard({ score, mine = null, onOpenMine, strokes = null, highl
             hitSlop={8} onPress={() => goTo(position)} style={[styles.dot, position === index && slides.length > 1 && styles.dotOn]} />
         ))}
       </View>
-      {/* Balata Live under the plans (owner 2026-12-13): the same glass strip, one row. Tap opens it; the arrow shares the link. */}
-      {live && <View style={[styles.strip, styles.liveStrip, !glass && styles.stripPlain]}>
-        <GlassBacking radius={STRIP_RADIUS} />
+      {/* Balata Live under the plans (owner 2026-12-13), one box (owner 2026-12-16; our gold-line box, not glass): Balata Live on top (tap opens it; the
+          arrow top right shares the link), a line, then the live preview fading through the leaderboards underneath. */}
+      {beforeLive ? <View style={{ marginHorizontal: -gutter }}>{beforeLive}</View> : null}
+      {live && <GoldBox style={styles.liveBox}>
+        <View style={styles.liveHeader}>
         <Pressable accessibilityRole="button" accessibilityLabel="View Balata Live" onPress={live.onView} style={({ pressed }) => [styles.stripSlide, { flex: 1, height: 56 }, pressed && { opacity: 0.7 }]}>
           <SymbolView name="dot.radiowaves.left.and.right" size={17} tintColor={colors.tripLive} />
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -219,12 +231,14 @@ export function BigBoard({ score, mine = null, onOpenMine, strokes = null, highl
             <Text style={styles.slideDetail} numberOfLines={1}>Invite others to follow along</Text>
           </View>
         </Pressable>
+        {live.tripId ? <LiveFollowers tripId={live.tripId} /> : null}
         <View style={styles.stripSplit} />
         <Pressable accessibilityRole="button" accessibilityLabel="Share Balata Live link" disabled={!liveUrl} onPress={() => void share()} hitSlop={6}
           style={({ pressed }) => [styles.liveShare, !liveUrl && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}>
           <SymbolView name={SHARE_ICON} size={18} tintColor={colors.tripGold} />
         </Pressable>
-      </View>}
+        </View>
+      </GoldBox>}
       {!!note && <Text style={styles.srNote} accessibilityLiveRegion="polite">{note}</Text>}
     </View>
   );
@@ -232,6 +246,29 @@ export function BigBoard({ score, mine = null, onOpenMine, strokes = null, highl
 
 const STRIP_RADIUS = 18;
 
+/**
+ * Balata Live followers on the row's right, left of the line and Share (owner 2026-12-16): up to 3 overlapping faces of
+ * followers with an account and the count of every follow. Nothing while loading, with none, or before it's switched on.
+ * Tap = the followers list.
+ */
+function LiveFollowers({ tripId }: { tripId: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const followers = useTripFollowers(tripId);
+  const [open, setOpen] = useState(false);
+  if (!followers || followers === "off" || !followers.count) return null;
+  const label = followCountLabel(followers.count);
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${followers.count} following on Balata Live`} accessibilityHint="Shows who" hitSlop={4}
+      onPress={() => setOpen(true)} style={({ pressed }) => [styles.followers, pressed && { opacity: 0.7 }]}>
+      {followers.people.length > 0 && <View style={styles.faces}>
+        {followers.people.map((p, i) => <View key={p.profileId} style={[styles.face, i > 0 && { marginLeft: -8 }]}><Avatar name={p.name} photoUrl={p.photoUrl} size={24} /></View>)}
+      </View>}
+      <Text style={styles.followCount}>{label}</Text>
+    </Pressable>
+    {open && <TripFollowersSheet tripId={tripId} onClose={() => setOpen(false)} />}
+  </>;
+}
 /** The leading team's color as a soft glow behind its side of the hero (no box, no outline). */
 function HeroGlow({ color, side }: { color: string; side: "left" | "right" }) {
   return <Svg pointerEvents="none" style={StyleSheet.absoluteFill} viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -277,7 +314,7 @@ function MyDay({ mine, highlights, onPress }: { mine: MySnapshot; highlights: Mo
         </View>
         {mine.kind === "match" ? <Text style={[styles.myName, styles.myNameThem]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{mine.them}</Text> : <View style={{ flex: 1 }} />}
       </View>
-      <Text style={styles.myFoot} numberOfLines={1}>{highlight ? <><Text style={styles.bold}>{highlight.title}</Text> {highlight.detail}</> : mine.course}</Text>
+      <Text style={styles.myFoot} numberOfLines={1}>{highlight ? <><Text style={styles.bold}>{highlight.title}</Text> {highlight.detail}</> : courseDisplayName(mine.course)}</Text>
     </Pressable>
   );
 }
@@ -584,7 +621,7 @@ export function CompetitionCard({ summary }: { summary: HomeCompetitionSummary }
           <Text style={styles.factLabel}>Round {round.number}</Text>
           <View style={{ flex: 1, alignItems: "flex-end" }}>
             <Text style={[styles.roundFormat, round.format === "Format not set" && [styles.unsetFormat, italic]]} numberOfLines={1}>{round.format}</Text>
-            <Text style={[styles.roundCourse, round.course === "Course TBD" && italic]} numberOfLines={1}>{round.course}</Text>
+            <Text style={[styles.roundCourse, round.course === "Course TBD" && italic]} numberOfLines={1}>{courseDisplayName(round.course)}</Text>
           </View>
         </View>)}
       </>}
@@ -617,13 +654,19 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   destination: {},
   dates: { marginTop: 4, fontFamily: fonts.semibold, fontSize: 15, color: colors.avatarGold },
   boardWrap: { paddingHorizontal: gutter, marginTop: 23 },
+  golfSpot: { marginBottom: 8 },
   hero: { height: BOARD_TOP + 18, justifyContent: "center" },
   strip: { height: 68, marginTop: 6, flexDirection: "row", alignItems: "center", borderRadius: STRIP_RADIUS, overflow: "hidden" },
   stripPlain: { backgroundColor: "rgba(255,255,255,0.06)", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.tripLineFaint },
   stripSlide: { height: 68, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 14, paddingRight: 10 },
   stripTitle: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 19, color: colors.cream },
   stripSplit: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", marginVertical: 12, backgroundColor: colors.tripLineFaint },
-  liveStrip: { height: 56, marginTop: 14 }, // a little shorter than the plans, a little further down (owner 2026-12-13)
+  liveBox: { marginTop: 14, borderRadius: STRIP_RADIUS, overflow: "hidden" },
+  liveHeader: { height: 56, flexDirection: "row", alignItems: "center" },
+  followers: { height: 56, flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 10 },
+  faces: { flexDirection: "row" },
+  face: { borderRadius: 13, borderWidth: 1, borderColor: colors.maroon900 },
+  followCount: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   liveShare: { width: 52, height: minTap, alignItems: "center", justifyContent: "center" },
   slide: { height: 74, paddingHorizontal: 14, justifyContent: "center", gap: 4 },
   slideHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
@@ -631,6 +674,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slideStatus: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase", color: colors.tripGold },
   slideLive: { color: colors.tripLive },
   slideWhen: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 19, color: colors.cream },
+  slideLine: { flexDirection: "row", gap: 12, minWidth: 0 },
   slideDetail: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.65)" },
   slideTitle: { height: 36, paddingHorizontal: 48, paddingBottom: 4, textAlign: "center", textAlignVertical: "center", lineHeight: 32, fontFamily: fonts.bold, fontSize: 15, color: colors.tripInk },
   arrow: { position: "absolute", bottom: 6, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.tripFillStrong, alignItems: "center", justifyContent: "center" },

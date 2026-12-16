@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { SymbolView } from "expo-symbols";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
@@ -122,7 +123,7 @@ export function RoundsTab({ profile, mine = false, onChanged, openLatest, onOpen
         {todaysRounds.map(round => {
           const scored = round.holes.filter(h => h.strokes != null && h.par != null);
           const toPar = scored.length === round.holesPlayed ? scored.reduce((sum, h) => sum + h.strokes - h.par, 0) : null;
-          return <PlayingFriendCard key={round.id} statusOutline cardHeight={libraryCardHeight} friend={{ name: profile.identity.displayName, username: profile.identity.username, photoUrl: profile.identity.avatarSrc ? assetUrl(profile.identity.avatarSrc) : null, lastCourse: round.course.name, lastToPar: toPar, lastStrokes: round.total }} onPress={() => setOpen(round)} />;
+          return <PlayingFriendCard key={round.id} statusOutline cardHeight={libraryCardHeight} friend={{ name: profile.identity.displayName, username: profile.identity.username, photoUrl: profile.identity.avatarSrc ? assetUrl(profile.identity.avatarSrc) : null, lastCourse: courseDisplayName(round.course.name), lastToPar: toPar, lastStrokes: round.total }} onPress={() => setOpen(round)} />;
         })}
       </View>}
       <View style={styles.roundFilters}>
@@ -135,10 +136,10 @@ export function RoundsTab({ profile, mine = false, onChanged, openLatest, onOpen
       {rounds.length === 0 ? <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>Rounds you finish will show here.</Text></GoldBox> : history.length === 0 ? <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>No rounds match these filters.</Text></GoldBox> : history.map((round) => {
         const differential = underScore(round, pairs.get(round.id));
         return (
-          <Pressable key={round.id} accessibilityRole="button" accessibilityLabel={`${round.course.name}, ${profileDay(round.datePlayed)}, score ${round.total}${differential ? `, differential ${differential}` : ""}`} onPress={() => setOpen(round)}>
+          <Pressable key={round.id} accessibilityRole="button" accessibilityLabel={`${courseDisplayName(round.course.name)}, ${profileDay(round.datePlayed)}, score ${round.total}${differential ? `, differential ${differential}` : ""}`} onPress={() => setOpen(round)}>
             <GoldBox outline="none" style={styles.roundCard} onLayout={event => { const height = event.nativeEvent.layout.height; if (height > 0) setLibraryCardHeight(height); }}>
               <View style={styles.flex}>
-                <Text style={styles.rowTitle} numberOfLines={1}>{round.course.name}</Text>
+                <Text style={styles.rowTitle} numberOfLines={1}>{courseDisplayName(round.course.name)}</Text>
                 <Text style={styles.rowSub}>{profileDay(round.datePlayed)}</Text>
               </View>
               <View style={styles.score}>
@@ -216,7 +217,7 @@ export function RoundSheet({ round, name, pair, onClose, canChange, onChanged }:
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.sheet} edges={["bottom"]}>
         <View style={styles.sheetTop}>
-          <View style={styles.flex}><Text style={styles.sheetTitle}>{name}</Text><Text style={styles.rowSub}>{[round.course.name, round.course.place, profileDay(round.datePlayed)].filter(Boolean).join(" · ")}</Text><Text style={styles.rowSub}>{roundOrigin(round)}</Text></View>
+          <View style={styles.flex}><Text style={styles.sheetTitle}>{name}</Text><Text style={styles.rowSub}>{[courseDisplayName(round.course.name), round.course.place, profileDay(round.datePlayed)].filter(Boolean).join(" · ")}</Text><Text style={styles.rowSub}>{roundOrigin(round)}</Text></View>
         </View>
         <ScrollView contentContainerStyle={styles.sheetBody}>
           {nines.length === 0 ? <Text style={styles.muted}>This round was saved as a total only.</Text> : nines.map((nine, i) => (
@@ -393,7 +394,7 @@ function StatsContent({ profile, rounds, compareWith = null, gameMoney = null, e
           <Text style={styles.cardHeading}>MOST PLAYED</Text>
           {stats.courses.map((c) => (
             <View key={c.name} style={styles.courseRow}>
-              <Text style={styles.courseName} numberOfLines={1}>{c.name}</Text>
+              <Text style={styles.courseName} numberOfLines={1}>{courseDisplayName(c.name)}</Text>
               <Text style={styles.courseSub}>{roundsLabel(c.rounds)}{c.best !== null ? ` · best ${c.best}` : ""}</Text>
             </View>
           ))}

@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { competitionMatchOffset } from "@/lib/platform/competitionMatchNumber";
 import { holesDone, pairingStatus, playerPoints, parColor, parLabel, roundDay, sideScore, teeSheet } from "@/lib/platform/golfTab";
 export { roundDay };
@@ -527,7 +528,7 @@ export function GolfRoundHeader({ match, competitive = true, today, previousDisa
     <button type="button" className={styles.golfCourseArrow} aria-label="Previous golf round" disabled={previousDisabled || !onPrevious} onClick={onPrevious}><ChevronLeft size={22} aria-hidden /></button>
     <div className={styles.golfCourseText}>
       <p className={styles.headerDetail}>{match.roundDate === (today ?? localToday) && <span>(Today) </span>}{roundDay(match.roundDate)}</p>
-      <h3 className={styles.headerTitle} title={match.course}><span className={styles.courseNameMeasure}>{match.course}</span></h3>
+      <h3 className={styles.headerTitle} title={courseDisplayName(match.course)}><span className={styles.courseNameMeasure}>{courseDisplayName(match.course)}</span></h3>
       <p className={styles.headerDetail}>{competitive && <>Round {match.round} &middot; {formatDef.label}</>}</p>
     </div>
     <button type="button" className={styles.golfCourseArrow} aria-label="Next golf round" disabled={nextDisabled || !onNext} onClick={onNext}><ChevronRight size={22} aria-hidden /></button>
@@ -629,7 +630,7 @@ export function GolfRoundInfo({ match, sittingOut, topFive = false }: { match: G
   const round = <>
     {/* Split (half width): the date and the round on their own lines rather than wrapping mid-phrase. */}
     <p className={styles.summaryLabel}>{roundDay(match.roundDate)}{topFive ? <br /> : " · "}Round {match.round} of {match.roundCount}</p>
-    <p className={styles.roundInfoCourse}>{match.course}</p>
+    <p className={styles.roundInfoCourse}>{courseDisplayName(match.course)}</p>
     {teeTimes.length ? <ul className={styles.roundInfoTimes}>
       {teeTimes.map(([time, players]) => <li key={time}>
         <span className={styles.roundInfoTime}>{time}</span>
@@ -673,7 +674,7 @@ export function GolfTeeSheet({ match, sittingOut, groups, showHcp = true }: { ma
   groups?: { time: string; hole: number; golfers: GolfMatchGolfer[] }[] }) {
   const teeTimes: [string, GolfMatchGolfer[], number?][] = groups ? groups.map(({ time, hole, golfers }) => [time, golfers, hole]) : teeSheet(match, sittingOut);
   return <div className={styles.match}>
-    <SlideHeader title="Tee Sheet" detail={`${match.course} • ${roundDay(match.roundDate)} • Round ${match.round}`} />
+    <SlideHeader title="Tee Sheet" detail={`${courseDisplayName(match.course)} • ${roundDay(match.roundDate)} • Round ${match.round}`} />
     {teeTimes.length ? <ul className={styles.lineup}>
       {teeTimes.map(([time, golfers, hole]) => <li key={`${time}-${hole}`} className={styles.teeSheetRow}>
         <span className={styles.teeSheetTime}>{time}{hole && <span className={styles.teeSheetHole}>Hole {hole}</span>}</span>
@@ -757,7 +758,7 @@ export function GolfCourseWeather({ match }: { match: GolfMatchPreview }) {
   return <section className={styles.weather} aria-label="Course weather">
     <div className={styles.weatherTop}>
       <div className={styles.headerText}>
-        <h3 className={styles.headerTitle}>{match.course}</h3>
+        <h3 className={styles.headerTitle}>{courseDisplayName(match.course)}</h3>
         <p className={styles.headerDetail}>{roundDay(match.roundDate)} • Round {match.round} • {formatDef.label}</p>
       </div>
       <span className={styles.weatherTemp}>{GOLF_PREVIEW_COURSE_WEATHER.temperature}°</span>
@@ -884,7 +885,7 @@ function Golfer({ golfer, align, showThru = true, showHcp = true, showTee = true
     {(showHcp || showThru) && <span className={styles.golferMeta}>
       {showHcp && <span className={styles.hcp}>HCP {golfer.hcp}</span>}{showHcp && showThru && " • "}{showThru && golfer.thru}
     </span>}
-    {showTee && (golfer.teeTime || golfer.course) && <span className={styles.tee}>{golfer.teeTime} {golfer.course && <span className={styles.course}>@ {golfer.course}</span>}</span>}
+    {showTee && (golfer.teeTime || golfer.course) && <span className={styles.tee}>{golfer.teeTime} {golfer.course && <span className={styles.course}>@ {courseDisplayName(golfer.course)}</span>}</span>}
     {/* The leaderboard's second line: their @username (a made-up one until real usernames exist, same as Trip Home's Players). */}
     {showUsername && chance === undefined && <span className={styles.tee}>{shownUsername(golfer.name, golfer.username)}</span>}
     {/* Main leaderboard (owner 2026-11-13): instead of the @username, a gold line as long as their chance of winning the trip, then the %. */}

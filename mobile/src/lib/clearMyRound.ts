@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { Alert } from "react-native";
 import { apiJson } from "~/lib/api.ts";
 
@@ -18,7 +19,7 @@ export async function clearMyRoundToJoin(): Promise<boolean> {
   if (!id) return true;
   const round = await apiJson<{ round?: { host?: string; setup?: { course?: { name?: string } } }; me?: string }>(`/api/rounds/shared/${encodeURIComponent(id)}`);
   const host = round.ok && round.body.round?.host === round.body.me;
-  const course = (round.ok && round.body.round?.setup?.course?.name) || "your round";
+  const course = courseDisplayName(round.ok ? round.body.round?.setup?.course?.name : null) || "your round";
   const action = host ? "Delete My Round" : "Leave My Round";
   const go = await ask("You're In A Round", `Finish ${course} first, or ${host ? "delete" : "leave"} it to join this one.`, [
     { text: "Cancel", style: "cancel", value: false },

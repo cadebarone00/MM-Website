@@ -1,14 +1,16 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
 import { PREDICT_DISCLAIMER } from "@/lib/platform/predictBets";
 import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import * as SecureStore from "expo-secure-store";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import type { GolfTripDraft } from "@/lib/platform/golfTripDraft";
-import { golfTripJoinPath, type JoinLink } from "@/lib/platform/golfTripJoinLinks";
+import { golfTripJoinPath } from "@/lib/platform/golfTripJoinLinks";
 import { acceptedMembers, memberState, type MemberState } from "@/lib/platform/golfTripMembers";
 import { draftBoardFor, type TeamDraftResponse } from "@/lib/platform/teamDraftPicks";
 import { teamsAreSaved } from "@/lib/platform/teamsSaved";
@@ -23,6 +25,8 @@ import { tripCorrectionListFromJson, type TripCorrectionList } from "@/lib/platf
 import { predictSettingsFrom } from "@/lib/platform/tripHome";
 import { GENERAL_CARDS } from "@/lib/platform/tripSettingsSections";
 import { competitionIsOn, defaultCompetitionPatch, setCompetitionTypeEnabled, enableCompetitionType } from "@/lib/platform/competitionToggle";
+import { dayDate } from "~/lib/setupHelpers.ts";
+import { tripTeeSheet } from "@/lib/platform/tripTeeSheet";
 import { FormatSlider } from "./FormatSlider.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
 import { travelFromFlightPlan } from "@/lib/platform/golfTripDetails";
@@ -30,7 +34,7 @@ import { TripScorecards } from "./TripScorecards.tsx";
 import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
 import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { Competition, ScheduleCompetition, GeneralEditor, Games, MatchSelection, PairsMatchups, Skins, TeamsEditor } from "./TripSetupEditors.tsx";
+import { Competition, ScheduleCompetition, TripDetailsEditor, PlayerAmountSetting, Games, MatchSelection, PairsMatchups, Skins, TeamsEditor } from "./TripSetupEditors.tsx";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { TripAttesterSettings } from "./TripAttesterSettings.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
@@ -41,7 +45,7 @@ import { useTripSetup } from "~/lib/useTripSetup.ts";
 import type { useInviteLink } from "~/lib/tripPage.ts";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SaveButton } from "~/components/SaveButton.tsx";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, spectralCapCenter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { TripSettingsDetailContext } from "~/lib/tripSettingsDetail.ts";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
@@ -52,7 +56,7 @@ const APP_SECTIONS = ["General", "Competition", "Scorecards"] as const;
 const EDITORS = ["Games", "Individual Competition", "Golf Schedule and Competition", "Teams", "Skins", "Match Selection"] as const;
 // Balata Live is its own General row in the app, organizer only, right under Players (owner 2026-12-06). The website keeps its shared list.
 const APP_GENERAL_CARDS = GENERAL_CARDS.flatMap((name) => name === "Players" ? [name, "Balata Live"] : [name]);
-type Page = "Golf Schedule" | "Team Settings" | "Indi Settings" | "home" | "General Settings" | "Players" | "Balata Live" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "History" | (typeof EDITORS)[number] | { later: string };
+type Page = "Golf Schedule" | "Team Settings" | "Indi Settings" | "home" | "Players" | "Balata Live" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "History" | (typeof EDITORS)[number] | { later: string };
 const BADGE: Record<MemberState, string> = { organizer: "Organizer", accepted: "Member", pending: "Invited", declined: "Declined" };
 const SCORING_FIELDS = ["Opponent's score", "Putts", "Fairway", "Greens in regulation"];
 const tipsStore = { getItem: (k: string) => { try { return SecureStore.getItem(k); } catch { return null; } }, setItem: (k: string, v: string) => { try { SecureStore.setItem(k, v); } catch { /* this visit only */ } } };
@@ -60,9 +64,9 @@ const setOf = (value: unknown): string[] => Array.isArray(value) ? value.filter(
   : value && typeof value === "object" && Array.isArray((value as { $set?: unknown }).$set) ? (value as { $set: unknown[] }).$set.filter((x): x is string => typeof x === "string") : [];
 
 /**
- * Trip Settings in the app (project_specs.md Golf Trips part 2g, slice 1): the website's General / Organizer card grid.
- * Built here: Players (Invite friends, members, cancel / remove, leave), Balata Live (organizer only), General Settings (+ the organizer's Trip link)
- * (shown), Notifications and Scorecard View (what the app does), Show tips again, Player Scoring (stats + fields + the
+ * Trip Settings in the app (project_specs.md Golf Trips part 2g, slice 1): trip identity, organizer section tabs and grouped rows.
+ * Built here: main-page trip details and sharing, Players (invite friends, members, cancel / remove, leave), Balata Live (organizer only)
+ * (shown), Notifications and Scorecard View (what the app does), Trip Tutorials, Player Scoring (stats + fields + the
  * trip's corrections), Predict, Delete Trip. (Golf Schedule lives in the trip's ☰ menu, owner 2026-11-30.) Games, competitions, Skins, Match Selection and History come in
  * slices 2-3. Organizer-only changes; players see read only.
  */
@@ -86,16 +90,16 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   const savedDetails = { name: trip.trip.name, destination: trip.trip.destination ?? "" };
   const [details, setDetails] = useState(savedDetails);
   const [detailsBase, setDetailsBase] = useState(savedDetails);
+  const [editingDetails, setEditingDetails] = useState(false);
   const [inviteBase, setInviteBase] = useState<boolean | null>(null);
   const [invitePermission, setInvitePermission] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!organizer) return;
     let active = true;
-    void apiRaw<{ list?: { playersCanInvite: boolean } }>(`/api/app/invites/friends?kind=trip&id=${encodeURIComponent(trip.trip.id)}`).then(r => {
-      if (active && r.status === 200 && r.body?.list) { setInviteBase(r.body.list.playersCanInvite); setInvitePermission(r.body.list.playersCanInvite); }
+    void apiRaw<{ on?: boolean }>(`/api/app/invites/setting?kind=trip&id=${encodeURIComponent(trip.trip.id)}`).then(r => {
+      if (active && r.status === 200 && typeof r.body?.on === "boolean") { setInviteBase(r.body.on); setInvitePermission(r.body.on); }
     });
     return () => { active = false; };
-  }, [organizer, trip.trip.id]);
+  }, [trip.trip.id]);
   const detailsDirty = details.name !== detailsBase.name || details.destination !== detailsBase.destination;
   const inviteDirty = invitePermission !== null && inviteBase !== null && invitePermission !== inviteBase;
   const dirty = organizer && (setup.dirty || detailsDirty || inviteDirty);
@@ -106,31 +110,22 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   const [draftSwitchConfirmed, setDraftSwitchConfirmed] = useState(false);
   const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, saveWith: setup.saveWith, basis, trip, readOnly: !organizer, scoring, onReload: onChanged, onDraftSwitchConfirmed: setDraftSwitchConfirmed };
 
-  const card = (name: string) => {
-    const open = () => {
-      if (name === "Show tips again") { clearSeen(TIPS_SEEN_KEY, viewer.profileId, tipsStore); Alert.alert("Tips are back", "They'll show the next time you open the trip page."); return; }
-      if (["General Settings", "Players", "Balata Live", "Notifications", "Scorecard View", "Player Scoring", "Predict", "Delete Trip", "History", "Golf Schedule", ...EDITORS].includes(name)) setPage(name as Page);
+  const openCard = (name: string) => {
+      if (name === "Trip Tutorials") { clearSeen(TIPS_SEEN_KEY, viewer.profileId, tipsStore); Alert.alert("Tips are back", "They'll show the next time you open the trip page."); return; }
+      if (["Players", "Balata Live", "Notifications", "Scorecard View", "Player Scoring", "Predict", "Delete Trip", "History", "Golf Schedule", ...EDITORS].includes(name)) setPage(name as Page);
       else setPage({ later: name });
-    };
-    if (name === "Watch the Golf Trips tour") return null;
-    if (name === "Balata Live" && !organizer) return null;
-    // In the app Golf Schedule lives in the trip's ☰ menu (owner 2026-11-30); the shared list keeps it for the website.
-    if (name === "Golf Schedule" && (!organizer || compOn)) return null;
-    const icon: SFSymbol = name === "General Settings" ? "gearshape.fill"
-      : name === "Players" ? "person.2.fill"
-        : name === "Balata Live" ? "dot.radiowaves.left.and.right"
-          : name === "Notifications" ? "bell.fill"
-            : name === "Scorecard View" ? "rectangle.and.pencil.and.ellipsis"
-              : name === "Show tips again" ? "arrow.counterclockwise"
-                : "questionmark.circle";
-    return <SettingsDestinationTile key={name} icon={icon} first={name} onPress={open} />;
   };
-  // Owner 2026-11-30: organizers get General · Competition · Scorecards tabs; players get just the General rows (no tabs).
-  // No section headers. History + Delete Trip are buttons at the bottom of General. (The website keeps its shared lists.)
+  // Organizers get General · Competition · Scorecards tabs; players get a Trip Settings heading and the General rows.
+  // History + Delete Trip remain at the bottom of General. (The website keeps its shared lists.)
   const [section, setSection] = useState<(typeof APP_SECTIONS)[number]>(startPage ? "Competition" : "General");
   const lct = setup.values.localCompetitionType as { individual?: unknown; team?: unknown } | undefined;
   // Team and Indi can be independently enabled, so keep their controls visible even when both are off.
   const compOn = competitionIsOn(setup.values);
+  let roundsNeedingCourse = 0;
+  try {
+    roundsNeedingCourse = tripTeeSheet(setup.values, basis, acceptedMembers(trip.members).map((member) => member.displayName), compOn)
+      .filter((round) => !round.course?.trim() || round.course === "Course TBD").length;
+  } catch { /* Keep the settings row clear if the schedule can't be read. */ }
   const slideCompetitionType = (kind: "team" | "individual", value: string) => {
     if (value === "On" && setup.values.competitionParked) {
       void setup.writeMany(enableCompetitionType(setup.values, kind));
@@ -194,38 +189,45 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   const failed = !!detailsError || !!setup.status?.failed;
   const statusText = detailsError || (setup.status?.failed ? setup.status.text : saving ? "Saving…" : dirty ? "Unsaved changes. Tap Save to keep them." : setup.status?.text ?? "");
   // The same Save as Edit profile (owner 2026-11-30): gold text, dim until something changes.
-  const saveButton = organizer ? <SaveButton onPress={() => void saveAll()} disabled={!dirty} saving={saving} glass /> : undefined;
+  const saveButton = organizer ? <View style={styles.saveAttentionWrap}>
+    <SaveButton onPress={() => void saveAll()} disabled={!dirty} saving={saving} glass />
+    {failed && <View accessibilityLabel="Settings save needs attention" style={styles.attentionBadge}><Text style={styles.attentionBadgeText}>!</Text></View>}
+  </View> : undefined;
 
+  const tripDate = (value: string) => {
+    if (!value) return "Not set";
+    const date = dayDate(value);
+    return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  };
+  const tripDates = `${tripDate(draft.startDate)} – ${tripDate(draft.endDate)}`;
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={page === "home" ? leave : back}>
       <FullScreenPage style={styles.page}>
-        <TripAreaHeader title={title} backLabel={page === "home" ? "Back to trip" : "Back to settings"} onBack={page === "home" ? leave : back} right={saveButton} />
-        {page === "home" && organizer && <GlassSegments items={APP_SECTIONS.map((name) => ({ id: name, text: name }))} value={section}
-          onPress={setSection} label="Settings sections" style={styles.tabs} />}
+        <TripAreaHeader title={page === "home" ? "" : title} backLabel={page === "home" ? "Back to trip" : "Back to settings"} onBack={page === "home" ? leave : back} right={saveButton} />
         {!!statusText && <Text style={[styles.status, failed && styles.bad]} accessibilityLiveRegion="polite">{statusText}</Text>}
-        <TripSettingsDetailContext.Provider value={page !== "home"}><ScrollView contentContainerStyle={{ padding: gutter, paddingTop: page === "General Settings" ? 0 : gutter, gap: page === "home" ? 14 : 8, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+        <TripSettingsDetailContext.Provider value={page !== "home"}><ScrollView contentContainerStyle={{ padding: gutter, paddingTop: page === "home" ? 4 : gutter, gap: page === "home" ? 14 : 8, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
+            <View style={styles.tripIdentity}>
+              {organizer && editingDetails
+                ? <TripSettingsDetailContext.Provider value><TripDetailsEditor {...editorProps} details={details} onDetails={setDetails} /></TripSettingsDetailContext.Provider>
+                : <><Text accessibilityRole="header" numberOfLines={2} style={styles.tripName}>{details.name}</Text><Text numberOfLines={1} style={styles.tripLocation}>{details.destination || "Location not set"}</Text><Text style={styles.tripDates}>{tripDates}</Text></>}
+              {organizer && <Pressable accessibilityRole="button" accessibilityLabel={editingDetails ? "Done editing trip details" : "Edit trip name, location and dates"} onPress={() => setEditingDetails(!editingDetails)} style={styles.tripEdit}>
+                <SymbolView name={editingDetails ? "checkmark" : "square.and.pencil"} size={17} tintColor={colors.goldBright} /><Text style={styles.tripEditText}>{editingDetails ? "Done" : "Edit"}</Text>
+              </Pressable>}
+            </View>
+            <TripShareBoxes trip={trip} invite={invite} canInvite={organizer || invitePermission === true} organizer={organizer} />
+            {organizer ? <GlassSegments items={APP_SECTIONS.map((name) => ({ id: name, text: name }))} value={section}
+              onPress={setSection} label="Settings sections" style={styles.tabs} /> : <Text style={styles.playerSettingsTitle}>Trip Settings</Text>}
             {(!organizer || section === "General") && <>
-              {organizer && <>
-                <View style={styles.competitionDestinations}>
-                  <SettingsDestinationTile icon="gearshape.fill" first="General" second="Settings" onPress={() => setPage("General Settings")} />
-                  <SettingsDestinationTile icon="calendar" first="Golf" second="Schedule" onPress={() => setPage("Golf Schedule")} />
-                </View>
-                {compOn && <View style={styles.competitionDestinations}>
-                  <SettingsDestinationTile icon="person.3.fill" first="Team" second="Settings" onPress={() => setPage("Team Settings")} />
-                  <SettingsDestinationTile icon="person.2.fill" first="Indi" second="Settings" onPress={() => setPage("Indi Settings")} />
-                </View>}
-              </>}
               {(() => {
-                const names = (organizer ? APP_GENERAL_CARDS.filter((name) => name !== "General Settings") : APP_GENERAL_CARDS)
+                const names = [...APP_GENERAL_CARDS.filter((name) => name !== "General Settings" && name !== "Show tips again"), ...(organizer ? ["Player Scoring"] : []), "Trip Tutorials"]
                   .filter((name) => name !== "Watch the Golf Trips tour" && (organizer || name !== "Balata Live"));
-                return Array.from({ length: Math.ceil(names.length / 2) }, (_, row) => {
-                  const rowNames = names.slice(row * 2, row * 2 + 2);
-                  return <View key={row} style={styles.competitionDestinations}>
-                    {rowNames.map(card)}
-                    {rowNames.length === 1 && <View style={styles.competitionTile} />}
-                  </View>;
-                });
+                return <View style={styles.settingsGroup}>{names.map((name) => <Pressable key={name} accessibilityRole="button"
+                  accessibilityLabel={name === "Golf Schedule" && roundsNeedingCourse ? `${name}, ${roundsNeedingCourse} rounds need a course` : name}
+                  onPress={() => openCard(name)} style={({ pressed }) => [styles.settingsGroupRow, pressed && { opacity: 0.72 }]}>
+                  <Text style={styles.settingsGroupLabel}>{name}</Text>
+                  {name === "Golf Schedule" && roundsNeedingCourse > 0 && <View style={styles.attentionBadge} accessibilityLabel={`${roundsNeedingCourse} rounds need a course`}><Text style={styles.attentionBadgeText}>{roundsNeedingCourse > 9 ? "9+" : roundsNeedingCourse}</Text></View>}
+                </Pressable>)}</View>;
               })()}
             </>}
             {organizer && section === "Competition" && <View style={styles.competitionDestinations}>
@@ -233,13 +235,14 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
               <CompetitionTypeTile kind="individual" active={!!lct?.individual} onToggle={(value) => slideCompetitionType("individual", value)} onOpen={() => setPage("Indi Settings")} />
             </View>}
             {organizer && section === "Competition" && compOn && <>
-              <View style={styles.competitionDestinations}>
-                <SettingsDestinationTile icon="person.2.fill" first="Match" second="Selection" onPress={() => setPage("Match Selection")} />
-                <SettingsDestinationTile icon="person.3.fill" first="Team" second="Selection" onPress={() => setPage("Teams")} />
-              </View>
-              <View style={styles.competitionDestinations}>
-                <SettingsDestinationTile icon="scope" first="Skins" onPress={() => setPage("Skins")} />
-                <SettingsDestinationTile icon="chart.bar.fill" first="Predict" onPress={() => setPage("Predict")} />
+              <View style={styles.settingsGroup}>
+                {["Match Selection", "Team Selection", "Skins", "Predict"].map((name) => {
+                  const pageName = name === "Team Selection" ? "Teams" : name;
+                  return <Pressable key={name} accessibilityRole="button" onPress={() => setPage(pageName as Page)}
+                    style={({ pressed }) => [styles.settingsGroupRow, pressed && { opacity: 0.72 }]}>
+                    <Text style={styles.settingsGroupLabel}>{name}</Text>
+                  </Pressable>;
+                })}
               </View>
             </>}
             {organizer && section === "Competition" && <Pressable accessibilityRole="button" onPress={restoreDefaults}
@@ -248,18 +251,8 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
               <Text style={styles.restoreGlassText}>Restore to default</Text>
             </Pressable>}
             {organizer && section === "Scorecards" && <TripScorecards tripId={trip.trip.id} values={setup.values} basis={basis} members={trip.members}
-              competitive={!!(lct && (lct.individual || lct.team))} onPlayerScoring={() => setPage("Player Scoring")} />}
+              competitive={!!(lct && (lct.individual || lct.team))} />}
           </>}
-          {page === "General Settings" && (organizer ? <GeneralEditor {...editorProps} details={details} onDetails={setDetails} /> : <General trip={trip} draft={draft} values={setup.values} />)}
-          {page === "General Settings" && <GoldBox style={styles.tripShareCard} accessibilityLabel="Trip ID">
-            <Text style={styles.tripShareTitle}>Trip ID</Text>
-            <Text style={styles.tripShareDescription}>Share this ID so players can find your trip.</Text>
-            <View style={[styles.tripShareRow, styles.tripShareValueBox]}>
-              <Text selectable style={styles.tripShareCode}>{trip.trip.trip_code ?? "Unavailable"}</Text>
-              {trip.trip.trip_code && <SharePill light label="Share" accessibilityLabel="Share Trip ID" onPress={() => void shareLink({ text: `Join ${trip.trip.name} on Balata with Trip ID ${trip.trip.trip_code}` })} />}
-            </View>
-          </GoldBox>}
-          {page === "General Settings" && organizer && <TripLink tripId={trip.trip.id} tripName={trip.trip.name} onReset={() => void invite.fresh()} />}
           {page === "Games" && <Games {...editorProps} />}
           {page === "Individual Competition" && <Competition {...editorProps} kind="individual" />}
           {page === "Team Settings" && <Competition {...editorProps} kind="team" />}
@@ -271,7 +264,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {page === "Match Selection" && (setup.values.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs"
             ? <PairsMatchups {...editorProps} />
             : page === "Match Selection" && <MatchSelection {...editorProps} onOpenRoom={onOpenSelection ? setOpenRoom : undefined} />}
-          {page === "Players" && <Players trip={trip} inviteLink={invite} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} />}
+          {page === "Players" && <><PlayerAmountSetting values={setup.values} write={setup.write} trip={trip} readOnly={!organizer} /><Players trip={trip} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} /></>}
           {page === "Balata Live" && organizer && <BalataLiveSettings trip={trip} onChanged={onChanged} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Balata app still sends reminders." />}
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats !== false ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
@@ -290,13 +283,57 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   );
 }
 
-function General({ trip, draft, values }: { trip: SavedGolfTrip; draft: GolfTripDraft; values: Record<string, unknown> }) {
-  const joined = acceptedMembers(trip.members).length;
-  return <>
-    <Section title="Trip"><Row label="Name" value={trip.trip.name} /><Row label="Destination" value={trip.trip.destination || "Not set"} /></Section>
-    <Section title="Dates"><Row label="Arrival" value={draft.startDate || "Not set"} /><Row label="Departure" value={draft.endDate || "Not set"} /></Section>
-    <Section title="Players"><Row label="Player amount" value={`${Number(values.playerTotal) || trip.trip.expected_traveler_count || joined} (${joined} joined)`} /></Section>
-  </>;
+function TripShareBoxes({ trip, invite, canInvite, organizer }: { trip: SavedGolfTrip; invite: ReturnType<typeof useInviteLink>; canInvite: boolean; organizer: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const [note, setNote] = useState("");
+  const [resetting, setResetting] = useState(false);
+  const inviteUrl = invite.state.status === "ok" ? shareUrl(golfTripJoinPath(invite.state.link.code)) : null;
+  const shareInvite = async () => {
+    const link = await invite.fresh();
+    if (!link) { setNote("Couldn't load the trip link. Try again."); return; }
+    setNote(await shareLink({ url: shareUrl(golfTripJoinPath(link.code)), text: `Join ${trip.trip.name} on Balata` }) ? "" : "Couldn't share the trip link.");
+  };
+  const copyId = async () => {
+    const code = trip.trip.trip_code;
+    if (!code) return;
+    await Clipboard.setStringAsync(code);
+    setNote("Trip ID copied");
+  };
+  const resetLink = () => Alert.alert("Reset the trip link?", undefined, [
+    { text: "Keep", style: "cancel" },
+    { text: "Reset", style: "destructive", onPress: async () => {
+      setResetting(true);
+      const result = await apiRaw<{ code?: string; error?: string }>(`/api/golf-trips/${trip.trip.id}/join-link`, { method: "POST" });
+      if (result.status >= 200 && result.status < 300 && result.body?.code) {
+        await invite.fresh();
+        setNote("New link made");
+      } else setNote(result.body?.error ?? "Couldn't reset the trip link. Try again.");
+      setResetting(false);
+    } },
+  ]);
+  return <View style={styles.tripShareBoxes}>
+    <LiftedBox style={styles.tripShareTileWrapper} contentStyle={styles.tripShareTile} corner={radius.control}>
+      <Text style={styles.tripShareTileLabel}>Trip ID</Text>
+      <View style={styles.tripShareTileAction}>
+        <Text numberOfLines={1} selectable style={styles.tripShareTileValue}>{trip.trip.trip_code ?? "Unavailable"}</Text>
+        {!!trip.trip.trip_code && <Pressable accessibilityRole="button" accessibilityLabel="Copy Trip ID" onPress={() => void copyId()} style={styles.tripShareIconButton}>
+          <SymbolView name="doc.on.doc" size={18} tintColor={colors.goldBright} />
+        </Pressable>}
+      </View>
+    </LiftedBox>
+    {canInvite && <LiftedBox style={styles.tripShareTileWrapper} contentStyle={styles.tripShareTile} corner={radius.control}>
+      <Text style={styles.tripShareTileLabel}>Invite</Text>
+      <View style={styles.tripShareTileAction}>
+        <Text numberOfLines={1} style={styles.tripShareTileValue}>{inviteUrl ? "Share a link to join" : invite.state.status === "loading" ? "Loading invite link…" : "Invite link unavailable"}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Share trip invite link" onPress={() => void shareInvite()} style={styles.tripShareIconButton}>
+          <SymbolView name={SHARE_ICON} size={19} tintColor={colors.goldBright} />
+        </Pressable>
+      </View>
+      {organizer && <Pressable accessibilityRole="button" disabled={resetting} onPress={resetLink} style={styles.tripShareReset}><Text style={[styles.tripShareResetText, resetting && styles.dim]}>{resetting ? "Resetting…" : "Reset link"}</Text></Pressable>}
+    </LiftedBox>}
+    {!!note && <Text style={[styles.tripShareNote, !canInvite && styles.tripShareNoteWide]} accessibilityLiveRegion="polite">{note}</Text>}
+  </View>;
 }
 
 function SettingsDestinationTile({ icon, first, second, onPress }: { icon: SFSymbol; first: string; second?: string; onPress: () => void }) {
@@ -311,21 +348,28 @@ function SettingsDestinationTile({ icon, first, second, onPress }: { icon: SFSym
   </Pressable>;
 }
 
-function CompetitionTypeTile({ kind, active, onToggle, onOpen }: { kind: "team" | "individual"; active: boolean; onToggle: (value: string) => void; onOpen: () => void }) {
+export function CompetitionTypeTile({ kind, active, onToggle, onOpen }: { kind: "team" | "individual"; active: boolean; onToggle: (value: string) => void; onOpen: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const label = kind === "team" ? "Team" : "Individual";
+  const title = `${label} Settings`;
   return <View style={styles.competitionTypeTile}>
-    <GlassSegments small role="radio" label={`${label} competition`} items={[{ id: "Off", text: "Off" }, { id: "On", text: "On" }]} value={active ? "On" : "Off"} onPress={onToggle} style={styles.competitionTypeSlider} />
-    <SettingsDestinationTile icon={kind === "team" ? "person.3.fill" : "person.2.fill"} first={kind === "team" ? "Team" : "Indi"} second="Settings" onPress={onOpen} />
+    <LiftedBox outline="none" corner={24} style={styles.competitionFeatureCard} contentStyle={styles.competitionFeatureContent}>
+      <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onOpen} style={({ pressed }) => [styles.competitionFeaturePress, pressed && { opacity: 0.76 }]}>
+        <SymbolView name={kind === "team" ? "person.3.fill" : "person.2.fill"} size={30} weight="medium" tintColor={colors.avatarGold} />
+        <View style={styles.competitionFeatureLabel}><Text style={styles.competitionFeatureTitle}>{title}</Text><Text style={styles.competitionFeatureDetail}>Set up this competition</Text></View>
+      </Pressable>
+    </LiftedBox>
+    <View style={styles.competitionFeatureToggle}>
+      <GlassSegments small role="radio" label={`${label} competition`} items={[{ id: "Off", text: "Off" }, { id: "On", text: "On" }]} value={active ? "On" : "Off"} onPress={onToggle} />
+    </View>
   </View>;
 }
 
-function Players({ trip, inviteLink, viewer, values, writeMany, saveWith, onChanged, onLeft, invitePermission }: { trip: SavedGolfTrip; inviteLink: ReturnType<typeof useInviteLink>; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; onChanged: () => void; onLeft: () => void; invitePermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
+function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft, invitePermission }: { trip: SavedGolfTrip; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; onChanged: () => void; onLeft: () => void; invitePermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const tripId = trip.trip.id, manage = viewer.isOrganizer;
-  const [linkNote, setLinkNote] = useState("");
   const [members, setMembers] = useState<Member[]>(trip.members);
   const [coOrganizers, setCoOrganizers] = useState<string[] | null>(null);
   const [coCaptains, setCoCaptains] = useState<{ team: number; profileId: string }[]>([]);
@@ -377,23 +421,9 @@ function Players({ trip, inviteLink, viewer, values, writeMany, saveWith, onChan
   const players = joined.length;
   const playerTotal = Number(values.playerTotal) || trip.trip.expected_traveler_count || null;
   const teamsSaved = teamsAreSaved(values);
-  const inviteUrl = inviteLink.state.status === "ok" ? inviteLink.state.link.url : null;
-  const shareInvite = async () => {
-    const link = await inviteLink.fresh();
-    if (!link) { setLinkNote("Couldn't load the trip link. Try again."); return; }
-    setLinkNote(await shareLink({ url: link.url, text: `Join ${trip.trip.name} on Balata` }) ? "" : "Couldn't share. Press and hold the link to copy it.");
-  };
 
   return <>
     <LiftedBox contentStyle={styles.playersOverview}>
-      {manage && <>
-        <Text style={styles.sectionTitle}>Invite link</Text>
-        <View style={styles.inviteLinkRow}>
-          <Text style={[styles.muted, styles.inviteLinkText]} selectable numberOfLines={1} ellipsizeMode="tail">{inviteUrl ?? (inviteLink.state.status === "loading" ? "Getting your link…" : "Trip link unavailable.")}</Text>
-          <SharePill label="Share" accessibilityLabel="Share invite link" disabled={!inviteUrl} onPress={() => void shareInvite()} style={styles.invitePill} />
-        </View>
-        {!!linkNote && <Text style={styles.muted} accessibilityRole="alert">{linkNote}</Text>}
-      </>}
       <InviteFriends kind="trip" id={tripId} Box={InviteFriendsBox} stagedPermission={invitePermission} />
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, styles.membersHeading]}>Members</Text>
@@ -509,54 +539,6 @@ function BalataLiveSettings({ trip, onChanged }: { trip: SavedGolfTrip; onChange
   </>;
 }
 
-/**
- * The Trip link (spec "Invites cleanup" 2026-12-06), organizer only, under the Trip ID: one link with the Trip ID and a
- * hidden key. It never expires; Share (Apple's share sheet, Copy built in) sends it anywhere; Reset makes a new key so the old link stops working.
- */
-/** Small pill with Apple's share icon; opens the share sheet (which has Copy built in). */
-function SharePill({ label, accessibilityLabel, disabled, onPress, style, light = false }: { label: string; accessibilityLabel: string; disabled?: boolean; onPress: () => void; style?: object; light?: boolean }) {
-  const colors = useTripColors();
-  const styles = colors === defaultColors ? defaultStyles : modStyles;
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} disabled={disabled} onPress={onPress} style={[styles.small, styles.shareInline, light && styles.tripShareButton, style, disabled && styles.dim]}>
-    <SymbolView name={SHARE_ICON} size={14} weight="semibold" tintColor={light ? colors.maroon900 : colors.cream} /><Text style={[styles.smallText, light && styles.tripShareButtonText]}>{label}</Text>
-  </Pressable>;
-}
-
-function TripLink({ tripId, tripName, onReset }: { tripId: string; tripName: string; onReset: () => void }) {
-  const colors = useTripColors();
-  const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const [link, setLink] = useState<JoinLink | null>(null);
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const url = link ? shareUrl(golfTripJoinPath(link.code)) : null;
-  const ask = async (method: "GET" | "POST") => {
-    const r = await apiRaw<Partial<JoinLink> & { error?: string }>(`/api/golf-trips/${tripId}/join-link`, { method });
-    if (r.status >= 200 && r.status < 300 && r.body?.code) { setLink(r.body as JoinLink); return true; }
-    setNote(r.status === 0 ? "Couldn't reach Balata. Check your connection." : r.body?.error ?? "Couldn't get the trip link. Try again.");
-    return false;
-  };
-  useEffect(() => { void ask("GET"); }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const share = async () => {
-    if (!url) return;
-    if (!await shareLink({ url, text: `Join ${tripName} on Balata` })) setNote("Couldn't share. Press and hold the link to copy it.");
-  };
-  const reset = () => Alert.alert("Reset the trip link?", undefined, [
-    { text: "Keep", style: "cancel" },
-    { text: "Reset", style: "destructive", onPress: async () => { setBusy(true); const ok = await ask("POST"); setBusy(false); if (ok) { onReset(); setNote("New link made"); } } }]);
-  return <GoldBox style={styles.tripShareCard} accessibilityLabel="Trip link">
-    <Text style={styles.tripShareTitle}>Trip link</Text>
-    <Text style={styles.tripShareDescription}>Invite players to join your trip.</Text>
-    <View style={[styles.tripShareRow, styles.tripShareValueBox]}>
-      <Text style={styles.tripShareUrl} selectable numberOfLines={1}>{url ?? (note || "Getting your link…")}</Text>
-      <SharePill light label="Share" accessibilityLabel="Share Trip link" disabled={!url} onPress={() => void share()} />
-    </View>
-    <View style={styles.tripShareActions}>
-      <Pressable accessibilityRole="button" disabled={!link || busy} onPress={reset} style={[styles.small, { borderColor: colors.errorOnMaroon }, (!link || busy) && styles.dim]}><Text style={[styles.smallText, styles.bad]}>{busy ? "Resetting…" : "Reset link"}</Text></Pressable>
-    </View>
-    {url && !!note && <Text style={styles.tripShareDescription}>{note}</Text>}
-  </GoldBox>;
-}
-
 function PlayerScoring({ tripId, profileId, values, write }: { tripId: string; profileId: string; values: Record<string, unknown>; write: (field: string, value: unknown) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -633,7 +615,7 @@ function History({ values, write, readOnly }: { values: Record<string, unknown>;
       <Row label="Where" value={t.place || "—"} />
       <Row label="Dates" value={`${t.arrival} – ${t.departure}`} />
       <Row label="Players" value={String(t.players.length)} />
-      <Row label="Rounds" value={t.rounds.map((r) => `${r.number}. ${r.course.name}`).join(", ") || "—"} />
+      <Row label="Rounds" value={t.rounds.map((r) => `${r.number}. ${courseDisplayName(r.course.name)}`).join(", ") || "—"} />
       {!readOnly && <Pressable accessibilityRole="button" onPress={() => Alert.alert(`Remove ${t.name}?`, "It comes off this trip's history.", [{ text: "Keep", style: "cancel" },
         { text: "Remove", style: "destructive", onPress: () => write("pastTrips", trips.filter((x) => x.id !== t.id)) }])} style={[styles.small, { borderColor: colors.errorOnMaroon, alignSelf: "flex-start" }]}>
         <Text style={[styles.smallText, styles.bad]}>Remove</Text></Pressable>}
@@ -713,10 +695,29 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   bottomDanger: { borderColor: "#ff9b9b" },
   bottomDangerText: { color: "#ff9b9b" },
   // Organizer sections use the same Liquid Glass capsule as the Golf tab's segmented selector.
-  tabs: { marginTop: 4, marginBottom: 2 },
+  tabs: { marginTop: 16, marginBottom: 2 },
+  tripIdentity: { minHeight: 0, alignItems: "stretch", justifyContent: "center", paddingHorizontal: 0, paddingVertical: 0 },
+  tripName: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 30, color: colors.cream, textAlign: "center", ...spectralCapCenter(24) },
+  tripLocation: { marginTop: 5, fontFamily: fonts.regular, fontSize: 16, color: colors.wizardMuted, textAlign: "center" },
+  tripDates: { marginTop: 3, fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted, textAlign: "center" },
+  tripEdit: { position: "absolute", right: 0, top: 10, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.wizardFill },
+  tripEditText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },
+  playerSettingsTitle: { marginTop: 16, marginBottom: 4, fontFamily: fonts.bold, fontSize: 20, color: colors.cream, ...spectralCapCenter(20) },
+  settingsGroup: { overflow: "hidden", paddingHorizontal: 16, borderRadius: 24, backgroundColor: colors.wizardFill },
+  settingsGroupRow: { minHeight: 58, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  settingsGroupLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
+  saveAttentionWrap: { flexDirection: "row", alignItems: "center", gap: 5 },
+  attentionBadge: { minWidth: 20, height: 20, paddingHorizontal: 4, borderRadius: 4, alignItems: "center", justifyContent: "center", backgroundColor: "#e7444e" },
+  attentionBadgeText: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, color: colors.white },
   competitionDestinations: { flexDirection: "row", gap: 16, marginBottom: 12 },
-  competitionTypeTile: { flex: 1, alignItems: "stretch" },
-  competitionTypeSlider: { alignSelf: "center", marginHorizontal: 0, marginBottom: 2 },
+  competitionTypeTile: { flex: 1 },
+  competitionFeatureCard: { minHeight: 176 },
+  competitionFeatureContent: { flex: 1, padding: 14 },
+  competitionFeaturePress: { flex: 1, minHeight: 148, justifyContent: "space-between", alignItems: "flex-start", paddingRight: 48 },
+  competitionFeatureLabel: { gap: 4 },
+  competitionFeatureTitle: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, color: colors.cream },
+  competitionFeatureDetail: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
+  competitionFeatureToggle: { position: "absolute", top: 10, right: 8, zIndex: 2 },
   competitionTile: { flex: 1, minHeight: 118, alignItems: "center", justifyContent: "center", paddingVertical: 8 },
   competitionIcon: { width: "100%", height: 76, marginBottom: 8 },
   competitionIconContent: { alignItems: "center", justifyContent: "center" },
@@ -727,11 +728,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   section: { gap: 6, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
   borderless: { borderBottomWidth: 0 },
   playersOverview: { padding: 16, gap: 8 },
-  inviteLinkRow: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 6, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.3)" },
-  inviteLinkText: { flex: 1, minWidth: 0 },
-  invitePill: { width: 76, alignItems: "center", paddingHorizontal: 0 },
-  invitePillCopied: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
-  invitePillCopiedText: { color: colors.maroon900 },
   sectionTitle: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.1, color: colors.gold },
   membersHeading: { fontSize: 14 },
   teamHeading: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 8, marginTop: 12 },
@@ -755,16 +751,17 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   buttonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardLink, paddingVertical: 6 },
   code: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 1, color: colors.goldBright },
-  tripShareCard: { marginTop: 4, marginBottom: 0, paddingVertical: 18, paddingHorizontal: 16, borderRadius: radius.card, borderWidth: 1, borderColor: colors.tripLineFaint, backgroundColor: colors.maroon900 },
-  tripShareTitle: { fontFamily: fonts.semibold, fontSize: 22, color: colors.avatarGold },
-  tripShareDescription: { marginTop: 6, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.cream },
-  tripShareRow: { marginTop: 10, flexDirection: "row", alignItems: "center", gap: 8 },
-  tripShareValueBox: { height: 42, paddingLeft: 12, paddingRight: 4, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(220,196,149,0.35)", backgroundColor: colors.tripFill },
-  tripShareCode: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 1, color: colors.goldBright },
-  tripShareUrl: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 13, color: "rgba(251,248,241,0.8)" },
-  tripShareButton: { height: 34, paddingHorizontal: 12, borderRadius: 9, borderColor: colors.cream, backgroundColor: colors.cream },
-  tripShareButtonText: { fontFamily: fonts.bold, color: colors.maroon900 },
-  tripShareActions: { flexDirection: "row", marginTop: 8 },
+  tripShareBoxes: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 2 },
+  tripShareTileWrapper: { flex: 1, minWidth: 0 },
+  tripShareTile: { minHeight: 76, justifyContent: "space-between", paddingHorizontal: 12, paddingVertical: 10, gap: 6 },
+  tripShareTileLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.avatarGold },
+  tripShareTileAction: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  tripShareTileValue: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
+  tripShareReset: { alignSelf: "flex-start", paddingTop: 2, paddingBottom: 1 },
+  tripShareResetText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.wizardMuted },
+  tripShareIconButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center", borderRadius: 18, backgroundColor: colors.tripFill },
+  tripShareNote: { flexBasis: "100%", marginTop: -4, fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
+  tripShareNoteWide: { flexBasis: "100%" },
   member: { gap: 6, paddingVertical: 8 },
   openSlot: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 42 },
   slotNumber: { width: 18, fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold, fontVariant: ["tabular-nums"] },

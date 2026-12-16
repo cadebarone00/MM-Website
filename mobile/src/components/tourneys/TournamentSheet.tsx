@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
@@ -104,7 +105,7 @@ export function TournamentSheet({ visible, onClose, selectedId, joinCode = null 
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         {screen.kind === "code" && !selectedId && <><Text style={styles.text}>Enter the code from your organizer.</Text><TextInput accessibilityLabel="Tournament code" value={shownJoinCode(codeTyped)} onChangeText={v => { setCode(typedJoinCode(v)); setError(""); }} autoCapitalize="characters" autoCorrect={false} maxLength={7} placeholder="Join code" style={styles.input} /><Button label="Find tournament" disabled={busy} onPress={() => void lookup()} /></>}
         {screen.kind === "lookup" && <><Text style={styles.text}>Organized by {screen.tournament.organizerName} · {screen.tournament.scoring} · {screen.tournament.playerCount} players</Text>
-          {screen.tournament.rounds.map(r => <Text key={r.number} style={styles.text}>Round {r.number} · {r.course} · {r.date}</Text>)}
+          {screen.tournament.rounds.map(r => <Text key={r.number} style={styles.text}>Round {r.number} · {courseDisplayName(r.course)} · {r.date}</Text>)}
           {screen.tournament.member ? <Button label="Open tournament" disabled={busy} onPress={() => void open(screen.tournament.id)} /> : screen.tournament.status === "ended" ? <Text style={styles.text}>This tournament has ended.</Text> : <>
             {screen.tournament.scoring === "Net" && <><Text style={styles.text}>Your handicap index</Text><TextInput accessibilityLabel="Handicap index" value={handicap} onChangeText={setHandicap} keyboardType="numbers-and-punctuation" placeholder="e.g. 12.3" style={styles.input} /></>}
             <Button label="Join tournament" disabled={busy} onPress={() => void join(screen.tournament)} /></>}

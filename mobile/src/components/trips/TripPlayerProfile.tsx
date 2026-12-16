@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -51,7 +52,7 @@ function Scorecard({ round }: { round: ProfileHistoryRound }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const groups = [round.holes.slice(0, 9), round.holes.slice(9, 18)].filter((nine) => nine.length);
-  return <View><Text style={styles.section}>{round.course.name}</Text>{!groups.length ? <Text style={styles.muted}>No hole-by-hole scorecard available.</Text> : groups.map((nine, index) => <View key={index} style={styles.nine}>
+  return <View><Text style={styles.section}>{courseDisplayName(round.course.name)}</Text>{!groups.length ? <Text style={styles.muted}>No hole-by-hole scorecard available.</Text> : groups.map((nine, index) => <View key={index} style={styles.nine}>
     {(["HOLE", "PAR", "SCORE"] as const).map((row) => <View key={row} style={styles.scoreRow}><Text style={styles.rowLabel}>{row}</Text>{nine.map((hole) => <Text key={hole.number} style={styles.cell}>{row === "HOLE" ? hole.number : row === "PAR" ? hole.par : hole.strokes}</Text>)}</View>)}
   </View>)}</View>;
 }

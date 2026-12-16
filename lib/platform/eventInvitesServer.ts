@@ -32,6 +32,8 @@ export async function friendInviteList(me: string, kind: EventKind, id: string):
 }
 export const setPlayersCanInvite = (me: string, kind: EventKind, id: string, on: boolean) =>
   rpc<boolean>("set_players_can_invite", { p_profile: me, p_kind: kind, p_id: id, p_on: on });
+export const tripPlayersCanInvite = (me: string, id: string) =>
+  rpc<boolean>("trip_players_can_invite", { p_profile: me, p_trip: id });
 export const myEventInvites = (me: string) => rpc<EventInvite[]>("my_event_invites", { p_profile: me });
 export const answerEventInvite = (me: string, kind: EventKind, inviteId: string, accept: boolean, handicap: number | null) =>
   rpc<string | null>("answer_event_invite", { p_profile: me, p_kind: kind, p_invite: inviteId, p_accept: accept, p_handicap: handicap });

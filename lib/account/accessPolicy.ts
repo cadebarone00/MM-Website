@@ -35,6 +35,7 @@ export const API_RULES: readonly AccessRule[] = [
   { pattern: /^\/api\/platform\/tournament-invitations\/[^/]+\/decline$/, category: "invite", why: "decline a tournament invitation" },
   { pattern: /^\/api\/code-tournaments\/public(\/[^/]+)?$/, category: "public", why: "public tournament search / spectator view" },
   { pattern: /^\/api\/watch\/[^/]+$/, category: "public", why: "watch code, read-only, no sign-in" },
+  { pattern: /^\/api\/watch\/[^/]+\/follow$/, category: "public", why: "Balata Live Follow: signed out follows count by browser (rate-limited); signed in saves to the account (owner 2026-12-16)" },
   { pattern: /^\/api\/courses\/(search|near)$/, category: "public", why: "course search (read-only)" },
   { pattern: /^\/api\/courses\/library\/[^/]+\/gps$/, category: "public", why: "course GPS data (read-only)" },
   { pattern: /^\/api\/courses\/[^/]+$/, category: "public", methods: READS, why: "course details (read-only)" },

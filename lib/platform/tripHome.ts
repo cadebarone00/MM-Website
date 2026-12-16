@@ -1,4 +1,5 @@
 import { bigBoardScore, upcomingSlides, type BigBoardScore } from "./bigBoard";
+import { golfBox, type GolfBox } from "./golfBox.ts";
 import { flightCounts, flightTime, type FlightSummary } from "./golfTripFlights";
 import { savedTripAsDraft, type SavedGolfTrip } from "./golfTripCreate";
 import { plannedRounds, type GolfTripDraft } from "./golfTripDraft";
@@ -67,9 +68,11 @@ export function flightsSlide(summary: FlightSummary | undefined): HomeSlide {
 }
 
 /** The Big Board's bottom half: every upcoming plan (LIVE / NOW / NEXT / UPCOMING); "Nothing else coming up"; or Flights. */
-export function homeSlides(itinerary: ItineraryItem[] | undefined, now: string, liveRound: ItineraryItem | undefined, flights: FlightSummary | undefined): HomeSlide[] {
+/** Home's Coming up box = everything except golf (owner 2026-12-16): tee times and the live round live in My Performance and
+ *  the golf box above it, so they never show here. */
+export function homeSlides(itinerary: ItineraryItem[] | undefined, now: string, flights: FlightSummary | undefined): HomeSlide[] {
   if (!itinerary) return [flightsSlide(flights)];
-  const boxes = upcomingSlides(itinerary, now, liveRound);
+  const boxes = upcomingSlides(itinerary.filter((item) => item.kind !== "teeTime"), now);
   if (!boxes.length) return [{ key: "nothing", title: "Itinerary", icon: "itinerary", ariaLabel: "Nothing else coming up. Open the itinerary",
     kind: "Itinerary", live: false, when: "Nothing else coming up", detail: "See the full itinerary", opens: "itinerary" }];
   return boxes.map(({ status, item }) => {
@@ -120,6 +123,8 @@ export type TripHomeView = {
   predict: { on: boolean; off: string[] };
   /** Home's top, "My Day" (owner 2026-12-14): what I'm doing today (my match, or my round); null = not playing today. */
   mine: MySnapshot | null;
+  /** The golf box at the top of Home (owner 2026-12-16): my round today, else my next, with every competition I'm in. */
+  golf: GolfBox;
 };
 
 /** Golf → Games' group: the players in my scoring group today; before groups exist, everyone who accepted (website and app). */
@@ -196,7 +201,6 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
 
   // A round is live while its scoring is up (today's round, this golfer seated in a group).
   const roundLive = !!live && !!data.scoring && live.groups.some((g) => g.players.some((p) => p.profileId === data.scoring!.profileId));
-  const liveRound: ItineraryItem | undefined = roundLive ? { id: `round-${match.round}`, kind: "teeTime", title: `Round ${match.round} · ${match.course}`, startsAt: "" } as ItineraryItem : undefined;
   const afterRound = roundLive || match.leaderboard.some((row) => row.holes.every((strokes) => strokes !== null)) ? match.round : match.round - 1;
   const rounds: MomRound[] = plannedRounds(draft).map((round) => ({ number: round.number, date: round.date, course: draft[`round${round.number}Course`] || "Course TBD",
     format: draft[`round${round.number}Format`] || (round.number === match.round ? match.formatDef?.label : undefined) }));
@@ -247,11 +251,13 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   const competition = base && { ...base, ...(byStrokes(teamWinOf(setup)) ? { totalPoints: null, toWin: null } : {}), yourTeam: yourTeam({ teamFormat: base.teamFormat, me: viewerName, players: rosterNames,
     groups: savedGroups ?? (base.teamFormat === "2 Teams" ? rosterGroups : null), teamNames }) };
 
+  const myDay = { today: now.slice(0, 10), viewerName, match, structure, started: !!live?.groups.find((g) => g.players.some((p) => p.profileId === viewer.profileId))?.startedAt, rounds: mySnapshotRounds(rounds, setup, data.setupSnapshot.basis),
+    myTees: myTeeTimes(setup, data.setupSnapshot.basis, accepted.map((m) => m.displayName), competitive, viewerName) };
   return {
     tripName: draft.tripName || "Your Golf Trip", destination: draft.destination || null, dateRange: dateRangeLabel(draft.startDate, draft.endDate),
     isOrganizer: viewer.isOrganizer, competitive, competitionTypes,
     score, highlights: momentum,
-    slides: homeSlides(going, now, liveRound, data.flightSummary),
+    slides: homeSlides(going, now, data.flightSummary),
     mom: { travel, arrivalDay: draft.startDate, plans: going ?? [], rounds, afterRound },
     livePath: tapInPath(savedTrip.trip.watch_code),
     roster: { players, teams, slots, unassigned, allotted, showInvite: !homeRosterFull(players.length, allotted, !!teams) },
@@ -266,8 +272,9 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
     games: { tripId: savedTrip.trip.id, meId: viewer.profileId, group: tripGamesGroup(savedTrip.members, live?.groups, viewer.profileId),
       organizerGames: setup.gameRounds as Record<string, GameId[]> | undefined },
     predict: predictSettingsFrom(setup),
-    mine: mySnapshot({ today: now.slice(0, 10), viewerName, match, structure, started: !!live?.groups.find((g) => g.players.some((p) => p.profileId === viewer.profileId))?.startedAt, rounds: mySnapshotRounds(rounds, setup, data.setupSnapshot.basis),
-      myTees: myTeeTimes(setup, data.setupSnapshot.basis, accepted.map((m) => m.displayName), competitive, viewerName) }),
+    mine: mySnapshot(myDay),
+    golf: golfBox({ ...myDay, values: setup, basis: data.setupSnapshot.basis, myTeam: competition?.yourTeam ?? null,
+      seatedRound: live && live.groups.some((g) => g.players.some((p) => p.profileId === viewer.profileId)) ? live.roundNumber : null }),
   };
 }
 

@@ -1,0 +1,9 @@
+/* the 1 vs 1 / 2 vs 2 switch, frozen to the bottom of the screen (owner 2026-12-16): a see-through green pill with a cream thumb that slides */
+.formatBar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;padding:10px 16px calc(12px + env(safe-area-inset-bottom));pointer-events:none}
+.formatTrack{pointer-events:auto;position:relative;display:grid;grid-template-columns:1fr 1fr;width:min(100%,232px);padding:4px;border-radius:999px;background:color-mix(in srgb,#14382b 86%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);box-shadow:0 10px 26px rgba(10,30,22,.32)}
+.formatThumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:999px;background:var(--paper);box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .28s cubic-bezier(.3,.7,.2,1)}
+.formatTrack[data-format="2v2"] .formatThumb{transform:translateX(100%)}
+.formatTrack button{position:relative;z-index:1;appearance:none;border:0;background:none;border-radius:999px;padding:10px 0;font:600 15px/1 var(--font-spectral,Georgia),Georgia,serif;color:var(--paper);cursor:pointer;transition:color .2s}
+.formatTrack button[aria-pressed="true"]{color:var(--wine)}
+.formatTrack button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.formatThumb,.formatTrack button{transition:none}}

@@ -2,11 +2,10 @@
  * Website availability modes (project_specs.md "Balata public website foundation", Phase 1, owner 2026-12-15).
  *
  * ONE pure function decides who may open a path in each mode: `decideAccess`. Plain data in, a decision out; no
- * network, no cookies, no Next.js. It is NOT connected to middleware.ts yet (Phase 2). Middleware will later look up
- * who the visitor is (signed in? admin? active tester?) and call this, so every rule lives, and is tested, in one place.
+ * network, no cookies, no Next.js. middleware.ts looks up the visitor and calls this function.
  *
- *   private    nothing is public except sign-in (and what sign-in pages need); only admins and active testers get in.
- *   prelaunch  the approved marketing pages are public; the rest is for admins and active testers (a login is NOT enough).
+ *   private    nothing is public except sign-in (and what sign-in pages need); only admins get in.
+ *   prelaunch  the approved marketing pages are public; the rest is for admins (a login is NOT enough).
  *   launch     built, NOT activatable: LAUNCH_ACTIVATION_ENABLED is false, so "launch" behaves as prelaunch. A later,
  *              deliberate change to this file is the only way to turn it on.
  *
@@ -89,7 +88,7 @@ type Rule = { exact?: readonly string[]; test?: RegExp; methods?: readonly strin
  * Later additions (`/about` for the founder letter, `/contact`) are added here, one line each, when they are real and approved.
  * Everything else is behind the wall: the old marketing site at /website, the games library, /website/features, /website/open...
  */
-const MARKETING_PAGES = ["/", "/balata-press", "/privacy"] as const;
+const MARKETING_PAGES = ["/", "/balata-press", "/about"] as const; // /about = the "learn more" page (owner 2026-12-16)
 
 /** Balata Live / watch codes: "W" + 5 letters or digits (the pages also accept dashes). The page and API validate the code itself. */
 const WATCH_CODE = "[Ww][A-Za-z0-9-]{5,10}";
@@ -138,22 +137,9 @@ export const ASSET_FOLDERS: readonly AssetFolder[] = [
 export const ASSET_FILES: readonly string[] = ["/og-balata.png"];
 
 /**
- * TEMPORARY (owner review pending, docs/architecture/public-assets-inventory.md groups 3, 6 and 7): folders the phone app loads by plain
- * address with no login (course photos, team and champion photos, sponsor and broadcast art, loading art, board videos). They are public
- * TODAY, so listing them keeps the app's pictures working for you and Cam and changes nothing for anyone else. Each folder comes off this
- * list when its files move out of public/ (private storage with signed links). Never add a folder here without telling the owner.
+ * These paths intentionally stay private at the page layer. Files under public/ are served directly by the CDN and
+ * cannot be protected by middleware; see the public asset audit before claiming those objects are private.
  */
-export const LEGACY_ASSET_FOLDERS: readonly AssetFolder[] = [
-  { prefix: "/players/", extensions: IMAGE_EXT, why: "TEMPORARY: member photos loaded by the app by address" },
-  { prefix: "/teams/", extensions: IMAGE_EXT, why: "TEMPORARY: team photos loaded by the app by address" },
-  { prefix: "/champions/", extensions: IMAGE_EXT, why: "TEMPORARY: champion photos loaded by the app by address" },
-  { prefix: "/schedule/", extensions: IMAGE_EXT, why: "TEMPORARY: course photos loaded by the app by address" },
-  { prefix: "/sponsors/", extensions: IMAGE_EXT, why: "TEMPORARY: sponsor art used by the app board" },
-  { prefix: "/broadcast/", extensions: IMAGE_EXT, why: "TEMPORARY: broadcast art used by the app" },
-  { prefix: "/loading/", extensions: IMAGE_EXT, why: "TEMPORARY: loading-screen art used by the app" },
-  { prefix: "/images/", extensions: IMAGE_EXT, why: "TEMPORARY: images used by the old marketing site and the app feed" },
-  { prefix: "/videos/", extensions: ["mp4", "jpg", "jpeg", "png", "webp"], why: "TEMPORARY: board videos loaded by the app by address" },
-];
 
 const METHOD_OK = (rule: { methods?: readonly string[] }, method: string) => !rule.methods || rule.methods.includes(method);
 
@@ -175,7 +161,7 @@ export function classifyRoute(path: string, method: string): RouteClass {
   // 3. public asset folders, approved extensions only
   if (GET_HEAD.includes(m as "GET")) {
     if (ASSET_FILES.includes(path)) return { kind: "asset", surface: "file", why: "approved site image" };
-    const folder = [...ASSET_FOLDERS, ...LEGACY_ASSET_FOLDERS].find((f) => path.startsWith(f.prefix));
+    const folder = ASSET_FOLDERS.find((f) => path.startsWith(f.prefix));
     if (folder) {
       const ext = /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase();
       if (ext && folder.extensions.includes(ext) && path.length > folder.prefix.length) return { kind: "asset", surface: "file", why: folder.why };
@@ -202,7 +188,7 @@ export const STRANGER: Visitor = { signedIn: false, admin: false, tester: "none"
 
 export type AccessConfig = {
   mode: ResolvedSiteMode | string | null | undefined;
-  /** Public Balata Live spectator access. Independent of the mode (owner E1); the event's own Public / Link / Private setting is enforced by the data. Default on. */
+  /** Public Balata Live spectator access. Off by default while the marketing site is gated. */
   spectatorPublic?: boolean;
   /** The email waitlist. Default OFF (owner E3). */
   waitlistOpen?: boolean;
@@ -264,7 +250,7 @@ export function decideAccess(request: { path: string; method: string }, who: Vis
       if (mode === "launch") return allow(cls, "sign-up open at launch");
       return cls.surface === "api" ? deny(cls, 403, "signups_closed", "registration is closed") : redirect(cls, home, "registration is closed");
     case "spectator":
-      if (config.spectatorPublic ?? true) return allow(cls, "public spectator access (independent of mode)");
+      if (config.spectatorPublic ?? false) return allow(cls, "public spectator access (independent of mode)");
       break; // switched off: the normal admin / tester gate below decides
     case "waitlist":
       return config.waitlistOpen === true && mode !== "private" ? allow(cls, "waitlist open") : deny(cls, 503, "waitlist_closed", "waitlist is closed");

@@ -15,36 +15,38 @@ function world(opts: { cookie?: string | null; tokens?: Record<string, string>; 
   };
   return { deps, calls };
 }
-const config = accessConfig({}); // production default: prelaunch, spectators on, waitlist closed
+const config = accessConfig({}); // production default: prelaunch, spectators closed, waitlist open (owner 2026-12-16)
 const ask = (w: ReturnType<typeof world>, path: string, method = "GET", authorization: string | null = null) =>
   evaluateSiteAccess({ path, method, authorization }, w.deps, config);
 
-test("the switch is off unless set to shadow or on", () => {
+test("the switch defaults to the old gate except in production, where it is on", () => {
   assert.equal(engineSetting({}), "off");
   assert.equal(engineSetting({ SITE_ACCESS_ENGINE: "" }), "off");
   assert.equal(engineSetting({ SITE_ACCESS_ENGINE: "yes" }), "off");
+  assert.equal(engineSetting({ VERCEL_ENV: "production" }), "on");
+  assert.equal(engineSetting({ SITE_ACCESS_ENGINE: "off", VERCEL_ENV: "production" }), "off");
   assert.equal(engineSetting({ SITE_ACCESS_ENGINE: "shadow" }), "shadow");
   assert.equal(engineSetting({ SITE_ACCESS_ENGINE: " ON " }), "on");
 });
 
-test("the config: unset mode = prelaunch, a typo = private, spectators on, waitlist closed", () => {
+test("the config: unset mode = prelaunch, a typo = private, spectators closed, waitlist open", () => {
   assert.equal(accessConfig({}).mode.mode, "prelaunch");
   assert.equal(accessConfig({ SITE_MODE: "pre-launch" }).mode.mode, "private");
   assert.equal(accessConfig({ SITE_MODE: "launch" }).mode.mode, "prelaunch");
-  assert.equal(accessConfig({}).spectatorPublic, true);
-  assert.equal(accessConfig({ SPECTATORS_PUBLIC: "off" }).spectatorPublic, false);
-  assert.equal(accessConfig({}).waitlistOpen, false);
-  assert.equal(accessConfig({ WAITLIST_OPEN: "on" }).waitlistOpen, true);
+  assert.equal(accessConfig({}).spectatorPublic, false);
+  assert.equal(accessConfig({ SPECTATORS_PUBLIC: "on" }).spectatorPublic, true);
+  assert.equal(accessConfig({}).waitlistOpen, true);
+  assert.equal(accessConfig({ WAITLIST_OPEN: "off" }).waitlistOpen, false);
 });
 
 test("a stranger sees the home page and the guide and nothing else, with no lookups at all for public pages and files", async () => {
   const w = world();
-  for (const p of ["/", "/balata-press", "/marketing/course-hero.jpg", "/robots.txt", "/watch/WC4ZGX", "/api/watch/WC4ZGX", "/login"]) {
+  for (const p of ["/", "/balata-press", "/about", "/marketing/course-hero.jpg", "/robots.txt", "/login"]) {
     const r = await ask(w, p);
     assert.equal(r.decision.action, "allow", p);
   }
   assert.deepEqual(w.calls, { cookie: 0, bearer: 0, admin: 0 });
-  for (const p of ["/website", "/website/features", "/dashboard", "/admin", "/golf-trips", "/profile", "/dev"]) {
+  for (const p of ["/website", "/website/features", "/dashboard", "/admin", "/golf-trips", "/profile", "/dev", "/contact", "/watch/WC4ZGX"]) {
     const r = await ask(w, p);
     assert.equal(r.decision.action, "redirect", p);
     assert.equal((r.decision as { to: string }).to, "/", p);
@@ -101,10 +103,12 @@ test("everyone keeps the right to delete their account and sign out", async () =
   for (const p of ["/api/account/delete", "/api/account/privacy", "/api/auth/signout"]) assert.equal((await ask(w, p, "POST")).decision.action, "allow", p);
 });
 
-test("registration and the waitlist are closed for everyone, admins included, with no lookups", async () => {
+test("registration is closed for everyone, admins included; the waitlist is open to everyone; no lookups either way", async () => {
   const w = world({ cookie: OWNER });
   assert.equal((await ask(w, "/api/auth/signup", "POST")).decision.action, "deny");
-  assert.equal((await ask(w, "/api/launch-interest", "POST")).decision.action, "deny");
+  assert.equal((await ask(w, "/api/launch-interest", "POST")).decision.action, "allow");
+  assert.equal((await ask(world(), "/api/launch-interest", "POST")).decision.action, "allow");
+  assert.equal((await evaluateSiteAccess({ path: "/api/launch-interest", method: "POST", authorization: null }, w.deps, accessConfig({ WAITLIST_OPEN: "off" }))).decision.action, "deny");
   assert.equal((await ask(w, "/signup")).decision.action, "redirect");
   assert.deepEqual(w.calls, { cookie: 0, bearer: 0, admin: 0 });
 });
@@ -117,10 +121,11 @@ test("if the visitor can't be looked up, access fails closed (503), including fo
 });
 
 test("the old marketing site, the games library, features and open-app pages are all behind the wall", async () => {
-  for (const p of ["/website", "/website/features", "/website/games", "/website/games/best-ball", "/website/help", "/website/open", "/about", "/contact"]) {
+  for (const p of ["/website", "/website/features", "/website/games", "/website/games/best-ball", "/website/help", "/website/open"]) {
     assert.equal((await ask(world(), p)).decision.action, "redirect", p);
     assert.equal((await ask(world({ cookie: CAM }), p)).decision.action, "allow", p);
   }
+  for (const p of ["/contact", "/privacy"]) assert.equal((await ask(world(), p)).decision.action, "redirect", p);
 });
 
 test("adding a file extension to a private page does not open it (the matcher gap is closed by routing every path through the engine)", async () => {
@@ -129,9 +134,9 @@ test("adding a file extension to a private page does not open it (the matcher ga
   }
 });
 
-test("Balata Live: spectators get the one event they have a code for, and nothing about other events", async () => {
+test("spectator pages and data are behind the sign-in wall", async () => {
   const w = world();
-  for (const p of ["/balata-live/WC4ZGX", "/balata-live/WC4ZGX/tv", "/tap-in/WC4ZGX", "/watch/WC4ZGX", "/api/watch/WC4ZGX"]) assert.equal((await ask(w, p)).decision.action, "allow", p);
+  for (const p of ["/balata-live/WC4ZGX", "/balata-live/WC4ZGX/tv", "/tap-in/WC4ZGX", "/watch/WC4ZGX", "/api/watch/WC4ZGX"]) assert.notEqual((await ask(w, p)).decision.action, "allow", p);
   for (const p of ["/balata-live", "/api/live", "/api/app/live", "/api/watch/WC4ZGX/extra", "/balata-live/WC4ZGX/admin"]) assert.notEqual((await ask(w, p)).decision.action, "allow", p);
   assert.notEqual((await ask(w, "/api/watch/WC4ZGX", "POST")).decision.action, "allow");
 });

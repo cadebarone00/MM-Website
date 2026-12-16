@@ -46,7 +46,7 @@ export const COMPETE_FLOW: FlowPath[] = [
   {
     id: "teams",
     label: "Two Teams",
-    blurb: "Split the crew into two teams. Every match adds up to one team winner.",
+    blurb: "Split everyone into two teams. Every match adds up to one team winner.",
     steps: [
       { label: "Team wins by", items: ["Points", "Total Strokes", "Counting Strokes"] },
       { label: "Matches", items: ["Singles", ...TEAM_FORMATS] },

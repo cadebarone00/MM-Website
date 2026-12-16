@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { toParLabel, type LiveRoundCard } from "@/lib/platform/liveRounds";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
@@ -17,7 +18,7 @@ export function PlayingFriendCard({ friend, card, onPress, statusOutline = false
   const scoreText = score == null ? "—" : !upcoming && !live && strokes ? `${strokes} (${toParLabel(score)})` : toParLabel(score);
   const panel = upcoming ? teeParts?.[1] ?? card?.teeTime ?? "—" : live ? String(hole?.hole ?? "—") : "F";
   const sub = upcoming ? teeParts?.[2]?.toUpperCase() ?? "" : "";
-  const course = card?.course || friend.lastCourse;
+  const course = courseDisplayName(card?.course || friend.lastCourse);
   return <Pressable accessibilityRole="button" accessibilityLabel={`${friend.name}, ${upcoming ? `tee time ${card?.teeTime}` : live ? `hole ${panel}${details ? `, ${details}` : ""}` : "final"}, ${score == null ? "score unavailable" : scoreText}${course ? `, ${course}` : ""}`} onPress={onPress}>
     <LiftedBox outline="none" corner={8} style={styles.friendBox} contentStyle={[styles.playingFriend, cardHeight != null && { minHeight: cardHeight }]}>
       <View style={styles.playingHole}>

@@ -47,7 +47,7 @@ export function GolfTripInviteDialog({ tripId, tripName = "Golf trip", url, onDo
   return createPortal(
     <div onClick={onDone} className={styles.backdrop}>
       <div role="dialog" aria-modal="true" aria-labelledby="trip-invite-title" onClick={(event) => event.stopPropagation()} className={styles.dialog}>
-        <h2 id="trip-invite-title" className={styles.title}>Invite your crew</h2>
+        <h2 id="trip-invite-title" className={styles.title}>Invite your friends</h2>
         <p className={styles.hint}>{off ? "Couldn't get your trip link right now. It's always in Trip Settings." : "Anyone with this link can join. It doesn't expire."}</p>
 
         <div className={styles.codeRow}>

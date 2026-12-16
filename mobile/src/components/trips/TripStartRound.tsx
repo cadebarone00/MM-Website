@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { Avatar } from "~/components/Avatar.tsx";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from "react-native";
@@ -67,7 +68,7 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
         </View>}
 
         <View style={styles.card}>
-          <Text style={styles.course}>{view.course}</Text>
+          <Text style={styles.course}>{courseDisplayName(view.course)}</Text>
           <View style={styles.grid}>
             {view.format && <Fact label="FORMAT" value={view.format} />}
             <Fact label="SCORING" value={view.scoring === "Both" ? "Gross & Net" : view.scoring} />

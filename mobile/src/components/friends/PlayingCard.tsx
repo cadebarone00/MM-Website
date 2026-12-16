@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { toParLabel, type LiveRoundCard } from "@/lib/platform/liveRounds";
 import { dayLine } from "@/lib/platform/liveRoundDay";
@@ -17,7 +18,7 @@ export function PlayingCard({ card, onPress }: { card: LiveRoundCard; onPress: (
   // Between two rounds the same day they stay red LIVE (spec 2026-12-07 live final day status).
   const red = card.day ? card.day.state !== "final" : live;
   const today = dayLine(card.day);
-  const where = [card.course, card.tee ? `${card.tee} tees` : null].filter(Boolean).join(" · ");
+  const where = [courseDisplayName(card.course), card.tee ? `${card.tee} tees` : null].filter(Boolean).join(" · ");
   const now = card.currentHole ? `Now on: ${card.currentHole.hole}${card.currentHole.yards ? ` · ${card.currentHole.yards}y` : ""}` : null;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${card.player.name}, ${live ? "playing now" : today ?? "final"}, ${toParLabel(card.toPar)} thru ${card.thru}`} onPress={onPress}>

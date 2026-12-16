@@ -3,6 +3,7 @@ import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyl
 import { LinearGradient } from "expo-linear-gradient";
 import { lift as defaultLift, maroonMastersLift, radius } from "~/lib/theme.ts";
 import { useMaroonMastersMod } from "~/lib/tripModContext.ts";
+import { GlassBacking, useGlass } from "./Glass.tsx";
 
 export type LiftGlow = { color: string; corner: "left" | "right" };
 
@@ -17,8 +18,14 @@ export type LiftGlow = { color: string; corner: "left" | "right" };
  *   soft white glow from the top of the screen. Give it paddingTop = the safe-area top so its content sits below the clock.
  * Put height / margins in `style`; padding and layout in `contentStyle`.
  */
-export function LiftedBox({ children, outline = "gold", glow, secondGlow, topStop, flushTop = false, topGlow = flushTop, style, contentStyle, corner, aboveColor }: {
+export function LiftedBox({ children, outline = "gold", glow, secondGlow, topStop, flushTop = false, topGlow = flushTop, style, contentStyle, corner, aboveColor, glass = false }: {
   children?: ReactNode; outline?: "gold" | "none"; glow?: LiftGlow | null; secondGlow?: LiftGlow | null; flushTop?: boolean;
+  /**
+   * Frosted glass instead of the lifted maroon face (match boxes, owner 2026-12-16, project_specs.md "Match boxes — frosted
+   * glass look + comments row"): see-through, Apple Liquid Glass behind it where the phone has it, a thin soft light line all
+   * round, no drop shadows. The leader's corner glow still draws. Not for flushTop boxes.
+   */
+  glass?: boolean;
   /** Corner rounding in points (default radius.card); smaller = a squarer rectangle (Trip Settings round boxes). */
   corner?: number;
   /** A flush-top box's white glow from the top of the screen. Off = one flat lit-top color right to the top edge (Play home, owner 2026-11-29: no line under the clock). */
@@ -34,6 +41,19 @@ export function LiftedBox({ children, outline = "gold", glow, secondGlow, topSto
   const onLayout = (e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
   const gold = outline === "gold";
   const round = corner === undefined ? null : { borderRadius: corner };
+  const nativeGlass = useGlass();
+
+  if (glass) return (
+    <View style={[styles.glassShell, round, style]}>
+      <View style={[styles.face, styles.glassFace, round, !nativeGlass && styles.glassTint]} onLayout={onLayout}>
+        <GlassBacking radius={corner ?? radius.card} />
+        <LinearGradient pointerEvents="none" colors={[GLASS_SHINE, "transparent"]} end={{ x: 0.5, y: 0.5 }} style={StyleSheet.absoluteFill} />
+        {glow && size.width > 0 && <CornerGlow glow={glow} width={size.width} height={size.height} topStop={topStop} corner={corner} />}
+        {secondGlow && size.width > 0 && <CornerGlow glow={secondGlow} width={size.width} height={size.height} topStop={topStop} corner={corner} />}
+        <View style={[styles.content, contentStyle]}>{children}</View>
+      </View>
+    </View>
+  );
 
   return (
     <View style={[styles.shell, { backgroundColor: lift.shineBottom }, round, lift.wideShadow, flushTop && styles.square, style]}>
@@ -60,10 +80,10 @@ export function LiftedBox({ children, outline = "gold", glow, secondGlow, topSto
 }
 
 /** The leader's corner: a soft glow coming out of the top corner, and its team-color outline (arc + two fading lines). */
-function CornerGlow({ glow, width, height, topStop }: { glow: LiftGlow; width: number; height: number; topStop?: number }) {
+function CornerGlow({ glow, width, height, topStop, corner }: { glow: LiftGlow; width: number; height: number; topStop?: number; corner?: number }) {
   const lift = useMaroonMastersMod() ? maroonMastersLift : defaultLift;
   const left = glow.corner === "left";
-  const r = radius.card;
+  const r = corner ?? radius.card;
   const w = lift.cornerWidth;
   // A straight gradient whose fade lines cut the corner off: it reaches glowAcross of the width along the top and
   // glowDown of the height down the side, so it reads as light from the corner, not a wash down the side.
@@ -90,6 +110,8 @@ function CornerGlow({ glow, width, height, topStop }: { glow: LiftGlow; width: n
 }
 
 const lift = defaultLift;
+/** The glass box's faint light from the top. */
+const GLASS_SHINE = "rgba(255,255,255,0.08)";
 const styles = StyleSheet.create({
   // Shadows only draw outside a view that doesn't clip, so the two shadow views stay unclipped and the face clips.
   shell: { borderRadius: radius.card, backgroundColor: lift.shineBottom },
@@ -103,4 +125,8 @@ const styles = StyleSheet.create({
   arc: { position: "absolute", top: 0 },
   line: { position: "absolute" },
   content: { flexGrow: 1 },
+  // Glass (match boxes): see-through, a thin soft light line all round, a faint light from the top.
+  glassShell: { borderRadius: radius.card },
+  glassFace: { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: "rgba(255,255,255,0.16)" },
+  glassTint: { backgroundColor: "rgba(255,255,255,0.07)" },
 });

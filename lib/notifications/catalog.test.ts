@@ -50,7 +50,7 @@ test("written types have 3 wordings that fill completely and fit the push limits
 });
 
 test("historical wording is approved; new Play reminder wording remains pending review", () => {
-  const pending = new Set(["playTeeReminder", "playInviteReminder", "testimonialAsk"]);
+  const pending = new Set(["playTeeReminder", "playInviteReminder", "testimonialAsk", "followRoundStarted", "followRoundFinal", "followTripFinal"]);
   for (const entry of NOTIFICATION_CATALOG) assert.equal(entry.approved, entry.wording !== null && !pending.has(entry.kind), entry.kind);
 });
 

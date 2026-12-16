@@ -1,4 +1,5 @@
 ﻿/* eslint-disable @next/next/no-img-element -- Portable optional fixture/branding assets; no Next image service dependency. */
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import React, { type ReactNode } from "react";
 import type { Branding, Course, Match, Player, ScheduleDay, SiteLinks, SitePage, Standing, Team, TournamentSiteData, TournamentStatus } from "./types.ts";
 import { imageSource, playLabel, readableText, safeColor, statusLabel, themeVariables } from "./theme.ts";
@@ -82,7 +83,7 @@ export function TeamCard({ team, players }: { team: Team; players: Player[] }) {
 }
 export function CourseCard({ course }: { course: Course }) {
   const src = imageSource(course.image);
-  return <article className="ts-card ts-course"><div className="ts-course-image">{src ? <img src={src} alt={course.name} loading="lazy" /> : <span>⛳<small>Course image to follow</small></span>}</div><div className="ts-course-body"><p className="ts-eyebrow">{course.location}</p><h3>{course.name}</h3><p>{course.tee} tees</p><dl><div><dt>Par</dt><dd>{course.par ?? "—"}</dd></div><div><dt>Yards</dt><dd>{course.yardage !== undefined ? course.yardage.toLocaleString("en-US") : "—"}</dd></div></dl></div></article>;
+  return <article className="ts-card ts-course"><div className="ts-course-image">{src ? <img src={src} alt={course.name} loading="lazy" /> : <span>⛳<small>Course image to follow</small></span>}</div><div className="ts-course-body"><p className="ts-eyebrow">{course.location}</p><h3>{courseDisplayName(course.name)}</h3><p>{course.tee} tees</p><dl><div><dt>Par</dt><dd>{course.par ?? "—"}</dd></div><div><dt>Yards</dt><dd>{course.yardage !== undefined ? course.yardage.toLocaleString("en-US") : "—"}</dd></div></dl></div></article>;
 }
 export function TournamentInfoCard({ information }: { information: TournamentSiteData["information"] }) {
   return <article className="ts-card"><h3>Tournament information</h3><dl className="ts-info">{information.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl></article>;

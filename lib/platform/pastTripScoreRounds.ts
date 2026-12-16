@@ -1,3 +1,4 @@
+import { courseDisplayName } from "./courseDisplayName.ts";
 import { COUNTING, isMatchRound, ownBall, teamByStrokes, type FairwayResult, type GreenResult, type PastFormat, type TripDraft } from "./pastTripModel.ts";
 
 /** Import a trip → Scores (owner 2026-12-09): the rounds that need scores and who gets a row, for the scorecards and the spreadsheet. Pure, no spreadsheet library. */
@@ -17,7 +18,7 @@ export function sheetRounds(draft: TripDraft): SheetRound[] {
     // Stats rows only when hole by hole was remembered (owner 2026-12-12).
     const base = { number: r.number, holes, par: (r.holePars ?? []).slice(0, holes), stats: draft.remember === "holes" && r.stats !== false,
       // "Round 1 - Fourball at Mid Pines" (owner 2026-12-14): plain dash and words, no dots.
-      title: `Round ${r.number} - ${r.format}${r.course.trim() ? ` at ${r.course.trim()}` : ""}` };
+      title: `Round ${r.number} - ${r.format}${r.course.trim() ? ` at ${courseDisplayName(r.course)}` : ""}` };
     const all = draft.matches.filter((m) => m.round === r.number);
     // A forfeit (owner 2026-12-14): the shared-ball card is skipped, but whoever didn't forfeit still played their own
     // ball and keeps their row, so their round counts (and they aren't shown as DNF).

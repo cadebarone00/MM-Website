@@ -4,6 +4,7 @@ import { golfTripInvitePath } from "@/lib/platform/golfTripInvitations";
 import { MOMENTUM_RESPONSES, momentumHeadline, momentumSubheading, type MomentumCause } from "@/lib/platform/momentumCopy";
 import { sendPush } from "./pushServer.ts";
 import { inBackground } from "./background.ts";
+import { notifyFollowersRoundFinal } from "./followPushes.ts";
 
 /**
  * Golf Trip phone notifications (project_specs.md "Expo app Step 6", part 6b): each one is sent right after its change
@@ -99,6 +100,7 @@ export function pushCardSubmitted(groupId: string, golferId: string) {
       const { data: members } = await db().from("golf_trip_members").select("profile_id").eq("golf_trip_id", round.tripId).eq("invitation_status", "accepted");
       const everyone = ((members ?? []) as { profile_id: string | null }[]).flatMap((m) => (m.profile_id ? [m.profile_id] : []));
       await sendPush({ to: everyone, kind: "roundFinal", values: base, groupId: round.tripId });
+      await notifyFollowersRoundFinal(round.tripId, round.number, round.course); // Balata Live followers (owner 2026-12-16)
     }
   });
 }

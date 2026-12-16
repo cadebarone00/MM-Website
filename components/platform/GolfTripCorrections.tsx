@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card } from "./GolfTripHome";
@@ -62,7 +63,7 @@ export function GolfTripCorrections({ tripId, profileId }: { tripId: string; pro
     <Card title="My scorecards">
       {myCards.length === 0 ? <p className={styles.settingsNote}>No submitted scorecards yet.</p>
         : <ul className={scoringStyles.corrections}>{myCards.map((r) => <li key={r.roundNumber}>
-          <Link href={roundUrl(r.roundNumber)}>Round {r.roundNumber} · {day(r.playDate)}{r.courseName ? ` · ${r.courseName}` : ""}{r.myReopened ? " · reopened" : ""}</Link>
+          <Link href={roundUrl(r.roundNumber)}>Round {r.roundNumber} · {day(r.playDate)}{r.courseName ? ` · ${courseDisplayName(r.courseName)}` : ""}{r.myReopened ? " · reopened" : ""}</Link>
         </li>)}</ul>}
       <p className={styles.settingsNote}>Open a scorecard, then Card → Request Correction.</p>
     </Card>

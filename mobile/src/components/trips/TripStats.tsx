@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ScoreEdit } from "@/lib/platform/playerRounds";
@@ -18,7 +19,7 @@ export type ScoreChangeLine = { name: string; edit: ScoreEdit };
 
 const toPar = (n: number, decimals = 2) => { const v = Number(n.toFixed(decimals)); return v === 0 ? "E" : v > 0 ? `+${v}` : String(v); };
 export const value = (unit: PlayerStat["unit"], n: number) => unit === "pct" ? `${n}%` : unit === "toPar" ? toPar(n, Math.abs(n) >= 3 ? 1 : 2) : n.toFixed(1);
-const shortCourse = (name: string) => name.split(/\s+/).slice(0, 2).join(" ");
+const shortCourse = (name: string) => courseDisplayName(name).split(/\s+/).slice(0, 2).join(" ");
 const first = (name: string) => name.split(/\s+/)[0];
 const holeLine = (h: HoleStat) => `${shortCourse(h.course)} #${h.hole}`;
 const stretchLine = (s: StretchStat) => `${shortCourse(s.course)} #${s.from}–${s.to}`;
@@ -109,7 +110,7 @@ function CourseView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: stri
     {c.courses.length > 0 && <>
       <Text style={[styles.heading, { marginTop: 0 }]}>Courses · hardest first</Text>
       <View style={{ gap: 2 }}>
-        {c.courses.map((course, i) => <View key={course.course} style={[styles.ranked, i % 2 === 0 && styles.stripe]}><Text style={styles.rank}>{i + 1}</Text><Text style={styles.rankName} numberOfLines={1}>{course.course}</Text><Text style={styles.rankValue}>{toPar(course.avgToPar, 1)}</Text></View>)}
+        {c.courses.map((course, i) => <View key={course.course} style={[styles.ranked, i % 2 === 0 && styles.stripe]}><Text style={styles.rank}>{i + 1}</Text><Text style={styles.rankName} numberOfLines={1}>{courseDisplayName(course.course)}</Text><Text style={styles.rankValue}>{toPar(course.avgToPar, 1)}</Text></View>)}
       </View>
     </>}
     {/* Standout tiles: a red edge for the hard ones, green for the easy ones. */}

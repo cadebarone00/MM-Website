@@ -3,6 +3,8 @@
  * course names". The full name still shows wherever there's room; the organizer can type their own short name.
  */
 
+import { courseDisplayName as ownerCourseRule } from "./courseDisplayName";
+
 /** Longest short name the organizer can type (and what the automatic one aims for). */
 export const COURSE_SHORT_NAME_MAX = 24;
 
@@ -11,9 +13,8 @@ export function courseOverviewName(course: string, venue?: string): string {
   let name = course.replace(/\s+/g, " ").trim();
   const layouts: Record<string, string> = { "pete dye": "Pete Dye", "pete dye challenge": "Pete Dye", "pete dye challenge course": "Pete Dye", palmer: "Palmer", tournament: "Dinah Shore Tournament", "dinah shore": "Dinah Shore Tournament" };
   if (/\bmission hills\b/i.test(venue ?? "") && layouts[name.toLowerCase()]) name = `Mission Hills CC ${layouts[name.toLowerCase()]}`;
-  return name.replace(/\bCountry Club\b/gi, "CC").replace(/\bGolf Club\b/gi, "GC")
-    .replace(/\b(Pete Dye)\s+Challenge(?:\s+Course)?\b/gi, "$1")
-    .replace(/\s+[–—-]\s+|\s*[·|]\s*/g, " ").replace(/\s+/g, " ").trim() || "Course not set";
+  return ownerCourseRule(name.replace(/\b(Pete Dye)\s+Challenge(?:\s+Course)?\b/gi, "$1")
+    .replace(/\s*[·|]\s*/g, " ")) || "Course not set";
 }
 
 // Filler that adds nothing at a glance, longest first so "Golf & Country Club" goes before "Country Club".
@@ -47,11 +48,16 @@ export function courseShortName(fullName: string): string {
   const together = [club, course].filter(Boolean).join(" ");
   const candidates = [together, course.split(" ").length >= 2 ? course : "", club ?? ""].filter(Boolean);
   const fits = candidates.find(name => name.length <= COURSE_SHORT_NAME_MAX);
-  return fits ?? candidates[0] ?? full;
+  return noDashes(fits ?? candidates[0] ?? full);
+}
+
+/** Owner rule 2026-12-16: no course name ever shows a dash. */
+function noDashes(text: string): string {
+  return text.replace(/[-‐-―]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 /** What tight spots show: the organizer's short name when set, otherwise the automatic one. */
 export function courseDisplayName(fullName: string, shortName?: string | null): string {
-  const typed = shortName?.replace(/\s+/g, " ").trim().slice(0, COURSE_SHORT_NAME_MAX);
+  const typed = noDashes(shortName ?? "").slice(0, COURSE_SHORT_NAME_MAX);
   return typed || courseShortName(fullName);
 }

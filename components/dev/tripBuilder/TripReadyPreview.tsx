@@ -4,7 +4,7 @@ import { useState } from "react";
 import { GolfTripInviteDialog } from "@/components/platform/GolfTripInviteDialog";
 import { TripReadyScreen } from "@/components/platform/TripReadyScreen";
 
-/** DEV ONLY: Trip Builder's finish — Your trip is ready → Invite your crew pop-up. Nothing is created. */
+/** DEV ONLY: Trip Builder's finish — Your trip is ready → Invite your friends pop-up. Nothing is created. */
 export function TripReadyPreview() {
   const [inviting, setInviting] = useState(false);
   const [key, setKey] = useState(0);

@@ -1,27 +1,26 @@
 /**
  * Public "coming soon" website (project_specs.md, owner 2026-12-12). Until the app is out, strangers may only see the
- * marketing site and the sign-in pages; every other page sends a signed-out or non-admin visitor to the front page.
+ * home page, Balata Press guide and sign-in pages; every other page sends a visitor to sign-in or the front page.
  * Admins (profiles.platform_role = 'admin') still open everything. Nothing here is deleted, only hidden.
  */
 
-/** Pages strangers may open (exact path or anything under it). */
+/** Legacy compatibility paths; API requests are checked by each handler, never blanket-public here. */
 const PUBLIC_PREFIXES = [
-  "/website",
   "/login",
   "/auth",
   "/forgot-password",
   "/reset-password",
-  "/api", // the app and the email box need the server; each route keeps its own sign-in checks
   "/.well-known", // iPhone / Android links that open the app
-  "/_next",
 ];
 
-/** True when anyone may open this path. Files (anything ending in .ext, e.g. /manifest.webmanifest, /fonts/x.woff2) are public. */
+/** True only for the two marketing pages, authentication plumbing, and app-link files. */
 export function isPublicSitePath(pathname: string): boolean {
-  if (pathname === "/" || pathname === "") return true;
+  if (pathname === "/" || pathname === "" || pathname === "/balata-press") return true;
   // Legacy sign-in and recovery pages redirect here when V2 onboarding is enabled.
   if (["/start/log-in", "/start/forgot", "/start/reset-code", "/start/reset-password"].includes(pathname)) return true;
-  if (/\/[^/]*\.[a-z0-9]+$/i.test(pathname)) return true;
+  if (["/manifest.webmanifest", "/favicon.ico", "/icon.png", "/apple-icon.png", "/og-balata.png"].includes(pathname)) return true;
+  if (/^\/(brand|marketing|fonts|assets|icons|email)\/[^/]+\.(png|jpe?g|webp|svg|gif|avif|ico|woff2?|ttf|otf|mp4)$/i.test(pathname)) return true;
+  if (/^\/_next\/(static|image)\//.test(pathname)) return true;
   return PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
@@ -42,7 +41,8 @@ export function publicSiteLockEnabled(env: Record<string, string | undefined> = 
  * Server: WAITLIST_OPEN. The page code reads NEXT_PUBLIC_WAITLIST_OPEN (set at build time) to show or hide the box.
  */
 export function waitlistOpen(env: Record<string, string | undefined> = process.env): boolean {
-  return env.WAITLIST_OPEN?.trim().toLowerCase() === "on";
+  // Open by default (owner 2026-12-16: "make the waitlist available"). WAITLIST_OPEN=off closes it.
+  return env.WAITLIST_OPEN?.trim().toLowerCase() !== "off";
 }
 
 /** The email box: trims + lowercases a typed email, or null when it doesn't look like a real email. */

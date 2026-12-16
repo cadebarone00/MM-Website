@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { seededRandom, tickerLoop, type TickerFeed } from "@/lib/platform/boardTicker";
 import { showBoardEventBanner, type BoardEventChoice } from "@/lib/platform/boardEvent";
@@ -70,7 +71,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
     }) : [];
     const nextRound = scheduled.find(item => Date.parse(item.scheduledAt) >= Date.now());
     const next = nextRound ? { status: "upcoming" as const, round: nextRound } : { status: "none" as const };
-    const phoneRound: Look | null = phone ? { status: "active", round: { id: "phone", name: phone.setup.course.name, place: phone.setup.course.place } } : null;
+    const phoneRound: Look | null = phone ? { status: "active", round: { id: "phone", name: courseDisplayName(phone.setup.course.name), place: phone.setup.course.place } } : null;
     // Dev builds say which read failed and why (owner 2026-12-13 debugging "Couldn't load your rounds").
     const why = (step: string, reply: { ok: false; error: string; code?: string | null }) => `${step}: ${reply.code ?? "no code"} · ${reply.error || "no message"}`;
     if (!mine.ok) { setLook(phoneRound ?? { status: "error", why: why("my live round", mine) }); return; }
@@ -80,7 +81,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
     if (!live()) return;
     if (!detail.ok || !detail.body.round) { setLook({ status: "error", why: detail.ok ? `round ${id}: no round in reply` : why(`round ${id}`, detail) }); return; }
     const round = detail.body.round;
-    setLook(round.status === "live" ? { status: "active", round: { id, name: round.setup.course.name, place: round.setup.course.place ?? "" } } : next);
+    setLook(round.status === "live" ? { status: "active", round: { id, name: courseDisplayName(round.setup.course.name), place: round.setup.course.place ?? "" } } : next);
   }, []);
   useFocusEffect(useCallback(() => {
     let live = true;
@@ -117,7 +118,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   // Phase 1: only Play rounds are known here, with no live score yet (Phase 2 wires the live-round reply).
   const box: PlayBox = look.status === "active"
     ? { status: "round", round: { kind: "play", event: look.round.name, roundLabel: null, point: "playing", toPar: null, thru: null, hole: null, match: null, place: null } }
-    : look.status === "upcoming" ? { status: "round", round: { kind: "play", event: look.round.course ?? "Upcoming round", roundLabel: null, point: "before", teeTime: new Date(look.round.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), match: null, canStart: look.round.host } }
+    : look.status === "upcoming" ? { status: "round", round: { kind: "play", event: courseDisplayName(look.round.course) || "Upcoming round", roundLabel: null, point: "before", teeTime: new Date(look.round.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), match: null, canStart: look.round.host } }
     : look.status === "error" ? { status: "error", why: look.why, onRetry: () => { setLook({ status: "loading" }); void load(() => true); } } : look;
   const play = () => router.push("/play");
   return (

@@ -1,68 +1,40 @@
-# Historical Maroon Masters data: what is public, what is private, and a controlled public read model (E2)
+# Historical Maroon Masters data: direct-access review
 
-**Side:** Website + Server
-**Date:** 2026-12-15 · **Status:** analysis + SQL **prepared for your review; nothing was run** against any Supabase project, and no row was read, changed or deleted.
-**Files:** `supabase/public_read_model_verify.sql` (read-only checks), `supabase/public_read_model_proposal.sql` (the change, with a rollback section).
+**Side:** Server
+**Date:** 2026-12-16 · **Status:** code and repository-policy review completed; SQL is prepared for manual review only. Nothing was run against hosted Supabase. A local database test was unavailable because Docker is unavailable and the installed PostgreSQL client package lacks the server bootstrap files.
+**SQL files:** `supabase/public_read_model_preflight.sql` (pre-migration read-only diagnostics), `supabase/public_read_model_proposal.sql` (transactional proposed migration), `supabase/public_read_model_rollback.sql` (transactional reverse migration), and `supabase/public_read_model_postverify.sql` (read-only post-migration checks).
 
-## The finding in one paragraph
-22 old Maroon Masters tables have a row-level-security policy "any role may read every row" (`for select using (true)`), plus default table privileges for the public (anon) key. The anon key is in the phone app, so anyone can read them straight from Supabase, bypassing every rule of our website. **But no code of ours needs that:** every place our application reads these tables uses the server's service-role key (checked file by file below), and the only browser-side code that subscribes to them (the old TV-broadcast hooks) is imported by nothing. So the public never needed direct access; the public pages and APIs that matter read through our server, which can choose exactly which fields to show.
+## Access dependency findings
 
-## Your data is kept
-Nothing here deletes, updates or rewrites any row. The proposal only removes the *public's* direct read access. The verify file counts rows before and after: the numbers must be identical.
+The 22 tables below have permissive anonymous SELECT policies in the SQL sources and were reported readable through the public key in the Dec. 15 audit. The current hosted policies and grants must be checked using the preflight before any migration; this environment cannot reach the Supabase project.
 
-## 1. Which RLS policies and grants allow anonymous access today (from the repo's SQL; hosted state to be confirmed with the verify file)
-| Table (rows seen by anon, count only) | Policy that opens it | Defined in |
+Server modules reading these tables use the service-role client, which is not affected by RLS. The mobile client has no direct `.from()`/Realtime/Storage reads from these tables. Browser subscription hook files exist for broadcast state, display year, player video queue, and playlist refresh, but a repository-wide import search found no current app/page/component call sites for them. The proposed admin policy still supports any authenticated admin subscriptions if those hooks are reconnected. Website middleware gates application pages and does not protect direct Supabase requests.
+
+| Tables | Existing access path | Proposed direct access |
 |---|---|---|
-| archived_scorecard_holes (2,790), archived_scorecard_rounds (159), archived_shot_videos (5) | `*_select_all` `for select using (true)` | schema.sql |
-| broadcast_config (1), broadcast_display_year (1), broadcast_playlist_tracks (1), broadcast_state (2) | `*_select_all` | schema.sql |
-| broadcast_player_video_queue (2) | `*_select_all` | broadcast_player_video.sql |
-| live_active_season (1), live_courses (32), live_roster (10), live_round_state (8), live_tournament_settings (2), player_profile_overrides (19) | `*_select_all` | schema.sql |
-| live_roster_assignment_locks (13) | `*_select_all` | live_match_publication.sql |
-| round_format_setups (22) | `round_format_setups_read` + explicit `grant select … to anon, authenticated` | round_format_setups.sql |
-| low_individual / player_birdies / player_doubles / team_winner / total_birdies odds snapshots (24 / 9 / 8 / 17 / 21), team_winner_pair_odds (1,020) | `*_select_all` | the V1 odds SQL files |
-Because the policies have no `to` clause they apply to **every** role: the anon key *and* every signed-in browser session (including anyone who self-registers while Supabase sign-up is open, audit F1).
-Also open on purpose: `ribbon_content` (`ribbon_content_public_read`, grant to anon): the Play board's public ribbon text; it showed 0 rows to anon (it is empty or filtered), so it is not in the 22, but it is on the Group B list below.
+| `archived_scorecard_holes`, `archived_scorecard_rounds`, `archived_shot_videos` | Server-side historical scorecard, handicap, archive, and broadcast features | Platform admins only |
+| `broadcast_config`, `broadcast_display_year`, `broadcast_player_video_queue`, `broadcast_state` | Server endpoints plus authenticated broadcast controls/realtime | Platform admins only; authenticated admin realtime SELECT retained |
+| `broadcast_playlist_tracks` | Public playlist endpoint and public Realtime refresh hook | Remains publicly readable; it is approved spectator playlist content, not private data |
+| `live_active_season`, `live_courses`, `live_roster`, `live_roster_assignment_locks`, `live_round_state`, `live_tournament_settings` | Service-role server APIs for schedule, tournament, and approved code-based spectator pages | Platform admins only for direct DB calls; public spectator APIs continue server-side |
+| `player_profile_overrides`, `round_format_setups` | Server-side profile/archive and setup features | Platform admins only |
+| `low_individual_odds_snapshots`, `player_birdies_odds_snapshots`, `player_doubles_odds_snapshots`, `team_winner_odds_snapshots`, `team_winner_pair_odds`, `total_birdies_odds_snapshots` | Server-side odds feature | Platform admins only |
 
-## 2. What is intentionally public vs. private (my classification; yours to change)
-**Intended public (if you want it on the public site, served only through our own server routes with a fixed list of fields):**
-- Tournament **dates and venue** (`live_tournament_settings`, `live_active_season`): already public on the old site.
-- **Course names and tee names** (`live_courses`), without internal ids.
-- **Round format names** (`round_format_setups`), e.g. "Scramble, Alternate Shot".
-- Maroon Masters **champions, teams, trophies and past course photos**: these are *not* database data. They are static files in the code (`lib/data/*.ts`, `public/`), so they are not affected by this change.
-**Private (never public):**
-- Players' **hole-by-hole archived scores and shot videos** (`archived_scorecard_*`, `archived_shot_videos`): personal performance records of named people.
-- **Live rosters, roster locks, profile overrides, round state** (`live_roster*`, `player_profile_overrides`, `live_round_state`): names, handicaps and internal tournament control.
-- **TV broadcast control state** (`broadcast_*`): operations, not content.
-- **Betting-style odds and pricing** (`*_odds_snapshots`, `team_winner_pair_odds`): from the retired Wagers feature (Predict replaced it); no reason to publish.
+The admin-only RLS predicate reuses the existing `public.is_platform_admin(uuid)` SECURITY DEFINER function, whose repository definition checks `profiles.platform_role = 'admin'` with `search_path=public`. The migration does not create or replace that function; it verifies the installed function body, security-definer flag, search path, and authenticated execute privilege and aborts if they do not match. The migration preserves authenticated SELECT grants and realtime publication membership. Supabase Realtime authorization still needs a production smoke test as an admin after the migration.
 
-## 3. Which public pages and endpoints depend on these tables
-Every old public **page** (`/schedule`, `/players`, `/history`, `/leaderboard`, `/vault`, `/teams`, `/fantasy`, `/wagers`, `/portal`, `/my-team`) is now a **redirect** (`accessPolicy.ts`: "retired V1 pages: they only redirect"); `/broadcast` requires sign-in. So no page needs these tables from a stranger's browser. The remaining **public endpoints** are all server routes (service role) and all become **tester-only** in Pre-Launch (Phase 2):
-| Endpoint (public today, closed in Pre-Launch) | Reads (service role) |
-|---|---|
-| `/api/home-team-rosters`, `/api/confirmed-roster` | live_roster, live_roster_assignment_locks |
-| `/api/live`, `/api/live/standings`, `/api/live/matches*`, `/api/live/players/*`, `/api/live-feed` | live_* via lib/live, lib/broadcast |
-| `/api/broadcast*` (4 routes), `/api/broadcast/video/advance`, `/complete` (public POST) | broadcast_* |
-| `/api/countdown`, `/api/upcoming-round-schedule`, `/api/season-catalog`, `/api/season-feed` | live_tournament_settings, season data |
-| `/api/players/names`, `/api/players/[slug]/{archived-scores,handicap,overrides}`, `/api/player-archive-stats` | archived_scorecard_*, player_profile_overrides |
-| `/api/wagers/*` (read endpoints; 4 currently return HTTP 500) | the odds tables, live_tournament_settings, live_roster |
-**Code that touches the 22 tables** (static search of `app/`, `lib/`, `components/`): every `.from('<table>')` in a server file uses `createSupabaseServiceRoleClient()`. The only browser-side subscriptions (`lib/broadcast/use*.ts`, realtime on `broadcast_*`, `live_hole_scores`, `live_match_boxes`) are **not imported by any page or component** (searched). `components/portal/ScoringPanel.tsx` subscribes to `live_hole_scores` / `live_match_boxes` with the signed-in session; those two tables are **not** among the 22 and are not touched by the proposal.
+## Migration behavior and boundaries
 
-## 4. The controlled public read model
-**Principle: the database has no public door; the server is the only door, and it decides the fields.**
-1. **Database:** `public_read_model_proposal.sql` removes the open policies and the anon/authenticated privileges on the 22 tables. RLS stays on. The service role (our server) still reads everything.
-2. **Server:** when the owner wants any of the "intended public" items shown, we add one small read route per item that returns a **fixed list of fields** (for example `{ name, startDate, endDate, venue }`), not `select *`. The Balata Live spectator API (`/api/watch/<code>`) is the existing example of this pattern (stripped by `watchView.ts`).
-3. **If a database-level public view is ever needed** (a CDN-cached public list), it is created as a named view `public_<thing>_v` with only the allowed columns, granted to anon on the view alone, never on the table. **No such view is needed today**, so none is proposed.
-4. **Group B (30 tables, answer "200 with 0 rows" to anon; RLS hides every row today):** `career_archive_*` (3), `career_match_participants`, `career_stat_*` (5), `career_stats_workbook_sheets`, `handicap_round_holes`, `handicap_rounds`, `live_hole_scores`, `live_match_box_submissions`, `live_match_boxes`, `live_match_odds_snapshots`, `live_match_official_state`, `live_publication_jobs`, `live_score_audit_events`, `live_submission_receipts`, `mm_coin_bets`, `player_profile_edits`, `player_slots`, `profiles`, `ribbon_content`, `season_calendar`, `team_winner_pricing_lease`, `wager_types`, `wagers_accounts`, `wagers_market_settlements`. They leak nothing today (0 rows), but the anon *grant* is still there, so one careless policy later would expose them. **Proposal (Phase 3, after the RLS review):** revoke the anon grant on all of them except `ribbon_content`, after confirming no signed-out code path queries them with the anon client. I have **not** drafted that SQL yet because it needs the review first.
-5. **The 146 tables the anon key already cannot read** are fine for anonymous access, but their `authenticated` policies must still be reviewed (audit F3): until Supabase sign-up is closed and the tester gate exists, "authenticated" includes strangers.
+- It preserves every historical record. It changes only SELECT policies and the explicit `anon` SELECT grant on 21 tables.
+- It leaves `broadcast_playlist_tracks` and its public policy/grant untouched.
+- It leaves all write grants, service-role access, functions, realtime publication, and storage unchanged.
+- It fails closed if the hosted table list, RLS, expected grants, broad policy names/shape, or other permissive SELECT policies differ from the audited state. Do not edit around a failed guard without reviewing the preflight output.
+- The rollback restores the audited prior anonymous SELECT grants and broad policies for the 21 changed tables. It does not affect data or `broadcast_playlist_tracks`.
 
-## 5. How to apply it (when you approve)
-1. Supabase dashboard → SQL Editor → paste `public_read_model_verify.sql` → Run. Save the row counts (query 4).
-2. Paste `public_read_model_proposal.sql` → Run (one transaction; it stops and undoes everything if anything fails).
-3. Run the verify file again: queries 1 and 2 must no longer list the 22 tables; query 4's counts must be identical.
-4. Signed out, open the live site and Balata Live for the current trip; sign in as a tester and open Play and a trip. Nothing should look different.
-5. If anything looks wrong: run the ROLLBACK block at the bottom of the proposal file.
+## Apply and verify (manual only)
 
-## Risks and what I did not verify
-- I cannot read the hosted database's policies; the repo's SQL is the source and the verify file shows the truth in one run.
-- I did not execute the SQL anywhere (no local Postgres here); it uses only `to_regclass`, `drop policy if exists`, `revoke`, `alter table … enable row level security`, all idempotent.
-- The tables listed as "rows seen by anon" counts were measured with `limit=0` (count only); no row content was read.
+1. Run `public_read_model_preflight.sql`; save its grants, policies, realtime flags, admin count, and row counts. Stop if any migration guard condition is not met or an unexpected policy/grant appears.
+2. Review and run `public_read_model_proposal.sql` once in Supabase SQL Editor as `postgres`.
+3. Run the preflight again. Confirm the 21 tables no longer grant anon SELECT, each has an admin-only SELECT policy, authenticated SELECT remains, `broadcast_playlist_tracks` remains public, and all row counts match.
+4. Test a signed-out approved spectator link/API and playlist refresh; test Cade and Cam on authenticated broadcast controls/realtime. Test an ordinary account cannot query a restricted table directly.
+5. If access is broken, run `public_read_model_rollback.sql`, then rerun preflight and confirm original row counts and anonymous policies are restored.
+
+No hosted SQL has been executed. The SQL has not been tested against a local Postgres instance in this environment.

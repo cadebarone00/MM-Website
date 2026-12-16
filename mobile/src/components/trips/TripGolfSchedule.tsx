@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useState } from "react";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -15,9 +16,39 @@ import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/l
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { TripAreaScreen } from "./TripAreaScreen.tsx";
 import { GoldBox } from "./GoldBox.tsx";
+import { ScheduleCompetition } from "./TripSetupEditors.tsx";
+import { useTripSetup } from "~/lib/useTripSetup.ts";
+import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
+import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 
-/** The trip menu schedule is read-only; organizers edit rounds in Trip Settings. */
-export function TripGolfSchedule({ values, basis, names, competitive, available, onClose }: {
+/**
+ * ☰ → Golf Schedule (owner 2026-12-16: the only place it lives, out of Trip Settings): the organizer and co-organizers
+ * get the editable Golf Schedule (Search courses to add a round, tap one to edit: the same page as the trip onboarding);
+ * everyone else sees it read-only.
+ */
+export function TripGolfSchedule({ values, basis, names, competitive, available, onClose, editor }: {
+  values: Record<string, unknown>; basis: SetupBasis; names: string[]; competitive: boolean; available: boolean; onClose: () => void;
+  /** Organizer / co-organizer: edit here. Missing = read-only. */
+  editor?: { trip: SavedGolfTrip; scoring: TripRoundScoring | null; onChanged: () => void };
+}) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  if (editor && available) return <TripAreaScreen title="Golf Schedule" onClose={onClose}>
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <EditableSchedule values={values} basis={basis} {...editor} />
+    </ScrollView>
+  </TripAreaScreen>;
+  return <ReadOnlySchedule values={values} basis={basis} names={names} competitive={competitive} available={available} onClose={onClose} />;
+}
+
+/** The real Golf Schedule page, saving each change straight away (like Trip Settings did). */
+function EditableSchedule({ values, basis, trip, scoring, onChanged }: { values: Record<string, unknown>; basis: SetupBasis; trip: SavedGolfTrip; scoring: TripRoundScoring | null; onChanged: () => void }) {
+  const setup = useTripSetup(trip.trip.id, values);
+  return <ScheduleCompetition values={setup.values} write={setup.write} writeMany={setup.writeMany} saveWith={setup.saveWith} basis={basis} trip={trip}
+    readOnly={false} scoring={scoring} onReload={onChanged} />;
+}
+
+function ReadOnlySchedule({ values, basis, names, competitive, available, onClose }: {
   values: Record<string, unknown>; basis: SetupBasis; names: string[]; competitive: boolean; available: boolean; onClose: () => void;
 }) {
   const colors = useTripColors();
@@ -101,7 +132,7 @@ export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "
   return <GoldBox outline="none" style={styles.card}>
     <View style={styles.head}>
       <View style={styles.headLeft}>
-        <Text style={styles.course}>{round.course}</Text>
+        <Text style={styles.course}>{courseDisplayName(round.course)}</Text>
         <Text style={styles.date}>{roundDay(round.date)}</Text>
       </View>
       <View style={styles.headRight}>
@@ -121,7 +152,8 @@ export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "
  * automatic short name instead ("Pinehurst Resort & Country Club – No. 2" → "Pinehurst No. 2"). An invisible copy of the
  * full name measures how many lines it takes, so the box never jumps.
  */
-function FitCourseName({ name }: { name: string }) {
+function FitCourseName({ name: fullName }: { name: string }) {
+  const name = courseDisplayName(fullName);
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [tooLong, setTooLong] = useState(false);
@@ -152,7 +184,7 @@ export function TeeSheet({ round, values, playerCount = 0, onClose }: { round: S
       <View style={styles.sheetTop}>
         <View style={styles.headLeft}>
           <Text style={styles.sheetTitle}>Round {round.number}</Text>
-          <Text style={styles.sheetCourse}>{round.course}</Text>
+          <Text style={styles.sheetCourse}>{courseDisplayName(round.course)}</Text>
           <Text style={styles.sheetFormat}>{round.formatLine || "No competition"}</Text>
         </View>
       </View>

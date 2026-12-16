@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
 import { golfTripDraftSnapshot, parseGolfTripDraft, plannedRounds, shortTripDate, type GolfTripDraft } from "@/lib/platform/golfTripDraft";
@@ -59,7 +60,7 @@ function RoundCourseField({ number, initial }: { number: number; initial: RoundC
     {field("Course", course?.name ?? "")}{field("CourseRef", course?.ref ?? "")}{field("CoursePlace", course?.place ?? "")}{field("CoursePar", course?.par ?? "")}
     {course
       ? <div className={styles.coursePicked}>
-          <span><strong>{course.name}</strong>{(course.place || !course.ref) && <small>{course.ref ? course.place : "No scorecard"}</small>}</span>
+          <span><strong>{courseDisplayName(course.name)}</strong>{(course.place || !course.ref) && <small>{course.ref ? course.place : "No scorecard"}</small>}</span>
           <button type="button" aria-label={`Change round ${number} course`} onClick={() => setCourse(null)}><X size={16} aria-hidden="true" /></button>
         </div>
       : <CourseSearchBar roundLabel={`round ${number}`}

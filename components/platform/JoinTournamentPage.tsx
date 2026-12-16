@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import Link from "next/link";
 import { ChevronRight, Flag, Plus } from "lucide-react";
 import { formatDateRange } from "@/lib/platform/publicSite";
@@ -79,7 +80,7 @@ function CodeTournamentRows({ tournaments }: { tournaments: MyCodeTournament[] }
         <span className={styles.badge} aria-hidden="true"><Flag size={20} /></span>
         <span className={styles.rowText}>
           <strong>{t.name}</strong>
-          {t.course && <span>{t.course}</span>}
+          {t.course && <span>{courseDisplayName(t.course)}</span>}
           {t.firstDate && <span className={styles.dates}>{formatDateRange(t.firstDate, t.lastDate ?? t.firstDate)}</span>}
         </span>
         <ChevronRight size={18} aria-hidden="true" />

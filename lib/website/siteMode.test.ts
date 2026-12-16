@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  ASSET_FOLDERS, LAUNCH_ACTIVATION_ENABLED, LEGACY_ASSET_FOLDERS, STRANGER, classifyRoute, decideAccess, homeFor, normalizeRequestPath, resolveSiteMode,
+  ASSET_FOLDERS, LAUNCH_ACTIVATION_ENABLED, STRANGER, classifyRoute, decideAccess, homeFor, normalizeRequestPath, resolveSiteMode,
   type AccessConfig, type Decision, type SiteMode, type Visitor,
 } from "./siteMode";
 
@@ -80,12 +80,13 @@ test("a refused spelling is never allowed, for anyone", () => {
 // ------------------------------------------------------------------------------------------------ classification
 test("classification names only exact, approved routes", () => {
   const k = (p: string, m = "GET") => classifyRoute(p, m).kind;
-  // the only public pages: the home page, the guide, and the privacy page once it exists (owner 2026-12-15)
-  for (const p of ["/", "/balata-press", "/privacy"]) assert.equal(k(p), "marketing", p);
+  // Public editorial pages are exact paths; /about and /privacy render approved frameworks/content only when provided.
+  for (const p of ["/", "/balata-press", "/about"]) assert.equal(k(p), "marketing", p);
+  for (const p of ["/privacy", "/contact"]) assert.equal(k(p), "protected", p);
   // everything else is behind the wall, including the old marketing site, the games library and every look-alike
   for (const p of [
     "/website", "/website/features", "/website/games", "/website/games/best-ball", "/website/help", "/website/open", "/website/tutorials", "/websitex",
-    "/about", "/contact", "/Balata-Press", "/balata-press/extra", "/balata-press.json", "/about-us", "/privacy/draft", "/contactus", "/home", "/index", "/index.html",
+    "/Balata-Press", "/balata-press/extra", "/balata-press.json", "/about-us", "/privacy/draft", "/contactus", "/home", "/index", "/index.html",
   ]) assert.equal(k(p), "protected", p);
   assert.equal(k("/balata-press", "POST"), "protected");
 });
@@ -115,19 +116,16 @@ test("public files are named folders with approved extensions only", () => {
   ]) {
     assert.equal(classifyRoute(p, "GET").kind, "protected", p);
   }
-  // TEMPORARY: the app loads these by address; public today, so they stay reachable until the owner moves them (E6). They are listed by name, not "everything in public/".
   for (const p of ["/players/cade-barone.png", "/teams/team.jpg", "/champions/a.jpg", "/schedule/a.webp", "/videos/a.mp4", "/loading/a.png", "/broadcast/a.png", "/sponsors/a.png", "/images/hero.jpg"]) {
-    assert.equal(classifyRoute(p, "GET").kind, "asset", p);
-    assert.ok(LEGACY_ASSET_FOLDERS.some((f) => p.startsWith(f.prefix) && f.why.startsWith("TEMPORARY")), p);
+    assert.equal(classifyRoute(p, "GET").kind, "protected", p);
   }
-  assert.ok(LEGACY_ASSET_FOLDERS.every((f) => f.prefix.startsWith("/") && f.prefix.endsWith("/") && f.why.startsWith("TEMPORARY")));
   assert.equal(classifyRoute("/marketing/hero.webp", "POST").kind, "protected");
   assert.ok(ASSET_FOLDERS.every((f) => f.prefix.startsWith("/") && f.prefix.endsWith("/") && f.extensions.length > 0 && f.why.length > 8));
 });
 
 // ------------------------------------------------------------------------------------------------ the modes
 test("PRIVATE: only sign-in plumbing is open; testers and admins get in; strangers go to sign-in", () => {
-  for (const p of ["/", "/balata-press", "/website/games", "/robots.txt", "/sitemap.xml"]) {
+  for (const p of ["/website/games", "/robots.txt", "/sitemap.xml"]) {
     const d = run("private", stranger, p);
     assert.equal(d.action, "redirect", p);
     assert.equal((d as { to: string }).to, "/login");
@@ -141,10 +139,10 @@ test("PRIVATE: only sign-in plumbing is open; testers and admins get in; strange
 });
 
 test("PRE-LAUNCH: the approved marketing pages are public and nothing else is", () => {
-  for (const p of ["/", "/balata-press", "/privacy", "/robots.txt", "/sitemap.xml", "/marketing/course-hero.jpg", "/brand/balata.png", "/og-balata.png"]) {
+  for (const p of ["/", "/balata-press", "/robots.txt", "/sitemap.xml", "/marketing/course-hero.jpg", "/brand/balata.png", "/og-balata.png"]) {
     assert.equal(allowed(run("prelaunch", stranger, p)), true, p);
   }
-  for (const p of ["/website", "/website/games", "/website/games/best-ball", "/website/help", "/website/open", "/about", "/contact"]) {
+  for (const p of ["/website", "/website/games", "/website/games/best-ball", "/website/help", "/website/open"]) {
     assert.equal(allowed(run("prelaunch", stranger, p)), false, p);
     assert.equal(allowed(run("prelaunch", admin, p)), true, `an admin still opens ${p}`);
   }
@@ -241,10 +239,10 @@ test("CORS preflight to the API is answered without a login in any mode", () => 
 });
 
 // ------------------------------------------------------------------------------------------------ Balata Live (E1)
-test("spectators: only the code pages and the one read-only API are public, in every mode, with no login", () => {
+test("spectator routes require sign-in unless a release explicitly enables them", () => {
   for (const mode of ["private", "prelaunch"] as const) {
     for (const p of ["/balata-live/WC4ZGX", "/balata-live/wc4zgx", "/balata-live/WC4-ZGX", "/balata-live/WC4ZGX/tv", "/tap-in/WC4ZGX", "/tap-in/WC4ZGX/tv", "/watch/WC4ZGX", "/api/watch/WC4ZGX"]) {
-      assert.equal(allowed(run(mode, stranger, p)), true, `${mode} ${p}`);
+      assert.equal(allowed(run(mode, stranger, p)), false, `${mode} ${p}`);
       assert.equal(classifyRoute(p, "GET").kind, "spectator", p);
     }
   }
@@ -335,15 +333,18 @@ const ROUTES = discoverRoutes();
 /** What a stranger may do in Pre-Launch today (waitlist closed, spectators on): the WHOLE list. Every other route in app/ is refused. */
 const EXPECTED_STRANGER_PRELAUNCH: readonly string[] = [
   "GET /",
+  
   "GET /.well-known/apple-app-site-association",
   "GET /.well-known/assetlinks.json",
   "GET /api/app/version",
-  "GET /api/watch/WC4ZGX",
+  
   "GET /balata-press",
+  "GET /about",
+  
   "GET /auth/callback",
   "GET /auth/website-complete",
-  "GET /balata-live/WC4ZGX",
-  "GET /balata-live/WC4ZGX/tv",
+  
+  
   "GET /forgot-password",
   "GET /login",
   "GET /login/email",
@@ -351,9 +352,9 @@ const EXPECTED_STRANGER_PRELAUNCH: readonly string[] = [
   "GET /reset-password",
   "GET /robots.txt",
   "GET /sitemap.xml",
-  "GET /tap-in/WC4ZGX",
-  "GET /tap-in/WC4ZGX/tv",
-  "GET /watch/WC4ZGX",
+  
+  
+  
   "POST /api/auth/login",
   "POST /api/auth/forgot-password",
   "POST /api/auth/oauth",
@@ -376,7 +377,7 @@ test("the real route tree: a Pre-Launch stranger can open exactly the approved l
   const cronAllowed = got.filter((entry) => CRON.some((u) => entry.endsWith(` ${u}`)));
   const rest = got.filter((entry) => !cronAllowed.includes(entry));
   assert.ok(cronAllowed.length > 0, "cron routes are named and carry their own secret");
-  assert.deepEqual(rest, [...EXPECTED_STRANGER_PRELAUNCH]);
+  assert.deepEqual(rest, [...EXPECTED_STRANGER_PRELAUNCH].sort());
 });
 
 test("the real route tree: every discovered route outside the approved list is refused to a stranger and a non-tester", () => {
@@ -418,8 +419,8 @@ test("the real route tree: testers reach everything except admin and development
 
 test("the same route tree in private mode shows no marketing page to a stranger", () => {
   const priv = strangerAllowed("private");
-  for (const marketing of ["GET /", "GET /balata-press", "GET /robots.txt", "GET /sitemap.xml"]) assert.ok(!priv.includes(marketing), marketing);
-  for (const signin of ["GET /login", "POST /api/auth/login", "GET /watch/WC4ZGX", "GET /api/app/version"]) assert.ok(priv.includes(signin), signin);
+  for (const marketing of ["GET /", "GET /balata-press", "GET /about", "GET /robots.txt", "GET /sitemap.xml"]) assert.ok(!priv.includes(marketing), marketing);
+  for (const signin of ["GET /login", "POST /api/auth/login",  "GET /api/app/version"]) assert.ok(priv.includes(signin), signin);
 });
 
 test("features stays private (owner E4)", () => {

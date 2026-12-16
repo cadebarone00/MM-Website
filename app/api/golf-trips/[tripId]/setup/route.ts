@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
+import { canEditTripSetup } from "@/lib/platform/golfTripCoOrganizersServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { setupForViewer, setupPlan, validSetup } from "@/lib/platform/savedTripSetup";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
@@ -12,13 +13,19 @@ export async function PUT(request: Request, { params }: { params: Promise<{ trip
   const { tripId } = await params;
   const view = await getGolfTrip(tripId);
   if (view.status !== "ok") return NextResponse.json({ error: "Trip not found." }, { status: view.status === "signed-out" ? 401 : 404 });
-  if (!view.viewer.isOrganizer) return NextResponse.json({ error: "Only the organizer can change trip setup." }, { status: 403 });
+  // Organizer or co-organizer (owner 2026-12-16: co-organizers run the Golf Schedule too).
+  if (!(await canEditTripSetup(tripId, view.viewer))) return NextResponse.json({ error: "Only the organizer or a co-organizer can change trip setup." }, { status: 403 });
   const text = await request.text();
   if (text.length > 300000) return NextResponse.json({ error: "Settings are too large." }, { status: 413 });
   let body;
   try { body = JSON.parse(text); } catch { return NextResponse.json({ error: "Invalid settings." }, { status: 400 }); }
   if (!body || typeof body !== "object" || !validSetup(body.values) || !Number.isInteger(body.revision) || body.revision < 0 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.writeId ?? "")) return NextResponse.json({ error: "Invalid settings." }, { status: 400 });
   const snapshot = await loadSavedTripSetup(view.trip);
+  // Organizer-only settings a co-organizer's copy may not carry: always kept as saved.
+  if (!view.viewer.isOrganizer) for (const key of ["pastTrips", "yardageCorrections"]) {
+    const saved = (snapshot.values as Record<string, unknown> | undefined)?.[key];
+    if (saved === undefined) delete body.values[key]; else body.values[key] = saved;
+  }
   if (!snapshot.available) return NextResponse.json({ error: "Trip setup storage is not installed yet." }, { status: 503 });
   // Started match selections keep their rounds / method / type, and running ones lock the teams (checked against what's saved now).
   const locked = matchSelectionLockError((snapshot.values ?? {}) as Record<string, unknown>, body.values);
@@ -53,5 +60,5 @@ function notifyTeams(tripId: string, memberIds: string[], before: Record<string,
 export async function GET(_request: Request, { params }: { params: Promise<{ tripId: string }> }) {
  const { tripId } = await params; const view = await getGolfTrip(tripId);
  if (view.status !== "ok") return NextResponse.json({ error: "Trip not found." }, { status: view.status === "signed-out" ? 401 : 404 });
- return NextResponse.json(setupForViewer(await loadSavedTripSetup(view.trip), view.viewer.isOrganizer), { headers: { "Cache-Control": "no-store" } });
+ return NextResponse.json(setupForViewer(await loadSavedTripSetup(view.trip), await canEditTripSetup(tripId, view.viewer)), { headers: { "Cache-Control": "no-store" } });
 }

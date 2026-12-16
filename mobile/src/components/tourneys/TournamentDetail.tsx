@@ -1,4 +1,5 @@
 ﻿import { useState } from "react";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { cutStatus, roundTeeSheet, teeTimeLabel, tournamentPreview, type CodeTournament } from "@/lib/platform/codeTournaments";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
@@ -23,7 +24,7 @@ export function TournamentDetail({ tournament, refresh, busy, spectator = false,
   return <View style={styles.content}>
     <Text style={styles.text}>{tournament.scoring} · {tournament.status === "ended" ? "Ended" : "Current"} · {tournament.players.length} players</Text>
     <View style={styles.rounds}>{tournament.rounds.map(r => <Pressable accessibilityRole="button" accessibilityState={{ selected: r.number === round.number }} key={r.number} onPress={() => setRoundNumber(r.number)} style={[styles.pill, r.number === round.number && styles.selected]}><Text style={styles.text}>Round {r.number}</Text></Pressable>)}</View>
-    <Text style={styles.title}>{round.setup.course.name}</Text><Text style={styles.text}>{round.date}</Text>
+    <Text style={styles.title}>{courseDisplayName(round.setup.course.name)}</Text><Text style={styles.text}>{round.date}</Text>
     <View style={styles.rounds}>{(spectator ? ["Leaderboard"] as const : ["Leaderboard", "Tee Sheet"] as const).map(name => <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === name }} key={name} onPress={() => setTab(name)} style={[styles.pill, tab === name && styles.selected]}><Text style={styles.text}>{name}</Text></Pressable>)}</View>
     {!spectator && tournament.infoPdf && <Pressable accessibilityRole="link" onPress={() => void openPdf(tournament.infoPdf!)}><Text style={styles.link}>Open tournament info PDF</Text></Pressable>}
     {round.pinSheetPdf && <Pressable accessibilityRole="link" onPress={() => void openPdf(round.pinSheetPdf!)}><Text style={styles.link}>Open round {round.number} pin sheet PDF</Text></Pressable>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { GolfGpsScreen } from "./GolfGpsScreen";
@@ -28,7 +29,7 @@ export function CourseGpsNavigator({ course, holeNumbers, initialHole, onClose }
         {onClose && <button type="button" style={button} onClick={onClose} aria-label="Close GPS"><X size={18} aria-hidden /></button>}
         <button type="button" style={button} onClick={() => step(-1)} aria-label="Previous hole"><ChevronLeft size={18} aria-hidden />Prev</button>
       </span>
-      <span style={{ textAlign: "center" }}>Hole {number}{playable ? "" : " · no GPS targets"}<br /><small style={{ fontWeight: 400, opacity: 0.7 }}>{course.name}</small></span>
+      <span style={{ textAlign: "center" }}>Hole {number}{playable ? "" : " · no GPS targets"}<br /><small style={{ fontWeight: 400, opacity: 0.7 }}>{courseDisplayName(course.name)}</small></span>
       <button type="button" style={button} onClick={() => step(1)} aria-label="Next hole">Next<ChevronRight size={18} aria-hidden /></button>
     </nav>
     <div style={{ flex: 1, minHeight: 0 }}>

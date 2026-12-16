@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+﻿import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { isCatalogScope, catalogScopeForPath } from "@/lib/website/settings";
 import { enforceAccountAccess } from "@/lib/account/accessGate";
@@ -28,14 +28,14 @@ async function handle(request: NextRequest) {
   // Replace incoming headers rather than trusting a caller-supplied section.
   request.headers.set("x-mm-website-section", request.nextUrl.pathname.startsWith("/api/") && isCatalogScope(requestedSection)
     ? requestedSection : catalogScopeForPath(request.nextUrl.pathname));
+  // This header is replaced (never trusted from the visitor) and tells the root layout when it can skip
+  // the app-only season catalog for the public editorial pages.
+  request.headers.set("x-balata-public-editorial", ["/", "/balata-press", "/about", "/contact", "/privacy"].includes(request.nextUrl.pathname) ? "1" : "0");
 
   // The site access engine (lib/website/siteMode.ts, siteAccess.ts). SITE_ACCESS_ENGINE: off (default) = nothing below changes;
-  // shadow = only log what the engine would do; on = the engine decides who may open what (admins only, for now).
+  // shadow = only log what the engine would do; on = the engine decides who may open what (admins only for now).
   const engine = engineSetting();
   const path = request.nextUrl.pathname;
-  // The matcher used to skip these six file types. It now lets every path through (so ".png" can't be tacked onto a page address to
-  // dodge the wall), so with the engine not enforcing we skip them here, exactly as before.
-  if (engine !== "on" && /\.(?:svg|png|jpg|jpeg|webp|mp4)$/.test(path)) return NextResponse.next({ request });
   const config = engine === "off" ? null : accessConfig();
   if (engine === "on" && config) {
     // Plain public files (approved images, fonts, robots.txt...) need no session work at all.
@@ -149,7 +149,6 @@ async function isPlatformAdminOrThrow(userId: string): Promise<boolean> {
 }
 
 export const config = {
-  // Every path goes through the engine, even ones that end in a file type, except the engine-approved public folders
-  // and Next's own compiled files, which hold nothing private.
-  matcher: ["/((?!_next/static|_next/image|favicon\\.ico|marketing/|brand/|assets/|og-balata\\.png).*)"],
+  // Named asset folders are allowed by the classifier; do not skip extensions here.
+  matcher: ["/((?!_next/static|_next/image|favicon\\.ico).*)"],
 };

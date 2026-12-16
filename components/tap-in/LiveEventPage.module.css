@@ -52,3 +52,6 @@
 @media (prefers-reduced-motion: reduce){.main,.statsSlot{transition:none}}
 
 .modeDock{position:fixed;left:3vw;bottom:calc((100svh - 192px) * .02);z-index:10}
+
+/* Follow under the pills on a phone (owner 2026-12-16). */
+.followBar{display:flex;justify-content:center;padding:10px var(--page-gutter, 16px) 0}

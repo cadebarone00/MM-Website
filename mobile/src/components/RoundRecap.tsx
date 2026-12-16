@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
@@ -162,7 +163,7 @@ export function RoundRecapView({ round, extra, onContinue, onViewRounds }: { rou
   const [capturing, setCapturing] = useState(false);
   const share = async () => {
     if (!round || !summary) return;
-    const message = recapCaption(round.total, round.course.name);
+    const message = recapCaption(round.total, courseDisplayName(round.course.name));
     try {
       setCapturing(true);
       // Two frames and a beat so the picture-only layout (solid background, single stats page, logo) is drawn first.
@@ -188,7 +189,7 @@ export function RoundRecapView({ round, extra, onContinue, onViewRounds }: { rou
             <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
               <View ref={cardRef} collapsable={false} style={capturing && styles.capture}>
               {round.source !== "personal" && <Text style={[styles.eyebrow, capturing && styles.cEyebrow]}>{recapPlace(round.source, round.sourceLabel).toUpperCase()}</Text>}
-              <Text style={[styles.course, capturing && styles.cCourse]} accessibilityRole="header">{round.course.name}</Text>
+              <Text style={[styles.course, capturing && styles.cCourse]} accessibilityRole="header">{courseDisplayName(round.course.name)}</Text>
               {/* Date · format played (e.g. "Sat, Nov 28 · Alternate Shot"). */}
               <Text style={[styles.date, capturing && styles.cDate]}>{[dateLabel(round.datePlayed), extra?.format ?? round.format].filter(Boolean).join(" · ")}</Text>
 

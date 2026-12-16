@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, FileUp, Plus, Share2, Trash2, TriangleAlert } from "lucide-react";
 import { AddRound } from "./CodeTournamentCreate";
@@ -89,7 +90,7 @@ export function CodeTournamentSettings({ t, act, upload, onDelete, onClose }: { 
         }} />
         : panel === "Rounds" ? <section className={styles.settingsPanel} aria-label="Rounds">
           <ol className={styles.roundList}>{t.rounds.map((r) => <li key={r.number}>
-            <span><b>Round {r.number}</b> · {r.setup.course.name}<small>{roundDate(r.date)}{r.setup.tee ? ` · ${r.setup.tee.name} tees` : ""} · {r.setup.course.par.length} holes</small></span>
+            <span><b>Round {r.number}</b> · {courseDisplayName(r.setup.course.name)}<small>{roundDate(r.date)}{r.setup.tee ? ` · ${r.setup.tee.name} tees` : ""} · {r.setup.course.par.length} holes</small></span>
           </li>)}</ol>
           {live && t.rounds.length < 10 && <button type="button" className={styles.settingsAction} onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /> Add a round</button>}
         </section>
@@ -164,7 +165,7 @@ function TeeSheetPanel({ t, live, onDone, onSave }: { t: CodeTournament; live: b
   return <section className={styles.settingsPanel} aria-label="Tee sheet">
     <div className={styles.roundStepper}>
       <button type="button" aria-label="Previous round" disabled={index === 0} onClick={() => setIndex(index - 1)}><ChevronLeft size={20} aria-hidden="true" /></button>
-      <span><b>Round {round.number}</b><small>{round.setup.course.name} · {roundDate(round.date)}</small></span>
+      <span><b>Round {round.number}</b><small>{courseDisplayName(round.setup.course.name)} · {roundDate(round.date)}</small></span>
       <button type="button" aria-label="Next round" disabled={index >= t.rounds.length - 1} onClick={() => setIndex(index + 1)}><ChevronRight size={20} aria-hidden="true" /></button>
     </div>
     <TeeSheetEditor key={round.number} t={t} round={round.number} sheet={roundTeeSheet(t, round.number)} holes={round.setup.course.par.length} onCancel={onDone}
@@ -196,7 +197,7 @@ function PinSheetPanel({ t, onChange }: { t: CodeTournament; onChange: (round: n
   return <section className={styles.settingsPanel} aria-label="Pin sheets">
     <div className={styles.roundStepper}>
       <button type="button" aria-label="Previous round" disabled={index === 0} onClick={() => setIndex(index - 1)}><ChevronLeft size={20} aria-hidden="true" /></button>
-      <span><b>Round {round.number}</b><small>{round.setup.course.name} · {roundDate(round.date)}</small></span>
+      <span><b>Round {round.number}</b><small>{courseDisplayName(round.setup.course.name)} · {roundDate(round.date)}</small></span>
       <button type="button" aria-label="Next round" disabled={index >= t.rounds.length - 1} onClick={() => setIndex(index + 1)}><ChevronRight size={20} aria-hidden="true" /></button>
     </div>
     <DocPanel key={round.number} kind="pinSheet" label={`Round ${round.number} pin sheet`} round={round.number} path={round.pinSheetPdf} onChange={(file) => onChange(round.number, file)} />

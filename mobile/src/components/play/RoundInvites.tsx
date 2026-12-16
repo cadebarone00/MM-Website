@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -111,7 +112,7 @@ export function RoundInvites({ onCount, onJoined }: { onCount: (n: number) => vo
     <View style={styles.list} accessibilityLabel="Round invites">
       {lobbies.map(invite => <GoldBox key={invite.id} style={styles.invite}>
         <Text style={styles.text}><Text style={styles.bold}>{firstName(invite.hostName)}</Text> {invite.status === "invited" ? "has invited you to play a round" : invite.roundStatus === "started" ? "started the round" : "is setting up the round"}</Text>
-        {invite.scheduledAt && <Text style={styles.text}>{[invite.course, new Date(invite.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })].filter(Boolean).join(" · ")}</Text>}
+        {invite.scheduledAt && <Text style={styles.text}>{[courseDisplayName(invite.course), new Date(invite.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })].filter(Boolean).join(" · ")}</Text>}
         {invite.status === "invited" ? <View style={styles.buttons}>
           <Pressable accessibilityRole="button" disabled={busy === invite.id} onPress={() => void answerLobby(invite.id, true)} style={[styles.button, styles.join]}><Text style={[styles.buttonText, styles.joinText]}>Accept</Text></Pressable>
           <Pressable accessibilityRole="button" disabled={busy === invite.id} onPress={() => void answerLobby(invite.id, false)} style={styles.button}><Text style={styles.buttonText}>Decline</Text></Pressable>

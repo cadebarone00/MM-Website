@@ -1,4 +1,5 @@
 "use client";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { teamCountError } from "@/lib/platform/teamDraft";
 
 import { useSavedTripSetup } from "./SavedTripSetupProvider";
@@ -488,7 +489,7 @@ export function GolfTripSettingsPreview({ tripName, backHref = "/dev/tournament"
     rows.push(["Rounds", `${compSlots.length} of ${slots.length} count`]);
     for (const slot of compSlots) {
       const comp = compFormats[slot.key] ?? sourceRoundComp(slot.key);
-      rows.push([`Round ${slot.number}`, `${slot.course} · ${comp.format}${key === "team" ? ` · ${roundPointsAvailable(comp)} points` : ""}`]);
+      rows.push([`Round ${slot.number}`, `${courseDisplayName(slot.course)} · ${comp.format}${key === "team" ? ` · ${roundPointsAvailable(comp)} points` : ""}`]);
     }
     if (key === "team" && points) rows.push(["Points", `${points} available · ${points / 2 + 0.5} to win`]);
     rows.push(["Status", lockedComp[key] ? "Saved" : "Not saved yet"]);
@@ -933,7 +934,7 @@ export function GolfTripSettingsPreview({ tripName, backHref = "/dev/tournament"
                     <table className={styles.teamSummaryTable} aria-label="Team competition round formats and points">
                       <thead><tr><th scope="col">Format</th><th scope="col">Type</th><th scope="col">Matches</th><th scope="col">Pts per</th><th scope="col">Pts Avail</th></tr></thead>
                       <tbody>{rows.map(row => <tr key={row.key}>
-                        <th scope="row">Round {row.number}<small>{row.course}</small></th>
+                        <th scope="row">Round {row.number}<small>{courseDisplayName(row.course)}</small></th>
                         <td>{row.settings.format === "Alternate Shot" ? "Alt Shot" : row.settings.format}</td>
                         <td>{roundMatches(row.settings)}</td>
                         <td>{row.settings.matchType === "Match Play" ? pointsPerMatchTotal(row.settings) : "—"}</td>
@@ -961,7 +962,7 @@ export function GolfTripSettingsPreview({ tripName, backHref = "/dev/tournament"
                     <table className={styles.teamSummaryTable} aria-label="Individual competition rounds">
                       <thead><tr><th scope="col">Round</th><th scope="col">Format</th><th scope="col">Players</th><th scope="col">Skins</th></tr></thead>
                       <tbody>{slots.map(slot => <tr key={slot.key}>
-                        <th scope="row">Round {slot.number}<small>{slot.course}</small></th>
+                        <th scope="row">Round {slot.number}<small>{courseDisplayName(slot.course)}</small></th>
                         <td>{type ?? "—"}</td>
                         <td>{type ? playing.length : "—"}</td>
                         <td>{roundSkinsOn(slot.key) ? `${roundSkinsPlayers(slot.key).size} players` : "Off"}</td>
@@ -989,7 +990,7 @@ export function GolfTripSettingsPreview({ tripName, backHref = "/dev/tournament"
                     <span className={tripStyles.eventInfo}>
                       <span className={styles.roundCardPlace}>{golfDate(day)}</span>
                       <span className={tripStyles.eventHost}>Round {round.number}</span>
-                      <span className={tripStyles.eventTitle}>{round.course}</span>
+                      <span className={tripStyles.eventTitle}>{courseDisplayName(round.course)}</span>
                       {inComp && <span className={styles.roundCardPlace}>{(compFormats[round.key] ?? sourceRoundComp(round.key)).format} · {(compFormats[round.key] ?? sourceRoundComp(round.key)).matchType}</span>}
                     </span>
                   </button>
@@ -1146,7 +1147,7 @@ export function GolfTripSettingsPreview({ tripName, backHref = "/dev/tournament"
               <button type="button" className={`${styles.editCourse} ${styles.deleteRound}`} disabled={anyPlayStarted} aria-haspopup="dialog" onClick={() => setDeleteScheduleRound(true)}>Delete Round</button>
             </div>
             <div className={styles.roundCourseLine}>
-              <h2 title={round.course} data-length={round.course.length > 44 ? "longer" : round.course.length > 28 ? "long" : undefined}>{round.course}</h2>
+              <h2 title={round.course} data-length={round.course.length > 44 ? "longer" : round.course.length > 28 ? "long" : undefined}>{courseDisplayName(round.course)}</h2>
             </div>
             <time dateTime={date}>{new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))} · Round {round.number}</time>
           </div>
@@ -1275,7 +1276,7 @@ export function GolfTripSettingsPreview({ tripName, backHref = "/dev/tournament"
                   <button type="button" className={styles.roundCardButton} aria-label={`${round.label}: ${round.course}. Match selection`} onClick={() => setMatchRound({ day: index, slot })}>
                     <span className={tripStyles.eventInfo}>
                       <span className={tripStyles.eventHost}>Round {round.number}</span>
-                      <span className={tripStyles.eventTitle}>{round.course}</span>
+                      <span className={tripStyles.eventTitle}>{courseDisplayName(round.course)}</span>
                       {round.place && <span className={styles.roundCardPlace}>{round.place}</span>}
                     </span>
                     {/* How this round's matches are made, once chosen. */}
@@ -1297,7 +1298,7 @@ export function GolfTripSettingsPreview({ tripName, backHref = "/dev/tournament"
         return <div className={styles.competition}>
           <div className={styles.roundDayHeader}>
             <div className={styles.roundCourseLine}>
-              <h2 title={round.course} data-length={round.course.length > 44 ? "longer" : round.course.length > 28 ? "long" : undefined}>{round.course}</h2>
+              <h2 title={round.course} data-length={round.course.length > 44 ? "longer" : round.course.length > 28 ? "long" : undefined}>{courseDisplayName(round.course)}</h2>
             </div>
             <time dateTime={date}>{new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))} · Round {round.number}</time>
           </div>
@@ -1403,7 +1404,7 @@ export function GolfTripSettingsPreview({ tripName, backHref = "/dev/tournament"
                     <button type="button" className={styles.roundCardButton} aria-label={`${round.label}: ${round.course}. Round settings`} onClick={() => setScheduleRound({ day: index, slot })}>
                       <span className={tripStyles.eventInfo}>
                         <span className={tripStyles.eventHost}>Round {round.number}</span>
-                        <span className={tripStyles.eventTitle}>{round.course}</span>
+                        <span className={tripStyles.eventTitle}>{courseDisplayName(round.course)}</span>
                         {round.place && <span className={styles.roundCardPlace}>{round.place}</span>}
                       </span>
                       {/* Every group's tee time down the right side; four show, then the list scrolls. */}
@@ -1497,7 +1498,7 @@ export function GolfTripSettingsPreview({ tripName, backHref = "/dev/tournament"
         const competition = Boolean(competitionType.individual || competitionType.team) && (compRounds[round.key] ?? true);
         return <div className={styles.competition}>
           <div className={styles.roundDayHeader}>
-            <h2>{round.course}</h2>
+            <h2>{courseDisplayName(round.course)}</h2>
             <time dateTime={golfIso(scorecardRound.day)}>{golfDate(scorecardRound.day)} · Round {round.number}</time>
           </div>
           <OrganizerScorecard key={`${round.key}|${scorecardPlayer}|${settingsKey(card.holes)}`} name={name} par={card.par} holes={card.holes} editable={Boolean(card.submitted)}
@@ -1530,7 +1531,7 @@ export function GolfTripSettingsPreview({ tripName, backHref = "/dev/tournament"
             const round = scheduleSlot(skinsRound.day, skinsRound.slot);
             return <section className={tripStyles.infoSection} aria-label={`Round ${round.number} skins players`}>
               <div className={styles.roundDayHeader}>
-                <h2>{round.course}</h2>
+                <h2>{courseDisplayName(round.course)}</h2>
                 <time dateTime={golfIso(skinsRound.day)}>{golfDate(skinsRound.day)} · Round {round.number}</time>
               </div>
               <fieldset className={styles.compLock} disabled={playState(round.key, round.number).started}>
@@ -1562,7 +1563,7 @@ export function GolfTripSettingsPreview({ tripName, backHref = "/dev/tournament"
                       <span className={tripStyles.eventInfo}>
                         <span className={styles.roundCardPlace}>{golfDate(day)}</span>
                         <span className={tripStyles.eventHost}>Round {round.number}</span>
-                        <span className={tripStyles.eventTitle}>{round.course}</span>
+                        <span className={tripStyles.eventTitle}>{courseDisplayName(round.course)}</span>
                         {on && <span className={styles.roundCardPlace}>{roundSkinsPlayers(round.key).size} players</span>}
                       </span>
                     </button>
@@ -1627,7 +1628,7 @@ export function GolfTripSettingsPreview({ tripName, backHref = "/dev/tournament"
                     onClick={() => setEditCourse({ day: index, slot })}>
                     <span className={tripStyles.eventInfo}>
                       <span className={tripStyles.eventHost}>Round {round.number}</span>
-                      <span className={tripStyles.eventTitle}>{round.course}</span>
+                      <span className={tripStyles.eventTitle}>{courseDisplayName(round.course)}</span>
                       {round.place && <span className={styles.roundCardPlace}>{round.place}</span>}
                     </span>
                   </button>
@@ -1705,7 +1706,7 @@ export function GolfTripSettingsPreview({ tripName, backHref = "/dev/tournament"
                     <button type="button" className={styles.roundCardButton} aria-label={`Round ${round.number}: ${round.course}. Players`} onClick={() => setScorecardRound({ day, slot })}>
                       <span className={tripStyles.eventInfo}>
                         <span className={tripStyles.eventHost}>Round {round.number}</span>
-                        <span className={tripStyles.eventTitle}>{round.course}</span>
+                        <span className={tripStyles.eventTitle}>{courseDisplayName(round.course)}</span>
                         {round.place && <span className={styles.roundCardPlace}>{round.place}</span>}
                       </span>
                       <span className={styles.roundCardState}>{roundStatus(round.key, round.number)}</span>

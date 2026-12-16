@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import styles from "./MatchTimeline.module.css";
 import type { ReactNode } from "react";
 import type { RealMatch } from "@/lib/data/types";
@@ -54,7 +55,7 @@ export function LiveMatchScorecard({ match, scorecard }: { match: RealMatch; sco
   ].filter((item): item is ReturnType<typeof row> => !!item);
   const groupClass = (key: string) => match.format !== "Fourball" ? "" : key === "maroon-side" ? styles.groupStart : key === "white-side" ? styles.groupEnd : key === "status" ? styles.groupMiddle : "";
   const mobileClass = (r: ReturnType<typeof row>, label = false) => `${r.key === "holes" ? styles.mobileHeader : label ? styles.mobileLabel : styles.mobileValue} ${r.key === "holes" ? "" : r.tone} ${groupClass(r.key)}`;
-  return <section>{scorecard.courseName && <p className="mb-3 font-condensed text-sm font-bold text-maroon-700">{scorecard.courseName}</p>}
+  return <section>{scorecard.courseName && <p className="mb-3 font-condensed text-sm font-bold text-maroon-700">{courseDisplayName(scorecard.courseName)}</p>}
     <div className={styles.mobileCard} aria-label="Mobile match scorecard">
       <div className={styles.mobileSide}>{rows.map(r => <div key={r.key} className={mobileClass(r, true)}>{r.label}</div>)}</div>
       <div className={styles.mobileScroller} tabIndex={0} aria-label="Scroll match holes, front nine and back nine">

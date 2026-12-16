@@ -1,7 +1,7 @@
 # Public-site access audit (Phase 0) — findings
 
 **Side:** Website + Server
-**Date:** 2026-12-15 · **Status:** read-only audit, waiting for owner review. No access rule, deployment, database or production setting was changed.
+**Date:** 2026-12-15; implementation status reviewed 2026-12-16. **Status:** audit findings remain; local access implementation updated, not deployed. No hosted database or production setting was changed.
 **Companion files:** [public-site-access-inventory.md](public-site-access-inventory.md) (every page and API route, 9 columns) and `public-site-access-inventory.csv` (same data, for filtering). Spec: `project_specs.md` → "Balata public website foundation".
 
 ## How this was done (all read-only)

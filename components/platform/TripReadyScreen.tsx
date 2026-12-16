@@ -19,7 +19,7 @@ const PILLS = (() => {
 
 /**
  * Trip Builder's finish: "Your trip is ready", in the same look as "Email confirmed" — the gold M writes itself, a
- * little gold burst, then one button, Invite your crew (opens the invite pop-up). Reduced motion: no animation.
+ * little gold burst, then one button, Invite your friends (opens the invite pop-up). Reduced motion: no animation.
  */
 export function TripReadyScreen({ onInvite }: { onInvite: () => void }) {
   return <main className={styles.page}>
@@ -27,7 +27,7 @@ export function TripReadyScreen({ onInvite }: { onInvite: () => void }) {
       <ReadyMark />
       <h1 className={styles.title}>Your trip is ready</h1>
     </div>
-    <button type="button" className={styles.button} onClick={onInvite} autoFocus>Invite your crew</button>
+    <button type="button" className={styles.button} onClick={onInvite} autoFocus>Invite your friends</button>
   </main>;
 }
 

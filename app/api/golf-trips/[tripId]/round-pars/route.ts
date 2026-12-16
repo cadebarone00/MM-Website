@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAppOrigin } from "@/lib/app/appCors";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
+import { canEditTripSetup } from "@/lib/platform/golfTripCoOrganizersServer";
 import { parsFromForm } from "@/lib/platform/tripRoundPars";
 import { confirmRoundPars, loadRoundCoursePars, setGroupStartHole } from "@/lib/platform/tripRoundParsServer";
 import { getTripRoundScoring } from "@/lib/platform/tripScoringServer";
@@ -20,9 +21,10 @@ import { getTripRoundScoring } from "@/lib/platform/tripScoringServer";
 const headers = { "Cache-Control": "private, no-store" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** The organizer or a co-organizer (owner 2026-12-16: co-organizers run the Golf Schedule too). */
 async function organizerTrip(tripId: string) {
   const view = await getGolfTrip(tripId);
-  return view.status === "ok" && view.viewer.isOrganizer ? view : null;
+  return view.status === "ok" && await canEditTripSetup(tripId, view.viewer) ? view : null;
 }
 const roundOf = (value: unknown, count: number) => (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= count ? value : null);
 

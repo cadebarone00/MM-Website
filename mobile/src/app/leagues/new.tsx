@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -84,7 +85,7 @@ export default function NewLeague() {
         <Pressable accessibilityRole="button" accessibilityLabel={load.status === "ready" ? `Course: ${load.course.name}. Change` : "Search for a course"} onPress={search} style={styles.course}>
           <SymbolView name={load.status === "ready" ? "flag.fill" : "magnifyingglass"} size={18} tintColor={colors.goldBright} />
           <View style={styles.courseText}>
-            <Text style={styles.courseName} numberOfLines={1}>{load.status === "ready" ? load.course.name : load.status === "loading" ? load.picked.name : "Search for a course"}</Text>
+            <Text style={styles.courseName} numberOfLines={1}>{load.status === "ready" ? courseDisplayName(load.course.name) : load.status === "loading" ? courseDisplayName(load.picked.name) : "Search for a course"}</Text>
             {load.status === "ready" && load.course.place ? <Text style={styles.coursePlace} numberOfLines={1}>{load.course.place}</Text> : null}
           </View>
           {load.status === "loading" ? <ActivityIndicator color={colors.goldBright} /> : <Text style={styles.change}>{load.status === "ready" ? "Change" : ""}</Text>}
@@ -102,7 +103,7 @@ export default function NewLeague() {
   return (
     <Wizard step={1} steps={2} title="Create a league" onBack={() => setStep(0)} nextLabel={busy ? "Creating…" : "Create league"} onNext={() => void create()} nextDisabled={!ready} busy={busy}>
       <WizardField label="League name" value={name} onChange={setName} placeholder="e.g. Thursday Night League" maxLength={60} />
-      <WizardNote>{`${load.status === "ready" ? load.course.name : ""} · ${dayLabel(date)}${course?.tee ? ` · ${course.tee.name} tees` : ""}`}</WizardNote>
+      <WizardNote>{`${load.status === "ready" ? courseDisplayName(load.course.name) : ""} · ${dayLabel(date)}${course?.tee ? ` · ${course.tee.name} tees` : ""}`}</WizardNote>
       <WizardChoices label="Leaderboard" value={scoring} options={[["Gross", "Gross"], ["Net", "Net"]]} onChange={setScoring} />
       <WizardNote>{`${scoring === "Net" ? "Each player's handicap strokes come off on the hardest holes first." : "Raw strokes, no handicaps."} You can change it later.`}</WizardNote>
       <PillToggle tone="dark" label="I'm playing" note={plays ? "You'll be on the leaderboard" : "You'll run it, but won't play"} value={plays} onChange={setPlays} />

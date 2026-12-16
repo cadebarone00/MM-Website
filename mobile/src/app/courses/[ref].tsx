@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useState } from "react";
 import { useDarkStatusBar } from "~/lib/statusBar.ts";
 import { useLocalSearchParams } from "expo-router";
@@ -56,7 +57,7 @@ export default function CoursePreviewScreen() {
         <PageHeader title={view === "profile" ? "Course profile" : "Course"} back onBack={view === "profile" ? () => setView("preview") : undefined} />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.name}>{info?.name ?? params.name ?? "Course"}</Text>
+        <Text style={styles.name}>{courseDisplayName(info?.name ?? params.name) || "Course"}</Text>
         {place ? <View style={styles.placeRow}><SymbolView name="mappin" size={13} tintColor={colors.inkMuted} /><Text style={styles.place}>{place}</Text></View> : null}
         <View style={styles.facts}>
           {par !== null && Number.isFinite(par) ? <Text style={styles.fact}>Par {par}</Text> : null}

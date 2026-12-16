@@ -20,6 +20,13 @@ test("upcoming slides: a live golf round shows first as LIVE", () => {
   assert.deepEqual(slides.map(s => `${s.status}:${s.item.id}`), ["LIVE:round", "NEXT:dinner"]);
 });
 
+test("upcoming slides: the live round is not listed again from the schedule (same id, different object)", () => {
+  const scheduled = item("round-3", "2027-04-22T12:30");
+  const live = { ...item("round-3", ""), kind: "teeTime" as const };
+  const slides = upcomingSlides([scheduled, item("dinner", "2027-04-22T19:00")], "2027-04-22T10:00", live);
+  assert.deepEqual(slides.map(s => `${s.status}:${s.item.id}`), ["LIVE:round-3", "NEXT:dinner"]);
+});
+
 test("big board score: nothing before play starts or without a match; otherwise team points or the leader", () => {
   assert.equal(bigBoardScore(undefined, true), null);
   assert.equal(bigBoardScore(GOLF_MATCH_PREVIEW, false), null);

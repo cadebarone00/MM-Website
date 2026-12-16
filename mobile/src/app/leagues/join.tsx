@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { formatCode } from "@/lib/platform/codeTournaments";
@@ -56,7 +57,7 @@ export default function JoinLeague() {
       nextLabel={league.member ? "You're in. Open league" : ended ? "Back to Leagues" : busy ? "Joining…" : "Join league"}
       onNext={() => league.member ? open(league.id) : ended ? back() : void join(league)}
       nextDisabled={!league.member && !ended && !handicapOk(handicap)} busy={busy}>
-      <WizardNote>{`${league.course} · ${dayLabel(league.date)} · Organized by ${league.organizerName} · ${playersText(league.playerCount)}`}</WizardNote>
+      <WizardNote>{`${courseDisplayName(league.course)} · ${dayLabel(league.date)} · Organized by ${league.organizerName} · ${playersText(league.playerCount)}`}</WizardNote>
       {ended && !league.member ? <WizardNote tone="error">This league has ended.</WizardNote> : !league.member && (
         <>
           <WizardField label="Your handicap index" value={handicap} onChange={setHandicap} placeholder="e.g. 12.3" keyboard="numbers-and-punctuation" maxLength={5} />

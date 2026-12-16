@@ -13,7 +13,7 @@ import styles from "../CreateTournament.module.css";
 
 const LODGING = [{ value: "yes", label: "Yes, it's booked" }, { value: "no", label: "Not yet" }, { value: "undecided", label: "Not sure yet" }] as const;
 
-/** Trip Builder, last step: lodging (skippable), then Create Trip → Your trip is ready → Invite your crew → the trip. */
+/** Trip Builder, last step: lodging (skippable), then Create Trip → Your trip is ready → Invite your friends → the trip. */
 export function TripLodgingStep() {
   const router = useRouter();
   const { state, createTrip } = useCreateGolfTrip();

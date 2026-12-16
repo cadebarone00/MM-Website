@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight, FlagTriangleRight, X } from "lucide-react";
@@ -81,7 +82,7 @@ export function CourseSearchScreen({ query, onQuery, onPick, onBack, overlay = f
   /** One row: flag icon, name (bold), "City, ST · Par 72" (grey); a chevron unless the row has its own × (Recent). */
   const row = (course: CourseResult, chevron = true) => <button type="button" className={styles.who} onClick={() => pick(course)}>
     <span className={styles.icon} aria-hidden="true"><FlagTriangleRight size={20} /></span>
-    <span className={styles.names}><b>{course.name}</b><small>{sub(course)}</small></span>
+    <span className={styles.names}><b>{courseDisplayName(course.name)}</b><small>{sub(course)}</small></span>
     {chevron && <ChevronRight size={18} aria-hidden="true" className={styles.chevron} />}
   </button>;
 

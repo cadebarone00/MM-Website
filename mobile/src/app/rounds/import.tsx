@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
@@ -170,7 +171,7 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
                   <GlassBacking radius={14} /><SymbolView name="magnifyingglass" size={19} tintColor={colors.cream} /><Text style={styles.searchText}>Search course</Text>
                 </Pressable>
               </View>
-              <View style={styles.selectedCourse}><View style={styles.courseText}><Text numberOfLines={1} style={styles.courseName}>{picked?.name ?? "Select Course"}</Text>{picked?.place ? <Text numberOfLines={1} style={styles.coursePlace}>{picked.place}</Text> : null}{problem ? <Text numberOfLines={1} style={styles.courseError} accessibilityRole="alert">{problem}</Text> : null}</View>{loading && <ActivityIndicator color={colors.goldBright} />}</View>
+              <View style={styles.selectedCourse}><View style={styles.courseText}><Text numberOfLines={1} style={styles.courseName}>{courseDisplayName(picked?.name) || "Select Course"}</Text>{picked?.place ? <Text numberOfLines={1} style={styles.coursePlace}>{picked.place}</Text> : null}{problem ? <Text numberOfLines={1} style={styles.courseError} accessibilityRole="alert">{problem}</Text> : null}</View>{loading && <ActivityIndicator color={colors.goldBright} />}</View>
               <DateRow value={dayDate(date)} onChange={(d) => setDate(dayText(d))} />
               <View style={styles.teeRow}>{course && course.tees.length > 0 ? <TeeDropdown course={course} teeIndex={teeIndex} onTee={(i) => setTee(course.tees[i]?.name ?? null)} /> : <View style={styles.teePlaceholder}><Text style={styles.teePlaceholderText}>Select Tees</Text></View>}</View>
             </View>}

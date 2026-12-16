@@ -1,3 +1,11 @@
+## Signature match visuals (2026-12-16)
+
+**Side:** App
+
+Owner request: implement the focused signature-visual direction supplied in chat. First slice: read-only Singles/Fourball match replay in the existing trip match sheet, with lead ribbon, labeled hole results and one cursor synchronizing status and scorecard. Existing sheet entry, close, gross/net selection, data permissions and probability display remain. No score or odds-engine changes. Team labels and colors are input data. Missing or incomplete partner holes stay empty; stop at the first gap or decided match. Unsupported formats, unavailable round scores and conflicting published results keep the existing sheet.
+
+Creative brief, acceptance checklist and compliance findings: `docs/signature-match-visuals-review.md`. Implemented locally; real-phone and screen-reader verification pending. Subsequent slices: authoritative team-points award history, then profile career trajectory/fingerprints/categorical miss maps; Predict follows resolution of live-stat inputs and model authority. No deployment or expanded markets authorized by this spec.
+
 - **Team draft speed (owner 2026-12-15):** a pick's name shows on the picker's phone instantly (the server's answer replaces it; a refused pick takes it back off), and the Draft Room refreshes every 3 seconds (was 10) so the other captain and everyone watching see it fast.
 - **Team Draft Room (owner 2026-12-15):** Reset failed because the live database was missing `reset_golf_trip_team_draft` (new supabase/team_draft_reset.sql adds it); the Edit golf setup link and the "All selections ready for confirmation" line are gone (the Confirm selections button stays).
 - **Team draft picks (owner 2026-12-15):** only a team's own captain or co-captain can pick for it, the organizer can't pick for another team; every team needs a captain before the draft starts. (The database's organizer bypass in make_golf_trip_team_draft_pick is no longer reachable: the server checks first.)
@@ -11789,17 +11797,17 @@ Two rounds in one day: the one I'm playing now, else my next one, else my last.
 **Done =** In the Trip simulator, opening a match from the Golf tab and from Home shows: course + format centered, MATCH n, the match row like the Golf tab, then a square-cornered scorecard box; Gross and Net rounds; a match not started, going, and final; Team and Both; the Maroon Masters look in its colors; tests (pure bits) pass, tsc clean.
 
 
-## Feature: Balata public website foundation — three site modes, default-deny, Balata Press guide, SEO (owner request 2026-12-15) — APPROVED 2026-12-15; Phase 0 audit approved; Phase 1 (mode engine) BUILT locally, uncommitted, not connected to requests
+## Feature: Balata public website foundation — small public marketing site + approved-account gate (owner request 2026-12-15; scope simplified 2026-12-16) — LOCAL IMPLEMENTATION IN REVIEW; not deployed
 
 **Side:** Website + Server
 
-**What it is:** the permanent public Balata website, not a throwaway page. Balata Press (our original golf game) is the first big organic-marketing piece; the app ships in 2027. The public site must be found by people who have never heard of Balata, while every unfinished feature, API and record stays private. Owner chose **Option A: extend the lock we already have** (`middleware.ts` + `lib/website/publicSite.ts`), not a second project.
+**What it is:** the permanent public Balata website. Keep the implementation small: extend the existing lock (`middleware.ts`) and reuse Supabase sessions plus the verified `profiles.platform_role = 'admin'` role for Cade and Cam. Only `/`, `/balata-press`, `/about`, `/privacy` when approved, `/contact`, necessary authentication routes/assets, and the approved Maroon Masters spectator pages are public. Everything else, including `/website` and private APIs, requires a signed-in admin account by default. An ordinary authenticated account is not enough. No new tester dashboard or release-mode administration is in scope.
 
 ### 0. Owner decisions, 2026-12-15 (approved architecture; Phase 0 audit requested)
 - **Approved:** Option A (extend the existing lock), the three modes, the phases below. **Nothing in Phase 1+ starts until the owner has reviewed the Phase 0 audit.** No push, deploy, hosted-database or production-setting change in Phase 0 (none was made).
 - **A. Testers — approved: a database-managed tester allowlist**, managed from the existing `/admin`: add, remove, **temporarily suspend**, list active testers, see **when granted and by whom**, revoke **without a deployment**. **Administrator and tester permissions stay separate** (a tester gets no admin power; an admin passes the gate by role). **Removing or suspending a tester must block their very next private request even with a still-valid login session** (per-request lookup, no long cache; plus the database pre-request hook for direct Supabase calls, Phase 3).
 - **B. Privacy policy:** review `docs/legal/privacy-policy.md` and show proposed changes (website, analytics, attribution, waitlist, marketing email, retention, unsubscribe/deletion) **before publishing it or "activating" the waitlist**. Done: `docs/legal/privacy-policy-balata-marketing-changes.md`. Finding: the Notify-me box is already live in production (decision E3 in the audit). `/privacy` stays unpublished until the owner approves wording.
-- **C. Analytics — approved: Vercel Web Analytics + our own internal event table**, subject to checking cost, retention and privacy (plan limits not verifiable from the docs index; owner checks the Vercel dashboard). Built as a **shared company analytics foundation**, not a campaign one-off: it must later support website performance, SEO, campaigns, Balata Press adoption, acquisition, app downloads/attribution, engagement, golf-trip adoption, ad performance, revenue/KPIs. **This phase implements only what the pre-release marketing site needs.**
+- **C. Analytics — deferred:** no marketing analytics, event table, or campaign-attribution infrastructure is needed for the initial release.
   - **Four distinct metrics, never merged:** (1) *search impressions / clicks / position / CTR* (Google Search Console, imported daily), (2) *website visits / page views* (Vercel Web Analytics), (3) *internal engagement events* (first-party table), (4) *app downloads* (store data, later).
   - **No double counting:** each fact has exactly one source of record. Vercel gets **page views only** (no custom events); our table gets engagement events only (never page views); Search Console data is never added to visits; downloads are never inferred from visits.
   - Schema (Phase 7) is provider-agnostic: `analytics_events(id, occurred_at, metric_kind, event_name, source_system, anonymous_session, path, campaign_*, referrer_host, props jsonb)` + `search_performance_daily(day, page, query, impressions, clicks, ctr, position)`; admin-only, aggregates in `/admin/marketing`.
@@ -11810,11 +11818,11 @@ Two rounds in one day: the one I'm playing now, else my next one, else my last.
 
 **Phase 0 headline findings (details in the audit):** (F1) Supabase sign-up is open at the source (`disable_signup:false`), so closing our sign-up route is not enough; (F2) middleware never gates `/api`; (F3) 22 database tables are readable with the public key and no login (old V1 public data) and authenticated-account reads need an RLS review; (F4) **the file-extension exemption is a confirmed bypass** of the page lock (add `.png` to the last dynamic segment); (F5) 37 `/api` GET routes answer strangers with 200, some with real V1 data, and 9 unauthenticated writes exist; (F6) four hostnames serve duplicates with no canonical tag; (F7) the waitlist box is live without a privacy page; (F8) Vercel protection does not protect the live domains, our middleware is the only gate; (F9) all of `public/` and 4 public storage buckets are unauthenticated.
 
-**Open owner decisions from the audit (E1–E6):** spectator pages for the Maroon Masters trip in Jan 2027; old V1 public tables/APIs; hide the live waitlist box until `/privacy`; `/website/features` and the `themaroon.site` redirect; turning off Supabase sign-ups together with seeding the tester list; the `public/` files.
+**Open findings (reviewed 2026-12-16):** approved Maroon Masters spectator pages stay public; historical anonymous table access, public storage buckets, and Supabase signup configuration remain separate database/provider work; waitlist stays off; `/website/features` is private; no domain redirect changes. Public assets under `public/` are directly CDN-served and cannot be hidden by middleware.
 
 ### 0b. Owner decisions E1–E6, 2026-12-15 (Phase 0 approved; Phase 1 requested) — Phase 1 BUILT locally, not connected, not deployed
 - **E1 Balata Live (spectators):** public without an account or tester status for the Maroon Masters, Jan 5–10 2027. **Only** `/balata-live/<code>[/tv]`, `/tap-in/<code>[/tv]` (old links), `/watch/<code>` and the one read-only `GET /api/watch/<code>` are public; no directory, no `/api/live*`, no writes, no score entry/admin; other trips and profiles are never reachable. Existing links keep working. Its own switch (`spectatorPublic`, default on), independent of the site mode; each event's Public / Link only / Private setting stays enforced by the database (`find_watch_code` hides Private). Full route list: `docs/architecture/spectator-access.md`.
-- **E2 Historical data:** nothing deleted, reset or modified. 22 tables are anon-readable through `using (true)` policies; **every app read of them uses the service role**, and the browser realtime hooks are unreferenced. Proposal: a controlled read model = no public database door, our server routes return fixed field lists. SQL **prepared, NOT run** (`supabase/public_read_model_proposal.sql` with rollback, `public_read_model_verify.sql` read-only). Analysis: `docs/architecture/historical-data-public-read-model.md`. The 30 further anon-granted-but-RLS-hidden tables wait for the Phase 3 RLS review.
+- **E2 Historical data:** no historical rows are deleted, reset, or modified. The audit found 22 anonymously readable tables. Server reads use service role; browser broadcast subscription hooks exist but are not imported by the current app/page tree. `broadcast_playlist_tracks` remains publicly readable for the approved spectator playlist; the other 21 receive an admin-only RLS proposal that preserves authenticated SELECT grants. SQL is prepared but not run: `supabase/public_read_model_preflight.sql`, `public_read_model_proposal.sql`, and `public_read_model_rollback.sql`. Review: `docs/architecture/historical-data-public-read-model.md`. Hosted grants/policies must pass preflight before execution.
 - **E3 Waitlist:** the Notify-me box and `POST /api/launch-interest` are **closed by default** (`WAITLIST_OPEN` / `NEXT_PUBLIC_WAITLIST_OPEN` must be exactly `on` to reopen). Built + tested locally; takes effect only when the owner deploys. Subscriber records preserved; no email sent, nothing deleted or migrated. The official waitlist will be a separate subscription system (own table, consent record, unsubscribe, source tags), never tied to login accounts; wording per `docs/legal/privacy-policy-balata-marketing-changes.md`, which the owner approves first.
 - **E4 Routes and domains:** pre-release public routes = `/`, `/balata-press`, `/about` (founder letter), `/privacy`, `/contact`, the approved waitlist (once approved), and the approved spectator routes. Carried over because they were already public: `/website`, `/website/games` (+ each known game), `/website/help`, `/website/open` (needed by emails and the app) — **held for the owner's confirmation**. **`/website/features` stays private.** Canonical `https://www.balatagolfapp.com`; permanent Balata Press URL `https://www.balatagolfapp.com/balata-press`. Domain consolidation strategy and every dependency (universal links, QR links, old app builds' API address, emailed sign-in links, Supabase redirect list, web push, vendors): `docs/architecture/domain-consolidation.md`. **No DNS, domain or redirect change without approval.**
 - **E5 Supabase sign-ups:** yes, to be closed after tester onboarding exists and is tested. Verified: the local `.env` and `mobile/.env` both point at **production `msvrbifhdvltibafzrdb`**; the development auth project `llqqddiundaptmsgccwj` appears only in `authdev-migrate.mjs`. Plan, dependency list, checklist and draft dashboard steps: `docs/architecture/supabase-signups-plan.md`. I change no Supabase setting. Marketing subscriptions stay separate from authentication accounts.
@@ -11822,25 +11830,24 @@ Two rounds in one day: the one I'm playing now, else my next one, else my last.
 - **Production check:** the connected environment is production (see E5). No secrets were printed.
 - **Security stance:** the site is not "secure" because middleware passes tests. Each audit finding gets a protection at its own layer: Supabase sign-up (dashboard switch, owner), anonymous database reads (SQL, owner runs), tester revocation for direct database calls (pre-request hook, Phase 3 SQL), `/api` (middleware gate), file-extension bypass (engine ignores extensions; named folders only), static/storage (move out of `public/`, private buckets), duplicate domains (canonical, noindex, staged redirects), waitlist (closed now).
 
-**Phase 1 delivered (all local, uncommitted):** `lib/website/siteMode.ts` (three modes, `resolveSiteMode`, `normalizeRequestPath`, `classifyRoute`, `decideAccess`; `launch` cannot be activated: `LAUNCH_ACTIVATION_ENABLED = false`; an invalid setting means **private**; **not imported by `middleware.ts`**) with `lib/website/siteMode.test.ts` (35 tests, including a walk of the real `app/` route tree that fails if anything outside the approved list becomes public); the waitlist switch (`lib/website/publicSite.ts`, `app/api/launch-interest/route.ts` + `route.test.ts`, `components/marketing/NotifyMe.tsx`); documents and proposed SQL listed above. The mode, tester list and `spectatorPublic` become admin-managed settings in Phase 3; remote switching is **not** built.
+**Phase 1 delivered locally:** `lib/website/siteMode.ts` with mode resolution, path normalization, exact allowlist and default deny; `lib/website/siteMode.test.ts` walks the real route tree; waitlist closed by default. Launch remains disabled.
 
-**Proposed Phase 2 (needs the owner's go-ahead after reading the Phase 1 report):** (1) a `lookupVisitor` module that finds signed-in? admin? active tester? (cookie session and the app's Bearer token; per-request, fail closed; tester table read via the service role) — unit-tested with fakes; (2) wire `decideAccess` into `middleware.ts` **behind a flag that defaults to the current lock** (`SITE_ACCESS_ENGINE=shadow|on`; `shadow` only logs what it would do, so we can compare for a day before enforcing); (3) render decisions (307 for pages, JSON 401/403/503 for API, never HTML) and keep the existing app CORS and account-lifecycle gate; (4) replace the matcher's blanket image/extension skip with named public folders; (5) the tester table + admin screen SQL for the owner to run (Phase 3 in the earlier numbering is pulled forward only for the table); (6) a live "stranger / non-tester / tester / admin / removed tester with old token" browser test script (`scripts/test-site-access.mjs`) run against a local server, then against a preview deployment the owner approves; (7) move-out plan for `public/` groups 3 to 7 once approved.
+**Phase 2 delivered locally:** `lib/website/siteAccess.ts` reuses Supabase cookie and bearer authentication, checks `profiles.platform_role`, allows admins, and refuses signed-in non-admin accounts. `middleware.ts` applies the decision to pages and APIs, preserves app CORS and account lifecycle behavior, and no longer skips paths based on file extensions. Production defaults to the engine if `SITE_ACCESS_ENGINE` is unset; local development defaults to the existing lock. `scripts/test-site-access.mjs` checks stranger pages, API denials, signup/waitlist refusals, extension tricks, branding and spectator routes. No deployment or hosted settings changed.
 
 ### 0c. Launch shape, owner 2026-12-15 (later that day) — Steps 1 and 2 BUILT locally, uncommitted, not deployed
 - **Visitors see only the Balata Press teaser.** `/` = hero that teases the Balata release (arriving 2027) + a "Read the rules" button + the real scorecard example; `/balata-press` = the permanent guide (Overview, Rules, Scoring, worked example, Questions). Nothing links to sign-in; **you and Cam type `/login`** (it forwards to `/start/log-in`). Everything else built so far (the old marketing site at `/website`, the games library, features, the app's web pages, admin, dashboards) stays built and saved but sits **behind the wall**.
-- **Who gets past the wall: administrators only** (`profiles.platform_role = 'admin'`: the owner and Cam). **App testers are locked out for now**; the tester list comes later. Spectator links (E1) stay public. **Look (owner, later 2026-12-15): the site's own green, cream and gold, built in exactly the same format as the golf games pages** (Quick Summary, Rules + Quick calls, Scoring + example table, Strategy, FAQ), phone first; same components and styles (`GameRuleArticle` extracted from `GameRules.tsx`), with a bare header and footer (no menu). This replaces the first maroon version.
+- **Who gets past the wall:** Cade and Cam through `profiles.platform_role = 'admin'`; explicitly approved testers may be granted access through an existing verified account role or ID list in a later small change, without a dashboard. A normal login is never sufficient. Spectator links (E1) stay public. **Look:** the site's own green, cream and gold, using Balata Press's current phone-first rules guide.
 - **Phone layout (owner, later 2026-12-15) — the page is ONE page, top to bottom:** Balata logo top middle; "Golf is better together."; **Balata Press**; gold "A new golf game by Balata"; "The fantasy-style golf leaderboard app to run your golf trips, tournaments, and leagues."; "Coming in January 2027"; a **Learn more** button that scrolls down to the game; then the game in the golf-games format with **Quick Summary, Rules (+ Quick calls) and Scoring (+ a six-hole example table)**; then the bottom band: Balata logo, **Join the waitlist**, "Golf is better together.", and the footer line (c 2026 Balata + balatagolfapp@gmail.com). Strategy and FAQ are no longer on the page (the wording stays in `balataPressContent.ts`; the FAQ structured data was removed with it). The same page is served at `/` and `/balata-press`; **`/` declares `/balata-press` as its canonical address** so all search credit collects there; the sitemap lists only `/balata-press`. The waitlist box shows only when `NEXT_PUBLIC_WAITLIST_OPEN=on` and saves only when `WAITLIST_OPEN=on` (until then the band says "The waitlist opens soon."); the consent sentence and a Privacy link are still to be added with the approved wording.
 - **Waitlist/leads:** the email box stays hidden until the privacy page, consent wording and unsubscribe are approved (E3). Turning it on = `WAITLIST_OPEN=on` + `NEXT_PUBLIC_WAITLIST_OPEN=on`; the box's styling on the new page is finished at that time.
 - **Built:** `lib/games/balataPressContent.ts` (+ test: the single source of the rules wording; numbers come from the real scoring engine; the app's game blurb now reads it too), `components/balata-press/{PublicShell,PublicHome}.tsx` + `PublicTeaser.module.css`, `lib/website/balataPressRule.ts` (Balata Press as a games-format page; Strategy is drafted from the rules' arithmetic and flagged for the owner), `app/page.tsx`, `app/balata-press/page.tsx` (canonical + share cards + structured data), `app/sitemap.ts` (two URLs), `app/robots.ts`; the engine narrowed to the three public paths `/`, `/balata-press`, `/privacy` plus named public files (a TEMPORARY legacy list keeps the app's pictures working); `lib/website/siteAccess.ts` (+ tests with fake visitors; admins-only, Bearer-token aware, fails closed); `middleware.ts` wired behind `SITE_ACCESS_ENGINE` (**off** = today's behavior, **shadow** = log only, **on** = enforce); `scripts/test-site-access.mjs` (70 stranger checks, all passing against a local server with the wall on).
-- **To switch on (owner, in Vercel, later):** set `SITE_ACCESS_ENGINE=shadow`, deploy, read the log for a day (`[site-access shadow]` lines show where the engine and today's lock differ), confirm you and Cam are never blocked, then `SITE_ACCESS_ENGINE=on`. Rolling back = set it to `off`. Not yet verified with a real admin login (needs an admin session: the unit tests prove the logic; the owner confirms with a real login in shadow/on mode).
-- **Still open before the site is truly "walled" for the public launch:** Supabase sign-up switch (owner, dashboard), the SQL for the 22 open tables (owner runs), the privacy page + waitlist, photos in `public/` (legacy list), duplicate hosts (`themaroon.site`, `*.vercel.app`) get `noindex`/redirect, then removing any Vercel blocker is optional because the live domain is already public.
+- **Release/rollback:** after owner approval, push and deploy through the normal Vercel integration. With no `SITE_ACCESS_ENGINE` override, Production enforces the new gate; local dev defaults to the old lock. Set `SITE_ACCESS_ENGINE=off` in Vercel Production as emergency rollback, then redeploy. Verify with Cade and Cam logins before considering release complete.
+- **Security boundary:** middleware protects dynamic website pages and API routes. It cannot protect files served directly from `public/`, nor requests made directly to Supabase. The audit found 22 anon-readable historical tables and four public storage buckets. Keep the existing SQL proposal prepared for review; resolve RLS/storage access in a separate hosted-database review before claiming full data security. Do not alter hosted settings here.
 
-### 1. What is true today (audit, 2026-12-15)
+### 1. What is true today (audit, 2026-12-15; implementation checkpoint, 2026-12-16)
 - **The lock is the only thing protecting the custom domains.** Vercel's SSO protection is set to `all_except_custom_domains`, so `www.balatagolfapp.com` / `balatagolfapp.com` are already public; only the `*.vercel.app` URLs are behind Vercel login. Turning Vercel protection off would therefore change little for the real domain. Our own lock matters most.
-- Lock today: on/off only (`PUBLIC_SITE_LOCK`, on in Vercel Production). Pages: strangers and non-admins go to `/` unless the path is public. **Whole prefixes are public** (`/website`, `/auth`, `/api`, `/login`...), and any path ending in a file extension is public. **All of `/api` is open at the middleware level**, each route doing its own sign-in check; 332 API route files.
+- Original lock: on/off only (`PUBLIC_SITE_LOCK`), with broad public prefixes and file-extension exemptions. The new engine narrows public access and gates API requests when enabled. A production default-on behavior is implemented locally; it will not affect production until an approved push and deployment.
 - Today **any logged-in account** can reach `/api` (the app needs this), so a valid login already opens the private app's data. The new rule (below) closes that.
-- Already built and reused: `lib/account/accessPolicy.ts` (a table of every API and page with a written *why*, plus a test that fails when a route has no rule), `lib/account/accessGate.ts` (lifecycle enforcement, off), `lib/app/appDevelopers.ts` (tester emails list), the `launch_interest` waitlist (API + admin list), `app/sitemap.ts`, `app/robots.ts`, the Games rules library at `/website/games/<slug>`, marketing components in `components/marketing/`, brand pieces, and the app already imports shared code from `lib/` (`mobile/metro.config.js`).
-- Not there: analytics of any kind (none installed), `/about`, `/privacy`, `/balata-press`; `/contact` is a retired redirect to `/website#support`. `/` and `/website` serve the same page (a duplicate-content risk for Google; fixed in section 5).
+- Reused: existing Supabase auth cookie and bearer verification, `profiles.platform_role`, per-route authorization, app CORS, lifecycle checks, Balata Press content and scoring engine. New public pages and exact allowlist are local implementation work in this section. `/privacy` stays unpublished until its text is approved.
 
 ### 2. The three modes (one setting, checked on the server)
 | Mode | Public | Everyone else |
@@ -11854,8 +11861,8 @@ Two rounds in one day: the one I'm playing now, else my next one, else my last.
 - **Switching** (later phase; owner: "eventually through the admin dashboard"): admin-only page in `/admin`, shows the current mode, requires typing the new mode's name to confirm, writes an **audit row** (who, when, from, to, reason). `launch` is rejected by the server until a deliberate code change enables it; this project never activates it.
 - **Who is "authorized":** an admin (`profiles.platform_role = 'admin'`) or a tester. *Owner decision A.*
 
-### 3. Pre-Launch: default-deny, exact allowlist (no prefixes)
-- **Public pages (exact paths, nothing else):** `/`, `/balata-press`, `/about`, `/privacy`, `/contact`, `/website/games` and each `/website/games/<slug>` (generated from `GAME_RULES`, not a prefix), `/website/help`; plus `/robots.txt`, `/sitemap.xml`, the app-link files under `/.well-known`, and named asset folders the pages use (`/marketing/*`, `/_next/static`), not "any path with a dot".
+### 3. Pre-Launch: default-deny, exact allowlist (no broad prefixes)
+- **Public pages:** `/`, `/balata-press`, `/about` (framework only until founder copy is approved), `/privacy` (only once approved content exists), `/contact`, plus the previously approved code-based spectator pages and API. Necessary authentication pages/endpoints, technical SEO files, app-link files, and named Balata branding assets stay reachable. `/website`, `/website/games`, `/website/help`, and all other website pages are private.
 - **Sign-in stays reachable for testers** (`/login`, `/forgot-password`, `/reset-password`, `/auth/*`), but **sign-up is closed**: sign-up endpoints answer 403 in prelaunch and the sign-up pages go to `/`.
 - **Everything else:** a signed-out visitor or signed-in non-tester on a page is redirected to `/`. An **API call** gets a JSON `401` (signed out) or `403` (not a tester), never marketing HTML.
 - **Public API exceptions** are a short written list, each with a *why* in code (same style as `accessPolicy.ts`); a test fails if an exception has no purpose text. First candidates: `POST /api/launch-interest` (waitlist), `GET /api/app/version` (app update check), the sign-in `/api/auth/*` endpoints (not sign-up), `/api/internal/*` (cron secret). Course and place lookups and the V1 public reads that `accessPolicy.ts` marks `public` today are **closed** in prelaunch unless the Phase 0 audit shows the public pages need them.
@@ -11866,6 +11873,10 @@ Two rounds in one day: the one I'm playing now, else my next one, else my last.
 - **One shared source** `lib/games/balataPressContent.ts` (pure data: overview, rules, scoring, worked examples, FAQ). The website page renders it, and the app's game blurb/rules (`roundGames.ts`, GamePicker) read the same text, so the rules are edited in one place.
 - **Tie check done.** The scoring engine (`lib/games/pressMatch.ts`) agrees with the in-app text: an unpressed tied hole = 0; a pressed hole is settled by the next hole: **win = the hole's stroke margin, tie = 0, loss = the opponent gets 1**; the final hole cannot be pressed (its winner banks 1); only a hole's winner can press; 2v2 uses best ball, margin = winner's best vs loser's worst. I draft with the zero-point tie and flag it **"Needs owner approval: tie handling"** (in this spec and the Phase 4 report, not on the public page). The Balata Press entry above still lists "tie handling" and "downstream correction" as open product decisions; I do **not** change game logic or decide them. A test pins the guide's worked examples to the real engine so the page can't drift from it.
 - **Sections:** Overview, Rules, Scoring (all three always in the page HTML for Google, even if shown as tabs or accordions), a worked-example table, FAQ, the waitlist box, and links to the other games.
+
+**Release scope (owner 2026-12-16, later):** public = `/`, `/balata-press` and `/about` (the "learn more" page, linked from the page footer; in the sitemap and robots allow list). The games library stays behind the wall for this release. **Hero redesign (owner 2026-12-16):** header = Balata logo top left + "Golf is better together." top right; then Balata Press / gold "Rules and Scoring" / space / "Presented by" + Balata logo / the app line with Learn more to its right / "By Cade Barone | N minute read" / owner's foursome photo (`public/marketing/balata-press-foursome.jpg`) + caption / then the guide. "A new golf game by Balata" and "Coming in January 2027" removed from the hero. Learn more = text link with arrow at the end of the app sentence. **1 vs 1 / 2 vs 2 switch** frozen to the bottom of the screen (`PressFormatSwitch.tsx`): swaps the "who plays" + "margin" rules (`PRESS_FORMATS` in balataPressContent.ts) and the worked example (2 vs 2 = `EXAMPLE_HOLES_2V2`, scored by the real engine); both versions stay in the HTML for search. New wording split from the shared rules: owner to review. **/about rebuilt (owner 2026-12-16):** same top as Balata Press (PublicShell), "Why we built Balata" by Cade Barone = the owner's story edited into an article, "What you can do with Balata" (built features only) and "What's coming next" (planned: GPS maps, lock-screen live scores, more games; owner to confirm). Words in `lib/website/aboutContent.ts`. Later 2026-12-16: features = owner's own list in 4 categories (Golf Trips / Playing Golf / Tournaments / Leagues) shown with a swipeable selector (`FeatureTabs.tsx`, all panels in the HTML, fixed height = tallest list); "What's coming next?" = GPS, lock-screen live scores, more games, tournament brackets. **Waitlist ON by default (owner 2026-12-16):** box shows + saves unless `NEXT_PUBLIC_WAITLIST_OPEN=off` / `WAITLIST_OPEN=off`; each NEW address emails balatagolfapp@gmail.com via Resend (`lib/website/waitlistNotify.ts`, override `WAITLIST_NOTIFY_TO`); a failed alert never undoes the signup. Each new address also gets the "Thank you for joining the Balata waitlist" email (`lib/website/waitlistThanks.ts`: welcome email's hosted header/photo/footer pictures + real text, Balata Press rules button, reply-to + unsubscribe = balatagolfapp@gmail.com); wording = draft for owner. Privacy page still not published (owner's call). Balata Press: owner's own summary/scoring wording; photo caption removed; header + hero edges aligned to the body column (560px phone, 680px desktop). Built + tested locally (116 unit checks, 74 HTTP checks).
+
+**Scope update (owner 2026-12-16):** Keep the existing Balata Press implementation and engine-derived examples. Focus on reviewing the homepage and guide. Keep the waitlist disabled; advanced analytics, campaign tracking, a marketing dashboard, and release-mode administration are deferred. Publish `/privacy` only after policy approval. The founder page is a framework and must not invent or publish the letter.
 
 ### 5. SEO (built in from the start)
 - Per-page unique `<title>` and description, **canonical URL** on one host (`https://www.balatagolfapp.com`); `/website` gets a permanent redirect to `/` and canonical = `/`; Open Graph + Twitter card with a real share image per page (1200x630); `lang`; one H1; crawlable text and internal links.
@@ -11880,34 +11891,230 @@ Public URLs never change once published: `/`, `/balata-press`, `/about`, `/priva
 ### 7. Founder letter (framework only)
 `/about` route + reading layout (heading, byline, ~3-minute-read marker, share image, `Article` data) that reads the letter from **one content file the owner writes** (`content/founder-letter.md`; I do not create it). **No placeholder text is ever shown:** until that file exists and is marked `published: true`, `/about` shows only a short company introduction and the waitlist; the letter section and its `Article` data do not render, and the letter is not in the sitemap. I will not generate founder content.
 
-### 8. Marketing infrastructure
+### 8. Marketing infrastructure (deferred except disabled waitlist)
 - **Waitlist:** reuse `launch_interest` and the Notify-me box; add where each signup came from (page + campaign). The existing rate limit stays.
 - **Campaign attribution:** capture `utm_source/medium/campaign/content`, referrer host and landing page on first visit (first-party, short-lived, no cross-site tracking); attach to the waitlist row.
 - **Analytics:** proposed **Vercel Web Analytics** (cookie-less, one package) for traffic, plus a small first-party `marketing_events` table for what we must count (view Balata Press, reach Scoring, start/submit waitlist, share). *Owner decision C.*
 - **Protected marketing dashboard** at `/admin/marketing` (admins only, same guard as `/admin/launch-interest`): visits, waitlist signups, conversion by source/campaign, Balata Press views, top landing pages. Aggregates only (no raw IPs).
 - **Privacy:** `/privacy` publishes only owner-approved text and describes the waitlist and analytics. The drafts in `docs/legal/` are **not** published automatically. *Owner decision B.*
 
-### 9. Phases (one commit each; nothing deployed or promoted without the owner)
-0. **Audit report** (read-only, no behavior change): every page and API route classified private / tester / public-with-why; the allowlist proposal; shown to the owner.
-1. **Mode engine**: `accessFor`, unit-tested, not wired (default = today's behavior).
-2. **Wire into middleware** behind the existing flag: page default-deny, API 401/403, closed sign-up, tester check. Tests: every mode x {signed out, signed-in non-tester, tester, admin} x {page, API, public asset}.
-3. **Mode storage + audit table + admin switch** (SQL file; the owner runs it; fail-closed read).
-4. **Balata Press shared content** + tie/engine test + app blurb reads it.
-5. **Public pages** `/balata-press`, `/about` (letter framework), `/privacy`, `/contact`; canonical + redirects; nav/footer.
-6. **SEO layer**: metadata, JSON-LD, sitemap/robots, share images, Search Console tag.
-7. **Marketing infrastructure**: attribution, analytics, `/admin/marketing`.
-8. **Independent verification**: a separate review pass, plus a browser run as a stranger, a non-tester login, a tester and an admin, plus a crawl of the public pages as a search engine; written results to the owner. **Only after the owner approves those results** do we discuss Vercel Deployment Protection (which today already excludes our custom domains).
+### 9. Simplified phases (local work only until owner approves release)
+0. **Audit:** done. Audit and route inventory identify middleware, direct Supabase, and public-file boundaries.
+1. **Mode/access engine:** implemented and unit-tested. Private, prelaunch, and launch-off semantics; exact route classification; waitlist closed; approved spectator routes. Launch remains disabled.
+2. **Middleware gate:** implemented locally and tested with fakes and an HTTP stranger script. Production defaults on, local dev defaults off; exact public allowlist; extension suffixes do not bypass; normal Supabase login and admin role lookup retained; non-admin authenticated accounts denied. Further real-account browser verification is required.
+3. **Marketing review:** homepage and Balata Press guide already exist; `/about` framework and `/contact` added locally; `/privacy` intentionally absent until its text is approved. Metadata, canonicals, structured data, robots and sitemap are local.
+4. **Security boundary review:** not complete. Middleware cannot secure CDN-served `public/` files or direct Supabase access. The audit's anonymous RLS and public storage findings remain unresolved; SQL proposals are review-only and must not be run without explicit approval.
+5. **Local verification and handoff:** focused unit tests, HTTP route/security matrix, production build, and exact release/rollback instructions. No push, deploy, DNS, or hosted setting change without approval.
 
-### 10. Owner decisions needed (A–D answered in section 0; E1–E6 are new from the audit)
-- **A. Who is a tester?** Proposal: admins, plus a small **tester list in the database** managed from `/admin` (TestFlight testers keep working; you can add one without a deploy); `APP_DEVELOPER_EMAILS` stays as is. Alternative: a Vercel env list only (no screen, a redeploy per change).
-- **B. Privacy text:** will you approve `docs/legal/privacy-policy.md` (after lawyer review) for `/privacy`, or give me your own text? Until then `/privacy` is not published or linked.
-- **C. Analytics:** OK with Vercel Web Analytics + our own first-party event table? Alternative: first-party only.
-- **D. Tie handling and "downstream correction"** stay **your** product decisions; the guide draft flags the tie rule for your approval.
+### 10. Decisions and manual follow-ups
+- **Access grants:** Cade and Cam use verified `admin` roles. Add any tester only after explicit owner approval and use a verified role or ID-based grant source; no dashboard is needed.
+- **Privacy text:** `/privacy` remains unpublished until its text is approved, with legal review as appropriate.
+- **Balata Press wording:** mechanics remain unchanged; tie handling and downstream correction remain product decisions recorded in `BALATA_PRESS.OWNER_REVIEW_NOTES`.
+- **Database controls:** separately review and approve anonymous table policies, storage bucket visibility, Supabase signup restriction and necessary migrations/settings. Local middleware is not a database security control.
 
 ### 11. Not in scope / anti-goals
 No Launch activation, no public sign-up, no change to Balata Press logic or scoring, no removal of Vercel protection, no founder text written by me, no invented testimonials or claims, no keyword stuffing, no change to app features, no new top-level folders.
 
 ### 12. Done looks like
-A stranger on the custom domain sees only the approved pages and gets JSON 401s from private APIs; a logged-in non-tester is turned away from private pages and APIs; a tester and an admin use the app and `/admin` exactly as before; sign-up is closed (our endpoints and Supabase); the Balata Press page shows Overview, Rules and Scoring in crawlable HTML and its examples match the real engine; sitemap, robots, canonical and JSON-LD validate; the waitlist records its source; the marketing dashboard works for admins only; all tests (`npm test`, the new access matrix, typecheck, lint) pass; the owner has read the verification results.
+A stranger sees only the approved editorial pages, auth plumbing, necessary branding files and approved spectator links. `/website` redirects to sign-in. Cade and Cam sign in normally and use existing website features. A signed-in non-admin gets no private page or API access. Public registration is restricted at both our API and Supabase before release. Balata Press examples match the existing scoring engine. SEO routes are crawlable. Direct database/static-object findings are resolved or explicitly excluded from the release claim after owner review. The waitlist is disabled. Focused tests and a local visual review pass; production stays unchanged until approved.
 
 **As built (2026-12-15):** `lib/platform/matchBoxView.ts` (`matchBoxView`, `matchBoxSummary`) is the one function for what a match box shows, used by the Golf tab's list and the sheet; `MatchBox` + `MatchSheet` (exported from `TripGolf.tsx`; Home's My Day opens the same `MatchSheet`) draw the top box: course, format (with " · Net" on a net round), MATCH n, a small team-name label over each side, then the Golf tab's match row. `TripMatchDetail` takes that `header`, then the scorecard in its own square-cornered `GoldBox` and the chance chart in its own box. Course, format, Player Stats and Predict follow the Golf tab's rules on both entry points; placeholders ("Course TBD", "Format not set") are left out. A walk test proves the sheet's box equals the list's box for every match at every stop. Differences kept on purpose: from Home "started" means MY group has teed off (the Golf tab uses the whole round). Not done / for later: the scorecard heading is gone while Chance to win keeps its heading; check the glow's `topStop` with a long course name and in the Maroon Masters colors; no phone check yet.
+
+## Feature: Match boxes — frosted glass look + comments row (owner request 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted, not phone-checked); no SQL; needs website deploy before the app build
+
+**Side:** App (mobile/). Golf tab match list + the match slide-up's top box (they share one box, so both change together, and the Maroon Masters look gets the same change in its own colors).
+
+**What the owner asked:** make the match boxes look like the example screenshot (frosted-glass score cards). Owner chose **look only**: keep what the box shows today (MATCH n, names, score, THRU / TEE TIME / F, win bar). Then add a **bottom row** like the example's "1.1K WATCHING NOW" row.
+
+**The box look**
+- Frosted glass: see-through dark box, the page shows through blurred (Apple Liquid Glass on iOS 26 phones; the same see-through dark box without blur everywhere else).
+- Bigger rounded corners (about 22), thin soft light border all around, no hard gold edge. The leader's team-color corner glow stays.
+- A thin faint line across the box above the bottom row.
+
+**The bottom row**
+- Left: up to **4** small round avatars of people who commented, overlapping, with a count bubble at the end when there are more (like "1.1K"), then "**N COMMENTS**".
+- No comments yet: the same row with "**NO COMMENTS YET**" so the box never changes size.
+- Right: a pill that says "**Expand for stats**".
+- The FWY / GREEN / PUTTS stats row leaves the box. Tapping anywhere on the box opens the match slide-up, which already happens today.
+- Comments switched off on every player's round in the match: the row shows only the pill.
+
+**Where comments come from:** today comments belong to ONE player's live round, not to a match. Plan: the match's comments = every comment on the rounds of the players in that match, for that trip round, counting each person once for the avatars. No new database table. This needs a small new server read for the Golf tab, so it needs a website deploy before the app build.
+
+**Done =** the Golf tab boxes and the slide-up top box look like the example with the bottom row; the simulator shows them with comments, without comments, and with comments off; the app type-check and tests pass. Not phone-checked until the owner checks.
+
+**Decided (owner approved without answering; builder default):** the comments row + pill are on the Golf tab list only; the slide-up's top box gets the glass look but keeps its stats.
+
+**Built:** lib/platform/matchComments.ts (+ test), app/api/app/golf-trips/[tripId]/match-comments (signed-in, each player through loadEngagement, refreshes every 30s), mobile useMatchComments.ts, LiftedBox `glass` option, TripGolf MatchCard `comments` + MatchCommentsRow, simulator row "Match comments" (Many / One / None yet / Off) on /dev/trip.
+
+## Feature: Trip Home — Balata Live preview under the Balata Live button (owner request 2026-12-16) — APPROVED 2026-12-16
+
+**Side:** App
+
+- **What:** ONE Liquid Glass box (owner 2026-12-16): Balata Live on top (share arrow top right), a line, then the preview that shows what Balata Live is (the public way people outside a trip / tourney / league follow along). Like the lock-screen Live Activity: one page at a time, each one slowly fading out and the next fading in.
+- **Pages by the trip's competition:** Indi = the top 3 on the individual leaderboard; Match = the team score + up to 3 of the round's matches; Both = the two take turns.
+- **Real vs sample (owner pick A):** the trip's real numbers (same as the Golf tab) once anyone has a score; before that, made-up rows with a small SAMPLE tag. Never empty.
+- **Tap:** opens Balata Live (same as the strip above). One fixed height, no shifting. Maroon Masters gets the same box in its colors. No new data, no SQL.
+- **Not in this:** the other Home boxes' glass look (owner sends those one at a time).
+- **Done:** box shows on Trip Home in the Trip simulator (Indi / Match / Both, sample and real), pure helper tested, mobile typecheck passes.
+
+## Feature: Trip onboarding = the trip's own Settings, as questions (owner request 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted, not phone-checked); no SQL; no server change
+
+**Side:** App (mobile/ `trips/new.tsx`) + the existing create-trip call. No database change planned.
+
+**What the owner asked:** creating a trip walks through our trip Settings with simple questions, in the trip's own maroon style, no extra fluff, and a way to skip everything.
+
+**The pages, in order**
+1. **Name · Location · Dates**: one page (trip name, where, the date calendar).
+2. **What's next (timeline)**: a line down the left side with a dot per part and a short line under each, so the organizer sees what's coming and can choose to fill it in or skip:
+   Golf Schedule · Competition · Flights · Hotels · Rental Car · Invite your crew.
+3. **"Add rounds?"** Yes / Skip → Yes = the real **Golf Schedule** page from Settings. One line on top: "Add as much or as little as you want. You can add or take away rounds later."
+4. **Competition**: "Is this trip a competition?" Yes / No → Yes = our real **Competition settings** (Individual / Teams / Pairs, how it's won, Team and Indi competition), same pages as Trip Settings.
+5. **"Add flight information?"** Yes / Skip → Yes = the real Itinerary **Add flight** form.
+6. **"Add hotel information?"** Yes / Skip → Yes = the real Itinerary **Add stay** form.
+7. **"Add a rental car?"** Yes / Skip → Yes = the real Itinerary **Add ride** form.
+8. **Invite your crew (last page)**: a good-looking page showing what the trip will have (Predict odds, live leaderboards, player stats, with real-looking sample visuals), then **Create Trip**. Once it's created, the same page shows the **invite link** (Copy / Share), then **Go to my trip**.
+- **"Add everything later"**: on every page after 1, a quiet button that jumps straight to page 8 (Create Trip + invite).
+- **Back** on every page. The first-time "Learn about Golf Trips" tour stays. Fields at the top so the keyboard never covers them (owner rule 2026-11-20).
+
+**Saving: at the very end (owner choice).** Nothing is saved until Create Trip. Pages 3–7 use the real Settings / Itinerary pages but fill in a draft of the trip on the phone. Create Trip sends the trip, then its settings, then the flights / hotel / car. If one of those fails, the trip still exists and the page says which part to re-add. The draft is kept on the phone if the app closes (like today).
+
+**Removed from the builder:** Player amount slider, the old "Do you know where you're staying?", the old Features page (Predict etc. are shown on page 8 and live in Trip Settings). New trips start with today's defaults for them.
+
+**Done =** a trip can be made (a) with page 1 + "Add everything later", (b) with every page filled, (c) with any mix; each answer shows up in the trip's Settings / Itinerary afterward; the invite link works. A simulator page in Building blocks lets the owner click through it without making real trips. The app type-check and tests pass. Not phone-checked until the owner checks.
+
+**Built:** mobile/src/components/trips/TripOnboarding.tsx (all 8 pages + Create Trip), mobile/src/lib/draftTripServer.ts (+ test: the draft trip the real Settings pages save into, wired first in lib/api.ts), trips/new.tsx now = Learn/tour → onboarding, simulator /dev/trip-onboarding (Building blocks → Trip onboarding simulator: Jump to any page, Start over; nothing saved, pretend invite link). TripSettings.tsx: CompetitionTypeTile exported (only change there); TripSetupEditors.tsx untouched.
+- Featured "Plan this trip" now fills only the name, place and dates (its round plan isn't carried into the new Golf Schedule).
+- Old builder steps file mobile/src/lib/tripBuilderAppSteps.ts is now unused (not deleted; ask before removing).
+
+## Feature: Trip Home — the golf box at the top (owner request 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted, not phone-checked); no SQL
+
+**Side:** App (mobile/ Trip Home), shared pure logic in lib/platform.
+
+- **What:** the top of Trip Home becomes ONE golf box with everything the player needs for their round. It replaces "My Day" and the trip flip-clock / travel notes at the top. Everything not golf stays in the Coming up box under it.
+- **Look:** exactly the Golf tab match boxes' styling (frosted glass LiftedBox, owner 2026-12-16). Never "·" dots between pieces of info (owner rule).
+- **Top:** ROUND n and the course on the left; TEE TIME h:mm on the right with the countdown to it right under the tee time.
+- **One section per competition I'm in that round** (any number; a line between):
+  - Individual (owner change 2026-12-16): "Round n/N" on the left, the format ("Stroke Play", "Stableford", …) right-aligned. Nothing else.
+  - Team match not picked yet (owner change 2026-12-16): "Awaiting Match Selection" with the countdown to Match Selection under it (when its time is set). Counting Scores (no matches) shows its name + my team instead.
+  - Team match picked (owner change 2026-12-16): exactly the Golf tab match box: MATCH n top middle, team 1's names left, team 2's right (stacked), nothing in the middle before (the tee time is top right), THRU n while playing, F when done, the match score on the leading side, the leader's corner glow.
+- **Start Round:** grey "Waiting for the organizer" until the organizer starts the round, then gold Start Round → the existing Start Round screen → scorecard. While I'm scoring: Open Scorecard. During play the countdown becomes live numbers (match status + thru, my score to par); after: finals until midnight.
+- **No golf today (owner pick A):** the same box shows my next round with a countdown in days. No rounds left/none set: the box says so in the same size.
+- **Maroon Masters:** same box in its colors. No SQL.
+- **Done:** box built from a pure helper (tested); simulator shows before / ready to start / live / final / next-round / two comps same round; mobile typecheck passes; the Start Round button opens the existing Start Round screen.
+
+## Change: Short course names everywhere (owner request 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted, not phone-checked); no SQL; needs website deploy + new app build
+
+**Side:** App + Website + Server (one shared rule in `lib/`)
+
+**What it does:** every golf course name the app or website shows is cleaned up by one shared rule. Names are only changed *when shown*; the saved name in the database stays exactly as it is (safe, undoable, and new courses from the course search get fixed automatically).
+
+**The rule (owner 2026-12-16):**
+1. "Golf Course" is removed completely ("Pebble Beach Golf Course" → "Pebble Beach").
+2. "Golf Club" → "GC" ("Riviera Golf Club" → "Riviera GC").
+3. "Country Club" → "CC" ("Oak Hills Country Club" → "Oak Hills CC"). "Golf & Country Club" → "Golf & CC".
+4. No dashes ever (-, – or —): each becomes a space, including inside place names ("Winston-Salem Golf Club" → "Winston Salem GC"; "Mission Hills Country Club - Arnold Palmer Course" → "Mission Hills CC Arnold Palmer Course").
+5. A plain "Course" stays ("Arnold Palmer Course"). Upper/lower case doesn't matter. Extra spaces are tidied.
+6. Safety: if cleaning would leave nothing (a course literally named "Golf Course"), the original name is shown.
+
+**How it's built:**
+- One small function `shortCourseName(name)` in `lib/golf/courseName.ts` (plain TypeScript, used by the server, the website and the app) + tests for every example above.
+- Used at every place a course name is shown: course search results, round setup, scorecards, Play rounds + live rounds, trip schedule / rounds / match pages, board + ticker, feed, profile rounds, notifications (pushes), share previews, the website dashboard + Balata Live pages, and the /dev simulators. A full list is made from a code search before building, and each spot is ticked off.
+- Course search still finds courses by their full name (typing "country club" still works).
+
+**Not changed:** saved data, SQL, links/URLs, old SQL import files.
+
+**Done =** tests pass, the website + app type checks pass, and every spot on the list shows the short name (checked in the website dev server and the Expo simulator). Needs a website deploy (for server-made names like pushes) + a new app build.
+
+## Rule: never "crew" for friends (owner 2026-12-16) — APPLIED 2026-12-16
+
+Nowhere, ever (app, website, emails, pushes, marketing) do we call friends / players / the group "your crew" or "the crew". Say "friends", "players", "everyone" or "your group" instead. 2026-12-16: every on-screen "crew" changed ("Invite your crew" → "Invite your friends", marketing lines, Trip tour slide, sample trip name). Code names like `CrewInvites` are not on screen and were left alone.
+
+## Change: Trip rounds are added like Play rounds (owner 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted, not phone-checked)
+
+**Side:** App (mobile/). Golf Schedule page in Trip Settings AND in trip onboarding (they're the same page). No server or database change.
+
+**The idea (owner):** Play = one round. A trip = several rounds made ahead of time that are tied together (one place to see them, and the competition across them if there is one). So adding a trip round works exactly like starting a Play round.
+
+**How it works**
+1. The Golf Schedule page has one **Search courses** bar at the top (our standard search look). The old "Search Courses" filter and the "+ Add round" button go away.
+2. Tap it → the course search **slides up to the top** with the keyboard open (like Play's course search).
+3. Tap a course → the **round settings pull up** with that course already in: date (which trip day), tees, holes / starting hole, scorecard pars, tee times, and the round's Team / Individual comp line, the same Round Setup look as Play.
+4. Save → back on the Golf Schedule with the new round under its day. Search again to add the next one, as many as you want.
+- "Enter a course by hand" stays in the search.
+- Existing rounds: tap one to open its settings, as now.
+
+**Done =** add 1 and 3 rounds from the onboarding (simulator) and from a real trip's Golf Schedule; each lands on the right day and shows in the Golf tab; type-check and tests pass. Not phone-checked until the owner checks.
+
+**Built:** TripSetupEditors.tsx ScheduleCompetition top = tap-to-search bar (old filter + "+ Add round" removed; full trip = a short note instead); TripRoundScreen.tsx: new rounds still open on the course search (autofocus), and picking a course / entering one by hand slides the settings up (Animated, 340ms). Other session's edits in TripSetupEditors.tsx left alone.
+- **Built (2026-12-16):** the rule lives in the existing `lib/platform/courseDisplayName.ts` (+ `courseDisplayName.test.ts`). Tight spots (Live Activity, lock screen, Dynamic Island) keep their shorter automatic names from `courseShortName.ts`, which now never show a dash either. Every push fills its `Course` blank through the rule (`lib/notifications/pushServer.ts`). Wired into ~45 app screens, ~25 website screens, the board ticker, Mom notes, appeal headings and round summaries. Typing boxes (course name inputs, organizer editors) still show the saved full name.
+
+## Change: Trip Round Setup = Play's new setup, with a Round Preview instead of the lobby (owner 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted, not phone-checked)
+
+**Side:** App (mobile/ TripRoundScreen). Same page from Trip Settings → Golf Schedule and from trip onboarding. No server change.
+
+**What the owner asked:** trip rounds use our NEW Play round setup (the lifted box on top with the settings tabs under it), not the old list of rows. Play's top box is the lobby (who's playing); a trip round has no lobby, so that box becomes the **Round Preview**: what the round will look like on players' phones when they go to start it.
+
+**The page (after picking a course)**
+- Header: **Round Setup** (Round N Setup when editing), Back, Save top right, same as now.
+- **Top box (lifted, like Play's lobby) = ROUND PREVIEW:** a small version of the Start Round page players will see: the trip's name, "Round N", the day and first tee time, the course and tee, and chips (18 holes · Hole 1 start · the comp format, e.g. "Fourball · Match Play"). It updates as settings change. Tap it → the real **Start Round page** full screen, as a player would see it, with a "Preview" tag and a Close button (Start does nothing).
+- **Under it, the same glass tabs as Play:** **Course · Tee Times · Comp**
+  - Course: course (change = search again), date (which trip day), tees, holes + starting hole, scorecard pars.
+  - Tee Times: the round's tee times (add / set time / remove), like now.
+  - Comp: the round's Team and Individual comp lines (Edit), Skins on/off, like now.
+- Delete Round stays at the bottom when editing. Locks (started rounds) work as now.
+
+**Built:** TripRoundScreen.tsx (owner tweak same day: "ROUND PREVIEW" title above, then the real Your Round card players get — YourRoundBox exported from StartRoundPage.tsx — and the Course · Tee Times · Comp tabs as their own bar under it, not attached; Course / Tee Times / Comp tab bodies; full-screen StartRoundPage with a PREVIEW tag), tripRoundPreviewData + tripDateRange in mobile/src/lib/startRoundData.ts (+ test), tripInfo passed from both TripRoundScreen callers. The player on the preview is a stand-in ("Player"), since groups aren't known while setting up.
+
+**Done =** adding and editing a round shows the preview box + tabs in the onboarding simulator and in a real trip; tapping the preview opens the player's Start Round page; Save works as before. Type-check and tests pass. Not phone-checked until the owner checks.
+
+- **Change (owner 2026-12-16):** the Coming up box and the Balata Live box use our box (GoldBox: lifted maroon, thin gold line), like the Match Selection box, not Liquid Glass. The golf box at the top keeps the match-box glass look.
+
+## Change: Golf Schedule lives only in the ☰ menu, editable there (owner 2026-12-16) — BUILT 2026-12-16 (uncommitted, not phone-checked); owner chose co-organizers = same save rights as organizer; NEEDS SQL supabase/golf_trip_co_organizer_schedule.sql + website deploy before the app build
+
+**Side:** App (mobile/) + Server (website API: who may save trip settings and round pars).
+
+**What the owner asked:** take Golf Schedule out of Trip Settings → General. The Golf Schedule in the trip's ☰ menu becomes the place to control it: **organizer and co-organizers can edit** (add / edit / delete rounds, the same Golf Schedule page + Round Setup as the onboarding), **everyone else sees it view-only** (today's menu view).
+
+**App**
+- Trip Settings → General: the "Golf Schedule" row (and its "rounds need a course" badge) is removed.
+- ☰ → Golf Schedule: organizer / co-organizer get the editable Golf Schedule (Search courses to add a round, tap a round to edit it, Round Preview + tabs). Players get today's read-only schedule. The "rounds need a course" badge moves onto the ☰ Golf Schedule row (organizer / co-organizer only).
+- Saves reload the trip so Home / Golf tab show the change.
+
+**Server (needs a website deploy before the app build)**
+- Today only the organizer may save trip settings and round pars. Co-organizers get the same permission for these two saves (/setup and /round-pars), so their Golf Schedule edits save.
+
+**Built:** TripSettings.tsx (Golf Schedule row gone), TripGolfSchedule.tsx (`editor` prop → the real ScheduleCompetition with useTripSetup; otherwise today's read-only view), trips/[id].tsx (editor for organizer or co-organizer), lib/platform/golfTripCoOrganizersServer.ts canEditTripSetup, setup + round-pars routes use it (a co-organizer's save always keeps the saved pastTrips / yardageCorrections), supabase/golf_trip_co_organizer_schedule.sql (save_golf_trip_setup + confirm_trip_round_pars let co-organizers in; DB checked organizer-only before). Not done: the "rounds need a course" badge on the ☰ row (the menu has no badge yet).
+
+**Done =** organizer and co-organizer can add/edit/delete a round from ☰ → Golf Schedule; a player sees it read-only with no edit controls; Settings → General no longer lists Golf Schedule; server tests for the co-organizer permission pass; app type-check and tests pass. Not phone-checked until the owner checks.
+- **Order (owner 2026-12-16):** golf box, Coming up, My Performance, then Balata Live.
+
+## Feature: Balata Live — Follow (owner request 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted); supabase/live_follows.sql NOT run; follower push wording awaiting owner approval
+
+**Side:** Server + Website + App. Needs one SQL file (owner runs it) and a website deploy before the app build.
+
+- **What:** anyone watching an event on Balata Live can Follow it. Built generic (trip / tourney / league); only trips show it for now.
+- **Not signed in (website):** Follow counts them once per browser (no email/name), then "Create an account to get updates". Rate-limited per browser and per network.
+- **Signed in (website or app):** the follow is saved to their account and they get updates. Tap again = Unfollow. Trip members don't see Follow on their own trip.
+- **Updates (push):** a round started, a round's results final, the trip's final results. Wording drafted for owner approval first (new catalog types, approved:false until then).
+- **Trip Home → Balata Live box:** the scrolling leaderboards are gone (removed 2026-12-16). On the right, left of the divider + share: up to 3 overlapping avatars of account followers + the total count (account + no-account follows). No followers = nothing extra, same box size. Tap the avatars = list of account followers.
+- **Done:** SQL file + server routes tested; public page Follow works signed in / out; app Follow; Home shows avatars + count; pushes sent only after owner approves wording.
+
+## Change: Trip simulator — Indi Comp and Team Comp picked separately, every kind (owner 2026-12-16) — DRAFT, waiting for approval
+
+**Side:** App (mobile/ /dev/trip simulator) + the shared made-up trip (lib/dev/sampleTripPage.ts). Simulator only: nothing real changes.
+
+**What the owner asked:** the Trip simulator's one "Competition" row (Team / Indi / Both / None) becomes two, so any Individual comp can be mixed with any Team comp, to check the trip UI supports every combination.
+
+**The SIM controls**
+- **Indi Comp:** None · Stroke Play · Stableford
+- **Team Comp:** None · 2 Teams · Pairs · 3-Ball · 4-Ball (the same list as Trip Settings → Team Competition)
+- Shown only for the Team Comp picked:
+  - 2 Teams → **Won by:** Points · Total Strokes · Counting Strokes · Best Players (Trip)
+  - Pairs → **Pairs compete by:** Match play · Score
+- Both None = a trip with no competition. Everything else (players, moment, Predict, stats, colors, Look…) stays as it is.
+
+**The made-up trip follows the picks:** the saved Settings get exactly those comps, the teams / pairs / groups of 3 or 4 are made from the players, and every round has scores. Pairs trips also get pair matchups, and the simulator's pretend server answers the pairs leaderboard (same rules as the real server), so the Golf tab's Pairs leaderboard shows in both modes.
+
+**Then the check (owner's "make sure our UI supports all of them"):** I go through every combination in the code (Home, Golf tab Board / Games / Stats / Predict, Trip Settings → Competition) and write down each place that breaks or shows the wrong thing, as a list in this section. Nothing on that list gets fixed until the owner picks which to fix. 3-Ball and 4-Ball are expected to have gaps: today only Trip Settings, the team draft and the trip cards know them.
+
+**Done =** every Indi × Team combination opens in the simulator without crashing, Pairs shows its leaderboard in both modes, the made-up trip has tests for each combination, and the gap list is written. Type-check and tests pass. Not phone-checked until the owner checks.

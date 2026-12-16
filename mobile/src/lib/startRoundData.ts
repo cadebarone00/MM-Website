@@ -99,3 +99,45 @@ export function sampleStartRoundData(kind: StartRoundKind, round: "stroke" | "1v
     : { scorekeeper: null, players: [...friends, me] };
   return { firstName: "Cade", kind, snapshot: attesting ? { ...snapshot, chips: [...snapshot.chips, "Attesting"] } : snapshot, round: roundBox, me, marking: attesting ? marking : null, group };
 }
+
+/** What the trip Round Setup's preview needs about the round being set up. */
+export type TripRoundPreviewInput = {
+  trip: { name: string; destination: string | null; startDate: string; endDate: string };
+  roundNumber: number; roundCount: number; date: string | null; firstTee: string | null;
+  course: string | null; place: string | null; tee: { name: string; yards?: number | null; rating?: number | null; slope?: number | null } | null;
+  startHole: 1 | 10; teamComp: string | null; individualComp: string | null; format: string | null; inComp: boolean;
+};
+
+/** "2027-04-22" + "2027-04-25" → "Apr 22 – 25, 2027" (different months: "Apr 29 – May 2, 2027"). */
+export function tripDateRange(start: string, end: string): string {
+  const s = /^(\d{4})-(\d{2})-(\d{2})/.exec(start), e = /^(\d{4})-(\d{2})-(\d{2})/.exec(end);
+  if (!s || !e) return dayWords(start || end);
+  if (start === end) return dayWords(start);
+  const sm = MONTHS[Number(s[2]) - 1], em = MONTHS[Number(e[2]) - 1];
+  if (s[1] !== e[1]) return `${dayWords(start)} – ${dayWords(end)}`;
+  return sm === em ? `${sm} ${Number(s[3])} – ${Number(e[3])}, ${e[1]}` : `${sm} ${Number(s[3])} – ${em} ${Number(e[3])}, ${e[1]}`;
+}
+
+/** "08:30" → "8:30 AM". */
+const clock = (t: string) => { const [h, m] = t.split(":").map(Number); return Number.isFinite(h) && Number.isFinite(m) ? `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}` : t; };
+
+/**
+ * The trip Round Setup's Round Preview (project_specs.md "Trip Round Setup = Play's new setup, with a Round Preview",
+ * owner 2026-12-16): the Start Round page a player will see for this trip round, from what the organizer has set so far.
+ * The player is a stand-in ("Player"): who plays which group isn't known while setting up.
+ */
+export function tripRoundPreviewData(r: TripRoundPreviewInput): StartRoundData {
+  const teamOn = !!r.teamComp && r.inComp;
+  const chips = [teamOn && r.individualComp ? "Team + Individual" : teamOn ? "Team" : r.individualComp ? "Individual" : null,
+    teamOn && r.format ? r.format : null, `${r.roundCount} Round${r.roundCount === 1 ? "" : "s"}`].filter((c): c is string => !!c);
+  const teeName = r.tee?.name ? `${r.tee.name} tees` : null;
+  return {
+    firstName: "there", kind: "trip",
+    snapshot: { title: r.trip.name || "Your trip", subtitle: r.trip.destination, chips,
+      lines: [{ icon: "calendar", text: tripDateRange(r.trip.startDate, r.trip.endDate) }, { icon: "mappin.and.ellipse", text: `Round ${r.roundNumber} of ${r.roundCount}` }] },
+    round: { type: "stroke", course: r.course || "Course TBD", place: r.place, tee: r.tee, holes: "18 Holes", roundLabel: `Round ${r.roundNumber}` },
+    me: { name: "Player", line: [teamOn ? "Your team" : null, teeName].filter(Boolean).join(" · ") || null,
+      teeTime: r.firstTee ? clock(r.firstTee) : "TBD", hole: String(r.startHole) },
+    marking: null, group: null,
+  };
+}

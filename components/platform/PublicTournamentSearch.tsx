@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronRight, MapPin, Radio, Search, X } from "lucide-react";
@@ -64,7 +65,7 @@ export function PublicTournamentSearch() {
               <span className={styles.badge} aria-hidden="true">{name === "Live" ? <Radio size={20} /> : name === "Upcoming" ? <CalendarDays size={20} /> : <MapPin size={20} />}</span>
               <span className={styles.rowText}>
                 <strong>{t.name}</strong>
-                <span>{[t.course, t.place].filter(Boolean).join(" · ")}</span>
+                <span>{[courseDisplayName(t.course), t.place].filter(Boolean).join(" · ")}</span>
                 <span className={styles.dates}>{[t.firstDate && formatDateRange(t.firstDate, t.lastDate ?? t.firstDate), `${t.playerCount} ${t.playerCount === 1 ? "player" : "players"}`, t.scoring].filter(Boolean).join(" · ")}</span>
               </span>
               <ChevronRight size={18} aria-hidden="true" />

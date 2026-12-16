@@ -2,6 +2,7 @@ import { supabase } from "./supabase.ts";
 import { NETWORK_ERROR, parseApiReply, type ApiResult } from "./apiReply.ts";
 import { absoluteUrl, parseJsonReply, type JsonResult } from "./jsonReply.ts";
 import { mockReply } from "./mockTripServer.ts";
+import { draftReply } from "./draftTripServer.ts";
 import { mockScoringReply } from "./mockScoringServer.ts";
 import { mockTwoPlayerReply } from "./mockTwoPlayer.ts";
 import { mockLiveRoundReply, mockLiveRoundWrite } from "./mockLiveRoundServer.ts";
@@ -28,7 +29,8 @@ async function send(path: string, init: { method?: "GET" | "POST" | "PUT" | "PAT
   // Trip simulator: calls for its made-up trip are answered inside the app, never by the real server.
   // Scoring simulators (Import Round / Play): their saves are answered inside the app too.
   // Live round simulator: its made-up friends' live rounds and profiles are answered inside the app too.
-  const pretend = mockReply(path, init.method ?? "GET", init.body) ?? mockTwoPlayerReply(path, init.method ?? "GET", init.body) ?? mockScoringReply(path, init.method ?? "GET", init.body) ?? mockLiveRoundReply(path, init.method ?? "GET") ?? mockLiveRoundWrite(path, init.method ?? "GET", init.body);
+  // Trip onboarding: the new trip's Settings pages save into a draft on the phone until Create Trip.
+  const pretend = mockReply(path, init.method ?? "GET", init.body) ?? draftReply(path, init.method ?? "GET", init.body) ?? mockTwoPlayerReply(path, init.method ?? "GET", init.body) ?? mockScoringReply(path, init.method ?? "GET", init.body) ?? mockLiveRoundReply(path, init.method ?? "GET") ?? mockLiveRoundWrite(path, init.method ?? "GET", init.body);
   if (pretend) return pretend;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);

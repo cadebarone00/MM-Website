@@ -13,7 +13,7 @@ type Person = { id: string; name: string; username: string | null; photoUrl?: st
 type State = "none" | "sending" | "invited" | "joined";
 
 /**
- * Invite your crew in the app (owner 2026-12-15): under the trip link, a search bar (friends or any @username) and
+ * Invite your friends in the app (owner 2026-12-15): under the trip link, a search bar (friends or any @username) and
  * Suggested = my friends, each row like the Friends list with an Invite button. Sends the normal trip invite (Messages card, Activity, notification).
  */
 export function CrewInvites({ tripId }: { tripId: string }) {

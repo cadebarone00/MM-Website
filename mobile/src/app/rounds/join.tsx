@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useState } from "react";
 import { MyRound } from "~/components/play/RoundInvites.tsx";
 import { router, useLocalSearchParams } from "expo-router";
@@ -74,7 +75,7 @@ export default function JoinRound() {
           {look.status === "error" && <Text style={styles.error} accessibilityRole="alert">{look.message}</Text>}
           {round && (
             <>
-              <Text style={styles.title}>{round.course ?? "A round"}</Text>
+              <Text style={styles.title}>{courseDisplayName(round.course) || "A round"}</Text>
               <Text style={styles.place}>
                 {[holesLabel(round.holes), gameName(round.game), `Hosted by ${round.hostName}`, `${round.playerCount} of 5 players`].filter(Boolean).join(" · ")}
               </Text>

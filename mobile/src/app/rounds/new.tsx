@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -291,7 +292,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
     const id = mine.body.id;
     const reply = await apiJson<{ round?: SharedRound; me?: string }>(`/api/rounds/shared/${encodeURIComponent(id)}`);
     const round = reply.ok ? reply.body.round : undefined, me = reply.ok ? reply.body.me : undefined;
-    setLive({ id, course: round?.setup.course.name ?? "Your round", startedAt: round?.startedAt ?? "", host: !!round && round.host === me });
+    setLive({ id, course: courseDisplayName(round?.setup.course.name) || "Your round", startedAt: round?.startedAt ?? "", host: !!round && round.host === me });
   }, []);
   useEffect(() => {
     if (sim) return; // the simulator never looks for (or rejoins) a real round
@@ -380,7 +381,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
     return (
       <Wizard step={0} steps={SETUP_PAGES.length} title="Unfinished Round" onBack={() => router.back()} nextLabel="Pick Up Where I Left Off"
         onNext={() => router.replace({ pathname: "/rounds/[id]", params: { id: "phone" } })}>
-        <WizardNote>{unfinished.setup.course.name} · started {new Date(unfinished.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</WizardNote>
+        <WizardNote>{courseDisplayName(unfinished.setup.course.name)} · started {new Date(unfinished.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</WizardNote>
         <Pressable accessibilityRole="button" style={styles.textButton} onPress={() => Alert.alert("Start a new round?", "The unfinished round will be deleted.", [
           { text: "Cancel", style: "cancel" },
           { text: "Start New", style: "destructive", onPress: () => { void savePhoneRound(null).then(() => setUnfinished(null)).catch(() => Alert.alert("Could Not Delete The Round", "Check device storage and try again.")); } },

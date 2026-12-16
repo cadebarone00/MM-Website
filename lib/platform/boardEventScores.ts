@@ -1,3 +1,4 @@
+import { courseDisplayName } from "./courseDisplayName.ts";
 import { tvFromWatch } from "./liveTvFromWatch.ts";
 import { toParText } from "./liveTv.ts";
 import type { WatchView } from "./watchView.ts";
@@ -12,7 +13,7 @@ export function boardEventScores(view: WatchView, today: string): string[] {
     if (!scoring || !par || par.length !== 18) return matches;
     const rounds = view.trip.savedTrip.rounds.filter(r => r.playDate === today);
     const courses = new Set(rounds.map(r => r.courseName?.trim()).filter((name): name is string => !!name));
-    const currentCourse = rounds.find(r => r.roundNumber === scoring.roundNumber)?.courseName?.trim();
+    const currentCourse = rounds.find(r => r.roundNumber === scoring.roundNumber)?.courseName?.trim() ? courseDisplayName(rounds.find(r => r.roundNumber === scoring.roundNumber)?.courseName) : undefined;
     const course = courses.size > 1 && currentCourse ? `  ${currentCourse}` : "";
     const scores = scoring.groups.flatMap(g => g.players.map(p => {
       const entries = scoring.entries.filter(e => e.scoredProfileId === p.profileId && e.enteredByProfileId === p.profileId && e.strokes !== null && e.hole >= 1 && e.hole <= 18);

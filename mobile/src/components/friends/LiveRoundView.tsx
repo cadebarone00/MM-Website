@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { StyleSheet, Text, View } from "react-native";
 import { toParLabel, type LiveRound } from "@/lib/platform/liveRounds";
 import { Avatar } from "~/components/Avatar.tsx";
@@ -28,7 +29,7 @@ export function LiveRoundView({ round }: { round: LiveRound }) {
         <Text style={styles.name} numberOfLines={1}>{round.player.name}</Text>
         <Text style={[styles.status, live && styles.live]}>{live ? "● LIVE" : "FINAL"}</Text>
       </View>
-      <Text style={styles.course}>{round.course}</Text>
+      <Text style={styles.course}>{courseDisplayName(round.course)}</Text>
       {where ? <Text style={styles.muted}>{where}</Text> : null}
 
       <GoldBox style={styles.scoreBox}>

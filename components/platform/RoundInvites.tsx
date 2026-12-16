@@ -1,4 +1,5 @@
 "use client";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { gameDef } from "@/lib/platform/roundGames";
@@ -29,7 +30,7 @@ export function RoundInvites({ showEmpty = false }: { showEmpty?: boolean }) {
   if (!invites.length && !error) return showEmpty ? <p className={styles.boardEmpty}>No round invites yet.</p> : null;
   return <div className={styles.invites} aria-label="Round invites">
     {invites.map((invite) => <article key={invite.roundId} className={styles.invite}>
-      <p><b>{invite.hostName}</b> invited you to play <b>{invite.setup.course.name}</b>{invite.setup.game ? ` · ${gameDef(invite.setup.game.id).name}` : ""}</p>
+      <p><b>{invite.hostName}</b> invited you to play <b>{courseDisplayName(invite.setup.course.name)}</b>{invite.setup.game ? ` · ${gameDef(invite.setup.game.id).name}` : ""}</p>
       <div>
         <button type="button" disabled={busy === invite.roundId} onClick={() => answer(invite.roundId, true)}>Join</button>
         <button type="button" disabled={busy === invite.roundId} onClick={() => answer(invite.roundId, false)}>Decline</button>

@@ -14,7 +14,7 @@ import { placeCardBuilt, placeCardReady } from "~/lib/applePlaceCard.ts";
 import { SAMPLE_TRIP_ID, sampleTripPage } from "@/lib/dev/sampleTripPage";
 import { momentLabel, stepMoment, SIM_SCHEDULE, type SimMoment, type SimPhase } from "@/lib/dev/simTimeline";
 import { TRIP_MOD_ASSIGNMENTS } from "@/lib/platform/tripMods";
-import { startMockTrip, stopMockTrip } from "~/lib/mockTripServer.ts";
+import { setMockFollowers, setMockMatchComments, startMockTrip, stopMockTrip, type MockFollowers, type MockMatchComments } from "~/lib/mockTripServer.ts";
 import { golfTabLiveActivity } from "~/lib/golfTabLiveActivity.ts";
 import { endLiveActivities, liveActivityBuilt, liveActivitySupported, startLiveActivity, updateLiveActivity } from "~/lib/liveActivity.ts";
 import { setSimulatorOwnsIsland } from "~/lib/liveActivityNudge.ts";
@@ -60,6 +60,8 @@ export default function TripSimulator() {
   // Apple look (spec "Golf Trip Home, Apple look"): compare with and without Liquid Glass.
   const [glass, setGlass] = useState(true);
   const [look, setLook] = useState<"normal" | "maroon">("normal");
+  const [matchComments, setMatchComments] = useState<MockMatchComments>("many");
+  const [followersPick, setFollowersPick] = useState<MockFollowers>("few");
   const curtain = useTripCurtain();
   // Drawn copies of Apple's menu / New Event / place card for builds without the real add-ons ("Sim look-alikes").
   const [pretend, setPretend] = useState(true);
@@ -72,7 +74,7 @@ export default function TripSimulator() {
     [competition, players, state, seed, predict, stats, colorsPick]);
   // The whole made-up trip, served by the pretend server inside the app (lib/mockTripServer.ts) to the REAL trip page.
   // Any pick = a fresh trip (changes made in the simulator are only kept until then).
-  const key = `${competition}:${players}:${momentKey}:${seed}:${predict}:${stats}:${colorsPick}:${viewAs}:${look}`;
+  const key = `${competition}:${players}:${momentKey}:${seed}:${predict}:${stats}:${colorsPick}:${viewAs}:${look}:${matchComments}:${followersPick}`;
   useMemo(() => {
     const clock = new Date();
     const page = sampleTripPage({ competition, players, moment, seed, predict, stats, teamColors: COLORS[colorsPick][1], viewAs,
@@ -81,6 +83,9 @@ export default function TripSimulator() {
     startMockTrip(page);
   }, [competition, players, momentKey, seed, predict, stats, colorsPick, viewAs, look]);
   useEffect(() => () => stopMockTrip(), []);
+  // The Golf tab picks it up on its next refresh (a few seconds).
+  useMemo(() => setMockMatchComments(matchComments), [matchComments]);
+  useMemo(() => setMockFollowers(followersPick), [followersPick]);
   const live = useMemo(() => golfTabLiveActivity(sample, competition, state), [sample, competition, state]);
   const overlay = !live || island === "off" ? null : island === "lock"
     ? <LockScreen activity={live.activity} nowLocal={live.nowLocal} onClose={() => setIsland("compact")} />
@@ -125,6 +130,8 @@ export default function TripSimulator() {
       <SimRow label="View as" items={[["organizer", "Organizer"], ["player", "Player"]]} value={viewAs} onChange={setViewAs} />
       <SimRow label="Predict" items={[[true, "On"], [false, "Off"]]} value={predict} onChange={setPredict} />
       <SimRow label="Player Stats" items={[[true, "On"], [false, "Off"]]} value={stats} onChange={setStats} />
+      <SimRow label="Match comments" items={[["many", "Many"], ["few", "One"], ["none", "None yet"], ["off", "Off"]]} value={matchComments} onChange={setMatchComments} />
+      <SimRow label="Followers" items={[["none", "None"], ["few", "Few"], ["many", "Many"]]} value={followersPick} onChange={setFollowersPick} />
       <SimRow label="Team colors" items={COLORS.map(([name], i) => [i, name] as [number, string])} value={colorsPick} onChange={setColorsPick} />
       <SimRow label="Island (drawing)" items={ISLAND} value={island} onChange={setIsland} />
       <SimRow label="Liquid Glass" items={[[true, "On"], [false, "Off"]]} value={glass} onChange={setGlass} />

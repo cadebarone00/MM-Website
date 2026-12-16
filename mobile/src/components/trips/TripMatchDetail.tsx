@@ -1,14 +1,16 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { GolfMatchPairing, GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { matchCard, winCurve } from "@/lib/platform/matchCenter";
+import { canReplay, replayFrame } from "@/lib/platform/matchReplay";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import type { TeamPaint } from "./teamPaint.ts";
+import { MatchReplay } from "./MatchReplay.tsx";
 
 /**
  * One match, opened from the Golf tab's match list and from Home's My Day (project_specs.md "Trip match sheet — the
@@ -28,6 +30,19 @@ export function TripMatchDetail({ match, pairing, net, teamNames, paint, header,
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const scored = (pairing.round ?? match.round) === match.round;
   const card = useMemo(() => matchCard(scored ? match : { ...match, leaderboard: [] }, pairing, net), [match, pairing, net, scored]);
+  const published = net ? pairing.net : pairing.gross;
+  const replayEnabled = scored && canReplay(card, match.formatDef?.key ?? match.format, pairing.result)
+    && match.roundScoring?.find((r) => r.round === match.round)?.matchPlay !== false
+    && (!pairing.result || published?.leader === card.standing?.leader);
+  const [selected, setSelected] = useState<number | null>(null);
+  const frame = replayFrame(card, selected, teamNames);
+  const scoreScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const replayKey = `${match.round}:${net}:${card.left.map((p) => p.name).join("|")}:${card.right.map((p) => p.name).join("|")}`;
+  useEffect(() => { setSelected(null); }, [replayKey]);
+  useEffect(() => {
+    if (replayEnabled) scoreScroll.current?.scrollTo({ x: Math.max(0, (frame.hole - 4) * CELL), animated: false });
+  }, [frame.hole, replayEnabled]);
+  const selectedCell = (hole: number) => replayEnabled && hole === frame.hole ? { backgroundColor: colors.avatarFill } : undefined;
   // The chance-to-win curve runs Predict's model (about a third of a second), so the sheet slides up first and the
   // curve fills in right after, instead of the tap freezing.
   const [curve, setCurve] = useState<Curve | null>(null);
@@ -40,8 +55,8 @@ export function TripMatchDetail({ match, pairing, net, teamNames, paint, header,
   const playerRow = (p: (typeof card.left)[number]) => <View key={p.name} style={styles.row}>
     <Text style={[styles.rowLabel, styles.rowPlayer]} numberOfLines={1}>{p.name.split(/\s+/)[0]}</Text>
     {card.holes.map((h) => {
-      const strokes = p.holes[h.hole - 1];
-      return <View key={h.hole} style={styles.cellBox}>
+      const strokes = replayEnabled && h.hole > frame.hole ? null : p.holes[h.hole - 1];
+      return <View key={h.hole} style={[styles.cellBox, selectedCell(h.hole)]}>
         {strokes != null && <ScoreMark strokes={strokes} toPar={strokes - h.par} />}
         {net && p.strokes[h.hole - 1] > 0 && <View style={styles.strokeDot} accessibilityLabel="handicap stroke" />}
       </View>;
@@ -54,16 +69,19 @@ export function TripMatchDetail({ match, pairing, net, teamNames, paint, header,
         <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 22, paddingBottom: 28, gap: 14 }}>
           {header}
 
+          {replayEnabled && <MatchReplay card={card} names={teamNames} paint={paint} selected={selected} onSelect={setSelected} />}
+
           <GoldBox outline="none" corner={0} style={styles.cardBox} accessibilityLabel="Match scorecard">
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentOffset={{ x: Math.max(0, (card.played - 5) * CELL), y: 0 }}>
+            {replayEnabled && <Text style={styles.title}>Scorecard · {frame.hole ? `Through hole ${frame.hole}` : "Before play"}</Text>}
+            <ScrollView ref={scoreScroll} horizontal showsHorizontalScrollIndicator={false} contentOffset={{ x: Math.max(0, (card.played - 5) * CELL), y: 0 }}>
               <View>
                 <View style={styles.row}><Text style={styles.rowLabel}>Hole</Text>{card.holes.map((h) => <Text key={h.hole} style={[styles.cell, { color: colors.avatarGold, fontSize: 12 }]}>{h.hole}</Text>)}</View>
                 <View style={styles.row}><Text style={styles.rowLabel}>Par</Text>{card.holes.map((h) => <Text key={h.hole} style={[styles.cell, { color: white(0.6) }]}>{h.par}</Text>)}</View>
                 <View style={styles.rule} />
                 {card.left.map(playerRow)}
                 <View style={[styles.row, styles.matchRow]}><Text style={styles.rowLabel}>Match</Text>
-                  {card.holes.map((h) => <View key={h.hole} style={styles.cellBox}>
-                    {h.lead !== null && <Text style={[styles.leadChip, h.lead > 0 && { backgroundColor: paint[0].base, color: paint[0].text }, h.lead < 0 && { backgroundColor: paint[1].base, color: paint[1].text }]}
+                  {card.holes.map((h) => <View key={h.hole} style={[styles.cellBox, selectedCell(h.hole)]}>
+                    {h.lead !== null && (!replayEnabled || h.hole <= frame.hole) && <Text style={[styles.leadChip, h.lead > 0 && { backgroundColor: paint[0].base, color: paint[0].text }, h.lead < 0 && { backgroundColor: paint[1].base, color: paint[1].text }]}
                       accessibilityLabel={h.winner === "halved" ? "Hole halved" : `Hole won by ${h.winner === "left" ? teamNames[0] : teamNames[1]}`}>{h.lead === 0 ? "AS" : Math.abs(h.lead)}</Text>}
                   </View>)}
                 </View>

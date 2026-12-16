@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useCallback, useState } from "react";
@@ -56,7 +57,7 @@ export default function Leagues() {
         {load.status === "ok" ? (
           <View style={styles.group}>
             {list.map(([l, phase]) => (
-              <EventCard key={l.id} name={l.name} phase={phase} meta={`${l.course} · ${dayLabel(l.date)}`} count={String(l.playerCount)} countLabel={playersText(l.playerCount)}
+              <EventCard key={l.id} name={l.name} phase={phase} meta={`${courseDisplayName(l.course)} · ${dayLabel(l.date)}`} count={String(l.playerCount)} countLabel={playersText(l.playerCount)}
                 onPress={() => router.push({ pathname: "/leagues/[id]", params: { id: l.id } })} />
             ))}
             {!list.length && <Text style={styles.emptyText}>No leagues yet.</Text>}

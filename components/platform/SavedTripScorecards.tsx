@@ -1,4 +1,5 @@
 "use client";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useState } from "react";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { tripScoringFromJson, type TripRoundScoring } from "@/lib/platform/tripScoring";
@@ -37,7 +38,7 @@ export function SavedTripScorecards({ trip }: { trip: SavedGolfTrip }) {
   return <div className={`${tripStyles.events} ${styles.scorecardDays}`}>{dates.map((date, day) => <section key={date ?? day} className={tripStyles.infoSection}>
     <div className={styles.roundDayHeader}><h2>Day {day + 1}</h2><time>{date}</time></div>
     {trip.rounds.filter(round => round.playDate === date).map(round => <div key={round.roundNumber} className={styles.scheduleRoundCard}>
-      <button type="button" className={styles.roundCardButton} onClick={() => void load(round.roundNumber)}><span className={tripStyles.eventInfo}><span className={tripStyles.eventHost}>Round {round.roundNumber}</span><span className={tripStyles.eventTitle}>{round.courseName || "Course TBD"}</span></span><span className={styles.roundCardState}>{date && date > new Date().toISOString().slice(0, 10) ? "Upcoming" : "Scorecards"}</span></button>
+      <button type="button" className={styles.roundCardButton} onClick={() => void load(round.roundNumber)}><span className={tripStyles.eventInfo}><span className={tripStyles.eventHost}>Round {round.roundNumber}</span><span className={tripStyles.eventTitle}>{courseDisplayName(round.courseName) || "Course TBD"}</span></span><span className={styles.roundCardState}>{date && date > new Date().toISOString().slice(0, 10) ? "Upcoming" : "Scorecards"}</span></button>
     </div>)}
   </section>)}</div>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { GolfTripActionSheet } from "./GolfTripActionSheet";
@@ -91,7 +92,7 @@ export function EditImportedResults({ editing }: { editing: ImportedEditing }) {
           <div className={styles.cardHead}><h2>Hole pars</h2></div>
           <p className={styles.hint}>Needed for hole-by-hole stats. Picking a course when importing fills these in.</p>
           {draft.rounds.filter((r) => r.format && ownBall(r.format)).map((r) => <div key={r.number}>
-            <span className={styles.sideLabel}>Round {r.number} · {r.course}</span>
+            <span className={styles.sideLabel}>Round {r.number} · {courseDisplayName(r.course)}</span>
             <HoleParsEditor label={`Round ${r.number}`} holePars={r.holePars} onChange={(pars) => update((d) => { const x = d.rounds.find((y) => y.number === r.number); if (x) x.holePars = pars; })} />
           </div>)}
         </section>}

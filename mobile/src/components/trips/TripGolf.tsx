@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { AppState, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -35,11 +35,13 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { GoldBox } from "./GoldBox.tsx";
 import { MatchSelectionBoard } from "./MatchSelectionBoard.tsx";
-import { TripPlayerCard } from "./TripPlayerCard.tsx";
+import { TripPlayerCard, TripPlayerLive } from "./TripPlayerCard.tsx";
 import { TripGames, type TripGamesContext } from "./TripGames.tsx";
 import { TripMatchDetail } from "./TripMatchDetail.tsx";
 import { matchBoxSummary, matchBoxView, type MatchBoxView } from "@/lib/platform/matchBoxView";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { MATCH_COMMENT_FACES, commentCountLabel, matchCommentSummary, shortCount, type MatchCommentSummary } from "@/lib/platform/matchComments";
+import { useMatchComments } from "~/lib/useMatchComments.ts";
 import { glowOf, teamPaint, type TeamPaint } from "./teamPaint.ts";
 import { TripPredict } from "./TripPredict.tsx";
 import { TripStats, type TripStatsView } from "./TripStats.tsx";
@@ -184,7 +186,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
           <GlassSegments bare fit corner={radius.control} label="Rounds" style={styles.roundRow} value={String(match.round)} onPress={(id) => setChosenRound(Number(id))}
             items={rounds.map((r) => ({ id: String(r.number), text: `Round ${r.number}` }))} />
         </ScrollView>
-        <Text style={styles.roundCourse}>{schedule[`round${match.round}Course`] || match.course || "Course TBD"}</Text>
+        <Text style={styles.roundCourse}>{courseDisplayName(schedule[`round${match.round}Course`] || match.course) || "Course TBD"}</Text>
         <Text style={styles.roundFormat}>{teamFormatOf(match.round) || schedule[`round${match.round}Format`] || match.format || "Format not set"}</Text>
       </View>}
 
@@ -362,7 +364,7 @@ function TeeSheet({ match }: { match: GolfMatchPreview }) {
   return (
     <LiftedBox style={styles.boardLifted} contentStyle={styles.boardInside}>
       <Text style={styles.cardTitle}>Tee Sheet</Text>
-      <Text style={styles.muted}>{match.course} • {match.roundDate ? roundDay(match.roundDate) : "Date TBD"} • Round {match.round}</Text>
+      <Text style={styles.muted}>{courseDisplayName(match.course)} • {match.roundDate ? roundDay(match.roundDate) : "Date TBD"} • Round {match.round}</Text>
       {times.length ? times.map(([time, golfers]) => <View key={time} style={styles.teeRow}>
         <Text style={styles.teeTime}>{time}</Text>
         <View style={{ flex: 1 }}>{golfers.map((g) => <View key={g.name} style={styles.teePlayer}><Text style={styles.playerName}>{g.name}</Text><Text style={styles.username}>HCP {g.hcp}</Text></View>)}</View>
@@ -531,18 +533,27 @@ function Matches({ full, match, course, format, roundStarted, showStats, predict
   const teamNames = roundTeamNames({ ...scored, sides: match.sides }, match.round);
   // Trip results engine: team players in no match this round ("1 Maroon player sits out").
   const sitOut = sitOutLine(sitOutCounts(full.sitOuts, match.round), [teamNames[0], teamNames[1]]);
+  // The comments row (owner 2026-12-16): each match's players' round comments, added up. No trip accounts (samples,
+  // imported trips) = no comments to show, so the row shows only the pill.
+  const trip = useContext(TripPlayerLive);
+  const views = pairings.map((pairing) => matchBoxView(pairing, { net: showNet, roundStarted, predictOn, showStats }));
+  const idsOf = (view: MatchBoxView) => [...view.left.names, ...view.right.names].map((name) => trip?.profileIdOf(name) ?? null).filter((id): id is string => !!id);
+  const players = useMatchComments(trip?.tripId ?? null, match.round, views.flatMap(idsOf));
+  const commentsOf = (view: MatchBoxView): MatchCommentSummary | null => {
+    const ids = idsOf(view);
+    if (!trip || !ids.length) return { on: false, count: 0, people: [] };
+    return players ? matchCommentSummary(ids.map((id) => players[id])) : null;
+  };
   if (!pairings.length) return setup ? <MatchDraftLine setup={setup} match={match} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} /> : <Empty text="Your matchups will show here" />;
   return (
     <View style={{ gap: 10, marginTop: 12 }}>
       {scoring === "Both" && <View style={styles.matchScoring}><GrossNetPill net={net} onNet={setNet} /></View>}
       {scoring === "Net" && <View style={styles.matchScoring}><Text style={[styles.netLabel, { fontSize: 9 }]}>NET SCORING</Text></View>}
       {!!sitOut && <Text style={styles.sitOutLine} accessibilityRole="summary">{sitOut}</Text>}
-      {pairings.map((pairing, i) => {
+      {views.map((view, i) =>
         // What each box shows comes from lib/platform/matchBoxView.ts (also the match slide-up's top box).
-        const view = matchBoxView(pairing, { net: showNet, roundStarted, predictOn, showStats });
-        return <MatchCard key={i} number={offset + i + 1} status={view.status} leader={view.leader} paint={paint} onPress={() => setOpened(i)}
-          left={view.left} right={view.right} winPct={view.winPct} stats={view.stats} />;
-      })}
+        <MatchCard key={i} number={offset + i + 1} status={view.status} leader={view.leader} paint={paint} onPress={() => setOpened(i)}
+          left={view.left} right={view.right} winPct={view.winPct} stats={view.stats} comments={commentsOf(view)} />)}
       {opened !== null && original[opened] && <MatchSheet match={full} pairing={original[opened]} number={offset + opened + 1} net={showNet} teamNames={teamNames}
         paint={paint} predictOn={predictOn} showStats={showStats} roundStarted={roundStarted} course={course} format={format} onClose={() => setOpened(null)} />}
     </View>
@@ -558,18 +569,35 @@ const MATCH_TITLE_HALF = 26;
  * with the match score toward the middle; tee time / THRU n / F in the middle; the leader's top corner glowing in its
  * team color; then the win % bar (Predict on) and FWY GREEN PUTTS SCORE (Player Stats on).
  */
-export function MatchCard({ number, status, leader, paint, left, right, winPct, stats, onPress, lifted = true }: {
+export function MatchCard({ number, status, leader, paint, left, right, winPct, stats, onPress, lifted = true, comments }: {
   number: number; status: ReturnType<typeof pairingStatus>; leader: "left" | "right" | null; paint: [TeamPaint, TeamPaint];
   left: MatchCardSide; right: MatchCardSide; winPct: number | null; stats: [GolfMatchSide | undefined, GolfMatchSide | undefined] | null; onPress: () => void;
   /** Lifted look (project_specs.md "Lifted boxes + corner glow", owner approved 2026-11-29). false = the old flat box, kept for /dev/depth's comparison. */
   lifted?: boolean;
+  /**
+   * The Golf tab's frosted glass box with the comments row + "Expand for stats" pill (project_specs.md "Match boxes -
+   * frosted glass look + comments row", owner 2026-12-16): the stats move to the match slide-up. null = still loading
+   * (the row keeps its size). Left out = the older lifted box with the stats (/dev/depth).
+   */
+  comments?: MatchCommentSummary | null;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const body = <MatchCardBody number={number} status={status} leader={leader} paint={paint} left={left} right={right} winPct={winPct} stats={stats} />;
+  const glassRow = comments !== undefined;
+  const body = <MatchCardBody number={number} status={status} leader={leader} paint={paint} left={left} right={right} winPct={winPct} stats={glassRow ? null : stats} />;
+  const glow = leader ? { color: paint[leader === "left" ? 0 : 1].glow, corner: leader } : null;
+  const said = comments?.on && comments.count ? `, ${comments.count} ${comments.count === 1 ? "comment" : "comments"}` : "";
+  if (lifted && glassRow) return (
+    <Pressable style={styles.matchCardLifted} accessibilityRole="button" accessibilityLabel={`Open match ${number}${said}`} onPress={onPress}>
+      <LiftedBox glass corner={MATCH_GLASS_CORNER} topStop={MATCH_TITLE_HALF} glow={glow} contentStyle={styles.matchCardInside}>
+        {body}
+        <MatchCommentsRow comments={comments} />
+      </LiftedBox>
+    </Pressable>
+  );
   if (lifted) return (
     <Pressable style={styles.matchCardLifted} accessibilityRole="button" accessibilityLabel={`Open match ${number}`} onPress={onPress}>
-      <LiftedBox outline="none" topStop={MATCH_TITLE_HALF} glow={leader ? { color: paint[leader === "left" ? 0 : 1].glow, corner: leader } : null} contentStyle={styles.matchCardInside}>{body}</LiftedBox>
+      <LiftedBox outline="none" topStop={MATCH_TITLE_HALF} glow={glow} contentStyle={styles.matchCardInside}>{body}</LiftedBox>
     </Pressable>
   );
   return (
@@ -578,6 +606,35 @@ export function MatchCard({ number, status, leader, paint, left, right, winPct, 
         start={{ x: leader === "left" ? 0 : 1, y: 0 }} end={{ x: leader === "left" ? 0.55 : 0.45, y: 0.85 }} style={StyleSheet.absoluteFill} />}
       {body}
     </Pressable>
+  );
+}
+
+/** The glass match box's rounder corners (the example's score cards). */
+export const MATCH_GLASS_CORNER = 22;
+
+/**
+ * The glass match box's bottom row (owner 2026-12-16): who commented (up to 4 faces, then how many more) and how many
+ * comments on the left, "Expand for stats" on the right. Always the same height: loading = blank, comments off = pill only.
+ */
+function MatchCommentsRow({ comments }: { comments: MatchCommentSummary | null }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const faces = comments?.on ? comments.people.slice(0, MATCH_COMMENT_FACES) : [];
+  const more = comments?.on ? comments.people.length - faces.length : 0;
+  return (
+    <>
+      <View style={styles.matchGlassLine} />
+      <View style={styles.matchCommentsRow}>
+        <View style={styles.matchCommenters} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          {faces.length > 0 && <View style={styles.matchFaces}>
+            {faces.map((person, i) => <View key={person.id} style={[styles.matchFace, i > 0 && styles.matchFaceOverlap]}><Avatar name={person.name} photoUrl={person.photoUrl} size={26} /></View>)}
+            {more > 0 && <View style={[styles.matchFace, styles.matchFaceOverlap, styles.matchMore]}><Text style={styles.matchMoreText} numberOfLines={1} adjustsFontSizeToFit>{`+${shortCount(more)}`}</Text></View>}
+          </View>}
+          {comments?.on && <Text style={styles.matchCommentCount} numberOfLines={1}>{commentCountLabel(comments.count)}</Text>}
+        </View>
+        <View style={styles.matchExpand}><Text style={styles.matchExpandText}>Expand for stats</Text></View>
+      </View>
+    </>
   );
 }
 
@@ -590,7 +647,7 @@ export function MatchBox({ number, course, format, teamNames, view, paint }: { n
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <View accessible accessibilityLabel={matchBoxSummary(view, number)}>
-      <LiftedBox outline="none" topStop={60} glow={view.leader ? { color: paint[view.leader === "left" ? 0 : 1].glow, corner: view.leader } : null} contentStyle={styles.matchCardInside}>
+      <LiftedBox glass corner={MATCH_GLASS_CORNER} topStop={60} glow={view.leader ? { color: paint[view.leader === "left" ? 0 : 1].glow, corner: view.leader } : null} contentStyle={styles.matchCardInside}>
         {!!course && <Text style={styles.matchBoxCourse} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{courseDisplayName(course)}</Text>}
         {!!format && <Text style={styles.matchBoxFormat} numberOfLines={1}>{format}</Text>}
         <MatchCardBody number={number} status={view.status} leader={view.leader} paint={paint} left={view.left} right={view.right} winPct={view.winPct} stats={view.stats} teamNames={teamNames} />
@@ -649,7 +706,7 @@ function MatchCardBody({ number, status, leader, paint, left, right, winPct, sta
   );
 }
 
-function MatchCardHalf({ side, align, leading }: { side: MatchCardSide; align: "left" | "right"; leading: boolean }) {
+export function MatchCardHalf({ side, align, leading }: { side: MatchCardSide; align: "left" | "right"; leading: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const names = side.names.length ? side.names : [side.fallback ?? "TBD"];
@@ -725,6 +782,18 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchCard: { marginHorizontal: gutter, paddingTop: 5, paddingBottom: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: "#2d0a09", overflow: "hidden" },
   matchCardLifted: { marginHorizontal: gutter },
   matchCardInside: { paddingTop: 5, paddingBottom: 10 },
+  // The glass box's bottom row (owner 2026-12-16): a faint line across, then commenters + count, and the pill. Fixed height.
+  matchGlassLine: { height: StyleSheet.hairlineWidth * 2, marginHorizontal: 14, marginTop: 8, backgroundColor: "rgba(255,255,255,0.14)" },
+  matchCommentsRow: { flexDirection: "row", alignItems: "center", height: 44, paddingHorizontal: 12, paddingTop: 8, gap: 10 },
+  matchCommenters: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 },
+  matchFaces: { flexDirection: "row", alignItems: "center" },
+  matchFace: { borderRadius: 15, borderWidth: 2, borderColor: "rgba(0,0,0,0.35)" },
+  matchFaceOverlap: { marginLeft: -10 },
+  matchMore: { width: 30, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(20,4,6,0.85)", paddingHorizontal: 3 },
+  matchMoreText: { fontFamily: fonts.bold, fontSize: 10, color: colors.white },
+  matchCommentCount: { flexShrink: 1, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.8, color: colors.white },
+  matchExpand: { height: 30, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: "rgba(255,255,255,0.18)", backgroundColor: "rgba(255,255,255,0.08)" },
+  matchExpandText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.cream },
   matchTeams: { flexDirection: "row", gap: 12, paddingHorizontal: 12, marginTop: 4 },
   matchTeam: { flex: 1, fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1, color: colors.tripLabel, textTransform: "uppercase" },
   matchBoxCourse: { marginTop: 8, paddingHorizontal: 14, textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },

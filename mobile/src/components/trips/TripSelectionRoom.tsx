@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -281,7 +282,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
               {/* Owner 2026-12-06: "Round 1 & 2" (every round in this selection), then its course(s) and format(s); 3 lines. */}
               <Text style={styles.summaryRoundTitle}>{pageRounds.length ? roundsTitle(pageRounds.map((r) => r.number)) : "No round selected"}</Text>
               {pageRounds.length === 1 && !!source && <><FitSelectionCourse key={source.course} name={source.course} style={styles.summaryCourse} /><Text style={styles.summaryFormat} numberOfLines={1}>{round?.format ?? source.format}</Text></>}
-              {pageRounds.length > 1 && (() => { const courses = [...new Set(pageRounds.map((r) => r.course))].join(" · "); return <>
+              {pageRounds.length > 1 && (() => { const courses = [...new Set(pageRounds.map((r) => courseDisplayName(r.course)))].join(" · "); return <>
                 <FitSelectionCourse key={courses} name={courses} style={styles.summaryCourse} />
                 <Text style={styles.summaryFormat} numberOfLines={1}>{[...new Set(pageRounds.map((r) => views[r.key]?.round.format ?? r.format))].join(" · ")}</Text></>; })()}
             </View>

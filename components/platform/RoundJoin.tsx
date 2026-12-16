@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -54,7 +55,7 @@ function RoundJoin({ code }: { code: string }) {
       {look.status === "loading" ? <p className={styles.note}>Looking up the code…</p>
         : look.status === "missing" ? <><p className={styles.error} role="alert">{code.length === 6 ? `No round has the code ${formatCode(code)}. Check it with your friend and try again.` : "That link is missing its code."}</p><Link href="/" className={styles.secondary}>Back to Play</Link></>
         : look.status === "error" ? <p className={styles.error} role="alert">{look.message}</p>
-        : <><h1 className={styles.title}>{look.r.course ?? "A round"}</h1>
+        : <><h1 className={styles.title}>{courseDisplayName(look.r.course) || "A round"}</h1>
           <p className={styles.place}>{[holesLabel(look.r.holes), game, `Hosted by ${look.r.hostName}`, `${look.r.playerCount} of 5 players`].filter(Boolean).join(" · ")}</p>
           <form className={styles.form} onSubmit={(e) => { e.preventDefault(); void join(); }}>
             {look.r.member ? <Link href={`/rounds/new?round=${look.r.roundId}`} className={styles.primary}>You&apos;re in. Open the round <ArrowRight size={16} aria-hidden="true" /></Link>

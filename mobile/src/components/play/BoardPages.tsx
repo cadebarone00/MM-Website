@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { matchLeader, scoreMark, type BoardData, type PageId } from "~/lib/boardPages.ts";
@@ -97,7 +98,7 @@ export function BoardPage({ id, data }: { id: PageId; data: BoardData }) {
         <View style={styles.page}>
           <Text style={styles.label}>LAST ROUND</Text>
           <Text style={styles.big} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{last?.score ?? " "}</Text>
-          <Text style={styles.detail} numberOfLines={1}>{last ? `${last.course} · ${last.when}` : " "}</Text>
+          <Text style={styles.detail} numberOfLines={1}>{last ? `${courseDisplayName(last.course)} · ${last.when}` : " "}</Text>
         </View>
       );
     }

@@ -57,6 +57,6 @@ export function bigBoardScore(match: GolfMatchPreview | undefined, started: bool
 export function upcomingSlides(items: ItineraryItem[], now: string, liveRound?: ItineraryItem): { status: HomeStatus; item: ItineraryItem }[] {
   const first = homeBoxes(items, now, liveRound)[0];
   const current = first && (first.status === "LIVE" || first.status === "NOW") ? first : null;
-  const later = sortItinerary(items).filter(item => item.startsAt > now.slice(0, 16) && item !== current?.item);
+  const later = sortItinerary(items).filter(item => item.startsAt > now.slice(0, 16) && item !== current?.item && item.id !== current?.item.id);
   return [...(current ? [current] : []), ...later.map((item, index) => ({ status: index === 0 ? "NEXT" as const : "UPCOMING" as const, item }))];
 }

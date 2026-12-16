@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -40,7 +41,7 @@ export function LeagueHome({ league, meId, onOpen, onOpenLive }: { league: Leagu
   const livePath = tapInPath(league.watchCode);
   const pairs = league.pairs.on ? PAIR_FORMATS.find((f) => f.id === league.pairs.format)?.name ?? "On" : "Off";
   const facts: [string, string][] = [
-    ["Course", league.course.name],
+    ["Course", courseDisplayName(league.course.name)],
     ...(league.course.tee ? [["Tees", league.course.tee.name] as [string, string]] : []),
     ["Date", dayLabel(league.date)],
     ["Leaderboard", league.scoring],
@@ -52,7 +53,7 @@ export function LeagueHome({ league, meId, onOpen, onOpenLive }: { league: Leagu
     <View>
       <View style={styles.head}>
         <Text style={styles.label} accessibilityRole="header">Your league at</Text>
-        <Text style={styles.label} numberOfLines={1}>{league.course.name}</Text>
+        <Text style={styles.label} numberOfLines={1}>{courseDisplayName(league.course.name)}</Text>
         <Text style={styles.dates}>{`${dayLabel(league.date)}${live ? "" : " · Ended"}`}</Text>
       </View>
       <LeagueBoard league={league} meId={meId} onOpen={onOpen} />

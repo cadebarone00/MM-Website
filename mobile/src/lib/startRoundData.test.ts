@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
-import { dayWords, firstNameOf, greeting, playStartRoundData, sampleStartRoundData } from "./startRoundData.ts";
+import { dayWords, firstNameOf, greeting, playStartRoundData, sampleStartRoundData, tripDateRange, tripRoundPreviewData } from "./startRoundData.ts";
 import { SAMPLE_SCORING_COURSE as course } from "./scoringSamples.ts";
 
 /** Start Round page (owner 2026-12-07): every round begins here; the marking section only with attesting on. */
@@ -88,4 +88,25 @@ test("greeting: Good Morning until 11:59am, Good Afternoon from noon to 11:59pm"
   assert.equal(greeting(at(11, 59)), "Good Morning");
   assert.equal(greeting(at(12, 0)), "Good Afternoon");
   assert.equal(greeting(at(23, 59)), "Good Afternoon");
+});
+
+test("trip Round Preview: the player's Start Round page from the round being set up", () => {
+  const base = { trip: { name: "Scottsdale Weekend", destination: "Scottsdale, AZ", startDate: "2027-04-22", endDate: "2027-04-25" }, roundNumber: 2, roundCount: 3,
+    date: "2027-04-23", firstTee: "08:30", course: "TPC Scottsdale", place: "Scottsdale, AZ", tee: { name: "Blue", yards: 6557 }, startHole: 10 as const,
+    teamComp: "2 Teams", individualComp: null, format: "Fourball", inComp: true };
+  const d = tripRoundPreviewData(base);
+  assert.equal(d.kind, "trip");
+  assert.equal(d.snapshot.title, "Scottsdale Weekend");
+  assert.deepEqual(d.snapshot.lines.map((l) => l.text), ["Apr 22 – 25, 2027", "Round 2 of 3"]);
+  assert.deepEqual(d.snapshot.chips, ["Team", "Fourball", "3 Rounds"]);
+  assert.equal(d.round.type === "stroke" && d.round.course, "TPC Scottsdale");
+  assert.deepEqual([d.me.teeTime, d.me.hole, d.me.line], ["8:30 AM", "10", "Your team · Blue tees"]);
+  // Nothing set yet: still a whole page, with TBDs.
+  const empty = tripRoundPreviewData({ ...base, roundCount: 1, roundNumber: 1, firstTee: null, course: null, tee: null, startHole: 1, teamComp: null, format: null });
+  assert.deepEqual(empty.snapshot.chips, ["1 Round"]);
+  assert.equal(empty.round.type === "stroke" && empty.round.course, "Course TBD");
+  assert.deepEqual([empty.me.teeTime, empty.me.line], ["TBD", null]);
+  // A round taken out of the team comp doesn't show it.
+  assert.deepEqual(tripRoundPreviewData({ ...base, inComp: false, individualComp: "Stroke Play" }).snapshot.chips, ["Individual", "3 Rounds"]);
+  assert.equal(tripDateRange("2027-04-29", "2027-05-02"), "Apr 29 – May 2, 2027");
 });

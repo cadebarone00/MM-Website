@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- Optional organizer branding URL, same as the public UI kit; no Next image service dependency. */
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import Link from "next/link";
 import { ChevronRight, ListOrdered, MoreHorizontal, Swords, Users } from "lucide-react";
 import { imageSource, readableText, safeColor } from "@/components/platform/tournament-site/theme";
@@ -66,7 +67,7 @@ function YourMatch({ home }: { home: TournamentHome }) {
       <dl className={styles.matchFacts}>
         <div><dt>Tee time</dt><dd>{match.teeTime}</dd></div>
         <div><dt>Format</dt><dd>{match.format}</dd></div>
-        <div><dt>Course</dt><dd>{course?.name ?? "Course TBD"}</dd></div>
+        <div><dt>Course</dt><dd>{courseDisplayName(course?.name) || "Course TBD"}</dd></div>
       </dl>
     </section>;
   }
@@ -88,7 +89,7 @@ function YourMatch({ home }: { home: TournamentHome }) {
       <dl className={styles.matchFacts}>
         <div><dt>Tee time</dt><dd>{next.session.teeTime}</dd></div>
         <div><dt>Day</dt><dd>{next.day.label}</dd></div>
-        <div><dt>Course</dt><dd>{course?.name ?? "Course TBD"}</dd></div>
+        <div><dt>Course</dt><dd>{courseDisplayName(course?.name) || "Course TBD"}</dd></div>
       </dl>
     </> : <p className={styles.matchHolding}>{next.state === "complete" ? "Play is complete for this tournament." : "The schedule hasn't been posted yet."}</p>}
   </section>;

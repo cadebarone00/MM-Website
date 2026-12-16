@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -51,7 +52,7 @@ export function CodeTournamentJoin({ code, sample }: { code: string; sample?: Co
         : <><h1 className={styles.title}>{look.t.name}</h1>
           <p className={styles.place}>Organized by {look.t.organizerName} · {look.t.scoring} · {look.t.playerCount} {look.t.playerCount === 1 ? "player" : "players"}</p>
           <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void join(look.t); }}>
-          <ol className={own.roundList}>{look.t.rounds.map((r) => <li key={r.number}><span><b>Round {r.number}</b> · {r.course}<small>{roundDate(r.date)}</small></span></li>)}</ol>
+          <ol className={own.roundList}>{look.t.rounds.map((r) => <li key={r.number}><span><b>Round {r.number}</b> · {courseDisplayName(r.course)}<small>{roundDate(r.date)}</small></span></li>)}</ol>
           {look.t.member ? <Link href={`/tournaments/code/${look.t.id}`} className={styles.primary}>You&apos;re in. Open tournament <ArrowRight size={16} aria-hidden="true" /></Link>
             : look.t.status === "ended" ? <p className={styles.error} role="alert">This tournament has ended.</p>
             : <>

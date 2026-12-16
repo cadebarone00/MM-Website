@@ -10,7 +10,7 @@ export const playerDashboardFixture = {
   rounds: [
     { date: "Oct 12, 2026", course: "Willow Pines GC", context: "Personal round", score: "79", par: "+7" },
     { date: "Sep 26, 2026", course: "Cedar Ridge GC", context: "Autumn Invitational", score: "84", par: "+12" },
-    { date: "Sep 18, 2026", course: "Lakewood Links", context: "Weekend with the crew", score: "81", par: "+9" },
+    { date: "Sep 18, 2026", course: "Lakewood Links", context: "Weekend with friends", score: "81", par: "+9" },
   ],
   trips: [
     { status: "Upcoming", name: "The Invitational", destination: "Palm Springs, California", date: "Apr 22–25, 2027", detail: "12 players · 3 rounds" },

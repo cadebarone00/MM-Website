@@ -1,6 +1,7 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getMyPreferences } from "@/lib/profile/preferencesServer";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { catalogEntry, fillBlanks, notificationsOn, pickWording, type NotificationKind } from "./catalog.ts";
 import { batches, expoMessage, EXPO_PUSH_URL, failureReason, splitByBuild, ticketOutcomes, type ExpoMessage, type PushContent } from "./expoPush.ts";
 
@@ -59,6 +60,8 @@ async function deliver(messages: ExpoMessage[]): Promise<{ sent: number; failed:
  *  body for a type whose wording lives outside the master list (big moments use the approved momentum words). */
 export async function sendPush(input: { to: string[]; kind: NotificationKind; values: Record<string, string | number>; groupId?: string | null; link?: string; words?: { title: string; body: string } }): Promise<PushResult> {
   try {
+    // Short course names everywhere (owner 2026-12-16): "Golf Club" → GC, "Country Club" → CC, no "Golf Course", no dashes.
+    if (typeof input.values.Course === "string") input = { ...input, values: { ...input.values, Course: courseDisplayName(input.values.Course) || input.values.Course } };
     const entry = catalogEntry(input.kind);
     const people = [...new Set(input.to)];
     // Settings → Notifications On / Off (owner 2026-12-13): Off = nothing; On or never picked = everything.

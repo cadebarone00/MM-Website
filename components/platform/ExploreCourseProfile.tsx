@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, LoaderCircle, LocateFixed, Map as MapIcon, MapPin, Navigation } from "lucide-react";
@@ -97,7 +98,7 @@ export function ExploreCourseProfile({ course, onBack }: { course: CourseResult;
     </button>
     <article className={styles.course}>
       <p className={styles.kicker}>{view === "profile" ? "Course profile" : "Course"}</p>
-      <h2>{info?.name ?? course.name}</h2>
+      <h2>{courseDisplayName(info?.name ?? course.name)}</h2>
       {place(info ?? course) && <p className={styles.place}><MapPin size={14} aria-hidden="true" /> {place(info ?? course)}</p>}
       <p className={styles.facts}>
         {course.par !== null && <span>Par {course.par}</span>}
@@ -119,7 +120,7 @@ export function ExploreCourseProfile({ course, onBack }: { course: CourseResult;
     </article>
     {info?.attribution && <p className={styles.credit}>{info.attribution}</p>}
     {gps?.status === "ready" && createPortal(
-      <div className={styles.gpsLayer} role="dialog" aria-modal="true" aria-label={`GPS · ${info?.name ?? course.name}`}>
+      <div className={styles.gpsLayer} role="dialog" aria-modal="true" aria-label={`GPS · ${courseDisplayName(info?.name ?? course.name)}`}>
         <CourseGpsNavigator course={gps.data.gps} holeNumbers={gps.data.holeNumbers} onClose={() => setGps(null)} />
       </div>, document.body)}
   </section>;

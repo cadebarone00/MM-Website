@@ -5,6 +5,7 @@ import { scoringFailure, startRoundReady, startTripGroup, startTripRoundAll } fr
 import { NO_COURSE_YET } from "@/lib/platform/tripScoring";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
 import { pushTripGroupStarted, pushTripRoundStarted } from "@/lib/notifications/friendRoundPushes";
+import { pushFollowersGroupStarted, pushFollowersRoundStarted } from "@/lib/notifications/followPushes";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,6 +41,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
       pushIslands(tripId); // the island goes live on the group's phones, even closed (S4)
       pushTripRoundStarted(tripId, round); // friends' live rounds: "started a round" (once each)
+      pushFollowersRoundStarted(tripId, round); // Balata Live followers (owner 2026-12-16)
       return NextResponse.json({ ok: true, started: data as number });
     }
 
@@ -51,6 +53,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
     const started = data as { startedAt: string; startedBy: string };
     pushTripGroupStarted(groupId); // friends' live rounds: "started a round" (once each)
+    pushFollowersGroupStarted(tripId, groupId); // Balata Live followers: the round's first group (owner 2026-12-16)
     pushIslands(tripId); // the island goes live on the group's phones, even closed (S4)
     return NextResponse.json({ ok: true, startedAt: started.startedAt, startedBy: started.startedBy });
   } catch (error) {

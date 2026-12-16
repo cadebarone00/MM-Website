@@ -374,7 +374,8 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
       {/* The title menu (owner 2026-12-13): the whole trip name + where and when, floating over the page (nothing moves). */}
       {titleOpen && <TitleMenu top={headerBottom} name={title} destination={view?.destination ?? null} dates={view?.dateRange ?? ""} onClose={() => setTitleOpen(false)} />}
       {live && view && <>
-        {menuArea === "schedule" && <TripGolfSchedule values={live.setupSnapshot.values} basis={live.setupSnapshot.basis} names={live.savedTrip.members.filter((member) => member.invitationStatus === "accepted").map((member) => member.displayName)} competitive={view.competitive} available={live.setupSnapshot.available} onClose={returnToMenu} />}
+        {menuArea === "schedule" && <TripGolfSchedule values={live.setupSnapshot.values} basis={live.setupSnapshot.basis} names={live.savedTrip.members.filter((member) => member.invitationStatus === "accepted").map((member) => member.displayName)} competitive={view.competitive} available={live.setupSnapshot.available} onClose={returnToMenu}
+          editor={live.viewer.isOrganizer || coOrganizers.includes(live.savedTrip.members.find((member) => member.profileId === live.viewer.profileId)?.id ?? "") ? { trip: live.savedTrip, scoring: live.scoring?.scoring ?? null, onChanged: () => void reload(true) } : undefined} />}
         {menuArea === "competition" && <TripCompetitionInfo summary={view.competition} note={view.competitionNote} onClose={returnToMenu} />}
         {menuArea === "highlights" && <TripHighlights events={momentum.events} status={momentum.status} onClose={returnToMenu} />}
         <TripFeed open={sheet === "feed"} onClose={() => setSheet(null)} />

@@ -1,0 +1,31 @@
+/* About page feature selector (owner 2026-12-16): a green pill with a sliding cream thumb, then swipeable panels of gold-ticked lists,
+   then small page dots. Colors come from .website (--wine green, --paper cream, --gold). Phone first. */
+
+.wrap{margin:8px 0 6px}
+
+/* frozen to the bottom of the screen, same pill as the Balata Press 1 vs 1 / 2 vs 2 switch */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;padding:10px 16px calc(12px + env(safe-area-inset-bottom));pointer-events:none}
+.tabs{pointer-events:auto;position:relative;display:grid;grid-template-columns:repeat(var(--count),1fr);width:min(100%,400px);padding:4px;border-radius:999px;background:color-mix(in srgb,#14382b 86%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);box-shadow:0 10px 26px rgba(10,30,22,.32)}
+.thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / var(--count));border-radius:999px;background:var(--paper);transform:translateX(calc(100% * var(--i)));transition:transform .28s cubic-bezier(.3,.7,.2,1)}
+.tabs button{position:relative;z-index:1;appearance:none;border:0;background:none;border-radius:999px;padding:10px 2px;font:600 clamp(11px,3.3vw,13px)/1.1 var(--font-spectral,Georgia),Georgia,serif;color:var(--paper);cursor:pointer;transition:color .2s;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--wine)}
+.tabs button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+.track{display:grid;grid-auto-flow:column;grid-auto-columns:100%;align-items:start;overflow-x:auto;overflow-y:hidden;transition:height .3s ease;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-top:6px}
+.track::-webkit-scrollbar{display:none}
+.panel{scroll-snap-align:start;scroll-snap-stop:always;min-width:0;padding-right:2px}
+.panel h3{margin:0 0 6px!important}
+.panel ul{list-style:none;margin:0;padding:0}
+.panel li{position:relative;padding:8px 0 8px 22px;font-size:14.5px;line-height:1.45;border-bottom:1px solid #e6ddd0}
+.panel li::before{content:"";position:absolute;left:2px;top:14px;width:9px;height:5px;border-left:2px solid var(--wine);border-bottom:2px solid var(--wine);transform:rotate(-45deg)}
+
+.hint{display:flex;justify-content:center;gap:7px;margin:12px 0 26px!important}
+.hint i{display:block;width:6px;height:6px;border-radius:50%;background:#d6ccbc;transition:background .2s,width .2s}
+.hint i[data-on="true"]{background:var(--wine);width:16px;border-radius:3px}
+
+@media (prefers-reduced-motion:reduce){.thumb,.tabs button,.hint i,.track{transition:none}}
+@media (min-width:700px){
+  .tabs button{font-size:15px}
+  .panel li{font-size:17px}
+  .panel li::before{top:16px}
+}

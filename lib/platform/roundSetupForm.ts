@@ -1,3 +1,4 @@
+import { courseDisplayName } from "./courseDisplayName.ts";
 import { ALL_STATS, holeRange, NO_STATS, STAT_TYPES, type HolesChoice, type PersonalRoundSetup, type RoundGuest, type RoundPlayer, type ScoringCourse, type TrackedStats } from "./personalRound.ts";
 import type { GolfPresets } from "../profile/preferences.ts";
 import { allowsDoubles, gameDef, hasBonuses, stakeUnit, type GameConfig, type GameId } from "./roundGames.ts";
@@ -208,7 +209,7 @@ export function reviewLines(form: RoundSetupForm, built: ReturnType<typeof build
   const { setup, def, game, chosenTee, names } = built;
   if (!setup) return [];
   const lines = [
-    { label: "Course", value: `${setup.course.name}${chosenTee ? ` · ${chosenTee.name}` : ""}` },
+    { label: "Course", value: `${courseDisplayName(setup.course.name)}${chosenTee ? ` · ${chosenTee.name}` : ""}` },
     { label: "Round", value: [holesChoiceLabel(form.holes), new Date(`${form.datePlayed}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }), setup.stats ? "Stats on" : null, setup.startHole === 10 ? "Start on 10" : null, setup.countForHandicap ? "Counts" : "Practice"].filter(Boolean).join(" · ") },
     { label: "Players", value: names.join(", ") },
     { label: "Game", value: def ? [def.name, game?.stake ? `${money(game.stake).slice(1)} per ${game.matchPay === "stroke" ? "stroke" : stakeUnit(def.id)}` : null, game?.nassauStakes ? `$${game.nassauStakes.join(" / $")}` : null, game?.bbbStakes ? `$${game.bbbStakes.join(" / $")}` : null,

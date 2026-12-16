@@ -1,9 +1,11 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useState } from "react";
 import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import { courseShortName } from "@/lib/platform/courseShortName";
 
 /** Keep the full name when it fits; use the shared short-name rules in tighter spaces. */
-export function FitSelectionCourse({ name, style }: { name: string; style: StyleProp<TextStyle> }) {
+export function FitSelectionCourse({ name: fullName, style }: { name: string; style: StyleProp<TextStyle> }) {
+  const name = courseDisplayName(fullName);
   const [tooLong, setTooLong] = useState(false);
   return <View style={styles.wrap}>
     <Text style={style} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} accessibilityLabel={name}>{tooLong ? courseShortName(name) || name : name}</Text>

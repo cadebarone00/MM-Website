@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal as NativeModal, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -5,28 +6,27 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { roundDay } from "@/lib/platform/golfTab";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { roundCompParts, tripTeeSheet } from "@/lib/platform/tripTeeSheet";
+import { tripTeeSheet } from "@/lib/platform/tripTeeSheet";
 import type { HoleScoreEntry, TripRoundScoring } from "@/lib/platform/tripScoring";
 import { teeTimeLabel } from "@/lib/platform/codeTournaments";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { SettingsRow } from "~/components/settings/SettingsParts.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiRaw } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
-import { ScheduleRoundBox, type ScheduleRound } from "./TripGolfSchedule.tsx";
+import type { ScheduleRound } from "./TripGolfSchedule.tsx";
 
 /**
  * Trip Settings → Scorecards (organizer; project_specs.md "Trip Settings — General · Competition · Scorecards", 2026-11-30):
- * Player Scoring at the top, then one box per round (the same boxes as ☰ Golf Schedule). A round → its tee sheet with a
+ * One Help/Inbox-style group lists rounds. A round → its tee sheet with a
  * button per player → that player's scorecard and stats for the round. Tap a hole to change it (saved right away and
  * logged; supabase/golf_trip_organizer_score_edits.sql). Holes the organizer changed show a gold dot.
  */
 type Member = SavedGolfTrip["members"][number];
 type Edited = { golferProfileId: string; hole: number };
 
-export function TripScorecards({ tripId, values, basis, members, competitive, onPlayerScoring }: {
-  tripId: string; values: Record<string, unknown>; basis: SetupBasis; members: Member[]; competitive: boolean; onPlayerScoring: () => void;
+export function TripScorecards({ tripId, values, basis, members, competitive }: {
+  tripId: string; values: Record<string, unknown>; basis: SetupBasis; members: Member[]; competitive: boolean;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -35,12 +35,12 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
   try { rounds = tripTeeSheet(values, basis, accepted.map((m) => m.displayName), competitive); } catch { rounds = []; }
   const [open, setOpen] = useState<ScheduleRound | null>(null);
   return <>
-    <View><SettingsRow label="Player Scoring" onPress={onPlayerScoring} /></View>
-    {!rounds.length && <Text style={styles.muted}>No rounds yet. Add them in the trip's ☰ menu → Golf Schedule.</Text>}
-    {rounds.map((round) => <Pressable key={round.key} accessibilityRole="button" accessibilityLabel={`Round ${round.number} scorecards`} onPress={() => setOpen(round)}
-      style={({ pressed }) => pressed && styles.pressed}>
-      <ScheduleRoundBox round={round} competitive={competitive} onTeeSheet={() => setOpen(round)} pillLabel="Scorecards" size="settings" comp={roundCompParts(values, round.key)} />
-    </Pressable>)}
+    {!rounds.length ? <Text style={styles.muted}>No rounds yet. Add them in the trip's ☰ menu → Golf Schedule.</Text> : <View style={styles.roundGroup}>
+      {rounds.map((round) => <Pressable key={round.key} accessibilityRole="button" accessibilityLabel={`Open scorecard for round ${round.number}`} onPress={() => setOpen(round)}
+        style={({ pressed }) => [styles.roundRow, pressed && styles.pressed]}>
+        <View style={styles.flex}><Text style={styles.roundTitle}>Round {round.number}</Text><Text style={styles.sub} numberOfLines={1}>{courseDisplayName(round.course)} · {roundDay(round.date)}</Text></View>
+      </Pressable>)}
+    </View>}
     {open && <RoundScorecards tripId={tripId} round={open} members={accepted} onClose={() => setOpen(null)} />}
   </>;
 }
@@ -62,6 +62,13 @@ function RoundScorecards({ tripId, round, members, onClose }: { tripId: string; 
     return () => { live = false; };
   }, [tripId, round.number]);
   const memberFor = (name: string) => members.find((m) => m.displayName === name) ?? null;
+  const discrepancies = (profileId: string | null) => {
+    if (!profileId || !scoring || scoring === "loading" || scoring === "none" || scoring.attestationRequired === false) return 0;
+    const golfer = scoring.groups.flatMap((group) => group.players).find((p) => p.profileId === profileId);
+    if (!golfer?.attesterProfileId) return 0;
+    return scoring.entries.filter((entry) => entry.scoredProfileId === profileId && entry.enteredByProfileId === profileId && entry.strokes !== null)
+      .filter((entry) => scoring.entries.some((other) => other.scoredProfileId === profileId && other.enteredByProfileId === golfer.attesterProfileId && other.hole === entry.hole && other.strokes !== null && other.strokes !== entry.strokes)).length;
+  };
 
   return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
     <SafeAreaView style={styles.sheet} edges={["bottom"]}>
@@ -69,15 +76,15 @@ function RoundScorecards({ tripId, round, members, onClose }: { tripId: string; 
         {player && <Pressable accessibilityRole="button" onPress={() => setPlayer(null)} hitSlop={8}><Text style={styles.back}>‹ Tee sheet</Text></Pressable>}
         <View style={styles.flex}>
           <Text style={styles.sheetTitle} numberOfLines={1}>{player ? player.displayName : `Round ${round.number}`}</Text>
-          <Text style={styles.sub} numberOfLines={1}>{player ? `Round ${round.number} · ${round.course}` : `${round.course} · ${roundDay(round.date)}`}</Text>
+          <Text style={styles.sub} numberOfLines={1}>{player ? `Round ${round.number} · ${courseDisplayName(round.course)}` : `${courseDisplayName(round.course)} · ${roundDay(round.date)}`}</Text>
         </View>
       </View>
       <ScrollView contentContainerStyle={styles.body}>
         {!player ? (!round.groups.length ? <Text style={styles.muted}>Tee times and groups have not been set.</Text> : round.groups.map((group, i) => <View key={i} style={styles.group}>
           <Text style={styles.time}>{group.time ? teeTimeLabel(group.time) : "Tee time TBD"}</Text>
           <View style={styles.players}>
-            {group.players.length ? group.players.map((name, k) => { const m = memberFor(name); return <Pressable key={`${k}-${name}`} accessibilityRole="button" disabled={!m}
-              onPress={() => m && setPlayer(m)} style={({ pressed }) => [styles.playerPill, pressed && styles.pressed]}><Text style={styles.playerText}>{name}</Text></Pressable>; })
+            {group.players.length ? group.players.map((name, k) => { const m = memberFor(name); const count = discrepancies(m?.profileId ?? null); return <Pressable key={`${k}-${name}`} accessibilityRole="button" accessibilityLabel={count ? `${name}, ${count} score discrepancies` : name} disabled={!m}
+              onPress={() => m && setPlayer(m)} style={({ pressed }) => [styles.playerRow, pressed && styles.pressed]}><Text style={styles.playerText}>{name}</Text>{count > 0 && <View style={styles.attentionBadge}><Text style={styles.attentionBadgeText}>{count > 9 ? "9+" : count}</Text></View>}</Pressable>; })
               : <Text style={styles.muted}>Players not assigned</Text>}
           </View>
         </View>))
@@ -215,11 +222,16 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   sub: { fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted },
   back: { fontFamily: fonts.semibold, fontSize: 15, color: colors.gold },
   body: { paddingHorizontal: gutter, paddingBottom: 40, gap: 12 },
-  group: { flexDirection: "row", gap: 12, paddingVertical: 8 },
-  time: { width: 90, paddingTop: 8, fontFamily: fonts.semibold, fontSize: 15, color: colors.tripGold },
-  players: { flex: 1, flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  playerPill: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.tripGold, justifyContent: "center" },
-  playerText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  roundGroup: { overflow: "hidden", paddingHorizontal: 16, borderRadius: 24, backgroundColor: colors.wizardFill },
+  roundRow: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: 12 },
+  roundTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
+  group: { gap: 8 },
+  time: { fontFamily: fonts.semibold, fontSize: 20, color: colors.tripGold },
+  players: { gap: 0, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 24, backgroundColor: colors.wizardFill },
+  playerRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  playerText: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  attentionBadge: { minWidth: 20, height: 20, paddingHorizontal: 4, borderRadius: 4, alignItems: "center", justifyContent: "center", backgroundColor: "#e7444e" },
+  attentionBadgeText: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, color: colors.white },
   card: { borderRadius: radius.control, backgroundColor: colors.wizardFill, paddingVertical: 6 },
   cardLine: { flexDirection: "row", alignItems: "center", height: 30 },
   cardHead: { width: 54, paddingLeft: 10, fontFamily: fonts.capsSemibold, fontSize: 12, color: colors.wizardMuted },

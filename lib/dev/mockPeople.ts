@@ -67,7 +67,7 @@ export function mockPeople(today = new Date()): MockPerson[] {
       friends: ["jakeparker", "mikechen", "sarahlopez", "tomreed", "chrispatel", "benwalker", "drewmorgan", "lukekerr"],
       trips: [
         trip("Scottsdale Spring Swing", "Scottsdale, AZ", 12, 4, 12, "organizer", today),
-        trip("Bandon Dunes Bucket List Trip With The Whole College Crew", "Bandon, OR", 64, 5, 16, "member", today),
+        trip("Bandon Dunes Bucket List Trip With College Friends", "Bandon, OR", 64, 5, 16, "member", today),
         trip("The Maroon Masters 2026", "Hot Springs, AR", -40, 4, 16, "organizer", today),
         trip("Pinehurst Long Weekend", "Pinehurst, NC", -120, 3, 8, "member", today),
         trip("Myrtle Beach Bachelor Party", "Myrtle Beach, SC", -210, 4, 12, "member", today),

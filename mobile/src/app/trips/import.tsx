@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import React, { Fragment, useEffect, useMemo, useState } from "react";
 import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
 import { GlassSegments } from "~/components/trips/GlassSegments.tsx";
@@ -332,7 +333,7 @@ export default function ImportTrip() {
             const label = (s: 0 | 1) => team ? draft.teamNames[s].trim() || `Team ${s + 1}` : `Player ${s + 1}`;
             return <GoldBox key={r.number} style={styles.card}>
               <Text style={styles.cardTitle}>Round {r.number} · {FORMAT_LABEL[r.format as PastFormat]}</Text>
-              {r.course.trim() ? <Text style={styles.muted} numberOfLines={1}>{r.course.trim()}</Text> : null}
+              {r.course.trim() ? <Text style={styles.muted} numberOfLines={1}>{courseDisplayName(r.course)}</Text> : null}
               {/* One card per match (owner 2026-12-09): left team · vs · right team, a drop-down per player (two for a team
                   format, one for Singles), then who won. Players already in another match this round aren't offered. */}
               {draft.matches.map((m, i) => {
@@ -890,7 +891,7 @@ function IndividualBoard({ draft, rounds, round }: { draft: TripDraft; rounds: T
     </Pressable>
     {open === r.id && <View style={styles.roundList}>{byRound(r.id).map((x) => <View key={x.n} style={styles.roundLine}>
       <Text style={styles.boardHint}>R{x.n}</Text>
-      <Text style={[styles.boardName, { fontSize: 13 }]} numberOfLines={1}>{x.course || "—"}</Text>
+      <Text style={[styles.boardName, { fontSize: 13 }]} numberOfLines={1}>{courseDisplayName(x.course) || "—"}</Text>
       <Text style={[styles.boardName, { flex: 0, minWidth: 28, textAlign: "right", fontSize: 13 }]}>{x.st ?? "—"}</Text>
       <Text style={[styles.boardResult, { minWidth: 34, textAlign: "right", fontSize: 13, color: x.toPar !== null && x.toPar < 0 ? colors.liveRed : colors.cream }]}>{x.toPar === null ? "" : label(x.toPar)}</Text>
     </View>)}</View>}

@@ -32,7 +32,7 @@ export const FEATURES = [
 export const TUTORIALS = [
   { id: "create-trip", title: "Create a golf trip", time: "3 min",
     steps: ["Open the Golf Trips tab and tap Create a trip.", "Name the trip, pick the dates and search for the destination.", "Add the courses for each day; the scorecards come with them.", "Choose whether the trip has a competition (individual, teams or both).", "Tap Create. Your trip's Home screen is ready to share."] },
-  { id: "invite", title: "Invite your crew", time: "1 min",
+  { id: "invite", title: "Invite your friends", time: "1 min",
     steps: ["Open the trip and go to Settings, then Players.", "Share the join code or send invites by email.", "Friends tap the link or type the code in the app to join.", "Everyone who joins shows up in Players straight away."] },
   { id: "draft", title: "Team draft and match selection", time: "4 min",
     steps: ["As organizer, set the team format (2 Teams, Pairs, 3-Ball or 4-Ball) and pick captains.", "Start the draft: captains take turns picking players, and every pick is saved.", "Before each round, captains set their matches in Match Selection.", "Matches lock when both captains are done, and show on the Golf tab."] },

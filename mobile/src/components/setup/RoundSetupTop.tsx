@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { BackButton } from "~/components/BackButton.tsx";
 import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -321,7 +322,7 @@ export function RoundCard({ course, teeIndex, holes }: { course: ScoringCourse; 
   const teeBits = [tee?.yards ? `${tee.yards.toLocaleString()} yds` : null, tee?.rating != null && tee?.slope != null ? `${tee.rating} / ${tee.slope}` : null].filter(Boolean).join(" · ");
   return (
     <View style={styles.card}>
-      <Text style={styles.cardCourse} numberOfLines={2}>{course.name}</Text>
+      <Text style={styles.cardCourse} numberOfLines={2}>{courseDisplayName(course.name)}</Text>
       {course.place ? <Text style={styles.rowDetail}>{course.place}</Text> : null}
       <View style={styles.cardLine} />
       {tee ? (

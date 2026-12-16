@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useState } from "react";
 import * as Haptics from "expo-haptics";
@@ -195,7 +196,7 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
             </View>
           )}
 
-          {inviteCode && !ended && room && <CodeCard kind="round" code={inviteCode} name={setup.course.name} />}
+          {inviteCode && !ended && room && <CodeCard kind="round" code={inviteCode} name={courseDisplayName(setup.course.name)} />}
 
           {isHost && !ended ? (
             <>

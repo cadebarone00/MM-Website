@@ -1,8 +1,9 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { BALATA_PRESS } from "@/lib/games/balataPressContent";
+import { BALATA_PRESS, PRESS_FORMATS } from "@/lib/games/balataPressContent";
 import { balataPressRule } from "@/lib/website/balataPressRule";
 import { inlineParts, type RuleBlock } from "@/lib/website/gameRules";
+import { PressFormatSwitch } from "./PressFormatSwitch";
 import { PublicShell } from "./PublicShell";
 import styles from "./PublicTeaser.module.css";
 
@@ -27,12 +28,24 @@ function Blocks({ blocks }: { blocks: RuleBlock[] }): ReactNode {
   });
 }
 
+/** The two sections the bottom switch changes: the rules and the scoring example for one format. */
+function RulesAndScoring({ format }: { format: "1v1" | "2v2" }) {
+  const r = balataPressRule(format);
+  return <>
+    <h2>How do the rules work?</h2>
+    <Blocks blocks={r.rules} />
+
+    <h2>How does scoring work?</h2>
+    <Blocks blocks={r.scoring} />
+  </>;
+}
+
 const words = (blocks: RuleBlock[]) => blocks.reduce((n, b) => n + (b.kind === "list" ? b.items.join(" ") : b.kind === "p" || b.kind === "label" ? b.text : b.rows.flat().join(" ")).split(/\s+/).length, 0);
 
 /**
- * The only public page (owner 2026-12-15), shown at "/" and at "/balata-press" (the permanent address; "/" points search engines to it).
- * An editorial rules guide, phone first: logo, then a green band (Golf is better together / gold label + rule / Balata Press / the app line /
- * Coming in January 2027 | read time / Learn more / photo with caption), then the guide in plain question sections (what it is, how the rules
+ * The Balata Press teaser, shown at "/" and at "/balata-press" (the permanent address; "/" points search engines to it).
+ * An editorial rules guide, phone first (owner 2026-12-16): logo left + "Golf is better together." right, then a green band (Balata Press /
+ * gold "Rules and Scoring" / Presented by + Balata logo / the app line with Learn more to its right / By Cade Barone | read time / photo), then the guide in plain question sections (what it is, how the rules
  * work, how scoring works with an example table), then the waiting list and footer.
  */
 export function PublicPage() {
@@ -49,17 +62,14 @@ export function PublicPage() {
     {structured.map((d, i) => <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(d) }} />)}
     <section className={styles.hero} aria-labelledby="press-title">
       <div className={styles.heroInner}>
-        <p className={styles.brandLine}>{BALATA_PRESS.brandLine}</p>
-        <p className={styles.label}>{BALATA_PRESS.goldLine}</p>
-        <span className={styles.rule} aria-hidden="true" />
         <h1 id="press-title" className={styles.title}>{BALATA_PRESS.name}</h1>
-        <p className={styles.appLine}>{BALATA_PRESS.appLine}</p>
-        <p className={styles.byline}>{BALATA_PRESS.comingLine}<i aria-hidden="true" /><span>{readMinutes} min read</span></p>
-        <a className={styles.button} href="#the-game">Learn more</a>
+        <p className={styles.label}>{BALATA_PRESS.subtitle}</p>
+        <p className={styles.byline}><span>By {BALATA_PRESS.author}</span><i aria-hidden="true" /><span>{readMinutes} minute read</span></p>
+        <p className={styles.presented}><span>{BALATA_PRESS.presentedBy}</span><span className={styles.presentedLogo} role="img" aria-label="Balata" /></p>
+        <p className={styles.appLine}>{BALATA_PRESS.appLine} <a className={styles.button} href="/about">Learn more<span aria-hidden="true">&rarr;</span></a></p>
       </div>
       <figure className={styles.photo}>
-        <div className={styles.frame}><Image src="/marketing/course-hero.jpg" alt="A golf course beside a lake, with palm trees and mountains beyond the fairway" fill priority sizes="(min-width: 700px) 760px, 100vw" /></div>
-        <figcaption className={styles.caption}>{BALATA_PRESS.photoCaption}</figcaption>
+        <div className={styles.frame}><Image src="/marketing/balata-press-foursome.jpg" alt="Four golfers standing together on a fairway at sunrise, with palm trees, a fountain and a mountain behind them" fill priority sizes="(min-width: 700px) 760px, 100vw" /></div>
       </figure>
     </section>
 
@@ -68,11 +78,11 @@ export function PublicPage() {
         <h2>What is Balata Press?</h2>
         <p className={styles.lead}>{rule.summary}</p>
 
-        <h2>How do the rules work?</h2>
-        <Blocks blocks={rule.rules} />
-
-        <h2>How does scoring work?</h2>
-        <Blocks blocks={rule.scoring} />
+        <PressFormatSwitch
+          labels={{ "1v1": PRESS_FORMATS["1v1"].label, "2v2": PRESS_FORMATS["2v2"].label }}
+          one={<RulesAndScoring format="1v1" />}
+          two={<RulesAndScoring format="2v2" />}
+        />
       </div>
     </article>
   </PublicShell>;

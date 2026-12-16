@@ -1,4 +1,5 @@
 "use client";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useState } from "react";
 import type { ScoreEdit } from "@/lib/platform/playerRounds";
 import type { TripStatsRow, TripStatsTotals } from "@/lib/platform/tripStats";
@@ -64,7 +65,7 @@ export function GolfTripStats({ stats, changes = [] }: { stats: TripStatsView; c
 }
 
 /** "PGA West Stadium" → "PGA West": the first two words, enough to tell the trip's courses apart. */
-const shortCourse = (name: string) => name.split(/\s+/).slice(0, 2).join(" ");
+const shortCourse = (name: string) => courseDisplayName(name).split(/\s+/).slice(0, 2).join(" ");
 const first = (name: string) => name.split(/\s+/)[0];
 const holeLine = (h: HoleStat) => `${shortCourse(h.course)} #${h.hole}`;
 const stretchLine = (s: StretchStat) => `${shortCourse(s.course)} #${s.from}–${s.to}`;
@@ -88,7 +89,7 @@ function CourseView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: stri
       <ol className={styles.ranked}>
         {c.courses.map((course, i) => <li key={course.course}>
           <span className={styles.rank}>{i + 1}</span>
-          <span className={styles.rankName}>{course.course}</span>
+          <span className={styles.rankName}>{courseDisplayName(course.course)}</span>
           <b>{toPar(course.avgToPar, 1)}</b>
         </li>)}
       </ol>

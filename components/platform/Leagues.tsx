@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -62,7 +63,7 @@ export function LeaguesHome({ preview }: { preview?: MyLeague[] } = {}) {
           return rows.length > 0 && <section key={section} aria-label={section}>
             <h2 className={league.heading}>{section}</h2>
             <ul className={league.leagueList}>{rows.map((l) => <li key={l.id}><Link href={appHref(`/leagues/${l.id}`)}>
-              <span><strong>{l.name}</strong><small>{l.course} · {dayLabel(l.date)} · {l.playerCount} {l.playerCount === 1 ? "player" : "players"}</small></span>
+              <span><strong>{l.name}</strong><small>{courseDisplayName(l.course)} · {dayLabel(l.date)} · {l.playerCount} {l.playerCount === 1 ? "player" : "players"}</small></span>
               <ChevronRight size={18} aria-hidden="true" />
             </Link></li>)}</ul>
           </section>;
@@ -112,7 +113,7 @@ export function LeagueCreate() {
         <label className={styles.field}><span>League name</span>
           <input value={name} maxLength={60} placeholder="e.g. Thursday Night League" onChange={(e) => setName(e.target.value)} /></label>
         <div className={styles.field}><span>Course</span>
-          <button type="button" className={styles.gameButton} onClick={() => setChoosing(true)}>{picked?.course.name}<small>{picked && `${dayLabel(picked.date)}${picked.course.tee ? ` · ${picked.course.tee.name} tees` : ""}`}</small></button></div>
+          <button type="button" className={styles.gameButton} onClick={() => setChoosing(true)}>{courseDisplayName(picked?.course.name)}<small>{picked && `${dayLabel(picked.date)}${picked.course.tee ? ` · ${picked.course.tee.name} tees` : ""}`}</small></button></div>
         <fieldset className={styles.field}><legend>Leaderboard</legend>
           <div className={styles.choices}>{(["Gross", "Net"] as const).map((value) =>
             <button key={value} type="button" aria-pressed={scoring === value} onClick={() => setScoring(value)}>{value}</button>)}</div>
@@ -173,7 +174,7 @@ export function LeagueJoin({ code }: { code: string }) {
         : look.status === "missing" ? <><p className={styles.error} role="alert">No league has the code {formatCode(code)}. Check it with your organizer and try again.</p><Link href="/leagues" className={styles.secondary}>Try another code</Link></>
         : look.status === "error" ? <p className={styles.error} role="alert">{look.message}</p>
         : <><h1 className={styles.title}>{look.l.name}</h1>
-          <p className={styles.place}>{look.l.course} · {dayLabel(look.l.date)} · Organized by {look.l.organizerName} · {look.l.playerCount} {look.l.playerCount === 1 ? "player" : "players"}</p>
+          <p className={styles.place}>{courseDisplayName(look.l.course)} · {dayLabel(look.l.date)} · Organized by {look.l.organizerName} · {look.l.playerCount} {look.l.playerCount === 1 ? "player" : "players"}</p>
           <form className={styles.form} onSubmit={(e) => { e.preventDefault(); void join(look.l); }}>
             {look.l.member ? <Link href={appHref(`/leagues/${look.l.id}`)} className={styles.primary}>You&apos;re in. Open league <ArrowRight size={16} aria-hidden="true" /></Link>
               : look.l.status === "ended" ? <p className={styles.error} role="alert">This league has ended.</p>

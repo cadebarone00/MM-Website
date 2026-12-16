@@ -5,6 +5,7 @@
  * notification has a bucket of approved lines and the app picks one; links only go to the approved official sites below.
  * Approved wording and rules live in project_specs.md ("the Mom section"). Add a line or a notification only after approval.
  */
+import { courseDisplayName } from "./courseDisplayName.ts";
 import type { TripTravel } from "./tripTravel.ts";
 
 /** Airlines' official check-in pages (approved list). Matched by name or by the flight number's airline code. */
@@ -95,5 +96,5 @@ export function nextRoundReminder(rounds: MomRound[], today: string, afterRound:
   // Two rounds the same day: the earlier round gets the earlier tee time.
   const position = rounds.filter(round => round.date === next.date).sort((a, b) => a.number - b.number).indexOf(next);
   const teeTime = myTeeTimes.filter(start => start.startsWith(next.date)).sort()[position];
-  return { line: `Next up is ${next.course}`, sub: [next.format, `Round ${next.number}`, teeTime && clock(teeTime)].filter(Boolean).join(" · ") };
+  return { line: `Next up is ${courseDisplayName(next.course) || next.course}`, sub: [next.format, `Round ${next.number}`, teeTime && clock(teeTime)].filter(Boolean).join(" · ") };
 }

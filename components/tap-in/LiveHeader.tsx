@@ -8,6 +8,7 @@ import { tvFromWatch } from "@/lib/platform/liveTvFromWatch";
 import type { WatchView } from "@/lib/platform/watchView";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import styles from "./LiveHeader.module.css";
+import { FollowButton } from "./FollowButton";
 
 const POLL_MS = 15_000;
 /** Biggest and smallest a team name gets (px). */
@@ -67,6 +68,7 @@ export function LiveHeader({ code, sample }: { code: string; sample?: WatchView 
       {data?.place && <p className={styles.place}>{data.place}</p>}
       <div className={styles.presentedRow}><p className={styles.presented}>Presented by</p><span className={styles.logo} role="img" aria-label="Balata" /></div>
       <StatusLine items={data?.statusItems ?? []} />
+      {!sample && <FollowButton code={code} />}
     </div>
   </header>;
 }

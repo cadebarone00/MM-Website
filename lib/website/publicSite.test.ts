@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isPublicSitePath, normalizeLaunchEmail, publicSiteLockEnabled } from "./publicSite";
 
-test("front page, marketing tabs, sign-in pages, api and files are public", () => {
-  for (const path of ["/", "/website", "/website/help", "/login", "/login/email", "/auth/callback", "/forgot-password",
-    "/reset-password", "/start/log-in", "/start/forgot", "/start/reset-code", "/start/reset-password", "/api/launch-interest", "/.well-known/apple-app-site-association", "/manifest.webmanifest", "/fonts/a.woff2"]) {
+test("only approved marketing pages, sign-in pages and required files are public", () => {
+  for (const path of ["/", "/balata-press", "/login", "/login/email", "/auth/callback", "/forgot-password",
+    "/reset-password", "/start/log-in", "/start/forgot", "/start/reset-code", "/start/reset-password", "/.well-known/apple-app-site-association", "/manifest.webmanifest", "/fonts/a.woff2"]) {
     assert.equal(isPublicSitePath(path), true, path);
   }
 });
@@ -30,10 +30,10 @@ test("email box accepts real emails only", () => {
   }
 });
 
-test("the waitlist is closed unless WAITLIST_OPEN is exactly on", async () => {
+test("the waitlist is open unless WAITLIST_OPEN is off (owner 2026-12-16)", async () => {
   const { waitlistOpen } = await import("./publicSite");
-  assert.equal(waitlistOpen({}), false);
-  for (const v of ["", "off", "true", "1", "yes", "onn"]) assert.equal(waitlistOpen({ WAITLIST_OPEN: v }), false, v);
-  assert.equal(waitlistOpen({ WAITLIST_OPEN: "on" }), true);
-  assert.equal(waitlistOpen({ WAITLIST_OPEN: " ON " }), true);
+  assert.equal(waitlistOpen({}), true);
+  for (const v of ["", "on", "true", " ON "]) assert.equal(waitlistOpen({ WAITLIST_OPEN: v }), true, v);
+  assert.equal(waitlistOpen({ WAITLIST_OPEN: "off" }), false);
+  assert.equal(waitlistOpen({ WAITLIST_OPEN: " OFF " }), false);
 });

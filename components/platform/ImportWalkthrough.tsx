@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { toParLabel } from "@/lib/platform/teamWin";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -174,7 +175,7 @@ function Walkthrough({ endpoint = "/api/golf-trips/import", backHref = "/golf-tr
         <div className={styles.field}>Course
           {typing.has(r.number)
             ? <input aria-label={`Round ${r.number} course name`} value={r.course} maxLength={200} placeholder="Course name" autoFocus onChange={(e) => update((d) => { d.rounds[i].course = e.target.value; })} />
-            : <button type="button" className={styles.picker} data-empty={!r.course} onClick={() => setPicking(i)}><Search size={16} aria-hidden="true" /><span>{r.course || "Search courses"}</span></button>}
+            : <button type="button" className={styles.picker} data-empty={!r.course} onClick={() => setPicking(i)}><Search size={16} aria-hidden="true" /><span>{courseDisplayName(r.course) || "Search courses"}</span></button>}
           <button type="button" className={styles.typeInstead} onClick={() => setTyping((t) => { const n = new Set(t); if (n.has(r.number)) n.delete(r.number); else n.add(r.number); return n; })}>
             {typing.has(r.number) ? "Search courses instead" : "Can't find it? Type it instead"}</button>
         </div>

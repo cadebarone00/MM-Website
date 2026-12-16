@@ -1,15 +1,15 @@
 /**
  * The glue between middleware.ts and the mode engine (siteMode.ts), kept free of Next.js so it can be tested with fake visitors.
  *
- * SITE_ACCESS_ENGINE   off (default, unset)  the old lock in publicSite.ts keeps running; this module does nothing.
+ * SITE_ACCESS_ENGINE   off (default, unset)  the legacy lock in publicSite.ts remains active.
  *                      shadow                the engine runs and only LOGS what it would have done; nobody is blocked.
- *                      on                    the engine decides.
+ *                      on                    the engine decides. Production defaults to on when the flag is unset.
  * SITE_MODE            private | prelaunch | launch (see resolveSiteMode: unset = prelaunch, a typo = private, launch is held back).
- * SPECTATORS_PUBLIC    "off" turns Balata Live spectator access off for non-admins; anything else leaves it on (default).
+ * SPECTATORS_PUBLIC    "on" explicitly opens approved spectator pages; otherwise they require an approved login.
  * WAITLIST_OPEN        "on" opens the email waitlist (publicSite.ts waitlistOpen).
  *
- * Who gets in (owner 2026-12-15): ADMINS ONLY (profiles.platform_role = 'admin': the owner and Cam). Testers are not let in yet, so
- * every signed-in non-admin is treated as "not a tester". Anything that can't be checked fails closed.
+ * Who gets in initially: ADMINS ONLY (profiles.platform_role = 'admin': Cade and Cam). Testers can be added later
+ * once there is an approved, revocable source of truth. Anything that can't be checked fails closed.
  */
 import { decideAccess, resolveSiteMode, STRANGER, type AccessConfig, type Decision, type ResolvedSiteMode, type Visitor } from "./siteMode";
 import { waitlistOpen } from "./publicSite";
@@ -17,13 +17,15 @@ import { waitlistOpen } from "./publicSite";
 export type EngineSetting = "off" | "shadow" | "on";
 export function engineSetting(env: Record<string, string | undefined> = process.env): EngineSetting {
   const v = env.SITE_ACCESS_ENGINE?.trim().toLowerCase();
-  return v === "on" || v === "shadow" ? v : "off";
+  if (v === "on" || v === "shadow") return v;
+  if (v === "off") return "off";
+  return env.VERCEL_ENV === "production" ? "on" : "off";
 }
 
 export function accessConfig(env: Record<string, string | undefined> = process.env): AccessConfig & { mode: ResolvedSiteMode } {
   return {
     mode: resolveSiteMode(env.SITE_MODE),
-    spectatorPublic: env.SPECTATORS_PUBLIC?.trim().toLowerCase() !== "off",
+    spectatorPublic: env.SPECTATORS_PUBLIC?.trim().toLowerCase() === "on",
     waitlistOpen: waitlistOpen(env),
   };
 }

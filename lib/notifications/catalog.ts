@@ -91,6 +91,23 @@ export const NOTIFICATION_CATALOG = [
     { title: "That's a wrap on Round {Round} 🏁", body: "Results are in for {Course}." },
     { title: "Final scores are in", body: "Round {Round} at {Course} is locked. Check the standings." },
   ] },
+  // Balata Live followers (project_specs.md "Balata Live — Follow", owner 2026-12-16): DRAFT wording, not approved yet, so
+  // nothing sends (lib/notifications/followPushes.ts). Followers aren't on the trip, so the tap opens Balata Live.
+  { kind: "followRoundStarted", name: "Followed: round started", switch: "scoresPosted", icon: "flame", audience: "Followers of the trip on Balata Live (not its members)", trigger: "The first group of a round starts", link: "/live", surfaces: ["phone"], approved: false, wording: [
+    { title: "{Trip} is underway", body: "Round {Round} just started at {Course}. Follow along live." },
+    { title: "Round {Round} is live", body: "{Trip} teed off at {Course}." },
+    { title: "{Trip}: Round {Round} started", body: "Watch the scores come in on Balata Live." },
+  ] },
+  { kind: "followRoundFinal", name: "Followed: round final", switch: "scoresPosted", icon: "trophy", audience: "Followers of the trip on Balata Live (not its members)", trigger: "Every card in the round is submitted", link: "/live", surfaces: ["phone"], approved: false, wording: [
+    { title: "{Trip}: Round {Round} is final", body: "See the results from {Course}." },
+    { title: "Round {Round} is in the books", body: "{Trip} finished up at {Course}. Check the standings." },
+    { title: "Results are in", body: "{Trip} Round {Round} at {Course} is final." },
+  ] },
+  { kind: "followTripFinal", name: "Followed: trip final", switch: "scoresPosted", icon: "trophy", audience: "Followers of the trip on Balata Live (not its members)", trigger: "The trip's last round is final", link: "/live", surfaces: ["phone"], approved: false, wording: [
+    { title: "{Trip} is final", body: "See who won on Balata Live." },
+    { title: "That's a wrap on {Trip}", body: "The final results are in." },
+    { title: "{Trip} has a winner", body: "Check the final standings." },
+  ] },
   // More notifications (owner-approved 2026-12-06, project_specs.md "More notifications"; lib/notifications/eventPushes.ts).
   { kind: "cardReminder", name: "Submit your card", switch: "scoresPosted", icon: "clipboardCheck", audience: "A player whose card is full but not submitted", trigger: "30 minutes after every hole has a score, if the card still isn't submitted (Trip, Tourney, League scorer, Play)", link: `${TRIP}/round`, surfaces: ALL, approved: true, personal: true, wording: [
     { title: "Don't forget to submit your card", body: "{Course} · tap to submit" },

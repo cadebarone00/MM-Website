@@ -32,13 +32,14 @@ test("Flights slide: the next flight, else no upcoming flights, else add your fl
 });
 
 test("Big Board slides: no itinerary = Flights; nothing ahead = one Itinerary slide; plans in time order with NEXT first", () => {
-  assert.equal(homeSlides(undefined, "2026-04-22T08:00", undefined, undefined)[0].key, "flights");
+  assert.equal(homeSlides(undefined, "2026-04-22T08:00", undefined)[0].key, "flights");
   const past = [{ id: "a", kind: "dinner", title: "Dinner", startsAt: "2026-04-20T19:00" }];
-  const nothing = homeSlides(past as never, "2026-04-22T08:00", undefined, undefined);
+  const nothing = homeSlides(past as never, "2026-04-22T08:00", undefined);
   assert.deepEqual(nothing.map((s) => [s.key, s.when]), [["nothing", "Nothing else coming up"]]);
   const plans = [{ id: "b", kind: "dinner", title: "Dinner", startsAt: "2026-04-22T19:00" }, { id: "c", kind: "teeTime", title: "Round 2", startsAt: "2026-04-23T08:00" }];
-  const slides = homeSlides(plans as never, "2026-04-22T08:00", undefined, undefined);
-  assert.deepEqual(slides.map((s) => s.key), ["b", "c"]);
+  const slides = homeSlides(plans as never, "2026-04-22T08:00", undefined);
+  // Golf never shows in Coming up (owner 2026-12-16): the tee time is left out.
+  assert.deepEqual(slides.map((s) => s.key), ["b"]);
   assert.equal(slides[0].status, "NEXT");
   assert.ok(slides.every((s) => s.opens === "itinerary"));
 });
@@ -159,4 +160,12 @@ test("my day: an individual trip shows my name, thru and score to par", () => {
 
 test("my day: no round today (week before, day after) → null so Home shows its Mom content", () => {
   for (const kind of ["weekBefore", "dayBefore", "dayAfter", "weekAfter"] as const) assert.equal(mineAt({ kind }), null, kind);
+});
+
+test("Home view carries the golf box (owner 2026-12-16)", () => {
+  const p = sampleTripPage({ ...sampleOptions, moment: { kind: "round", round: 3, phase: "live" } });
+  const view = tripHomeView(p, "2027-04-23T10:00", []);
+  assert.ok(["today", "next", "none"].includes(view.golf.state));
+  assert.ok(Array.isArray(view.golf.sections));
+  assert.ok(!JSON.stringify(view.golf).includes("·"));
 });

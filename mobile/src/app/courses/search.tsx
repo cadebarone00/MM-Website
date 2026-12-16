@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useRef, useState } from "react";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -92,7 +93,7 @@ export default function CourseSearch() {
             : !result.courses.length ? <SearchNote>{`No results for “${words}”. Try the club name or the city.`}</SearchNote>
             : (
               <>
-                {result.courses.map((course) => <SearchRow key={course.ref} title={course.name} subtitle={courseLine(course)} icon="flag" onPress={() => pick(course)} />)}
+                {result.courses.map((course) => <SearchRow key={course.ref} title={courseDisplayName(course.name)} subtitle={courseLine(course)} icon="flag" onPress={() => pick(course)} />)}
                 {result.attribution ? <Text style={styles.credit}>{result.attribution}</Text> : null}
               </>
             )
@@ -107,9 +108,9 @@ export default function CourseSearch() {
               <Pressable accessibilityRole="button" onPress={() => forget(null)} style={styles.clear}><Text style={styles.clearText}>Clear all</Text></Pressable>
             </View>
             {recents.map((course) => (
-              <SearchRow key={course.id} title={course.name} subtitle={courseLine(course)} icon="flag" onPress={() => pick(course)}
+              <SearchRow key={course.id} title={courseDisplayName(course.name)} subtitle={courseLine(course)} icon="flag" onPress={() => pick(course)}
                 end={(
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${course.name} from recent`} onPress={() => forget(course.id)} style={styles.remove}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${courseDisplayName(course.name)} from recent`} onPress={() => forget(course.id)} style={styles.remove}>
                     <SymbolView name="xmark" size={14} tintColor={colors.searchMuted} />
                   </Pressable>
                 )} />

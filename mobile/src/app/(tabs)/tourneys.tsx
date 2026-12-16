@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -75,7 +76,7 @@ export default function Tourneys() {
   const code = load.status === "ok" ? load.data.codeTournaments : [];
   const past = load.status === "ok" && load.data.past.signedIn && load.data.past.ok ? load.data.past.tournaments : [];
   const current = playing?.signedIn && playing.ok ? playing.tournaments : [];
-  const codeItem = (t: MyCodeTournament, phase: TripPhase): Item => ({ key: t.id, name: t.name, meta: [t.course, t.firstDate].filter(Boolean).join(" · "), phase, onPress: () => setSheet({ visible: true, id: t.id }) });
+  const codeItem = (t: MyCodeTournament, phase: TripPhase): Item => ({ key: t.id, name: t.name, meta: [courseDisplayName(t.course), t.firstDate].filter(Boolean).join(" · "), phase, onPress: () => setSheet({ visible: true, id: t.id }) });
   const pastItem = (t: PastTournament, phase: TripPhase): Item => ({ key: `${t.href}-${t.year}`, name: `${t.name} ${t.year}`, meta: [t.destination, t.startDate].filter(Boolean).join(" · "), phase, onPress: () => setHistory(t) });
   const live = code.filter((t) => t.status === "live");
   const items: Item[] = [

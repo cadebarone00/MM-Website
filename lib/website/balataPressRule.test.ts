@@ -14,7 +14,7 @@ test("Balata Press has the same shape as every game in the library (summary, rul
   assert.deepEqual(rule.related, []);
   assert.ok(rule.seoTitle.length <= 60, rule.seoTitle);
   assert.ok(rule.seoDescription.length <= 160 && rule.seoDescription.length >= 80, `${rule.seoDescription.length}`);
-  assert.equal(rule.summary.split(/(?<=[.!?])\s+/).length, 2, "two sentences, like every game's summary");
+  assert.equal(rule.summary.split(/(?<=[.!?])\s+/).length, 3, "the owner's three-sentence summary (2026-12-16)");
   assert.match(plainText(gameFaqJsonLd(rule).mainEntity[0].acceptedAnswer.text), /Two or four/);
 });
 
@@ -44,9 +44,9 @@ test("the scoring list gives the three outcomes of a press, from the engine", ()
   const list = rule.scoring.find((b) => b.kind === "list");
   assert.ok(list && list.kind === "list");
   const text = list.items.join(" ");
-  assert.match(text, /next hole:\*\* the margin\. Win the first hole by 2 strokes and the press pays 2/);
+  assert.match(text, /next hole:\*\* the margin\. Won the first hole by 2 strokes\? That press pays 2/);
   assert.match(text, /tie the next hole:\*\* 0 points/);
-  assert.match(text, /lose the next hole:\*\* the other side gets 1 point/);
+  assert.match(text, /lose the next hole:\*\* the other side gets 1 point for the last hole plus the point for winning the hole: 2 total points/);
 });
 
 test("the strategy tips only say what the rules support", () => {
@@ -56,4 +56,20 @@ test("the strategy tips only say what the rules support", () => {
   // a one-stroke press can never beat banking: win = 1 (same), tie = 0, loss = opponent gets 1
   const engine = (nextA: number, nextB: number) => scorePressMatch([{ a: [4], b: [5], press: true }, { a: [nextA], b: [nextB], press: false }], 3).holes[0].points;
   assert.deepEqual([engine(4, 5), engine(4, 4), engine(5, 4)], [1, 0, -1]);
+});
+
+test("the 1 vs 1 / 2 vs 2 switch: each format swaps only its own rules, and the 2 vs 2 example comes from the real engine", () => {
+  const one = balataPressRule("1v1"), two = balataPressRule("2v2");
+  const items = (r: typeof one) => r.rules.flatMap((b) => (b.kind === "list" ? b.items : []));
+  assert.ok(items(one)[0].startsWith("**Play 1 against 1.**"));
+  assert.ok(items(two)[0].startsWith("**Play 2 against 2.**"));
+  assert.match(items(two).join(" "), /other side's worst score/);
+  assert.doesNotMatch(items(one).join(" "), /best ball|worst score/);
+  // every other rule is the shared text, unchanged
+  assert.deepEqual(items(one).slice(1, 4), items(rule).slice(1, 4));
+  const table = two.scoring.find((b) => b.kind === "table");
+  assert.ok(table && table.kind === "table");
+  assert.equal(table.rows.length, 6);
+  assert.deepEqual(table.rows.map((r) => r[4]), ["You 1", "Them 2", "Them 1", "0", "You 2", "You 1"]);
+  assert.match(two.scoring.map((b) => (b.kind === "p" ? b.text : "")).join(" "), /Final score: You 4, Them 3\./);
 });

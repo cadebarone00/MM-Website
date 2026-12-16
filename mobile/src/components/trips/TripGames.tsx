@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { roundDay } from "@/lib/platform/golfTab";
@@ -13,6 +14,7 @@ import { SymbolView } from "expo-symbols";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
+import { GlassSegments } from "./GlassSegments.tsx";
 
 /**
  * Golf → Games in the app (website GolfTripGames, project_specs.md Golf Trips part 2d slice 2): games with the people in
@@ -67,11 +69,8 @@ export function TripGames({ match, rounds, saved }: { match: GolfMatchPreview; r
 
   return (
     <View style={{ gap: 14 }}>
-      <View style={styles.statusTabs} accessibilityRole="tablist" accessibilityLabel="Game status">
-        {(["Active", "Settled"] as const).map((s) => <Pressable key={s} accessibilityRole="tab" accessibilityState={{ selected: view === s }} onPress={() => setView(s)} style={styles.statusTab}>
-          <Text style={[styles.statusText, view === s && styles.statusTextOn]}>{s}</Text>
-        </Pressable>)}
-      </View>
+      {/* Active / Settled (owner 2026-12-16): the same glass slider as the Golf tab's Team / Indi. */}
+      <GlassSegments role="radio" label="Game status" value={view} onPress={setView} items={[{ id: "Active", text: "Active" }, { id: "Settled", text: "Settled" }]} />
       <View style={styles.head}>
         <Text style={styles.heading} accessibilityRole="header">Your Games</Text>
         {!panel && <Pressable accessibilityRole="button" accessibilityLabel="New game" onPress={() => setPanel({})} hitSlop={6} style={({ pressed }) => [styles.newButton, pressed && { opacity: 0.8 }]}>
@@ -184,7 +183,7 @@ function GameSetup({ group, rounds, current, edit, onCancel, onSave }: { group: 
   };
   return <GoldBox style={styles.card} accessibilityLabel={edit ? "Edit game" : "New game"}>
     {!edit && <>
-      <Step label={`${round.date ? `${roundDay(round.date)} · ` : ""}Round ${round.number}`} value={round.course || "Course TBD"} prev={roundIndex > 0} next={roundIndex < rounds.length - 1}
+      <Step label={`${round.date ? `${roundDay(round.date)} · ` : ""}Round ${round.number}`} value={courseDisplayName(round.course) || "Course TBD"} prev={roundIndex > 0} next={roundIndex < rounds.length - 1}
         onPrev={() => setRoundIndex(roundIndex - 1)} onNext={() => setRoundIndex(roundIndex + 1)} name="round" />
       <Text style={styles.label}>Players</Text>
       {group.map((name, i) => {
@@ -274,10 +273,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   down: { color: colors.tripSit },
   playerRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: minTap },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
-  statusTabs: { flexDirection: "row", marginHorizontal: gutter },
-  statusTab: { flex: 1, minHeight: minTap, alignItems: "center", justifyContent: "center" },
-  statusText: { fontFamily: fonts.capsBold, fontSize: 15, color: "rgba(251,248,241,0.6)" },
-  statusTextOn: { color: colors.avatarGold, textShadowColor: "rgba(220,196,149,0.45)", textShadowRadius: 10, textShadowOffset: { width: 0, height: 0 } },
   heading: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 28, color: colors.white },
   emptyLine: { marginHorizontal: gutter, fontFamily: fonts.capsSemibold, fontSize: 14, lineHeight: 20, color: colors.cream },
 });

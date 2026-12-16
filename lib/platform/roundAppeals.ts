@@ -2,6 +2,8 @@
  * Appeal an imported score (owner 2026-12-14, supabase/imported_round_appeals.sql). Shared by the route and the app:
  * what the Appeal button gets, and the check on what the app sends.
  */
+import { courseDisplayName } from "./courseDisplayName";
+
 export type AppealInfo = {
   tripId: string; tripName: string; roundNumber: number; course: string; date: string; total: number; holesPlayed: 9 | 18; isImporter: boolean;
   /** The strokes hole by hole (rounds saved hole by hole); null for a total-only round. */
@@ -29,5 +31,5 @@ export function appealFromBody(body: unknown, holesPlayed: number | null): { tot
 export function appealHeading(info: { roundNumber: number; course: string; date: string }): string {
   const day = new Date(`${info.date.slice(0, 10)}T12:00:00Z`);
   const when = Number.isNaN(day.getTime()) ? info.date : day.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-  return `Round ${info.roundNumber} · ${info.course} · ${when}`;
+  return `Round ${info.roundNumber} · ${courseDisplayName(info.course)} · ${when}`;
 }

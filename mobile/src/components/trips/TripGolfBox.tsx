@@ -1,0 +1,155 @@
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { GolfBox, GolfBoxSection } from "@/lib/platform/golfBox";
+import { countdownParts } from "@/lib/platform/momNotifications";
+import { matchBoxSummary } from "@/lib/platform/matchBoxView";
+import { matchDraftCountdown } from "@/lib/platform/matchDraftStatus";
+import { teeTimeLabel } from "@/lib/platform/golfTab";
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
+import { localStamp } from "~/lib/useDraftClock.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, minTap, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
+import { MATCH_GLASS_CORNER, MatchCardHalf } from "./TripGolf.tsx";
+import type { TeamPaint } from "./teamPaint.ts";
+
+/**
+ * Trip Home → the golf box at the top (project_specs.md "Trip Home — the golf box at the top", owner 2026-12-16): the Golf
+ * tab match box's glass look. ROUND n + the course on the left, TEE TIME + the countdown under it on the right, then one
+ * section per competition I'm in (a match with each side's players stacked; "Round n/N of … Comp"), then Start Round.
+ * Never "·" between pieces (owner rule).
+ */
+export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, scoringRound, onOpenScoring, onOpenMatch }: {
+  box: GolfBox; paint?: [TeamPaint, TeamPaint];
+  startRound: number | null; startReady: boolean; onStartRound?: () => void;
+  scoringRound: number | null; onOpenScoring?: () => void;
+  onOpenMatch: (round: number, matchIndex: number) => void;
+}) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const match = box.sections.find((s) => s.kind === "match");
+  // Like the match box: the leading team's corner glows in its color (none before it starts or when level).
+  const leader = match?.kind === "match" ? match.view.leader : null;
+  const glow = paint && leader ? { color: paint[leader === "left" ? 0 : 1].glow, corner: leader } : null;
+  if (box.state === "none") return (
+    <LiftedBox glass corner={MATCH_GLASS_CORNER} contentStyle={styles.inside}>
+      <Text style={styles.label}>GOLF</Text>
+      <Text style={styles.empty}>No rounds scheduled yet</Text>
+    </LiftedBox>
+  );
+  return (
+    <LiftedBox glass corner={MATCH_GLASS_CORNER} glow={glow} contentStyle={styles.inside}>
+      <View style={styles.head}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.label}>{box.state === "next" ? `NEXT UP  ROUND ${box.round}` : `ROUND ${box.round}`}</Text>
+          <Text style={styles.course} numberOfLines={1}>{courseDisplayName(box.course)}</Text>
+        </View>
+        <View style={styles.teeSide}>
+          <Text style={styles.label}>TEE TIME</Text>
+          <Text style={styles.tee}>{box.teeTime ? teeTimeLabel(box.teeTime) : "TBD"}</Text>
+          {box.phase === "before" && box.teeTime && box.date ? <Countdown target={`${box.date}T${box.teeTime}:00`} /> : null}
+        </View>
+      </View>
+      {box.sections.map((section, i) => <View key={i}>
+        <View style={styles.line} />
+        <Section section={section} onOpenMatch={box.round ? (index) => onOpenMatch(box.round!, index) : undefined} />
+      </View>)}
+      {box.state === "today" && <StartRow box={box} startRound={startRound} startReady={startReady} onStartRound={onStartRound} scoringRound={scoringRound} onOpenScoring={onOpenScoring} />}
+    </LiftedBox>
+  );
+}
+
+/** Time to the tee: "2d 4h" a day or more out, else "2:14:33"; "Teeing off" once it's time. Ticks every second. */
+function Countdown({ target }: { target: string }) {
+  const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
+  const [now, setNow] = useState(() => localStamp());
+  useEffect(() => { const timer = setInterval(() => setNow(localStamp()), 1000); return () => clearInterval(timer); }, []);
+  const parts = countdownParts(target, now);
+  const text = !parts ? "Teeing off" : parts.days ? `${parts.days}d ${parts.hours}h` : `${parts.hours}:${pad(parts.minutes)}:${pad(parts.seconds)}`;
+  return <Text style={styles.countdown} accessibilityRole="timer">{text}</Text>;
+}
+const pad = (n: number) => String(n).padStart(2, "0");
+
+function Section({ section, onOpenMatch }: { section: GolfBoxSection; onOpenMatch?: (matchIndex: number) => void }) {
+  const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
+  // A picked match = the Golf tab match box (owner 2026-12-16), minus the tee time (it's top right): THRU n while
+  // playing, F when done, the match score on the leading side.
+  if (section.kind === "match") {
+    const { view } = section;
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={`Open match ${section.number}. ${matchBoxSummary(view, section.number)}`}
+        onPress={() => onOpenMatch?.(section.matchIndex)} disabled={!onOpenMatch} style={({ pressed }) => [styles.section, pressed && { opacity: 0.75 }]}>
+        <Text style={[styles.label, { alignSelf: "center" }]}>MATCH {section.number}</Text>
+        <View style={styles.matchRow}>
+          <MatchCardHalf side={view.left} align="left" leading={view.leader === "left"} />
+          <View style={styles.middle}>
+            {view.status.kind === "final" ? <Text style={styles.middleMain}>F</Text>
+              : view.status.kind === "thru" ? <><Text style={styles.middleSub}>THRU</Text><Text style={styles.middleMain}>{view.status.holes || " "}</Text></> : null}
+          </View>
+          <MatchCardHalf side={view.right} align="right" leading={view.leader === "right"} />
+        </View>
+      </Pressable>
+    );
+  }
+  if (section.kind === "awaiting") return (
+    <View style={[styles.section, { alignItems: "center" }]}>
+      <Text style={styles.text}>Awaiting Match Selection</Text>
+      {section.target !== null && <DraftCountdown target={section.target} />}
+    </View>
+  );
+  if (section.kind === "team") return <View style={styles.section}><Text style={styles.label}>{section.title}</Text>{!!section.team && <Text style={styles.text}>{section.team}</Text>}</View>;
+  // The individual (owner 2026-12-16): "Round n/N" and its format on the right, nothing else.
+  return (
+    <View style={styles.indiRow}>
+      <Text style={[styles.text, { flex: 1 }]} numberOfLines={1}>{section.round}</Text>
+      <Text style={styles.text} numberOfLines={1}>{section.format}</Text>
+    </View>
+  );
+}
+
+/** Time to Match Selection ("1d 2h 3m 4s"), ticking every second. */
+function DraftCountdown({ target }: { target: number }) {
+  const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  return <Text style={styles.countdown} accessibilityRole="timer">{matchDraftCountdown(target, now)}</Text>;
+}
+
+function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onOpenScoring }: { box: GolfBox; startRound: number | null; startReady: boolean; onStartRound?: () => void; scoringRound: number | null; onOpenScoring?: () => void }) {
+  const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
+  if (onOpenScoring && scoringRound === box.round) return <><View style={styles.line} /><Pressable accessibilityRole="button" onPress={onOpenScoring} style={({ pressed }) => [styles.button, pressed && { opacity: 0.78 }]}><Text style={styles.buttonText}>Open Scorecard</Text></Pressable></>;
+  if (startReady && onStartRound && startRound === box.round) return <><View style={styles.line} /><Pressable accessibilityRole="button" accessibilityLabel={`Start round ${box.round}`} onPress={onStartRound} style={({ pressed }) => [styles.button, pressed && { opacity: 0.78 }]}><Text style={styles.buttonText}>Start Round</Text></Pressable></>;
+  if (box.phase !== "before") return null;
+  return <>
+    <View style={styles.line} />
+    <View accessibilityRole="button" accessibilityState={{ disabled: true }} accessibilityLabel="Start Round. Waiting for the organizer to start" style={[styles.button, styles.buttonOff]}><Text style={[styles.buttonText, styles.buttonTextOff]}>Start Round</Text></View>
+    <Text style={styles.waiting}>Waiting for the organizer to start</Text>
+  </>;
+}
+
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
+  inside: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 14 },
+  head: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  // Spectral, our font (owner 2026-12-16), like the Golf tab's "MATCH n".
+  label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: colors.tripGold },
+  course: { marginTop: 3, fontFamily: fonts.bold, fontSize: 18, lineHeight: 22, color: colors.cream },
+  teeSide: { alignItems: "flex-end" },
+  tee: { marginTop: 3, fontFamily: fonts.bold, fontSize: 18, lineHeight: 22, color: colors.cream },
+  countdown: { marginTop: 2, fontFamily: fonts.semibold, fontSize: 13, color: colors.tripLabel, fontVariant: ["tabular-nums"] },
+  line: { height: StyleSheet.hairlineWidth, marginVertical: 12, backgroundColor: colors.tripLineFaint },
+  section: { gap: 8 },
+  matchRow: { flexDirection: "row", alignItems: "center", minHeight: 41 },
+  middle: { width: 72, alignItems: "center" },
+  middleMain: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
+  middleSub: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1, color: colors.white },
+  indiRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  text: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  empty: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 15, color: colors.tripLabel },
+  button: { minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.tripGold },
+  buttonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
+  buttonOff: { backgroundColor: "rgba(255,255,255,0.08)" },
+  buttonTextOff: { color: colors.tripLabel },
+  waiting: { marginTop: 8, textAlign: "center", fontFamily: fonts.regular, fontSize: 12, color: colors.tripLabel },
+});
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

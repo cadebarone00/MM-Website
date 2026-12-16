@@ -43,15 +43,20 @@ async function expectNotWalled(path, why) {
 const preview = process.argv[3] === "waitlist-preview";
 
 // 1. what a visitor sees (the same page at "/" and at "/balata-press")
-for (const p of ["/", "/balata-press"]) await expectOpen(p, ["Golf is better together", "Balata Press", "A new golf game by Balata", "fantasy-style golf leaderboard app", "Coming in January 2027", "Learn more", "What is Balata Press?", "How do the rules work?", "How does scoring work?", "Join the waitlist", "balatagolfapp@gmail.com"]);
+for (const p of ["/", "/balata-press"]) await expectOpen(p, ["Golf is better together", "Balata Press", "Rules and Scoring", "Presented by", "Cade Barone", "minute read", "fantasy-style golf leaderboard app", "Learn more", "balata-press-foursome.jpg", "What is Balata Press?", "How do the rules work?", "How does scoring work?", "Join the waitlist", "Notify me", "balatagolfapp@gmail.com"]);
+await expectOpen("/about", ["About Balata", "Golf is better together", "Balata Press"]);
+await expectWalled("/contact");
+{
+  const privacy = await call("GET", "/privacy");
+  if (privacy.status === 200) fail("privacy remains unpublished", "legal copy must be approved before release"); else pass("privacy remains unpublished pending approval");
+}
 {
   const home = await call("GET", "/");
-  if (/href="\/login/i.test(home.text) || /sign in|log in|dashboard|admin/i.test(home.text.replace(/<script[\s\S]*?<\/script>/g, ""))) fail("home page hides the way in", "a sign-in, dashboard or admin word or link is visible on the home page");
+  if (/href="\/login/i.test(home.text) || /\bsign in\b|\blog in\b|\bdashboard\b|\badmin\b/i.test(home.text.replace(/<script[\s\S]*?<\/script>/g, ""))) fail("home page hides the way in", "a sign-in, dashboard or admin word or link is visible on the home page");
   else pass("home page shows no sign-in link (you type /login yourself)");
-  if (preview) { /Notify me/i.test(home.text) ? pass("preview: the email box is showing") : fail("preview", "the email box is not showing"); }
-  else if (/Notify me/i.test(home.text)) fail("waitlist box hidden", "the email box is showing"); else pass("the email box is hidden until the waitlist is approved (the page says it opens soon)");
+  /Notify me/i.test(home.text) ? pass("the waitlist email box is showing (open by default, owner 2026-12-16)") : fail("waitlist box", "the email box is not showing");
   if (!/<link rel="canonical" href="https:\/\/www\.balatagolfapp\.com\/balata-press"/.test(home.text)) fail("home canonical", "the home page must point search engines at /balata-press"); else pass("home page points search engines at /balata-press");
-  for (const gone of ["Strategy", "FAQ"]) if (home.text.includes(">" + gone + "<")) fail("page is tight", gone + " is still on the page");
+for (const gone of ["Strategy", "FAQ"]) if (home.text.includes(">" + gone + "<")) fail("page is tight", gone + " is still on the page");
 }
 {
   const guide = await call("GET", "/balata-press");
@@ -64,14 +69,14 @@ robots.status === 200 && robots.text.includes("Sitemap:") ? pass("robots.txt") :
 const sitemap = await call("GET", "/sitemap.xml");
 {
   const urls = [...sitemap.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).sort();
-  JSON.stringify(urls) === JSON.stringify(["https://www.balatagolfapp.com/balata-press"])
-    ? pass("sitemap lists only the one public page, at its permanent address") : fail("sitemap", `lists ${JSON.stringify(urls)}`);
+  JSON.stringify(urls) === JSON.stringify(["https://www.balatagolfapp.com/", "https://www.balatagolfapp.com/about", "https://www.balatagolfapp.com/balata-press"])
+    ? pass("sitemap lists only the approved public pages, at their permanent addresses") : fail("sitemap", `lists ${JSON.stringify(urls)}`);
 }
 
 // 2. the wall: every one of these must send a stranger back to the home page
 for (const p of ["/website", "/website/features", "/website/games", "/website/games/best-ball", "/website/help", "/website/open", "/admin", "/admin/launch-interest",
   "/dashboard", "/dev", "/golf-trips", "/profile", "/play/x/2026", "/settings", "/signup", "/start/email", "/balata-live", "/t/maroon/2027",
-  "/templates/past-trip-team.xlsx", "/icons/maroon-m.prompt.txt", "/fonts/barlow/OFL.txt"]) await expectWalled(p);
+  "/templates/past-trip-team.xlsx", "/icons/maroon-m.prompt.txt", "/fonts/barlow/OFL.txt", "/players/not-a-real-photo.png", "/videos/not-a-real-video.mp4"]) await expectWalled(p);
 
 // 3. the file-type trick must not open anything
 for (const p of ["/golf-trips/invite/abc.png", "/golf-trips/join/ABC123.json", "/dashboard/trips/00000000-0000-0000-0000-000000000000.txt", "/profile/someone.svg", "/admin.png", "/website/features.webp"]) await expectWalled(p);
@@ -81,7 +86,7 @@ for (const p of ["/api/app/play", "/api/app/profile", "/api/golf-trips/00000000-
 await expectJson("POST", "/api/golf-trips/00000000-0000-0000-0000-000000000000/scoring", 401, "sign_in_required");
 await expectJson("POST", "/api/auth/signup", 403, "signups_closed");
 await expectJson("POST", "/api/auth/age-check", 403, "signups_closed");
-await expectJson("POST", "/api/launch-interest", 503, "waitlist_closed"); // also in preview: the button is refused and nothing is saved
+await expectJson("POST", "/api/launch-interest", 400); // open, but an empty email is refused before anything is saved
 await expectJson("POST", "/api/account/delete", 401, "sign_in_required");
 
 // 5. what must stay reachable (the wall must not break these)
@@ -91,16 +96,20 @@ await expectNotWalled("/login/email", "you and Cam sign in here");
 await expectNotWalled("/forgot-password", "password reset");
 await expectNotWalled("/.well-known/apple-app-site-association", "iPhone app links");
 await expectNotWalled("/api/app/version", "the app's start-up check");
-await expectNotWalled("/balata-live/WC4ZGX", "Maroon Masters spectators");
-await expectNotWalled("/balata-live/WC4ZGX/tv", "Maroon Masters spectators");
-await expectNotWalled("/tap-in/WC4ZGX", "old spectator links");
-await expectNotWalled("/watch/WC4ZGX", "older spectator links");
-await expectNotWalled("/api/watch/WC4ZGX", "the one read-only spectator call");
+await expectWalled("/balata-live/WC4ZGX");
+await expectWalled("/balata-live/WC4ZGX/tv");
+{
+  // Old /tap-in links are first renamed to /balata-live (next.config.ts); that address must then be walled.
+  const r = await call("GET", "/tap-in/WC4ZGX");
+  if (r.status === 307 && path_(r.location) === "/balata-live/WC4ZGX") await expectWalled("/balata-live/WC4ZGX");
+  else await expectWalled("/tap-in/WC4ZGX");
+}
+await expectWalled("/watch/WC4ZGX");
+await expectJson("GET", "/api/watch/WC4ZGX", 401, "sign_in_required");
 await expectNotWalled("/api/internal/account-deletions", "scheduled jobs check their own secret");
 await expectNotWalled("/marketing/course-hero.jpg", "the home page picture");
 await expectNotWalled("/brand/balata.png", "the logo");
 await expectNotWalled("/og-balata.png", "link preview picture");
-await expectNotWalled("/players/not-a-real-photo.png", "app photos stay as they are for now (missing file = normal 404)");
 
 // 6. spectators still cannot reach anything beyond their one code
 for (const p of ["/api/watch/WC4ZGX/extra", "/balata-live/WC4ZGX/admin", "/api/live/standings"]) {

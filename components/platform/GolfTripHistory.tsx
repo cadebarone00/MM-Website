@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { DatePicker } from "@/components/platform/DatePicker";
 import { DateRangePicker } from "@/components/platform/DateRangePicker";
 
@@ -208,7 +209,7 @@ function PastRoundsTab({ trip, onChange, onOpen }: { trip: PastTrip; onChange: (
       <button type="button" className={`${tripStyles.infoEntry} ${settingsStyles.roundEntry}`} onClick={() => onOpen(round.id)}>
         <span className={tripStyles.eventInfo}>
           <span className={tripStyles.eventHost}>Round {round.number}</span>
-          <span className={tripStyles.eventTitle}>{round.course.name}</span>
+          <span className={tripStyles.eventTitle}>{courseDisplayName(round.course.name)}</span>
           <span className={tripStyles.eventMeta}>
             {round.date && <><Calendar size={14} aria-hidden /><time dateTime={round.date}>{dateLabel(round.date)}</time> ·</>}
             {round.course.par !== null && <span>Par {round.course.par} ·</span>}
@@ -264,7 +265,7 @@ function PastRoundScores({ trip, roundId, onChange, onBack }: { trip: PastTrip; 
   return <div className={styles.root}>
     <button type="button" className={styles.back} onClick={onBack}><ChevronLeft size={18} aria-hidden />{trip.name}</button>
     <div>
-      <h2 className={tripStyles.eventsHeading}>Round {round.number} · {round.course.name}</h2>
+      <h2 className={tripStyles.eventsHeading}>Round {round.number} · {courseDisplayName(round.course.name)}</h2>
       <p className={tripStyles.eventMeta}>{[round.course.place, round.course.par !== null ? `Par ${round.course.par}` : null].filter(Boolean).join(" · ") || "Course details not set"}</p>
     </div>
     <label className={styles.field}>Date played

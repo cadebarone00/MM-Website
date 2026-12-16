@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useState, type ReactNode } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -93,7 +94,7 @@ export function LeagueSettings({ open, onClose, league, isOrganizer, problem, on
             <Section title="League">
               <Info label="Name" value={league.name} />
               <Info label="Date" value={dayLabel(league.date)} />
-              <Info label="Course" value={league.course.name} />
+              <Info label="Course" value={courseDisplayName(league.course.name)} />
               {league.course.tee && <Info label="Tees" value={league.course.tee.name} />}
               <Info label="Status" value={live ? "Live" : "Ended"} />
             </Section>

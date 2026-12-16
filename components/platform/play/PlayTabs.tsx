@@ -1,3 +1,4 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, ChevronRight, History, ListOrdered, Settings2, Users } from "lucide-react";
 import { readableText, safeColor } from "@/components/platform/tournament-site/theme";
@@ -28,7 +29,7 @@ export function PlayMatches({ home }: { home: TournamentHome }) {
       <PlaySection title="Schedule" id="matches-schedule">
         {site.days.length === 0 ? <Holding title="The schedule hasn't been posted yet." />
           : <ul className={styles.rows}>{site.days.flatMap((day) => day.sessions.map((session) => <li key={session.id} className={styles.row}>
-            <span className={styles.rowMain}><strong>{session.label}</strong><small>{day.label} · {session.format} · {site.courses.find((c) => c.id === session.courseId)?.name ?? "Course TBD"}</small></span>
+            <span className={styles.rowMain}><strong>{session.label}</strong><small>{day.label} · {session.format} · {courseDisplayName(site.courses.find((c) => c.id === session.courseId)?.name) || "Course TBD"}</small></span>
             <span className={styles.rowSide}>{session.teeTime}</span>
           </li>))}</ul>}
       </PlaySection>
@@ -152,7 +153,7 @@ export function PlayMore({ home }: { home: TournamentHome }) {
       <PlaySection title="Courses">
         {site.courses.length === 0 ? <Holding title="Courses to be announced." />
           : <ul className={styles.rows}>{site.courses.map((course) => <li key={course.id} className={styles.row}>
-            <span className={styles.rowMain}><strong>{course.name}</strong><small>{[course.location, course.tee !== "TBD" ? `${course.tee} tees` : null, course.par ? `Par ${course.par}` : null, course.yardage ? `${course.yardage.toLocaleString("en-US")} yds` : null].filter(Boolean).join(" · ")}</small></span>
+            <span className={styles.rowMain}><strong>{courseDisplayName(course.name)}</strong><small>{[course.location, course.tee !== "TBD" ? `${course.tee} tees` : null, course.par ? `Par ${course.par}` : null, course.yardage ? `${course.yardage.toLocaleString("en-US")} yds` : null].filter(Boolean).join(" · ")}</small></span>
           </li>)}</ul>}
       </PlaySection>
       <PlaySection title="Tournament info">

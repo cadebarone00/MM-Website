@@ -1,8 +1,9 @@
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { BackButton } from "~/components/BackButton.tsx";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { SymbolView } from "expo-symbols";
-import { Alert, Animated, Modal as NativeModal, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Alert, Animated, Easing, Modal as NativeModal, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -17,6 +18,9 @@ import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Se
 import { WizardNote } from "~/components/setup/Wizard.tsx";
 import { RoundUnlock, StartGroups } from "./TripSetupEditors.tsx";
 import { useDragToClose } from "~/components/dragToClose.ts";
+import { GlassBacking, useGlass } from "~/components/Glass.tsx";
+import { StartRoundPage, YourRoundBox } from "~/components/round/StartRoundPage.tsx";
+import { tripRoundPreviewData } from "~/lib/startRoundData.ts";
 import { SheetGrabber } from "~/components/SheetGrabber.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { SaveButton } from "~/components/SaveButton.tsx";
@@ -42,12 +46,14 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const timeLabel = (t: string) => { const [h, m] = t.split(":").map(Number); return Number.isFinite(h) ? `${h % 12 || 12}:${pad(m)} ${h < 12 ? "AM" : "PM"}` : t; };
 const bump = (t: string) => { const [h, m] = t.split(":").map(Number); const total = (h * 60 + m + 10) % (24 * 60); return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`; };
 
-export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition, saveWith }: {
+export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition, saveWith, tripInfo }: {
   tripId: string; slot: ScheduleSlot | null; values: Record<string, unknown>; basis: SetupBasis; writeMany: WriteMany;
   saveWith?: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>;
   competitive: boolean; players: number; scoring: TripRoundScoring | null; onClose: () => void; onSaved: () => void;
   /** Edit next to a competition: leaves this screen for Trip Settings → Team / Individual Competition, where it's changed. */
   onEditCompetition?: (kind: "team" | "individual") => void;
+  /** The trip, for the Round Preview's top (name, place, dates). */
+  tripInfo?: { name: string; destination: string | null; startDate: string; endDate: string };
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -125,14 +131,18 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
     if (!reply.ok) setProblem("Couldn't load this course's scorecard. You can enter the pars by hand.");
   }
 
+  // Picking a course (owner 2026-12-16, like Play): the round's settings pull up from the bottom.
+  const { height: screenHeight } = useWindowDimensions();
+  const rise = useRef(new Animated.Value(0)).current;
+  const pullUp = () => { rise.setValue(1); Animated.timing(rise, { toValue: 0, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); };
   const pick = (c: CourseResult) => {
     setCourse({ ref: c.ref, name: c.name, place: coursePlace(c), par: c.par });
-    setSearching(false); setProblem(null);
+    setSearching(false); setProblem(null); pullUp();
     void loadCourse(c.ref, true);
   };
   const byHand = (name: string) => {
     setCourse({ ref: null, name, place: "", par: null });
-    setSearching(false); setTees([]); setTee(null); setPars(blankPars()); setSource("manual"); setEditPars(true); setParsSaved(false);
+    setSearching(false); setTees([]); setTee(null); setPars(blankPars()); setSource("manual"); setEditPars(true); setParsSaved(false); pullUp();
   };
   const setPar = (i: number, text: string) => {
     const n = Number(text.replace(/\D/g, "").slice(-1));
@@ -225,6 +235,22 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const info = tee ? teeInfo[tee] : undefined;
   const teeLine = [parTotal ? `Par ${parTotal}` : null, info?.yards ? `${info.yards} yds` : null, info?.rating != null ? info.rating.toFixed(1) : null, info?.slope != null ? String(info.slope) : null].filter(Boolean).join(" / ");
 
+  // Play's new setup (owner 2026-12-16): a lifted box on top with Course · Tee Times · Comp tabs under it. Play's box is
+  // the lobby; a trip round's is the Round Preview: the Start Round page players will see (tap → full screen).
+  const [tab, setTab] = useState<"course" | "tees" | "comp">("course");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const schedule = tripSchedule(values, basis);
+  const roundCount = schedule.slots.length + (slot ? 0 : 1);
+  const roundNumber = slot ? slot.number : schedule.slots.filter((s) => day !== null && s.day <= day).length + 1;
+  const firstTee = [...teeTimes].filter(Boolean).sort()[0] ?? null;
+  const preview = tripRoundPreviewData({
+    trip: tripInfo ?? { name: "Your trip", destination: null, startDate: basis.startDate, endDate: basis.endDate },
+    roundNumber, roundCount, date: days.find((d) => d.index === day)?.date ?? null, firstTee,
+    course: course ? courseDisplayName(course.name) : null, place: course?.place || null,
+    tee: tee ? { name: tee, yards: info?.yards ?? null, rating: info?.rating ?? null, slope: info?.slope ?? null } : null,
+    startHole, teamComp: competitive ? comps?.team ?? null : null, individualComp: competitive ? comps?.individual ?? null : null, format, inComp,
+  });
+
   // Layout (owner 2026-11-30): rows for date, course, tees, holes + starting hole, scorecard; then Tee times (opens),
   // Competition (shown, with Edit → Trip Settings), Skins (on / off); Save round top right.
   return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
@@ -236,6 +262,17 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
         {!searching && !locked && <SaveButton onPress={() => void save()} disabled={!canSave} saving={!!busy && busy !== "Deleting…"} label={busy === "Deleting…" ? busy : "Save"} />}
       </View>
       {searching ? <CourseSearch onPick={pick} onByHand={byHand} onCancel={() => slot || course ? setSearching(false) : onClose()} /> : <>
+        <Animated.View style={[styles.flex, { transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [0, screenHeight * 0.6] }) }] }]}>
+        {/* Round Preview (owner 2026-12-16): its title above, then exactly the Your Round card players get; the tabs on their own under it. */}
+        <View style={styles.previewArea}>
+          <View style={styles.previewHead}>
+            <Text style={styles.previewLabel} accessibilityRole="header">ROUND PREVIEW</Text>
+            <Pressable accessibilityRole="button" onPress={() => setPreviewOpen(true)} hitSlop={8}><Text style={styles.previewOpen}>See what players see ›</Text></Pressable>
+          </View>
+          {preview.round.type !== "none" && <Pressable accessibilityRole="button" accessibilityLabel="Round preview. Opens what players will see." onPress={() => setPreviewOpen(true)}
+            style={({ pressed }) => pressed && { opacity: 0.85 }}><YourRoundBox round={preview.round} /></Pressable>}
+        </View>
+        <SetupTabs value={tab} onChange={setTab} />
         <ScrollView style={styles.flex} contentContainerStyle={styles.scroll}>
           {locked && <Text style={styles.lockText}>{locks?.reason ?? "This round has started, so it's locked."} Unlock it below to change it.</Text>}
           {/* Organizer controls that used to sit in Trip Settings → Golf Schedule (owner 2026-11-30: Golf Schedule is the ☰ menu now). */}
@@ -244,22 +281,19 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
           {slot && scoring && slot.date === today && scoring.roundNumber === slot.number && <View style={[styles.gutter, { paddingVertical: 8 }]}>
             <StartGroups tripId={tripId} scoring={scoring} organizer onStarted={onSaved} /></View>}
 
-          <Row icon="calendar" onPress={locked ? undefined : () => setSheet("date")} title={dateText} placeholder={day === null} />
-          <Row icon="flag" onPress={locked ? undefined : () => setSearching(true)} title={course?.name ?? "Search for a course"} placeholder={!course} />
+          {tab === "course" && <>
+            <Row icon="calendar" onPress={locked ? undefined : () => setSheet("date")} title={dateText} placeholder={day === null} />
+          <Row icon="flag" onPress={locked ? undefined : () => setSearching(true)} title={courseDisplayName(course?.name) || "Search for a course"} placeholder={!course} />
           {course?.ref && <Row icon="square" iconColor={teeColor(tee)} onPress={locked || !tees?.length ? undefined : () => setSheet("tees")}
             title={tees === null ? "Loading tees…" : tee ?? (tees.length ? "Pick tees" : "No tees listed")} subtitle={teeLine || undefined} placeholder={!tee} />}
           <Row icon="flag.checkered" onPress={locked ? undefined : () => setSheet("holes")} title={`18 Holes  |  Starting Hole ${startHole}`} />
           {course && <Row icon="tablecells" onPress={() => setSheet("scorecard")} title="Scorecard"
             subtitle={parsSaved ? `Pars confirmed · Par ${parTotal}` : parsComplete ? `Par ${parTotal}` : "Enter the pars"} accent={!parsComplete} />}
-
-          <View style={styles.sections}>
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded: teeTimesOpen }} onPress={() => setTeeTimesOpen((o) => !o)} style={styles.sectionRow}>
-              <Text style={styles.sectionTitle}>TEE TIMES</Text>
-              <SymbolView name={teeTimesOpen ? "chevron.down" : "chevron.right"} size={14} weight="semibold" tintColor={colors.gold} />
-              <View style={styles.flex} />
-              {!teeTimesOpen && <Text style={styles.sectionDetail}>{teeTimes.length}</Text>}
-            </Pressable>
-            {teeTimesOpen && <View style={styles.teeList}>
+            <View style={styles.sections}>{slot && !locked && !locks?.lockable && <Pressable accessibilityRole="button" onPress={remove} style={styles.sectionRow}><Text style={styles.deleteText}>DELETE ROUND</Text></Pressable>}</View>
+          </>}
+          {tab === "tees" && <View style={styles.sections}>
+            <Text style={styles.tabHeading}>Tee Times</Text>
+            <View style={styles.teeList}>
               {teeTimes.map((t, i) => {
                 const fixed = locked || !!locks?.tee(i);
                 return <View key={i} style={styles.teeRow}>
@@ -278,22 +312,22 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
               {!locked && teeTimes.length < 16 && <Pressable accessibilityRole="button" onPress={() => setTeeTimes((list) => [...list, list.at(-1) ? bump(list.at(-1)!) : "08:00"])} style={styles.add}>
                 <Text style={styles.link}>＋ Add tee time</Text></Pressable>}
               <WizardNote>Each tee time is one group.</WizardNote>
-            </View>}
-
+            </View>
+          </View>}
+          {tab === "comp" && <View style={styles.sections}>
             {competitive && <>
               <CompLine title="TEAM COMP" value={!comps?.team ? "Off" : !inComp ? "Not in the competition" : `${comps.team} · ${format}`} onEdit={onEditCompetition && (() => editComp("team"))} />
               <CompLine title="INDIVIDUAL COMP" value={comps?.individual ?? "Off"} onEdit={onEditCompetition && (() => editComp("individual"))} />
             </>}
-
+            {!competitive && <Text style={styles.tabNote}>This trip has no competition. Turn one on in Trip Settings → Competition.</Text>}
             <View style={styles.sectionRow}>
               <Text style={styles.sectionTitle}>SKINS</Text>
               <View style={styles.flex} />
               <Switch value={skins} onValueChange={setSkins} disabled={locked} trackColor={{ true: colors.gold, false: "rgba(251,248,241,0.2)" }} accessibilityLabel="Skins this round" />
             </View>
-
-            {slot && !locked && !locks?.lockable && <Pressable accessibilityRole="button" onPress={remove} style={styles.sectionRow}><Text style={styles.deleteText}>DELETE ROUND</Text></Pressable>}
-          </View>
+          </View>}
         </ScrollView>
+        </Animated.View>
         <View style={styles.foot}>
           {problem && <Text style={styles.problem}>{problem}</Text>}
           {!locked && !parsComplete && course && <Text style={styles.hint}>Enter all 18 pars on the scorecard to save.</Text>}
@@ -301,6 +335,10 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
         <SafeAreaView edges={["bottom"]} />
       </>}
 
+      {previewOpen && <NativeModal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setPreviewOpen(false)}>
+        <StartRoundPage data={preview} onBack={() => setPreviewOpen(false)} onStart={() => Alert.alert("Preview", "This is what players see. They start the round from here on the day.")} />
+        <View pointerEvents="none" style={styles.previewTag}><Text style={styles.previewTagText}>PREVIEW</Text></View>
+      </NativeModal>}
       {sheet === "date" && <PickSheet title="Date" onClose={() => setSheet(null)}
         options={days.map((d) => ({ key: String(d.index), label: roundDay(d.date), on: day === d.index }))}
         empty="Every golf day already has 2 rounds. Add golf days in Trip Settings first." onPick={(k) => { setDay(Number(k)); setSheet(null); }} />}
@@ -325,7 +363,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
           </Pressable>)}
         </ScrollView>
       </Modal>}
-      {sheet === "scorecard" && course && <ScorecardSheet course={course.name} tee={tee} pars={pars} yards={tee ? yards[tee] ?? null : null} confirmed={parsSaved}
+      {sheet === "scorecard" && course && <ScorecardSheet course={courseDisplayName(course.name)} tee={tee} pars={pars} yards={tee ? yards[tee] ?? null : null} confirmed={parsSaved}
         editing={editPars && !locked} canEdit={!locked} onEdit={() => setEditPars(true)} onPar={setPar} onClose={() => setSheet(null)} />}
     </SafeAreaView>
   </Modal>;
@@ -357,6 +395,24 @@ function Row({ icon, iconColor, title, subtitle, onPress, placeholder, accent }:
 }
 
 /** One competition on the round screen: what it is, and Edit (it's changed in Trip Settings). */
+/** Course · Tee Times · Comp, the same glass tabs as Play's setup (rounds/new.tsx settingsTabs). */
+function SetupTabs({ value, onChange }: { value: "course" | "tees" | "comp"; onChange: (tab: "course" | "tees" | "comp") => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const glass = useGlass();
+  return <View style={styles.setupTabs} accessibilityRole="tablist">
+    {([["course", "Course"], ["tees", "Tee Times"], ["comp", "Comp"]] as const).map(([key, label]) => {
+      const on = value === key;
+      return <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(key)}
+        style={({ pressed }) => [styles.setupTab, on && !glass && styles.setupTabOn, pressed && { opacity: 0.7 }]}>
+        {on && <GlassBacking radius={10} />}
+        <Text style={[styles.setupTabText, on && styles.setupTabTextOn]}>{label}</Text>
+        {on && <View pointerEvents="none" style={styles.setupTabLine} />}
+      </Pressable>;
+    })}
+  </View>;
+}
+
 function CompLine({ title, value, onEdit }: { title: string; value: string; onEdit?: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -492,6 +548,21 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   flex: { flex: 1 },
   gutter: { paddingHorizontal: gutter },
   scroll: { paddingBottom: 32 },
+  // The Round Preview (title above, the Your Round card) and the tabs under it, on their own.
+  previewArea: { marginHorizontal: gutter, marginTop: 4, gap: 8 },
+  previewHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  previewLabel: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.1, color: colors.tripLabel },
+  previewOpen: { fontFamily: fonts.semibold, fontSize: 12, color: colors.avatarGold },
+  setupTabs: { flexDirection: "row", marginTop: 14, marginBottom: 4, marginHorizontal: gutter, padding: 4, borderRadius: 14, backgroundColor: "rgba(20,4,6,0.20)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.18)" },
+  setupTab: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 49, borderRadius: 10, overflow: "hidden" },
+  setupTabOn: { backgroundColor: "rgba(251,248,241,0.06)" },
+  setupTabText: { fontFamily: fonts.semibold, fontSize: 15, color: "rgba(251,248,241,0.65)" },
+  setupTabTextOn: { fontFamily: fonts.bold, color: colors.cream },
+  setupTabLine: { position: "absolute", bottom: 0, width: "60%", height: 2, borderRadius: 1, backgroundColor: colors.goldBright, opacity: 0.6 },
+  tabHeading: { marginHorizontal: gutter, marginBottom: 4, fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
+  tabNote: { marginHorizontal: gutter, marginVertical: 8, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.boardInk },
+  previewTag: { position: "absolute", top: 58, right: gutter, paddingHorizontal: 12, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.goldBright },
+  previewTagText: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.2, color: colors.maroon900 },
   searchList: { paddingHorizontal: gutter, paddingBottom: 140 },
   credit: { marginTop: 14, fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.searchFaint },
   lockText: { marginHorizontal: gutter, marginBottom: 10, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.gold, fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },

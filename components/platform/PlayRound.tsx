@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { DatePicker } from "@/components/platform/DatePicker";
 
 import { createContext, Fragment, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -79,7 +80,7 @@ export function PlayRound({ openRound, resume = false }: { openRound?: string; r
     {header}
     <section className={styles.panel}>
       <h1 className={styles.title}>Unfinished round</h1>
-      <p className={styles.place}>{round.setup.course.name} · started {new Date(round.openedAt ?? round.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}{round.sharedId ? " · with friends" : ""}</p>
+      <p className={styles.place}>{courseDisplayName(round.setup.course.name)} · started {new Date(round.openedAt ?? round.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}{round.sharedId ? " · with friends" : ""}</p>
       <div className={styles.saved}>
         <button type="button" className={styles.primary} onClick={() => setRound(round)}>Pick up where I left off <ArrowRight size={16} aria-hidden="true" /></button>
         <button type="button" className={styles.secondary} onClick={() => { if (window.confirm(round.sharedId ? "Start a new round? You'll leave the round with friends on this phone." : "Start a new round? The unfinished round will be deleted.")) { write(null); setRound(null); } }}>Start a new round</button>
@@ -495,7 +496,7 @@ function PlayStep({ saved, onDiscard }: { saved: Saved; onDiscard: () => void })
   return <main className={styles.page}>
     <header className={styles.header}><Link href="/" className={styles.back} aria-label="Back to Play (your round is kept)"><ArrowLeft size={18} aria-hidden="true" /></Link><p className={styles.kicker}>Play a round</p></header>
     <section className={styles.panel}>
-      <h1 className={styles.title}>{setup.course.name}</h1>
+      <h1 className={styles.title}>{courseDisplayName(setup.course.name)}</h1>
       <p className={styles.place}>{[setup.tee?.name, holesLabel(setup.holes), setup.countForHandicap ? null : "Practice"].filter(Boolean).join(" · ")}</p>
       <RoundStatus save={save} onRetry={() => { setCard(read()?.card); setAttempt((n) => n + 1); setSave({ status: "idle" }); }}
         leave={<CancelRound onDelete={onDiscard} deleteText="Delete this round? Every score in it is erased. This can't be undone." />} />
@@ -666,7 +667,7 @@ function SharedPlayStep({ saved, startSummaryOpen = false }: { saved: Saved; sta
     <header className={styles.header}><Link href="/" className={styles.back} aria-label="Back to Play (your round is kept)"><ArrowLeft size={18} aria-hidden="true" /></Link><p className={styles.kicker}>Round with friends{isHost ? " · you keep score" : ""}</p>
       <button type="button" className={`${styles.back} ${styles.settingsButton}`} aria-label="Round settings" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}><SettingsIcon size={18} aria-hidden="true" /></button></header>
     <section className={styles.panel}>
-      <h1 className={styles.title}>{setup.course.name}</h1>
+      <h1 className={styles.title}>{courseDisplayName(setup.course.name)}</h1>
       <p className={styles.place}>{[setup.tee?.name, holesLabel(setup.holes), def?.name, ended ? "Round ended" : null].filter(Boolean).join(" · ")}</p>
       {problem === "deleted" ? <><p className={styles.error} role="alert">This round was deleted by the scorekeeper, or you&apos;re no longer in it.</p>
         <button type="button" className={styles.primary} onClick={exitToPlay}>Back to Play</button></>
@@ -678,7 +679,7 @@ function SharedPlayStep({ saved, startSummaryOpen = false }: { saved: Saved; sta
       {!isHost && ended && <><p className={styles.note}>Round finished. When the host scored every hole, it&apos;s saved to your Profile → Rounds.</p>
         <Link href="/profile" className={styles.primary}>See my rounds <ArrowRight size={16} aria-hidden="true" /></Link></>}
     </section>
-    {summaryOpen && isHost && <RoundCompleteSheet title={setup.course.name}
+    {summaryOpen && isHost && <RoundCompleteSheet title={courseDisplayName(setup.course.name)}
       board={{ range, par, result: liveResult, rows: boardRows(), holeMoney, doubled: doubledHoles, extraMoney: sideMoney?.total ?? null }}
       saving={save.status === "saving"} error={save.status === "error" ? save.message : null} onSave={() => void saveAndExit()} onClose={() => setSummaryOpen(false)} />}
     {/* Round settings (owner 2026-11-22): the players and Manage, the tip, and Leave round, behind the gear top right. */}
@@ -728,7 +729,7 @@ function SharedPlayStep({ saved, startSummaryOpen = false }: { saved: Saved; sta
           <p className={styles.blurb}>{orderLocked ? "The order is set once the first hole is scored." : setup.game?.id === "wolf" ? "The Wolf goes in this order, starting on the first hole." : "Partners change every 6 holes in this order."}</p>
         </section>}
         {/* The code to share lives here, not under the leaderboard (owner 2026-11-22). */}
-        {inviteCode && !ended && save.status !== "saved" && room && <InviteCodeCard kind="round" id={id} code={inviteCode} name={setup.course.name} canEmail={isHost} />}
+        {inviteCode && !ended && save.status !== "saved" && room && <InviteCodeCard kind="round" id={id} code={inviteCode} name={courseDisplayName(setup.course.name)} canEmail={isHost} />}
         <p className={styles.note}>{isHost ? "Pull up Scoring to enter each hole. Submit & Save is on the Card once every hole is in."
           : `${firstName(active.find((p) => p.profileId === snap.host)?.name ?? "The host")} is keeping score. When they submit, this round is saved to your profile.`}</p>
         {isHost && !ended && save.status !== "saved"

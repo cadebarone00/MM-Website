@@ -26,6 +26,15 @@ export function startMockTrip(page: LiveTripPage): void {
   store = { page: withSamplePlan(structuredClone(page)), pars: {}, selections: {}, boxes: {}, edits: [] };
 }
 export function stopMockTrip(): void { store = null; }
+
+/** Simulator pick for the match boxes' comments row (project_specs.md "Match boxes — frosted glass look + comments row"). */
+export type MockMatchComments = "many" | "few" | "none" | "off";
+let matchComments: MockMatchComments = "many";
+export function setMockMatchComments(mode: MockMatchComments): void { matchComments = mode; }
+/** Simulator pick for Balata Live followers on Trip Home (project_specs.md "Balata Live — Follow"). */
+export type MockFollowers = "none" | "few" | "many";
+let followers: MockFollowers = "few";
+export function setMockFollowers(mode: MockFollowers): void { followers = mode; }
 /** Switch the fictional viewer without discarding the simulator's round selections. */
 export function setMockTripViewer(index: number): void {
   if (!store) return;
@@ -61,6 +70,27 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
     // Like the real route: quiet reloads (?played=skip) leave out the finished rounds the phone already has.
     if (params.get("played") === "skip") { const { played: _skipped, ...page } = s.page; return json(200, { ok: true, data: page }); }
     return json(200, { ok: true, data: s.page });
+  }
+
+  // The match boxes' comments row: pretend commenters from the trip's own members, by the simulator's pick.
+  if (route === `${app}/match-comments` && method === "GET") {
+    const people = s.page.savedTrip.members.filter((m) => m.profileId).map((m) => ({ id: m.profileId!, name: m.displayName, photoUrl: null }));
+    const data = Object.fromEntries((params.get("players") ?? "").split(",").filter(Boolean).map((player, i) => {
+      if (matchComments === "off") return [player, { on: false, count: 0, people: [] }];
+      if (matchComments === "none") return [player, { on: true, count: 0, people: [] }];
+      const many = matchComments === "many";
+      const who = people.filter((p) => p.id !== player).slice(i % 3, (i % 3) + (many ? 3 : 1));
+      return [player, { on: true, count: many ? 7 + i * 3 : 1, people: who }];
+    }));
+    return json(200, { ok: true, data });
+  }
+
+  // Balata Live followers: pretend account followers (made-up people, not the trip's members) + some without an account.
+  if (route === `${app}/followers` && method === "GET") {
+    const people = ["Jordan Reyes", "Sam Kelly", "Alex Rowe", "Chris Moss", "Taylor Burke"].map((name, i) => ({ profileId: `00000000-0000-4000-8000-00000000f0${i}0`, name, username: name.split(" ")[0].toLowerCase(), photoUrl: null }));
+    const shown = followers === "none" ? [] : followers === "few" ? people.slice(0, 2) : people;
+    const count = followers === "none" ? 0 : followers === "few" ? 3 : 1240;
+    return json(200, { ok: true, count, people: shown.slice(0, 3), ...(params.get("all") === "1" ? { list: shown } : {}) });
   }
 
   const sub = route.slice(site.length);

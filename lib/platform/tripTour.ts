@@ -61,7 +61,7 @@ export const QUICK_SWIPES: readonly TourPage[] = [
 export const TOUR_SLIDES: readonly TourPage[] = [
   { title: "Plan it in one place", body: "Your dates, courses, tee times and who's coming live on the trip home.", navigation: { tab: "Home" },
     callout: { box: [4, 14, 92, 30], text: "Everything about the trip starts here." } },
-  { title: "Invite your crew", body: "Send one link. Friends sign up and they're on the trip.", navigation: { tab: "Home" },
+  { title: "Invite your friends", body: "Send one link. Friends sign up and they're on the trip.", navigation: { tab: "Home" },
     callout: { box: [78, 1, 20, 8], text: "The invite link lives in Settings → Players." } },
   { title: "Compete all trip long", body: "Pick teams, pairs or everyone for themselves. The board keeps score across every round.", navigation: { tab: "Golf" },
     callout: { box: [4, 16, 92, 34], text: "The leaderboard updates as scores come in." } },

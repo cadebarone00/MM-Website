@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SAMPLE_TRIP_ID, sampleTripPage, type SampleTripOptions } from "../../../lib/dev/sampleTripPage.ts";
-import { mockReply, startMockTrip, stopMockTrip } from "./mockTripServer.ts";
+import { mockReply, setMockMatchComments, startMockTrip, stopMockTrip } from "./mockTripServer.ts";
+import { matchCommentSummary } from "../../../lib/platform/matchComments.ts";
 
 const options: SampleTripOptions = { competition: "both", players: 8, moment: { kind: "round", round: 3, phase: "live" }, seed: 2, predict: false, stats: false,
   teamColors: [null, null], viewAs: "organizer", today: "2027-04-23", now: "2027-04-23T15:00:00.000Z", nowLocal: "10:00" };
@@ -51,5 +52,23 @@ test("saving into a finished round's group → 404", () => {
   const reply = mockReply(`${site}/scoring`, "POST", { groupId: old.id, scoredProfileId: old.players[0].profileId, expectedProfileId: page.viewer.profileId,
     ops: [{ opId: "00000000-0000-4000-8e00-000000000002", baseVersion: 0, supersedes: [], clientUpdatedAt: "2027-04-23T15:05:00.000Z", entry: { hole: 1, strokes: 4 } }] })!;
   assert.equal(reply.status, 404);
+  stopMockTrip();
+});
+
+test("match comments: many / none yet / off, each player once", () => {
+  startMockTrip(sampleTripPage(options));
+  const url = `${app}/match-comments?round=3&players=p1,p2`;
+  setMockMatchComments("many");
+  const many = body(mockReply(url, "GET", null)).data;
+  assert.deepEqual(Object.keys(many), ["p1", "p2"]);
+  const match = matchCommentSummary([many.p1, many.p2]);
+  assert.equal(match.on, true);
+  assert.ok(match.count > 0 && match.people.length > 0);
+  assert.equal(new Set(match.people.map((p) => p.id)).size, match.people.length);
+  setMockMatchComments("none");
+  assert.deepEqual(matchCommentSummary(Object.values(body(mockReply(url, "GET", null)).data)), { on: true, count: 0, people: [] });
+  setMockMatchComments("off");
+  assert.equal(matchCommentSummary(Object.values(body(mockReply(url, "GET", null)).data)).on, false);
+  setMockMatchComments("many");
   stopMockTrip();
 });
