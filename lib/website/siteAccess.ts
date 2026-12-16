@@ -45,12 +45,23 @@ export type SiteAccessDeps = {
 
 export type SiteAccessResult = { decision: Decision; visitor: { signedIn: boolean; admin: boolean }; lookedUp: boolean };
 
+/**
+ * The phone app calling the API: its sign-in rides as an "Authorization: Bearer" token (the website uses cookies).
+ * The site gate is for the website only (owner Cam 2026-12-16), so these pass; each API route still checks the token.
+ */
+export function isAppApiRequest(request: { path: string; authorization: string | null }): boolean {
+  return request.path.startsWith("/api/") && /^Bearer\s+\S+$/i.test(request.authorization ?? "");
+}
+
 export async function evaluateSiteAccess(
   request: { path: string; method: string; authorization: string | null },
   deps: SiteAccessDeps,
   config: AccessConfig,
 ): Promise<SiteAccessResult> {
   const first = decideAccess(request, STRANGER, config);
+  if (isAppApiRequest(request)) {
+    return { decision: { action: "allow", kind: first.kind, reason: "phone app API request: the site gate is website-only" }, visitor: { signedIn: false, admin: false }, lookedUp: false };
+  }
   if (first.action === "allow" || NO_LOOKUP_NEEDED.has(first.kind) || (first.action === "deny" && first.code === "bad_path")) {
     return { decision: first, visitor: { signedIn: false, admin: false }, lookedUp: false };
   }

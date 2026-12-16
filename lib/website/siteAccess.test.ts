@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accessConfig, engineSetting, evaluateSiteAccess, loggablePath, refusalMessage, type SiteAccessDeps } from "./siteAccess";
+import { accessConfig, engineSetting, evaluateSiteAccess, isAppApiRequest, loggablePath, refusalMessage, type SiteAccessDeps } from "./siteAccess";
 
 const OWNER = "owner-id", CAM = "cam-id", TESTFLIGHT_TESTER = "tester-id", NOBODY_NEW = "someone-registered-directly";
 const ADMINS = new Set([OWNER, CAM]);
@@ -72,14 +72,25 @@ test("you and Cam get in through the phone app's Bearer token too", async () => 
   const w = world({ tokens: { "owner-token": OWNER }, cookie: null });
   const r = await ask(w, "/api/app/play", "GET", "Bearer owner-token");
   assert.equal(r.decision.action, "allow");
-  assert.deepEqual(r.visitor, { signedIn: true, admin: true });
   assert.equal(w.calls.cookie, 0, "a token answers for itself; the cookie is not used");
 });
 
-test("a dead or unknown token is a stranger, even if a cookie for an admin is also present", async () => {
-  const w = world({ cookie: OWNER, tokens: {} });
-  const r = await ask(w, "/api/app/play", "GET", "Bearer expired");
-  assert.deepEqual([r.decision.action, (r.decision as { status: number }).status], ["deny", 401]);
+test("the gate is website-only: every phone app API call with a token passes (the route checks the token itself)", async () => {
+  const w = world({ tokens: { "tester-token": TESTFLIGHT_TESTER } });
+  for (const p of ["/api/golf-trips", "/api/app/profile", "/api/golf-trips/abc/scoring"]) {
+    assert.equal((await ask(w, p, "GET", "Bearer tester-token")).decision.action, "allow", p);
+  }
+  // A dead token passes the gate too; the API route answers 401 so the app shows sign-in.
+  assert.equal((await ask(w, "/api/app/play", "GET", "Bearer expired")).decision.action, "allow");
+  assert.deepEqual(w.calls, { cookie: 0, bearer: 0, admin: 0 });
+});
+
+test("a token never opens website pages, and an API call with no token is still gated", async () => {
+  const w = world({ tokens: { "tester-token": TESTFLIGHT_TESTER } });
+  assert.equal((await ask(w, "/golf-trips", "GET", "Bearer tester-token")).decision.action, "redirect");
+  assert.notEqual((await ask(w, "/api/golf-trips")).decision.action, "allow");
+  assert.equal(isAppApiRequest({ path: "/api/golf-trips", authorization: "Bearer " }), false);
+  assert.equal(isAppApiRequest({ path: "/dashboard", authorization: "Bearer abc" }), false);
 });
 
 test("app testers are NOT let in for now: a signed-in non-admin is refused (403 for the API, home page for pages)", async () => {
