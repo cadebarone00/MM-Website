@@ -32,6 +32,7 @@ import { TripRoundScreen } from "./TripRoundScreen.tsx";
 import { ScheduleRoundBox } from "./TripGolfSchedule.tsx";
 import { FormatSlider } from "./FormatSlider.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
+import { drawTeams } from "@/lib/platform/randomTeams";
 import { GlassBacking, glassGoldTint } from "~/components/Glass.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
 import { SearchBar } from "~/components/Search.tsx";
@@ -501,6 +502,14 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
     const ok = await saveWith(() => ({ teamPicks: picks, submittedTeams: teamsFrom(picks), teamsSaved: true }));
     setTeamNote(ok ? "Teams locked. You can now choose captains and co-captains." : "Couldn't lock the teams. Try again.");
   };
+  // Random (owner 2026-12-15): Draw Teams shuffles everyone into even teams and saves them; Draw Again re-draws.
+  const drawRandom = async () => {
+    if (!saveWith || readOnly) return;
+    setTeamNote("");
+    const next = drawTeams(players.length, count);
+    const ok = await saveWith(() => ({ teamPicks: next, submittedTeams: teamsFrom(next), draftCaptains: {} }));
+    setTeamNote(ok ? "Teams drawn. Choose a captain for each team." : "Couldn't save the draw. Try again.");
+  };
   const unlockTeams = async () => {
     if (!saveWith) return;
     setTeamNote("");
@@ -532,14 +541,10 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
       {selection === "Draft" && <>
         <Text style={styles.label}>Draft order</Text>
         <Chips items={[["Snake", "Snake"], ["Straight", "Straight"]]} value={(values.draftType as string) ?? "Snake"} disabled={readOnly} onChange={(v) => write("draftType", v)} />
-        <Text style={styles.label}>Draft type</Text>
-        <Chips items={[["Captain's Picks", "Captain's Picks"], ["Duck Race", "Duck Race"]]} value={(values.draftMethod as string) ?? "Captain's Picks"} disabled={readOnly} onChange={(v) => write("draftMethod", v)} />
-        <Text style={styles.label}>Captains</Text>
-        {Array.from({ length: count }, (_, t) => <View key={t} style={{ gap: 6 }}>
-          <Text style={styles.value}>{teamName(t)}</Text>
-          <Chips items={players.filter((p) => p.profileId).map((p) => [p.profileId!, p.displayName] as [string, string])} value={captains[t] ?? ""} disabled={readOnly}
-            onChange={(id) => write("draftCaptains", { ...captains, [t]: id })} />
-        </View>)}
+        {/* Captains (owner 2026-12-15): a dropdown per team, not pills; Duck Race is gone (Captain's Picks only). */}
+        {Array.from({ length: count }, (_, t) => <SelectField key={t} tone="dark" label={`${teamName(t)} Captain`} value={captains[t] ?? null}
+          options={players.filter((p) => p.profileId).map((p) => ({ value: p.profileId!, label: p.displayName }))}
+          onChange={(id) => { if (!readOnly) void write("draftCaptains", { ...captains, [t]: id }); }} />)}
       </>}
     </Box>
 
@@ -548,10 +553,11 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
         const on = roster(t);
         return <View key={t} style={styles.teamBlock}>
           <Text style={styles.label}>{teamName(t)}</Text>
-          {teamType === "2 Teams" && <><Text style={styles.muted}>Team captain</Text>
-            {!saved ? <Text style={styles.muted}>Save the teams to choose a captain.</Text> : on.length ? <Chips items={on.flatMap(i => players[i]?.profileId ? [[players[i].profileId!, players[i].displayName] as [string, string]] : [])}
-              value={on.some(i => players[i]?.profileId === captains[t]) ? captains[t] : ""} disabled={readOnly}
-              onChange={(id) => write("draftCaptains", { ...captains, [t]: id })} /> : <Text style={styles.muted}>Add players to this team to choose a captain.</Text>}</>}
+          {teamType === "2 Teams" && <>
+            {!saved ? <Text style={styles.muted}>Save the teams to choose a captain.</Text> : on.length ? <SelectField tone="dark" label="Captain"
+              options={on.flatMap(i => players[i]?.profileId ? [{ value: players[i].profileId!, label: players[i].displayName }] : [])}
+              value={on.some(i => players[i]?.profileId === captains[t]) ? captains[t] : null}
+              onChange={(id) => { if (!readOnly) void write("draftCaptains", { ...captains, [t]: id }); }} /> : <Text style={styles.muted}>Add players to this team to choose a captain.</Text>}</>}
           {Array.from({ length: Math.max(size, on.length) }, (_, slot) => {
             const i = on[slot];
             if (i !== undefined) return <View key={slot} style={styles.slot}>
@@ -570,7 +576,12 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
         style={({ pressed }) => [styles.saveTeams, !saved && !everyTeamFilled && styles.dim, pressed && { opacity: 0.8 }]}>
         <Text style={styles.saveTeamsText}>{saved ? "Unlock Teams" : "Lock Teams"}</Text></Pressable>}
       {manual && !saved && !everyTeamFilled && !readOnly && <Text style={styles.muted}>Put at least one player on every team to lock the teams.</Text>}
-      {!manual && !saved && selection && <Text style={styles.muted}>The teams save when the {selection === "Draft" ? "draft finishes" : "draw is saved"}.</Text>}
+      {selection === "Random" && !readOnly && saveWith && <Pressable accessibilityRole="button" disabled={players.length < 2} onPress={() => {
+        if (!saved) { void drawRandom(); return; }
+        Alert.alert("Draw Again?", "Everyone gets a new team and the captains are cleared.", [{ text: "Cancel", style: "cancel" }, { text: "Draw Again", onPress: () => void drawRandom() }]);
+      }} style={({ pressed }) => [styles.saveTeams, players.length < 2 && styles.dim, pressed && { opacity: 0.8 }]}>
+        <Text style={styles.saveTeamsText}>{saved ? "Draw Again" : "Draw Teams"}</Text></Pressable>}
+      {selection === "Draft" && !saved && <Text style={styles.muted}>The teams save when the draft finishes.</Text>}
       {!!teamNote && <Text style={styles.muted} accessibilityLiveRegion="polite">{teamNote}</Text>}
     </Box>
 
@@ -911,6 +922,14 @@ function Small({ label, onPress }: { label: string; onPress: () => void }) {
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <Pressable accessibilityRole="button" onPress={onPress} style={styles.small}><Text style={styles.smallText}>{label}</Text></Pressable>;
 }
+/** An empty date / time box: a bubble with dashes for the numbers (owner 2026-12-15). Tapping it saves the first value. */
+function SetButton({ label, placeholder, onPress }: { label: string; placeholder: string; onPress: () => void }) {
+  const colors = useTripColors();
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Set ${label}`} onPress={onPress} hitSlop={8}
+    style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.gold, backgroundColor: colors.tripPillFill }}>
+    <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: colors.gold, letterSpacing: 1 }}>{placeholder}</Text>
+  </Pressable>;
+}
 function TimeField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -918,6 +937,8 @@ function TimeField({ label, value, onChange, disabled }: { label: string; value:
   const pick = (e: DateTimePickerEvent, d?: Date) => { if (e.type === "set" && d) onChange(`${pad(d.getHours())}:${pad(d.getMinutes())}`); };
   return <View style={[styles.toggle, { flex: 1 }]}><Text style={styles.value}>{label}</Text>
     {disabled ? <Text style={styles.value}>{value ? timeLabel(value) : "Not set"}</Text>
+      // Empty (owner 2026-12-15 fix): the picker showed 8:00 and picking 8:00 saved nothing; Set saves 8:00 first.
+      : !value ? <SetButton label={label} placeholder="--:--" onPress={() => onChange("08:00")} />
       : <DateTimePicker value={new Date(2000, 0, 1, h || 8, m || 0)} mode="time" display="compact" minuteInterval={5} onChange={pick} themeVariant="dark" accentColor={colors.gold} accessibilityLabel={label} />}</View>;
 }
 function DateField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled: boolean }) {
@@ -927,6 +948,8 @@ function DateField({ label, value, onChange, disabled }: { label: string; value:
   const pick = (e: DateTimePickerEvent, d?: Date) => { if (e.type === "set" && d) onChange(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`); };
   return <View style={styles.toggle}><Text style={[styles.value, { flex: 1 }]}>{label}</Text>
     {disabled ? <Text style={styles.value}>{value || "Not set"}</Text>
+      // Empty (owner 2026-12-15 fix): the picker showed today and picking today saved nothing; Set saves today first.
+      : !value ? <SetButton label={label} placeholder="--/--/----" onPress={() => { const d = new Date(); onChange(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`); }} />
       : <DateTimePicker value={base} mode="date" display="compact" onChange={pick} themeVariant="dark" accentColor={colors.gold} accessibilityLabel={label} />}</View>;
 }
 

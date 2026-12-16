@@ -4,7 +4,7 @@ import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { draftBoardFor, draftCaptainsFor, draftPickError, draftSetupFrom, draftTeamsAsSetup, hasManualTeamPlacements, savedDraftFromJson, type DraftMember, type TeamDraftResponse } from "@/lib/platform/teamDraftPicks";
-import { pushYourPick } from "@/lib/notifications/tripPushes";
+import { pushDraftLive, pushYourPick } from "@/lib/notifications/tripPushes";
 import { pushTeamsSet } from "@/lib/notifications/eventPushes";
 
 /**
@@ -88,12 +88,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     if (!loaded.draft.startedAt && loaded.placements) return NextResponse.json({ error: "Remove the existing team placements by saving the team draft in Settings before starting." }, { status: 409 });
     if (loaded.setup.settings.method !== "Captain's Picks") return NextResponse.json({ error: "This draft type doesn't use picks." }, { status: 400 });
     // Everyone on a team, every team the same size: the wrong number of players can't be drafted.
-    const countError = draftBoardFor(loaded.members, loaded.setup.captains, loaded.setup.settings, loaded.draft.picks).countError;
-    if (countError) return NextResponse.json({ error: countError }, { status: 400 });
+    const startBoard = draftBoardFor(loaded.members, loaded.setup.captains, loaded.setup.settings, loaded.draft.picks);
+    if (startBoard.countError) return NextResponse.json({ error: startBoard.countError }, { status: 400 });
+    // A captain for every team first (owner 2026-12-15): only a team's own captain / co-captain picks for it.
+    if (startBoard.missingCaptains.length) return NextResponse.json({ error: "Every team needs a captain first (Settings → Players)." }, { status: 400 });
     const { data, error } = await db.rpc("start_golf_trip_team_draft", { p_profile: loaded.viewer.profileId, p_trip: loaded.tripId });
     if (error) return refused(error);
     const started = savedDraftFromJson(data) ?? loaded.draft;
     notifyOnClock(loaded, started);
+    pushDraftLive(loaded.tripId, loaded.members.map(member => member.profileId as string), loaded.viewer.profileId);
     return answer(loaded, started);
   }
 

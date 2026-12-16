@@ -69,3 +69,6 @@ next-env.d.ts
 
 # Apple Product Bezel downloads (huge Mac disk images; only the small webp frames in public/marketing/devices are committed)
 *.dmg
+
+# Test players tool: test account logins (scripts/test-players/README.md)
+scripts/test-players/*.local.json

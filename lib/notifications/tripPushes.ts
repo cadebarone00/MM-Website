@@ -54,6 +54,13 @@ export function pushPastTripInvite(tripId: string, organizerId: string, inviteeI
   });
 }
 
+/** Team Draft started (owner 2026-12-15): everyone in the draft hears it's live, except the organizer who started it. */
+export function pushDraftLive(tripId: string, playerIds: string[], actorId: string) {
+  const to = [...new Set(playerIds)].filter((id) => id !== actorId);
+  if (!to.length) return;
+  quietly(async () => sendPush({ to, kind: "draftLive", values: { Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId }));
+}
+
 /** Team Draft: the captain now on the clock (not when they're the one who just picked, e.g. a snake turn). */
 export function pushYourPick(tripId: string, captainId: string | null, actorId: string) {
   if (!captainId || captainId === actorId) return;

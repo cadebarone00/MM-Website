@@ -27,8 +27,8 @@ const teamTrip: TripSetup = {
 const get = <K extends Market["kind"]>(markets: Market[], bet: string) => markets.find((m) => m.bet === bet) as Extract<Market, { kind: K }>;
 const sum = (xs: { chance: number }[]) => xs.reduce((a, x) => a + x.chance, 0);
 
-test("32 bets in 4 tabs; team bets aren't offered for individual-only trips", () => {
-  assert.equal(BETS.length, 32);
+test("33 bets in 4 tabs; team bets aren't offered for individual-only trips", () => {
+  assert.equal(BETS.length, 33);
   assert.equal(betAllowed("teamWinner", false), false);
   assert.equal(betAllowed("birdies", false), true);
   const individual = priceTrip({ ...teamTrip, teamEvent: false, rounds: teamTrip.rounds.map((r) => ({ ...r, matches: [] })) }, 1500, 2);
@@ -353,4 +353,11 @@ test("every leader bet has its worst side (owner 2026-12-15)", () => {
     assert.ok(Math.abs(sum(m.most) - 1) < 1e-9 && Math.abs(sum(m.least) - 1) < 1e-9, bet);
   }
   assert.equal(markets.filter((m) => m.bet === "greensLeader" && m.kind === "twoSided" && m.round !== undefined).length, 2, "each round's stat leaders too");
+});
+
+test("Lowest Total Line: under a higher number is more likely (owner 2026-12-15)", () => {
+  const low = get<"ladder">(priceTrip(teamTrip, 3000, 9), "lowTotalLine");
+  assert.ok(low.lines.length >= 2);
+  for (let i = 1; i < low.lines.length; i++) assert.ok(low.lines[i].chance >= low.lines[i - 1].chance);
+  assert.ok(low.lines.every((l) => l.label.startsWith("Under ")));
 });

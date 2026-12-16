@@ -17,7 +17,7 @@ export type BetId = "teamWinner" | "teamSpread" | "individualWinner" | "topPoint
   | "lowTotal" | "lowRound" | "highTotal" | "highRound" | "birdies" | "doubles" | "holeInOne" | "matchMargin" | "todayMatches"
   | "roundBirdies" | "roundDoubles" | "roundStats" | "tripStats" | "roundScore" | "tripScore"
   | "winMargin" | "topThree" | "lastPlace" | "headToHead" | "lowRoundToday" | "frontNine" | "backNine"
-  | "highTotalPlayer" | "highRoundToday" | "greensLeader" | "fairwaysLeader" | "puttsLeader";
+  | "highTotalPlayer" | "highRoundToday" | "greensLeader" | "fairwaysLeader" | "puttsLeader" | "lowTotalLine";
 
 export interface BetDef { id: BetId; category: BetCategory; title: string; blurb: string; teamOnly: boolean }
 export const BETS: BetDef[] = [
@@ -33,7 +33,8 @@ export const BETS: BetDef[] = [
   { id: "lowTotal", category: "Scoring", title: "Lowest Total To Par", blurb: "Best gross score to par over the whole trip.", teamOnly: false },
   { id: "highTotalPlayer", category: "Scoring", title: "Highest Total To Par", blurb: "Who has the worst score to par over the whole trip.", teamOnly: false },
   { id: "lowRound", category: "Scoring", title: "Lowest Round Of The Trip", blurb: "Will anyone shoot under each line in a single round?", teamOnly: false },
-  { id: "highTotal", category: "Scoring", title: "Highest Total To Par", blurb: "Will the worst trip total go over each line?", teamOnly: false },
+  { id: "lowTotalLine", category: "Scoring", title: "Lowest Total Line", blurb: "Will the best trip total be under each line?", teamOnly: false },
+  { id: "highTotal", category: "Scoring", title: "Highest Total Line", blurb: "Will the worst trip total go over each line?", teamOnly: false },
   { id: "highRound", category: "Scoring", title: "Highest Round To Par", blurb: "Will anyone's worst round go over each line?", teamOnly: false },
   { id: "tripScore", category: "Scoring", title: "Player Score (Trip)", blurb: "Each player's score to par for the whole trip: over or under their line.", teamOnly: false },
   { id: "birdies", category: "Props", title: "Birdies", blurb: "Most or fewest birdies (or better) on the trip.", teamOnly: false },
@@ -66,7 +67,7 @@ export const marketKey = (market: Pick<Market, "bet" | "variant"> & { kind?: str
 /** The round a market is about (null = the whole trip). */
 export const marketRound = (market: Market): number | null => "round" in market && typeof market.round === "number" ? market.round : null;
 /** Bets that come both ways on a net trip. */
-export const NET_GROSS_BETS: BetId[] = ["individualWinner", "lowTotal", "highTotalPlayer", "lowRound", "highTotal", "highRound", "tripScore", "roundScore"];
+export const NET_GROSS_BETS: BetId[] = ["individualWinner", "lowTotal", "highTotalPlayer", "lowTotalLine", "lowRound", "highTotal", "highRound", "tripScore", "roundScore"];
 /** Bets an organizer can turn on for this trip (team bets need a team competition). */
 export const betAllowed = (id: BetId, teamEvent: boolean) => teamEvent || !betDef(id).teamOnly;
 
@@ -516,6 +517,9 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     const variant = net ? { variant: "net" as const } : {};
     const lowRounds = sim.results.map((s) => Math.min(...s.flatMap((rs, i) => rs.flatMap((r, ri) => counted[ri] ? [r.total - off(i, ri)] : []))));
     markets.push({ bet: "lowRound", ...variant, kind: "ladder", lines: ladderLines(lowRounds, true).map((l) => ({ label: `Under ${l}`, line: l, chance: lowRounds.filter((v) => v < l).length / n })) });
+    // Lowest Total Line (owner 2026-12-15): the best trip total to par, Under each line — the other side of Highest.
+    const lowTotals = toParTotals.map((t) => Math.min(...t.map((x, i) => x - (net ? strokes[i] : 0))));
+    markets.push({ bet: "lowTotalLine", ...variant, kind: "ladder", lines: ladderLines(lowTotals, true).map((l) => ({ label: `Under ${toPar(l)}`, line: l, chance: lowTotals.filter((v) => v < l).length / n })) });
     const highTotals = toParTotals.map((t) => Math.max(...t.map((x, i) => x - (net ? strokes[i] : 0))));
     markets.push({ bet: "highTotal", ...variant, kind: "ladder", lines: ladderLines(highTotals, false).map((l) => ({ label: `Over ${toPar(l)}`, line: l, chance: highTotals.filter((v) => v > l).length / n })) });
     const highRounds = sim.results.map((s) => Math.max(...s.flatMap((rs, i) => rs.flatMap((r, ri) => counted[ri] ? [r.total - coursePars[ri] - off(i, ri)] : []))));
@@ -732,6 +736,8 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
         if (setup.net) markets.push({ bet: "highTotalPlayer", variant: "net", kind: "outcomes", span, outcomes: pick(netH) });
       }
       const highs = tot.map((t) => Math.max(...t.map((x, i) => x - parSum - (setup.net ? off[i] : 0))));
+      const lows = tot.map((t) => Math.min(...t.map((x, i) => x - parSum - (setup.net ? off[i] : 0))));
+      markets.push({ bet: "lowTotalLine", kind: "ladder", span, lines: ladderLines(lows, true).map((l) => ({ label: `Under ${toPar(l)}`, line: l, chance: lows.filter((v) => v < l).length / n })) });
       markets.push({ bet: "highTotal", kind: "ladder", span, lines: ladderLines(highs, false).map((l) => ({ label: `Over ${toPar(l)}`, line: l, chance: highs.filter((v) => v > l).length / n })) });
       if (players.length >= 2) {
         const gaps = stand.map((t) => { const [first, second] = [...t].sort((x, y) => x - y); return second - first; });

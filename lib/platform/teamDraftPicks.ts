@@ -74,7 +74,8 @@ export function draftPickError(board: DraftBoard, captains: DraftCaptains | unde
   if (input.pickNumber !== input.picksSoFar + 1) return "That pick was already made.";
   if (!board.available.includes(input.player)) return "That player is already on a team.";
   const captainOfTurn = draftCaptainsFor(captains, members, board.teamCount)[board.turn];
-  if (!input.isOrganizer && captainOfTurn !== input.viewer && input.coCaptainOf !== board.turn) return "It's not your pick.";
+  // Only the team's own captain or co-captain picks for it (owner 2026-12-15): the organizer can't pick for another team.
+  if (captainOfTurn !== input.viewer && input.coCaptainOf !== board.turn) return "It's not your pick.";
   return null;
 }
 
@@ -152,12 +153,12 @@ export function teamDraftRoomState(data: TeamDraftResponse | null) {
   const status = !data ? "Loading the draft…" : data.draft.completedAt ? "Draft complete — the teams are saved."
     : board?.countError ? board.countError
     : !ready ? (organizer ? "Every team needs a captain first (Settings → Players)." : "Waiting for the organizer to set captains.")
-    : !data.draft.startedAt ? (organizer ? "Tap Start Draft Now when everyone's ready." : "Waiting for the organizer to start the draft.") : "";
+    : !data.draft.startedAt ? (organizer ? "" : "Waiting for the organizer to start the draft.") : "";
   return {
     board, ready, organizer, status,
     started: !!data?.draft.startedAt && !data.draft.completedAt,
     completed: !!data?.draft.completedAt,
-    canPick: (team: number) => ready && (organizer || data!.viewer.captainOf === team),
+    canPick: (team: number) => ready && data!.viewer.captainOf === team,
     canStart: ready && organizer,
   };
 }
