@@ -1,3 +1,4 @@
+import { useFocusEffect } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { worseForMe } from "@/lib/platform/predictSelf";
@@ -287,7 +288,7 @@ const PROP_BETS = new Set<BetId>(["birdies", "doubles", "holeInOne", "tripStats"
 const WORST_OF: Partial<Record<BetId, [BetId, string, string, string]>> = {
   individualWinner: ["lastPlace", "Winner", "Last", "Individual Finish"], topPointEarner: ["bottomPointEarner", "Highest", "Lowest", "Point Earner"],
   lowTotal: ["highTotalPlayer", "Lowest", "Highest", "Total To Par"], lowRound: ["highRound", "Lowest", "Highest", "Round Of The Trip"],
-  lowRoundToday: ["highRoundToday", "Lowest", "Highest", "Round Score"],
+  lowRoundToday: ["highRoundToday", "Lowest", "Highest", "Round Score"], lowTotalLine: ["highTotal", "Lowest", "Highest", "Total To Par Line"],
 };
 const BEST_OF = new Map(Object.entries(WORST_OF).map(([best, w]) => [w![0], best as BetId]));
 const groupOf = (bet: BetId): Group => TEAM_BETS.has(bet) ? "Team" : PROP_BETS.has(bet) ? "Props" : "Individual";
@@ -296,7 +297,7 @@ const groupOf = (bet: BetId): Group => TEAM_BETS.has(bet) ? "Team" : PROP_BETS.h
 const LAYOUT: Record<Group, [string, BetId[]][]> = {
   Team: [["Who Wins", ["teamWinner"]], ["Points", ["topPointEarner", "bottomPointEarner"]], ["Matches", ["todayMatches"]], ["Margins", ["matchMargin"]]],
   // Worst sides sit right after their best bet (they only show alone when the best one is off).
-  Individual: [["Who Wins", ["individualWinner", "lastPlace", "lowRoundToday", "highRoundToday", "topThree", "winMargin"]], ["Scores", ["lowTotal", "highTotalPlayer", "highTotal", "tripScore", "roundScore", "frontNine", "backNine"]],
+  Individual: [["Who Wins", ["individualWinner", "lastPlace", "lowRoundToday", "highRoundToday", "topThree", "winMargin"]], ["Scores", ["lowTotal", "highTotalPlayer", "lowTotalLine", "highTotal", "tripScore", "roundScore", "frontNine", "backNine"]],
     ["Rounds Of The Trip", ["lowRound", "highRound"]], ["Head To Head", ["headToHead"]]],
   Props: [["Birdies & Doubles", ["birdies", "doubles", "roundBirdies", "roundDoubles"]], ["Stats", ["greensLeader", "fairwaysLeader", "puttsLeader", "tripStats", "roundStats"]], ["Aces", ["holeInOne"]]],
 };
@@ -329,7 +330,7 @@ function useMovers(tripId: string | null): { key: string; outcome: number; from:
 const SHORT_BET: Record<BetId, string> = {
   teamWinner: "Team Win", teamSpread: "Team Spread", individualWinner: "Winner", winMargin: "Win Margin", topThree: "Top 3",
   lastPlace: "Last Place", headToHead: "H2H", topPointEarner: "Most Points", bottomPointEarner: "Fewest Points",
-  lowTotal: "Low Total", lowRound: "Low Round", highTotal: "High Total", highRound: "High Round", tripScore: "Trip Score",
+  lowTotal: "Low Total", lowRound: "Low Round", lowTotalLine: "Low Total", highTotal: "High Total", highRound: "High Round", tripScore: "Trip Score",
   birdies: "Birdies", doubles: "Doubles+", holeInOne: "Ace", matchMargin: "Match Margin", tripStats: "Trip Stats",
   todayMatches: "Match", roundBirdies: "Birdies", roundDoubles: "Doubles+", lowRoundToday: "Low Round", frontNine: "Front 9",
   backNine: "Back 9", roundScore: "Score", roundStats: "Stats",
@@ -568,7 +569,10 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
     if (why) setParlayNote(why); else addLeg(pool, outcome);
   };
   const covered = useContext(PredictCovered);
-  const sheetOpen = !!(trade || bet || slips || board || viewing || player || placingParlay) || covered;
+  // The ticker floats over every screen (iOS): hide it while another screen (Profile, Messages…) is on top (owner 2026-12-15).
+  const [onScreen, setOnScreen] = useState(true);
+  useFocusEffect(useCallback(() => { setOnScreen(true); return () => setOnScreen(false); }, []));
+  const sheetOpen = !!(trade || bet || slips || board || viewing || player || placingParlay) || covered || !onScreen;
   const cents = (p: number) => `${Math.round(p * 100)}¢`;
   const slipFormat = money === "price" ? cents : times;
   const slipsOf = (list: ReturnType<typeof valued>): Slip[] => list.map((p) => p.legs ? {

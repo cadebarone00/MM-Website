@@ -63,13 +63,13 @@ test("captains must be real, different members; missing ones are reported", () =
   assert.deepEqual(draftBoardFor(members, { 0: "a" }, snake, []).missingCaptains, [1]);
 });
 
-test("pick checks: only the captain on the clock (or the organizer), the right pick number, a free player", () => {
+test("pick checks: only the captain or co-captain on the clock (not the organizer), the right pick number, a free player", () => {
   const captains = { 0: "a", 1: "b" };
   const board = draftBoardFor(members, captains, snake, []);
   const check = (input: Partial<typeof ok> & { player: string; pickNumber: number }) => draftPickError(board, captains, members, { ...ok, ...input });
   assert.equal(check({ player: "c", pickNumber: 1 }), null, "Team A's captain picks first");
   assert.equal(check({ viewer: "b", player: "c", pickNumber: 1 }), "It's not your pick.");
-  assert.equal(check({ viewer: "z", isOrganizer: true, player: "c", pickNumber: 1 }), null, "the organizer can pick for the team on the clock");
+  assert.equal(check({ viewer: "z", isOrganizer: true, player: "c", pickNumber: 1 }), "It's not your pick.", "the organizer can't pick for a team they don't captain");
   assert.equal(check({ player: "c", pickNumber: 2 }), "That pick was already made.");
   assert.equal(check({ player: "b", pickNumber: 1 }), "That player is already on a team.");
   assert.equal(check({ started: false, player: "c", pickNumber: 1 }), "The draft hasn't started yet.");

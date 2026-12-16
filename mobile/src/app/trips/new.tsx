@@ -22,6 +22,7 @@ import { BalataLogo } from "~/components/BalataLogo.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
 import { Wizard, WizardField, WizardNote } from "~/components/setup/Wizard.tsx";
 import { Counter, DateRangeCalendar, DestinationField, TripChoice } from "~/components/trips/BuilderFields.tsx";
+import { CrewInvites } from "~/components/trips/CrewInvites.tsx";
 import { apiJson, apiRaw, shareUrl } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
 import { usePlayData } from "~/lib/playData.tsx";
@@ -127,7 +128,7 @@ export default function NewTrip() {
     const tripId = reply.body.tripId;
     // The competition answers go into the trip's Settings; a failure there doesn't stop the trip.
     const setup = tripBuilderSetupValues(answers);
-    if (setup) await apiJson(`/api/golf-trips/${tripId}/setup`, { method: "PUT", body: { values: setup, revision: 0, writeId: Crypto.randomUUID() } });
+    if (setup) await saveBuilderSetup(tripId, setup);
     clearTripDraft();
     setCreating(false);
     setPhase({ kind: "ready", tripId, tripName: answers.tripName || "Golf trip" });
@@ -373,6 +374,24 @@ function Ready({ onInvite }: { onInvite: () => void }) {
  * Invite your crew: the trip's Trip link (spec "Invites cleanup" 2026-12-06) with one Share button (Apple share sheet). It never expires and
  * lives in Trip Settings → General afterwards. Done opens the trip.
  */
+/**
+ * The builder's answers into Trip Settings (owner 2026-12-15 fix): creating a trip with picked courses already saved its
+ * settings once (revision 1), so a blind revision-0 save was refused and Both / how it's won / features were lost. On a
+ * conflict, read the saved settings and save again on top of them (courses kept).
+ */
+async function saveBuilderSetup(tripId: string, setup: Record<string, unknown>) {
+  const put = (values: Record<string, unknown>, revision: number) =>
+    apiJson(`/api/golf-trips/${tripId}/setup`, { method: "PUT", body: { values, revision, writeId: Crypto.randomUUID() } });
+  const first = await put(setup, 0);
+  if (first.ok) return;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const page = await apiJson<{ data?: { setupSnapshot?: { values?: Record<string, unknown>; revision?: number } } }>(`/api/app/golf-trips/${encodeURIComponent(tripId)}`);
+    const snap = page.ok ? page.body.data?.setupSnapshot : undefined;
+    if (!snap || typeof snap.revision !== "number") return;
+    if ((await put({ ...(snap.values ?? {}), ...setup }, snap.revision)).ok) return;
+  }
+}
+
 function InviteCrew({ tripId, tripName, onDone }: { tripId: string; tripName: string; onDone: () => void }) {
   const [link, setLink] = useState<{ url: string } | null>(null);
   const [off, setOff] = useState(false);
@@ -389,10 +408,10 @@ function InviteCrew({ tripId, tripName, onDone }: { tripId: string; tripName: st
     <SafeAreaView style={styles.intro} edges={["top", "bottom"]}>
       <View style={styles.introCopy}>
         <Text style={styles.introTitle}>Invite your crew</Text>
-        <Text style={styles.introBody}>{off ? "You'll find the trip link in Trip Settings → General." : "Anyone with this link can join. It doesn't expire, and it's always in Trip Settings → General."}</Text>
-        <View style={styles.codeBox}><Text style={styles.code} selectable numberOfLines={3}>{shown}</Text></View>
-        <Text style={styles.note}>{note ?? " "}</Text>
+        <View style={styles.codeBox}><Text style={styles.code} selectable numberOfLines={2}>{shown}</Text></View>
+        {note ? <Text style={styles.note}>{note}</Text> : null}
       </View>
+      <CrewInvites tripId={tripId} />
       <View style={styles.introActions}>
         <Button label="Share" icon={SHARE_ICON} disabled={!text} onPress={() => { void shareLink({ url: text, text: `Join ${tripName} on Balata` }).then(ok => { if (!ok) setNote("Couldn't share. Press and hold the link to copy it."); }); }} />
         <Pressable accessibilityRole="button" onPress={onDone} style={styles.skip}><Text style={styles.skipText}>Done</Text></Pressable>

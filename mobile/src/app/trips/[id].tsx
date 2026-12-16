@@ -399,7 +399,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
           }} />}
         {invitingPlan && <InvitePeople photoOf={(memberId) => live.savedTrip.members.find((m) => m.id === memberId)?.avatarUrl} travel={plans.travel} itemId={invitingPlan.itemId} mode={invitingPlan.mode} onClose={() => setInvitingPlan(null)}
           onSend={(memberIds) => { void plans.sharePlan(invitingPlan.itemId, memberIds, invitingPlan.mode).then(() => setInvitingPlan(null)); }} />}
-        {room === "draft" && <TripDraftRoom tripId={id} teamNames={live.setupSnapshot.values.teamNames} onSettings={() => { setRoom(null); settings(); }}
+        {room === "draft" && <TripDraftRoom tripId={id} teamNames={live.setupSnapshot.values.teamNames}
           when={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.when : null} target={view.drafts?.team?.kind === "board" ? view.drafts.team.countdown.target : null}
           onClose={() => { setRoom(null); void reload(true); }} />}
         {(room === "selection" || room === "mock") && <TripSelectionRoom key={room} mock={room === "mock"} tripId={id} rounds={view.drafts?.match?.rounds ?? []} initialRound={selectionRound ?? view.drafts?.match?.next?.key ?? null}

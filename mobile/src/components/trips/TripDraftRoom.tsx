@@ -23,7 +23,7 @@ const STAT_LABELS = ["HCP", "AVG", "ADJ", "PPG", "FWY%", "GIR%", "BPR"];
  * rule comes from the shared lib (teamDraftRoomState / draftBoardFor); the server decides each pick and a drafted player
  * stays on that team for good.
  */
-export function TripDraftRoom({ tripId, when, target, teamNames, onClose, onSettings }: { tripId: string; when: string | null; target: string | null; /** The trip's saved setup.teamNames. */ teamNames?: unknown; onClose: () => void; onSettings: () => void }) {
+export function TripDraftRoom({ tripId, when, target, teamNames, onClose }: { tripId: string; when: string | null; target: string | null; /** The trip's saved setup.teamNames. */ teamNames?: unknown; onClose: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const draft = useAppTeamDraft(tripId, true);
@@ -60,7 +60,7 @@ export function TripDraftRoom({ tripId, when, target, teamNames, onClose, onSett
   const spots = size ?? Math.max(1, board?.capacity ?? 1, ...(board?.teams.map((t) => t.length) ?? [0]));
   const label = (team: number) => { const saved = Array.isArray(teamNames) ? teamNames[team] : null; return typeof saved === "string" && saved.trim() ? saved.trim() : `Team ${teamLetter(team)}`; };
   const available = (board?.available ?? []).map((id) => members.get(id)!).filter(Boolean).filter((m) => m.name.toLowerCase().includes(search.toLowerCase()));
-  const status = draft.message || (done ? room.completed ? "Selections confirmed." : "All selections ready for confirmation."
+  const status = draft.message || (done ? ""
     : room.started ? picking ? `${label(turn!)} picks next. Choose a player below.` : turn === null ? "" : `Waiting for ${label(turn)}'s captain.` : room.status);
   const whenParts = when?.includes(" @ ") ? [when.slice(0, when.indexOf(" @ ")), when.slice(when.indexOf(" @ ") + 3).replace(/^0/, "")] : when ? [when] : ["Date not set"];
   const shown = profile ? members.get(profile) : null;
@@ -77,7 +77,6 @@ export function TripDraftRoom({ tripId, when, target, teamNames, onClose, onSett
           {!room.started && !room.completed && !room.organizer && clock.reached && <Text style={styles.status}>Waiting To Start</Text>}
           {!!status && <Text style={styles.status} accessibilityLiveRegion="polite">{status}</Text>}
           {room.organizer && !room.completed && <View style={styles.actions}>
-            <Pressable accessibilityRole="link" onPress={onSettings}><Text style={styles.link}>Edit golf setup</Text></Pressable>
             {room.started || done
               ? <Pressable accessibilityRole="button" disabled={draft.busy} onPress={() => Alert.alert("Reset the draft?", "Every pick is cleared and the draft starts again from the beginning.", [
                   { text: "Cancel", style: "cancel" }, { text: "Reset", style: "destructive", onPress: () => void draft.reset() }])}><Text style={styles.link}>Reset</Text></Pressable>
