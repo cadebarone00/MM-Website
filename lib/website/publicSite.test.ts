@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { isPublicSitePath, normalizeLaunchEmail, publicSiteLockEnabled } from "./publicSite";
 
 test("only approved marketing pages, sign-in pages and required files are public", () => {
-  for (const path of ["/", "/balata-press", "/login", "/login/email", "/auth/callback", "/forgot-password",
+  for (const path of ["/", "/balata-press", "/about", "/robots.txt", "/sitemap.xml", "/login", "/login/email", "/auth/callback", "/forgot-password",
     "/reset-password", "/start/log-in", "/start/forgot", "/start/reset-code", "/start/reset-password", "/.well-known/apple-app-site-association", "/manifest.webmanifest", "/fonts/a.woff2"]) {
     assert.equal(isPublicSitePath(path), true, path);
   }
 });
 
 test("everything else is blocked, including look-alike prefixes", () => {
-  for (const path of ["/dev", "/dev/people/cam", "/dashboard", "/admin", "/play/x/2026", "/fantasy", "/pickems", "/websites", "/loginx", "/start/sign-up", "/start/log-in/extra", "/t/cup/2026", "/balata-live"]) {
+  for (const path of ["/dev", "/dev/people/cam", "/dashboard", "/admin", "/play/x/2026", "/fantasy", "/pickems", "/websites", "/loginx", "/start/sign-up", "/start/log-in/extra", "/t/cup/2026", "/balata-live", "/about/x", "/aboutx", "/contact", "/robots.txt/x"]) {
     assert.equal(isPublicSitePath(path), false, path);
   }
 });

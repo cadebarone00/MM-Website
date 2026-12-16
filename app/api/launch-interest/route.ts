@@ -38,13 +38,11 @@ export async function POST(request: NextRequest) {
   // A new address (not a repeat) emails the Balata inbox and thanks the person (owner 2026-12-16). A failed email never undoes the signup.
   if ((data?.length ?? 0) > 0) {
     const page = (() => { try { return new URL(request.headers.get("referer") ?? "").pathname; } catch { return null; } })();
-    const notice = buildWaitlistNotice({ email, at: new Date(), page });
     const { sendEmail } = await import("@/lib/email/sendEmail"); // loaded only when an email goes out (server-only module)
-    // Two emails, once per new address: the alert to the Balata inbox, and the "thank you for joining" email to the person.
-    const [alert, thanks] = await Promise.all([
-      sendEmail({ to: waitlistNotifyTo(), ...notice }),
-      sendEmail(buildWaitlistThanks({ to: email })),
-    ]);
+    // Two emails, once per new address: first the "thank you for joining" email to the person, then the alert to the Balata inbox,
+    // which says whether the thank-you went out (owner 2026-12-16: "how can I make sure people are getting it").
+    const thanks = await sendEmail(buildWaitlistThanks({ to: email }));
+    const alert = await sendEmail({ to: waitlistNotifyTo(), ...buildWaitlistNotice({ email, at: new Date(), page, thanksSent: thanks.ok }) });
     if (!alert.ok) console.error("launch-interest notify email not sent", alert.code);
     if (!thanks.ok) console.error("launch-interest thank-you email not sent", thanks.code);
   }

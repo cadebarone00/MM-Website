@@ -13,9 +13,11 @@ const PUBLIC_PREFIXES = [
   "/.well-known", // iPhone / Android links that open the app
 ];
 
-/** True only for the two marketing pages, authentication plumbing, and app-link files. */
+/** True only for the public marketing pages (/, /balata-press, /about), search-engine files, authentication plumbing, and app-link files. */
 export function isPublicSitePath(pathname: string): boolean {
-  if (pathname === "/" || pathname === "" || pathname === "/balata-press") return true;
+  if (pathname === "/" || pathname === "" || pathname === "/balata-press" || pathname === "/about") return true;
+  // Search-engine files (owner 2026-12-16: SEO for Balata Press). Without these Google is bounced to the home page.
+  if (pathname === "/robots.txt" || pathname === "/sitemap.xml") return true;
   // Legacy sign-in and recovery pages redirect here when V2 onboarding is enabled.
   if (["/start/log-in", "/start/forgot", "/start/reset-code", "/start/reset-password"].includes(pathname)) return true;
   if (["/manifest.webmanifest", "/favicon.ico", "/icon.png", "/apple-icon.png", "/og-balata.png"].includes(pathname)) return true;

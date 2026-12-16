@@ -45,7 +45,6 @@ export default function AboutPage() {
         <h2>{ABOUT.nextTitle}</h2>
         <ul className={styles.nextList}>{ABOUT.next.map((item) => <li key={item}>{item}</li>)}</ul>
 
-        <p className={styles.lead}>{ABOUT.closing}</p>
       </div>
     </article>
   </PublicShell>;
