@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accessConfig, engineSetting, evaluateSiteAccess, isAppApiRequest, loggablePath, refusalMessage, type SiteAccessDeps } from "./siteAccess";
+import { accessConfig, engineSetting, evaluateSiteAccess, isApiRequest, loggablePath, refusalMessage, type SiteAccessDeps } from "./siteAccess";
 
 const OWNER = "owner-id", CAM = "cam-id", TESTFLIGHT_TESTER = "tester-id", NOBODY_NEW = "someone-registered-directly";
 const ADMINS = new Set([OWNER, CAM]);
@@ -53,9 +53,13 @@ test("a stranger sees the home page and the guide and nothing else, with no look
   }
 });
 
-test("a stranger's private API call is a JSON 401, never a page", async () => {
-  const r = await ask(world(), "/api/app/play");
-  assert.deepEqual([r.decision.action, (r.decision as { status: number }).status, (r.decision as { code: string }).code], ["deny", 401, "sign_in_required"]);
+test("the gate never touches the API (owner Cam 2026-12-16: no one blocked from the app); each route checks the caller itself", async () => {
+  const w = world({ cookie: NOBODY_NEW });
+  for (const p of ["/api/auth/login", "/api/auth/signup", "/api/account/onboarding", "/api/golf-trips", "/api/app/play", "/api/watch/WC4ZGX"]) {
+    assert.equal((await ask(w, p, "POST")).decision.action, "allow", p);
+    assert.equal((await ask(world(), p)).decision.action, "allow", p);
+  }
+  assert.deepEqual(w.calls, { cookie: 0, bearer: 0, admin: 0 }, "no lookups for the API");
   assert.equal(refusalMessage("sign_in_required"), "Sign in to continue.");
 });
 
@@ -85,26 +89,23 @@ test("the gate is website-only: every phone app API call with a token passes (th
   assert.deepEqual(w.calls, { cookie: 0, bearer: 0, admin: 0 });
 });
 
-test("a token never opens website pages, and an API call with no token is still gated", async () => {
+test("a token never opens website pages", async () => {
   const w = world({ tokens: { "tester-token": TESTFLIGHT_TESTER } });
   assert.equal((await ask(w, "/golf-trips", "GET", "Bearer tester-token")).decision.action, "redirect");
-  assert.notEqual((await ask(w, "/api/golf-trips")).decision.action, "allow");
-  assert.equal(isAppApiRequest({ path: "/api/golf-trips", authorization: "Bearer " }), false);
-  assert.equal(isAppApiRequest({ path: "/dashboard", authorization: "Bearer abc" }), false);
+  assert.equal(isApiRequest({ path: "/api/golf-trips" }), true);
+  assert.equal(isApiRequest({ path: "/dashboard" }), false);
 });
 
-test("app testers are NOT let in for now: a signed-in non-admin is refused (403 for the API, home page for pages)", async () => {
+test("a signed-in non-admin is sent home from website pages", async () => {
   const w = world({ cookie: TESTFLIGHT_TESTER });
-  const api = await ask(w, "/api/app/play");
-  assert.deepEqual([api.decision.action, (api.decision as { status: number }).status, (api.decision as { code: string }).code], ["deny", 403, "not_a_tester"]);
   const page = await ask(w, "/golf-trips");
   assert.deepEqual([page.decision.action, (page.decision as { to: string }).to], ["redirect", "/"]);
   assert.equal((await ask(w, "/admin")).decision.action, "redirect");
 });
 
-test("someone who registered straight through Supabase gets nothing", async () => {
+test("someone who registered straight through Supabase gets no website pages", async () => {
   const w = world({ cookie: NOBODY_NEW });
-  for (const p of ["/api/account/search", "/api/golf-trips/abc/scoring", "/api/app/profile", "/dashboard", "/golf-trips"]) {
+  for (const p of ["/dashboard", "/golf-trips", "/profile"]) {
     assert.equal((await ask(w, p)).decision.action === "allow", false, p);
   }
 });
@@ -114,12 +115,8 @@ test("everyone keeps the right to delete their account and sign out", async () =
   for (const p of ["/api/account/delete", "/api/account/privacy", "/api/auth/signout"]) assert.equal((await ask(w, p, "POST")).decision.action, "allow", p);
 });
 
-test("registration is closed for everyone, admins included; the waitlist is open to everyone; no lookups either way", async () => {
+test("the website sign-up page stays closed; the waitlist route checks WAITLIST_OPEN itself; no lookups", async () => {
   const w = world({ cookie: OWNER });
-  assert.equal((await ask(w, "/api/auth/signup", "POST")).decision.action, "deny");
-  assert.equal((await ask(w, "/api/launch-interest", "POST")).decision.action, "allow");
-  assert.equal((await ask(world(), "/api/launch-interest", "POST")).decision.action, "allow");
-  assert.equal((await evaluateSiteAccess({ path: "/api/launch-interest", method: "POST", authorization: null }, w.deps, accessConfig({ WAITLIST_OPEN: "off" }))).decision.action, "deny");
   assert.equal((await ask(w, "/signup")).decision.action, "redirect");
   assert.deepEqual(w.calls, { cookie: 0, bearer: 0, admin: 0 });
 });
@@ -147,9 +144,8 @@ test("adding a file extension to a private page does not open it (the matcher ga
 
 test("spectator pages and data are behind the sign-in wall", async () => {
   const w = world();
-  for (const p of ["/balata-live/WC4ZGX", "/balata-live/WC4ZGX/tv", "/tap-in/WC4ZGX", "/watch/WC4ZGX", "/api/watch/WC4ZGX"]) assert.notEqual((await ask(w, p)).decision.action, "allow", p);
-  for (const p of ["/balata-live", "/api/live", "/api/app/live", "/api/watch/WC4ZGX/extra", "/balata-live/WC4ZGX/admin"]) assert.notEqual((await ask(w, p)).decision.action, "allow", p);
-  assert.notEqual((await ask(w, "/api/watch/WC4ZGX", "POST")).decision.action, "allow");
+  for (const p of ["/balata-live/WC4ZGX", "/balata-live/WC4ZGX/tv", "/tap-in/WC4ZGX", "/watch/WC4ZGX"]) assert.notEqual((await ask(w, p)).decision.action, "allow", p);
+  for (const p of ["/balata-live", "/balata-live/WC4ZGX/admin"]) assert.notEqual((await ask(w, p)).decision.action, "allow", p);
 });
 
 test("logs never carry a code, token or id", () => {
