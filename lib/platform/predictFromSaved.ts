@@ -70,7 +70,7 @@ export function tripSetupFromSaved(input: SavedTripPredictInput): TripSetup | nu
     const par = confirmed && confirmed.length === 18 ? confirmed : DEFAULT_PAR;
     const comp = formats[slot.key] ?? defaultRoundComp(0);
     const matches: TripMatch[] = included[slot.key] === false ? [] : tripRoundMatches(values, setupSnapshot.basis, slot.number, placeIds)
-      .map((m) => ({ left: m.a, right: m.b, points: comp.pointsPerMatch > 0 ? comp.pointsPerMatch : 1, nassau: !!comp.nassau, net: comp.scoring !== "Gross" }));
+      .map((m) => ({ left: m.a, right: m.b, points: comp.pointsPerMatch > 0 ? comp.pointsPerMatch : 1, nassau: !!comp.nassau, ...(comp.nassauPoints ? { nassauPoints: comp.nassauPoints } : {}), net: comp.scoring !== "Gross" }));
     const open = included[slot.key] === false || isCountingScores(comp) ? null : unpairedOf(comp, teams.rosters, matches.flatMap((m) => [m.left, m.right]));
     const counting = included[slot.key] !== false && isCountingScores(comp)
       ? { left: teams.rosters[0], right: teams.rosters[1], points: 1, nassau: false, net: comp.scoring !== "Gross", counting: countOf(comp) } : null;
@@ -116,7 +116,7 @@ export function savedTripMatchesByName(values: Record<string, unknown>, basis: T
   for (const slot of tripSchedule(values, basis).slots) {
     if (included[slot.key] === false) continue;
     const comp = formats[slot.key] ?? defaultRoundComp(0);
-    const how = { points: comp.pointsPerMatch > 0 ? comp.pointsPerMatch : 1, nassau: !!comp.nassau, net: comp.scoring !== "Gross", format: comp.format };
+    const how = { points: comp.pointsPerMatch > 0 ? comp.pointsPerMatch : 1, nassau: !!comp.nassau, ...(comp.nassauPoints ? { nassauPoints: comp.nassauPoints } : {}), net: comp.scoring !== "Gross", format: comp.format };
     const real = tripRoundMatches(values, basis, slot.number, placeIds);
     const matches: TripMatch[] = real.map((m) => ({ left: m.a.map(name), right: m.b.map(name), ...how }));
     // Everyone on a team without a pairing yet, as one `open` entry after the real matches (paired at random by the model).

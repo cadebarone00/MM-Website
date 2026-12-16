@@ -19,6 +19,10 @@ export function HqShell({ children }: { children: ReactNode }) {
   const [query, setQuery] = useState("");
   const search = useRef<HTMLDialogElement>(null);
   const mobile = useRef<HTMLDialogElement>(null);
+  const openSearch = () => {
+    search.current?.showModal();
+    search.current?.querySelector<HTMLInputElement>("input")?.focus();
+  };
   const current = HQ_MODULES.find(item => item.href === pathname)?.label ?? "Workspace";
   const results = HQ_MODULES.filter(item => (item.label + " " + item.planned).toLowerCase().includes(query.toLowerCase()));
   useEffect(() => {
@@ -26,7 +30,7 @@ export function HqShell({ children }: { children: ReactNode }) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         mobile.current?.close();
-        if (search.current?.open) search.current.close(); else search.current?.showModal();
+        if (search.current?.open) search.current.close(); else openSearch();
       }
     };
     window.addEventListener("keydown", handle);
@@ -49,7 +53,7 @@ export function HqShell({ children }: { children: ReactNode }) {
       <header className={s.topbar}>
         <button className={[s.iconButton, s.mobileToggle].join(" ")} aria-label="Open navigation" onClick={() => mobile.current?.showModal()}><Menu size={17} /></button>
         <div className={s.breadcrumb}><span>Workspace</span><ChevronRight size={12} /><strong>{current}</strong></div>
-        <div className={s.topbarRight}><button className={s.searchButton} onClick={() => search.current?.showModal()} aria-label="Search HQ"><Search size={16} /><span>Search HQ</span><kbd>Ctrl K</kbd></button><span className={s.adminTag}><ShieldCheck size={14} />Admin workspace</span></div>
+        <div className={s.topbarRight}><button className={s.searchButton} onClick={openSearch} aria-label="Search HQ"><Search size={16} /><span>Search HQ</span><kbd>Ctrl K</kbd></button><span className={s.adminTag}><ShieldCheck size={14} />Admin workspace</span></div>
       </header>
       <main id="hq-content" tabIndex={-1} className={s.content}>{children}<footer className={s.footer}><span>Balata HQ · Business operations</span><span>Private workspace / Platform administrators</span></footer></main>
     </div>

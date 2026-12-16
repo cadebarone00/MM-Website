@@ -22,7 +22,7 @@ export function roundScoringFrom(rounds: { number: number; dayNumber: number }[]
     const key = `${round.dayNumber - 1}-${slot}`;
     if (compRounds?.[key] === false) return [];
     const settings = compFormats?.[key] ?? defaultRoundComp(players);
-    return [{ round: round.number, matchPlay: settings.matchType === "Match Play", pointsPerMatch: settings.pointsPerMatch, nassau: settings.nassau, pointsAvailable: roundPointsAvailable(settings, teeTimes?.[key]) }];
+    return [{ round: round.number, matchPlay: settings.matchType === "Match Play", pointsPerMatch: settings.pointsPerMatch, nassau: settings.nassau, pointsAvailable: roundPointsAvailable(settings, teeTimes?.[key]), ...(settings.nassauPoints ? { nassauPoints: settings.nassauPoints } : {}) }];
   });
 }
 
@@ -63,11 +63,11 @@ export function teamPoints(source: GolfMatchPreview): TeamPoints | null {
           ? holes.reduce((lead, h) => lead + Math.sign((h.right as number) - (h.left as number)), 0) : null;
       };
       const front = nine(0), back = nine(9);
-      // Nassau (owner 2026-12-14): each nine is worth half, the overall the full match value.
-      if (front !== null) award(front, value / 2);
-      if (back !== null) award(back, value / 2);
+      const [frontPoints, backPoints] = rule?.nassauPoints ?? [value / 2, value / 2, value];
+      if (front !== null) award(front, frontPoints);
+      if (back !== null) award(back, backPoints);
     }
-    if (status.kind === "final") award(overallLead, value);
+    if (status.kind === "final") award(overallLead, rule?.nassauPoints?.[2] ?? value);
   }
   // Available: the organizer's totals per round; a round without settings counts its matches at 1 point.
   const roundsWithMatches = [...new Set(match.matches.map((p) => p.round ?? match.round))];

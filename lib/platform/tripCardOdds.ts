@@ -67,7 +67,7 @@ const key = (points: number) => Math.round(points * 1000);
  * One match: the chance of each final [front lead, back lead] (back only used for Nassau on 18 holes), read into
  * the overall [win, halve, lose] and the left side's points.
  */
-function matchOdds(holes: Chances[], nassau: boolean, points: number): { odds: MatchOdds; leftPoints: Dist } {
+function matchOdds(holes: Chances[], nassau: boolean, points: number, configured?: [number, number, number]): { odds: MatchOdds; leftPoints: Dist } {
   const split = nassau && holes.length === 18 ? 9 : holes.length;
   let states = new Map<string, number>([["0,0", 1]]);
   holes.forEach(([w, h, l], i) => {
@@ -89,12 +89,12 @@ function matchOdds(holes: Chances[], nassau: boolean, points: number): { odds: M
     const [front, back] = state.split(",").map(Number);
     const total = front + back;
     chances[total > 0 ? 0 : total < 0 ? 2 : 1] += p;
-    // Nassau (owner 2026-12-14): Front ½, Back ½, Overall 1.
-    const won = split < holes.length ? 0.5 * result(front) + 0.5 * result(back) + result(total) : result(total);
-    add(leftPoints, key(points * won), p);
+    const values = configured ?? [points / 2, points / 2, points];
+    const won = split < holes.length ? values[0] * result(front) + values[1] * result(back) + values[2] * result(total) : points * result(total);
+    add(leftPoints, key(won), p);
   }
   const done = Math.max(...chances) > 1 - 1e-9;
-  const worth = points * (split < holes.length ? 2 : 1);
+  const worth = split < holes.length ? (configured ?? [points / 2, points / 2, points]).reduce((sum, value) => sum + value, 0) : points;
   const expected = [...leftPoints].reduce((a, [k, p]) => a + (k / 1000) * p, 0);
   return { odds: { chances, done, leftPoints: expected, worth }, leftPoints };
 }
@@ -125,12 +125,12 @@ export function cardOdds(setup: TripSetup, models: PlayerModel[] = buildCardMode
       if (!left.length || !right.length) return { chances: [0, 1, 0] as Chances, done: false, leftPoints: 0, worth: 0 };
       const sideDist = (ps: number[], h: number) => bestOf(ps.map((p) => holeDist(tuned[p], course.par[h], setup.live?.holes?.[players[p].id]?.[r]?.[h], match.net ? received[p][h] : 0)));
       const holes = course.par.map((_, h) => holeChances(sideDist(left, h), sideDist(right, h)));
-      const { odds, leftPoints } = matchOdds(holes, match.nassau, match.points);
+      const { odds, leftPoints } = matchOdds(holes, match.nassau, match.points, match.nassauPoints);
       if (setup.teamEvent) {
         anyMatch = true;
         const leftIsTeam0 = (players[left[0]].team ?? 0) === 0;
-        const segments = match.nassau && course.par.length === 18 ? 2 : 1; // Nassau ½ + ½ + 1
-        const worth = match.points * segments;
+        const isFullNassau = match.nassau && course.par.length === 18;
+        const worth = isFullNassau ? (match.nassauPoints ?? [match.points / 2, match.points / 2, match.points]).reduce((sum, value) => sum + value, 0) : match.points;
         totalPoints += worth;
         // Convolve: team 0's points so far + this match's points for team 0.
         const next: Dist = new Map();

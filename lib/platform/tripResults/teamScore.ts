@@ -40,9 +40,12 @@ export function teamPointsScore(matches: MatchResult[], counting: { round: numbe
     if (!rule.inCompetition) continue;
     const countingRound = counting.find((c) => c.round === rule.round);
     if (countingRound) { available += countingRound.available; continue; }
-    if (rule.format === "Counting Scores") { available += 1; continue; } // always 1 point (owner 2026-12-14)
+    if (rule.format === "Counting Scores") { available += rule.pointsAvailable ?? 1; continue; }
     const count = matchCounts?.[rule.round] ?? new Set(matches.filter((m) => m.round === rule.round).map((m) => m.index)).size;
-    available += count > 0 ? count * rule.pointsPerMatch * (rule.nassau && rule.matchType === "Match Play" ? 2 : 1) : rule.pointsAvailable ?? 0; // Nassau ½ + ½ + 1
+    const pointsPerMatch = rule.nassau && rule.matchType === "Match Play"
+      ? (rule.nassauPoints ?? [rule.pointsPerMatch / 2, rule.pointsPerMatch / 2, rule.pointsPerMatch]).reduce((sum, points) => sum + points, 0)
+      : rule.pointsPerMatch;
+    available += count > 0 ? count * pointsPerMatch : rule.pointsAvailable ?? 0;
   }
   return { by: "points", won, projected, available, strokes: null, counted: null };
 }

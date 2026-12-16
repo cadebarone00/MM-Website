@@ -188,7 +188,7 @@ export type GolfLeaderboardEntry = {
 };
 
 /** One competition round's settings from the organizer's Team Competition → Format (what each match pays). */
-export type RoundScoring = { round: number; matchPlay: boolean; pointsPerMatch: number; nassau: boolean; pointsAvailable: number };
+export type RoundScoring = { round: number; matchPlay: boolean; pointsPerMatch: number; nassau: boolean; pointsAvailable: number; nassauPoints?: [number, number, number] };
 
 /** A round with skins on, and who's in it (names; null = everyone on the leaderboard). */
 export type RoundSkins = { round: number; players: string[] | null; /** Handicap strokes off first. */ net?: boolean };

@@ -13,18 +13,18 @@ const white = (a: number) => `rgba(255,255,255,${a})`;
  * `bare` = no capsule around the row, only the chosen one's glass pill (owner 2026-12-13, Golf sections). `corner` = the
  * chosen pill's corner radius (rounds: our rounded rectangle); `fit` = each one as wide as its words (a scrolling row).
  */
-export function GlassSegments<T extends string>({ items, value, onPress, label, small = false, bare = false, corner = 999, fit = false, role = "tab", style }: {
+export function GlassSegments<T extends string>({ items, value, onPress, label, small = false, bare = false, corner = 999, fit = false, role = "tab", style, disabled = false }: {
   items: { id: T; text: ReactNode; expanded?: boolean; hint?: string }[]; value: T; onPress: (id: T) => void; label: string;
-  small?: boolean; bare?: boolean; corner?: number; fit?: boolean; role?: "tab" | "radio"; style?: StyleProp<ViewStyle>;
+  small?: boolean; bare?: boolean; corner?: number; fit?: boolean; role?: "tab" | "radio"; style?: StyleProp<ViewStyle>; disabled?: boolean;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const glass = useGlass();
-  return <View style={[styles.seg, !glass && !bare && styles.segPlain, style]} accessibilityRole={role === "radio" ? "radiogroup" : "tablist"} accessibilityLabel={label}>
+  return <View style={[styles.seg, !glass && !bare && styles.segPlain, disabled && styles.disabled, style]} pointerEvents={disabled ? "none" : "auto"} accessibilityRole={role === "radio" ? "radiogroup" : "tablist"} accessibilityLabel={label} accessibilityState={{ disabled }}>
     {!bare && <GlassBacking radius={999} />}
     {items.map(({ id, text, expanded, hint }) => {
       const on = id === value;
-      return <Pressable key={id} accessibilityRole={role} accessibilityState={role === "radio" ? { checked: on } : { selected: on, expanded }} accessibilityHint={hint}
+      return <Pressable key={id} disabled={disabled} accessibilityRole={role} accessibilityState={role === "radio" ? { checked: on, disabled } : { selected: on, expanded, disabled }} accessibilityHint={hint}
         hitSlop={small ? 8 : 0} onPress={() => onPress(id)}
         style={({ pressed }) => [styles.item, small && styles.itemSmall, fit && styles.itemFit, { borderRadius: corner }, on && !glass && styles.onPlain, pressed && { opacity: 0.75 }]}>
         {on && <GlassBacking radius={corner} tint={glassGoldTint} />}
@@ -37,6 +37,7 @@ export function GlassSegments<T extends string>({ items, value, onPress, label, 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   seg: { flexDirection: "row", marginHorizontal: gutter, padding: 3, borderRadius: 999, overflow: "hidden" },
   segPlain: { backgroundColor: white(0.07), borderWidth: StyleSheet.hairlineWidth, borderColor: white(0.16) },
+  disabled: { opacity: 0.5 },
   item: { flex: 1, minHeight: 34, paddingHorizontal: 10, borderRadius: 999, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   itemFit: { flex: 0, paddingHorizontal: 20 },
   itemSmall: { flex: 0, minWidth: 30, minHeight: 24, paddingHorizontal: 9 },

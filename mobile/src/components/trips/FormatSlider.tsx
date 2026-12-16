@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeS
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
+import { GlassBacking, glassGoldTint } from "~/components/Glass.tsx";
 
 /**
  * The format picker: slide sideways; the format in the see-through pill in the middle is the one picked. Tap a format to
@@ -10,7 +11,7 @@ import { useTripColors } from "~/lib/tripModContext.ts";
  * Used by Trip Settings → Team Competition (owner 2026-11-30: the Golf Schedule round screen only shows the format).
  */
 const FULL_WIDTH = 132, COMPACT_WIDTH = 104;
-export function FormatSlider({ options, value, onChange, disabled, label = "Format", compact = false }: { options: readonly string[]; value: string; onChange: (v: string) => void; disabled: boolean; label?: string;
+export function FormatSlider({ options, value, onChange, disabled, label = "Format", compact = false, liquidGlass = false }: { options: readonly string[]; value: string; onChange: (v: string) => void; disabled: boolean; label?: string; liquidGlass?: boolean;
   /** Smaller and shorter (Trip Settings' round boxes, owner 2026-12-01). */
   compact?: boolean }) {
   const colors = useTripColors();
@@ -36,7 +37,9 @@ export function FormatSlider({ options, value, onChange, disabled, label = "Form
     accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
     onAccessibilityAction={(e) => slideTo(options[Math.min(options.length - 1, Math.max(0, index + (e.nativeEvent.actionName === "increment" ? 1 : -1)))])}>
     {width > 0 && <>
-      <View pointerEvents="none" style={[styles.pill, h, { left: side, width: FORMAT_WIDTH }]} />
+      <View pointerEvents="none" style={[styles.pill, h, { left: side, width: FORMAT_WIDTH }]}>
+        {liquidGlass && <GlassBacking radius={999} tint={glassGoldTint} />}
+      </View>
       <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} snapToInterval={FORMAT_WIDTH} decelerationRate="fast"
         contentContainerStyle={{ paddingHorizontal: side }} contentOffset={{ x: index * FORMAT_WIDTH, y: 0 }} onContentSizeChange={center} onMomentumScrollEnd={settle} onScrollEndDrag={(e) => { if (!e.nativeEvent.velocity?.x) settle(e); }}>
         {options.map((name) => <Pressable key={name} onPress={() => slideTo(name)} style={[styles.item, h, { width: FORMAT_WIDTH }]}>
