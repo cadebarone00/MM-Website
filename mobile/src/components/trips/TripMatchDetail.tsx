@@ -66,12 +66,12 @@ export function TripMatchDetail({ match, pairing, net, teamNames, paint, header,
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 22, paddingBottom: 28, gap: 14 }}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 6, paddingBottom: 28, gap: 14 }}>
           {header}
 
           {replayEnabled && <MatchReplay card={card} names={teamNames} paint={paint} selected={selected} onSelect={setSelected} />}
 
-          <GoldBox outline="none" corner={0} style={styles.cardBox} accessibilityLabel="Match scorecard">
+          <GoldBox outline="none" corner={0} style={[styles.cardBox, styles.edgeToEdge]} accessibilityLabel="Match scorecard">
             {replayEnabled && <Text style={styles.title}>Scorecard · {frame.hole ? `Through hole ${frame.hole}` : "Before play"}</Text>}
             <ScrollView ref={scoreScroll} horizontal showsHorizontalScrollIndicator={false} contentOffset={{ x: Math.max(0, (card.played - 5) * CELL), y: 0 }}>
               <View>
@@ -173,6 +173,8 @@ function Chance({ label, value, narrow = false }: { label: string; value: number
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   cardBox: { paddingVertical: 16, paddingHorizontal: 10 },
+  // Owner 2026-12-16: the scorecard runs flush to the screen's left and right edges.
+  edgeToEdge: { marginHorizontal: -gutter },
   title: { marginBottom: 8, fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.2, color: colors.avatarGold, textTransform: "uppercase" },
   row: { flexDirection: "row", alignItems: "center", minHeight: 28 },
   rule: { height: 1, backgroundColor: white(0.2), marginTop: 4, marginBottom: 4 },

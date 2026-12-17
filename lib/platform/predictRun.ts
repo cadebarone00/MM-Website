@@ -10,12 +10,11 @@ export const runPredict = (setup: TripSetup): Market[] => priceTrip(setup, PREDI
 
 /**
  * The server's odds (owner 2026-12-08: "the fastest, most reliable during a trip, and most accurate"): worked out once on
- * the server after every score / round and downloaded by every phone. 1.5× the simulated trips of a phone (steadier
- * prices, especially long shots); about 9 s on a fast computer for a 16-player trip.
+ * the server after every score / round and downloaded by every phone.
  */
-// 6,000 (was 8,000; owner 2026-12-08 added Day / Session bets, about a fifth more work): two runs (the midnight odds and
-// now) stay well inside the server's 60 s.
-export const SERVER_SIMS = 6000;
+// 1,000 (owner 2026-12-16: Vercel's free server time ran out; was 6,000, before that 8,000). A sixth of the work; odds can be
+// off by about 1–3 points versus a perfect count, and the same scores still always give the same odds (fixed seed).
+export const SERVER_SIMS = 1000;
 export const runPredictServer = (setup: TripSetup): Market[] => priceTrip(setup, SERVER_SIMS, PREDICT_SEED);
 
 /**

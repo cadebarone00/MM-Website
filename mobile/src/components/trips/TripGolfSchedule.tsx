@@ -59,8 +59,10 @@ function ReadOnlySchedule({ values, basis, names, competitive, available, onClos
   let failed = !available;
   if (available) { try { rounds = tripTeeSheet(values, basis, names, competitive); } catch { failed = true; } }
   return <>
-    <TripAreaScreen title="Golf Schedule" onClose={onClose}>
+    {/* Owner 2026-12-16: the title sits in the page (a little up), not in the top bar, for everyone. */}
+    <TripAreaScreen title="" onClose={onClose}>
       <ScrollView contentContainerStyle={styles.content}>
+        <Text accessibilityRole="header" style={styles.pageTitle}>Golf Schedule</Text>
         {failed ? <Text style={styles.muted}>Golf schedule is unavailable right now. Close and try again.</Text> : !rounds.length ? <Text style={styles.muted}>No golf rounds scheduled yet.</Text> : rounds.map((round) =>
           <Pressable key={round.key} accessibilityRole="button" accessibilityLabel={`Open tee sheet for round ${round.number}, ${round.course}`} onPress={() => setTeeSheetKey(round.key)} style={({ pressed }) => pressed && styles.pressed}>
             <ScheduleRoundBox round={round} competitive={competitive} size="settings"
@@ -214,6 +216,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, elevation: 10, backgroundColor: colors.maroon900 }, header: { minHeight: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: gutter },
   back: { width: 44, height: 44, justifyContent: "center" }, backText: { color: colors.cream, fontSize: 36 }, title: { color: colors.cream, fontFamily: fonts.bold, fontSize: 22 },
   content: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 48, gap: 16 }, card: { padding: 16 },
+  // Golf Schedule's title in the page (owner 2026-12-16): the top bar's title look, nudged up toward the back arrow.
+  pageTitle: { marginTop: -10, marginBottom: -4, fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.4, color: colors.cream },
   eyebrow: { color: colors.tripGold, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1 }, course: { color: colors.cream, fontFamily: fonts.bold, fontSize: 22 },
   add: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 34, paddingHorizontal: 14, borderRadius: 999, backgroundColor: colors.tripGold },
   addText: { color: colors.maroon900, fontFamily: fonts.semibold, fontSize: 14 },

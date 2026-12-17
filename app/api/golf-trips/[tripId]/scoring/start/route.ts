@@ -6,6 +6,7 @@ import { NO_COURSE_YET } from "@/lib/platform/tripScoring";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
 import { pushTripGroupStarted, pushTripRoundStarted } from "@/lib/notifications/friendRoundPushes";
 import { pushFollowersGroupStarted, pushFollowersRoundStarted } from "@/lib/notifications/followPushes";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -16,7 +17,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * The database (supabase/golf_trip_start_round.sql) checks who may; scores are refused until a group has started.
  * Not before the round's course + pars are set (owner rule 2026-11-29): 409 with NO_COURSE_YET.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+async function savePOST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   try {
     const current = await getCurrentProfileForRequest(request);
     if (current.status === "signed-out") return NextResponse.json({ ok: false, error: "Log in to start your round." }, { status: 401 });
@@ -61,3 +62,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     return NextResponse.json({ ok: false, error: "Couldn't start the round. Try again." }, { status: 503 });
   }
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsTrip("trip", savePOST);

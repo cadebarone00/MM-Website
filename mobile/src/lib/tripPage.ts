@@ -4,12 +4,17 @@ import type { MomentumEvent } from "@/lib/platform/tripPush";
 import type { JoinLink } from "@/lib/platform/golfTripJoinLinks";
 import { apiGet, apiRaw } from "./api.ts";
 import { tripScoringFromJson } from "@/lib/platform/tripScoring";
-import { afterQuietReload, useRoundChanged, withFreshRound } from "./tripLive.ts";
+import { checkEveryMs } from "@/lib/platform/liveSignals";
+import { afterQuietReload, useRoundChanged, useTripLive, withFreshRound } from "./tripLive.ts";
 import { inviteLinkState, tripPageState, type InviteLinkState, type TripPageData, type TripPageState } from "./tripPageRules.ts";
 
 export type { InviteLinkState, TripPageState };
 
-/** The trip page: loads now, again on pull-to-refresh, whenever the app comes back to the front, and every 20 seconds while open (owner 2026-12-04: live odds and scores). */
+/**
+ * The trip page: loads now, again on pull-to-refresh, whenever the app comes back to the front, when the server says the
+ * trip changed ("trip") or a round changed ("round": just that round), plus a quiet reload every minute while those
+ * signals work, every 20 seconds while they don't (owner 2026-12-04: live odds and scores; docs/architecture/scaling.md).
+ */
 export function useTripPage(tripId: string) {
   const [state, setState] = useState<TripPageState>({ kind: "loading" });
   const [refreshing, setRefreshing] = useState(false);
@@ -31,10 +36,15 @@ export function useTripPage(tripId: string) {
   useEffect(() => {
     void load();
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") void loadPage(false, true); });
-    // Live: quietly reload every 20 seconds while the app is in front, so scores (and Predict's odds) keep up.
-    const timer = setInterval(() => { if (AppState.currentState === "active") void loadPage(false, true); }, 20_000);
-    return () => { sub.remove(); clearInterval(timer); };
+    return () => { sub.remove(); };
   }, [load, loadPage]);
+  // Settings, members, teams or a round start changed: quietly reload. The timer is the backup.
+  const signalled = useTripLive(tripId, "trip", () => void loadPage(false, true));
+  const every = checkEveryMs(signalled, 20_000);
+  useEffect(() => {
+    const timer = setInterval(() => { if (AppState.currentState === "active") void loadPage(false, true); }, every);
+    return () => { clearInterval(timer); };
+  }, [loadPage, every]);
 
   // Live signal: the server says "round N changed". Taps within half a second become one fetch per round: just that
   // round's scores (the live round swapped in place, any other round merged into played), never the whole page.
@@ -65,10 +75,13 @@ export function useTripPage(tripId: string) {
   return { state, refreshing, reload: load };
 }
 
-/** Momentum highlights for the Big Board, refreshed every 10 seconds and when the app comes back (website: useTripMomentum). */
+/** Momentum highlights for the Big Board, refreshed when a round changes, when the app comes back, and every minute (every 10 seconds without a signal) (website: useTripMomentum). */
 export function useTripMomentum(tripId: string | null): { events: MomentumEvent[]; status: "loading" | "ready" | "error" } {
   const [events, setEvents] = useState<MomentumEvent[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const refreshRef = useRef<(() => Promise<void>) | null>(null);
+  const signalled = useTripLive(tripId, "round", () => void refreshRef.current?.());
+  const every = checkEveryMs(signalled, 10_000);
   useEffect(() => {
     if (!tripId) return;
     setEvents([]); setStatus("loading");
@@ -82,11 +95,12 @@ export function useTripMomentum(tripId: string | null): { events: MomentumEvent[
       if (status >= 200 && status < 300 && Array.isArray(body?.events)) setEvents(body.events);
       else if (status === 401 || status === 404) setEvents([]);
     };
+    refreshRef.current = refresh;
     void refresh();
-    const timer = setInterval(() => void refresh(), 10_000);
+    const timer = setInterval(() => void refresh(), every);
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") void refresh(); });
-    return () => { stopped = true; clearInterval(timer); sub.remove(); };
-  }, [tripId]);
+    return () => { stopped = true; refreshRef.current = null; clearInterval(timer); sub.remove(); };
+  }, [tripId, every]);
   return { events, status };
 }
 

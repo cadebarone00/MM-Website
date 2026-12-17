@@ -13,6 +13,7 @@ import type { HoleInput } from "@/lib/platform/roundGames";
 import type { ShotResult } from "@/lib/platform/playerRounds";
 import { pushPlayIslands } from "@/lib/notifications/playIslandPushServer";
 import { inBackground } from "@/lib/notifications/background";
+import { notifyPlayRoundChanged } from "@/lib/platform/liveSignalServer";
 
 const status = (code: string) => code === "not_installed" ? 503 : code === "refused" ? 400 : 500;
 async function signedIn() { return (await (await createSupabaseServerClient()).auth.getUser()).data.user; }
@@ -107,6 +108,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       break;
   }
   if (result?.ok && body && ["strokes", "setup", "end", "finish", "delete", "leave", "remove"].includes(body.action)) pushPlayIslands(id);
+  // Phones in the round (and friends watching) look again now instead of on a 4-second timer (docs/architecture/scaling.md).
+  if (result?.ok) notifyPlayRoundChanged(id);
   if (!result) return NextResponse.json({ ok: false, code: "bad_request" }, { status: 400 });
   return result.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ ok: false, code: result.code, message: result.message }, { status: status(result.code) });
 }

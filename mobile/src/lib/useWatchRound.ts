@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
-import { useFocusEffect } from "expo-router";
 import type { LiveRound, LiveRoundKind } from "@/lib/platform/liveRounds";
 import type { WatchReply } from "@/lib/platform/liveRoundWatch";
 import { roundKey } from "@/lib/platform/liveRoundEngagement";
 import { stillToday } from "@/lib/platform/liveRoundDay";
+import { checkEveryMs, LIVE_SAFETY_MS, liveRoundSignal } from "@/lib/platform/liveSignals";
 import { apiGet } from "./api.ts";
+import { useCheckWhileOpen, useLiveSignal } from "./liveSignal.ts";
 import { POLL_MS } from "./useLiveRound.ts";
 
 export type WatchState =
@@ -16,8 +16,9 @@ export type WatchState =
   | { status: "error"; message: string };
 
 /**
- * Someone's live round (spec 2026-12-06 friends live rounds), refreshed every POLL_MS while the screen is open and the
- * app is in front, like the players' own round screen. A failed refresh keeps the last round on screen with a note.
+ * Someone's live round (spec 2026-12-06 friends live rounds). Loads when the server says that round changed
+ * (docs/architecture/scaling.md) plus a safety check while the screen is open and the app is in front: every minute
+ * with a working signal or when they're not playing, every POLL_MS for a live round without one (tourneys, leagues). A failed refresh keeps the last round on screen with a note.
  */
 export function useWatchRound(profileId: string): WatchState {
   const [state, setState] = useState<WatchState>({ status: "loading" });
@@ -38,14 +39,9 @@ export function useWatchRound(profileId: string): WatchState {
     setState(before.status === "live" ? { ...before, problem: "Can't refresh right now. Showing the last scores." } : { status: "error", message: reply.error });
   }, [profileId]);
 
-  useFocusEffect(useCallback(() => {
-    let timer: ReturnType<typeof setInterval> | null = null;
-    const start = () => { if (!timer) { void load(); timer = setInterval(() => void load(), POLL_MS); } };
-    const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
-    start();
-    const sub = AppState.addEventListener("change", (next) => next === "active" ? start() : stop());
-    return () => { stop(); sub.remove(); };
-  }, [load]));
+  const live = state.status === "live" ? state.round : null;
+  const signalled = useLiveSignal(live ? liveRoundSignal(live) : null, () => void load());
+  useCheckWhileOpen(load, live ? checkEveryMs(signalled, POLL_MS) : LIVE_SAFETY_MS);
 
   useEffect(() => { setState({ status: "loading" }); }, [profileId]);
   return state;

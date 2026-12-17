@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { regenerateGolfTripInvite } from "@/lib/platform/golfTripsServer";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 /** Organizer gets a new invite link for someone who hasn't accepted (lost link, or re-inviting after a decline).
  *  The old link stops working at once; the secret is returned only here. */
-export async function POST(_request: Request, { params }: { params: Promise<{ tripId: string; memberId: string }> }) {
+async function savePOST(_request: Request, { params }: { params: Promise<{ tripId: string; memberId: string }> }) {
   const { tripId, memberId } = await params;
   try {
     const result = await regenerateGolfTripInvite(tripId, memberId);
@@ -17,3 +18,6 @@ export async function POST(_request: Request, { params }: { params: Promise<{ tr
     return NextResponse.json({ ok: false, error: "We couldn't make a new link. Try again." }, { status: 500 });
   }
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsTrip("trip", savePOST);

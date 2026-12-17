@@ -29,8 +29,13 @@ export function savedTripPresentation(trip: SavedGolfTrip, scoring?: TripRoundSc
       const putts = Array.from({ length: 18 }, (_, index) => own(index)?.putts ?? null);
       const completed = holes.filter(value => value !== null).length;
       const thru = completed === 18 ? "F" : completed ? `Thru ${completed}` : "";
+      // Each scored hole's fairway / green too, for the match box's FWY / GIR (owner 2026-12-16). Own entries only, like putts.
+      const holeDetails = holes.flatMap((strokes, index) => {
+        const entry = own(index);
+        return strokes === null || !entry ? [] : [{ number: index + 1, par: scoring?.pars?.pars?.[index] ?? 0, strokes, putts: entry.putts, fairway: entry.fairway, green: entry.green }];
+      });
       return { position: "—", golfer: { name: member.displayName, hcp: 0, thru, score: "—", teeTime: "", course, avatarUrl: member.avatarUrl ?? null, username: member.username ?? null },
-        total: "—", today: "—", netTotal: "—", netToday: "—", thru, holes, putts };
+        total: "—", today: "—", netTotal: "—", netToday: "—", thru, holes, putts, ...(holeDetails.length ? { holeDetails } : {}) };
     }),
   };
 }

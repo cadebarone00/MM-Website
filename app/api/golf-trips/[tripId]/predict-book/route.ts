@@ -5,6 +5,7 @@ import { importWallet, loadWallet, tradeWallet, tripMarket } from "@/lib/platfor
 import { pushPredictBet, selfBetRefused } from "@/lib/notifications/predictPushes";
 import { memberPlaceIds } from "@/lib/platform/predictFromSaved";
 import { liquidity } from "@/lib/platform/predictMarket";
+import { notifyPredictChanged } from "@/lib/platform/tripLiveSignal";
 
 /**
  * My Predict wallet for one trip (play-only Maroon Coins), members only, website or app login:
@@ -60,7 +61,11 @@ export async function PUT(request: Request, { params }: Params) {
     result = traded.result;
     market = { ...(await tripMarket(who.tripId)), liquidity: traded.liquidity };
   }
-  if (result.ok) return NextResponse.json({ ...result.wallet, ...market }, { headers: noStore });
+  if (result.ok) {
+    // Everyone's open Predict reloads the market now (owner 2026-12-16: told, not asking every minute). Not for a wallet move.
+    if (body?.import === undefined) notifyPredictChanged(who.tripId, "market");
+    return NextResponse.json({ ...result.wallet, ...market }, { headers: noStore });
+  }
   if (result.code === "conflict") return NextResponse.json({ error: "Your coins changed on another device.", ...result.wallet }, { status: 409, headers: noStore });
   if (result.code === "refused") return NextResponse.json({ error: result.message }, { status: 400, headers: noStore });
   if (result.code === "not_installed") return offline();

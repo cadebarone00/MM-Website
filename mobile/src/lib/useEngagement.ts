@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Engagement, Reaction } from "@/lib/platform/liveRoundEngagement";
+import { checkEveryMs, liveTalkChannel } from "@/lib/platform/liveSignals";
 import { apiGet, apiJson } from "./api.ts";
+import { useCheckWhileOpen, useLiveSignal } from "./liveSignal.ts";
 import { POLL_MS } from "./useLiveRound.ts";
 
 /**
  * Reactions + comments on someone's live round (docs/superpowers/specs/2026-12-07-live-round-reactions-comments-design.md),
- * refreshed with the sheet. Taps show at once (optimistic) and are put back if the server says no; `problem` says why.
+ * loaded when the server says someone reacted or commented (docs/architecture/scaling.md) plus a slow safety check. Taps show at once (optimistic) and are put back if the server says no; `problem` says why.
  * `key` null = nothing to load (no live round yet).
  */
 export type EngagementControls = {
@@ -34,15 +34,8 @@ export function useEngagement(profileId: string, key: string | null): Engagement
     if (keyRef.current === identity && reply.ok) setEngagement(reply.data);
   }, [base, key, identity]);
 
-  useFocusEffect(useCallback(() => {
-    if (!key) return;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    const start = () => { if (!timer) { void load(); timer = setInterval(() => void load(), POLL_MS); } };
-    const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
-    start();
-    const sub = AppState.addEventListener("change", (next) => next === "active" ? start() : stop());
-    return () => { stop(); sub.remove(); };
-  }, [key, load]));
+  const signalled = useLiveSignal(useMemo(() => key ? { channel: liveTalkChannel(profileId), event: "talk" as const } : null, [key, profileId]), () => void load());
+  useCheckWhileOpen(load, checkEveryMs(signalled, POLL_MS), key !== null);
   useEffect(() => { setEngagement(null); }, [identity]);
 
   const send = useCallback(async (body: Record<string, unknown>) => {

@@ -3,13 +3,16 @@ import { AppState } from "react-native";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import type { TripGame } from "@/lib/platform/tripGames";
 import { savedTripGamesFromJson, tripGameFromSaved, type TripGameAction } from "@/lib/platform/tripGamesRows";
+import { checkEveryMs } from "@/lib/platform/liveSignals";
 import { apiRaw } from "~/lib/api.ts";
+import { useTripLive } from "~/lib/tripLive.ts";
 
 export type LiveTripGame = TripGame & { mine?: boolean };
 
 /**
  * A trip's saved games (supabase/golf_trip_games.sql) for the signed-in player, shared by the Games screen and the
- * scorecard (owner 2026-12-02: picks are made where scores are entered). Refreshes every 15s and on return to the app.
+ * scorecard (owner 2026-12-02: picks are made where scores are entered). Refreshes when the server says games or scores
+ * changed (docs/architecture/scaling.md), on return to the app, and every 15s only while that signal isn't connected.
  */
 export function useTripGames(tripId: string | null) {
   const [games, setGames] = useState<LiveTripGame[]>([]);
@@ -29,13 +32,16 @@ export function useTripGames(tripId: string | null) {
     else if (status === 0) setError("You're offline. Games refresh when you're back online.");
     else if (!loadedRef.current) setError(body?.error ?? "Couldn't load games.");
   }, [path, apply]);
+  const gamesSignal = useTripLive(tripId, "games", () => void load());
+  const roundSignal = useTripLive(tripId, "round", () => void load());
+  const every = checkEveryMs(gamesSignal && roundSignal, 15_000);
   useEffect(() => {
     if (!path) return;
     void load();
-    const poll = setInterval(() => void load(), 15_000);
+    const poll = setInterval(() => void load(), every);
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") void load(); });
     return () => { clearInterval(poll); sub.remove(); };
-  }, [path, load]);
+  }, [path, load, every]);
 
   const send = useCallback(async (action: TripGameAction): Promise<boolean> => {
     if (!path) return false;

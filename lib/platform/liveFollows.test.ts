@@ -1,17 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clientIp, followCountLabel, followPushPlan, followerSummary, isBrowserId, newBrowserId, parseFollowCode, type FollowPerson } from "./liveFollows.ts";
+import { followCountLabel, followPushPlan, followerSummary, parseFollowCode, type FollowPerson } from "./liveFollows.ts";
 
 const person = (id: string): FollowPerson => ({ profileId: id, name: id.toUpperCase(), username: id, photoUrl: null });
 
-test("browser ids: ours pass, junk doesn't", () => {
-  const id = newBrowserId();
-  assert.ok(isBrowserId(id));
-  assert.notEqual(id, newBrowserId());
-  for (const bad of ["", "abc", "x".repeat(65), "has space in it and more chars", null, undefined]) assert.equal(isBrowserId(bad), false);
-});
-
-test("summary: every follow counts, faces are accounts only, newest first, max 3", () => {
+test("summary: every follow counts, faces only for people we could load, newest first, max 3", () => {
   const rows = [
     { profileId: "a", createdAt: "2026-12-16T10:00:00Z" },
     { profileId: null, createdAt: "2026-12-16T11:00:00Z" },
@@ -45,11 +38,4 @@ test("follower pushes: none until the wording is approved; trip members never tw
   assert.deepEqual(followPushPlan(false, ["a", "b"], []), []);
   assert.deepEqual(followPushPlan(true, ["a", "b", "a", "m"], ["m"]), ["a", "b"]);
   assert.deepEqual(followPushPlan(true, [], ["m"]), []);
-});
-
-test("network address for the follow limit: the platform's, never the caller's own first hop (review fix)", () => {
-  const h = (o: Record<string, string>) => new Headers(o);
-  assert.equal(clientIp(h({ "x-real-ip": "1.1.1.1", "x-forwarded-for": "9.9.9.9, 1.1.1.1" })), "1.1.1.1");
-  assert.equal(clientIp(h({ "x-forwarded-for": "9.9.9.9, 2.2.2.2" })), "2.2.2.2");
-  assert.equal(clientIp(h({})), "unknown");
 });

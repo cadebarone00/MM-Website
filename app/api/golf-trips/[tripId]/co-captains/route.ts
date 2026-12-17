@@ -5,6 +5,7 @@ import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { pushTeamRole } from "@/lib/notifications/eventPushes";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 type Context = { params: Promise<{ tripId: string }> };
 export async function GET(_request: Request, { params }: Context) {
   const { tripId } = await params;
@@ -13,7 +14,7 @@ export async function GET(_request: Request, { params }: Context) {
   const roles = await loadCoCaptains(tripId);
   return roles ? NextResponse.json({ ok: true, roles }) : NextResponse.json({ error: "Co-captains are not available yet." }, { status: 503 });
 }
-export async function POST(request: Request, { params }: Context) {
+async function savePOST(request: Request, { params }: Context) {
   const { tripId } = await params;
   const view = await getGolfTrip(tripId);
   if (view.status !== "ok") return NextResponse.json({ error: "Trip not found." }, { status: view.status === "signed-out" ? 401 : 404 });
@@ -31,3 +32,6 @@ export async function POST(request: Request, { params }: Context) {
   if (input.profileId && values) pushTeamRole(tripId, input.profileId, input.team, "co-captain", values); // "You're the co-captain of …"
   return NextResponse.json({ ok: true });
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsTrip("trip", savePOST);

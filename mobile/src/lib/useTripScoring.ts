@@ -9,7 +9,9 @@ import { tripScoringEngine } from "./tripScoringEngine.ts";
 import { tripScoringStorage } from "./tripScoringStorage.ts";
 import { tripScoringTransport } from "./tripScoringTransport.ts";
 import { submitTripCard } from "./tripScoringSubmit.ts";
+import { checkEveryMs } from "@/lib/platform/liveSignals";
 import { apiRaw } from "./api.ts";
+import { useTripLive } from "./tripLive.ts";
 
 type Engine = ReturnType<typeof tripScoringEngine>;
 /** Account-scoped queue and live data for one trip round. */
@@ -22,6 +24,7 @@ export function useTripScoring(tripId: string, profileId: string, initial: TripR
   const liveRef = useRef(initial);
   const gate = useRef(latestGate());
   const mounted = useRef(false);
+  const syncRef = useRef<(() => Promise<void>) | null>(null);
   const apply = useCallback((value: TripRoundScoring, n: number) => {
     if (!mounted.current || !gate.current.accept(n)) return;
     liveRef.current = value; setScoring(value);
@@ -42,11 +45,20 @@ export function useTripScoring(tripId: string, profileId: string, initial: TripR
     });
     engineRef.current = engine;
     const sync = async () => { try { await engine.sync(); if (mounted.current) await refresh(); } catch { if (mounted.current) setProblem("Couldn't save scores on this phone. Try again."); } };
+    syncRef.current = sync;
     void engine.load().then(sync).catch(() => { if (mounted.current) setProblem("Couldn't load scores saved on this phone."); });
-    const timer = setInterval(() => { if (AppState.currentState === "active") void sync(); }, 10000);
     const listener = AppState.addEventListener("change", state => { if (state === "active") void sync(); else if (mounted.current) setConnected(false); });
-    return () => { mounted.current = false; engineRef.current = null; clearInterval(timer); listener.remove(); };
+    return () => { mounted.current = false; engineRef.current = null; syncRef.current = null; listener.remove(); };
   }, [tripId, profileId, initial.roundNumber, apply, refresh]);
+  // Other phones' scores arrive on the trip's "round" signal (docs/architecture/scaling.md). The timer is the backup,
+  // and stays every 10 s while scores are waiting on this phone to be sent, or while the signal isn't connected.
+  const signalled = useTripLive(tripId, "round", () => void syncRef.current?.());
+  const waiting = (ops?.length ?? 0) > 0;
+  const every = waiting ? 10000 : checkEveryMs(signalled, 10000);
+  useEffect(() => {
+    const timer = setInterval(() => { if (AppState.currentState === "active") void syncRef.current?.(); }, every);
+    return () => clearInterval(timer);
+  }, [every]);
   const edit = useCallback(async (kind: "own" | "attest", entry: HoleEntryInput, correctionRequestId?: string) => {
     const engine = engineRef.current, current = liveRef.current;
     const view = engine && tripScoringCard(current, profileId, engine.ops());

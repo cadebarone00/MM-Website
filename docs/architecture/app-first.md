@@ -44,6 +44,7 @@ The Maroon is a **native phone app** (iPhone first, then Android), built with **
 11. **Freeze = no moving target.** From 2026-11-24 the website's player screens and the Capacitor app (`*.app.tsx`) get **bug fixes only**. New player behavior is added to `mobile/` only. If a fix to an old screen changes what players see, note it in that area's checklist (rule 12) so the rebuild includes it.
 12. **"Nothing missing" checklist for every area.** Before rebuilding an area, list everything the current version does: every screen, button, state (loading, empty, error, signed-out, the /dev simulator's Conditionals), message and rule. The list goes in the area's spec and the owner approves it. The area is **done** only when every line works in the new app, checked on a real phone side by side with the old app.
 13. **Same brain, same results.** Behavior (scoring, leaderboards, games, handicaps, permissions) comes from the shared `lib/` code and `/api` routes, never re-written inside a screen. Same inputs must give the same results in the app and on the website.
+14. **Scaling rules.** Follow `docs/architecture/scaling.md`: no screen asks the server more often than every 60 s; live screens use "look again" signals; heavy math once per change, not per viewer.
 
 ---
 

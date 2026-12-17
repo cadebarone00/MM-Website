@@ -29,4 +29,4 @@ export async function POST(request: Request) {
 }
 
 /** Room for the Predict odds refresh that runs after the reply (lib/platform/predictOddsServer.ts; owner 2026-12-07). */
-export const maxDuration = 60;
+export const maxDuration = 120; // Predict odds wait up to a minute after the reply (owner 2026-12-16); waiting uses no CPU

@@ -1,13 +1,12 @@
 import "server-only";
-import { createHash } from "node:crypto";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { profilePhotoUrl } from "@/lib/profile/profilePhoto";
-import { ANON_FOLLOWS_PER_HOUR, followerSummary, type FollowEventKind, type FollowPerson, type FollowerSummary } from "./liveFollows.ts";
+import { followerSummary, type FollowEventKind, type FollowPerson, type FollowerSummary } from "./liveFollows.ts";
 
 /** Balata Live → Follow on the server (project_specs.md "Balata Live — Follow"; supabase/live_follows.sql). */
 
 export type FollowEvent = { kind: FollowEventKind; id: string };
-export type FollowWho = { profileId: string | null; browserId: string | null };
+export type FollowWho = { profileId: string | null };
 export type FollowState = { following: boolean; count: number; signedIn: boolean; member: boolean };
 type Missing = "not_installed";
 
@@ -40,43 +39,29 @@ async function countFollows(event: FollowEvent): Promise<number | Missing> {
   return count ?? 0;
 }
 
-const mine = (who: FollowWho) => who.profileId ? { column: "profile_id", value: who.profileId } : who.browserId ? { column: "browser_id", value: who.browserId } : null;
-
 export async function followState(event: FollowEvent, who: FollowWho): Promise<FollowState | Missing> {
   const [count, member] = await Promise.all([countFollows(event), isEventMember(event, who.profileId)]);
   if (count === "not_installed") return "not_installed";
-  const key = mine(who);
   let following = false;
-  if (key) {
-    const { data } = await db().from("live_follows").select("id").eq("event_kind", event.kind).eq("event_id", event.id).eq(key.column, key.value).maybeSingle();
+  if (who.profileId) {
+    const { data } = await db().from("live_follows").select("id").eq("event_kind", event.kind).eq("event_id", event.id).eq("profile_id", who.profileId).maybeSingle();
     following = !!data;
   }
   return { following, count, signedIn: !!who.profileId, member };
 }
 
-export async function follow(event: FollowEvent, who: FollowWho, ipHash: string): Promise<FollowState | "member" | "rate_limited" | "failed" | Missing> {
+/** Following needs an account (owner 2026-12-16): signed out, nothing is saved. */
+export async function follow(event: FollowEvent, who: FollowWho): Promise<FollowState | "signed_out" | "member" | "failed" | Missing> {
+  if (!who.profileId) return "signed_out";
   if (await isEventMember(event, who.profileId)) return "member";
-  if (who.profileId) {
-    const { error } = await db().from("live_follows").upsert({ event_kind: event.kind, event_id: event.id, profile_id: who.profileId }, { onConflict: "event_kind,event_id,profile_id", ignoreDuplicates: true });
-    if (error) return missing(error) ? "not_installed" : "failed";
-    // Followed signed out on this browser first: the account follow replaces it, so they count once.
-    if (who.browserId) await db().from("live_follows").delete().eq("event_kind", event.kind).eq("event_id", event.id).eq("browser_id", who.browserId);
-  } else if (who.browserId) {
-    const since = new Date(Date.now() - 3600_000).toISOString();
-    const { count, error: countError } = await db().from("live_follows").select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", since);
-    // A failed check never lets a follow through (review fix 2026-12-16).
-    if (countError) return missing(countError) ? "not_installed" : "failed";
-    if (count === null || count >= ANON_FOLLOWS_PER_HOUR) return "rate_limited";
-    const { error } = await db().from("live_follows").upsert({ event_kind: event.kind, event_id: event.id, browser_id: who.browserId, ip_hash: ipHash }, { onConflict: "event_kind,event_id,browser_id", ignoreDuplicates: true });
-    if (error) return missing(error) ? "not_installed" : "failed";
-  }
+  const { error } = await db().from("live_follows").upsert({ event_kind: event.kind, event_id: event.id, profile_id: who.profileId }, { onConflict: "event_kind,event_id,profile_id", ignoreDuplicates: true });
+  if (error) return missing(error) ? "not_installed" : "failed";
   return followState(event, who);
 }
 
 export async function unfollow(event: FollowEvent, who: FollowWho): Promise<FollowState | Missing> {
-  for (const key of [who.profileId ? ["profile_id", who.profileId] : null, who.browserId ? ["browser_id", who.browserId] : null]) {
-    if (!key) continue;
-    const { error } = await db().from("live_follows").delete().eq("event_kind", event.kind).eq("event_id", event.id).eq(key[0], key[1]);
+  if (who.profileId) {
+    const { error } = await db().from("live_follows").delete().eq("event_kind", event.kind).eq("event_id", event.id).eq("profile_id", who.profileId);
     if (error && missing(error)) return "not_installed";
   }
   return followState(event, who);
@@ -88,7 +73,7 @@ export async function tripFollowers(tripId: string, all: boolean): Promise<(Foll
   const count = await countFollows(event);
   if (count === "not_installed") return "not_installed";
   const { data, error } = await db().from("live_follows").select("profile_id, created_at").eq("event_kind", "trip").eq("event_id", tripId)
-    .not("profile_id", "is", null).order("created_at", { ascending: false }).limit(all ? 500 : 10);
+    .order("created_at", { ascending: false }).limit(all ? 500 : 10);
   if (error) return missing(error) ? "not_installed" : { count, people: [] };
   const rows = ((data ?? []) as { profile_id: string; created_at: string }[]).map((r) => ({ profileId: r.profile_id, createdAt: r.created_at }));
   const people = await peopleFor(rows.map((r) => r.profileId));
@@ -104,9 +89,9 @@ async function peopleFor(ids: string[]): Promise<Map<string, FollowPerson>> {
       photoUrl: p.rounds_visibility === "public" ? profilePhotoUrl(p.avatar_path) : null }]));
 }
 
-/** Everyone with an account following this event (pushes). */
+/** Everyone following this event (pushes). */
 export async function followerProfileIds(event: FollowEvent): Promise<string[]> {
-  const { data, error } = await db().from("live_follows").select("profile_id").eq("event_kind", event.kind).eq("event_id", event.id).not("profile_id", "is", null);
+  const { data, error } = await db().from("live_follows").select("profile_id").eq("event_kind", event.kind).eq("event_id", event.id);
   if (error) return [];
   return ((data ?? []) as { profile_id: string }[]).map((r) => r.profile_id);
 }
@@ -115,9 +100,4 @@ export async function followerProfileIds(event: FollowEvent): Promise<string[]> 
 export async function claimNotice(event: FollowEvent, notice: string): Promise<boolean> {
   const { data, error } = await db().from("live_follow_notices").upsert({ event_kind: event.kind, event_id: event.id, notice }, { onConflict: "event_kind,event_id,notice", ignoreDuplicates: true }).select("notice");
   return !error && Array.isArray(data) && data.length === 1;
-}
-
-/** A network's salted hash (never the IP itself). */
-export function hashIp(ip: string): string {
-  return createHash("sha256").update(`${process.env.SUPABASE_SERVICE_ROLE_KEY ?? "balata"}:${ip}`).digest("hex");
 }

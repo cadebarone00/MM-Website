@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentProfileForRequest } from "@/lib/profile/currentProfile";
+import { notifyLiveTalk } from "@/lib/platform/liveSignalServer";
 import { comment, deleteComment, loadEngagement, react, reportComment, type EngagementResult } from "@/lib/platform/liveRoundEngagementServer";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,10 +44,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
   const body = await request.json().catch(() => null) as { action?: unknown; key?: unknown; target?: unknown; emoji?: unknown; body?: unknown; id?: unknown } | null;
   if (!UUID.test(profileId) || !body) return bad();
   const key = typeof body.key === "string" && KEY.test(body.key) ? body.key : null;
+  // Everyone else looking at this round's reactions + comments looks again now (docs/architecture/scaling.md).
+  const told = <T,>(result: EngagementResult<T>) => { if (result.ok) notifyLiveTalk(profileId); return reply(result, () => null); };
   switch (body.action) {
-    case "react": return key ? reply(await react(viewer, profileId, key, body.target, body.emoji ?? null), () => null) : bad();
-    case "comment": return key ? reply(await comment(viewer, profileId, key, body.body), () => null) : bad();
-    case "delete": return reply(await deleteComment(viewer, profileId, body.id), () => null);
+    case "react": return key ? told(await react(viewer, profileId, key, body.target, body.emoji ?? null)) : bad();
+    case "comment": return key ? told(await comment(viewer, profileId, key, body.body)) : bad();
+    case "delete": return told(await deleteComment(viewer, profileId, body.id));
     case "report": return reply(await reportComment(viewer, profileId, body.id), () => null);
     default: return bad();
   }

@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { golfTripDetailsFromBody } from "@/lib/platform/golfTripDetails";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 /**
  * PATCH { tripName, destination, destinationPlaceId?, destinationLatitude?, destinationLongitude?, travelMode }
  * General Settings: the organizer changes the trip's name, destination and travel (supabase/golf_trip_details.sql).
  */
-export async function PATCH(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+async function savePATCH(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const { tripId } = await params;
   const view = await getGolfTrip(tripId);
   if (view.status !== "ok") return NextResponse.json({ ok: false, error: view.status === "signed-out" ? "Log in first." : "Trip not found." }, { status: view.status === "signed-out" ? 401 : 404 });
@@ -29,3 +30,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ tr
   if (data !== true) return NextResponse.json({ ok: false, error: "Trip not found." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const PATCH = signalsTrip("trip", savePATCH);

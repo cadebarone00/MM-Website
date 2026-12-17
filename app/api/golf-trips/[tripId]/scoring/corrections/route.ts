@@ -3,6 +3,7 @@ import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { correctionDecisionFromBody, correctionRequestFromBody } from "@/lib/platform/tripCorrections";
 import { decideScorecardCorrection, getScorecardCorrections, listTripCorrections, requestScorecardCorrection } from "@/lib/platform/tripScoringServer";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 /**
  * Scorecard corrections (Player & Attest Step 6). GET ?round=<n>: requests + submission history for the round.
@@ -28,7 +29,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
   return NextResponse.json({ ok: true, corrections }, { headers: { "Cache-Control": "no-store" } });
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+async function savePOST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const current = await getCurrentProfile();
   if (current.status === "signed-out") return NextResponse.json({ ok: false, error: "Log in first." }, { status: 401 });
   if (current.status !== "ok") return NextResponse.json({ ok: false, error: "Finish setting up your profile first." }, { status: 409 });
@@ -53,3 +54,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
   }
   return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsTrip("corrections", savePOST);

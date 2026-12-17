@@ -6,6 +6,7 @@ import { memberPlaceIds } from "../predictFromSaved.ts";
 import { tripRoundMatches } from "../tripRoundMatches.ts";
 import { tripSchedule } from "../tripScheduleView.ts";
 import { countOf, defaultRoundComp, isCountingScores, roundPointsAvailable, type RoundCompSettings } from "../roundCompetition.ts";
+import { countByOf } from "../countingScores.ts";
 import { courseHandicap, strokesReceived } from "../roundGames.ts";
 import { selectionTeamsFrom } from "../matchSelectionSetup.ts";
 import { teamWinOf } from "../teamWin.ts";
@@ -43,7 +44,7 @@ export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapsh
       round: slot.number, inCompetition: included[slot.key] !== false, format: comp.format, matchType: comp.matchType,
       pointsPerMatch: comp.format === "Counting Scores" ? 1 : comp.pointsPerMatch ?? 1, nassau: comp.nassau, scoring: comp.scoring, par,
       ...(comp.nassauPoints ? { nassauPoints: comp.nassauPoints } : {}),
-      ...(isCountingScores(comp) ? { count: countOf(comp) } : {}),
+      ...(isCountingScores(comp) ? { count: countOf(comp), ...(countByOf(comp) === "stableford" ? { countBy: "stableford" as const } : {}) } : {}),
       pointsAvailable: roundPointsAvailable(comp, teeTimes[slot.key]),
     });
 

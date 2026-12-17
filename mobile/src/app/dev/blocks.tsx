@@ -32,7 +32,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["App Skins", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Account Creation simulator", "Friends simulator", "Trip simulator", "Trip onboarding simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim", "Testimonial ask"]);
+const simulatorSections = new Set(["Account Creation simulator", "Friends simulator", "Trip simulator", "Trip onboarding simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Join screen simulator", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim", "Testimonial ask"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -111,7 +111,7 @@ export default function BuildingBlocks() {
           <Button label="Open Start Round page" variant="dark" onPress={() => router.push("/dev/start-round")} />
         </Section>
         <Section title="Join screen simulator">
-          <Text style={styles.body}>The page that opens when you tap someone's invite: Play, Trip, Tourney or League; invite, already in, closed, broken link, loading, join failed. Tap SIM to switch.</Text>
+          <Text style={styles.body}>The page that opens when you tap an invite (link, Messages, Activity): Trip, Tourney, League (new Start Round look with Who's in) or Play; link or friend invite, needs handicap, already in, closed, broken link, loading, join failed. Tap SIM to switch.</Text>
           <Button label="Open Join screen simulator" variant="dark" onPress={() => router.push("/dev/join")} />
         </Section>
         <Section title="Play: 2 Players">

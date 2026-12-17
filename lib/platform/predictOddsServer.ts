@@ -17,6 +17,8 @@ import { loadPredictProfiles, newestRoundDates } from "@/lib/platform/predictPro
 import { lastRealPrices, recordCandles, savedModelVersion, tripFlow, REAL_MOVE } from "@/lib/platform/predictBookServer";
 import { MODEL_KEY } from "@/lib/platform/predictMovers";
 import { forgetHistory } from "@/lib/platform/tripCardOddsServer";
+import { oddsUpToDateRule, waitBeforeRun, WAIT_BUDGET_MS, type RefreshRow } from "@/lib/platform/predictRefreshRules";
+import { notifyPredictChanged } from "@/lib/platform/tripLiveSignal";
 
 /**
  * The server's own Predict odds (owner 2026-12-07: "the odds need to change after every round is entered … Biggest Movers
@@ -33,13 +35,24 @@ const lastRun = new Map<string, number>();
  * numbers, owner 2026-12-07). The first refresh on a new version resets the charts' starting point instead of counting the
  * shift as moves; today's moves are re-worked with the new model (midnight → now) when the phone sends its midnight.
  */
-const MODEL_VERSION = 6; // 3 = the stats bets' own random numbers too; 4 = random pairings for unpaired players; 5 = 8,000 simulated trips on the server; 6 = Day and Session versions of every bet
+const MODEL_VERSION = 7; // 3 = the stats bets' own random numbers too; 4 = random pairings for unpaired players; 5 = 8,000 simulated trips on the server; 6 = Day and Session versions of every bet; 7 = 1,000 simulated trips on the server (owner 2026-12-16)
 const SPACING_MS = 30_000;
 
 /** A hole saved within 30 seconds of the last refresh waits for them to pass, then runs once for everything saved meanwhile. */
 const waiting = new Set<string>();
-/** When each trip's midnight odds were last worked out (at most once an hour). */
+/** When each trip's midnight odds were last worked out (at most once an hour). Only used before
+ *  supabase/golf_trip_predict_refresh_spacing.sql is run: after that the database remembers it for every server. */
 const morningRun = new Map<string, number>();
+const MORNING_MINUTES = 60;
+/** True = this server works out the trip's midnight odds now (none worked out in the last hour, on any server). */
+async function morningDue(tripId: string): Promise<boolean> {
+  const claim = await createSupabaseServiceRoleClient().rpc("claim_predict_morning", { p_trip: tripId, p_minutes: MORNING_MINUTES });
+  if (!claim.error) return claim.data === true;
+  // The SQL isn't run yet: this server's own memory (the old way).
+  if (Date.now() - (morningRun.get(tripId) ?? 0) <= MORNING_MINUTES * 60_000) return false;
+  morningRun.set(tripId, Date.now());
+  return true;
+}
 
 /** `startOfDay`: the phone's local midnight + date, so a trip with no saved history yet starts from the odds as of then. */
 type StartOfDay = { asOf: Date; day: string };
@@ -84,6 +97,8 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   // Odds saved before Team Winner was kept on its own (owner 2026-12-08: the team bars showed nothing): fill it in.
   const needsTeam = reuse && markets.some((m) => m.bet === "teamWinner" && !m.span && !m.variant) && await teamMissing(tripId);
   const snapshotError = reuse && !needsTeam ? null : await saveOddsSnapshot(tripId, stamp, markets);
+  // New odds saved: every open Predict on the trip downloads them now (owner 2026-12-16: told, not asking on a timer).
+  if (!reuse && !snapshotError) notifyPredictChanged(tripId, "odds");
   const heads = new Set(markets.flatMap(headlineKeys));
   const flow = await tripFlow(tripId), b = liquidity(Math.max(2, memberPlaceIds(view.trip.members).length));
   // Today's earlier changes (owner 2026-12-07: "why can't we see the changes from rounds from today"): with nothing saved
@@ -96,8 +111,7 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   // Worked out on opening Predict at most once an hour per trip (re-saving the same midnight prices is harmless), and
   // logged: the day it counts as "today", the newest round it sees, and how many bets differ from now.
   let morningNote = "";
-  if (startOfDay && Date.now() - (morningRun.get(tripId) ?? 0) > 60 * 60_000) {
-    morningRun.set(tripId, Date.now());
+  if (startOfDay && await morningDue(tripId)) {
     const morning = await loadPredictProfiles(view.trip, tripId, startOfDay.asOf, startOfDay.day);
     const early = runPredictServer(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved, days, strokes));
     const rows = early.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
@@ -186,17 +200,46 @@ async function coalescedRefresh(tripId: string, run: () => Promise<string>): Pro
   const asked = await db.rpc("request_predict_refresh", { p_trip: tripId });
   if (asked.error) return ["PGRST202", "42883", "42P01"].includes(asked.error.code ?? "") ? null : `failed: ${asked.error.message}`;
   const notes: string[] = [], started = Date.now();
-  // A moment for a burst of saves (a group finishing a hole) to land before the run starts.
-  await new Promise((resolve) => setTimeout(resolve, 1500));
-  // Inside the request's 60 s: a run takes up to ~20 s, so at most a couple back to back; a save after that starts its own.
-  while (Date.now() - started < 35_000) {
+  let lastStart = await lastRunStart(tripId);
+  // Inside the request's 120 s (waiting uses no CPU): one run a minute per trip; a save after this worker stops starts its own.
+  for (let last = false; ;) {
+    // A moment for a burst of saves (a group finishing a hole) to land, and a minute since the trip's last run started on
+    // any server (owner 2026-12-16: a live round's hole saves were working the odds out non-stop). Waiting workers all wake
+    // at the same moment; one claims the trip, the rest finish (their saves are in its run).
+    let wait = waitBeforeRun(notes.length === 0, lastStart, Date.now());
+    // No time left to wait a full minute: run straight away once more, so the last save always gets its odds, then stop.
+    if (Date.now() - started + wait > WAIT_BUDGET_MS) { wait = 0; last = true; }
+    await new Promise((resolve) => setTimeout(resolve, wait));
     const claim = await db.rpc("claim_predict_refresh", { p_trip: tripId, p_seconds: 55 });
     if (claim.error || claim.data !== true) return notes.length ? notes.join(" | ") : "skipped: another worker is on it (it picks this save up)";
+    lastStart = Date.now();
     try { notes.push(await run()); } catch (e) { notes.push(`failed: ${e instanceof Error ? e.message : e}`); }
     const released = await db.rpc("release_predict_refresh", { p_trip: tripId });
-    if (released.error || released.data !== true) break; // nothing new came in meanwhile
+    if (released.error || released.data !== true || last) break; // nothing new came in meanwhile (or out of time)
   }
   return notes.join(" | ");
+}
+
+/** When the trip's last odds run started (0 = never / unknown). */
+async function lastRunStart(tripId: string): Promise<number> {
+  const { data } = await createSupabaseServiceRoleClient().from("golf_trip_predict_refresh").select("started_at").eq("golf_trip_id", tripId).maybeSingle();
+  const at = Date.parse((data as { started_at?: string | null } | null)?.started_at ?? "");
+  return Number.isFinite(at) ? at : 0;
+}
+
+/**
+ * Opening Predict (POST predict-refresh, owner 2026-12-16): only does real work when something is out of date. True =
+ * nothing to do: the saved odds are on today's model, no score came in since the last run started (and none is running),
+ * and the midnight odds were worked out in the last hour. Anything unknown (the SQL not run, a read failing) = false.
+ */
+export async function oddsUpToDate(tripId: string): Promise<boolean> {
+  const db = createSupabaseServiceRoleClient();
+  const [refresh, odds] = await Promise.all([
+    db.from("golf_trip_predict_refresh").select("requested_at, started_at, running_until, morning_at").eq("golf_trip_id", tripId).maybeSingle(),
+    db.from("golf_trip_predict_odds").select("model_version").eq("golf_trip_id", tripId).maybeSingle(),
+  ]);
+  if (refresh.error || odds.error || !refresh.data || !odds.data) return false;
+  return oddsUpToDateRule(refresh.data as RefreshRow, (odds.data as { model_version: number }).model_version === MODEL_VERSION, Date.now(), MORNING_MINUTES);
 }
 
 /** After the reply (Next's `after`): never slows down or breaks the save that triggered it. */

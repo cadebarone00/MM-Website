@@ -8,6 +8,7 @@ import type { PlayerRound, ScoredCard } from "@/lib/platform/playerRounds";
 import { submitSharedCard } from "@/lib/platform/sharedRoundsServer";
 import { loadSharedRound, saveMembersRounds, saveRoundMoney } from "@/lib/platform/sharedRoundSave";
 import { pushPlayIslands } from "@/lib/notifications/playIslandPushServer";
+import { notifyPlayRoundChanged } from "@/lib/platform/liveSignalServer";
 import { pushFriendRoundFinished } from "@/lib/notifications/friendRoundPushes";
 import { attestCheck, attestProblem } from "@/lib/platform/playAttest";
 
@@ -55,11 +56,11 @@ export async function POST(request: Request) {
       if (!marked.ok) console.error("Marking a shared round card submitted failed:", marked.code);
       // The last card ended the round: save everyone's game money (Profile → Stats P&L).
       if (marked.ok && marked.value) { const ended = await loadSharedRound(user.id, startedAt); if (ended) await saveRoundMoney(ended); }
-      if (marked.ok) pushPlayIslands(startedAt);
+      if (marked.ok) { pushPlayIslands(startedAt); notifyPlayRoundChanged(startedAt); }
       return NextResponse.json({ ok: true, round: saved.round, members: [], ended: marked.ok && marked.value });
     }
     const members = await saveMembersRounds(user.id, startedAt);
-    if (shared) pushPlayIslands(startedAt);
+    if (shared) { pushPlayIslands(startedAt); notifyPlayRoundChanged(startedAt); }
     return NextResponse.json({ ok: true, round: saved.round, members });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -71,4 +72,4 @@ export async function POST(request: Request) {
 }
 
 /** Room for the Predict odds refresh that runs after the reply (lib/platform/predictOddsServer.ts; owner 2026-12-07). */
-export const maxDuration = 60;
+export const maxDuration = 120; // Predict odds wait up to a minute after the reply (owner 2026-12-16); waiting uses no CPU

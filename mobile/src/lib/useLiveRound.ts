@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
+import { checkEveryMs, playRoundChannel } from "@/lib/platform/liveSignals";
 import { apiJson } from "./api.ts";
+import { useCheckWhileOpen, useLiveSignal } from "./liveSignal.ts";
 
-/** How often every phone in a round checks for the others' scores (website POLL_MS). */
+/** How often a live screen checks when it has no working "look again" signal (website POLL_MS). */
 export const POLL_MS = 4000;
 
 export type LiveRound =
@@ -14,8 +14,8 @@ export type LiveRound =
   | { status: "error"; message: string };
 
 /**
- * A round with friends, refreshed every few seconds while the screen is open and the app is in front (website
- * SharedPlayStep's poll). A failed refresh keeps the last good round on screen with a note; a round the server no longer
+ * A round with friends. Loads when the server says the round changed (docs/architecture/scaling.md), plus a slow
+ * safety check while the screen is open and the app is in front (every few seconds when the signal isn't connected). A failed refresh keeps the last good round on screen with a note; a round the server no longer
  * lets you see (deleted, or you were removed) is "gone".
  */
 export function useLiveRound(id: string) {
@@ -35,14 +35,8 @@ export function useLiveRound(id: string) {
     setState(before.status === "ready" ? { ...before, problem: message } : { status: "error", message });
   }, [id]);
 
-  useFocusEffect(useCallback(() => {
-    let timer: ReturnType<typeof setInterval> | null = null;
-    const startPolling = () => { if (!timer) { void load(); timer = setInterval(() => void load(), POLL_MS); } };
-    const stopPolling = () => { if (timer) { clearInterval(timer); timer = null; } };
-    startPolling();
-    const sub = AppState.addEventListener("change", (next) => next === "active" ? startPolling() : stopPolling());
-    return () => { stopPolling(); sub.remove(); };
-  }, [load]));
+  const signalled = useLiveSignal(useMemo(() => ({ channel: playRoundChannel(id), event: "round" as const }), [id]), () => void load());
+  useCheckWhileOpen(load, checkEveryMs(signalled, POLL_MS));
 
   useEffect(() => { setState({ status: "loading" }); }, [id]);
   return { state, reload: load };

@@ -1,0 +1,58 @@
+// Browser interaction harness for the real MatchReplay component. Native primitives are adapters;
+// this checks rendering and cursor behavior, not native layout or gesture correctness.
+const esbuild = require('esbuild');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const { pathToFileURL } = require('node:url');
+const root = process.cwd();
+const shim = `import React from 'react';
+const flat=s=>Object.assign({},...[s].flat(Infinity).filter(Boolean));
+const css=s=>{const x=flat(s); for(const k of ['padding','margin']) for(const [suffix,axes] of [['Horizontal',['Left','Right']],['Vertical',['Top','Bottom']]]) if(x[k+suffix]!=null){for(const a of axes)x[k+a]=x[k+suffix];delete x[k+suffix];}return x;};
+const attrs=p=>({'aria-label':p.accessibilityLabel,'aria-selected':p.accessibilityState?.selected,role:p.accessibilityRole==='image'?'img':p.accessibilityRole});
+export const StyleSheet={create:s=>s};
+export const View=p=><div {...attrs(p)} style={{display:'flex',flexDirection:'column',position:'relative',boxSizing:'border-box',...css(p.style)}}>{p.children}</div>;
+export const Text=p=><span {...attrs(p)} style={css(p.style)}>{p.children}</span>;
+export const Pressable=p=><button {...attrs(p)} disabled={p.disabled} onClick={p.onPress} style={{display:'flex',flexDirection:'column',background:'transparent',padding:0,boxSizing:'border-box',...css(p.style)}}>{p.children}</button>;
+export const GoldBox=p=><View style={[{background:'#43131b'},p.style]}>{p.children}</View>;
+export const Slider=p=><input type="range" min={p.minimumValue} max={p.maximumValue} step={p.step} value={p.value} disabled={p.disabled} aria-label={p.accessibilityLabel} onChange={e=>p.onValueChange(+e.target.value)} style={{width:'100%',accentColor:p.thumbTintColor}}/>;
+export const Svg=({accessible,...p})=><svg {...p}/>;
+export const Circle=p=><circle {...p}/>; export const Line=p=><line {...p}/>; export const Path=p=><path {...p}/>;
+`;
+(async () => {
+  await esbuild.build({ stdin: { contents: `import React,{useState} from 'react'; import{createRoot}from'react-dom/client';
+import{MatchReplay}from'./mobile/src/components/trips/MatchReplay.tsx';
+import{matchCard}from'./lib/platform/matchCenter';
+import{teamPaint}from'./lib/platform/teamPaint';
+import{TripModContext}from'./mobile/src/lib/tripModContext';
+const golfer=name=>({name,hcp:5});
+const m={par:Array(18).fill(4),leaderboard:[{golfer:golfer('Alice'),holes:[3,4,5,5,3,4,3,4,4,3,4,5,3,4,3,4,3,4]},{golfer:golfer('Bob'),holes:Array(18).fill(4)}]};
+const c=matchCard(m,{left:golfer('Alice'),right:golfer('Bob')},false);
+function App(){const[selected,setSelected]=useState(null);return <TripModContext.Provider value={true}><MatchReplay card={c} names={['Pines','Dunes']} paint={teamPaint()} selected={selected} onSelect={setSelected}/></TripModContext.Provider>}
+createRoot(document.getElementById('root')).render(<App/>);`, resolveDir:root, loader:'tsx' }, bundle:true, outfile:'test-results/replay-browser.js', jsx:'automatic', define:{__DEV__:'false'}, plugins:[{name:'native-harness',setup(b){
+    b.onResolve({filter:/^react($|\/)/},a=>({path:require.resolve(a.path)}));
+    b.onResolve({filter:/^(react-native|react-native-svg|@react-native-community\/slider|expo-constants)$/},a=>({path:a.path,namespace:'shim'}));
+    b.onResolve({filter:/GoldBox\.tsx$/},()=>({path:'goldbox',namespace:'shim'}));
+    b.onResolve({filter:/^~\//},a=>({path:path.join(root,'mobile/src',a.path.slice(2))}));
+    b.onResolve({filter:/^@\//},a=>({path:path.join(root,a.path.slice(2)+ (path.extname(a.path)?'':'.ts'))}));
+    b.onLoad({filter:/.*/,namespace:'shim'},a=>({contents:a.path==='expo-constants'?'export default {expoConfig:{extra:{appTheme:"general"}}}':shim+(a.path==='react-native-svg'?'export default Svg;':a.path.includes('slider')?'export default Slider;':''),loader:'tsx',resolveDir:root}));
+  }}] });
+  fs.writeFileSync('test-results/replay-browser.html','<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:16px;background:#3a0b11}#root{max-width:430px;margin:auto}*{box-sizing:border-box}button,input{font:inherit}span{font-family:Georgia,serif}</style><div id="root"></div><script src="replay-browser.js"></script>');
+  const browser=await chromium.launch({headless:true});
+  const page=await browser.newPage({viewport:{width:393,height:852}});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(path.resolve('test-results/replay-browser.html')).href);
+  await page.getByText('MATCH REPLAY',{exact:true}).waitFor();
+  await page.screenshot({path:'test-results/match-replay.png',fullPage:true});
+  await page.getByRole('button',{name:'Previous',exact:true}).click();
+  await page.getByRole('slider').fill('0');
+  await page.getByText('Before play',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Next',exact:true}).click();
+  await page.getByText('Pines 1 UP',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Hole 3: select to reveal',exact:true}).click();
+  await page.getByText('All square',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Latest',exact:true}).click();
+  if(errors.length)throw Error(errors.join('\n'));
+  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('Horizontal overflow');
+  await browser.close();console.log('Replay browser harness: slider, previous/next, hole selection, latest and 393px overflow checks passed.');
+})().catch(e=>{console.error(e);process.exit(1)});

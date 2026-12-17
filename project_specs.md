@@ -11953,6 +11953,22 @@ A stranger sees only the approved editorial pages, auth plumbing, necessary bran
 
 **Built:** lib/platform/matchComments.ts (+ test), app/api/app/golf-trips/[tripId]/match-comments (signed-in, each player through loadEngagement, refreshes every 30s), mobile useMatchComments.ts, LiftedBox `glass` option, TripGolf MatchCard `comments` + MatchCommentsRow, simulator row "Match comments" (Many / One / None yet / Off) on /dev/trip.
 
+## Feature: Match box bottom row = FWY / GIR / PPG + commenter faces (owner request 2026-12-16) — DRAFT, waiting for approval
+
+**Side:** App (mobile/) + one small Server addition (real trips' leaderboard rows carry each hole's fairway / green, so it needs a website deploy before the app build).
+
+**What the owner asked:** on the Golf tab's team leaderboard match boxes, the bottom row stops being "comments left, Expand for stats right".
+- **Left and right:** each side's **FWY %**, **GIR %** and **PPG** (putts per green = putts ÷ holes with putts, two decimals, e.g. 1.78). Left side reads FWY GIR PPG; right side is the mirror (PPG GIR FWY).
+- **A side with 2+ players (pairs / teams):** each player's number worked out on their own, then averaged together. Players with nothing recorded are left out of the average.
+- **Nothing recorded yet / Player Stats off for that round:** the labels stay, the numbers are blank (the box never changes size).
+- **"Expand for stats" pill is removed** (tapping the box still opens the match slide-up).
+- **Commenter faces:** the overlapping avatar stack + comment count stays on the box, in a new spot (owner picks, see below). Comments off = that spot is empty, same size.
+- Unchanged: the match slide-up's top box, /dev/depth's old box, the Maroon Masters look (same change, its colors).
+
+**Where the numbers come from:** the round's leaderboard rows for that match's players (fairway hit = "center" on non-par-3 holes; green hit = "center"; putts per hole). Real saved trips: their rows get each hole's fairway / green from the saved scorecard (only the player's own entries, same as the putts today). One pure function + test: lib/platform/matchSideStats.ts.
+
+**Done =** Golf tab match boxes show the stats row + faces in the new spot with no pill; test for the averaging/percent math passes; app type-check passes; simulator /dev/trip shows it. Not phone-checked until the owner checks.
+
 ## Feature: Trip Home — Balata Live preview under the Balata Live button (owner request 2026-12-16) — APPROVED 2026-12-16
 
 **Side:** App
@@ -12099,14 +12115,15 @@ Nowhere, ever (app, website, emails, pushes, marketing) do we call friends / pla
 
 **Side:** Server + Website + App. Needs one SQL file (owner runs it) and a website deploy before the app build.
 
-- **What:** anyone watching an event on Balata Live can Follow it. Built generic (trip / tourney / league); only trips show it for now.
-- **Not signed in (website):** Follow counts them once per browser (no email/name), then "Create an account to get updates". Rate-limited per browser and per network.
+- **What:** anyone with an account watching an event on Balata Live can Follow it. Built generic (trip / tourney / league); only trips show it for now.
+- **Not signed in (website):** CHANGED 2026-12-16 (owner): you need an account to follow. Tapping Follow saves nothing and shows "Create an account to follow" (links to sign-up). No per-browser follows.
 - **Signed in (website or app):** the follow is saved to their account and they get updates. Tap again = Unfollow. Trip members don't see Follow on their own trip.
 - **Updates (push):** a round started, a round's results final, the trip's final results. Wording drafted for owner approval first (new catalog types, approved:false until then).
-- **Trip Home → Balata Live box:** the scrolling leaderboards are gone (removed 2026-12-16). On the right, left of the divider + share: up to 3 overlapping avatars of account followers + the total count (account + no-account follows). No followers = nothing extra, same box size. Tap the avatars = list of account followers.
-- **Done:** SQL file + server routes tested; public page Follow works signed in / out; app Follow; Home shows avatars + count; pushes sent only after owner approves wording.
+- **Trip Home → Balata Live box:** the scrolling leaderboards are gone (removed 2026-12-16). On the right, left of the divider + share: up to 3 overlapping avatars of followers + the total count. No followers = nothing extra, same box size. Tap the avatars = list of account followers.
+- **Private / deleted (owner 2026-12-16):** a trip that goes Private can't be seen, so its followers stop seeing it and get no updates; a deleted account still counts until it's cleaned up. Tourney / league players following their own event is fine.
+- **Done:** SQL file + server routes tested; public page Follow works signed in, signed out shows the account nudge; app Follow; Home shows avatars + count; pushes sent only after owner approves wording.
 
-## Change: Trip simulator — Indi Comp and Team Comp picked separately, every kind (owner 2026-12-16) — DRAFT, waiting for approval
+## Change: Trip simulator — Indi Comp and Team Comp picked separately, every kind (owner 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted, not phone-checked), incl. per-round formats
 
 **Side:** App (mobile/ /dev/trip simulator) + the shared made-up trip (lib/dev/sampleTripPage.ts). Simulator only: nothing real changes.
 
@@ -12125,3 +12142,189 @@ Nowhere, ever (app, website, emails, pushes, marketing) do we call friends / pla
 **Then the check (owner's "make sure our UI supports all of them"):** I go through every combination in the code (Home, Golf tab Board / Games / Stats / Predict, Trip Settings → Competition) and write down each place that breaks or shows the wrong thing, as a list in this section. Nothing on that list gets fixed until the owner picks which to fix. 3-Ball and 4-Ball are expected to have gaps: today only Trip Settings, the team draft and the trip cards know them.
 
 **Done =** every Indi × Team combination opens in the simulator without crashing, Pairs shows its leaderboard in both modes, the made-up trip has tests for each combination, and the gap list is written. Type-check and tests pass. Not phone-checked until the owner checks.
+
+## Change: Predict uses far less server time (owner request 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted, owner chose 1,000 simulations); supabase/golf_trip_predict_refresh_spacing.sql NOT run; needs website deploy + new app build
+
+**Side:** Server (lib/platform/predictOddsServer.ts, predictRun.ts, predict routes, one SQL file) + App (mobile/src/components/trips/TripPredict.tsx).
+
+**Why:** Vercel's free plan includes 4 hours of server CPU a month and we used 4h 20m. Predict is the heaviest single part: each odds refresh plays out the whole trip 6,000 times, and open phones keep asking the server for updates on timers. Goal = the same Predict, the same odds on screen, much less server work.
+
+**What changes**
+
+1. **"Already refreshed" is remembered in the database, not server memory.** Today the 30-second spacing, the "a refresh is already waiting" flag and the once-an-hour midnight odds live in one server's memory, so Vercel's other servers don't see them and repeat the work. New columns on `golf_trip_predict_odds`: `refresh_at` and `morning_at`. A refresh first claims the trip in one database step ("only if the last refresh was over 30 seconds ago"); if another server already claimed it, it stops before loading anything. Opening Predict when nothing changed then costs one tiny database check.
+2. **Fewer simulations on the server: 6,000 → 1,000 (owner's pick).** A sixth of the math on every refresh. Odds can be off by about 1–3 points versus a perfect count, but stay the same every time for the same scores (fixed seed). `MODEL_VERSION` goes up by one so the charts restart cleanly, the same way earlier model changes did.
+3. **Phones get told instead of asking.** After the server saves new odds, it sends "odds changed" on the trip's existing live channel (the same one that already says "round N changed"). After a bet, it sends "market changed". An open Predict screen re-downloads odds, player form or the market only when it hears that, plus once on opening, on coming back to the app, and a slow safety check every 5 minutes. This replaces the current timers: odds every 20s, player form every 30s, market every 60s.
+4. **Not changing:** the chart-price uploads already send only when a price moved, so they stay as they are. The phone's own backup odds (4,000 trips, used only when the server can't be reached) stay too.
+
+**As built:** the existing one-run-per-trip setup (supabase/golf_trip_predict_refresh.sql, already running in prod) was kept and extended instead of new columns on the odds table: (a) runs per trip are spaced at least 1 minute apart on every server (owner changed 20 s → 1 min; the 4 routes that start runs allow 120 s) (lib/platform/predictRefreshRules.ts); (b) opening Predict does nothing when the odds are up to date (`oddsUpToDate`); (c) the midnight odds are claimed in the database once an hour (`claim_predict_morning`); (d) the server sends "odds" after saving new odds and "market" after a bet on the trip's live channel; the app listens through one shared connection per trip (mobile/src/lib/tripLive.ts) and checks every 5 minutes as a safety net. MODEL_VERSION 7.
+
+**SQL (owner runs in Supabase):** `supabase/golf_trip_predict_refresh_spacing.sql` adds `morning_at` + `claim_predict_morning` to the existing refresh table. Safe to run twice. Before it's run, the server works the old way for the midnight odds and opening Predict.
+
+**Order:** SQL → website deploy (1 + 2 + the "odds changed" signal work right away, even for the current app) → new app build (3 for phones).
+
+**Done =** type-check + tests pass; a new test shows two refreshes started at the same time do the math once; on the dev server, opening Predict twice in a row runs the simulation only once (checked in the server log); in the app, a saved score updates the odds on an open Predict screen without waiting on a timer. Then the owner checks Vercel's Fluid Active CPU a few days after deploy.
+
+
+**Extension (owner 2026-12-16, after approval): every round's format set on its own.**
+- SIM panel gets a **Round 1–6** picker; under it that round's settings, the same ones Trip Settings has: **Format** (Singles · Fourball · Alternate Shot · Chapman · Scramble · Shamble · Stroke Play · Stableford · Counting Scores), **Match play / Stroke play**, **Gross / Net / Both**, **Nassau** on/off, **Points per match** (1 · 2), **How many count** (1–4, Counting Scores only), and **Count by Strokes / Stableford** (Counting Scores only, see the new feature below). A **"Mixed"** button fills the 6 rounds with today's mix again.
+- 2 Teams → Won by also gets **How many count** for Counting Strokes / Best Players.
+
+## Feature: Stableford as a way to count Counting Scores (owner 2026-12-16) — APPROVED (rule a: block with a note) + BUILT 2026-12-16 (uncommitted, not phone-checked); needs website deploy before app build
+
+**Side:** App + Server (shared rules in lib/platform).
+
+**What the owner asked:** "Stableford is just a different way of scoring." A Counting Scores round can count each team's best X **Stableford point totals** instead of its best X **stroke totals**.
+
+**The rules (owner)**
+1. A Counting Scores round gets **Count by: Strokes | Stableford** (default Strokes). Stableford = each player's round in Stableford points (net or gross per the round's Gross / Net), the team's best X point totals added up, **most points wins**.
+2. **A round played for a point** (team wins by **Points**): each Counting Scores round is its own contest, so rounds CAN differ: one round Stroke, the next Stableford. The best team total (lowest strokes / most points) wins that round's 1 point.
+3. **Counted across the trip** (team wins by **Total Strokes / Counting Strokes / Best Players**): strokes and Stableford points can't be added together, so **every round must count the same way**. Trip Settings won't let you mix: picking Stableford on one round while the trip adds strokes across rounds is blocked with a short note (or every round switches together; see question).
+
+**Where it shows:** Trip Settings round format (Count by), the Golf tab's Counting Scores card ("Best 3 · Stableford" and points, higher is better), the round's point, Predict (treated like the stroke version for now), the simulator.
+
+**Question for the owner:** when the trip adds strokes across rounds and the organizer picks Stableford on one round, should the app (a) block it with a note, or (b) switch every round to Stableford and the trip to "won by Counting Points"?
+
+**Done =** rules have tests for both cases (round-for-a-point mixing allowed; across-trip mixing refused), the Golf tab card and round point follow Stableford, the simulator can set it per round. Not phone-checked until the owner checks.
+
+## Change: Trip onboarding asks Competition before Golf Schedule, and each round's Comp tab changes that round's comp (owner request 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted, not phone-checked); no SQL; no server change
+
+**Side:** App (mobile/ `TripOnboarding.tsx`, `TripRoundScreen.tsx`, `TripSetupEditors.tsx`). No database change, no server change, no new saved fields.
+
+**What the owner asked:** competition comes before golf courses when making a trip, so while adding rounds the organizer can change that round's competition right there, using the round's three tabs (Course · Tee Times · **Comp**). Owner: "it's actually a better way of doing it."
+
+**1. New order in Create a Trip:** Name · Location · Dates → What's next (timeline) → **Competition** → **Golf Schedule** → Flight → Hotel → Rental car → Invite. The timeline page lists them in that same order.
+
+**2. The round's Comp tab becomes where you change that round's comp** (when the trip has a Team comp on):
+- The same selectors as the Team Competition page's round boxes: **Format** (None, Singles, Fourball, Alternate Shot … ; Pairs trips show only the 2-player formats), then **Match type**, **Scoring**, **Nassau** + points (or **Count** for Counting Scores). "None" = this round isn't in the competition.
+- Saved with the round's one **Save** (no second Save button inside the tab).
+- **INDIVIDUAL COMP** stays a line that just shows what's on (there is no per-round Individual setting today). **Skins** switch stays.
+- A new round starts on Singles / Match Play / Gross / 1 point (today's default).
+- Locked rounds (already started) stay locked, same as today.
+- This replaces the 2026-11-30 rule "a round's format is only changed in Trip Settings → Team Competition". The Team Competition page's round boxes keep working too; both change the same saved setting.
+
+**3. Fix:** the Golf Schedule page always told the round page "this trip has no competition", so the Comp tab said that even with a comp on. It now passes whether the trip really has a comp. This fixes onboarding, ☰ Golf Schedule and Trip Settings at once.
+
+**Not changing:** the Competition page itself, the round boxes' look, the Invite page, saving only at Create Trip.
+
+**Done =** in the onboarding simulator: Competition comes before Golf Schedule; with Team comp on, adding a round → Comp tab → change Format/Match type/Scoring/Nassau → Save → the Team Competition page shows the same; with comp off the Comp tab says no comp; ☰ Golf Schedule on a real trip shows the same Comp tab. App type-check and tests pass. Not phone-checked until the owner checks.
+
+**Built (simulator + Stableford, 2026-12-16):** lib/dev/sampleTripPage.ts (indiType / teamType / teamWinBy+count / pairsMode / roundFormats; Pairs, 3-Ball, 4-Ball teams) + lib/dev/sampleTripCombos.test.ts (all 15 Indi × Team combos at every timeline stop); lib/platform/pairsStandingsTrip.ts (pairs rules shared by the real server and the simulator; pairsStandingsServer.ts now uses it); mockTripServer answers /pairs-standings; /dev/trip SIM rows Indi Comp, Team Comp, Won by (+ how many count), Pairs compete by, Round R1–R6 format / match-stroke / gross-net / Nassau / points / how many count / Count by, "Mixed formats" reset. Stableford counting: countingScores.ts (countBy, stablefordPoints, stablefordMixError + tests), RoundCompSettings.countBy (saved-settings check), countingScoresServer + results engine pass it, setup route refuses a mix (400 with the note), Trip Settings round box "Count by Strokes | Stableford" (blocked with the note) and "Won by" refuses strokes while a round counts Stableford, Golf tab Counting card shows "· Stableford" and "NN pts", most first. Predict treats Stableford counting rounds like strokes for now.
+
+**Gap list (from running every combination through the trip's screen data, 2026-12-16). Nothing fixed until the owner picks:**
+1. **3-Ball / 4-Ball: no real standings anywhere.** The trip data only knows two teams, so the Golf tab Board shows a "Team 1 vs Team 2" box; Teams 3 and 4 don't appear at all; there's no team result or points; the Counting Scores card only compares Team 1 and Team 2. Needs a multi-team leaderboard (like the Pairs one: POS · TEAM · score) and multi-team counting.
+2. **Pairs on Home (likely):** the trip data builds "Team 1 vs Team 2" out of the first two pairs, so Home's score hero / My Day match may show pair matches under "Team 1 / Team 2". Golf tab is right (pairs leaderboard). To confirm in the simulator.
+3. **Pairs and 3/4-Ball: team colors / names** are made for 2 teams (teamPaint, team names row); with 4–6 teams only the first two have colors.
+4. **Predict:** off for Pairs / 3-Ball / 4-Ball by design (owner 2026-12-08); Stableford counting rounds are priced like stroke rounds.
+5. **Individual Stableford:** leaderboard ranks by points and shows PTS — looks supported; just phone-check.
+6. **Simulator only:** a round set to a 2-player format on an Individual-only trip, or Singles on a Pairs trip, is allowed in the SIM (Trip Settings wouldn't offer it), so odd screens there aren't app bugs.
+
+## Change: Phones get told instead of asking — the app-wide speed-up (owner request 2026-12-16) — APPROVED 2026-12-16; rules + numbers in docs/architecture/scaling.md; Phases 1–3 BUILT 2026-12-16 (uncommitted, not phone-checked; needs website deploy then app build)
+
+**Side:** Server (score/message/draft/invite routes send a signal; one small `lib/` file of channel names) + App (`mobile/src/lib/*` hooks listen instead of timing). No SQL. No website screens.
+
+**Why:** about 40 places in the app ask the server "anything new?" on a timer, the fastest every 3–5 seconds, even when nothing changed. With 4 golfers in a round and 10 friends watching, that's ~200 server calls a minute for one round. At 50,000 users that is the main cost and slowness risk. Predict already switched to "the server tells the phone" today (`mobile/src/lib/tripLive.ts`); this does the same for everything else.
+
+**How it works (same as Predict):** when something is saved, the server sends a tiny "look again" signal on a Supabase Realtime channel. Open phones listening on that channel re-download right then. Each screen also loads once on open, once when coming back to the app, and a slow safety check (60 s for live screens, 5 min for the rest) in case a signal is missed.
+
+**Safety rule:** a signal never carries private data, only "X changed". The phone still re-downloads through the normal logged-in `/api` route, which checks who's allowed to see what. So someone who guesses a channel name learns nothing.
+
+**Phases (one per commit, each tested before the next):**
+
+1. **Live Play rounds + watching friends** (biggest win). Saving a score on a shared round sends "round changed" on that round's channel. `useLiveRound`, `useWatchRound`, `useEngagement`, `useEventView` (today every 4 s) listen instead; safety check 60 s.
+2. **Golf Trip screens.** Add signals to the existing trip channel for draft picks, match selection, games, corrections and trip page changes. `useAppTeamDraft` + `useAppMatchSelection` (3 s), `tripPage` (10 s / 20 s), `useTripScoring` (10 s), `useTripGames` + `useTripCorrections` (15 s), `TripGolf` + `CountingScoresCard` (30 s), `TripStartRound` listen instead.
+3. **Messages.** A per-person "inbox changed" signal when a message arrives. Chat (3 s) and inbox (15 s) listen instead.
+4. **Everything else.** Invites + tourneys + round lobby (5 s), leagues + league drafts (5 s), friends playing + friends badge (15 s), Home board ticker, Feed: signals where something is saved; otherwise just slowed to 60 s+.
+
+**Not changing:** countdown clocks that tick every second on the phone (they don't call the server), weather, and Predict (done today).
+
+**New rule for all future code (added to `docs/architecture/app-first.md`):** no screen asks the server more often than every 60 s. Anything live uses a "look again" signal instead.
+
+**Heads-up (cost):** Supabase's free plan allows 200 phones connected at the same moment. Pro ($25/mo) allows 500, then pay as you go. Fine for testers; at real launch, Supabase Pro is needed anyway.
+
+**Order:** each phase = website deploy first (the server starts sending signals, old app still works since it keeps its timers), then a new app build. All 4 phases can go in one TestFlight build.
+
+**Done =** type-check + tests pass for each phase; in the two-player simulator a score on one phone shows on the other in about 1 second with no timer; with the network signal turned off, the screen still updates on its safety check; the dev server log shows far fewer calls with a screen sitting open.
+
+**Phase 1 as built (2026-12-16):** `lib/platform/liveSignals.ts` (channel names, 60 s safety, + test), `lib/platform/liveSignalServer.ts` (one sender; trip signals now use it too). Server sends `round` on `play-round:<id>` after every OK change in `app/api/rounds/shared/[id]` and after a card submit in `app/api/rounds/personal`; sends `talk` on `live-talk:<golfer>` after a reaction, comment or delete. App: `mobile/src/lib/liveSignal.ts` (one shared connection per channel, bursts within 0.4 s become one reload, `useCheckWhileOpen`); `useLiveRound`, `useWatchRound`, `useEngagement`, `useEventView` reload on the signal and check every 60 s while connected (back to 4 s if the connection drops; tourney/league rounds keep 4 s until Phase 4; a friend who isn't playing is checked every 60 s). Checked: website + app type checks, new tests pass, a real signal through Supabase arrived in 0.3 s.
+
+
+---
+
+## Feature: Join pages for Trips, Tourneys and Leagues (owner request 2026-12-16) — DRAFT; simulator BUILT 2026-12-16 (/dev/join, uncommitted, not phone-checked); real pages + server not started
+
+**Side:** App + Server
+
+### What it is
+One Join page that opens whenever you're invited to a Trip, Tourney or League, no matter how the invite reached you. It looks exactly like the Start Round page (`mobile/src/components/round/StartRoundPage.tsx`): one static screen, no scrolling, maroon background, lifted boxes, big gold button at the bottom.
+
+### How you get there (every entrance goes to the same page)
+1. **A link** (Trip link, Tourney/League code link, QR). Trip already opens `/trips/join`; League (`/leagues/join`, old wizard look) and Tourney (code lookup inside the Tourneys sheet) move onto the new page.
+2. **A Messages invite card**: tapping the card opens the Join page (today it has Accept / Decline right in the chat).
+3. **Activity**: tapping a "you were invited" item opens the Join page (today it opens the event itself).
+
+### Layout, top to bottom (same sizes and spacing as Start Round)
+1. **Hi {first name}** greeting with the back arrow on the same line (Start Round's Trip/Tourney/League top).
+2. **The event box** (where Start Round shows the round): badge icon (suitcase / trophy / people), name, "Organized by …", dates, place, chips (e.g. Net, 2 rounds), "You're invited" band.
+3. **Who's in**: right under the event box, the match box's bottom-left look: up to 4 overlapping gold-ring faces, then a "+N" circle, then "12 PLAYERS". Tap it → the standard 85% slide-up listing everyone in (avatar + name + "Organizer" tag; X bottom-right). Tapping a person in the list opens their profile.
+4. Empty space (the page never scrolls; spare room sits above your card, like Start Round).
+5. **Your card** at the bottom: your avatar, your name, your handicap line (no Tee Time / Hole numbers).
+6. **Join Trip / Join Tourney / Join League** gold button.
+7. Friend invites only: a small "Decline" text button under the gold one (keeps what the chat card can do today).
+
+### Every state (all go in the /dev Join simulator as Conditionals)
+- Invite (normal) · Already in → button "Open Trip/Tourney/League" · Closed / ended / not taking players → note + "Go to …" · Broken or reset link → note + "Go to …" · Loading · Join failed (red line above the button) · Declined/cancelled invite → "No longer open".
+- Net Tourney/League where you have no handicap: tapping Join first asks for your handicap index (−10 to 54) in a small box above the button, then Join.
+- Nobody in yet (brand new event): Who's in shows just the organizer.
+
+### Server changes (website must deploy before the app build)
+- Trip link preview (`GET /api/golf-trips/join/<code>`), League lookup, Tourney code lookup, and a new `GET /api/app/invites/<kind>/<id>` (friend invites) each also send back: the player list (id, name, photo, organizer yes/no) and the player count.
+- Shared reading code in `lib/` so all four return the same shape. No new database tables, **no SQL**.
+- Joining still uses the existing join / accept routes (no change to who's allowed to join).
+
+### Privacy note
+Someone holding a valid invite sees the names and photos of who's in before joining. A broken/reset link shows nothing.
+
+### Done looks like
+- All three entrances (link, Messages card, Activity) open the same Join page for Trip, Tourney and League.
+- Page matches Start Round's look, fits one screen on a small iPhone (SE size).
+- Who's in row + slide-up list work; Join, Open, Decline, handicap ask, and every state above work.
+- /dev Join simulator updated with every state for all three kinds.
+- Mobile tests + type check pass; server tests pass.
+
+**Phase 2 as built (2026-12-16):** new trip signals `trip`, `draft`, `selection`, `games`, `corrections` on the existing trip channel (`lib/platform/tripLive.ts`; older app builds ignore them). Server: `signalsTrip(event, handler)` in `lib/platform/tripLiveSignal.ts` wraps a route's save handler and sends the signal after any successful reply. Wrapped: team-draft POST (draft); match-selection + box POST (selection); games POST (games); scoring/corrections POST (corrections); setup PUT, details PATCH, members POST, members/[id] DELETE + link POST, leave, co-captains, co-organizers, time-zone PUT, round-pars, scoring/start, trip DELETE (trip). App (`useTripLive` in mobile/src/lib/tripLive.ts): Team Draft + Match Selection 3 s → signal + 60 s (the turn-deadline refresh stays); trip page 20 s → `trip` signal + 60 s (rounds already came on `round`); Momentum 10 s, trip scoring sync 10 s, Counting Scores / team strokes / pairs standings 30 s, games + corrections 15 s → `round` (and their own) signal + 60 s; scoring stays 10 s while scores wait on the phone to be sent; Start Round 5 s → `trip` signal + 60 s. Every screen goes back to its old speed while the connection is down.
+
+
+- **Pairs leaderboard names (owner 2026-12-16, BUILT uncommitted):** on the Golf tab Pairs leaderboard each pair shows its two names one on top of the other, no "&" (TripGolf.tsx PairsLeaderboard). The expanded "Round N vs ..." lines are unchanged.
+
+## To-do: Balata logo next to our emails in Gmail (owner 2026-12-16) — PARKED, finish later
+
+**Side:** Server / outside services (no code)
+
+**Goal:** Gmail shows the Balata logo in the circle next to the welcome, waitlist thank-you and signup-alert emails, instead of a blank letter.
+
+**Why it's blank today:** the emails are sent through Resend from an @balatagolfapp.com address (EMAIL_FROM in Vercel). Gmail only shows a photo when that exact address has a Google account with a public profile photo (free) or the domain has BIMI (paid certificate, not worth it yet).
+
+**Already done (2026-12-16, Vercel DNS for balatagolfapp.com):**
+- MX `mx1.improvmx.com` (10) and `mx2.improvmx.com` (20): email to @balatagolfapp.com goes to ImprovMX.
+- TXT `v=spf1 include:spf.improvmx.com ~all` (root).
+- TXT `_dmarc` = `v=DMARC1; p=none;` (watch-only trust setting; helps keep our emails out of spam).
+- ImprovMX free account created (login cadebarone00@gmail.com); domain added; aliases: `*` → cadebarone00@gmail.com, `balata-golf` → balatagolfapp@gmail.com.
+
+**Still to do (owner):**
+1. ImprovMX: the domain showed a red "Forwarding" badge right after setup. Open it, click Check again until green (DNS was confirmed live).
+2. Optional: change the `*` alias to forward to balatagolfapp@gmail.com instead of the personal Gmail.
+3. Test: send an email to the sending address (check the From line of a Balata email; probably hello@balatagolfapp.com) and confirm it arrives.
+4. In an incognito window: accounts.google.com/signup → name "Balata" → "Use your existing email" → the sending address → enter the code that arrives via forwarding → set a password.
+5. myaccount.google.com → profile photo → upload a square Balata logo → visible to "Anyone".
+
+**Done =** a fresh Balata email in a Gmail inbox shows the Balata logo next to the sender (can take a few days; Gmail doesn't promise it in every case).
+
+## Pairs Golf tab: leaderboard + Matches (owner approved 2026-12-16, BUILT uncommitted, not phone-checked)
+**Side:** App
+- Top: the Pairs leaderboard (POS · PAIR stacked names · PTS · W-L-H, or TOT/THRU/TDY in Score mode), unchanged.
+- Under it: Matches. The same Round 1/2/3 glass slider as 2 Teams trips, then the round's course + format, then that round's match boxes (frosted glass + comments row, tap → match slide-up). Each side = one pair, names stacked. No team colors and no Team 1/Team 2 names: both sides neutral gold, the leading pair gets the corner glow. Matchups come from the round's saved matches (Match Selection for Pairs = next project). No matches yet → "Matchups will show here".
+- Pairs by Score: no matches; the round selector + course/format, then that round's groups (which pairs play together).
+- Done = both sections in the Trip simulator (Pairs, Match play + Score), type-check clean, tests pass, 2 Teams trips unchanged.
+
+**Phase 3 as built (2026-12-16):** each golfer has a secret inbox channel `inbox:<code>` (HMAC of their id, `inboxChannel` in lib/platform/liveSignalServer.ts; key = optional Vercel setting `LIVE_SIGNAL_SECRET`, else the service key). The server hands it to the phone as `signalChannel` with GET /api/app/messages and GET /api/app/messages/<id>, so nobody else can listen. Sending a message says "dm" to both people; any chat action (read, accept, delete, block, unblock) says "dm" to the other person (a read only happens when something new from them shows, so it can't bounce). App (mobile/src/lib/useMessages.ts): inbox 15 s and open chat 3 s → "dm" signal + 60 s backup; back to 15 s / 3 s while the signal is down or an older server sends no channel. Invite cards posted into chats by the invite SQL functions show on the next look (backup check or next message). Checked: type checks, message tests, real "dm" signal on an inbox channel in 0.45 s.
+

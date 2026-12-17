@@ -84,6 +84,8 @@ export type RoundCompSettings = {
   format: RoundFormat;
   /** Counting Scores: how many of each team's scores count (1 up to everyone; default 4). */
   count?: number;
+  /** Counting Scores: count each team's best stroke totals (default) or best Stableford point totals (owner 2026-12-16). */
+  countBy?: "strokes" | "stableford";
 };
 
 export const COUNTING_SCORES = "Counting Scores";

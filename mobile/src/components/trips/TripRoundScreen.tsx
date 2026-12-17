@@ -16,7 +16,8 @@ import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
 import { WizardNote } from "~/components/setup/Wizard.tsx";
-import { RoundUnlock, StartGroups } from "./TripSetupEditors.tsx";
+import { PAIR_FORMATS, RoundFormat, RoundUnlock, StartGroups } from "./TripSetupEditors.tsx";
+import { stablefordMixError } from "@/lib/platform/countingScores";
 import { useDragToClose } from "~/components/dragToClose.ts";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { StartRoundPage, YourRoundBox } from "~/components/round/StartRoundPage.tsx";
@@ -79,11 +80,13 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const [startHole, setStartHole] = useState<1 | 10>(key && (values.roundStartHoles as Record<string, number> | undefined)?.[key] === 10 ? 10 : 1);
   const [teeTimes, setTeeTimes] = useState<string[]>(slot?.teeTimes ?? []);
   const comp = key ? (values.compFormats as Record<string, RoundCompSettings> | undefined)?.[key] : undefined;
-  // The round's team format is shown here, changed in Trip Settings → Team Competition (owner 2026-11-30). A new round
-  // still saves with a format so it's ready for the competition.
-  const format = comp?.format ?? "Singles";
+  // The round's team comp is changed right here on the Comp tab and saved with the round (owner 2026-12-16, replacing the
+  // 2026-11-30 "only in Trip Settings → Team Competition"). A new round still saves with a format so it's ready.
   const comps = values.localCompetitionType as { individual?: string | null; team?: string | null } | undefined;
-  const inComp = !key || (values.compRounds as Record<string, boolean> | undefined)?.[key] !== false;
+  const [compDraft, setCompDraft] = useState<RoundCompSettings>(() => comp ?? defaultRoundComp(players));
+  const [inComp, setInComp] = useState(!key || (values.compRounds as Record<string, boolean> | undefined)?.[key] !== false);
+  const format = compDraft.format;
+  const teamCompEdits = competitive && !!comps?.team;
   const [skins, setSkins] = useState<boolean>(!!(key && (values.skinsRounds as Record<string, boolean> | undefined)?.[key]));
   const [searching, setSearching] = useState(!slot);
   const [busy, setBusy] = useState<string | null>(null);
@@ -153,7 +156,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const parsComplete = pars.every((p) => p !== null && p >= 3 && p <= 6);
   // Save button (owner 2026-11-30, same as Trip Settings): grey "Saved" when nothing changed, gold "Save" once something
   // has. A new round always has something to save; an existing one compares against how it opened, plus its pars.
-  const current = JSON.stringify({ day, ref: course?.ref ?? null, name: course?.name ?? null, tee, startHole, teeTimes, format, skins });
+  const current = JSON.stringify({ day, ref: course?.ref ?? null, name: course?.name ?? null, tee, startHole, teeTimes, compDraft, inComp, skins });
   const [opened] = useState(current);
   const [parsChecked, setParsChecked] = useState(!slot); // the saved-pars check has answered (no "Save" flash while it loads)
   const dirty = !slot || current !== opened || (parsChecked && !parsSaved);
@@ -190,7 +193,13 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
       patch.roundTees = { ...field("roundTees"), [target!]: { tee, perHole: false, holeTees: {} } };
       patch.teeTimes = { ...field("teeTimes"), [target!]: teeTimes };
       patch.roundStartHoles = { ...field("roundStartHoles"), [target!]: startHole };
-      if (competitive) patch.compFormats = { ...field("compFormats"), [target!]: { ...((latest.compFormats as Record<string, RoundCompSettings> | undefined)?.[key ?? ""] ?? defaultRoundComp(players)), format } };
+      if (teamCompEdits) {
+        // The Comp tab's settings: in the competition = its format saved; "None" = left out (same as Team Competition's round box).
+        const formats = field("compFormats") as Record<string, RoundCompSettings>;
+        if (inComp) formats[target!] = compDraft; else delete formats[target!];
+        patch.compFormats = formats;
+        patch.compRounds = { ...field("compRounds"), [target!]: inComp };
+      } else if (competitive) patch.compFormats = { ...field("compFormats"), [target!]: { ...((latest.compFormats as Record<string, RoundCompSettings> | undefined)?.[key ?? ""] ?? defaultRoundComp(players)), format } };
       patch.skinsRounds = { ...field("skinsRounds"), [target!]: skins };
       if (skins && latest.skinsOn !== true) patch.skinsOn = true;
       savedValues = { ...latest, ...patch };
@@ -316,7 +325,14 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
           </View>}
           {tab === "comp" && <View style={styles.sections}>
             {competitive && <>
-              <CompLine title="TEAM COMP" value={!comps?.team ? "Off" : !inComp ? "Not in the competition" : `${comps.team} · ${format}`} onEdit={onEditCompetition && (() => editComp("team"))} />
+              <CompLine title="TEAM COMP" value={!comps?.team ? "Off" : !inComp ? "Not in the competition" : comps.team} onEdit={onEditCompetition && (() => editComp("team"))} />
+              {/* This round's team comp, changed right here (owner 2026-12-16): the same selectors as Team Competition's round box. */}
+              {teamCompEdits && <View style={styles.gutter}>
+                <RoundFormat value={compDraft} inComp={inComp} disabled={locked} hideSave hideHeadings dense nassauFirst liquidGlassSelectors
+                  formats={comps?.team === "Pairs" ? PAIR_FORMATS : undefined}
+                  stablefordBlocked={stablefordMixError({ teamWinBy: values.teamWinBy, compFormats: { x: { format: "Counting Scores", countBy: "stableford" } } })}
+                  onSave={async () => true} onChange={(next, on) => { setCompDraft(next); setInComp(on); }} />
+              </View>}
               <CompLine title="INDIVIDUAL COMP" value={comps?.individual ?? "Off"} onEdit={onEditCompetition && (() => editComp("individual"))} />
             </>}
             {!competitive && <Text style={styles.tabNote}>This trip has no competition. Turn one on in Trip Settings → Competition.</Text>}

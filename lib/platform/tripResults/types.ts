@@ -13,7 +13,7 @@ export const SHARED_BALL_FORMATS: ReadonlySet<string> = new Set(["Scramble", "Al
 
 export interface RoundRules {
   round: number; inCompetition: boolean; format: RoundFormat; matchType: "Match Play" | "Stroke Play";
-  pointsPerMatch: number; nassau: boolean; scoring: "Gross" | "Net" | "Both"; count?: number; par: number[];
+  pointsPerMatch: number; nassau: boolean; scoring: "Gross" | "Net" | "Both"; count?: number; /** Counting Scores: strokes (default) or Stableford points (owner 2026-12-16). */ countBy?: "strokes" | "stableford"; par: number[];
   nassauPoints?: [number, number, number];
   /** The round's points from its settings (roundPointsAvailable): TO WIN uses it while the round has no matches set yet. */
   pointsAvailable?: number;

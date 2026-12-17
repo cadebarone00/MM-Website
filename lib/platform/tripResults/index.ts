@@ -45,7 +45,7 @@ export function tripResults(input: ResultsInput): TripResults {
       if (!teams || !scoring) continue;
       const holes = Object.fromEntries(teams.flat().map(id => [id, ownStrokes(scoring, id, rule.par.length)]));
       const received = rule.scoring !== "Gross" ? strokes[rule.round] : undefined;
-      const result = countingResult({ teams, holes, par: rule.par, count: rule.count ?? 4, points: rule.pointsPerMatch, ...(received ? { received } : {}) });
+      const result = countingResult({ teams, holes, par: rule.par, count: rule.count ?? 4, points: rule.pointsPerMatch, ...(received ? { received } : {}), ...(rule.countBy ? { by: rule.countBy } : {}) });
       counting.push({ round: rule.round, points: result.points, final: result.final, available: rule.pointsPerMatch });
       continue;
     }

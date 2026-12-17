@@ -4,6 +4,7 @@ import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { golfTripDetailResponse } from "@/lib/platform/golfTripReadApi";
 import { endIslands, openTripIslands } from "@/lib/notifications/islandPushServer";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 export async function GET(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   return golfTripDetailResponse(request, (await params).tripId);
@@ -14,7 +15,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
  * trip's organizer can; players keep their own accounts. A missing trip and someone else's trip get the
  * same 404, so a stranger learns nothing.
  */
-export async function DELETE(_request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+async function saveDELETE(_request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const current = await getCurrentProfile();
   if (current.status === "signed-out") return NextResponse.json({ ok: false, error: "Log in to delete this trip." }, { status: 401 });
   if (current.status !== "ok") return NextResponse.json({ ok: false, error: "Finish setting up your profile first." }, { status: 409 });
@@ -38,3 +39,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
 
   return NextResponse.json({ ok: true, url: "/golf-trips" });
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const DELETE = signalsTrip("trip", saveDELETE);
