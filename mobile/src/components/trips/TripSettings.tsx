@@ -366,7 +366,8 @@ export function CompetitionTypeTile({ kind, active, onToggle, onOpen }: { kind: 
 }
 
 /**
- * Extras under the two comp cards (owner 2026-12-16): Predict (recommended), Stats, Longest Drive, Closest to the Pin.
+ * Extras under the two comp cards (owner 2026-12-16): Predict (recommended) and Stats. Longest Drive / Closest to the Pin
+ * are per round now, on the round's Comp tab.
  * Tap a box: on (gold, filled circle) or off, saved straight away.
  */
 export function CompetitionExtras({ values, writeMany }: { values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean> }) {
@@ -376,8 +377,6 @@ export function CompetitionExtras({ values, writeMany }: { values: Record<string
   const extras: { id: string; label: string; icon: SFSymbol; note?: string; on: boolean; patch: (on: boolean) => Record<string, unknown> }[] = [
     { id: "predict", label: "Predict", note: "Recommended", icon: "chart.line.uptrend.xyaxis", on: predict.on, patch: (on) => ({ predictSettings: { ...predict, on } }) },
     { id: "stats", label: "Stats", icon: "chart.bar.fill", on: values.playerStats !== false, patch: (on) => ({ playerStats: on }) },
-    { id: "drive", label: "Longest Drive", icon: "figure.golf", on: values.longestDriveOn === true, patch: (on) => ({ longestDriveOn: on }) },
-    { id: "pin", label: "Closest to the Pin", icon: "flag.fill", on: values.closestPinOn === true, patch: (on) => ({ closestPinOn: on }) },
   ];
   return <View style={styles.extras}>
     <Text style={styles.extrasHeading}>Extras</Text>

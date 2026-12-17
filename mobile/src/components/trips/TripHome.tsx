@@ -1,4 +1,5 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { MatchGroupsSheet } from "./MatchGroupsSheet.tsx";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
 import { HoldMenu, type HoldAction } from "~/components/HoldMenu.tsx";
@@ -69,6 +70,7 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [picked, setPicked] = useState<string | null>(null);
+  const [grouping, setGrouping] = useState(false);
   // My Day (owner 2026-12-14): every tap goes straight to what it shows. A match opens its slide-up (the Golf tab's, reused).
   // The golf box's match (owner 2026-12-16) or My Day's: which round and which of its matches is open.
   const [matchOpen, setMatchOpen] = useState<{ round: number; matchIndex: number } | null>(null);
@@ -104,7 +106,10 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
         golf={<TripGolfBox box={view.golf} paint={teamPaint(setup)} startRound={startRound} startReady={startRoundReady} onStartRound={onStartRound}
         scoringRound={scoringRound} onOpenScoring={onOpenScoring} onOpenMatch={(round, matchIndex) => setMatchOpen({ round, matchIndex })} />} score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)} startRound={startRoundReady ? startRound : null} onStartRound={onStartRound}
         onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: onOpenLive, tripId: invite.tripId }} />
-      {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.isOrganizer} onSettings={onSettings} onMatchSettings={onMatchSettings} onRoom={onRoom} />}
+      {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.isOrganizer} onSettings={onSettings} onMatchSettings={onMatchSettings} onRoom={onRoom}
+        onGroup={invite.tripId ? () => setGrouping(true) : undefined} />}
+      {grouping && invite.tripId && view.drafts?.match && <MatchGroupsSheet tripId={invite.tripId} onClose={() => setGrouping(false)}
+        rounds={view.drafts.match.rounds.map((r) => ({ key: r.key, number: r.number, course: r.course, date: r.date, box: r.box, locked: !!(r.played || r.locked || r.live) }))} />}
       <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked}
         invite={!view.roster.showInvite ? null : invite.state.status === "hidden" ? (invite.tripId ? <InviteFriends kind="trip" id={invite.tripId} /> : null)
           : <InviteBox state={invite.state} fresh={invite.fresh} tripName={view.tripName} />} />

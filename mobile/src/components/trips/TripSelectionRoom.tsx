@@ -13,6 +13,11 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { SymbolView } from "expo-symbols";
+import { apiGet } from "~/lib/api.ts";
+import { formatHandicapIndex } from "@/lib/handicap/format";
+import { roundStats } from "@/lib/profile/roundStats";
+import { PLAYER_STAT_DEFS, playerStats, type TripRound } from "@/lib/platform/tripInsights";
+import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAppMatchSelection } from "~/lib/useAppMatchSelection.ts";
 import { useMockMatchSelection } from "~/lib/useMockMatchSelection.ts";
@@ -117,6 +122,29 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   }), [screenHeight, sheetHeight]);
   useEffect(() => { sheetHeight.setValue(screenHeight * [0.08, 0.30, 0.50][levelRef.current]); }, [screenHeight, sheetHeight]);
   const [profile, setProfile] = useState<SelectionMember | null>(null);
+  // Tapping a name (owner 2026-12-17): their profile stats as one easy list, the same stats as a live round's player card.
+  const [profileStats, setProfileStats] = useState<{ id: string; rows: { label: string; value: string }[] } | null>(null);
+  useEffect(() => {
+    const username = profile?.username;
+    if (!profile || !username || mock) return;
+    let on = true;
+    const show = (p: ProfileModel) => {
+      const rounds: TripRound[] = (p.rounds.status === "ok" ? p.rounds.value : []).map((r) => ({ ...r, profileId: "me" }));
+      const found = playerStats(rounds, () => "me");
+      const value = (unit: string, n: number) => unit === "pct" ? `${n}%` : unit === "toPar" ? (n > 0 ? `+${n.toFixed(1)}` : n === 0 ? "E" : n.toFixed(1)) : n.toFixed(1);
+      if (on) setProfileStats({ id: profile.profileId, rows: PLAYER_STAT_DEFS.map((def) => {
+        const n = found.find((x) => x.id === def.id)?.ranking[0]?.value;
+        return { label: def.label, value: n === undefined ? "—" : value(def.unit, n) };
+      }) });
+    };
+    void (async () => {
+      const one = await apiGet<{ status: string; profile?: ProfileModel }>(`/api/app/profile?view=user&username=${encodeURIComponent(username)}`);
+      if (!one.ok) return;
+      if (one.data.status === "ok" && one.data.profile) show(one.data.profile);
+      else if (one.data.status === "self") { const mine = await apiGet<MyProfileReply>("/api/app/profile"); if (mine.ok && mine.data.page?.status === "ok") show(mine.data.page.profile); }
+    })();
+    return () => { on = false; };
+  }, [profile, mock]);
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
 
@@ -146,6 +174,37 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   const pageRounds = pages[pageIndex] ?? [];
   const views: Record<string, MatchSelectionResponse | null> = Object.fromEntries(pageRounds.map((r) => [r.key, r.key === roundKey ? data : boxData ? boxRoundView(boxData, r.key) : null]));
   const member = (id: string | null) => data?.members.find((m) => m.profileId === id);
+  // Each player's profile handicap and scoring average (owner 2026-12-17), loaded once when the room opens: the trip's
+  // stats request, else each player's public profile (until that request is on the live site).
+  const [stats, setStats] = useState<Record<string, { handicap: number | null; average: number | null }>>({});
+  const people = (data?.members ?? []).map((m) => `${m.profileId}:${m.username ?? ""}`).join(",");
+  useEffect(() => {
+    if (mock || !people) return;
+    let on = true;
+    const fromProfile = (profile: ProfileModel) => {
+      const rounds = profile.rounds.status === "ok" ? profile.rounds.value : [];
+      const st = rounds.length ? roundStats(rounds) : null;
+      return { handicap: profile.modernStats?.handicapIndex ?? st?.handicapIndex ?? null, average: st?.average18 == null ? null : Math.round(st.average18 * 10) / 10 };
+    };
+    void (async () => {
+      const reply = await apiGet<{ players?: Record<string, { handicap: number | null; average: number | null }> }>(`/api/golf-trips/${tripId}/match-selection/stats`);
+      if (reply.ok && reply.data.players) { if (on) setStats(reply.data.players); return; }
+      const rows = await Promise.all(people.split(",").map(async (pair) => {
+        const [id, username] = pair.split(":");
+        if (!username) return null;
+        const one = await apiGet<{ status: string; profile?: ProfileModel }>(`/api/app/profile?view=user&username=${encodeURIComponent(username)}`);
+        if (!one.ok) return null;
+        if (one.data.status === "ok" && one.data.profile) return [id, fromProfile(one.data.profile)] as const;
+        if (one.data.status === "self") {
+          const mine = await apiGet<MyProfileReply>("/api/app/profile");
+          if (mine.ok && mine.data.page?.status === "ok") return [id, fromProfile(mine.data.page.profile)] as const;
+        }
+        return null;
+      }));
+      if (on) setStats(Object.fromEntries(rows.filter((r): r is NonNullable<typeof r> => !!r)));
+    })();
+    return () => { on = false; };
+  }, [tripId, mock, people]);
   const spotAt = (match: number, team: Side, slot: number, key = roundKey ?? ""): VisibleSpot | undefined => views[key]?.spots.find((s) => s.match === match && s.team === team && s.slot === slot);
   const teeFor = (match: number, key = roundKey ?? "") => { const src = rounds.find((r) => r.key === key); const perGroup = Math.max(1, Math.floor(4 / (2 * (src?.perSide ?? 1)))); const time = src?.teeTimes?.[Math.floor(match / perGroup)]; return time ? teeTimeLabel(time) : "Tee time TBD"; };
   const locked = !mock && !!source?.locked && !data?.completed;
@@ -163,9 +222,6 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
     followed.current = key;
     if (turn.round !== roundKey) { setRoundKey(turn.round); setTarget(null); }
   }, [boxData?.turn, roundKey]);
-  const boxRounds = boxId ? rounds.filter((r) => r.box === boxId) : [];
-  // Where each player is already placed in this box (their own team's picks; hidden picks stay hidden).
-  const placedIn = (profileId: string) => boxRounds.length > 1 ? boxRounds.map((r) => ({ number: r.number, placed: !!boxData?.spots.some((s) => s.round === r.key && s.profileId === profileId) })) : [];
   const lastTurn = useRef<{ round: string; turn: string | null } | null>(null);
   useEffect(() => {
     if (!data) return;
@@ -183,11 +239,27 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
     const v = views[key];
     if (!v || !viewer || !activeIn(key) || live.busy) return false;
     if (manual) return viewer.isOrganizer;
+    // Players group pairings (owner 2026-12-16): each player taps an open spot on their own team (or their own spot).
+    if (v.round.type === "Players") { const spot = spotAt(match, team, slot, key); return viewer.isOrganizer || (viewer.team === team && (!spot || spot.profileId === viewer.profileId)); }
     if (!canActFor(team)) return false;
     if (spotAt(match, team, slot, key)?.submitted) return false;
     if (v.round.type === "Response") return v.turn?.match === match && v.turn.team === team;
     return v.round.type === "Ranks" && !v.locked[team];
   };
+  // Several rounds in one selection (owner 2026-12-17): once this round has nothing left for me to pick, move straight to
+  // the next round that does, so the player list fills back up for it. Repeats until every round is done.
+  const openFor = (key: string): boolean => {
+    const src = rounds.find((r) => r.key === key);
+    const v = views[key];
+    if (!src || !v || !viewer || !activeIn(key)) return false;
+    if (v.round.type === "Players" && !viewer.isOrganizer) return !v.spots.some((s) => s.profileId === viewer.profileId);
+    for (let match = 0; match < src.matches; match++) for (const team of [0, 1] as const) for (let slot = 0; slot < (src.perSide ?? 1); slot++)
+      if (!spotAt(match, team, slot, key) && canTap(match, team, slot, key)) return true;
+    return false;
+  };
+  const doneHere = !!roundKey && pageRounds.length > 1 && !!views[roundKey]?.started && !openFor(roundKey);
+  const nextKey = doneHere ? pageRounds.find((r) => r.number > (source?.number ?? 0) && openFor(r.key))?.key ?? null : null;
+  useEffect(() => { if (nextKey && !live.busy) { setRoundKey(nextKey); setTarget(null); } }, [nextKey, live.busy]);
   const available = data ? [selectionAvailability(data, 0), selectionAvailability(data, 1)] as const : null;
 
   // After a placement, move to the next empty spot of the same group / team (or lower the list when there's none).
@@ -241,7 +313,11 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
     const body = spot ? <SelectionReveal token={key === roundKey ? revealState.tokens[selectionSpotKey(spot)] : undefined} team={team} width={screenWidth} reduceMotion={reduceMotion}><GoldBox outline="none" style={team === 0 ? styles.playerBoxLeft : styles.playerBoxRight}><View style={[styles.selectedPlayer, team === 0 ? styles.playerBoxLeftInside : styles.playerBoxRightInside]}><TeamEdgeGlow color={paint[team].glow} side={team === 0 ? "left" : "right"} /><Text style={[styles.boxName, team === 0 ? styles.boxNameLeft : styles.boxNameRight]} numberOfLines={1}>{who?.name ?? (spot.hidden ? "Selected" : "Player")}</Text></View></GoldBox></SelectionReveal> : null;
     return <Pressable key={`${key}:${slot}`} disabled={!tappable} accessibilityRole={tappable ? "button" : "text"}
       accessibilityLabel={`${label(team)} ${v?.round.type === "Ranks" ? "rank" : "match"} ${match + 1}${v && v.round.perSide > 1 ? `, player ${slot + 1}` : ""}: ${who ? who.name : tappable ? "tap to place" : "open"}`}
-      onPress={() => { if (key !== roundKey) setRoundKey(key); setTarget({ match, team, slot }); setPlayerTeam(team); snapSheet(2); }}
+      onPress={() => {
+        if (key !== roundKey) setRoundKey(key);
+        if (v?.round.type === "Players" && viewer && !viewer.isOrganizer) { void live.act(spot ? { action: "remove", round: key, match, team, slot } : { action: "place", round: key, match, team, slot, player: viewer.profileId }); return; }
+        setTarget({ match, team, slot }); setPlayerTeam(team); snapSheet(2);
+      }}
       style={styles.box}>{body}</Pressable>;
   };
   const nextOpen = (team: Side): Target | null => {
@@ -269,8 +345,6 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
             <Text style={styles.summaryCountdown} accessibilityRole={data?.started || waitingToBegin ? "text" : "timer"} accessibilityLabel={data?.completed ? "Match selection complete" : data?.started ? "Match selection live" : waitingToBegin ? "Waiting to begin match selection" : Number.isFinite(scheduled) ? `Countdown to match selection: ${clock(scheduled - now)}` : "Selection date and time not set"}>
               {data?.completed ? "Complete" : data?.started ? "Live" : "Not Started"}
             </Text>
-            {(viewer?.isOrganizer || viewer?.captainOf != null) && data && !data.started && !locked && round?.type !== "Randomized" && !manual && <Pressable accessibilityRole="button" disabled={live.busy || !!data.startError}
-              onPress={() => void live.act({ action: "start" })} style={[styles.startNow, (live.busy || !!data.startError) && styles.dim]}><Text style={styles.startNowText}>Start now</Text></Pressable>}
           </View>
           <FadeLine />
           <View style={styles.summaryBottom}>
@@ -301,8 +375,10 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
           {showSelectionMade ? <Text style={styles.clockTitle} accessibilityLiveRegion="polite">Selection made</Text>
             : active && clockTeams.length > 0 && <View style={styles.clockInfo}><Text style={styles.clockTitle}>{round?.type === "Response" && data?.turn && !data.turn.opening ? `${label(data.turn.team)} Response` : `${clockTeams.map(label).join(" & ")}'s Selection`}</Text>{remaining !== null && <Text style={styles.timer} accessibilityRole="timer">{countdown}</Text>}</View>}
           {!showSelectionMade && !data?.completed && !!status && <Text style={styles.status} accessibilityLiveRegion="polite">{status}</Text>}
-          {viewer?.isOrganizer && data && !data.started && round?.type === "Randomized" && <Pressable accessibilityRole="button" disabled={live.busy || !!data.startError} onPress={() => void live.act({ action: "randomize" })}>
-            <Text style={[styles.link, !!data.startError && styles.dim]}>Randomize</Text></Pressable>}
+          {/* Owner 2026-12-16: only the organizer starts it (Randomized draws straight away); the whole trip gets a push. */}
+          {viewer?.isOrganizer && data && !data.started && !locked && <Pressable accessibilityRole="button" disabled={live.busy || !!data.startError}
+            onPress={() => void live.act({ action: round?.type === "Randomized" ? "randomize" : "start" })} style={[styles.confirm, { alignSelf: "center" }, (live.busy || !!data.startError) && styles.dim]}>
+            <Text style={styles.confirmText}>Start Match Selection</Text></Pressable>}
         </View>
 
         <View style={[styles.vsHead, active && styles.vsHeadActive]}>
@@ -320,7 +396,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
             return <Fragment key={key}>
             {pageRounds.length > 1 && <Text style={styles.roundSection} accessibilityRole="header">Round {src?.number}</Text>}
             {Array.from({ length: board.matches }, (_, match) => <GoldBox key={match} outline="none" corner={0} style={styles.vsRow}>
-            <View style={styles.vsMatchHead}><Text style={styles.vsLabel}>Match {match + 1}</Text><Text style={styles.matchTeeTime}>{teeFor(match, key)}</Text>
+            <View style={styles.vsMatchHead}><Text style={styles.vsLabel}>{rounds.find((r) => r.key === key)?.groups ? "Group" : "Match"} {match + 1}</Text><Text style={styles.matchTeeTime}>{teeFor(match, key)}</Text>
               {activeIn(key) && v?.round.type === "Response" && v.turn?.match === match && viewer && canActFor(v.turn.team) &&
                 <Pressable accessibilityRole="button" accessibilityLabel={v.round.perSide === 1 ? "Submit single" : "Submit pairing"} disabled={live.busy || turnGroup.length < v.round.perSide}
                   onPress={() => { setTarget(null); snapSheet(0); void live.act({ action: "submit" }); }}
@@ -340,35 +416,38 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
               accessibilityLabel={`Submit ${label(team)} selections`} style={[styles.confirm, { alignSelf: "center" }, (live.busy || !teamFull(team)) && styles.dim]}><Text style={styles.confirmText}>Submit{viewer.isOrganizer ? ` ${label(team)}` : ""}</Text></Pressable>)}
         </ScrollView>
 
-        <Animated.View style={[styles.sheet, { height: sheetHeight }]} accessibilityLabel="Match selection players">
+        {/* Owner 2026-12-16: players who aren't captains just watch: no Players list. */}
+        {(mock || viewer?.isOrganizer || viewer?.captainOf != null) && <Animated.View style={[styles.sheet, { height: sheetHeight }]} accessibilityLabel="Match selection players">
           <View pointerEvents="none" style={styles.sheetGlowLayer}>
             <LinearGradient colors={[`${paint[0].glow}88`, `${paint[0].glow}22`, "transparent"]} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.25, y: 0.5 }} style={styles.sheetGlow} />
             <LinearGradient colors={[`${paint[1].glow}88`, `${paint[1].glow}22`, "transparent"]} locations={[0, 0.45, 1]} start={{ x: 1, y: 0 }} end={{ x: 0.75, y: 0.5 }} style={styles.sheetGlow} />
           </View>
           <View {...pan.panHandlers} accessible accessibilityRole="button" accessibilityState={{ expanded: sheetLevel > 0 }} accessibilityHint="Drag up or down, or tap to change the panel height" onAccessibilityTap={() => snapSheet(sheetLevel === 0 ? 1 : sheetLevel === 1 ? 2 : 0)} style={styles.handle}>
             <View style={styles.grabber} />
-            <Text style={styles.handleText}>Available players</Text>
+            <View style={styles.handleRow}><Text style={styles.handleText}>Available Players</Text>{!!source && <Text style={styles.handleRound}>{`Round ${source.number}`}</Text>}</View>
           </View>
           {sheetLevel > 0 && <>
             <View style={styles.teamTabs} accessibilityRole="tablist">{([0, 1] as const).map(team => <Pressable key={team} accessibilityRole="tab" accessibilityLabel={`${label(team)} available players`} accessibilityState={{ selected: playerTeam === team }}
               onPress={() => setPlayerTeam(team)} style={[styles.teamTab, playerTeam === team && { borderColor: paint[team].glow, backgroundColor: "rgba(255,255,255,0.08)" }]}><Text style={styles.columnTitle} numberOfLines={1}>{label(team)}</Text></Pressable>)}</View>
             {target?.team === playerTeam && spotAt(target.match, target.team, target.slot)?.profileId && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => void live.act({ action: "remove", round: roundKey, ...target })}><Text style={styles.link}>Clear this spot</Text></Pressable>}
-            {target?.team === playerTeam && <Text style={styles.listHead}>Choose a player for {label(target.team)} · {round?.type === "Ranks" ? "Rank" : "Match"} {target.match + 1}</Text>}
+            {target?.team === playerTeam && <Text style={styles.listHead}>{`${label(target.team)}  ${round?.type === "Ranks" ? "Rank" : rounds.find((r) => r.key === roundKey)?.groups ? "Group" : "Match"} ${target.match + 1}`}</Text>}
             <ScrollView contentContainerStyle={{ paddingBottom: 28 }}>
               <View style={styles.playerColumn}>
                 {!data ? <Text style={styles.small}>{live.message || "Loading players…"}</Text> : available?.[playerTeam].hidden ? <Text style={styles.small}>Selections are hidden until revealed.</Text>
                   : !available?.[playerTeam].players.length ? <Text style={styles.small}>{data.rosters[playerTeam].length ? "No available players" : "No players on this team"}</Text>
                   : available[playerTeam].players.map((m) => <View key={m.profileId} style={styles.playerRow}>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Open ${m.name}'s profile`} onPress={() => setProfile(m)} style={styles.playerIdentity}>
-                      <Avatar name={m.name} photoUrl={m.avatarUrl} size={30} /><Text style={styles.rowName} numberOfLines={1}>{m.name}</Text>
-                      {placedIn(m.profileId).map((p) => <Text key={p.number} style={[styles.roundMark, p.placed && styles.roundMarkOn]} accessibilityLabel={`Round ${p.number}: ${p.placed ? "placed" : "open"}`}>R{p.number} {p.placed ? "✓" : "·"}</Text>)}
+                      <Avatar name={m.name} photoUrl={m.avatarUrl} size={30} />
+                      <View style={{ flexShrink: 1 }}><Text style={styles.rowName} numberOfLines={1}>{m.name}</Text>
+                        <View style={styles.rowStats}><Text style={styles.rowStat}>{`HCP ${formatHandicapIndex(stats[m.profileId]?.handicap ?? null)}`}</Text><Text style={styles.rowStat}>{`Avg ${stats[m.profileId]?.average ?? "—"}`}</Text></View></View>
                     </Pressable>
-                    {nextOpen(playerTeam) && <Pressable accessibilityRole="button" disabled={live.busy} accessibilityLabel={`Select ${m.name}`} onPress={() => { const next = nextOpen(playerTeam); if (next) { setTarget(next); void live.act({ action: "place", round: roundKey, ...next, player: m.profileId }); } }} style={styles.pick}><Text style={styles.pickText}>Select</Text></Pressable>}
+                    {/* Owner 2026-12-17: only that team's captain or co-captain gets the button (the organizer only on Manual). */}
+                    {nextOpen(playerTeam) && (mock || (manual ? !!viewer?.isOrganizer : viewer?.captainOf === playerTeam)) && <Pressable accessibilityRole="button" disabled={live.busy} accessibilityLabel={`Select ${m.name}`} onPress={() => { const next = nextOpen(playerTeam); if (next) { setTarget(next); void live.act({ action: "place", round: roundKey, ...next, player: m.profileId }); } }} style={styles.pick}><Text style={styles.pickText}>Select</Text></Pressable>}
                   </View>)}
               </View>
             </ScrollView>
           </>}
-        </Animated.View>
+        </Animated.View>}
 
         {settingsExpanded && <>
           <Pressable accessibilityRole="button" accessibilityLabel="Close match selection settings" onPress={() => setSettingsExpanded(false)} style={styles.settingsBackdrop} />
@@ -389,11 +468,15 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
         {profile && <Modal visible transparent animationType="fade" onRequestClose={() => setProfile(null)}>
           <Pressable style={styles.overlay} onPress={() => setProfile(null)}>
             <GoldBox style={styles.profile}>
-              <View style={{ alignSelf: "flex-end" }}><SheetClose onPress={() => setProfile(null)} /></View>
-              <Avatar name={profile.name} photoUrl={profile.avatarUrl} size={64} />
+              <Avatar name={profile.name} photoUrl={profile.avatarUrl} size={56} />
               <Text style={styles.teamName}>{profile.name}</Text>
-              {profile.username && <Text style={styles.small}>@{profile.username}</Text>}
-              <Text style={styles.small}>HCP {profile.handicap ?? "—"}</Text>
+              <ScrollView style={{ alignSelf: "stretch", maxHeight: 420 }}><View style={styles.statList}>
+                {[{ label: "Handicap", value: formatHandicapIndex(stats[profile.profileId]?.handicap ?? null) }, { label: "Average score", value: String(stats[profile.profileId]?.average ?? "—") },
+                  ...(profileStats?.id === profile.profileId ? profileStats.rows : PLAYER_STAT_DEFS.map((def) => ({ label: def.label, value: "—" })))].map((row, i) =>
+                  <View key={row.label} style={[styles.statLine, i > 0 && styles.statLineRule]}>
+                    <Text style={styles.statLabel} numberOfLines={1}>{row.label}</Text><Text style={styles.statValue}>{row.value}</Text>
+                  </View>)}
+              </View></ScrollView>
             </GoldBox>
           </Pressable>
         </Modal>}
@@ -533,6 +616,15 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   handle: { alignItems: "center", paddingVertical: 8, gap: 6 },
   grabber: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.boardBorder },
   handleText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
+  handleRow: { flexDirection: "row", alignItems: "baseline", gap: 10 },
+  handleRound: { fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },
+  rowStats: { flexDirection: "row", gap: 10, marginTop: 1 },
+  statList: { alignSelf: "stretch", marginTop: 8 },
+  statLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 7 },
+  statLineRule: { borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  statLabel: { flexShrink: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.cream },
+  statValue: { fontFamily: fonts.semibold, fontSize: 14, color: colors.white },
+  rowStat: { fontFamily: fonts.regular, fontSize: 11, color: "rgba(251,248,241,0.6)" },
   teamTabs: { flexDirection: "row", gap: 8, marginBottom: 8 },
   teamTab: { flex: 1, minHeight: 40, justifyContent: "center", borderWidth: 1, borderColor: colors.boardBorder, borderRadius: radius.pill },
   playerColumn: { flex: 1, minWidth: 0, gap: 4 },
@@ -548,7 +640,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pick: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.goldBright, justifyContent: "center" },
   pickText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
   overlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: gutter },
-  profile: { alignItems: "center", gap: 10, padding: 18, borderRadius: radius.card, backgroundColor: colors.maroon900, borderWidth: 1, borderColor: colors.boardBorder },
+  profile: { alignSelf: "center", alignItems: "center", gap: 10, padding: 18, width: "86%", borderRadius: radius.card, backgroundColor: colors.maroon900, borderWidth: 1, borderColor: colors.boardBorder },
 });
 
 const defaultStyles = createStyles(defaultColors);

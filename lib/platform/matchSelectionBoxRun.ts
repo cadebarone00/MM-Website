@@ -10,7 +10,10 @@ import { selectionMinutes } from "./matchSelection";
 import { applyBox, boxResponse, boxResults, catchUpBox, manualPrefill, sessionWithLayouts, type BoxAction, type BoxResponse, type BoxSession, type BoxState, type BoxType } from "./matchSelectionBox";
 import { resultsAsPositions } from "./matchSelectionSetup";
 
-const TYPES: readonly string[] = ["Response", "Ranks", "Randomized", "Manual"];
+const TYPES: readonly string[] = ["Response", "Ranks", "Randomized", "Manual", "Standings", "Players"];
+/** The type the database stores (its check only knows the first four): Standings is drawn like Randomized, Players is set
+ *  like Manual. The saved-type check compares through this too. */
+export const storedBoxType = (type: string) => type === "Standings" ? "Randomized" : type === "Players" ? "Manual" : type;
 export const BOX_ACTIONS = ["start", "place", "remove", "submit", "lock", "randomize", "reset", "confirm"] as const;
 
 /** The box's session from the trip's Match Selection rounds (matchDraftRounds), or null when no such box can open. */
@@ -37,6 +40,8 @@ export type BoxRunInput = {
   teeMatches: unknown;
   action: (BoxAction & Record<string, unknown>) | null;
   now: number; random?: () => number;
+  /** Standings boxes: the trip leaderboard's profile ids, best first. */
+  standings?: string[];
 };
 export type BoxRunOutput =
   | { status: 400 | 403 | 409; error: string }
@@ -54,7 +59,7 @@ export function runBoxRequest(input: BoxRunInput): BoxRunOutput {
   if (state && input.savedRounds && [...input.savedRounds].sort().join(",") !== keys && action?.action !== "reset")
     return { status: 409, error: "This match selection's rounds changed after it started. Put them back in Settings, or reset it." };
   // Same for the pick type: Response picks read as Ranks (or the other way) would mean something else.
-  if (state && input.savedType && input.savedType !== session.type && action?.action !== "reset")
+  if (state && input.savedType && input.savedType !== storedBoxType(session.type) && action?.action !== "reset")
     return { status: 409, error: "This match selection's pick type changed after it started. Change it back in Settings, or reset it." };
   let changed = false;
   if (state) {
@@ -65,7 +70,7 @@ export function runBoxRequest(input: BoxRunInput): BoxRunOutput {
   const shown = state ?? (session.type === "Manual" ? manualPrefill(session, input.teeMatches, input.memberIds, rosters, now) : null);
   let results: Record<string, { a: number[]; b: number[] }[]> | null = null;
   if (action) {
-    const result = applyBox(session, rosters, shown, viewer, action as BoxAction, now, random, captains);
+    const result = applyBox(session, rosters, shown, viewer, action as BoxAction, now, random, captains, input.standings);
     if (result.error) return { status: /^Only |turn/.test(result.error) ? 403 : 400, error: result.error };
     state = result.state;
     changed = true;

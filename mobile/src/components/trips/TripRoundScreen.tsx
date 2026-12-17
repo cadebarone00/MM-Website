@@ -1,4 +1,8 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { roundCountsForHandicap } from "@/lib/platform/predictBets";
+import { teamWinOf } from "@/lib/platform/teamWin";
+import { GlassSegments } from "./GlassSegments.tsx";
+import { sideGameOnRound } from "@/lib/platform/tripSideGames";
 import { BackButton } from "~/components/BackButton.tsx";
 import { DRAFT_TRIP_ID } from "~/lib/draftTripServer.ts";
 import { AddDateTime } from "~/components/AddDateTime.tsx";
@@ -89,7 +93,12 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const [inComp, setInComp] = useState(!key || (values.compRounds as Record<string, boolean> | undefined)?.[key] !== false);
   const format = compDraft.format;
   const teamCompEdits = competitive && !!comps?.team;
+  // Team won on strokes (owner 2026-12-16): a round only needs whether it counts and Gross or Net; no match settings.
+  const strokesComp = teamCompEdits && teamWinOf(values).by !== "points";
   const [skins, setSkins] = useState<boolean>(!!(key && (values.skinsRounds as Record<string, boolean> | undefined)?.[key]));
+  // Longest Drive / Closest to the Pin, per round (owner 2026-12-16).
+  const [drive, setDrive] = useState<boolean>(sideGameOnRound(values, "drive", key));
+  const [pin, setPin] = useState<boolean>(sideGameOnRound(values, "pin", key));
   const [searching, setSearching] = useState(!slot);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -158,7 +167,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const parsComplete = pars.every((p) => p !== null && p >= 3 && p <= 6);
   // Save button (owner 2026-11-30, same as Trip Settings): grey "Saved" when nothing changed, gold "Save" once something
   // has. A new round always has something to save; an existing one compares against how it opened, plus its pars.
-  const current = JSON.stringify({ day, ref: course?.ref ?? null, name: course?.name ?? null, tee, startHole, teeTimes, compDraft, inComp, skins });
+  const current = JSON.stringify({ day, ref: course?.ref ?? null, name: course?.name ?? null, tee, startHole, teeTimes, compDraft, inComp, skins, drive, pin });
   const [opened] = useState(current);
   const [parsChecked, setParsChecked] = useState(!slot); // the saved-pars check has answered (no "Save" flash while it loads)
   const dirty = !slot || current !== opened || (parsChecked && !parsSaved);
@@ -213,12 +222,17 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
       if (teamCompEdits) {
         // The Comp tab's settings: in the competition = its format saved; "None" = left out (same as Team Competition's round box).
         const formats = field("compFormats") as Record<string, RoundCompSettings>;
-        if (inComp) formats[target!] = compDraft; else delete formats[target!];
+        // Won on strokes: everyone plays their own ball, so a team-ball format left from before (Scramble, Alt Shot)
+        // becomes Singles stroke play (owner 2026-12-16: the format picker is hidden in this mode).
+        const draft = strokesComp && !roundCountsForHandicap(compDraft.format) ? { ...compDraft, format: "Singles" as const, matchType: "Stroke Play" as const } : compDraft;
+        if (inComp) formats[target!] = draft; else delete formats[target!];
         patch.compFormats = formats;
         patch.compRounds = { ...field("compRounds"), [target!]: inComp };
       } else if (competitive) patch.compFormats = { ...field("compFormats"), [target!]: { ...((latest.compFormats as Record<string, RoundCompSettings> | undefined)?.[key ?? ""] ?? defaultRoundComp(players)), format } };
       patch.skinsRounds = { ...field("skinsRounds"), [target!]: skins };
       if (skins && latest.skinsOn !== true) patch.skinsOn = true;
+      patch.driveRounds = { ...field("driveRounds"), [target!]: drive };
+      patch.pinRounds = { ...field("pinRounds"), [target!]: pin };
       savedValues = { ...latest, ...patch };
       return patch;
     };
@@ -346,20 +360,38 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
             {competitive && <>
               <CompLine title="TEAM COMP" value={!comps?.team ? "Off" : !inComp ? "Not in the competition" : comps.team} onEdit={onEditCompetition && (() => editComp("team"))} />
               {/* This round's team comp, changed right here (owner 2026-12-16): the same selectors as Team Competition's round box. */}
-              {teamCompEdits && <View style={styles.gutter}>
-                <RoundFormat value={compDraft} inComp={inComp} disabled={locked} hideSave hideHeadings dense nassauFirst liquidGlassSelectors
+              {strokesComp && <View style={[styles.gutter, { gap: 8 }]}>
+                <View style={styles.sideRowFlush}>
+                  <Text style={styles.sideName}>Counts For Team</Text>
+                  <View style={styles.flex} />
+                  <Switch value={inComp} onValueChange={setInComp} disabled={locked} trackColor={{ true: colors.gold, false: "rgba(251,248,241,0.2)" }} accessibilityLabel="Counts for the team this round" />
+                </View>
+                {inComp && <>
+                  <Text style={styles.compHeading}>Handicapped?</Text>
+                  <GlassSegments role="radio" label="Handicapped?" items={[{ id: "Gross", text: "Gross" }, { id: "Net", text: "Net" }]} disabled={locked}
+                    value={compDraft.scoring === "Gross" ? "Gross" : "Net"} onPress={(scoring) => setCompDraft((d) => ({ ...d, scoring: scoring as RoundCompSettings["scoring"], matchType: "Stroke Play" }))} />
+                </>}
+              </View>}
+              {teamCompEdits && !strokesComp && <View style={styles.gutter}>
+                <RoundFormat value={compDraft} inComp={inComp} disabled={locked} hideSave nassauFirst liquidGlassSelectors
+                  headings={{ format: "Match Format", matchType: "Match Decided By", scoring: "Handicapped?" }}
                   formats={comps?.team === "Pairs" ? PAIR_FORMATS : undefined}
                   stablefordBlocked={stablefordMixError({ teamWinBy: values.teamWinBy, compFormats: { x: { format: "Counting Scores", countBy: "stableford" } } })}
                   onSave={async () => true} onChange={(next, on) => { setCompDraft(next); setInComp(on); }} />
               </View>}
+              {/* Its own section (owner 2026-12-16), so it doesn't get lost under the team selectors. */}
+              <View style={styles.compDivider} />
               <CompLine title="INDIVIDUAL COMP" value={comps?.individual ?? "Off"} onEdit={onEditCompetition && (() => editComp("individual"))} />
             </>}
             {!competitive && <Text style={styles.tabNote}>This trip has no competition. Turn one on in Trip Settings → Competition.</Text>}
-            <View style={styles.sectionRow}>
-              <Text style={styles.sectionTitle}>SKINS</Text>
+            {/* Side Games (owner 2026-12-16): Skins, Longest Drive and Closest to the Pin, one per row, lined up. */}
+            <View style={styles.compDivider} />
+            <View style={styles.sectionRow}><Text style={styles.sectionTitle} accessibilityRole="header">SIDE GAMES</Text></View>
+            {([["Skins", skins, setSkins], ["Longest Drive", drive, setDrive], ["Closest to the Pin", pin, setPin]] as const).map(([title, on, set]) => <View key={title} style={styles.sideRow}>
+              <Text style={styles.sideName}>{title}</Text>
               <View style={styles.flex} />
-              <Switch value={skins} onValueChange={setSkins} disabled={locked} trackColor={{ true: colors.gold, false: "rgba(251,248,241,0.2)" }} accessibilityLabel="Skins this round" />
-            </View>
+              <Switch value={on} onValueChange={set} disabled={locked} trackColor={{ true: colors.gold, false: "rgba(251,248,241,0.2)" }} accessibilityLabel={`${title} this round`} />
+            </View>)}
           </View>}
         </ScrollView>
         </Animated.View>
@@ -611,6 +643,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pressed: { opacity: 0.7 },
   sections: { paddingTop: 12, gap: 4 },
   sectionRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: gutter },
+  compDivider: { height: StyleSheet.hairlineWidth, backgroundColor: "rgba(251,248,241,0.15)", marginHorizontal: gutter, marginTop: 18, marginBottom: 6 },
+  sideRow: { flexDirection: "row", alignItems: "center", minHeight: 46, paddingHorizontal: gutter },
+  sideRowFlush: { flexDirection: "row", alignItems: "center", minHeight: 46 },
+  compHeading: { marginTop: 10, marginLeft: 2, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
+  sideName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   sectionTitle: { fontFamily: fonts.capsBold, fontSize: 14, letterSpacing: 1, color: colors.wizardMuted },
   sectionLabel: { paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 8 },
   sectionDetail: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },

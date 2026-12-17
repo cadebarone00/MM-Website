@@ -34,3 +34,12 @@ test("server list and save requests are checked", () => {
   assert.equal(sideSaveFromBody({ round: 1, hole: 3, kind: "pin", playerId: id, distance: 0 }).ok, false);
   assert.equal(sideSaveFromBody({ round: 1, hole: 3, kind: "pin", playerId: "x", distance: 4 }).ok, false);
 });
+
+test("per round: a round's own switch wins; rounds not saved since follow the old trip-wide setting", () => {
+  const values = { longestDriveOn: true, driveRounds: { a: false }, pinRounds: { b: true } };
+  assert.deepEqual(sideGamesOn(values, "a"), []);
+  assert.deepEqual(sideGamesOn(values, "b"), ["drive", "pin"]);
+  assert.deepEqual(sideGamesOn(values, "c"), ["drive"]);
+  assert.deepEqual(sideGamesOn({ pinRounds: { b: true } }), ["pin"]);
+  assert.deepEqual(sideGamesOn({ pinRounds: { b: false } }), []);
+});

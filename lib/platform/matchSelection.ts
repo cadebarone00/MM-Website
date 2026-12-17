@@ -11,7 +11,9 @@
 import { teamLetter } from "./teamDraft.ts";
 
 /** "Manual" only comes from Match Selection boxes (matchSelectionBox.ts): the organizer places everyone, no turns. */
-export type SelectionType = "Response" | "Ranks" | "Randomized" | "Manual";
+/** Standings / Players (owner 2026-12-16): group pairings rounds. Standings = groups filled by the leaderboard at Start;
+ *  Players = each player puts themselves in a tee group. Stored as Randomized / Manual (storedBoxType), so no new table. */
+export type SelectionType = "Response" | "Ranks" | "Randomized" | "Manual" | "Standings" | "Players";
 export type Side = 0 | 1;
 export type SelectionRound = {
   key: string; number: number; course: string; format: string; type: SelectionType;

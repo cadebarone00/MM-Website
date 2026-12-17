@@ -6,7 +6,7 @@
  * rounds have matches; a match with an empty side or a place with no account is skipped.
  */
 import type { MatchSetup } from "@/lib/highlights/detect/matchMoments";
-import { defaultRoundComp, playersPerSide, type RoundCompSettings } from "./roundCompetition";
+import { defaultRoundComp, isCountingScores, playersPerSide, type RoundCompSettings } from "./roundCompetition";
 import type { SetupBasis } from "./savedTripSetup";
 import { tripSchedule } from "./tripScheduleView";
 
@@ -16,6 +16,8 @@ export function tripRoundMatches(values: Record<string, unknown>, basis: SetupBa
   if (!slot) return [];
   const comp = (values.compFormats as Record<string, RoundCompSettings> | undefined)?.[slot.key] ?? defaultRoundComp(0);
   if (comp.matchType !== "Match Play" && !strokePlay) return [];
+  // Counting Scores rounds save tee groups the same way (owner 2026-12-16), but they aren't matches.
+  if (isCountingScores(comp)) return [];
   const format = playersPerSide(comp.format) >= 2 ? "fourball" : "singles";
   const matches = (values.teeMatches as Record<string, Record<string, { a?: (number | null)[]; b?: (number | null)[] }>> | undefined)?.[slot.key] ?? {};
   const ids = (places: (number | null)[] | undefined) => (places ?? []).flatMap((p) => (Number.isInteger(p) && placeIds[p as number] ? [placeIds[p as number] as string] : []));

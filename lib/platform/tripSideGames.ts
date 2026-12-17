@@ -8,14 +8,23 @@
 export type SideKind = "drive" | "pin";
 export type SideDistance = { round: number; hole: number; kind: SideKind; profileId: string; name: string; distance: number };
 
-export const SIDE_GAMES: Record<SideKind, { title: string; prompt: string; unit: string; setting: "longestDriveOn" | "closestPinOn" }> = {
-  drive: { title: "Longest Drive", prompt: "How long was your drive?", unit: "yards", setting: "longestDriveOn" },
-  pin: { title: "Closest to the Pin", prompt: "How far from the pin?", unit: "feet", setting: "closestPinOn" },
+export const SIDE_GAMES: Record<SideKind, { title: string; prompt: string; unit: string; setting: "longestDriveOn" | "closestPinOn"; rounds: "driveRounds" | "pinRounds" }> = {
+  drive: { title: "Longest Drive", prompt: "How long was your drive?", unit: "yards", setting: "longestDriveOn", rounds: "driveRounds" },
+  pin: { title: "Closest to the Pin", prompt: "How far from the pin?", unit: "feet", setting: "closestPinOn", rounds: "pinRounds" },
 };
 
-/** Which side games the trip has on (Extras boxes). */
-export function sideGamesOn(values: Record<string, unknown> | null | undefined): SideKind[] {
-  return (["drive", "pin"] as const).filter((kind) => values?.[SIDE_GAMES[kind].setting] === true);
+/** On for one round (owner 2026-12-16: a switch per round on the round's Comp tab). A round not saved since then
+ *  follows the old trip-wide setting. */
+export function sideGameOnRound(values: Record<string, unknown> | null | undefined, kind: SideKind, roundKey: string | null | undefined): boolean {
+  const map = values?.[SIDE_GAMES[kind].rounds] as Record<string, boolean> | undefined;
+  if (roundKey && map && roundKey in map) return map[roundKey] === true;
+  return values?.[SIDE_GAMES[kind].setting] === true;
+}
+
+/** Which side games are on: for one round when `roundKey` is given, else on for any round of the trip. */
+export function sideGamesOn(values: Record<string, unknown> | null | undefined, roundKey?: string | null): SideKind[] {
+  return (["drive", "pin"] as const).filter((kind) => roundKey !== undefined ? sideGameOnRound(values, kind, roundKey)
+    : values?.[SIDE_GAMES[kind].setting] === true || Object.values((values?.[SIDE_GAMES[kind].rounds] as Record<string, boolean> | undefined) ?? {}).some(Boolean));
 }
 
 /** The holes (1-based) a side game is played on this round: par 5s for the drive, par 3s for the pin. */

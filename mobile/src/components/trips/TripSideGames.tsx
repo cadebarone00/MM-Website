@@ -35,9 +35,10 @@ export function SideDistanceBox({ kind, value, locked, onSave }: { kind: SideKin
 
 type Round = { number: number; course?: string; par: (number | null)[] };
 
-export function TripSideGames({ kinds, distances, rounds, view, liveRound, manager, onClear }: {
+export function TripSideGames({ kinds, distances, rounds, view, liveRound, manager, onClear, onRound }: {
   kinds: SideKind[]; distances: SideDistance[]; rounds: Round[]; view: "Active" | "Settled"; liveRound: number | null; manager: boolean;
   onClear: (d: SideDistance) => void;
+  /** Off for a round = its par holes aren't listed (any distances already in still show). */ onRound?: (round: number, kind: SideKind) => boolean;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -50,7 +51,7 @@ export function TripSideGames({ kinds, distances, rounds, view, liveRound, manag
       <Text style={styles.heading} accessibilityRole="header">{game.title}</Text>
       {!shownRounds.length && <Text style={styles.empty}>{view === "Active" ? "No round in play" : "No results yet"}</Text>}
       {shownRounds.map((round) => {
-        const holes = [...new Set([...sideHoles(kind, round.par), ...distances.filter((d) => d.round === round.number && d.kind === kind).map((d) => d.hole)])].sort((a, b) => a - b);
+        const holes = [...new Set([...(onRound && !onRound(round.number, kind) ? [] : sideHoles(kind, round.par)), ...distances.filter((d) => d.round === round.number && d.kind === kind).map((d) => d.hole)])].sort((a, b) => a - b);
         if (!holes.length) return null;
         return <View key={round.number} style={styles.card}>
           <Text style={styles.cardTitle} numberOfLines={1}>Round {round.number}{round.course ? ` · ${round.course}` : ""}</Text>

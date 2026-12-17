@@ -358,10 +358,10 @@ export const NOTIFICATION_CATALOG = [
     { title: "Draft is live", body: "The {Trip} draft is underway. Open the Draft Room." },
     { title: "Draft room is open", body: "Start picking for {Trip}." },
   ] },
-  { kind: "matchDraftLive", name: "Match draft has started", switch: "draftStarting", icon: "listOrdered", audience: "The other captains", trigger: "A captain starts a match draft", link: `${TRIP}#draft`, surfaces: ALL, approved: true, wording: [
-    { title: "Match draft has started 🏌️", body: "Pick your {Trip} matches in the Selection Room." },
-    { title: "Match draft is live", body: "The other captain started the {Trip} match draft." },
-    { title: "Selection Room is open", body: "Set your {Trip} matches now." },
+  { kind: "matchDraftLive", name: "Match Selection Starting", switch: "draftStarting", icon: "listOrdered", audience: "Everyone on the trip", trigger: "The organizer starts match selection", link: `${TRIP}#draft`, surfaces: ALL, approved: true, wording: [
+    { title: "Match Selection Starting 🏌️", body: "{Trip}: watch the matches get picked." },
+    { title: "Match Selection Starting", body: "{Trip} match selection is live." },
+    { title: "Selection Room is open", body: "{Trip}: see who plays who." },
   ] },
   { kind: "matchesNotSet", name: "Matches not picked", switch: "draftStarting", icon: "listOrdered", audience: "The captains, co-captains and organizer", trigger: "6 PM the night before and 3 hours before a round whose matches aren't picked", link: `${TRIP}#draft`, surfaces: ALL, approved: true, wording: [
     { title: "Round {Round} matches aren't set ⛳️", body: "Pick them before {When}'s round at {Course}." },

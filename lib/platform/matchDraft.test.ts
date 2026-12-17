@@ -45,11 +45,17 @@ test("match cards need a course and a configured format", () => {
  assert.equal(matchDraftRounds(setup, [{ number: 1, date: "2027-04-22", course: "Course", format: "Singles" }], 8).length, 1);
 });
 
-test("stroke-play scrambles and zero-capacity rounds never create match drafts", () => {
+test("stroke-play head-to-head rounds get a match selection; Counting Scores gets groups; zero-capacity and individual rounds don't", () => {
  const round = { number: 1, date: "2027-04-22", course: "Course", format: "Scramble" };
  const comp = { players: 8, format: "Scramble", matchType: "Stroke Play", nassau: false, pointsPerMatch: 1, scoring: "Gross" };
  const setup = { allRoundsMatch: { method: "Match Draft" }, compFormats: { "0-0": comp } };
- assert.deepEqual(matchDraftRounds(setup, [round], 8), []);
+ // Owner 2026-12-16: any team vs format has a match selection, Stroke Play too.
+ assert.equal(matchDraftRounds(setup, [round], 8).length, 1);
+ assert.equal(matchDraftRounds({ ...setup, compFormats: { "0-0": { ...comp, format: "Singles" } } }, [round], 8)[0]?.matches, 4);
+ // Group pairings (owner 2026-12-16): Counting Scores gets tee groups of 2 + 2, Random unless set.
+ const counting = matchDraftRounds({ ...setup, compFormats: { "0-0": { ...comp, format: "Counting Scores" } } }, [round], 8)[0];
+ assert.deepEqual([counting?.groups, counting?.matches, counting?.perSide, counting?.type], [true, 2, 2, "Randomized"]);
+ assert.equal(matchDraftRounds({ ...setup, roundGroups: { "0-0": "Players" }, compFormats: { "0-0": { ...comp, format: "Counting Scores" } } }, [round], 8)[0]?.type, "Players");
  assert.deepEqual(matchDraftRounds({ ...setup, compFormats: { "0-0": { ...comp, players: 1, matchType: "Match Play" } } }, [round], 1), []);
  assert.deepEqual(matchDraftRounds({ allRoundsMatch: { method: "Match Draft" } }, [{ ...round, format: "Stroke Play" }], 8), []);
 });
@@ -90,4 +96,11 @@ test("matchDraftRounds: a team trip's round with no saved format is Singles matc
   assert.equal(out[0].format, "Singles");
   assert.equal(out[0].time, "19:00");
   assert.equal(matchDraftRounds({ ...setup, localCompetitionType: { team: null, individual: "Stroke Play" } }, [{ number: 1, date: "2026-12-21", course: "Pines", format: "Stroke Play" }], 12).length, 0);
+});
+test("team won on strokes: no round has a match selection (owner 2026-12-16)",()=>{
+ const setup={localCompetitionType:{team:"2 Teams"}};
+ const rounds=[1,2].map(number=>({number,date:"2027-04-22",course:"Course",format:"Singles"}));
+ assert.equal(matchDraftRounds(setup,rounds,8).length,2);
+ assert.deepEqual(matchDraftRounds({...setup,teamWinBy:"strokes"},rounds,8),[]);
+ assert.deepEqual(matchDraftRounds({...setup,teamWinBy:"counting"},rounds,8),[]);
 });

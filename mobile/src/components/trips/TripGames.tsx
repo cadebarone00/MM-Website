@@ -41,8 +41,9 @@ const moneyText = (n: number) => (n === 0 ? "$0" : `${n > 0 ? "+" : "−"}$${Mat
  * group sees the same games, and scored by Play's `scoreGame`. The organizer's games for each round are made for my
  * group once.
  */
-export function TripGames({ match, rounds, saved, roundLive = false, manager = false, sideGames = [] }: { match: GolfMatchPreview; rounds: RoundInfo[]; saved: TripGamesContext; /** The shown round is being played now (Skins → Active). */ roundLive?: boolean;
-  manager?: boolean; /** Longest Drive / Closest to the Pin on (Extras). */ sideGames?: SideKind[] }) {
+export function TripGames({ match, rounds, saved, roundLive = false, manager = false, sideGames = [], sideOnRound }: { match: GolfMatchPreview; rounds: RoundInfo[]; saved: TripGamesContext; /** The shown round is being played now (Skins → Active). */ roundLive?: boolean;
+  manager?: boolean; /** Longest Drive / Closest to the Pin on for any round. */ sideGames?: SideKind[];
+  /** Whether a side game is on for one round (owner 2026-12-16: per round). */ sideOnRound?: (round: number, kind: SideKind) => boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const me = saved.group.find((p) => p.profileId === saved.meId)?.name ?? "You";
@@ -80,7 +81,7 @@ export function TripGames({ match, rounds, saved, roundLive = false, manager = f
         courseOf={(n) => { const c = roundList.find((r) => r.number === n)?.course; return c ? courseDisplayName(c) : undefined; }} />}
       {!panel && sideGames.length > 0 && <TripSideGames kinds={sideGames} distances={side.distances} view={view} liveRound={roundLive ? match.round : null} manager={manager}
         rounds={roundList.map((r) => ({ number: r.number, course: r.course ? courseDisplayName(r.course) : undefined, par: r.number === match.round ? match.par : match.roundStandings?.find((x) => x.round === r.number)?.par ?? [] }))}
-        onClear={(d) => void side.save(d.round, d.hole, d.kind, d.profileId, null)} />}
+        onRound={sideOnRound} onClear={(d) => void side.save(d.round, d.hole, d.kind, d.profileId, null)} />}
       {!panel && side.error && <Text style={styles.error} accessibilityRole="alert">{side.error}</Text>}
       <View style={styles.head}>
         <Text style={styles.heading} accessibilityRole="header">Group Games</Text>

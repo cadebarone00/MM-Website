@@ -63,3 +63,9 @@ test("matches not picked: 6 PM the night before, then 3 hours before the first t
   assert.equal(dueMatchReminders("t1", noTee, basis, "2027-04-22T07:55")[0].when, "tomorrow");
   assert.equal(dueMatchReminders("t1", noTee, basis, "2027-04-22T08:00")[0].when, "today");
 });
+
+test("matches not picked: nothing when the team is won on strokes (no matches)", () => {
+  const values = { dayCount: 3, localCompetitionType: { team: "2 Teams" }, teeTimes: { "0-0": ["08:30"] } };
+  assert.equal(dueMatchReminders("t1", values, basis, "2027-04-21T18:00").length, 1);
+  assert.deepEqual(dueMatchReminders("t1", { ...values, teamWinBy: "strokes" }, basis, "2027-04-21T18:00"), []);
+});

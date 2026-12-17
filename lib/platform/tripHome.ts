@@ -13,6 +13,10 @@ import type { MomRound } from "./momNotifications";
 import type { RoundCompSettings } from "./roundCompetition";
 import type { GameId } from "./roundGames";
 import { savedTripPresentation } from "./savedTripPresentation";
+import { withPlannedPairings } from "./plannedPairings";
+import { teamCardStats } from "./teamCardStats";
+import { selectionTeamsFrom } from "./matchSelectionSetup";
+import { memberPlaceIds } from "./predictFromSaved";
 import { skinsRoundsFrom } from "./tripSkins";
 import type { GolfMatchPreview } from "./golfTripPreviewFixture";
 import type { CompetitionStructure } from "./golfTripNavigation";
@@ -156,7 +160,15 @@ export function tripGolfView(savedTrip: SavedGolfTrip, setup: Record<string, unk
   const people = new Map(savedTrip.members.flatMap((m) => m.profileId ? [[m.profileId, { name: m.displayName, avatarUrl: m.avatarUrl ?? null, username: m.username ?? null }] as const] : []));
   const withResults = results ? tripResultsPreview(base, tripResults(resultsInputFromTrip(savedTrip, results.snapshot,
     [...results.played.filter((r) => r.roundNumber !== live?.roundNumber), ...(live ? [live] : [])], results.netInputs ?? {}, live?.roundNumber ?? null)), people) : base;
-  const match = { ...withResults, roundScoring: roundScoringFrom(tripRoundNumbers, setup.compFormats as Record<string, RoundCompSettings> | undefined,
+  // Matches set in Match Selection show with names before the round starts (owner 2026-12-16).
+  const basis = results?.snapshot.basis ?? { startDate: savedTrip.trip.start_date, endDate: savedTrip.trip.end_date, rounds: savedTrip.rounds };
+  const planned = withPlannedPairings(withResults, setup, basis, savedTrip.members);
+  // Team Points card FWY / GIR (owner 2026-12-17): each team's real numbers from every round scored so far.
+  const teams = selectionTeamsFrom(setup, memberPlaceIds(savedTrip.members).map((id) => id ?? ""));
+  const scored = [...(results?.played ?? []).filter((r) => r.roundNumber !== live?.roundNumber), ...(live ? [live] : [])];
+  const cardStats = teams ? teamCardStats(scored, teams.rosters) : null;
+  const withPlanned = cardStats ? { ...planned, sides: planned.sides.map((side, i) => ({ ...side, ...cardStats[i] })) as typeof planned.sides } : planned;
+  const match = { ...withPlanned, roundScoring: roundScoringFrom(tripRoundNumbers, setup.compFormats as Record<string, RoundCompSettings> | undefined,
     setup.compRounds as Record<string, boolean> | undefined, Number(setup.playerTotal) || accepted.length, setup.teeTimes as Record<string, string[]> | undefined),
     skins: skinsRoundsFrom(tripRoundNumbers, setup, accepted.map((m) => m.displayName)) };
   const types = setup.localCompetitionType as { individual: string | null; team: string | null } | undefined;

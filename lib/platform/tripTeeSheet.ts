@@ -1,4 +1,4 @@
-import { countOf, defaultRoundComp, matchesPerTeeTime, ROUND_FORMATS } from "./roundCompetition.ts";
+import { countOf, defaultRoundComp, selectionGroupsPerTeeTime, ROUND_FORMATS } from "./roundCompetition.ts";
 import { tripSchedule } from "./tripScheduleView.ts";
 import type { SetupBasis } from "./savedTripSetup.ts";
 
@@ -39,7 +39,7 @@ export function tripTeeSheet(values: Record<string, unknown>, basis: SetupBasis,
     const knownFormat = ROUND_FORMATS.find((item) => item.name === format);
     const published = completed.includes(slot.key) && knownFormat ? results[slot.key] : undefined;
     const matchGroups = published ? published.reduce<number[][]>((groups, match, index) => {
-      const group = Math.floor(index / matchesPerTeeTime(knownFormat!.name));
+      const group = Math.floor(index / selectionGroupsPerTeeTime(knownFormat!.name));
       (groups[group] ??= []).push(...match.a, ...match.b);
       return groups;
     }, []) : [];

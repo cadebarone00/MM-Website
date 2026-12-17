@@ -18,6 +18,7 @@ import { teamDraftSize, teamDraftTeamCount, teamLetter } from "@/lib/platform/te
 import { removeFromTeamPatch, teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
 import { TRIP_GAMES, tripGamesHidden } from "@/lib/platform/tripGames";
+import { GROUP_MODES, groupModeOf, type GroupMode } from "@/lib/platform/matchDraft";
 import { boxesFromLegacy, defaultBoxId, newBoxId, putBox, runningBoxIds, savedBoxes, startedBoxes, type BoxMethod, type MatchSelectionBox } from "@/lib/platform/matchSelectionBoxes";
 import { roundCompParts } from "@/lib/platform/tripTeeSheet";
 import { roundDay } from "@/lib/platform/golfTab";
@@ -264,7 +265,9 @@ function NassauPointSteppers({ draft, set, disabled }: { draft: RoundCompSetting
   </View>;
 }
 
-export function RoundFormat({ value, inComp, onSave, disabled, competition = true, times, locks, onUnlock, roundNumber = 0, formats, hideHeadings = false, dense = false, nassauFirst = false, liquidGlassSelectors = false, stablefordBlocked = null, onChange, hideSave = false, autoSave = false }: { value: RoundCompSettings; inComp: boolean;
+export function RoundFormat({ value, inComp, onSave, disabled, competition = true, times, locks, onUnlock, roundNumber = 0, formats, hideHeadings = false, headings, dense = false, nassauFirst = false, liquidGlassSelectors = false, stablefordBlocked = null, onChange, hideSave = false, autoSave = false }: { value: RoundCompSettings; inComp: boolean;
+  /** Heading words (owner 2026-12-16, round Comp tab: Match Format, Match Decided By, Handicapped?), with more space between. */
+  headings?: { format: string; matchType: string; scoring: string };
   /** The round page's Comp tab (owner 2026-12-16): every edit goes up and the round's own Save saves it, so this box shows no Save (`hideSave`). */
   onChange?: (draft: RoundCompSettings, inComp: boolean) => void; hideSave?: boolean;
   /** Trip builder (owner 2026-12-16): no Save button; closing the box or leaving the page saves it. */
@@ -315,8 +318,9 @@ export function RoundFormat({ value, inComp, onSave, disabled, competition = tru
     setBusy(false);
     if (!ok) Alert.alert("Couldn't save this round", "Check your connection and try again.");
   };
-  return <View style={{ gap: dense ? 2 : 6 }}>
-    {competition && <>{!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel]}>Format</Text>}
+  const spaced = headings ? styles.spacedLabel : null;
+  return <View style={{ gap: headings ? 8 : dense ? 2 : 6 }}>
+    {competition && <>{!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel, spaced]}>{headings?.format ?? "Format"}</Text>}
     <FormatSlider compact liquidGlass={liquidGlassSelectors} options={["None", ...(formats ?? ROUND_FORMATS.map((f) => f.name))]} value={on ? draft.format : "None"} disabled={disabled}
       onChange={(format) => {
         if (format === "None") { setOn(false); return; }
@@ -326,7 +330,7 @@ export function RoundFormat({ value, inComp, onSave, disabled, competition = tru
         else { const { count: _count, countBy: _countBy, ...rest } = draft; setDraft({ ...rest, format: format as RoundCompSettings["format"], matchType: draft.format === COUNTING_SCORES ? "Match Play" : draft.matchType }); }
       }} />
     {on && isCountingScores(draft) && <>
-      {!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel]}>Scoring</Text>}
+      {!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel, spaced]}>{headings?.scoring ?? "Scoring"}</Text>}
       {liquidGlassSelectors ? <GlassSegments role="radio" label="Scoring" items={["Gross", "Net", "Both"].map((id) => ({ id, text: id }))} value={draft.scoring} disabled={disabled} onPress={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} style={styles.roundGlassSegments} />
         : <FormatSlider compact label="Scoring" options={["Gross", "Net", "Both"]} value={draft.scoring} disabled={disabled} onChange={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} />}
       <Stepper small label="Count" value={countOf(draft)} min={1} max={MAX_TRIP_PLAYERS} step={1} disabled={disabled} onChange={(count) => set({ count })} />
@@ -340,10 +344,10 @@ export function RoundFormat({ value, inComp, onSave, disabled, competition = tru
         }} style={styles.roundGlassSegments} />
     </>}
     {on && !isCountingScores(draft) && <>
-      {!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel]}>Match type</Text>}
+      {!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel, spaced]}>{headings?.matchType ?? "Match type"}</Text>}
       {liquidGlassSelectors ? <GlassSegments role="radio" label="Match type" items={["Match Play", "Stroke Play"].map((id) => ({ id, text: id }))} value={draft.matchType} disabled={disabled} onPress={(matchType) => set({ matchType: matchType as RoundCompSettings["matchType"] })} style={styles.roundGlassSegments} />
         : <FormatSlider compact label="Match type" options={["Match Play", "Stroke Play"]} value={draft.matchType} disabled={disabled} onChange={(matchType) => set({ matchType: matchType as RoundCompSettings["matchType"] })} />}
-      {!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel]}>Scoring</Text>}
+      {!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel, spaced]}>{headings?.scoring ?? "Scoring"}</Text>}
       {liquidGlassSelectors ? <GlassSegments role="radio" label="Scoring" items={["Gross", "Net", "Both"].map((id) => ({ id, text: id }))} value={draft.scoring} disabled={disabled} onPress={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} style={styles.roundGlassSegments} />
         : <FormatSlider compact label="Scoring" options={["Gross", "Net", "Both"]} value={draft.scoring} disabled={disabled} onChange={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} />}
       {nassauFirst ? <>{nassauControl}{draft.nassau ? <NassauPointSteppers draft={draft} set={set} disabled={disabled} /> : <Stepper small label="Points per match" value={draft.pointsPerMatch} min={0} max={10} step={0.5} disabled={disabled} onChange={(pointsPerMatch) => set({ pointsPerMatch })} />}</>
@@ -628,6 +632,14 @@ export function MatchSelection({ values, write, saveWith, basis, readOnly, scori
   const slotOf = (key: string) => slots.find((s) => s.key === key) ?? view.slots.find((s) => s.key === key);
   const [editing, setEditing] = useState<MatchSelectionBox | null>(null);
   const [isNew, setIsNew] = useState(false);
+  // Group pairings (owner 2026-12-16): a Counting Scores round picks how its tee groups are set; co-organizers can too.
+  const [grouping, setGrouping] = useState<ScheduleSlot | null>(null);
+  const counting = (key: string) => isCountingScores((formats[key] ?? {}) as RoundCompSettings);
+  const saveGroups = (key: string, mode: GroupMode) => {
+    setGrouping(null);
+    void (saveWith ? saveWith((latest) => ({ roundGroups: { ...((latest.roundGroups as Record<string, string> | undefined) ?? {}), [key]: mode } }))
+      : write("roundGroups", { ...((values.roundGroups as Record<string, string> | undefined) ?? {}), [key]: mode }));
+  };
   // Auto save (owner 2026-12-06): every create / edit / delete saves straight away, built on the latest saved settings.
   const saveBoxes = (change: (list: MatchSelectionBox[]) => MatchSelectionBox[]): Promise<boolean> => saveWith
     ? saveWith((latest) => ({ matchSelectionBoxes: change(savedBoxes(latest) ?? boxesFromLegacy(latest, slots.map((s) => s.key))) }))
@@ -658,10 +670,17 @@ export function MatchSelection({ values, write, saveWith, basis, readOnly, scori
       const box = boxes.find((b) => b.rounds.includes(s.key)) ?? null;
       const card = <ScheduleRoundBox round={{ ...s, formatLine: null }} competitive size="settings" stackedComp comp={roundCompParts(values, s.key)} />;
       return readOnly || closed(s) ? <View key={s.key} style={[styles.pickRing, closed(s) && styles.dim]}>{card}</View>
-        : <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={`Round ${s.number} match selection settings`} onPress={() => openRound(s.key, box)} style={({ pressed }) => [styles.pickRing, pressed && { opacity: 0.8 }]}>{card}</Pressable>;
+        : <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={`Round ${s.number} match selection settings`} onPress={() => counting(s.key) ? setGrouping(s) : openRound(s.key, box)} style={({ pressed }) => [styles.pickRing, pressed && { opacity: 0.8 }]}>{card}</Pressable>;
     })}
     {!slots.length && <Text style={styles.muted}>No rounds yet.</Text>}
 
+    <Modal visible={!!grouping} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setGrouping(null)}>
+      {grouping && <View style={{ flex: 1, backgroundColor: colors.maroon900, padding: 20, gap: 16 }}>
+        <Text style={styles.pickHeading}>{`Round ${grouping.number}`}</Text>
+        <PickList boxes title="Groups" disabled={!!started[(boxes.find((b) => b.rounds.includes(grouping.key))?.id) ?? defaultBoxId(grouping.key)]}
+          value={groupModeOf(values, grouping.key)} items={GROUP_MODES.map((mode) => [mode, mode] as const)} onPick={(mode) => saveGroups(grouping.key, mode as GroupMode)} />
+      </View>}
+    </Modal>
     <Modal visible={!!editing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditing(null)}>
       {editing && <BoxSheet box={editing} isNew={isNew} started={!!started[editing.id]} teamLabel={teamLabel}
         onClose={() => setEditing(null)} onSave={commit} />}
@@ -985,6 +1004,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   /** A per-round box's small heading (owner 2026-12-16): a little room above it so it reads as the next slider's title. */
   denseLabel: { marginTop: 8, marginLeft: 14 },
+  spacedLabel: { marginTop: 14, marginLeft: 2, fontSize: 12 },
   value: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardLink, paddingVertical: 6 },

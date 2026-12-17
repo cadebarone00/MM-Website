@@ -6,12 +6,16 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { matchDraftRounds } from "@/lib/platform/matchDraft";
 import type { SelectionMember } from "@/lib/platform/matchSelection";
 import { boxStateFromJson, type BoxState } from "@/lib/platform/matchSelectionBox";
-import { boxSessionFrom, runBoxRequest } from "@/lib/platform/matchSelectionBoxRun";
+import { boxSessionFrom, runBoxRequest, storedBoxType } from "@/lib/platform/matchSelectionBoxRun";
+import { loadPlayedTripRound } from "@/lib/platform/tripScoringServer";
+import { standingsOrder } from "@/lib/platform/tripStandingsOrder";
 import { selectionRoomTeams, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
 import { startedBoxes } from "@/lib/platform/matchSelectionBoxes";
 import { pushMatchesSet } from "@/lib/notifications/eventPushes";
 import { pushMatchDraftLive } from "@/lib/notifications/tripPushes";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
+import { refreshPredictOddsAfter } from "@/lib/platform/predictOddsServer";
+import { refreshTripCardOddsAfter } from "@/lib/platform/tripCardOddsServer";
 
 /**
  * Match Selection boxes (docs/superpowers/specs/2026-12-05-match-selection-boxes-design.md): one saved selection that
@@ -46,24 +50,36 @@ async function load(tripId: string, boxId: unknown) {
   const coCaptain = coCaptains.find(c => c.profileId === me && c.team < 2 && teams.rosters[c.team].includes(me))?.team;
   const members: SelectionMember[] = accepted.map(member => ({ profileId: member.profileId!, name: member.displayName, avatarUrl: member.avatarUrl ?? null, username: member.username ?? null }));
   return {
-    tripId, session, memberIds, members, ...teams, leaders: [...teams.captains, ...coCaptains.map(c => c.profileId)], teeMatches: snapshot.values.teeMatches, version: saved.version, savedRounds: saved.roundKeys, savedType: startedBoxes(snapshot.values)[boxId]?.type ?? null, state: boxStateFromJson(saved.state),
+    view, trip: view.trip, tripId, session, memberIds, members, ...teams, leaders: [...teams.captains, ...coCaptains.map(c => c.profileId)], teeMatches: snapshot.values.teeMatches, version: saved.version, savedRounds: saved.roundKeys, savedType: startedBoxes(snapshot.values)[boxId]?.type ?? null, state: boxStateFromJson(saved.state),
     viewer: { profileId: me, isOrganizer: view.viewer.isOrganizer, team: teams.rosters[0].includes(me) ? 0 : teams.rosters[1].includes(me) ? 1 : null, captainOf: teams.captains[0] === me || coCaptain === 0 ? 0 : teams.captains[1] === me || coCaptain === 1 ? 1 : null } as const,
   };
 }
 type Loaded = Exclude<Awaited<ReturnType<typeof load>>, { response: NextResponse }>;
 
+/** Standings group pairings (owner 2026-12-16): the leaderboard from every round played so far, best first. */
+async function standingsFor(loaded: Loaded): Promise<string[]> {
+  const today = new Date().toISOString().slice(0, 10);
+  const played = await Promise.all(loaded.trip.rounds.filter(round => round.playDate && round.playDate <= today)
+    .map(round => loadPlayedTripRound(loaded.trip, round.roundNumber).catch(() => null)));
+  return standingsOrder(played.flatMap(load => load?.status === "ok" ? [load.scoring] : []), loaded.memberIds);
+}
+
 async function handle(loaded: Loaded, action: Record<string, unknown> | null) {
-  const out = runBoxRequest({ ...loaded, action: action as never, now: Date.now() });
+  const standings = loaded.session.type === "Standings" && action?.action === "start" ? await standingsFor(loaded) : undefined;
+  const out = runBoxRequest({ ...loaded, action: action as never, now: Date.now(), standings });
   if (!("body" in out)) return NextResponse.json({ error: out.error }, { status: out.status });
   if (out.changed) {
     const { error } = await createSupabaseServiceRoleClient().rpc("save_golf_trip_match_selection_box", { p_profile: loaded.viewer.profileId, p_trip: loaded.tripId, p_box: loaded.session.id,
-      p_version: loaded.version, p_type: loaded.session.type, p_rounds: loaded.session.rounds.map(round => round.key), p_state: (out.state as BoxState | null) ?? {}, p_results: out.results });
+      p_version: loaded.version, p_type: storedBoxType(loaded.session.type), p_rounds: loaded.session.rounds.map(round => round.key), p_state: (out.state as BoxState | null) ?? {}, p_results: out.results });
     // A plain look that only caught up a timer: someone else saving the same catch-up first is fine.
     if (error && !(action === null && error.code === "40001")) return NextResponse.json({ error: ["40001", "42501", "22023"].includes(error.code ?? "") ? error.message : "Couldn't save match selection." },
       { status: error.code === "40001" ? 409 : error.code === "42501" ? 403 : error.code === "22023" ? 400 : missing(error.code) ? 503 : 500 });
     // "Your match(es) are set" (owner 2026-12-06): the organizer's final Confirm (Manual or a finished selection).
     const confirmed = out.state as BoxState | null;
-    if (!error && action?.action === "start") pushMatchDraftLive(loaded.tripId, loaded.leaders, loaded.viewer.profileId);
+    // Owner 2026-12-16: the organizer's Start (or Randomize) tells everyone on the trip.
+    if (!error && (action?.action === "start" || action?.action === "randomize")) pushMatchDraftLive(loaded.tripId, loaded.memberIds, loaded.viewer.profileId);
+    // Owner 2026-12-17: new matchups → Predict works out their odds and match bets straight away (not at the next score).
+    if (!error && action?.action === "confirm" && confirmed?.confirmedAt) { refreshPredictOddsAfter(loaded.tripId, async () => loaded.view, true); refreshTripCardOddsAfter(loaded.tripId, true); }
     if (!error && action?.action === "confirm" && confirmed?.confirmedAt) pushMatchesSet(loaded.tripId, loaded.session.rounds.map(round => ({ key: round.key, number: round.number, spots: confirmed.spots.filter(spot => spot.round === round.key) })));
   }
   return NextResponse.json(out.body, { headers: { "Cache-Control": "no-store" } });

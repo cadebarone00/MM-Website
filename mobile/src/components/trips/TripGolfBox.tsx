@@ -43,7 +43,6 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
       <View style={{ flex: 1 }} />
       <View style={styles.line} />
       <GoldButton label="Start Round" accessibilityLabel="Start Round. No rounds scheduled yet" />
-      <Text style={styles.waiting}>Rounds show here once they're scheduled</Text>
     </LiftedBox>
   );
   return (
