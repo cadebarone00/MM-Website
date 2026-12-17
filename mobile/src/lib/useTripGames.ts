@@ -34,7 +34,7 @@ export function useTripGames(tripId: string | null) {
   }, [path, apply]);
   const gamesSignal = useTripLive(tripId, "games", () => void load());
   const roundSignal = useTripLive(tripId, "round", () => void load());
-  const every = checkEveryMs(gamesSignal && roundSignal, 15_000);
+  const every = checkEveryMs(gamesSignal && roundSignal, 30_000);
   useEffect(() => {
     if (!path) return;
     void load();

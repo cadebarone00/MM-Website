@@ -1,5 +1,8 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { useState } from "react";
+import { showActionSheet } from "~/lib/actionSheet.ts";
+import { BackButton } from "~/components/BackButton.tsx";
+import { AddDateTime, ClearDateTime } from "~/components/AddDateTime.tsx";
+import { useEffect, useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -93,7 +96,7 @@ export function TripTravelForm({ kind, item, legs, initial, defaultDay, canAssig
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <View style={styles.top}>
-          {onBack ? <Pressable accessibilityRole="button" accessibilityLabel="Back to add choices" onPress={onBack} style={styles.back}><Text style={styles.backText}>‹</Text></Pressable> : <View style={styles.back} />}
+          {onBack ? <BackButton label="Back to add choices" onPress={onBack} /> : <View style={styles.back} />}
           <Text style={styles.title}>{title}</Text>
           <View style={styles.back} />
         </View>
@@ -201,19 +204,11 @@ export function InvitePeople({ travel, itemId, mode = "invite", onSend, onClose,
 
 /** "Flight / Ride or rental car / Lodging / Other plans" — the + Add choices. */
 export function AddChoices({ onPick, onClose }: { onPick: (kind: TravelKind) => void; onClose: () => void }) {
-  const colors = useTripColors();
-  const styles = colors === defaultColors ? defaultStyles : modStyles;
-  return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <View style={styles.choices}>
-          <Text style={[styles.title, { textAlign: "left" }]}>Add to my travel</Text>
-          {ADDABLE.map(({ kind, label }) => <Pressable key={kind} accessibilityRole="button" onPress={() => onPick(kind)} style={styles.choiceRow}><Text style={styles.choiceRowText}>{label}</Text></Pressable>)}
-          <Pressable accessibilityRole="button" onPress={onClose} style={styles.choiceRow}><Text style={[styles.choiceRowText, { color: colors.boardInk }]}>Cancel</Text></Pressable>
-        </View>
-      </Pressable>
-    </Modal>
-  );
+  // Apple's action sheet (native iOS step 2, owner 2026-12-16) instead of a custom pop-up.
+  useEffect(() => {
+    showActionSheet({ title: "Add to my travel", choices: ADDABLE.map(({ kind, label }) => ({ label, onPress: () => onPick(kind) })), onCancel: onClose });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 export function Field({ label, value, onChange, placeholder, problem, upper = false, number = false }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; problem?: string; upper?: boolean; number?: boolean }) {
@@ -240,10 +235,10 @@ export function WhenField({ label, value, onChange, problem, optional, defaultDa
   return <View style={{ gap: 4 }}>
     <Text style={styles.label}>{label}</Text>
     <View style={styles.whenRow}>
-      {value || Platform.OS !== "ios" ? null : <Pressable accessibilityRole="button" onPress={() => onChange(toLocal(start))} style={styles.setButton}><Text style={styles.secondaryText}>Set</Text></Pressable>}
+      {value || Platform.OS !== "ios" ? null : <AddDateTime kind="dateTime" label={label} onPress={() => onChange(toLocal(start))} />}
       {Platform.OS === "ios" && value ? <DateTimePicker value={start} mode="datetime" display="compact" onChange={pick} accentColor={colors.gold} themeVariant="dark" accessibilityLabel={label} />
         : Platform.OS !== "ios" && <Pressable accessibilityRole="button" onPress={() => setAndroidStep("date")}><Text style={styles.whenText}>{value ? value.replace("T", " ") : "Set"}</Text></Pressable>}
-      {optional && value ? <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${label}`} onPress={() => onChange("")}><Text style={styles.clear}>Clear</Text></Pressable> : null}
+      {optional && value ? <ClearDateTime label={label} onPress={() => onChange("")} /> : null}
     </View>
     {androidStep && <DateTimePicker value={start} mode={androidStep} onChange={pick} />}
     {problem && <Text style={styles.problem} accessibilityRole="alert">{problem}</Text>}

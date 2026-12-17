@@ -29,7 +29,7 @@ export function useAppTeamDraft(tripId: string, open: boolean) {
   }, [path]);
 
   const signalled = useTripLive(open ? tripId : null, "draft", () => void refresh());
-  const every = checkEveryMs(signalled, 3_000);
+  const every = checkEveryMs(signalled, 5_000);
   useEffect(() => {
     if (!open) return;
     void refresh();

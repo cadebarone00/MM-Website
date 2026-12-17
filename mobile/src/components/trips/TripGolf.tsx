@@ -1,3 +1,4 @@
+import { pointsPerGame } from "@/lib/platform/teamCardStats";
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { AppState, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -39,6 +40,7 @@ import { GoldBox } from "./GoldBox.tsx";
 import { MatchSelectionBoard } from "./MatchSelectionBoard.tsx";
 import { TripPlayerCard, TripPlayerLive } from "./TripPlayerCard.tsx";
 import { TripGames, type TripGamesContext } from "./TripGames.tsx";
+import { sideGameOnRound, sideGamesOn } from "@/lib/platform/tripSideGames";
 import { TripMatchDetail } from "./TripMatchDetail.tsx";
 import { matchBoxSummary, matchBoxView, type MatchBoxView } from "@/lib/platform/matchBoxView";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
@@ -68,12 +70,13 @@ type Slot = GolfTripSection | "Predict";
  * Everything is worked out by the website's shared lib/ code. Match details, player and team cards: slice 1b; Games,
  * Stats and Predict (Predict's wallet on the account): slice 2.
  */
-export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet, teams = null }: {
+export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet, teams = null, manager = false }: {
   /** An imported past trip's Counting Scores rounds (a live trip loads its own from the server). */
   countingRounds?: CountingRoundView[];
   /** A tapped Predict notification: open Predict on this bet. */
   openBet?: { key: string; outcome: number } | null;
   match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; roundLive: boolean;
+  /** Organizer or co-organizer: can clear a wrong Longest Drive / Closest to the Pin distance on Games. */ manager?: boolean;
   playerStats: boolean; predict: { on: boolean; off: string[] }; games: TripGamesContext | null;
   /** A real trip's matches by round, for Predict's match bets (savedTripMatchesByName). */
   predictMatches?: Record<number, TripMatch[]> | null;
@@ -212,7 +215,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       {active === "Competition" && !isPairs && countingHere && <CountingScoresCard view={counting.find((r) => r.round === match.round) ?? null} teamNames={[source.sides[0].name, source.sides[1].name]} count={countOf(countingHere)} />}
       {active === "Competition" && pairsByScore && <PairsGroups setup={setup} slotKey={slotKeys?.get(match.round) ?? null} round={match.round} standings={pairs} />}
       {active === "Competition" && (isPairs ? !pairsByScore : !countingHere) && <Matches pairs={isPairs} full={source} match={match} course={schedule[`round${match.round}Course`] || match.course || null} format={teamFormatOf(match.round) || schedule[`round${match.round}Format`] || match.format || null} roundStarted={roundLive && match.round === source.round} showStats={statsHere} predictOn={predictOn} paint={isPairs ? pairsPaint : paint} setup={setup} onMatchSelection={selectionRounds?.includes(match.round) ? onMatchSelection : undefined} />}
-      {active === "Games" && games && <View style={styles.section}><TripGames match={source} saved={games}
+      {active === "Games" && games && <View style={styles.section}><TripGames match={source} saved={games} roundLive={roundLive} manager={manager} sideGames={sideGamesOn(setup)} sideOnRound={(n, kind) => sideGameOnRound(setup, kind, slotKeys?.get(n) ?? null)}
         rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined, comp: roundComp(r.number) }))} /></View>}
       {/* Live trips have no recorded-round stats yet (same as the website); imported trips bring theirs in part 2g. */}
       {active === "Stats" && <View style={styles.section}><TripStats stats={tripStats} /></View>}
@@ -436,9 +439,13 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
   const box = useRef<ComponentRef<typeof View>>(null);
   const [open, setOpen] = useState<{ top: number; bottom: number } | null>(null);
   const show = () => box.current?.measureInWindow((_x, y, _w, h) => setOpen({ top: y, bottom: y + h }));
-  // PPG is a placeholder; FWY and GIR show recorded values once play starts.
-  const started = match.matches.some((m) => [m.left, m.right].some((c) => c && normalizeCompetitor(c).golfers.some((g) => holesDone(g.thru) > 0)));
-  const teamStats = (side: GolfMatchSide): [string, string | undefined][] => [["PPG", "0.00"], ["FWY", started ? side.fairwayPct : undefined], ["GIR", started ? side.greenPct : undefined]];
+  // Owner 2026-12-17: real numbers. PPG = points ÷ finished matches (whole trip); FWY / GIR come from the scored holes.
+  const finished = all.matches.filter((m) => !!m.result).length;
+  const allPoints = teamPoints(all);
+  const teamStats = (side: GolfMatchSide): [string, string | undefined][] => {
+    const i = side === left ? 0 : 1;
+    return [["PPG", allPoints ? pointsPerGame(allPoints.points[i], finished) : "—"], ["FWY", side.fairwayPct || "—"], ["GIR", side.greenPct || "—"]];
+  };
   const score = (i: 0 | 1) => strokes ? toParLabel(strokes.total[i]) : team ? halves(team.points[i] + (extra?.[i] ?? 0)) : match.sides[i].score || "—";
   const live = liveProjected(all);
   const projected = live ? `${halves(live[0])}–${halves(live[1])}` : "";

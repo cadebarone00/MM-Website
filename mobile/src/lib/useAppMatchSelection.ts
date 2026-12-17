@@ -43,7 +43,7 @@ export function useAppMatchSelection(tripId: string, round: string | null, box: 
 
   // Picks arrive on the "selection" signal (docs/architecture/scaling.md); every 3 s only while it isn't connected.
   const signalled = useTripLive(query ? tripId : null, "selection", () => void refresh());
-  const every = checkEveryMs(signalled, 3_000);
+  const every = checkEveryMs(signalled, 5_000);
   useEffect(() => {
     if (!query) return;
     setRaw(lastReply.get(`${path}${query}`) ?? null);

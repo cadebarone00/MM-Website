@@ -1,0 +1,30 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { liveTripStats } from "./liveTripStats";
+import type { TripRoundScoring } from "./tripScoring";
+
+const entries = (id: string, strokes: number[], by = id) => strokes.map((s, i) => ({ scoredProfileId: id, enteredByProfileId: by, hole: i + 1, strokes: s,
+  putts: 2, fairway: "center" as const, green: null, penaltyFairway: false, penaltyGreen: false, clientUpdatedAt: "", version: 1 }));
+const round = (n: number, list: ReturnType<typeof entries>): TripRoundScoring => ({ roundId: `r${n}`, roundNumber: n, groups: [], entries: list,
+  pars: { pars: Array(18).fill(4), source: "library", courseRef: null, courseName: "Pines" } as never });
+
+test("live trip stats: full own rounds give average and low; partial and attester-only rounds don't", () => {
+  const members = [{ profileId: "a", name: "Ann" }, { profileId: "b", name: "Ben" }];
+  const view = liveTripStats("t", [
+    round(1, [...entries("a", Array(18).fill(5)), ...entries("b", Array(9).fill(4))]),
+    round(2, [...entries("a", Array(18).fill(4)), ...entries("b", Array(18).fill(4), "a")]),
+  ], members);
+  const ann = view.players.find((p) => p.name === "Ann")!, ben = view.players.find((p) => p.name === "Ben")!;
+  assert.equal(ann.rounds, 2);
+  assert.equal(ann.scoringAvg, 81);
+  assert.equal(ann.puttsAvg, 36);
+  assert.equal(Math.min(...view.rounds.filter((r) => r.profileId === "a").map((r) => r.total)), 72);
+  assert.equal(ben.rounds, 0);
+  assert.equal(ben.scoringAvg, null);
+});
+
+test("live trip stats: a re-sent round replaces the old copy", () => {
+  const view = liveTripStats("t", [round(1, entries("a", Array(18).fill(5))), round(1, entries("a", Array(18).fill(4)))], [{ profileId: "a", name: "Ann" }]);
+  assert.equal(view.rounds.length, 1);
+  assert.equal(view.players[0].scoringAvg, 72);
+});

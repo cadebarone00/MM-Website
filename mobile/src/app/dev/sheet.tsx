@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
-/** Dev only: a sample of the standard 85% slide-up (the real iOS sheet) with the maroon X. */
+/** Dev only: a sample of the standard 85% slide-up (the real iOS sheet): no X, drag down anywhere to close. */
 export default function SampleSheet() {
   return (
     <View style={styles.page}>

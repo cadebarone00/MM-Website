@@ -218,3 +218,6 @@ export function putBox(boxes: MatchSelectionBox[], box: MatchSelectionBox): Matc
   const exists = boxes.some(b => b.id === box.id);
   return exists ? boxes.flatMap(b => b.id === box.id ? [box] : others.filter(o => o.id === b.id)) : [...others, box];
 }
+
+/** A round with no match selection settings runs in its own session with this id (owner 2026-12-16). */
+export const defaultBoxId = (roundKey: string) => `r${roundKey}`;

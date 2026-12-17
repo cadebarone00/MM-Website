@@ -3,9 +3,10 @@
  * for one trip. The 5-minute timer (app/api/internal/push-reminders) calls these and sends each one once.
  * Every time here is TRIP-LOCAL ("2027-04-22T08:10", no zone), read in the trip's time zone (golf_trips.time_zone).
  */
-import { defaultRoundComp, matchesPerTeeTime, type RoundCompSettings } from "@/lib/platform/roundCompetition";
+import { defaultRoundComp, selectionGroupsPerTeeTime, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { tripSchedule } from "@/lib/platform/tripScheduleView";
+import { teamWinOf } from "@/lib/platform/teamWin";
 import { minutesUntil, teeClock } from "./format.ts";
 
 export const DEFAULT_TRIP_TIME_ZONE = "America/Chicago";
@@ -68,7 +69,7 @@ function teeGroupPlayers(values: Record<string, unknown>, slotKey: string, group
   const teePlayers = values.teePlayers as Record<string, Record<string, number[]>> | undefined;
   const teeMatches = values.teeMatches as Record<string, Record<string, { a: number[]; b: number[] }>> | undefined;
   const formats = values.compFormats as Record<string, RoundCompSettings> | undefined;
-  const perGroup = matchesPerTeeTime((formats?.[slotKey] ?? defaultRoundComp(0)).format);
+  const perGroup = selectionGroupsPerTeeTime((formats?.[slotKey] ?? defaultRoundComp(0)).format);
   const places = new Set<number>(teePlayers?.[slotKey]?.[group] ?? []);
   for (const [match, sides] of Object.entries(teeMatches?.[slotKey] ?? {})) {
     if (Math.floor(Number(match) / perGroup) === group) [...(sides?.a ?? []), ...(sides?.b ?? [])].forEach((p) => places.add(p));
@@ -82,7 +83,11 @@ export function roundTeeGroups(values: Record<string, unknown>, basis: SetupBasi
   const slot = tripSchedule(values, basis).slots.find((s) => s.number === roundNumber);
   if (!slot) return [];
   const placed = values.teePlayers as Record<string, Record<string, number[]>> | undefined;
-  const count = Math.max(slot.teeTimes.length, ...Object.keys(placed?.[slot.key] ?? {}).map((g) => Number(g) + 1).filter(Number.isInteger));
+  // Confirmed Match Selection groups count too (owner 2026-12-16), so a round with no tee times still scores in its groups.
+  const matches = (values.teeMatches as Record<string, Record<string, unknown>> | undefined)?.[slot.key] ?? {};
+  const perGroup = selectionGroupsPerTeeTime(((values.compFormats as Record<string, RoundCompSettings> | undefined)?.[slot.key] ?? defaultRoundComp(0)).format);
+  const count = Math.max(slot.teeTimes.length, ...Object.keys(placed?.[slot.key] ?? {}).map((g) => Number(g) + 1).filter(Number.isInteger),
+    ...Object.keys(matches).map((m) => Math.floor(Number(m) / perGroup) + 1).filter(Number.isInteger));
   return Array.from({ length: count }, (_, group) => ({ at: slot.teeTimes[group] ? `${slot.date}T${slot.teeTimes[group]}` : null, players: teeGroupPlayers(values, slot.key, group, memberIds) }));
 }
 
@@ -109,4 +114,36 @@ export function dueDraft(tripId: string, values: Record<string, unknown>, nowLoc
   if (values.teamSelection !== undefined && values.teamSelection !== "Draft") return null;
   const at = `${date}T${time}`;
   return inWindow(at, nowLocal, DRAFT_WINDOW) ? { key: `draft:${tripId}:${at}`, time: teeClock(at) } : null;
+}
+
+export type MatchReminder = { key: string; round: number; course: string; when: "tomorrow" | "today" };
+const dayBefore = (date: string) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+const hoursBefore = (at: string, hours: number) => { const d = new Date(`${at}:00Z`); d.setUTCHours(d.getUTCHours() - hours); return d.toISOString().slice(0, 16); };
+
+/**
+ * "Pick your matches" (owner 2026-12-16): a 2 Teams trip's match-play round whose matches aren't confirmed yet. Sent
+ * 6:00 PM the evening before the round, and 3 hours before its first tee time (8:00 AM that day with no tee time). Due
+ * from that time until the round starts; the job sends each key once. When both are due (the job caught up late), only
+ * the "today" one goes out.
+ */
+export function dueMatchReminders(tripId: string, values: Record<string, unknown>, basis: SetupBasis, nowLocal: string): MatchReminder[] {
+  if ((values.localCompetitionType as { team?: unknown } | undefined)?.team !== "2 Teams") return [];
+  // Won on strokes: no matches to pick (owner 2026-12-16).
+  if (teamWinOf(values).by !== "points") return [];
+  const included = (values.compRounds as Record<string, boolean> | undefined) ?? {};
+  const formats = (values.compFormats as Record<string, RoundCompSettings> | undefined) ?? {};
+  const done = Array.isArray(values.completedMatchDrafts) ? values.completedMatchDrafts as string[] : [];
+  const out: MatchReminder[] = [];
+  for (const slot of tripSchedule(values, basis).slots) {
+    if (!slot.date || included[slot.key] === false || done.includes(slot.key)) continue;
+    if ((formats[slot.key] ?? defaultRoundComp(0)).matchType !== "Match Play") continue;
+    const first = slot.teeTimes.filter((t): t is string => !!t).sort()[0];
+    const start = first ? `${slot.date}T${first}` : `${slot.date}T23:59`;
+    if (nowLocal >= start) continue;
+    const soon = first ? hoursBefore(start, 3) : `${slot.date}T08:00`;
+    const eve = `${dayBefore(slot.date)}T18:00`;
+    const when = nowLocal >= soon ? "today" : nowLocal >= eve ? "tomorrow" : null;
+    if (when) out.push({ key: `matches:${tripId}:${slot.key}:${when}`, round: slot.number, course: slot.course, when });
+  }
+  return out;
 }

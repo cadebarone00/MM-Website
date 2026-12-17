@@ -129,3 +129,18 @@ test("blow-up risk is per player: a player with frequent big rounds gets a highe
   assert.ok((b.blowUpChance ?? 0) > (a.blowUpChance ?? 0), `${b.blowUpChance} > ${a.blowUpChance}`);
   assert.ok((a.blowUpChance ?? 1) <= 0.08);
 });
+
+test("a round's own course profile changes that round's scores only (owner 2026-12-17)", async () => {
+  const { buildPlayerModel, simulateTrip } = await import("./predictModel");
+  const par = Array.from({ length: 18 }, () => 4);
+  const round = (course: string, over: number) => ({ id: course + over, datePlayed: "2026-12-01", source: "app", holesPlayed: 18, total: 72 + 18 * over, tee: null,
+    course: { ref: null, name: course, place: "" }, holes: par.map((p, h) => ({ number: h + 1, par: p, strokes: p + over })) }) as never;
+  const history = [round("X", 2), round("X", 2), round("Y", 0), round("Y", 0), round("Y", 0), round("Y", 0)];
+  const asOf = Date.parse("2026-12-02T12:00:00Z");
+  const main = buildPlayerModel("a", "a", history, 10, asOf);
+  const model = { ...main, atRound: [buildPlayerModel("a", "a", history, 10, asOf, { course: { ref: null, name: "X" } }), null] };
+  const course = { par, rating: null, slope: null };
+  const sim = simulateTrip([model], [course, course], 2000, 5);
+  const avg = (r: number) => sim.results.reduce((a, s) => a + s[0][r].total, 0) / sim.sims;
+  assert.ok(avg(0) > avg(1) + 1, `harder at X (${avg(0).toFixed(1)}) than an unplayed course (${avg(1).toFixed(1)})`);
+});

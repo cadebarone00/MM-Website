@@ -82,7 +82,7 @@ export function boxStartError(session: BoxSession, rosters: SelectionRosters, ca
     if (rosters[team].length < need) return `${sideName(team)} needs ${need} players for Round ${round.number} (it has ${rosters[team].length}).`;
   }
   // Manual (organizer places) and Randomized (drawn) have nobody picking, so they need no captains (owner 2026-12-09).
-  if (session.type !== "Manual" && session.type !== "Randomized" && captains && captains.some((captain, team) => !captain || !rosters[team].includes(captain))) return "Assign a captain on each team in Settings → Teams before starting match selection.";
+  if (session.type !== "Manual" && session.type !== "Randomized" && session.type !== "Standings" && session.type !== "Players" && captains && captains.some((captain, team) => !captain || !rosters[team].includes(captain))) return "Assign a captain on each team in Settings → Teams before starting match selection.";
   return null;
 }
 
@@ -124,7 +124,7 @@ export function catchUpBox(session: BoxSession, rosters: SelectionRosters, state
   const events: string[] = [];
   // Timer switched off (even mid-selection): drop any running clock so nothing gets filled at random.
   if (session.timer === false) return { state: next.deadline && !next.completedAt ? { ...next, deadline: null } : next, events };
-  if (next.completedAt || !next.deadline || session.type === "Manual" || boxRosterProblem(session, rosters, next)) return { state: next, events };
+  if (next.completedAt || !next.deadline || session.type === "Manual" || session.type === "Players" || session.type === "Standings" || boxRosterProblem(session, rosters, next)) return { state: next, events };
   if (session.type === "Response") {
     for (let guard = 0; guard < teamTotal(session) * 2 + 2 && next.deadline && Date.parse(next.deadline) <= now; guard++) {
       const turn = boxTurn(session, next.spots);
@@ -154,10 +154,12 @@ const fresh = (session: BoxSession, at: string, deadline: string | null): BoxSta
 });
 
 /** One action, as the server applies it (after catchUpBox). `state` null = not started yet. */
-export function applyBox(session: BoxSession, rosters: SelectionRosters, state: BoxState | null, viewer: SelectionViewer, input: BoxAction, now: number, random: () => number = Math.random, captains?: [string | null, string | null]): { state: BoxState | null; error: string | null; event: string } {
+export function applyBox(session: BoxSession, rosters: SelectionRosters, state: BoxState | null, viewer: SelectionViewer, input: BoxAction, now: number, random: () => number = Math.random, captains?: [string | null, string | null], standings?: string[]): { state: BoxState | null; error: string | null; event: string } {
   const refuse = (error: string) => ({ state, error, event: "" });
   const at = iso(now);
   const manual = session.type === "Manual";
+  // Players (owner 2026-12-16): like Manual, every placement is final straight away and the box completes when full.
+  const free = manual || session.type === "Players";
   if (input.action === "reset") {
     if (!viewer.isOrganizer) return refuse("Only the organizer can reset match selection.");
     if (state?.confirmedAt) return refuse("Confirmed matches cannot be reset here.");
@@ -172,19 +174,26 @@ export function applyBox(session: BoxSession, rosters: SelectionRosters, state: 
     return { state: { ...state, confirmedAt: at }, error: null, event: "Confirmed selections" };
   }
   if (input.action === "start" || input.action === "randomize") {
-    // Owner 2026-12-15: a captain or co-captain can start too (randomize stays the organizer's).
-    if (!viewer.isOrganizer && !(input.action === "start" && viewer.captainOf != null)) return refuse(input.action === "start" ? "Only the organizer or a captain can start match selection." : "Only the organizer can randomize the matches.");
+    // Owner 2026-12-16: only the organizer starts it (replaces the 2026-12-15 captain start); the whole trip is told.
+    if (!viewer.isOrganizer) return refuse(input.action === "start" ? "Only the organizer can start match selection." : "Only the organizer can randomize the matches.");
     if (state) return refuse(state.completedAt ? "These matches are already set." : "Match selection has already started.");
     const problem = boxStartError(session, rosters, captains);
     if (problem) return refuse(problem);
     if (session.type === "Randomized" ? input.action !== "randomize" : input.action !== "start") return refuse(session.type === "Randomized" ? "Randomized selections are drawn with Randomize." : "Start match selection first.");
+    if (session.type === "Standings") {
+      // Leaders go out last (owner 2026-12-16): each team's players from the bottom of the leaderboard up, two a group.
+      const rank = (id: string) => { const i = (standings ?? []).indexOf(id); return i < 0 ? Number.MAX_SAFE_INTEGER : i; };
+      const spots: BoxSpot[] = session.rounds.flatMap(round => ([0, 1] as const).flatMap(team => [...rosters[team]].sort((x, y) => rank(y) - rank(x)).slice(0, round.matches * round.perSide)
+        .map((profileId, index) => ({ round: round.key, match: Math.floor(index / round.perSide), team, slot: index % round.perSide, profileId, placedBy: viewer.profileId, placedAt: at, submitted: true }))));
+      return { state: { ...fresh(session, at, null), locked: [at, at], completedAt: at, spots }, error: null, event: "Set the groups by standings" };
+    }
     if (session.type === "Randomized") {
       const spots: BoxSpot[] = session.rounds.flatMap(round => ([0, 1] as const).flatMap(team => shuffle(rosters[team], random).slice(0, round.matches * round.perSide)
         .map((profileId, index) => ({ round: round.key, match: Math.floor(index / round.perSide), team, slot: index % round.perSide, profileId, placedBy: viewer.profileId, placedAt: at, submitted: true }))));
       return { state: { ...fresh(session, at, null), locked: [at, at], completedAt: at, spots }, error: null, event: "Randomized the matches" };
     }
     const minutes = session.type === "Ranks" ? selectionMinutes(session.rankMinutes) : selectionMinutes(session.putForwardMinutes);
-    return { state: fresh(session, at, manual || session.timer === false ? null : iso(now + minutes * 60000)), error: null, event: `Started match selection (${session.type})` };
+    return { state: fresh(session, at, free || session.timer === false ? null : iso(now + minutes * 60000)), error: null, event: `Started match selection (${session.type})` };
   }
   // Manual needs no Start: the organizer's first placement starts it.
   let started = state;
@@ -196,7 +205,7 @@ export function applyBox(session: BoxSession, rosters: SelectionRosters, state: 
     started = fresh(session, at, null);
   }
   const current: BoxState = started;
-  if (current.confirmedAt || (current.completedAt && !manual)) return refuse("These matches are already set.");
+  if (current.confirmedAt || (current.completedAt && !free)) return refuse("These matches are already set.");
   const rosterProblem = boxRosterProblem(session, rosters, current);
   if (rosterProblem) return refuse(rosterProblem);
 
@@ -204,24 +213,29 @@ export function applyBox(session: BoxSession, rosters: SelectionRosters, state: 
     const { match, team, slot } = input;
     const round = session.rounds.find(item => item.key === input.round);
     if (!round || ![0, 1].includes(team) || !Number.isInteger(match) || match < 0 || match >= round.matches || !Number.isInteger(slot) || slot < 0 || slot >= round.perSide) return refuse("That spot doesn't exist.");
-    if (manual ? !viewer.isOrganizer : !mayActFor(viewer, team)) return refuse(manual ? "Only the organizer can set Manual matches." : `Only ${sideName(team)}'s captain can set ${sideName(team)}.`);
+    const own = current.spots.find(item => item.round === round.key && item.match === match && item.team === team && item.slot === slot);
+    if (session.type === "Players") {
+      if (!viewer.isOrganizer && viewer.team !== team) return refuse(`You're not on ${sideName(team)}.`);
+      if (!viewer.isOrganizer && (input.action === "place" ? input.player !== viewer.profileId : own?.profileId !== viewer.profileId)) return refuse("Pick your own spot.");
+      if (!viewer.isOrganizer && input.action === "place" && own) return refuse("That spot is taken.");
+    } else if (manual ? !viewer.isOrganizer : !mayActFor(viewer, team)) return refuse(manual ? "Only the organizer can set Manual matches." : `Only ${sideName(team)}'s captain can set ${sideName(team)}.`);
     if (session.type === "Response") {
       const turn = boxTurn(session, current.spots);
       if (!turn || turn.round !== round.key || turn.match !== match || turn.team !== team) return refuse(turn ? `It's ${sideName(turn.team)}'s turn on Round ${session.rounds.find(item => item.key === turn.round)?.number} · Match ${turn.match + 1}.` : "Every match is set.");
     }
     if (session.type === "Ranks" && current.locked[team]) return refuse(`${sideName(team)} has locked in its ranks.`);
     const spot = current.spots.find(item => item.round === round.key && item.match === match && item.team === team && item.slot === slot);
-    if (spot?.submitted && !manual) return refuse("That spot is already final.");
-    const settle = (spots: BoxSpot[]): BoxState => manual ? { ...current, spots, completedAt: done(session, spots) ? at : null } : { ...current, spots };
+    if (spot?.submitted && !free) return refuse("That spot is already final.");
+    const settle = (spots: BoxSpot[]): BoxState => free ? { ...current, spots, completedAt: done(session, spots) ? at : null } : { ...current, spots };
     if (input.action === "remove") {
       if (!spot) return refuse("That spot is empty.");
       return { state: settle(current.spots.filter(item => item !== spot)), error: null, event: `Cleared ${sideName(team)} Round ${round.number} · Match ${match + 1}` };
     }
     if (!rosters[team].includes(input.player)) return refuse(`That player isn't on ${sideName(team)}.`);
     const elsewhere = current.spots.find(item => item.round === round.key && item.profileId === input.player);
-    if (elsewhere?.submitted && !manual) return refuse("That player is already in a match in this round.");
+    if (elsewhere?.submitted && !free) return refuse("That player is already in a match in this round.");
     // Moving a player within the round (not final yet, or Manual) is fine: they leave their old spot.
-    const spots = [...current.spots.filter(item => item !== spot && item !== elsewhere), { round: round.key, match, team, slot, profileId: input.player, placedBy: viewer.profileId, placedAt: at, submitted: manual }];
+    const spots = [...current.spots.filter(item => item !== spot && item !== elsewhere), { round: round.key, match, team, slot, profileId: input.player, placedBy: viewer.profileId, placedAt: at, submitted: free }];
     return { state: settle(spots), error: null, event: `${session.type === "Ranks" ? "Ranked" : "Placed"} a player for ${sideName(team)} · Round ${round.number} · ${session.type === "Ranks" ? "Rank" : "Match"} ${match + 1}` };
   }
 
@@ -292,8 +306,8 @@ export function boxResponse(input: { session: BoxSession; members: SelectionMemb
   return {
     box: { id: session.id, type: session.type, firstTeam: session.firstTeam }, rounds: session.rounds.map(round => ({ ...round, type: session.type })),
     members: input.members, rosters: input.rosters, captains: input.captains, teamNames: input.teamNames,
-    // Manual has no Start: it's open for the organizer from the beginning.
-    started: !!state || session.type === "Manual", completed: !!state?.completedAt, confirmed: !!state?.confirmedAt, deadline: state?.deadline ?? null,
+    // Owner 2026-12-16: every type waits for the organizer's Start (Manual too), so the trip is told when it begins.
+    started: !!state, completed: !!state?.completedAt, confirmed: !!state?.confirmedAt, deadline: state?.deadline ?? null,
     locked: [!!state?.locked[0], !!state?.locked[1]], spots: visibleBoxSpots(state, input.viewer),
     turn: session.type === "Response" && state && !state.completedAt ? boxTurn(session, state.spots) : null,
     viewer: input.viewer, startError: boxStartError(session, input.rosters, input.captains), problem: boxRosterProblem(session, input.rosters, state), now: iso(input.now),

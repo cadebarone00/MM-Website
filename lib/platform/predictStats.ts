@@ -1,5 +1,6 @@
 import type { ProfileHistoryRound } from "./playerRoundsRows";
-import { roundWeight, seeded } from "./predictModel";
+import { roundWeightAt, seeded, type WeightFocus } from "./predictModel";
+import { weatherStats } from "./predictWeather";
 
 function normal(rand: () => number) { let u = 0; while (u === 0) u = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand()); }
 import type { PlayerLine, TripSetup } from "./predictBets";
@@ -30,7 +31,8 @@ export function typicalRates(index: number): Rates {
 }
 
 /** A player's rates: their own holes (where recorded) blended with the typical rates for their handicap. */
-export function playerRates(rounds: ProfileHistoryRound[], index: number | null, asOf: number = Date.now()): Rates {
+export function playerRates(rounds: ProfileHistoryRound[], index: number | null, asOf: number = Date.now(),
+  /** The trip round's course and the trip (owner 2026-12-17): see roundWeightAt. */ focus: WeightFocus | null = null): Rates {
   const prior = typicalRates(index ?? 18);
   let girHits = 0, girHoles = 0, fwHits = 0, fwHoles = 0;
   const putts = [0, 0, 0, 0];
@@ -38,7 +40,7 @@ export function playerRates(rounds: ProfileHistoryRound[], index: number | null,
     const legacy = r.source === "legacy";
     const greensTracked = !legacy || r.holes.some((h) => h.green);
     const fairwaysTracked = !legacy || r.holes.some((h) => h.fairway);
-    const w = roundWeight(r.datePlayed, asOf); // newer rounds count more (owner 2026-12-15)
+    const w = roundWeightAt(r, asOf, focus); // newer rounds count more (2026-12-15); same course and this trip 3x (2026-12-17)
     for (const h of r.holes) {
       const green = h.green ?? (legacy && greensTracked ? "miss" : null);
       if (green) { girHoles += w; if (green === "center") girHits += w; }
@@ -79,7 +81,7 @@ export function statSamples(setup: TripSetup, scope: number | number[] | "trip",
   for (const [index, player] of setup.players.entries()) {
     // Each player's own random numbers (owner 2026-12-07): another player's holes can't shift their stat odds.
     const rand = seeded(seed * 7919 + (index + 1) * 104729);
-    const rates = player.rates ?? playerRates(player.rounds, player.handicapIndex);
+    const baseRates = player.rates ?? playerRates(player.rounds, player.handicapIndex);
     // Holes already played count as real (estimated from the score: par or better usually means a green hit).
     const known: Record<StatKey, number> = { gir: 0, fairways: 0, putts: 0, threePutts: 0 };
     const left: { par: number; round: number }[] = []; // holes still to play
@@ -95,9 +97,12 @@ export function statSamples(setup: TripSetup, scope: number | number[] | "trip",
       const form: number[] = []; for (const r of rounds) form[r] = Math.max(-2.5, Math.min(2.5, normal(rand)));
       for (const { par, round } of left) {
         const z = form[round];
-        if (rand() < clamp(rates.gir * (1 - 0.2 * z), 0.01, 0.95)) count.gir++;
-        if (par !== 3 && rand() < clamp(rates.fairway * (1 - 0.12 * z), 0.05, 0.95)) count.fairways++;
-        const one = rates.putts[0] * clamp(1 - 0.15 * z, 0.3, 1.7), three = rates.putts[2] * clamp(1 + 0.35 * z, 0.2, 2.5), four = rates.putts[3];
+        // That round's course rates when they've played it (owner 2026-12-17).
+        const rates = player.roundRates?.[round] ?? baseRates;
+        const wx = weatherStats(setup.rounds[round].course.weather); // wind / rain cost greens and fairways (owner 2026-12-17)
+        if (rand() < clamp(rates.gir * wx.hit * (1 - 0.2 * z), 0.01, 0.95)) count.gir++;
+        if (par !== 3 && rand() < clamp(rates.fairway * wx.hit * (1 - 0.12 * z), 0.05, 0.95)) count.fairways++;
+        const one = rates.putts[0] * clamp(1 - 0.15 * z, 0.3, 1.7), three = rates.putts[2] * wx.threePutt * clamp(1 + 0.35 * z, 0.2, 2.5), four = rates.putts[3];
         const u = rand(), putts = u < one ? 1 : u < 1 - three - four ? 2 : u < 1 - four ? 3 : 4;
         count.putts += putts;
         if (putts >= 3) count.threePutts++;

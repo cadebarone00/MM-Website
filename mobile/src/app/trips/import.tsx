@@ -1,4 +1,5 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { AppleStepper } from "~/components/AppleStepper.tsx";
 import React, { Fragment, useEffect, useMemo, useState } from "react";
 import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
 import { GlassSegments } from "~/components/trips/GlassSegments.tsx";
@@ -270,9 +271,9 @@ export default function ImportTrip() {
                 onChange={(v) => update((d) => { d.teamWinBy = v as PastTeamWinBy | "points"; if (v === "counting") d.teamWinCount = d.teamWinCount ?? 4; else delete d.teamWinCount; })} />
               {draft.teamWinBy === "counting" && <View style={styles.countRow}>
                 <Text style={[styles.value, { flex: 1 }]}>Scores That Count Per Team</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel="One fewer" disabled={(draft.teamWinCount ?? 4) <= 1} hitSlop={8} onPress={() => update((d) => { d.teamWinCount = Math.max(1, (d.teamWinCount ?? 4) - 1); })} style={styles.countButton}><Text style={styles.countText}>−</Text></Pressable>
                 <Text style={styles.countValue} accessibilityLiveRegion="polite">{draft.teamWinCount ?? 4}</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel="One more" disabled={(draft.teamWinCount ?? 4) >= 8} hitSlop={8} onPress={() => update((d) => { d.teamWinCount = Math.min(8, (d.teamWinCount ?? 4) + 1); })} style={styles.countButton}><Text style={styles.countText}>+</Text></Pressable>
+                <AppleStepper label="scores that count" minusDisabled={(draft.teamWinCount ?? 4) <= 1} plusDisabled={(draft.teamWinCount ?? 4) >= 8}
+                  onMinus={() => update((d) => { d.teamWinCount = Math.max(1, (d.teamWinCount ?? 4) - 1); })} onPlus={() => update((d) => { d.teamWinCount = Math.min(8, (d.teamWinCount ?? 4) + 1); })} />
               </View>}</>}
             {/* Points (owner 2026-12-14): Regular or Nassau here, for every match round; no separate Points page. */}
             {((kind !== "individual" && draft.teamWinBy === "points") || (kind !== "team" && draft.method === "Most match points")) && <View style={styles.questionRow}>

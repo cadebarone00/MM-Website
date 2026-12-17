@@ -358,10 +358,15 @@ export const NOTIFICATION_CATALOG = [
     { title: "Draft is live", body: "The {Trip} draft is underway. Open the Draft Room." },
     { title: "Draft room is open", body: "Start picking for {Trip}." },
   ] },
-  { kind: "matchDraftLive", name: "Match draft has started", switch: "draftStarting", icon: "listOrdered", audience: "The other captains", trigger: "A captain starts a match draft", link: `${TRIP}#draft`, surfaces: ALL, approved: true, wording: [
-    { title: "Match draft has started 🏌️", body: "Pick your {Trip} matches in the Selection Room." },
-    { title: "Match draft is live", body: "The other captain started the {Trip} match draft." },
-    { title: "Selection Room is open", body: "Set your {Trip} matches now." },
+  { kind: "matchDraftLive", name: "Match Selection Starting", switch: "draftStarting", icon: "listOrdered", audience: "Everyone on the trip", trigger: "The organizer starts match selection", link: `${TRIP}#draft`, surfaces: ALL, approved: true, wording: [
+    { title: "Match Selection Starting 🏌️", body: "{Trip}: watch the matches get picked." },
+    { title: "Match Selection Starting", body: "{Trip} match selection is live." },
+    { title: "Selection Room is open", body: "{Trip}: see who plays who." },
+  ] },
+  { kind: "matchesNotSet", name: "Matches not picked", switch: "draftStarting", icon: "listOrdered", audience: "The captains, co-captains and organizer", trigger: "6 PM the night before and 3 hours before a round whose matches aren't picked", link: `${TRIP}#draft`, surfaces: ALL, approved: true, wording: [
+    { title: "Round {Round} matches aren't set ⛳️", body: "Pick them before {When}'s round at {Course}." },
+    { title: "Matches still open for Round {Round}", body: "Start the match draft for {When}'s round at {Course}." },
+    { title: "Pick your Round {Round} matches", body: "{Course} is {When}. The matches aren't picked yet." },
   ] },
   { kind: "yourPick", name: "Your turn to pick", switch: "yourPick", icon: "timer", audience: "The captain on the clock", trigger: "It becomes my pick in a draft", link: `${TRIP}#draft`, surfaces: ALL, approved: true, wording: [
     { title: "You're on the clock ⏱️", body: "It's your pick in the {Trip} draft." },
@@ -427,7 +432,7 @@ export function blanksIn(text: string): string[] {
 
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
-  Year: "2024", "New Score": "75", Answer: "accepted",
+  Year: "2024", "New Score": "75", Answer: "accepted", When: "tomorrow",
   Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
   Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", "Team 2": "Team Gold", "Player 2": "Ty Fox", Moves: "Ty Fox → Team Gold, Sam Lee → Team Maroon, Cam Ross → Team Gold + 1 more", Role: "captain", Place: "3rd",
   Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
@@ -469,7 +474,7 @@ export const NOTIFICATION_LEVELS: { id: NotificationLevel; label: string }[] = [
 const IMPORTANT = new Set(["teeTime", "startRound", "cardReminder", "opponentSubmitted", "cardMismatch", "leagueTeeTime", "matchSet", "matchesSet", "teamsSet", "teamRole", "teamTrade", "teamMove", "teamsChanged",
   "tripJoined", "tripInviteAccepted", "tripMemberRemoved", "friendRequestAccepted",
   "invited", "pastTripInvited", "roundAppealed", "roundAppealAnswered", "tourneyInvited", "leagueInvited", "roundInvite", "playTeeReminder", "playInviteReminder", "joinRequest", "requestAccepted", "requestDeclined", "linkRequest",
-  "planInvite", "planAssigned", "planChanged", "planCancelled", "travel", "draftStarting", "draftLive", "matchDraftLive", "yourPick", "friendRequest", "directMessage"]);
+  "planInvite", "planAssigned", "planChanged", "planCancelled", "travel", "draftStarting", "draftLive", "matchDraftLive", "matchesNotSet", "yourPick", "friendRequest", "directMessage"]);
 const BIG = new Set(["roundFinal", "tourneyResults", "leagueResults", "highlight", "predictWhale", "predictChallenge"]);
 /** Which group a type is in. */
 export const levelOf = (kind: string): "important" | "big" | "all" | "always" => kind === "announcement" ? "always" : IMPORTANT.has(kind) ? "important" : BIG.has(kind) ? "big" : "all";

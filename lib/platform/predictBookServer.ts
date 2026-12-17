@@ -1,6 +1,6 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
-import { freshBook, importTo, parseBook, tradeOn, type Book, type Trade, type Wallet, type WalletStore } from "./predictBook";
+import { freshBook, grantedCoins, importTo, parseBook, ROUND_BONUS, roundsStarted, tradeOn, type Book, type Trade, type Wallet, type WalletStore } from "./predictBook";
 import { MODEL_KEY, moversFrom, MOVER_WINDOW_MS, sparkSteps, type CandleRow, type Mover } from "./predictMovers";
 import { flowFrom, liquidity, marketPrices, poolChances, volumeFrom, type Flow } from "./predictMarket";
 
@@ -13,16 +13,39 @@ import { flowFrom, liquidity, marketPrices, poolChances, volumeFrom, type Flow }
 const table = () => createSupabaseServiceRoleClient().from("golf_trip_predict_books");
 const missing = (code?: string) => code === "42P01" || code === "PGRST205" || code === "PGRST204";
 
-function store(tripId: string, profileId: string): WalletStore {
+const MAX_COINS = 1_000_000;
+/** The bonus_rounds column (supabase/golf_trip_predict_round_bonus.sql) isn't there yet: no round bonus. */
+const noColumn = (code?: string) => code === "42703" || code === "PGRST204";
+
+/**
+ * `due` = how many of the trip's rounds have started (owner 2026-12-17, round bonus): a wallet that has been given fewer
+ * gets ROUND_BONUS coins per missing round when it's read, and the count is saved with its next save.
+ */
+function store(tripId: string, profileId: string, due = 0): WalletStore & { granted(): number } {
+  let bonusColumn = true, credited: number | null = null; // credited = bonus rounds in the coins as loaded
+  const read = async () => {
+    const q = (cols: string) => table().select(cols).eq("golf_trip_id", tripId).eq("profile_id", profileId).maybeSingle();
+    let { data, error } = await q("balance, positions, version, bonus_rounds");
+    if (error && noColumn(error.code)) { bonusColumn = false; ({ data, error } = await q("balance, positions, version")); }
+    return { data: data as { balance: unknown; positions: unknown; version: unknown; bonus_rounds?: unknown } | null, error };
+  };
   return {
+    granted: () => grantedCoins(bonusColumn ? credited ?? due : 0),
     async load() {
-      const { data, error } = await table().select("balance, positions, version").eq("golf_trip_id", tripId).eq("profile_id", profileId).maybeSingle();
+      const { data, error } = await read();
       if (error) { if (missing(error.code)) return "not_installed"; console.error("predict wallet load failed:", error.message); return "failed"; }
-      if (!data) return { book: freshBook(), version: 0 };
-      return { book: parseBook(data) ?? freshBook(), version: Number(data.version) || 1 };
+      const had = bonusColumn ? (data ? Math.max(0, Number(data.bonus_rounds) || 0) : 0) : 0;
+      credited = bonusColumn ? Math.max(had, due) : 0;
+      const base = data ? parseBook(data) ?? freshBook() : freshBook();
+      const book = { ...base, balance: Math.min(MAX_COINS, base.balance + ROUND_BONUS * (credited - had)) };
+      return { book, version: data ? Number(data.version) || 1 : 0, granted: grantedCoins(credited) };
     },
     async write(version, book) {
-      const row = { balance: book.balance, positions: book.positions, version: version + 1, updated_at: new Date().toISOString() };
+      // A wallet moved over from a device (never loaded here) gets the bonuses on top.
+      let balance = book.balance;
+      if (credited === null) { credited = due; balance = Math.min(MAX_COINS, balance + ROUND_BONUS * due); }
+      const row = { balance, positions: book.positions, version: version + 1, updated_at: new Date().toISOString(),
+        ...(bonusColumn ? { bonus_rounds: credited } : {}) };
       const { data, error } = version === 0
         ? await table().insert({ golf_trip_id: tripId, profile_id: profileId, ...row }).select("version")
         : await table().update(row).eq("golf_trip_id", tripId).eq("profile_id", profileId).eq("version", version).select("version");
@@ -37,7 +60,28 @@ function store(tripId: string, profileId: string): WalletStore {
   };
 }
 
-export const loadWallet = (tripId: string, profileId: string): ReturnType<WalletStore["load"]> => store(tripId, profileId).load();
+/**
+ * Rounds whose bonus is due for this trip (owner 2026-12-17): see roundsStarted. A later round on a day counts once its
+ * scoring groups exist (someone tapped Start round). Only looked up when a day has a second round that's due.
+ */
+export async function dueBonusRounds(tripId: string, rounds: { roundNumber: number; playDate: string | null }[], now = Date.now()): Promise<number> {
+  const byDate = roundsStarted(rounds, new Set(), now);
+  const all = new Set(rounds.map((r) => r.roundNumber));
+  if (roundsStarted(rounds, all, now) === byDate) return byDate; // no later round on a day that's here: nothing to look up
+  const db = createSupabaseServiceRoleClient();
+  const [{ data: ids }, { data: groups }] = await Promise.all([
+    db.from("golf_trip_rounds").select("id, round_number").eq("golf_trip_id", tripId),
+    db.from("scoring_groups").select("golf_trip_round_id").eq("golf_trip_id", tripId),
+  ]);
+  const numberOf = new Map(((ids ?? []) as { id: string; round_number: number }[]).map((r) => [r.id, r.round_number]));
+  const started = new Set(((groups ?? []) as { golf_trip_round_id: string | null }[]).flatMap((g) => {
+    const n = g.golf_trip_round_id ? numberOf.get(g.golf_trip_round_id) : undefined;
+    return n === undefined ? [] : [n];
+  }));
+  return roundsStarted(rounds, started, now);
+}
+
+export const loadWallet = (tripId: string, profileId: string, due = 0): ReturnType<WalletStore["load"]> => store(tripId, profileId, due).load();
 
 async function tripBooks(tripId: string): Promise<Book[] | null> {
   const { data, error } = await table().select("positions").eq("golf_trip_id", tripId);
@@ -72,13 +116,16 @@ export async function recordCandles(tripId: string, rows: { key: string; outcome
  * One buy or sell, priced by the house (owner 2026-12-04): the model's chances the phone sent, moved by everyone's open
  * bets on that pool (`players` sets the liquidity). Afterwards the pool's new prices go on its candle.
  */
-export async function tradeWallet(tripId: string, profileId: string, version: number, trade: Trade, players: number) {
+/** `due`: rounds started (owner 2026-12-17, round bonus); 0 never takes a bonus away. */
+export async function tradeWallet(tripId: string, profileId: string, version: number, trade: Trade, players: number, due = 0) {
   const b = liquidity(players);
   let flow: Flow = {};
-  const result = await tradeOn(store(tripId, profileId), version, trade, async (t) => {
+  const wallet = store(tripId, profileId, due);
+  const result = await tradeOn(wallet, version, trade, async (t) => {
     flow = await tripFlow(tripId);
     return { sold: t.kind === "parlay" || t.kind === "settle" ? [] : flow[t.key] ?? [], b, flow };
   });
+  if (result.ok) result.wallet.granted = wallet.granted();
   if (!result.ok) return { result, flow, liquidity: b };
   const after = await tripFlow(tripId);
   // The pool's new prices on its candle; a buy adds its coins to the volume. (A sell from an older phone that didn't send
@@ -93,7 +140,7 @@ export async function tradeWallet(tripId: string, profileId: string, version: nu
   }
   return { result, flow: after, liquidity: b };
 }
-export const importWallet = (tripId: string, profileId: string, book: Book) => importTo(store(tripId, profileId), book);
+export const importWallet = (tripId: string, profileId: string, book: Book, due = 0) => importTo(store(tripId, profileId, due), book);
 export type { Wallet };
 
 export interface Candle { outcome: number; t: string; o: number; h: number; l: number; c: number; v: number }
@@ -176,8 +223,33 @@ export { REAL_MOVE, type Mover } from "./predictMovers";
 
 
 /** Every wallet on the trip with its owner (the Predict leaderboard). Null when it can't be read. */
-export async function tripWallets(tripId: string): Promise<{ profileId: string; book: Book }[] | null> {
-  const { data, error } = await table().select("profile_id, balance, positions").eq("golf_trip_id", tripId);
+/** `due`: rounds started (owner 2026-12-17): each wallet's coins include the round bonuses it's owed; `granted` = all it was given. */
+export async function tripWallets(tripId: string, due = 0): Promise<{ profileId: string; book: Book; granted: number }[] | null> {
+  let bonusColumn = true;
+  const q = (cols: string) => table().select(cols).eq("golf_trip_id", tripId);
+  let { data, error } = await q("profile_id, balance, positions, bonus_rounds");
+  if (error && noColumn(error.code)) { bonusColumn = false; ({ data, error } = await q("profile_id, balance, positions")); }
   if (error) { if (!missing(error.code)) console.error("predict wallets load failed:", error.message); return missing(error.code) ? [] : null; }
-  return ((data ?? []) as { profile_id: string; balance: unknown; positions: unknown }[]).map((r) => ({ profileId: r.profile_id, book: parseBook({ balance: r.balance, positions: r.positions }) ?? freshBook() }));
+  return ((data ?? []) as unknown as { profile_id: string; balance: unknown; positions: unknown; bonus_rounds?: unknown }[]).map((r) => {
+    const had = bonusColumn ? Math.max(0, Number(r.bonus_rounds) || 0) : 0, given = bonusColumn ? Math.max(had, due) : 0;
+    const book = parseBook({ balance: r.balance, positions: r.positions }) ?? freshBook();
+    return { profileId: r.profile_id, book: { ...book, balance: Math.min(MAX_COINS, book.balance + ROUND_BONUS * (given - had)) }, granted: grantedCoins(given) };
+  });
+}
+
+/** One bet as the bet log shows it (owner 2026-12-17): who, how many coins, when, and which side. */
+export type BetLogEntry = { profileId: string; key: string; outcome: number; coins: number; at: number };
+/**
+ * Every bet placed on these pools across the trip, newest first (single bets only; parlays aren't tied to one pool).
+ * null when the bets can't be read.
+ */
+export async function tripBetLog(tripId: string, keys: string[]): Promise<BetLogEntry[] | null> {
+  const wanted = new Set(keys);
+  const { data, error } = await table().select("profile_id, positions").eq("golf_trip_id", tripId);
+  if (error) { if (!missing(error.code)) console.error("predict bet log failed:", error.message); return null; }
+  return ((data ?? []) as { profile_id: string; positions: unknown }[]).flatMap((row) => {
+    const book = parseBook({ balance: 0, positions: row.positions });
+    return (book?.positions ?? []).filter((p) => wanted.has(p.key) && !p.legs && typeof p.at === "number")
+      .map((p) => ({ profileId: row.profile_id, key: p.key, outcome: p.outcome, coins: Math.round(p.paid), at: p.at! }));
+  }).sort((a, b) => b.at - a.at);
 }

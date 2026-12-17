@@ -1,7 +1,10 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SymbolView } from "expo-symbols";
+import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
+import { DRAFT_TRIP_ID } from "~/lib/draftTripServer.ts";
+import { AppleStepper } from "~/components/AppleStepper.tsx";
 import { teamWinOf } from "@/lib/platform/teamWin";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
@@ -15,7 +18,8 @@ import { teamDraftSize, teamDraftTeamCount, teamLetter } from "@/lib/platform/te
 import { removeFromTeamPatch, teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
 import { TRIP_GAMES, tripGamesHidden } from "@/lib/platform/tripGames";
-import { boxesFromLegacy, groupingOf, newBoxId, putBox, regroupBoxes, setGroups, runningBoxIds, savedBoxes, startedBoxes, type BoxGrouping, type BoxMethod, type MatchSelectionBox } from "@/lib/platform/matchSelectionBoxes";
+import { GROUP_MODES, groupModeOf, type GroupMode } from "@/lib/platform/matchDraft";
+import { boxesFromLegacy, defaultBoxId, newBoxId, putBox, runningBoxIds, savedBoxes, startedBoxes, type BoxMethod, type MatchSelectionBox } from "@/lib/platform/matchSelectionBoxes";
 import { roundCompParts } from "@/lib/platform/tripTeeSheet";
 import { roundDay } from "@/lib/platform/golfTab";
 import { daysWithRoom } from "@/lib/platform/tripRoundSlots";
@@ -38,6 +42,7 @@ import { drawTeams } from "@/lib/platform/randomTeams";
 import { GlassBacking, glassGoldTint } from "~/components/Glass.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
 import { SearchBar } from "~/components/Search.tsx";
+import { AddDateTime, ClearDateTime } from "~/components/AddDateTime.tsx";
 
 type Write = (field: string, value: unknown) => Promise<boolean> | void;
 type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis; trip: SavedGolfTrip; readOnly: boolean;
@@ -195,12 +200,10 @@ export function Games({ values, write, basis, readOnly }: Props) {
 export function Competition({ values, write, saveWith, basis, trip, readOnly, scoring, kind }: Props & { kind: "individual" | "team" }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const view = tripSchedule(values, basis);
   const types = (values.localCompetitionType as { individual: string | null; team: string | null } | undefined) ?? { individual: null, team: null };
   const players = acceptedMembers(trip.members);
   const total = Number(values.playerTotal) || players.length;
   const teamSize = Math.max(1, Math.floor(total / 2));
-  const options = kind === "individual" ? [null, "Stroke Play", "Stableford"] : [null, "2 Teams", "Pairs", "3-Ball", "4-Ball"];
   // Owner rule 2026-12-16: a trip that adds strokes across rounds can't have Stableford-counted rounds.
   const setWinBy = (value: string) => {
     if (stablefordMixError({ ...values, teamWinBy: value })) {
@@ -209,99 +212,35 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
     }
     void write("teamWinBy", value);
   };
-  const stablefordBlocked = stablefordMixError({ teamWinBy: values.teamWinBy, compFormats: { x: { format: "Counting Scores", countBy: "stableford" } } });
   const current = types[kind];
-  const compRounds = (values.compRounds as Record<string, boolean> | undefined) ?? {};
-  const formats = (values.compFormats as Record<string, RoundCompSettings> | undefined) ?? {};
-  const [expandedTeamRound, setExpandedTeamRound] = useState<string | null>(null);
   return <>
     {kind === "team" ? <View style={styles.teamCompetition}>
-      <Text style={styles.boxTitle}>Team competition</Text>
-      {/* Team format choices use four Liquid Glass rectangles; saved values remain compatible with trip rules. */}
-      <View style={styles.teamFormatGrid} accessibilityRole="radiogroup" accessibilityLabel="Team competition">
-          {([
-            ["2 Teams", "Teams"], ["Pairs", "2-Ball"], ["3-Ball", "3-Ball"], ["4-Ball", "4-Ball"],
-          ] as const).map(([value, label]) => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: current === value, disabled: readOnly }} disabled={readOnly}
-            onPress={() => write("localCompetitionType", { ...types, team: value })}
-            style={({ pressed }) => [styles.teamFormatOption, current === value && styles.teamFormatOptionOn, pressed && !readOnly && { opacity: 0.78 }, readOnly && styles.dim]}>
-            <GlassBacking radius={radius.control} tint={glassGoldTint} />
-            <Text style={[styles.teamFormatOptionText, current === value && styles.teamFormatOptionTextOn]}>{label}</Text>
-          </Pressable>)}
-      </View>
+      {/* iPhone Settings-style lists (owner 2026-12-16: cleaner, no boxes); saved values unchanged. */}
+      <PickList boxes title="Format" disabled={readOnly} value={current}
+        items={[["2 Teams", "Teams"], ["Pairs", "Pairs"], ["3-Ball", "3-Ball"], ["4-Ball", "4-Ball"]]}
+        onPick={(value) => void write("localCompetitionType", { ...types, team: value })} />
       {current && <>
-        <Text style={styles.label}>Team scoring</Text>
-        <View style={styles.teamScoringChoices} accessibilityRole="radiogroup" accessibilityLabel="Team scoring">
-          {([ ["points", "Points per match"], ["strokes", "Total Strokes"] ] as const).map(([value, label]) => {
-            const selected = value === "points" ? teamWinOf(values).by === "points" : teamWinOf(values).by !== "points";
-            return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: selected, disabled: readOnly }} disabled={readOnly}
-              onPress={() => {
-                const by = teamWinOf(values).by;
-                if (value === "points" ? by !== "points" : by === "points") setWinBy(value);
-              }}
-              style={[styles.teamScoringOption, selected && styles.teamScoringOptionOn, readOnly && styles.dim]}>
-              <GlassBacking radius={radius.control} tint={glassGoldTint} />
-              <Text style={[styles.teamScoringOptionText, selected && styles.teamFormatOptionTextOn]}>{label}</Text>
-            </Pressable>;
-          })}
-        </View>
-        {teamWinOf(values).by === "points" && <Text style={styles.muted}>Choose the match format for each round in the round settings below.</Text>}
-        {teamWinOf(values).by !== "points" && <>
-          <Text style={styles.label}>Scores that count</Text>
-          <Text style={styles.muted}>Choose whether every player counts or the team drops its highest scores.</Text>
-          <View style={styles.teamScoreModes} accessibilityRole="radiogroup" accessibilityLabel="Total Strokes scoring method">
-            {([
-              ["strokes", "Everyone counts", "All players’ scores count each round."],
-              ["counting", "Drop players each round", "Count the team’s best scores in each round."],
-              ["players", "Drop players for the trip", "Count the best player totals across the competition."],
-            ] as const).map(([value, label, note]) => {
-              const selected = teamWinOf(values).by === value;
-              return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: selected, disabled: readOnly }} disabled={readOnly}
-                onPress={() => setWinBy(value)} style={[styles.teamScoreMode, selected && styles.teamScoreModeOn, readOnly && styles.dim]}>
-                <GlassBacking radius={radius.control} tint={glassGoldTint} />
-                <Text style={[styles.teamScoreModeTitle, selected && styles.teamFormatOptionTextOn]}>{label}</Text>
-                <Text style={styles.teamScoreModeNote}>{note}</Text>
-              </Pressable>;
-            })}
-          </View>
-          {(teamWinOf(values).by === "counting" || teamWinOf(values).by === "players") && <Stepper small
-            label={teamWinOf(values).by === "players" ? "Players to drop for the trip" : "Players to drop each round"}
+        <PickList boxes title="Scoring" disabled={readOnly} value={teamWinOf(values).by === "points" ? "points" : "strokes"}
+          items={[["points", "Points per match"], ["strokes", "Total strokes"]]}
+          onPick={(value) => {
+            const by = teamWinOf(values).by;
+            if (value === "points" ? by !== "points" : by === "points") setWinBy(value);
+          }} />
+        {teamWinOf(values).by !== "points" && <PickList boxes title="Scores that count" disabled={readOnly} value={teamWinOf(values).by}
+          items={[["strokes", "Everyone counts"], ["counting", "Drop each round"], ["players", "Drop for the trip"]]}
+          onPick={setWinBy}>
+          {(teamWinOf(values).by === "counting" || teamWinOf(values).by === "players") && <View style={styles.pickStepper}><Stepper small
+            label={teamWinOf(values).by === "players" ? "Drop for the trip" : "Drop each round"}
             value={Math.max(0, teamSize - Math.min(teamSize, teamWinOf(values).count))} min={0} max={Math.max(0, teamSize - 1)}
-            disabled={readOnly} onChange={(drop) => write("teamWinCount", Math.max(1, teamSize - drop))} />}
-        </>}
+            disabled={readOnly} onChange={(drop) => write("teamWinCount", Math.max(1, teamSize - drop))} /></View>}
+        </PickList>}
       </>}
-    </View> : <Box title="Individual competition">
-      <Chips items={options.map((o) => [o ?? "none", o ?? "None"] as [string, string])} value={current ?? "none"} disabled={readOnly}
-        onChange={(v) => write("localCompetitionType", { ...types, [kind]: v === "none" ? null : v })} />
-    </Box>}
-    {/* Team rounds are grouped by date without boxes; Individual keeps the existing schedule rows. */}
-    {current && !view.slots.length && <Text style={styles.muted}>Add rounds in Golf Schedule first.</Text>}
-    {kind === "team" && current && view.days.map((day) => <View key={day.date} style={styles.teamRoundDay}>
-      <Text style={styles.teamRoundDate}>{roundDay(day.date)}</Text>
-      {day.slots.map((slot) => {
-        const on = compRounds[slot.key] ?? true, locked = readOnly || locksOf(slot, values, scoring).round;
-        const fmt = formats[slot.key] ?? defaultRoundComp(total);
-        const expanded = expandedTeamRound === slot.key;
-        return <View key={slot.key} style={styles.teamRound}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Round ${slot.number}, ${slot.course} settings`}
-            accessibilityState={{ expanded }} onPress={() => setExpandedTeamRound(expanded ? null : slot.key)} style={({ pressed }) => pressed && { opacity: 0.78 }}>
-            {/* The one round box (owner 2026-12-16); tap opens this round's format selectors under it. */}
-            <RoundBox number={slot.number} date={slot.date} course={slot.course} info={roundBoxInfo(values, slot.key)} />
-          </Pressable>
-          {expanded && <RoundFormat key={`${slot.key}-${JSON.stringify(fmt)}-${on}`} value={fmt} inComp={on} disabled={locked || !saveWith} stablefordBlocked={stablefordBlocked}
-            hideHeadings dense nassauFirst liquidGlassSelectors
-            formats={current === "Pairs" ? PAIR_FORMATS : undefined}
-            onSave={(next, keep) => saveWith!((latest) => {
-              const rounds = { ...((latest.compRounds as Record<string, boolean> | undefined) ?? {}), [slot.key]: keep };
-              const saved = { ...((latest.compFormats as Record<string, RoundCompSettings> | undefined) ?? {}) };
-              if (keep) saved[slot.key] = next; else delete saved[slot.key];
-              return { compRounds: rounds, compFormats: saved };
-            })} />}
-        </View>;
-      })}
-    </View>)}
-    {kind === "individual" && current && view.slots.map((slot) => {
-      return <RoundBox key={slot.key} number={slot.number} date={slot.date} course={slot.course} info={roundBoxInfo(values, slot.key)} />;
-    })}
+    </View> : <View style={styles.teamCompetition}>
+      {/* Indi: the format only, two boxes; rounds are set later (owner 2026-12-16). On / off is the Indi Comp card. */}
+      <PickList boxes title="Format" disabled={readOnly} value={current}
+        items={[["Stroke Play", "Stroke Play"], ["Stableford", "Stableford"]]}
+        onPick={(value) => void write("localCompetitionType", { ...types, individual: value })} />
+    </View>}
   </>;
 }
 
@@ -337,9 +276,13 @@ function NassauPointSteppers({ draft, set, disabled }: { draft: RoundCompSetting
   </View>;
 }
 
-export function RoundFormat({ value, inComp, onSave, disabled, competition = true, times, locks, onUnlock, roundNumber = 0, formats, hideHeadings = false, dense = false, nassauFirst = false, liquidGlassSelectors = false, stablefordBlocked = null, onChange, hideSave = false }: { value: RoundCompSettings; inComp: boolean;
+export function RoundFormat({ value, inComp, onSave, disabled, competition = true, times, locks, onUnlock, roundNumber = 0, formats, hideHeadings = false, headings, dense = false, nassauFirst = false, liquidGlassSelectors = false, stablefordBlocked = null, onChange, hideSave = false, autoSave = false }: { value: RoundCompSettings; inComp: boolean;
+  /** Heading words (owner 2026-12-16, round Comp tab: Match Format, Match Decided By, Handicapped?), with more space between. */
+  headings?: { format: string; matchType: string; scoring: string };
   /** The round page's Comp tab (owner 2026-12-16): every edit goes up and the round's own Save saves it, so this box shows no Save (`hideSave`). */
   onChange?: (draft: RoundCompSettings, inComp: boolean) => void; hideSave?: boolean;
+  /** Trip builder (owner 2026-12-16): no Save button; closing the box or leaving the page saves it. */
+  autoSave?: boolean;
   /** Counting Scores' "Count by Stableford" is refused with this note (the trip adds strokes across rounds, owner rule 2026-12-16). */
   stablefordBlocked?: string | null;
   /** `times` null = this box doesn't edit tee times (they live on the Tee Sheet tab), so the save leaves them alone. */
@@ -354,6 +297,13 @@ export function RoundFormat({ value, inComp, onSave, disabled, competition = tru
   const reported = useRef(false);
   useEffect(() => { if (reported.current) onChange?.(draft, on); reported.current = true; }, [draft, on]); // eslint-disable-line react-hooks/exhaustive-deps
   const changed = (competition && (on !== inComp || (on && JSON.stringify(draft) !== JSON.stringify(value)))) || JSON.stringify(timeDraft) !== JSON.stringify(times ?? []);
+  // Trip builder: save whatever changed when the box closes or the page is left (no confirm, no Save button).
+  const latest = useRef({ changed, draft, on, timeDraft });
+  latest.current = { changed, draft, on, timeDraft };
+  useEffect(() => () => {
+    const l = latest.current;
+    if (autoSave && l.changed && !disabled) void onSave(l.draft, l.on, times ? l.timeDraft : null);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const nassauControl = liquidGlassSelectors ? <View style={styles.roundGlassToggle}>
     <Text style={styles.value}>Nassau</Text>
     <Pressable accessibilityRole="button" accessibilityLabel="What is Nassau?" hitSlop={10} style={styles.info}
@@ -379,8 +329,9 @@ export function RoundFormat({ value, inComp, onSave, disabled, competition = tru
     setBusy(false);
     if (!ok) Alert.alert("Couldn't save this round", "Check your connection and try again.");
   };
-  return <View style={{ gap: dense ? 2 : 6 }}>
-    {competition && <>{!hideHeadings && <Text style={styles.label}>Format</Text>}
+  const spaced = headings ? styles.spacedLabel : null;
+  return <View style={{ gap: headings ? 8 : dense ? 2 : 6 }}>
+    {competition && <>{!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel, spaced]}>{headings?.format ?? "Format"}</Text>}
     <FormatSlider compact liquidGlass={liquidGlassSelectors} options={["None", ...(formats ?? ROUND_FORMATS.map((f) => f.name))]} value={on ? draft.format : "None"} disabled={disabled}
       onChange={(format) => {
         if (format === "None") { setOn(false); return; }
@@ -390,12 +341,12 @@ export function RoundFormat({ value, inComp, onSave, disabled, competition = tru
         else { const { count: _count, countBy: _countBy, ...rest } = draft; setDraft({ ...rest, format: format as RoundCompSettings["format"], matchType: draft.format === COUNTING_SCORES ? "Match Play" : draft.matchType }); }
       }} />
     {on && isCountingScores(draft) && <>
-      {!hideHeadings && <Text style={styles.label}>Scoring</Text>}
+      {!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel, spaced]}>{headings?.scoring ?? "Scoring"}</Text>}
       {liquidGlassSelectors ? <GlassSegments role="radio" label="Scoring" items={["Gross", "Net", "Both"].map((id) => ({ id, text: id }))} value={draft.scoring} disabled={disabled} onPress={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} style={styles.roundGlassSegments} />
         : <FormatSlider compact label="Scoring" options={["Gross", "Net", "Both"]} value={draft.scoring} disabled={disabled} onChange={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} />}
       <Stepper small label="Count" value={countOf(draft)} min={1} max={MAX_TRIP_PLAYERS} step={1} disabled={disabled} onChange={(count) => set({ count })} />
       {/* Count by (owner 2026-12-16): each team's best stroke totals (lowest wins) or best Stableford points (most wins). */}
-      {!hideHeadings && <Text style={styles.label}>Count by</Text>}
+      {!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel]}>Count by</Text>}
       <GlassSegments role="radio" label="Count by" items={[{ id: "strokes", text: "Strokes" }, { id: "stableford", text: "Stableford" }]} value={countByOf(draft)} disabled={disabled}
         onPress={(by) => {
           if (by === "stableford" && stablefordBlocked) { Alert.alert("Can't count Stableford here", stablefordBlocked); return; }
@@ -404,10 +355,10 @@ export function RoundFormat({ value, inComp, onSave, disabled, competition = tru
         }} style={styles.roundGlassSegments} />
     </>}
     {on && !isCountingScores(draft) && <>
-      {!hideHeadings && <Text style={styles.label}>Match type</Text>}
+      {!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel, spaced]}>{headings?.matchType ?? "Match type"}</Text>}
       {liquidGlassSelectors ? <GlassSegments role="radio" label="Match type" items={["Match Play", "Stroke Play"].map((id) => ({ id, text: id }))} value={draft.matchType} disabled={disabled} onPress={(matchType) => set({ matchType: matchType as RoundCompSettings["matchType"] })} style={styles.roundGlassSegments} />
         : <FormatSlider compact label="Match type" options={["Match Play", "Stroke Play"]} value={draft.matchType} disabled={disabled} onChange={(matchType) => set({ matchType: matchType as RoundCompSettings["matchType"] })} />}
-      {!hideHeadings && <Text style={styles.label}>Scoring</Text>}
+      {!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel, spaced]}>{headings?.scoring ?? "Scoring"}</Text>}
       {liquidGlassSelectors ? <GlassSegments role="radio" label="Scoring" items={["Gross", "Net", "Both"].map((id) => ({ id, text: id }))} value={draft.scoring} disabled={disabled} onPress={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} style={styles.roundGlassSegments} />
         : <FormatSlider compact label="Scoring" options={["Gross", "Net", "Both"]} value={draft.scoring} disabled={disabled} onChange={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} />}
       {nassauFirst ? <>{nassauControl}{draft.nassau ? <NassauPointSteppers draft={draft} set={set} disabled={disabled} /> : <Stepper small label="Points per match" value={draft.pointsPerMatch} min={0} max={10} step={0.5} disabled={disabled} onChange={(pointsPerMatch) => set({ pointsPerMatch })} />}</>
@@ -420,7 +371,7 @@ export function RoundFormat({ value, inComp, onSave, disabled, competition = tru
     </>}
     {locks?.reason && <Text style={styles.muted}>{locks.reason}</Text>}
     {locks?.lockable && onUnlock && <RoundUnlock unlocked={locks.unlocked} round={roundNumber} onChange={onUnlock} />}
-    {!hideSave && <Pressable accessibilityRole="button" accessibilityLabel="Save this round" accessibilityState={{ disabled: !changed || busy, busy }} disabled={!changed || busy || disabled} onPress={() => void save()}
+    {!hideSave && !autoSave && <Pressable accessibilityRole="button" accessibilityLabel="Save this round" accessibilityState={{ disabled: !changed || busy, busy }} disabled={!changed || busy || disabled} onPress={() => void save()}
       style={({ pressed }) => [styles.roundSave, (!changed || busy) && styles.roundSaveOff, pressed && { opacity: 0.8 }]}>
       <Text style={[styles.roundSaveText, (!changed || busy) && styles.roundSaveTextOff]}>{busy ? "Saving…" : changed ? "Save" : "Saved"}</Text>
     </Pressable>}
@@ -692,70 +643,54 @@ export function MatchSelection({ values, write, saveWith, basis, readOnly, scori
   const slotOf = (key: string) => slots.find((s) => s.key === key) ?? view.slots.find((s) => s.key === key);
   const [editing, setEditing] = useState<MatchSelectionBox | null>(null);
   const [isNew, setIsNew] = useState(false);
+  // Group pairings (owner 2026-12-16): a Counting Scores round picks how its tee groups are set; co-organizers can too.
+  const [grouping, setGrouping] = useState<ScheduleSlot | null>(null);
+  const counting = (key: string) => isCountingScores((formats[key] ?? {}) as RoundCompSettings);
+  const saveGroups = (key: string, mode: GroupMode) => {
+    setGrouping(null);
+    void (saveWith ? saveWith((latest) => ({ roundGroups: { ...((latest.roundGroups as Record<string, string> | undefined) ?? {}), [key]: mode } }))
+      : write("roundGroups", { ...((values.roundGroups as Record<string, string> | undefined) ?? {}), [key]: mode }));
+  };
   // Auto save (owner 2026-12-06): every create / edit / delete saves straight away, built on the latest saved settings.
   const saveBoxes = (change: (list: MatchSelectionBox[]) => MatchSelectionBox[]): Promise<boolean> => saveWith
     ? saveWith((latest) => ({ matchSelectionBoxes: change(savedBoxes(latest) ?? boxesFromLegacy(latest, slots.map((s) => s.key))) }))
     : Promise.resolve(write("matchSelectionBoxes", change(boxes))).then((ok) => ok !== false);
   const title = (box: MatchSelectionBox) => box.method === "Match Draft" ? `Selection Room ${boxes.filter((b) => b.method === "Match Draft").indexOf(box) + 1}` : METHOD_LABEL[box.method];
-  // Owner 2026-12-15: no Create / Edit buttons: every round is a card, and tapping it opens that round's match selection
-  // settings (its saved box, or a new one for just that round that saves when you tap Done).
+  // Owner 2026-12-16: one match selection per round, no grouping and no time. Tapping a round's card opens its settings:
+  // its own saved settings, or (no settings yet / it was grouped with other rounds) new ones for just this round. A round
+  // with nothing saved runs as the default match draft (matchDraftRounds), under the same id, so saving keeps it.
   const openRound = (key: string, box: MatchSelectionBox | null) => {
-    if (box) { setIsNew(false); setEditing(box); return; }
+    if (box && box.rounds.length === 1) { setIsNew(false); setEditing(box); return; }
     setIsNew(true);
-    setEditing({ id: newBoxId(boxes), method: "Match Draft", draftType: "Response", firstTeam: 0, rounds: [key], date: "", time: "", putForwardMinutes: 3 });
+    setEditing(box ? { ...box, id: newBoxId(boxes), rounds: [key] }
+      : { id: defaultBoxId(key), method: "Match Draft", draftType: "Response", firstTeam: 0, rounds: [key], date: "", time: "", putForwardMinutes: 3 });
   };
   const commit = (box: MatchSelectionBox) => {
-    if (!box.rounds.length) { Alert.alert("Pick at least one round", "A match selection needs at least one round."); return; }
-    // Owner 2026-12-16: no selection day / time: captains start it whenever, so no "too early" check.
-    const sorted = { ...box, rounds: [...box.rounds].sort((x, y) => (slotOf(x)?.number ?? 0) - (slotOf(y)?.number ?? 0)) };
     const adding = isNew;
     setEditing(null);
-    // A new box gets its id from the latest saved list, so two phones creating at once can't overwrite each other's box.
-    void saveBoxes((list) => putBox(list, adding && list.some((b) => b.id === sorted.id) ? { ...sorted, id: newBoxId(list) } : sorted)).then((ok) => {
-      // Manual (owner 2026-12-05): make the box, then go straight in and place the players.
-      if (ok && adding && sorted.method === "Manual" && onOpenRoom) onOpenRoom(sorted.rounds[0]);
+    // A new grouped-round copy gets its id from the latest saved list, so two phones saving at once can't overwrite each other.
+    const fresh = (list: MatchSelectionBox[]) => adding && box.id !== defaultBoxId(box.rounds[0]) && list.some((b) => b.id === box.id) ? { ...box, id: newBoxId(list) } : box;
+    void saveBoxes((list) => putBox(list, fresh(list))).then((ok) => {
+      // Manual (owner 2026-12-05): save it, then go straight in and place the players.
+      if (ok && adding && box.method === "Manual" && onOpenRoom) onOpenRoom(box.rounds[0]);
     });
   };
 
-  // Pick Matches (owner 2026-12-15): rounds that can still move = not played / set, and not in a started selection.
-  const startedRounds = new Set(boxes.filter((b) => started[b.id]).flatMap((b) => b.rounds));
-  const movable = (key: string) => { const slot = slotOf(key); return !!slot && !closed(slot) && !startedRounds.has(key); };
-  const open = slots.map((s) => s.key).filter(movable);
-  const grouping = groupingOf(boxes, open);
-  const NEW_BOX = { method: "Match Draft" as const, draftType: "Response" as const, firstTeam: 0 as const, date: "", time: "", putForwardMinutes: 3 };
-  // Custom (owner 2026-12-15): opens a sheet where each round gets a session number.
-  const [customOpen, setCustomOpen] = useState(false);
-  const regroup = (mode: BoxGrouping) => {
-    if (mode === "custom") { setCustomOpen(true); return; }
-    if (mode === grouping) return;
-    void saveBoxes((list) => regroupBoxes(list, open, mode, NEW_BOX));
-  };
-  const saveCustom = (groups: string[][]) => { setCustomOpen(false); void saveBoxes((list) => setGroups(list, groups, NEW_BOX)); };
-  // Cards grouped under their selection's day and time; a round with no selection stands alone.
-  const groups: { box: MatchSelectionBox | null; slots: ScheduleSlot[] }[] = [];
-  for (const s of slots) {
-    const box = boxes.find((b) => b.rounds.includes(s.key)) ?? null;
-    const same = box && groups.find((g) => g.box?.id === box.id);
-    if (same) same.slots.push(s); else groups.push({ box, slots: [s] });
-  }
-  const roundChoices = slots.map((s) => ({ key: s.key, label: `Round ${s.number}${s.course ? ` · ${s.course}` : ""}`, locked: !movable(s.key) }));
-
   return <>
-    {!readOnly && open.length > 1 && <SelectField tone="dark" label="Pick Matches" value={grouping}
-      options={[{ value: "all", label: "All Rounds At Once" }, { value: "one", label: "One Round At A Time" }, { value: "two", label: "Two Rounds At A Time" }, { value: "custom", label: "Custom" }]}
-      onChange={(v) => regroup(v as BoxGrouping)} />}
-    {groups.map(({ box, slots: inGroup }, gi) => <View key={box?.id ?? inGroup[0].key} style={{ gap: 6 }}>
-      <Text style={{ fontFamily: fonts.semibold, fontSize: 18, color: colors.white }}>{box?.method === "Manual" ? `Session ${gi + 1} · Manual` : `Session ${gi + 1}`}</Text>
-      {inGroup.map((s) => {
-        const card = <ScheduleRoundBox round={{ ...s, formatLine: null }} competitive size="settings" stackedComp comp={roundCompParts(values, s.key)} />;
-        return readOnly || closed(s) ? <View key={s.key} style={[styles.pickRing, closed(s) && styles.dim]}>{card}</View>
-          : <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={`Round ${s.number} match selection settings`} onPress={() => openRound(s.key, box)} style={({ pressed }) => [styles.pickRing, pressed && { opacity: 0.8 }]}>{card}</Pressable>;
-      })}
-    </View>)}
+    {slots.map((s) => {
+      const box = boxes.find((b) => b.rounds.includes(s.key)) ?? null;
+      const card = <ScheduleRoundBox round={{ ...s, formatLine: null }} competitive size="settings" stackedComp comp={roundCompParts(values, s.key)} />;
+      return readOnly || closed(s) ? <View key={s.key} style={[styles.pickRing, closed(s) && styles.dim]}>{card}</View>
+        : <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={`Round ${s.number} match selection settings`} onPress={() => counting(s.key) ? setGrouping(s) : openRound(s.key, box)} style={({ pressed }) => [styles.pickRing, pressed && { opacity: 0.8 }]}>{card}</Pressable>;
+    })}
     {!slots.length && <Text style={styles.muted}>No rounds yet.</Text>}
 
-    <Modal visible={customOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setCustomOpen(false)}>
-      {customOpen && <CustomGroups open={open} boxes={boxes} labelOf={(key) => roundChoices.find((r) => r.key === key)?.label ?? key} onSave={saveCustom} />}
+    <Modal visible={!!grouping} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setGrouping(null)}>
+      {grouping && <View style={{ flex: 1, backgroundColor: colors.maroon900, padding: 20, gap: 16 }}>
+        <Text style={styles.pickHeading}>{`Round ${grouping.number}`}</Text>
+        <PickList boxes title="Groups" disabled={!!started[(boxes.find((b) => b.rounds.includes(grouping.key))?.id) ?? defaultBoxId(grouping.key)]}
+          value={groupModeOf(values, grouping.key)} items={GROUP_MODES.map((mode) => [mode, mode] as const)} onPick={(mode) => saveGroups(grouping.key, mode as GroupMode)} />
+      </View>}
     </Modal>
     <Modal visible={!!editing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditing(null)}>
       {editing && <BoxSheet box={editing} isNew={isNew} started={!!started[editing.id]} teamLabel={teamLabel}
@@ -768,30 +703,6 @@ export function MatchSelection({ values, write, saveWith, basis, readOnly, scori
  * The 85% slide-up for one box (owner 2026-12-06): day and time on top, then Selection Room or Manual, pick type, who puts
  * forward first, the timers, then Create. The rounds were already picked on the Match Selection screen.
  */
-/** Custom Pick Matches (owner 2026-12-15): a Session dropdown per round; rounds with the same session are picked together. */
-function CustomGroups({ open, boxes, labelOf, onSave }: { open: string[]; boxes: MatchSelectionBox[]; labelOf: (key: string) => string; onSave: (groups: string[][]) => void }) {
-  const colors = useTripColors();
-  const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const [session, setSession] = useState<Record<string, number>>(() => {
-    const ids: string[] = [];
-    return Object.fromEntries(open.map((key) => {
-      const id = boxes.find((b) => b.rounds.includes(key))?.id ?? `round:${key}`;
-      if (!ids.includes(id)) ids.push(id);
-      return [key, ids.indexOf(id) + 1];
-    }));
-  });
-  const options = open.map((_, i) => ({ value: String(i + 1), label: `Session ${i + 1}` }));
-  const save = () => onSave(open.map((_, i) => open.filter((key) => session[key] === i + 1)).filter((g) => g.length));
-  return <View style={styles.sheet}>
-    <View style={styles.sheetTop}><Text style={styles.sheetTitle}>Custom</Text></View>
-    <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 40 }}>
-      {open.map((key) => <SelectField key={key} tone="dark" label={labelOf(key)} value={String(session[key] ?? 1)} options={options}
-        onChange={(v) => setSession((cur) => ({ ...cur, [key]: Number(v) }))} />)}
-      <Pressable accessibilityRole="button" onPress={save} style={styles.roundSave}><Text style={styles.roundSaveText}>Done</Text></Pressable>
-    </ScrollView>
-  </View>;
-}
-
 /** A section label with a "?" beside it: tap for a short explanation of what each choice under it means (owner 2026-12-15). */
 function HelpLabel({ label, help }: { label: string; help: string }) {
   const colors = useTripColors();
@@ -965,29 +876,55 @@ function Chips<T extends string | number>({ items, value, onChange, disabled = f
   return <View style={styles.chips}>{items.map(([v, label]) => <Pressable key={String(v)} accessibilityRole="radio" accessibilityState={{ checked: value === v, disabled }} disabled={disabled} onPress={() => onChange(v)}
     style={[styles.chip, value === v && styles.chipOn, disabled && styles.dim]}><Text style={[styles.chipText, value === v && styles.chipTextOn]}>{label}</Text></Pressable>)}</View>;
 }
+/** One choice from a short list, drawn like iPhone Settings: small heading, rounded group; the picked row fills gold. */
+function PickList({ title, items, value, onPick, disabled = false, children, boxes = false }: { title: string; items: readonly (readonly [string, string])[]; value: string | null | undefined; onPick: (value: string) => void; disabled?: boolean; children?: React.ReactNode;
+  /** Two boxes per row instead of list rows (Team Comp format + scoring, owner 2026-12-16). */ boxes?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const pick = (id: string, on: boolean) => { if (!on) { void Haptics.selectionAsync().catch(() => undefined); onPick(id); } };
+  if (boxes) return <View style={styles.pickSection}>
+    <Text style={styles.pickHeading}>{title}</Text>
+    <View style={styles.pickBoxes} accessibilityRole="radiogroup" accessibilityLabel={title}>
+      {items.map(([id, label]) => {
+        const on = value === id;
+        return <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on, disabled }} disabled={disabled} onPress={() => pick(id, on)}
+          style={({ pressed }) => [styles.pickBox, items.length === 3 && styles.pickBoxThird, pressed && !disabled && styles.pickPressed, on && styles.pickRowOn, disabled && styles.dim]}>
+          <Text style={[styles.pickText, items.length === 3 && styles.pickTextSmall, on && styles.pickTextOn]} numberOfLines={2}>{label}</Text>
+        </Pressable>;
+      })}
+    </View>
+    {children ? <View style={[styles.pickGroup, styles.pickStepperBox]}>{children}</View> : null}
+  </View>;
+  return <View style={styles.pickSection}>
+    <Text style={styles.pickHeading}>{title}</Text>
+    <View style={styles.pickGroup} accessibilityRole="radiogroup" accessibilityLabel={title}>
+      {items.map(([id, label], i) => {
+        const on = value === id;
+        return <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on, disabled }} disabled={disabled}
+          onPress={() => pick(id, on)}
+          style={({ pressed }) => [styles.pickRow, i > 0 && styles.pickDivider, pressed && !disabled && styles.pickPressed, on && styles.pickRowOn, disabled && styles.dim]}>
+          <Text style={[styles.pickText, on && styles.pickTextOn]}>{label}</Text>
+        </Pressable>;
+      })}
+      {children ? <View style={styles.pickDivider}>{children}</View> : null}
+    </View>
+  </View>;
+}
+
 function Stepper({ label, value, min, max, step = 1, onChange, disabled = false, small = false, scorecardStyle = false }: { label: string; value: number; min: number; max: number; step?: number; onChange: (n: number) => void; disabled?: boolean; scorecardStyle?: boolean;
   /** Smaller − / + (Trip Settings' round format, owner 2026-12-01). */
   small?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const btn = [styles.step, small && styles.stepSmall], txt = [styles.stepText, small && styles.stepTextSmall];
   return <View style={[scorecardStyle ? styles.scorecardStepper : styles.toggle, disabled && styles.dim]}><Text style={[styles.value, { flex: 1 }, scorecardStyle && styles.scorecardStepperLabel]}>{label}</Text>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Less ${label}`} disabled={disabled || value <= min} onPress={() => onChange(Math.max(min, value - step))} style={[scorecardStyle && styles.scorecardStep, !scorecardStyle && btn]}><Text style={[scorecardStyle && styles.scorecardStepText, !scorecardStyle && txt]}>−</Text></Pressable>
     <Text style={[styles.stepValue, scorecardStyle && styles.scorecardStepValue]} accessibilityLiveRegion="polite">{value}</Text>
-    <Pressable accessibilityRole="button" accessibilityLabel={`More ${label}`} disabled={disabled || value >= max} onPress={() => onChange(Math.min(max, value + step))} style={[scorecardStyle && styles.scorecardStep, !scorecardStyle && btn]}><Text style={[scorecardStyle && styles.scorecardStepText, !scorecardStyle && txt]}>+</Text></Pressable></View>;
+    <AppleStepper label={label} small={small} disabled={disabled} minusDisabled={value <= min} plusDisabled={value >= max}
+      onMinus={() => onChange(Math.max(min, value - step))} onPlus={() => onChange(Math.min(max, value + step))} /></View>;
 }
 function Small({ label, onPress }: { label: string; onPress: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <Pressable accessibilityRole="button" onPress={onPress} style={styles.small}><Text style={styles.smallText}>{label}</Text></Pressable>;
-}
-/** An empty date / time box: a bubble with dashes for the numbers (owner 2026-12-15). Tapping it saves the first value. */
-function SetButton({ label, placeholder, onPress }: { label: string; placeholder: string; onPress: () => void }) {
-  const colors = useTripColors();
-  return <Pressable accessibilityRole="button" accessibilityLabel={`Set ${label}`} onPress={onPress} hitSlop={8}
-    style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.gold, backgroundColor: colors.tripPillFill }}>
-    <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: colors.gold, letterSpacing: 1 }}>{placeholder}</Text>
-  </Pressable>;
 }
 function TimeField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled: boolean }) {
   const colors = useTripColors();
@@ -996,9 +933,11 @@ function TimeField({ label, value, onChange, disabled }: { label: string; value:
   const pick = (e: DateTimePickerEvent, d?: Date) => { if (e.type === "set" && d) onChange(`${pad(d.getHours())}:${pad(d.getMinutes())}`); };
   return <View style={[styles.toggle, { flex: 1 }]}><Text style={styles.value}>{label}</Text>
     {disabled ? <Text style={styles.value}>{value ? timeLabel(value) : "Not set"}</Text>
-      // Empty (owner 2026-12-15 fix): the picker showed 8:00 and picking 8:00 saved nothing; Set saves 8:00 first.
-      : !value ? <SetButton label={label} placeholder="--:--" onPress={() => onChange("08:00")} />
-      : <DateTimePicker value={new Date(2000, 0, 1, h || 8, m || 0)} mode="time" display="compact" minuteInterval={5} onChange={pick} themeVariant="dark" accentColor={colors.gold} accessibilityLabel={label} />}</View>;
+      // Empty: Apple's Add Time (owner 2026-12-16); it saves 8:00, then the native iOS time picker shows, with Clear.
+      : !value ? <AddDateTime kind="time" label={label} onPress={() => onChange("08:00")} />
+      : <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <DateTimePicker value={new Date(2000, 0, 1, h || 8, m || 0)} mode="time" display="compact" minuteInterval={5} onChange={pick} themeVariant="dark" accentColor={colors.gold} accessibilityLabel={label} />
+        <ClearDateTime label={label} onPress={() => onChange("")} /></View>}</View>;
 }
 function DateField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled: boolean }) {
   const colors = useTripColors();
@@ -1007,22 +946,30 @@ function DateField({ label, value, onChange, disabled }: { label: string; value:
   const pick = (e: DateTimePickerEvent, d?: Date) => { if (e.type === "set" && d) onChange(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`); };
   return <View style={styles.toggle}><Text style={[styles.value, { flex: 1 }]}>{label}</Text>
     {disabled ? <Text style={styles.value}>{value || "Not set"}</Text>
-      // Empty (owner 2026-12-15 fix): the picker showed today and picking today saved nothing; Set saves today first.
-      : !value ? <SetButton label={label} placeholder="--/--/----" onPress={() => { const d = new Date(); onChange(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`); }} />
-      : <DateTimePicker value={base} mode="date" display="compact" onChange={pick} themeVariant="dark" accentColor={colors.gold} accessibilityLabel={label} />}</View>;
+      // Empty: Apple's Add Date (owner 2026-12-16); it saves today, then the native iOS date picker shows, with Clear.
+      : !value ? <AddDateTime kind="date" label={label} onPress={() => { const d = new Date(); onChange(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`); }} />
+      : <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <DateTimePicker value={base} mode="date" display="compact" onChange={pick} themeVariant="dark" accentColor={colors.gold} accessibilityLabel={label} />
+        <ClearDateTime label={label} onPress={() => onChange("")} /></View>}</View>;
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  teamCompetition: { gap: 8 },
-  teamFormatGrid: { flexDirection: "row", flexWrap: "nowrap", gap: 4 },
-  teamScoringChoices: { flexDirection: "row", gap: 4 },
-  teamScoringOption: { flex: 1, minHeight: 42, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(220,196,149,0.35)", backgroundColor: "rgba(255,255,255,0.035)", overflow: "hidden", alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  teamScoringOptionOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.14)" },
-  teamScoringOptionText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.cream, textAlign: "center" },
-  teamScoreModes: { gap: 8 },
-  teamScoreMode: { minHeight: 54, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(220,196,149,0.35)", backgroundColor: "rgba(255,255,255,0.035)", overflow: "hidden", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 8, gap: 2 },
-  teamScoreModeOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.14)" },
-  teamScoreModeTitle: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
+  teamCompetition: { gap: 22 },
+  pickSection: { gap: 7 },
+  pickHeading: { fontFamily: fonts.semibold, fontSize: 13, letterSpacing: 0.2, color: colors.boardInk, opacity: 0.7, marginLeft: 16, textTransform: "uppercase" },
+  pickGroup: { borderRadius: 12, backgroundColor: "rgba(255,255,255,0.07)", overflow: "hidden" },
+  pickRow: { minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 4 },
+  pickDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.14)" },
+  pickStepper: { paddingHorizontal: 16 },
+  pickBoxes: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  pickBoxThird: { width: "31%", minHeight: 64 },
+  pickTextSmall: { fontSize: 14, lineHeight: 18, textAlign: "center" },
+  pickStepperBox: { marginTop: 2 },
+  pickBox: { width: "48.5%", flexGrow: 1, minHeight: 56, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.07)", alignItems: "center", justifyContent: "center", paddingHorizontal: 10 },
+  pickPressed: { backgroundColor: "rgba(255,255,255,0.06)" },
+  pickText: { fontFamily: fonts.regular, fontSize: 16, color: colors.cream },
+  pickRowOn: { backgroundColor: colors.goldBright },
+  pickTextOn: { fontFamily: fonts.semibold, color: colors.maroon900 },
   teamScoreModeNote: { fontFamily: fonts.regular, fontSize: 11, color: colors.wizardMuted },
   teamRoundDay: { gap: 6, marginTop: 6 },
   teamRoundDate: { paddingBottom: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(220,196,149,0.35)", fontFamily: fonts.semibold, fontSize: 16, color: colors.avatarGold },
@@ -1035,10 +982,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   teamRoundNumber: { fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
   teamRoundCourse: { maxWidth: "100%", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream, textAlign: "center" },
   teamRoundChevron: { width: 20, textAlign: "right", fontSize: 24, lineHeight: 26, color: colors.avatarGold },
-  teamFormatOption: { flex: 1, minWidth: 0, minHeight: 38, paddingHorizontal: 1, borderRadius: 9, borderWidth: 1, borderColor: "rgba(220,196,149,0.35)", backgroundColor: "rgba(255,255,255,0.035)", overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  teamFormatOptionOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.14)" },
-  teamFormatOptionText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.cream },
-  teamFormatOptionTextOn: { color: colors.avatarGold },
   // Tee Sheet / Comp: copied from the trip page's Home · Golf · Venue · Itinerary tabs (trips/[id].tsx tab / tabText / tabLine).
   sectionTabs: { flexDirection: "row", marginTop: 8 },
   sectionTab: { flex: 1, height: 31, alignItems: "center", justifyContent: "flex-start" },
@@ -1070,6 +1013,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   item: { gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   itemTitle: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
+  /** A per-round box's small heading (owner 2026-12-16): a little room above it so it reads as the next slider's title. */
+  denseLabel: { marginTop: 8, marginLeft: 14 },
+  spacedLabel: { marginTop: 14, marginLeft: 2, fontSize: 12 },
   value: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardLink, paddingVertical: 6 },

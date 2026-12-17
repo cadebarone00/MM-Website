@@ -81,7 +81,7 @@ export function useTripMomentum(tripId: string | null): { events: MomentumEvent[
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const refreshRef = useRef<(() => Promise<void>) | null>(null);
   const signalled = useTripLive(tripId, "round", () => void refreshRef.current?.());
-  const every = checkEveryMs(signalled, 10_000);
+  const every = checkEveryMs(signalled, 20_000);
   useEffect(() => {
     if (!tripId) return;
     setEvents([]); setStatus("loading");

@@ -38,7 +38,7 @@ export function useRoundInviteCount(): number | null {
   // New invites arrive as "invites" on my secret channel (docs/architecture/scaling.md); the timer is the backup.
   const [channel, setChannel] = useState<string | null>(null);
   const again = useRef<(() => void) | null>(null);
-  const every = checkEveryMs(useLiveSignal(useMemo(() => channel ? { channel, event: "invites" as const } : null, [channel]), () => again.current?.()), 5000);
+  const every = checkEveryMs(useLiveSignal(useMemo(() => channel ? { channel, event: "invites" as const } : null, [channel]), () => again.current?.()), 30_000);
   useFocusEffect(useCallback(() => {
     let live = true;
     // Round invites only: Trip / Tourney / League invites arrive in Messages (spec "Feature: Messages", 2026-12-01).
@@ -70,7 +70,7 @@ export function RoundInvites({ onCount, onJoined }: { onCount: (n: number) => vo
 
   const [channel, setChannel] = useState<string | null>(null);
   const again = useRef<(() => void) | null>(null);
-  const every = checkEveryMs(useLiveSignal(useMemo(() => channel ? { channel, event: "invites" as const } : null, [channel]), () => again.current?.()), 5000);
+  const every = checkEveryMs(useLiveSignal(useMemo(() => channel ? { channel, event: "invites" as const } : null, [channel]), () => again.current?.()), 30_000);
   useFocusEffect(useCallback(() => {
     let active = true;
     const refresh = async () => { const [reply, live] = await Promise.all([apiJson<{ invitations?: LobbyInvite[]; signalChannel?: unknown }>("/api/app/play-lobby"), apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites")]); if (active && reply.ok) { setLobbies(reply.body.invitations ?? []); setChannel(personalChannelFrom(reply.body.signalChannel)); } if (active && live.ok) setInvites(live.body.invites ?? []); };

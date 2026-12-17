@@ -2,7 +2,6 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { Avatar } from "~/components/Avatar.tsx";
 import { followCountLabel } from "@/lib/platform/liveFollows";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap } from "~/lib/theme.ts";
@@ -33,7 +32,6 @@ export function TripFollowersSheet({ tripId, onClose }: { tripId: string; onClos
         </Pressable>)}
         {others > 0 && <Text style={styles.sub}>{others === 1 ? "1 more without an account" : `${followCountLabel(others)} more without an account`}</Text>}
       </ScrollView>
-      <SheetClose onPress={onClose} corner />
     </SlideUp>
   );
 }

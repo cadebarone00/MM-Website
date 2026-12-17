@@ -167,3 +167,20 @@ test("settlement (owner 2026-12-07): decided slips pay by themselves, once, and 
   assert.equal(parseBook(JSON.parse(JSON.stringify(paid.book)))?.positions[0].settled?.pays, 200, "receipts survive saving");
   assert.equal(parseTrade({ kind: "settle", items: [{ index: 0, key: "x", rate: 1.5 }] }), null);
 });
+
+test("round bonus: 1,000 to start, +500 as each round's day arrives (owner 2026-12-17)", async () => {
+  const { grantedCoins, roundsStarted, ROUND_BONUS } = await import("./predictBook");
+  const { walletPnl } = await import("./predictLeaderboard");
+  assert.equal(ROUND_BONUS, 500);
+  const now = Date.parse("2027-04-24T15:00:00Z");
+  const rounds = [{ roundNumber: 1, playDate: "2027-04-23" }, { roundNumber: 2, playDate: "2027-04-24" }, { roundNumber: 3, playDate: "2027-04-24" },
+    { roundNumber: 4, playDate: "2027-04-26" }, { roundNumber: 5, playDate: null }];
+  assert.equal(roundsStarted(rounds, new Set(), now), 2, "yesterday and today's first round; not the afternoon, later or undated");
+  assert.equal(roundsStarted(rounds, new Set([3]), now), 3, "the afternoon round once it has started");
+  assert.equal(roundsStarted(rounds, new Set([4]), now), 2, "a later day doesn't count early even if opened");
+  assert.equal(grantedCoins(0), 1000);
+  assert.equal(grantedCoins(2), 2000);
+  // 2,000 given, nothing bet, 2,000 left = no profit.
+  assert.equal(walletPnl({ balance: 2000, positions: [] }, new Map(), {}, 80, grantedCoins(2)).pnl, 0);
+  assert.equal(walletPnl({ balance: 2000, positions: [] }, new Map(), {}, 80).pnl, 1000, "old callers still count from 1,000");
+});

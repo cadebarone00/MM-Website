@@ -23,7 +23,13 @@ export function tripSetupFromPreview(match: GolfMatchPreview, structure: Competi
     if (existing) { if (existing.team === null) existing.team = team; return; }
     // The trip data fills in 0 when a golfer's handicap isn't known: treat that as unknown (history or a typical profile decides).
     const real = profiles?.players[name];
-    if (real) { players.set(name, { id: name, name, team, rounds: [], handicapIndex: real.handicapIndex, model: real.model, rates: real.rates }); return; }
+    if (real) {
+      // Same course counts 3x (owner 2026-12-17): each round's own profile rides on the model / rates.
+      const model = real.atRound ? { ...real.model, atRound: real.atRound.map((x) => x?.model ?? null) } : real.model;
+      players.set(name, { id: name, name, team, rounds: [], handicapIndex: real.handicapIndex, model, rates: real.rates,
+        ...(real.atRound ? { roundRates: real.atRound.map((x) => x?.rates ?? null) } : {}) });
+      return;
+    }
     players.set(name, { id: name, name, team, rounds: history[name] ?? [], handicapIndex: Number.isFinite(hcp) && hcp !== 0 ? hcp : null });
   };
   const byRound = new Map<number, TripMatch[]>();
@@ -50,7 +56,8 @@ export function tripSetupFromPreview(match: GolfMatchPreview, structure: Competi
   const roundFormat = (round: number) => saved?.[round]?.[0]?.format ?? match.roundStandings?.find((x) => x.round === round)?.format ?? (round === match.round ? match.format : undefined);
   const fallbackPar = match.par.length === 18 ? match.par : [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
   const rounds = Array.from({ length: Math.max(1, match.roundCount) }, (_, i) => ({
-    course: { par: profiles?.rounds[i]?.par ?? fallbackPar, rating: profiles?.rounds[i]?.rating ?? null, slope: profiles?.rounds[i]?.slope ?? null, strokeIndex: profiles?.rounds[i]?.strokeIndex ?? undefined },
+    course: { par: profiles?.rounds[i]?.par ?? fallbackPar, rating: profiles?.rounds[i]?.rating ?? null, slope: profiles?.rounds[i]?.slope ?? null, strokeIndex: profiles?.rounds[i]?.strokeIndex ?? undefined,
+      ...(profiles?.rounds[i]?.weather ? { weather: profiles.rounds[i].weather } : {}) },
     matches: !structure.team ? [] : fromSaved ? (fromSaved[i + 1] ?? []).filter((m) => !m.open && !m.counting) : byRound.get(i + 1) ?? current,
     // The round's unpaired players (owner 2026-12-08), paired at random by the model on every run.
     ...(() => { const open = structure.team && fromSaved ? fromSaved[i + 1]?.find((m) => m.open) : undefined; return open ? { fill: { ...open, open: open.open! } } : {}; })(),

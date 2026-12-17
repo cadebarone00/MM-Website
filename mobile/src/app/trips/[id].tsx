@@ -1,4 +1,5 @@
 import { savedTeamStrokes, savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
+import { liveTripStats } from "@/lib/platform/liveTripStats";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { decodeBetKey } from "@/lib/platform/predictBetLink";
 import { emptyTripStats } from "~/components/trips/TripStats.tsx";
@@ -65,6 +66,7 @@ import { tripModForCode } from "@/lib/platform/tripMods";
 import { useInviteLink, useTripMomentum, useTripPage } from "~/lib/tripPage.ts";
 import { useTripPlans } from "~/lib/useTripPlans.ts";
 import { useTripRoleMenu } from "~/lib/useTripRoleMenu.ts";
+import { sideGamesOn } from "@/lib/platform/tripSideGames";
 
 type Tab = (typeof GOLF_TRIP_TABS)[number];
 // Apple-style header (spec "Golf Trip Home, Apple look", Phase 2, 2026-12-13): one 44pt glass bar that always stays:
@@ -203,7 +205,15 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
     [setupJson]);
   // Stats are part of every trip from the start (owner 2026-12-06): everyone listed, blank until rounds are submitted.
   // Player Stats counts as on unless the organizer turned it off (same as the website).
-  const tripStats = useMemo(() => live ? emptyTripStats(live.savedTrip.members.flatMap((m) => m.profileId && m.invitationStatus === "accepted" ? [{ profileId: m.profileId, name: m.displayName }] : [])) : undefined, [live]);
+  // Real numbers from the played scorecards (owner 2026-12-16), plus each round's trip handicaps for the player sheet.
+  const tripStats = useMemo(() => {
+    if (!live) return undefined;
+    const members = live.savedTrip.members.flatMap((m) => m.profileId && m.invitationStatus === "accepted" ? [{ profileId: m.profileId, name: m.displayName }] : []);
+    const played = [...(live.played ?? []), ...(live.scoring ? [live.scoring.scoring] : [])];
+    if (!played.length) return emptyTripStats(members);
+    const handicaps = Object.fromEntries(Object.entries(live.netInputs ?? {}).map(([round, net]) => [Number(round), net.handicapById]));
+    return { ...liveTripStats(live.savedTrip.trip.id, played, members), handicaps };
+  }, [live]);
   const title = view?.tripName ?? (state.kind === "imported" ? state.name : name || "Golf trip");
   // Golf Schedule's competition Edit opens Trip Settings straight on that competition (owner 2026-11-30).
   const [settingsStart, setSettingsStart] = useState<"Golf Schedule and Competition" | "Individual Competition" | "Match Selection" | undefined>(undefined);
@@ -357,7 +367,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
         </ScrollView>
       ) : tab === "Golf" ? (
         <PredictCovered.Provider value={menuOpen}><TurnedOnRound.Provider value={seated?.turnedOnAt ? seated.roundNumber : null}><TripGolf openBet={openBet} match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
-          playerStats={live!.setupSnapshot.values.playerStats !== false} tripStats={tripStats} predict={view.predict} games={view.games} setup={live!.setupSnapshot.values as Record<string, unknown>} predictMatches={predictMatches} predictTeamStrokes={predictTeamStrokes}
+          playerStats={live!.setupSnapshot.values.playerStats !== false} tripStats={tripStats} predict={view.predict} games={view.games} setup={live!.setupSnapshot.values as Record<string, unknown>} manager={runsRounds} predictMatches={predictMatches} predictTeamStrokes={predictTeamStrokes}
           teams={view.roster.slots} selectionRounds={view.drafts?.match?.rounds.map((item) => item.number)} onMatchSelection={(round) => { const selection = view.drafts?.match?.rounds.find((item) => item.number === round); if (selection) { setSelectionRound(selection.key); setRoom("selection"); } }}
           notice={live!.scoring?.profileId === live!.viewer.profileId ? tripScoringNote(live!.scoring.scoring, live!.viewer.profileId) : null} /></TurnedOnRound.Provider></PredictCovered.Provider>
       ) : tab === "Venue" ? (
@@ -410,7 +420,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
         {/* Player & Attest (part 2d slice 3): today's round, for a seated member only; the sheet tucks into the bottom. */}
         {/* Until the group starts, Start Round is available in Trip Home's MOM box. */}
         {live.scoring && live.scoring.profileId === live.viewer.profileId && (tab === "Home" || tab === "Golf") && (myGroupStarted
-          ? <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}:${scorecardNow}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={scorecardNow} openSignal={scorecardOpens} onSubmitted={(roundId) => void cardSubmitted(roundId)} match={view?.match ?? null}
+          ? <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}:${scorecardNow}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={scorecardNow} openSignal={scorecardOpens} onSubmitted={(roundId) => void cardSubmitted(roundId)} match={view?.match ?? null} sideGames={sideGamesOn(live.setupSnapshot.values as Record<string, unknown>, tripSchedule(live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis).slots.find((slot) => slot.number === live.scoring!.scoring.roundNumber)?.key ?? null)}
             statsOn={roundStatsOn(live.setupSnapshot.values as Record<string, unknown>, live.scoring.scoring.roundNumber)} />
           : null)}
         {startOpen && startView && <TripStartRound photoOf={(profileId) => live?.savedTrip.members.find((m) => m.profileId === profileId)?.avatarUrl} view={startView} tripId={id} onClose={() => setStartOpen(false)}

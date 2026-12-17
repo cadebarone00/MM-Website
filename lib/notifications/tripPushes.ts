@@ -62,7 +62,7 @@ export function pushDraftLive(tripId: string, playerIds: string[], actorId: stri
   quietly(async () => sendPush({ to, kind: "draftLive", values: { Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId }));
 }
 
-/** Match draft started (owner 2026-12-15): the other captains and co-captains, not the one who started it. */
+/** Match selection started (owner 2026-12-16): everyone on the trip but the organizer who started it. */
 export function pushMatchDraftLive(tripId: string, leaderIds: (string | null)[], actorId: string) {
   const to = [...new Set(leaderIds.filter((id): id is string => !!id))].filter((id) => id !== actorId);
   if (!to.length) return;

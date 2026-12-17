@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { GolfMatchPreview } from "./golfTripPreviewFixture";
-import { skinsCount, skinsRoundsFrom } from "./tripSkins";
+import { initialsOf, skinsCards, skinsCount, skinsRoundsFrom, skinsTotals } from "./tripSkins";
 
 const PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 const row = (name: string, holes: (number | null)[]) => ({ position: "1", golfer: { name, hcp: 0, thru: "", score: "", teeTime: "", course: "" }, total: "", thru: "", today: "", netTotal: "", netToday: "", holes });
@@ -34,4 +34,24 @@ test("net skins: handicap strokes come off on the hardest holes before the low s
   const m = (net: boolean) => field([scratch, eighteen], [{ round: 1, players: null, net }]);
   assert.deepEqual(Object.fromEntries(skinsCount(m(false))!), { Cam: 0, Drew: 0 }, "gross: every hole halved");
   assert.deepEqual(Object.fromEntries(skinsCount(m(true))!), { Cam: 0, Drew: 18 }, "net: Drew's stroke on every hole wins it");
+});
+
+test("Games skins cards: each hole's winner per round, past rounds from saved standings, trip totals", () => {
+  const m = { ...field([row("Cam Latto", PAR.map((p, h) => h === 2 ? 2 : p)), row("Drew", PAR.map((p) => p))], [{ round: 1, players: null }, { round: 2, players: null }, { round: 3, players: null }]), round: 2,
+    roundStandings: [{ round: 1, par: PAR, leaderboard: [row("Cam Latto", PAR.map((p) => p)), row("Drew", PAR.map((p, h) => h === 0 ? 3 : h === 1 ? 4 : p))] }] };
+  const cards = skinsCards(m);
+  assert.deepEqual(cards.map((c) => [c.round, c.scored]), [[1, true], [2, true], [3, false]]);
+  assert.equal(cards[0].winners[0], "Drew");
+  assert.equal(cards[0].winners[1], "Drew");
+  assert.equal(cards[1].winners[2], "Cam Latto");
+  assert.equal(cards[1].winners[3], null, "tie = no skin");
+  assert.deepEqual(skinsTotals(cards), [{ name: "Drew", skins: 2 }, { name: "Cam Latto", skins: 1 }]);
+  assert.equal(initialsOf("Cam Latto"), "CL");
+  assert.equal(initialsOf("J. Parker"), "JP");
+  assert.equal(initialsOf("Drew"), "DR");
+});
+
+test("net skins on a real trip: the round's handicaps (by name) are used, since the leaderboard's hcp is 0 there", () => {
+  const m = field([row("Cam", PAR.map((p) => p)), row("Drew", PAR.map((p) => p))], [{ round: 1, players: null, net: true, handicaps: { Cam: 0, Drew: 18 } }]);
+  assert.deepEqual(Object.fromEntries(skinsCount(m)!), { Cam: 0, Drew: 18 });
 });

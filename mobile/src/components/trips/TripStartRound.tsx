@@ -20,7 +20,7 @@ import { checkEveryMs } from "@/lib/platform/liveSignals";
  * group counts as started once all but one pressed. The organizer's own Start turns the round on too. While it's open and not started, a teammate's Start shows here the moment the server says so ("trip" signal,
  * docs/architecture/scaling.md); it also checks every minute, or every 5 seconds while the signal isn't connected.
  */
-const CHECK_MS = 5000;
+const CHECK_MS = 15_000;
 
 export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScorecard, photoOf, runsRounds = false }: {
   view: StartRoundView; /** The organizer or a co-organizer: their Start also turns the round on. */ runsRounds?: boolean; tripId: string; onClose: () => void; onRefresh: () => Promise<void> | void; onOpenScorecard: () => void;

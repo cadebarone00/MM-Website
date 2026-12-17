@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countedPerTeam, teamStrokeTotals, teamWinOf, toParLabel } from "./teamWin.ts";
+import { countedPerTeam, teamStrokeRoundsOf, teamStrokeTotals, teamWinOf, toParLabel } from "./teamWin.ts";
 import { countingResult } from "./countingScores.ts";
 import { validSetup } from "./savedTripSetup.ts";
 import { tripBuilderSetupValues } from "./tripBuilderSetup.ts";
@@ -84,4 +84,22 @@ test("Predict: Team Winner by strokes favours the lower-scoring team; no point-e
   assert.equal(winner.outcomes.find((o) => o.id === "team0")!.chance > 0.8, true, "the low team is a big favourite");
   assert.ok(!markets.some((m) => m.bet === "topPointEarner"), "no points to earn");
   assert.ok(markets.some((m) => m.bet === "teamSpread"));
+});
+
+test("per round (round Comp tab, owner 2026-12-16): Counts For Team off leaves a round out; Gross / Net decides net", () => {
+  const basis = { startDate: "2027-04-22", endDate: "2027-04-24", rounds: [1, 2, 3].map((n) => ({ roundNumber: n, dayNumber: n, playDate: `2027-04-2${n + 1}`, courseName: "C" })) };
+  const values = { dayCount: 3, teamWinBy: "strokes", compRounds: { "1-0": false },
+    compFormats: { "0-0": { format: "Singles", matchType: "Stroke Play", scoring: "Gross" }, "2-0": { format: "Singles", matchType: "Stroke Play", scoring: "Net" } } };
+  const rounds = teamStrokeRoundsOf(values, basis as never);
+  assert.deepEqual([...rounds.entries()], [[1, { net: false }], [3, { net: true }]]);
+});
+
+test("Total Strokes end to end: a Gross round and a Net round add up; net takes the strokes off", () => {
+  const teams: [string[], string[]] = [["a1", "a2"], ["b1", "b2"]];
+  const gross = countingResult({ teams, holes: { a1: card(2), a2: card(0), b1: card(1), b2: card(-1) }, par: PAR, count: 2, points: 0 });
+  const received = { a1: PAR.map((_, h) => (h < 3 ? 1 : 0)), a2: PAR.map(() => 0), b1: PAR.map(() => 0), b2: PAR.map(() => 0) };
+  const net = countingResult({ teams, holes: { a1: card(3), a2: card(0), b1: card(0), b2: card(0) }, par: PAR, count: 2, points: 0, received });
+  assert.deepEqual([gross.teams[0].toPar, gross.teams[1].toPar], [2, 0]);
+  assert.deepEqual([net.teams[0].toPar, net.teams[1].toPar], [0, 0]);
+  assert.deepEqual(teamStrokeTotals([{ result: gross }, { result: net }]), [2, 0]);
 });

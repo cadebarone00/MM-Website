@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { HoldMenu, holdMenusBuilt } from "~/components/HoldMenu.tsx";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { DM_MAX_LENGTH, type DmMessage, type DmThread } from "@/lib/platform/directMessages";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -72,10 +73,12 @@ export function ChatView({ thread, send, loadOlder, act, onGone, renderInvite }:
         {thread.messages.map((m) => (
           <View key={m.id} style={[styles.row, m.fromMe && styles.rowMine]}>
             {m.invite && renderInvite ? renderInvite(m) : (
-              <Pressable onLongPress={m.fromMe ? undefined : () => report(m)} delayLongPress={400}
-                accessibilityHint={m.fromMe ? undefined : "Long-press to report"} style={[styles.bubble, m.fromMe ? styles.mine : styles.theirs]}>
-                <Text style={[styles.text, m.fromMe && styles.textMine]} selectable>{m.text}</Text>
-              </Pressable>
+              <HoldMenu actions={m.fromMe ? [] : [{ label: "Report", icon: "exclamationmark.bubble", destructive: true, onPress: () => report(m) }]}>
+                <Pressable onLongPress={m.fromMe || holdMenusBuilt ? undefined : () => report(m)} delayLongPress={400}
+                  accessibilityHint={m.fromMe ? undefined : "Long-press to report"} style={[styles.bubble, m.fromMe ? styles.mine : styles.theirs]}>
+                  <Text style={[styles.text, m.fromMe && styles.textMine]} selectable>{m.text}</Text>
+                </Pressable>
+              </HoldMenu>
             )}
             {m.id === lastMine && thread.seen && <Text style={styles.seen}>Seen</Text>}
           </View>

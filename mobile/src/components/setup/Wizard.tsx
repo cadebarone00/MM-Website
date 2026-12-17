@@ -53,14 +53,15 @@ export function WizardNote({ children, tone = "plain" }: { children: ReactNode; 
 }
 
 /** A boxed text field with a small label (website .wizard .field). */
-export function WizardField({ label, value, onChange, placeholder, keyboard = "default", maxLength, onSubmit }: {
+export function WizardField({ label, value, onChange, placeholder, keyboard = "default", maxLength, onSubmit, compact = false }: {
   label: string; value: string; onChange: (text: string) => void; placeholder?: string; keyboard?: KeyboardTypeOptions; maxLength?: number; onSubmit?: () => void;
+  /** The smaller box (same as the trip builder's compact Destination). */ compact?: boolean;
 }) {
   return (
-    <View style={styles.field}>
+    <View style={[styles.field, compact && styles.fieldSmall]}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.wizardDisabledInk} keyboardType={keyboard}
-        maxLength={maxLength} onSubmitEditing={onSubmit} returnKeyType={onSubmit ? "done" : "default"} accessibilityLabel={label} style={styles.input} />
+        maxLength={maxLength} onSubmitEditing={onSubmit} returnKeyType={onSubmit ? "done" : "default"} accessibilityLabel={label} style={[styles.input, compact && styles.inputSmall]} />
     </View>
   );
 }
@@ -107,6 +108,8 @@ const styles = StyleSheet.create({
   field: { gap: 2, paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   fieldLabel: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.wizardMuted },
   input: { minHeight: 28, padding: 0, fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
+  fieldSmall: { minHeight: 54, paddingVertical: 7, paddingHorizontal: 12, justifyContent: "center" },
+  inputSmall: { minHeight: 22, fontSize: 15, lineHeight: 20 },
   choices: { gap: 6 },
   choiceRow: { flexDirection: "row", gap: 8 },
   choice: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },

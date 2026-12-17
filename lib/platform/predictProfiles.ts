@@ -1,6 +1,7 @@
-import { buildPlayerModel, OUTCOMES, type PlayerModel } from "./predictModel";
+import { buildPlayerModel, OUTCOMES, sameCourse, type CourseKey, type PlayerModel } from "./predictModel";
 import { playerRates, type Rates } from "./predictStats";
 import type { ProfileHistoryRound } from "./playerRoundsRows";
+import type { RoundConditions } from "./weather/types.ts";
 
 /**
  * Golf Trip → Predict, real golf in (owner 2026-12-02, project_specs.md "Predict uses real handicaps and rounds"):
@@ -12,19 +13,27 @@ import type { ProfileHistoryRound } from "./playerRoundsRows";
  */
 export interface PredictProfiles {
   net?: boolean;
-  players: Record<string, { handicapIndex: number | null; model: PlayerModel; rates: Rates }>;
+  /** `atRound` (owner 2026-12-17): per trip round, the profile with that course's rounds counting 3x; null = never played it. */
+  players: Record<string, { handicapIndex: number | null; model: PlayerModel; rates: Rates; atRound?: ({ model: PlayerModel; rates: Rates } | null)[] }>;
   /** `strokeIndex`: each hole's handicap (1 = hardest), null when the course library doesn't have all 18. */
-  rounds: { par: number[] | null; rating: number | null; slope: number | null; strokeIndex?: number[] | null; holes: Record<string, (number | null)[]>; /** Stats off for the round (owner 2026-12-09). */ stats?: false }[];
+  rounds: { par: number[] | null; rating: number | null; slope: number | null; strokeIndex?: number[] | null; holes: Record<string, (number | null)[]>; /** Stats off for the round (owner 2026-12-09). */ stats?: false;
+    /** Golf-hours forecast (owner 2026-12-17); unset = none (more than ~7 days out, outside the US, no location). */ weather?: RoundConditions }[];
 }
 
 export interface PredictMember { name: string; rounds: ProfileHistoryRound[]; handicapIndex: number | null }
 
 /** Server side: each member's profile from their saved rounds. */
 /** `asOf`: when the odds are for (ms); each round counts by its age then (owner 2026-12-15). */
-export function predictPlayers(members: PredictMember[], asOf: number = Date.now()): PredictProfiles["players"] {
+/** `courses`: each trip round's course (owner 2026-12-17); a player who has played one gets that round's own profile.
+ *  `tripId`: this trip's submitted rounds count 3x (TRIP_ROUND_WEIGHT). */
+export function predictPlayers(members: PredictMember[], asOf: number = Date.now(), courses: CourseKey[] = [], tripId: string | null = null): PredictProfiles["players"] {
   return Object.fromEntries(members.map((m) => {
-    const model = buildPlayerModel(m.name, m.name, m.rounds, m.handicapIndex, asOf);
-    return [m.name, { handicapIndex: m.handicapIndex, model, rates: playerRates(m.rounds, m.handicapIndex, asOf) }];
+    const model = buildPlayerModel(m.name, m.name, m.rounds, m.handicapIndex, asOf, { tripId });
+    const atRound = courses.map((course) => m.rounds.some((r) => sameCourse(r, course))
+      ? { model: buildPlayerModel(m.name, m.name, m.rounds, m.handicapIndex, asOf, { course, tripId }), rates: playerRates(m.rounds, m.handicapIndex, asOf, { course, tripId }) }
+      : null);
+    return [m.name, { handicapIndex: m.handicapIndex, model, rates: playerRates(m.rounds, m.handicapIndex, asOf, { tripId }),
+      ...(atRound.some(Boolean) ? { atRound } : {}) }];
   }));
 }
 
@@ -37,16 +46,21 @@ const holeList = (v: unknown) => Array.isArray(v) && v.length <= 18 && v.every((
 export function predictProfilesFromJson(value: unknown): PredictProfiles | null {
   if (!isObject(value) || !isObject(value.players) || !Array.isArray(value.rounds)) return null;
   const players: PredictProfiles["players"] = {};
-  for (const [name, raw] of Object.entries(value.players)) {
-    if (!isObject(raw) || !isObject(raw.model) || !isObject(raw.rates)) continue;
+  // One profile (model + rates) checked; null when malformed.
+  const profileOf = (name: string, raw: unknown) => {
+    if (!isObject(raw) || !isObject(raw.model) || !isObject(raw.rates)) return null;
     const m = raw.model, byPar = isObject(m.byPar) ? m.byPar : {};
     const [p3, p4, p5] = [dist(byPar[3], OUTCOMES.length), dist(byPar[4], OUTCOMES.length), dist(byPar[5], OUTCOMES.length)];
     const putts = dist(raw.rates.putts, 4), gir = num(raw.rates.gir), fairway = num(raw.rates.fairway), daySd = num(m.daySd);
-    if (!p3 || !p4 || !p5 || !putts || gir === null || fairway === null || daySd === null) continue;
-    const index = num(raw.handicapIndex);
-    players[name] = { handicapIndex: index,
-      model: { id: name, name, byPar: { 3: p3, 4: p4, 5: p5 }, daySd, holes: num(m.holes) ?? 0, handicapIndex: num(m.handicapIndex), courseExtra: num(m.courseExtra) ?? 0, blowUpChance: num(m.blowUpChance) ?? undefined },
+    if (!p3 || !p4 || !p5 || !putts || gir === null || fairway === null || daySd === null) return null;
+    return { model: { id: name, name, byPar: { 3: p3, 4: p4, 5: p5 }, daySd, holes: num(m.holes) ?? 0, handicapIndex: num(m.handicapIndex), courseExtra: num(m.courseExtra) ?? 0, blowUpChance: num(m.blowUpChance) ?? undefined } as PlayerModel,
       rates: { gir, fairway, putts } };
+  };
+  for (const [name, raw] of Object.entries(value.players)) {
+    const main = profileOf(name, raw);
+    if (!main || !isObject(raw)) continue;
+    const atRound = Array.isArray(raw.atRound) && raw.atRound.length <= 40 ? raw.atRound.map((x) => profileOf(name, x)) : null;
+    players[name] = { handicapIndex: num(raw.handicapIndex), ...main, ...(atRound?.some(Boolean) ? { atRound } : {}) };
   }
   const rounds = value.rounds.map((raw) => {
     const r = isObject(raw) ? raw : {};
@@ -54,7 +68,9 @@ export function predictProfilesFromJson(value: unknown): PredictProfiles | null 
     const holes = Object.fromEntries(Object.entries(isObject(r.holes) ? r.holes : {}).flatMap(([name, list]) => { const h = holeList(list); return h ? [[name, h]] : []; }));
     const si = r.strokeIndex;
     const strokeIndex = Array.isArray(si) && si.length === 18 && si.every((x) => Number.isInteger(x) && x >= 1 && x <= 18) && new Set(si).size === 18 ? si as number[] : null;
-    return { par, rating: num(r.rating), slope: num(r.slope), strokeIndex, holes };
+    const w = isObject(r.weather) ? r.weather : null, wind = num(w?.windMph), rain = num(w?.rainChance), temp = num(w?.tempF);
+    const weather = wind !== null && rain !== null && temp !== null ? { weather: { windMph: wind, rainChance: rain, tempF: temp } } : {};
+    return { par, rating: num(r.rating), slope: num(r.slope), strokeIndex, holes, ...weather };
   });
   return { players, rounds, ...(typeof value.net === "boolean" ? { net: value.net } : {}) };
 }

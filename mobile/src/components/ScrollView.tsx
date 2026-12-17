@@ -4,7 +4,11 @@ import { SheetDragContext } from "~/components/dragToClose.ts";
 
 let nextId = 1;
 /** Points a sheet's list is pulled down past its top before letting go closes the sheet. */
-const PULL_TO_CLOSE = 45;
+const PULL_TO_CLOSE = 22;
+/** iOS rubber-bands an over-pull to about half the finger's travel; the sheet follows the finger instead (owner 2026-12-17: "hard to pull down"). */
+const FOLLOW = 1.8;
+/** A downward flick at the top this fast closes the sheet. */
+const FLICK = 0.35;
 
 /**
  * React Native's ScrollView, the same everywhere except inside a slide-up sheet (owner 2026-11-30): a vertical list
@@ -21,7 +25,7 @@ export const ScrollView = forwardRef<ComponentRef<typeof NativeScrollView>, Scro
     const offset = event.nativeEvent.contentOffset.y;
     sheet.report(id, offset > 1);
     // Pulled down past the top with a finger on it: the whole sheet comes down with it.
-    if (pulling.current && offset < 0) sheet.follow(-offset);
+    if (pulling.current && offset < 0) sheet.follow(-offset * FOLLOW);
     props.onScroll?.(event);
   };
   // On iPhone the list takes a downward swipe before the sheet can (owner 2026-12-12: "tough to slide down"): so at the
@@ -30,7 +34,7 @@ export const ScrollView = forwardRef<ComponentRef<typeof NativeScrollView>, Scro
   const onScrollEndDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, velocity } = event.nativeEvent;
     pulling.current = false;
-    if (contentOffset.y < -PULL_TO_CLOSE || (contentOffset.y <= 0 && (velocity?.y ?? 0) < -0.8)) sheet.close();
+    if (contentOffset.y < -PULL_TO_CLOSE || (contentOffset.y <= 0 && (velocity?.y ?? 0) < -FLICK)) sheet.close();
     else sheet.follow(0);
     props.onScrollEndDrag?.(event);
   };

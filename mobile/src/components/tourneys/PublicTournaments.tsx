@@ -46,7 +46,7 @@ export function PublicTournaments() {
   // Scores arrive as "tourney" on the tourney's channel (docs/architecture/scaling.md); the timer is the backup.
   const again = useRef<(() => void) | null>(null);
   const tourneyId = detail ? selected : null;
-  const every = checkEveryMs(useLiveSignal(useMemo(() => tourneyId ? { channel: tourneyChannel(tourneyId), event: "tourney" as const } : null, [tourneyId]), () => again.current?.()), 5000);
+  const every = checkEveryMs(useLiveSignal(useMemo(() => tourneyId ? { channel: tourneyChannel(tourneyId), event: "tourney" as const } : null, [tourneyId]), () => again.current?.()), 30_000);
   useEffect(() => {
     if (!selected || !detail) return;
     const refresh = () => { if (AppState.currentState === "active" && activeReads.current === 0) void open(selected, true); };

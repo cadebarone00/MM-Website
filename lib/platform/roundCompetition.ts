@@ -154,6 +154,11 @@ export function matchesPerTeeTime(format: RoundFormat): number {
   return Math.max(1, Math.floor(4 / (playersPerSide(format) * 2)));
 }
 
+/** Saved selection results per tee time: a Counting Scores round's "matches" are whole tee groups (owner 2026-12-16). */
+export function selectionGroupsPerTeeTime(format: RoundFormat): number {
+  return format === "Counting Scores" ? 1 : matchesPerTeeTime(format);
+}
+
 /** Tee times a match-play round needs for all its matches (16 players of Fourball = 4 matches = 4 tee times). */
 export function teeTimesNeeded(settings: RoundCompSettings): number {
   if (isCountingScores(settings)) return Math.ceil(Math.max(0, settings.players) / 4); // everyone plays, in fours

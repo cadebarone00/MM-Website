@@ -50,3 +50,32 @@ test("pars are kept (one per round) for after Create Trip; other calls wait for 
   stopDraftTrip();
   assert.equal(draftReply(setup, "GET", null)!.status, 404);
 });
+
+test("reopening a round in the trip builder gets its confirmed pars back (Save stays usable)", () => {
+  startDraftTrip(trip());
+  const parsPath = `/api/golf-trips/${DRAFT_TRIP_ID}/round-pars`;
+  assert.deepEqual(body(draftReply(`${parsPath}?round=1`, "GET", null)), { snapshot: null });
+  const pars = Array(18).fill(4);
+  draftReply(parsPath, "POST", { action: "confirm", round: 1, source: "manual", pars });
+  assert.deepEqual(body(draftReply(`${parsPath}?round=1`, "GET", null)), { snapshot: { pars } });
+  assert.deepEqual(body(draftReply(`${parsPath}?round=2`, "GET", null)), { snapshot: null });
+  stopDraftTrip();
+});
+
+test("competition card off then on again saves (undefined fields drop out like real JSON)", () => {
+  startDraftTrip(trip());
+  const first = body(draftReply(setup, "GET", null));
+  const values = { ...first.values, localCompetitionType: { team: "2 Teams", individual: null }, competitionTypeParked: { team: undefined }, competitionParked: undefined };
+  assert.equal(draftReply(setup, "PUT", { values, revision: 0 })!.status, 200);
+  assert.equal((draftTripState()!.values.localCompetitionType as { team: string }).team, "2 Teams");
+  stopDraftTrip();
+});
+
+test("extras: longest drive and closest to the pin save", () => {
+  startDraftTrip(trip());
+  const first = body(draftReply(setup, "GET", null));
+  assert.equal(draftReply(setup, "PUT", { values: { ...first.values, longestDriveOn: true, closestPinOn: true, playerStats: true }, revision: 0 })!.status, 200);
+  assert.equal(draftTripState()!.values.closestPinOn, true);
+  assert.equal(draftReply(setup, "PUT", { values: { ...first.values, longestDriveOn: "yes" }, revision: 1 })!.status, 400);
+  stopDraftTrip();
+});

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BackButton } from "~/components/BackButton.tsx";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -28,7 +29,7 @@ export default function Live() {
   const sections = LIVE_SECTIONS.map(name => ({ name, events: (events ?? []).filter(event => liveSection(event, today) === name) }));
   const shown = sections.find(section => section.name === picked) ?? sections.find(section => section.events.length) ?? sections[0];
   return <SafeAreaView style={styles.page} edges={["top"]}>
-    <View style={styles.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.back}><Text style={styles.backText}>‹</Text></Pressable><Text accessibilityRole="header" style={styles.title}>Balata Live</Text></View>
+    <View style={styles.header}><BackButton onPress={() => router.back()} /><Text accessibilityRole="header" style={styles.title}>Balata Live</Text></View>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <TextInput value={query} onChangeText={setQuery} maxLength={80} placeholder="Search trips, tournaments and leagues" placeholderTextColor={colors.wizardMuted} accessibilityLabel="Search trips, tournaments and leagues" style={styles.search} />
       {problem ? <Text accessibilityRole="alert" style={styles.text}>{problem}</Text> : !events ? <Text style={styles.text}>Loading…</Text> : !events.length ? <Text style={styles.text}>{query.trim() ? "No events match your search." : "No public events right now."}</Text> : <>

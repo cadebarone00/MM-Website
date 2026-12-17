@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { sideHoles, type SideKind } from "@/lib/platform/tripSideGames";
+import { useSideDistances } from "~/lib/useSideDistances.ts";
+import { SideDistanceBox } from "./TripSideGames.tsx";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { cardDone } from "@/lib/platform/roundScoring";
 import { holeEditable, openCorrectionHoles, type TripCorrections } from "@/lib/platform/tripCorrections";
@@ -8,7 +11,8 @@ import { HoleGame } from "~/components/round/HoleGame.tsx";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { allowsDoubles, gameDef } from "@/lib/platform/roundGames";
 import { holePickMissing } from "@/lib/platform/roundScoring";
-import { tripWolves, type TripGame } from "@/lib/platform/tripGames";
+import { isSideOnly, tripSideGamesOf, tripWolves, type TripGame } from "@/lib/platform/tripGames";
+import { sideGamesOn as sidePicksOn } from "@/lib/platform/sideGames";
 import { useTripGames } from "~/lib/useTripGames.ts";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
 import { useTripCorrections } from "~/lib/useTripCorrections.ts";
@@ -32,8 +36,9 @@ const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : 
  *   - Corrections (slice 4): after submitting I can ask to correct holes; once the organizer approves, only those holes
  *     of my card reopen, my attester enters them again (made for that request) and I resubmit. Locked holes never change.
  */
-export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, openSignal = 0, onSubmitted, match, statsOn = true }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, openSignal = 0, onSubmitted, match, statsOn = true, sideGames = [] }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
   /** This round asks for putts, fairways and greens (owner 2026-12-09: stats on / off per round). */ statsOn?: boolean;
+  /** Longest Drive / Closest to the Pin on (Extras): their holes ask for my distance (owner 2026-12-16). */ sideGames?: SideKind[];
   /** The trip's board (everyone's scores), for Wolf's Who's Losing on the game picks. */ match?: GolfMatchPreview | null;
   /** Start round → Open scorecard: the sheet opens straight away. */
   openAtStart?: boolean;
@@ -52,6 +57,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   const corr = useTripCorrections(tripId, profileId, initial.roundNumber, initialCorrections);
   // Trip games (owner 2026-12-02): this round's game picks are made here, where scores go in, like Play.
   const tripGames = useTripGames(tripId);
+  const side = useSideDistances(tripId, sideGames.length > 0);
   // Holes the organizer changed on my card (Trip Settings → Scorecards): shown on the card (owner 2026-11-30).
   // Must stay ABOVE the early return below: a hook after it crashes the page once scores load ("Rendered more hooks").
   const [changedHoles, setChangedHoles] = useState<number[]>([]);
@@ -132,17 +138,25 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
 
   // My games this round that have something to tap on a hole (Wolf partner, Vegas pairs, Daytona, BBB, 3-putts, doubles).
   const sheetLocked = (seat.submitted && !reopened) || busy || submitting || Boolean(score.problem) || conflicts.length > 0 || rejected.length > 0;
-  const hasPicks = (g: TripGame) => Boolean((gameDef(g.config.id).holeInput && !(g.config.id === "snake" && g.config.snakeTrack === "stats"))
+  const mainPicks = (g: TripGame) => Boolean((gameDef(g.config.id).holeInput && !(g.config.id === "snake" && g.config.snakeTrack === "stats"))
     || (g.config.id === "vegas" && g.config.vegasTeams === "hole") || (g.config.doubles && allowsDoubles(g.config.id)));
+  const hasPicks = (g: TripGame) => mainPicks(g) || !!g.config.sideGames;
+  // A side-games-only card shows just on its holes (greenie par 3s, drive / pin holes).
+  const onHole = (g: TripGame, hole: number) => mainPicks(g) || sidePicksOn(tripSideGamesOf(g, pars), hole, pars).length > 0;
   const myGames = tripGames.games.filter((g) => g.round === initial.roundNumber && g.started !== false && g.players.includes(seat.myName) && hasPicks(g));
-  const holeExtra = (hole: number) => myGames.map((g) => (
+  const sideBoxes = (hole: number) => sideGames.filter((kind) => sideHoles(kind, pars).includes(hole + 1)).map((kind) => (
+    <SideDistanceBox key={kind} kind={kind} locked={seat.submitted && !reopened}
+      value={side.distances.find((d) => d.round === initial.roundNumber && d.hole === hole + 1 && d.kind === kind && d.profileId === profileId)?.distance ?? null}
+      onSave={(distance) => side.save(initial.roundNumber, hole + 1, kind, profileId, distance)} />
+  ));
+  const holeExtra = (hole: number) => [...sideBoxes(hole), ...myGames.filter((g) => onHole(g, hole)).map((g) => (
     <View key={g.key} style={styles.game}>
-      <Text style={styles.gameName}>{gameDef(g.config.id).name}</Text>
-      <HoleGame wolf={match ? tripWolves(match, g)[hole] : undefined} game={g.config} gameFits sideGames={undefined} hole={hole} range={[0, 18]} par={pars}
+      <Text style={styles.gameName}>{isSideOnly(g) ? "Side Games" : gameDef(g.config.id).name}</Text>
+      <HoleGame wolf={match ? tripWolves(match, g)[hole] : undefined} game={isSideOnly(g) ? null : g.config} gameFits sideGames={tripSideGamesOf(g, pars)} hole={hole} range={[0, 18]} par={pars}
         photos={g.players.map((n) => match?.leaderboard.find((r) => r.golfer.name === n)?.golfer.avatarUrl)}
         names={g.players.map((n) => n.split(/\s+/)[0])} input={g.inputs[hole] ?? {}} onChange={(next) => tripGames.pick(g.key, hole, next)} locked={sheetLocked} />
     </View>
-  ));
+  ))];
 
   return <ScoringSheet liveProfile={{ profileId, expectedKey: `trip:${tripId}:${initial.roundNumber}` }} open={sheetOpen} onOpenChange={setSheetOpen} referencePar canSubmit={check.ready}
     people={[{ key: profileId, name: seat.myName, strokes: card.holes }, ...(attestationRequired && attesteeId ? [{ key: attesteeId, name: seat.attesteeName || "Player", strokes: card.opponentHoles }] : [])]}

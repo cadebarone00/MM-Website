@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { PnlRow } from "@/lib/platform/predictLeaderboard";
 import { ScrollView } from "~/components/ScrollView.tsx";
+import { PredictPodium } from "./PredictPodium.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { apiRaw } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
@@ -20,7 +21,7 @@ const COLS: [keyof Pick<PnlRow, "bets" | "open" | "closed" | "bestWin" | "worstL
  * PnL. From the server (GET predict-leaderboard).
  */
 /** `onPick`: a tapped name (owner 2026-12-08: open that person's slips). */
-export function PredictLeaderboardSheet({ tripId, onClose, onPick }: { tripId: string; onClose: () => void; onPick?: (id: string, name: string) => void }) {
+export function PredictLeaderboardSheet({ tripId, onClose, onPick }: { tripId: string; onClose: () => void; onPick?: (id: string, name: string, row: PnlRow) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [rows, setRows] = useState<PnlRow[] | null | "error">(null);
@@ -37,14 +38,16 @@ export function PredictLeaderboardSheet({ tripId, onClose, onPick }: { tripId: s
         <Text style={styles.title} accessibilityRole="header">Leaderboard</Text>
         {rows === null ? <Text style={styles.empty}>Loading…</Text> : rows === "error" ? <Text style={styles.empty}>Couldn't load. Try again.</Text> : (
           <ScrollView contentContainerStyle={styles.list}>
+            <PredictPodium rows={rows} onPick={onPick} />
             {/* One table that fits the screen, no sliding (owner 2026-12-08); each row is one button, so a tap lights up the
                 whole row and opens that person's slips. */}
-            <View style={[styles.row, styles.head]} accessibilityElementsHidden>
+            {rows.length > 3 && <View style={[styles.row, styles.head]} accessibilityElementsHidden>
               <Text style={[styles.col, styles.pos]}>POS</Text><Text style={[styles.col, styles.nameCol]}>PLAYER</Text>
               {COLS.map(([, label]) => <Text key={label} style={[styles.col, styles.num]}>{label}</Text>)}
-            </View>
-            {rows.map((r) => (
-              <Pressable key={r.name} accessibilityRole="button" disabled={!r.id || !onPick} onPress={() => { if (r.id) onPick?.(r.id, r.name); }}
+            </View>}
+            {/* The top 3 are on the podium above (owner 2026-12-17), so the table starts at 4th. */}
+            {rows.slice(3).map((r) => (
+              <Pressable key={r.name} accessibilityRole="button" disabled={!r.id || !onPick} onPress={() => { if (r.id) onPick?.(r.id, r.name, r); }}
                 accessibilityLabel={`${r.place}. ${r.name}${r.me ? ", you" : ""}: ${r.bets} bets, PnL ${signed(r.pnl)}, ${r.open} open, ${r.closed} closed, biggest win ${signed(r.bestWin)}, biggest loss ${signed(r.worstLoss)}. Open slips`}
                 style={({ pressed }) => [styles.row, styles.line, r.me && styles.rowMe, pressed && styles.rowPressed]}>
                 <Text style={[styles.place, styles.pos]}>{r.place}</Text>

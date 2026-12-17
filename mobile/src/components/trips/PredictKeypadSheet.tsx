@@ -43,7 +43,7 @@ export function PredictKeypadSheet({ title, legs, balance, busy, error, format, 
   return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.overlay}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
-      <Animated.View style={{ transform: [{ translateY: drag.y }] }}><SafeAreaView edges={["bottom"]} style={[styles.sheet, glass && styles.glassSheet]} onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}>
+      <Animated.View {...drag.bodyPanHandlers} style={{ transform: [{ translateY: drag.y }] }}><SafeAreaView edges={["bottom"]} style={[styles.sheet, glass && styles.glassSheet]} onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}>
         {/* Apple Liquid Glass body on iOS 26 (maroon tint); solid maroon elsewhere. */}
         <GlassBacking radius={34} tint={`${colors.maroon900}cc`} />
         <View style={styles.grabArea} />

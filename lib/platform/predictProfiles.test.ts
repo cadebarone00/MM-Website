@@ -101,3 +101,17 @@ test("gross trip (owner 2026-12-02): Individual Winner is gross, so a better han
   assert.equal(outcomes(m, "individualWinner")[0].id, "me");
   assert.ok(!m.some((x) => x.variant), "no net versions on a gross trip");
 });
+
+test("each trip round gets its own profile only when the player has played that course (owner 2026-12-17)", async () => {
+  const { predictPlayers, predictProfilesFromJson } = await import("./predictProfiles");
+  const round = (course: string) => ({ id: course, datePlayed: "2026-12-01", source: "app", holesPlayed: 18, total: 90, tee: null,
+    course: { ref: null, name: course, place: "" }, holes: Array.from({ length: 18 }, (_, h) => ({ number: h + 1, par: 4, strokes: course === "X" ? 6 : 4 })) }) as never;
+  const players = predictPlayers([{ name: "Cam", rounds: [round("X"), round("Y"), round("Y")], handicapIndex: 8 }], Date.parse("2026-12-02T12:00:00Z"),
+    [{ ref: null, name: "X" }, { ref: null, name: "Z" }]);
+  const cam = players.Cam;
+  assert.ok(cam.atRound?.[0], "played X");
+  assert.equal(cam.atRound?.[1], null, "never played Z");
+  const back = predictProfilesFromJson(JSON.parse(JSON.stringify({ players, rounds: [] })));
+  assert.ok(back?.players.Cam.atRound?.[0]?.model.byPar[4], "survives the trip to the phone");
+  assert.equal(back?.players.Cam.atRound?.[1], null);
+});

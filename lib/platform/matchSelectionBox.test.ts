@@ -114,8 +114,9 @@ test("Manual: only the organizer places, no Start, spots can move until confirme
   state = run(s, state, org, { action: "place", round: "0-0", match: 0, team: 0, slot: 0, player: "a1" });
   state = run(s, state, org, { action: "confirm" });
   assert.ok(state.confirmedAt);
+  // Owner 2026-12-16: Manual waits for the organizer's Start like every other type.
   const view = boxResponse({ session: s, members: [], rosters, captains, teamNames: ["A", "B"], state: null, viewer: capB, now: T0 });
-  assert.equal(view.started, true);
+  assert.equal(view.started, false);
 });
 
 test("Manual prefill reads existing matches; saved state round-trips", () => {
@@ -228,9 +229,31 @@ test("Timer switched off mid-selection: the running clock is dropped instead of 
   assert.equal(catchUpBox(on, rosters, state, T0 + 60 * 60000).state.spots.filter(spot => spot.submitted).length > 0, true);
 });
 
-test("a captain can start a match draft; a plain player can't (owner 2026-12-15)", () => {
+test("only the organizer starts match selection; captains and players can't (owner 2026-12-16)", () => {
   const s = session("Response");
-  assert.ok(run(s, null, capB, { action: "start" })?.startedAt);
+  assert.ok(run(s, null, org, { action: "start" })?.startedAt);
+  assert.match(applyBox(s, rosters, null, capB, { action: "start" }, T0, Math.random, captains).error ?? "", /Only the organizer/);
   const player: SelectionViewer = { profileId: "a2", isOrganizer: false, captainOf: null, team: 0 };
-  assert.match(applyBox(s, rosters, null, player, { action: "start" }, T0, Math.random, captains).error ?? "", /organizer or a captain/);
+  assert.match(applyBox(s, rosters, null, player, { action: "start" }, T0, Math.random, captains).error ?? "", /Only the organizer/);
+});
+
+test("Standings: Start fills every group with each team's leaders going out last (owner 2026-12-16)", () => {
+  const s: BoxSession = { ...session("Standings"), rounds: [{ ...round("0-0", 1, 2, 2), type: "Standings" }] };
+  const state = applyBox(s, rosters, null, org, { action: "start" }, T0, () => 0.3, captains, ["a1", "b1", "a2", "b2", "a3", "b3", "a4", "b4"]).state!;
+  assert.ok(state.completedAt);
+  const group = (match: number) => state.spots.filter(spot => spot.match === match).map(spot => spot.profileId).sort();
+  assert.deepEqual(group(1), ["a1", "a2", "b1", "b2"]);
+  assert.deepEqual(group(0), ["a3", "a4", "b3", "b4"]);
+});
+
+test("Players: each player puts only themselves in an open spot on their own team; full = complete", () => {
+  const s: BoxSession = { ...session("Players"), rounds: [{ ...round("0-0", 1, 1, 2), type: "Players" }] };
+  let state = run(s, null, org, { action: "start" });
+  const me = (id: string, team: 0 | 1): SelectionViewer => ({ profileId: id, isOrganizer: false, captainOf: null, team });
+  assert.match(applyBox(s, rosters, state, me("a2", 0), { action: "place", round: "0-0", match: 0, team: 0, slot: 0, player: "a3" }, T0).error ?? "", /own spot/);
+  assert.match(applyBox(s, rosters, state, me("a2", 0), { action: "place", round: "0-0", match: 0, team: 1, slot: 0, player: "a2" }, T0).error ?? "", /not on/);
+  state = run(s, state, me("a2", 0), { action: "place", round: "0-0", match: 0, team: 0, slot: 0, player: "a2" });
+  assert.match(applyBox(s, rosters, state, me("a3", 0), { action: "place", round: "0-0", match: 0, team: 0, slot: 0, player: "a3" }, T0).error ?? "", /taken/);
+  for (const [id, team, slot] of [["a3", 0, 1], ["b1", 1, 0], ["b2", 1, 1]] as const) state = run(s, state, me(id, team), { action: "place", round: "0-0", match: 0, team, slot, player: id });
+  assert.ok(state.completedAt);
 });

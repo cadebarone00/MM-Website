@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { Pressable, ScrollView as NativeScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { noKey, yesNoPool, type Pool } from "@/lib/platform/predictPools";
 import { STAT_LABELS, type StatKey } from "@/lib/platform/predictStats";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
-import { apiRaw } from "~/lib/api.ts";
+import { EmptyMoneyBag } from "~/components/trips/EmptyMoneyBag.tsx";
+import { apiGet, apiRaw } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
@@ -107,6 +109,23 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   const [candles, setCandles] = useState<Candle[]>([]);
   const [width, setWidth] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
+  // Bet log (owner 2026-12-17): the coins on this bet, bottom right of the chart; tap for who bet, how much, when, which side.
+  const [log, setLog] = useState<{ name: string; key: string; outcome: number; coins: number; at: number }[] | null>(null);
+  const logKeys = pool ? (pool.outcomes.length === 2 ? [pool.key] : [pool.key, ...pool.outcomes.map((_, i) => noKey(pool.key, i))]) : [];
+  const totalCoins = logKeys.reduce((sum, key) => sum + (volume[key] ?? []).reduce((a, v) => a + v, 0), 0);
+  const openLog = () => {
+    setLog([]);
+    if (sample) return;
+    void apiGet<{ entries?: { name: string; key: string; outcome: number; coins: number; at: number }[] }>(`/api/golf-trips/${tripId}/predict-log?${logKeys.map((k) => `key=${encodeURIComponent(k)}`).join("&")}`)
+      .then((reply) => { if (reply.ok && reply.data.entries) setLog(reply.data.entries); });
+  };
+  const sideOf = (e: { key: string; outcome: number }) => {
+    if (!pool) return "";
+    if (e.key !== pool.key) { const i = pool.outcomes.findIndex((_, k) => noKey(pool.key, k) === e.key); return `${pool.outcomes[i] ?? ""} ${e.outcome === 0 ? "Yes" : "No"}`; }
+    if (pool.outcomes.length === 2 && pool.outcomes[0] === "Yes") return pool.outcomes[e.outcome] ?? "";
+    return pool.outcomes.length === 2 ? pool.outcomes[e.outcome] ?? "" : `${pool.outcomes[e.outcome] ?? ""} Yes`;
+  };
+  const stamp = (at: number) => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const [menu, setMenu] = useState<"item" | "what" | "outcome" | null>(null);
 
   // This pool's history, refreshed every minute while open.
@@ -276,6 +295,10 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
             </>}
           </View>
           <View style={styles.ranges}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${Math.round(totalCoins)} coins bet. Open the bet log`} hitSlop={10} onPress={openLog} style={styles.coinTotal}>
+              <Text style={styles.coinTotalText}><Text style={styles.coinTotalLabel}>Vol </Text>{Math.round(totalCoins).toLocaleString()}</Text>
+            </Pressable>
+            <View style={{ flex: 1 }} />
             {RANGES.map(([r]) => (
               <Pressable key={r} accessibilityRole="tab" accessibilityState={{ selected: r === range }} onPress={() => { setRange(r); setPicked(null); }} style={[styles.range, r === range && styles.chipOn]}>
                 <Text style={[styles.rangeText, r === range && styles.chipTextOn]}>{r}</Text>
@@ -311,6 +334,21 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
           </View>
         </ScrollView>
       </SafeAreaView>
+      <Modal visible={log !== null} transparent animationType="fade" onRequestClose={() => setLog(null)}>
+        <Pressable style={styles.logOverlay} onPress={() => setLog(null)}>
+          <View style={styles.logBox}>
+            <Text style={styles.title} numberOfLines={1}>{title}</Text>
+            {Math.round(totalCoins) === 0 ? <EmptyMoneyBag /> : <NativeScrollView style={{ flex: 1 }}>
+              {log && !log.length && <Text style={styles.tip}>Loading…</Text>}
+              {(log ?? []).map((e, i) => <View key={i} style={[styles.logRow, i > 0 && styles.logRule]}>
+                <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.logName} numberOfLines={1}>{e.name}</Text><Text style={styles.tip}>{stamp(e.at)}</Text></View>
+                <Text style={styles.logSide} numberOfLines={1}>{sideOf(e)}</Text>
+                <Text style={styles.logCoins}>{e.coins.toLocaleString()}</Text>
+              </View>)}
+            </NativeScrollView>}
+          </View>
+        </Pressable>
+      </Modal>
     </SlideUp>
   );
 }
@@ -437,13 +475,23 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   change: { fontFamily: fonts.bold, fontSize: 16, fontVariant: ["tabular-nums"] },
   model: { fontFamily: fonts.semibold, fontSize: 13, color: white(0.5), fontVariant: ["tabular-nums"] },
   tip: { fontFamily: fonts.regular, fontSize: 12, color: white(0.55), fontVariant: ["tabular-nums"] },
+  coinTotal: { paddingRight: 4 },
+  coinTotalText: { fontFamily: fonts.semibold, fontSize: 15, color: white(0.85), fontVariant: ["tabular-nums"] },
+  coinTotalLabel: { color: colors.white },
+  logOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", alignItems: "center", padding: gutter },
+  logBox: { width: "94%", height: "72%", gap: 12, padding: 20, borderRadius: 18, backgroundColor: colors.maroon900, borderWidth: 1, borderColor: white(0.12) },
+  logRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
+  logRule: { borderTopWidth: 1, borderTopColor: white(0.08) },
+  logName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.white },
+  logSide: { maxWidth: "40%", fontFamily: fonts.regular, fontSize: 13, color: colors.white },
+  logCoins: { minWidth: 48, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.white, fontVariant: ["tabular-nums"] },
   grid: { position: "absolute", left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.12) },
   gridText: { position: "absolute", right: 0, top: -14, fontFamily: fonts.regular, fontSize: 10, color: white(0.4) },
   column: { position: "absolute", top: 0 },
   columnOn: { backgroundColor: white(0.06) },
   dot: { position: "absolute", width: 8, height: 8, borderRadius: 4 },
   axis: { position: "absolute", fontFamily: fonts.regular, fontSize: 11, color: white(0.45) },
-  ranges: { flexDirection: "row", gap: 6, justifyContent: "center" },
+  ranges: { flexDirection: "row", gap: 6, alignItems: "center" },
   rangeText: { fontFamily: fonts.semibold, fontSize: 11, color: white(0.7) },
   toggle: { flexDirection: "row", padding: 2, borderRadius: 999, borderWidth: 1, borderColor: white(0.18) },
   toggleItem: { minWidth: 34, height: 26, paddingHorizontal: 10, borderRadius: 999, alignItems: "center", justifyContent: "center" },

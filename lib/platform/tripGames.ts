@@ -1,6 +1,7 @@
 import { normalizeCompetitor, type GolfMatchPreview } from "./golfTripPreviewFixture";
-import { GAMES, gameDef, scoreGame, wolvesFor, type GameConfig, type GameCourse, type GameId, type GamePlayer, type GameResult, type HoleInput } from "./roundGames";
+import { GAMES, gameDef, moneyByHole, scoreGame, wolvesFor, type GameConfig, type GameCourse, type GameId, type GamePlayer, type GameResult, type HoleInput } from "./roundGames";
 import { holePickMissing } from "./roundScoring";
+import { sideGameMoney, type SideGames } from "./sideGames";
 
 /**
  * Golf trip → Games (owner request 2026-10-17): the same games as Play a round (lib/platform/roundGames.ts — scored by
@@ -215,7 +216,54 @@ export function tripGameInputs(match: GolfMatchPreview, game: TripGame): HoleInp
  * A trip game's standings and money, scored exactly like Play (owner 2026-12-02), for the Games screen. Null until its
  * round has scores to show.
  */
+/** A trip game's side games with their holes filled in: no holes saved = every par 5 (drive) / par 3 (pin) of the round. */
+export function tripSideGamesOf(game: Pick<TripGame, "config">, par: (number | null)[]): SideGames | undefined {
+  const side = game.config.sideGames;
+  if (!side) return undefined;
+  const parHoles = (want: number) => par.flatMap((p, i) => (p === want ? [i + 1] : []));
+  return {
+    ...(side.greenies ? { greenies: side.greenies } : {}),
+    ...(side.longestDrive ? { longestDrive: { ...side.longestDrive, holes: side.longestDrive.holes.length ? side.longestDrive.holes : parHoles(5) } } : {}),
+    ...(side.closestPin ? { closestPin: { ...side.closestPin, holes: side.closestPin.holes.length ? side.closestPin.holes : parHoles(3) } } : {}),
+  };
+}
+
+/** Side games played on their own, with no game (kept on a plain Stroke Play row; trips never offer Stroke Play itself). */
+export const isSideOnly = (game: Pick<TripGame, "config">) => game.config.id === "stroke" && !!game.config.sideGames;
+
 export function tripGameResult(match: GolfMatchPreview, game: TripGame): GameResult | null {
+  const result = isSideOnly(game) ? null : mainTripGameResult(match, game);
+  // Side games (owner 2026-12-17): greenie / drive / pin $ added into each player's money.
+  const round = tripGameRound(match, game);
+  const side = sideGameMoney(tripSideGamesOf(game, round.par), game.players.length, round.par.map((p) => p ?? 4), [0, round.par.length], tripGameInputs(round, game));
+  if (!side || !side.total.some((x) => x !== 0)) return result;
+  const base = result ?? { title: isSideOnly(game) ? "Side Games" : gameDef(game.config.id).name, standings: [] };
+  return { ...base, playerMoney: game.players.map((_, i) => (base.playerMoney?.[i] ?? 0) + side.total[i]) };
+}
+
+/**
+ * My money on each hole of a trip game (owner 2026-12-17: the game card's basic scorecard, only me): the game's $ plus
+ * greenie / drive / pin $, null where nothing changed hands. Null when I'm not in it or there's no money at all.
+ */
+export function tripMoneyByHole(match: GolfMatchPreview, game: TripGame, me: string): (number | null)[] | null {
+  const seat = game.players.indexOf(me);
+  if (seat < 0) return null;
+  const round = tripGameRound(match, game);
+  const holes = round.par.length;
+  if (!holes) return null;
+  const strokes = gameStrokes(round, game);
+  const inputs = tripGameInputs(round, game);
+  const main = isSideOnly(game) || legacyVegas(game) ? null
+    : moneyByHole(game.config, gamePlayers(round, game.players), gameCourse(round), [0, holes], strokes, inputs);
+  const side = sideGameMoney(tripSideGamesOf(game, round.par), game.players.length, round.par.map((p) => p ?? 4), [0, holes], inputs);
+  if (!main && !side) return null;
+  return Array.from({ length: holes }, (_, h) => {
+    const a = main?.[seat]?.[h] ?? null, b = side?.byHole[seat]?.[h] ?? null;
+    return a == null && b == null ? null : (a ?? 0) + (b ?? 0);
+  });
+}
+
+function mainTripGameResult(match: GolfMatchPreview, game: TripGame): GameResult | null {
   const round = tripGameRound(match, game);
   const holes = round.par.length;
   if (!holes || !round.leaderboard.length) return null;

@@ -12,6 +12,28 @@ import { buyShares, poolChances, sellValue, type Flow, type MarketContext } from
 import { isParlayKey, legPrice, LEG_MAX, LEG_MIN, newParlayKey, parlayPrice, parseLegs, parseLegTrades, type ParlayLeg, type ParlayLegTrade } from "./predictParlay";
 
 export const STARTING_COINS = 1000;
+/**
+ * Round bonus (owner 2026-12-17, project_specs.md "Predict coins: start + round bonus"): every wallet gets ROUND_BONUS
+ * more coins when each of the trip's rounds starts (its day arrives), so longer trips get more and nobody busts for good.
+ * `granted` = every coin a wallet has been given; profit is measured against it.
+ */
+export const ROUND_BONUS = 500;
+export const grantedCoins = (bonusRounds: number) => STARTING_COINS + ROUND_BONUS * Math.max(0, bonusRounds);
+/**
+ * How many of the trip's rounds have started, for the round bonus. A day's first round: its day has arrived (any time
+ * zone's today counts). A later round on the same day (owner 2026-12-17, 36-hole days): only once it has started
+ * (`started` = round numbers someone has opened to score), so the afternoon's coins come in the afternoon.
+ */
+export function roundsStarted(rounds: { roundNumber: number; playDate: string | null | undefined }[], started: ReadonlySet<number> = new Set(), now = Date.now()): number {
+  const today = new Date(now + 14 * 3600_000).toISOString().slice(0, 10);
+  const firstOfDay = new Map<string, number>();
+  for (const r of rounds) if (typeof r.playDate === "string") {
+    const day = r.playDate.slice(0, 10), first = firstOfDay.get(day);
+    if (first === undefined || r.roundNumber < first) firstOfDay.set(day, r.roundNumber);
+  }
+  return rounds.filter((r) => typeof r.playDate === "string" && r.playDate.slice(0, 10) <= today
+    && (firstOfDay.get(r.playDate.slice(0, 10)) === r.roundNumber || started.has(r.roundNumber))).length;
+}
 /** Largest wallet we accept (a moved-over device wallet could have grown past 1,000 through good picks). */
 const MAX_COINS = 1_000_000;
 const MAX_POSITIONS = 500;
@@ -177,7 +199,8 @@ function sellParlay(book: Book, trade: Extract<Trade, { kind: "sell" }>, positio
 export const untouched = (book: Book) => book.positions.length === 0 && Math.abs(book.balance - STARTING_COINS) < 1e-9;
 
 /** A wallet as stored: version 0 = nothing saved yet (a fresh 1,000-coin wallet). */
-export type Wallet = { book: Book; version: number };
+/** `granted` (owner 2026-12-17): coins given so far (start + round bonuses); unset = STARTING_COINS. */
+export type Wallet = { book: Book; version: number; granted?: number };
 export type SaveResult =
   | { ok: true; wallet: Wallet }
   | { ok: false; code: "not_installed" | "failed" }

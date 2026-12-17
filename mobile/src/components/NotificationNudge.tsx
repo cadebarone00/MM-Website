@@ -17,6 +17,8 @@ const DELAY_MS = 6000; // never right on launch, and after any announcement had 
 export function NotificationNudge({ active, preview = false, onClose }: { active: boolean; preview?: boolean; onClose?: () => void }) {
   const [open, setOpen] = useState(false);
   const [denied, setDenied] = useState(false);
+  // Turning on failed (e.g. the server didn't save this phone): stay open and say so, instead of closing as if it worked.
+  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     if (!active) return;
@@ -41,8 +43,10 @@ export function NotificationNudge({ active, preview = false, onClose }: { active
   }
   async function turnOn() {
     if (denied) { void Linking.openSettings(); await choose("on"); return; }
+    setProblem(null);
     const answer = await turnOnPush(true);
-    if (answer.state === "denied") { setDenied(true); void Linking.openSettings(); }
+    if (answer.state === "denied") { setDenied(true); void Linking.openSettings(); await choose("on"); return; }
+    if (answer.state !== "on") { setProblem(answer.message || "Couldn't turn them on. Try again."); return; }
     await choose("on");
   }
 
@@ -50,7 +54,7 @@ export function NotificationNudge({ active, preview = false, onClose }: { active
     <FullScreenMoment visible={open} onRequestClose={() => void choose("later")} icon="bell.badge.fill"
       eyebrow="NOTIFICATIONS ARE OFF" title="You're missing the action."
       body="Birdie streaks, match swings, your turn to pick and tee times, the moment they happen."
-      hint={denied ? "Turn them on for this app in your iPhone's Settings → Notifications." : null}
+      hint={problem ?? (denied ? "Turn them on for this app in your iPhone's Settings → Notifications." : null)}
       buttons={[
         { label: denied ? "Open Settings" : "Turn on notifications", onPress: () => void turnOn() },
         { label: "Not now", onPress: () => void choose("later") },

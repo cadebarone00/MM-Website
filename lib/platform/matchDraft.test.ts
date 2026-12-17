@@ -34,7 +34,8 @@ test("round schedules use per-round date overrides, configured format, disabled 
  const rounds=[1,2,3].map((number,index)=>({number,date:index<2?"2027-04-22":"2027-04-23",course:"Course",format:"Singles"}));
  const result=matchDraftRounds(setup,rounds,8,1);
  assert.equal(result.length,2);assert.equal(result[0].locked,true);assert.equal(result[1].key,"0-1");assert.equal(result[1].date,"2027-04-21");assert.equal(result[1].type,"Ranks");assert.equal(result[1].perSide,2);assert.equal(result[1].matches,2);
- assert.equal(matchDraftRounds({...setup,matchPerRound:true},rounds,8).length,0);
+ // Owner 2026-12-16: a round with no method (0-0 here) gets the default match draft; old Manual (0-1) still doesn't open.
+ assert.deepEqual(matchDraftRounds({...setup,matchPerRound:true},rounds,8).map(r=>[r.key,r.type,r.box]),[["0-0","Response","r0-0"]]);
 });
 
 test("match cards need a course and a configured format", () => {
@@ -44,11 +45,17 @@ test("match cards need a course and a configured format", () => {
  assert.equal(matchDraftRounds(setup, [{ number: 1, date: "2027-04-22", course: "Course", format: "Singles" }], 8).length, 1);
 });
 
-test("stroke-play scrambles and zero-capacity rounds never create match drafts", () => {
+test("stroke-play head-to-head rounds get a match selection; Counting Scores gets groups; zero-capacity and individual rounds don't", () => {
  const round = { number: 1, date: "2027-04-22", course: "Course", format: "Scramble" };
  const comp = { players: 8, format: "Scramble", matchType: "Stroke Play", nassau: false, pointsPerMatch: 1, scoring: "Gross" };
  const setup = { allRoundsMatch: { method: "Match Draft" }, compFormats: { "0-0": comp } };
- assert.deepEqual(matchDraftRounds(setup, [round], 8), []);
+ // Owner 2026-12-16: any team vs format has a match selection, Stroke Play too.
+ assert.equal(matchDraftRounds(setup, [round], 8).length, 1);
+ assert.equal(matchDraftRounds({ ...setup, compFormats: { "0-0": { ...comp, format: "Singles" } } }, [round], 8)[0]?.matches, 4);
+ // Group pairings (owner 2026-12-16): Counting Scores gets tee groups of 2 + 2, Random unless set.
+ const counting = matchDraftRounds({ ...setup, compFormats: { "0-0": { ...comp, format: "Counting Scores" } } }, [round], 8)[0];
+ assert.deepEqual([counting?.groups, counting?.matches, counting?.perSide, counting?.type], [true, 2, 2, "Randomized"]);
+ assert.equal(matchDraftRounds({ ...setup, roundGroups: { "0-0": "Players" }, compFormats: { "0-0": { ...comp, format: "Counting Scores" } } }, [round], 8)[0]?.type, "Players");
  assert.deepEqual(matchDraftRounds({ ...setup, compFormats: { "0-0": { ...comp, players: 1, matchType: "Match Play" } } }, [round], 1), []);
  assert.deepEqual(matchDraftRounds({ allRoundsMatch: { method: "Match Draft" } }, [{ ...round, format: "Stroke Play" }], 8), []);
 });
@@ -78,7 +85,8 @@ test("boxes: a box's rounds carry the box id, who goes first, and Manual rounds 
  assert.deepEqual(result.map(r=>[r.key,r.type,r.box,r.firstTeam]),[["0-0","Response","b1",1],["1-0","Response","b1",1],["2-0","Manual","b2",0]]);
  assert.equal(result[0].date,"2027-04-19");
  // Old settings: Manual rounds still don't open the room.
- assert.equal(matchDraftRounds({matchPerRound:true,matchSelections:{"0-0":{method:"Manual",date:"",time:""}}},rounds,8).length,0);
+ // Old settings: Manual rounds still don't open the room; the other rounds get the default match draft (owner 2026-12-16).
+ assert.deepEqual(matchDraftRounds({matchPerRound:true,matchSelections:{"0-0":{method:"Manual",date:"",time:""}}},rounds,8).map(r=>r.box),["r1-0","r2-0"]);
 });
 
 test("matchDraftRounds: a team trip's round with no saved format is Singles match play (Home countdown)", () => {
@@ -88,4 +96,11 @@ test("matchDraftRounds: a team trip's round with no saved format is Singles matc
   assert.equal(out[0].format, "Singles");
   assert.equal(out[0].time, "19:00");
   assert.equal(matchDraftRounds({ ...setup, localCompetitionType: { team: null, individual: "Stroke Play" } }, [{ number: 1, date: "2026-12-21", course: "Pines", format: "Stroke Play" }], 12).length, 0);
+});
+test("team won on strokes: no round has a match selection (owner 2026-12-16)",()=>{
+ const setup={localCompetitionType:{team:"2 Teams"}};
+ const rounds=[1,2].map(number=>({number,date:"2027-04-22",course:"Course",format:"Singles"}));
+ assert.equal(matchDraftRounds(setup,rounds,8).length,2);
+ assert.deepEqual(matchDraftRounds({...setup,teamWinBy:"strokes"},rounds,8),[]);
+ assert.deepEqual(matchDraftRounds({...setup,teamWinBy:"counting"},rounds,8),[]);
 });

@@ -1,4 +1,5 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { AppleStepper } from "~/components/AppleStepper.tsx";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal as NativeModal, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -177,9 +178,9 @@ function HoleEditor({ tripId, groupId, profileId, hole, entry, par, onClose, onS
   };
   const stepper = (label: string, value: number | null, set: (v: number | null) => void, min: number, max: number) => <View style={styles.editRow}>
     <Text style={styles.editLabel}>{label}</Text>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Fewer ${label}`} onPress={() => set(Math.max(min, (value ?? min + 1) - 1))} style={styles.step}><Text style={styles.stepText}>−</Text></Pressable>
     <Text style={styles.editValue}>{value ?? "—"}</Text>
-    <Pressable accessibilityRole="button" accessibilityLabel={`More ${label}`} onPress={() => set(Math.min(max, (value ?? min - 1) + 1))} style={styles.step}><Text style={styles.stepText}>+</Text></Pressable>
+    <AppleStepper label={label} minusDisabled={value !== null && value <= min} plusDisabled={value !== null && value >= max}
+      onMinus={() => set(Math.max(min, (value ?? min + 1) - 1))} onPlus={() => set(Math.min(max, (value ?? min - 1) + 1))} />
   </View>;
   const spots = (label: string, value: string | null, set: (v: string | null) => void) => <View style={{ gap: 6 }}>
     <Text style={styles.editLabel}>{label}</Text>

@@ -16,9 +16,9 @@ export function poolsFor(market: Market): Pool[] {
   if (market.kind === "headToHead") return pools.map((p) => (p.key.includes(":today:") ? market.done : p.key.includes(":day:") ? market.dayDone : market.tripDone) ? { ...p, done: true } : p);
   return market.done ? pools.map((p) => ({ ...p, done: true })) : pools;
 }
-/** "Day 2" / "Session 3" (owner 2026-12-08: "change round to session"), or "Trip". */
+/** "Day 2" / "Round 3" (owner 2026-12-17: back to Round, as the rest of the app says), or "Trip". */
 export const periodOf = (market: Pick<Market, "span"> & { round?: number | null }) =>
-  market.span ? (market.span.kind === "day" ? `Day ${market.span.n}` : `Session ${market.span.n + 1}`) : typeof market.round === "number" ? `Session ${market.round + 1}` : "Trip";
+  market.span ? (market.span.kind === "day" ? `Day ${market.span.n}` : `Round ${market.span.n + 1}`) : typeof market.round === "number" ? `Round ${market.round + 1}` : "Trip";
 function rawPools(market: Market): Pool[] {
   const plain = betDef(market.bet).title, named = market.variant ? `${plain} (${market.variant === "net" ? "Net" : "Gross"})` : plain;
   // A Day / Session version (or a round's pick-one bet) says which: "Team Winner (Day 2)", "Low Round (Session 3)".
@@ -34,7 +34,7 @@ function rawPools(market: Market): Pool[] {
     case "yesNo": return [{ key: bet, title, outcomes: ["Yes", "No"], chances: [market.chance, 1 - market.chance] }];
     // Each match (owner 2026-12-07): the winner, a yes / no pool per margin line, and per side a pool per team-score line.
     case "matches": return market.matches.flatMap((m, i) => {
-      const head = `Session ${market.round + 1} ${m.left} vs ${m.right}`, base = `${bet}:${market.round}:${i}`;
+      const head = `Round ${market.round + 1} ${m.left} vs ${m.right}`, base = `${bet}:${market.round}:${i}`;
       const sign = (n: number) => n > 0 ? `+${n}` : String(n);
       return [{ key: base, title: head, outcomes: [m.left, "Halved", m.right], chances: m.chances },
         ...(m.margins ?? []).map((l) => ({ key: `${base}:m${l.spread}`, title: `${head} Margin`, outcomes: [`${m.left} ${sign(l.spread)}`, `${m.right} ${sign(-l.spread)}`], chances: [l.chanceA, 1 - l.chanceA] })),
@@ -53,7 +53,7 @@ function rawPools(market: Market): Pool[] {
     // Head To Head: one pool per pair, scope and spread line (A first).
     case "headToHead": return market.pairs.flatMap((pair) => (["today", "day", "trip"] as const).flatMap((scope) => (pair[scope] ?? []).map((l) => {
       const sign = (n: number) => n > 0 ? `+${n}` : String(n);
-      return { key: headToHeadKey(bet, scope, pair, l.spread), title: `${scope === "today" ? `Session ${(market.scoreRound ?? market.round) + 1}` : scope === "day" ? `Day ${market.day ?? ""}` : "Trip"} ${pair.names[0]} vs ${pair.names[1]}`,
+      return { key: headToHeadKey(bet, scope, pair, l.spread), title: `${scope === "today" ? `Round ${(market.scoreRound ?? market.round) + 1}` : scope === "day" ? `Day ${market.day ?? ""}` : "Trip"} ${pair.names[0]} vs ${pair.names[1]}`,
         outcomes: [`${pair.names[0]} ${sign(l.spread)}`, `${pair.names[1]} ${sign(-l.spread)}`], chances: [l.chanceA, 1 - l.chanceA] };
     })));
   }

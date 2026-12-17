@@ -191,7 +191,8 @@ export type GolfLeaderboardEntry = {
 export type RoundScoring = { round: number; matchPlay: boolean; pointsPerMatch: number; nassau: boolean; pointsAvailable: number; nassauPoints?: [number, number, number] };
 
 /** A round with skins on, and who's in it (names; null = everyone on the leaderboard). */
-export type RoundSkins = { round: number; players: string[] | null; /** Handicap strokes off first. */ net?: boolean };
+export type RoundSkins = { round: number; players: string[] | null; /** Handicap strokes off first. */ net?: boolean;
+  /** Each player's handicap index for this round, by name (real trips; the leaderboard's hcp is 0 there). */ handicaps?: Record<string, number> };
 
 export type GolfMatchPreview = {
   /** Rounds with the organizer's skins on (the Leaderboard's SKINS column). */

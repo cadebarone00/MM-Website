@@ -14,7 +14,8 @@ import { GoldBox } from "./GoldBox.tsx";
  * Individual (best / worst per stat, tap for everyone, then every player's totals and rounds), plus the organizer's
  * own score changes. Same shared maths as the website (lib/platform/tripInsights.ts). Nothing is filled in from samples.
  */
-export type TripStatsView = { players: (TripStatsRow & { name: string })[]; trip: TripStatsTotals | null; rounds?: TripRound[] };
+export type TripStatsView = { players: (TripStatsRow & { name: string })[]; trip: TripStatsTotals | null; rounds?: TripRound[];
+  /** Each round's trip handicap by profile id (live trips, owner 2026-12-16). */ handicaps?: Record<number, Record<string, number>> };
 export type ScoreChangeLine = { name: string; edit: ScoreEdit };
 
 const toPar = (n: number, decimals = 2) => { const v = Number(n.toFixed(decimals)); return v === 0 ? "E" : v > 0 ? `+${v}` : String(v); };

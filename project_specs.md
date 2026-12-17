@@ -1,3 +1,141 @@
+Trip Games tab: the trip's own Skins / Longest Drive / Closest to the Pin sit in their own spaced section above Group Games. Each group game card shows a basic scorecard of only my $ per hole (two nines with Out / In), then Play's options for that game right under it (teams, order, settings, side games, Save); no Edit button. Play is unchanged.
+
+## Round Wrapped: sketch-style course card — APPROVED (owner 2026-12-17) with changes
+Owner changes: no hole numbers; each score sits in the middle of its hole (on the hole line), not on the green; a bigger Balata Golf presence so a shared card clearly comes from the app; shows for any course OpenStreetMap has drawn; in Play too; every round's recap opens with this card, then a dot slider to a more traditional Wrapped card; both cards shareable.
+(Original proposal below; where it differs, the owner changes win.)
+**Side:** App (the card) + Server (course shapes)
+
+Look approved from the preview (Pebble Beach): off-white drafting paper with a faint grid, hand-drawn pencil outlines, hatched dark-green course grounds, green fairways, light-green greens, stippled tan bunkers, blue water / coastline wash, pencil-dash hole lines; handwritten drafting lettering.
+
+- **What the player sees:** after they submit a round (trip or Play), a story-style card opens (phone-screen shape, swipe to close): course name, par, yardage, round and date, their total and to-par; the course drawn from its real shapes; a small hole-number tag at each tee and their score at each green (red circle birdie, double circle eagle, blue square bogey, double square double bogey+); a hand-drawn scorecard strip (OUT / IN) with the same marks; a key; "© OpenStreetMap contributors". Also opens from that round in their round history.
+- **Share:** a Share button saves the card as a picture (iPhone share sheet).
+- **Course shapes (server):** the first time a course is needed, the server reads its shapes from OpenStreetMap (course boundary, holes 1–18, fairways, greens, tees, bunkers, water, nearby coastline), simplifies them and saves them once (new table `golf_course_sketches`, one SQL file to run). Allowed by OpenStreetMap's licence with the credit line. Never Google imagery.
+- **No shapes:** courses OpenStreetMap hasn't drawn get the same card with the title, total and scorecard strip only (no map).
+- **Drawing:** in the app (react-native-svg), the course turned to fill the card; the hand-drawn wobble is made in code (the same every time for a course). North-up vs turned-to-fill: turned, compass shows north.
+- **Not in this step:** the rest of Wrapped (best hole, stats, day / trip / Predict cards); they come after this card.
+- **Done =** submit a round at a mapped course (e.g. Pebble Beach, Memorial Park, Pinehurst No. 2) → the card shows with the right scores on the right greens; an unmapped course shows the scorecard-only card; Share saves a picture; type checks and tests pass.
+
+Trip Games → New Game / Edit: Side Games exactly like Play (Greenies on every par 3, Longest Drive and Closest To The Pin with hole pickers starting on the par 5s / par 3s, $ each); can be played with no game (a "Side Games" card). Picks on the scorecard on those holes; $ into the game and the group P&L. Trip games still leave out formats that clash with the competition (Scramble, Shamble, Alt Shot, Chapman, Stroke Play, Stableford; Match Play, Nassau and Best Ball in match play rounds; every game in one-ball rounds).
+
+Trip Skins fixes: a round's Skins switch shows on when Skins is on and the round isn't switched off (it showed off and saving turned skins off); turning Skins on for the first round only turns that round on; net skins on real trips use the round's trip handicaps.
+
+**Course quality check + Needs Drawing list (owner approved 2026-12-17)**
+- A sketch shows only when every check passes, else the scorecard-only card: all holes drawn (18 or 9); a green near the end of every hole; fairways on most par 4/5s; each hole within ~15% of scorecard yardage; every hole inside this course's outline.
+- **Balata HQ → Course Drawings** (new HQ section, admin only): every course played or added to a trip that fails, most-played first, trip courses with upcoming dates on top. Each row: course, city, what's missing, rounds played, next trip date, an "Open in OpenStreetMap" button (editor at the course), and "Recheck now".
+- Trip course check: when an organizer adds a course to a trip, it is graded straight away and lands on the list if it fails.
+- Fixing = tracing the course in OpenStreetMap's editor over its approved imagery (never Google Maps / Google Earth). Recheck pulls the new shapes.
+
+## Predict coins: start + round bonus — BUILT (owner 2026-12-17: option C)
+**Side:** Server + App
+- 1,000 Balata Coins to start, +500 (`ROUND_BONUS`) to every wallet as each trip round's day arrives. A second round on the same day pays its 500 when it starts (its scoring groups exist: someone tapped Start round), owner 2026-12-17. Profit (wallet and leaderboard) counts against every coin given (`grantedCoins`).
+- Stored as `bonus_rounds` on golf_trip_predict_books (supabase/golf_trip_predict_round_bonus.sql); until that runs, wallets stay at the old 1,000 with no bonus.
+
+## Predict first-visit pop-up — BUILT (owner 2026-12-17)
+**Side:** App
+- Once per player per trip (remembered on the phone): "Welcome to Predict" with short lines: 1,000 coins (wallet coin icon), +500 every round, play only not real money, what you bet on, odds move, sell after 10 min, leaderboard. "Let's Go" closes it.
+- The "Play only Balata Coins, no cash value" line under the wallet is gone.
+
+Sheets: pulling a sheet's list down past its top closes it more easily (22 pt instead of 45, sheet follows the finger, lighter flick); the Predict bet keypad sheet now pulls down from anywhere too.
+
+Someone's slips (from the Predict leaderboard): Bets, Open, Closed, Win, Loss above the Open / Closed tabs; one PnL top right (green up, red down).
+
+Predict podium: PnL under each name (green up, red down); the table below starts at 4th; place above each photo ("T2" when tied). Someone's slips opened from the leaderboard have a back arrow to it. As each heap falls, 4 loose single bills per heap float down like feathers (swaying, rocking) and settle on the floor round the base.
+
+Predict leaderboard: a podium on top (about 25% of the sheet) with the top 3 on heaps of banded cash bundles drawn like an ink sketch, 1st tallest, 2nd left, 3rd right; photo and first name on top; tap opens their slips like a row does. Bundles drop onto each heap one by one, bottom row first (3rd, 2nd, then 1st), with a bounce; photos pop up last. Plays every time the leaderboard opens, after the sheet slides up; 1st place heap is 7 rows tall. The leaderboard API now sends each photo.
+
+Predict ticker: round bets read "R2" (was "S2").
+
+Predict chart: "Vol" (white label) on the time pill row at the left, pills on the right; bet log card bigger (94% wide, 72% tall); no coins bet = an empty money bag with a wider opening, Balata coins lying flat around it, a fly circling and "Scared money don't make money."
+
+## Predict: this trip's rounds count 3x — BUILT (owner 2026-12-17)
+- Worry: some players' saved rounds flatter them. Once a trip round is submitted (it lands in their profile rounds), it counts `TRIP_ROUND_WEIGHT = 3` times for the trip's later rounds (predictModel.ts `roundWeightAt`), stacking with same course 3x. Other rounds still count.
+
+## Predict: weather moves the odds — BUILT (owner 2026-12-17: approved, no weather tag)
+**Side:** Server
+
+- Today the "shared conditions" swing is random: each simulated round, everyone in it gets the same nudge (average 0, typically ±0.8 shots). No real weather.
+- Proposal: for each round within 7 days, read the forecast for the trip's location on that date (the weather service the app already uses, National Weather Service, US only; cached 30 min).
+- Each round's expected score moves for everyone, more for higher handicaps:
+  - Wind: +1 shot per 5 mph above 10 mph (sustained), max +4.
+  - Rain: chance 60%+ → +1.5 shots.
+  - Cold: under 50°F +1, under 40°F +2.
+  - Bad weather also widens the shared swing (more upsets).
+- Stat odds: wind and rain lower greens and fairways hit, raise 3-putts a little.
+- Once a round starts, real scores take over as today. No forecast (outside the US, no saved location, more than 7 days out) = today's random swing.
+- No weather tag on screen (owner 2026-12-17).
+- Built: lib/platform/predictWeather.ts, nws.ts `parseRoundConditions`, weatherService `getRoundConditions`, predictProfilesServer.ts sends `weather` per round.
+- Done = a windy/rainy/cold forecast raises that round's score lines; calm = no change; tests pass.
+
+Predict chart: "Vol" in white before the coin total, lower and bigger; the bet log card is bigger (94% wide, 72% tall).
+
+## Predict: weight a player's history at the same course — BUILT (owner 2026-12-17: 3x approved)
+
+Built: `SAME_COURSE_WEIGHT = 3` in lib/platform/predictModel.ts (`sameCourse`, `roundWeightAt`); `buildPlayerModel` / `playerRates` take the round's course; the server (predictProfilesServer.ts) sends each player a per-round profile (`atRound`) only for courses they've played; the simulation and stat odds use it for that round. Needs the server deploy to reach live odds.
+**Side:** Server (odds model) + App (Predict reads the per-round numbers)
+- **Problem:** each player's greens / fairways / putts / 3-putts rates and scoring profile are built once from all their rounds, so every trip round's prop bets come out nearly the same.
+- **Change:** for each trip round, rebuild the player's numbers with rounds **at that same course counting 3× as much** (on top of the existing "newer rounds count more"). Everything else still counts, so a player with no history there is unchanged.
+- **Same course:** the saved round's course id matches the trip round's course (course library ref); with no id, the same course name (case and spacing ignored).
+- **Affects:** every round-level bet that comes from the player's numbers: Greens / Fairways / Putts / 3-Putts lines, Birdies / Doubles, Round Score, Low Round, match odds. Trip-level bets add the rounds up, so they shift too.
+- **Done =** a player with 5 three-putt-heavy rounds at course X gets a clearly higher 3-putt line for the round at X than for the round at Y; tests show the 3× weight and the no-history case unchanged; type checks and tests pass.
+
+## Match selection: organizer starts it, everyone can watch — APPROVED (owner 2026-12-16 "yes"); BUILT (owner 2026-12-16 "start with group pairings")
+- **Group pairings built:** Counting Scores rounds get a selection of tee groups (2 + 2 per group; one per tee time, else one per 4 players), Settings → Match Selection → the round → Groups (Random / Standings / Organizer / Captains / Players, saved as setup.roundGroups). Stored as Randomized / Manual in the database (storedBoxType), so no SQL to run. Individual-only rounds (no teams) are not covered yet.
+- **Matchups on the Golf tab:** confirmed matches show with names on the team round before anyone tees off (plannedPairings.ts).
+- **Start round:** confirmed matches / groups become the scoring groups (teeMatches), also when the round has no tee times. Groups are saved the first time anyone opens the round, so pick before the round starts.
+**Side:** App + Server
+- **Start button:** inside the Selection Room, before it starts, the organizer sees a gold **Start Match Selection** button. Captains and players see "Not Started".
+- **Who can start:** the organizer only. Captains can no longer start it (replaces the 2026-12-15 captain-start rule).
+- **Notification:** pressing Start sends a push to every accepted trip member: "Match Selection Starting" with the round and course. Tapping it opens the Selection Room.
+- **Trip Home, once started:** the Mock Selection and Selection Room buttons are replaced by one gold-filled **Match Selection Starting** button for everyone. Tapping it opens the room. When every match is set it becomes the "Matches Selected" note, as today.
+- **In the room:** only captains (and the organizer) place players. Everyone else watches: the VS board fills in live as captains pick (3-second refresh), with no Players list and no buttons. Secret ranks stay hidden until revealed, as today.
+- **Server:** the start route checks organizer only and sends the push. Push uses the existing phone-notification setup (push devices table).
+- Done = organizer taps Start → members get a push → Home shows the gold button → a non-captain sees picks appear live; type checks and tests pass.
+- **Group pairings rounds look exactly the same (owner 2026-12-16):** rounds with no head-to-head matches (Counting Scores etc., the part 2 Groups choice) use the same Home card, Start Match Selection button, push, gold Match Selection Starting button and room layout. Only the board differs: tee-time boxes (Group 1, Group 2…) instead of VS rows. What happens after Start depends on the Groups choice:
+  - **Random / Standings:** the groups are filled straight away and the selection is complete.
+  - **Organizer:** the organizer places players into tee times; everyone else watches.
+  - **Captains:** captains take turns placing players into tee times; everyone else watches.
+  - **Players:** every player taps a tee time to join it, first come first served, until all are placed.
+
+- **Team won on strokes, per round (owner 2026-12-16):** when Team Comp scoring is Total / Counting strokes (or Best Players), a round's Comp tab shows only Counts For Team (on/off) and Handicapped? (Gross / Net); match format, decided by, points and Nassau are hidden. No match selections or match-not-picked reminders in that mode. Saving a round in that mode turns a leftover team-ball format (Scramble, Shamble, Alt Shot) into Singles stroke play. Tested: per-round counting and net, uneven teams, totals across rounds.
+- **Round Comp tab layout (owner 2026-12-16):** headings over each team selector (Match Format, Match Decided By, Handicapped?) with more space; Individual Comp in its own section under a divider; Side Games heading over Skins, Longest Drive and Closest to the Pin, lined up one per row.
+- **Longest Drive / Closest to the Pin per round (owner 2026-12-16):** two switches under Skins on a round's Comp tab (saved as driveRounds / pinRounds), removed from the trip-wide Extras. The scoring sheet asks for distances only on rounds that have it on; the Games tab lists only those rounds' holes. Rounds not saved since keep the old trip-wide setting.
+## Match selection for every team vs round + grouping with a drag list — APPROVED (owner 2026-12-16: "build that please")
+- **Built (part 1):** the round rule (lib/platform/matchDraft.ts: head-to-head Stroke Play rounds included, Counting Scores not); Trip Home gear (organizer only) → MatchGroupsSheet.tsx drag list, All at Once / Reset, saves setup.matchSelectionBoxes on close. The server reads the same rule, so it needs deploying.
+- **Part 2, not built yet:** the Groups choice for rounds with no head-to-head matches. Needs: a saved setting (server check), a new drag tee sheet for Organizer (the app has none today), Random / Standings group makers, and new live screens + database tables for Captains and Players.
+**Side:** App (+ the shared round rule in lib/platform/matchDraft.ts)
+- **Which rounds get a match selection (changed):** every team round played as matches between the two teams (Singles, Fourball, Foursomes… — 1 v 1 or 2 v 2), whether it's scored **Match Play or Stroke Play**. Before, only Match Play rounds had one. Rounds with no head-to-head matches (Counting Scores, individual-only Stroke Play / Stableford) still have none.
+- **Gear next to the Match Selection header** (Trip Home's Match Selection card; **only the trip organizer** sees it, owner 2026-12-16: not co-organizers, captains or players): opens an 85% sheet, **Group rounds**.
+  - Default: every round is its own match selection (one round each).
+  - The sheet is a **drag list of round cards**: "Round 1" on top, the course and date on their own lines under it (no dots, owner 2026-12-16). Press and hold a card, drag it, drop it **onto / next to** another card to put those rounds in the **same** match selection; drag it out to split it off again. Groups show as one gold-outlined box holding their cards, labelled Selection 1, 2…
+  - **All at once** button: puts every open round in one selection. **Reset**: back to one each.
+  - Rounds already picked or played can't move (greyed, locked).
+  - Saves when the sheet closes (same `matchSelectionBoxes` the old Pick Matches used: one box = one selection, its rounds picked together in one Selection Room).
+- Trip Home, the Selection Room, reminders and Settings → Match Selection follow the groups (a group = one card / one room).
+- **Rounds with no head-to-head matches (Counting Scores, individual Stroke Play / Stableford), owner 2026-12-16 "build that":** they get a match selection too, for their **groups / tee times**. Same place (Settings → Match Selection → the round's card, name kept "Match Selection"), a **Groups** choice as boxes: **Random** (default, both teams mixed in each group) · **Standings** (leaders out last) · **Organizer** (drag players into tee times) · **Captains** (captains take turns placing players into groups) · **Players** (each player joins a tee time). The organizer and co-organizers can change it (owner 2026-12-16); the Trip Home gear stays organizer-only.
+Done = a Stroke Play team round shows a match selection; the gear opens the drag list; grouping two rounds makes one selection for both; type checks + tests pass; Expo Go run-through.
+
+- **Live trip stats fixed (owner 2026-12-16):** real trips sent blank stats and a 0 handicap, so Trip Average / Trip Low / Trip Handicap and the Stats tab showed nothing. Now built from the played scorecards (a player's round counts once all 18 of their own holes are in); Trip Handicap = the handicap the trip used for the round shown (net inputs), else their latest trip round's, else their handicap now.
+- **Fewer server calls (owner 2026-12-16, Vercel CPU):** background checks slowed and paused while the app is in the background: Play invite badge 60s, Invites list 30s, Play lobby 10s, tourneys 30–60s, Play board, friends playing, trips list and profile 60s, league draft 10s; trip fallbacks (used only when live updates aren't connected) draft and match selection 5s, start round 15s, trip page 20s, games 30s.
+- **Trip player sheet top (owner 2026-12-16):** on a trip it shows Trip Handicap (the trip's handicap for them), Trip Average and Trip Low (real 18-hole trip rounds), spread across the width; under them the shown round's course, then Indi Comp and Team Comp side by side. Play rounds keep Handicap · Sc. Avg. · Career Low.
+## Trip Games tab: Skins, Longest Drive, Closest to the Pin, group games — BUILT (owner 2026-12-16: "build")
+- **As built:** Skins = TripSkinsCard.tsx (lib tripSkins.ts skinsCards / skinsTotals). Drive / pin = supabase/golf_trip_side_distances.sql + /api/golf-trips/<id>/side-games + lib tripSideGames.ts; the box shows on my scorecard (TripScoringSheet) on par 5s / par 3s; Games lists winners, organizer / co-organizer taps a hole to clear a number. Group games: heading "Group Games", no avatars row, cards shown straight away, only games that fit the group size listed.
+- **Not yet:** the organizer changing a round's drive / pin holes (default par 5s / par 3s only); locking distances once the round is finished (they lock when my card is submitted).
+**Side:** App + Server (two new trip settings, a winners record)
+Golf tab → **Games** holds four parts, each only when it's turned on (Extras boxes in the trip builder / Trip Settings → Competition; Skins uses the existing skins settings):
+- **Skins (owner 2026-12-16):** an 18-hole scorecard per round, following Games' existing **Active / Settled** slider:
+  - **Active:** only the round you're playing now (one card, no swiping). Between rounds / before the trip: nothing active, so "No round in play".
+  - **Settled:** every finished round, one card each; swipe left / right between them, with page dots under the card (newest first).
+  - On each card, a hole where someone in the **whole trip** made the skin (lowest score on that hole among everyone playing that round, no tie, the trip's skins gross / net setting) has its box filled gold with that player's initials; no skin = plain box. Trip total skins per player under the cards.
+- **Longest Drive / Closest to the Pin (changed by owner 2026-12-16):** on each player's own scorecard, a chosen hole shows a small prompt with a number box under the score:
+  - Closest to the Pin: **"How far from the pin?"** (feet). **Shortest** distance entered wins.
+  - Longest Drive: **"How long was your drive?"** (yards). **Longest** distance entered wins.
+  - Optional: leave it empty = not in the running. A tie shares the hole. Players can change their number until the round is finished.
+  - Holes: default every par 3 (pin) / every par 5 (drive) of each round; the organizer can change a round's holes in Trip Settings.
+  - Games tab shows each chosen hole by round with the winner, their distance and the runner-up; a wins-per-player tally at the bottom. The organizer can clear a wrong number. Side tally only, no money, doesn't count toward the team / individual competition.
+- **Group games:** a simpler version of Play's games (today's Games tab content, slimmed down): pick a game for my group, see who's up / down; fewer options and no extra explanation.
+- **Server:** savedTripSetup accepts `longestDriveOn`, `closestPinOn` and per-round holes; each player's distances are saved with their scores (player writes their own; organizer can clear any).
+Done = each part shows on Games when on; skins boxes fill and show initials from real scores; players can enter distances on their scorecard and the winner shows on Games; type checks + tests pass; Expo Go run-through.
+
 ## Signature match visuals (2026-12-16)
 
 **Side:** App
@@ -5,6 +143,40 @@
 Owner request: implement the focused signature-visual direction supplied in chat. First slice: read-only Singles/Fourball match replay in the existing trip match sheet, with lead ribbon, labeled hole results and one cursor synchronizing status and scorecard. Existing sheet entry, close, gross/net selection, data permissions and probability display remain. No score or odds-engine changes. Team labels and colors are input data. Missing or incomplete partner holes stay empty; stop at the first gap or decided match. Unsupported formats, unavailable round scores and conflicting published results keep the existing sheet.
 
 Creative brief, acceptance checklist and compliance findings: `docs/signature-match-visuals-review.md`. Implemented locally; real-phone and screen-reader verification pending. Subsequent slices: authoritative team-points award history, then profile career trajectory/fingerprints/categorical miss maps; Predict follows resolution of live-stat inputs and model authority. No deployment or expanded markets authorized by this spec.
+
+## Reminder: matches not picked and the round is coming up — BUILT (owner 2026-12-16)
+**Side:** Server (the 5-minute reminders job) + notification catalog
+- New notification "Pick your matches": for a match-play round whose matches aren't confirmed yet.
+- **When** (trip's local time): the evening before the round at 6:00 PM, and again 3 hours before the round's first tee time (or 8:00 AM that day when no tee time is set). Each goes out once per round; nothing if the matches get picked first.
+- **Who:** the two captains, their co-captains and the organizer (the people who can start / finish the match draft). Tapping it opens the trip.
+- Wording (3 versions, short): e.g. "Round 2 matches aren't set ⛳️ · Pick them before tomorrow's round at Pinehurst No. 2."
+- Runs in the existing 5-minute reminders job (/api/internal/push-reminders). **That job has never sent a timed reminder** (no tee-time / draft reminders recorded), so its timer needs setting up too: a one-time Supabase Cron SQL that calls the job every 5 minutes with the CRON_SECRET (supabase/push_reminders_cron.sql).
+Done = reminder tests (due times, once only, skipped when picked) pass; the timer is running and a test trip gets the reminder.
+
+- **Match selection, one per round (owner 2026-12-16):** no Pick Matches grouping and no time: Settings → Match Selection is one card per round, tapping it opens only that round's match selection settings (method, pick type, who goes first, timer). Every match-play round has a match selection: one with nothing saved runs as a Response match draft (id r<round key>). Trip Home keeps the Match Selection slider until every round is picked or played, cards in round order, every played round greyed out (picked or not), and opens on the round coming up.
+## Native iOS UI, step 2: everything else Apple has its own version of — PROPOSED (owner 2026-12-16: "share buttons, calendars, dates, anything else native to iOS… uniform, look like iOS apps"); APPROVED + BUILT (owner 2026-12-16: "approved, also add apples back buttons for anywhere that needs a back button")
+**Side:** App
+Audit (2026-12-16) of what's already Apple's own vs custom:
+- **Already Apple's own, no change:** share buttons (all 22 use Apple's share sheet + the square-and-arrow share icon), on/off switches (iOS Switch in 11 screens), alerts and confirm pop-ups (Apple alerts), date / time pickers (step 1), haptics (35 screens).
+- **To change:**
+  1. **Choice pop-ups → Apple action sheet** (the menu that slides up from the bottom with Cancel): Add to itinerary (Flight / Hotel / Ride / Other), the trip's player / role menus (make captain, co-organizer…), Trip Home's player menu and the trip ☰ actions. Same choices, Apple's look; destructive choices in red.
+  2. **Press-and-hold menus everywhere it makes sense** (Apple's context menu: page blurs, row lifts): player rows, itinerary items, round cards, chat messages; same actions as their tap menus. Needs a TestFlight build (Expo Go shows the row without the menu, never crashes).
+  3. **+ / − steppers → Apple's stepper look** (rounded grey pill with − | +), same numbers and limits.
+  4. **Share button placement uniform:** the share icon always top-right on a page, and "Share invite link" buttons use the same icon + label everywhere.
+  5. **Apple back buttons (owner addition):** every back button is the one BackButton (Apple's chevron in a glass circle): profile, Balata Live, profile stats detail, trip builder pages, travel form.
+- **As built:** action sheets: Add to itinerary, Edit photo, a live comment's Delete / Report, a round's "Start the change when?" (player / role menus were already Apple's hold menu). Hold menus added: chat messages (Report), live comments (Delete / Report), your own itinerary plans (Edit plan / Remove). Apple stepper (AppleStepper) in Trip Settings, scorecards, Import a trip, profile hole strokes, Import players, round putts. Share Round on the recap gets the share icon.
+- **Kept custom (owner choices):** the trip-dates month grid (owner 2026-12-16), the gold glass Off / On toggles and segmented bars (owner 2026-12-16: "fits the vibe"), the 85% slide-up sheets.
+- Android: keeps its own system versions.
+Done = items 1–4 in every screen; type checks + app tests pass; run-through in Expo Go (items 1, 3, 4) and TestFlight (item 2) on the iPhone.
+
+## Native iOS UI, step 1: calendars and times — BUILT except trip dates (owner 2026-12-16: "change everything except for the trip dates"; the trip builder / Import month grid stays)
+**Side:** App
+Goal: every date and time in the app uses Apple's own iOS pickers (later steps: buttons, menus / segmented controls, switches / steppers, action sheets, haptics).
+- **Trip dates (trip builder + Import a trip):** the custom month grid (DateRangeCalendar) is replaced by two native rows, **Starts** and **Ends**, each Apple's compact date chip that opens the iOS calendar pop-over (like Apple Calendar's new event). Ends can't be before Starts; Import keeps "no later than yesterday".
+- **Empty dates / times (draft date and time, travel times):** instead of the custom "--/--/----" bubble, a row with Apple's **Add Date / Add Time** look; tapping it shows the native compact picker set to today / 8:00, with a small **Clear** to unset (Apple Reminders style).
+- **Already native, kept, restyled to match:** the date fields (leagues, settings), tee times, Play's scheduled time, birthday wheel and Play's round date calendar — same iOS pickers, all set to dark style with the gold accent so they look the same everywhere.
+- Android keeps its own system pickers (unchanged).
+Done = no custom calendar left in the app; trip builder, Import, Settings and travel all use the iOS pickers; type checks, app tests and a run-through in Expo Go on the iPhone.
 
 - **Match selection, no timing (owner 2026-12-16):** no selection day / time or countdown anywhere (Settings sheet, Home card, Golf tab, Selection Room shows Not Started / Live / Complete); Settings groups are labeled Session 1, 2…; every Home card can be opened any time; "Matches Selected" only after the matches are confirmed, as a plain gold note (no button, no sheet); a captain or co-captain can Start a match draft (needs supabase/match_selection_captain_start.sql), which notifies the other captains (new matchDraftLive push) and shows a red Match Draft Live button on that Home card; the room refreshes every 3 s.
 - **Match selection Home + room (owner 2026-12-15):** a team trip's round with no saved format counts as Singles match play everywhere (Home showed no countdown and the Selection Room said "not set up"); the room shows its error instead of "Loading players…" and opens from its last copy; once a selection's matches are picked, Home shows one gold Matches Selected button (no Mock / Selection Room) that opens the matches, read only.

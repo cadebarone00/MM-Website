@@ -137,3 +137,54 @@ test("the group's P&L: each player's $ across the games, best first, adds to $0"
   assert.deepEqual(rows, [{ name: "A", money: 4 }, { name: "D", money: 0 }, { name: "B", money: -1 }, { name: "C", money: -3 }]);
   assert.equal(rows.reduce((a, r) => a + r.money, 0), 0);
 });
+
+test("trip side games (owner 2026-12-17): greenie / drive / pin $ add into each player's money; holes default to par 3s / par 5s", async () => {
+  const { tripGameResult, myTripMoney, tripSideGamesOf } = await import("./tripGames");
+  const m = trip(true);
+  const inputs = PAR.map(() => ({}) as Record<string, unknown>);
+  inputs[1] = { longestDrive: 0 }; // hole 2 (par 5): Cam's drive
+  inputs[2] = { greenie: 2, closestPin: 2 }; // hole 3 (par 3): Cade's greenie and closest
+  const game = { key: "g", round: 2, players: ["Cam", "Drew", "Cade"], inputs, started: true,
+    config: { id: "skins" as const, net: false, birdiesDouble: false, sideGames: { greenies: { value: 5 }, longestDrive: { value: 10, holes: [] }, closestPin: { value: 2, holes: [] } } } };
+  const side = tripSideGamesOf(game, PAR)!;
+  assert.deepEqual(side.longestDrive!.holes, [2, 8, 13, 18], "every par 5");
+  assert.deepEqual(side.closestPin!.holes, [3, 7, 12, 16], "every par 3");
+  const result = tripGameResult(m, game);
+  // No stake on the skins game, so the money is all side games: Cam +20 drive, Cade +10 greenie +4 pin, Drew pays all three.
+  assert.equal(myTripMoney(result, game.players, "Cam"), 20 - 5 - 2);
+  assert.equal(myTripMoney(result, game.players, "Cade"), -10 + 10 + 4);
+  assert.equal(myTripMoney(result, game.players, "Drew"), -10 - 5 - 2);
+  assert.equal(result!.playerMoney!.reduce((a, b) => a + b, 0), 0, "money balances");
+});
+
+test("side games on their own (owner 2026-12-17): no game, just greenie / drive / pin money", async () => {
+  const { tripGameResult, myTripMoney, isSideOnly } = await import("./tripGames");
+  const m = trip(true);
+  const inputs = PAR.map(() => ({}) as Record<string, unknown>);
+  inputs[2] = { greenie: 1 }; // hole 3 (par 3): Drew's greenie
+  const game = { key: "s", round: 2, players: ["Cam", "Drew", "Cade"], inputs, started: true,
+    config: { id: "stroke" as const, net: false, birdiesDouble: false, sideGames: { greenies: { value: 5 } } } };
+  assert.equal(isSideOnly(game), true);
+  const result = tripGameResult(m, game);
+  assert.equal(result!.title, "Side Games");
+  assert.deepEqual(result!.standings, [], "no Stroke Play standings");
+  assert.equal(myTripMoney(result, game.players, "Drew"), 10);
+  assert.equal(myTripMoney(result, game.players, "Cam"), -5);
+});
+
+test("my money hole by hole (owner 2026-12-17): adds up to my game total, side games included", async () => {
+  const { tripGameResult, myTripMoney, tripMoneyByHole } = await import("./tripGames");
+  const m = trip(true);
+  const inputs = PAR.map(() => ({}) as Record<string, unknown>);
+  inputs[2] = { greenie: 2 };
+  const game = { key: "g", round: 2, players: ["Cam", "Drew", "Cade"], inputs, started: true,
+    config: { id: "skins" as const, net: false, birdiesDouble: false, stake: 10, sideGames: { greenies: { value: 5 } } } };
+  const result = tripGameResult(m, game);
+  for (const name of game.players) {
+    const byHole = tripMoneyByHole(m, game, name)!;
+    assert.equal(byHole.length, 18);
+    const sum = Math.round(byHole.reduce<number>((a, v) => a + (v ?? 0), 0) * 100) / 100;
+    assert.equal(sum, myTripMoney(result, game.players, name), `${name}'s holes add up to their total`);
+  }
+  assert.equal(tripMoneyByHole(m, game, "Nobody"), null);
+});
