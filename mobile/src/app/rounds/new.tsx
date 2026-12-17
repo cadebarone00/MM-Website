@@ -139,7 +139,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   // Answers arrive as "invites" on my secret channel (docs/architecture/scaling.md); the timer is the backup.
   const [lobbyChannel, setLobbyChannel] = useState<string | null>(null);
   const lobbyAgain = useRef<(() => void) | null>(null);
-  const lobbyEvery = checkEveryMs(useLiveSignal(useMemo(() => lobbyChannel ? { channel: lobbyChannel, event: "invites" as const } : null, [lobbyChannel]), () => lobbyAgain.current?.()), 5000);
+  const lobbyEvery = checkEveryMs(useLiveSignal(useMemo(() => lobbyChannel ? { channel: lobbyChannel, event: "invites" as const } : null, [lobbyChannel]), () => lobbyAgain.current?.()), 10_000);
   // Restore the host's open setup and refresh responses while this screen is open.
   useEffect(() => {
     if (sim) return;

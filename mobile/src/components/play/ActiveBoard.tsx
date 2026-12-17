@@ -303,7 +303,7 @@ function useBoardEventView(event: BoardEventChoice | null): WatchView | null {
   // Scores arrive on the event's signal (docs/architecture/scaling.md); every minute as a backup (15 s without one).
   const again = useRef<(() => void) | null>(null);
   const kind = event && event.kind !== "legacy" ? event.kind : null, eventId = event?.id ?? null;
-  const every = checkEveryMs(useLiveSignal(useMemo(() => kind && eventId ? liveEventSignal({ kind, id: eventId }) : null, [kind, eventId]), () => again.current?.()), 15000);
+  const every = checkEveryMs(useLiveSignal(useMemo(() => kind && eventId ? liveEventSignal({ kind, id: eventId }) : null, [kind, eventId]), () => again.current?.()), 30_000);
   useFocusEffect(useCallback(() => {
     if (!key) return;
     let live = true;
@@ -353,7 +353,7 @@ function useBoardTripMatches(event: BoardEventChoice | null): string[] {
   const [result, setResult] = useState<{ id: string; lines: string[] } | null>(null);
   // Scores arrive on the trip's "round" signal (docs/architecture/scaling.md); every minute as a backup (15 s without one).
   const again = useRef<(() => void) | null>(null);
-  const every = checkEveryMs(useTripLive(id, "round", () => again.current?.()), 15000);
+  const every = checkEveryMs(useTripLive(id, "round", () => again.current?.()), 30_000);
   useFocusEffect(useCallback(() => {
     if (!id) return;
     let live = true;
