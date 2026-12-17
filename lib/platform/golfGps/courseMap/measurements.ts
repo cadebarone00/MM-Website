@@ -1,7 +1,7 @@
 import { bearingDegrees, distanceMeters, moveAlong } from "../distance";
 import type { GolfCoordinate, GolfPolygon } from "../domain";
 import { bearingBetween, greenCenter, greenFrontBack } from "../targets/greenTargets";
-import { toCoordinate, toPosition, type CourseMapFeature, type Position } from "./features";
+import { toCoordinate, toPosition, type CourseMapFeature, type MapGeometry, type Position } from "./features";
 
 /** Yardage math on map shapes (see features.ts for the coordinate conventions). */
 
@@ -80,4 +80,20 @@ export function autoHoleLine(hole: number, features: CourseMapFeature[], teeSetK
 export function defaultTarget(par: number, line: Position[]): GolfCoordinate {
   if (par <= 3 || lineLengthYards(line) < SHORT_HOLE_YARDS) return toCoordinate(line[line.length - 1]);
   return pointAlong(line, DEFAULT_TARGET_YARDS);
+}
+
+export const TEE_BOX_LENGTH_YARDS = 12;
+export const TEE_BOX_WIDTH_YARDS = 8;
+/**
+ * The starting tee box the mapping tool drops on a click: 12 by 8 yards around the click, long side along the hole
+ * (`bearing` = compass direction of play). It's then dragged, turned and resized to fit the photo. Positions are
+ * rounded to 9 decimals (well under a millimeter), the most the drawing tool accepts.
+ */
+export function teeBox(center: GolfCoordinate, bearing: number): Extract<MapGeometry, { type: "Polygon" }> {
+  const corner = (along: number, across: number): Position => {
+    const p = moveAlong(moveAlong(center, bearing, along * (TEE_BOX_LENGTH_YARDS / 2)), bearing + 90, across * (TEE_BOX_WIDTH_YARDS / 2));
+    return [Number(p.lng.toFixed(9)), Number(p.lat.toFixed(9))];
+  };
+  const first = corner(-1, -1);
+  return { type: "Polygon", coordinates: [[first, corner(-1, 1), corner(1, 1), corner(1, -1), first]] };
 }

@@ -37,6 +37,13 @@ function database(): DestinationsDb {
       if (error) throw error;
       return (data ?? []) as Awaited<ReturnType<DestinationsDb["courses"]>>;
     },
+    async cover(slug) {
+      const now = new Date().toISOString();
+      const { data, error } = await db.from("location_photos").select("path, credit, source_url").eq("destination", slug).eq("is_cover", true)
+        .or(`status.eq.live,and(status.eq.scheduled,scheduled_at.lte."${now}")`).maybeSingle();
+      if (error) return null; // library not set up yet (supabase/locations.sql): fall back to the old photo
+      return (data as { path: string; credit: string; source_url: string | null } | null) ?? null;
+    },
   };
 }
 

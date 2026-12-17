@@ -10,14 +10,17 @@ test("SQL has every place, is re-runnable and escapes apostrophes", () => {
   const sql = buildSql([place("pinehurst"), place("ohare", { name: "O'Hare" })]);
   assert.match(sql, /'pinehurst'/);
   assert.match(sql, /'O''Hare'/);
-  assert.match(sql, /on conflict \(slug\) do update/);
-  assert.match(sql, /delete from public\.golf_destination_courses where destination = 'pinehurst'/);
+  // HQ owns places after the first run: re-running only adds places that are new, never overwrites or deletes.
+  assert.match(sql, /on conflict \(slug\) do nothing/);
+  assert.doesNotMatch(sql, /delete from/);
+  assert.match(sql, /where not exists \(select 1 from public\.golf_destination_courses where destination = 'pinehurst'\)/);
   assert.match(buildReview([place("pinehurst")]), /Pinehurst|pinehurst/);
 });
 
-test("a place without a photo yet is saved but hidden (active = false)", () => {
+test("every place starts On; re-running never switches one back on or off (HQ owns that)", () => {
   const sql = buildSql([place("bandon", { photo: { path: null, credit: null, license: null, sourceUrl: null } })]);
-  assert.match(sql, /'bandon'[^;]*false\)/);
+  assert.match(sql, /'bandon'[^;]*true\)/);
+  assert.doesNotMatch(sql, /active = excluded\.active/);
 });
 
 test("the builder refuses bad data", () => {

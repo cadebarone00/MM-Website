@@ -1,6 +1,6 @@
 import { courseDisplayName } from "@/lib/platform/courseShortName";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
-import { playerStarted, type TripRoundScoring } from "@/lib/platform/tripScoring";
+import { delayLabel, playerStarted, type TripRoundScoring } from "@/lib/platform/tripScoring";
 import { tripModForCode } from "@/lib/platform/tripMods";
 import { liveActivityFromMatch } from "./liveActivityFromMatch.ts";
 import { minutesUntil } from "./format.ts";
@@ -94,7 +94,9 @@ export function myLiveRound(input: MyLiveRoundInput): MyLiveRound | null {
       nextCourse: next ? courseDisplayName(next.course) : null, updatedAt,
     });
     const look = tripModForCode(input.tripCode) === "maroon-masters" ? "maroonMasters" as const : "balata" as const;
-    return { key: `${input.tripId}:${round.number}`, activity: { ...activity, look }, nowLocal };
+    // Play suspended (Step 5a): the round's open delay shows while it's live.
+    const suspended = state === "live" && sheet?.delay ? delayLabel(sheet.delay) : null;
+    return { key: `${input.tripId}:${round.number}`, activity: { ...activity, look, ...(suspended ? { suspended } : {}) }, nowLocal };
   }
   return null;
 }

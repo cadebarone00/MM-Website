@@ -13,6 +13,7 @@ const fakeDb = (over: Partial<DestinationsDb> = {}): DestinationsDb => ({
   circles: async () => [ROW],
   bySlug: async (slug) => (slug === "pinehurst" ? ROW : null),
   courses: async () => COURSES,
+  cover: async () => null,
   ...over,
 });
 const BASE = "https://db.example";
@@ -36,9 +37,8 @@ test("tables not created yet (owner hasn't run the SQL) = no snapshot, never an 
   assert.equal(await destinationPageWith(fakeDb({ bySlug: async () => { throw missing; } }), "pinehurst", BASE), null);
 });
 
-test("no photo saved = photoUrl null", async () => {
-  const d = await tripDestinationWith(fakeDb({ circles: async () => [{ ...ROW, photo_path: null }] }), "t", BASE);
-  assert.equal(d?.photoUrl, null);
+test("no photo saved = no snapshot (a place shows only with a photo, Locations library 2026-12-17)", async () => {
+  assert.equal(await tripDestinationWith(fakeDb({ circles: async () => [{ ...ROW, photo_path: null }] }), "t", BASE), null);
 });
 
 test("Destination page: full list with blurbs and course links; unknown slug = null", async () => {
@@ -46,4 +46,13 @@ test("Destination page: full list with blurbs and course links; unknown slug = n
   assert.deepEqual(page?.list.map((r) => [r.rank, r.courseRef]), [[1, "gca:1"], [2, null]]);
   assert.equal(page?.sourceUrl, "https://commons.wikimedia.org/x");
   assert.equal(await destinationPageWith(fakeDb(), "nowhere", BASE), null);
+});
+
+test("the library's cover photo wins over the old photo; no photo at all = no snapshot", async () => {
+  const cover = { path: "pinehurst/abc.webp", credit: "Photo: Balata", source_url: null };
+  const d = await tripDestinationWith(fakeDb({ cover: async () => cover }), "t", BASE);
+  assert.equal(d?.photoUrl, "https://db.example/storage/v1/object/public/destination-photos/pinehurst/abc.webp");
+  assert.equal(d?.credit, "Photo: Balata");
+  const none = fakeDb({ circles: async () => [{ ...ROW, photo_path: null, photo_credit: null }] });
+  assert.equal(await tripDestinationWith(none, "t", BASE), null);
 });

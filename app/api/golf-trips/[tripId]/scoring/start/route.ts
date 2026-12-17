@@ -7,6 +7,7 @@ import { pushIslands } from "@/lib/notifications/islandPushServer";
 import { pushTripGroupStarted, pushTripRoundStarted } from "@/lib/notifications/friendRoundPushes";
 import { pushFollowersGroupStarted, pushFollowersRoundStarted } from "@/lib/notifications/followPushes";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
+import { pushRoundLive, pushRoundLiveForGroup } from "@/lib/notifications/tripPushes";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -43,6 +44,7 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
       const { data, error } = await turnOnTripRound(me, tripId, round);
       if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
       pushIslands(tripId);
+      pushRoundLive(tripId, round); // "Round N is live" to everyone playing it (Round Moments Step 4, once)
       const on = data as { roundNumber: number; turnedOnAt: string; turnedOnBy: string };
       return NextResponse.json({ ok: true, turnedOnAt: on.turnedOnAt, turnedOnBy: on.turnedOnBy });
     }
@@ -55,6 +57,7 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
       const { data, error } = await startTripRoundAll(me, tripId, round);
       if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
       pushIslands(tripId); // the island goes live on the group's phones, even closed (S4)
+      pushRoundLive(tripId, round); // old "start everyone" now turns the round on
       pushTripRoundStarted(tripId, round); // friends' live rounds: "started a round" (once each)
       pushFollowersRoundStarted(tripId, round); // Balata Live followers (owner 2026-12-16)
       return NextResponse.json({ ok: true, started: data as number });
@@ -72,6 +75,7 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
       pushFollowersGroupStarted(tripId, groupId); // Balata Live followers: the round's first group (owner 2026-12-16)
     }
     pushIslands(tripId); // the island goes live on the group's phones, even closed (S4)
+    pushRoundLiveForGroup(tripId, groupId); // the organizer's own Start may have turned the round on (sends once)
     return NextResponse.json({ ok: true, startedAt: started.startedAt, startedBy: started.startedBy, myStartedAt: started.myStartedAt ?? null });
   } catch (error) {
     console.error("Start round failed:", error instanceof Error ? error.message : error);

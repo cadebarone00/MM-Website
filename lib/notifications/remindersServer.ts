@@ -3,7 +3,8 @@ import { refreshPlayIslands } from "./playIslandPushServer.ts";
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { validSetup } from "@/lib/platform/savedTripSetup";
-import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueMatchReminders, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
+import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueGroupWaiting, dueQuiet, type QuietRound, dueMatchReminders, dueNightBefore, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
+import { catalogEntry } from "./catalog.ts";
 import { sendPush } from "./pushServer.ts";
 import { selectionRoomTeams } from "@/lib/platform/matchSelectionSetup";
 import { loadCoCaptains } from "@/lib/platform/golfTripCoCaptainsServer";
@@ -33,18 +34,69 @@ async function claim(key: string): Promise<boolean> {
   return !error;
 }
 
-/** Players in a group of this round that has already started; null when Start round isn't installed. */
+/**
+ * Players who have started this round: everyone in a group that counts as started, plus (golf_trip_round_moments.sql)
+ * anyone who pressed Start themselves. Null when Start round isn't installed.
+ */
 async function startedPlayers(tripId: string, roundNumber: number): Promise<Set<string> | null> {
   const round = await db().from("golf_trip_rounds").select("id").eq("golf_trip_id", tripId).eq("round_number", roundNumber).maybeSingle();
   if (round.error) return null;
   if (!round.data) return new Set();
-  const groups = await db().from("scoring_groups").select("id").eq("golf_trip_round_id", (round.data as { id: string }).id).not("started_at", "is", null);
+  const groups = await db().from("scoring_groups").select("id, started_at").eq("golf_trip_round_id", (round.data as { id: string }).id);
   if (groups.error) return null;
-  const ids = ((groups.data ?? []) as { id: string }[]).map((g) => g.id);
-  if (!ids.length) return new Set();
-  const players = await db().from("scoring_group_players").select("profile_id").in("group_id", ids);
-  if (players.error) return null;
-  return new Set(((players.data ?? []) as { profile_id: string }[]).map((p) => p.profile_id));
+  const rows = (groups.data ?? []) as { id: string; started_at: string | null }[];
+  if (!rows.length) return new Set();
+  const players = await db().from("scoring_group_players").select("group_id, profile_id, started_at").in("group_id", rows.map((g) => g.id));
+  const list = players.error
+    ? (await db().from("scoring_group_players").select("group_id, profile_id").in("group_id", rows.map((g) => g.id))).data ?? [] // before round moments
+    : players.data ?? [];
+  const groupOn = new Set(rows.filter((g) => g.started_at).map((g) => g.id));
+  return new Set((list as { group_id: string; profile_id: string; started_at?: string | null }[]).filter((p) => groupOn.has(p.group_id) || p.started_at).map((p) => p.profile_id));
+}
+
+/**
+ * Today's turned-on rounds for the gone-quiet check (Round Moments Step 5a): each group's start, last score and cards,
+ * plus the round's delay state. Before golf_trip_round_moments / golf_trip_round_delays are run: nothing (no checks).
+ */
+async function quietRounds(tripId: string, today: string): Promise<QuietRound[]> {
+  const rounds = await db().from("golf_trip_rounds").select("id, round_number, turned_on_at").eq("golf_trip_id", tripId).eq("play_date", today).not("turned_on_at", "is", null);
+  if (rounds.error || !rounds.data?.length) return [];
+  const delays = await db().from("golf_trip_round_delays").select("round_number, ended_at").eq("golf_trip_id", tripId);
+  if (delays.error) return [];
+  const out: QuietRound[] = [];
+  for (const r of rounds.data as { id: string; round_number: number; turned_on_at: string }[]) {
+    const groups = await db().from("scoring_groups").select("id, started_at").eq("golf_trip_round_id", r.id);
+    const rows = (groups.data ?? []) as { id: string; started_at: string | null }[];
+    if (groups.error || !rows.length) continue;
+    const ids = rows.map((g) => g.id);
+    const [players, entries] = await Promise.all([
+      db().from("scoring_group_players").select("group_id, profile_id, submitted_at").in("group_id", ids),
+      db().from("hole_score_entries").select("group_id, updated_at").in("group_id", ids).order("updated_at", { ascending: false }).limit(500),
+    ]);
+    if (players.error || entries.error) continue;
+    const lastOf = new Map<string, string>();
+    for (const e of (entries.data ?? []) as { group_id: string; updated_at: string }[]) if (!lastOf.has(e.group_id)) lastOf.set(e.group_id, e.updated_at);
+    const mine = ((delays.data ?? []) as { round_number: number; ended_at: string | null }[]).filter((d) => d.round_number === r.round_number);
+    out.push({ tripId, round: r.round_number, turnedOnAt: r.turned_on_at, delayOn: mine.some((d) => !d.ended_at),
+      lastResumeAt: mine.map((d) => d.ended_at).filter((t): t is string => !!t).sort().pop() ?? null,
+      groups: rows.map((g) => ({ id: g.id, startedAt: g.started_at, lastScoreAt: lastOf.get(g.id) ?? null,
+        players: ((players.data ?? []) as { group_id: string; profile_id: string; submitted_at: string | null }[]).filter((p) => p.group_id === g.id).map((p) => ({ profileId: p.profile_id, submittedAt: p.submitted_at })) })) });
+  }
+  return out;
+}
+
+/** Today's rounds' groups with each player's submit time (Round Moments Step 4: "your group is waiting on you"). */
+async function todaysGroups(tripId: string, today: string) {
+  const rounds = await db().from("golf_trip_rounds").select("id, round_number").eq("golf_trip_id", tripId).eq("play_date", today);
+  if (rounds.error || !rounds.data?.length) return [];
+  const numberOf = new Map((rounds.data as { id: string; round_number: number }[]).map((r) => [r.id, r.round_number]));
+  const groups = await db().from("scoring_groups").select("id, golf_trip_round_id").in("golf_trip_round_id", [...numberOf.keys()]);
+  if (groups.error || !groups.data?.length) return [];
+  const players = await db().from("scoring_group_players").select("group_id, profile_id, submitted_at").in("group_id", (groups.data as { id: string }[]).map((g) => g.id));
+  if (players.error) return [];
+  const rows = (players.data ?? []) as { group_id: string; profile_id: string; submitted_at: string | null }[];
+  return (groups.data as { id: string; golf_trip_round_id: string }[]).map((g) => ({ id: g.id, round: numberOf.get(g.golf_trip_round_id) ?? 0,
+    players: rows.filter((p) => p.group_id === g.id).map((p) => ({ profileId: p.profile_id, submittedAt: p.submitted_at })) }));
 }
 
 /** The golfer's reactions & comments summary: opens their own live round sheet. */
@@ -85,8 +137,11 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
     if (myTripRounds(values, setup.basis as never, placeIds, "").some((r) => r.date === nowLocal.slice(0, 10))) golfToday.push(trip.id);
 
     for (const tee of dueTeeTimes(trip.id, values, setup.basis as never, placeIds, nowLocal)) {
-      if (!await claim(tee.key)) continue;
-      const result = await sendPush({ to: tee.players, kind: "teeTime", values: { Round: tee.round, Course: tee.course, Time: tee.time, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+      // Early start (owner 2026-12-16): no "tees off in 30" to someone who already pressed Start.
+      const started = await startedPlayers(trip.id, tee.round);
+      const players = started ? tee.players.filter((id) => !started.has(id)) : tee.players;
+      if (!players.length || !await claim(tee.key)) continue;
+      const result = await sendPush({ to: players, kind: "teeTime", values: { Round: tee.round, Course: tee.course, Time: tee.time, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
       if (result.status === "ok") sent += result.sent;
     }
     // Start round: "Tee time in 5 minutes" to the players of a group that hasn't started (spec "Start round").
@@ -109,6 +164,41 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
         if (!leaders.length || !await claim(due.key)) continue;
         const result = await sendPush({ to: leaders, kind: "matchesNotSet", values: { Round: String(due.round), Course: due.course, When: due.when, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
         if (result.status === "ok") sent += result.sent;
+      }
+    }
+    // Round Moments Step 4 (sent only once the owner approves the wording): the night before, and "your group is waiting".
+    if (catalogEntry("nightBefore").approved) {
+      for (const night of dueNightBefore(trip.id, values, setup.basis as never, placeIds, nowLocal)) {
+        if (!await claim(night.key)) continue;
+        const result = await sendPush({ to: night.players, kind: "nightBefore", values: { Round: night.round, Course: night.course, Time: night.time, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+        if (result.status === "ok") sent += result.sent;
+      }
+    }
+    if (catalogEntry("groupWaiting").approved && myTripRounds(values, setup.basis as never, placeIds, "").some((r) => r.date === nowLocal.slice(0, 10))) {
+      for (const due of dueGroupWaiting(await todaysGroups(trip.id, nowLocal.slice(0, 10)), now)) {
+        if (!await claim(due.key)) continue;
+        const result = await sendPush({ to: [due.profileId], kind: "groupWaiting", values: { Round: due.round, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+        if (result.status === "ok") sent += result.sent;
+      }
+    }
+    // Gone quiet (Step 5a, sent only once the owner approves the wording): organizers, or one quiet group.
+    if ((catalogEntry("roundQuiet").approved || catalogEntry("groupQuiet").approved) && myTripRounds(values, setup.basis as never, placeIds, "").some((r) => r.date === nowLocal.slice(0, 10))) {
+      const coOrganizers = await db().from("golf_trip_co_organizers").select("member_id").eq("golf_trip_id", trip.id);
+      const coIds = new Set(((coOrganizers.data ?? []) as { member_id: string }[]).map((c) => c.member_id));
+      const memberIds = await db().from("golf_trip_members").select("id, profile_id, role").eq("golf_trip_id", trip.id);
+      const organizers = ((memberIds.data ?? []) as { id: string; profile_id: string | null; role: string }[])
+        .filter((m) => m.profile_id && (m.role === "organizer" || coIds.has(m.id))).map((m) => m.profile_id as string);
+      for (const round of await quietRounds(trip.id, nowLocal.slice(0, 10))) {
+        const due = dueQuiet(round, now);
+        if (due.round && catalogEntry("roundQuiet").approved && organizers.length && await claim(due.round.key)) {
+          const result = await sendPush({ to: organizers, kind: "roundQuiet", values: { Round: round.round, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+          if (result.status === "ok") sent += result.sent;
+        }
+        for (const group of due.groups) {
+          if (!catalogEntry("groupQuiet").approved || !group.players.length || !await claim(group.key)) continue;
+          const result = await sendPush({ to: group.players, kind: "groupQuiet", values: { Round: round.round, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+          if (result.status === "ok") sent += result.sent;
+        }
       }
     }
     const draft = dueDraft(trip.id, values, nowLocal);

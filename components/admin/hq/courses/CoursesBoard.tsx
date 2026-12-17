@@ -29,7 +29,7 @@ export function CoursesBoard() {
   return <>
     <Header onAdd={() => setAdding(true)} />
     {!board.setUp && <p className={c.note} role="status">{NOT_SET_UP_NOTE} Until then, courses you add are saved but aren&apos;t listed here.</p>}
-    {adding && <AddCourse onClose={() => setAdding(false)} />}
+    {adding && <div className={c.addPanel}><AddCourse onClose={() => setAdding(false)} /></div>}
     <Panel title="Coverage board" subtitle="Most played first, so the top course is the next one worth mapping.">
       {!board.courses.length
         ? <EmptyState title="No courses yet" description="Add a course to start its scorecard, map and Wrapped picture." />
@@ -50,7 +50,7 @@ export function CoursesBoard() {
 
 function Header({ onAdd }: { onAdd: () => void }) {
   return <PageHeader eyebrow="Course library" title="Courses" description="Every course, three ways: its scorecard, its mapped shapes and its Wrapped picture."
-    actions={<button className={s.button} onClick={onAdd}><Plus size={14} />Add course</button>} />;
+    actions={<><Link className={s.button} href="/admin/hq/courses/locations">Locations</Link><button className={s.button} onClick={onAdd}><Plus size={14} />Add course</button></>} />;
 }
 
 const Mark = ({ on }: { on: boolean }) => <span className={c.mark} data-on={on} aria-label={on ? "Yes" : "No"}>{on ? "✓" : "✗"}</span>;

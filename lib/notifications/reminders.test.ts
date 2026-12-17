@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dueDraft, dueMatchReminders, dueTeeTimes, isTimeZone, localNow } from "./reminders.ts";
+import { dueDraft, dueGroupWaiting, dueMatchReminders, dueNightBefore, dueQuiet, dueTeeTimes, isTimeZone, localNow, nightBeforeMinute } from "./reminders.ts";
 
 const basis = { startDate: "2027-04-22", endDate: "2027-04-24", rounds: [
   { roundNumber: 1, dayNumber: 1, playDate: "2027-04-22", courseName: "Pinehurst No. 2" },
@@ -68,4 +68,51 @@ test("matches not picked: nothing when the team is won on strokes (no matches)",
   const values = { dayCount: 3, localCompetitionType: { team: "2 Teams" }, teeTimes: { "0-0": ["08:30"] } };
   assert.equal(dueMatchReminders("t1", values, basis, "2027-04-21T18:00").length, 1);
   assert.deepEqual(dueMatchReminders("t1", { ...values, teamWinBy: "strokes" }, basis, "2027-04-21T18:00"), []);
+});
+
+// Round Moments Step 4 (owner 2026-12-16): one night-before push between 6 and 7 pm, and "your group is waiting".
+test("night before: a random minute 6-7 pm, the group's tee time, each player once, until 8 pm", () => {
+  const values = { dayCount: 3, teeTimes: { "0-0": ["08:30", "08:40"] }, teePlayers: { "0-0": { 0: [0, 1], 1: [3, 4] } } };
+  const minute = nightBeforeMinute("t1", "2027-04-22");
+  assert.ok(minute >= 0 && minute < 60);
+  const at = (hhmm: string) => dueNightBefore("t1", values, basis, members, `2027-04-21T${hhmm}`);
+  assert.deepEqual(at("17:59"), [], "before 6 pm");
+  if (minute > 0) assert.deepEqual(at(`18:${String(minute - 1).padStart(2, "0")}`), [], "before its minute");
+  const due = at(`18:${String(minute).padStart(2, "0")}`);
+  assert.deepEqual(due.map((d) => [d.players, d.time]), [[["p0", "p1"], "8:30"], [["p3", "p4"], "8:40"]]);
+  assert.equal(due[0].key, "night:t1:2027-04-22:1:0");
+  assert.equal(at("19:55").length, 2, "a late timer still catches it");
+  assert.deepEqual(at("20:00"), [], "not after 8 pm");
+  assert.deepEqual(dueNightBefore("t1", values, basis, members, "2027-04-22T18:30"), [], "no round the next day");
+  // No groups placed yet: everyone on the trip.
+  assert.deepEqual(dueNightBefore("t1", { dayCount: 3 }, basis, members, "2027-04-21T19:30")[0].players, ["p0", "p1", "p3", "p4"]);
+});
+
+test("group waiting: 15 and 30 minutes after everyone else submitted, never before or after", () => {
+  const group = (cade: string | null) => [{ id: "g1", round: 2, players: [
+    { profileId: "cade", submittedAt: cade }, { profileId: "cam", submittedAt: "2027-04-22T17:00:00Z" }, { profileId: "jake", submittedAt: "2027-04-22T17:10:00Z" }] }];
+  const at = (iso: string, cade: string | null = null) => dueGroupWaiting(group(cade), new Date(iso));
+  assert.deepEqual(at("2027-04-22T17:20:00Z"), [], "10 min after the last other card");
+  assert.deepEqual(at("2027-04-22T17:26:00Z"), [{ key: "waiting:g1:cade:15", profileId: "cade", round: 2, minutes: 15 }]);
+  assert.deepEqual(at("2027-04-22T17:41:00Z").map((d) => d.minutes), [30]);
+  assert.deepEqual(at("2027-04-22T17:55:00Z"), [], "after 30 min: the card reminder takes over");
+  assert.deepEqual(at("2027-04-22T17:26:00Z", "2027-04-22T17:25:00Z"), [], "already submitted");
+  assert.deepEqual(dueGroupWaiting([{ id: "g1", round: 2, players: [{ profileId: "a", submittedAt: null }, { profileId: "b", submittedAt: null }] }], new Date("2027-04-22T18:00:00Z")), [], "others still playing");
+});
+
+// Round Moments Step 5a: gone quiet.
+test("gone quiet: the whole round 30 quiet minutes → organizers (again each 30); one quiet group → that group", () => {
+  const round = (over: Record<string, unknown> = {}) => ({ tripId: "t1", round: 2, turnedOnAt: "2027-04-22T13:00:00Z", delayOn: false, lastResumeAt: null, groups: [
+    { id: "g1", startedAt: "2027-04-22T13:05:00Z", lastScoreAt: "2027-04-22T14:00:00Z", players: [{ profileId: "a", submittedAt: null }, { profileId: "b", submittedAt: null }] },
+    { id: "g2", startedAt: "2027-04-22T13:15:00Z", lastScoreAt: "2027-04-22T13:20:00Z", players: [{ profileId: "c", submittedAt: null }, { profileId: "d", submittedAt: "2027-04-22T13:50:00Z" }] },
+  ], ...over });
+  const at = (iso: string, over: Record<string, unknown> = {}) => dueQuiet(round(over) as never, new Date(iso));
+  // 14:10: g1 scored 10 min ago, g2 quiet 50 min → only g2's player still out.
+  assert.deepEqual(at("2027-04-22T14:10:00Z"), { round: null, groups: [{ key: "group-quiet:g2:2027-04-22T13:20:00Z", players: ["c"] }] });
+  // 14:35: nobody for 35 min → organizers, bucket 1; 15:05 → bucket 2 (asks again).
+  assert.deepEqual(at("2027-04-22T14:35:00Z").round, { key: "quiet:t1:2:2027-04-22T14:00:00Z:1" });
+  assert.equal(at("2027-04-22T15:05:00Z").round?.key, "quiet:t1:2:2027-04-22T14:00:00Z:2");
+  assert.deepEqual(at("2027-04-22T14:35:00Z", { delayOn: true }), { round: null, groups: [] }, "paused during a delay");
+  assert.deepEqual(at("2027-04-22T14:35:00Z", { lastResumeAt: "2027-04-22T14:20:00Z" }).round, null, "a resume restarts the clock");
+  assert.deepEqual(at("2027-04-22T14:35:00Z", { turnedOnAt: null }), { round: null, groups: [] }, "not turned on");
 });

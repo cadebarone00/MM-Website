@@ -49,7 +49,8 @@ import { TripSelectionRoom } from "~/components/trips/TripSelectionRoom.tsx";
 import { TripScoringSheet, tripScoringNote } from "~/components/trips/TripScoringSheet.tsx";
 import { TripStartRound } from "~/components/trips/TripStartRound.tsx";
 import { startRoundView } from "@/lib/platform/startRoundView";
-import { playerStarted } from "@/lib/platform/tripScoring";
+import { delayLabel, playerStarted } from "@/lib/platform/tripScoring";
+import { LiveRoundSettings } from "~/components/trips/LiveRoundSettings.tsx";
 import { onStartPrompt } from "~/lib/liveActivityNudge.ts";
 import { TripChat } from "~/components/trips/TripChat.tsx";
 import { RatePlaces, TripTips } from "~/components/trips/TripExtras.tsx";
@@ -244,6 +245,8 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   const myGroup = seated?.groups.find((g) => g.players.some((p) => p.profileId === live!.viewer.profileId)) ?? null;
   const myGroupStarted = !myGroup || playerStarted(myGroup, live!.viewer.profileId);
   // The organizer or a co-organizer (Round Moments Step 2): their Start also turns the round on for everyone.
+  // Today's round as the server loaded it (the organizer may not be playing it): Live Round settings + "Play suspended".
+  const todayScoring = live?.scoring?.scoring ?? null;
   const runsRounds = !!live && (live.viewer.isOrganizer || coOrganizers.includes(live.savedTrip.members.find((member) => member.profileId === live.viewer.profileId)?.id ?? ""));
   // The live scoring pull-up sits over the bottom of Home / Golf: the page ends just above it so every tab scrolls fully into view.
   const insets = useSafeAreaInsets();
@@ -363,6 +366,11 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings} onMatchSettings={matchSettings}
             onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} roleActionsFor={roleActionsFor}
             startRound={startView?.round ?? null} startRoundReady={!!startView?.ready && (startView.turnedOn || runsRounds) && !myGroupStarted} onStartRound={startView ? () => setStartOpen(true) : undefined}
+            suspended={todayScoring?.delay ? delayLabel(todayScoring.delay) : null}
+            liveSettings={runsRounds && todayScoring?.turnedOnAt && todayScoring.groups.some((g) => g.players.some((p) => !p.submittedAt))
+              ? <LiveRoundSettings tripId={id} round={todayScoring.roundNumber} delay={todayScoring.delay ?? null} onChanged={() => void reload(true)}
+                slotKey={tripSchedule(live!.setupSnapshot.values as Record<string, unknown>, live!.setupSnapshot.basis).slots.find((slot) => slot.number === todayScoring.roundNumber)?.key ?? null}
+                onOpenSchedule={() => setMenuArea("schedule")} /> : null}
             scoringRound={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? seated.roundNumber : null} onOpenScoring={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? () => setScorecardOpens((n) => n + 1) : undefined} />
         </ScrollView>
       ) : tab === "Golf" ? (

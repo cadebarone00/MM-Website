@@ -1,3 +1,4 @@
+import type { GolfCoordinate } from "../domain";
 import type { DatabaseCall } from "../repository/courseStore";
 import type { CourseMapFeature, FeatureInput, LayerChoices, LayerSource, MapFeatureKind } from "./features";
 
@@ -9,9 +10,25 @@ import type { CourseMapFeature, FeatureInput, LayerChoices, LayerSource, MapFeat
 
 /** Our fix to a hole (teeSetKey "": par / stroke index) or to one tee's yardage, kept beside the imported scorecard. */
 export interface ScorecardOverride { holeNumber: number; teeSetKey: string; par?: number; strokeIndex?: number; yardage?: number }
-export interface CourseMapState { features: CourseMapFeature[]; layers: LayerChoices; version: number; scorecardOverrides: ScorecardOverride[] }
+export interface CourseMapState {
+  features: CourseMapFeature[];
+  layers: LayerChoices;
+  version: number;
+  scorecardOverrides: ScorecardOverride[];
+  /** Where the course is, when we pinned it ourselves (library courses come without a location). */
+  location?: GolfCoordinate;
+}
 export interface FeatureRevision { revision: number; savedAt: string; savedBy: string; deleted: boolean }
-export interface CoverageSeed { id: string; name: string; city: string | null; state: string | null; holeCount: number; playerRounds: number }
+/**
+ * One course on the coverage board, as the database hands it over in a single call: what each hole has from the
+ * imported data, the layer choices, and which holes our own shapes cover. courseView.ts turns it into the marks.
+ */
+export interface CoverageSeed {
+  id: string; name: string; city: string | null; state: string | null; holeCount: number; playerRounds: number;
+  holes: { number: number; yards: boolean; tee: boolean; green: boolean }[];
+  layers: LayerChoices;
+  balata: { kind: MapFeatureKind; holes: number[] }[];
+}
 
 type StoreErrorCode = "not_set_up" | "layer_is_osm" | "stale_revision" | "not_found" | "failed";
 export const NOT_SET_UP_MESSAGE = "Run supabase/course_map_features.sql to save your own shapes.";
@@ -39,6 +56,7 @@ export interface CourseMapStore {
   restoreFeature(featureId: string, revision: number, userId: string): Promise<CourseMapFeature>;
   setLayer(courseId: string, kind: MapFeatureKind, source: LayerSource, userId: string): Promise<void>;
   saveScorecardOverride(courseId: string, override: ScorecardOverride, userId: string): Promise<void>;
+  setLocation(courseId: string, location: GolfCoordinate, userId: string): Promise<void>;
   coverageSeeds(): Promise<CoverageSeed[]>;
 }
 
@@ -63,6 +81,7 @@ export function createCourseMapStore(call: DatabaseCall): CourseMapStore {
     restoreFeature: (featureId, revision, userId) => run<CourseMapFeature>("restore_course_map_feature", { p_feature: featureId, p_revision: revision, p_user: userId }),
     setLayer: async (courseId, kind, source, userId) => { await run("set_course_map_layer", { p_course: courseId, p_kind: kind, p_source: source, p_user: userId }); },
     saveScorecardOverride: async (courseId, override, userId) => { await run("save_course_scorecard_override", { p_course: courseId, p_override: override, p_user: userId }); },
+    setLocation: async (courseId, location, userId) => { await run("set_course_map_location", { p_course: courseId, p_lat: location.lat, p_lng: location.lng, p_user: userId }); },
     coverageSeeds: () => run<CoverageSeed[]>("list_course_library_coverage", {}),
   };
 }

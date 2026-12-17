@@ -119,6 +119,17 @@ test("switching a layer back to OpenStreetMap keeps the Balata shapes stored", a
   assert.equal((await db.query<{ n: number }>("select count(*)::int as n from course_map_features")).rows[0].n, 1);
 });
 
+test("a course's location can be set and changed, beside the imported course", async () => {
+  const { store, courseId, db } = await database();
+  await store.setLocation(courseId, { lat: 33.8084, lng: -116.4337 }, USER);
+  await store.setLocation(courseId, { lat: 33.81, lng: -116.43 }, USER);
+  const state = await store.load(courseId);
+  assert.deepEqual(state.location, { lat: 33.81, lng: -116.43 });
+  assert.equal(state.version, 2);
+  const { rows } = await db.query<{ latitude: number | null }>("select latitude from golf_courses where id = $1", [courseId]);
+  assert.equal(rows[0].latitude, null); // the imported row is untouched
+});
+
 test("scorecard fixes round-trip", async () => {
   const { store, courseId } = await database();
   await store.saveScorecardOverride(courseId, { holeNumber: 18, teeSetKey: "", par: 5, strokeIndex: 8 }, USER);
@@ -129,10 +140,26 @@ test("scorecard fixes round-trip", async () => {
   assert.equal(version, 3);
 });
 
-test("coverage seeds list every library course with its player rounds", async () => {
+test("coverage seeds list every library course with its player rounds and what each hole has", async () => {
   const { store, courseId, db } = await database();
   await db.query("insert into player_rounds (course_ref) values ($1), ('7k2m9qb4'), ('someone-else')", [`maroon:${courseId}`]);
-  assert.deepEqual(await store.coverageSeeds(), [{ id: courseId, name: "Test Links", city: "Pebble Beach", state: "CA", holeCount: 18, playerRounds: 2 }]);
+  const hole = async (number: number) => (await db.query<{ id: string }>(
+    `insert into golf_holes (course_id, number, par, coverage, coverage_level, verification) values ($1, $2, 4, '{}', 'mapped', '{"status":"imported"}') returning id`, [courseId, number])).rows[0].id;
+  const first = await hole(1);
+  await hole(2);
+  await db.query(`insert into golf_hole_tees (hole_id, position, key, name, yardage, license) values ($1, 0, 'blue', 'Blue', 400, 'GolfCourseAPI-terms')`, [first]);
+  await db.query(`insert into golf_hole_tees (hole_id, position, key, name, location, license) values ($1, 1, 'osm', 'Tee', '{"kind":"point"}', 'ODbL-1.0')`, [first]);
+  await db.query(`insert into golf_hole_features (hole_id, position, kind, key, data, license) values ($1, 0, 'green', 'g', '{}', 'ODbL-1.0')`, [first]);
+  await store.setLayer(courseId, "trees", "balata", USER);
+  await store.saveFeature(courseId, trees({ holes: [1, 2] }), USER);
+  const gone = await store.saveFeature(courseId, trees(), USER);
+  await store.deleteFeature(gone.id, USER);
+
+  assert.deepEqual(await store.coverageSeeds(), [{
+    id: courseId, name: "Test Links", city: "Pebble Beach", state: "CA", holeCount: 18, playerRounds: 2,
+    holes: [{ number: 1, yards: true, tee: true, green: true }, { number: 2, yards: false, tee: false, green: false }],
+    layers: { trees: "balata" }, balata: [{ kind: "trees", holes: [1, 2] }],
+  }]);
 });
 
 test("the SQL file is safe to run twice and the tables are closed to the browser", async () => {

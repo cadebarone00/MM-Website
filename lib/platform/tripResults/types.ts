@@ -17,6 +17,9 @@ export interface RoundRules {
   nassauPoints?: [number, number, number];
   /** The round's points from its settings (roundPointsAvailable): TO WIN uses it while the round has no matches set yet. */
   pointsAvailable?: number;
+  /** Round Moments Step 5b, "End round early -> Count it as is": every match counts as finished where it stands
+   *  (whoever is ahead wins it, level = halved). */
+  endedEarly?: boolean;
 }
 
 /** lead > 0 = side a ahead. */

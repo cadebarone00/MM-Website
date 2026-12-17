@@ -21,6 +21,7 @@ const COURSE: GolfCourse = {
 const EMPTY: CourseMapState = { features: [], layers: {}, version: 0, scorecardOverrides: [] };
 const SQUARE = [[-121.9, 36.5], [-121.899, 36.5], [-121.899, 36.501], [-121.9, 36.501], [-121.9, 36.5]];
 const TREES = { kind: "trees", geometry: { type: "Polygon", coordinates: [SQUARE] }, holes: [18], imagery: { product: "USGSImageryOnly" } };
+const SEED_HOLES = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, yards: true, tee: i < 10, green: i < 10 }));
 const SAVED: CourseMapFeature = { ...(TREES as unknown as CourseMapFeature), id: FEATURE_ID, source: "balata", revision: 1 };
 
 function setup(overrides: { store?: Partial<CourseMapStore>; deps?: Partial<CourseAdminDeps> } = {}) {
@@ -29,10 +30,10 @@ function setup(overrides: { store?: Partial<CourseMapStore>; deps?: Partial<Cour
   const store: CourseMapStore = {
     load: log("load", EMPTY), saveFeature: log("saveFeature", SAVED), deleteFeature: log("deleteFeature", undefined),
     revisions: log("revisions", [{ revision: 1, savedAt: "2026-12-17T00:00:00Z", savedBy: USER, deleted: false }]),
-    restoreFeature: log("restoreFeature", SAVED), setLayer: log("setLayer", undefined), saveScorecardOverride: log("saveScorecardOverride", undefined),
+    restoreFeature: log("restoreFeature", SAVED), setLayer: log("setLayer", undefined), setLocation: log("setLocation", undefined), saveScorecardOverride: log("saveScorecardOverride", undefined),
     coverageSeeds: log("coverageSeeds", [
-      { id: COURSE_ID, name: "Test Links", city: "Pebble Beach", state: "CA", holeCount: 18, playerRounds: 2 },
-      { id: "7c0a3c1e-1111-4222-8333-444455556666", name: "Busy Muni", city: null, state: null, holeCount: 18, playerRounds: 40 },
+      { id: COURSE_ID, name: "Test Links", city: "Pebble Beach", state: "CA", holeCount: 18, playerRounds: 2, holes: SEED_HOLES, layers: {}, balata: [] },
+      { id: "7c0a3c1e-1111-4222-8333-444455556666", name: "Busy Muni", city: null, state: null, holeCount: 18, playerRounds: 40, holes: [], layers: {}, balata: [] },
     ]),
     ...overrides.store,
   };
@@ -40,12 +41,13 @@ function setup(overrides: { store?: Partial<CourseMapStore>; deps?: Partial<Cour
     authorize: async () => ({ status: "ok", userId: USER }), store,
     getCourse: async (id) => (id === COURSE_ID || id.startsWith("7c") ? { ...COURSE, id } : null),
     importCourse: async (ref) => (ref === "known" ? { id: COURSE_ID } : null),
+    searchPlaces: async (text) => { calls.push(["searchPlaces", text]); return [{ label: "Mission Hills Country Club, Rancho Mirage", lat: 33.8084, lng: -116.4337 }]; },
     ...overrides.deps,
   };
   const send = (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
     const request = new Request(`${BASE}${path}`, { method, ...(body !== undefined && { body: typeof body === "string" ? body : JSON.stringify(body) }),
       headers: { ...(body !== undefined && { "content-type": "application/json" }), ...headers } });
-    return handleCourseAdminApi(request, path.split("/").filter(Boolean), deps);
+    return handleCourseAdminApi(request, path.split("?")[0].split("/").filter(Boolean), deps);
   };
   return { send, calls };
 }
@@ -60,19 +62,28 @@ test("signed-out is 401 and a non-admin is 403, before anything is read", async 
   assert.deepEqual([out.calls, forbidden.calls], [[], []]);
 });
 
-test("the board lists courses, most played first, with their coverage", async () => {
-  const response = await setup().send("GET", "");
+test("the board lists courses, most played first, with their coverage, in one database call", async () => {
+  const { send, calls } = setup();
+  const response = await send("GET", "");
+  assert.deepEqual(calls, [["coverageSeeds"]]);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   const body = await json(response) as { setUp: boolean; courses: Record<string, unknown>[] };
   assert.equal(body.setUp, true);
   assert.deepEqual(body.courses.map((c) => c.name), ["Busy Muni", "Test Links"]);
-  assert.deepEqual(body.courses[1], { id: COURSE_ID, name: "Test Links", city: "Pebble Beach", state: "CA", holeCount: 18, playerRounds: 2, scorecard: true, mappedHoles: 0, wrapped: false });
+  assert.deepEqual(body.courses[1], { id: COURSE_ID, name: "Test Links", city: "Pebble Beach", state: "CA", holeCount: 18, playerRounds: 2, scorecard: true, mappedHoles: 10, wrapped: true });
+  assert.deepEqual(body.courses[0], { id: "7c0a3c1e-1111-4222-8333-444455556666", name: "Busy Muni", city: null, state: null, holeCount: 18, playerRounds: 40, scorecard: false, mappedHoles: 0, wrapped: false });
 });
 
 test("the board says so when the SQL hasn't been run", async () => {
   const response = await setup({ store: { coverageSeeds: failing(new CourseMapStoreError("not_set_up")) } }).send("GET", "");
   assert.equal(response.status, 200);
+  assert.deepEqual(await json(response), { courses: [], setUp: false });
+});
+
+test("the board asks for the SQL again when the database still has the older coverage function", async () => {
+  const old = [{ id: COURSE_ID, name: "Test Links", city: null, state: null, holeCount: 18, playerRounds: 2 }];
+  const response = await setup({ store: { coverageSeeds: async () => old as never } }).send("GET", "");
   assert.deepEqual(await json(response), { courses: [], setUp: false });
 });
 
@@ -148,6 +159,28 @@ test("delete, history, restore and layers reach the store", async () => {
   assert.equal((await send("POST", `/${COURSE_ID}/features/${FEATURE_ID}/restore`, { revision: 0 })).status, 400);
   assert.equal((await send("DELETE", `/${COURSE_ID}/features/not-an-id`)).status, 404);
   assert.equal(calls.length, 4);
+});
+
+test("a course's location is range-checked and saved", async () => {
+  const { send, calls } = setup();
+  assert.equal((await send("PUT", `/${COURSE_ID}/location`, { lat: 33.8084, lng: -116.4337 })).status, 200);
+  assert.deepEqual(calls, [["setLocation", COURSE_ID, { lat: 33.8084, lng: -116.4337 }, USER]]);
+  for (const bad of [{ lat: 91, lng: 0 }, { lat: 0, lng: 181 }, { lat: "33", lng: -116 }, { lat: 33 }, { lat: 0, lng: 0 }]) {
+    assert.equal((await send("PUT", `/${COURSE_ID}/location`, bad)).status, 400, JSON.stringify(bad));
+  }
+  assert.equal(calls.length, 1);
+});
+
+test("looking a course up on the map returns places, and says so when the lookup is down", async () => {
+  const { send, calls } = setup();
+  const found = await send("GET", `/${COURSE_ID}/places?q=${encodeURIComponent("Mission Hills, Rancho Mirage")}`);
+  assert.deepEqual(await json(found), { places: [{ label: "Mission Hills Country Club, Rancho Mirage", lat: 33.8084, lng: -116.4337 }] });
+  assert.deepEqual(calls, [["searchPlaces", "Mission Hills, Rancho Mirage"]]);
+  assert.equal((await send("GET", `/${COURSE_ID}/places?q=ab`)).status, 400);
+  assert.equal((await send("GET", `/${COURSE_ID}/places`)).status, 400);
+  const down = await setup({ deps: { searchPlaces: failing(new Error("timeout")) } }).send("GET", `/${COURSE_ID}/places?q=Mission+Hills`);
+  assert.equal(down.status, 502);
+  assert.match(String((await json(down)).error), /map search/i);
 });
 
 test("scorecard fixes are range-checked", async () => {

@@ -3,7 +3,7 @@ import test from "node:test";
 import { distanceMeters, distanceYards, offsetByYards } from "../distance";
 import type { GolfCoordinate } from "../domain";
 import type { CourseMapFeature, Position } from "./features";
-import { autoHoleLine, defaultTarget, featureCenter, greenFromPoint, lineLengthYards } from "./measurements";
+import { autoHoleLine, defaultTarget, featureCenter, greenFromPoint, lineLengthYards, teeBox } from "./measurements";
 
 const ORIGIN: GolfCoordinate = { lat: 36.5, lng: -121.9 };
 const YARD = 0.9144;
@@ -77,4 +77,24 @@ test("defaultTarget sits 250 yards down the hole line, or on the green for short
   near(distanceMeters(defaultTarget(3, straight), at(400, 0)), 0, 0.5);
   const shortPar4: Position[] = [pos(at(0, 0)), pos(at(280, 0))];
   near(distanceMeters(defaultTarget(4, shortPar4), at(280, 0)), 0, 0.5);
+});
+
+test("teeBox makes a 12 by 8 yard box around a click, long side along the hole", () => {
+  const north = teeBox(at(0, 0), 0);
+  assert.equal(north.type, "Polygon");
+  const ring = north.coordinates[0];
+  assert.equal(ring.length, 5);
+  assert.deepEqual(ring[0], ring[4]);
+  const side = (i: number) => distanceMeters({ lat: ring[i][1], lng: ring[i][0] }, { lat: ring[i + 1][1], lng: ring[i + 1][0] }) / YARD;
+  assert.deepEqual([0, 1, 2, 3].map((i) => Math.round(side(i))).sort((a, b) => a - b), [8, 8, 12, 12]);
+  const lats = ring.map((p) => p[1]), lngs = ring.map((p) => p[0]);
+  near((Math.max(...lats) - Math.min(...lats)) * 111_195 / YARD, 12, 0.2); // long side runs north-south
+  const box: CourseMapFeature = { id: "t", kind: "tee", source: "balata", holes: [1], geometry: north };
+  near(distanceMeters(featureCenter(box), at(0, 0)), 0, 0.1);
+  assert.ok(ring.flat().every((n) => Number(n.toFixed(9)) === n)); // the drawing tool accepts at most 9 decimals
+
+  const east = teeBox(at(0, 0), 90).coordinates[0];
+  const eastLngs = east.map((p) => p[0]);
+  near((Math.max(...eastLngs) - Math.min(...eastLngs)) * 111_195 * Math.cos((36.5 * Math.PI) / 180) / YARD, 12, 0.2);
+  assert.ok(lngs.length === 5);
 });

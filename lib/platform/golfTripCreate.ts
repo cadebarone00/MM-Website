@@ -196,7 +196,12 @@ export interface SavedGolfTrip {
   };
   /** username: only for members who accepted with a real profile (their /profile link); absent / null otherwise.
    *  avatarUrl: their profile photo, added by the server (golfTripsServer) when the viewer may see it; absent / null otherwise. */
-  members: { id: string; profileId: string | null; displayName: string; email: string | null; role: GolfTripRole; invitationStatus: string; username?: string | null; avatarUrl?: string | null }[];
+  members: { id: string; profileId: string | null; displayName: string; email: string | null; role: GolfTripRole; invitationStatus: string; username?: string | null; avatarUrl?: string | null;
+    /** Removed after the competition began (golf_trip_withdrawals.sql): the row keeps its place but has no account;
+     *  this is who it was, so the saved teams, matches and the board still show them (as WD). */
+    withdrawnProfileId?: string | null }[];
+  /** Withdrawn players (Round Moments Step 5c): absent = database without golf_trip_withdrawals.sql. */
+  withdrawals?: TripWithdrawal[];
   rounds: { roundNumber: number; dayNumber: number; playDate: string | null; courseName: string | null }[];
 }
 
@@ -260,3 +265,7 @@ export function tripDateRange(start: string, end: string): string {
   if (sy !== ey) return `${s}, ${sy} – ${MONTHS[em - 1]} ${ed}, ${ey}`;
   return sm === em ? `${s} – ${ed}, ${sy}` : `${s} – ${MONTHS[em - 1]} ${ed}, ${sy}`;
 }
+
+/** A withdrawn player (Round Moments Step 5c): the round they withdrew in, and their match that round (forfeit / nullify / none). */
+export type TripWithdrawal = { profileId: string; memberId: string | null; name: string; round: number; match: "forfeit" | "nullify" | null; removed: boolean };
+

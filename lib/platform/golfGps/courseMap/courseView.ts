@@ -35,7 +35,10 @@ export interface CourseView {
   name: string;
   city?: string;
   state?: string;
+  /** Our own pin when we set one, else the imported course's location, else null (the map can't open on it yet). */
   location: GolfCoordinate | null;
+  /** Where the scorecard numbers came from: our own course files, GolfCourseAPI, or not recorded. */
+  scorecardSource: "balata" | "golf_course_api" | "unknown";
   holeCount: number;
   teeSets: { key: string; name: string; color?: string }[];
   holes: HoleView[];
@@ -48,7 +51,8 @@ export interface CourseView {
   /** Any OpenStreetMap shape is being shown, so its credit must be too. */
   showsOsm: boolean;
 }
-export interface CoverageRow extends CoverageSeed { scorecard: boolean; mappedHoles: number; wrapped: boolean }
+export interface CoverageMarks { scorecard: boolean; mappedHoles: number; wrapped: boolean }
+export interface CoverageRow extends CoverageMarks { id: string; name: string; city: string | null; state: string | null; holeCount: number; playerRounds: number }
 
 /** `state` null = our tables don't exist yet: OpenStreetMap's shapes only. */
 export function buildCourseView(course: GolfCourse, state: CourseMapState | null): CourseView {
@@ -76,10 +80,13 @@ export function buildCourseView(course: GolfCourse, state: CourseMapState | null
     return { number: hole.number, par: fix("")?.par ?? hole.par, ...(strokeIndex !== undefined && { strokeIndex }), tees, features, checklist, gpsReady: has("tee") && has("green") };
   });
 
+  const provided = (provider: string) => course.sources.some((source) => source.provider === provider);
   return {
     id: course.id, name: course.name,
     ...(course.address.city && { city: course.address.city }), ...(course.address.state && { state: course.address.state }),
-    location: course.location ?? null, holeCount: course.holeCount,
+    location: state?.location ?? course.location ?? null,
+    scorecardSource: provided("golf_course_api") ? "golf_course_api" : provided("maroon") ? "balata" : "unknown",
+    holeCount: course.holeCount,
     teeSets: course.teeSets.map((set) => ({ key: set.id, name: set.name, ...(set.color !== undefined && { color: set.color }) })),
     holes, layers: effectiveLayers(state?.layers ?? {}), osmKinds: [...new Set(osm.map((f) => f.kind))],
     version: state?.version ?? 0, setUp: state !== null, showsOsm: merged.some((f) => f.source === "osm"),
@@ -87,9 +94,21 @@ export function buildCourseView(course: GolfCourse, state: CourseMapState | null
 }
 
 /** The three marks on the coverage board. */
-export function coverageOf(view: CourseView): { scorecard: boolean; mappedHoles: number; wrapped: boolean } {
+export function coverageOf(view: CourseView): CoverageMarks {
   const mappedHoles = view.holes.filter((h) => h.gpsReady).length;
   const scorecard = view.holeCount > 0 && view.holes.length >= view.holeCount
     && view.holes.every((h) => h.par > 0 && h.tees.some((t) => t.yardage !== undefined));
+  return { scorecard, mappedHoles, wrapped: mappedHoles >= MIN_WRAPPED_HOLES };
+}
+
+/**
+ * The same three marks, worked out from the board's one-call summary instead of the whole course (the board lists
+ * every library course, so it can't load each one). Same layer rule: a kind switched to Balata counts only our shapes.
+ */
+export function coverageFromSeed(seed: CoverageSeed): CoverageMarks {
+  const ours = (kind: MapFeatureKind, hole: number) => seed.balata.some((f) => f.kind === kind && (f.holes.length === 0 || f.holes.includes(hole)));
+  const has = (kind: "tee" | "green", hole: CoverageSeed["holes"][number]) => (seed.layers[kind] === "balata" ? ours(kind, hole.number) : hole[kind]);
+  const mappedHoles = seed.holes.filter((hole) => has("tee", hole) && has("green", hole)).length;
+  const scorecard = seed.holeCount > 0 && seed.holes.length >= seed.holeCount && seed.holes.every((hole) => hole.yards);
   return { scorecard, mappedHoles, wrapped: mappedHoles >= MIN_WRAPPED_HOLES };
 }

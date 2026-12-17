@@ -110,6 +110,9 @@ function StatusPill({ activity, nowLocal }: { activity: LiveRoundActivity; nowLo
   if (status.kind === "countdown") {
     left = <>Tee <Text style={bold}>{status.clock}</Text>{opponent ? vs : ` · ${activity.course}`}</>;
     right = <Text style={bold}>{status.minutes}</Text>;
+  } else if (status.kind === "live" && activity.suspended) {
+    left = <Text style={{ color: look.gold }}>Suspended: <Text style={[styles.pillBold, { color: look.gold }]}>{activity.suspended}</Text></Text>;
+    right = <>{score} · {thruLabel(activity) === "F" ? "Final" : thruLabel(activity)}</>;
   } else if (status.kind === "live") {
     left = activity.match ? <>{status.mark && <Arrow mark={status.mark} style={styles.pillBold} gold={look.gold} />}{vs}</> : `Round ${activity.round} · ${activity.course}`;
     right = <>{score} · {thruLabel(activity) === "F" ? "Final" : thruLabel(activity)}</>;

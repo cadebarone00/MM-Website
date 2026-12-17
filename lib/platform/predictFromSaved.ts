@@ -43,7 +43,8 @@ export interface SavedTripPredictInput {
 
 /** Places in the trip's members, join order (organizer + accepted with an account; anyone else holds an empty place). */
 export function memberPlaceIds(members: SavedGolfTrip["members"]): (string | null)[] {
-  return members.map((m) => (m.profileId && (m.role === "organizer" || m.invitationStatus === "accepted") ? m.profileId : null));
+  // A player removed after the competition began keeps their place as WD (Round Moments Step 5c).
+  return members.map((m) => (m.profileId && (m.role === "organizer" || m.invitationStatus === "accepted") ? m.profileId : m.withdrawnProfileId ?? null));
 }
 
 export function tripSetupFromSaved(input: SavedTripPredictInput): TripSetup | null {

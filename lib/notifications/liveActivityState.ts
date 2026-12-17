@@ -68,6 +68,11 @@ export function liveActivityState(activity: LiveRoundActivity, nowLocal: string)
     pillLeft = [seg("Tee "), seg(status.clock, true), ...(opponent ? vs : [seg(` · ${activity.course}`)])];
     pillRight = [seg(status.minutes, true)];
     islandRight = [seg(status.minutes, true), seg(` ${status.clock}`, false, "faint")];
+  } else if (status.kind === "live" && activity.suspended) {
+    // Play suspended (Step 5a): the delay replaces the match / round on the left; my score stays on the right.
+    pillLeft = [seg("Suspended: ", false, "gold"), seg(activity.suspended, true, "gold")];
+    pillRight = [score, seg(` · ${thru === "F" ? "Final" : thru}`)];
+    islandRight = [seg(status.toPar, true, parTone(activity.toPar)), seg(" Paused", false, "gold")];
   } else if (status.kind === "live") {
     pillLeft = activity.match ? [...(mark ? [seg(mark, true, "gold")] : []), ...vs] : [seg(`Round ${activity.round} · ${activity.course}`)];
     pillRight = [score, seg(` · ${thru === "F" ? "Final" : thru}`)];

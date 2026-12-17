@@ -10,7 +10,8 @@
 --   course_map_layers             per course and kind of shape: show OpenStreetMap's shapes ('osm') or ours ('balata').
 --                                 Never a mix inside one kind. No row = OpenStreetMap's.
 --   course_map_state              one counter per course that goes up on every change, so a phone knows when its
---                                 saved copy of the course is out of date.
+--                                 saved copy of the course is out of date. Also where the course is on the map
+--                                 (our own pin), for courses whose imported record has no location.
 --   course_scorecard_overrides    our fixes to a hole's par / stroke index / tee yardage, kept BESIDE the imported
 --                                 scorecard (the imported numbers are never edited).
 --
@@ -67,6 +68,9 @@ create table if not exists public.course_map_state (
   course_id uuid primary key references public.golf_courses(id) on delete cascade,
   version integer not null default 0
 );
+-- Where the course is: {"lat":..,"lng":..}, set in HQ. Null = use the imported course's own location, if it has one.
+alter table public.course_map_state add column if not exists location jsonb
+  check (location is null or (jsonb_typeof(location->'lat') = 'number' and jsonb_typeof(location->'lng') = 'number'));
 
 create table if not exists public.course_scorecard_overrides (
   course_id uuid not null references public.golf_courses(id) on delete cascade,
@@ -130,7 +134,8 @@ language sql stable security definer set search_path = public, pg_temp as $$
     'scorecardOverrides', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
         'holeNumber', o.hole_number, 'teeSetKey', o.tee_set_key, 'par', o.par, 'strokeIndex', o.stroke_index, 'yardage', o.yardage))
         order by o.hole_number, o.tee_set_key)
-      from course_scorecard_overrides o where o.course_id = p_course), '[]'::jsonb));
+      from course_scorecard_overrides o where o.course_id = p_course), '[]'::jsonb))
+    || coalesce((select jsonb_build_object('location', s.location) from course_map_state s where s.course_id = p_course and s.location is not null), '{}'::jsonb);
 $$;
 
 -- Saves a new shape, or a new version of one (p_feature has "id"). Refuses when that kind is still OpenStreetMap's
@@ -224,6 +229,19 @@ begin
 end;
 $$;
 
+-- Sets where the course is on the map (our own pin; the imported course row is not touched).
+create or replace function public.set_course_map_location(p_course uuid, p_lat double precision, p_lng double precision, p_user uuid)
+returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if p_lat is null or p_lng is null or p_lat not between -90 and 90 or p_lng not between -180 and 180 then
+    raise exception 'course_map_bad_location';
+  end if;
+  perform course_map_bump(p_course);
+  update course_map_state set location = jsonb_build_object('lat', p_lat, 'lng', p_lng) where course_id = p_course;
+end;
+$$;
+
 -- Saves our fix for a hole (tee_set_key '') or for one tee's yardage. Sending no numbers removes the fix.
 create or replace function public.save_course_scorecard_override(p_course uuid, p_override jsonb, p_user uuid)
 returns void
@@ -247,14 +265,26 @@ begin
 end;
 $$;
 
--- Every library course with how many player rounds were played there (by library ref or GolfCourseAPI id).
+-- The coverage board, in one call: every library course with how many player rounds were played there (by library
+-- ref or GolfCourseAPI id), what each hole has (a scorecard yardage, a mapped tee, a mapped green, counting our
+-- yardage fixes), the layer choices, and which holes our own shapes cover.
 create or replace function public.list_course_library_coverage()
 returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', c.id, 'name', c.name, 'city', c.address->>'city', 'state', c.address->>'state', 'holeCount', c.hole_count,
     'playerRounds', (select count(*) from player_rounds r where r.course_ref = 'maroon:' || c.id::text
-      or r.course_ref in (select e.external_id from golf_course_external_ids e where e.course_id = c.id and e.provider = 'golf_course_api'))
+      or r.course_ref in (select e.external_id from golf_course_external_ids e where e.course_id = c.id and e.provider = 'golf_course_api')),
+    'holes', coalesce((select jsonb_agg(jsonb_build_object(
+        'number', h.number,
+        'yards', exists (select 1 from golf_hole_tees t where t.hole_id = h.id and t.yardage is not null)
+          or exists (select 1 from course_scorecard_overrides o where o.course_id = c.id and o.hole_number = h.number and o.yardage is not null),
+        'tee', exists (select 1 from golf_hole_tees t where t.hole_id = h.id and t.location is not null),
+        'green', exists (select 1 from golf_hole_features f where f.hole_id = h.id and f.kind = 'green')
+      ) order by h.number) from golf_holes h where h.course_id = c.id), '[]'::jsonb),
+    'layers', coalesce((select jsonb_object_agg(l.kind, l.source) from course_map_layers l where l.course_id = c.id), '{}'::jsonb),
+    'balata', coalesce((select jsonb_agg(jsonb_build_object('kind', f.kind, 'holes', to_jsonb(f.holes)) order by f.drawn_at, f.id)
+      from course_map_features f where f.course_id = c.id and f.deleted_at is null), '[]'::jsonb)
   ) order by c.name, c.id), '[]'::jsonb)
   from golf_courses c;
 $$;
@@ -274,6 +304,8 @@ revoke all on function public.restore_course_map_feature(uuid, integer, uuid) fr
 grant execute on function public.restore_course_map_feature(uuid, integer, uuid) to service_role;
 revoke all on function public.set_course_map_layer(uuid, text, text, uuid) from public, anon, authenticated;
 grant execute on function public.set_course_map_layer(uuid, text, text, uuid) to service_role;
+revoke all on function public.set_course_map_location(uuid, double precision, double precision, uuid) from public, anon, authenticated;
+grant execute on function public.set_course_map_location(uuid, double precision, double precision, uuid) to service_role;
 revoke all on function public.save_course_scorecard_override(uuid, jsonb, uuid) from public, anon, authenticated;
 grant execute on function public.save_course_scorecard_override(uuid, jsonb, uuid) to service_role;
 revoke all on function public.list_course_library_coverage() from public, anon, authenticated;
@@ -286,6 +318,7 @@ notify pgrst, 'reload schema';
 -- Undo (deletes every shape we drew and every scorecard fix):
 --   drop function if exists public.list_course_library_coverage();
 --   drop function if exists public.save_course_scorecard_override(uuid, jsonb, uuid);
+--   drop function if exists public.set_course_map_location(uuid, double precision, double precision, uuid);
 --   drop function if exists public.set_course_map_layer(uuid, text, text, uuid);
 --   drop function if exists public.restore_course_map_feature(uuid, integer, uuid);
 --   drop function if exists public.get_course_map_feature_revisions(uuid);

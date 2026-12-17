@@ -3,7 +3,7 @@ import test from "node:test";
 import { offsetByYards } from "../distance";
 import type { GolfCoordinate, GolfCourse, GolfHole, GolfSourceMetadata } from "../domain";
 import type { CourseMapState } from "./courseMapStore";
-import { buildCourseView, coverageOf } from "./courseView";
+import { buildCourseView, coverageFromSeed, coverageOf } from "./courseView";
 import type { CourseMapFeature, Position } from "./features";
 
 const ORIGIN: GolfCoordinate = { lat: 36.5, lng: -121.9 };
@@ -82,6 +82,14 @@ test("Balata shapes show on their holes, and whole-course shapes on every hole",
   assert.equal(view.setUp, true);
 });
 
+test("the scorecard's source is named", () => {
+  assert.equal(buildCourseView(course(0), state()).scorecardSource, "unknown");
+  const ours = { ...course(0), sources: [{ provider: "maroon" as const }] };
+  assert.equal(buildCourseView(ours, state()).scorecardSource, "balata");
+  const theirs = { ...course(0), sources: [{ provider: "openstreetmap" as const }, { provider: "golf_course_api" as const }] };
+  assert.equal(buildCourseView(theirs, state()).scorecardSource, "golf_course_api");
+});
+
 test("scorecard fixes are laid over the imported numbers", () => {
   const view = buildCourseView(course(18), state({ scorecardOverrides: [
     { holeNumber: 18, teeSetKey: "", par: 5, strokeIndex: 8 }, { holeNumber: 18, teeSetKey: "blue", yardage: 543 },
@@ -90,6 +98,14 @@ test("scorecard fixes are laid over the imported numbers", () => {
   assert.deepEqual([last.par, last.strokeIndex], [5, 8]);
   assert.deepEqual(last.tees.map((t) => t.yardage), [543, 320]);
   assert.deepEqual([view.holes[0].par, view.holes[0].tees[0].yardage], [4, 400]);
+});
+
+test("our saved location is used when the course came without one, and wins when it has one", () => {
+  const nowhere = { ...course(0), location: undefined };
+  assert.equal(buildCourseView(nowhere, state()).location, null);
+  assert.deepEqual(buildCourseView(nowhere, state({ location: { lat: 33.8, lng: -116.4 } })).location, { lat: 33.8, lng: -116.4 });
+  assert.deepEqual(buildCourseView(course(0), state({ location: { lat: 33.8, lng: -116.4 } })).location, { lat: 33.8, lng: -116.4 });
+  assert.deepEqual(buildCourseView(course(0), state()).location, ORIGIN);
 });
 
 test("coverage: Wrapped turns on at 9 mapped holes", () => {
@@ -107,4 +123,21 @@ test("coverage: the scorecard mark needs every hole's par and a yardage", () => 
   const view = buildCourseView(course(0), state());
   assert.equal(view.showsOsm, false);
   assert.equal(view.holes[0].gpsReady, false);
+});
+
+test("coverageFromSeed gives the board the same marks without loading the whole course", () => {
+  const holes = (mapped: number) => Array.from({ length: 18 }, (_, i) => ({ number: i + 1, yards: true, tee: i < mapped, green: i < mapped }));
+  const seed = { id: "c1", name: "Test Links", city: null, state: null, holeCount: 18, playerRounds: 0, holes: holes(9), layers: {}, balata: [] };
+  assert.deepEqual(coverageFromSeed(seed), coverageOf(buildCourseView(course(9), state())));
+  assert.deepEqual(coverageFromSeed({ ...seed, holes: holes(8) }), { scorecard: true, mappedHoles: 8, wrapped: false });
+
+  // Greens switched to Balata: only holes with a Balata green count, OpenStreetMap's are ignored (no mixing).
+  const ours = { ...seed, holes: holes(18), layers: { green: "balata" as const }, balata: [{ kind: "green" as const, holes: [3] }, { kind: "green" as const, holes: [4, 5] }] };
+  assert.equal(coverageFromSeed(ours).mappedHoles, 3);
+  assert.equal(coverageFromSeed({ ...ours, layers: {} }).mappedHoles, 18); // Balata greens stored but the layer is OpenStreetMap's
+
+  const short = { ...seed, holes: holes(18).slice(0, 17) };
+  assert.equal(coverageFromSeed(short).scorecard, false);
+  const noYards = { ...seed, holes: holes(18).map((h) => (h.number === 5 ? { ...h, yards: false } : h)) };
+  assert.equal(coverageFromSeed(noYards).scorecard, false);
 });

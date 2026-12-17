@@ -178,10 +178,14 @@ async function withGroupStarts(scoring: TripRoundScoring | null): Promise<TripRo
   const client = createSupabaseServiceRoleClient();
   const ids = scoring.groups.map((g) => g.id);
   const [groups, players, round] = await Promise.all([
-    client.from("scoring_groups").select("id, started_at, started_by").in("id", ids),
+    client.from("scoring_groups").select("id, started_at, started_by, golf_trip_id").in("id", ids),
     client.from("scoring_group_players").select("group_id, profile_id, started_at").in("group_id", ids),
     client.from("golf_trip_rounds").select("turned_on_at").eq("id", scoring.roundId).maybeSingle(),
   ]);
+  // Play suspended (golf_trip_round_delays.sql, Step 5a): the round's open delay. Not installed = left out.
+  const tripId = ((groups.data ?? []) as { golf_trip_id: string | null }[])[0]?.golf_trip_id ?? null;
+  const delay = tripId ? await client.from("golf_trip_round_delays").select("kind, reason, started_at").eq("golf_trip_id", tripId)
+    .eq("round_number", scoring.roundNumber).is("ended_at", null).maybeSingle() : null;
   if (groups.error) return scoring;
   const rows = new Map(((groups.data ?? []) as { id: string; started_at: string | null; started_by: string | null }[]).map((r) => [r.id, r]));
   const starts = players.error ? null
@@ -189,6 +193,8 @@ async function withGroupStarts(scoring: TripRoundScoring | null): Promise<TripRo
   return {
     ...scoring,
     ...(round.error ? {} : { turnedOnAt: (round.data as { turned_on_at: string | null } | null)?.turned_on_at ?? null }),
+    ...(!delay || delay.error ? {} : { delay: delay.data ? { kind: (delay.data as { kind: "rain" | "frost" | "other" }).kind,
+      reason: (delay.data as { reason: string | null }).reason, since: (delay.data as { started_at: string }).started_at } : null }),
     groups: scoring.groups.map((g) => ({ ...g, startedAt: rows.get(g.id)?.started_at ?? null, startedBy: rows.get(g.id)?.started_by ?? null,
       players: starts ? g.players.map((p) => ({ ...p, startedAt: starts.get(`${g.id}:${p.profileId}`) ?? null })) : g.players })),
   };
@@ -226,6 +232,26 @@ export async function startRoundReady(profileId: string, tripId: string, which: 
   const scoring = await getTripRoundScoring(profileId, tripId, roundNumber);
   if (scoring === "failed") return "failed";
   return scoring === null || parsReady(scoring);
+}
+
+/** Restart a round (Round Moments Step 5b): clears its groups, scores and turn-on so it can start again. */
+export async function restartTripRound(profileId: string, tripId: string, roundNumber: number) {
+  return createSupabaseServiceRoleClient().rpc("restart_trip_round", { p_profile: profileId, p_trip: tripId, p_round_number: roundNumber });
+}
+
+/** End round early, Count it as is (Round Moments Step 5b): every card still out closes as it stands. */
+export async function endTripRoundEarly(profileId: string, tripId: string, roundNumber: number) {
+  return createSupabaseServiceRoleClient().rpc("end_trip_round_early", { p_profile: profileId, p_trip: tripId, p_round_number: roundNumber });
+}
+
+/** Put a turned-on round on hold (Round Moments Step 5a): the organizer or a co-organizer; one delay at a time. */
+export async function startTripRoundDelay(profileId: string, tripId: string, roundNumber: number, kind: "rain" | "frost" | "other", reason: string | null) {
+  return createSupabaseServiceRoleClient().rpc("start_trip_round_delay", { p_profile: profileId, p_trip: tripId, p_round_number: roundNumber, p_kind: kind, p_reason: reason });
+}
+
+/** Resume play (Round Moments Step 5a). */
+export async function endTripRoundDelay(profileId: string, tripId: string, roundNumber: number) {
+  return createSupabaseServiceRoleClient().rpc("end_trip_round_delay", { p_profile: profileId, p_trip: tripId, p_round_number: roundNumber });
 }
 
 /** Turn a round on for everyone (Round Moments Step 2): the organizer or a co-organizer; rounds go in order. */

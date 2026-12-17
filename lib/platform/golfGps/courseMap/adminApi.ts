@@ -1,7 +1,7 @@
 import type { GolfCourse } from "../domain";
 import { GolfProviderError } from "../providers/GolfCourseProvider";
 import { CourseMapStoreError, type CourseMapState, type CourseMapStore, type ScorecardOverride } from "./courseMapStore";
-import { buildCourseView, coverageOf, type CoverageRow } from "./courseView";
+import { buildCourseView, coverageFromSeed, type CoverageRow } from "./courseView";
 import { MAP_FEATURE_KINDS, MapInputError, parseFeatureInput, type MapFeatureKind } from "./features";
 
 /**
@@ -17,6 +17,8 @@ import { MAP_FEATURE_KINDS, MapInputError, parseFeatureInput, type MapFeatureKin
  *   POST   /<id>/features/<fid>/restore    { revision }
  *   PUT    /<id>/layers/<kind>             { source: "osm" | "balata" }
  *   PUT    /<id>/scorecard                 a scorecard fix
+ *   PUT    /<id>/location   { lat, lng }   where the course is on the map
+ *   GET    /<id>/places?q=                 look a place up by name, to find where a course is
  */
 
 export interface CourseAdminDeps {
@@ -26,7 +28,10 @@ export interface CourseAdminDeps {
   getCourse(id: string): Promise<GolfCourse | null>;
   /** Adds a course from a search result's ref (library first, else imported). Null = no such course. */
   importCourse(ref: string): Promise<{ id: string } | null>;
+  /** Looks a place up by name (OpenStreetMap's search). Throws when the lookup is down. */
+  searchPlaces(text: string): Promise<MapPlace[]>;
 }
+export interface MapPlace { label: string; lat: number; lng: number }
 
 const MAX_BODY_BYTES = 256 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -76,10 +81,10 @@ async function board(deps: CourseAdminDeps) {
     if (error instanceof CourseMapStoreError && error.code === "not_set_up") return reply({ courses: [], setUp: false });
     throw error;
   }
-  const courses = await Promise.all(seeds.map(async (seed): Promise<CoverageRow> => {
-    const course = await deps.getCourse(seed.id);
-    if (!course) return { ...seed, scorecard: false, mappedHoles: 0, wrapped: false };
-    return { ...seed, ...coverageOf(buildCourseView(course, await deps.store.load(seed.id))) };
+  // An older copy of the SQL file returns courses without their per-hole summary: same fix, run the file again.
+  if (seeds.some((seed) => !Array.isArray(seed.holes))) return reply({ courses: [], setUp: false });
+  const courses = seeds.map((seed): CoverageRow => ({
+    id: seed.id, name: seed.name, city: seed.city, state: seed.state, holeCount: seed.holeCount, playerRounds: seed.playerRounds, ...coverageFromSeed(seed),
   }));
   courses.sort((a, b) => b.playerRounds - a.playerRounds || a.name.localeCompare(b.name));
   return reply({ courses, setUp: true });
@@ -139,6 +144,22 @@ async function route(request: Request, segments: string[], deps: CourseAdminDeps
     const { source } = await readBody(request);
     if (source !== "osm" && source !== "balata") throw bad("A layer is OpenStreetMap's or Balata's.");
     await deps.store.setLayer(id, third as MapFeatureKind, source, userId);
+    return reply({ ok: true });
+  }
+  if (area === "places" && segments.length === 2 && method === "GET") {
+    const text = (new URL(request.url).searchParams.get("q") ?? "").trim();
+    if (text.length < 3 || text.length > 200) throw bad("Type at least 3 letters.");
+    let places: MapPlace[];
+    try { places = await deps.searchPlaces(text); } catch { throw new HttpError(502, "The map search isn't answering right now. Try again in a bit."); }
+    return reply({ places });
+  }
+  if (area === "location" && segments.length === 2 && method === "PUT") {
+    await course();
+    const { lat, lng } = await readBody(request);
+    const inRange = typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    // 0, 0 is the sea off Africa: what a map hands back when nothing was actually picked.
+    if (!inRange || (lat === 0 && lng === 0)) throw bad("That isn't a place on the map.");
+    await deps.store.setLocation(id, { lat, lng }, userId);
     return reply({ ok: true });
   }
   if (area === "scorecard" && segments.length === 2 && method === "PUT") {

@@ -20,14 +20,17 @@ async function database() {
   return { db, store: createGolfCourseStore(call) };
 }
 
+/** Git on Windows checks files out with CRLF line endings; the generator writes LF. Compare the content only. */
+const lf = (text: string) => text.replace(/\r\n/g, "\n");
+
 test("every card adds up, and the combined file is up to date (run: npx tsx scripts/build-course-sql.ts)", async () => {
   const cards = await allCards();
   for (const card of cards) assert.deepEqual(checkCard(card), [], card.name);
-  assert.equal(readFileSync(BATCH_FILE, "utf8"), batchSql(cards));
+  assert.equal(lf(readFileSync(BATCH_FILE, "utf8")), batchSql(cards));
   const parts = partFiles(cards);
   assert.deepEqual(readdirSync(PARTS_DIR).sort(), parts.map((p) => p.path.slice(PARTS_DIR.length + 1)));
   for (const part of parts) {
-    assert.equal(readFileSync(part.path, "utf8"), part.sql, part.path);
+    assert.equal(lf(readFileSync(part.path, "utf8")), part.sql, part.path);
     assert.ok(part.sql.length < 250_000, `${part.path} small enough for the SQL Editor`);
   }
 });

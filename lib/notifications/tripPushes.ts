@@ -5,6 +5,15 @@ import { MOMENTUM_RESPONSES, momentumHeadline, momentumSubheading, type Momentum
 import { sendPush } from "./pushServer.ts";
 import { inBackground } from "./background.ts";
 import { notifyFollowersRoundFinal } from "./followPushes.ts";
+import { catalogEntry, type NotificationKind } from "./catalog.ts";
+
+/** Round Moments Step 4 types send only once the owner approves their wording (catalog `approved`). */
+const approved = (kind: NotificationKind) => catalogEntry(kind).approved;
+/** True only for the first caller (push_reminders_sent): each moment sends once. */
+async function claimOnce(key: string): Promise<boolean> {
+  const { error } = await db().from("push_reminders_sent").insert({ key });
+  return !error;
+}
 
 /**
  * Golf Trip phone notifications (project_specs.md "Expo app Step 6", part 6b): each one is sent right after its change
@@ -103,11 +112,22 @@ export function pushCardSubmitted(groupId: string, golferId: string) {
     const base = { Player: who.get(golferId) ?? "A golfer", Round: round.number, Course: round.course, "Trip ID": round.tripId };
     const waiting = all.filter((p) => p.group_id === groupId && p.profile_id !== golferId && !p.submitted_at).map((p) => p.profile_id);
     if (waiting.length) await sendPush({ to: waiting, kind: "opponentSubmitted", values: base, groupId: round.tripId });
+    // Round Moments Step 4: my whole group is in → "Your group is done" (once per group).
+    const group = all.filter((p) => p.group_id === groupId);
+    if (approved("groupDone") && group.length && group.every((p) => p.submitted_at) && await claimOnce(`group-done:${groupId}`)) {
+      await sendPush({ to: group.map((p) => p.profile_id), kind: "groupDone", values: base, groupId: round.tripId });
+    }
     if (all.length && all.every((p) => p.submitted_at)) {
       const { data: members } = await db().from("golf_trip_members").select("profile_id").eq("golf_trip_id", round.tripId).eq("invitation_status", "accepted");
       const everyone = ((members ?? []) as { profile_id: string | null }[]).flatMap((m) => (m.profile_id ? [m.profile_id] : []));
       await sendPush({ to: everyone, kind: "roundFinal", values: base, groupId: round.tripId });
       await notifyFollowersRoundFinal(round.tripId, round.number, round.course); // Balata Live followers (owner 2026-12-16)
+      // The trip's last round is final → "The trip is final" (once per trip).
+      const last = await db().from("golf_trip_rounds").select("round_number").eq("golf_trip_id", round.tripId).order("round_number", { ascending: false }).limit(1).maybeSingle();
+      const lastNumber = (last.data as { round_number: number } | null)?.round_number;
+      if (approved("tripFinal") && !last.error && lastNumber === round.number && await claimOnce(`trip-final:${round.tripId}`)) {
+        await sendPush({ to: everyone, kind: "tripFinal", values: { ...base, Trip: await tripName(round.tripId) }, groupId: round.tripId });
+      }
     }
   });
 }
@@ -193,3 +213,109 @@ export function pushRoundAppealAnswered(importerId: string, playerId: string, in
       Answer: info.accepted ? "accepted" : "declined", "Trip ID": info.tripId } });
   });
 }
+
+/**
+ * Round Moments Step 4: the organizer turned a round on → everyone playing it hears "Round N is live" (once per round),
+ * except whoever turned it on. Safe to call after any Start: it only sends once the round really is on.
+ */
+export function pushRoundLive(tripId: string, roundNumber: number) {
+  quietly(async () => {
+    if (!approved("roundLive")) return;
+    const round = await db().from("golf_trip_rounds").select("id, turned_on_at, turned_on_by, course_name").eq("golf_trip_id", tripId).eq("round_number", roundNumber).maybeSingle();
+    const r = round.data as { id: string; turned_on_at: string | null; turned_on_by: string | null; course_name: string | null } | null;
+    if (round.error || !r?.turned_on_at) return;
+    const groups = await db().from("scoring_groups").select("id").eq("golf_trip_round_id", r.id);
+    const ids = ((groups.data ?? []) as { id: string }[]).map((g) => g.id);
+    const players = ids.length ? await db().from("scoring_group_players").select("profile_id").in("group_id", ids) : { data: [], error: null };
+    let to = ((players.data ?? []) as { profile_id: string }[]).map((p) => p.profile_id);
+    if (!to.length) { // no groups saved yet: everyone on the trip
+      const { data: members } = await db().from("golf_trip_members").select("profile_id").eq("golf_trip_id", tripId).eq("invitation_status", "accepted");
+      to = ((members ?? []) as { profile_id: string | null }[]).flatMap((m) => (m.profile_id ? [m.profile_id] : []));
+    }
+    to = [...new Set(to)].filter((id) => id !== r.turned_on_by);
+    if (!to.length || !await claimOnce(`round-live:${tripId}:${roundNumber}`)) return;
+    await sendPush({ to, kind: "roundLive", values: { Round: roundNumber, Course: r.course_name ?? "the course", "Trip ID": tripId }, groupId: tripId });
+  });
+}
+
+/** The same, after a player's own Start (the organizer's Start can turn the round on too): finds the group's round. */
+export function pushRoundLiveForGroup(tripId: string, groupId: string) {
+  quietly(async () => {
+    if (!approved("roundLive")) return;
+    const round = await roundOf(groupId);
+    if (round && round.tripId === tripId) pushRoundLive(tripId, round.number);
+  });
+}
+
+/** Everyone in a round's groups (or, with no groups yet, everyone on the trip). */
+async function roundPlayers(tripId: string, roundNumber: number): Promise<{ ids: string[]; course: string }> {
+  const round = await db().from("golf_trip_rounds").select("id, course_name").eq("golf_trip_id", tripId).eq("round_number", roundNumber).maybeSingle();
+  const r = round.data as { id: string; course_name: string | null } | null;
+  const groups = r ? await db().from("scoring_groups").select("id").eq("golf_trip_round_id", r.id) : null;
+  const gids = ((groups?.data ?? []) as { id: string }[]).map((g) => g.id);
+  const players = gids.length ? await db().from("scoring_group_players").select("profile_id").in("group_id", gids) : null;
+  let ids = ((players?.data ?? []) as { profile_id: string }[]).map((p) => p.profile_id);
+  if (!ids.length) {
+    const { data: members } = await db().from("golf_trip_members").select("profile_id").eq("golf_trip_id", tripId).eq("invitation_status", "accepted");
+    ids = ((members ?? []) as { profile_id: string | null }[]).flatMap((m) => (m.profile_id ? [m.profile_id] : []));
+  }
+  return { ids: [...new Set(ids)], course: r?.course_name ?? "the course" };
+}
+
+/**
+ * Round Moments Step 5a: a delay started ("Round 2: Rain delay") or ended ("Play has resumed"), to everyone in the
+ * round. `delay` null = resumed. Each delay once each way (keyed by the delay's id). Sends only once the wording is approved.
+ */
+export function pushRoundDelay(tripId: string, roundNumber: number, delayId: string, delay: { kind: "rain" | "frost" | "other"; reason: string | null; since: string } | null) {
+  quietly(async () => {
+    const kind = delay ? "roundDelay" as const : "roundResume" as const;
+    if (!approved(kind)) return;
+    if (!await claimOnce(`${delay ? "delay" : "resume"}:${delayId}`)) return;
+    const { ids, course } = await roundPlayers(tripId, roundNumber);
+    if (!ids.length) return;
+    const label = delay ? delay.kind === "rain" ? "Rain delay" : delay.kind === "frost" ? "Frost delay" : delay.reason?.trim() || "Delay" : "";
+    await sendPush({ to: ids, kind, values: { Round: roundNumber, Course: course, Delay: label, "Trip ID": tripId }, groupId: tripId });
+  });
+}
+
+/**
+ * Round Moments Step 5b: a round restarted → "Phew, I was getting nervous 😅 Round 2 isn't live yet." to the round's
+ * players (everyone on the trip once its groups are cleared), not the organizer who did it. Once per restart.
+ */
+export function pushRoundRestarted(tripId: string, roundNumber: number, actorId: string) {
+  quietly(async () => {
+    if (!approved("roundRestarted")) return;
+    const { ids, course } = await roundPlayers(tripId, roundNumber);
+    const to = ids.filter((id) => id !== actorId);
+    if (!to.length || !await claimOnce(`restart:${tripId}:${roundNumber}:${Math.floor(Date.now() / 60_000)}`)) return;
+    await sendPush({ to, kind: "roundRestarted", values: { Round: roundNumber, Course: course, "Trip ID": tripId }, groupId: tripId });
+    // Turned on again later = a new "Round N is live".
+    await db().from("push_reminders_sent").delete().in("key", [`round-live:${tripId}:${roundNumber}`, `trip-final:${tripId}`]);
+  });
+}
+
+/** Round Moments Step 5b: ended early and counted as is: the same pushes as the round's last card going in. */
+export function pushRoundEndedEarly(tripId: string, roundNumber: number) {
+  quietly(async () => {
+    const round = await db().from("golf_trip_rounds").select("id").eq("golf_trip_id", tripId).eq("round_number", roundNumber).maybeSingle();
+    const id = (round.data as { id: string } | null)?.id;
+    if (!id) return;
+    const groups = await db().from("scoring_groups").select("id").eq("golf_trip_round_id", id);
+    const gids = ((groups.data ?? []) as { id: string }[]).map((g) => g.id);
+    if (!gids.length) return;
+    const players = await db().from("scoring_group_players").select("group_id, profile_id").in("group_id", gids);
+    const rows = (players.data ?? []) as { group_id: string; profile_id: string }[];
+    // Every other group hears "Your group is done" (once each); the last one goes through the normal last-card path,
+    // which also sends "Round N is final" (and "The trip is final") exactly once.
+    for (const gid of gids.slice(0, -1)) {
+      const to = rows.filter((p) => p.group_id === gid).map((p) => p.profile_id);
+      if (approved("groupDone") && to.length && await claimOnce(`group-done:${gid}`)) {
+        await sendPush({ to, kind: "groupDone", values: { Round: roundNumber, Course: "the course", "Trip ID": tripId }, groupId: tripId });
+      }
+    }
+    const last = gids[gids.length - 1];
+    const first = rows.find((p) => p.group_id === last);
+    if (first) pushCardSubmitted(last, first.profile_id);
+  });
+}
+

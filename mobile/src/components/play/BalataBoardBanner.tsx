@@ -1,5 +1,5 @@
 ﻿import { StyleSheet, Text, View } from "react-native";
-import { Image } from "react-native";
+import { Image } from "expo-image";
 import { useEffect, useState } from "react";
 import type { BoardAd } from "@/lib/platform/boardAds";
 import { colors, fonts } from "~/lib/theme.ts";
@@ -27,7 +27,7 @@ export function EventBoardBanner({ side, name, color }: { side: "left" | "right"
 
 export function AdBoardBanner({ ad, side }: { ad: BoardAd; side: "left" | "right" }) {
   return <View accessible accessibilityLabel={ad.text || "Sponsor"} style={[styles.panel, { backgroundColor: ad.background, overflow: "hidden" }]}>
-    {!!ad.image && <Image source={{ uri: ad.image }} resizeMode="cover" style={StyleSheet.absoluteFill} />}
+    {!!ad.image && <Image source={{ uri: ad.image }} contentFit="cover" cachePolicy="memory-disk" style={StyleSheet.absoluteFill} />}
     <BannerText side={side} color={ad.color} text={ad.text} />
   </View>;
 }

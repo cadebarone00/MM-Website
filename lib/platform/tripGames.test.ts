@@ -48,9 +48,9 @@ test("same rules as Play: a trip game's standings are exactly Play's scoreGame o
   const result = scoreGame(config, gamePlayers(m, names), gameCourse(m), [0, 18], strokes, inputs);
   assert.equal(result.standings.length, 4);
   // Hole 1: Wolf Cam picks Cade; Cam + Cade (best 4) beat Drew + Luke (best 5): +2 each, −2 each.
-  // Hole 2: Drew is the Wolf and goes alone; his 4 beats everyone: +2 from each of 3 (Lone Wolf double) = +6, the rest −2.
+  // Hole 2: Drew is the Wolf and goes alone; his 4 beats everyone: +1 from each of 3 = +3 (Lone Wolf not doubled, owner 2026-12-13), the rest −1.
   const value = (name: string) => result.standings.find((s) => s.label === name)?.value;
-  assert.deepEqual([value("Cam"), value("Drew"), value("Cade"), value("Luke")], ["0", "+4", "0", "-4"]);
+  assert.deepEqual([value("Cam"), value("Drew"), value("Cade"), value("Luke")], ["+1", "+1", "+1", "-3"]);
 });
 
 test("Snake from the scorecard: whoever 3-putted holds it; a hole with no 3-putt leaves it where it was", async () => {

@@ -19,6 +19,19 @@ export interface ResultsInput {
   teamWin: TeamWin;
   individual: "Stroke Play" | "Stableford" | null;
   liveRound: number | null;
+  /** Withdrawn players (Round Moments Step 5c): the round they withdrew in and what happens to their match that round. */
+  withdrawn?: Record<string, Withdrawn>;
+}
+export type Withdrawn = { round: number; match: "forfeit" | "nullify" | null };
+
+/** Formats a side can't play one player short (you can't alternate alone): that side forfeits (owner 2026-12-16). */
+const NEEDS_FULL_SIDE = new Set(["Alternate Shot", "Chapman"]);
+
+/** A match decided by a withdrawal: winner 0 / 1 takes every point, "half" splits them, null = nullified (no points). */
+function decided(r: MatchResult, rule: RoundRules, winner: 0 | 1 | "half" | null, text: string): MatchResult {
+  const total = rule.nassau && r.kind === "match" ? (rule.nassauPoints ?? [rule.pointsPerMatch / 2, rule.pointsPerMatch / 2, rule.pointsPerMatch]).reduce((x, y) => x + y, 0) : rule.pointsPerMatch;
+  const points: [number, number] = winner === null ? [0, 0] : winner === "half" ? [total / 2, total / 2] : winner === 0 ? [total, 0] : [0, total];
+  return { ...r, finished: true, points, projected: points, text, lead: winner === 0 ? 1 : winner === 1 ? -1 : 0 };
 }
 
 export interface TripResults {
@@ -53,13 +66,31 @@ export function tripResults(input: ResultsInput): TripResults {
     const roundMatches = input.matches[rule.round] ?? [];
     if (scoring) {
       const modes = modesOf(rule);
+      const wd = input.withdrawn ?? {};
       roundMatches.forEach((m, index) => {
+        // Round Moments Step 5c: withdrawn players. Before their WD round: normal. Their WD round with a match choice:
+        // Forfeit / Nullify. After it (or that round with no choice): they're off the side; an empty side, or an
+        // Alternate Shot / Chapman side one short, forfeits.
+        const gone = (id: string) => !!wd[id] && (rule.round > wd[id].round || (rule.round === wd[id].round && !wd[id].match));
+        const choice = (side: string[]) => side.map((id) => wd[id]).find((w) => w && w.round === rule.round && w.match)?.match ?? null;
+        const a = m.a.filter((id) => !gone(id)), b = m.b.filter((id) => !gone(id));
+        const short = (now: string[], was: string[]) => now.length === 0 || (NEEDS_FULL_SIDE.has(rule.format) && now.length < was.length);
+        const [aOut, bOut] = [short(a, m.a), short(b, m.b)];
+        const [aChoice, bChoice] = [choice(m.a), choice(m.b)];
+        const settle = (r: MatchResult): MatchResult => {
+          if (aChoice === "nullify" || bChoice === "nullify") return decided(r, rule, null, "Nullified");
+          const aLoses = aChoice === "forfeit" || aOut, bLoses = bChoice === "forfeit" || bOut;
+          if (aLoses && bLoses) return decided(r, rule, "half", "Halved");
+          if (aLoses) return decided(r, rule, 1, "Forfeit");
+          if (bLoses) return decided(r, rule, 0, "Forfeit");
+          return r;
+        };
         const ids = [...m.a, ...m.b];
         // The group holding every player of the match (its start hole); else any group with one of them.
         const group = scoring.groups.find(g => ids.every(id => g.players.some(p => p.profileId === id)))
           ?? scoring.groups.find(g => g.players.some(p => ids.includes(p.profileId)));
         for (const mode of modes) {
-          const r = matchResult({ rules: rule, index, a: m.a, b: m.b, scoring, mode, strokes: strokes[rule.round] ?? null, sideStrokes: m.sideStrokes ?? null, startHole: group?.startHole });
+          const r = settle(matchResult({ rules: rule, index, a: a.length ? a : m.a, b: b.length ? b : m.b, scoring, mode, strokes: strokes[rule.round] ?? null, sideStrokes: m.sideStrokes ?? null, startHole: group?.startHole }));
           // Net wasn't possible (not everyone has strokes): it came out gross. Skip it when a gross result is already there.
           if (mode === "net" && r.mode === "gross" && modes.includes("gross")) continue;
           matches.push(r);
@@ -103,7 +134,7 @@ export function tripResults(input: ResultsInput): TripResults {
   }
 
   const individual = input.individual
-    ? individualBoard({ players: input.players, rounds, scores, strokes, kind: input.individual, liveRound: input.liveRound })
+    ? individualBoard({ players: input.players, rounds, scores, strokes, kind: input.individual, liveRound: input.liveRound, withdrawn: new Set(Object.keys(input.withdrawn ?? {})) })
     : [];
   return { matches, sitOuts, team, individual };
 }

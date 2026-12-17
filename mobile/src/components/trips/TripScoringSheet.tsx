@@ -5,7 +5,7 @@ import { SideDistanceBox } from "./TripSideGames.tsx";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { cardDone } from "@/lib/platform/roundScoring";
 import { holeEditable, openCorrectionHoles, type TripCorrections } from "@/lib/platform/tripCorrections";
-import { tripCardCheck, type HoleEntryInput, type TripRoundScoring } from "@/lib/platform/tripScoring";
+import { delayLabel, tripCardCheck, type HoleEntryInput, type TripRoundScoring } from "@/lib/platform/tripScoring";
 import { ScoringSheet } from "~/components/round/ScoringSheet.tsx";
 import { HoleGame } from "~/components/round/HoleGame.tsx";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
@@ -113,6 +113,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   };
 
   const cardNotice = <View style={styles.notice}>
+    {score.scoring.delay && <Text style={[styles.status, styles.bad]} accessibilityLiveRegion="polite">{`Play suspended: ${delayLabel(score.scoring.delay)}. Scores can still go in.`}</Text>}
     {changedHoles.length > 0 && <Text style={styles.text}>Changed by the organizer: hole{changedHoles.length > 1 ? "s" : ""} {changedHoles.join(", ")}.</Text>}
     <Text style={[styles.status, check.status === "Verified" || check.status === "Submitted" ? styles.good : check.status === "Conflict" ? styles.bad : null]} accessibilityLiveRegion="polite">
       {score.problem || check.status}

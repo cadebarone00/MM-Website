@@ -13,3 +13,4 @@
 .hits button:disabled{opacity:.5}
 .hits strong{font-weight:500}
 .hits small{color:var(--hq-muted);font-size:11px;white-space:nowrap}
+.addPanel{margin-bottom:16px}

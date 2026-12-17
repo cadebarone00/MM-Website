@@ -46,6 +46,7 @@ export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapsh
       ...(comp.nassauPoints ? { nassauPoints: comp.nassauPoints } : {}),
       ...(isCountingScores(comp) ? { count: countOf(comp), ...(countByOf(comp) === "stableford" ? { countBy: "stableford" as const } : {}) } : {}),
       pointsAvailable: roundPointsAvailable(comp, teeTimes[slot.key]),
+      ...((values.endedEarly as Record<string, boolean> | undefined)?.[slot.key] ? { endedEarly: true } : {}),
     });
 
     const inputs = net[slot.number];
@@ -79,5 +80,6 @@ export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapsh
   return {
     players, teams, rounds, matches, scores: scoresByRound, strokes, teamWin: teamWinOf(values),
     individual: kind === "Stroke Play" || kind === "Stableford" ? kind : null, liveRound,
+    ...(trip.withdrawals?.length ? { withdrawn: Object.fromEntries(trip.withdrawals.map((w) => [w.profileId, { round: w.round, match: w.match }])) } : {}),
   };
 }

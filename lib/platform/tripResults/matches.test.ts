@@ -99,3 +99,14 @@ test("ownStrokes reads only a player's own entries", () => {
   scoring.entries.push({ ...scoring.entries[0], enteredByProfileId: "X", hole: 2, strokes: 9 });
   assert.deepEqual(ownStrokes(scoring, "A", 3), [4, null, 5]);
 });
+
+// Round Moments Step 5b: End round early -> Count it as is. Whoever is ahead wins; level = halved; nothing played = halved.
+test("ended early: 2 UP thru 11 wins the point; level halves; an unplayed match halves", () => {
+  const early = rules({ endedEarly: true });
+  const up = matchResult({ rules: early, index: 0, a: ["A"], b: ["B"], scoring: card(1, { A: [3, 3, ...par4(9)], B: par4(11) }), mode: "gross", strokes: null });
+  assert.deepEqual([up.finished, up.text, up.points], [true, "2 UP", [1, 0]]);
+  const level = matchResult({ rules: early, index: 0, a: ["A"], b: ["B"], scoring: card(1, { A: par4(9), B: par4(9) }), mode: "gross", strokes: null });
+  assert.deepEqual([level.finished, level.text, level.points], [true, "Halved", [0.5, 0.5]]);
+  const none = matchResult({ rules: early, index: 0, a: ["A"], b: ["B"], scoring: card(1, { A: [], B: [] }), mode: "gross", strokes: null });
+  assert.deepEqual([none.finished, none.text, none.points], [true, "Halved", [0.5, 0.5]]);
+});

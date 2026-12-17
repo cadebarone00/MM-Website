@@ -157,7 +157,7 @@ export function tripGolfView(savedTrip: SavedGolfTrip, setup: Record<string, unk
   const tripRoundNumbers = savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: golfDayNumber(r.dayNumber, setup) }));
   const base = savedTripPresentation(savedTrip, live, undefined, setup.teamNames);
   // Trip results engine (when the page sent every played round): real matches, team score and the whole-trip leaderboard.
-  const people = new Map(savedTrip.members.flatMap((m) => m.profileId ? [[m.profileId, { name: m.displayName, avatarUrl: m.avatarUrl ?? null, username: m.username ?? null }] as const] : []));
+  const people = new Map(savedTrip.members.flatMap((m) => (m.profileId ?? m.withdrawnProfileId) ? [[(m.profileId ?? m.withdrawnProfileId) as string, { name: m.displayName, avatarUrl: m.avatarUrl ?? null, username: m.username ?? null }] as const] : []));
   const withResults = results ? tripResultsPreview(base, tripResults(resultsInputFromTrip(savedTrip, results.snapshot,
     [...results.played.filter((r) => r.roundNumber !== live?.roundNumber), ...(live ? [live] : [])], results.netInputs ?? {}, live?.roundNumber ?? null)), people) : base;
   // Matches set in Match Selection show with names before the round starts (owner 2026-12-16).

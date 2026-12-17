@@ -58,6 +58,9 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-easy-crop": "6.2.4",
+    "sharp": "^0.35.4",
+    "terra-draw": "1.41.0",
+    "terra-draw-maplibre-gl-adapter": "1.5.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {

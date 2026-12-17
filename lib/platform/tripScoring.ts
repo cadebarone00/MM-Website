@@ -47,7 +47,21 @@ export interface HoleScoreEntry {
 /** pars: the round's confirmed par snapshot (golf_trip_round_pars.sql); null = none confirmed; absent = not installed. */
 export interface TripRoundScoring { roundId: string; roundNumber: number; attestationRequired?: boolean; pars?: TripRoundPars | null; groups: TripScoringGroup[]; entries: HoleScoreEntry[];
   /** When the organizer turned this round on (golf_trip_round_moments.sql); null = not yet; absent = database without it. */
-  turnedOnAt?: string | null }
+  turnedOnAt?: string | null;
+  /** Play suspended right now (golf_trip_round_delays.sql, Round Moments Step 5a); null / absent = playing. */
+  delay?: RoundDelay | null }
+/** A delay on a turned-on round: rain, frost, or other with the organizer's reason. */
+export type RoundDelay = { kind: "rain" | "frost" | "other"; reason: string | null; since: string };
+/** "Rain delay", "Frost delay", or the organizer's reason ("Course backed up"). */
+export function delayLabel(delay: RoundDelay): string {
+  return delay.kind === "rain" ? "Rain delay" : delay.kind === "frost" ? "Frost delay" : delay.reason?.trim() || "Delay";
+}
+function delayFrom(value: unknown): RoundDelay | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (!isObject(value) || !["rain", "frost", "other"].includes(value.kind as string) || !str(value.since) || !(value.reason === null || typeof value.reason === "string")) return undefined;
+  return { kind: value.kind as RoundDelay["kind"], reason: value.reason as string | null, since: value.since as string };
+}
 /** One hole as the sheet sends it. An attester's entry is strokes only. */
 export interface HoleEntryInput { hole: number; strokes: number | null; putts?: number | null; fairway?: ShotResult | null; green?: ShotResult | null; penaltyFairway?: boolean; penaltyGreen?: boolean }
 
@@ -130,7 +144,7 @@ export function tripScoringFromJson(value: unknown): TripRoundScoring | null {
   }
   const entries = value.entries.map(entryFrom);
   if (entries.some((e) => e === null)) return null;
-  return { roundId: value.roundId as string, roundNumber: value.roundNumber as number, ...(value.attestationRequired !== undefined ? { attestationRequired: value.attestationRequired as boolean } : {}), ...("pars" in value ? { pars: tripRoundParsFromJson(value.pars) } : {}), ...(value.turnedOnAt !== undefined ? { turnedOnAt: value.turnedOnAt as string | null } : {}), groups, entries: entries as HoleScoreEntry[] };
+  return { roundId: value.roundId as string, roundNumber: value.roundNumber as number, ...(value.attestationRequired !== undefined ? { attestationRequired: value.attestationRequired as boolean } : {}), ...("pars" in value ? { pars: tripRoundParsFromJson(value.pars) } : {}), ...(value.turnedOnAt !== undefined ? { turnedOnAt: value.turnedOnAt as string | null } : {}), ...(delayFrom(value.delay) !== undefined ? { delay: delayFrom(value.delay) } : {}), groups, entries: entries as HoleScoreEntry[] };
 }
 
 const blank = <T,>(fill: T) => Array.from({ length: HOLES }, () => fill);

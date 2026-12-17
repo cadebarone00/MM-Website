@@ -12615,7 +12615,7 @@ The golf box button table (owner 2026-12-16) is the Home column above and stays 
 1. **(BUILT 2026-12-16, uncommitted, not phone-checked: roundMoments.ts + 20 tests; simulator = Building blocks -> Simulators -> Round Moments simulator, /dev/round-moments, a made-up 2-day 4-round trip shown as ONE player's phone (owner 2026-12-17: real Home golf box, lock screen with the Live Activity drawing + notifications as they arrive via momentPushes, moment timeline, Play button), not the Trip simulator, because the app doesn't store per-player Start / organizer turn-on yet; that comes with Step 2's database change.)** **Rule file + simulator:** `lib/platform/roundMoments.ts` (pure, tested with every weird case above) + the Trip simulator shows each player's moment ("Between Rounds, Round 2 tees off 1:40") and lets you play out early / late starts, delays, long rounds, late submits, WD.
 2. **Golf box + Golf tab** read their state from it (no look change unless a cell above says so).
 3. **(BUILT 2026-12-17, uncommitted, not phone-checked; Swift not compiled until the next EAS build)** **Live Activity:** Balata + MM colors (drawing first, then Swift), Between Rounds "Up next"; Play gets Starting / Post. Needs website deploy + one TestFlight build. Built: `look` ("balata" | "maroonMasters") on every update, colors in format.ts LIVE_LOOKS = Swift `Look` (a test keeps them equal); MM trip by trip code (tripMods.ts); Up next = after the 60 min Post Round, today's next round shows right away with "2h 40m" countdowns; Play = Final for 60 min after I submit, and a scheduled Play round pops up 30 min before its tee (app open, and by push with the 30-min reminder); Look switch in the Trip and Round Moments simulators.
-4. **Notifications** from moments (night before, 30 min before, round final, trip final), sent by the server, each once.
+4. **(BUILT 2026-12-17, uncommitted; wording APPROVED by the owner 2026-12-17, sends after the website deploy)** **Notifications** from moments (night before, 30 min before, round final, trip final), sent by the server, each once. Built: catalog types nightBefore (random minute 6-7 pm, due until 8 pm, each player once a day), roundLive (organizer turns the round on; not to whoever turned it on), groupDone, groupWaiting (15 + 30 min after everyone else in my group submitted), tripFinal (last round final); each claimed once in push_reminders_sent and gated on catalog `approved`. "Tees off in 30" now skips players who already pressed Start; startRound V3 wording changed from "One tap starts the round for your whole group" to "Press Start on your phone when you tee off" (per-player Start). Not in Step 4: delay / resume pushes (Step 5 with the delay buttons), tee-time-changed bundle (A5), open spots / non-joiners (E7/E8), notifications-off nudge (E2).
 5. **Organizer controls:** Live Round settings (delays, End round early, Restart, Cancel for the competition), WD, Competition lock rundown.
 
 ### Step 2 plan: real trips get "turn on" + per-player Start (2026-12-17, APPROVED; owner took both recommended answers)
@@ -12647,6 +12647,31 @@ The golf box button table (owner 2026-12-16) is the Home column above and stays 
 2. Twosomes: all-but-one of 2 = 1, so one press starts a twosome. OK? (Recommended: yes, same rule everywhere.)
 
 **Done when:** SQL runs clean twice; turn on → each player Start → group started works on two phones; an old build can still start; golf box + Golf tab show each moment; all tests pass; website deploy before the app build.
+
+### Step 5 plan: organizer controls, split in 4 (2026-12-17, APPROVED; 5a BUILT 2026-12-17 uncommitted, not phone-checked; golf_trip_round_delays.sql RUN in prod + delay / resume / quiet wording APPROVED 2026-12-17)
+**Side:** App (Live Round settings box, sheets) + Server (SQL + /api + pushes)
+Step 5 changes how results are worked out, so it goes in four smaller steps, each checked before the next:
+
+**5a. Live Round settings box + delays** (build first)
+- A small Liquid Glass box right under the Home golf box, shown only to the organizer + co-organizers while their round is turned on: **Rain delay**, **Frost delay**, **Other delay** (type a reason), then **Resume play** while one is on. (The other buttons arrive with 5b.)
+- New SQL `supabase/golf_trip_round_delays.sql`: a delays table (trip, round, kind rain / frost / other, reason, started, ended, by whom). Organizer / co-organizer only. Adds only.
+- Everyone in the round sees **"Play suspended: Rain delay"** on the golf box, scorecard and Live Activity; scores can still be entered; tee times don't move.
+- Pushes (once each): **"Round 2: rain delay. We'll let you know when play resumes."** and on Resume **"Play has resumed. Round 2 is back on."** (3 versions each, shown for approval before they send).
+- **Gone quiet:** a round turned on, no delay, no new score from anyone for 30 min → one push to the organizer + co-organizers ("Round 2 has gone quiet. No new scores in 30 minutes. Is play delayed?"), again only after another quiet 30 min. One group quiet 30 min while others score → "Don't forget your scores" to that group only. Paused during a delay.
+
+**5b. End round early, Restart, Delete** (BUILT 2026-12-17, uncommitted, not phone-checked; "Phew" wording APPROVED 2026-12-17. Built: restart_trip_round clears groups / scores / cards / corrections / organizer edits / the round's profile rounds / override events, turns it off, ends any delay; end_trip_round_early closes every open card as it stands; setup `endedEarly[slot]` makes every match in the round finished where it stands (leader wins, level or unplayed = Halved); "Don't count it" = `compRounds[slot] = false`; Delete completely = clear, then the ☰ Golf Schedule opens to delete the (now unplayed) round there. Known gap: cards closed early aren't published to players' profiles (no scorecard_submissions rows); individual stroke totals use whatever the board already counts.)
+- **End round early** → **Count it as is** (unfinished cards close as they stand; each unfinished match goes to whoever is ahead, tied = halved; stroke totals as they stand) / **Don't count it** (the round leaves the competition, scores stay for stats; uses the existing "round not in the competition" switch) / **Cancel**.
+- **Restart round** → **Restart the round** (scores cleared, back to not turned on, groups unlocked; players get "Phew, I was getting nervous 😅 Round 2 isn't live yet.") / **Delete completely** ("Are you sure?" → the round leaves the schedule and everything recalculates). Needs SQL (a started round can't be cleared or removed today).
+
+**5c. Withdrawn (WD)**
+- On the player (Settings → Players / their card): **WD** + **Undo**. Their scores stay. Indi board: bottom, "WD". The match they were in: **Forfeit** or **Nullify**. Later rounds use the uneven-teams rules; Alternate Shot / Chapman = that team forfeits; Counting Scores where everyone counts → "count one less for both teams" option.
+- **Removing a player after the comp has begun = WD (owner 2026-12-17):** if the organizer removes a player from the trip once a competition they're in has locked, they first see "Removing {Name} also withdraws them from the competition." **Yes, remove** / **No, keep them**. Yes: they leave the trip (no more access, as today) AND are marked WD from that moment, so they stay in the competition's records as **WD** (their scores kept, bottom of the board, their match Forfeit / Nullify like any WD). They only disappear from the competition if it is restarted (a new competition after switching the type). Before the lock, removing works as today (no WD, they're just gone).
+
+**5d. Competition lock + rundown**
+- Turning on a comp's first counting round shows the **rundown** (type, teams + players, each round's format + points, how it's won), then the warning "Starting Round 1 locks the competition…" → **Start Round 1** / **Go back**.
+- After the lock: type, teams and how it's won can't be edited (replaces the old `lockedComp` switch); started rounds' formats can't change (restart or don't count instead); rounds not started stay editable; switching the comp type warns that it cancels this competition and starts a new one.
+
+**Done when (each sub-step):** the simulator shows it; tests for every rule; nothing breaks on a trip that never uses it; one owner check before the next sub-step.
 
 **Defaults picked (owner can change any):** night-before push random 6-7 pm; tee-time reminder 30 min before; Post Round hold 60 min; gone-quiet 30 min; submit reminders 15 + 30 min; stalled nudge after 3 h.
 
@@ -12780,7 +12805,7 @@ Every case the moments must handle. **Proposed** = my suggested rule; **OK** = o
 
 **Scenario book status:** groups A-E answered by the owner 2026-12-16. Open: C6 OK'd. Remaining proposals the owner hasn't changed: E2 "at most once a day".
 
-## Change: Database shortcuts + photo diet + green checks (owner request 2026-12-16) — DRAFT, waiting for approval
+## Change: Database shortcuts + photo diet + green checks (owner request 2026-12-16) — APPROVED 2026-12-17 + BUILT 2026-12-17 (uncommitted); owner runs supabase/scaling_indexes.sql
 
 **Side:** Server (one SQL file, server code) + App (photo upload + photo display). Rules: docs/architecture/scaling.md.
 
@@ -12803,6 +12828,11 @@ Every case the moments must handle. **Proposed** = my suggested rule; **OK** = o
 **Order:** C first (so checks catch mistakes in A and B), then A (owner runs SQL), then B (website deploy, then app build).
 
 **Done =** all automatic checks green; SQL runs twice with no error; a new profile photo uploads under 150 KB; Supabase egress chart a week later is lower.
+
+**As built (2026-12-17):**
+- **C:** access rules added for every unlabeled route/page (`lib/account/accessPolicy.ts`: one admin rule, app routes = Active, `/api/app/live` public, Feedback = any signed-in account; teaser pages, game rules, QR invite pages public). The 2 "generated files" were NOT stale: Git on Windows checks them out with CRLF line endings, so the tests now compare content only. The trip games "bug" was a stale test: Play correctly uses the owner's 2026-12-13 Lone Wolf rule (1 point per opponent); the test was updated. The app screen-list test now uses / on Windows (and it confirms every screen is guarded).
+- **A:** `supabase/scaling_indexes.sql`: 14 indexes, each skipped if the table/column is missing or an index already starts with that column. Friend requests, live comments and reactions were already covered and dropped from the list. Tested twice on a practice database.
+- **B:** new photos shrink to 512 px (was 800 px; `mobile/src/lib/shrinkPhoto.ts`); the Play board ad banner now uses expo-image with the disk cache (every avatar already did). One-time job = `npx tsx scripts/shrink-profile-photos.ts` (report only) / `--apply` (owner's OK needed). The 73 MB video is already ignored by Git and never deployed, and the big Christmas pictures aren't used by any screen, so nothing was deleted or re-saved.
 
 ## Change: Team / Individual Settings tiles = the Match Selection / Predict box look (owner request 2026-12-16) — APPROVED (owner picked "Same box, keep tiles") + BUILT 2026-12-16 (uncommitted, not phone-checked); no SQL
 
@@ -12914,7 +12944,7 @@ Every case the moments must handle. **Proposed** = my suggested rule; **OK** = o
 
 **Done =** each part is checked on a real phone; stickers open in Instagram and Snapchat; the ride/table links open the right place; miles only show with permission; and a test gear order goes from paying all the way to delivered in the trip card.
 
-## Feature: Destination snapshots on the Join page (Top 50 golf trip places) (owner idea 2026-12-17) — APPROVED 2026-12-17; build plan docs/superpowers/plans/2026-12-17-destination-snapshots.md; snapshot already in the Join screen sim
+## Feature: Destination snapshots on the Join page (Top 50 golf trip places) (owner idea 2026-12-17) — APPROVED + STEP 1 BUILT 2026-12-17 (uncommitted, not phone-checked); supabase/golf_destinations.sql RUN in prod 2026-12-17; photos added in HQ; needs website deploy before the app build
 
 **Side:** App + Server (+ Website /admin editor in Step 2)
 
@@ -12971,7 +13001,7 @@ Full design: `docs/superpowers/specs/2026-12-17-golf-gps-design.md`.
 - Step 4: Cam's Round Wrapped reads the same shapes.
 - Capture once, reuse, refine: tees (boxes), greens, hole lines, fairways, bunkers, water, tree areas/trees, cart paths, boundary; heights/slopes/tree heights come from USGS later. Never trace Google imagery.
 
-## Feature: Email list with topics from the website "Notify me" box (owner request 2026-12-17) — DRAFT, waiting for approval
+## Feature: Email list with topics from the website "Notify me" box (owner request 2026-12-17) — APPROVED + BUILT 2026-12-17 (uncommitted); supabase/launch_interest_marketing.sql NOT run; Resend key needs Full access
 
 **Side:** Website (Notify me box) + Server (waitlist API, Resend sync) + one SQL file. No app change (owner: website only for now).
 
@@ -13004,3 +13034,83 @@ Full design: `docs/superpowers/specs/2026-12-17-golf-gps-design.md`.
 **Not in this version:** app sign-up / app Settings switch, automatic welcome series, emails based on what people do, a list-email composer inside HQ.
 
 **Done =** ticked box creates a Resend contact with 4 topics + a saved proof row; unticked box only joins the waitlist; existing emails imported once; Resend down never loses a signup; tests for the save/sync rules, typecheck, lint and app-first check pass.
+
+### Step 1 as built (2026-12-17)
+- **Data:** `scripts/destinations/destinations.json` = the one list (50 places, circles, 3–10 courses each in our own words). `node scripts/destinations/build-sql.mjs` writes `supabase/golf_destinations.sql` (tables, `destination-photos` bucket, seed; re-runnable) and `docs/destinations/top-50-review.md`.
+- **Changes from the plan:** a place lists 3–10 courses and the title shows the real count ("Top 4 golf courses in Streamsong"), so weak courses never pad a list. A place stays hidden until its photo is picked. The list swaps weak US spots for real trip places (St Andrews, Ayrshire, Kerry, Northern Ireland, Cabo, Punta Cana, Riviera Maya, Cabot, the Hawaiian islands, Streamsong, St. George, Biloxi).
+- **Photos:** `node scripts/destinations/find-photos.mjs --all` lists up to 5 free-license Commons photos per place in `docs/destinations/photo-candidates.md` (43 of 50 found; 7 need a course/Unsplash photo). The owner picks one per place: copy credit, license, sourceUrl and imageUrl into the JSON's `photo`. Then `node scripts/destinations/upload-photos.mjs` (try `--dry-run` first) shrinks each to ≤200 KB WebP, uploads it, and fills in `photo.path`. Rebuild the SQL after that.
+- **Server:** `lib/platform/destinations.ts` (circle math, tested), `destinationsLookup.ts` + `destinationsServer.ts`; the trip link, trip invite token and friend invite replies carry `destination`; `GET /api/app/destinations/<slug>`. If the tables don't exist yet, the snapshot is simply missing.
+- **App:** `DestinationSnapshot` on the three trip Join pages (short form on short phones or when the handicap box shows), new `destinations/[slug]` page, and the Join screen sim's Check it out opens a sample Destination page.
+
+
+## Feature: Balata Locations library (HQ → Courses → Locations): photos, recommendations, articles, sponsors (owner request 2026-12-17) — APPROVED 2026-12-17 (all 5 phases); PHASE 1 BUILT 2026-12-17 (uncommitted, not checked signed-in); golf_destinations.sql + locations.sql RUN in prod 2026-12-17; needs website deploy
+
+**Side:** Website (HQ Courses → Locations + public article pages later) + Server + App (player sharing)
+
+### Why
+Owner (2026-12-17): one database of everything we know about each golf trip place, all ours: photos, recommendations, articles, sponsors. When we write a blog post about the best trip places, fill the app's Destination pages, or sell a resort a spot, we pull from one place. Modeled on AllTrails: every location has its own page made of photos (ours and players'), reviews, lists and guides, and players add to it after they go. Every item carries clear labels (where it's used, scheduled, sponsored) so we always know what's where. This replaces the earlier "Balata photo library" draft, which becomes the Photos part of this.
+
+### The model (AllTrails, applied to golf trips)
+A **Location** (Scottsdale, Pinehurst…; starts with the 50) is the hub. Everything hangs off it:
+| Part | What it is | Whose |
+|---|---|---|
+| **Overview** | name, circle on the map, short intro, best months, nearest airport, drive times | ours |
+| **Photos** | gallery + one ★ cover; each photo can also be tied to a course | ours, players' (approved), courses', free-license |
+| **Courses** | Balata's ranked Top list with one-liners; links to our Course Library | ours |
+| **Recommendations** | places to stay, eat, drink and do, linked to our existing Places data (saves + ratings) with our own notes | ours + players' ratings |
+| **Articles** | our write-ups ("48 hours in Pinehurst", "Best Scottsdale buddy trip") written in HQ, published to the website (and later the app) | ours |
+| **Player reviews** | "How was Scottsdale?" stars + a few words + photos, after a trip | players' (approved) |
+| **Sponsors** | location-specific paid spots (a resort, a course, a bar) with dates and placement | paid, always labeled Sponsored |
+
+### Labels on everything (owner 2026-12-17)
+Every photo, recommendation, article and sponsor shows the same set of labels in HQ:
+- **Status:** Draft, Waiting for review, Scheduled (with date), Live, Off, Ended (sponsors), Removed (player took it down).
+- **Used in:** Join snapshot, App Destination page, Website article, Website location page, App feed, Sponsored card. HQ fills these in itself, so you can see exactly where each thing shows.
+- **Source:** Balata, Player (@name), Course/resort, Free license, Sponsor.
+- **Sponsored:** yes/no, with the sponsor, dates and placement.
+- **Your own tags** (free text, e.g. "buddy trip", "winter", "bachelor party") to find things fast and build articles from.
+Filters on every list use these labels: "everything Sponsored in Scottsdale", "scheduled this month", "player photos waiting".
+
+### HQ → Courses → Locations
+- **Locations list:** each place with counts (photos, recs, articles, live sponsors) and what's missing ("no cover photo").
+- **Location page** with tabs: Overview · Photos · Courses · Recommendations · Articles · Reviews · Sponsors.
+- **Photos tab:** grid, On/Off, ★ cover, Add photos (drag a folder on a computer; on iPhone Safari it opens your Photo Library; shrunk in the browser before upload), credit + license menu (Balata, Player, Course/resort permission, CC0/PD, CC BY, CC BY-SA, Unsplash; NC/ND/Google not choosable). "Add from link" for the Commons candidates already found.
+- **Articles tab:** title, cover photo (from the library), body with pictures from the library, Schedule or Publish, labels. Published articles become public website pages (`/destinations/<slug>/<article>`) built for Google search, like the golf games pages.
+- **Sponsors tab:** sponsor name, logo/photo from the library, link, placement (Join snapshot card, Destination page, article, feed), start and end dates, and view/tap counts. Shown only as a separate card marked **Sponsored**; never inside the Top list (existing rule).
+- **Review queue** (all locations): waiting player photos and reviews with Approve (optionally make cover) or Decline + reason.
+
+### Players (app, AllTrails style)
+- **The ask:** the day after a trip in one of our places ends, a slide-up asks "How was Scottsdale?": stars, a few words, up to 10 photos from their Photo Library, an optional course. The same "Share" button is always on the Destination page.
+- **Agreement** (must tick): "I took these photos. Balata may show them in the app, on its website and in its marketing, with my username as credit. I can remove them anytime. People in them are OK being shown." We save when and which version they agreed to.
+- Waiting uploads sit in a **private** folder until approved. Approved → push "Your photo of Scottsdale is now on Balata", plus "Photos featured: N" on their profile. **My photos** in Settings lets them remove one anytime, and it comes down everywhere.
+
+### Data (owner runs the SQL)
+- `golf_destinations` grows into **locations** (adds intro, best months, airport, tags).
+- `location_photos`, `location_recommendations` (links to existing `places`), `location_articles`, `location_reviews`, `location_sponsors`.
+- Every item has: location, status, scheduled_at, source, sponsor (nullable), tags. "Used in" is worked out by the server from where it's placed.
+- Buckets: public `destination-photos` + private `photo-submissions`.
+- Only the server writes. HQ needs platform admin. Players can only add and remove their own.
+
+### Phases (each approved separately)
+1. **Locations + Photos:** the Locations list and page (Overview, Photos, Courses), labels and filters, upload from computer/iPhone, cover → app snapshot. (Replaces the JSON editing.)
+2. **Player photos + reviews:** the post-trip ask, agreement, review queue, thank-you push, My photos.
+3. **Articles:** write, schedule and publish location articles to the website.
+4. **Recommendations:** curate stay/eat/drink/do per location from our Places data, with notes.
+5. **Sponsors:** location sponsors with dates, placements, Sponsored cards and view/tap reports.
+
+### What stays ours
+Our photos, players' approved photos (under their agreement), our rankings, notes, articles and reviews. The Places backbone (Overture) is open data that others can use too, but our saves, ratings and notes on top of it are ours.
+
+### Owner to check
+- The player agreement wording is a draft: lawyer review with the Terms/Privacy drafts.
+- Approvers to start: you and Cam (platform admins).
+
+**Done (Phase 1) =** in HQ on your iPhone you open Courses → Locations → Scottsdale, add a photo from your Photo Library, star it as the cover, and a Scottsdale trip's Join page shows it. Its labels say "Live, Used in: Join snapshot, Destination page". Turning it Off removes it everywhere.
+
+### Phase 1 as built (2026-12-17)
+- **HQ:** `/admin/hq/courses/locations` (list: On/Off, photos live/total, "Needs a cover", courses; search) and `/admin/hq/courses/locations/<place>` with tabs Overview, Photos, Courses (Recommendations, Articles, Reviews, Sponsors show "soon"). The Courses page has a "Locations" button.
+- **Photos tab:** pick a license and credit (default "Photo: Balata"), plus tags, then "Add photos" (many at once; iPhone Safari opens the Photo Library). Each photo is shrunk in the browser, then the server makes a 1600px WebP and a 400px thumb. "Add from link" takes a Commons file page, checks the license and fills in the credit. Every card has ★ cover, Turn off / Make live, Schedule, Edit (credit, tags), Delete, and labels (status, where it's used, source, "Not sponsored", #tags). Filters by status and source.
+- **Courses tab:** reorder, edit, add or remove (3 to 10), then Save. **Overview:** On/Off, name, short name, circle miles, intro, best months, airport, tags.
+- **App:** the snapshot uses the place's live ★ cover. No photo = no snapshot (the old one-photo columns only count until the library exists).
+- **Setup files:** `supabase/golf_destinations.sql` (places; re-running only adds new places, so HQ owns them after the first run) then `supabase/locations.sql` (photo library, 1 MB photo limit). Code: `lib/platform/locations.ts` (rules, tested), `lib/platform/locationsServer.ts`, `app/api/admin/locations/[[...segments]]`, `components/admin/hq/locations/*`. `sharp` added to package.json at the version already installed (0.35.4).
+

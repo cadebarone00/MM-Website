@@ -63,3 +63,12 @@ test("the Swift widget draws the same colors as LIVE_LOOKS (and no old hard-code
   assert.ok(!swift.includes("#240001"), "the card color comes from the look");
   assert.match(swift, /state\.look == "maroonMasters"/);
 });
+
+// Round Moments Step 5a: Play suspended shows on the lock screen while live; my score stays.
+test("suspended: the delay replaces the left of the pill, the island says Paused", () => {
+  const live = liveActivityState({ ...SAMPLE_TEAM_STEPS.live, suspended: "Rain delay" }, SAMPLE_LOCAL_NOW);
+  assert.deepEqual(live.pillLeft.map((s) => s.t).join(""), "Suspended: Rain delay");
+  assert.ok(live.islandRight.some((s) => s.t.includes("Paused")));
+  const before = liveActivityState({ ...SAMPLE_TEAM_STEPS.pre, suspended: "Rain delay" }, SAMPLE_LOCAL_NOW);
+  assert.ok(!before.pillLeft.map((s) => s.t).join("").includes("Suspended"), "only while live");
+});

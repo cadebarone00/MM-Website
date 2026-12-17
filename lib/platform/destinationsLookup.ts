@@ -14,21 +14,26 @@ export type DestinationsDb = {
   circles(): Promise<DestinationRow[]>;
   bySlug(slug: string): Promise<DestinationRow | null>;
   courses(slug: string): Promise<DestinationCourseRow[]>;
+  /** The place's live cover from the Locations library (supabase/locations.sql), or null. */
+  cover(slug: string): Promise<{ path: string; credit: string; source_url: string | null } | null>;
 };
 
 export const DESTINATION_BUCKET = "destination-photos";
 
 function photoUrl(base: string | null | undefined, path: string | null) {
-  return path && base ? `${base}/storage/v1/object/public/${DESTINATION_BUCKET}/${encodeURIComponent(path)}` : null;
+  return path && base ? `${base}/storage/v1/object/public/${DESTINATION_BUCKET}/${path.split("/").map(encodeURIComponent).join("/")}` : null;
 }
 
 async function page(db: DestinationsDb, row: DestinationRow, base: string | null | undefined): Promise<DestinationPage | null> {
-  if (!row.photo_credit) return null;
+  // The library's cover first; the old one-photo columns only until the library is set up. No photo = no snapshot.
+  const cover = await db.cover(row.slug).catch(() => null);
+  const photo = cover ?? (row.photo_path && row.photo_credit ? { path: row.photo_path, credit: row.photo_credit, source_url: row.photo_source_url } : null);
+  if (!photo) return null;
   const courses = [...await db.courses(row.slug)].sort((a, b) => a.rank - b.rank);
   if (!courses.length) return null;
-  const snapshot: DestinationSnapshot = { slug: row.slug, name: row.name, short: row.short, photoUrl: photoUrl(base, row.photo_path),
-    credit: row.photo_credit, courses: courses.map((c) => c.name) };
-  return { ...snapshot, sourceUrl: row.photo_source_url, list: courses.map((c) => ({ rank: c.rank, name: c.name, blurb: c.blurb ?? "", courseRef: c.course_ref })) };
+  const snapshot: DestinationSnapshot = { slug: row.slug, name: row.name, short: row.short, photoUrl: photoUrl(base, photo.path),
+    credit: photo.credit, courses: courses.map((c) => c.name) };
+  return { ...snapshot, sourceUrl: photo.source_url, list: courses.map((c) => ({ rank: c.rank, name: c.name, blurb: c.blurb ?? "", courseRef: c.course_ref })) };
 }
 
 function quiet(label: string, error: unknown) {
