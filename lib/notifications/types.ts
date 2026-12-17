@@ -57,6 +57,10 @@ export type LiveRoundActivity = {
   result: string | null;
   /** ISO time of the last score. */
   updatedAt: string;
+  /** Which colors (format.ts LIVE_LOOKS): the Maroon Masters trip = "maroonMasters"; everything else (and absent) = Balata. */
+  look?: "balata" | "maroonMasters";
+  /** Play suspended (Round Moments Step 5a): "Rain delay", "Frost delay" or the organizer's reason; absent = playing. */
+  suspended?: string | null;
 };
 
 /** `color` = the team color; `onDark` = that color as the app shows it on dark maroon (TeamColor.onDark). */

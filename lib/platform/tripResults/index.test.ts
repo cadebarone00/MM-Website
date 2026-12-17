@@ -136,3 +136,36 @@ test("a match takes the start hole of the group holding all its players", () => 
   const r = tripResults(base({ teams: [["m1"], ["w1"]], players: ["m1", "w1"], matches: { 1: [{ a: ["m1"], b: ["w1"] }] }, scores: { 1: withBack } }));
   assert.equal(r.matches[0].thru, 9);
 });
+
+// Round Moments Step 5c: Withdrawn (WD).
+test("WD: Forfeit gives the other side the match, Nullify counts nothing, earlier rounds stay", () => {
+  const two = [rules({ round: 1 }), rules({ round: 2 })];
+  const scores = { 1: card(1, { m1: holes(0), w1: holes(1) }), 2: card(2, { m1: holes(-1), w1: holes(0) }) };
+  const run = (match: "forfeit" | "nullify") => tripResults(base({ teams: [["m1"], ["w1"]], players: ["m1", "w1"], rounds: two,
+    matches: { 1: [{ a: ["m1"], b: ["w1"] }], 2: [{ a: ["m1"], b: ["w1"] }] }, scores, withdrawn: { m1: { round: 2, match } } }));
+  const forfeit = run("forfeit");
+  assert.deepEqual(forfeit.matches.map((m) => [m.round, m.text, m.points]), [[1, "10&8", [1, 0]], [2, "Forfeit", [0, 1]]], "round 1 counts as played; round 2 goes to White");
+  const nullified = run("nullify");
+  assert.deepEqual(nullified.matches[1].points, [0, 0]);
+  assert.equal(nullified.matches[1].text, "Nullified");
+});
+
+test("WD: later rounds drop the player; a singles side left empty forfeits; Alternate Shot one short forfeits; Fourball plays on", () => {
+  const rounds = [rules({ round: 1 }), rules({ round: 2, format: "Alternate Shot" }), rules({ round: 3, format: "Fourball" })];
+  const scores = { 2: card(2, { m1: holes(0), m2: holes(0), w1: holes(1), w2: holes(1) }), 3: card(3, { m2: holes(-1), w1: holes(0), w2: holes(0) }) };
+  const r = tripResults(base({ teams: [["m1", "m2"], ["w1", "w2"]], players: ["m1", "m2", "w1", "w2"], rounds, scores,
+    matches: { 1: [{ a: ["m1"], b: ["w1"] }], 2: [{ a: ["m1", "m2"], b: ["w1", "w2"] }], 3: [{ a: ["m1", "m2"], b: ["w1", "w2"] }] },
+    withdrawn: { m1: { round: 1, match: null } } }));
+  const byRound = (n: number) => r.matches.filter((m) => m.round === n);
+  assert.equal(byRound(1).length, 0, "no scores in round 1, so no match rows there");
+  assert.deepEqual([byRound(2)[0].text, byRound(2)[0].points], ["Forfeit", [0, 1]], "can't alternate alone");
+  assert.deepEqual(byRound(3)[0].a, ["m2"], "Fourball: Maroon plays on one short");
+  assert.ok(byRound(3)[0].lead > 0, "and m2's birdies still win holes");
+});
+
+test("WD: bottom of the individual board as WD, scores kept", () => {
+  const r = tripResults(base({ individual: "Stroke Play", teams: null, players: ["m1", "w1", "w2"], rounds: [rules({ format: "Stroke Play", matchType: "Stroke Play" })],
+    scores: { 1: card(1, { m1: holes(-2), w1: holes(1), w2: holes(0) }) }, withdrawn: { m1: { round: 1, match: null } } }));
+  assert.deepEqual(r.individual.map((row) => [row.id, row.position]), [["w2", "1"], ["w1", "2"], ["m1", "WD"]]);
+  assert.equal(r.individual[2].gross, -36, "their scores stay");
+});

@@ -138,8 +138,10 @@ export type PillStatus =
 
 export function pillStatus(activity: LiveRoundActivity, nowLocal: string): PillStatus {
   if (activity.state === "pre" && activity.teeTime) {
-    const minutes = `${minutesUntil(activity.teeTime, nowLocal)}m`;
-    return { kind: "countdown", minutes, clock: teeClock(activity.teeTime), tiny: minutes };
+    // Up next can be hours away (Round Moments Step 3): over an hour reads "2h 40m" (tiny circle "2h").
+    const left = minutesUntil(activity.teeTime, nowLocal);
+    const minutes = left > 60 ? `${Math.floor(left / 60)}h ${left % 60}m` : `${left}m`;
+    return { kind: "countdown", minutes, clock: teeClock(activity.teeTime), tiny: left > 60 ? `${Math.floor(left / 60)}h` : minutes };
   }
   if (activity.state === "over" && activity.teeTime) {
     const clock = teeClock(activity.teeTime);
@@ -172,7 +174,18 @@ export function opponentLabel(names: string[]): string {
   return clean.map(name => name.split(/\s+/).at(-1)).join(" & ");
 }
 
-/** The Live Activity card's background (dark maroon, --lm-bg-240001). */
+/**
+ * The Live Activity's two looks (project_specs.md "Round Moments" -> Live Activity colors, owner 2026-12-16):
+ * Balata (every trip and Play round, the default) = dark green card, soft gold, cream text; the Maroon Masters mod =
+ * maroon card, MM gold, white text. The simulator drawing and the Swift widget use these same values.
+ */
+export type LiveLook = "balata" | "maroonMasters";
+export const LIVE_LOOKS: Record<LiveLook, { card: string; gold: string; text: string; badgeFill: string; badgeText: string }> = {
+  balata: { card: "#123c2d", gold: "#e2d795", text: "#fbf8f1", badgeFill: "#fbf8f1", badgeText: "#123c2d" },
+  maroonMasters: { card: "#3a0b11", gold: "#dcc495", text: "#ffffff", badgeFill: "#fbf8f1", badgeText: "#4a0f1c" },
+};
+
+/** The OLD card background (dark maroon, before the two looks); team text is still checked against it. */
 export const LIVE_CARD_BACKGROUND = "#240001";
 
 const luminance = (rgb: number[]) => {
@@ -185,10 +198,10 @@ const hexRgb = (hex: string) => [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2),
  * Team text on the Live Activity: the team's app on-dark color, a hair brighter (owner 2026-10-17). Dark team colors
  * (maroon, black, navy) keep brightening until they read clearly on the dark card (contrast 7, look-over pass 2026-11-21).
  */
-export function liveTeamText(onDark: string): string {
+export function liveTeamText(onDark: string, card: string = LIVE_CARD_BACKGROUND): string {
   const hex = /^#([0-9a-f]{6})$/i.exec(onDark)?.[1];
   if (!hex) return onDark;
-  const background = luminance(hexRgb(LIVE_CARD_BACKGROUND.slice(1)));
+  const background = luminance(hexRgb(card.slice(1)));
   const mix = (amount: number) => hexRgb(hex).map(c => Math.round(c + (255 - c) * amount));
   let amount = 0.12;
   while (amount < 1 && (luminance(mix(amount)) + 0.05) / (background + 0.05) < 7) amount = Math.min(1, amount + 0.02);

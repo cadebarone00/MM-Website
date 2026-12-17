@@ -51,3 +51,28 @@ test("Start round waits until the round's course (18 pars) is set", () => {
   const withPars = { ...scoring(null), pars: { pars: Array(18).fill(4) } } as unknown as TripRoundScoring;
   assert.equal(view(withPars)!.ready, true);
 });
+
+// Round Moments Step 2 (owner 2026-12-17): the organizer turns the round on; each player presses Start.
+test("per-player Start: my Start opens my card; turned on; how many pressed", () => {
+  const s = scoring(null);
+  s.turnedOnAt = null;
+  s.groups[0].players = s.groups[0].players.map((p) => ({ ...p, startedAt: null }));
+  let v = view(s)!;
+  assert.equal(v.turnedOn, false);
+  assert.deepEqual(v.pressed, { count: 0, of: 2 });
+  assert.equal(v.started, null);
+
+  s.turnedOnAt = "2027-04-23T15:30:00Z";
+  s.groups[0].players[0] = { ...s.groups[0].players[0], startedAt: "2027-04-23T15:41:00Z" };
+  v = view(s)!;
+  assert.equal(v.turnedOn, true);
+  assert.deepEqual(v.started, { by: "you", at: "2027-04-23T15:41:00Z" });
+  assert.deepEqual(v.pressed, { count: 1, of: 2 });
+  assert.equal(view(s, "p5")!.started, null, "Parker hasn't pressed and the group hasn't counted as started");
+});
+
+test("old database (no turn-on, no per-player Start): turned on, nothing to count", () => {
+  const v = view(scoring(null))!;
+  assert.equal(v.turnedOn, true);
+  assert.equal(v.pressed, null);
+});

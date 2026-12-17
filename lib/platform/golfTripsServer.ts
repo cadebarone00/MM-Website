@@ -6,7 +6,7 @@ import { initializeProfile } from "@/lib/profile/profileInitialization";
 import { acceptResultFromJson, declineResultFromJson, invitationPreviewFromJson, type AcceptInvitationResult, type DeclineInvitationResult, type InvitationPreview, type InviteInput } from "./golfTripInvitations.ts";
 import { joinLinkFromJson, joinPreviewFromJson, joinResultFromJson, newJoinCode, type JoinLink, type JoinPreview, type JoinResult } from "./golfTripJoinLinks.ts";
 import { membersForViewer } from "./golfTripMembers.ts";
-import { golfTripSummaries, golfTripViewer, isGolfTripId, type GolfTripSummary, type GolfTripViewer, type SavedGolfTrip } from "./golfTripCreate.ts";
+import { golfTripSummaries, golfTripViewer, isGolfTripId, type GolfTripSummary, type GolfTripViewer, type SavedGolfTrip, type TripWithdrawal } from "./golfTripCreate.ts";
 import { flightsFromRows, type GolfTripFlight } from "./golfTripFlights.ts";
 import { profilePhotoUrl } from "@/lib/profile/profilePhoto";
 import { importedTripFromJson, type ImportedTrip } from "./pastTripImport.ts";
@@ -42,7 +42,9 @@ export async function getGolfTripForProfile(tripId: string, current: CurrentProf
   if (error) throw new Error(`get_golf_trip failed: ${error.message}`);
   const saved = data as SavedGolfTrip | null;
   // Privacy at the server boundary: only the organizer gets other members' emails (lib/platform/golfTripMembers.ts).
-  const trip = saved ? { ...saved, members: await withMemberPhotos(membersForViewer(saved.members, profileId), profileId) } : null;
+  const withdrawals = saved ? await loadWithdrawals(tripId) : undefined;
+  const members = saved ? await withMemberPhotos(membersForViewer(saved.members, profileId), profileId) : [];
+  const trip = saved ? { ...saved, members: withWithdrawnPlaces(members, withdrawals), ...(withdrawals ? { withdrawals } : {}) } : null;
   const viewer = trip ? golfTripViewer(trip, profileId) : null;
   // The Maroon Live: the share link (watch code) only reaches people allowed to share it (lib/platform/liveVisibility.ts).
   if (trip && viewer && !canShareLiveLink(liveSettingsFrom(trip.trip.live_visibility, trip.trip.live_players_can_share, "link"), viewer.isOrganizer)) {
@@ -310,3 +312,20 @@ export async function joinGolfTripByCode(code: string, caller?: CurrentProfile):
   }
   return joinResultFromJson(data);
 }
+
+/** Round Moments Step 5c: the trip's withdrawn players (golf_trip_withdrawals.sql). Not installed / failed = undefined. */
+async function loadWithdrawals(tripId: string): Promise<TripWithdrawal[] | undefined> {
+  const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_withdrawals")
+    .select("profile_id, member_id, display_name, round_number, match_choice, removed").eq("golf_trip_id", tripId);
+  if (error) return undefined;
+  return ((data ?? []) as { profile_id: string; member_id: string | null; display_name: string; round_number: number; match_choice: "forfeit" | "nullify" | null; removed: boolean }[])
+    .map((r) => ({ profileId: r.profile_id, memberId: r.member_id, name: r.display_name, round: r.round_number, match: r.match_choice, removed: r.removed }));
+}
+
+/** A removed WD player's row keeps its place with no account: remember who it was (memberPlaceIds reads it). */
+function withWithdrawnPlaces(members: SavedGolfTrip["members"], withdrawals: TripWithdrawal[] | undefined): SavedGolfTrip["members"] {
+  if (!withdrawals?.some((w) => w.removed)) return members;
+  const byMember = new Map(withdrawals.filter((w) => w.removed && w.memberId).map((w) => [w.memberId as string, w.profileId]));
+  return members.map((m) => (!m.profileId && byMember.has(m.id) ? { ...m, withdrawnProfileId: byMember.get(m.id) } : m));
+}
+

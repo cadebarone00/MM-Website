@@ -8,7 +8,9 @@ import { preferenceChangeFromBody, preferencesFromRow } from "../profile/prefere
 const globals = readFileSync("app/globals.css", "utf8");
 
 test("app/color-schemes.css is up to date (run `npm run build:schemes` after changing globals.css or a scheme)", () => {
-  assert.equal(readFileSync("app/color-schemes.css", "utf8"), buildSchemeCss(globals));
+  // Git on Windows checks files out with CRLF line endings; compare the content only.
+  const lf = (text: string) => text.replace(/\r\n/g, "\n");
+  assert.equal(lf(readFileSync("app/color-schemes.css", "utf8")), buildSchemeCss(lf(globals)));
 });
 
 test("The Maroon is the default and needs no attribute; unknown values fall back to it", () => {

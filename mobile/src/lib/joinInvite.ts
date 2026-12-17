@@ -5,6 +5,8 @@ import { tripDateRange } from "@/lib/platform/golfTripCreate";
 import type { CodeTournamentLookup } from "@/lib/platform/codeTournaments";
 import type { LeagueLookup } from "@/lib/platform/leagues";
 import type { JoinPlayer as ServerJoinPlayer } from "@/lib/platform/joinPlayers";
+import type { DestinationSnapshot } from "@/lib/platform/destinations";
+import type { JoinDestination } from "~/components/join/DestinationSnapshot.tsx";
 import type { JoinInvite, JoinPlayer } from "~/components/join/JoinInvitePage.tsx";
 import { dayLabel } from "~/lib/leaguesUi.ts";
 
@@ -63,4 +65,15 @@ export function typedHandicap(text: string): { ok: true; value: number | null } 
 /** Tapping someone in Who's In: their profile (nothing for a player with no profile). */
 export function openJoinPlayer(player: JoinPlayer) {
   if (player.username) router.push({ pathname: "/profile/[username]", params: { username: player.username } });
+}
+
+/** The golf place snapshot for a trip's Join page (spec "Destination snapshots", owner 2026-12-17); short course names. */
+export function joinDestination(d: DestinationSnapshot | null | undefined): JoinDestination | null {
+  if (!d || !d.courses.length) return null;
+  return { name: d.name, short: d.short, photo: d.photoUrl ? { uri: d.photoUrl } : null, credit: d.credit, courses: d.courses.map((c) => courseDisplayName(c) || c) };
+}
+
+/** Check it out → the Destination page. */
+export function openDestination(slug: string) {
+  router.push({ pathname: "/destinations/[slug]", params: { slug } });
 }

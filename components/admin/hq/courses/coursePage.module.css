@@ -1,0 +1,108 @@
+/* HQ → Courses → one course. Builds on ../hq.module.css (same colors) and courses.module.css. */
+
+/* Course page */
+.crumbs{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--hq-muted);margin-bottom:12px}
+.crumbs a{color:#315b43;font-weight:500}
+.courseHeader{margin-bottom:16px}
+.holeStrip{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.holeButton{width:34px;height:34px;border:1px solid #d7ddd5;border-radius:5px;background:white;color:var(--hq-muted);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+.holeButton[data-ready="true"]{border-color:#9cc7a8;color:#2f7a4a;background:#f1f8f2}
+.holeButton[aria-current="true"]{background:var(--hq-green);border-color:var(--hq-green);color:white}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--hq-line);margin-bottom:16px}
+.tab{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 14px;border:0;border-bottom:2px solid transparent;background:none;color:var(--hq-muted);white-space:nowrap}
+.tab span{font-size:13px;font-weight:500}
+.tab small{font-size:10px}
+.tab[data-live="true"] small{color:#2f7a4a}
+.tab[aria-selected="true"]{color:var(--hq-ink);border-bottom-color:var(--hq-gold)}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start}
+.stage{min-width:0}
+.checklist{border:1px solid var(--hq-line);border-radius:6px;background:var(--hq-surface);padding:16px}
+.checklist h2{font-size:13px;font-weight:600;margin-bottom:10px}
+.checklist ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.checkRow{display:grid;grid-template-columns:16px 1fr auto;gap:8px;align-items:baseline;font-size:12px;color:var(--hq-muted)}
+.checkRow[data-done="true"]{color:var(--hq-ink)}
+.checkRow em{font-style:normal;color:#a04a3f;font-size:11px}
+.checkRow small{font-size:10px;color:var(--hq-muted)}
+.checkRow[data-required="true"]:nth-of-type(3){padding-bottom:10px;border-bottom:1px solid var(--hq-line)}
+.credit{margin-top:14px;font-size:10px;color:var(--hq-muted);line-height:1.5}
+.note{padding:10px 14px;margin-bottom:16px;border:1px solid #e6d9b4;background:#fbf6e6;color:#6b5a22;border-radius:5px;font-size:12px;line-height:1.6}
+.mark{font-size:14px;font-weight:600;color:#a04a3f}
+.mark[data-on="true"]{color:#2f7a4a}
+@media (max-width:900px){.workspace{grid-template-columns:1fr}}
+
+/* Scorecard tab */
+.scorecard{display:grid;gap:16px;border:1px solid var(--hq-line);border-radius:6px;background:var(--hq-surface);padding:18px}
+.scoreFacts{display:flex;gap:24px;flex-wrap:wrap}
+.scoreFacts label{display:grid;gap:6px;font-size:12px;font-weight:500}
+.numberBox{width:76px;border:1px solid #cdd7ca;border-radius:4px;background:white;color:var(--hq-ink);padding:7px 8px;font-variant-numeric:tabular-nums;text-align:right}
+.numberBox:disabled{background:#f3f5f1;color:var(--hq-muted)}
+.teeDot{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #9aa39c;margin-right:8px;vertical-align:middle}
+
+/* Coming soon and empty states */
+.comingSoon{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;min-height:320px;padding:30px;border:1px dashed #cdd7ca;border-radius:6px;background:var(--hq-surface);color:var(--hq-muted)}
+.comingSoon strong{font-size:15px;font-weight:600;color:var(--hq-ink)}
+.comingSoon p{font-size:13px;max-width:360px;line-height:1.6}
+.comingSoon small{font-size:11px}
+
+/* Map */
+.mapBox{position:relative;height:min(72vh,680px);min-height:420px;border-radius:6px;overflow:hidden;background:#102a20}
+/* MapLibre sets position:relative on its container, so size it with width/height, not inset. */
+.map{width:100%;height:100%}
+.mapMessage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#e9efe6;font-size:13px;text-align:center;padding:20px;pointer-events:none}
+.osmCredit{position:absolute;left:8px;bottom:8px;padding:2px 6px;border-radius:3px;background:#ffffffcc;color:#333;font-size:10px;pointer-events:none}
+.editor{display:grid;gap:10px}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px}
+.toolButton{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #d7ddd5;border-radius:5px;background:white;color:var(--hq-ink);font-size:12px;font-weight:500;min-height:32px}
+.toolButton:disabled{opacity:.5}
+.toolButton[aria-pressed="true"]{background:var(--hq-green);border-color:var(--hq-green);color:white}
+.swatch{display:inline-block;width:10px;height:10px;border-radius:2px;border:1px solid #00000033}
+.toolOptions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:9px 12px;border:1px solid var(--hq-line);border-radius:5px;background:var(--hq-surface);font-size:12px}
+.toolOptions label{display:inline-flex;align-items:center;gap:5px}
+.toolOptions em{font-style:normal;color:var(--hq-muted)}
+.hint{font-size:12px;color:var(--hq-muted);line-height:1.6}
+.confirm{padding:14px;border:1px solid #e6d9b4;background:#fbf6e6;border-radius:5px;font-size:13px;color:#4f4319}
+.confirm div{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.linkButton{border:0;background:none;padding:0;color:#315b43;font-size:inherit;font-weight:500;text-decoration:underline}
+.linkButton:disabled{opacity:.5}
+.shapeCard{position:absolute;top:10px;right:10px;width:230px;max-height:calc(100% - 20px);overflow:auto;display:grid;gap:8px;padding:12px;border-radius:6px;background:white;box-shadow:0 6px 24px #0d291e40;font-size:12px;color:var(--hq-ink)}
+.shapeCard strong{display:flex;align-items:center;gap:7px;font-size:13px}
+.shapeCard label{display:grid;gap:5px;font-weight:500}
+.shapeCard small{color:var(--hq-muted);font-size:11px;line-height:1.5}
+.textBox{border:1px solid #cdd7ca;border-radius:4px;background:white;color:var(--hq-ink);padding:6px 8px;font-size:12px}
+.textBox[aria-invalid="true"]{border-color:#c0392b}
+.cardActions{display:flex;flex-wrap:wrap;gap:6px}
+.history{list-style:none;margin:0;padding:8px 0 0;border-top:1px solid var(--hq-line);display:grid;gap:8px}
+.history li{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.history small{display:block}
+
+/* GPS preview: the look of the app screen, for checking a hole */
+.gps{display:grid;gap:10px}
+.gpsHeader{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:18px;padding:6px 10px;border-radius:8px;background:#1c1c1ccc;color:white}
+.gpsHeader strong{font-size:20px;font-weight:600;min-width:54px;text-align:center}
+.gpsHeader button{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:50%;background:#ffffff26;color:white}
+.gpsFacts{position:absolute;top:58px;left:50%;transform:translateX(-50%);display:flex;gap:16px;padding:5px 12px;border-radius:8px;background:#1c1c1ccc;color:white;font-size:13px;white-space:nowrap}
+.gpsGreen{position:absolute;left:12px;bottom:34px;display:grid;justify-items:center;gap:1px;padding:8px 12px;border-radius:8px;background:#1c1c1cdd;color:#b6e35a;font-variant-numeric:tabular-nums}
+.gpsGreen small{color:#ffffffb3;font-size:10px;margin-bottom:2px}
+.gpsGreen span{font-size:15px;font-weight:600}
+.gpsGreen strong{color:white;font-size:21px;font-weight:700}
+.gpsTarget{width:44px;height:30px;border:2.5px solid white;border-radius:50%;background:#ffffff1a;cursor:grab;box-shadow:0 0 0 1px #00000040}
+.gpsPlayer{width:14px;height:14px;border-radius:50%;background:#4a90d9;border:2.5px solid white;box-shadow:0 0 0 1px #00000040}
+.gpsBubble{padding:2px 11px;border:2.5px solid white;border-radius:999px;background:#1f2a1fe6;color:white;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
+.gpsBubbleBig{font-size:21px;padding:3px 14px}
+
+/* Wrapped preview */
+.sketch{display:grid;justify-items:center;gap:12px;margin:0;padding:18px;border:1px solid var(--hq-line);border-radius:6px;background:var(--hq-surface)}
+.sketch svg{max-width:100%;height:auto;box-shadow:0 4px 18px #0d291e22;border-radius:14px}
+.sketch figcaption{font-size:11px;color:var(--hq-muted);text-align:center;max-width:380px;line-height:1.6}
+
+/* Find the course on the map */
+.locator{display:grid;gap:10px;margin-bottom:16px;padding:16px;border:1px solid #e6d9b4;background:#fbf6e6;border-radius:6px;color:#4f4319}
+.locator h2{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600}
+.locator p{font-size:12px;line-height:1.6}
+.locator small{font-size:10px;opacity:.75}
+.locatorForm{display:flex;gap:8px;flex-wrap:wrap}
+.locatorForm input{flex:1;min-width:220px;min-height:34px}
+.places{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.places button{width:100%;text-align:left;padding:9px 10px;border:1px solid #e6d9b4;border-radius:4px;background:white;color:var(--hq-ink);font-size:12px;line-height:1.5}
+.places button:hover:not(:disabled){background:#eef3e9}
+.places button:disabled{opacity:.5}

@@ -10,6 +10,7 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { DestinationSnapshot, type JoinDestination } from "./DestinationSnapshot.tsx";
 
 /**
  * The page that opens when you're invited (link, Messages invite, Activity; spec "Join pages for Trips, Tourneys and
@@ -26,7 +27,7 @@ export const JOIN_NOUN: Record<JoinKind, string> = { play: "Round", trip: "Trip"
 /** Faces shown before the "+N" circle (same as the match box). */
 const FACES = 4;
 
-export function JoinInvitePage({ kind, invite, loading = false, notice, action, busy = false, problem, onBack, invited = false, me, players, onOpenPlayer, handicap, decline }: {
+export function JoinInvitePage({ kind, invite, loading = false, notice, action, busy = false, problem, onBack, invited = false, me, players, onOpenPlayer, handicap, decline, destination, onOpenDestination }: {
   kind: JoinKind;
   /** The event; null = nothing to show (a broken link). */
   invite: JoinInvite | null;
@@ -49,6 +50,9 @@ export function JoinInvitePage({ kind, invite, loading = false, notice, action, 
   handicap?: { value: string; onChange: (value: string) => void; note?: string | null } | null;
   /** A friend's invite: a small Decline under the gold button. */
   decline?: { onPress: () => void } | null;
+  /** A trip in (or near) one of our golf places: the photo + Top 10 snapshot under Who's in (spec "Destination snapshots"). */
+  destination?: JoinDestination | null;
+  onOpenDestination?: () => void;
 }) {
   const noun = JOIN_NOUN[kind];
   const compact = useWindowDimensions().height < 760;
@@ -101,6 +105,8 @@ export function JoinInvitePage({ kind, invite, loading = false, notice, action, 
         ) : null}
 
         {!loading && invite && players?.length ? <WhosIn players={players} onPress={() => setListOpen(true)} /> : null}
+
+        {!loading && invite && destination ? <DestinationSnapshot destination={destination} compact={compact || !!handicap}onOpen={() => onOpenDestination?.()} /> : null}
 
         {notice ? (
           <LiftedBox outline="none" contentStyle={styles.box}>

@@ -3,6 +3,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { normalizeLaunchEmail, waitlistOpen } from "@/lib/website/publicSite";
 import { buildWaitlistNotice, waitlistNotifyTo } from "@/lib/website/waitlistNotify";
 import { buildWaitlistThanks } from "@/lib/website/waitlistThanks";
+import { OPT_IN_WORDING, optInSource, readOptIn } from "@/lib/website/emailList";
 
 /**
  * POST { email } from the website's "Notify me" box (project_specs.md "Public coming soon website"). Saves the email
@@ -27,10 +28,15 @@ export async function POST(request: NextRequest) {
   if (!waitlistOpen()) return NextResponse.json({ ok: false, code: "waitlist_closed", error: "The waiting list isn't open yet." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (tooMany(ip)) return NextResponse.json({ ok: false, error: "Too many tries. Wait a minute and try again." }, { status: 429 });
-  const body = await request.json().catch(() => null) as { email?: unknown } | null;
+  const body = await request.json().catch(() => null) as { email?: unknown; emailList?: unknown } | null;
   const email = normalizeLaunchEmail(body?.email);
   if (!email) return NextResponse.json({ ok: false, error: "Enter a real email." }, { status: 400 });
-  const { data, error } = await createSupabaseServiceRoleClient().from("launch_interest").upsert({ email }, { onConflict: "email", ignoreDuplicates: true }).select("email");
+  const wantsList = readOptIn(body?.emailList); // the "Also email me Balata news" checkbox (owner 2026-12-17)
+  const source = optInSource(request.headers.get("referer"));
+  const db = createSupabaseServiceRoleClient();
+  let { data, error } = await db.from("launch_interest").upsert({ email, opt_in_source: source }, { onConflict: "email", ignoreDuplicates: true }).select("email");
+  // supabase/launch_interest_marketing.sql not run yet: save the email the old way so no signup is ever lost.
+  if (error?.code === "42703") ({ data, error } = await db.from("launch_interest").upsert({ email }, { onConflict: "email", ignoreDuplicates: true }).select("email"));
   if (error) {
     console.error("launch-interest save failed", error.code);
     return NextResponse.json({ ok: false, error: "Something went wrong. Try again." }, { status: 503 });
@@ -45,6 +51,16 @@ export async function POST(request: NextRequest) {
     const alert = await sendEmail({ to: waitlistNotifyTo(), ...buildWaitlistNotice({ email, at: new Date(), page, thanksSent: thanks.ok }) });
     if (!alert.ok) console.error("launch-interest notify email not sent", alert.code);
     if (!thanks.ok) console.error("launch-interest thank-you email not sent", thanks.code);
+  }
+  // Ticked the box: save the proof (when, where, exact words), then add them to the Resend list with every topic on.
+  // Same answer either way, so nobody can tell who was already signed up. A Resend failure leaves them "not synced" for the admin button.
+  if (wantsList) {
+    const proof = await db.from("launch_interest").update({ email_list_opt_in: true, opt_in_at: new Date().toISOString(), opt_in_source: source, opt_in_wording: OPT_IN_WORDING }).eq("email", email).eq("email_list_opt_in", false);
+    if (proof.error) console.error("launch-interest opt-in not saved", proof.error.code);
+    else {
+      const { addToEmailList, markSynced } = await import("@/lib/website/emailListServer");
+      if (await addToEmailList(email)) await markSynced(email);
+    }
   }
   return NextResponse.json({ ok: true });
 }

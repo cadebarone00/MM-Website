@@ -4,6 +4,7 @@ import { getGolfTripJoinPreview, joinGolfTripByCode } from "@/lib/platform/golfT
 import { pushEventJoined } from "@/lib/notifications/eventPushes";
 import { getCurrentProfile, tripProfileId } from "@/lib/profile/currentProfile";
 import { eventPlayers } from "@/lib/platform/joinPlayersServer";
+import { tripDestination } from "@/lib/platform/destinationsServer";
 
 /**
  * The join link's preview (trip name and status), the same one the website's join page shows, plus who's in (the app's
@@ -11,10 +12,13 @@ import { eventPlayers } from "@/lib/platform/joinPlayersServer";
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ code: string }> }) {
   const code = tripJoinValue((await params).code);
-  if (!code) return privateJson({ ok: true, preview: null, players: [] });
+  if (!code) return privateJson({ ok: true, preview: null, players: [], destination: null });
   const preview = await getGolfTripJoinPreview(code);
-  const players = preview ? await eventPlayers("trip", preview.tripId, tripProfileId(await getCurrentProfile())) : [];
-  return privateJson({ ok: true, preview, players });
+  // Who's in + the golf place snapshot (spec "Destination snapshots", 2026-12-17) ride along with the preview.
+  const [players, destination] = preview
+    ? await Promise.all([eventPlayers("trip", preview.tripId, tripProfileId(await getCurrentProfile())), tripDestination(preview.tripId)])
+    : [[], null];
+  return privateJson({ ok: true, preview, players, destination });
 }
 
 /** Trip Builder: the signed-in person joins a trip through its shareable link or its 6-character invite code. Private, never cached. */

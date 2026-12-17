@@ -7,6 +7,8 @@ import type { HqOverview } from "@/app/admin/hq/data";
 import { DEMO_RECORDS } from "@/lib/hq/demo";
 import { Badge, EmptyState, Metric, PageHeader, Panel } from "./HqUi";
 import { DemoChart } from "./HqChart";
+import { HqWebsiteVisits } from "./HqWebsiteVisits";
+import type { WebsiteVisits } from "@/lib/hq/websiteVisits";
 import s from "./hq.module.css";
 
 const definitions: Record<string, string> = {
@@ -14,7 +16,7 @@ const definitions: Record<string, string> = {
   trips: "Current golf-trip records, including planning and completed trips. Deleted trips are absent; test trips are not excluded.",
   "saved-rounds": "Current saved player-round records. Each golfer has their own record. Includes imported history; this is not a count of unique golf outings.",
 };
-export function HqOverviewDashboard({ overview }: { overview: HqOverview }) {
+export function HqOverviewDashboard({ overview, visits }: { overview: HqOverview; visits: WebsiteVisits }) {
   const [demo, setDemo] = useState(false);
   const [range, setRange] = useState("28");
   const [pending, startTransition] = useTransition();
@@ -34,6 +36,7 @@ export function HqOverviewDashboard({ overview }: { overview: HqOverview }) {
       {overview.metrics.map((metric, index) => <Metric key={metric.key} label={metric.label} value={demo ? ["12,840", "248", "3,842"][index] : metric.state === "available" && metric.value !== null ? metric.value.toLocaleString("en-US") : null} basis={demo ? "Demonstration" : metric.state === "available" ? "Actual" : "Unavailable"} comparison={demo ? ["18.6% vs prior snapshot", "12.2% vs prior snapshot", "24.8% vs prior snapshot"][index] : undefined} note={demo ? "Illustrative cumulative total" : "All-time current records"} />)}
       <Metric label="Net revenue" value={demo ? "$18,420" : null} basis={demo ? "Demonstration" : "Unavailable"} comparison={demo ? "16.4% vs prior snapshot" : undefined} note={demo ? "Illustrative USD total" : "Finance source not connected"} />
     </section>
+    {!demo && <HqWebsiteVisits visits={visits} />}
     <div className={s.gridMain}>
       <Panel title="Growth & momentum" subtitle={demo ? "Illustrative daily activity · comparison period shown dashed" : "Account growth over time"} action={<Badge tone={demo ? "gold" : "neutral"}>{demo ? "Demonstration" : "Unavailable"}</Badge>} footer={<><span>{demo ? "Sample daily counts · no tracking connected" : "Historical snapshots and growth comparisons are not available."}</span><Link className={s.textLink} href="/admin/hq/growth">Growth <ArrowUpRight size={12} /></Link></>}>
         {demo ? <div className={s.panelBody}><DemoChart range={range} /></div> : <EmptyState title="A trend needs more than a total" description="Existing records provide current counts. A verified historical reporting source is needed to show growth or retention." />}

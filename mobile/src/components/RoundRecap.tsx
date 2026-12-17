@@ -7,6 +7,7 @@ import * as Sharing from "expo-sharing";
 import { AppState, Modal, Platform, Pressable, Share, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { captureRef } from "react-native-view-shot";
+import { useStoryShare } from "~/components/share/useStoryShare.tsx";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import type { League } from "@/lib/platform/leagues";
 import { leagueGameRecap, leagueMatchRecap, playGamesRecap, playMatchRecap, recapCaption, recapPlace, recapSummary, parAverages, recapHighlights, toParText, toParTimeline, type GameRecap, type MatchOutcome, type RecapSummary, type RecapWinCurve } from "@/lib/platform/roundRecap";
@@ -163,6 +164,17 @@ export function RoundRecapView({ round, extra, onContinue, onViewRounds }: { rou
   // Share: a picture of the recap (Instagram, Snapchat… need an image) plus a one-line caption (Messages shows both).
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   const [capturing, setCapturing] = useState(false);
+  // Share button: the Scorecard card to "Instagram Story" (the whole story) or "More…" (share sheet), spec "Integrations pack"
+  // Part 1b. If the card can't be drawn, this whole recap as a picture (share, below) instead.
+  const story = useStoryShare();
+  const shareMenu = () => {
+    if (!round || !summary) return;
+    story.share({
+      kind: "round", eyebrow: round.source !== "personal" ? recapPlace(round.source, round.sourceLabel) : null, course: courseDisplayName(round.course.name),
+      date: dateLabel(round.datePlayed), format: extra?.format ?? round.format ?? null, total: round.total, toPar: summary.toParLabel,
+      match: match ? { label: match.label, result: match.result } : null, holes: round.holes,
+    }, share);
+  };
   const share = async () => {
     if (!round || !summary) return;
     const message = recapCaption(round.total, courseDisplayName(round.course.name));
@@ -216,7 +228,7 @@ export function RoundRecapView({ round, extra, onContinue, onViewRounds }: { rou
               </View>
             </ScrollView>
             <View style={styles.actions}>
-              <Pressable accessibilityRole="button" accessibilityHint="Send a picture of this recap by text or to social media" disabled={capturing} onPress={() => void share()}
+              <Pressable accessibilityRole="button" accessibilityHint="Send a picture of this recap by text or to social media" disabled={capturing || story.busy} onPress={shareMenu}
                 style={({ pressed }) => [styles.primary, styles.shareRow, pressed && styles.pressed]}><SymbolView name={SHARE_ICON} size={17} weight="semibold" tintColor={colors.cream} /><Text style={styles.primaryText}>SHARE ROUND</Text></Pressable>
               <View style={styles.secondaryRow}>
                 <Pressable accessibilityRole="button" onPress={onViewRounds} style={({ pressed }) => [styles.skip, pressed && styles.pressed]}><Text style={styles.skipText}>VIEW YOUR ROUNDS</Text></Pressable>
@@ -224,6 +236,7 @@ export function RoundRecapView({ round, extra, onContinue, onViewRounds }: { rou
               </View>
             </View>
           </>}
+          {story.element}
         </SafeAreaView>
       </LinearGradient>
       </SafeAreaProvider>
@@ -232,7 +245,7 @@ export function RoundRecapView({ round, extra, onContinue, onViewRounds }: { rou
 }
 
 /** Front and back nine: Hole / Par / Score, circles for birdies, boxes for bogeys (doubled for eagles / doubles). */
-function Scorecard({ holes, compact = false }: { holes: RecapRound["holes"]; /** Share picture: tighter rows. */ compact?: boolean }) {
+export function Scorecard({ holes, compact = false }: { holes: RecapRound["holes"]; /** Share picture: tighter rows. */ compact?: boolean }) {
   const nines = [holes.filter((h) => h.number <= 9), holes.filter((h) => h.number >= 10)].filter((n) => n.length);
   return (
     <View style={[styles.card, compact && styles.cCard]} accessibilityLabel="Scorecard">

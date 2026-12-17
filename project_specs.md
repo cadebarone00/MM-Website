@@ -12578,7 +12578,7 @@ Someone holding a valid invite sees the names and photos of who's in before join
 
 ---
 
-## Round Moments: the trip's clock that drives everything (owner 2026-12-16, DRAFT, awaiting approval)
+## Round Moments: the trip's clock that drives everything (owner 2026-12-16, scenario book answered, awaiting final approval)
 **Side:** Server + App (one shared rule file both use; the app only shows what it says)
 
 **Goal (owner's words):** finish a round and it stays up for a bit; then before the next one you get a notification and your Live Activity is already set up for it. "Oh ya that's cool, it's set up for the next round already." Effortless. It must never break when golf gets messy: delays, late starts, slow rounds, rounds that run into the next tee time.
@@ -12588,35 +12588,34 @@ Someone holding a valid invite sees the names and photos of who's in before join
 |---|---|---|
 | **Pre-Trip** | Trip created | The day of my first round begins (trip time zone) |
 | **Pre-Round** | My next round is today (or it's 8 pm the night before) | My Starting Round window opens |
-| **Starting Round** | 30 min before my group's EXPECTED tee time (see "Dynamic times") | My group starts (organizer taps Start, OR the first score is entered) |
-| **Live Round** | My group started | Everyone in my group submitted |
-| **Post Round** | My group all submitted | 60 min passed, OR my next round's Starting Round opens (whichever is first) |
+| **Starting Round** | 30 min before MY scheduled tee time, or the organizer turns the round on (whichever is first) | I press Start |
+| **Live Round** | I pressed Start | I submitted |
+| **Post Round** | I submitted | 60 min passed, OR my next round's Starting Round opens (whichever is first) |
 | **Between Rounds** | Post Round ended and I have another round in this trip | My next round's Pre-Round / Starting Round |
 | **Round Final** | EVERY group in the round submitted (a round-wide badge; it layers on top of each person's moment) | Stays on that round for good (results locked) |
 | **Post Trip** | Every round of the trip is Round Final (or the last day ends) | For good (it becomes a past trip) |
 
-### Golf never follows the clock exactly, so the rules go by facts first
-1. **Things end on facts, never a hard timer.** A round is Live until the group submits, even if it runs 2 hours long. Nothing ends just because it's 30 min before something else.
-2. **Dynamic times.** Each round has a SCHEDULED tee time (what the organizer set) and an EXPECTED tee time = the later of: the scheduled time, OR my previous round today's projected finish + 30 min turnaround. Projected finish = when my group started + pace (4h15 for 18, 2h10 for 9 to begin with; once live, my group's real pace so far). Everything (Starting window, notifications, countdowns) uses EXPECTED.
-3. **Overlap.** If my next round's Starting window opens while I'm still Live, Live wins. The moment I submit, I skip Post Round's 60-min hold and go straight to Starting Round ("Round 2 is up"), with one push.
-4. **Late starts.** Organizer didn't tap Start but a score comes in = the group started. Starting Round never blocks scoring.
-5. **Running long warning.** When a round's projected finish + 30 min goes past the next round's scheduled tee time, the organizer + co-organizers get one notice: "Round 1 is running about 40 min long. Round 2 tee times may be tight." with **Push Round 2 back** (+15 / +30 / +60 / pick a time). One tap moves everyone's times and sends one push.
-6. **Delays.** The organizer can **Delay** any round (weather, course backup): same +15 / +30 / +60 / pick a time. Players get one push; the Live Activity and golf box countdowns move.
-7. **Stalled round.** Live with no new score for 3 hours = still Live (never auto-ended); the player gets one "Finish your card" nudge. After the trip's local midnight it shows "Unfinished, submit your card" until submitted or the organizer closes it.
-8. **Cancelled round** (organizer: rain-out): every moment skips it; players get one push.
-9. **Sitting out a round** (no group that round): that round is Between Rounds for me; I still see Round Final when it's done.
-10. **No tee time set:** Starting Round opens at 7 am on the round day, no countdown, "Tee time TBD".
-11. **Phone closed / offline:** the server works out moments and sends the pushes and Live Activity updates; the app catches up when opened. Same rule file on both, so they always agree.
-12. **36-hole days, 9-hole rounds, shotgun starts, groups at different times:** handled by 2 + 3 (per-group expected times, real pace).
+### Golf never follows the clock exactly, so the rules go by facts first (rewritten 2026-12-16 after the owner's answers)
+1. **Things end on facts, never a hard timer.** My round is Live until I submit, even if it runs 2 hours long.
+2. **Tee times are never moved by the app.** Only the organizer edits them. Tee times are the NOTIFICATION schedule (they remind people to hurry up); the round itself is turned on by the organizer by hand. No "expected" times, no auto-shifting, no running-long warning (owner: "this should not be a thing").
+3. **Turning on vs starting:** see "How a round starts and ends" below (organizer turns the round on for everyone; each player presses Start; a group counts as started at all-but-one; a hole is complete when everyone in the group entered it).
+4. **Overlap.** If my next round is turned on while I'm still Live, I get its notifications, but it opens only after I submit; then it's ready to start at once.
+5. **Delays** pause the round (Live Round settings, group B); they don't move tee times. The organizer edits tee times by hand if needed (A4 / A5 push).
+6. **Stalled round.** Live with no new score for 3 hours = still Live (never auto-ended); I get one "Finish your card" nudge. After the trip's local midnight it shows "Unfinished, submit your card" until submitted or the organizer closes it.
+7. **Cancelled round** (organizer: rain-out): every moment skips it; players get one push.
+8. **Sitting out a round** (no group that round): that round is Between Rounds for me; I still see Round Final when it's done.
+9. **No tee time set:** Starting Round opens when the organizer turns the round on (or 7 am round day for the golf box), no countdown, "Tee time TBD".
+10. **Phone closed / offline:** the server works out moments and sends the pushes and Live Activity updates; the app catches up when opened. Same rule file on both, so they always agree.
+11. **36-hole days, 9-hole rounds, shotgun starts, players at different times:** handled by per-player tee times + manual starts.
 
 ### What each moment drives
 | Moment | Home golf box (button) | Live Activity | Notifications | Golf tab match boxes |
 |---|---|---|---|---|
 | Pre-Trip | Next round; faded "Start Round" + "Opens on round day" | none | (existing invites, drafts) | tee time / "Awaiting Match Selection" |
-| Pre-Round | Today's round + countdown; faded Start Round + "Waiting for the organizer to start" | none | 8 pm the night before: "Tomorrow: Round 2 at Pinehurst No. 2, 8:10" | tee time |
-| Starting Round | **Start Round** (gold) | pops up: countdown to expected tee, course, my match | 30 min before expected tee: "Round 2 tees off in 30 min" | tee time + "Starting soon" |
+| Pre-Round | Today's round + countdown; faded Start Round + "Waiting for the organizer to start" | none | 6-7 pm (random) the night before: phone-charging line + tomorrow's round (D7) | tee time |
+| Starting Round | **Start Round** (gold) | pops up: countdown to my tee time, course, my match | 30 min before my tee time: "Round 2 tees off in 30 min"; when the organizer turns it on: "Round 2 is live" (everyone at once) | tee time + "Starting soon" |
 | Live Round | **Open Scorecard** (gold) | live score, match status, board | existing live pushes | live THRU n |
-| Post Round | faded "Round Complete" + my result line | my final score + match result, stays 60 min | "Round 1 Final: you won 3&2" (once) | F |
+| Post Round | faded "Round Complete" + my result line | my final score + match result, stays 60 min | when EVERYONE in my group has submitted: "Your group is done. Round 1: you won 3&2" (once, owner 2026-12-16) | F |
 | Between Rounds | Next round (countdown); faded Start Round + "Opens on round day" or "Next round at 1:40" | switches to the NEXT round: "Up next: Round 2, 1:40" (only when the next round is today) | none until the next Starting Round | F (past round) / tee time (next) |
 | Round Final | "Round 1 Final" badge on the box + Golf tab | final standings line | "Round 1 is final. Maroon leads 5-3" (once, everyone) | F, results locked |
 | Post Trip | "Trip complete" + final team result; button "See Results" | none (the last one goes 60 min after) | "The trip is final. Maroon wins 9.5-6.5" | final |
@@ -12632,12 +12631,547 @@ The golf box button table (owner 2026-12-16) is the Home column above and stays 
 - **Mac note:** Swift is written on this PC and compiled by EAS (Expo's cloud) in the next TestFlight build. It can't be compiled on Windows, so a Swift mistake shows up as a failed cloud build (fixed and rebuilt). The simulator drawing gets the same colors first so the look is checked before the build.
 
 ### Build steps (one at a time, owner checks each)
-1. **Rule file + simulator:** `lib/platform/roundMoments.ts` (pure, tested with every weird case above) + the Trip simulator shows "Moment: Between Rounds (Round 2 expected 1:55, scheduled 1:40)" and lets you play out delays / long rounds / late starts.
+1. **(BUILT 2026-12-16, uncommitted, not phone-checked: roundMoments.ts + 20 tests; simulator = Building blocks -> Simulators -> Round Moments simulator, /dev/round-moments, a made-up 2-day 4-round trip shown as ONE player's phone (owner 2026-12-17: real Home golf box, lock screen with the Live Activity drawing + notifications as they arrive via momentPushes, moment timeline, Play button), not the Trip simulator, because the app doesn't store per-player Start / organizer turn-on yet; that comes with Step 2's database change.)** **Rule file + simulator:** `lib/platform/roundMoments.ts` (pure, tested with every weird case above) + the Trip simulator shows each player's moment ("Between Rounds, Round 2 tees off 1:40") and lets you play out early / late starts, delays, long rounds, late submits, WD.
 2. **Golf box + Golf tab** read their state from it (no look change unless a cell above says so).
-3. **Live Activity:** Balata + MM colors (drawing first, then Swift), Between Rounds "Up next", dynamic times; Play gets Starting / Post. Needs website deploy + one TestFlight build.
-4. **Notifications** from moments (night before, 30 min before, round final, trip final), sent by the server, each once.
-5. **Organizer controls:** Delay a round, Push back (running long warning), Cancel a round.
+3. **(BUILT 2026-12-17, uncommitted, not phone-checked; Swift not compiled until the next EAS build)** **Live Activity:** Balata + MM colors (drawing first, then Swift), Between Rounds "Up next"; Play gets Starting / Post. Needs website deploy + one TestFlight build. Built: `look` ("balata" | "maroonMasters") on every update, colors in format.ts LIVE_LOOKS = Swift `Look` (a test keeps them equal); MM trip by trip code (tripMods.ts); Up next = after the 60 min Post Round, today's next round shows right away with "2h 40m" countdowns; Play = Final for 60 min after I submit, and a scheduled Play round pops up 30 min before its tee (app open, and by push with the 30-min reminder); Look switch in the Trip and Round Moments simulators.
+4. **(BUILT 2026-12-17, uncommitted; wording APPROVED by the owner 2026-12-17, sends after the website deploy)** **Notifications** from moments (night before, 30 min before, round final, trip final), sent by the server, each once. Built: catalog types nightBefore (random minute 6-7 pm, due until 8 pm, each player once a day), roundLive (organizer turns the round on; not to whoever turned it on), groupDone, groupWaiting (15 + 30 min after everyone else in my group submitted), tripFinal (last round final); each claimed once in push_reminders_sent and gated on catalog `approved`. "Tees off in 30" now skips players who already pressed Start; startRound V3 wording changed from "One tap starts the round for your whole group" to "Press Start on your phone when you tee off" (per-player Start). Not in Step 4: delay / resume pushes (Step 5 with the delay buttons), tee-time-changed bundle (A5), open spots / non-joiners (E7/E8), notifications-off nudge (E2).
+5. **Organizer controls:** Live Round settings (delays, End round early, Restart, Cancel for the competition), WD, Competition lock rundown.
 
-**Defaults picked (owner can change any):** night-before push at 8 pm; Starting window 30 min; Post Round hold 60 min; turnaround 30 min; pace 4h15 / 2h10; stalled nudge after 3 h.
+### Step 2 plan: real trips get "turn on" + per-player Start (2026-12-17, APPROVED; owner took both recommended answers)
+**BUILT 2026-12-17, uncommitted, not phone-checked; `supabase/golf_trip_round_moments.sql` NOT run yet.** Built: the SQL (turn on, per-player Start, all-but-one group start, rounds in order, submit-first, scores right after my Start, the first press freezes the groups, old builds' buttons mapped) + 5 database tests; server reads each player's Start + the round's turn-on time; /api `turnOn`; Start Round screen (waits for the organizer; the organizer's own Start turns it on; "1 of 4 in your group pressed Start"); organizer's "Groups today" = "Turn on Round N" + "x of y pressed Start"; Home golf box Start Round gold only once the round is on (or for the organizer); Golf tab match boxes say STARTING over the tee time once the round is on; Live Activity + friends' live rounds go live on MY Start. Not yet: the golf box using roundMoment() for Post Round / Between / "Round 2 opens when you submit Round 1" (the app loads only today's round's scoring; comes with Step 4's server moments), the Trip simulator's pretend server (still the old one-tap start).
+**Side:** Server (SQL + /api) + App (Home golf box, Golf tab, Start Round page)
+
+**Today:** one tap of Start by anyone in a group starts the WHOLE group (`scoring_groups.started_at`), and the organizer's "start all" starts every group. Nothing stores "the organizer turned Round 2 on" or "Cam pressed Start".
+
+**What changes**
+1. **New SQL file `supabase/golf_trip_round_moments.sql`** (owner runs it in Supabase; adds only, deletes nothing):
+   - `golf_trip_rounds.turned_on_at` + `turned_on_by`: when the organizer (or co-organizer) turned the round on.
+   - `scoring_group_players.started_at`: when each player pressed Start.
+   - **Turn on round** (new): organizer / co-organizer only, one tap for everyone. Refused if the round before isn't turned on yet (and not deleted): "It looks like Round 1 hasn't been started yet. Start Round 1 or edit that round?"
+   - **Start** (changed): stamps only MY Start. Refused until the round is turned on ("Waiting for the organizer to start"), and refused while I still have an unsubmitted earlier round ("Submit Round 1 first").
+   - The group's `started_at` is stamped automatically when all-but-one of its players have pressed Start (2 of 2 for a twosome... see question 2). Everything that reads "group started" today (locks, friends' live rounds, followers, the island) keeps working unchanged.
+   - Old app builds (TestFlight already out): their Start button sends the old request; the server treats it as MY Start, so nothing breaks.
+2. **Server `/api` start route:** adds `{ roundNumber, turnOn: true }`; signals the trip's phones once per change (tell, don't ask; no extra asking).
+3. **App:**
+   - **Home golf box** picks its round + button from `roundMoment()` (Pre-Round / Starting / Live / Post Round / Between / Post Trip) instead of its own rules. Looks the same; the button + note line follow the moments table above.
+   - **Organizer** gets "Turn on Round 2" on the Start Round page (replaces "Start everyone").
+   - **Golf tab match boxes:** "Starting soon" when the round is turned on but the group hasn't counted as started; live THRU n after (THRU = holes every player in the group entered).
+   - "Round 2 is live. It opens when you submit Round 1" banner when I'm still playing.
+4. **Tests:** database tests for turn on / per-player Start / order / old-app request; roundMoments tests stay; golf box tests for each moment.
+
+**Not in Step 2:** Live Activity colors (Step 3), new notifications (Step 4), delays / WD / End early buttons (Step 5).
+
+**Questions for the owner**
+1. Can I enter my scores right after I press Start, even before my group counts as started? (Recommended: yes; otherwise the first player to tee off waits on the slowest.)
+2. Twosomes: all-but-one of 2 = 1, so one press starts a twosome. OK? (Recommended: yes, same rule everywhere.)
+
+**Done when:** SQL runs clean twice; turn on → each player Start → group started works on two phones; an old build can still start; golf box + Golf tab show each moment; all tests pass; website deploy before the app build.
+
+### Step 5 plan: organizer controls, split in 4 (2026-12-17, APPROVED; 5a BUILT 2026-12-17 uncommitted, not phone-checked; golf_trip_round_delays.sql RUN in prod + delay / resume / quiet wording APPROVED 2026-12-17)
+**Side:** App (Live Round settings box, sheets) + Server (SQL + /api + pushes)
+Step 5 changes how results are worked out, so it goes in four smaller steps, each checked before the next:
+
+**5a. Live Round settings box + delays** (build first)
+- A small Liquid Glass box right under the Home golf box, shown only to the organizer + co-organizers while their round is turned on: **Rain delay**, **Frost delay**, **Other delay** (type a reason), then **Resume play** while one is on. (The other buttons arrive with 5b.)
+- New SQL `supabase/golf_trip_round_delays.sql`: a delays table (trip, round, kind rain / frost / other, reason, started, ended, by whom). Organizer / co-organizer only. Adds only.
+- Everyone in the round sees **"Play suspended: Rain delay"** on the golf box, scorecard and Live Activity; scores can still be entered; tee times don't move.
+- Pushes (once each): **"Round 2: rain delay. We'll let you know when play resumes."** and on Resume **"Play has resumed. Round 2 is back on."** (3 versions each, shown for approval before they send).
+- **Gone quiet:** a round turned on, no delay, no new score from anyone for 30 min → one push to the organizer + co-organizers ("Round 2 has gone quiet. No new scores in 30 minutes. Is play delayed?"), again only after another quiet 30 min. One group quiet 30 min while others score → "Don't forget your scores" to that group only. Paused during a delay.
+
+**5b. End round early, Restart, Delete** (BUILT 2026-12-17, uncommitted, not phone-checked; "Phew" wording APPROVED 2026-12-17. Built: restart_trip_round clears groups / scores / cards / corrections / organizer edits / the round's profile rounds / override events, turns it off, ends any delay; end_trip_round_early closes every open card as it stands; setup `endedEarly[slot]` makes every match in the round finished where it stands (leader wins, level or unplayed = Halved); "Don't count it" = `compRounds[slot] = false`; Delete completely = clear, then the ☰ Golf Schedule opens to delete the (now unplayed) round there. Known gap: cards closed early aren't published to players' profiles (no scorecard_submissions rows); individual stroke totals use whatever the board already counts.)
+- **End round early** → **Count it as is** (unfinished cards close as they stand; each unfinished match goes to whoever is ahead, tied = halved; stroke totals as they stand) / **Don't count it** (the round leaves the competition, scores stay for stats; uses the existing "round not in the competition" switch) / **Cancel**.
+- **Restart round** → **Restart the round** (scores cleared, back to not turned on, groups unlocked; players get "Phew, I was getting nervous 😅 Round 2 isn't live yet.") / **Delete completely** ("Are you sure?" → the round leaves the schedule and everything recalculates). Needs SQL (a started round can't be cleared or removed today).
+
+**5c. Withdrawn (WD)** (BUILT 2026-12-17, uncommitted, not phone-checked; `supabase/golf_trip_withdrawals.sql` NOT run. Built: golf_trip_withdrawals table + withdraw / undo functions; WD from press-and-hold on a player (organizer + co-organizers) with Forfeit / Nullify when they're mid-match, Undo WD; Trip Settings → Remove after the competition began = the "Removing X also withdraws them" prompt (Yes, remove / No, keep them): their membership row keeps its place with no account (no access anywhere; the saved teams and matches still line up), the withdrawal remembers who they were. Engine: their WD round = Forfeit / Nullify; later rounds drop them (empty side or Alternate Shot / Chapman one short = forfeit; Fourball etc. play on); Indi board bottom with "WD" as the total. "Competition began" = a round played on an earlier day or today's round turned on, until 5d adds the real lock. Counting Scores "count one less" BUILT 2026-12-17 (golf_trip_withdrawals.sql RUN in prod): right after a WD, if a remaining Counting Scores round (the WD round on) counts more scores than the shorter team still has, the organizer is asked "Count one less?" → Keep as is / Count N; Count N sets those rounds' count to the shorter team's size for both teams (lib/platform/countingOneLess.ts).)
+- On the player (Settings → Players / their card): **WD** + **Undo**. Their scores stay. Indi board: bottom, "WD". The match they were in: **Forfeit** or **Nullify**. Later rounds use the uneven-teams rules; Alternate Shot / Chapman = that team forfeits; Counting Scores where everyone counts → "count one less for both teams" option.
+- **Removing a player after the comp has begun = WD (owner 2026-12-17):** if the organizer removes a player from the trip once a competition they're in has locked, they first see "Removing {Name} also withdraws them from the competition." **Yes, remove** / **No, keep them**. Yes: they leave the trip (no more access, as today) AND are marked WD from that moment, so they stay in the competition's records as **WD** (their scores kept, bottom of the board, their match Forfeit / Nullify like any WD). They only disappear from the competition if it is restarted (a new competition after switching the type). Before the lock, removing works as today (no WD, they're just gone).
+
+**5d. Competition lock + rundown**
+- Turning on a comp's first counting round shows the **rundown** (type, teams + players, each round's format + points, how it's won), then the warning "Starting Round 1 locks the competition…" → **Start Round 1** / **Go back**.
+- After the lock: type, teams and how it's won can't be edited (replaces the old `lockedComp` switch); started rounds' formats can't change (restart or don't count instead); rounds not started stay editable; switching the comp type warns that it cancels this competition and starts a new one.
+
+**Done when (each sub-step):** the simulator shows it; tests for every rule; nothing breaks on a trip that never uses it; one owner check before the next sub-step.
+
+**Defaults picked (owner can change any):** night-before push random 6-7 pm; tee-time reminder 30 min before; Post Round hold 60 min; gone-quiet 30 min; submit reminders 15 + 30 min; stalled nudge after 3 h.
 
 **Done (whole spec):** every moment shows correctly in the Trip simulator incl. delays, long rounds, overlap, late starts, cancel, sit-out; a test for each case; one TestFlight build with the new Live Activity colors.
+
+
+### Scenario book (owner 2026-12-16: "a hand made algorithm, you and me brainstorming")
+Every case the moments must handle. **Proposed** = my suggested rule; **OK** = owner agreed; **?** = owner decides. We work through these together; the rule file gets one test per row.
+
+**Rules added from the owner (2026-12-16):**
+- **Early start.** Tee time 8:00, the organizer starts at 7:42: the moment the group starts it's Live, whatever the clock says. A "tees off in 30 min" push already sent is fine; no "tees off in X" push goes out after the group started (each push checks "not started yet" right before sending).
+- **A round never ends anyone else's round.** Starting is per GROUP. The organizer starting Round 2 while a group is still on Round 1 starts Round 2 only for groups that are done with Round 1. A group still playing Round 1 keeps playing; when they submit, they go straight to Round 2's Starting Round ("Round 2 is up").
+
+**Competition lock (owner 2026-12-16, answers OK'd):** a competition is worked out ahead of time, so parts of it lock as it goes live.
+- **Before a comp's first counting round starts:** anything can change (players, teams, formats, points, tee times). Joining is fine. A practice round that isn't in the comp doesn't lock anything.
+- **Each comp locks on its own:** the Team comp locks when ITS first counting round starts; the Individual comp when ITS first counting round starts.
+- **Starting a comp's first counting round:** the organizer first sees a **rundown** of the competition they're starting (comp type, teams / pairs / 3-Ball / 4-Ball and players, each round's format + points, how it's won; tee times and groups don't have to be finished). Then a **warning**: "Starting Round 1 locks the competition: the type, the teams and how it's won can't change after this." Buttons: **Start Round 1** / **Go back**.
+- **What locks** (can't be edited, "it's not possible"): the comp type, the teams / pairs / 3-Ball / 4-Ball line-ups, how it's won (points, strokes, counting...). The only way out is switching the comp type, which cancels this competition and starts a new one (see D3).
+- **Rounds already started** (scores in): their format can't be edited. The only way to change one is to **restart that round** (organizer: clears that round's scores, back to Starting Round, if the course lets them go out again) or **cancel it for the competition** (it no longer counts; scores stay for stats).
+- **Rounds not started yet:** still editable (e.g. Round 3 Alternate Shot -> Fourball, and its points: owner OK'd), until that round starts.
+- **Late joiner after the lock:** joins the trip and can play and score rounds, shows on the Indi board as "not in comp", gets stats and side games (skins etc.), but no team, no points, no matches.
+- Replaces the website's old per-type `lockedComp` switch with these real locks.
+
+**A. Getting started**
+| # | What happens | Proposed |
+|---|---|---|
+| A1 | Group starts early (7:42 for 8:00) | **OK.** Live right away; later "tees off" pushes are skipped |
+| A2 | Group starts late (8:25 for 8:00), organizer never tapped Start | **OK.** Starting Round stays open (countdown shows "Tee time passed"); pressing Start = Live (core rule) |
+| A3 | Organizer starts ALL groups at once (one tap) but group 3 tees off 40 min later | **OK.** Group 3 shows Live but "Tees off 8:40"; its Live Activity shows the countdown until their first score |
+| A4 | Organizer edits the tee time after the 30-min push went out | **OK.** The same "Tee time changed" push as A5 (bundled), on round day only when it moved 10+ min; Live Activity and box always update |
+| A5 | Tee times edited the night before | **OK (owner 2026-12-16): a "Tee time changed" push** to the players in the changed group(s): "Round 2 tee time changed: 8:30 (was 8:10)". Edits in a row are bundled (sent 5 min after the organizer stops editing, so 3 quick edits = 1 push). The night-before push, if not sent yet, uses the new time. |
+| A6 | Organizer changes groups (moves a player) after Starting Round opened | **OK.** The moved player's moment follows their NEW group |
+| A7 | A player is added to the trip | **OK (owner 2026-12-16):** before the comp locks they join like anyone; after it locks they play, not in the comp (Competition lock above). |
+| A8 | Course changed on round day | **OK.** Box / Live Activity update; one push only if Starting Round is already open |
+
+**B. During the round (owner answers 2026-12-16)**
+
+**Live Round settings (B1, organizer + co-organizers only, owner OK'd):** a second, smaller Liquid Glass box right under the Home golf box, shown while their round is Starting or Live. In it:
+- **Rain delay**, **Frost delay**, **Other delay** (type a reason, e.g. "course backed up"), then **Resume play** while one is on.
+- **End round early** (see B2).
+- **Restart round** (B6) and **Cancel for the competition** (D2).
+
+**What a delay puts on hold:** every player in the round sees "Play suspended: Rain delay" on the golf box, scorecard and Live Activity; one push to the round ("Round 2: rain delay. We'll let you know when play resumes") and one on Resume. While on hold: no "gone quiet" or stalled nudges, Predict betting on that round pauses. Tee times are NOT moved (rule 2); the organizer edits them by hand if needed. Scores can still be entered (some groups finish a hole).
+
+**Gone quiet (B1):** a round the organizer started with NO new score from anyone for 30 min (and no delay on): one push to the organizer + co-organizers: "Round 2 has gone quiet. No new scores in 30 minutes. Is play delayed?" with **Start a delay** / **We're still playing** (asks again only after another 30 quiet min). **OK:** one group quiet 30 min while the others are scoring = a gentle "Don't forget your scores" to that group only.
+
+| # | What happens | Rule |
+|---|---|---|
+| B1 | Rain / frost / other delay | **OK.** Live Round settings above |
+| B2 | End round early (weather, dark) | **OK.** Live Round settings -> **End round early** asks: **Count it as is** (cards submitted as they are; whoever is ahead (team or individual) wins each match, tied = halved (owner OK'd); stroke totals as they stand) / **Don't count it** (the round no longer counts for the competition, scores stay for stats) / **Cancel** (pressed by accident) |
+| B3 | A player withdraws (hurt, leaves) | **OK.** Withdrawn (WD) rules below |
+| B4 | Someone hasn't submitted after their group finished | **OK.** Reminders at 15 and 30 min ("Submit your card"); they can't start their next round until they submit. After the last round it only makes everyone wait, nothing breaks |
+| B5 | Phone dies | **OK.** They fill in their card after the round when they find a charger (B4 reminders still apply). Moments don't depend on whose phone |
+| B6 | Wrong tees / course / format after a few holes | **OK.** **Restart round** is valid: the round goes back to Starting; they can change the format, then start again and type in the holes already played. Any numbers are fine, the app just must not break |
+| B7 | Shotgun / start on 10 | **OK.** Uses the start hole; pace counts holes played; shows "Started on 10" |
+
+**Withdrawn (WD) (B3, owner 2026-12-16):** organizer marks a player **WD** on the player (Settings -> Players / the player's card). Everything they already played is saved. Can be undone if pressed by accident.
+- **Individual (Stroke Play / Stableford):** they drop to the bottom of the leaderboard with "WD" as their total; every score they entered is kept.
+- **Team comp, rounds before the WD:** count as normal.
+- **The match they were in when they withdrew:** organizer picks **Forfeit** (the other side wins it) or **Nullify** (the match doesn't count). The round's other matches finish as normal.
+- **Later rounds (2 Teams matches):** the team is now short; matches use our uneven-teams way (sitting out / odd teams), so it keeps working.
+- **Counting Scores with drops** (6 players, best 5 count): nothing changes, the other 5 just count.
+- **Counting Scores where everyone counts** (6 count 6): the comp can't go on as is, so the organizer gets the option to make the remaining rounds count one less for both teams (6 count 5, the other team gets a drop score).
+- **Pairs / 3-Ball / 4-Ball: it depends on the format.**
+  - **Can keep playing short-handed:** Scramble, Shamble, Fourball / best ball, Stroke Play, Stableford (the team is just at a disadvantage).
+  - **Impossible with one player missing:** Alternate Shot, Chapman (you can't alternate alone): that team must forfeit those rounds' matches (or its score for those rounds).
+  - 3-Ball / 4-Ball Counting Scores: same as the counting rules above (still enough players to count = fine; not enough = the "count one less for everyone" option).
+
+**How a round starts and ends (owner 2026-12-16, the core rule):**
+- **Turning a round on is one moment for everyone:** the organizer starts Round 2 (at the tee time, early or late, whenever). Everyone in that round gets "Round 2 is live" at the same time.
+- **Each player then presses Start themselves, whenever they want** (the 8:10 player can start at 7:55 to look at yardages; the 8:00 player can tee off, make a 4 and press Start at 8:12, then enter it). Notifications only set the timing; the starts are manual.
+- **Tee-time reminders are per player:** 8:00 and 8:10 players get their "tees off soon" reminders 10 minutes apart.
+- **A group counts as started on the leaderboards** (app + Balata Live) when all but one of its players have pressed Start (3 of 4, 2 of 3, 1 of 2). Then its tee time goes away and THRU is blank until its first hole is complete.
+- **A hole is complete only when EVERY player in the group has entered their score on it.**
+- **Ending is per person:** my round ends when I submit. Round Final = everyone in the round has submitted, whenever that is (even at night).
+- **You can't start a new round until you've submitted the one you were playing.**
+
+**C. Between rounds (owner answers 2026-12-16)**
+| # | What happens | Rule |
+|---|---|---|
+| C1 | Round 1 runs long, Round 2 is tight | **OK.** Notifications stay the same (reminders that the next round is coming up). The organizer just turns Round 2 on whenever it suits (e.g. 30 min later). |
+| C2 | Organizer turns Round 2 on while I still haven't submitted Round 1 | **OK.** I still get the Round 2 notifications (coming up, it's live), but no Round 2 scorecard / live sheet until Round 1 is submitted. The moment I submit, Round 2 is ready to start. |
+| C3 | My group finishes early, Round 2 is hours later | **OK.** Works as normal (Post Round, Between Rounds, reminders at my tee time). |
+| C4 | Group wants to start Round 2 early | **OK (from the core rule).** The organizer turns the round on (early if they like); then players start when they want. |
+| C5 | Next round is the next day (e.g. 2 days, 4 rounds: rounds 2 and 3 are on different days) | **OK.** Post Round 60 min, Between Rounds overnight, night-before reminder, no Live Activity overnight. |
+| C6 | Round 1 goes Final (the LAST group just submitted) while I'm already playing Round 2 | **OK.** the "Round 1 is final" push still reaches me once; my Live Activity stays on Round 2. (I can only be on Round 2 because I submitted Round 1.) |
+| C7 | Someone submits late at night | **OK.** The round is outstanding until everyone submits; the "Round 1 is final" push sends when that happens, even at night. |
+
+**D. Organizer changes (owner answers 2026-12-16)**
+| # | What happens | Rule |
+|---|---|---|
+| D1 | Round rained out, never started | **OK.** The organizer deletes it in Golf Schedule; everything recalculates automatically (total points, points needed to win, match numbers...). Nothing else needed: rounds only start by hand. |
+| D2 | Round started, then needs cancelling | **OK.** It's a Live Round settings thing: **Restart round** asks **Restart the round** (back to not live, scores cleared) or **Delete completely** -> "Are you sure?" warning -> deleted, everything recalculates as in D1. (End round early -> "Don't count it" stays for a round that was partly played.) |
+| D3 | Round added mid-trip (e.g. day 3 they finish and want to play again) | **OK.** Future rounds can always be added / changed; the math just recalculates. It stays inside the LOCKED structure (2 Teams match play can't suddenly get a Pairs stroke play round). Organizer adds it in Golf Schedule, fills in the comp info, sets matches; the organizer turns it on, players start. Like linking a Play round into the trip. |
+| D4 | Round moved to another day | **OK.** Only the date changes; if its format / matches / points change, the matches just change. "Tee time changed" push if it was today or tomorrow. |
+| D5 | Organizer edits a submitted scorecard | **OK, see "Organizer score edits" below.** |
+| D6 | Organizer turned a round on by mistake | **OK.** They use Restart round (nobody harmed). Players get: "Phew, I was getting nervous 😅 Round 2 isn't live yet." |
+| D7 | Organizer missing on round day | **OK.** Co-organizers have the same rights and take over. No co-organizer = on the organizer. Plus the **night-before "charge your phones" push** below. |
+
+**Rounds go in order (owner 2026-12-16, a check and balance):** the organizer can't turn on Round 2 until Round 1 has been turned on (or deleted). Trying it shows: "It looks like Round 1 hasn't been started yet. You can't start Round 2 until Round 1 has been started." with **Start Round 1** / **Edit Round 1**. So a cancelled / rained-out round must be dealt with (deleted or started) before the next one.
+
+**The organizer wears two hats:** as commissioner they turn rounds on for everyone, use Live Round settings, edit cards; as a player their own card follows the player rules (press Start, submit, can't start their next round until they submit).
+
+**Changing the competition type after the lock (D3, owner 2026-12-16):** you can't have 2 Teams and Pairs at once, so switching the type (e.g. 2 Teams -> Pairs) cancels the current competition and starts a new one, after a clear warning. Build check: Trip Settings already flows this way before the lock; after the lock the switch must show this warning.
+
+**Organizer score edits (D5, owner 2026-12-16):**
+- The organizer can change a score on a submitted card (this can change match results; that's fine, it's just math).
+- Every hole the organizer changed shows in **gold** on that player's round sheet.
+- The player gets a push: "The organizer edited your scorecard. Check Round 2 to accept or decline."
+- On their trip round sheet, that round shows a pop-up near the top right: "Hole 5 edited" with **Accept** / **Decline**. Tapping the gold number shows what the player had entered.
+- **It counts only once the player accepts** (owner 2026-12-16). Until then the gold number shows on the sheet but results use the player's score.
+- **Decline:** the score stays what the player entered; the organizer gets "Cam declined your edit on Hole 5" with **Push anyway**, which forces the edit through (the player sees it in gold, marked "Changed by the organizer").
+- Builds on the existing Scorecard corrections (Player & Attest Step 6: today the golfer REQUESTS a fix and the organizer approves); this adds the other direction.
+- **If the edit changes something big** (a match result, e.g. halved -> won, or the round's winner): one push to the players in it: "After further review, Cade won the match in Round 2." with a tap to see the results. An edit that changes no result sends nothing.
+
+**Night-before push (D7, owner 2026-12-16):** EVERYONE playing the next day gets ONE push at a random time between 6 and 7 pm (trip time) the day before: a funny line about charging phones + tomorrow's round ("Charge those phones tonight 🔋 Round 2 tees off 8:10 at Pinehurst No. 2"). It replaces the 8 pm "Tomorrow" push. Several wordings, picked at random, never the same one twice in a row for a person (like the catalog's pickWording).
+
+**E. People + phones (owner answers 2026-12-16)**
+| # | What happens | Rule |
+|---|---|---|
+| E1 | Player dismissed the Live Activity | **OK.** Apple's own rules for a dismissed Live Activity; we don't fight them. |
+| E2 | Notifications off | **OK.** No pushes; the app + Live Activity still follow moments when open. Plus a **full-screen in-app nudge** when they open the app on a trip day: "You're missing the action. Turn on notifications to stay up to date." with **Turn on** / **Not now** (proposed: at most once a day). |
+| E3 | Phone in another time zone | **OK.** Everything is in the trip's time zone: an 8:00 tee time is 8:00 where the trip is, whatever the phone says. Keep it that way. |
+| E4 | App closed all day | **OK.** Server sends pushes + Live Activity updates; opening the app catches up. |
+| E5 | In two trips the same day (rare: e.g. showing up late to one) | **OK.** Each trip has its own moments + notifications; the lock screen shows the most relevant one. |
+| E6 | Play round / other plans on a trip day | **OK.** The lock screen shows the most relevant thing: a round I'm playing always wins; right after golf it can switch to what's next (e.g. a flight later that day; flight Live Activity = a later step). |
+| E7 | Invited player hasn't joined by round day | **OK.** Reminders to them that the trip they were invited to is starting and they haven't joined; beyond that it's on them. |
+| E8 | Trip not full on round day (11 of 12 spots) | **OK.** Reminders to the organizer that there's still an open spot. Individual comps run fine with 11. Team / Pairs / 3-Ball / 4-Ball Match Selection only works when set up for the players actually in the trip (not the allotted spots); until then it shows what's missing. |
+
+**Most relevant on the lock screen (E5 / E6):** 1) a round I'm playing (Live), 2) a round starting soonest (Starting Round), 3) Post Round results (60 min), 4) the next thing today (next round, or later a flight). One at a time.
+
+**Scenario book status:** groups A-E answered by the owner 2026-12-16. Open: C6 OK'd. Remaining proposals the owner hasn't changed: E2 "at most once a day".
+
+## Change: Database shortcuts + photo diet + green checks (owner request 2026-12-16) — APPROVED 2026-12-17 + BUILT 2026-12-17 (uncommitted); owner runs supabase/scaling_indexes.sql
+
+**Side:** Server (one SQL file, server code) + App (photo upload + photo display). Rules: docs/architecture/scaling.md.
+
+**Why:** the audit on 2026-12-16 found (a) database lookups that read whole tables because there's no shortcut (index), which gets slower with every new user; (b) profile photos uploaded at full phone size and downloaded full size even for 40-pixel circles, the same kind of data-sent-out cost that already went over Supabase's limit on 2026-12-14 (board video switched off); (c) 5 automatic checks failing, so real breakage could hide.
+
+**Part A — database shortcuts (one SQL file the owner runs once, safe to run twice).**
+- Adds an index only where none already starts with that column (the file checks first, so no duplicates).
+- The ones that grow with users and run on everyday screens: league_players.profile_id, code_tournament_players.profile_id, play_round_lobby_players.profile_id, tournament_players.profile_id, play_live_activity_tokens.profile_id + round_id, trip_push_subscriptions.profile_id, app_announcement_views.profile_id, testimonials.profile_id, profile_friend_requests (to / from + status), live_round_comments + live_round_reactions (round key + time), golf_course_external_ids.external_id, shared_rounds.status, play_round_lobbies.status, leagues.status, code_tournament_rounds.round_date, scoring_groups.started_at.
+- Skipped on purpose: small admin tables (broadcast, ribbon, highlights, old wagers): they stay tiny.
+- Owner also opens Supabase → Advisors → Performance / Query Performance after a week of real use, and we fix whatever it lists.
+
+**Part B — photo diet.**
+1. New profile photos are shrunk on the phone before upload: 512 × 512, about 60–100 KB instead of 0.5–3 MB.
+2. Existing big photos: a one-time server job makes a 512 px copy of each (owner runs it once from /admin).
+3. Every photo in the app uses the phone's saved copy (expo-image disk cache) instead of re-downloading: the 5 places still using the basic image switch over.
+4. Big files: public/videos/mm-edit-silver-springs.mp4 (73 MB, not used by any code) is removed from the website after the owner confirms; app pictures over 1 MB (Christmas icons/backgrounds) are re-saved smaller with the same look.
+
+**Part C — green checks.** Access rules for the ~40 routes missing them (each one sorted into public / signed-in / admin, same as the existing ones); rebuild the 2 generated files (course data, colors); find why the trip games standings test disagrees with Play's math and fix the real bug; make the screen-list test work on Windows.
+
+**Order:** C first (so checks catch mistakes in A and B), then A (owner runs SQL), then B (website deploy, then app build).
+
+**Done =** all automatic checks green; SQL runs twice with no error; a new profile photo uploads under 150 KB; Supabase egress chart a week later is lower.
+
+**As built (2026-12-17):**
+- **C:** access rules added for every unlabeled route/page (`lib/account/accessPolicy.ts`: one admin rule, app routes = Active, `/api/app/live` public, Feedback = any signed-in account; teaser pages, game rules, QR invite pages public). The 2 "generated files" were NOT stale: Git on Windows checks them out with CRLF line endings, so the tests now compare content only. The trip games "bug" was a stale test: Play correctly uses the owner's 2026-12-13 Lone Wolf rule (1 point per opponent); the test was updated. The app screen-list test now uses / on Windows (and it confirms every screen is guarded).
+- **A:** `supabase/scaling_indexes.sql`: 14 indexes, each skipped if the table/column is missing or an index already starts with that column. Friend requests, live comments and reactions were already covered and dropped from the list. Tested twice on a practice database.
+- **B:** new photos shrink to 512 px (was 800 px; `mobile/src/lib/shrinkPhoto.ts`); the Play board ad banner now uses expo-image with the disk cache (every avatar already did). One-time job = `npx tsx scripts/shrink-profile-photos.ts` (report only) / `--apply` (owner's OK needed). The 73 MB video is already ignored by Git and never deployed, and the big Christmas pictures aren't used by any screen, so nothing was deleted or re-saved.
+
+## Change: Team / Individual Settings tiles = the Match Selection / Predict box look (owner request 2026-12-16) — APPROVED (owner picked "Same box, keep tiles") + BUILT 2026-12-16 (uncommitted, not phone-checked); no SQL
+
+**Side:** App (`TripSettings.tsx` CompetitionTypeTile). Trip Settings → Competition: the Team Settings and Individual Settings tiles keep their icon, title and Off/On switch, but use the same flat rounded fill as the Match Selection / Team Selection / Skins / Predict box (wizardFill, 24 corners) instead of the lifted box. Create a Trip's Competition page uses the same tile, so it changes too.
+
+## Feature: Website visits in Balata HQ (owner request 2026-12-17) — APPROVED (HQ Overview) + BUILT 2026-12-17 (uncommitted); no SQL; owner adds 3 Vercel settings + deploys
+
+**Side:** Website (admin-only HQ page + server code). No app change, no SQL.
+
+**Why:** Vercel Web Analytics was added to the website on 2026-12-16 (`<Analytics />` in app/layout.tsx). The owner wants to see those visit numbers inside HQ (/admin/hq) instead of logging into Vercel.
+
+**What it shows (new "Website visits" panel on the HQ Overview page):**
+- Visitors and page views for the last 7 days, with a 7 days / 28 days switch.
+- A small daily chart of page views.
+- Top 5 pages (e.g. /, /about, /balata-press).
+- Top 5 places visitors came from (Google, Instagram, typed it in, etc.).
+- Only the live website (production) is counted. HQ's own /admin and /dev pages are left out of the top pages list.
+
+**How it works:**
+- The server asks Vercel's Web Analytics API (`GET /v1/query/web-analytics/visits/aggregate`) for the numbers, using a private Vercel key that only the server sees.
+- Numbers are saved for 1 hour, so opening HQ doesn't call Vercel every time (keeps server time low).
+- Only totals are shown. No individual visitor is ever shown or stored by us.
+- Only platform admins can see it (same lock HQ already uses).
+- If the key is missing or Vercel doesn't answer, the panel says "Not connected" and the rest of HQ works normally.
+
+**Owner steps (one time):**
+1. vercel.com → your avatar → Account Settings → Tokens → Create a token named "Balata HQ analytics".
+2. Vercel project → Settings → Environment Variables → add `VERCEL_ANALYTICS_TOKEN` (the token), `VERCEL_ANALYTICS_PROJECT_ID` (project → Settings → General → Project ID), and `VERCEL_ANALYTICS_TEAM_ID` (team → Settings → General → Team ID). Also put them in local `.env`.
+3. Redeploy.
+
+**Open questions:**
+1. Put it on the HQ Overview page (recommended) or on the "Growth" / "Product Analytics" page?
+2. Vercel's docs don't say clearly whether this API works on the free (Hobby) plan. If it doesn't, the panel will show "Not connected" with that reason, and we decide then.
+
+**Done =** HQ Overview shows real visitors, page views, top pages and top sources matching the Vercel Analytics tab; works with the key missing (shows "Not connected"); typecheck, lint and a small test of the number-reading code pass.
+
+## Feature: Integrations pack — story stickers, ride/table buttons, miles walked, Trip Gear + Tee Gift library (owner idea 2026-12-17) — Parts 1–3 APPROVED 2026-12-17 (build order 1 → 2 → 3); Parts 4–5 (anything we sell) PARKED for V2, after the app is market-tested
+
+**Side:** App + Server (+ Website: admin page to manage the Tee Gift library)
+
+**What it is:** five ways the app connects to things people already use, built one part at a time (smallest first). Each part gets its own approval before it's built.
+
+### Part 1 — Story stickers (Instagram + Snapchat) — Size S/M
+- A **Share to Story** choice on the scorecard, match result and final standings. It makes a see-through sticker in the trip's team colors (Maroon Masters = its own colors), drops it into Instagram or Snapchat Stories, and the player puts it over their own photo.
+- Instagram needs a free **Facebook App ID** (Meta rule since 2023). Snapchat needs a free **Snap Kit "Creative Kit"** app sign-up. Both need a new app build (iPhone settings change).
+- If neither app is installed, the normal Apple Share sheet shares the same picture.
+
+**Part 1 build plan (2026-12-17) — APPROVED 2026-12-17 ("OK, build it"):**
+- **BUILT 2026-12-17 (uncommitted, not phone-checked; Instagram only):** add-on `mobile/modules/story-share` (iPhone), `mobile/src/lib/storyShare.ts` + `storySticker.ts` (tested), `components/share/StorySticker.tsx` + `useStoryShare.tsx`, wired into RoundRecap (More… = the old full-recap picture), the finished-match sheet (Share button under the chance-to-win box) and the team points pop-up ("Share final standings" once every team point is decided). `LSApplicationQueriesSchemes` added in app.json. Simulator: Building blocks → "Story stickers (Instagram)". Meta App ID is in mobile/.env + EAS. **Needs a new dev build** to test. **Snapchat not built yet:** waits for the Snap Kit client IDs (until then Snapchat is reachable through More…). Android: Share goes straight to the share sheet for now.
+- **Where the button goes (first pass):** (a) Play round recap (`RoundRecap.tsx`, which already makes a share picture), (b) a finished trip match (match sheet), (c) trip final standings. Tourneys and Leagues come later.
+- **The button:** the existing Share button opens a small choice: **Instagram Story**, **Snapchat**, **More…** (the normal Apple Share sheet). Instagram/Snapchat only show if that app is on the phone.
+- **The sticker:** a see-through PNG card (no background), with rounded corners, the score/result, course, date, team colors and a small Balata mark. Instagram gets the trip's two team colors as its background fade; the player adds their own photo behind it. Placeholders in the simulator are labeled as samples.
+- **How it works:** a small native iPhone module (`mobile/modules/story-share`, like `apple-place-card`): Instagram = picture on the clipboard + open `instagram-stories://share`; Snapchat = Snap's Creative Kit. Android uses each app's share intent (same module, Android side, later in the same part).
+- **Simulator:** a "Story sticker" entry in Building blocks showing each sticker with sample data, plus the states: both apps installed, neither installed, and share failed.
+- **Owner setup (one time, free):**
+  1. **Meta (Instagram):** developers.facebook.com → My Apps → Create App → copy the **App ID** → Vercel/EAS env var `EXPO_PUBLIC_FACEBOOK_APP_ID`.
+  2. **Snapchat:** kit.snapchat.com (Snap Kit developer portal) → new app → turn on **Creative Kit** → add both iPhone app IDs (`site.themaroon.app` and the dev one `site.themaroon.app.dev`) → copy the **Staging** and **Production client IDs** → EAS env vars `SNAP_CLIENT_ID_STAGING` / `SNAP_CLIENT_ID`. Snap must approve the app before Production works for everyone; Staging works for the owner's test accounts right away.
+- **Testing limit:** the native part can't be compiled on this Windows PC. It's checked by an EAS dev build on a real phone. The sticker picture + menu + fallback are checked in the simulator first.
+
+**Part 1b — Round share cards: Scorecard (basic) + Course (with the map) (owner 2026-12-17) — APPROVED 2026-12-17: full story background; Course card = a paid feature later (free = Scorecard card)**
+- **Scorecard card BUILT 2026-12-17 (uncommitted, not phone-checked):** `mobile/src/components/share/RoundShareCard.tsx` (360 × 640, saved at 1080 × 1920; reuses the recap's exported `Scorecard`), the add-on now also sends a whole background picture (`com.instagram.sharedSticker.backgroundImage`), recap Share → Instagram Story / More… both send this card (the old full-recap picture is only the fallback). The round sticker is gone (matches + standings keep theirs). Simulator: Building blocks → Story stickers → "Round" / "Round + match". Course card: after Cam's Round Wrapped merges.
+- **Why:** the first stickers are "boring". People share things that look like art of the round they played.
+- **Two levels for a round, picked automatically per course:**
+  1. **Scorecard card (basic, every round):** the scorecard part of Cam's Round Wrapped card, redone in Balata's colors: course name, round + date, big total + to par, the OUT / IN scorecard with our marks (circle birdie, double circle eagle, square bogey, double square double+), the key, and a big Balata logo. Built from our own scorecard marks (one-scorecard rule), so it works today on main.
+  2. **Course card (when the course is drawn):** Cam's Round Wrapped card (course drawn from OpenStreetMap, his branch `cam/explore-content`, approved 2026-12-17). Used automatically when the course passes his quality check; every newly drawn course upgrades with no app update.
+  - **Later (own plan):** hand-made art for signature courses, uploaded once in Balata HQ per course, replacing level 2 for that course.
+- **Sharing:** Share → **Instagram Story** / **More…** (same menu as Part 1). The card goes to Instagram as the **full story background** (phone-shaped, ready to post). More… = the same picture through the share sheet.
+- **Where:** the round recap's Share (replaces today's round sticker). Trip match and final standings stickers stay as they are.
+- **Order:** build the Scorecard card now (doesn't touch Cam's files). Hook up the Course card after Round Wrapped is merged into main.
+- **Open questions:**
+  1. Full story background (recommended, looks finished) or a sticker that sits over the player's own photo?
+  2. "Premium" = just the Course card look, or a paid feature later?
+- **Done =** recap Share → Instagram Story opens Instagram with the Scorecard card; a mapped course (after Cam's merge) sends the Course card instead; simulator shows both with sample data; type check + tests pass; checked on a real phone.
+
+### Part 2 — Ride + table buttons on itinerary plans — Size S
+- On a plan that has a place: **Get a ride** opens Uber with the drop-off already filled in (free link, no key needed). The Apple Maps directions button stays.
+- On a dinner plan: **Reserve a table** opens the restaurant's OpenTable or Resy page. OpenTable has no open booking API for small apps, so this is a link, not in-app booking. If the plan already has a reservation link, use that one.
+
+### Part 3 — Miles walked per round (Apple Watch / iPhone, Garmin through Apple Health) — Size M
+- With permission, read **steps + walking distance** from Apple Health during the round's start→finish time. It covers iPhone, Apple Watch, and Garmin (Garmin Connect can copy steps into Apple Health). Android later: Google Health Connect.
+- Shows on the scorecard ("4.2 mi / 9,800 steps" = example only) and powers a trip award: **Most Miles Walked**.
+- Garmin's own developer program has paused new access requests, so going through Apple Health is the route for now.
+- Needs a new app build (Health permission). Nobody is ever required to share.
+
+### Part 4 — Trip Gear — Size L
+- The organizer picks an item (hat, polo, quarter-zip, towel). The trip logo and team colors are put on automatically, with a preview.
+- Two ways to pay: the **organizer buys for everyone**, or **each player picks a size and pays for their own**.
+- Made and shipped by a print-on-demand company (Printful first: no minimums, has an ordering API, sends tracking).
+- **"Gear's on the way" card** on Trip Home with a live tracking bar; a push when it ships and when it's delivered.
+- **Order-by date:** "Order by <date> to have it before the trip," worked out from the trip's start date.
+
+### Part 5 — Tee Gift library — Size L (builds on Part 4)
+- A browsable library of tee gifts (towels, hats, ball markers, divot tools, balls, headcovers). The organizer picks gifts, adds the trip logo, sets how many, and orders for the whole group.
+- **Two kinds of items:**
+  1. **Order in the app:** print-on-demand items (no minimum, tracked inside the trip).
+  2. **Partner picks:** items with minimums, such as logo balls (often 6–12+), as links to the seller. Later: brand partners pay to be featured, which is the corporate pitch.
+- Library items are managed by admins on the website (`/admin`), so we can add gifts without a new app build.
+
+### Flags (Parts 4–5)
+- **Real money:** this is the first time Balata itself takes money. Card payments (Stripe + Apple Pay) are allowed for physical goods outside Apple's in-app purchase rules. Wagers stay retired; this is only for selling physical goods.
+- **Legal / ops:** sales tax, refunds/returns, wrong-size policy, and Terms of Service + Privacy updates. A lawyer should check this before launch.
+- **Logos:** only the trip's own logo/art. No course logos or brand logos without permission.
+
+### Open questions
+1. Order to build: 1 → 2 → 3 → 4 → 5 (recommended, quick wins first)?
+2. Trip Gear payment: organizer pays only, each player pays, or both?
+3. Should Balata add a markup on gear (money for the company), or sell at cost?
+4. Is Tee Gifts for Golf Trips only, or Tourneys and Leagues too?
+
+**Done =** each part is checked on a real phone; stickers open in Instagram and Snapchat; the ride/table links open the right place; miles only show with permission; and a test gear order goes from paying all the way to delivered in the trip card.
+
+## Feature: Destination snapshots on the Join page (Top 50 golf trip places) (owner idea 2026-12-17) — APPROVED + STEP 1 BUILT 2026-12-17 (uncommitted, not phone-checked); supabase/golf_destinations.sql RUN in prod 2026-12-17; photos added in HQ; needs website deploy before the app build
+
+**Side:** App + Server (+ Website /admin editor in Step 2)
+
+### Why
+When someone is invited to a golf trip in a famous golf place, the Join page gets them excited about where they're going: a great photo and "Top 10 golf courses in Scottsdale". It's also the start of our ad space. People going on golf trips are exactly who resorts want to reach, so this same spot later carries **Sponsored** resort cards. Covering about 50 top golf trip places should cover most trips. Anywhere else simply shows nothing until we add it.
+
+### Rules (owner decided)
+- **Honest Top 10.** Balata's ranking can't be bought. Paid content is a separate card marked **Sponsored** and never changes the Top 10.
+- **Balata mark, not a watermark on the photo.** Our own (unsponsored) content shows a small Balata mark **under** the photo, next to a full credit line for the photographer or course ("Photo: Jane Doe, CC BY-SA 4.0" or "Photo: We-Ko-Pa Golf Club"). We never put our logo on someone else's photo.
+- **Circles, not exact names.** Each destination has a center point and a circle (for example, Pinehurst is about 25 miles, so a trip in Southern Pines or Aberdeen still gets Pinehurst). If a trip is inside two circles, the closer center wins.
+- **No per-view photo costs** (owner rule). Photos are saved once in our storage: free-license photos with credit to start, or photos a course or resort gives us.
+
+### What the person sees
+**Join page (trip invites only to start):** a fixed-size snapshot box, the same size every time. If the trip isn't in any circle, or has no map spot, there's no box and the page looks like it does today.
+```
+┌──────────────────────────────────┐
+│ [ photo: saguaros by a fairway ] │
+├──────────────────────────────────┤
+│ (B) Balata Pick  Photo: J. Doe   │  ← our mark + full credit, under the photo
+│ Top 10 golf courses in Scottsdale│
+│ We-Ko-Pa  TPC Scottsdale  Troon  │
+│                    Check it out ›│
+└──────────────────────────────────┘
+```
+- Placement: between the Who's in row and Your card (the page's spare space). The Join page doesn't scroll, so on small phones the snapshot uses its short form: a smaller photo with the title line only.
+- **Check it out** opens the **Destination page** (new app page, `destinations/[slug]`): the big photo with its credit and Balata mark, the place name, the Top 10 list (rank, short course name via courseDisplayName, one-line why). Tapping a course opens our course page when we know the course, otherwise course search filled in with its name. In Step 3, Sponsored cards go at the bottom.
+
+### Data (Server)
+- New tables (owner runs the SQL): `golf_destinations` (slug, name, region, lat, lng, radius_miles, photo_path, photo_credit, photo_license, photo_source_url, active) and `golf_destination_courses` (destination, rank 1–10, name, course_ref nullable, blurb). The public can read active rows; only admins write.
+- Photos go in a Supabase storage bucket `destination-photos` (public read).
+- Trip join replies (`/api/golf-trips/join/<code>`, `/invitations/<token>`, `/api/app/invites/trip/<id>`) add `destination` (or null) using the trip's saved lat/lng. That way the phone needs no extra call. Plus `GET /api/app/destinations/<slug>` for the Destination page.
+- The circle math is a small shared, tested function in `lib/` (miles between two points, closest center wins).
+
+### Steps
+1. **Step 1:** tables + SQL with the first 50 destinations filled in (centers, circles, Top 10s, photos with license and source link recorded), the snapshot on the trip Join pages, the Destination page, and a simulator (Building blocks → Simulators). Sim states: inside a circle, edge of a circle (Southern Pines → Pinehurst), in two circles, no match, no map spot, photo didn't load, small phone.
+2. **Step 2:** a website /admin Destinations editor (owner/Cam can change photos, credits, circles and Top 10s).
+3. **Step 3:** Sponsored cards (separate, labeled, never inside the Top 10) + simple counts of views and taps to show advertisers. Separate approval when a resort is ready.
+
+### Not in this
+Tourneys and Leagues (they don't have a trip location; maybe later). Booking, prices, ads, AI-written lists, and Google photos.
+
+### Owner to check
+- I draft the 50 places and their Top 10s; you skim and fix any you disagree with before the SQL is run.
+- Each photo's license is recorded with a link to its source. You give the photos a quick look before they go live.
+
+**Done =** a trip in Southern Pines shows the Pinehurst snapshot on the Join page, and a trip in a town not on the list shows nothing. Check it out opens the Destination page, every photo shows its credit, the sim covers every state, and it has been checked on a phone.
+
+## Feature: Balata Course Library + GPS + Round Wrapped (owner request 2026-12-17) — DRAFT, revised after Codex Astra review 2026-12-17, waiting for owner approval
+**Side:** Website (HQ Courses dashboard + mapping tool) + Server (`/api/app/courses/*`) + App (GPS screen)
+Full design: `docs/superpowers/specs/2026-12-17-golf-gps-design.md`.
+- Step 1: HQ Courses dashboard (`/admin/hq/courses`) + one hole done end to end: Pebble Beach #18 (Scorecard, Map, GPS preview, Wrapped live; Balata style / 3D / Shots coming soon).
+- Step 2: App GPS screen on Google satellite (Grint-style hole view).
+- Step 3: Owner hand-maps Mission Hills Pete Dye (trip Jan 6–9, 2027).
+- Step 4: Cam's Round Wrapped reads the same shapes.
+- Capture once, reuse, refine: tees (boxes), greens, hole lines, fairways, bunkers, water, tree areas/trees, cart paths, boundary; heights/slopes/tree heights come from USGS later. Never trace Google imagery.
+
+## Feature: Email list with topics from the website "Notify me" box (owner request 2026-12-17) — APPROVED + BUILT 2026-12-17 (uncommitted); supabase/launch_interest_marketing.sql NOT run; Resend key needs Full access
+
+**Side:** Website (Notify me box) + Server (waitlist API, Resend sync) + one SQL file. No app change (owner: website only for now).
+
+**Owner decisions (2026-12-17):** (1) ask only on the website for now; (2) several topics; (3) everyone already on the waitlist counts as opted in to all topics.
+
+**What changes for a visitor:**
+- The Notify me box gets one unticked checkbox under the email: "Also email me Balata news, features, and golf games. Unsubscribe anytime."
+- Not ticked → they stay on the waitlist only (thank-you email now, launch email later), same as today.
+- Ticked → also added to the Balata email list with all topics on. Every list email has a "Manage preferences / unsubscribe" link (Resend's own page) where they turn topics off or leave completely.
+
+**Topics (created in Resend, people can turn each one off):**
+1. Launch & big news — the app launch and major announcements
+2. New features — what's new in Balata
+3. Golf games & tips — Balata Press and other games to try
+4. Events — tournaments, leagues and Balata Live events
+
+**How it works:**
+- Our database stays the record of proof: new columns on `launch_interest` save whether they said yes, when, where (which page), and the exact checkbox wording they saw.
+- Resend holds the mailing list: each yes becomes a Resend contact with the 4 topics on. Owner writes and sends list emails from the Resend dashboard ("Broadcasts"); Resend adds the unsubscribe link and handles one-click unsubscribe for Gmail/Yahoo.
+- If Resend is down, the signup still saves; a "not synced yet" mark lets an admin re-send them later (button on /admin).
+- Existing waitlist emails: marked yes with source "waitlist before checkbox (owner decision 2026-12-17)" and added to Resend once, by an admin button.
+- Same spam protection as today (5 tries a minute). Repeat emails still get the same answer, so nobody can tell who signed up.
+
+**Owner steps:**
+1. Run `supabase/launch_interest_marketing.sql` in Supabase (adds the proof columns; marks existing rows as yes).
+2. Resend: make sure RESEND_API_KEY has "Full access" (a "sending only" key can't add contacts). If not, make a new full-access key and replace it in Vercel.
+3. Add a mailing address (a PO box is fine) to the footer of your Resend broadcast template; the law (CAN-SPAM) needs one on every marketing email.
+4. Recommended, not required: add a separate sending address for list emails in Resend (e.g. news.balatagolfapp.com) so marketing never affects sign-up code emails.
+
+**Not in this version:** app sign-up / app Settings switch, automatic welcome series, emails based on what people do, a list-email composer inside HQ.
+
+**Done =** ticked box creates a Resend contact with 4 topics + a saved proof row; unticked box only joins the waitlist; existing emails imported once; Resend down never loses a signup; tests for the save/sync rules, typecheck, lint and app-first check pass.
+
+### Step 1 as built (2026-12-17)
+- **Data:** `scripts/destinations/destinations.json` = the one list (50 places, circles, 3–10 courses each in our own words). `node scripts/destinations/build-sql.mjs` writes `supabase/golf_destinations.sql` (tables, `destination-photos` bucket, seed; re-runnable) and `docs/destinations/top-50-review.md`.
+- **Changes from the plan:** a place lists 3–10 courses and the title shows the real count ("Top 4 golf courses in Streamsong"), so weak courses never pad a list. A place stays hidden until its photo is picked. The list swaps weak US spots for real trip places (St Andrews, Ayrshire, Kerry, Northern Ireland, Cabo, Punta Cana, Riviera Maya, Cabot, the Hawaiian islands, Streamsong, St. George, Biloxi).
+- **Photos:** `node scripts/destinations/find-photos.mjs --all` lists up to 5 free-license Commons photos per place in `docs/destinations/photo-candidates.md` (43 of 50 found; 7 need a course/Unsplash photo). The owner picks one per place: copy credit, license, sourceUrl and imageUrl into the JSON's `photo`. Then `node scripts/destinations/upload-photos.mjs` (try `--dry-run` first) shrinks each to ≤200 KB WebP, uploads it, and fills in `photo.path`. Rebuild the SQL after that.
+- **Server:** `lib/platform/destinations.ts` (circle math, tested), `destinationsLookup.ts` + `destinationsServer.ts`; the trip link, trip invite token and friend invite replies carry `destination`; `GET /api/app/destinations/<slug>`. If the tables don't exist yet, the snapshot is simply missing.
+- **App:** `DestinationSnapshot` on the three trip Join pages (short form on short phones or when the handicap box shows), new `destinations/[slug]` page, and the Join screen sim's Check it out opens a sample Destination page.
+
+
+## Feature: Balata Locations library (HQ → Courses → Locations): photos, recommendations, articles, sponsors (owner request 2026-12-17) — APPROVED 2026-12-17 (all 5 phases); PHASE 1 BUILT 2026-12-17 (uncommitted, not checked signed-in); golf_destinations.sql + locations.sql RUN in prod 2026-12-17; needs website deploy
+
+**Side:** Website (HQ Courses → Locations + public article pages later) + Server + App (player sharing)
+
+### Why
+Owner (2026-12-17): one database of everything we know about each golf trip place, all ours: photos, recommendations, articles, sponsors. When we write a blog post about the best trip places, fill the app's Destination pages, or sell a resort a spot, we pull from one place. Modeled on AllTrails: every location has its own page made of photos (ours and players'), reviews, lists and guides, and players add to it after they go. Every item carries clear labels (where it's used, scheduled, sponsored) so we always know what's where. This replaces the earlier "Balata photo library" draft, which becomes the Photos part of this.
+
+### The model (AllTrails, applied to golf trips)
+A **Location** (Scottsdale, Pinehurst…; starts with the 50) is the hub. Everything hangs off it:
+| Part | What it is | Whose |
+|---|---|---|
+| **Overview** | name, circle on the map, short intro, best months, nearest airport, drive times | ours |
+| **Photos** | gallery + one ★ cover; each photo can also be tied to a course | ours, players' (approved), courses', free-license |
+| **Courses** | Balata's ranked Top list with one-liners; links to our Course Library | ours |
+| **Recommendations** | places to stay, eat, drink and do, linked to our existing Places data (saves + ratings) with our own notes | ours + players' ratings |
+| **Articles** | our write-ups ("48 hours in Pinehurst", "Best Scottsdale buddy trip") written in HQ, published to the website (and later the app) | ours |
+| **Player reviews** | "How was Scottsdale?" stars + a few words + photos, after a trip | players' (approved) |
+| **Sponsors** | location-specific paid spots (a resort, a course, a bar) with dates and placement | paid, always labeled Sponsored |
+
+### Labels on everything (owner 2026-12-17)
+Every photo, recommendation, article and sponsor shows the same set of labels in HQ:
+- **Status:** Draft, Waiting for review, Scheduled (with date), Live, Off, Ended (sponsors), Removed (player took it down).
+- **Used in:** Join snapshot, App Destination page, Website article, Website location page, App feed, Sponsored card. HQ fills these in itself, so you can see exactly where each thing shows.
+- **Source:** Balata, Player (@name), Course/resort, Free license, Sponsor.
+- **Sponsored:** yes/no, with the sponsor, dates and placement.
+- **Your own tags** (free text, e.g. "buddy trip", "winter", "bachelor party") to find things fast and build articles from.
+Filters on every list use these labels: "everything Sponsored in Scottsdale", "scheduled this month", "player photos waiting".
+
+### HQ → Courses → Locations
+- **Locations list:** each place with counts (photos, recs, articles, live sponsors) and what's missing ("no cover photo").
+- **Location page** with tabs: Overview · Photos · Courses · Recommendations · Articles · Reviews · Sponsors.
+- **Photos tab:** grid, On/Off, ★ cover, Add photos (drag a folder on a computer; on iPhone Safari it opens your Photo Library; shrunk in the browser before upload), credit + license menu (Balata, Player, Course/resort permission, CC0/PD, CC BY, CC BY-SA, Unsplash; NC/ND/Google not choosable). "Add from link" for the Commons candidates already found.
+- **Articles tab:** title, cover photo (from the library), body with pictures from the library, Schedule or Publish, labels. Published articles become public website pages (`/destinations/<slug>/<article>`) built for Google search, like the golf games pages.
+- **Sponsors tab:** sponsor name, logo/photo from the library, link, placement (Join snapshot card, Destination page, article, feed), start and end dates, and view/tap counts. Shown only as a separate card marked **Sponsored**; never inside the Top list (existing rule).
+- **Review queue** (all locations): waiting player photos and reviews with Approve (optionally make cover) or Decline + reason.
+
+### Players (app, AllTrails style)
+- **The ask:** the day after a trip in one of our places ends, a slide-up asks "How was Scottsdale?": stars, a few words, up to 10 photos from their Photo Library, an optional course. The same "Share" button is always on the Destination page.
+- **Agreement** (must tick): "I took these photos. Balata may show them in the app, on its website and in its marketing, with my username as credit. I can remove them anytime. People in them are OK being shown." We save when and which version they agreed to.
+- Waiting uploads sit in a **private** folder until approved. Approved → push "Your photo of Scottsdale is now on Balata", plus "Photos featured: N" on their profile. **My photos** in Settings lets them remove one anytime, and it comes down everywhere.
+
+### Data (owner runs the SQL)
+- `golf_destinations` grows into **locations** (adds intro, best months, airport, tags).
+- `location_photos`, `location_recommendations` (links to existing `places`), `location_articles`, `location_reviews`, `location_sponsors`.
+- Every item has: location, status, scheduled_at, source, sponsor (nullable), tags. "Used in" is worked out by the server from where it's placed.
+- Buckets: public `destination-photos` + private `photo-submissions`.
+- Only the server writes. HQ needs platform admin. Players can only add and remove their own.
+
+### Phases (each approved separately)
+1. **Locations + Photos:** the Locations list and page (Overview, Photos, Courses), labels and filters, upload from computer/iPhone, cover → app snapshot. (Replaces the JSON editing.)
+2. **Player photos + reviews:** the post-trip ask, agreement, review queue, thank-you push, My photos.
+3. **Articles:** write, schedule and publish location articles to the website.
+4. **Recommendations:** curate stay/eat/drink/do per location from our Places data, with notes.
+5. **Sponsors:** location sponsors with dates, placements, Sponsored cards and view/tap reports.
+
+### What stays ours
+Our photos, players' approved photos (under their agreement), our rankings, notes, articles and reviews. The Places backbone (Overture) is open data that others can use too, but our saves, ratings and notes on top of it are ours.
+
+### Owner to check
+- The player agreement wording is a draft: lawyer review with the Terms/Privacy drafts.
+- Approvers to start: you and Cam (platform admins).
+
+**Done (Phase 1) =** in HQ on your iPhone you open Courses → Locations → Scottsdale, add a photo from your Photo Library, star it as the cover, and a Scottsdale trip's Join page shows it. Its labels say "Live, Used in: Join snapshot, Destination page". Turning it Off removes it everywhere.
+
+### Phase 1 as built (2026-12-17)
+- **HQ:** `/admin/hq/courses/locations` (list: On/Off, photos live/total, "Needs a cover", courses; search) and `/admin/hq/courses/locations/<place>` with tabs Overview, Photos, Courses (Recommendations, Articles, Reviews, Sponsors show "soon"). The Courses page has a "Locations" button.
+- **Photos tab:** pick a license and credit (default "Photo: Balata"), plus tags, then "Add photos" (many at once; iPhone Safari opens the Photo Library). Each photo is shrunk in the browser, then the server makes a 1600px WebP and a 400px thumb. "Add from link" takes a Commons file page, checks the license and fills in the credit. Every card has ★ cover, Turn off / Make live, Schedule, Edit (credit, tags), Delete, and labels (status, where it's used, source, "Not sponsored", #tags). Filters by status and source.
+- **Courses tab:** reorder, edit, add or remove (3 to 10), then Save. **Overview:** On/Off, name, short name, circle miles, intro, best months, airport, tags.
+- **App:** the snapshot uses the place's live ★ cover. No photo = no snapshot (the old one-photo columns only count until the library exists).
+- **Setup files:** `supabase/golf_destinations.sql` (places; re-running only adds new places, so HQ owns them after the first run) then `supabase/locations.sql` (photo library, 1 MB photo limit). Code: `lib/platform/locations.ts` (rules, tested), `lib/platform/locationsServer.ts`, `app/api/admin/locations/[[...segments]]`, `components/admin/hq/locations/*`. `sharp` added to package.json at the version already installed (0.35.4).
+
+
+## Feature: Welcome series + HQ Email schedule + HQ Social schedule (owner request 2026-12-17) — DRAFT, waiting for approval
+
+**Side:** Website (Balata HQ pages, admin only) + Server (timer route, Resend) + SQL. No app change.
+
+**Owner decisions (2026-12-17):** welcome series only for people on the email list (ticked the box, or the 3 pre-checkbox waitlist people); social = planner + reminder (no auto-posting); accounts = Instagram, TikTok, X, Facebook, YouTube; admins only; a list email can't be scheduled until a test copy was sent to yourself.
+
+### Phase 1 — Welcome series (list people only)
+- Day 0: the existing waitlist thank-you (everyone), plus one line for list people: "You're also on the Balata email list. Pick your topics or unsubscribe anytime."
+- Day 3: "What Balata will do for your golf trip" (the trip side: teams, live leaderboard, Predict).
+- Day 7: "Try Balata Press on your next round" + "invite your golf friends to the waitlist".
+- Exact words written in Phase 1 and approved by the owner before anything sends. Same look as the thank-you email.
+- Each email has a working one-click unsubscribe (our own /email/unsubscribe page + the List-Unsubscribe header Gmail/Yahoo want). Unsubscribing marks them off in our database and in Resend; the series stops.
+- A person gets each series email once, ever (saved per person). Unsubscribed = nothing more.
+
+### Phase 2 — HQ "Email" page (/admin/hq/email)
+- List of list emails: Draft / Test sent / Scheduled / Sent / Cancelled, newest first.
+- Write one: subject, preview line, body (paragraphs, headings, a button with a link, a picture), which topic it's for (one of the 4), date + time (Central time).
+- "Send test to me" emails it only to the signed-in admin. The Schedule button unlocks only after a test; changing anything locks it again.
+- Schedule = handed to Resend Broadcasts with the time, so Resend sends it on time and adds the unsubscribe link. Cancel works until it goes out.
+- Shows the welcome series too (read-only): how many people got each email.
+
+### Phase 3 — HQ "Social" page (/admin/hq/social)
+- Calendar (month + week) and a list of planned posts: Draft / Scheduled / Reminder sent / Posted / Skipped.
+- Write one: which accounts (Instagram, TikTok, X, Facebook, YouTube), post type (post, Reel/short video, story), caption with a live character counter per account (e.g. X 280), photos/videos (stored privately in Supabase), date + time, notes.
+- At post time HQ emails balatagolfapp@gmail.com the caption + media download links, so posting takes a minute from the phone. Then "Mark as posted" (paste the post link) or "Skip".
+- The HQ calendar also shows scheduled list emails, so everything going out is in one view.
+
+### How the timing works
+- One timer: a database job every 5 minutes (same setup as supabase/push_reminders_cron.sql) calls /api/internal/hq-schedule, which sends due welcome-series emails and social reminders. List emails are timed by Resend itself.
+- Every send is recorded first, so a slow or repeated timer run never sends twice.
+
+### Owner steps
+1. Run the SQL files (one per phase; explained before each): series sends + unsubscribe, HQ emails table, social posts table + private media folder, and the timer (paste CRON_SECRET in Supabase only, like push reminders).
+2. Approve the welcome series words (Phase 1).
+
+### Open question
+1. The 3 people already on the list: start them on the Day 3 + Day 7 emails too? (recommended: yes)
+
+**Order:** Phase 1 → 2 → 3, one commit each, owner checks each before the next.
+
+**Done =** list people get Day 3 and Day 7 once; unsubscribe stops everything; an HQ email can't be scheduled without a test and goes out on time via Resend; a social post's reminder arrives at its time with caption + media; tests for timing/locking/once-only rules, typecheck, lint, access-rule and app-first checks pass.

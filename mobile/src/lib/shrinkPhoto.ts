@@ -4,14 +4,15 @@ import { supportedPhotoType } from "~/lib/photoFallback.ts";
 type PhotoFile = { uri: string; name: string; type: string };
 export type PickedPhoto = { uri: string; name?: string | null; type?: string | null };
 
-/** A profile photo made small before upload (800px JPEG): phone photos are usually over the server's 3 MB limit.
+/** A profile photo made small before upload (512px JPEG, about 60–100 KB): big enough for every circle in the app, and
+ *  small to download for everyone who sees it (docs/architecture/scaling.md; phone photos are often over the 3 MB limit).
  *  `shrunk: false` = this build doesn't have the native shrinker (expo-image-manipulator), so the full photo is sent. */
 export async function shrinkPhoto(picked: PickedPhoto): Promise<(PhotoFile & { shrunk: boolean }) | null> {
   try {
     // Older builds may not have this native module. Load it only when needed so those builds still open.
     const { ImageManipulator, SaveFormat } = await import("expo-image-manipulator");
-    const image = await ImageManipulator.manipulate(picked.uri).resize({ width: 800 }).renderAsync();
-    const saved = await image.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
+    const image = await ImageManipulator.manipulate(picked.uri).resize({ width: 512 }).renderAsync();
+    const saved = await image.saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
     return { uri: saved.uri, name: "photo.jpg", type: "image/jpeg", shrunk: true };
   } catch {
     const type = supportedPhotoType(picked.name, picked.type);

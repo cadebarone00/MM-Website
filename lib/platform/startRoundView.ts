@@ -1,7 +1,7 @@
 import { liveActivityFromMatch } from "@/lib/notifications/liveActivityFromMatch";
 import { teeClock } from "@/lib/notifications/format";
 import { matchScoring, type GolfMatchPreview } from "./golfTripPreviewFixture.ts";
-import { groupStarted, parsReady, type TripRoundScoring } from "./tripScoring.ts";
+import { groupStarted, parsReady, playerStarted, type TripRoundScoring } from "./tripScoring.ts";
 
 /**
  * The Start round screen (project_specs.md "Start round", design claude.ai/artifact/UbAs6YhpdpzjrJPPEteBNP): everything it
@@ -21,8 +21,12 @@ export type StartRoundView = {
   attestee: string | null; attester: string | null;
   /** The round's course + pars are set; until then Start round waits (owner rule 2026-11-29). */
   ready: boolean;
-  /** Who started it and when (ISO); null = not yet. */
+  /** Who started it and when (ISO); null = not yet. With per-player Start (Round Moments Step 2) this is MY Start ("you"). */
   started: { by: string; at: string } | null;
+  /** The organizer turned this round on (Round Moments Step 2); true on a database without turn-on. */
+  turnedOn: boolean;
+  /** My group: how many pressed Start, of how many (per-player Start only; null = the old one-tap group start). */
+  pressed: { count: number; of: number } | null;
 };
 
 export function startRoundView(input: { scoring: TripRoundScoring; meId: string; tripId: string; tripName: string; course: string | null;
@@ -47,7 +51,10 @@ export function startRoundView(input: { scoring: TripRoundScoring; meId: string;
     players: players.map((p) => ({ name: p.profileId === meId ? "You" : p.displayName, initials: initials(p.displayName), me: p.profileId === meId, profileId: p.profileId })),
     attestee: scoring.attestationRequired === false ? null : nameOf(players.find((p) => p.attesterProfileId === meId)?.profileId ?? null), attester: scoring.attestationRequired === false ? null : nameOf(mine.attesterProfileId),
     ready: parsReady(scoring),
-    started: groupStarted(group) && group.startedAt ? { by: group.startedBy === meId ? "you" : nameOf(group.startedBy ?? null) ?? "the organizer", at: group.startedAt } : null,
+    started: mine.startedAt ? { by: "you", at: mine.startedAt }
+      : playerStarted(group, meId) && group.startedAt ? { by: group.startedBy === meId ? "you" : nameOf(group.startedBy ?? null) ?? "the organizer", at: group.startedAt } : null,
+    turnedOn: scoring.turnedOnAt !== null || groupStarted(group),
+    pressed: mine.startedAt !== undefined ? { count: players.filter((p) => p.startedAt).length, of: players.length } : null,
   };
 }
 

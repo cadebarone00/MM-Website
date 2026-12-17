@@ -18,6 +18,9 @@ struct RoundActivityAttributes: ActivityAttributes {
   struct ContentState: Codable, Hashable {
     /// pre · live · over · final
     let step: String
+    /// Which colors: "balata" (dark green + gold, the default) or "maroonMasters" (maroon + MM gold).
+    /// Optional so activities started by older builds (no look) still decode; nil = Balata.
+    let look: String?
     let teams: Teams?
     let board: [Row]
     let header: String?

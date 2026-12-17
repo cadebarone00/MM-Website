@@ -1,0 +1,52 @@
+import "server-only";
+import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { libraryIdFromRef } from "../courseRefs";
+import { getCourseLibrary } from "../repository/courseLibrary";
+import type { CourseAdminDeps, MapPlace } from "./adminApi";
+import { createCourseMapStore, type CourseMapStore } from "./courseMapStore";
+
+/**
+ * The real wiring for the Course Library's map data. Server-only: Supabase is called with the service-role key (never
+ * sent to the browser), and only the functions in supabase/course_map_features.sql are called.
+ */
+export function getCourseMapStore(): CourseMapStore {
+  return createCourseMapStore(async (fn, args) => {
+    const { data, error } = await createSupabaseServiceRoleClient().rpc(fn, args);
+    if (error) throw new Error(`${error.message}${error.details ? ` (${error.details})` : ""}`);
+    return data;
+  });
+}
+
+/**
+ * Place lookup by name, through OpenStreetMap's Nominatim search (free; their policy asks for an identifying
+ * User-Agent and at most one request a second, which an admin typing a course name stays far under).
+ */
+async function searchPlaces(text: string): Promise<MapPlace[]> {
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&q=${encodeURIComponent(text)}`;
+  const response = await fetch(url, { headers: { "User-Agent": "BalataGolf/1.0 (balatagolfapp@gmail.com)", Accept: "application/json" }, signal: AbortSignal.timeout(10_000), cache: "no-store" });
+  if (!response.ok) throw new Error(`Nominatim answered ${response.status}`);
+  const rows = await response.json() as { display_name?: unknown; lat?: unknown; lon?: unknown }[];
+  if (!Array.isArray(rows)) throw new Error("Nominatim sent something unexpected");
+  return rows.flatMap((row) => {
+    const lat = Number(row.lat), lng = Number(row.lon);
+    return typeof row.display_name === "string" && Number.isFinite(lat) && Number.isFinite(lng) ? [{ label: row.display_name, lat, lng }] : [];
+  });
+}
+
+/** What the HQ Courses API needs besides the admin check. */
+export function courseAdminData(): Omit<CourseAdminDeps, "authorize"> {
+  const library = getCourseLibrary();
+  return {
+    store: getCourseMapStore(),
+    searchPlaces,
+    getCourse: async (id) => (await library.getCourseById(id))?.course ?? null,
+    // A search result is either already in the library ("maroon:<id>") or a GolfCourseAPI id to import
+    // (GolfCourseAPI scorecard → OpenStreetMap shapes → green targets). A provider failure saves nothing.
+    importCourse: async (ref) => {
+      const libraryId = libraryIdFromRef(ref);
+      if (libraryId) return (await library.getCourseById(libraryId)) ? { id: libraryId } : null;
+      const added = await library.getOrImportCourse(ref);
+      return added ? { id: added.entry.course.id } : null;
+    },
+  };
+}

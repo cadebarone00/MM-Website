@@ -1,6 +1,6 @@
 import { holeRange, holeYardsFor, playOrder, roundStats } from "./personalRound.ts";
 import type { SharedRound } from "./sharedRoundTypes.ts";
-import type { TripRoundScoring } from "./tripScoring.ts";
+import { playerStarted, type TripRoundScoring } from "./tripScoring.ts";
 import type { CodeTournament } from "./codeTournaments.ts";
 import type { League } from "./leagues.ts";
 import type { LiveRoundInput, LiveRoundPlayer } from "./liveRounds.ts";
@@ -47,7 +47,7 @@ export function fromTripScoring(input: {
   par: number[] | null; yards: (number | null)[] | null; match: string | null; team: string | null;
 }): LiveRoundInput | null {
   const group = input.scoring.groups.find((g) => g.players.some((p) => p.profileId === input.player.profileId));
-  if (!group || !group.startedAt) return null;
+  if (!group || !playerStarted(group, input.player.profileId)) return null; // live once I pressed Start (Round Moments Step 2)
   const me = group.players.find((p) => p.profileId === input.player.profileId)!;
   // The player's own entry wins over an attester's for the same hole.
   const byHole = new Map<number, TripRoundScoring["entries"][number]>();
@@ -62,7 +62,7 @@ export function fromTripScoring(input: {
     order: aroundFrom(group.startHole), par: input.par ?? ALL_18.map(() => 4), parsKnown: input.par !== null, yards: input.yards,
     scores: [...byHole.values()].map((e) => ({ hole: e.hole, strokes: e.strokes, putts: e.putts, fairway: e.fairway, green: e.green })),
     tracked: { putts: true, fairways: true, greens: true },
-    startedAt: group.startedAt, finishedAt: me.submittedAt, event: { name: input.tripName, extra: { kind: "trip", match: input.match, team: input.team } },
+    startedAt: (me.startedAt ?? group.startedAt) as string, finishedAt: me.submittedAt, event: { name: input.tripName, extra: { kind: "trip", match: input.match, team: input.team } },
   };
 }
 

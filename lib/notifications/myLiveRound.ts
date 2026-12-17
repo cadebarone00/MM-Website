@@ -1,6 +1,7 @@
 import { courseDisplayName } from "@/lib/platform/courseShortName";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
-import type { TripRoundScoring } from "@/lib/platform/tripScoring";
+import { delayLabel, playerStarted, type TripRoundScoring } from "@/lib/platform/tripScoring";
+import { tripModForCode } from "@/lib/platform/tripMods";
 import { liveActivityFromMatch } from "./liveActivityFromMatch.ts";
 import { minutesUntil } from "./format.ts";
 import type { MyTripRound } from "./reminders.ts";
@@ -23,6 +24,8 @@ export const START_PROMPT_MINUTES = 5;
 
 export type MyLiveRoundInput = {
   tripId: string; tripName: string;
+  /** The trip's code (golf_trips.trip_code): the Maroon Masters trip's Live Activity uses its colors (tripMods.ts). */
+  tripCode?: string | null;
   /** My profile id, and my name as the trip's leaderboard shows it (null = not playing on this trip). */
   meId: string; me: string | null;
   /** Every round on the schedule with my tee time (reminders.ts myTripRounds). */
@@ -49,6 +52,15 @@ export function myLiveRound(input: MyLiveRoundInput): MyLiveRound | null {
   const ordered = [...input.rounds].sort((a, b) => a.number - b.number);
   const last = ordered.at(-1)?.number ?? 0;
 
+  // Up next (Round Moments Step 3, owner 2026-12-16): once today's earlier round is over for my group and its 60 min
+  // Post Round has passed, the NEXT round today shows right away (tee time countdown), not only 60 min before its tee.
+  const scoredRound = scoring ? ordered.find((r) => r.number === scoring.roundNumber) ?? null : null;
+  const scoredGroup = scoring?.groups.find((g) => g.players.some((p) => p.profileId === meId)) ?? null;
+  const scoredSubmits = scoredGroup?.players.map((p) => p.submittedAt) ?? [];
+  const upNextRound = scoring && scoredRound?.date === today && scoredSubmits.length > 0 && scoredSubmits.every((at) => !!at)
+    && input.now.getTime() - Math.max(...scoredSubmits.map((at) => Date.parse(at as string))) >= OVER_MINUTES * 60000
+    ? scoring.roundNumber + 1 : null;
+
   // Latest round first: once a later round is showing, it wins.
   for (const round of [...ordered].reverse().filter((r) => r.date === today)) {
     const sheet = scoring && scoring.roundNumber === round.number ? scoring : null;
@@ -65,9 +77,9 @@ export function myLiveRound(input: MyLiveRoundInput): MyLiveRound | null {
       const lastSubmit = Math.max(...submits.map((at) => Date.parse(at as string)));
       if (input.now.getTime() - lastSubmit >= OVER_MINUTES * 60000) continue;
       state = round.number >= last ? "final" : "over";
-    } else if (input.startRound ? !!group?.startedAt : entries.length > 0 || (teeAt !== null && teeAt <= nowLocal)) {
+    } else if (input.startRound ? !!group && playerStarted(group, meId) : entries.length > 0 || (teeAt !== null && teeAt <= nowLocal)) {
       state = "live";
-    } else if (teeAt !== null && (teeAt <= nowLocal || minutesUntil(teeAt, nowLocal) <= POP_UP_MINUTES)) {
+    } else if (teeAt !== null && (teeAt <= nowLocal || minutesUntil(teeAt, nowLocal) <= POP_UP_MINUTES || round.number === upNextRound)) {
       state = "pre";
     } else {
       continue;
@@ -81,7 +93,10 @@ export function myLiveRound(input: MyLiveRoundInput): MyLiveRound | null {
       teeTime: state === "pre" ? teeAt : state === "over" ? next?.teeAt ?? null : null,
       nextCourse: next ? courseDisplayName(next.course) : null, updatedAt,
     });
-    return { key: `${input.tripId}:${round.number}`, activity, nowLocal };
+    const look = tripModForCode(input.tripCode) === "maroon-masters" ? "maroonMasters" as const : "balata" as const;
+    // Play suspended (Step 5a): the round's open delay shows while it's live.
+    const suspended = state === "live" && sheet?.delay ? delayLabel(sheet.delay) : null;
+    return { key: `${input.tripId}:${round.number}`, activity: { ...activity, look, ...(suspended ? { suspended } : {}) }, nowLocal };
   }
   return null;
 }
@@ -104,7 +119,7 @@ export function startPromptDue(input: Pick<MyLiveRoundInput, "tripId" | "meId" |
     const sheet = input.scoring && input.scoring.roundNumber === round.number ? input.scoring : null;
     const group = sheet?.groups.find((g) => g.players.some((p) => p.profileId === input.meId)) ?? null;
     if (sheet && !group) continue;
-    if (group?.startedAt) continue; // already started
+    if (group && playerStarted(group, input.meId)) continue; // I already pressed Start
     return { tripId: input.tripId, round: round.number, teeAt: round.teeAt };
   }
   return null;

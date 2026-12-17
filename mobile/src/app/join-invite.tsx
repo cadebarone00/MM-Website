@@ -3,9 +3,10 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Alert } from "react-native";
 import { isEventKind, type EventKind } from "@/lib/platform/eventInvites";
 import { joinPlayersFromJson, type InviteJoinView } from "@/lib/platform/joinPlayers";
+import { destinationFromJson } from "@/lib/platform/destinations";
 import { JoinInvitePage, type JoinInvite } from "~/components/join/JoinInvitePage.tsx";
 import { apiJson } from "~/lib/api.ts";
-import { joinPagePlayers, leagueJoinInvite, openJoinPlayer, tourneyJoinInvite, tripJoinInvite, typedHandicap } from "~/lib/joinInvite.ts";
+import { joinDestination, joinPagePlayers, openDestination, leagueJoinInvite, openJoinPlayer, tourneyJoinInvite, tripJoinInvite, typedHandicap } from "~/lib/joinInvite.ts";
 import { useJoinMe } from "~/lib/joinMe.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 
@@ -52,7 +53,7 @@ export default function JoinInviteScreen() {
       if (!live) return;
       if (!r.ok) { setLook({ status: "error", message: r.error }); return; }
       const view = r.body.view ?? null;
-      setLook({ status: "ready", view: view ? { ...view, players: joinPlayersFromJson(view.players) } : null });
+      setLook({ status: "ready", view: view ? { ...view, players: joinPlayersFromJson(view.players), destination: destinationFromJson(view.destination) } : null });
     });
     return () => { live = false; };
   }, [valid, kind, params.id]);
@@ -97,5 +98,7 @@ export default function JoinInviteScreen() {
     action={action} busy={busy} problem={error} onBack={() => router.canGoBack() ? router.back() : router.navigate(HOME[kind].path)} me={me}
     players={view && look.status === "ready" ? joinPagePlayers(view.players) : null} onOpenPlayer={openJoinPlayer}
     handicap={open && view.needsHandicap ? { value: handicap, onChange: (v) => { setHandicap(v); setError(null); }, note: `This ${noun.toLowerCase()} is Net. Used for your net scores.` } : null}
-    decline={open ? { onPress: confirmDecline } : null} />;
+    decline={open ? { onPress: confirmDecline } : null}
+    destination={view && look.status === "ready" ? joinDestination(view.destination) : null}
+    onOpenDestination={view?.destination ? () => openDestination(view.destination!.slug) : undefined} />;
 }

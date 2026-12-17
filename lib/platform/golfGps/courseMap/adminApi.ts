@@ -1,0 +1,186 @@
+import type { GolfCourse } from "../domain";
+import { GolfProviderError } from "../providers/GolfCourseProvider";
+import { CourseMapStoreError, type CourseMapState, type CourseMapStore, type ScorecardOverride } from "./courseMapStore";
+import { buildCourseView, coverageFromSeed, type CoverageRow } from "./courseView";
+import { MAP_FEATURE_KINDS, MapInputError, parseFeatureInput, type MapFeatureKind } from "./features";
+
+/**
+ * The HQ Courses API (/api/admin/course-library/*). Platform admins only. Everything it needs is passed in, so the
+ * tests run it with fakes; app/api/admin/course-library/[[...segments]]/route.ts wires the real things.
+ *
+ *   GET    /                               coverage board
+ *   POST   /                { ref }        add a course to the library
+ *   GET    /<id>                           one course, ready to draw
+ *   PUT    /<id>/features                  save a shape (new, or a new version)
+ *   DELETE /<id>/features/<fid>            remove a shape (history kept)
+ *   GET    /<id>/features/<fid>/revisions  a shape's history
+ *   POST   /<id>/features/<fid>/restore    { revision }
+ *   PUT    /<id>/layers/<kind>             { source: "osm" | "balata" }
+ *   PUT    /<id>/scorecard                 a scorecard fix
+ *   PUT    /<id>/location   { lat, lng }   where the course is on the map
+ *   GET    /<id>/places?q=                 look a place up by name, to find where a course is
+ */
+
+export interface CourseAdminDeps {
+  authorize(): Promise<{ status: "signed-out" } | { status: "forbidden" } | { status: "ok"; userId: string }>;
+  store: CourseMapStore;
+  /** A library course by its id, or null. */
+  getCourse(id: string): Promise<GolfCourse | null>;
+  /** Adds a course from a search result's ref (library first, else imported). Null = no such course. */
+  importCourse(ref: string): Promise<{ id: string } | null>;
+  /** Looks a place up by name (OpenStreetMap's search). Throws when the lookup is down. */
+  searchPlaces(text: string): Promise<MapPlace[]>;
+}
+export interface MapPlace { label: string; lat: number; lng: number }
+
+const MAX_BODY_BYTES = 256 * 1024;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STORE_STATUS: Record<CourseMapStoreError["code"], number> = { not_set_up: 503, layer_is_osm: 409, stale_revision: 409, not_found: 404, failed: 500 };
+
+class HttpError extends Error { constructor(readonly status: number, message: string) { super(message); } }
+const bad = (message: string) => new HttpError(400, message);
+const notFound = () => new HttpError(404, "Not found.");
+
+const reply = (body: unknown, status = 200) =>
+  Response.json(body, { status, headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+
+async function readBody(request: Request): Promise<Record<string, unknown>> {
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") ?? "")) throw bad("Content-Type must be application/json.");
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) throw bad("Invalid request origin.");
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) throw bad("Request too large.");
+  let value: unknown;
+  try { value = JSON.parse(text); } catch { throw bad("Invalid JSON."); }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw bad("Invalid JSON.");
+  return value as Record<string, unknown>;
+}
+
+const wholeNumber = (value: unknown, min: number, max: number) => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+function scorecardOverride(raw: Record<string, unknown>, course: GolfCourse): ScorecardOverride {
+  if (!wholeNumber(raw.holeNumber, 1, course.holeCount)) throw bad("Unknown hole number.");
+  const teeSetKey = raw.teeSetKey ?? "";
+  if (typeof teeSetKey !== "string" || (teeSetKey !== "" && !course.teeSets.some((set) => set.id === teeSetKey))) throw bad("Unknown tee set.");
+  const given = (key: string) => raw[key] !== undefined && raw[key] !== null;
+  const override: ScorecardOverride = { holeNumber: raw.holeNumber as number, teeSetKey };
+  if (teeSetKey === "") {
+    if (given("yardage")) throw bad("Yardage belongs to a tee.");
+    if (given("par")) { if (!wholeNumber(raw.par, 3, 6)) throw bad("Par must be 3 to 6."); override.par = raw.par as number; }
+    if (given("strokeIndex")) { if (!wholeNumber(raw.strokeIndex, 1, 18)) throw bad("Stroke index must be 1 to 18."); override.strokeIndex = raw.strokeIndex as number; }
+  } else {
+    if (given("par") || given("strokeIndex")) throw bad("Par and stroke index belong to the hole, not a tee.");
+    if (given("yardage")) { if (!wholeNumber(raw.yardage, 1, 800)) throw bad("Yardage must be 1 to 800."); override.yardage = raw.yardage as number; }
+  }
+  return override;
+}
+
+async function board(deps: CourseAdminDeps) {
+  let seeds;
+  try { seeds = await deps.store.coverageSeeds(); } catch (error) {
+    if (error instanceof CourseMapStoreError && error.code === "not_set_up") return reply({ courses: [], setUp: false });
+    throw error;
+  }
+  // An older copy of the SQL file returns courses without their per-hole summary: same fix, run the file again.
+  if (seeds.some((seed) => !Array.isArray(seed.holes))) return reply({ courses: [], setUp: false });
+  const courses = seeds.map((seed): CoverageRow => ({
+    id: seed.id, name: seed.name, city: seed.city, state: seed.state, holeCount: seed.holeCount, playerRounds: seed.playerRounds, ...coverageFromSeed(seed),
+  }));
+  courses.sort((a, b) => b.playerRounds - a.playerRounds || a.name.localeCompare(b.name));
+  return reply({ courses, setUp: true });
+}
+
+async function addCourse(request: Request, deps: CourseAdminDeps) {
+  const { ref } = await readBody(request);
+  if (typeof ref !== "string" || ref.trim().length < 1 || ref.length > 300) throw bad("Pick a course to add.");
+  try {
+    const added = await deps.importCourse(ref.trim());
+    if (!added) throw new HttpError(404, "Couldn't find that course.");
+    return reply({ id: added.id });
+  } catch (error) {
+    if (!(error instanceof GolfProviderError)) throw error;
+    if (error.kind === "rate_limited" && error.provider === "golf_course_api") throw new HttpError(429, "GolfCourseAPI's daily limit is used up. Try tomorrow.");
+    throw new HttpError(502, "Couldn't reach the course data right now. Nothing was saved.");
+  }
+}
+
+async function route(request: Request, segments: string[], deps: CourseAdminDeps, userId: string): Promise<Response> {
+  const method = request.method;
+  const [id, area, third, fourth] = segments;
+  if (segments.length === 0) {
+    if (method === "GET") return board(deps);
+    if (method === "POST") return addCourse(request, deps);
+    throw notFound();
+  }
+  if (!UUID.test(id)) throw notFound();
+  const course = async () => { const found = await deps.getCourse(id); if (!found) throw notFound(); return found; };
+
+  if (segments.length === 1 && method === "GET") {
+    const found = await course();
+    let state: CourseMapState | null;
+    try { state = await deps.store.load(id); } catch (error) {
+      if (!(error instanceof CourseMapStoreError) || error.code !== "not_set_up") throw error;
+      state = null;
+    }
+    return reply({ course: buildCourseView(found, state) });
+  }
+  if (area === "features" && segments.length === 2 && method === "PUT") {
+    const found = await course();
+    const input = parseFeatureInput(await readBody(request), found.location ?? null, found.holeCount);
+    return reply({ feature: await deps.store.saveFeature(id, input, userId) });
+  }
+  if (area === "features" && segments.length >= 3) {
+    if (!UUID.test(third)) throw notFound();
+    if (segments.length === 3 && method === "DELETE") { await deps.store.deleteFeature(third, userId); return reply({ ok: true }); }
+    if (segments.length === 4 && fourth === "revisions" && method === "GET") return reply({ revisions: await deps.store.revisions(third) });
+    if (segments.length === 4 && fourth === "restore" && method === "POST") {
+      const { revision } = await readBody(request);
+      if (!wholeNumber(revision, 1, 1_000_000)) throw bad("That revision number isn't valid.");
+      return reply({ feature: await deps.store.restoreFeature(third, revision as number, userId) });
+    }
+  }
+  if (area === "layers" && segments.length === 3 && method === "PUT") {
+    if (!MAP_FEATURE_KINDS.includes(third as MapFeatureKind)) throw bad("Unknown kind of shape.");
+    const { source } = await readBody(request);
+    if (source !== "osm" && source !== "balata") throw bad("A layer is OpenStreetMap's or Balata's.");
+    await deps.store.setLayer(id, third as MapFeatureKind, source, userId);
+    return reply({ ok: true });
+  }
+  if (area === "places" && segments.length === 2 && method === "GET") {
+    const text = (new URL(request.url).searchParams.get("q") ?? "").trim();
+    if (text.length < 3 || text.length > 200) throw bad("Type at least 3 letters.");
+    let places: MapPlace[];
+    try { places = await deps.searchPlaces(text); } catch { throw new HttpError(502, "The map search isn't answering right now. Try again in a bit."); }
+    return reply({ places });
+  }
+  if (area === "location" && segments.length === 2 && method === "PUT") {
+    await course();
+    const { lat, lng } = await readBody(request);
+    const inRange = typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    // 0, 0 is the sea off Africa: what a map hands back when nothing was actually picked.
+    if (!inRange || (lat === 0 && lng === 0)) throw bad("That isn't a place on the map.");
+    await deps.store.setLocation(id, { lat, lng }, userId);
+    return reply({ ok: true });
+  }
+  if (area === "scorecard" && segments.length === 2 && method === "PUT") {
+    const found = await course();
+    await deps.store.saveScorecardOverride(id, scorecardOverride(await readBody(request), found), userId);
+    return reply({ ok: true });
+  }
+  throw notFound();
+}
+
+export async function handleCourseAdminApi(request: Request, segments: string[], deps: CourseAdminDeps): Promise<Response> {
+  try {
+    const check = await deps.authorize();
+    if (check.status === "signed-out") return reply({ error: "Sign in first." }, 401);
+    if (check.status !== "ok") return reply({ error: "Admins only." }, 403);
+    return await route(request, segments, deps, check.userId);
+  } catch (error) {
+    if (error instanceof HttpError) return reply({ error: error.message }, error.status);
+    if (error instanceof MapInputError) return reply({ error: error.message }, 400);
+    if (error instanceof CourseMapStoreError) return reply({ error: error.message }, STORE_STATUS[error.code]);
+    console.error("course admin api failed:", error instanceof Error ? error.message : error);
+    return reply({ error: "Something went wrong. Nothing was saved." }, 500);
+  }
+}

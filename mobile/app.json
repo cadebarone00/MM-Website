@@ -12,7 +12,8 @@
       "appleTeamId": "65KG99L3KN",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSSupportsLiveActivities": true
+        "NSSupportsLiveActivities": true,
+        "LSApplicationQueriesSchemes": ["instagram-stories", "instagram"]
       },
       "associatedDomains": ["applinks:www.balatagolfapp.com", "applinks:balatagolfapp.com", "applinks:www.themaroon.site", "applinks:themaroon.site"]
     },

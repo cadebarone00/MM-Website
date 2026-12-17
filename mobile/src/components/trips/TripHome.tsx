@@ -51,7 +51,7 @@ import { teamPaint, type TeamPaint } from "./teamPaint.ts";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onMatchSettings, onRoom, onOpenLive, startRound = null, startRoundReady = false, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor }: {
+export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onMatchSettings, onRoom, onOpenLive, startRound = null, startRoundReady = false, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor, suspended = null, liveSettings = null }: {
   view: TripHomeView;
   /** Press-and-hold → Assign / Remove Captain, Co-captain, Co-Organizer (organizer + captains only; lib/useTripRoleMenu.ts). */
   roleActionsFor?: (name: string) => HoldAction[];
@@ -66,6 +66,8 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
   onOpenLive: () => void; onCompetitionLayout?: (y: number) => void;
   /** My Day taps (owner 2026-12-14): straight to Start round / my live scoring, each only for the round it is for (else the Golf tab / my card). */
   startRound?: number | null; startRoundReady?: boolean; onStartRound?: () => void; scoringRound?: number | null; onOpenScoring?: () => void;
+  /** Round Moments Step 5a: "Rain delay" etc. while play is suspended (golf box note line). */ suspended?: string | null;
+  /** The organizer's Live Round settings box, under the golf box (null for everyone else). */ liveSettings?: React.ReactNode;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -103,8 +105,8 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
       <View style={styles.headSpace} />
       <BigBoard beforeLive={/* My Performance (owner 2026-12-14 from the Golf tab; 2026-12-16 above Balata Live). */
         <TripMyPerformance match={view.match} schedule={view.draft} structure={view.structure} viewerName={view.viewerName} setup={setup} basis={basis} tripStats={tripStats} showStats={playerStats} />}
-        golf={<TripGolfBox box={view.golf} paint={teamPaint(setup)} startRound={startRound} startReady={startRoundReady} onStartRound={onStartRound}
-        scoringRound={scoringRound} onOpenScoring={onOpenScoring} onOpenMatch={(round, matchIndex) => setMatchOpen({ round, matchIndex })} />} score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)} startRound={startRoundReady ? startRound : null} onStartRound={onStartRound}
+        golf={<View style={{ gap: 10 }}><TripGolfBox box={view.golf} paint={teamPaint(setup)} startRound={startRound} startReady={startRoundReady} onStartRound={onStartRound}
+        scoringRound={scoringRound} onOpenScoring={onOpenScoring} onOpenMatch={(round, matchIndex) => setMatchOpen({ round, matchIndex })} suspended={suspended} />{liveSettings}</View>} score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)} startRound={startRoundReady ? startRound : null} onStartRound={onStartRound}
         onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: onOpenLive, tripId: invite.tripId }} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.isOrganizer} onSettings={onSettings} onMatchSettings={onMatchSettings} onRoom={onRoom}
         onGroup={invite.tripId ? () => setGrouping(true) : undefined} />}

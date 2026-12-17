@@ -8,6 +8,7 @@ Balata HQ is the internal desktop business workspace at `/admin/hq`. The shell u
 
 - `HqShell` provides grouped navigation, a collapsible desktop sidebar, mobile navigation, breadcrumbs, skip link and keyboard-accessible module search. Search currently indexes navigation labels and descriptions, not business records.
 - `HqUi` supplies page headers, panels, metric displays, status badges, empty states and loading skeletons. `HqChart` renders the illustrative trend chart with an accessible textual value list.
+- `HqObjectives` uses those existing components for saved objective lists, details and forms through the protected HQ API. The interface shows unavailable data and stale-revision conflicts explicitly. See `docs/balata-hq-phase2-review.md` for data and verification boundaries.
 - `HqOverviewDashboard` presents existing aggregate counts, source availability, the attempted refresh time and unavailable business metrics. Its demonstration mode uses fictional values and is visibly labeled.
 - `HqModulePreview` provides planned module layouts, filters, lists, pipeline boards, details and forms. Example changes exist only in component memory and disappear on navigation. They do not create business records.
 - `lib/hq/navigation.ts` defines the twelve destinations; `lib/hq/demo.ts` holds fictional example records. Neither enables advertising or tracking.

@@ -52,11 +52,12 @@ export function matchResult(input: MatchInput): MatchResult {
     if (!stroke && !rules.nassau && Math.abs(lead) > HOLES - n) break;
   }
   const thru = diffs.length;
-  const finished = thru === HOLES || (!stroke && !rules.nassau && thru > 0 && Math.abs(lead) > HOLES - thru);
+  // Ended early, counted as is (Step 5b): every match is over where it stands.
+  const finished = !!rules.endedEarly || thru === HOLES || (!stroke && !rules.nassau && thru > 0 && Math.abs(lead) > HOLES - thru);
 
   const part = (from: number, to: number): PartResult => {
     const inPart = diffs.filter(d => d.hole >= from && d.hole <= to);
-    return { lead: inPart.reduce((sum, d) => sum + d.diff, 0), thru: inPart.length, finished: inPart.length === to - from + 1 };
+    return { lead: inPart.reduce((sum, d) => sum + d.diff, 0), thru: inPart.length, finished: !!rules.endedEarly || inPart.length === to - from + 1 };
   };
   const overall: PartResult = { lead, thru, finished };
   const nassau = rules.nassau && !stroke ? { front: part(1, 9), back: part(10, 18), overall } : null;
@@ -77,8 +78,8 @@ export function matchResult(input: MatchInput): MatchResult {
   let text = "";
   if (thru) {
     if (stroke) text = finished ? (lead === 0 ? "Tied" : `Won by ${n}`) : (lead === 0 ? "All square" : `Leads by ${n}`);
-    else text = lead === 0 ? "AS" : finished && thru < HOLES ? `${n}&${HOLES - thru}` : `${n} UP`;
-  }
+    else text = lead === 0 ? (rules.endedEarly ? "Halved" : "AS") : finished && thru < HOLES && !rules.endedEarly ? `${n}&${HOLES - thru}` : `${n} UP`;
+  } else if (rules.endedEarly) text = stroke ? "Tied" : "Halved";
   return { round: rules.round, index, a, b, kind: stroke ? "stroke" : "match", mode, lead, thru, finished, text, nassau, points, projected };
 }
 

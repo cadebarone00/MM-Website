@@ -94,6 +94,7 @@ function Screens() {
           {/* Join pages (spec "Join pages", 2026-12-16): a tourney code, and a friend's Trip / Tourney / League invite. */}
           <Stack.Screen name="tourneys/join" />
           <Stack.Screen name="join-invite" />
+          <Stack.Screen name="destinations/[slug]" />
           {/* Dev build or a developer account: the Building blocks gallery (Profile → Building blocks) and its sample slide-up. */}
           <Stack.Protected guard={buildingBlocks}>
             <Stack.Screen name="dev/blocks" />
@@ -101,6 +102,7 @@ function Screens() {
             <Stack.Screen name="dev/sheet" options={sheetOptions} />
             <Stack.Screen name="dev/trip" />
             <Stack.Screen name="dev/trip-onboarding" />
+            <Stack.Screen name="dev/round-moments" />
             <Stack.Screen name="dev/depth" />
             <Stack.Screen name="dev/match-selection" />
             <Stack.Screen name="dev/match-selection-animation" />

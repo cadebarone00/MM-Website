@@ -14,7 +14,7 @@ function screens(dir: string): string[] {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return name.startsWith("(") ? [] : screens(path); // (tabs) has its own layout
     if (!name.endsWith(".tsx") || name.startsWith("_") || name.startsWith("+")) return [];
-    return [relative(appDir, path).replace(/\.tsx$/, "")];
+    return [relative(appDir, path).replace(/\\/g, "/").replace(/\.tsx$/, "")]; // Windows paths use \ (the layout uses /)
   });
 }
 

@@ -74,7 +74,60 @@ export const NOTIFICATION_CATALOG = [
   { kind: "startRound", name: "Start your round", switch: "scoresPosted", icon: "timer", audience: "Players in a tee time that hasn't started", trigger: "5 minutes before my group's tee time (spec \"Start round\")", link: `${TRIP}/start`, surfaces: ["phone"], approved: true, wording: [
     { title: "Tee time in 5 minutes", body: "Start your round · Round {Round} · {Course} · {Time}" },
     { title: "Time to start your round", body: "Tap to start Round {Round} at {Course}. You tee off at {Time}." },
-    { title: "On the tee at {Time}", body: "One tap starts the round for your whole group." },
+    { title: "On the tee at {Time}", body: "Press Start on your phone when you tee off." },
+  ] },
+  // Round Moments Step 4 (project_specs.md "Round Moments", owner 2026-12-16/17). Wording approved by the owner 2026-12-17.
+  { kind: "nightBefore", name: "Night before a round", switch: "scoresPosted", icon: "calendarClock", audience: "Everyone playing tomorrow", trigger: "A random minute between 6 and 7 PM (trip time) the night before; once", link: `${TRIP}#golf`, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "Charge those phones tonight 🔋", body: "Round {Round} tees off {Time} at {Course}. We go live tomorrow." },
+    { title: "Big day tomorrow ⛳", body: "Round {Round} at {Course}, first tee {Time}. Plug your phone in tonight." },
+    { title: "Phones on the charger 🔌", body: "Tomorrow: Round {Round} at {Course}, {Time}." },
+  ] },
+  { kind: "roundLive", name: "Round is live", switch: "scoresPosted", icon: "flame", audience: "Everyone playing the round (not the organizer who turned it on)", trigger: "The organizer turns the round on", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "Round {Round} is live", body: "Press Start when you're on the tee at {Course}." },
+    { title: "We're live at {Course}", body: "Round {Round} is on. Start your round when you tee off." },
+    { title: "Round {Round} has started", body: "The organizer turned it on. Press Start when you're ready." },
+  ] },
+  { kind: "groupDone", name: "Your group is done", switch: "scoresPosted", icon: "clipboardCheck", audience: "Everyone in the group", trigger: "The last card in my group is submitted", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "Your group is done", body: "Round {Round} at {Course} is in. See how you finished." },
+    { title: "Cards are in ✅", body: "Everyone in your group submitted Round {Round}." },
+    { title: "That's your group finished", body: "Round {Round} is in the books. Check the results." },
+  ] },
+  { kind: "groupWaiting", name: "Your group is waiting", switch: "scoresPosted", icon: "timer", audience: "The last player in a group who hasn't submitted", trigger: "15 and 30 minutes after everyone else in my group submitted", link: `${TRIP}#golf`, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "Your group is waiting on you", body: "Submit your Round {Round} card so it counts." },
+    { title: "Last card out", body: "Everyone else in your group submitted Round {Round}. Turn yours in." },
+    { title: "Don't forget your card", body: "Round {Round} isn't final until you submit." },
+  ] },
+  // Round Moments Step 5a: wording approved by the owner 2026-12-17.
+  { kind: "roundDelay", name: "Play suspended", switch: "scoresPosted", icon: "alertTriangle", audience: "Everyone playing the round", trigger: "The organizer starts a rain / frost / other delay", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "Round {Round}: {Delay}", body: "Play is suspended. We'll let you know when it resumes." },
+    { title: "Play suspended ⛈️", body: "Round {Round} is on hold ({Delay}). Hang tight." },
+    { title: "{Delay} at {Course}", body: "Round {Round} is paused. Watch for the all clear." },
+  ] },
+  { kind: "roundResume", name: "Play resumed", switch: "scoresPosted", icon: "flame", audience: "Everyone playing the round", trigger: "The organizer resumes play after a delay", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "Play has resumed", body: "Round {Round} is back on at {Course}." },
+    { title: "We're back on ⛳", body: "The delay is over. Round {Round} is live again." },
+    { title: "All clear", body: "Round {Round} has resumed. Back to it." },
+  ] },
+  { kind: "roundQuiet", name: "Round gone quiet", switch: "scoresPosted", icon: "timer", audience: "The organizer and co-organizers", trigger: "A turned-on round with no delay and no new score from anyone for 30 minutes (again after each 30 quiet minutes)", link: `${TRIP}#golf`, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "Round {Round} has gone quiet", body: "No new scores in 30 minutes. Is play delayed?" },
+    { title: "Quiet out there", body: "Nobody has entered a Round {Round} score in 30 minutes. Start a delay?" },
+    { title: "Is Round {Round} on hold?", body: "No scores for 30 minutes. Add a delay if play stopped." },
+  ] },
+  { kind: "groupQuiet", name: "Don't forget your scores", switch: "scoresPosted", icon: "timer", audience: "A group with no new score in 30 minutes while other groups keep scoring", trigger: "My group quiet 30 minutes, others scoring", link: `${TRIP}#golf`, surfaces: ["phone"], approved: true, wording: [
+    { title: "Don't forget your scores", body: "Your group hasn't entered a Round {Round} score in a while." },
+    { title: "Scorecard check ✍️", body: "Catch up on your Round {Round} holes when you get a sec." },
+    { title: "Keep the card going", body: "The other groups are scoring. Add your Round {Round} holes." },
+  ] },
+  // Round Moments Step 5b (owner D6 2026-12-16): wording approved by the owner 2026-12-17.
+  { kind: "roundRestarted", name: "Round restarted", switch: "scoresPosted", icon: "alertTriangle", audience: "Everyone in the round (not the organizer who restarted it)", trigger: "The organizer restarts a round (turned on by mistake, wrong tees / course / format)", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "Phew, I was getting nervous 😅", body: "Round {Round} isn't live yet. The organizer restarted it." },
+    { title: "Round {Round} restarted", body: "Scores were cleared. Wait for the organizer to turn it on again." },
+    { title: "Hold up ✋", body: "Round {Round} was restarted. You'll get a ping when it's live." },
+  ] },
+  { kind: "tripFinal", name: "Trip final", switch: "scoresPosted", icon: "trophy", audience: "Everyone on the trip", trigger: "The trip's last round is final", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "The trip is final 🏆", body: "{Trip} is over. See the final results." },
+    { title: "That's a wrap on {Trip}", body: "Every round is final. Check who won." },
+    { title: "Final results are in", body: "{Trip} is complete. See the final standings." },
   ] },
   { kind: "opponentSubmitted", name: "Opponent submitted", switch: "scoresPosted", icon: "clipboardCheck", audience: "Players in the same match or group", trigger: "Someone in my match submits their card before me", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
     { title: "{Player} submitted Round {Round}", body: "Check their card against yours before you submit." },
@@ -433,7 +486,7 @@ export function blanksIn(text: string): string[] {
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Year: "2024", "New Score": "75", Answer: "accepted", When: "tomorrow",
-  Player: "Collin Ross", Trip: "Desert Classic", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
+  Player: "Collin Ross", Trip: "Desert Classic", Delay: "Rain delay", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
   Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", "Team 2": "Team Gold", "Player 2": "Ty Fox", Moves: "Ty Fox → Team Gold, Sam Lee → Team Maroon, Cam Ross → Team Gold + 1 more", Role: "captain", Place: "3rd",
   Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
   Coins: "250", Pick: "on you to shoot over 71.5", Line: "Collin -1.5 in Round 2", Against: "Ty Fox", Bet: "cm91bmRTY29yZTox", Outcome: "0",
@@ -441,7 +494,7 @@ export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
 /** Worst cases (long names) for the push length check. */
 export const CATALOG_LONG_VALUES: Record<string, string> = {
   ...CATALOG_SAMPLE_VALUES, Player: "Christopher Montgomery-Wellington", Trip: "Annual Scottsdale Spring Classic 2027", Course: "PGA West Jack Nicklaus",
-  Tourney: "Annual Club Championship 2027", League: "Thursday Evening Men's League",
+  Delay: "Course backed up on the back nine", Tourney: "Annual Club Championship 2027", League: "Thursday Evening Men's League",
   Plan: "Dinner at Ruth's Chris Steak House Old Town", Change: "changed the place to Old Town Scottsdale Waterfront",
   Pick: "against you to finish in the top 3 of the trip", Line: "Christopher -2.5 over the whole trip", Against: "Alexander Fitzgerald-Hamilton",
   Message: "Running ten minutes late, save me a seat and order the wings. Also, does anyone have an extra sleeve of balls? Lost mine on 14.",

@@ -62,6 +62,12 @@ export const API_RULES: readonly AccessRule[] = [
   { pattern: /^\/api\/app\/announcements(\/seen)?$/, category: "active", why: "scheduled full-screen announcements shown in the app (Feature: Announcements)" },
   { pattern: /^\/api\/admin\/message-reports$/, category: "active", why: "platform admins read message reports (the route and database check platform_role)" },
   { pattern: /^\/api\/admin\/announcements$/, category: "active", why: "platform admins create announcements (the route checks platform_role)" },
+  { pattern: /^\/api\/admin\/email-list$/, category: "active", why: "platform admins add waitlist yeses to the Resend email list (the route checks platform_role; owner 2026-12-17)" },
+  { pattern: /^\/api\/admin\//, category: "active", why: "Balata HQ / admin tools (board ads, course library, feed, testimonials, HQ): each route also checks platform_role" },
+  { pattern: /^\/api\/app\/live$/, category: "public", methods: READS, why: "the public Balata Live directory, same list as the website's /balata-live" },
+  { pattern: /^\/api\/app\/feedback$/, category: "account", why: "send / read my own feedback: any signed-in account may report a problem" },
+  { pattern: /^\/api\/app\/(activity|board-video|destinations|drills|feed|leagues|play-lobby|qr|rounds|testimonials|weather)(\/|$)/, category: "active",
+    why: "the app's activity, Play board, destination snapshots, drills, Play feed, leagues, round lobby, QR invites, my rounds + appeals, reviews and weather (each route checks sign-in)" },
 ];
 
 // Page rules, first match wins (paths without query strings).
@@ -80,6 +86,8 @@ export const PAGE_RULES: readonly AccessRule[] = [
   { pattern: /^\/(?:balata-live|tap-in)(?:\/[^/]+)?$/, category: "public", why: "Balata Live directory and code-based spectator pages (old /tap-in links redirect), no sign-in" },
   { pattern: /^\/t\//, category: "public", why: "public tournament websites" },
   { pattern: /^\/(website(\/(features|tutorials|games|help))?|contact|merchandise|sponsorship|the-maroon(\/.*)?|schedule(\/.*)?|videos(\/.*)?)$/, category: "public", why: "marketing / public info" },
+  { pattern: /^\/(about|balata-press|website\/open|website\/games\/[^/]+)$/, category: "public", why: "Balata public teaser pages, the \"Open Balata\" link and the golf games rules library" },
+  { pattern: /^\/(f\/[^/]+|tourneys\/join)$/, category: "public", why: "QR invites opened without the app: who it is / which tourney + Get Balata, nothing private" },
   { pattern: /^\/(portal|wagers|fantasy|my-team|vault|history|leaderboard|players|teams|watch-live|broadcast)(\/.*)?$/, category: "public",
     why: "retired V1 pages: they only redirect to pages that are themselves gated" },
   { pattern: /^\/$/, category: "active", why: "Play (home)" },

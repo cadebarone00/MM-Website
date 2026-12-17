@@ -36,6 +36,7 @@ import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { Competition, ScheduleCompetition, TripDetailsEditor, PlayerAmountSetting, Games, MatchSelection, PairsMatchups, Skins, TeamsEditor } from "./TripSetupEditors.tsx";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
+import { askWithdraw, competitionBegun, withdrawInfo } from "~/lib/tripWithdraw.ts";
 import { TripAttesterSettings } from "./TripAttesterSettings.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { GlassBacking, glassGoldTint } from "~/components/Glass.tsx";
@@ -202,7 +203,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
         {!!statusText && <Text style={[styles.status, failed && styles.bad]} accessibilityLiveRegion="polite">{statusText}</Text>}
         <TripSettingsDetailContext.Provider value={page !== "home"}><ScrollView contentContainerStyle={{ padding: gutter, paddingTop: page === "home" ? 4 : gutter, gap: page === "home" ? 14 : 8, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
-            {/* Edit sits right under Save (owner 2026-12-16); the trip's name, location and dates sit a bit lower. */}
+            {/* Edit sits centered right over the trip name, organizer only (owner 2026-12-16). */}
             {organizer && <Pressable accessibilityRole="button" accessibilityLabel="Edit trip name, location and dates" onPress={() => setEditingDetails(true)} style={styles.tripEdit}>
               <SymbolView name="square.and.pencil" size={17} tintColor={colors.goldBright} /><Text style={styles.tripEditText}>Edit</Text>
             </Pressable>}
@@ -221,7 +222,8 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
                 </View>
               </KeyboardAvoidingView>
             </NativeModal>}
-            <TripShareBoxes trip={trip} invite={invite} canInvite={organizer || invitePermission === true} />
+            {/* Organizer (owner 2026-12-16): the share box sits as far above the section slider (16) as the slider sits above what's under it; the slider doesn't move. */}
+            <View style={organizer && styles.tripShareLowered}><TripShareBoxes trip={trip} invite={invite} canInvite={organizer || invitePermission === true} /></View>
             {organizer ? <GlassSegments items={APP_SECTIONS.map((name) => ({ id: name, text: name }))} value={section}
               onPress={setSection} label="Settings sections" style={styles.tabs} /> : <Text style={styles.playerSettingsTitle}>Trip Settings</Text>}
             {(!organizer || section === "General") && <>
@@ -270,7 +272,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {page === "Match Selection" && (setup.values.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs"
             ? <PairsMatchups {...editorProps} />
             : page === "Match Selection" && <MatchSelection {...editorProps} onOpenRoom={onOpenSelection ? setOpenRoom : undefined} />}
-          {page === "Players" && <><PlayerAmountSetting values={setup.values} write={setup.write} trip={trip} readOnly={!organizer} /><Players trip={trip} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} /></>}
+          {page === "Players" && <><PlayerAmountSetting values={setup.values} write={setup.write} trip={trip} readOnly={!organizer} /><Players scoring={scoring} basis={basis} trip={trip} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} /></>}
           {page === "Balata Live" && organizer && <BalataLiveSettings trip={trip} onChanged={onChanged} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Balata app still sends reminders." />}
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats !== false ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
@@ -405,11 +407,12 @@ function ExtraBox({ label, note, icon, on: saved, onToggle }: { label: string; n
   </Pressable>;
 }
 
-function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft, invitePermission }: { trip: SavedGolfTrip; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; onChanged: () => void; onLeft: () => void; invitePermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
+function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft, invitePermission, scoring, basis }: { /** Today's round (WD round + match). */ scoring?: TripRoundScoring | null; /** For Counting Scores' "count one less". */ basis?: SetupBasis; trip: SavedGolfTrip; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; onChanged: () => void; onLeft: () => void; invitePermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const tripId = trip.trip.id, manage = viewer.isOrganizer;
-  const [members, setMembers] = useState<Member[]>(trip.members);
+  // A player removed as WD keeps a place on the trip but no account: not listed here (Round Moments Step 5c).
+  const [members, setMembers] = useState<Member[]>(trip.members.filter((m) => !m.withdrawnProfileId));
   const [coOrganizers, setCoOrganizers] = useState<string[] | null>(null);
   const [coCaptains, setCoCaptains] = useState<{ team: number; profileId: string }[]>([]);
   const [draftRoom, setDraftRoom] = useState<TeamDraftResponse | null>(null);
@@ -419,10 +422,21 @@ function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft,
   useEffect(() => { void apiRaw<{ memberIds?: string[] }>(`/api/app/golf-trips/${tripId}/co-organizers`).then(r => setCoOrganizers(r.body?.memberIds ?? null)); }, [tripId]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => { setMembers(trip.members); }, [trip.members]);
+  useEffect(() => { setMembers(trip.members.filter((m) => !m.withdrawnProfileId)); }, [trip.members]);
   const send = sendJson;
   const remove = (m: Member) => {
     const unaccepted = ["pending", "declined"].includes(memberState(m));
+    // Round Moments Step 5c (owner 2026-12-17): once the competition has begun, removing a player withdraws them (WD).
+    if (!unaccepted && m.profileId && competitionBegun(trip, scoring ?? null)) {
+      const profileId = m.profileId;
+      askWithdraw({ tripId, name: m.displayName, profileId, info: withdrawInfo(trip, scoring ?? null, profileId), remove: true, counting: basis ? { trip, values, basis } : undefined, onDone: (saved) => {
+        if (!saved) return;
+        setMembers((list) => list.filter((x) => x.id !== m.id));
+        setMessage(`${m.displayName} was removed from the trip and withdrawn (WD).`);
+        onChanged();
+      } });
+      return;
+    }
     Alert.alert(unaccepted ? `Cancel ${m.displayName}'s invitation?` : `Remove ${m.displayName}?`, unaccepted ? "Their link will stop working." : "Their flights on this trip are removed too.", [
       { text: "Keep", style: "cancel" },
       { text: unaccepted ? "Cancel invite" : "Remove", style: "destructive", onPress: async () => {
@@ -734,12 +748,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   bottomDanger: { borderColor: "#ff9b9b" },
   bottomDangerText: { color: "#ff9b9b" },
   // Organizer sections use the same Liquid Glass capsule as the Golf tab's segmented selector.
-  tabs: { marginTop: 16, marginBottom: 2 },
+  tabs: { marginTop: 2, marginBottom: 10 }, // what's under the slider sits a bit lower (owner 2026-12-16)
+  tripShareLowered: { marginTop: 14 },
   tripIdentity: { minHeight: 0, alignItems: "stretch", justifyContent: "center", paddingHorizontal: 0, paddingVertical: 0 },
   tripName: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 30, color: colors.cream, textAlign: "center", ...spectralCapCenter(24) },
   tripLocation: { marginTop: 5, fontFamily: fonts.regular, fontSize: 16, color: colors.wizardMuted, textAlign: "center" },
   tripDates: { marginTop: 3, fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted, textAlign: "center" },
-  tripEdit: { alignSelf: "flex-end", marginBottom: -2, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.wizardFill },
+  tripEdit: { alignSelf: "center", marginBottom: 4, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.wizardFill },
   // Players have no Edit button above it, so the name still moves down a bit for them too.
   tripIdentityLower: { marginTop: 20 },
   detailsPopupBackdrop: { flex: 1, justifyContent: "center", paddingHorizontal: gutter, backgroundColor: colors.sheetBackdrop },
@@ -758,6 +773,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   competitionDestinations: { flexDirection: "row", gap: 16, marginBottom: 12 },
   competitionTypeTile: { flex: 1 },
   competitionFeatureCard: { minHeight: 176 },
+  competitionFeatureFlat: { overflow: "hidden", borderRadius: 24, backgroundColor: colors.wizardFill },
   competitionFeatureContent: { flex: 1, padding: 14 },
   competitionFeaturePress: { flex: 1, minHeight: 104, justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
   competitionFeatureOn: { backgroundColor: "rgba(227,194,127,0.12)" },

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changedEntries, holeEntriesFromBody, liveTripRound, myScoringSeat, tripGroupsPayload, tripScoringFromJson, type HoleEntryInput } from "./tripScoring.ts";
+import { changedEntries, holeEntriesFromBody, liveTripRound, myScoringSeat, playerStarted, tripGroupsPayload, tripScoringFromJson, type HoleEntryInput } from "./tripScoring.ts";
 
 const member = (n: number, extra: Partial<{ profileId: string | null; invitationStatus: string; role: "organizer" | "member" }> = {}) => ({
   id: `m${n}`, profileId: `p${n}`, displayName: `Player ${n}`, email: null, role: "member" as const, invitationStatus: "accepted", ...extra,
@@ -171,4 +171,19 @@ test("the card is rebuilt from saved entries with queued (offline) ones on top",
   assert.equal(card.holes[1], null);
   assert.equal(card.opponentHoles[1], 4);
   assert.equal(card.opponentHoles[0], null);
+});
+
+// Round Moments Step 2: my Start counts for me; the group's start counts for everyone; old databases go by the group.
+test("playerStarted: my own Start, the group's start, or the old one-tap group start", () => {
+  const p = (profileId: string, startedAt?: string | null) => ({ profileId, displayName: profileId, playOrder: 1, side: null, attesterProfileId: null, submittedAt: null, ...(startedAt !== undefined ? { startedAt } : {}) });
+  assert.equal(playerStarted({ startedAt: null, players: [p("a", "2027-04-23T15:00:00Z"), p("b", null)] }, "a"), true);
+  assert.equal(playerStarted({ startedAt: null, players: [p("a", "2027-04-23T15:00:00Z"), p("b", null)] }, "b"), false);
+  assert.equal(playerStarted({ startedAt: "2027-04-23T15:05:00Z", players: [p("a", "x"), p("b", null)] }, "b"), true, "group counts as started");
+  assert.equal(playerStarted({ startedAt: "2027-04-23T15:05:00Z", players: [p("a"), p("b")] }, "b"), true, "old database");
+  assert.equal(playerStarted({ startedAt: null, players: [p("a"), p("b")] }, "b"), false);
+  const parsed = tripScoringFromJson({ roundId: "r", roundNumber: 1, turnedOnAt: "2027-04-23T14:00:00Z", entries: [], groups: [
+    { id: "g", groupNumber: 1, lockedAt: null, players: [{ ...p("a", "2027-04-23T15:00:00Z"), playOrder: 1 }] }] });
+  assert.equal(parsed?.turnedOnAt, "2027-04-23T14:00:00Z");
+  assert.equal(parsed?.groups[0].players[0].startedAt, "2027-04-23T15:00:00Z");
+  assert.equal(tripScoringFromJson({ roundId: "r", roundNumber: 1, turnedOnAt: 5, entries: [], groups: [] }), null);
 });

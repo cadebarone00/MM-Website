@@ -147,3 +147,87 @@ export function dueMatchReminders(tripId: string, values: Record<string, unknown
   }
   return out;
 }
+
+/**
+ * Night before (Round Moments Step 4, owner 2026-12-16 "D7"): everyone playing tomorrow gets ONE push at a random minute
+ * between 6 and 7 pm trip time (the same minute all evening for one trip + day, so the 5-minute timer finds it), with
+ * their first round tomorrow. Due from that minute until 8 pm, so a late timer still catches it. Each player once a day.
+ */
+export type NightBefore = { key: string; players: string[]; round: number; course: string; time: string };
+export function nightBeforeMinute(tripId: string, date: string): number {
+  let hash = 0;
+  for (const char of `${tripId}:${date}`) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % 60;
+}
+export function dueNightBefore(tripId: string, values: Record<string, unknown>, basis: SetupBasis, memberIds: (string | null)[], nowLocal: string): NightBefore[] {
+  const hour = Number(nowLocal.slice(11, 13)), minute = Number(nowLocal.slice(14, 16));
+  const tomorrow = (() => { const d = new Date(`${nowLocal.slice(0, 10)}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
+  if (hour < 18 || hour >= 20 || (hour === 18 && minute < nightBeforeMinute(tripId, tomorrow))) return [];
+  const slots = tripSchedule(values, basis).slots.filter((s) => s.date === tomorrow).sort((a, b) => a.number - b.number);
+  const told = new Set<string>();
+  const everyone = memberIds.filter((id): id is string => !!id);
+  const out: NightBefore[] = [];
+  for (const slot of slots) {
+    const groups = roundTeeGroups(values, basis, memberIds, slot.number).filter((g) => g.players.length);
+    // No groups placed yet: everyone on the trip, with the round's first tee time.
+    const list = groups.length ? groups : [{ at: slot.teeTimes[0] ? `${slot.date}T${slot.teeTimes[0]}` : null, players: everyone }];
+    list.forEach((group, index) => {
+      const players = group.players.filter((id) => !told.has(id));
+      players.forEach((id) => told.add(id));
+      if (players.length) out.push({ key: `night:${tripId}:${tomorrow}:${slot.number}:${index}`, players, round: slot.number, course: slot.course, time: group.at ? teeClock(group.at) : "time TBD" });
+    });
+  }
+  return out;
+}
+
+/**
+ * "Your group is waiting on you" (Round Moments Step 4, owner B4): 15 and 30 minutes after everyone ELSE in my group
+ * submitted, if my card still isn't in. Windows are 10 minutes wide for the 5-minute timer; each key sends once.
+ */
+export type GroupWaiting = { key: string; profileId: string; round: number; minutes: 15 | 30 };
+export function dueGroupWaiting(groups: { id: string; round: number; players: { profileId: string; submittedAt: string | null }[] }[], now: Date): GroupWaiting[] {
+  const out: GroupWaiting[] = [];
+  for (const group of groups) {
+    for (const me of group.players) {
+      if (me.submittedAt) continue;
+      const others = group.players.filter((p) => p.profileId !== me.profileId);
+      if (!others.length || others.some((p) => !p.submittedAt)) continue;
+      const done = Math.max(...others.map((p) => Date.parse(p.submittedAt as string)));
+      const waited = (now.getTime() - done) / 60_000;
+      const minutes = waited >= 15 && waited < 25 ? 15 : waited >= 30 && waited < 40 ? 30 : null;
+      if (minutes) out.push({ key: `waiting:${group.id}:${me.profileId}:${minutes}`, profileId: me.profileId, round: group.round, minutes });
+    }
+  }
+  return out;
+}
+
+/**
+ * Gone quiet (Round Moments Step 5a, owner B1): a turned-on round, no delay on, cards still out, and no new score from
+ * anyone for 30 minutes → the organizers hear it, again after each further 30 quiet minutes. While the round is NOT
+ * quiet, one group quiet for 30 minutes (since its last score or its start) → that group's players who haven't
+ * submitted get a gentle "Don't forget your scores" (once per quiet stretch). ISO times.
+ */
+export const QUIET_MINUTES = 30;
+export type QuietRound = {
+  tripId: string; round: number; turnedOnAt: string | null; delayOn: boolean; lastResumeAt: string | null;
+  groups: { id: string; startedAt: string | null; lastScoreAt: string | null; players: { profileId: string; submittedAt: string | null }[] }[];
+};
+export type QuietDue = { round: { key: string } | null; groups: { key: string; players: string[] }[] };
+export function dueQuiet(input: QuietRound, now: Date): QuietDue {
+  const none: QuietDue = { round: null, groups: [] };
+  const open = input.groups.filter((g) => g.players.some((p) => !p.submittedAt));
+  if (!input.turnedOnAt || input.delayOn || !open.length) return none;
+  const latest = (...times: (string | null)[]) => times.filter((t): t is string => !!t).sort().pop() ?? null;
+  const minutesSince = (at: string) => (now.getTime() - Date.parse(at)) / 60_000;
+  const last = latest(input.turnedOnAt, input.lastResumeAt, ...input.groups.map((g) => g.lastScoreAt)) as string;
+  const quiet = minutesSince(last);
+  if (quiet >= QUIET_MINUTES) return { round: { key: `quiet:${input.tripId}:${input.round}:${last}:${Math.floor(quiet / QUIET_MINUTES)}` }, groups: [] };
+  // The round is scoring: any started group of its own gone quiet.
+  const groups = open.flatMap((g) => {
+    const since = latest(g.startedAt, g.lastScoreAt, input.lastResumeAt);
+    if (!g.startedAt || !since || minutesSince(since) < QUIET_MINUTES) return [];
+    return [{ key: `group-quiet:${g.id}:${since}`, players: g.players.filter((p) => !p.submittedAt).map((p) => p.profileId) }];
+  });
+  return { round: null, groups };
+}
+

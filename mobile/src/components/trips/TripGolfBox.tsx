@@ -20,8 +20,10 @@ import type { TeamPaint } from "./teamPaint.ts";
  * section per competition I'm in (a match with each side's players stacked; "Round n/N of … Comp"), then Start Round.
  * Never "·" between pieces (owner rule).
  */
-export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, scoringRound, onOpenScoring, onOpenMatch }: {
+export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, scoringRound, onOpenScoring, onOpenMatch, now, suspended = null }: {
   box: GolfBox; paint?: [TeamPaint, TeamPaint];
+  /** Play suspended (Round Moments Step 5a): "Rain delay" etc.; shown in the note line under the button. */ suspended?: string | null;
+  /** A simulator's clock ("YYYY-MM-DDTHH:mm"): the countdown uses it instead of the phone's. */ now?: string;
   startRound: number | null; startReady: boolean; onStartRound?: () => void;
   scoringRound: number | null; onOpenScoring?: () => void;
   onOpenMatch: (round: number, matchIndex: number) => void;
@@ -55,7 +57,7 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
         <View style={styles.teeSide}>
           <Text style={styles.label}>TEE TIME</Text>
           <Text style={styles.tee}>{box.teeTime ? teeTimeLabel(box.teeTime) : "TBD"}</Text>
-          {box.phase === "before" && box.teeTime && box.date ? <Countdown target={`${box.date}T${box.teeTime}:00`} /> : null}
+          {box.phase === "before" && box.teeTime && box.date ? <Countdown target={`${box.date}T${box.teeTime}:00`} now={now} /> : null}
         </View>
       </View>
       {box.sections.map((section, i) => <View key={i}>
@@ -63,17 +65,17 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
         <Section section={section} onOpenMatch={box.round ? (index) => onOpenMatch(box.round!, index) : undefined} />
       </View>)}
       <View style={{ flex: 1 }} />
-      {<StartRow box={box} startRound={startRound} startReady={startReady} onStartRound={onStartRound} scoringRound={scoringRound} onOpenScoring={onOpenScoring} />}
+      {<StartRow box={box} startRound={startRound} startReady={startReady} onStartRound={onStartRound} scoringRound={scoringRound} onOpenScoring={onOpenScoring} suspended={suspended} />}
     </LiftedBox>
   );
 }
 
 /** Time to the tee: "2d 4h" a day or more out, else "2:14:33"; "Teeing off" once it's time. Ticks every second. */
-function Countdown({ target }: { target: string }) {
+function Countdown({ target, now: fixed }: { target: string; now?: string }) {
   const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
-  const [now, setNow] = useState(() => localStamp());
-  useEffect(() => { const timer = setInterval(() => setNow(localStamp()), 1000); return () => clearInterval(timer); }, []);
-  const parts = countdownParts(target, now);
+  const [ticking, setNow] = useState(() => localStamp());
+  useEffect(() => { if (fixed) return; const timer = setInterval(() => setNow(localStamp()), 1000); return () => clearInterval(timer); }, [fixed]);
+  const parts = countdownParts(target, fixed ? `${fixed}:00` : ticking);
   const text = !parts ? "Teeing off" : parts.days ? `${parts.days}d ${parts.hours}h` : `${parts.hours}:${pad(parts.minutes)}:${pad(parts.seconds)}`;
   return <Text style={styles.countdown} accessibilityRole="timer">{text}</Text>;
 }
@@ -142,10 +144,13 @@ function GoldButton({ label, onPress, accessibilityLabel }: { label: string; onP
     style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>{({ pressed }) => face(pressed)}</Pressable>;
 }
 
-function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onOpenScoring }: { box: GolfBox; startRound: number | null; startReady: boolean; onStartRound?: () => void; scoringRound: number | null; onOpenScoring?: () => void }) {
+function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onOpenScoring, suspended }: { box: GolfBox; startRound: number | null; startReady: boolean; onStartRound?: () => void; scoringRound: number | null; onOpenScoring?: () => void; suspended: string | null }) {
   const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
   // Always a button + a note line under it (the note line keeps its space even when empty: one fixed size).
-  const row = (button: ReactNode, note = "") => <><View style={styles.line} />{button}<Text style={styles.waiting}>{note || " "}</Text></>;
+  // Play suspended (Step 5a) takes the note line on round day, in gold.
+  const row = (button: ReactNode, note = "") => <><View style={styles.line} />{button}
+    {suspended && box.state === "today" ? <Text style={[styles.waiting, styles.suspended]} accessibilityLiveRegion="polite">{`Play suspended: ${suspended}`}</Text>
+      : <Text style={styles.waiting}>{note || " "}</Text>}</>;
   if (box.state === "today" && onOpenScoring && scoringRound === box.round) return row(<GoldButton label="Open Scorecard" onPress={onOpenScoring} />);
   if (box.state === "today" && startReady && onStartRound && startRound === box.round) return row(<GoldButton label="Start Round" accessibilityLabel={`Start round ${box.round}`} onPress={onStartRound} />);
   if (box.state === "next") return row(<GoldButton label="Start Round" accessibilityLabel="Start Round. Opens on round day" />, "Opens on round day");
@@ -187,6 +192,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   buttonOff: { opacity: 0.45 },
   buttonShadowOff: { backgroundColor: "transparent", shadowOpacity: 0.15, elevation: 0 },
   waiting: { marginTop: 8, textAlign: "center", fontFamily: fonts.regular, fontSize: 12, color: colors.tripLabel },
+  suspended: { fontFamily: fonts.bold, color: colors.tripGold },
 });
 const defaultStyles = createStyles(defaultColors);
 const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

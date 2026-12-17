@@ -24,6 +24,7 @@ import { TripCardSimulator } from "~/components/dev/TripCardSimulator.tsx";
 import { ProfileHeroSimulator } from "~/components/dev/ProfileHeroSimulator.tsx";
 import { LiveRoundSimulator } from "~/components/dev/LiveRoundSimulator.tsx";
 import { TripPlayerCardSimulator } from "~/components/dev/TripPlayerCardSimulator.tsx";
+import { StoryStickerSamples } from "~/components/dev/StoryStickerSamples.tsx";
 import { VenuePlaceCard } from "~/components/trips/TripVenue.tsx";
 import { FeedPostCard } from "~/components/play/Feed.tsx";
 import { RoundBox, ScheduleRoundBox, TeeSheet, type ScheduleRound } from "~/components/trips/TripGolfSchedule.tsx";
@@ -32,7 +33,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["App Skins", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Account Creation simulator", "Friends simulator", "Trip simulator", "Trip onboarding simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Join screen simulator", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim", "Testimonial ask"]);
+const simulatorSections = new Set(["Account Creation simulator", "Friends simulator", "Trip simulator", "Trip onboarding simulator", "Round Moments simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Join screen simulator", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim", "Testimonial ask"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -89,6 +90,10 @@ export default function BuildingBlocks() {
         <Section title="Trip onboarding simulator">
           <Text style={styles.body}>Every Create a Trip page, start to finish: name, place and dates, what's next, rounds, competition, flights, hotel, rental car, then Create Trip and the invite link. Type anything: nothing is saved and no trip is made. Tap SIM to jump to a page or start over.</Text>
           <Button label="Open Trip onboarding simulator" variant="dark" onPress={() => router.push("/dev/trip-onboarding")} />
+        </Section>
+        <Section title="Round Moments simulator">
+          <Text style={styles.body}>Be one player on a made-up 2-day, 4-round trip. Press Play (or jump the clock), turn rounds on as the organizer, and watch their real Home golf box, their lock screen (Live Activity + notifications as they arrive) and the moment timeline change. Nothing is saved.</Text>
+          <Button label="Open Round Moments simulator" variant="dark" onPress={() => router.push("/dev/round-moments")} />
         </Section>
         <Section title="Import Round simulator">
           <Text style={styles.body}>The real Import Round page on a sample course: Totals, Hole By Hole, Hole By Hole With Stats. Saves are pretend. Tap SIM (top right) for the controls.</Text>
@@ -172,6 +177,9 @@ export default function BuildingBlocks() {
         </Section>
         <Section title="Venue place card">
           <VenueCardSample />
+        </Section>
+        <Section title="Story stickers (Instagram)">
+          <StoryStickerSamples />
         </Section>
         <Section title="Feed post (Play home)">
           <FeedPostSample />

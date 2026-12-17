@@ -15,14 +15,15 @@ import { checkEveryMs } from "@/lib/platform/liveSignals";
 
 /**
  * Start round (project_specs.md "Start round", design claude.ai/artifact/UbAs6YhpdpzjrJPPEteBNP, screens 1 + 2): the only
- * way into a trip round's scoring. Shows the round, my group and who I score; one player's Start starts it for the whole
- * group. While it's open and not started, a teammate's Start shows here the moment the server says so ("trip" signal,
+ * way into a trip round's scoring. Shows the round, my group and who I score. Round Moments Step 2 (owner 2026-12-17):
+ * the organizer turns the round on, then each player presses Start; my scorecard opens right after MY Start, and the
+ * group counts as started once all but one pressed. The organizer's own Start turns the round on too. While it's open and not started, a teammate's Start shows here the moment the server says so ("trip" signal,
  * docs/architecture/scaling.md); it also checks every minute, or every 5 seconds while the signal isn't connected.
  */
 const CHECK_MS = 15_000;
 
-export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScorecard, photoOf }: {
-  view: StartRoundView; tripId: string; onClose: () => void; onRefresh: () => Promise<void> | void; onOpenScorecard: () => void;
+export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScorecard, photoOf, runsRounds = false }: {
+  view: StartRoundView; /** The organizer or a co-organizer: their Start also turns the round on. */ runsRounds?: boolean; tripId: string; onClose: () => void; onRefresh: () => Promise<void> | void; onOpenScorecard: () => void;
   /** A player's profile photo by profile id (owner 2026-12-02: photos, not initials). */ photoOf?: (profileId: string) => string | null | undefined;
 }) {
   const colors = useTripColors();
@@ -53,6 +54,7 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
 
   const startedClock = started ? new Date(started.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
   const me = view.players.find((p) => p.me);
+  const canStart = view.ready && (view.turnedOn || runsRounds);
 
   return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
@@ -66,6 +68,7 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
           <View style={styles.check}><Text style={styles.checkMark}>✓</Text></View>
           <Text style={styles.title} accessibilityRole="header">Your round has started</Text>
           <Text style={styles.sub}>Started by <Text style={styles.strong}>{started.by}</Text> at {startedClock}</Text>
+          {view.pressed && view.pressed.count < view.pressed.of && <Text style={styles.sub}>{`${view.pressed.count} of ${view.pressed.of} in your group pressed Start`}</Text>}
         </View> : <View style={styles.hero}>
           <Text style={styles.label}>{view.teeClock ? "YOUR TEE TIME" : "YOUR ROUND"}</Text>
           <Text style={styles.clock}>{view.teeClock ?? "Ready"}</Text>
@@ -109,11 +112,14 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
         {started
           ? <Pressable accessibilityRole="button" style={styles.button} onPress={onOpenScorecard}><Text style={styles.buttonText}>Open scorecard</Text></Pressable>
           : <>
-            <Pressable accessibilityRole="button" accessibilityState={{ busy, disabled: !view.ready }} disabled={busy || !view.ready} style={[styles.button, (busy || !view.ready) && styles.busy]} onPress={() => void start()}>
-              {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.buttonText}>{view.ready ? "Start round" : "Waiting for the course"}</Text>}
+            <Pressable accessibilityRole="button" accessibilityState={{ busy, disabled: !canStart }} disabled={busy || !canStart} style={[styles.button, (busy || !canStart) && styles.busy]} onPress={() => void start()}>
+              {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.buttonText}>{!view.ready ? "Waiting for the course" : !view.turnedOn && !runsRounds ? "Waiting for the organizer" : "Start round"}</Text>}
             </Pressable>
             {/* Owner rule 2026-11-29: no start until the round's course (its pars) is set. This screen checks every 5 s, so it unlocks by itself. */}
-            <Text style={styles.note}>{view.ready ? "Starts it for your whole group and locks the group's tee time." : "The organizer needs to pick this round's course in Trip Settings first. This unlocks by itself once they do."}</Text>
+            <Text style={styles.note}>{!view.ready ? "The organizer needs to pick this round's course in Trip Settings first. This unlocks by itself once they do."
+              : !view.turnedOn ? runsRounds ? `Starts your round and turns Round ${view.round} on for everyone.` : `The organizer turns Round ${view.round} on. This unlocks by itself once they do.`
+              : view.pressed ? "Your scorecard opens right away. Everyone in your group presses Start on their own phone."
+              : "Starts it for your whole group and locks the group's tee time."}</Text>
             <Pressable accessibilityRole="button" style={styles.later} onPress={onClose}><Text style={styles.laterText}>Not yet</Text></Pressable>
           </>}
       </View>

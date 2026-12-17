@@ -163,3 +163,23 @@ test("Start round prompt: 5 minutes before my tee time until my group starts", (
   assert.equal(startPromptDue(input("2027-04-23T08:26", { startRound: false })), null, "Start round not installed");
   assert.equal(startPromptDue(input("2027-04-23T08:26", { rounds: rounds.map((r) => ({ ...r, teeAt: null })) })), null, "no tee time: start from the trip");
 });
+
+// Round Moments Step 3: Up next. After the morning round's 60 min Post Round, the afternoon round shows right away.
+test("Up next: after Post Round, today's next round shows with its countdown even hours before its tee", () => {
+  const twoToday = [...rounds.slice(0, 2), { number: 3, date: "2027-04-23", course: "Mesa Links", teeAt: "2027-04-23T16:30" }, rounds[3]];
+  const morningDone = sheet([], ["2027-04-23T16:30:00.000Z", "2027-04-23T16:30:00.000Z"]); // 11:30 local
+  assert.equal(myLiveRound(at("2027-04-23T12:00", { rounds: twoToday, scoring: morningDone }))!.activity.state, "over", "Post Round first");
+  const next = myLiveRound(at("2027-04-23T12:40", { rounds: twoToday, scoring: morningDone }))!;
+  assert.equal(next.key, "t1:3");
+  assert.equal(next.activity.state, "pre");
+  assert.deepEqual(pillStatus(next.activity, "2027-04-23T12:40"), { kind: "countdown", minutes: "3h 50m", clock: "4:30", tiny: "3h" });
+  // No round later today: nothing after Post Round.
+  assert.equal(myLiveRound(at("2027-04-23T12:40", { scoring: morningDone })), null);
+});
+
+test("the Maroon Masters trip's Live Activity uses its colors; every other trip is Balata", () => {
+  const live = (tripCode: string | null) => myLiveRound(at("2027-04-23T08:30", { tripCode }))!.activity.look;
+  assert.equal(live("6538AE5A"), "maroonMasters");
+  assert.equal(live("ABCDEF12"), "balata");
+  assert.equal(live(null), "balata");
+});

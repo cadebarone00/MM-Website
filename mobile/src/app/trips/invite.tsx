@@ -3,13 +3,14 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Alert } from "react-native";
 import { isInviteToken, type InvitationPreview } from "@/lib/platform/golfTripInvitations";
 import { joinPlayersFromJson, type JoinPlayer } from "@/lib/platform/joinPlayers";
+import { destinationFromJson, type DestinationSnapshot } from "@/lib/platform/destinations";
 import { JoinInvitePage } from "~/components/join/JoinInvitePage.tsx";
 import { apiJson } from "~/lib/api.ts";
-import { joinPagePlayers, openJoinPlayer, tripJoinInvite } from "~/lib/joinInvite.ts";
+import { joinDestination, joinPagePlayers, openDestination, openJoinPlayer, tripJoinInvite } from "~/lib/joinInvite.ts";
 import { useJoinMe } from "~/lib/joinMe.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 
-type Look = { status: "loading" } | { status: "ready"; invitation: InvitationPreview | null; players: JoinPlayer[] } | { status: "declined" };
+type Look = { status: "loading" } | { status: "ready"; invitation: InvitationPreview | null; players: JoinPlayer[]; destination?: DestinationSnapshot | null } | { status: "declined" };
 
 /**
  * Accept or decline a trip invitation (website GolfTripInviteResponse; GET /api/golf-trips/invitations/<token>,
@@ -28,8 +29,8 @@ export default function TripInvite() {
   useEffect(() => {
     if (!valid) return;
     let live = true;
-    apiJson<{ invitation?: InvitationPreview; players?: unknown }>(`/api/golf-trips/invitations/${encodeURIComponent(token!)}`).then((reply) => {
-      if (live) setLook({ status: "ready", invitation: reply.ok ? reply.body.invitation ?? null : null, players: reply.ok ? joinPlayersFromJson(reply.body.players) : [] });
+    apiJson<{ invitation?: InvitationPreview; players?: unknown; destination?: unknown }>(`/api/golf-trips/invitations/${encodeURIComponent(token!)}`).then((reply) => {
+      if (live) setLook({ status: "ready", invitation: reply.ok ? reply.body.invitation ?? null : null, players: reply.ok ? joinPlayersFromJson(reply.body.players) : [], destination: reply.ok ? destinationFromJson(reply.body.destination) : null });
     });
     return () => { live = false; };
   }, [valid, token]);
@@ -70,5 +71,7 @@ export default function TripInvite() {
 
   return <JoinInvitePage kind="trip" invited invite={invite} loading={look.status === "loading"} notice={notice} action={action} busy={busy} problem={error}
     onBack={() => router.canGoBack() ? router.back() : router.navigate("/golf-trips")} me={me} players={players} onOpenPlayer={openJoinPlayer}
-    decline={open ? { onPress: confirmDecline } : null} />;
+    decline={open ? { onPress: confirmDecline } : null}
+    destination={invite && look.status === "ready" ? joinDestination(look.destination) : null}
+    onOpenDestination={look.status === "ready" && look.destination ? () => openDestination(look.destination!.slug) : undefined} />;
 }

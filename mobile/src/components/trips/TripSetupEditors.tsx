@@ -125,7 +125,11 @@ export function RoundUnlock({ unlocked, round, onChange }: { unlocked: boolean; 
     [{ text: "Cancel", style: "cancel" }, { text: "Unlock round", style: "destructive", onPress: () => onChange(true) }])} />;
 }
 
-/** Today's groups: Started (when, by whom) or Not started; the organizer can start one, or all of them. */
+/**
+ * Today's groups (Round Moments Step 2, owner 2026-12-17): the organizer turns the round on for everyone ("Turn on
+ * Round 2"); each player then presses Start. A group shows Started (when, by whom) once all but one pressed, otherwise
+ * how many have pressed. A database without turn-on (turnedOnAt absent) keeps the old per-group Start.
+ */
 export function StartGroups({ tripId, scoring, organizer, onStarted }: { tripId: string; scoring: TripRoundScoring; organizer: boolean; onStarted?: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -140,22 +144,29 @@ export function StartGroups({ tripId, scoring, organizer, onStarted }: { tripId:
   };
   const groups = [...scoring.groups].sort((a, b) => (a.teeIndex ?? a.groupNumber) - (b.teeIndex ?? b.groupNumber));
   const anyLeft = groups.some((g) => !groupStarted(g));
+  const moments = scoring.turnedOnAt !== undefined;
+  const on = scoring.turnedOnAt ? new Date(scoring.turnedOnAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : null;
   return <View style={{ gap: 8 }}>
     <Text style={styles.label}>Groups today</Text>
+    {moments && (on ? <Text style={styles.muted}>{`Round ${scoring.roundNumber} turned on at ${on}. Players press Start themselves.`}</Text>
+      : organizer ? <Small label={busy === "on" ? "Turning on…" : `Turn on Round ${scoring.roundNumber}`} onPress={() => { if (!busy) void start({ roundNumber: scoring.roundNumber, turnOn: true }, "on"); }} />
+      : <Text style={styles.muted}>Waiting for the organizer to turn this round on.</Text>)}
     {groups.map((g) => {
       const started = groupStarted(g);
       const at = g.startedAt ? new Date(g.startedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+      const pressed = g.players.filter((p) => p.startedAt).length;
       return <View key={g.id} style={[styles.row, { justifyContent: "space-between" }]}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.value}>Group {(g.teeIndex ?? g.groupNumber - 1) + 1}{g.teeAt ? ` · ${teeClock(g.teeAt)}` : ""}</Text>
+          <Text style={styles.value}>Group {(g.teeIndex ?? g.groupNumber - 1) + 1}{g.teeAt ? `, ${teeClock(g.teeAt)}` : ""}</Text>
           <Text style={styles.muted} numberOfLines={2}>{g.players.map((p) => p.displayName).join(", ")}</Text>
         </View>
         {started ? <Text style={styles.muted}>{g.startedAt ? `Started ${at} by ${names(g.startedBy)}` : "Started"}</Text>
+          : moments ? <Text style={styles.muted}>{`${pressed} of ${g.players.length} pressed Start`}</Text>
           : organizer ? <Small label={busy === g.id ? "Starting…" : "Start group"} onPress={() => { if (!busy) void start({ groupId: g.id }, g.id); }} />
           : <Text style={styles.muted}>Not started</Text>}
       </View>;
     })}
-    {organizer && anyLeft && groups.length > 1 && <Small label={busy === "all" ? "Starting…" : "Start all groups"} onPress={() => { if (!busy) void start({ roundNumber: scoring.roundNumber, all: true }, "all"); }} />}
+    {!moments && organizer && anyLeft && groups.length > 1 && <Small label={busy === "all" ? "Starting…" : "Start all groups"} onPress={() => { if (!busy) void start({ roundNumber: scoring.roundNumber, all: true }, "all"); }} />}
   </View>;
 }
 

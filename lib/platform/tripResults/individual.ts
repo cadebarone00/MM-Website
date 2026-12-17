@@ -6,6 +6,8 @@ export interface IndividualRow {
   id: string; position: string; inContention: boolean;
   gross: number | null; net: number | null; points: number | null; // trip totals (to par / Stableford points)
   todayGross: number | null; todayNet: number | null; todayPoints: number | null; thru: string; rounds: number;
+  /** Withdrawn (Round Moments Step 5c): bottom of the board, "WD"; every score they entered is kept. */
+  withdrawn?: boolean;
 }
 
 const counted = (r: RoundRules) => r.inCompetition && OWN_BALL_FORMATS.has(r.format);
@@ -46,8 +48,10 @@ function tally(rule: RoundRules, scoring: TripRoundScoring | undefined, id: stri
 export function individualBoard(input: {
   players: string[]; rounds: RoundRules[]; scores: Record<number, TripRoundScoring>;
   strokes: Record<number, Record<string, number[]>>; kind: "Stroke Play" | "Stableford"; liveRound: number | null;
+  withdrawn?: Set<string>;
 }): IndividualRow[] {
   const { players, rounds, scores, strokes, kind, liveRound } = input;
+  const wd = input.withdrawn ?? new Set<string>();
   const countedRounds = rounds.filter(counted);
   const out = outOfContention(players, rounds, scores);
 
@@ -72,7 +76,8 @@ export function individualBoard(input: {
     };
   });
 
-  const ranked = rows.filter(r => r.inContention && r.gross !== null);
+  for (const r of rows) if (wd.has(r.id)) { r.withdrawn = true; r.position = "WD"; }
+  const ranked = rows.filter(r => r.inContention && r.gross !== null && !r.withdrawn);
   const key = (r: IndividualRow) => kind === "Stableford" ? -(r.points ?? 0) : r.gross ?? 0;
   ranked.sort((a, b) => key(a) - key(b));
   ranked.forEach(r => {
@@ -80,7 +85,7 @@ export function individualBoard(input: {
     const tied = ranked.filter(o => key(o) === key(r)).length > 1;
     r.position = `${tied ? "T" : ""}${first + 1}`;
   });
-  const noHoles = rows.filter(r => r.inContention && r.gross === null).map(r => { r.position = "—"; return r; });
-  const notIn = rows.filter(r => !r.inContention);
-  return [...ranked, ...noHoles, ...notIn];
+  const noHoles = rows.filter(r => r.inContention && r.gross === null && !r.withdrawn).map(r => { r.position = "—"; return r; });
+  const notIn = rows.filter(r => !r.inContention && !r.withdrawn);
+  return [...ranked, ...noHoles, ...notIn, ...rows.filter(r => r.withdrawn)];
 }

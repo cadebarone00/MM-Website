@@ -1,4 +1,4 @@
-import { formatPoints, formatToPar, liveLeaderboard, liveTeamText, opponentLabel, pillStatus, resultTone, thruLabel } from "./format.ts";
+import { formatPoints, formatToPar, liveLeaderboard, LIVE_LOOKS, liveTeamText, opponentLabel, pillStatus, resultTone, thruLabel, type LiveLook } from "./format.ts";
 import type { LiveRoundActivity } from "./types.ts";
 
 /**
@@ -21,6 +21,8 @@ export type LiveActivityAttributes = { tripName: string; round: number; tripId: 
 /** Changes as the round goes (Apple: ContentState). */
 export type LiveActivityState = {
   step: LiveRoundActivity["state"];
+  /** Which colors the card uses (format.ts LIVE_LOOKS): "balata" (default) or "maroonMasters". */
+  look: LiveLook;
   /** Team competition: my team first; `color` is the team's text color, already bright enough for the dark card. */
   teams: { mine: LiveTeam; other: LiveTeam } | null;
   /** Up to 3 leaderboard rows (liveLeaderboard rule). Empty = no individual competition. */
@@ -66,6 +68,11 @@ export function liveActivityState(activity: LiveRoundActivity, nowLocal: string)
     pillLeft = [seg("Tee "), seg(status.clock, true), ...(opponent ? vs : [seg(` · ${activity.course}`)])];
     pillRight = [seg(status.minutes, true)];
     islandRight = [seg(status.minutes, true), seg(` ${status.clock}`, false, "faint")];
+  } else if (status.kind === "live" && activity.suspended) {
+    // Play suspended (Step 5a): the delay replaces the match / round on the left; my score stays on the right.
+    pillLeft = [seg("Suspended: ", false, "gold"), seg(activity.suspended, true, "gold")];
+    pillRight = [score, seg(` · ${thru === "F" ? "Final" : thru}`)];
+    islandRight = [seg(status.toPar, true, parTone(activity.toPar)), seg(" Paused", false, "gold")];
   } else if (status.kind === "live") {
     pillLeft = activity.match ? [...(mark ? [seg(mark, true, "gold")] : []), ...vs] : [seg(`Round ${activity.round} · ${activity.course}`)];
     pillRight = [score, seg(` · ${thru === "F" ? "Final" : thru}`)];
@@ -80,9 +87,10 @@ export function liveActivityState(activity: LiveRoundActivity, nowLocal: string)
     islandRight = [seg(status.result, true, resultColor(status.result))];
   }
 
-  const team = (side: NonNullable<LiveRoundActivity["teams"]>["mine"]): LiveTeam => ({ name: side.name, points: formatPoints(side.points), color: liveTeamText(side.onDark) });
+  const look: LiveLook = activity.look ?? "balata";
+  const team = (side: NonNullable<LiveRoundActivity["teams"]>["mine"]): LiveTeam => ({ name: side.name, points: formatPoints(side.points), color: liveTeamText(side.onDark, LIVE_LOOKS[look].card) });
   return {
-    step: activity.state,
+    step: activity.state, look,
     teams: activity.teams ? { mine: team(activity.teams.mine), other: team(activity.teams.other) } : null,
     board: board.map((row) => ({ pos: row.position, name: row.name, score: formatToPar(row.toPar), c: parTone(row.toPar), me: row.me })),
     header: activity.teams ? null : activity.groupName,
