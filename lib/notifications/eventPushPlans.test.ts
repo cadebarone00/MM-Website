@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardComplete, cardReminderDue, dueLeagueTees, finalPlaces, matchupFor, newCaptains, placeLabel, planMatchPushes, roundList, savedTeams, teamMap, planTeamChange, movesText, withLockedTeams } from "./eventPushPlans.ts";
+import { cardComplete, cardReminderDue, dueLeagueTees, finalPlaces, matchupFor, newCaptains, removedCaptains, placeLabel, planMatchPushes, roundList, savedTeams, teamMap, planTeamChange, movesText, withLockedTeams } from "./eventPushPlans.ts";
 
 const names: Record<string, string> = { a: "Cade", b: "Sam", c: "Collin", d: "Ty" };
 const nameOf = (id: string) => names[id] ?? "?";
@@ -98,4 +98,13 @@ test("withLockedTeams: lock saves the teams, unlock keeps the locked ones, the p
   assert.deepEqual(withLockedTeams(locked, unlocked, ids).lockedTeams, { a: 0, b: 1, c: 1 });
   assert.deepEqual(withLockedTeams({ ...unlocked, lockedTeams: { a: 0, b: 1, c: 1 } }, unlocked, ids).lockedTeams, { a: 0, b: 1, c: 1 });
   assert.equal("lockedTeams" in withLockedTeams(null, { teamSelection: "Manual", lockedTeams: { a: 1 } }, ids), false);
+});
+
+// Trip roles (owner 2026-12-17): captains removed or replaced hear it.
+test("removedCaptains: removed or replaced captains, not unchanged ones", () => {
+  const before = { draftCaptains: { 0: "cade", 1: "jake" } };
+  assert.deepEqual(removedCaptains(before, { draftCaptains: { 0: "cade", 1: "drew" } }), [{ team: 1, profileId: "jake" }], "replaced");
+  assert.deepEqual(removedCaptains(before, { draftCaptains: { 0: "cade" } }), [{ team: 1, profileId: "jake" }], "removed");
+  assert.deepEqual(removedCaptains(before, before), []);
+  assert.deepEqual(removedCaptains(null, before), [], "first captains: nothing removed");
 });

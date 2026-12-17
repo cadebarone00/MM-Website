@@ -3,7 +3,7 @@ import { refreshPlayIslands } from "./playIslandPushServer.ts";
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { validSetup } from "@/lib/platform/savedTripSetup";
-import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueGroupWaiting, dueQuiet, type QuietRound, dueMatchReminders, dueNightBefore, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
+import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueGroupWaiting, dueQuiet, dueTripDayReminder, roundTeeGroups, teeChangeDue, type QuietRound, dueMatchReminders, dueNightBefore, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
 import { catalogEntry } from "./catalog.ts";
 import { sendPush } from "./pushServer.ts";
 import { selectionRoomTeams } from "@/lib/platform/matchSelectionSetup";
@@ -200,6 +200,40 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
           if (result.status === "ok") sent += result.sent;
         }
       }
+    }
+    // Tee time changed (A4 / A5): once the organizer stopped editing for 5 minutes, the changed group hears it once.
+    if (catalogEntry("teeTimeChanged").approved) {
+      const changes = await db().from("golf_trip_tee_changes").select("slot_key, group_index, round_number, round_date, old_time, new_time, changed_at").eq("golf_trip_id", trip.id);
+      for (const row of ((changes.error ? [] : changes.data) ?? []) as { slot_key: string; group_index: number; round_number: number; round_date: string; old_time: string | null; new_time: string | null; changed_at: string }[]) {
+        const due = teeChangeDue(row, now, nowLocal.slice(0, 10));
+        if (due === "wait") continue;
+        await db().from("golf_trip_tee_changes").delete().match({ golf_trip_id: trip.id, slot_key: row.slot_key, group_index: row.group_index }).eq("changed_at", row.changed_at);
+        if (due === "drop") continue;
+        const players = roundTeeGroups(values, setup.basis as never, placeIds, row.round_number)[row.group_index]?.players ?? [];
+        const clock = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")}`; };
+        const course = myTripRounds(values, setup.basis as never, placeIds, "").find((r) => r.number === row.round_number)?.course ?? "the course";
+        if (players.length) {
+          const result = await sendPush({ to: players, kind: "teeTimeChanged", values: { Round: row.round_number, Time: clock(row.new_time!), "Old Time": clock(row.old_time!), Course: course, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+          if (result.status === "ok") sent += result.sent;
+        }
+      }
+    }
+    // Open spots (E8, organizer) and invites not joined yet (E7): 9 AM the day before the first round and each round day.
+    const openDue = catalogEntry("openSpots").approved ? dueTripDayReminder("open", trip.id, values, setup.basis as never, nowLocal) : null;
+    const total = Number(values.playerTotal);
+    const filled = tripMembers.filter((m) => m.role === "organizer" || m.invitation_status === "accepted").length;
+    if (openDue && Number.isInteger(total) && total > filled && await claim(openDue.key)) {
+      const organizers = tripMembers.filter((m) => m.role === "organizer" && m.profile_id).map((m) => m.profile_id as string);
+      if (organizers.length) {
+        const result = await sendPush({ to: organizers, kind: "openSpots", values: { Count: total - filled, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+        if (result.status === "ok") sent += result.sent;
+      }
+    }
+    const inviteDue = catalogEntry("inviteNotJoined").approved ? dueTripDayReminder("invite", trip.id, values, setup.basis as never, nowLocal) : null;
+    const waitingInvites = tripMembers.filter((m) => m.invitation_status === "pending" && m.profile_id).map((m) => m.profile_id as string);
+    if (inviteDue && waitingInvites.length && await claim(inviteDue.key)) {
+      const result = await sendPush({ to: waitingInvites, kind: "inviteNotJoined", values: { Trip: trip.name, "Trip ID": trip.id } });
+      if (result.status === "ok") sent += result.sent;
     }
     const draft = dueDraft(trip.id, values, nowLocal);
     if (draft && everyone.length && await claim(draft.key)) {

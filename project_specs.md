@@ -12667,11 +12667,16 @@ Step 5 changes how results are worked out, so it goes in four smaller steps, eac
 - On the player (Settings → Players / their card): **WD** + **Undo**. Their scores stay. Indi board: bottom, "WD". The match they were in: **Forfeit** or **Nullify**. Later rounds use the uneven-teams rules; Alternate Shot / Chapman = that team forfeits; Counting Scores where everyone counts → "count one less for both teams" option.
 - **Removing a player after the comp has begun = WD (owner 2026-12-17):** if the organizer removes a player from the trip once a competition they're in has locked, they first see "Removing {Name} also withdraws them from the competition." **Yes, remove** / **No, keep them**. Yes: they leave the trip (no more access, as today) AND are marked WD from that moment, so they stay in the competition's records as **WD** (their scores kept, bottom of the board, their match Forfeit / Nullify like any WD). They only disappear from the competition if it is restarted (a new competition after switching the type). Before the lock, removing works as today (no WD, they're just gone).
 
-**5d. Competition lock + rundown**
+**5d. Competition lock + rundown** (BUILT 2026-12-17, uncommitted, not phone-checked, no SQL. Built: lib/platform/competitionLock.ts (one rule for app + server): a comp locks once a counting round is turned on; the setup save refuses changes to a locked comp's type, teams or how it's won, and to a started counting round's format / points / count / scoring (restart it or "Don't count it" instead); later rounds stay editable; team names stay editable. Rundown screen (type, teams + players, how it's won, each counting round) + warning before the round that locks it, from "Turn on Round N" and from the organizer's own Start. Switching the type after the lock warns "Start a new competition?" and takes every round already turned on out of the competition (scores stay for stats). Trip data now carries each round's turnedOnAt. "Count one less" skips a round already under way.)
 - Turning on a comp's first counting round shows the **rundown** (type, teams + players, each round's format + points, how it's won), then the warning "Starting Round 1 locks the competition…" → **Start Round 1** / **Go back**.
 - After the lock: type, teams and how it's won can't be edited (replaces the old `lockedComp` switch); started rounds' formats can't change (restart or don't count instead); rounds not started stay editable; switching the comp type warns that it cancels this competition and starts a new one.
 
 **Done when (each sub-step):** the simulator shows it; tests for every rule; nothing breaks on a trip that never uses it; one owner check before the next sub-step.
+
+### Known gaps closed (owner 2026-12-17: "Can we fix these gaps?")
+- **Home golf box moments (BUILT, uncommitted):** Post Round holds my finished round 60 min after I submit (Round Complete), then today's next round shows with "Up next at 1:40"; while my card is out and the organizer turned the next round on: "Round 2 is live. It opens when you submit Round 1." (lib/platform/golfBox.ts `moments`, note line on TripGolfBox).
+- **Tee time changed / open spots / invite waiting (BUILT, uncommitted; wording APPROVED 2026-12-17):** a settings save records each changed tee time group for today / tomorrow (first old time kept); the 5-minute timer sends it 5 min after the last edit, round day only for 10+ minutes; open spots to the organizer and "invite waiting" to invited accounts at 9 AM the day before the first round and each round day.
+- **End round early → profile history (BUILT, uncommitted; re-run `supabase/golf_trip_round_restart.sql`):** each card closed early is saved like a normal submit (a submission + its first revision, 18 holes, unplayed ones blank) and published to the player's profile when it can be; profile rounds need every hole, so a partial card stays in the trip only (the trip still counts it).
 
 **Defaults picked (owner can change any):** night-before push random 6-7 pm; tee-time reminder 30 min before; Post Round hold 60 min; gone-quiet 30 min; submit reminders 15 + 30 min; stalled nudge after 3 h.
 
@@ -13156,3 +13161,15 @@ Our photos, players' approved photos (under their agreement), our rankings, note
 **Order:** Phase 1 → 2 → 3, one commit each, owner checks each before the next.
 
 **Done =** list people get Day 3 and Day 7 once; unsubscribe stops everything; an HQ email can't be scheduled without a test and goes out on time via Resend; a social post's reminder arrives at its time with caption + media; tests for timing/locking/once-only rules, typecheck, lint, access-rule and app-first checks pass.
+
+## Pebble Beach 18 visual style study (2026-12-17)
+**Side:** Website (development simulator)
+Owner requested implementation of a separate visual comparison at /dev/hole-style. Scope and acceptance: docs/superpowers/specs/2026-12-17-pebble-style.md. Three.js; local course geometry; procedural trees/materials/water; in-memory controls only. No deployment or native app integration. Review: docs/pebble-style-review.md.
+
+## Trip role notifications (owner 2026-12-17)
+**Side:** Server
+"Build notifications for if you get assigned captaincy, co-captaincy or co-organizer, or if that is removed from you."
+- Already sent: made captain / co-captain of a saved team (`teamRole`).
+- **New (BUILT 2026-12-17, uncommitted; wording APPROVED 2026-12-17):** `teamRoleRemoved` (captain or co-captain removed or replaced; the player is told they're still on the team), `coOrganizer` (made co-organizer), `coOrganizerRemoved`. Each goes only to that player, once per change. Losing a role clears the old "You're the captain" claim, so being given it again sends again.
+- Where: captains = Trip Settings save (setup route, once teams are saved); co-captains = co-captains route (the previous co-captain of that team hears it when removed or replaced); co-organizer = co-organizers route (only when it actually changed).
+

@@ -51,7 +51,8 @@ export function askWithdraw({ tripId, name, profileId, info, remove = false, onD
     const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/withdrawals`, { method: "POST",
       body: { profileId, round: info.round, match, ...(remove ? { remove: true } : {}) } });
     if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) {
-      if (counting) offerCountOneLess(tripId, profileId, info.round, counting, () => onDone(true));
+      // A round already under way keeps its count (its format is locked, Step 5d): change the rounds after it.
+      if (counting) offerCountOneLess(tripId, profileId, info.inMatch ? info.round + 1 : info.round, counting, () => onDone(true));
       else onDone(true);
       return;
     }

@@ -31,10 +31,18 @@ export type GolfBox = {
   /** "HH:mm" or null (TBD). */ teeTime: string | null;
   phase: "before" | "live" | "final";
   sections: GolfBoxSection[];
+  /** Round Moments (owner 2026-12-16): the note under the button, e.g. "Up next at 1:40" between rounds, or
+   *  "Round 2 is live. It opens when you submit Round 1." Null = the button's own note. */
+  note?: string | null;
 };
 export type GolfBoxInput = MySnapshotInput & { values: Record<string, unknown>; basis: SetupBasis;
   /** The round I'm seated in a live scoring group for (even if not on the saved tee sheet): always one I'm playing. */ seatedRound?: number | null;
-  /** My team's name (the team section when I have no match). */ myTeam?: string | null };
+  /** My team's name (the team section when I have no match). */ myTeam?: string | null;
+  /** Round Moments: the clock (ms), my card in today's scoring round, and the rounds the organizer has turned on. */
+  moments?: { nowMs: number; myRound: { number: number; submittedAt: string | null } | null; turnedOn: number[] } };
+
+/** Post Round (Round Moments): my finished round stays on the box this long after I submit, then the next one shows. */
+export const POST_ROUND_MS = 60 * 60_000;
 
 const NONE: GolfBox = { state: "none", round: null, course: "", date: null, teeTime: null, phase: "before", sections: [] };
 
@@ -51,18 +59,33 @@ export function golfBox(input: GolfBoxInput): GolfBox {
   };
   const playing = input.rounds.filter((round) => round.number === input.seatedRound || pairingIn(round.number) || input.myTees.some((t) => t.round === round.number) || snaps(round).own);
   const todays = playing.filter((round) => round.date === today).map((round) => ({ round, phase: phaseOf(snaps(round)) }));
-  const pick = todays.find((r) => r.phase === "live") ?? todays.filter((r) => r.phase === "before").sort((a, b) => a.round.number - b.round.number)[0]
+  // Post Round (Round Moments): the round I just submitted stays up for 60 minutes before today's next one takes over.
+  const m = input.moments;
+  const justDone = (n: number) => !!m?.myRound?.submittedAt && m.myRound.number === n && m.nowMs - Date.parse(m.myRound.submittedAt) < POST_ROUND_MS;
+  const pick = todays.find((r) => r.phase === "live") ?? todays.find((r) => r.phase === "final" && justDone(r.round.number))
+    ?? todays.filter((r) => r.phase === "before").sort((a, b) => a.round.number - b.round.number)[0]
     ?? todays.filter((r) => r.phase === "final").sort((a, b) => b.round.number - a.round.number)[0];
   const next = pick ? null : playing.filter((round) => round.date > today).sort((a, b) => a.date.localeCompare(b.date) || a.number - b.number)[0];
   const round = pick?.round ?? next;
   if (!round) return NONE;
+  const tee = input.myTees.find((t) => t.round === round.number)?.time ?? null;
+  // Waiting (C2): the organizer turned the next round on while my card here is still out.
+  const waiting = pick?.phase === "live" && m?.myRound?.number === round.number && !m.myRound.submittedAt && m.turnedOn.includes(round.number + 1);
+  // Between Rounds on the same day: an earlier round today is done, this one hasn't started.
+  const between = pick?.phase === "before" && todays.some((r) => r.round.number < round.number && r.phase === "final");
+  const note = waiting ? `Round ${round.number + 1} is live. It opens when you submit Round ${round.number}.`
+    : between ? (tee ? `Up next at ${clock(tee)}` : "Up next") : null;
   return {
+    note,
     state: pick ? "today" : "next", round: round.number, course: round.course, date: round.date,
     teeTime: input.myTees.find((t) => t.round === round.number)?.time ?? null,
     phase: pick?.phase ?? "before",
     sections: sectionsFor(round.number, values, basis, board, input.started && round.number === board.round, input.myTeam ?? "", viewerName),
   };
 }
+
+/** "13:40" → "1:40". */
+const clock = (hhmm: string) => { const [h, mm] = hhmm.split(":").map(Number); return `${h % 12 || 12}:${String(mm).padStart(2, "0")}`; };
 
 const phaseOf = ({ match, own }: { match: MySnapshot | null; own: MySnapshot | null }) => match?.phase ?? own?.phase ?? "before";
 

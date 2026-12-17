@@ -116,3 +116,23 @@ test("gone quiet: the whole round 30 quiet minutes → organizers (again each 30
   assert.deepEqual(at("2027-04-22T14:35:00Z", { lastResumeAt: "2027-04-22T14:20:00Z" }).round, null, "a resume restarts the clock");
   assert.deepEqual(at("2027-04-22T14:35:00Z", { turnedOnAt: null }), { round: null, groups: [] }, "not turned on");
 });
+
+// Round Moments A4 / A5 / E7 / E8.
+test("tee time changes: today / tomorrow only; bundled 5 min; round day needs 10+ minutes", async () => {
+  const { teeTimeChanges, teeChangeDue, dueTripDayReminder } = await import("./reminders.ts");
+  const before = { dayCount: 3, teeTimes: { "0-0": ["08:10", "08:20"] } };
+  const after = { dayCount: 3, teeTimes: { "0-0": ["08:30", "08:20"] } };
+  assert.deepEqual(teeTimeChanges(before, after, basis, "2027-04-21"), [{ slotKey: "0-0", group: 0, round: 1, date: "2027-04-22", old: "08:10", next: "08:30" }]);
+  assert.deepEqual(teeTimeChanges(before, after, basis, "2027-04-19"), [], "days away: the night-before push has the new time");
+  const row = (over: Record<string, string>) => ({ round_date: "2027-04-22", old_time: "08:10", new_time: "08:30", changed_at: "2027-04-22T12:00:00Z", ...over });
+  assert.equal(teeChangeDue(row({}), new Date("2027-04-22T12:03:00Z"), "2027-04-21"), "wait");
+  assert.equal(teeChangeDue(row({}), new Date("2027-04-22T12:06:00Z"), "2027-04-21"), "send");
+  assert.equal(teeChangeDue(row({ new_time: "08:15" }), new Date("2027-04-22T12:06:00Z"), "2027-04-22"), "drop", "5 min on round day");
+  assert.equal(teeChangeDue(row({ new_time: "08:15" }), new Date("2027-04-22T12:06:00Z"), "2027-04-21"), "send", "the night before, any move");
+  assert.equal(teeChangeDue(row({ new_time: "08:10" }), new Date("2027-04-22T12:06:00Z"), "2027-04-21"), "drop", "moved back");
+  // Open spots / invites: 9 AM-9 PM the day before the first round and on round days.
+  assert.equal(dueTripDayReminder("open", "t1", { dayCount: 3 }, basis, "2027-04-21T08:59"), null);
+  assert.deepEqual(dueTripDayReminder("open", "t1", { dayCount: 3 }, basis, "2027-04-21T09:05"), { key: "open:t1:2027-04-21" });
+  assert.deepEqual(dueTripDayReminder("invite", "t1", { dayCount: 3 }, basis, "2027-04-22T15:00"), { key: "invite:t1:2027-04-22" });
+  assert.equal(dueTripDayReminder("open", "t1", { dayCount: 3 }, basis, "2027-04-20T10:00"), null, "two days before");
+});

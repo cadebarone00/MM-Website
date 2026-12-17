@@ -3,6 +3,7 @@ import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { coOrganizerIds } from "@/lib/platform/golfTripCoOrganizersServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
+import { pushCoOrganizer } from "@/lib/notifications/eventPushes";
 
 type Context = { params: Promise<{ tripId: string }> };
 export async function GET(_request: Request, { params }: Context) {
@@ -27,8 +28,13 @@ async function savePOST(request: Request, { params }: Context) {
     if (!current) return NextResponse.json({ error: "Co-organizers are not available yet." }, { status: 503 });
     if (current.some(id => id !== input.memberId)) return NextResponse.json({ error: "This trip already has a co-organizer. Remove them first." }, { status: 409 });
   }
+  const was = (await coOrganizerIds(tripId))?.includes(input.memberId) ?? null;
   const { error } = await createSupabaseServiceRoleClient().rpc("set_golf_trip_co_organizer", { p_profile: view.viewer.profileId, p_trip: tripId, p_member: input.memberId, p_enabled: input.enabled });
-  return error ? NextResponse.json({ error: "Couldn't update co-organizer. Try again." }, { status: 500 }) : NextResponse.json({ ok: true });
+  if (error) return NextResponse.json({ error: "Couldn't update co-organizer. Try again." }, { status: 500 });
+  // Trip roles (owner 2026-12-17): made co-organizer, or that role removed (only when it actually changed).
+  const profileId = view.trip.members.find(m => m.id === input.memberId)?.profileId;
+  if (profileId && was !== null && was !== input.enabled) pushCoOrganizer(tripId, profileId, input.enabled);
+  return NextResponse.json({ ok: true });
 }
 
 // Phones on the trip look again after a successful save (docs/architecture/scaling.md).

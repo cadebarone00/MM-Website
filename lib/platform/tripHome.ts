@@ -290,7 +290,10 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
     predict: predictSettingsFrom(setup),
     mine: mySnapshot(myDay),
     golf: golfBox({ ...myDay, values: setup, basis: data.setupSnapshot.basis, myTeam: competition?.yourTeam ?? null,
-      seatedRound: live && live.groups.some((g) => g.players.some((p) => p.profileId === viewer.profileId)) ? live.roundNumber : null }),
+      seatedRound: live && live.groups.some((g) => g.players.some((p) => p.profileId === viewer.profileId)) ? live.roundNumber : null,
+      // Round Moments: Post Round hold, Between Rounds note, "Round 2 is live" while my card is out.
+      moments: { nowMs: Date.parse(`${now}:00`), turnedOn: savedTrip.rounds.filter((r) => !!r.turnedOnAt).map((r) => r.roundNumber),
+        myRound: (() => { const me = live?.groups.flatMap((g) => g.players).find((p) => p.profileId === viewer.profileId); return live && me ? { number: live.roundNumber, submittedAt: me.submittedAt } : null; })() } }),
   };
 }
 

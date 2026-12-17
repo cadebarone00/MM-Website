@@ -51,6 +51,7 @@ import { TripStartRound } from "~/components/trips/TripStartRound.tsx";
 import { startRoundView } from "@/lib/platform/startRoundView";
 import { delayLabel, playerStarted } from "@/lib/platform/tripScoring";
 import { LiveRoundSettings } from "~/components/trips/LiveRoundSettings.tsx";
+import { rundownFor } from "~/components/trips/CompetitionRundown.tsx";
 import { askWithdraw, isWithdrawn, undoWithdraw, withdrawInfo } from "~/lib/tripWithdraw.ts";
 import type { HoldAction } from "~/components/HoldMenu.tsx";
 import { onStartPrompt } from "~/lib/liveActivityNudge.ts";
@@ -446,7 +447,8 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
             statsOn={roundStatsOn(live.setupSnapshot.values as Record<string, unknown>, live.scoring.scoring.roundNumber)} />
           : null)}
         {startOpen && startView && <TripStartRound photoOf={(profileId) => live?.savedTrip.members.find((m) => m.profileId === profileId)?.avatarUrl} view={startView} tripId={id} onClose={() => setStartOpen(false)}
-          runsRounds={runsRounds} onRefresh={() => reload()}
+          runsRounds={runsRounds}
+          rundown={runsRounds && live ? rundownFor(live.savedTrip, live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis, startView.round) : null} onRefresh={() => reload()}
           onOpenScorecard={() => { setStartOpen(false); setScorecardNow(true); }} />}
         <RoundRecapFor roundId={recapRound} extra={recapExtra} onClose={() => setRecapRound(null)} />
       </>}

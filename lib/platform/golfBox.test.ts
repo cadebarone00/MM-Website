@@ -113,3 +113,24 @@ test("team comp with no pairing shows my team (review fix)", () => {
   assert.ok(team && team.kind === "team");
   assert.equal(team.team, "Team Gold");
 });
+
+// Round Moments: Post Round hold, Between Rounds note, waiting on my own card.
+test("waiting: the next round is turned on while my card is out", () => {
+  const box = golfBox(input({ started: true, matches: [pairing(2, ["Cade Barone", "Cam Latto"], ["Jake Miller", "Ty Smith"], { gross: { leader: "left", up: 2 } }, "Thru 11")],
+    leaderboard: [row("Cade Barone", "11", "-3")], moments: { nowMs: Date.parse("2027-04-23T12:00:00"), myRound: { number: 2, submittedAt: null }, turnedOn: [2, 3] } }));
+  assert.equal(box.phase, "live");
+  assert.equal(box.note, "Round 3 is live. It opens when you submit Round 2.");
+  const mine = golfBox(input({ started: true, matches: [pairing(2, ["Cade Barone", "Cam Latto"], ["Jake Miller", "Ty Smith"], { gross: { leader: "left", up: 2 } }, "Thru 11")],
+    leaderboard: [row("Cade Barone", "11", "-3")], moments: { nowMs: 0, myRound: { number: 2, submittedAt: null }, turnedOn: [2] } }));
+  assert.equal(mine.note, null, "next round not on yet");
+});
+
+test("two rounds today: Post Round holds 60 min after I submit, then Up next with the tee time", () => {
+  const rounds = [...ROUNDS.slice(0, 2), { number: 3, date: "2027-04-23", course: "Course 3" }, ROUNDS[3]];
+  const done = { started: true, rounds, matches: [] as GolfMatchPairing[], leaderboard: [row("Cade Barone", "F", "-1")], myTees: [{ round: 2, time: "08:00" }, { round: 3, time: "13:40" }] };
+  const at = (local: string) => golfBox(input({ ...done, moments: { nowMs: Date.parse(local), myRound: { number: 2, submittedAt: new Date(Date.parse("2027-04-23T12:00:00")).toISOString() }, turnedOn: [2] } }));
+  const hold = at("2027-04-23T12:30:00");
+  assert.deepEqual([hold.round, hold.phase, hold.note], [2, "final", null], "Post Round");
+  const after = at("2027-04-23T13:05:00");
+  assert.deepEqual([after.round, after.phase, after.note], [3, "before", "Up next at 1:40"], "Between Rounds");
+});

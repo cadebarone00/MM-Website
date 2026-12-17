@@ -44,7 +44,9 @@ export async function getGolfTripForProfile(tripId: string, current: CurrentProf
   // Privacy at the server boundary: only the organizer gets other members' emails (lib/platform/golfTripMembers.ts).
   const withdrawals = saved ? await loadWithdrawals(tripId) : undefined;
   const members = saved ? await withMemberPhotos(membersForViewer(saved.members, profileId), profileId) : [];
-  const trip = saved ? { ...saved, members: withWithdrawnPlaces(members, withdrawals), ...(withdrawals ? { withdrawals } : {}) } : null;
+  const turnedOn = saved ? await loadTurnedOn(tripId) : null;
+  const trip = saved ? { ...saved, members: withWithdrawnPlaces(members, withdrawals), ...(withdrawals ? { withdrawals } : {}),
+    rounds: turnedOn ? saved.rounds.map((r) => ({ ...r, turnedOnAt: turnedOn.get(r.roundNumber) ?? null })) : saved.rounds } : null;
   const viewer = trip ? golfTripViewer(trip, profileId) : null;
   // The Maroon Live: the share link (watch code) only reaches people allowed to share it (lib/platform/liveVisibility.ts).
   if (trip && viewer && !canShareLiveLink(liveSettingsFrom(trip.trip.live_visibility, trip.trip.live_players_can_share, "link"), viewer.isOrganizer)) {
@@ -327,5 +329,12 @@ function withWithdrawnPlaces(members: SavedGolfTrip["members"], withdrawals: Tri
   if (!withdrawals?.some((w) => w.removed)) return members;
   const byMember = new Map(withdrawals.filter((w) => w.removed && w.memberId).map((w) => [w.memberId as string, w.profileId]));
   return members.map((m) => (!m.profileId && byMember.has(m.id) ? { ...m, withdrawnProfileId: byMember.get(m.id) } : m));
+}
+
+/** Round Moments: when each round was turned on (the competition lock reads it). Not installed / failed = null. */
+async function loadTurnedOn(tripId: string): Promise<Map<number, string | null> | null> {
+  const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_rounds").select("round_number, turned_on_at").eq("golf_trip_id", tripId);
+  if (error) return null;
+  return new Map(((data ?? []) as { round_number: number; turned_on_at: string | null }[]).map((r) => [r.round_number, r.turned_on_at]));
 }
 

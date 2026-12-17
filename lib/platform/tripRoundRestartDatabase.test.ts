@@ -44,6 +44,11 @@ test("End early: every card still out closes as it stands; organizer only; round
   assert.equal(done.cardsClosed, 2);
   const open = (await db.query<{ n: string }>("select count(*) n from scoring_group_players where group_id = $1 and submitted_at is null", [group])).rows[0].n;
   assert.equal(Number(open), 0);
+  // Closed like a normal submit: Jake's card (2 holes) has its submission; Mike (no scores) just closes.
+  const subs = (await db.query<{ golfer_profile_id: string; revision: number }>("select golfer_profile_id, revision from scorecard_submissions where group_id = $1", [group])).rows;
+  assert.deepEqual(subs.map((r) => [r.golfer_profile_id, r.revision]), [[jake, 1]]);
+  const history = (await db.query<{ n: string }>("select count(*) n from player_rounds where profile_id = $1", [jake])).rows[0].n;
+  console.log(`profile rounds published for a 2-hole card: ${history}`);
   assert.equal((await call<{ cardsClosed: number }>(db, "end_trip_round_early", cade, trip, 1)).cardsClosed, 0, "a second tap changes nothing");
   await call(db, "restart_trip_round", cade, trip, 1);
   await refused(call(db, "end_trip_round_early", cade, trip, 1), /hasn't been turned on/);

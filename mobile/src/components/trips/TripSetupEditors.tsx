@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { DRAFT_TRIP_ID } from "~/lib/draftTripServer.ts";
 import { AppleStepper } from "~/components/AppleStepper.tsx";
 import { teamWinOf } from "@/lib/platform/teamWin";
+import { compLocks, newCompetitionPatch, type Rundown } from "@/lib/platform/competitionLock";
+import { CompetitionRundown, rundownFor } from "./CompetitionRundown.tsx";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -56,6 +58,8 @@ type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis;
   saveWith?: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>;
   onDraftSwitchConfirmed?: (confirmed: boolean) => void };
 const pad = (n: number) => String(n).padStart(2, "0");
+/** Round numbers the organizer has turned on (Round Moments): the competition lock reads them (Step 5d). */
+const turnedOnRounds = (trip: SavedGolfTrip) => trip.rounds.filter((r) => !!r.turnedOnAt).map((r) => r.roundNumber);
 const isoDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const timeLabel = (t: string) => { const [h, m] = t.split(":").map(Number); return Number.isFinite(h) ? `${h % 12 || 12}:${pad(m)} ${h < 12 ? "AM" : "PM"}` : t; };
@@ -86,7 +90,7 @@ export function GolfSchedule({ values, write, writeMany, basis, trip, readOnly, 
       <Toggle label="Golf on departure day" value={view.golfOnDeparture} disabled={readOnly} onChange={(v) => write("golfOnDeparture", v)} />
     </Box>
     {view.days.length === 0 && <Text style={styles.muted}>No golf days yet. Set the trip dates first.</Text>}
-    {picking && writeMany && <TripRoundScreen tripId={trip.trip.id} tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }} slot={picking} values={values} basis={basis} writeMany={writeMany} competitive={competitive}
+    {picking && writeMany && <TripRoundScreen rundownFor={(round: number) => rundownFor(trip, values, basis, round)} tripId={trip.trip.id} tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }} slot={picking} values={values} basis={basis} writeMany={writeMany} competitive={competitive}
       players={acceptedMembers(trip.members).length} scoring={scoring ?? null} onClose={() => setPicking(null)} onSaved={() => { setPicking(null); onReload?.(); }} />}
     {view.days.map((day) => <Box key={day.index} title={`Golf Day ${day.index + 1} · ${isoDay(day.date)}`}>
       <Stepper label="Rounds" value={day.count} min={0} max={2} disabled={readOnly || day.slots.some((slot) => locksOf(slot, values, scoring).round) || day.date < todayIso()}
@@ -110,7 +114,7 @@ export function GolfSchedule({ values, write, writeMany, basis, trip, readOnly, 
           {locks.reason && <Text style={styles.muted}>{locks.reason}</Text>}
           {!readOnly && locks.lockable && <RoundUnlock unlocked={locks.unlocked} round={slot.number}
             onChange={(open) => write("unlockedRounds", { ...(values.unlockedRounds as object ?? {}), [slot.key]: open })} />}
-          {today && <StartGroups tripId={trip.trip.id} scoring={today} organizer={!readOnly} onStarted={onReload} />}
+          {today && <StartGroups tripId={trip.trip.id} scoring={today} organizer={!readOnly} onStarted={onReload} rundownFor={(round) => rundownFor(trip, values, basis, round)} />}
         </View>;
       })}
     </Box>)}
@@ -129,10 +133,13 @@ export function RoundUnlock({ unlocked, round, onChange }: { unlocked: boolean; 
  * Round 2"); each player then presses Start. A group shows Started (when, by whom) once all but one pressed, otherwise
  * how many have pressed. A database without turn-on (turnedOnAt absent) keeps the old per-group Start.
  */
-export function StartGroups({ tripId, scoring, organizer, onStarted }: { tripId: string; scoring: TripRoundScoring; organizer: boolean; onStarted?: () => void }) {
+export function StartGroups({ tripId, scoring, organizer, onStarted, rundownFor: gate }: { tripId: string; scoring: TripRoundScoring; organizer: boolean; onStarted?: () => void;
+  /** The competition rundown to show first when turning this round on locks the competition (Step 5d); null = none. */
+  rundownFor?: (round: number) => Rundown | null }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [busy, setBusy] = useState<string | null>(null);
+  const [rundown, setRundown] = useState<Rundown | null>(null);
   const names = (id: string | null | undefined) => scoring.groups.flatMap((g) => g.players).find((p) => p.profileId === id)?.displayName ?? "the organizer";
   const start = async (body: Record<string, unknown>, key: string) => {
     setBusy(key);
@@ -148,7 +155,11 @@ export function StartGroups({ tripId, scoring, organizer, onStarted }: { tripId:
   return <View style={{ gap: 8 }}>
     <Text style={styles.label}>Groups today</Text>
     {moments && (on ? <Text style={styles.muted}>{`Round ${scoring.roundNumber} turned on at ${on}. Players press Start themselves.`}</Text>
-      : organizer ? <Small label={busy === "on" ? "Turning on…" : `Turn on Round ${scoring.roundNumber}`} onPress={() => { if (!busy) void start({ roundNumber: scoring.roundNumber, turnOn: true }, "on"); }} />
+      : organizer ? <Small label={busy === "on" ? "Turning on…" : `Turn on Round ${scoring.roundNumber}`} onPress={() => {
+        if (busy) return;
+        const first = gate?.(scoring.roundNumber) ?? null;
+        if (first) setRundown(first); else void start({ roundNumber: scoring.roundNumber, turnOn: true }, "on");
+      }} />
       : <Text style={styles.muted}>Waiting for the organizer to turn this round on.</Text>)}
     {groups.map((g) => {
       const started = groupStarted(g);
@@ -165,6 +176,8 @@ export function StartGroups({ tripId, scoring, organizer, onStarted }: { tripId:
           : <Text style={styles.muted}>Not started</Text>}
       </View>;
     })}
+    {rundown && <CompetitionRundown rundown={rundown} round={scoring.roundNumber} onBack={() => setRundown(null)}
+      onStart={() => { setRundown(null); void start({ roundNumber: scoring.roundNumber, turnOn: true }, "on"); }} />}
     {!moments && organizer && anyLeft && groups.length > 1 && <Small label={busy === "all" ? "Starting…" : "Start all groups"} onPress={() => { if (!busy) void start({ roundNumber: scoring.roundNumber, all: true }, "all"); }} />}
   </View>;
 }
@@ -213,49 +226,69 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
     void write("teamWinBy", value);
   };
   const current = types[kind];
+  // The competition lock (Round Moments Step 5d): after its first counting round is turned on, how it's won is locked and
+  // switching the type starts a new competition (every round already turned on leaves it), after a warning.
+  const turned = turnedOnRounds(trip);
+  const locked = compLocks(values, basis, turned)[kind];
+  const pickType = (value: string | null) => {
+    if (!locked) return void write("localCompetitionType", { ...types, [kind]: value });
+    Alert.alert("Start a new competition?", `The ${kind === "team" ? "team" : "individual"} competition has started. Switching it cancels this competition and starts a new one: the rounds already played stop counting for it (their scores stay for stats).`, [
+      { text: "Go back", style: "cancel" },
+      { text: "Start new competition", style: "destructive", onPress: () => {
+        if (saveWith) return void saveWith((latest) => newCompetitionPatch(latest, basis, turned, kind, value));
+        // One field at a time: rounds out of the competition first (that unlocks it), then the new type.
+        const patch = newCompetitionPatch(values, basis, turned, kind, value);
+        void (async () => { await write("compRounds", patch.compRounds); await write("localCompetitionType", patch.localCompetitionType); })();
+      } },
+    ]);
+  };
   return <>
+    {locked && !readOnly && <Text style={styles.muted}>{`The competition has started, so ${kind === "team" ? "its type, teams and how it's won are" : "its format is"} locked. Switching the format starts a new competition.`}</Text>}
     {kind === "team" ? <View style={styles.teamCompetition}>
       {/* iPhone Settings-style lists (owner 2026-12-16: cleaner, no boxes); saved values unchanged. */}
       <PickList boxes title="Format" disabled={readOnly} value={current}
         items={[["2 Teams", "Teams"], ["Pairs", "Pairs"], ["3-Ball", "3-Ball"], ["4-Ball", "4-Ball"]]}
-        onPick={(value) => void write("localCompetitionType", { ...types, team: value })} />
+        onPick={(value) => pickType(value)} />
       {current && <>
-        <PickList boxes title="Scoring" disabled={readOnly} value={teamWinOf(values).by === "points" ? "points" : "strokes"}
+        <PickList boxes title="Scoring" disabled={readOnly || locked} value={teamWinOf(values).by === "points" ? "points" : "strokes"}
           items={[["points", "Points per match"], ["strokes", "Total strokes"]]}
           onPick={(value) => {
             const by = teamWinOf(values).by;
             if (value === "points" ? by !== "points" : by === "points") setWinBy(value);
           }} />
-        {teamWinOf(values).by !== "points" && <PickList boxes title="Scores that count" disabled={readOnly} value={teamWinOf(values).by}
+        {teamWinOf(values).by !== "points" && <PickList boxes title="Scores that count" disabled={readOnly || locked} value={teamWinOf(values).by}
           items={[["strokes", "Everyone counts"], ["counting", "Drop each round"], ["players", "Drop for the trip"]]}
           onPick={setWinBy}>
           {(teamWinOf(values).by === "counting" || teamWinOf(values).by === "players") && <View style={styles.pickStepper}><Stepper small
             label={teamWinOf(values).by === "players" ? "Drop for the trip" : "Drop each round"}
             value={Math.max(0, teamSize - Math.min(teamSize, teamWinOf(values).count))} min={0} max={Math.max(0, teamSize - 1)}
-            disabled={readOnly} onChange={(drop) => write("teamWinCount", Math.max(1, teamSize - drop))} /></View>}
+            disabled={readOnly || locked} onChange={(drop) => write("teamWinCount", Math.max(1, teamSize - drop))} /></View>}
         </PickList>}
       </>}
     </View> : <View style={styles.teamCompetition}>
       {/* Indi: the format only, two boxes; rounds are set later (owner 2026-12-16). On / off is the Indi Comp card. */}
       <PickList boxes title="Format" disabled={readOnly} value={current}
         items={[["Stroke Play", "Stroke Play"], ["Stableford", "Stableford"]]}
-        onPick={(value) => void write("localCompetitionType", { ...types, individual: value })} />
+        onPick={(value) => pickType(value)} />
     </View>}
   </>;
 }
 
 /** Competition → Specific → Teams (owner 2026-11-30): team names + who's on each team, moved out of Team Comp. Needs a team competition. */
-export function TeamsEditor({ values, write, saveWith, trip, readOnly, onDraftSwitchConfirmed }: Props) {
+export function TeamsEditor({ values, write, saveWith, trip, readOnly, onDraftSwitchConfirmed, basis }: Props) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const team = (values.localCompetitionType as { team?: string | null } | undefined)?.team ?? null;
   if (!team) return <Box title="Teams"><Text style={styles.muted}>Turn on Team Comp (Competition → Overview) first. Then set the teams here.</Text></Box>;
   // Owner 2026-12-09: a running match selection locks the teams (the server refuses the change too); Reset unlocks them.
   const selectionRunning = runningBoxIds(values).length > 0;
+  // The competition lock (Round Moments Step 5d): once its first counting round is turned on, the teams can't change.
+  const compLocked = compLocks(values, basis, turnedOnRounds(trip)).team;
   return <>
     <TeamNames values={values} write={write} trip={trip} readOnly={readOnly} teamType={team} />
-    {selectionRunning && !readOnly && <Text style={styles.muted}>A match selection is running, so the teams are locked. Reset it in the Selection Room to change the teams.</Text>}
-    <Teams values={values} write={write} saveWith={saveWith} trip={trip} readOnly={readOnly || selectionRunning} teamType={team} onDraftSwitchConfirmed={onDraftSwitchConfirmed} />
+    {compLocked && !readOnly && <Text style={styles.muted}>The competition has started, so the teams are locked. Team names can still change.</Text>}
+    {selectionRunning && !readOnly && !compLocked && <Text style={styles.muted}>A match selection is running, so the teams are locked. Reset it in the Selection Room to change the teams.</Text>}
+    <Teams values={values} write={write} saveWith={saveWith} trip={trip} readOnly={readOnly || selectionRunning || compLocked} teamType={team} onDraftSwitchConfirmed={onDraftSwitchConfirmed} />
   </>;
 }
 
@@ -1112,7 +1145,7 @@ export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, s
         </Pressable>
       : <Text style={styles.muted}>Every trip day already has its rounds. Change the trip dates to add more.</Text>)}
     {title && <Text accessibilityRole="header" style={styles.scheduleTitle}>{title}</Text>}
-    {(adding || editing) && saveWith && <TripRoundScreen key={editing?.key ?? "new-round"} tripId={trip.trip.id} tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }} slot={editing} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith}
+    {(adding || editing) && saveWith && <TripRoundScreen rundownFor={(round: number) => rundownFor(trip, values, basis, round)} key={editing?.key ?? "new-round"} tripId={trip.trip.id} tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }} slot={editing} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith}
       competitive={competitive} players={total} scoring={scoring ?? null} onClose={() => { setAdding(false); setEditing(null); }} onSaved={() => { setAdding(false); setEditing(null); onReload?.(); }} />}
     {!matching.length && <Text style={styles.muted}>No golf rounds scheduled yet. Search for a course to add one.</Text>}
     {/* Owner 2026-12-16: the round boxes are our lifted box (same as ☰ Golf Schedule), not Liquid Glass. Tap one to edit it. */}

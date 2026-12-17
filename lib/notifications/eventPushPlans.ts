@@ -124,6 +124,13 @@ export function newCaptains(before: Record<string, unknown> | null | undefined, 
     .map(([team, id]) => ({ team: Number(team), profileId: id as string }));
 }
 
+/** Trip roles (owner 2026-12-17): captains who lost the role in this save (removed, or replaced by someone else). */
+export function removedCaptains(before: Record<string, unknown> | null | undefined, after: Record<string, unknown>): { team: number; profileId: string }[] {
+  const was = (before?.draftCaptains ?? {}) as Record<string, unknown>, now = (after.draftCaptains ?? {}) as Record<string, unknown>;
+  return Object.entries(was).filter(([team, id]) => typeof id === "string" && id && now[team] !== id && /^\d+$/.test(team))
+    .map(([team, id]) => ({ team: Number(team), profileId: id as string }));
+}
+
 /** Card reminder (owner: 30 minutes): every hole has a score and the card isn't submitted. */
 export const CARD_REMINDER_MINUTES = 30;
 export function cardComplete(holes: { strokes: number | null }[]): boolean {

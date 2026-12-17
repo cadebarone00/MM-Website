@@ -124,6 +124,22 @@ export const NOTIFICATION_CATALOG = [
     { title: "Round {Round} restarted", body: "Scores were cleared. Wait for the organizer to turn it on again." },
     { title: "Hold up ✋", body: "Round {Round} was restarted. You'll get a ping when it's live." },
   ] },
+  // Round Moments A4 / A5 / E7 / E8 (owner 2026-12-16): wording approved by the owner 2026-12-17.
+  { kind: "teeTimeChanged", name: "Tee time changed", switch: "scoresPosted", icon: "calendarClock", audience: "Players in the changed tee time group", trigger: "The organizer changes a tee time for today or tomorrow (sent 5 minutes after the last edit; on round day only a move of 10+ minutes)", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "Round {Round} tee time changed", body: "Now {Time} (was {Old Time}) at {Course}." },
+    { title: "New tee time: {Time}", body: "Round {Round} at {Course} moved from {Old Time}." },
+    { title: "Heads up: tee time moved ⏰", body: "Round {Round} is now {Time}, not {Old Time}." },
+  ] },
+  { kind: "openSpots", name: "Open spots", switch: "tripInvites", icon: "userPlus", audience: "The organizer", trigger: "9 AM the day before the first round and each round day, while the trip has open spots", link: `${TRIP}#players`, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "{Trip} has {Count} open spot(s)", body: "Golf starts soon. Invite someone to fill it." },
+    { title: "Still room on {Trip}", body: "{Count} spot(s) open. Share the trip link to fill them." },
+    { title: "Open spot(s) on {Trip}", body: "{Count} still to fill before the first tee." },
+  ] },
+  { kind: "inviteNotJoined", name: "Invite waiting", switch: "tripInvites", icon: "mail", audience: "People invited to the trip (with a Balata account) who haven't joined", trigger: "9 AM the day before the first round and each round day", link: "/invites", surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "{Trip} starts soon", body: "You're invited but haven't joined yet. Tap to join." },
+    { title: "Your spot on {Trip} is waiting", body: "Join before the first tee so you're in the group." },
+    { title: "Still coming to {Trip}?", body: "You haven't joined yet. Tap to accept the invite." },
+  ] },
   { kind: "tripFinal", name: "Trip final", switch: "scoresPosted", icon: "trophy", audience: "Everyone on the trip", trigger: "The trip's last round is final", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
     { title: "The trip is final 🏆", body: "{Trip} is over. See the final results." },
     { title: "That's a wrap on {Trip}", body: "Every round is final. Check who won." },
@@ -208,6 +224,22 @@ export const NOTIFICATION_CATALOG = [
     { title: "You're the {Role} of {Team}", body: "{Trip}" },
     { title: "You're now {Team}'s {Role}", body: "{Trip}" },
     { title: "{Team} named you {Role}", body: "{Trip}" },
+  ] },
+  // Trip roles (owner 2026-12-17): wording approved by the owner 2026-12-17.
+  { kind: "teamRoleRemoved", name: "Captain or co-captain removed", switch: "scoresPosted", icon: "users", audience: "The player who lost the role", trigger: "I'm no longer a saved team's captain or co-captain (removed or replaced)", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "You're no longer {Team}'s {Role}", body: "{Trip}" },
+    { title: "{Team} has a new {Role}", body: "You're still on the team. {Trip}" },
+    { title: "Role change on {Team}", body: "You're no longer the {Role}. {Trip}" },
+  ] },
+  { kind: "coOrganizer", name: "Co-organizer", switch: "scoresPosted", icon: "userPlus", audience: "The player made co-organizer", trigger: "The organizer makes me the trip's co-organizer", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "You're a co-organizer of {Trip}", body: "You can run the Golf Schedule and live rounds now." },
+    { title: "{Trip}: you're co-organizer", body: "Turn rounds on, set delays and help run the trip." },
+    { title: "New role on {Trip}", body: "The organizer made you co-organizer." },
+  ] },
+  { kind: "coOrganizerRemoved", name: "Co-organizer removed", switch: "scoresPosted", icon: "users", audience: "The player who was co-organizer", trigger: "The organizer removes me as co-organizer", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "You're no longer co-organizer of {Trip}", body: "You're still on the trip." },
+    { title: "{Trip}: co-organizer role removed", body: "The organizer runs the trip from here. You're still playing." },
+    { title: "Role change on {Trip}", body: "You're no longer the co-organizer." },
   ] },
   { kind: "tourneyResults", name: "Tourney results", switch: "scoresPosted", icon: "trophy", audience: "Every player with a score", trigger: "The organizer ends the tourney", link: "/tourneys/{Tourney ID}", surfaces: ALL, approved: true, personal: true, wording: [
     { title: "Final: you finished {Place}", body: "{Tourney} · {Score} ({ToPar})" },
@@ -486,7 +518,7 @@ export function blanksIn(text: string): string[] {
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Year: "2024", "New Score": "75", Answer: "accepted", When: "tomorrow",
-  Player: "Collin Ross", Trip: "Desert Classic", Delay: "Rain delay", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
+  Player: "Collin Ross", Trip: "Desert Classic", Delay: "Rain delay", "Old Time": "8:10", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
   Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", "Team 2": "Team Gold", "Player 2": "Ty Fox", Moves: "Ty Fox → Team Gold, Sam Lee → Team Maroon, Cam Ross → Team Gold + 1 more", Role: "captain", Place: "3rd",
   Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
   Coins: "250", Pick: "on you to shoot over 71.5", Line: "Collin -1.5 in Round 2", Against: "Ty Fox", Bet: "cm91bmRTY29yZTox", Outcome: "0",

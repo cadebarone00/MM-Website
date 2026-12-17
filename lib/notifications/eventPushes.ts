@@ -10,6 +10,7 @@ import type { EventKind } from "@/lib/platform/eventInvites";
 import { finalPlaces, movesText, planMatchPushes, roundList, savedTeams, teamLabel, type PlacedSpot, type TeamChange } from "./eventPushPlans.ts";
 import { sendPush } from "./pushServer.ts";
 import { inBackground } from "./background.ts";
+import { catalogEntry } from "./catalog.ts";
 
 /**
  * More notifications (owner-approved 2026-12-06, project_specs.md "More notifications"): matches set, teams set,
@@ -172,3 +173,29 @@ export function pushEventJoined(kind: EventKind, eventId: string, joinerId: stri
       : { to, kind: "leagueJoined", values: { Player: who, League: name, "League ID": eventId }, groupId: eventId });
   });
 }
+
+/**
+ * Trip roles (owner 2026-12-17): a captain / co-captain who lost the role hears it (removed or replaced). Clears their
+ * "You're the captain" claim, so being given the role again sends it again. Sends only once the wording is approved.
+ */
+export function pushTeamRoleRemoved(tripId: string, profileId: string, team: number, role: "captain" | "co-captain", values: Record<string, unknown> | null) {
+  run(async () => {
+    await db().from("push_reminders_sent").delete().eq("key", `team-role:${tripId}:${team}:${role}:${profileId}`);
+    if (!catalogEntry("teamRoleRemoved").approved) return;
+    if (!await claim(`team-role-off:${tripId}:${team}:${role}:${profileId}:${Math.floor(Date.now() / 60_000)}`)) return;
+    const names = Array.isArray(values?.teamNames) ? values!.teamNames as unknown[] : [];
+    const teamName = typeof names[team] === "string" && (names[team] as string).trim() ? (names[team] as string).trim() : `Team ${String.fromCharCode(65 + team)}`;
+    await sendPush({ to: [profileId], kind: "teamRoleRemoved", values: { Role: role, Team: teamName, Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId });
+  });
+}
+
+/** Trip roles (owner 2026-12-17): made co-organizer, or that role taken away. Once per change. */
+export function pushCoOrganizer(tripId: string, profileId: string, added: boolean) {
+  run(async () => {
+    const kind = added ? "coOrganizer" as const : "coOrganizerRemoved" as const;
+    if (!catalogEntry(kind).approved) return;
+    if (!await claim(`co-org:${added ? "on" : "off"}:${tripId}:${profileId}:${Math.floor(Date.now() / 60_000)}`)) return;
+    await sendPush({ to: [profileId], kind, values: { Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId });
+  });
+}
+

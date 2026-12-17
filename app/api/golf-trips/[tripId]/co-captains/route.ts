@@ -3,7 +3,7 @@ import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { loadCoCaptains } from "@/lib/platform/golfTripCoCaptainsServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { teamsAreSaved } from "@/lib/platform/teamsSaved";
-import { pushTeamRole } from "@/lib/notifications/eventPushes";
+import { pushTeamRole, pushTeamRoleRemoved } from "@/lib/notifications/eventPushes";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 type Context = { params: Promise<{ tripId: string }> };
@@ -27,9 +27,15 @@ async function savePOST(request: Request, { params }: Context) {
     values = setup.values as Record<string, unknown>;
     if (!teamsAreSaved(values)) return NextResponse.json({ error: "Save the teams first (Settings → Teams)." }, { status: 409 });
   }
+  // Who had this team's co-captain role before (they hear it if it's removed or given to someone else).
+  const before = (await loadCoCaptains(tripId))?.find((r) => r.team === input.team)?.profileId ?? null;
   const { error } = await createSupabaseServiceRoleClient().rpc("set_golf_trip_co_captain", { p_profile: view.viewer.profileId, p_trip: tripId, p_team: input.team, p_target: input.profileId });
   if (error) return NextResponse.json({ error: ["42501", "22023"].includes(error.code ?? "") ? error.message : "Couldn't update co-captain." }, { status: error.code === "42501" ? 403 : 400 });
   if (input.profileId && values) pushTeamRole(tripId, input.profileId, input.team, "co-captain", values); // "You're the co-captain of …"
+  if (before && before !== input.profileId) {
+    const setup = values ?? (await loadSavedTripSetup(view.trip)).values as Record<string, unknown>;
+    pushTeamRoleRemoved(tripId, before, input.team, "co-captain", setup);
+  }
   return NextResponse.json({ ok: true });
 }
 

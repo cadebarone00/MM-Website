@@ -202,7 +202,8 @@ export interface SavedGolfTrip {
     withdrawnProfileId?: string | null }[];
   /** Withdrawn players (Round Moments Step 5c): absent = database without golf_trip_withdrawals.sql. */
   withdrawals?: TripWithdrawal[];
-  rounds: { roundNumber: number; dayNumber: number; playDate: string | null; courseName: string | null }[];
+  rounds: { roundNumber: number; dayNumber: number; playDate: string | null; courseName: string | null;
+    /** When the organizer turned the round on (Round Moments; absent = database without it). */ turnedOnAt?: string | null }[];
 }
 
 /** A saved trip in the questionnaire's shape, so Golf Trip Home shows it exactly like the answers it was made from. */

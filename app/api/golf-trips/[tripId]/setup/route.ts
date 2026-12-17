@@ -7,9 +7,11 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { matchSelectionLockError } from "@/lib/platform/matchSelectionBoxes";
 import { stablefordMixError } from "@/lib/platform/countingScores";
-import { pushTeamRole, pushTeamsChanged, pushTeamsSet } from "@/lib/notifications/eventPushes";
-import { newCaptains, planTeamChange, teamMap, withLockedTeams } from "@/lib/notifications/eventPushPlans";
+import { pushTeamRole, pushTeamRoleRemoved, pushTeamsChanged, pushTeamsSet } from "@/lib/notifications/eventPushes";
+import { newCaptains, planTeamChange, removedCaptains, teamMap, withLockedTeams } from "@/lib/notifications/eventPushPlans";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
+import { competitionLockError } from "@/lib/platform/competitionLock";
+import { DEFAULT_TRIP_TIME_ZONE, isTimeZone, localNow, teeTimeChanges } from "@/lib/notifications/reminders";
 
 async function savePUT(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const { tripId } = await params;
@@ -35,6 +37,12 @@ async function savePUT(request: Request, { params }: { params: Promise<{ tripId:
   // Started match selections keep their rounds / method / type, and running ones lock the teams (checked against what's saved now).
   const locked = matchSelectionLockError((snapshot.values ?? {}) as Record<string, unknown>, body.values);
   if (locked) return NextResponse.json({ error: locked }, { status: 409 });
+  // The competition lock (Round Moments Step 5d): once a counting round is turned on, its type, teams, how it's won
+  // and started rounds' formats can't change. Before golf_trip_round_moments.sql: nothing is turned on, nothing locks.
+  const turned = await createSupabaseServiceRoleClient().from("golf_trip_rounds").select("round_number").eq("golf_trip_id", tripId).not("turned_on_at", "is", null);
+  const compLocked = turned.error ? null : competitionLockError((snapshot.values ?? {}) as Record<string, unknown>, body.values, snapshot.basis,
+    ((turned.data ?? []) as { round_number: number }[]).map((r) => r.round_number));
+  if (compLocked) return NextResponse.json({ error: compLocked }, { status: 409 });
   const before = (snapshot.values ?? null) as Record<string, unknown> | null;
   const memberIds = view.trip.members.filter(member => member.invitationStatus === "accepted" && member.profileId).map(member => member.profileId!);
   body.values = withLockedTeams(before, body.values, memberIds);
@@ -46,6 +54,7 @@ async function savePUT(request: Request, { params }: { params: Promise<{ tripId:
     });
     if (error) return NextResponse.json({ error: ["40001", "42501", "22023"].includes(error.code) ? error.message : "Couldn't save trip settings." }, { status: error.code === "40001" ? 409 : error.code === "42501" ? 403 : 400 });
     notifyTeams(tripId, memberIds, before, body.values, view.viewer.profileId);
+    void recordTeeChanges(tripId, before ?? {}, body.values, snapshot.basis).catch(() => undefined); // "Tee time changed" (Round Moments A5)
     return NextResponse.json({ ok: true, revision: data.revision });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid settings." }, { status: 400 }); }
 }
@@ -60,6 +69,8 @@ function notifyTeams(tripId: string, memberIds: string[], before: Record<string,
     else pushTeamsSet(tripId, after, memberIds);
   }
   for (const captain of newCaptains(before, after)) pushTeamRole(tripId, captain.profileId, captain.team, "captain", after);
+  // Trip roles (owner 2026-12-17): a captain removed or replaced hears it.
+  for (const captain of removedCaptains(before, after)) pushTeamRoleRemoved(tripId, captain.profileId, captain.team, "captain", after);
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ tripId: string }> }) {
@@ -70,3 +81,23 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tri
 
 // Phones on the trip look again after a successful save (docs/architecture/scaling.md).
 export const PUT = signalsTrip("trip", savePUT);
+
+/**
+ * "Tee time changed" (Round Moments A4 / A5): each tee time group changed for today / tomorrow is remembered (first old
+ * time kept, newest time + edit time replaced) in golf_trip_tee_changes; the 5-minute timer announces it once the
+ * organizer has stopped editing. Before golf_trip_tee_changes.sql is run: nothing.
+ */
+async function recordTeeChanges(tripId: string, before: Record<string, unknown>, after: Record<string, unknown>, basis: Parameters<typeof teeTimeChanges>[2]) {
+  const db = createSupabaseServiceRoleClient();
+  const trip = await db.from("golf_trips").select("time_zone").eq("id", tripId).maybeSingle();
+  const zone = (trip.data as { time_zone: string | null } | null)?.time_zone;
+  const today = localNow(isTimeZone(zone) ? zone : DEFAULT_TRIP_TIME_ZONE, new Date()).slice(0, 10);
+  for (const change of teeTimeChanges(before, after, basis, today)) {
+    const key = { golf_trip_id: tripId, slot_key: change.slotKey, group_index: change.group };
+    const had = await db.from("golf_trip_tee_changes").select("old_time").match(key).maybeSingle();
+    if (had.error) return;
+    if (had.data) await db.from("golf_trip_tee_changes").update({ new_time: change.next, changed_at: new Date().toISOString() }).match(key);
+    else await db.from("golf_trip_tee_changes").insert({ ...key, round_number: change.round, round_date: change.date, old_time: change.old, new_time: change.next });
+  }
+}
+

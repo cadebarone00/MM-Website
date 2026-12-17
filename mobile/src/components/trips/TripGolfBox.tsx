@@ -150,6 +150,7 @@ function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onO
   // Play suspended (Step 5a) takes the note line on round day, in gold.
   const row = (button: ReactNode, note = "") => <><View style={styles.line} />{button}
     {suspended && box.state === "today" ? <Text style={[styles.waiting, styles.suspended]} accessibilityLiveRegion="polite">{`Play suspended: ${suspended}`}</Text>
+      : box.note ? <Text style={[styles.waiting, styles.suspended]} accessibilityLiveRegion="polite">{box.note}</Text>
       : <Text style={styles.waiting}>{note || " "}</Text>}</>;
   if (box.state === "today" && onOpenScoring && scoringRound === box.round) return row(<GoldButton label="Open Scorecard" onPress={onOpenScoring} />);
   if (box.state === "today" && startReady && onStartRound && startRound === box.round) return row(<GoldButton label="Start Round" accessibilityLabel={`Start round ${box.round}`} onPress={onStartRound} />);

@@ -12,6 +12,8 @@ import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, ra
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { useTripLive } from "~/lib/tripLive.ts";
 import { checkEveryMs } from "@/lib/platform/liveSignals";
+import type { Rundown } from "@/lib/platform/competitionLock";
+import { CompetitionRundown } from "./CompetitionRundown.tsx";
 
 /**
  * Start round (project_specs.md "Start round", design claude.ai/artifact/UbAs6YhpdpzjrJPPEteBNP, screens 1 + 2): the only
@@ -22,8 +24,9 @@ import { checkEveryMs } from "@/lib/platform/liveSignals";
  */
 const CHECK_MS = 15_000;
 
-export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScorecard, photoOf, runsRounds = false }: {
-  view: StartRoundView; /** The organizer or a co-organizer: their Start also turns the round on. */ runsRounds?: boolean; tripId: string; onClose: () => void; onRefresh: () => Promise<void> | void; onOpenScorecard: () => void;
+export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScorecard, photoOf, runsRounds = false, rundown = null }: {
+  view: StartRoundView; /** The organizer or a co-organizer: their Start also turns the round on. */ runsRounds?: boolean;
+  /** Their Start would turn on the round that locks the competition: show this rundown first (Step 5d). */ rundown?: Rundown | null; tripId: string; onClose: () => void; onRefresh: () => Promise<void> | void; onOpenScorecard: () => void;
   /** A player's profile photo by profile id (owner 2026-12-02: photos, not initials). */ photoOf?: (profileId: string) => string | null | undefined;
 }) {
   const colors = useTripColors();
@@ -40,7 +43,9 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
     return () => clearInterval(timer);
   }, [started, onRefresh, every]);
 
-  const start = async () => {
+  const [showRundown, setShowRundown] = useState(false);
+  const start = async (confirmed = false) => {
+    if (!confirmed && rundown && runsRounds && !view.turnedOn) { setShowRundown(true); return; }
     setBusy(true); setProblem(null);
     const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/start`, { method: "POST", body: { groupId: view.groupId } });
     if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) {
@@ -57,6 +62,8 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
   const canStart = view.ready && (view.turnedOn || runsRounds);
 
   return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    {showRundown && rundown && <CompetitionRundown rundown={rundown} round={view.round} onBack={() => setShowRundown(false)}
+      onStart={() => { setShowRundown(false); void start(true); }} />}
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
       <View style={styles.top}>
         <SheetClose onPress={onClose} />

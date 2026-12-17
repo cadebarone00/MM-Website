@@ -1,4 +1,5 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import type { Rundown } from "@/lib/platform/competitionLock";
 import { roundCountsForHandicap } from "@/lib/platform/predictBets";
 import { teamWinOf } from "@/lib/platform/teamWin";
 import { GlassSegments } from "./GlassSegments.tsx";
@@ -53,7 +54,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const timeLabel = (t: string) => { const [h, m] = t.split(":").map(Number); return Number.isFinite(h) ? `${h % 12 || 12}:${pad(m)} ${h < 12 ? "AM" : "PM"}` : t; };
 const bump = (t: string) => { const [h, m] = t.split(":").map(Number); const total = (h * 60 + m + 10) % (24 * 60); return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`; };
 
-export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition, saveWith, tripInfo }: {
+export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition, saveWith, tripInfo, rundownFor }: {
+  /** The competition rundown before turning on a round that locks it (Round Moments Step 5d). */ rundownFor?: (round: number) => Rundown | null;
   tripId: string; slot: ScheduleSlot | null; values: Record<string, unknown>; basis: SetupBasis; writeMany: WriteMany;
   saveWith?: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>;
   competitive: boolean; players: number; scoring: TripRoundScoring | null; onClose: () => void; onSaved: () => void;
@@ -325,7 +327,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
           {slot && locks?.lockable && <View style={styles.gutter}><RoundUnlock unlocked={locks.unlocked} round={slot.number}
             onChange={(open) => void writeMany({ unlockedRounds: { ...((values.unlockedRounds as object) ?? {}), [slot.key]: open } })} /></View>}
           {slot && scoring && slot.date === today && scoring.roundNumber === slot.number && <View style={[styles.gutter, { paddingVertical: 8 }]}>
-            <StartGroups tripId={tripId} scoring={scoring} organizer onStarted={onSaved} /></View>}
+            <StartGroups tripId={tripId} scoring={scoring} organizer onStarted={onSaved} rundownFor={rundownFor} /></View>}
 
           {tab === "course" && <>
             <Row icon="calendar" onPress={locked ? undefined : () => setSheet("date")} title={dateText} placeholder={day === null} />

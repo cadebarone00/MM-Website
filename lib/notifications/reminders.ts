@@ -231,3 +231,50 @@ export function dueQuiet(input: QuietRound, now: Date): QuietDue {
   return { round: null, groups };
 }
 
+
+/**
+ * "Tee time changed" (Round Moments A4 / A5, owner 2026-12-16). What a settings save changed: each tee time group whose
+ * time changed, for rounds today or tomorrow (trip-local; later edits wait for the night-before push, which reads the
+ * new time anyway). The server keeps the first old time and the newest time per group (golf_trip_tee_changes).
+ */
+export type TeeChange = { slotKey: string; group: number; round: number; date: string; old: string | null; next: string | null };
+export function teeTimeChanges(before: Record<string, unknown>, after: Record<string, unknown>, basis: SetupBasis, todayLocal: string): TeeChange[] {
+  const tomorrow = (() => { const d = new Date(`${todayLocal}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
+  const old = (before.teeTimes ?? {}) as Record<string, string[]>;
+  const out: TeeChange[] = [];
+  for (const slot of tripSchedule(after, basis).slots) {
+    if (slot.date !== todayLocal && slot.date !== tomorrow) continue;
+    const was = old[slot.key] ?? [], now = slot.teeTimes;
+    for (let group = 0; group < Math.max(was.length, now.length); group++) {
+      const a = was[group] || null, b = now[group] || null;
+      if (a !== b && a && b) out.push({ slotKey: slot.key, group, round: slot.number, date: slot.date, old: a, next: b });
+    }
+  }
+  return out;
+}
+
+/** A waiting tee-time change: "wait" while the organizer may still be editing (5 min), "drop" when there's nothing worth
+ *  saying (back to the old time, or under 10 minutes on round day), else "send". */
+export const TEE_CHANGE_QUIET_MS = 5 * 60_000;
+export function teeChangeDue(row: { round_date: string; old_time: string | null; new_time: string | null; changed_at: string }, now: Date, todayLocal: string): "wait" | "drop" | "send" {
+  if (now.getTime() - Date.parse(row.changed_at) < TEE_CHANGE_QUIET_MS) return "wait";
+  if (!row.old_time || !row.new_time || row.old_time === row.new_time) return "drop";
+  if (row.round_date < todayLocal) return "drop";
+  const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  if (row.round_date === todayLocal && Math.abs(minutes(row.new_time) - minutes(row.old_time)) < 10) return "drop";
+  return "send";
+}
+
+/**
+ * Open spots and not-yet-joined invites (Round Moments E7 / E8, owner 2026-12-16): once at 9 AM (trip time, due until
+ * 9 PM) the day before the first round and on each round day. The key is per trip + day; the caller decides who.
+ */
+export function dueTripDayReminder(kind: "open" | "invite", tripId: string, values: Record<string, unknown>, basis: SetupBasis, nowLocal: string): { key: string } | null {
+  const hour = Number(nowLocal.slice(11, 13));
+  if (hour < 9 || hour >= 21) return null;
+  const today = nowLocal.slice(0, 10);
+  const dates = tripSchedule(values, basis).slots.map((s) => s.date).filter(Boolean).sort();
+  if (!dates.length) return null;
+  const dayBefore = (() => { const d = new Date(`${dates[0]}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
+  return today === dayBefore || dates.includes(today) ? { key: `${kind}:${tripId}:${today}` } : null;
+}
