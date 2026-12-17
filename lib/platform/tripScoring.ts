@@ -1,3 +1,4 @@
+import { pressSavedFromJson } from "./tripPress.ts";
 import type { HolePenalties, ShotResult } from "./playerRounds";
 import { assignAttesters, groupTripPlayers } from "./roundGroups";
 import type { SavedGolfTrip } from "./golfTripCreate";
@@ -35,7 +36,8 @@ export interface HoleScoreEntry {
   fairway: ShotResult | null; green: ShotResult | null; penaltyFairway: boolean; penaltyGreen: boolean; clientUpdatedAt: string; version: number;
 }
 /** pars: the round's confirmed par snapshot (golf_trip_round_pars.sql); null = none confirmed; absent = not installed. */
-export interface TripRoundScoring { roundId: string; roundNumber: number; attestationRequired?: boolean; pars?: TripRoundPars | null; groups: TripScoringGroup[]; entries: HoleScoreEntry[] }
+export interface TripRoundScoring { roundId: string; roundNumber: number; attestationRequired?: boolean; pars?: TripRoundPars | null; groups: TripScoringGroup[]; entries: HoleScoreEntry[];
+  /** Balata Press rounds: the saved Bank / Press choices (lib/platform/tripPress.ts). */ press?: import("./tripPress.ts").PressSaved[] }
 /** One hole as the sheet sends it. An attester's entry is strokes only. */
 export interface HoleEntryInput { hole: number; strokes: number | null; putts?: number | null; fairway?: ShotResult | null; green?: ShotResult | null; penaltyFairway?: boolean; penaltyGreen?: boolean }
 
@@ -116,7 +118,7 @@ export function tripScoringFromJson(value: unknown): TripRoundScoring | null {
   }
   const entries = value.entries.map(entryFrom);
   if (entries.some((e) => e === null)) return null;
-  return { roundId: value.roundId as string, roundNumber: value.roundNumber as number, ...(value.attestationRequired !== undefined ? { attestationRequired: value.attestationRequired as boolean } : {}), ...("pars" in value ? { pars: tripRoundParsFromJson(value.pars) } : {}), groups, entries: entries as HoleScoreEntry[] };
+  return { ...(Array.isArray(value.press) && value.press.length ? { press: pressSavedFromJson(value.press) } : {}), roundId: value.roundId as string, roundNumber: value.roundNumber as number, ...(value.attestationRequired !== undefined ? { attestationRequired: value.attestationRequired as boolean } : {}), ...("pars" in value ? { pars: tripRoundParsFromJson(value.pars) } : {}), groups, entries: entries as HoleScoreEntry[] };
 }
 
 const blank = <T,>(fill: T) => Array.from({ length: HOLES }, () => fill);

@@ -1,10 +1,11 @@
+import { CourseFlyover } from "~/components/play/CourseFlyover.tsx";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useCallback, useRef, useState, type ComponentRef } from "react";
 import { router, useFocusEffect } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
@@ -70,7 +71,7 @@ export default function PlayScreen() {
   return <View style={styles.page}>
     <ScrollView contentContainerStyle={styles.content}>
       <LiftedBox flushTop topGlow={false} outline="none" style={styles.teeSheetBox} contentStyle={[styles.teeSheet, { minHeight: height * 0.4 + 50, paddingTop: top }]}>
-        <Image source={require("../../assets/images/tee-box.jpg")} resizeMode="cover" style={styles.teeImage} accessibilityIgnoresInvertColors />
+        <CourseFlyover />
         <LinearGradient pointerEvents="none" colors={["rgba(8,28,20,0.62)", "rgba(8,28,20,0.15)", lift.shineBottom]} locations={[0, 0.52, 1]} style={StyleSheet.absoluteFill} />
         <PageHeader title="Tee Sheet" back tone="dark" />
       </LiftedBox>
@@ -105,7 +106,6 @@ const styles = StyleSheet.create({
   searchField: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, borderRadius: 12, overflow: "hidden", backgroundColor: colors.searchField }, glassField: { backgroundColor: "transparent" }, searchPlaceholder: { fontFamily: fonts.regular, fontSize: 16, color: colors.searchFaint },
   inviteCard: { padding: 16, borderRadius: 14, backgroundColor: colors.wizardFill, borderWidth: 1, borderColor: colors.wizardLine, gap: 6 }, inviteActions: { flexDirection: "row", gap: 10, marginTop: 6 }, accept: { minHeight: 44, paddingHorizontal: 18, justifyContent: "center", borderRadius: 10, backgroundColor: colors.goldBright }, acceptText: { color: colors.maroon950, fontFamily: fonts.semibold }, decline: { minHeight: 44, paddingHorizontal: 18, justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: colors.wizardLine }, declineText: { color: colors.cream, fontFamily: fonts.semibold },
   teeSheetBox: { marginHorizontal: -gutter }, teeSheet: { paddingHorizontal: gutter, paddingBottom: 18, gap: 20 }, emptySheet: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15, textAlign: "center", marginVertical: 12 },
-  teeImage: { position: "absolute", top: 0, left: 0, width: "100%", aspectRatio: 1200 / 860 },
   grid: { flexDirection: "row", gap: 14 }, cardWrap: { flex: 1 }, cardShell: { flex: 1 }, cardContent: { minHeight: 132, padding: 17, justifyContent: "space-between" }, iconCircle: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: "rgba(222,190,119,0.24)", backgroundColor: "rgba(255,255,255,0.05)", alignItems: "center", justifyContent: "center" }, cardBottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }, tileTitle: { flex: 1, color: colors.cream, fontFamily: fonts.bold, fontSize: 19 }, tileArrow: { color: colors.goldBright, fontSize: 24 },
   eyebrow: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 2 }, title: { color: colors.cream, fontFamily: fonts.bold, fontSize: 32 }, subtitle: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15, marginTop: -8 },
   create: { marginTop: 12, minHeight: 56, borderRadius: 14, paddingHorizontal: 20, backgroundColor: colors.goldBright, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, createText: { color: colors.maroon950, fontFamily: fonts.bold, fontSize: 17 }, createArrow: { color: colors.maroon950, fontSize: 26 }, pressed: { opacity: 0.8 },

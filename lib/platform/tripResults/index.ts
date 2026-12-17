@@ -4,6 +4,7 @@ import type { TripRoundScoring } from "../tripScoring.ts";
 import { ownStrokes } from "./holes.ts";
 import { individualBoard, outOfContention, type IndividualRow } from "./individual.ts";
 import { matchResult } from "./matches.ts";
+import { isPressFormat } from "../tripPress.ts";
 import { teamPointsScore, teamStrokesScore, type TeamScore } from "./teamScore.ts";
 import type { MatchResult, Mode, RoundRules, Side } from "./types.ts";
 
@@ -29,7 +30,8 @@ export interface TripResults {
   individual: IndividualRow[];
 }
 
-const modesOf = (rule: RoundRules): Mode[] => rule.scoring === "Gross" ? ["gross"] : rule.scoring === "Net" ? ["net"] : ["gross", "net"];
+// Balata Press "Both" scores once, net: a Bank / Press choice belongs to one scorecard (spec 2026-12-17).
+const modesOf = (rule: RoundRules): Mode[] => rule.scoring === "Gross" ? ["gross"] : rule.scoring === "Net" || isPressFormat(rule.format) ? ["net"] : ["gross", "net"];
 
 export function tripResults(input: ResultsInput): TripResults {
   const { teams, rounds, scores, strokes } = input;

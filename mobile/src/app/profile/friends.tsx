@@ -22,7 +22,7 @@ import { DrillFriendCard } from "~/components/friends/DrillFriendCard.tsx";
 import { chooseFriendActivity, drillShowsToday, type LiveDrillCard } from "@/lib/platform/liveDrills";
 import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
 import { RowFriendButton } from "~/components/profile/FriendButtons.tsx";
-import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
+import { GuestBar, SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import { answerRequest, befriend, matchesFriend, type FriendListItem, type FriendRequest, type GolferResult, type Relation } from "~/lib/friends.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
@@ -192,7 +192,11 @@ export default function FriendsPage({ simulation, invite }: { simulation?: Frien
         </Pressable>}
       </View>
       {mode === "friends" && tab === "friends" && <View style={[styles.search, { top: screenHeight * CARD_TOP + 24 }]}>
-        <SearchBar value={query} onChange={setQuery} onCancel={query ? () => setQuery("") : undefined} placeholder="Search friends" />
+        {/* Adding players to a round (owner 2026-12-17): the bar splits, Search friends | Add Guest. */}
+        {invite ? <View style={styles.splitBars}>
+          <View style={{ flex: 1 }}><SearchBar value={query} onChange={setQuery} placeholder="Search friends" /></View>
+          <View style={{ flex: 1 }}><GuestBar onAdd={invite.onGuest} /></View>
+        </View> : <SearchBar value={query} onChange={setQuery} onCancel={query ? () => setQuery("") : undefined} placeholder="Search friends" />}
       </View>}
       <View style={[cardStyles.card, cardFrame(screenHeight), { top: screenHeight * CARD_TOP + 24 }, mode === "friends" && tab === "friends" && { top: screenHeight * CARD_TOP + SEARCH_SPACE + 24, height: screenHeight * 0.6 - SEARCH_SPACE }]}>
       {mode === "join" ? (simulation ? <SearchNote>No sample join codes.</SearchNote> : <JoinCard />) : <>
@@ -358,6 +362,7 @@ const ACTION_GAP = 8;
 const SEARCH_SPACE = 50;
 
 const styles = StyleSheet.create({
+  splitBars: { flexDirection: "row", gap: 8 },
   inviteRow: { flexDirection: "row", alignItems: "stretch" },
   inviteCard: { flex: 1, minWidth: 0 },
   selectedOutline: { position: "absolute", top: 8, bottom: 0, left: -2, right: -2, borderRadius: 8, borderWidth: 1.5, borderColor: colors.goldBright },

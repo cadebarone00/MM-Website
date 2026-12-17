@@ -7,6 +7,7 @@ import { groupStarted, liveTripRound, opResultsFromJson, parsReady, tripGroupsPa
 import { loadSavedTripSetup } from "./savedTripSetupServer";
 import { roundSlotKeys } from "./tripRoundPars.ts";
 import { setGroupStartHole } from "./tripRoundParsServer";
+import { withPressDecisions } from "./tripPressServer";
 import { DEFAULT_TRIP_TIME_ZONE, isTimeZone, localNow, roundTeeGroups, tripPlaceIds } from "@/lib/notifications/reminders";
 
 /**
@@ -46,7 +47,8 @@ export async function loadLiveTripScoring(trip: SavedGolfTrip, today?: string): 
     console.error("ensure_trip_scoring_groups failed:", error?.message ?? "unexpected answer");
     return { status: "unavailable" };
   }
-  return { status: "ok", tripId: trip.trip.id, profileId: current.profile.profileId, scoring: await withRoundStartHole(trip, scoring) };
+  const started = await withRoundStartHole(trip, scoring);
+  return { status: "ok", tripId: trip.trip.id, profileId: current.profile.profileId, scoring: (await withPressDecisions(started, current.profile.profileId)) ?? started };
 }
 
 /**
@@ -145,7 +147,7 @@ export async function saveTripHoleScores(profileId: string, groupId: string, sco
   const { data, error } = await createSupabaseServiceRoleClient().rpc("save_hole_scores",
     { p_profile: profileId, p_group: groupId, p_scored: scoredProfileId, p_client_updated_at: clientUpdatedAt, p_entries: entries });
   if (error) return { ok: false as const, ...scoringFailure(error) };
-  const scoring = tripScoringFromJson(data);
+  const scoring = await withPressDecisions(tripScoringFromJson(data), profileId);
   return scoring ? { ok: true as const, scoring } : { ok: false as const, status: 500, error: "Couldn't save the score. Try again." };
 }
 
@@ -153,7 +155,7 @@ export async function saveTripHoleScores(profileId: string, groupId: string, sco
 export async function getTripRoundScoring(profileId: string, tripId: string, roundNumber: number): Promise<TripRoundScoring | null | "failed"> {
   const { data, error } = await createSupabaseServiceRoleClient().rpc("get_trip_round_scoring", { p_profile: profileId, p_trip: tripId, p_round_number: roundNumber });
   if (error) { console.error("get_trip_round_scoring failed:", error.message); return "failed"; }
-  return data === null ? null : await withGroupStarts(tripScoringFromJson(data)) ?? "failed";
+  return data === null ? null : await withPressDecisions(await withGroupStarts(tripScoringFromJson(data)), profileId) ?? "failed";
 }
 
 /** The organizer's tee time groups for a round (Start round): scoring groups follow them. None set / setup missing = []. */
@@ -226,6 +228,7 @@ export async function saveTripHoleOps(profileId: string, groupId: string, scored
     { p_profile: profileId, p_group: groupId, p_scored: scoredProfileId, p_ops: ops });
   if (error) return { ok: false as const, ...scoringFailure(error) };
   const answer = opResultsFromJson(data);
+  if (answer?.scoring) answer.scoring = (await withPressDecisions(answer.scoring, profileId)) ?? answer.scoring;
   return answer ? { ok: true as const, ...answer } : { ok: false as const, status: 500, error: "Couldn't save the score. Try again." };
 }
 

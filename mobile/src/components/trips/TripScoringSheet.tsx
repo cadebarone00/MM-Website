@@ -16,6 +16,9 @@ import { sideGamesOn as sidePicksOn } from "@/lib/platform/sideGames";
 import { useTripGames } from "~/lib/useTripGames.ts";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
 import { useTripCorrections } from "~/lib/useTripCorrections.ts";
+import { usePressChoices } from "~/lib/usePressChoices.ts";
+import { pressRun, type PressMatchSetup } from "@/lib/platform/tripPress";
+import { ownStrokes } from "@/lib/platform/tripResults/holes";
 import { useTripScoring } from "~/lib/useTripScoring.ts";
 import { apiRaw } from "~/lib/api.ts";
 import { TripCorrectionsPanel } from "./TripCorrections.tsx";
@@ -36,9 +39,10 @@ const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : 
  *   - Corrections (slice 4): after submitting I can ask to correct holes; once the organizer approves, only those holes
  *     of my card reopen, my attester enters them again (made for that request) and I resubmit. Locked holes never change.
  */
-export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, openSignal = 0, onSubmitted, match, statsOn = true, sideGames = [] }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, openSignal = 0, onSubmitted, match, statsOn = true, sideGames = [], press = [] }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
   /** This round asks for putts, fairways and greens (owner 2026-12-09: stats on / off per round). */ statsOn?: boolean;
   /** Longest Drive / Closest to the Pin on (Extras): their holes ask for my distance (owner 2026-12-16). */ sideGames?: SideKind[];
+  /** Balata Press round (owner 2026-12-17): its matches, so a won hole asks Bank or Press. */ press?: PressMatchSetup[];
   /** The trip's board (everyone's scores), for Wolf's Who's Losing on the game picks. */ match?: GolfMatchPreview | null;
   /** Start round → Open scorecard: the sheet opens straight away. */
   openAtStart?: boolean;
@@ -58,6 +62,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   // Trip games (owner 2026-12-02): this round's game picks are made here, where scores go in, like Play.
   const tripGames = useTripGames(tripId);
   const side = useSideDistances(tripId, sideGames.length > 0);
+  const pressChoices = usePressChoices(tripId, initial.roundId, initial.roundNumber, initial.press, press.length > 0);
   // Holes the organizer changed on my card (Trip Settings → Scorecards): shown on the card (owner 2026-11-30).
   // Must stay ABOVE the early return below: a hook after it crashes the page once scores load ("Rendered more hooks").
   const [changedHoles, setChangedHoles] = useState<number[]>([]);
@@ -149,7 +154,46 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
       value={side.distances.find((d) => d.round === initial.roundNumber && d.hole === hole + 1 && d.kind === kind && d.profileId === profileId)?.distance ?? null}
       onSave={(distance) => side.save(initial.roundNumber, hole + 1, kind, profileId, distance)} />
   ));
-  const holeExtra = (hole: number) => [...sideBoxes(hole), ...myGames.filter((g) => onHole(g, hole)).map((g) => (
+  // Balata Press (owner 2026-12-17): matches with someone from my group. A won hole asks Bank or Press; anyone scoring
+  // the group can choose, and the choice stays on that hole (tap again to change it).
+  const myGroup = score.scoring.groups.find((g) => g.players.some((p) => p.profileId === profileId));
+  const nameOf = (id: string) => score.scoring.groups.flatMap((g) => g.players).find((p) => p.profileId === id)?.displayName.split(/\s+/)[0] ?? "Player";
+  const pressBoxes = (hole: number) => press.filter((m) => myGroup && [...m.a, ...m.b].some((id) => myGroup.players.some((p) => p.profileId === id))).flatMap((m) => {
+    const ids = [...m.a, ...m.b];
+    const gross = Object.fromEntries(ids.map((id) => [id, ownStrokes(score.scoring, id, 18)]));
+    const decisions = pressChoices.choices.filter((c) => c.matchKey === m.key);
+    const run = pressRun({ a: m.a, b: m.b, gross, strokes: m.strokes, startHole: m.startHole, decisions });
+    const at = run.order.indexOf(hole + 1);
+    const played = run.result.holes[at];
+    const asking = run.awaiting?.hole === hole + 1 ? run.awaiting : null;
+    // A hole already decided: its winner and choice, from the scored match.
+    const winner = asking ? asking.winner : played?.winner === "a" ? 0 : played?.winner === "b" ? 1 : null;
+    if (winner === null || (!asking && (at === run.order.length - 1 || !decisions.some((c) => c.hole === hole + 1)))) return [];
+    const margin = asking ? asking.margin : played!.margin;
+    const chosen = asking ? undefined : played!.pressed;
+    const scores = asking ? asking.scores : ids.map((id) => gross[id][hole] as number);
+    const side = (winner === 0 ? m.a : m.b).map(nameOf).join(" & ");
+    return [<View key={`press:${m.key}`} style={styles.game}>
+      <Text style={styles.gameName}>Balata Press</Text>
+      <Text style={styles.text}>{side} won by {margin}</Text>
+      <View style={styles.pressRow}>
+        {([[false, "Bank 1"], [true, `Press ${margin}`]] as const).map(([pressIt, label]) => (
+          <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: chosen === pressIt, disabled: sheetLocked }} disabled={sheetLocked}
+            onPress={() => void pressChoices.choose(m.key, hole + 1, pressIt, scores)}
+            style={({ pressed }) => [styles.pressChoice, chosen === pressIt && styles.pressChoiceOn, pressed && { opacity: 0.8 }]}>
+            <Text style={[styles.pressChoiceText, chosen === pressIt && styles.pressChoiceTextOn]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {pressChoices.error && <Text style={[styles.text, styles.bad]}>{pressChoices.error}</Text>}
+    </View>];
+  });
+  const pressWaiting = press.flatMap((m) => {
+    const ids = [...m.a, ...m.b];
+    const run = pressRun({ a: m.a, b: m.b, gross: Object.fromEntries(ids.map((id) => [id, ownStrokes(score.scoring, id, 18)])), strokes: m.strokes, startHole: m.startHole, decisions: pressChoices.choices.filter((c) => c.matchKey === m.key) });
+    return run.awaiting && myGroup && ids.some((id) => myGroup.players.some((p) => p.profileId === id)) ? [run.awaiting.hole] : [];
+  });
+  const holeExtra = (hole: number) => [...pressBoxes(hole), ...sideBoxes(hole), ...myGames.filter((g) => onHole(g, hole)).map((g) => (
     <View key={g.key} style={styles.game}>
       <Text style={styles.gameName}>{isSideOnly(g) ? "Side Games" : gameDef(g.config.id).name}</Text>
       <HoleGame wolf={match ? tripWolves(match, g)[hole] : undefined} game={isSideOnly(g) ? null : g.config} gameFits sideGames={tripSideGamesOf(g, pars)} hole={hole} range={[0, 18]} par={pars}
@@ -162,7 +206,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     people={[{ key: profileId, name: seat.myName, strokes: card.holes }, ...(attestationRequired && attesteeId ? [{ key: attesteeId, name: seat.attesteeName || "Player", strokes: card.opponentHoles }] : [])]}
     meKey={profileId} par={pars} range={[0, 18]} stats={statsOn} myStats={myStats} onMyStats={statsChanged}
     onStrokes={(key, hole, strokes) => { if (key === profileId) void send("own", { ...ownEntry(hole), strokes }); else void send("attest", { hole: hole + 1, strokes }); }}
-    onFinish={() => {}} holeAlert={(h) => card.holes[h] != null && myGames.some((g) => holePickMissing(g.config, g.inputs[h]))} holeExtra={holeExtra}
+    onFinish={() => {}} holeAlert={(h) => card.holes[h] != null && (myGames.some((g) => holePickMissing(g.config, g.inputs[h])) || pressWaiting.includes(h + 1))} holeExtra={holeExtra}
     game={null} gameFits={false} sideGames={undefined} inputs={[]} onPick={() => {}}
     onSubmit={() => void submit()} submitting={submitting} cardNotice={cardNotice}
     locked={sheetLocked} />;
@@ -181,6 +225,11 @@ export function tripScoringNote(scoring: TripRoundScoring | null, profileId: str
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   notice: { gap: 10 },
   game: { gap: 6 },
+  pressRow: { flexDirection: "row", gap: 10 },
+  pressChoice: { flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.sheetInk, alignItems: "center", justifyContent: "center" },
+  pressChoiceOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
+  pressChoiceText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.sheetInk },
+  pressChoiceTextOn: { color: colors.ink },
   gameName: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: colors.sheetInk, textTransform: "uppercase" },
   conflict: { gap: 4 },
   status: { fontFamily: fonts.bold, fontSize: 16, color: colors.sheetInk },
