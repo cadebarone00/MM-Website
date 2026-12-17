@@ -43,7 +43,7 @@ test("Day / Session keys: the 🔒 rule and the notification words read them", (
   assert.equal(worseForMe("topThree:s2:Cam", 1, "Cam"), true);
   assert.equal(worseForMe("individualWinner:d1|no:0", 1, "Cam", undefined, ["Cam", "Bo"]), true);
   assert.equal(betAbout("roundScore:d1:null:Cam:150.5", 0)?.pick, "on you to shoot over 150.5 on Day 1");
-  assert.equal(betAbout("topThree:s2:Cam", 0)?.pick, "on you to finish top 3 in Session 3");
+  assert.equal(betAbout("topThree:s2:Cam", 0)?.pick, "on you to finish top 3 in Round 3");
 });
 
 test("non-handicap sessions (owner 2026-12-08): no individual bets for them, nor for a day that has one; team bets stay", () => {

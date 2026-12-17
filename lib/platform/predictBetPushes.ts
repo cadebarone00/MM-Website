@@ -35,7 +35,7 @@ export function betAbout(key: string, outcome: number, outcomes?: string[], base
   const no = splitNoKey(key), raw = no ? no.base : key, tag = raw.match(/^[^:]+:([ds])(\d+)(?=:|$)/);
   const base = raw.replace(/^([^:]+):[ds]\d+(?=:|$)/, "$1"), bet = betOf(base), parts = base.split(":");
   const about = betAboutPlain(bet, base, parts, no, outcome, outcomes, baseOutcomes);
-  return about && tag ? { ...about, pick: `${about.pick} ${tag[1] === "d" ? `on Day ${tag[2]}` : `in Session ${Number(tag[2]) + 1}`}` } : about;
+  return about && tag ? { ...about, pick: `${about.pick} ${tag[1] === "d" ? `on Day ${tag[2]}` : `in Round ${Number(tag[2]) + 1}`}` } : about;
 }
 function betAboutPlain(bet: string, base: string, parts: string[], no: { base: string; option: number } | null, outcome: number, outcomes?: string[], baseOutcomes?: string[]): { player: string; pick: string } | null {
   if (LINE_BETS.has(bet) && parts.length >= 4) {

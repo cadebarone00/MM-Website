@@ -30,3 +30,13 @@ export type TripWeather =
   | { status: "no-location" }
   | { status: "not-covered" }
   | { status: "unavailable" };
+
+/** A round's forecast for Predict (owner 2026-12-17): golf hours (8am–5pm local) on its date. */
+export interface RoundConditions {
+  /** Average sustained wind, mph. */
+  windMph: number;
+  /** Highest chance of rain, 0–100. */
+  rainChance: number;
+  /** Coldest temperature, °F. */
+  tempF: number;
+}

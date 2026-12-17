@@ -75,7 +75,8 @@ export const betAllowed = (id: BetId, teamEvent: boolean) => teamEvent || !betDe
  * `model` / `rates`: the player's profile already built on the server from all their rounds (predictProfiles.ts), so
  * phones get the numbers without anyone's rounds; when set, `rounds` can be empty.
  */
-export interface TripPlayer { id: string; name: string; team: 0 | 1 | null; rounds: ProfileHistoryRound[]; handicapIndex: number | null; model?: PlayerModel; rates?: Rates }
+export interface TripPlayer { id: string; name: string; team: 0 | 1 | null; rounds: ProfileHistoryRound[]; handicapIndex: number | null; model?: PlayerModel; rates?: Rates;
+  /** Per trip round (owner 2026-12-17): stat rates with that course's rounds counting 3x; null = never played it. */ roundRates?: (Rates | null)[] }
 /** `net`: handicap strokes come off on the hardest holes before holes are compared (net match play). */
 /** `format`: the round's team format ("Best Ball", "Scramble", "Alternate Shot" …) — sets how a side's team score is worked out. */
 /** `open` (owner 2026-12-08): not a real match but a round's unpaired players (left = team 1, right = team 2), paired at

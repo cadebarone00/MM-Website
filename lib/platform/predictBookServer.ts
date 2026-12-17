@@ -181,3 +181,20 @@ export async function tripWallets(tripId: string): Promise<{ profileId: string; 
   if (error) { if (!missing(error.code)) console.error("predict wallets load failed:", error.message); return missing(error.code) ? [] : null; }
   return ((data ?? []) as { profile_id: string; balance: unknown; positions: unknown }[]).map((r) => ({ profileId: r.profile_id, book: parseBook({ balance: r.balance, positions: r.positions }) ?? freshBook() }));
 }
+
+/** One bet as the bet log shows it (owner 2026-12-17): who, how many coins, when, and which side. */
+export type BetLogEntry = { profileId: string; key: string; outcome: number; coins: number; at: number };
+/**
+ * Every bet placed on these pools across the trip, newest first (single bets only; parlays aren't tied to one pool).
+ * null when the bets can't be read.
+ */
+export async function tripBetLog(tripId: string, keys: string[]): Promise<BetLogEntry[] | null> {
+  const wanted = new Set(keys);
+  const { data, error } = await table().select("profile_id, positions").eq("golf_trip_id", tripId);
+  if (error) { if (!missing(error.code)) console.error("predict bet log failed:", error.message); return null; }
+  return ((data ?? []) as { profile_id: string; positions: unknown }[]).flatMap((row) => {
+    const book = parseBook({ balance: 0, positions: row.positions });
+    return (book?.positions ?? []).filter((p) => wanted.has(p.key) && !p.legs && typeof p.at === "number")
+      .map((p) => ({ profileId: row.profile_id, key: p.key, outcome: p.outcome, coins: Math.round(p.paid), at: p.at! }));
+  }).sort((a, b) => b.at - a.at);
+}

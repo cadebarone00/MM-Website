@@ -9,6 +9,7 @@ import { libraryIdFromRef } from "@/lib/platform/golfGps/courseRefs";
 import { loadPlayedTripRound } from "@/lib/platform/tripScoringServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { roundStatsOn } from "@/lib/platform/roundStatsSetting";
+import { getRoundConditions } from "@/lib/platform/weather/weatherService";
 import type { RoundCompSettings } from "@/lib/platform/roundCompetition";
 
 /**
@@ -25,14 +26,16 @@ export async function loadPredictProfiles(trip: SavedGolfTrip, tripId: string, a
     const rounds = h.rounds.filter((r) => r.datePlayed < asOfDay);
     return { rounds, handicapIndex: modernStats(rounds)?.handicapIndex ?? null };
   });
-  const players = predictPlayers(members.map((m, i) => ({ name: m.displayName, rounds: history[i].rounds, handicapIndex: history[i].handicapIndex })),
-    asOf ? asOf.getTime() : Date.now());
-
   // Each round's tee rating / slope (rounds_everywhere.sql); missing columns = no rating.
   const db = createSupabaseServiceRoleClient();
   const { data: rated } = await db.from("golf_trip_rounds")
     .select("round_number, par_tee_rating, par_tee_slope, par_course_ref").eq("golf_trip_id", tripId);
   const tripRounds = (rated ?? []) as { round_number: number; par_tee_rating: number | string | null; par_tee_slope: number | null; par_course_ref?: string | null }[];
+  const ordered = [...trip.rounds].sort((a, b) => a.roundNumber - b.roundNumber);
+  // Each round's course (owner 2026-12-17): a player's rounds there count 3x for that round's odds.
+  const courses = ordered.map((round) => ({ ref: tripRounds.find((r) => r.round_number === round.roundNumber)?.par_course_ref?.trim() || null, name: round.courseName }));
+  const players = predictPlayers(members.map((m, i) => ({ name: m.displayName, rounds: history[i].rounds, handicapIndex: history[i].handicapIndex })),
+    asOf ? asOf.getTime() : Date.now(), courses, tripId);
   const ratingOf = new Map(tripRounds.map((r) => [r.round_number, { rating: r.par_tee_rating === null ? null : Number(r.par_tee_rating), slope: r.par_tee_slope }]));
   // Each round's hole handicaps from the course library (owner audit 2026-12-03: the hardest holes play harder).
   const strokeIndexOf = new Map<number, number[]>();
@@ -51,7 +54,10 @@ export async function loadPredictProfiles(trip: SavedGolfTrip, tripId: string, a
   }));
 
   const today = new Date(Date.now() + 14 * 3600_000).toISOString().slice(0, 10);
-  const ordered = [...trip.rounds].sort((a, b) => a.roundNumber - b.roundNumber);
+  // Each round's forecast (owner 2026-12-17): only today and later; a past-as-of view (asOf) uses none.
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10); // any time zone's today is covered
+  const forecastDates = asOf ? [] : [...new Set(ordered.map((r) => r.playDate).filter((d): d is string => !!d && d >= yesterday))];
+  const forecast = await getRoundConditions(trip.trip.latitude, trip.trip.longitude, forecastDates);
   const rounds: PredictProfiles["rounds"] = await Promise.all(ordered.map(async (round) => {
     const loaded = round.playDate && round.playDate <= today ? await loadPlayedTripRound(trip, round.roundNumber, today) : null;
     const scoring = loaded?.status === "ok" ? loaded.scoring : null;
@@ -63,7 +69,9 @@ export async function loadPredictProfiles(trip: SavedGolfTrip, tripId: string, a
       if (card.some((s) => s !== null)) holes[m.displayName] = card;
     }
     const tee = ratingOf.get(round.roundNumber);
-    return { par, rating: Number.isFinite(tee?.rating) ? tee!.rating : null, slope: tee?.slope ?? null, strokeIndex: strokeIndexOf.get(round.roundNumber) ?? null, holes };
+    const weather = round.playDate ? forecast[round.playDate] : undefined;
+    return { par, rating: Number.isFinite(tee?.rating) ? tee!.rating : null, slope: tee?.slope ?? null, strokeIndex: strokeIndexOf.get(round.roundNumber) ?? null, holes,
+      ...(weather ? { weather } : {}) };
   }));
   // Net trip: any round in the competition scored Net or Both (Trip Settings; unset = Gross).
   const values = (await loadSavedTripSetup(trip)).values as Record<string, unknown>;

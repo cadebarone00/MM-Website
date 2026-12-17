@@ -1,4 +1,4 @@
-import type { WeatherData } from "../types.ts";
+import type { RoundConditions, WeatherData } from "../types.ts";
 
 /**
  * National Weather Service (api.weather.gov): the only file that knows NWS's URLs and reply shapes. Server-only.
@@ -103,4 +103,53 @@ export function parseForecasts(dailyJson: unknown, hourlyJson: unknown, now = ne
     windDirection: current.windDirection,
     updatedAt: hourly.updatedAt ?? daily.updatedAt ?? now.toISOString(),
   };
+}
+
+/**
+ * Each date's golf-hours forecast (owner 2026-12-17, Predict weather): the hourly forecast (about 7 days ahead) for the
+ * hours 8am–5pm local time on that date. A date with no hours in the forecast is left out.
+ */
+export async function nwsRoundConditions(latitude: number, longitude: number, dates: string[], contact?: string, fetchImpl: Fetch = fetch): Promise<Record<string, RoundConditions>> {
+  const get = async (url: string, revalidate: number, notFoundMeansNotCovered = false) => {
+    const response = await fetchImpl(url, {
+      headers: { "User-Agent": nwsUserAgent(contact), Accept: "application/geo+json" },
+      next: { revalidate },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    } as RequestInit);
+    if (response.status === 404 && notFoundMeansNotCovered) throw new NwsNotCovered("NWS has no forecast for this location");
+    if (!response.ok) throw new Error(`NWS answered ${response.status} for ${url}`);
+    return response.json() as Promise<unknown>;
+  };
+  const links = parsePoints(await get(pointsUrl(latitude, longitude), POINTS_CACHE_SECONDS, true));
+  if (!links) throw new Error("NWS points reply had no forecast links");
+  const hourly = await get(links.forecastHourly, FORECAST_CACHE_SECONDS);
+  const out: Record<string, RoundConditions> = {};
+  for (const date of dates) { const c = parseRoundConditions(hourly, date); if (c) out[date] = c; }
+  return out;
+}
+
+const mph = (text: unknown): number | null => {
+  if (typeof text !== "string") return null;
+  const numbers = (text.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+  if (!numbers.length) return null;
+  const top = Math.max(...numbers); // "10 to 15 mph" → 15
+  return /km\/h/i.test(text) ? top * 0.621 : top;
+};
+
+/** One date's golf hours (8am–5pm, the forecast's own local time) from NWS's hourly reply; null when it has none. */
+export function parseRoundConditions(hourlyJson: unknown, date: string): RoundConditions | null {
+  const properties = record(record(hourlyJson)?.properties);
+  const raw = Array.isArray(properties?.periods) ? properties.periods : [];
+  const hours = raw.map(record).filter((p): p is Record<string, unknown> => {
+    const start = typeof p?.startTime === "string" ? p.startTime : "";
+    const hour = Number(start.slice(11, 13));
+    return start.slice(0, 10) === date && hour >= 8 && hour <= 17;
+  });
+  if (!hours.length) return null;
+  const winds = hours.map((p) => mph(p.windSpeed)).filter((x): x is number => x !== null);
+  const temps = hours.map((p) => { const t = num(p.temperature); return t === null ? null : p.temperatureUnit === "C" ? t * 9 / 5 + 32 : t; })
+    .filter((x): x is number => x !== null);
+  const rains = hours.map((p) => num(record(p.probabilityOfPrecipitation)?.value) ?? 0);
+  if (!winds.length || !temps.length) return null;
+  return { windMph: winds.reduce((a, b) => a + b, 0) / winds.length, rainChance: Math.max(...rains), tempF: Math.min(...temps) };
 }

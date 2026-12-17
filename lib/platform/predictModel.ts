@@ -1,4 +1,6 @@
 import type { ProfileHistoryRound } from "./playerRoundsRows";
+import type { RoundConditions } from "./weather/types.ts";
+import { weatherShift, weatherSwing } from "./predictWeather";
 
 /**
  * Golf Trip → Predict: opening odds from each player's real history, by Monte Carlo simulation.
@@ -31,10 +33,14 @@ export interface PlayerModel {
   courseExtra?: number;
   /** Chance of a blow-up round (owner 2026-12-15): learned from their own 18-hole totals; unset = BLOW_UP_CHANCE. */
   blowUpChance?: number;
+  /** Per trip round (owner 2026-12-17): this player's profile with their rounds at that round's course counting
+   *  SAME_COURSE_WEIGHT times; null = never played it (the main profile is used). */
+  atRound?: (PlayerModel | null)[];
 }
 
 /** `strokeIndex`: hardest (1) to easiest per hole, for net matches; unset = hole order. */
-export interface CourseSetup { par: number[]; rating: number | null; slope: number | null; strokeIndex?: (number | null)[] }
+export interface CourseSetup { par: number[]; rating: number | null; slope: number | null; strokeIndex?: (number | null)[];
+  /** The round's forecast (owner 2026-12-17): moves every player's score; unset = random conditions only. */ weather?: RoundConditions | null }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const normalise = (d: Dist) => { const s = d.reduce((a, b) => a + b, 0); return d.map((x) => x / s); };
@@ -113,10 +119,40 @@ export function roundWeight(datePlayed: string | null | undefined, asOf: number 
   return 0.5 ** (Math.max(0, (asOf - at) / 86_400_000) / ROUND_HALF_LIFE_DAYS);
 }
 
+/**
+ * Same course counts more (owner 2026-12-17, project_specs.md "weight a player's history at the same course"): a round
+ * played at the trip round's course counts 3x, on top of its age. Every other round still counts (not course-only).
+ * Same course = same course library ref, or the same course name (case and spacing ignored).
+ */
+export const SAME_COURSE_WEIGHT = 3;
+export interface CourseKey { ref: string | null; name: string | null }
+const courseName = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export function sameCourse(round: Pick<ProfileHistoryRound, "course">, key: CourseKey | null | undefined): boolean {
+  if (!key) return false;
+  const ref = round.course?.ref?.trim(), keyRef = key.ref?.trim();
+  if (ref && keyRef && ref === keyRef) return true;
+  const a = courseName(round.course?.name), b = courseName(key.name);
+  return !!a && a === b;
+}
+/**
+ * This trip's own rounds count more (owner 2026-12-17): once a trip round is submitted, it counts TRIP_ROUND_WEIGHT
+ * times for the trip's later rounds, so a player whose saved rounds flatter them is pulled toward how they're really
+ * playing. Stacks with the same-course weight.
+ */
+export const TRIP_ROUND_WEIGHT = 3;
+/** What a player's odds are for: the trip round's course, and the trip. */
+export interface WeightFocus { course?: CourseKey | null; tripId?: string | null }
+/** A round's weight: its age, times SAME_COURSE_WEIGHT when it was at the course, times TRIP_ROUND_WEIGHT when on this trip. */
+export function roundWeightAt(round: ProfileHistoryRound, asOf: number, focus?: WeightFocus | null): number {
+  return roundWeight(round.datePlayed, asOf) * (sameCourse(round, focus?.course) ? SAME_COURSE_WEIGHT : 1)
+    * (focus?.tripId && round.tripId === focus.tripId ? TRIP_ROUND_WEIGHT : 1);
+}
+
 /** A player's scoring profile from their rounds (holes with a par and a score), blended with their handicap profile.
  *  Each round counts by its age (roundWeight), so recent form leads and old rounds fade. */
-export function buildPlayerModel(id: string, name: string, rounds: ProfileHistoryRound[], handicapIndex: number | null, asOf: number = Date.now()): PlayerModel {
-  const weightOf = new Map(rounds.map((r) => [r, roundWeight(r.datePlayed, asOf)]));
+export function buildPlayerModel(id: string, name: string, rounds: ProfileHistoryRound[], handicapIndex: number | null, asOf: number = Date.now(),
+  /** The trip round's course and the trip (owner 2026-12-17): see roundWeightAt. */ focus: WeightFocus | null = null): PlayerModel {
+  const weightOf = new Map(rounds.map((r) => [r, roundWeightAt(r, asOf, focus)]));
   const holes = rounds.flatMap((r) => r.holes.filter((h) => Number.isInteger(h.par) && Number.isInteger(h.strokes) && h.par >= 3 && h.par <= 5).map((h) => ({ ...h, w: weightOf.get(r)! })));
   const weightedHoles = holes.reduce((a, h) => a + h.w, 0);
   // No index given: estimate one from their average over par (≈ 1 stroke per hole over = index ~18).
@@ -249,7 +285,8 @@ export function todayForm(model: PlayerModel, course: CourseSetup, known: (numbe
 export function simulateTrip(models: PlayerModel[], courses: CourseSetup[], sims = 10000, seed = 1,
   onRound?: (sim: number, round: number, holes: number[][]) => void, live: LiveScores = {}): SimResult {
   const rand = seeded(seed);
-  const tuned = courses.map((c) => models.map((m) => forCourse(m, c)));
+  // Each round's own profile when the player has played that course (owner 2026-12-17), else their main one.
+  const tuned = courses.map((c, r) => models.map((m) => forCourse(m.atRound?.[r] ?? m, c)));
   // Hardest holes play harder (owner audit 2026-12-03): each hole's shift from its handicap (1 = hardest), 0 without one.
   const holeShift = courses.map((c) => models.map((m) => c.par.map((_, h) => {
     const si = c.strokeIndex?.[h];
@@ -286,7 +323,8 @@ export function simulateTrip(models: PlayerModel[], courses: CourseSetup[], sims
     const perPlayer: SimRound[][] = models.map(() => []);
     courses.forEach((course, r) => {
       const holeScores: number[][] = onRound ? models.map(() => []) : [];
-      const shared = normal(rand) * SHARED_DAY_SD;
+      // The day's shared conditions, wider in bad weather (owner 2026-12-17).
+      const shared = normal(rand) * SHARED_DAY_SD * weatherSwing(course.weather);
       models.forEach((m, p) => {
         const rand = playerRand[p];
         let total = 0, birdies = 0, doubles = 0, front = 0;
@@ -295,7 +333,9 @@ export function simulateTrip(models: PlayerModel[], courses: CourseSetup[], sims
         // Today's form (centred so blow-ups don't raise their average: their past rounds already include some).
         const [lo, hi] = blowUpRange(m.handicapIndex ?? 18);
         const blowUp = rand() < chanceOf(m) * rest ? lo + Math.floor(rand() * (hi - lo + 1)) : 0;
-        const day = clamp(Math.round(f.mean + normal(rand) * f.sd + shared * rest - average[p] * rest) + blowUp, -8, 16);
+        // The forecast's extra shots (owner 2026-12-17), only for holes still to play.
+        const weather = weatherShift(course.weather, m.handicapIndex) * rest;
+        const day = clamp(Math.round(f.mean + normal(rand) * f.sd + shared * rest + weather - average[p] * rest) + blowUp, -8, 16);
         const holeTables = tablesFor(r, p, day);
         course.par.forEach((par, h) => {
           const real = known?.[h];

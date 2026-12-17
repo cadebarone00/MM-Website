@@ -1,3 +1,38 @@
+Predict ticker: round bets read "R2" (was "S2").
+
+Predict chart: "Vol" (white label) on the time pill row at the left, pills on the right; bet log card bigger (94% wide, 72% tall); no coins bet = an empty money bag with a wider opening, Balata coins lying flat around it, a fly circling and "Scared money don't make money."
+
+## Predict: this trip's rounds count 3x — BUILT (owner 2026-12-17)
+- Worry: some players' saved rounds flatter them. Once a trip round is submitted (it lands in their profile rounds), it counts `TRIP_ROUND_WEIGHT = 3` times for the trip's later rounds (predictModel.ts `roundWeightAt`), stacking with same course 3x. Other rounds still count.
+
+## Predict: weather moves the odds — BUILT (owner 2026-12-17: approved, no weather tag)
+**Side:** Server
+
+- Today the "shared conditions" swing is random: each simulated round, everyone in it gets the same nudge (average 0, typically ±0.8 shots). No real weather.
+- Proposal: for each round within 7 days, read the forecast for the trip's location on that date (the weather service the app already uses, National Weather Service, US only; cached 30 min).
+- Each round's expected score moves for everyone, more for higher handicaps:
+  - Wind: +1 shot per 5 mph above 10 mph (sustained), max +4.
+  - Rain: chance 60%+ → +1.5 shots.
+  - Cold: under 50°F +1, under 40°F +2.
+  - Bad weather also widens the shared swing (more upsets).
+- Stat odds: wind and rain lower greens and fairways hit, raise 3-putts a little.
+- Once a round starts, real scores take over as today. No forecast (outside the US, no saved location, more than 7 days out) = today's random swing.
+- No weather tag on screen (owner 2026-12-17).
+- Built: lib/platform/predictWeather.ts, nws.ts `parseRoundConditions`, weatherService `getRoundConditions`, predictProfilesServer.ts sends `weather` per round.
+- Done = a windy/rainy/cold forecast raises that round's score lines; calm = no change; tests pass.
+
+Predict chart: "Vol" in white before the coin total, lower and bigger; the bet log card is bigger (94% wide, 72% tall).
+
+## Predict: weight a player's history at the same course — BUILT (owner 2026-12-17: 3x approved)
+
+Built: `SAME_COURSE_WEIGHT = 3` in lib/platform/predictModel.ts (`sameCourse`, `roundWeightAt`); `buildPlayerModel` / `playerRates` take the round's course; the server (predictProfilesServer.ts) sends each player a per-round profile (`atRound`) only for courses they've played; the simulation and stat odds use it for that round. Needs the server deploy to reach live odds.
+**Side:** Server (odds model) + App (Predict reads the per-round numbers)
+- **Problem:** each player's greens / fairways / putts / 3-putts rates and scoring profile are built once from all their rounds, so every trip round's prop bets come out nearly the same.
+- **Change:** for each trip round, rebuild the player's numbers with rounds **at that same course counting 3× as much** (on top of the existing "newer rounds count more"). Everything else still counts, so a player with no history there is unchanged.
+- **Same course:** the saved round's course id matches the trip round's course (course library ref); with no id, the same course name (case and spacing ignored).
+- **Affects:** every round-level bet that comes from the player's numbers: Greens / Fairways / Putts / 3-Putts lines, Birdies / Doubles, Round Score, Low Round, match odds. Trip-level bets add the rounds up, so they shift too.
+- **Done =** a player with 5 three-putt-heavy rounds at course X gets a clearly higher 3-putt line for the round at X than for the round at Y; tests show the 3× weight and the no-history case unchanged; type checks and tests pass.
+
 ## Match selection: organizer starts it, everyone can watch — APPROVED (owner 2026-12-16 "yes"); BUILT (owner 2026-12-16 "start with group pairings")
 - **Group pairings built:** Counting Scores rounds get a selection of tee groups (2 + 2 per group; one per tee time, else one per 4 players), Settings → Match Selection → the round → Groups (Random / Standings / Organizer / Captains / Players, saved as setup.roundGroups). Stored as Randomized / Manual in the database (storedBoxType), so no SQL to run. Individual-only rounds (no teams) are not covered yet.
 - **Matchups on the Golf tab:** confirmed matches show with names on the team round before anyone tees off (plannedPairings.ts).
