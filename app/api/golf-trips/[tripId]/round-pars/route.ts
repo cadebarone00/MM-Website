@@ -5,6 +5,7 @@ import { canEditTripSetup } from "@/lib/platform/golfTripCoOrganizersServer";
 import { parsFromForm } from "@/lib/platform/tripRoundPars";
 import { confirmRoundPars, loadRoundCoursePars, setGroupStartHole } from "@/lib/platform/tripRoundParsServer";
 import { getTripRoundScoring } from "@/lib/platform/tripScoringServer";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 /**
  * H5C Part 1 — Trip Settings → a round → Course Yardage → Round pars (organizer only).
@@ -46,7 +47,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
   }, { headers });
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+async function savePOST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const origin = request.headers.get("origin");
   // The Expo app (React Native) sends no Origin header at all, only its Bearer login; the old Capacitor app sent an app
   // origin. Both are fine: a website can't attach someone's Bearer token. (Before 2026-11-30 a missing Origin was refused,
@@ -86,3 +87,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
   if (saved === "failed") return NextResponse.json({ error: "Couldn't save the pars. Try again." }, { status: 503, headers });
   return saved ? NextResponse.json({ ok: true }, { headers }) : NextResponse.json({ error: "Pars can't change after scoring starts." }, { status: 409, headers });
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsTrip("trip", savePOST);

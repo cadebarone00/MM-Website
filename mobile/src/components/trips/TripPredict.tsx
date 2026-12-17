@@ -20,6 +20,7 @@ import type { CompetitionStructure } from "@/lib/platform/golfTripNavigation";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { loadingWallet, openWallet, walletTrade, type DeviceWallet, type WalletRequest, type WalletState } from "@/lib/platform/predictWalletClient";
 import { apiRaw } from "~/lib/api.ts";
+import { useTripSignal } from "~/lib/tripLive.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
@@ -67,12 +68,34 @@ const deviceFor = (tripId: string): DeviceWallet => {
  * Everyone's real handicap + profile and every trip round's scores (owner 2026-12-02), from the server; refreshed each
  * minute. Null until loaded (or offline / a sample trip): the odds then use the page's numbers.
  */
+/** How often an open Predict checks anyway, in case a live signal was missed (owner 2026-12-16: was every 20–60 seconds). */
+const SAFETY_CHECK_MS = 5 * 60_000;
+/**
+ * Runs `load` when the server says the trip's odds ("odds") or bets ("market") changed, when the app comes back to the
+ * front, and every 5 minutes as a safety net (owner 2026-12-16: phones get told instead of asking on a timer, to save
+ * server time). Null trip = off.
+ */
+function useWhenChanged(tripId: string | null, on: { odds?: boolean; market?: boolean }, load: () => void) {
+  const latest = useRef(load);
+  latest.current = load;
+  useTripSignal(on.odds ? tripId : null, "odds", () => latest.current());
+  useTripSignal(on.market ? tripId : null, "market", () => latest.current());
+  useEffect(() => {
+    if (!tripId) return;
+    const timer = setInterval(() => { if (AppState.currentState === "active") latest.current(); }, SAFETY_CHECK_MS);
+    const sub = AppState.addEventListener("change", (state) => { if (state === "active") latest.current(); });
+    return () => { clearInterval(timer); sub.remove(); };
+  }, [tripId]);
+}
+
 function usePredictProfiles(tripId: string, sample: boolean): { profiles: PredictProfiles | null; settled: boolean; loadedAt: number } {
   const [profiles, setProfiles] = useState<PredictProfiles | null>(null);
   const [loadedAt, setLoadedAt] = useState(() => Date.now()); // when the odds' data was last fetched (sent with trades)
   // Settled = the first load answered (or failed / took over 5s). The odds wait for it, so the phone works them out
   // once instead of twice in a row (owner 2026-12-02: Expo closed itself in Predict).
   const [settled, setSettled] = useState(sample);
+  const reload = useRef<() => void>(() => undefined);
+  useWhenChanged(sample ? null : tripId, { odds: true }, () => reload.current());
   useEffect(() => {
     if (sample) return;
     let live = true;
@@ -85,9 +108,9 @@ function usePredictProfiles(tripId: string, sample: boolean): { profiles: Predic
       setSettled(true);
     };
     void load();
+    reload.current = () => void load(); // new odds / a round saved (players' form), not every 30 seconds (owner 2026-12-16)
     const giveUp = setTimeout(() => { if (live) setSettled(true); }, 5_000);
-    const timer = setInterval(() => void load(), 30_000); // live odds (owner 2026-12-04): every 30 seconds
-    return () => { live = false; clearTimeout(giveUp); clearInterval(timer); };
+    return () => { live = false; reload.current = () => undefined; clearTimeout(giveUp); };
   }, [tripId, sample]);
   return { profiles, settled, loadedAt };
 }
@@ -104,14 +127,15 @@ const oddsStore = (tripId: string) => `predict-odds:${tripId}`;
 const scoresOf = (key: string) => { try { const setup = JSON.parse(key) as TripSetup; return JSON.stringify([setup.live ?? null, setup.players.map((p) => [p.id, p.handicapIndex, p.model ?? null])]); } catch { return key; } };
 /** The server's odds snapshot (GET predict-odds). */
 type OddsSnap = { stamp: string; markets: Market[]; computedAt: string };
-/** How often an open Predict asks for newer server odds; how long it waits for the server to catch up before working
- *  them out itself; how long it waits for the first answer. */
-const SNAP_POLL_MS = 20_000, SNAP_WAIT_MS = 60_000, SNAP_FIRST_MS = 4_000, SNAP_FRESH_MS = 10 * 60_000;
+/** How long an open Predict waits for the server to catch up before working the odds out itself; how long it waits for
+ *  the first answer. (Newer server odds come when the server says so: useWhenChanged.) */
+const SNAP_WAIT_MS = 90_000, // the server works odds out at most once a minute per trip (owner 2026-12-16)
+   SNAP_FIRST_MS = 4_000, SNAP_FRESH_MS = 10 * 60_000;
 
 /**
  * The odds on screen (owner 2026-12-08: "fastest, most reliable during a trip, most accurate"): the server's (worked out
- * once for everyone after every score, 8,000 simulated trips), shown once on opening (no saved odds first), then
- * checked every 20 seconds while open. Only when the server has none, can't be reached, or is a minute behind what this phone
+ * once for everyone after every score), shown once on opening (no saved odds first), then downloaded again whenever the
+ * server says it saved new ones (owner 2026-12-16). Only when the server has none, can't be reached, or is a minute behind what this phone
  * knows does the phone work them out itself (the old way, 4,000 trips).
  */
 function useMarkets(tripId: string, match: GolfMatchPreview, structure: CompetitionStructure, profiles: PredictProfiles | null, settled: boolean, saved: Record<number, TripMatch[]> | null, sample: boolean, roundDays?: number[], teamStrokes: TeamStrokesSetup | null = null): { markets: Market[] | null; changedAt: { current: number } } {
@@ -136,6 +160,8 @@ function useMarkets(tripId: string, match: GolfMatchPreview, structure: Competit
   }, [tripId]);
   // The server's odds: undefined = not answered yet, "none" = it has none yet, "error" = can't reach it.
   const [snap, setSnap] = useState<OddsSnap | "none" | "error" | undefined>(undefined);
+  const reloadSnap = useRef<() => void>(() => undefined);
+  useWhenChanged(sample ? null : tripId, { odds: true }, () => reloadSnap.current());
   useEffect(() => {
     if (sample) { setSnap("error"); return; } // the sample trip isn't on the server
     let live = true, have: string | null = null;
@@ -148,8 +174,8 @@ function useMarkets(tripId: string, match: GolfMatchPreview, structure: Competit
       setSnap((now) => now && typeof now === "object" ? now : got === null ? "none" : "error");
     };
     void ask();
-    const timer = setInterval(() => { if (AppState.currentState === "active") void ask(); }, SNAP_POLL_MS);
-    return () => { live = false; clearInterval(timer); };
+    reloadSnap.current = () => void ask();
+    return () => { live = false; reloadSnap.current = () => undefined; };
   }, [tripId, sample]);
   const behindSince = useRef<number | null>(null); // since when the server's odds have been behind this phone
   const [recheck, setRecheck] = useState(0);
@@ -183,7 +209,7 @@ function useMarkets(tripId: string, match: GolfMatchPreview, structure: Competit
     }
     if (snap && typeof snap === "object") {
       // The server is a little behind (a score just came in): keep its odds on screen while it catches up (it works them
-      // out after every save); only after a minute behind does the phone work them out itself.
+      // out at most once a minute); only after 90 seconds behind does the phone work them out itself.
       setResult((now) => now ?? { key, markets: snap.markets });
       behindSince.current ??= Date.now();
       const left = SNAP_WAIT_MS - (Date.now() - behindSince.current);
@@ -202,14 +228,17 @@ function useMarkets(tripId: string, match: GolfMatchPreview, structure: Competit
 function usePredictWallet(tripId: string | null, request: WalletRequest | null, device: DeviceWallet) {
   const [state, setState] = useState<WalletState>(loadingWallet);
   const [busy, setBusy] = useState(false);
+  const reload = useRef<() => void>(() => undefined);
+  // Everyone's bets move the prices (owner 2026-12-04): reload the trip's market when someone bets (owner 2026-12-16: was
+  // every minute). A failed reload keeps what's shown.
+  useWhenChanged(request ? tripId : null, { market: true }, () => reload.current());
   useEffect(() => {
     let live = true;
     void openWallet(request, device).then((next) => { if (live) setState(next); });
-    // Everyone's bets move the prices (owner 2026-12-04): reload the trip's market every minute (a failed reload keeps what's shown).
-    const timer = request ? setInterval(() => void openWallet(request, device).then((next) => {
+    reload.current = request ? () => void openWallet(request, device).then((next) => {
       if (live && next.mode === "account" && !next.error) setState((now) => (now.version <= next.version ? next : now));
-    }), 60_000) : null;
-    return () => { live = false; if (timer) clearInterval(timer); };
+    }) : () => undefined;
+    return () => { live = false; reload.current = () => undefined; };
   }, [tripId, request, device]);
   const trade = useCallback(async (next: Trade) => {
     setBusy(true);
@@ -309,9 +338,11 @@ const SCOPE_LABEL: Record<Scope, string> = { trip: "Trip", day: "Day", round: "S
 const MONEY_STORE = "predict-money";
 
 
-/** Biggest Movers (owner 2026-12-07): the trip's biggest price moves in the last hour, refreshed every minute. */
+/** Biggest Movers (owner 2026-12-07): the trip's biggest price moves in the last hour, refreshed when odds or bets change. */
 function useMovers(tripId: string | null): { key: string; outcome: number; from: number; to: number; spark?: number[] }[] {
   const [movers, setMovers] = useState<{ key: string; outcome: number; from: number; to: number; spark?: number[] }[]>([]);
+  const reload = useRef<() => void>(() => undefined);
+  useWhenChanged(tripId, { odds: true, market: true }, () => reload.current());
   useEffect(() => {
     if (!tripId) return;
     let live = true;
@@ -320,8 +351,8 @@ function useMovers(tripId: string | null): { key: string; outcome: number; from:
       setMovers(body.movers.filter((m): m is { key: string; outcome: number; from: number; to: number } => !!m && typeof m.key === "string" && Number.isInteger(m.outcome) && typeof m.from === "number" && typeof m.to === "number"));
     });
     load();
-    const timer = setInterval(load, 60_000);
-    return () => { live = false; clearInterval(timer); };
+    reload.current = load;
+    return () => { live = false; reload.current = () => undefined; };
   }, [tripId]);
   return movers;
 }

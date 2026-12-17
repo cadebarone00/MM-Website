@@ -27,13 +27,13 @@ import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
  * The middle pages are the REAL Settings / Itinerary pages, filling in a draft trip on the phone (lib/draftTripServer.ts);
  * nothing is saved until Create Trip. `simulate` (Building blocks → Trip onboarding): Create Trip saves nothing either.
  */
-export const ONBOARDING_STEPS = ["basics", "timeline", "rounds", "competition", "flights", "hotel", "car", "invite"] as const;
+export const ONBOARDING_STEPS = ["basics", "timeline", "competition", "rounds", "flights", "hotel", "car", "invite"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 /** The timeline page (owner 2026-12-16): one dot per part, a line joining them, a short line under each. */
 export const TIMELINE: { title: string; body: string }[] = [
-  { title: "Golf Schedule", body: "Add your rounds and courses. As many or as few as you know." },
   { title: "Competition", body: "Teams, individual or both, and how the trip is won." },
+  { title: "Golf Schedule", body: "Add your rounds and courses. As many or as few as you know." },
   { title: "Flights", body: "Add your flight so it shows on the trip's itinerary." },
   { title: "Hotels", body: "Where you're staying, with check-in and check-out." },
   { title: "Rental Car", body: "Pickup and drop-off for the car." },

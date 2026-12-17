@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { correctionsFromJson, type TripCorrections } from "@/lib/platform/tripCorrections";
+import { checkEveryMs } from "@/lib/platform/liveSignals";
 import { apiRaw } from "./api.ts";
+import { useTripLive } from "./tripLive.ts";
 
 /**
  * Scorecard corrections for today's round in the app (project_specs.md Golf Trips part 2d slice 4, website Step 6):
- * requests and submission history from /api/golf-trips/<trip>/scoring/corrections, refreshed every 15s and on return to
- * the app. `act` asks for a correction or decides one; the server decides every rule and is told which account the
+ * requests and submission history from /api/golf-trips/<trip>/scoring/corrections, refreshed when the server says
+ * corrections or scores changed (docs/architecture/scaling.md), on return to the app, and every 15s only without a signal. `act` asks for a correction or decides one; the server decides every rule and is told which account the
  * phone thinks is signed in, so a phone that switched accounts is refused. null = corrections aren't installed.
  */
 export function useTripCorrections(tripId: string, profileId: string, round: number, initial: TripCorrections | null | undefined) {
@@ -18,13 +20,16 @@ export function useTripCorrections(tripId: string, profileId: string, round: num
     if (mounted.current && parsed) setCorrections(parsed);
     return parsed;
   }, [tripId, round]);
+  const asked = useTripLive(tripId, "corrections", () => void refresh());
+  const scored = useTripLive(tripId, "round", () => void refresh());
+  const every = checkEveryMs(asked && scored, 15000);
   useEffect(() => {
     mounted.current = true;
     void refresh();
-    const timer = setInterval(() => { if (AppState.currentState === "active") void refresh(); }, 15000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") void refresh(); }, every);
     const listener = AppState.addEventListener("change", (state) => { if (state === "active") void refresh(); });
     return () => { mounted.current = false; clearInterval(timer); listener.remove(); };
-  }, [refresh]);
+  }, [refresh, every]);
   const act = useCallback(async (body: Record<string, unknown>): Promise<{ ok: boolean; message: string }> => {
     const reply = await apiRaw<{ ok?: boolean; error?: string; status?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/corrections`,
       { method: "POST", body: { ...body, expectedProfileId: profileId } });

@@ -3,6 +3,7 @@ import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { tripGameActionFromBody } from "@/lib/platform/tripGamesRows";
 import { getTripGames, tripGameAction } from "@/lib/platform/tripGamesServer";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 /**
  * Golf trip → Games: the signed-in player's games on this trip (GET), and creating, starting, picking and removing
@@ -18,7 +19,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tri
   return NextResponse.json({ ok: true, games: result.games }, { headers: { "Cache-Control": "no-store" } });
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+async function savePOST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const current = await getCurrentProfile();
   if (current.status === "signed-out") return NextResponse.json({ ok: false, error: "Log in to play games." }, { status: 401 });
   if (current.status !== "ok") return NextResponse.json({ ok: false, error: "Finish setting up your profile first." }, { status: 409 });
@@ -35,3 +36,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
   }
   return NextResponse.json({ ok: true, games: result.games });
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsTrip("games", savePOST);

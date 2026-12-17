@@ -11,6 +11,7 @@ import { selectionRoomTeams, selectionSourceRounds } from "@/lib/platform/matchS
 import { startedBoxes } from "@/lib/platform/matchSelectionBoxes";
 import { pushMatchesSet } from "@/lib/notifications/eventPushes";
 import { pushMatchDraftLive } from "@/lib/notifications/tripPushes";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 /**
  * Match Selection boxes (docs/superpowers/specs/2026-12-05-match-selection-boxes-design.md): one saved selection that
@@ -74,10 +75,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
   return handle(loaded, null);
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+async function savePOST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
   const loaded = await load((await params).tripId, body.box);
   if ("response" in loaded) return loaded.response;
   return handle(loaded, body);
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsTrip("selection", savePOST);

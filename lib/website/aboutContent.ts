@@ -70,10 +70,6 @@ export const ABOUT = {
   nextTitle: "What's coming next?",
   next: [
     "Course maps and GPS",
-    "Live scores on your lock screen",
-    "More games and formats",
-    "Tournament brackets",
+    "Further handicap integration",
   ],
-
-  closing: "Balata is coming in January 2027. Golf is better together.",
 } as const;

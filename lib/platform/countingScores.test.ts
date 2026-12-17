@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { countingResult, countingTotal } from "./countingScores";
+import { countingResult, countingTotal, stablefordMixError, stablefordPoints } from "./countingScores";
 import { countOf, isCountingScores, roundPointsAvailable, teeTimesNeeded, roundMatches } from "./roundCompetition";
 
 const par = Array.from({ length: 18 }, () => 4);
@@ -49,4 +49,34 @@ test("counting total for simulated rounds; the format's settings", () => {
   assert.equal(teeTimesNeeded(settings), 3);
   assert.equal(countOf({}), 4);
   assert.equal(countOf({ count: 500 }), 100);
+});
+
+test("Stableford counting (owner 2026-12-16): best X Stableford point totals, most points wins, net strokes first", () => {
+  const par = Array(18).fill(4);
+  const card = (n: number) => Array(18).fill(n);
+  // A: two pars (36 pts each) + a bogey card (18). B: a birdie card (54) + two double-bogey cards (0).
+  const holes = { a1: card(4), a2: card(4), a3: card(5), b1: card(3), b2: card(6), b3: card(6) };
+  const r = countingResult({ teams: [["a1", "a2", "a3"], ["b1", "b2", "b3"]], holes, par, count: 2, points: 1, by: "stableford" });
+  assert.equal(r.by, "stableford");
+  assert.deepEqual([r.teams[0].points, r.teams[1].points], [72, 54]);
+  assert.deepEqual(r.points, [1, 0]);
+  assert.equal(r.teams[0].toPar, null);
+  assert.deepEqual(r.teams[1].players.map((p) => p.counted), [true, true, false].map((_, i) => i < 2));
+  // Strokes on the same cards: A 0 + 0 = E, B −18 + 36 = +18 → A still wins, and lower is better.
+  const s = countingResult({ teams: [["a1", "a2", "a3"], ["b1", "b2", "b3"]], holes, par, count: 2, points: 1 });
+  assert.deepEqual([s.by, s.teams[0].toPar, s.teams[1].toPar, s.teams[0].points], ["strokes", 0, 18, null]);
+  // Net: a stroke received on every hole turns a bogey card into 36 points.
+  const net = countingResult({ teams: [["a3"], ["b1"]], holes, par, count: 1, points: 1, by: "stableford", received: { a3: Array(18).fill(1) } });
+  assert.deepEqual([net.teams[0].points, net.teams[1].points, net.points], [36, 54, [0, 1]]);
+  assert.equal(stablefordPoints(1, 4), 5);
+  assert.equal(stablefordPoints(9, 4), 0);
+});
+
+test("Stableford can't be mixed with strokes when the trip adds strokes across rounds (owner rule a)", () => {
+  const stable = { format: "Counting Scores", countBy: "stableford" };
+  assert.equal(stablefordMixError({ teamWinBy: "points", compFormats: { "0-0": stable } }), null);
+  assert.equal(stablefordMixError({ compFormats: { "0-0": stable } }), null);
+  assert.match(stablefordMixError({ teamWinBy: "counting", compFormats: { "0-0": stable } })!, /can't count Stableford/);
+  assert.equal(stablefordMixError({ teamWinBy: "strokes", compFormats: { "0-0": stable }, compRounds: { "0-0": false } }), null);
+  assert.equal(stablefordMixError({ teamWinBy: "players", compFormats: { "0-0": { format: "Counting Scores" } } }), null);
 });

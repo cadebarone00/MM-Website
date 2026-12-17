@@ -6,6 +6,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { draftBoardFor, draftCaptainsFor, draftPickError, draftSetupFrom, draftTeamsAsSetup, hasManualTeamPlacements, savedDraftFromJson, type DraftMember, type TeamDraftResponse } from "@/lib/platform/teamDraftPicks";
 import { pushDraftLive, pushYourPick } from "@/lib/notifications/tripPushes";
 import { pushTeamsSet } from "@/lib/notifications/eventPushes";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 /**
  * The saved Team Draft (project_specs.md "Team Draft: picks are saved and final").
@@ -59,7 +60,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tri
   return "error" in loaded ? loaded.error : answer(loaded);
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+async function savePOST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const loaded = await load((await params).tripId);
   if ("error" in loaded) return loaded.error;
   let body: { action?: unknown; player?: unknown; pickNumber?: unknown };
@@ -114,3 +115,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
   notifyOnClock(loaded, draft);
   return answer(loaded, draft);
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsTrip("draft", savePOST);

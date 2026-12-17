@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { golfTripUrl } from "@/lib/platform/golfTripCreate";
 import { inviteInputFromBody } from "@/lib/platform/golfTripInvitations";
 import { inviteGolfTripMember } from "@/lib/platform/golfTripsServer";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 /**
  * Organizer invites someone to the trip: POST { displayName, email? }. Creates that person's member row now (no
  * profile until they accept) and returns the invite secret ONCE, for the link the organizer shares. The email is
  * contact info only — the reply is the same whether or not it belongs to a Maroon account.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+async function savePOST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const parsed = inviteInputFromBody(await request.json().catch(() => null));
   if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
   const { tripId } = await params;
@@ -27,3 +28,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     return NextResponse.json({ ok: false, error: "We couldn't send that invite. Try again." }, { status: 500 });
   }
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsTrip("trip", savePOST);

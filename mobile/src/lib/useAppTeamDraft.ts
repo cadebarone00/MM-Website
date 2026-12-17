@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { draftBoardFor, type DraftCaptains, type TeamDraftResponse } from "@/lib/platform/teamDraftPicks";
+import { checkEveryMs } from "@/lib/platform/liveSignals";
 import { apiRaw } from "./api.ts";
+import { useTripLive } from "./tripLive.ts";
 
 /**
  * A saved trip's Team Draft in the app (website useTeamDraft, project_specs.md Golf Trips part 2e): loads
- * /api/golf-trips/<trip>/team-draft, refreshes every 3s (owner 2026-12-15: picks show up fast) and when the app comes back while the room is open, and sends
+ * /api/golf-trips/<trip>/team-draft, refreshes the moment the server says a pick was made (owner 2026-12-15: picks show up fast;
+ * docs/architecture/scaling.md), every 3s only while that signal isn't connected, and when the app comes back, and sends
  * start / pick / reset / confirm. The server decides every pick (only the captain on the clock or the organizer).
  */
 export function useAppTeamDraft(tripId: string, open: boolean) {
@@ -25,13 +28,15 @@ export function useAppTeamDraft(tripId: string, open: boolean) {
     setMessage("");
   }, [path]);
 
+  const signalled = useTripLive(open ? tripId : null, "draft", () => void refresh());
+  const every = checkEveryMs(signalled, 3_000);
   useEffect(() => {
     if (!open) return;
     void refresh();
-    const poll = setInterval(() => void refresh(), 3_000);
+    const poll = setInterval(() => void refresh(), every);
     const sub = AppState.addEventListener("change", (state) => { if (state === "active") void refresh(); });
     return () => { clearInterval(poll); sub.remove(); };
-  }, [open, refresh]);
+  }, [open, refresh, every]);
 
   const send = useCallback(async (payload: Record<string, unknown>) => {
     setBusy(true);

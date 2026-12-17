@@ -27,7 +27,7 @@ function files(dir: string, name: string): string[] {
 }
 /** app/golf-trips/[tripId]/page.tsx -> /golf-trips/x-tripId (a concrete path the rules must match). */
 const toPath = (file: string, suffix: string) => file.replace(/\\/g, "/").replace(/^app/, "").replace(suffix, "").replace(/\[(\.\.\.)?([^\]]+)\]/g, "x-$2") || "/";
-const methodsOf = (file: string) => [...readFileSync(file, "utf8").matchAll(/export (?:async )?function (GET|POST|PUT|PATCH|DELETE)\b/g)].map((m) => m[1]);
+const methodsOf = (file: string) => [...readFileSync(file, "utf8").matchAll(/export (?:(?:async )?function|const) (GET|POST|PUT|PATCH|DELETE)\b/g)].map((m) => m[1]);
 
 test("COVERAGE: every API route file and method is matched by an explicit rule", () => {
   const routes = files("app/api", "route.ts");

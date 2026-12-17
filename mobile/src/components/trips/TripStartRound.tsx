@@ -10,11 +10,14 @@ import { apiRaw } from "~/lib/api.ts";
 import { nudgeMyLiveActivity } from "~/lib/liveActivityNudge.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
+import { useTripLive } from "~/lib/tripLive.ts";
+import { checkEveryMs } from "@/lib/platform/liveSignals";
 
 /**
  * Start round (project_specs.md "Start round", design claude.ai/artifact/UbAs6YhpdpzjrJPPEteBNP, screens 1 + 2): the only
  * way into a trip round's scoring. Shows the round, my group and who I score; one player's Start starts it for the whole
- * group. While it's open and not started it checks every 5 seconds, so a teammate's Start shows here too.
+ * group. While it's open and not started, a teammate's Start shows here the moment the server says so ("trip" signal,
+ * docs/architecture/scaling.md); it also checks every minute, or every 5 seconds while the signal isn't connected.
  */
 const CHECK_MS = 5000;
 
@@ -28,11 +31,13 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
   const [problem, setProblem] = useState<string | null>(null);
   const started = view.started;
 
+  const signalled = useTripLive(started ? null : tripId, "trip", () => void onRefresh());
+  const every = checkEveryMs(signalled, CHECK_MS);
   useEffect(() => {
     if (started) return;
-    const timer = setInterval(() => void onRefresh(), CHECK_MS);
+    const timer = setInterval(() => void onRefresh(), every);
     return () => clearInterval(timer);
-  }, [started, onRefresh]);
+  }, [started, onRefresh, every]);
 
   const start = async () => {
     setBusy(true); setProblem(null);

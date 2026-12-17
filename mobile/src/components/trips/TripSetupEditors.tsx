@@ -1,13 +1,14 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SymbolView } from "expo-symbols";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { teamWinOf } from "@/lib/platform/teamWin";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { acceptedMembers } from "@/lib/platform/golfTripMembers";
+import { countByOf, stablefordMixError } from "@/lib/platform/countingScores";
 import { COUNTING_SCORES, countOf, DEFAULT_COUNT, defaultRoundComp, isCountingScores, nassauPointsOf, playersForTeeSlots, ROUND_FORMATS, roundMatchCount, roundPointsAvailable, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { MAX_TRIP_PLAYERS, type SetupBasis } from "@/lib/platform/savedTripSetup";
 import { teamDraftSize, teamDraftTeamCount, teamLetter } from "@/lib/platform/teamDraft";
@@ -188,6 +189,15 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
   const total = Number(values.playerTotal) || players.length;
   const teamSize = Math.max(1, Math.floor(total / 2));
   const options = kind === "individual" ? [null, "Stroke Play", "Stableford"] : [null, "2 Teams", "Pairs", "3-Ball", "4-Ball"];
+  // Owner rule 2026-12-16: a trip that adds strokes across rounds can't have Stableford-counted rounds.
+  const setWinBy = (value: string) => {
+    if (stablefordMixError({ ...values, teamWinBy: value })) {
+      Alert.alert("Some rounds count Stableford", "Strokes and Stableford points can't be added together. Change those rounds to count Strokes first, then the trip can add up strokes.");
+      return;
+    }
+    void write("teamWinBy", value);
+  };
+  const stablefordBlocked = stablefordMixError({ teamWinBy: values.teamWinBy, compFormats: { x: { format: "Counting Scores", countBy: "stableford" } } });
   const current = types[kind];
   const compRounds = (values.compRounds as Record<string, boolean> | undefined) ?? {};
   const formats = (values.compFormats as Record<string, RoundCompSettings> | undefined) ?? {};
@@ -214,7 +224,7 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
             return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: selected, disabled: readOnly }} disabled={readOnly}
               onPress={() => {
                 const by = teamWinOf(values).by;
-                if (value === "points" ? by !== "points" : by === "points") write("teamWinBy", value);
+                if (value === "points" ? by !== "points" : by === "points") setWinBy(value);
               }}
               style={[styles.teamScoringOption, selected && styles.teamScoringOptionOn, readOnly && styles.dim]}>
               <GlassBacking radius={radius.control} tint={glassGoldTint} />
@@ -234,7 +244,7 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
             ] as const).map(([value, label, note]) => {
               const selected = teamWinOf(values).by === value;
               return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: selected, disabled: readOnly }} disabled={readOnly}
-                onPress={() => write("teamWinBy", value)} style={[styles.teamScoreMode, selected && styles.teamScoreModeOn, readOnly && styles.dim]}>
+                onPress={() => setWinBy(value)} style={[styles.teamScoreMode, selected && styles.teamScoreModeOn, readOnly && styles.dim]}>
                 <GlassBacking radius={radius.control} tint={glassGoldTint} />
                 <Text style={[styles.teamScoreModeTitle, selected && styles.teamFormatOptionTextOn]}>{label}</Text>
                 <Text style={styles.teamScoreModeNote}>{note}</Text>
@@ -269,7 +279,7 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
             </View>
             <Text style={styles.teamRoundChevron}>{expanded ? "⌄" : "›"}</Text>
           </Pressable>
-          {expanded && <RoundFormat key={`${slot.key}-${JSON.stringify(fmt)}-${on}`} value={fmt} inComp={on} disabled={locked || !saveWith}
+          {expanded && <RoundFormat key={`${slot.key}-${JSON.stringify(fmt)}-${on}`} value={fmt} inComp={on} disabled={locked || !saveWith} stablefordBlocked={stablefordBlocked}
             hideHeadings dense nassauFirst liquidGlassSelectors
             formats={current === "Pairs" ? PAIR_FORMATS : undefined}
             onSave={(next, keep) => saveWith!((latest) => {
@@ -308,7 +318,7 @@ export function TeamsEditor({ values, write, saveWith, trip, readOnly, onDraftSw
  * "None" (left of Singles) = the round isn't in the competition; the other rows hide.
  */
 /** Pairs rounds: the two-player formats. */
-const PAIR_FORMATS = ["Fourball", "Alternate Shot", "Chapman", "Scramble", "Shamble"];
+export const PAIR_FORMATS = ["Fourball", "Alternate Shot", "Chapman", "Scramble", "Shamble"];
 
 function NassauPointSteppers({ draft, set, disabled }: { draft: RoundCompSettings; set: (part: Partial<RoundCompSettings>) => void; disabled: boolean }) {
   const points = nassauPointsOf(draft);
@@ -320,7 +330,11 @@ function NassauPointSteppers({ draft, set, disabled }: { draft: RoundCompSetting
   </View>;
 }
 
-function RoundFormat({ value, inComp, onSave, disabled, competition = true, times, locks, onUnlock, roundNumber = 0, formats, hideHeadings = false, dense = false, nassauFirst = false, liquidGlassSelectors = false }: { value: RoundCompSettings; inComp: boolean;
+export function RoundFormat({ value, inComp, onSave, disabled, competition = true, times, locks, onUnlock, roundNumber = 0, formats, hideHeadings = false, dense = false, nassauFirst = false, liquidGlassSelectors = false, stablefordBlocked = null, onChange, hideSave = false }: { value: RoundCompSettings; inComp: boolean;
+  /** The round page's Comp tab (owner 2026-12-16): every edit goes up and the round's own Save saves it, so this box shows no Save (`hideSave`). */
+  onChange?: (draft: RoundCompSettings, inComp: boolean) => void; hideSave?: boolean;
+  /** Counting Scores' "Count by Stableford" is refused with this note (the trip adds strokes across rounds, owner rule 2026-12-16). */
+  stablefordBlocked?: string | null;
   /** `times` null = this box doesn't edit tee times (they live on the Tee Sheet tab), so the save leaves them alone. */
   onSave: (v: RoundCompSettings, inComp: boolean, times: string[] | null) => Promise<boolean>; disabled: boolean; competition?: boolean; times?: string[]; locks?: ReturnType<typeof locksOf>; onUnlock?: (open: boolean) => void; roundNumber?: number; formats?: string[]; hideHeadings?: boolean; dense?: boolean; nassauFirst?: boolean; liquidGlassSelectors?: boolean }) {
   const colors = useTripColors();
@@ -330,6 +344,8 @@ function RoundFormat({ value, inComp, onSave, disabled, competition = true, time
   const [busy, setBusy] = useState(false);
   const [timeDraft, setTimeDraft] = useState(times ?? []);
   const set = (part: Partial<RoundCompSettings>) => setDraft((d) => ({ ...d, ...part }));
+  const reported = useRef(false);
+  useEffect(() => { if (reported.current) onChange?.(draft, on); reported.current = true; }, [draft, on]); // eslint-disable-line react-hooks/exhaustive-deps
   const changed = (competition && (on !== inComp || (on && JSON.stringify(draft) !== JSON.stringify(value)))) || JSON.stringify(timeDraft) !== JSON.stringify(times ?? []);
   const nassauControl = liquidGlassSelectors ? <View style={styles.roundGlassToggle}>
     <Text style={styles.value}>Nassau</Text>
@@ -364,13 +380,21 @@ function RoundFormat({ value, inComp, onSave, disabled, competition = true, time
         setOn(true);
         // Counting Scores (owner 2026-12-08): no matches; everyone plays and the best `count` scores count.
         if (format === COUNTING_SCORES) set({ format: COUNTING_SCORES, matchType: "Stroke Play", nassau: false, pointsPerMatch: 1, count: draft.count ?? DEFAULT_COUNT }); // always 1 point
-        else { const { count: _count, ...rest } = draft; setDraft({ ...rest, format: format as RoundCompSettings["format"], matchType: draft.format === COUNTING_SCORES ? "Match Play" : draft.matchType }); }
+        else { const { count: _count, countBy: _countBy, ...rest } = draft; setDraft({ ...rest, format: format as RoundCompSettings["format"], matchType: draft.format === COUNTING_SCORES ? "Match Play" : draft.matchType }); }
       }} />
     {on && isCountingScores(draft) && <>
       {!hideHeadings && <Text style={styles.label}>Scoring</Text>}
       {liquidGlassSelectors ? <GlassSegments role="radio" label="Scoring" items={["Gross", "Net", "Both"].map((id) => ({ id, text: id }))} value={draft.scoring} disabled={disabled} onPress={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} style={styles.roundGlassSegments} />
         : <FormatSlider compact label="Scoring" options={["Gross", "Net", "Both"]} value={draft.scoring} disabled={disabled} onChange={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} />}
       <Stepper small label="Count" value={countOf(draft)} min={1} max={MAX_TRIP_PLAYERS} step={1} disabled={disabled} onChange={(count) => set({ count })} />
+      {/* Count by (owner 2026-12-16): each team's best stroke totals (lowest wins) or best Stableford points (most wins). */}
+      {!hideHeadings && <Text style={styles.label}>Count by</Text>}
+      <GlassSegments role="radio" label="Count by" items={[{ id: "strokes", text: "Strokes" }, { id: "stableford", text: "Stableford" }]} value={countByOf(draft)} disabled={disabled}
+        onPress={(by) => {
+          if (by === "stableford" && stablefordBlocked) { Alert.alert("Can't count Stableford here", stablefordBlocked); return; }
+          if (by === "stableford") set({ countBy: "stableford" });
+          else { const { countBy: _countBy, ...rest } = draft; setDraft(rest); }
+        }} style={styles.roundGlassSegments} />
     </>}
     {on && !isCountingScores(draft) && <>
       {!hideHeadings && <Text style={styles.label}>Match type</Text>}
@@ -389,10 +413,10 @@ function RoundFormat({ value, inComp, onSave, disabled, competition = true, time
     </>}
     {locks?.reason && <Text style={styles.muted}>{locks.reason}</Text>}
     {locks?.lockable && onUnlock && <RoundUnlock unlocked={locks.unlocked} round={roundNumber} onChange={onUnlock} />}
-    <Pressable accessibilityRole="button" accessibilityLabel="Save this round" accessibilityState={{ disabled: !changed || busy, busy }} disabled={!changed || busy || disabled} onPress={() => void save()}
+    {!hideSave && <Pressable accessibilityRole="button" accessibilityLabel="Save this round" accessibilityState={{ disabled: !changed || busy, busy }} disabled={!changed || busy || disabled} onPress={() => void save()}
       style={({ pressed }) => [styles.roundSave, (!changed || busy) && styles.roundSaveOff, pressed && { opacity: 0.8 }]}>
       <Text style={[styles.roundSaveText, (!changed || busy) && styles.roundSaveTextOff]}>{busy ? "Saving…" : changed ? "Save" : "Saved"}</Text>
-    </Pressable>
+    </Pressable>}
   </View>;
 }
 
@@ -1022,7 +1046,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   box: { gap: 8, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   boxTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   // Same look as the top bar's title (TripAreaHeader), moved under Search courses on ☰ Golf Schedule.
-  scheduleTitle: { marginTop: 4, fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.4, color: colors.cream },
+  scheduleTitle: { marginTop: 2, marginBottom: -4, fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.4, color: colors.cream },
   detailSection: { gap: 6, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
   detailTitle: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.1, color: colors.gold },
   tripFieldLabel: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 20, color: colors.goldBright, marginTop: 0 },
@@ -1123,6 +1147,9 @@ export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, s
   const total = Number(values.playerTotal) || acceptedMembers(trip.members).length;
   const canAddRound = daysWithRoom(values, basis).length > 0;
   const matching = view.slots;
+  // The round's Comp tab needs to know whether the trip really has a competition (owner 2026-12-16; it always said no).
+  const types = values.localCompetitionType as { individual?: unknown; team?: unknown } | undefined;
+  const competitive = !!(types && (types.individual || types.team));
   return <>
     {/* Add a round like Play (owner 2026-12-16, project_specs.md "Trip rounds are added like Play rounds"): tap Search
         courses → the course search slides up → pick one → the round's settings pull up with it → Save. */}
@@ -1133,7 +1160,7 @@ export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, s
       : <Text style={styles.muted}>Every trip day already has its rounds. Change the trip dates to add more.</Text>)}
     {title && <Text accessibilityRole="header" style={styles.scheduleTitle}>{title}</Text>}
     {(adding || editing) && saveWith && <TripRoundScreen key={editing?.key ?? "new-round"} tripId={trip.trip.id} tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }} slot={editing} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith}
-      competitive={false} players={total} scoring={scoring ?? null} onClose={() => { setAdding(false); setEditing(null); }} onSaved={() => { setAdding(false); setEditing(null); onReload?.(); }} />}
+      competitive={competitive} players={total} scoring={scoring ?? null} onClose={() => { setAdding(false); setEditing(null); }} onSaved={() => { setAdding(false); setEditing(null); onReload?.(); }} />}
     {!matching.length && <Text style={styles.muted}>No golf rounds scheduled yet. Search for a course to add one.</Text>}
     {/* Owner 2026-12-16: the round boxes are our lifted box (same as ☰ Golf Schedule), not Liquid Glass. Tap one to edit it. */}
     {view.slots.filter((slot) => matching.some((match) => match.key === slot.key)).map((slot) =>

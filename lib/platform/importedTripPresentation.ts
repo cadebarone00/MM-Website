@@ -174,12 +174,12 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
     const teamOf = (t: 0 | 1) => {
       const players = trip.players.filter((p) => p.team === t).map((p) => {
         const s = trip.scores.find((x) => x.round === r.number && x.player === p.id);
-        return { name: p.name, toPar: s ? shown(s.total) : null, thru: s ? 18 : 0, counted: point.counted.includes(p.id) };
+        return { name: p.name, toPar: s ? shown(s.total) : null, thru: s ? 18 : 0, counted: point.counted.includes(p.id), points: null };
       });
       const counted = players.filter((p) => p.counted && p.toPar !== null);
-      return { toPar: counted.length ? counted.reduce((a, p) => a + (p.toPar as number), 0) : null, players };
+      return { toPar: counted.length ? counted.reduce((a, p) => a + (p.toPar as number), 0) : null, points: null, players };
     };
-    return { round: r.number, count: r.count ?? DEFAULT_PAST_COUNT, points: 1, net: false, strokes, result: { teams: [teamOf(0), teamOf(1)] as CountingResult["teams"], final: true, points: point.points } };
+    return { round: r.number, count: r.count ?? DEFAULT_PAST_COUNT, points: 1, net: false, strokes, result: { by: "strokes" as const, teams: [teamOf(0), teamOf(1)] as CountingResult["teams"], final: true, points: point.points } };
   }) : [];
   return {
     previewMatch,

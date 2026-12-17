@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { isTripTimeZone } from "@/lib/platform/tripTimeZones";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 /**
  * The trip's time zone (project_specs.md "Expo app Step 6", part 6c; supabase/push_reminders.sql).
@@ -26,7 +27,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tri
   return NextResponse.json({ ok: true, timeZone: (data as { time_zone?: string | null } | null)?.time_zone ?? null }, { headers });
 }
 
-export async function PUT(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+async function savePUT(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const { tripId } = await params;
   const loaded = await trip(tripId);
   if ("error" in loaded) return loaded.error;
@@ -38,3 +39,6 @@ export async function PUT(request: Request, { params }: { params: Promise<{ trip
     error: MISSING.has(error.code ?? "") ? "Trip time zones aren't switched on yet." : "Couldn't save the time zone. Try again." }, { status: MISSING.has(error.code ?? "") ? 503 : 500, headers });
   return NextResponse.json({ ok: true, timeZone: body.timeZone }, { headers });
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const PUT = signalsTrip("trip", savePUT);

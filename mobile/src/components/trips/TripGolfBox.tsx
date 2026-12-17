@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import type { GolfBox, GolfBoxSection } from "@/lib/platform/golfBox";
 import { countdownParts } from "@/lib/platform/momNotifications";
 import { matchBoxSummary } from "@/lib/platform/matchBoxView";
@@ -115,14 +116,32 @@ function DraftCountdown({ target }: { target: number }) {
   return <Text style={styles.countdown} accessibilityRole="timer">{matchDraftCountdown(target, now)}</Text>;
 }
 
+/**
+ * The golf box's bottom button (owner 2026-12-16: "gold but give it some depth"): our gold with light across the top,
+ * shade at the bottom, a thin bright top edge and a soft shadow under it; pressing pushes it down a little. Off = the
+ * same gold, faded (waiting for the organizer).
+ */
+function GoldButton({ label, onPress, accessibilityLabel }: { label: string; onPress?: () => void; accessibilityLabel?: string }) {
+  const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
+  const off = !onPress;
+  const face = (pressed: boolean) => <View style={[styles.buttonFace, off && styles.buttonOff]}>
+    <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0.42)", "rgba(255,255,255,0.08)", "rgba(0,0,0,0)", "rgba(0,0,0,0.22)"]} locations={[0, 0.45, 0.55, 1]} style={StyleSheet.absoluteFill} />
+    <View pointerEvents="none" style={styles.buttonEdge} />
+    <Text style={[styles.buttonText, pressed && { opacity: 0.9 }]}>{label}</Text>
+  </View>;
+  if (off) return <View accessibilityRole="button" accessibilityState={{ disabled: true }} accessibilityLabel={accessibilityLabel ?? label} style={[styles.button, styles.buttonShadowOff]}>{face(false)}</View>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} onPress={onPress}
+    style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>{({ pressed }) => face(pressed)}</Pressable>;
+}
+
 function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onOpenScoring }: { box: GolfBox; startRound: number | null; startReady: boolean; onStartRound?: () => void; scoringRound: number | null; onOpenScoring?: () => void }) {
   const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
-  if (onOpenScoring && scoringRound === box.round) return <><View style={styles.line} /><Pressable accessibilityRole="button" onPress={onOpenScoring} style={({ pressed }) => [styles.button, pressed && { opacity: 0.78 }]}><Text style={styles.buttonText}>Open Scorecard</Text></Pressable></>;
-  if (startReady && onStartRound && startRound === box.round) return <><View style={styles.line} /><Pressable accessibilityRole="button" accessibilityLabel={`Start round ${box.round}`} onPress={onStartRound} style={({ pressed }) => [styles.button, pressed && { opacity: 0.78 }]}><Text style={styles.buttonText}>Start Round</Text></Pressable></>;
+  if (onOpenScoring && scoringRound === box.round) return <><View style={styles.line} /><GoldButton label="Open Scorecard" onPress={onOpenScoring} /></>;
+  if (startReady && onStartRound && startRound === box.round) return <><View style={styles.line} /><GoldButton label="Start Round" accessibilityLabel={`Start round ${box.round}`} onPress={onStartRound} /></>;
   if (box.phase !== "before") return null;
   return <>
     <View style={styles.line} />
-    <View accessibilityRole="button" accessibilityState={{ disabled: true }} accessibilityLabel="Start Round. Waiting for the organizer to start" style={[styles.button, styles.buttonOff]}><Text style={[styles.buttonText, styles.buttonTextOff]}>Start Round</Text></View>
+    <GoldButton label="Start Round" accessibilityLabel="Start Round. Waiting for the organizer to start" />
     <Text style={styles.waiting}>Waiting for the organizer to start</Text>
   </>;
 }
@@ -145,10 +164,16 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   indiRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   text: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   empty: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 15, color: colors.tripLabel },
-  button: { minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.tripGold },
-  buttonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
-  buttonOff: { backgroundColor: "rgba(255,255,255,0.08)" },
-  buttonTextOff: { color: colors.tripLabel },
+  // Gold with depth (owner 2026-12-16): see GoldButton.
+  // Outside = the shadow (iOS drops shadows on clipped views); inside (buttonFace) = the gold, clipped to the pill.
+  button: { borderRadius: radius.pill, backgroundColor: colors.tripGold, shadowColor: "#000", shadowOpacity: 0.45, shadowRadius: 6, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
+  buttonFace: { minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, overflow: "hidden", backgroundColor: colors.tripGold,
+    borderWidth: StyleSheet.hairlineWidth * 2, borderColor: "rgba(0,0,0,0.28)" },
+  buttonPressed: { transform: [{ translateY: 2 }], shadowOpacity: 0.25, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
+  buttonEdge: { position: "absolute", top: 1, left: 14, right: 14, height: StyleSheet.hairlineWidth * 2, borderRadius: 1, backgroundColor: "rgba(255,255,255,0.65)" },
+  buttonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900, textShadowColor: "rgba(255,255,255,0.35)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 0 },
+  buttonOff: { opacity: 0.45 },
+  buttonShadowOff: { backgroundColor: "transparent", shadowOpacity: 0.15, elevation: 0 },
   waiting: { marginTop: 8, textAlign: "center", fontFamily: fonts.regular, fontSize: 12, color: colors.tripLabel },
 });
 const defaultStyles = createStyles(defaultColors);

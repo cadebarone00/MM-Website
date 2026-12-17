@@ -10,6 +10,7 @@ import type { BoxState } from "@/lib/platform/matchSelectionBox";
 import { boxSessionFrom, runBoxRequest } from "@/lib/platform/matchSelectionBoxRun";
 import { matchSelectionLockError, startedBoxes } from "@/lib/platform/matchSelectionBoxes";
 import { holeEntriesFromBody, holeOpsFromBody, type TripRoundScoring } from "@/lib/platform/tripScoring";
+import { pairsTripRounds, pairsTripStandings } from "@/lib/platform/pairsStandingsTrip";
 
 /**
  * Trip simulator (project_specs.md "Trip simulator", 2026-11-30): a pretend server INSIDE the app for the made-up trip.
@@ -94,6 +95,24 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
   }
 
   const sub = route.slice(site.length);
+  // The Pairs leaderboard (owner 2026-12-16): the real rules (pairsStandingsTrip.ts) on the made-up trip's rounds.
+  if (sub === "/pairs-standings" && method === "GET") {
+    const rounds = [...(s.page.played ?? []), ...(s.page.scoring ? [s.page.scoring.scoring] : [])];
+    const prepared = pairsTripRounds({ trip: s.page.savedTrip, values: s.page.setupSnapshot.values as Record<string, unknown>, basis: s.page.setupSnapshot.basis,
+      scoring: (round) => rounds.find((r) => r.roundNumber === round) ?? null });
+    if (!prepared) return json(200, { standings: null });
+    // Net rounds: each player's strokes from the made-up handicaps (full handicap, by stroke index).
+    const received = (round: number) => {
+      const net = s.page.netInputs?.[round];
+      if (!net) return undefined;
+      return Object.fromEntries(prepared.pairs.flat().map((name) => {
+        const id = [...prepared.nameOf].find(([, n]) => n === name)?.[0];
+        const h = Math.max(0, Math.round(id ? net.handicapById[id] ?? 0 : 0));
+        return [name, net.strokeIndex.map((si) => Math.floor(h / 18) + (si <= h % 18 ? 1 : 0))];
+      }));
+    };
+    return json(200, { standings: pairsTripStandings(prepared, received) });
+  }
   // Match Selection boxes (2026-12-05 spec): the same runner as the real route, with the box's state kept in memory.
   if (sub === "/match-selection/box" && (method === "GET" || method === "POST")) {
     const input = (body ?? {}) as Record<string, unknown>;

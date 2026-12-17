@@ -7,6 +7,7 @@ import { matchDraftRounds } from "@/lib/platform/matchDraft";
 import { applySelection, catchUpSelection, selectionResponse, selectionResults, selectionStateFromJson, type SelectionAction, type SelectionMember, type SelectionState } from "@/lib/platform/matchSelection";
 import { pushMatchesSet } from "@/lib/notifications/eventPushes";
 import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRoundWithSavedLayout, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 /**
  * Saved Match Selection (project_specs.md "Match Selection: rebuilt room, captains, saved and final").
@@ -79,7 +80,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
   return answer(loaded, state, now);
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+async function savePOST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
   const loaded = await load((await params).tripId, body.round);
@@ -94,3 +95,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
   if (!problem && body.action === "confirm" && result.state?.confirmedAt) pushMatchesSet(loaded.tripId, [{ key: loaded.round.key, number: loaded.round.number, spots: result.state.spots }]);
   return problem ?? answer(loaded, result.state, now);
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsTrip("selection", savePOST);

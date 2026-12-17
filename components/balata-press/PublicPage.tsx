@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { BALATA_PRESS, PRESS_FORMATS } from "@/lib/games/balataPressContent";
 import { balataPressRule } from "@/lib/website/balataPressRule";
 import { inlineParts, type RuleBlock } from "@/lib/website/gameRules";
+import { NotifyMe } from "@/components/marketing/NotifyMe";
 import { PressFormatSwitch } from "./PressFormatSwitch";
 import { PublicShell } from "./PublicShell";
 import styles from "./PublicTeaser.module.css";
@@ -67,6 +68,10 @@ export function PublicPage() {
         <p className={styles.byline}><span>By {BALATA_PRESS.author}</span><i aria-hidden="true" /><span>{readMinutes} minute read</span></p>
         <p className={styles.presented}><span>{BALATA_PRESS.presentedBy}</span><span className={styles.presentedLogo} role="img" aria-label="Balata" /></p>
         <p className={styles.appLine}>{BALATA_PRESS.appLine} <a className={styles.button} href="/about">Learn more<span aria-hidden="true">&rarr;</span></a></p>
+        {process.env.NEXT_PUBLIC_WAITLIST_OPEN !== "off" && <div className={styles.heroWaitlist}>
+          <p className={styles.heroWaitlistLabel}>Join the waitlist</p>
+          <NotifyMe placement="hero" />
+        </div>}
       </div>
       <figure className={styles.photo}>
         <div className={styles.frame}><Image src="/marketing/balata-press-foursome.jpg" alt="Four golfers standing together on a fairway at sunrise, with palm trees, a fountain and a mountain behind them" fill priority sizes="(min-width: 700px) 760px, 100vw" /></div>

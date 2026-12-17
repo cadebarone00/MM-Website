@@ -544,6 +544,8 @@ function scenarioRoundHistory(match:GolfMatchPreview,preview:GolfTripDraft,statu
   const value=(text:string)=>text==="E"?0:Number(text)||0;
   const order=[...leaderboard].sort((a,b)=>value(a.total)-value(b.total)||a.golfer.name.localeCompare(b.golfer.name));
   for(const row of leaderboard){const index=order.findIndex(other=>other.total===row.total),tied=order.filter(other=>other.total===row.total).length>1;row.position=played||round>1?(tied?"T":"")+String(index+1):"-";}
+  // Each row's pretend fairways / greens (the same ones its match stats use), for the match box's FWY / GIR / PPG row.
+  for(const row of leaderboard){const details=scenarioHoleDetails(row,round,match.par);if(details.length)Object.assign(row,{holeDetails:details});}
   snapshots.push({round,standingsRound:round,par:[...match.par],leaderboard});
   const updated=withHoleStandings({...match,round,roundStandings:undefined,leaderboard,matches:match.matches.filter(pair=>(pair.round??match.round)===round).map(pair=>({...pair,result:undefined}))});
   pairings.push(...updated.matches.map(pair=>({...pair,sides:(["left","right"] as const).map((side,index)=>{

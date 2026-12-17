@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { MatchSelectionResponse } from "@/lib/platform/matchSelection";
 import { boxRoundView, type BoxResponse } from "@/lib/platform/matchSelectionBox";
+import { checkEveryMs } from "@/lib/platform/liveSignals";
 import { apiRaw } from "./api.ts";
+import { useTripLive } from "./tripLive.ts";
 
 /**
  * One round's Match Selection in the app (website useMatchSelection, project_specs.md Golf Trips part 2e): loads
@@ -39,15 +41,22 @@ export function useAppMatchSelection(tripId: string, round: string | null, box: 
     accept(reply.body); setMessage("");
   }, [path, query, accept]);
 
+  // Picks arrive on the "selection" signal (docs/architecture/scaling.md); every 3 s only while it isn't connected.
+  const signalled = useTripLive(query ? tripId : null, "selection", () => void refresh());
+  const every = checkEveryMs(signalled, 3_000);
   useEffect(() => {
     if (!query) return;
     setRaw(lastReply.get(`${path}${query}`) ?? null);
     setMessage("");
     void refresh();
-    const poll = setInterval(() => void refresh(), 3_000);
-    const sub = AppState.addEventListener("change", (state) => { if (state === "active") void refresh(); });
-    return () => { latest.current++; clearInterval(poll); sub.remove(); };
+    return () => { latest.current++; };
   }, [query, refresh]);
+  useEffect(() => {
+    if (!query) return;
+    const poll = setInterval(() => void refresh(), every);
+    const sub = AppState.addEventListener("change", (state) => { if (state === "active") void refresh(); });
+    return () => { clearInterval(poll); sub.remove(); };
+  }, [query, refresh, every]);
 
   const boxData = box && raw && "box" in raw && raw.box.id === box ? raw : null;
   const data = useMemo<MatchSelectionResponse | null>(() => {

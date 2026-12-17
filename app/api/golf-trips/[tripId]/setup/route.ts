@@ -6,10 +6,12 @@ import { setupForViewer, setupPlan, validSetup } from "@/lib/platform/savedTripS
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { matchSelectionLockError } from "@/lib/platform/matchSelectionBoxes";
+import { stablefordMixError } from "@/lib/platform/countingScores";
 import { pushTeamRole, pushTeamsChanged, pushTeamsSet } from "@/lib/notifications/eventPushes";
 import { newCaptains, planTeamChange, teamMap, withLockedTeams } from "@/lib/notifications/eventPushPlans";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
-export async function PUT(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
+async function savePUT(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const { tripId } = await params;
   const view = await getGolfTrip(tripId);
   if (view.status !== "ok") return NextResponse.json({ error: "Trip not found." }, { status: view.status === "signed-out" ? 401 : 404 });
@@ -20,6 +22,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ trip
   let body;
   try { body = JSON.parse(text); } catch { return NextResponse.json({ error: "Invalid settings." }, { status: 400 }); }
   if (!body || typeof body !== "object" || !validSetup(body.values) || !Number.isInteger(body.revision) || body.revision < 0 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.writeId ?? "")) return NextResponse.json({ error: "Invalid settings." }, { status: 400 });
+  // Owner rule 2026-12-16: no Stableford rounds while the trip adds strokes across rounds.
+  const mix = stablefordMixError(body.values);
+  if (mix) return NextResponse.json({ error: mix }, { status: 400 });
   const snapshot = await loadSavedTripSetup(view.trip);
   // Organizer-only settings a co-organizer's copy may not carry: always kept as saved.
   if (!view.viewer.isOrganizer) for (const key of ["pastTrips", "yardageCorrections"]) {
@@ -62,3 +67,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tri
  if (view.status !== "ok") return NextResponse.json({ error: "Trip not found." }, { status: view.status === "signed-out" ? 401 : 404 });
  return NextResponse.json(setupForViewer(await loadSavedTripSetup(view.trip), await canEditTripSetup(tripId, view.viewer)), { headers: { "Cache-Control": "no-store" } });
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const PUT = signalsTrip("trip", savePUT);

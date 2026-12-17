@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { coOrganizerIds } from "@/lib/platform/golfTripCoOrganizersServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 type Context = { params: Promise<{ tripId: string }> };
 export async function GET(_request: Request, { params }: Context) {
@@ -13,7 +14,7 @@ export async function GET(_request: Request, { params }: Context) {
   const eligible = new Set(view.trip.members.filter(m => m.profileId && m.invitationStatus === "accepted").map(m => m.id));
   return NextResponse.json({ ok: true, memberIds: ids.filter(id => eligible.has(id)) });
 }
-export async function POST(request: Request, { params }: Context) {
+async function savePOST(request: Request, { params }: Context) {
   const { tripId } = await params;
   const view = await getGolfTrip(tripId);
   if (view.status !== "ok") return NextResponse.json({ error: "Trip not found." }, { status: view.status === "signed-out" ? 401 : 404 });
@@ -29,3 +30,6 @@ export async function POST(request: Request, { params }: Context) {
   const { error } = await createSupabaseServiceRoleClient().rpc("set_golf_trip_co_organizer", { p_profile: view.viewer.profileId, p_trip: tripId, p_member: input.memberId, p_enabled: input.enabled });
   return error ? NextResponse.json({ error: "Couldn't update co-organizer. Try again." }, { status: 500 }) : NextResponse.json({ ok: true });
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsTrip("trip", savePOST);

@@ -11,7 +11,7 @@ import { tapLead } from "~/components/trips/TripHome.tsx";
 import { holdMenusBuilt } from "~/components/HoldMenu.tsx";
 import { calendarBuilt } from "~/lib/addToCalendar.ts";
 import { placeCardBuilt, placeCardReady } from "~/lib/applePlaceCard.ts";
-import { SAMPLE_TRIP_ID, sampleTripPage } from "@/lib/dev/sampleTripPage";
+import { SAMPLE_TRIP_ID, sampleTripPage, type SampleIndiType, type SampleRoundFormat, type SampleTeamType } from "@/lib/dev/sampleTripPage";
 import { momentLabel, stepMoment, SIM_SCHEDULE, type SimMoment, type SimPhase } from "@/lib/dev/simTimeline";
 import { TRIP_MOD_ASSIGNMENTS } from "@/lib/platform/tripMods";
 import { setMockFollowers, setMockMatchComments, startMockTrip, stopMockTrip, type MockFollowers, type MockMatchComments } from "~/lib/mockTripServer.ts";
@@ -28,7 +28,14 @@ import { golfTabSample, type GolfSampleCompetition, type GolfSampleState } from 
  * View as organizer / player, Predict, Player Stats, team colors, the drawn island, and a new random trip.
  * The drawn island comes from the Golf tab sample (same picks), not the trip page's data.
  */
-const COMPETITIONS: [GolfSampleCompetition, string][] = [["team", "Team"], ["indi", "Indi"], ["both", "Both"], ["none", "None"]];
+/** Owner 2026-12-16: Individual and Team comps picked separately, every kind Trip Settings has, and each round's format. */
+const INDI_COMPS: [SampleIndiType | "none", string][] = [["none", "None"], ["Stroke Play", "Stroke Play"], ["Stableford", "Stableford"]];
+const TEAM_COMPS: [SampleTeamType | "none", string][] = [["none", "None"], ["2 Teams", "2 Teams"], ["Pairs", "Pairs"], ["3-Ball", "3-Ball"], ["4-Ball", "4-Ball"]];
+type WinBy = "points" | "strokes" | "counting" | "players";
+const WIN_BY: [WinBy, string][] = [["points", "Points"], ["strokes", "Total Strokes"], ["counting", "Counting Strokes"], ["players", "Best Players"]];
+const FORMATS = ["Singles", "Fourball", "Alternate Shot", "Chapman", "Scramble", "Shamble", "Stroke Play", "Stableford", "Counting Scores"];
+const COUNTS: [number, string][] = [1, 2, 3, 4].map((n) => [n, String(n)]);
+const roundKeyOf = (index: number) => { const r = SIM_SCHEDULE[index]; return `${r.day}-${r.slot}`; };
 const PLAYERS = [2, 4, 8, 12, 16, 24, 32];
 /** Trip simulator timeline (spec Project 2): Week before → each round's Before / Live / After → Week after. */
 type When = "weekBefore" | "dayBefore" | "trip" | "dayAfter" | "weekAfter";
@@ -46,7 +53,15 @@ const MAROON_MASTERS_ID = Object.keys(TRIP_MOD_ASSIGNMENTS).find((id) => TRIP_MO
 const COLORS: [string, [string | null, string | null]][] = [["Maroon / White", ["maroon", "white"]], ["Default", [null, null]], ["Navy / Red", ["navy", "red"]], ["Green / Gold", ["green", "gold"]]];
 
 export default function TripSimulator() {
-  const [competition, setCompetition] = useState<GolfSampleCompetition>("both");
+  const [indiComp, setIndiComp] = useState<SampleIndiType | "none">("Stroke Play");
+  const [teamComp, setTeamComp] = useState<SampleTeamType | "none">("2 Teams");
+  const [winBy, setWinBy] = useState<WinBy>("points");
+  const [winCount, setWinCount] = useState(3);
+  const [pairsMode, setPairsMode] = useState<"match" | "score">("match");
+  // Each round's own format (null = the made-up trip's default for that round); the round being edited in SIM.
+  const [roundFormats, setRoundFormats] = useState<(SampleRoundFormat | null)[]>(() => SIM_SCHEDULE.map(() => null));
+  const [editRound, setEditRound] = useState(0);
+  const competition: GolfSampleCompetition = indiComp !== "none" && teamComp !== "none" ? "both" : indiComp !== "none" ? "indi" : teamComp !== "none" ? "team" : "none";
   const [players, setPlayers] = useState(12);
   const [moment, setMoment] = useState<SimMoment>({ kind: "round", round: 3, phase: "live" });
   const state = islandState(moment);
@@ -74,14 +89,22 @@ export default function TripSimulator() {
     [competition, players, state, seed, predict, stats, colorsPick]);
   // The whole made-up trip, served by the pretend server inside the app (lib/mockTripServer.ts) to the REAL trip page.
   // Any pick = a fresh trip (changes made in the simulator are only kept until then).
-  const key = `${competition}:${players}:${momentKey}:${seed}:${predict}:${stats}:${colorsPick}:${viewAs}:${look}:${matchComments}:${followersPick}`;
-  useMemo(() => {
+  const comps = JSON.stringify([indiComp, teamComp, winBy, winCount, pairsMode, roundFormats]);
+  const key = `${competition}:${players}:${momentKey}:${seed}:${predict}:${stats}:${colorsPick}:${viewAs}:${look}:${matchComments}:${followersPick}:${comps}`;
+  const tripPage = useMemo(() => {
     const clock = new Date();
     const page = sampleTripPage({ competition, players, moment, seed, predict, stats, teamColors: COLORS[colorsPick][1], viewAs,
+      indiType: indiComp === "none" ? undefined : indiComp, teamType: teamComp === "none" ? undefined : teamComp, teamWinBy: winBy, teamWinCount: winCount, pairsMode, roundFormats,
       today: clock.toLocaleDateString("en-CA"), now: clock.toISOString(), nowLocal: `${pad2(clock.getHours())}:${pad2(clock.getMinutes())}` });
     if (look === "maroon" && MAROON_MASTERS_ID) page.savedTrip = { ...page.savedTrip, trip: { ...page.savedTrip.trip, trip_code: MAROON_MASTERS_ID } };
     startMockTrip(page);
-  }, [competition, players, momentKey, seed, predict, stats, colorsPick, viewAs, look]);
+    return page;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `comps` covers the comp picks
+  }, [competition, players, momentKey, seed, predict, stats, colorsPick, viewAs, look, comps]);
+  // The round being edited: its pick, else what the made-up trip gave it.
+  const savedFormats = (tripPage.setupSnapshot.values.compFormats ?? {}) as Record<string, SampleRoundFormat & { players?: number }>;
+  const shownFormat: SampleRoundFormat = roundFormats[editRound] ?? (({ players: _p, ...rest }) => rest)(savedFormats[roundKeyOf(editRound)] ?? { format: "Singles", matchType: "Match Play", pointsPerMatch: 1, nassau: false, scoring: "Gross" });
+  const setRound = (change: Partial<SampleRoundFormat>) => setRoundFormats((list) => list.map((f, i) => i === editRound ? { ...shownFormat, ...change } : f));
   useEffect(() => () => stopMockTrip(), []);
   // The Golf tab picks it up on its next refresh (a few seconds).
   useMemo(() => setMockMatchComments(matchComments), [matchComments]);
@@ -112,7 +135,22 @@ export default function TripSimulator() {
       {/* Maroon Masters curtain load-in / load-out (owner 2026-12-14), without opening the real trip. */}
       <SimButton label="Curtain: play in" onPress={() => { curtain.closeIn(); setTimeout(() => curtain.ready("The Maroon Masters 2027"), 600); }} />
       <SimButton label="Curtain: play out" onPress={curtain.coverOut} />
-      <SimRow label="Competition" items={COMPETITIONS} value={competition} onChange={setCompetition} />
+      <SimRow label="Indi Comp" items={INDI_COMPS} value={indiComp} onChange={setIndiComp} />
+      <SimRow label="Team Comp" items={TEAM_COMPS} value={teamComp} onChange={setTeamComp} />
+      {teamComp === "2 Teams" && <SimRow label="Won by" items={WIN_BY} value={winBy} onChange={setWinBy} />}
+      {teamComp === "2 Teams" && (winBy === "counting" || winBy === "players") && <SimRow label="How many count" items={COUNTS} value={winCount} onChange={setWinCount} />}
+      {teamComp === "Pairs" && <SimRow label="Pairs compete by" items={[["match", "Match play"], ["score", "Score"]]} value={pairsMode} onChange={setPairsMode} />}
+      {competition !== "none" && <>
+        <SimRow label="Round format: which round" items={SIM_SCHEDULE.map((_, i) => [i, `R${i + 1}`] as [number, string])} value={editRound} onChange={setEditRound} />
+        <SimRow label={`Round ${editRound + 1} format`} items={FORMATS.map((f) => [f, f] as [string, string])} value={shownFormat.format} onChange={(format) => setRound({ format, ...(format === "Counting Scores" ? { matchType: "Stroke Play", count: shownFormat.count ?? 3 } : {}) })} />
+        <SimRow label="Match / Stroke" items={[["Match Play", "Match play"], ["Stroke Play", "Stroke play"]]} value={shownFormat.matchType} onChange={(matchType) => setRound({ matchType })} />
+        <SimRow label="Gross / Net" items={[["Gross", "Gross"], ["Net", "Net"], ["Both", "Both"]]} value={shownFormat.scoring} onChange={(scoring) => setRound({ scoring })} />
+        <SimRow label="Nassau" items={[[true, "On"], [false, "Off"]]} value={shownFormat.nassau} onChange={(nassau) => setRound({ nassau })} />
+        <SimRow label="Points per match" items={[[1, "1"], [2, "2"]]} value={shownFormat.pointsPerMatch} onChange={(pointsPerMatch) => setRound({ pointsPerMatch })} />
+        {shownFormat.format === "Counting Scores" && <SimRow label="How many count" items={COUNTS} value={shownFormat.count ?? 3} onChange={(count) => setRound({ count })} />}
+        {shownFormat.format === "Counting Scores" && <SimRow label="Count by" items={[["strokes", "Strokes"], ["stableford", "Stableford"]]} value={shownFormat.countBy ?? "strokes"} onChange={(countBy) => setRound({ countBy })} />}
+        <SimButton label="Mixed formats (reset every round)" onPress={() => setRoundFormats(SIM_SCHEDULE.map(() => null))} />
+      </>}
       <SimRow label="Players" items={PLAYERS.map((n) => [n, String(n)] as [number, string])} value={players} onChange={setPlayers} />
       <SimRow label="When" items={WHEN} value={moment.kind === "round" ? "trip" : moment.kind}
         onChange={(when) => setMoment(when === "trip" ? { kind: "round", round: 1, phase: "before" } : { kind: when })} />

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { removeGolfTripMember } from "@/lib/platform/golfTripsServer";
+import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
 /** Organizer removes a member, or cancels an invitation (its link stops working). The organizer can't be removed. */
-export async function DELETE(_request: Request, { params }: { params: Promise<{ tripId: string; memberId: string }> }) {
+async function saveDELETE(_request: Request, { params }: { params: Promise<{ tripId: string; memberId: string }> }) {
   const { tripId, memberId } = await params;
   try {
     const removed = await removeGolfTripMember(tripId, memberId);
@@ -14,3 +15,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     return NextResponse.json({ ok: false, error: "We couldn't remove them. Try again." }, { status: 500 });
   }
 }
+
+// Phones on the trip look again after a successful save (docs/architecture/scaling.md).
+export const DELETE = signalsTrip("trip", saveDELETE);
